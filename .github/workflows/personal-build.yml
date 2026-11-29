@@ -59,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           workspace=$(find apps/mobile/ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
-          scheme=$(xcodebuild -list -json -workspace "$workspace" | python3 -c 'import json,sys; x=json.load(sys.stdin);print(next(s for s in x["workspace"]["schemes"] if not s.startswith("Pods")))')
+          scheme="$(basename "$workspace" .xcworkspace)"
           xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/t4-derived" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
@@ -88,6 +88,7 @@ jobs:
     timeout-minutes: 60
     env:
       NODE_OPTIONS: --max-old-space-size=6144
+      APP_VERSION: 0.1.13-t4
       DO_NOT_TRACK: '1'
       VP_REMOTE_CACHE: off
     steps:
