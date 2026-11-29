@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      GH_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ secrets.PERSONAL_RELEASE_TOKEN || github.token }}
       GH_REPO: ${{ github.repository }}
       BUILD_RUN: ${{ inputs.run_id }}
       RELEASE_TAG: ${{ inputs.tag }}
