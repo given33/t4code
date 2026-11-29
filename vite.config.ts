@@ -5,6 +5,8 @@ import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 
 const TEST_EXCLUDE = [
+  // Mobile Link uses node:test and its own Swift package, verified separately in CI.
+  "**/integrations/mobile-link/**",
   "**/.repos/**",
   "**/.t3/**",
   "**/node_modules/**",

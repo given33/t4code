@@ -114,7 +114,7 @@ jobs:
       - name: Check plugin host contracts
         run: |
           node --test packages/plugin-host/src/host.test.ts
-          (cd apps/server && vp test run src/plugins/http.test.ts)
+          (cd apps/server && vp test run src/plugins/http.test.ts src/provider/AgentContextBudget.test.ts)
       - name: Build server and web client
         run: vp run --filter t3 build
       - name: Build standalone server
