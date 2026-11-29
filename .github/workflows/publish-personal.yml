@@ -1,0 +1,85 @@
+name: Publish verified personal build
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful personal build run ID in this repository
+        required: true
+        type: string
+      tag:
+        description: New personal release tag
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: ${{ inputs.run_id }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Verify build provenance
+        id: source
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
+          [[ "$RELEASE_TAG" =~ ^personal-[0-9]{4}\.[0-9]{2}\.[0-9]{2}([.-][a-zA-Z0-9-]+)?$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" > run.json
+          python3 - <<'PY'
+          import json,os
+          r=json.load(open('run.json'))
+          assert r['status']=='completed' and r['conclusion']=='success', 'Build must succeed first'
+          assert r['event']=='workflow_dispatch'
+          assert r['path']=='.github/workflows/personal-build.yml', 'Unexpected build workflow'
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('sha='+r['head_sha']+'\n')
+          PY
+      - name: Download repository build outputs
+        run: gh run download "$BUILD_RUN" --pattern 'T4Code-*' --dir artifacts
+      - name: Inspect and checksum release artifacts
+        run: |
+          mkdir release
+          find artifacts -type f \( -name '*.ipa' -o -name '*.tar.gz' -o -name '*.zip' \) -exec cp {} release/ \;
+          test -n "$(ls release)"
+          python3 - <<'PY'
+          import pathlib,zipfile,plistlib,json,os,hashlib,tarfile
+          out=pathlib.Path('release')
+          manifest={'repository':os.environ['GH_REPO'],'buildRun':os.environ['BUILD_RUN'],'sourceCommit':json.load(open('run.json'))['head_sha'],'artifacts':[]}
+          for p in sorted(out.iterdir()):
+           if p.suffix=='.ipa':
+            with zipfile.ZipFile(p) as z:
+             assert z.testzip() is None
+             info=next(x for x in z.namelist() if x.startswith('Payload/') and x.count('/')==2 and x.endswith('.app/Info.plist'))
+             props=plistlib.loads(z.read(info)); assert props['CFBundleIdentifier']=='com.given33.t4code'
+             app=info.removesuffix('Info.plist'); assert app+'main.jsbundle' in z.namelist(), 'Missing bundled production JavaScript'
+             assert z.read(app+props['CFBundleExecutable'])[:4] in [bytes.fromhex('cffaedfe'),bytes.fromhex('cafebabe')], 'Invalid native executable'
+             manifest['ios']={'bundleIdentifier':props['CFBundleIdentifier'],'version':props['CFBundleShortVersionString'],'build':props['CFBundleVersion'],'signed':False,'requiresOwnerSigning':True}
+           elif p.suffix=='.zip':
+            with zipfile.ZipFile(p) as z: assert z.testzip() is None
+           else:
+            with tarfile.open(p) as t: assert any(x.name.endswith('/t3') for x in t.getmembers())
+           h=hashlib.file_digest(p.open('rb'),'sha256').hexdigest()
+           manifest['artifacts'].append({'file':p.name,'bytes':p.stat().st_size,'sha256':h})
+          (out/'build-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          (out/'SHA256SUMS').write_text(''.join(x['sha256']+'  '+x['file']+'\n' for x in manifest['artifacts']))
+          PY
+          cat release/build-manifest.json
+          (cd release && sha256sum --check SHA256SUMS)
+      - name: Publish verified outputs
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          cat > notes.md <<EOF
+          Personal build from $SOURCE_SHA, built and checked entirely on GitHub-hosted runners.
+
+          Build run: https://github.com/$GH_REPO/actions/runs/$BUILD_RUN
+
+          Native T4 iOS outputs, when present, are **unsigned** and require the owner's signing method. They are not directly installable App Store/TestFlight packages. Provider credentials, Mobile Link keys and device authorizations are not bundled.
+
+          Source synchronization prepares update candidates; deploying a candidate remains a separately verified operation.
+          EOF
+          gh release create "$RELEASE_TAG" release/* --target "$SOURCE_SHA" --title "$RELEASE_TAG" --notes-file notes.md
