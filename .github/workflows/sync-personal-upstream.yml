@@ -22,10 +22,28 @@ jobs:
           printf '/*\n!/.repos/\n' > .git/info/sparse-checkout
           git fetch origin main
           git checkout -B main origin/main
+      - name: Authorize scoped repository synchronization
+        env:
+          SYNC_KEY: ${{ secrets.UPSTREAM_SYNC_SSH_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -n "$SYNC_KEY"
+          umask 077
+          printf '%s\n' "$SYNC_KEY" > "$RUNNER_TEMP/upstream-sync-key"
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/github-known-hosts"
+          eval "$(ssh-agent -s)"
+          ssh-add "$RUNNER_TEMP/upstream-sync-key"
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
+          echo "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/github-known-hosts" >> "$GITHUB_ENV"
+          git remote set-url --push origin "git@github.com:${GITHUB_REPOSITORY}.git"
+          # Validate that this repository-only key can push a workflow-bearing commit.
+          GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/github-known-hosts" git push origin HEAD:refs/heads/automation/sync-auth-check
+          GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/github-known-hosts" git push origin --delete automation/sync-auth-check
       - name: Merge T4 upstream without rewriting customizations
         env:
-          # Optional fine-grained owner credential is needed if a future upstream changes workflows.
-          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -39,7 +57,6 @@ jobs:
             exit 1
           }
           trap report_failure ERR
-          gh auth setup-git
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git remote add upstream https://github.com/imetn/t4code.git
@@ -59,3 +76,8 @@ jobs:
             fi
             exit 1
           fi
+      - name: Remove ephemeral synchronization credentials
+        if: always()
+        run: |
+          if [ -n "${SSH_AGENT_PID:-}" ]; then ssh-agent -k; fi
+          rm -f "$RUNNER_TEMP/upstream-sync-key"
