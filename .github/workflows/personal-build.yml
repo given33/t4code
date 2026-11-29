@@ -18,15 +18,15 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 120
     env:
-      CI: '1'
+      CI: "1"
       NODE_OPTIONS: --max-old-space-size=8192
       APP_VARIANT: production
-      EXPO_NO_GIT_STATUS: '1'
-      EXPO_NO_TELEMETRY: '1'
-      EXPO_NO_DOTENV: '1'
-      T3CODE_IOS_TEAM_ID: ''
+      EXPO_NO_GIT_STATUS: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_NO_DOTENV: "1"
+      T3CODE_IOS_TEAM_ID: ""
       T4CODE_IOS_BUNDLE_ID: com.given33.t4code
-      T3CODE_MOBILE_UPDATES_ENABLED: '0'
+      T3CODE_MOBILE_UPDATES_ENABLED: "0"
       VP_REMOTE_CACHE: off
     steps:
       # Public source checkout without recursively inspecting upstream research gitlinks.
@@ -89,7 +89,7 @@ jobs:
     env:
       NODE_OPTIONS: --max-old-space-size=6144
       APP_VERSION: 0.1.13-t4
-      DO_NOT_TRACK: '1'
+      DO_NOT_TRACK: "1"
       VP_REMOTE_CACHE: off
     steps:
       # Public source checkout without recursively inspecting upstream research gitlinks.
@@ -106,6 +106,11 @@ jobs:
       - uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=t3... --filter=@t3tools/scripts...
+      - name: Verify vendored Mobile Link
+        run: |
+          npm ci --prefix integrations/mobile-link/plugin --ignore-scripts
+          npm test --prefix integrations/mobile-link/plugin
+          node integrations/mobile-link/scripts/check-privacy.mjs
       - name: Check plugin host contracts
         run: |
           node --test packages/plugin-host/src/host.test.ts

@@ -181,6 +181,8 @@ export default defineConfig({
     ignorePatterns: [
       ".repos/**",
       "infra/task-cache/vendor/**",
+      // Independent MIT-licensed Mobile Link source keeps its own lint and privacy checks.
+      "integrations/mobile-link/**",
       // Macroscope requires one glob per line; Markdown formatting corrupts it.
       ".macroscope/ignore.md",
       ".alchemy",
@@ -217,6 +219,8 @@ export default defineConfig({
       ".repos",
       ".repos/**",
       "infra/task-cache/vendor/**",
+      // Independent MIT-licensed Mobile Link source keeps its own lint and privacy checks.
+      "integrations/mobile-link/**",
       "dist",
       "dist-electron",
       "node_modules",
