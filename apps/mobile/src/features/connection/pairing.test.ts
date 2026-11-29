@@ -71,7 +71,6 @@ describe("parsePairingUrl", () => {
   });
 });
 
-
 describe("Mobile Link pairing compatibility", () => {
   it("preserves the complete plugin invitation when scanning and submitting", () => {
     const link = "t3mobile://pair?v=1&id=host&code=single-use&pin=fingerprint&hosts=host.example";
