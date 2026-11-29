@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import Foundation
+import Security
 
 private final class Connection {
   let id: Int
@@ -21,6 +22,7 @@ public final class T3WebSocketModule: Module {
   private var nextId = 1
   private let lock = NSLock()
   private var session: URLSession?
+  private var pinnedHosts: [String: String] = [:]
   private let delegateQueue: OperationQueue = {
     let queue = OperationQueue()
     queue.maxConcurrentOperationCount = 1
@@ -30,6 +32,42 @@ public final class T3WebSocketModule: Module {
   public func definition() -> ModuleDefinition {
     Name("T3WebSocket")
     Events("open", "message", "close", "error")
+
+
+    Function("parseMobileLink") { (uri: String) -> [String: Any] in
+      let link = try PairLink(uri)
+      return ["id": link.host.id, "name": link.host.name, "role": link.host.role.rawValue,
+              "pin": link.pin, "code": link.code, "safety": link.safetyCode,
+              "hosts": link.endpoints.map(\.authority)]
+    }
+    Function("pinHost") { (origin: String, pin: String) in
+      let endpoint = try Endpoint(origin)
+      guard Fingerprint.safetyCode(pin) != nil else { throw PairError.invalid }
+      let key = self.authority(endpoint.origin)
+      try self.withLock {
+        if let previous = self.pinnedHosts[key], previous != pin { throw PairError.identity }
+        self.pinnedHosts[key] = pin
+      }
+    }
+    AsyncFunction("pinnedRequest") { (url: URL, method: String, headers: [String: String], body: String?) -> [String: Any] in
+      guard url.scheme == "https", url.user == nil, url.password == nil,
+            self.pin(for: url) != nil else { throw PairError.invalid }
+      var request = URLRequest(url: url)
+      request.httpMethod = method
+      request.allHTTPHeaderFields = headers
+      if let body {
+        guard let bytes = Data(base64Encoded: body) else { throw PairError.invalid }
+        request.httpBody = bytes
+      }
+      let session = self.session ?? self.makeSession()
+      self.session = session
+      let (data, response) = try await session.data(for: request)
+      guard let response = response as? HTTPURLResponse,
+            data.count <= 64 * 1024 * 1024 else { throw PairError.invalid }
+      var fields: [String: String] = [:]
+      for (key, value) in response.allHeaderFields { fields[String(describing: key)] = String(describing: value) }
+      return ["status": response.statusCode, "headers": fields, "body": data.base64EncodedString()]
+    }
 
     Function("connect") { (url: URL, protocols: [String]) -> Int in
       let connection = self.withLock { () -> Connection in
@@ -84,10 +122,33 @@ public final class T3WebSocketModule: Module {
   }
 
   private func makeSession() -> URLSession {
-    let configuration = URLSessionConfiguration.default
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.httpCookieStorage = nil
+    configuration.urlCredentialStorage = nil
+    configuration.urlCache = nil
+    configuration.timeoutIntervalForRequest = 15
+    configuration.timeoutIntervalForResource = 60
+    configuration.tlsMinimumSupportedProtocolVersion = .TLSv12
     // Dev clients register URLProtocol classes that intercept the upgrade and drop the socket.
     configuration.protocolClasses = []
     return URLSession(configuration: configuration, delegate: SessionDelegate(module: self), delegateQueue: delegateQueue)
+  }
+
+
+  private func authority(_ url: URL) -> String {
+    "\((url.host ?? "").lowercased()):\(url.port ?? 443)"
+  }
+  fileprivate func pin(for url: URL) -> String? { withLock { pinnedHosts[authority(url)] } }
+  fileprivate func trust(_ challenge: URLAuthenticationChallenge) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+    let space = challenge.protectionSpace
+    guard space.authenticationMethod == NSURLAuthenticationMethodServerTrust else { return (.performDefaultHandling, nil) }
+    let key = "\(space.host.lowercased()):\(space.port)"
+    guard let pin = withLock({ pinnedHosts[key] }) else { return (.performDefaultHandling, nil) }
+    guard space.proxyType == nil, let trust = space.serverTrust,
+          let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate], let leaf = chain.first,
+          Fingerprint.certificatePin(SecCertificateCopyData(leaf) as Data) == pin
+    else { return (.cancelAuthenticationChallenge, nil) }
+    return (.useCredential, URLCredential(trust: trust))
   }
 
   private func connection(_ id: Int) -> Connection? {
@@ -98,10 +159,10 @@ public final class T3WebSocketModule: Module {
     withLock { connections.values.first { $0.task === task } }
   }
 
-  private func withLock<T>(_ body: () -> T) -> T {
+  private func withLock<T>(_ body: () throws -> T) rethrows -> T {
     lock.lock()
     defer { lock.unlock() }
-    return body()
+    return try body()
   }
 
   private func receive(on connection: Connection, task: URLSessionWebSocketTask) {
@@ -172,6 +233,23 @@ private final class SessionDelegate: NSObject, URLSessionWebSocketDelegate {
 
   init(module: T3WebSocketModule) {
     self.module = module
+  }
+
+
+  func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                  completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    let result = module?.trust(challenge) ?? (.cancelAuthenticationChallenge, nil)
+    completionHandler(result.0, result.1)
+  }
+  func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+                  completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    let result = module?.trust(challenge) ?? (.cancelAuthenticationChallenge, nil)
+    completionHandler(result.0, result.1)
+  }
+  func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                  newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+    // Pinned credentials must never follow redirects, even to a different pinned host.
+    completionHandler(nil)
   }
 
   func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {

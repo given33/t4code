@@ -1,0 +1,43 @@
+name: Sync upstream safely
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge T4 upstream without rewriting customizations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream https://github.com/imetn/t4code.git
+          git fetch upstream main
+          git push origin refs/remotes/upstream/main:refs/heads/upstream/t4-main
+          if git merge-base --is-ancestor upstream/main HEAD; then exit 0; fi
+          if git merge --no-commit --no-ff upstream/main; then
+            git commit -m 'chore(upstream): merge imetn/t4code main'
+            git push origin HEAD:refs/heads/update/t4-candidate
+            echo "Upstream candidate created. Verify locked customizations and build before merging into main." >> "$GITHUB_STEP_SUMMARY"
+          else
+            git merge --abort
+            title='Upstream T4 update needs conflict resolution'
+            count=$(gh issue list --state open --search "$title in:title" --json number --jq length)
+            if [ "$count" = 0 ]; then
+              gh issue create --title "$title" --body 'Automatic merging stopped without changing main. Preserve T4 locked customizations and the personal Mobile Link integration when resolving conflicts. The upstream/t4-main branch contains the new source.'
+            fi
+            exit 1
+          fi

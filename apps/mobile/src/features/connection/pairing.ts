@@ -32,6 +32,7 @@ export class PairingQrPayloadEmptyError extends Schema.TaggedError<PairingQrPayl
 
 export function buildPairingUrl(host: string, code: string): string {
   const h = host.trim();
+  if (h.startsWith("t3mobile://pair?")) return h;
   const c = code.trim();
   if (!h) return "";
   if (!c) return h;
@@ -50,6 +51,7 @@ export function buildPairingUrl(host: string, code: string): string {
 export function parsePairingUrl(url: string): { host: string; code: string } {
   const trimmed = url.trim();
   if (!trimmed) return { host: "", code: "" };
+  if (trimmed.startsWith("t3mobile://pair?")) return { host: trimmed, code: "" };
 
   try {
     const parsed = new URL(trimmed);

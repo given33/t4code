@@ -7,6 +7,7 @@ import { discoverTailnetMachines as discoverTailnetMachinesEffect } from "@t3too
 import type { EnvironmentId, TailnetPeerEnvironment } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
+import { registerMobileLink } from "./mobileLink";
 import { connectionAtomRuntime } from "./runtime";
 
 const onboardingScheduler = createAtomCommandScheduler();
@@ -24,9 +25,11 @@ export const connectPairingUrl = createRuntimeCommand(connectionAtomRuntime, {
     readonly pairingUrl: string;
     readonly expectedEnvironmentId?: EnvironmentId;
   }) =>
-    ConnectionOnboarding.ConnectionOnboarding.pipe(
-      Effect.flatMap((onboarding) => onboarding.registerPairing(input)),
-    ),
+    input.pairingUrl.startsWith("t3mobile://pair?")
+      ? registerMobileLink(input.pairingUrl, input.expectedEnvironmentId)
+      : ConnectionOnboarding.ConnectionOnboarding.pipe(
+          Effect.flatMap((onboarding) => onboarding.registerPairing(input)),
+        ),
 });
 
 /** Signs in through Tailscale with no code; None when the machine needs a pairing code. */

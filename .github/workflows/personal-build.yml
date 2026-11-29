@@ -1,0 +1,103 @@
+name: Personal builds
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [all, ios, server]
+        default: all
+        description: Build target
+permissions:
+  contents: read
+concurrency:
+  group: personal-build-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  ios:
+    if: inputs.target != 'server'
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      CI: '1'
+      NODE_OPTIONS: --max-old-space-size=8192
+      APP_VARIANT: production
+      EXPO_NO_GIT_STATUS: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      T3CODE_IOS_TEAM_ID: ''
+      T4CODE_IOS_BUNDLE_ID: com.given33.t4code
+      T3CODE_MOBILE_UPDATES_ENABLED: '0'
+      VP_REMOTE_CACHE: off
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
+      - name: Verify Mobile Link core
+        run: swift test --package-path integrations/mobile-link/ios/Core
+      - name: Generate native iOS project
+        working-directory: apps/mobile
+        run: vp exec expo prebuild --clean --platform ios --no-install
+      - name: Install CocoaPods
+        working-directory: apps/mobile/ios
+        run: pod install
+      - name: Build native iPhone application
+        run: |
+          set -euo pipefail
+          workspace=$(find apps/mobile/ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          scheme=$(xcodebuild -list -json -workspace "$workspace" | python3 -c 'import json,sys; x=json.load(sys.stdin);print(next(s for s in x["workspace"]["schemes"] if not s.startswith("Pods")))')
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/t4-derived" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || { tail -250 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+          app=$(find "$RUNNER_TEMP/t4-derived/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$app"
+          mkdir -p build/Payload
+          ditto "$app" "build/Payload/$(basename "$app")"
+          (cd build && zip -qr T4Code-unsigned.ipa Payload && shasum -a 256 T4Code-unsigned.ipa > T4Code-unsigned.ipa.sha256)
+          unzip -tq build/T4Code-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: T4Code-unsigned-${{ github.sha }}
+          path: |
+            build/T4Code-unsigned.ipa
+            build/T4Code-unsigned.ipa.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ios-build-diagnostics
+          path: ${{ runner.temp }}/xcodebuild.log
+  server:
+    if: inputs.target != 'ios'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+      DO_NOT_TRACK: '1'
+      VP_REMOTE_CACHE: off
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/scripts...
+      - name: Check plugin host contracts
+        run: vp test run packages/plugin-host/src/host.test.ts apps/server/src/plugins/http.test.ts
+      - name: Build server and web client
+        run: vp run --filter t3 build
+      - name: Package cloud runtime
+        run: |
+          mkdir -p build
+          tar -czf build/t4code-linux-x64.tar.gz -C apps/server dist
+          sha256sum build/t4code-linux-x64.tar.gz > build/t4code-linux-x64.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: T4Code-linux-${{ github.sha }}
+          path: build/t4code-linux-x64.tar.gz*
+          if-no-files-found: error
