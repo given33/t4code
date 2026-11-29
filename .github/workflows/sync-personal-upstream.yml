@@ -14,14 +14,32 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Checkout public main without recursive research submodules
+        run: |
+          git init
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git config core.sparseCheckout true
+          printf '/*\n!/.repos/\n' > .git/info/sparse-checkout
+          git fetch origin main
+          git checkout -B main origin/main
       - name: Merge T4 upstream without rewriting customizations
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Optional fine-grained owner credential is needed if a future upstream changes workflows.
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          report_failure() {
+            trap - ERR
+            title='Upstream synchronization needs owner attention'
+            count=$(gh issue list --state open --search "$title in:title" --json number --jq length)
+            if [ "$count" = 0 ]; then
+              gh issue create --title "$title" --body "Source synchronization stopped safely. Main and running services were not changed. Inspect this run for conflicts or workflow-file permissions: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. A workflow-scoped UPSTREAM_SYNC_TOKEN may be required when upstream modifies GitHub workflows."
+            fi
+            exit 1
+          }
+          trap report_failure ERR
+          gh auth setup-git
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git remote add upstream https://github.com/imetn/t4code.git
