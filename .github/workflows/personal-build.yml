@@ -33,6 +33,10 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.repos/
       - uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
@@ -84,6 +88,10 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.repos/
       - uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=t3... --filter=@t3tools/scripts...
@@ -91,11 +99,27 @@ jobs:
         run: vp test run packages/plugin-host/src/host.test.ts apps/server/src/plugins/http.test.ts
       - name: Build server and web client
         run: vp run --filter t3 build
+      - name: Build standalone server
+        run: vp run --filter t3 build:exe
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build resource monitor
+        run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml
+      - name: Stage resource monitor
+        run: |
+          mkdir -p apps/server/dist/resource-monitor/linux-x64
+          cp native/resource-monitor/target/release/t3-resource-monitor apps/server/dist/resource-monitor/linux-x64/
+      - name: Install runtime packager dependencies
+        run: sudo apt-get update && sudo apt-get install -y patchelf
+      - name: Assemble standalone runtime
+        run: node scripts/build-cli-archive.ts --platform linux --arch x64 --version 0.1.13-t4 --output-dir build
       - name: Package cloud runtime
         run: |
           mkdir -p build
-          tar -czf build/t4code-linux-x64.tar.gz -C apps/server dist
+          mv build/t3-0.1.13-t4-linux-x64.tar.gz build/t4code-linux-x64.tar.gz
           sha256sum build/t4code-linux-x64.tar.gz > build/t4code-linux-x64.tar.gz.sha256
+          mkdir -p "$RUNNER_TEMP/smoke"
+          tar -xzf build/t4code-linux-x64.tar.gz -C "$RUNNER_TEMP/smoke" --strip-components=1
+          "$RUNNER_TEMP/smoke/t3" --version
       - uses: actions/upload-artifact@v4
         with:
           name: T4Code-linux-${{ github.sha }}
