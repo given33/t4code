@@ -110,7 +110,9 @@ jobs:
         run: |
           npm ci --prefix integrations/mobile-link/plugin --ignore-scripts
           npm test --prefix integrations/mobile-link/plugin
-          node integrations/mobile-link/scripts/check-privacy.mjs
+          # The upstream guard intentionally audits a repository root; isolate the vendored tree.
+          git archive HEAD integrations/mobile-link | tar -x -C "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP/integrations/mobile-link" && git init -q && git add . && node scripts/check-privacy.mjs)
       - name: Check plugin host contracts
         run: |
           node --test packages/plugin-host/src/host.test.ts
