@@ -12,6 +12,12 @@ Pair the computer and cloud environments separately. Existing Family routes are 
 
 T4 includes the same local plugin-host API as the personal T3 fork, so the separately maintained `given33/t3code-mobile-open` Mobile Link package can run on either host. The vendored integration retains its MIT license, Node tests, Swift tests and separate privacy guard.
 
+## An already-paired environment says “T4 Code did not answer”
+
+Mobile Link 0.4.3 fixes a native-client discovery regression: T4 deliberately reads `GET /.well-known/t3/environment` without a device credential before requesting its WebSocket ticket. Older plugin versions rejected that public preflight with HTTP 401, so a healthy, already-paired host looked unreachable.
+
+Update the installed Mobile Link plugin on each host to 0.4.3 or later, then toggle the environment off and on in T4. This server-side fix does not require replacing the IPA or discarding the pairing. Only the exact public descriptor route is exempt from device authentication; it forwards no credential or cookie, issues no host session, and filters the response to public descriptor fields. Data APIs, tickets, native sockets and administration retain their existing authorization and revocation checks.
+
 ## GitHub-hosted builds
 
 `Personal builds` runs on GitHub-hosted macOS and Linux runners. The iOS output is a native React Native application, **not a WebView**. `T4Code-unsigned.ipa` is unsigned and requires the owner's signing method before installation. It is not an App Store or TestFlight distribution. The personal bundle identifier is `com.given33.t4code`; the source currently requires iOS 18 or later. Upstream OTA updates are disabled in this build so they cannot silently replace the personal native adapter.

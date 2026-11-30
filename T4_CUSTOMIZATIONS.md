@@ -285,7 +285,6 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - Environment Detail screen supports renaming any connected environment (including T4 Connect relay-managed hosts) and changing its machine icon via `serverEnvironment.updateSettings` (`environmentLabel` / `environmentIcon`), with renamed labels consistently surfaced across PR routing and all connection notices.
   - `Settings → Environments` exposes a native `List | Connection map` segmented control: iPhone renders a narrow vertical spine + right peer-link rail + bottom focused inspector; iPad renders a container-width-responsive horizontal topology map with auto-fit scaling (full-width canvas + compact horizontal inspector below in sheets `< 1040pt`, side-by-side split in fullscreen `>= 1040pt`) requiring zero default horizontal scrolling.
 
-
 ### 15. Personal Mobile Link compatibility
 
 <!-- t4-lock: personal-mobile-link -->
@@ -302,5 +301,6 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Non-Negotiable Invariants**:
   - Keep one-time Mobile Link invitations intact, confirm the safety code, and pin the exact P-256 host certificate over HTTP and WebSocket. Never silently accept a changed key.
   - Native WebSocket tickets remain short-lived, single-use and revocable, with unchanged per-RPC permissions.
+  - The exact public `GET /.well-known/t3/environment` preflight stays credential-free. Never mint a local host session for discovery or expose other mobile/admin routes without authentication.
   - Keep the existing T3 fork independent. Do not publish credentials or private runtime state.
   - Personal IPA builds run on GitHub-hosted macOS, use the owner's bundle identifier, disable upstream OTA, and clearly identify unsigned outputs.
