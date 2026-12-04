@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, T4InstalledPluginSummary } from "@t3tools/contracts";
+import { canAutoApprovePluginSourceUpdate } from "@t3tools/client-runtime/t4/plugins";
+import type {
+  EnvironmentId,
+  T4InstalledPluginSummary,
+  T4PluginInspectLocalResult,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Alert, View } from "react-native";
@@ -62,6 +67,93 @@ function EnvironmentPluginsSection({
     }
   };
 
+  const installInspectedUpdate = async (
+    pluginId: T4InstalledPluginSummary["id"],
+    nextInspection: T4PluginInspectLocalResult,
+  ) => {
+    setBusyPluginId(pluginId);
+    try {
+      const outcome = await runMobilePluginCommand(environmentId, {
+        kind: "installLocal",
+        sourcePath: nextInspection.sourcePath,
+        expectedPackageHash: nextInspection.packageHash,
+        approvePermissions: true,
+      });
+      if (outcome.ok) {
+        Alert.alert(
+          gt`Plugin updated`,
+          `${nextInspection.manifest.name} v${nextInspection.manifest.version}`,
+        );
+      } else {
+        Alert.alert(gt`Failed to update plugin`, outcome.message);
+      }
+    } finally {
+      setBusyPluginId(null);
+    }
+  };
+
+  const handleUpdateFromSource = async (plugin: T4InstalledPluginSummary) => {
+    if (!plugin.sourcePath) return;
+    setBusyPluginId(plugin.id);
+    try {
+      const inspectOutcome = await runMobilePluginCommand(environmentId, {
+        kind: "inspectLocal",
+        sourcePath: plugin.sourcePath,
+      });
+      if (!inspectOutcome.ok || inspectOutcome.result.kind !== "inspectLocal") {
+        Alert.alert(
+          gt`Failed to inspect plugin source`,
+          inspectOutcome.ok ? gt`Unexpected inspect response.` : inspectOutcome.message,
+        );
+        return;
+      }
+      const nextInspection = inspectOutcome.result.inspection;
+      if (nextInspection.packageHash === plugin.packageHash && plugin.status !== "error") {
+        Alert.alert(gt`Already up to date`, `${plugin.name} v${plugin.version}`);
+        return;
+      }
+      if (!canAutoApprovePluginSourceUpdate(plugin, nextInspection)) {
+        const permSummary = [
+          ...(nextInspection.manifest.permissions.exec ?? []).map((cmd) => `exec: ${cmd}`),
+          ...(nextInspection.manifest.permissions.network ?? []).map((host) => `network: ${host}`),
+          ...(nextInspection.manifest.permissions.storage ?? []).map((cap) => `storage: ${cap}`),
+        ].join("\n");
+        Alert.alert(
+          gt`Review updated permissions`,
+          permSummary
+            ? `${nextInspection.manifest.name} v${nextInspection.manifest.version}\n\n${permSummary}`
+            : `${nextInspection.manifest.name} v${nextInspection.manifest.version}`,
+          [
+            { text: gt`Cancel`, style: "cancel" },
+            {
+              text: gt`Approve & Update`,
+              onPress: () => {
+                void installInspectedUpdate(plugin.id, nextInspection);
+              },
+            },
+          ],
+        );
+        return;
+      }
+      const installOutcome = await runMobilePluginCommand(environmentId, {
+        kind: "installLocal",
+        sourcePath: nextInspection.sourcePath,
+        expectedPackageHash: nextInspection.packageHash,
+        approvePermissions: true,
+      });
+      if (installOutcome.ok) {
+        Alert.alert(
+          gt`Plugin updated`,
+          `${nextInspection.manifest.name} v${nextInspection.manifest.version}`,
+        );
+      } else {
+        Alert.alert(gt`Failed to update plugin`, installOutcome.message);
+      }
+    } finally {
+      setBusyPluginId(null);
+    }
+  };
+
   const handleClearCache = async (plugin: T4InstalledPluginSummary) => {
     setBusyPluginId(plugin.id);
     try {
@@ -106,6 +198,16 @@ function EnvironmentPluginsSection({
                 void handleToggle(plugin, value);
               }}
             />
+            {canMaintain && plugin.source === "local" && plugin.sourcePath ? (
+              <SettingsRow
+                icon="arrow.clockwise"
+                label={gt`Update from source`}
+                disabled={busyPluginId === plugin.id}
+                onPress={() => {
+                  void handleUpdateFromSource(plugin);
+                }}
+              />
+            ) : null}
             {canMaintain && plugin.cacheEntries > 0 ? (
               <SettingsRow
                 icon="trash"

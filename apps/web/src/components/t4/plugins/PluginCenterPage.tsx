@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { canAutoApprovePluginSourceUpdate } from "@t3tools/client-runtime/t4/plugins";
 import type {
   EnvironmentId,
   T4InstalledPluginSummary,
@@ -104,11 +105,16 @@ function PluginCard({
   plugin,
   canMaintain,
   pluginsDisabledByEnv,
+  onReviewSourceUpdate,
 }: {
   readonly environmentId: EnvironmentId;
   readonly plugin: T4InstalledPluginSummary;
   readonly canMaintain: boolean;
   readonly pluginsDisabledByEnv: boolean;
+  readonly onReviewSourceUpdate: (
+    sourcePath: string,
+    inspection: T4PluginInspectLocalResult,
+  ) => void;
 }) {
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
@@ -269,6 +275,65 @@ function PluginCard({
           type: "error",
           title: gt`Failed to reset plugin`,
           description: outcome.message,
+        });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdateFromSource = async () => {
+    if (!plugin.sourcePath) return;
+    setBusy(true);
+    try {
+      const inspectOutcome = await runT4PluginCommand(environmentId, {
+        kind: "inspectLocal",
+        sourcePath: plugin.sourcePath,
+      });
+      if (!inspectOutcome.ok || inspectOutcome.result.kind !== "inspectLocal") {
+        toastManager.add({
+          type: "error",
+          title: gt`Failed to inspect plugin source`,
+          description: inspectOutcome.ok
+            ? gt`Unexpected inspect response.`
+            : inspectOutcome.message,
+        });
+        return;
+      }
+      const nextInspection = inspectOutcome.result.inspection;
+      if (nextInspection.packageHash === plugin.packageHash && plugin.status !== "error") {
+        toastManager.add({
+          type: "info",
+          title: gt`Plugin is already up to date`,
+        });
+        return;
+      }
+      if (!canAutoApprovePluginSourceUpdate(plugin, nextInspection)) {
+        onReviewSourceUpdate(plugin.sourcePath, nextInspection);
+        toastManager.add({
+          type: "info",
+          title: gt`Permissions changed`,
+          description: gt`Please review and approve the updated permissions before installing.`,
+        });
+        return;
+      }
+      const installOutcome = await runT4PluginCommand(environmentId, {
+        kind: "installLocal",
+        sourcePath: nextInspection.sourcePath,
+        expectedPackageHash: nextInspection.packageHash,
+        approvePermissions: true,
+      });
+      if (installOutcome.ok) {
+        toastManager.add({
+          type: "success",
+          title: gt`Plugin updated from source`,
+          description: `${nextInspection.manifest.name} v${nextInspection.manifest.version}`,
+        });
+      } else {
+        toastManager.add({
+          type: "error",
+          title: gt`Failed to update plugin`,
+          description: installOutcome.message,
         });
       }
     } finally {
@@ -557,6 +622,17 @@ function PluginCard({
           {gt`Cache`} ({plugin.cacheEntries})
         </Button>
         <div className="flex-1" />
+        {canMaintain && plugin.source === "local" && plugin.sourcePath ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => void handleUpdateFromSource()}
+          >
+            <RefreshCwIcon className="size-3.5" />
+            {gt`Update from source`}
+          </Button>
+        ) : null}
         {canMaintain ? (
           <Button size="xs" variant="ghost" disabled={busy} onClick={() => setUninstallOpen(true)}>
             <Trash2Icon className="size-3.5" />
@@ -923,6 +999,11 @@ export function PluginCenterPage({
                     plugin={plugin}
                     canMaintain={canMaintain}
                     pluginsDisabledByEnv={snapshot.pluginsDisabledByEnv}
+                    onReviewSourceUpdate={(sourcePath, nextInspection) => {
+                      setLocalPathInput(sourcePath);
+                      setInspection(nextInspection);
+                      setInstallOpen(true);
+                    }}
                   />
                 ))}
               </div>

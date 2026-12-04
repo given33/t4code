@@ -4,6 +4,7 @@ import {
   type EnvironmentId,
   type T4InstalledPluginSummary,
   type T4MatchedPluginLink,
+  type T4PluginInspectLocalResult,
   type T4PluginRegistrySnapshot,
   type T4PluginResolvedLink,
   type T4PluginResolveLinksResult,
@@ -70,6 +71,38 @@ export function matchPluginLinkInSnapshot(
     plugin,
     iconDataUri: plugin.icons[match.iconKey] ?? null,
   };
+}
+
+function permissionListsEqual(
+  left: ReadonlyArray<string> | undefined,
+  right: ReadonlyArray<string> | undefined,
+): boolean {
+  const leftSet = new Set(left ?? []);
+  const rightSet = new Set(right ?? []);
+  if (leftSet.size !== rightSet.size) return false;
+  for (const value of leftSet) {
+    if (!rightSet.has(value)) return false;
+  }
+  return true;
+}
+
+/**
+ * Returns true only when an inspected local source update keeps the exact same plugin id,
+ * execution kind, and permission set as the already-approved installed plugin.
+ */
+export function canAutoApprovePluginSourceUpdate(
+  installed: Pick<T4InstalledPluginSummary, "id" | "execution" | "permissions">,
+  inspection: T4PluginInspectLocalResult,
+): boolean {
+  if (inspection.manifest.id !== installed.id) return false;
+  if (inspection.manifest.execution !== installed.execution) return false;
+  const current = installed.permissions;
+  const next = inspection.manifest.permissions;
+  return (
+    permissionListsEqual(current.exec, next.exec) &&
+    permissionListsEqual(current.network, next.network) &&
+    permissionListsEqual(current.storage, next.storage)
+  );
 }
 
 export interface T4PluginLinkResolutionState {
