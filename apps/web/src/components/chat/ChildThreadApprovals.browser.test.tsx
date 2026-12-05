@@ -50,3 +50,42 @@ it("shows a failed decision and clears the error when the user retries", async (
   await screen.getByRole("button", { name: "Approve", exact: true }).click();
   await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
 });
+
+it("falls back from generic Ran command to localized kind label, uses button controls, and opens the child thread", async () => {
+  const thread = {
+    environmentId: EnvironmentId.make("home-env"),
+    threadId: ThreadId.make("child-cf"),
+  };
+  const onOpenThread = vi.fn();
+  state.approvalsAtom = Atom.make<ReadonlyArray<ChildThreadApproval>>([
+    {
+      thread,
+      title: "Configure Cloudflare Cache Rule",
+      approval: {
+        requestId: RuntimeRequestId.make("approval-cf"),
+        requestKind: "command",
+        detail: "Ran command",
+        createdAt: "2026-11-01T00:00:00.000Z",
+        responseCapability: "live",
+        options: [
+          { decision: "accept", label: "Allow once" },
+          { decision: "decline", label: "Deny" },
+          { decision: "cancel", label: "Cancel" },
+        ],
+      },
+    },
+  ]);
+
+  await using screen = await render(
+    <ChildThreadApprovals threadRef={thread} onOpenThread={onOpenThread} />,
+  );
+
+  await expect.element(screen.getByText("Command approval")).toBeVisible();
+  expect(screen.container.textContent).not.toContain("Ran command");
+
+  const allowButton = screen.getByRole("button", { name: "Allow once", exact: true });
+  expect(allowButton.element().getAttribute("data-slot")).toBe("button");
+
+  await screen.getByRole("button", { name: /Open thread/ }).click();
+  expect(onOpenThread).toHaveBeenCalledWith(thread.threadId, thread.environmentId);
+});

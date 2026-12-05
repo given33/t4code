@@ -13,16 +13,20 @@ import {
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { mFallback } from "gt-i18n";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
 import { applyOrchestrationV2ProjectionEvent } from "./orchestrationV2Projection.ts";
 import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
+  approvalRequestKindLabel,
   createQuestionHistoryProjector,
   createChildThreadApprovalsAtom,
   type PendingThreadRequests,
   derivePendingThreadRequests,
   declinePendingApprovals,
+  localizeApprovalOptions,
+  normalizeApprovalDetail,
   sendApprovalFeedback,
   makeThreadRequestsResolvedAnnouncer,
   onThreadRequestsResolved,
@@ -641,4 +645,29 @@ it("loads only child approvals and retains their destination across environments
   expect(readDetails).not.toHaveBeenCalled();
   unmount();
   registry.dispose();
+});
+
+it("filters generic approval details and translates standard server-authored option labels", () => {
+  expect(normalizeApprovalDetail("Ran command")).toBeUndefined();
+  expect(normalizeApprovalDetail("  Run command  ")).toBeUndefined();
+  expect(normalizeApprovalDetail("git status")).toBe("git status");
+
+  expect(approvalRequestKindLabel("command")).toBe("Command approval");
+  expect(approvalRequestKindLabel("file-change")).toBe("File change approval");
+
+  const localized = localizeApprovalOptions(
+    [
+      { decision: "accept", label: "Allow once" },
+      { decision: "acceptForSession", label: "Allow for this thread" },
+      { decision: "decline", label: "Deny" },
+      { decision: "acceptForSession", label: "Allow git status this session" },
+    ],
+    ((descriptor: Parameters<typeof mFallback>[0]) => `[zh]${mFallback(descriptor)}`) as never,
+  );
+  expect(localized.map((option) => option.label)).toEqual([
+    "[zh]Allow once",
+    "[zh]Allow for this thread",
+    "[zh]Deny",
+    "Allow git status this session",
+  ]);
 });

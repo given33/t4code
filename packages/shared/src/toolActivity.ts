@@ -144,6 +144,9 @@ function extractToolCommand(data: Record<string, unknown> | undefined, title: st
     normalizeCommandValue(itemResult?.command),
     normalizeCommandValue(data?.command),
     normalizeCommandValue(rawInput?.command),
+    normalizeCommandValue(rawInput?.CommandLine),
+    normalizeCommandValue(rawInput?.commandLine),
+    normalizeCommandValue(rawInput?.command_line),
   ];
   const direct = candidates.find((candidate) => candidate !== undefined);
   if (direct) {
