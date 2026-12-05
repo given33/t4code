@@ -71,6 +71,33 @@ export function toggleSelectedProjectKeys(
   return next;
 }
 
+const MAX_MULTI_FILTER_LABEL_WIDTH = 14;
+
+function visualLabelWidth(text: string): number {
+  let width = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0;
+    width += code > 0x2e7f ? 2 : 1;
+  }
+  return width;
+}
+
+export function formatMultiSelectFilterLabel(
+  selectedLabels: ReadonlyArray<string>,
+  labels: {
+    readonly all: string;
+    readonly count: (count: number) => string;
+  },
+): string {
+  if (selectedLabels.length === 0) return labels.all;
+  if (selectedLabels.length === 1) return selectedLabels[0]!;
+  if (selectedLabels.length > 2) return labels.count(selectedLabels.length);
+  const joined = selectedLabels.join(", ");
+  return visualLabelWidth(joined) <= MAX_MULTI_FILTER_LABEL_WIDTH
+    ? joined
+    : labels.count(selectedLabels.length);
+}
+
 const MACHINE_KIND_MENU_ICON: Record<EnvironmentMachineKind, string> = {
   server: "server.rack",
   cloud: "cloud",

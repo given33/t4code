@@ -20,9 +20,10 @@ import {
   type ThreadListSection,
   type ThreadListSortOrder,
 } from "../threads/threadListSort";
-import type {
-  HomeListFilterMenuEnvironment,
-  HomeListFilterMenuProject,
+import {
+  formatMultiSelectFilterLabel,
+  type HomeListFilterMenuEnvironment,
+  type HomeListFilterMenuProject,
 } from "./home-list-filter-menu";
 
 const FilterResetGlass = withUniwind(GlassView, {
@@ -57,18 +58,24 @@ export function ThreadListFilters(props: {
   const selectedEnvironments = props.environments.filter((environment) =>
     selectedEnvironmentIdSet.has(environment.environmentId),
   );
-  const environmentFilterLabel =
-    selectedEnvironments.length === 0
-      ? gt`All environments`
-      : selectedEnvironments.map((environment) => environment.label).join(", ");
+  const environmentFilterLabel = formatMultiSelectFilterLabel(
+    selectedEnvironments.map((environment) => environment.label),
+    {
+      all: gt`All environments`,
+      count: (count) => gt`${{ count }} environments`,
+    },
+  );
   const selectedProjectKeySet = new Set(props.selectedProjectKeys);
   const selectedProjects = props.projects.filter((project) =>
     selectedProjectKeySet.has(project.key),
   );
-  const projectFilterLabel =
-    selectedProjects.length === 0
-      ? gt`All projects`
-      : selectedProjects.map((project) => project.label).join(", ");
+  const projectFilterLabel = formatMultiSelectFilterLabel(
+    selectedProjects.map((project) => project.label),
+    {
+      all: gt`All projects`,
+      count: (count) => gt`${{ count }} projects`,
+    },
+  );
   const activeSortOption =
     THREAD_LIST_SORT_OPTIONS.find((option) => option.order === props.sortOrder) ??
     THREAD_LIST_SORT_OPTIONS[0]!;
