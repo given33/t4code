@@ -1113,13 +1113,28 @@ describe("question answer paths", () => {
             "good.svg":
               '<svg xmlns="http://www.w3.org/2000/svg">' +
               '<g style="display:none !important"><text>Superseded gate</text></g>' +
+              '<g style="transform: translate(10px); display: none !important"><text>Closed ferry berth</text></g>' +
+              '<g style="--map-options: {; display: none !important; }"><text>Harbour light</text></g>' +
+              '<g style="display: none !important; --a: url(/*a); display: inline !important; --b: url(b*/)"><text>Ferry timetable</text></g>' +
+              '<g style="filter: url(/maps/legend[old.svg); display: none !important"><text>Old legend</text></g>' +
+              '<g style="--a: #url(/*); display: none !important; --b: url(*/)"><text>Pier notice</text></g>' +
+              `<g style="display:none!important; --a:url(${" ".repeat(200_000)}"><text>Readable chapter text</text></g>` +
               '<text style="display:none!important;display:inline!important">Readable SVG chapter</text></svg>',
           },
           expected: [
+            "Harbour light",
+            "Ferry timetable",
+            "Pier notice",
+            "Readable chapter text",
             "Readable SVG chapter",
             "[Skipped document part: chapter 1 (missing or invalid XML).]",
           ],
-          absent: ["Superseded gate", "[Extracted text truncated"],
+          absent: [
+            "Superseded gate",
+            "Closed ferry berth",
+            "Old legend",
+            "[Extracted text truncated",
+          ],
         },
         {
           ext: "epub",

@@ -7,6 +7,7 @@ import {
 } from "@t3tools/contracts";
 import type { MentionCategoryMode } from "@t3tools/contracts/settings";
 import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
+import { fileBasename } from "@t3tools/shared/path";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
 import { threadSearchSubject, type ThreadSearchShell } from "./state/threadSearch.ts";
@@ -44,8 +45,9 @@ export function matchComposerProjectItems(input: {
         project.environmentId === input.environmentId &&
         !project.archivedAt &&
         !project.isScratch &&
+        // Match the project's own folder; its parent folders are shared with every other project.
         (foldSearchQuery(project.title).includes(query) ||
-          foldSearchQuery(project.workspaceRoot).includes(query)),
+          foldSearchQuery(fileBasename(project.workspaceRoot)).includes(query)),
     )
     .slice(0, 5)
     .map((project) => ({
@@ -194,7 +196,7 @@ export function matchComposerEnvironmentItems(
 ): ComposerEnvironmentItem[] {
   const mode = input.mode ?? "search-only";
   if (mode === "off") return [];
-  const query = input.query.trim().toLowerCase();
+  const query = input.query.trim().toLowerCase().normalize("NFC");
   if (query.length === 0 && mode !== "always") return [];
   const paired = new Set(input.environments.map((environment) => environment.environmentId));
   const linkedOnly = Array.from(input.linkedEnvironments, ([environmentId, label]) => ({
@@ -206,7 +208,7 @@ export function matchComposerEnvironmentItems(
     .filter(
       (environment) =>
         environment.environmentId !== input.environmentId &&
-        (query.length === 0 || environment.label.toLowerCase().includes(query)),
+        (query.length === 0 || environment.label.toLowerCase().normalize("NFC").includes(query)),
     )
     .map((environment) => ({
       id: `environment:${environment.environmentId}`,

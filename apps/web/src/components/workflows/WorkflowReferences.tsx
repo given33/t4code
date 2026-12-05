@@ -3,7 +3,7 @@ import {
   workflowReferenceLabel,
   workflowReferencePullRequest,
 } from "@t3tools/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunReference } from "@t3tools/contracts";
+import type { EnvironmentId, WorkflowRunReference, WorkflowRunSubject } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T } from "gt-react";
 import { CircleCheckIcon, CircleDotIcon, ExternalLinkIcon, LinkIcon } from "lucide-react";
@@ -18,12 +18,19 @@ import { PullRequestDetailPanel } from "../pullRequest/PullRequestDetailPanel";
 import { PULL_REQUEST_STATE_PRESENTATION } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
 
-/** The mark a reference wears: its kind's icon, in the ink its state has on its own page. */
-function referenceGlyph(reference: WorkflowRunReference) {
+/** A reference, or a run's subject, which says nothing of where it stands. */
+type Shown = WorkflowRunSubject & Partial<Pick<WorkflowRunReference, "state">>;
+
+/**
+ * The mark a reference wears: its kind's icon, in the ink its state has on its own page. A
+ * subject says nothing of its state, so its mark wears none.
+ */
+function referenceGlyph(reference: Shown) {
+  const unknown = reference.state === undefined ? { toneClassName: "text-muted-foreground" } : {};
   if (workflowReferencePullRequest(reference) !== null) {
     const state =
       reference.state === "closed" || reference.state === "merged" ? reference.state : "open";
-    return PULL_REQUEST_STATE_PRESENTATION[state];
+    return { ...PULL_REQUEST_STATE_PRESENTATION[state], ...unknown };
   }
   if (workflowReferenceIssue(reference) !== null) {
     return reference.state === "closed"
@@ -31,12 +38,16 @@ function referenceGlyph(reference: WorkflowRunReference) {
           Icon: CircleCheckIcon,
           toneClassName: PULL_REQUEST_STATE_PRESENTATION.merged.toneClassName,
         }
-      : { Icon: CircleDotIcon, toneClassName: PULL_REQUEST_STATE_PRESENTATION.open.toneClassName };
+      : {
+          Icon: CircleDotIcon,
+          toneClassName: PULL_REQUEST_STATE_PRESENTATION.open.toneClassName,
+          ...unknown,
+        };
   }
   return { Icon: LinkIcon, toneClassName: "text-muted-foreground" };
 }
 
-export function WorkflowReferenceMark({ reference }: { readonly reference: WorkflowRunReference }) {
+function WorkflowReferenceMark({ reference }: { readonly reference: Shown }) {
   const glyph = referenceGlyph(reference);
   return <glyph.Icon aria-hidden className={cn("size-3 shrink-0", glyph.toneClassName)} />;
 }
@@ -48,7 +59,7 @@ export function WorkflowReferenceChip({
   small = false,
   onOpen,
 }: {
-  readonly reference: WorkflowRunReference;
+  readonly reference: Shown;
   /** It shows in the pane now, so another click closes it. */
   readonly open: boolean;
   /** On a step, where the label is enough. */
@@ -89,7 +100,7 @@ const shortcutContext = () => ({
 /** Opens the reference on its own page, where it has the whole window. Null for a kind with none. */
 export function useOpenReferencePage(
   environmentId: EnvironmentId,
-): (reference: WorkflowRunReference) => (() => void) | null {
+): (reference: WorkflowRunSubject) => (() => void) | null {
   const navigate = useNavigate();
   return (reference) => {
     const issue = workflowReferenceIssue(reference);
@@ -145,7 +156,7 @@ export function WorkflowReferencePanel({
   reference,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly reference: WorkflowRunReference;
+  readonly reference: Shown;
 }) {
   const issue = workflowReferenceIssue(reference);
   if (issue !== null) {
@@ -171,7 +182,7 @@ export function WorkflowReferencePanel({
       <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         <WorkflowReferenceMark reference={reference} />
         <span>{reference.kind}</span>
-        {reference.state === null ? null : (
+        {reference.state == null ? null : (
           <>
             <span aria-hidden>·</span>
             <span>{reference.state}</span>

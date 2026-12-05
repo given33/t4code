@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "62c98d9d50",
-  "lastSyncedAt": "2026-12-04",
+  "lastSyncedUpstreamCommit": "276d1ee5fa",
+  "lastSyncedAt": "2026-12-05",
   "redlinePathPatterns": [
     "^apps/server/src/telemetry/",
     "^infra/relay/src/mobileTelemetry/",
@@ -133,6 +133,61 @@
       "sha": "e3cfabeaf9",
       "pr": 48240,
       "reason": "Requires patches/@effect__platform-node-shared@4.2.0.patch + pnpm-lock.yaml; defer until Effect 4.2.0 upgrade alongside #47767, #47858, and #47067."
+    },
+    {
+      "sha": "cbc90f205f",
+      "pr": 48455,
+      "reason": "Depends on unported upstream RTF preview refactor chain (#44694, #44886, 7d25181413, #47492, #48152) in extendedDocumentPreview.ts."
+    },
+    {
+      "sha": "0ba1418323",
+      "pr": 48479,
+      "reason": "Depends on unported DOCX footnotes preview support in extendedDocumentPreview.ts."
+    },
+    {
+      "sha": "49cf444a1b",
+      "pr": 48495,
+      "reason": "Touches scripts/metrics/web/* client metrics harness which is absent in T4."
+    },
+    {
+      "sha": "7efcb353ca",
+      "pr": 48531,
+      "reason": "Cursor SDK 1.5.4 upgrade with patches/@t3tools__cursor-sdk-compat + pnpm-lock.yaml; defer to a dedicated dependency/patch pass."
+    },
+    {
+      "sha": "8f69a9a46d",
+      "pr": 48571,
+      "reason": "Depends on unported #46363 Grok Build rename (Grok Build provider display rename is absent in T4)."
+    },
+    {
+      "sha": "89ff6d4cf5",
+      "pr": 48681,
+      "reason": "Touches EpubViewer.tsx which does not exist in T4 (same prerequisite as #48150)."
+    },
+    {
+      "sha": "361b6873ab",
+      "pr": 48740,
+      "reason": "Touches EpubViewer.tsx which does not exist in T4 (same prerequisite as #48150 and #48681)."
+    },
+    {
+      "sha": "888b4a4764",
+      "pr": 48747,
+      "reason": "Touches HostPressurePill.tsx / machine-load pill which does not exist in T4 (related to unported #46267)."
+    },
+    {
+      "sha": "824808751c",
+      "pr": 48872,
+      "reason": "Depends on unported upstream RTF preview refactor chain (#47492, #48152, #48455) in extendedDocumentPreview.ts."
+    },
+    {
+      "sha": "2bfbbbca77",
+      "pr": 48910,
+      "reason": "Depends on unported #44363 PendingSettleScripts persistence layer (Lock #38)."
+    },
+    {
+      "sha": "193196e071",
+      "pr": 49061,
+      "reason": "Depends on unported #44363 PendingSettleScripts persistence layer (Lock #38, alongside #48910)."
     }
   ],
   "history": [
@@ -171,6 +226,12 @@
       "range": "0633351a65..62c98d9d50",
       "portedPrs": 106,
       "notes": "Synced 106 of 111 upstream commits via t4:sync-prep (63 clean unlocked + 1 i18n-only Simplified Chinese polish #48331 via sync:t4-i18n + 42 adapted across 4 balanced disjoint buckets), including ACP adapter fixes (#48076, #47146, #48425, #48334, #48352 preserving Lock #11 & #7), Antigravity JSON quota reset time (#47723 preserving Lock #11 GeoIP retry), Android video gallery save (#47253 preserving Locks #5/#9/#10/#36/#41 & MediaActionsMenu icon), highlighted code copied state (#48276 preserving Lock #30 Cite-first menu), Diff panel skeleton/folds/submenu fixes (#48056, #47899, #48360 preserving Lock #33), Sidebar navigation & pagination fixes (#48041, #48037, #48043 preserving Lock #8), checkpoint unchanged-repo fast copy (#48231), client-runtime stale-route HTTP recovery (#47906), and ZIP locale decimal formatting (#48167, 27/28 files; EpubViewer absent) while preserving all 41 T4 locks. Deferred 5 commits: #47252 (expo-sharing patch), #48057 (@pierre/diffs patch), #48150 (EpubViewer absent), #48152 (RTF refactor chain), #48240 (Effect 4.2.0 patch)."
+    },
+    {
+      "date": "2026-12-05",
+      "range": "62c98d9d50..276d1ee5fa",
+      "portedPrs": 283,
+      "notes": "Synced 283 of 295 upstream commits via t4:sync-prep (167 clean unlocked + 116 adapted across 5 balanced disjoint buckets, plus pre-range prerequisite #45978 c074aca3ca for atPromptStart steer ordering), including unified Workflows inbox (#48616 + 7 follow-ups preserving Lock #14), Web re-render & virtualized list performance (#44833, #48244 partial 26/33 omitting absent HostPressure, preserving Locks #8/#28/#33/#39/#42), Antigravity mid-reply steer ordering (#49057 preserving Lock #11 isOutcomeResume & promptRefusedWhileAgentWaits), full .dmg HFS+ disk image preview chain (#48518/#48588/#48729/#48890/#49064), Desktop lost-download/update recovery & Linux AppImage handler (#48684/#48687/#48688/#49023 preserving Lock #10 & T4 branding), voice manual model unload (#41501), 2x history paging & archived worktree protection (#48561/#48932 preserving Lock #7), CommandPalette/ComposerModelEffort/FilePreviewPanel/Usage/Terminal/Settings fixes (#48893/#49089/#48902/#49039/#48865/#49000 preserving Locks #1/#6/#15/#16/#18/#19/#20/#27/#29/#31/#32/#33/#36/#37), and agentContextBudget updates (#48739/#49008) while preserving all 42 T4 locks. Skipped 1 commit: 276d1ee5fa (mobile 2.5.0 bump, Lock #10). Deferred 11 commits: #48455, #48479, #48495, #48531, #48571, #48681, #48740, #48747, #48872, #48910, #49061."
     }
   ]
 }

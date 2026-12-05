@@ -340,6 +340,23 @@ describe("settings search targets", () => {
       ).map((item) => item.id),
     ).toContain("speech-project-dictionary");
   });
+
+  it.each(["バージョン管理", "サーバー環境"])(
+    "finds source control by the Japanese heading %s",
+    (query) => {
+      const japanese: Record<string, string> = {
+        "Version Control": ja["6cfcdea92cfd773f"],
+        "Server environment": ja["92a25b63cc3bf98d"],
+      };
+
+      const results = searchSettings(
+        query,
+        SETTINGS_SEARCH_ITEMS,
+        (message) => japanese[mFallback(message)] ?? mFallback(message),
+      );
+      expect(results.map((item) => item.id)).toContain("source-control");
+    },
+  );
 });
 
 describe("auto-settlement search availability", () => {

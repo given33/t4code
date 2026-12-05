@@ -6311,6 +6311,12 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           },
         });
 
+      // Promotion asks this before steering, from the skills the running turn loaded.
+      const needsOwnTurn = (text: string) =>
+        harness.adapter.needsOwnTurn!({ text, providerThreadId: harness.providerThread.id });
+      assert.isTrue(yield* needsOwnTurn("then fix it with $full-send . Ask it"));
+      assert.isFalse(yield* needsOwnTurn("also check $HOME/cache and $unknown-skill"));
+
       const declined = yield* steer("skill-steer", "then fix it with $full-send . Ask it").pipe(
         Effect.flip,
       );
@@ -6732,12 +6738,14 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       );
       assert.deepEqual(
         harness.events.flatMap((event) =>
-          event.type === "steer.updated" ? [[event.messageId, event.status]] : [],
+          event.type === "steer.updated"
+            ? [[event.messageId, event.status, event.atPromptStart ?? false]]
+            : [],
         ),
         [
-          ["message-steer-started", "pending"],
-          ["message-steer-dropped", "pending"],
-          ["message-steer-started", "completed"],
+          ["message-steer-started", "pending", false],
+          ["message-steer-dropped", "pending", false],
+          ["message-steer-started", "completed", true],
         ],
       );
     }).pipe(

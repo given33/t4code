@@ -6,6 +6,8 @@ import {
   parseKeybindingShortcut,
 } from "@t3tools/shared/keybindings";
 
+import { mFallback, type Msg } from "gt-react";
+
 import type { MessageResolver } from "../../i18n/messages";
 import { resolveShortcutCommand } from "../../keybindings";
 
@@ -13,6 +15,8 @@ import {
   buildKeybindingRows,
   buildWhenVariableOptions,
   commandLabel,
+  commandMatchesQuery,
+  filterKeybindingRows,
   keybindingConflictLabels,
   keybindingFromKeyboardEvent,
   parseWhenExpressionDraft,
@@ -79,6 +83,29 @@ describe("KeybindingsSettings.logic", () => {
         (command) => commandLabel(command, translated) !== "translated",
       ),
     ).toEqual([]);
+  });
+
+  it("matches command labels and source badges typed with decomposed accents", () => {
+    const rows = buildKeybindingRows(
+      compileResolvedKeybindingsConfig([
+        { command: "sidebar.toggle", key: "mod+b" },
+        { command: "chat.new", key: "mod+alt+n" },
+      ]),
+      "Linux x86_64",
+    );
+    const french = {
+      "Sidebar: Toggle": "Barre latérale : afficher/masquer",
+      Custom: "Personnalisé",
+    };
+    const resolve = ((message: string | Msg) => {
+      const source = mFallback(message);
+      return french[source as keyof typeof french] ?? source;
+    }) as MessageResolver;
+    const search = (query: string) =>
+      filterKeybindingRows(rows, query, resolve, "Linux x86_64").map((row) => row.command);
+    expect(search("late\u0301rale")).toEqual(["sidebar.toggle"]);
+    expect(search("personnalise\u0301")).toEqual(["chat.new"]);
+    expect(commandMatchesQuery("sidebar.toggle", "late\u0301rale", resolve)).toBe(true);
   });
 
   it("shares a stable editor for resolved duplicates but separates commands, shortcuts, and conditions", () => {

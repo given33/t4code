@@ -23,6 +23,7 @@ import {
   coverMerges,
   contains,
   lastCell,
+  selectCell,
   settleMerges,
   skipHidden,
   columnName,
@@ -193,6 +194,14 @@ export default function Spreadsheet(props: {
         aria-label={gt`Sheets`}
         className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-t border-border px-2"
         onKeyDown={(event) => {
+          if (
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.nativeEvent.isComposing
+          )
+            return;
           // Focus moves before the worker confirms the selected sheet.
           const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
           const current = Array.from(buttons).findIndex((button) => button === event.target);
@@ -300,10 +309,8 @@ function SpreadsheetGrid(props: {
     let reachY = 0;
     let readController: AbortController | undefined;
     const range = () => coverMerges(normalizeRange(selection), layout.merges);
-    const at = (cell: { row: number; col: number }) => {
-      const merge = layout.merges.find((item) => contains(item, cell));
-      return selectionAt(merge ? { row: merge.top, col: merge.left } : cell);
-    };
+    const at = (cell: { row: number; col: number }) =>
+      selectCell(cell, layout.merges, layout.hidden);
     const schedule = () => {
       if (raf || controller.signal.aborted) return;
       raf = requestAnimationFrame(() => {
@@ -660,7 +667,8 @@ function SpreadsheetGrid(props: {
       const found = hit(event);
       if (!found || !pressed || found.cell.row !== pressed.row || found.cell.col !== pressed.col)
         return;
-      const cell = at(found.cell).anchor;
+      const merge = layout.merges.find((item) => contains(item, found.cell));
+      const cell = merge ? { row: merge.top, col: merge.left } : found.cell;
       const list = painted?.frame;
       if (!list) return;
       const link = hyperlinkAtCell(
@@ -736,8 +744,9 @@ function SpreadsheetGrid(props: {
       select(
         skipHidden(
           selection.focus,
-          settleMerges(selection, action.selection, layout.merges),
+          settleMerges(selection, action.selection, layout.merges, layout.hidden),
           layout.hidden,
+          layout.merges,
         ),
       );
       reveal();

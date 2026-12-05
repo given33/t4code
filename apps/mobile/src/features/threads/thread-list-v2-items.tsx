@@ -606,6 +606,8 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
   readonly pendingTask: PendingNewTask;
   readonly selected?: boolean;
   readonly project: EnvironmentProject | null;
+  /** Projects whose icons the row tries, in order, when its own checkout has none. */
+  readonly projectIconFallbacks?: ReadonlyArray<EnvironmentProject> | undefined;
   readonly environmentLabel: string | null;
   readonly environmentMachine?: EnvironmentMachineKind;
   readonly hideProjectLabel?: boolean;
@@ -690,6 +692,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
   );
 
   const titleTextInset = props.project ? projectIconSize + 8 : 0;
+  const projectIconFallbacks = props.projectIconFallbacks ?? [];
   const projectLabel = props.hideProjectLabel ? null : props.project?.title.trim() || null;
   const locationLabel =
     props.environmentLabel && projectLabel
@@ -707,6 +710,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
               size={projectIconSize}
               projectTitle={props.project.title}
               workspaceRoot={props.project.workspaceRoot}
+              fallbackProjects={projectIconFallbacks}
             />
           </View>
         ) : null}
@@ -919,6 +923,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly snoozePresetMinute: string | undefined;
   readonly resolvedSnoozePresets: ReadonlyArray<SnoozePreset> | undefined;
   readonly project: EnvironmentProject | null;
+  /** Projects whose icons the row tries, in order, when its own checkout has none. */
+  readonly projectIconFallbacks?: ReadonlyArray<EnvironmentProject> | undefined;
   readonly providers: ReadonlyArray<ThreadListProvider> | undefined;
   readonly providerInstance: ThreadRowProviderInstance | null;
   readonly environmentLabel: string | null;
@@ -1642,6 +1648,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     );
 
   const titleTextInset = props.project ? projectIconSize + 8 : 0;
+  const projectIconFallbacks = props.projectIconFallbacks ?? [];
   const projectLabel = props.hideProjectLabel ? null : props.project?.title.trim() || null;
   const rowMetadataLabel =
     props.environmentLabel && projectLabel
@@ -1659,6 +1666,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               size={projectIconSize}
               projectTitle={props.project.title}
               workspaceRoot={props.project.workspaceRoot}
+              fallbackProjects={projectIconFallbacks}
             />
           </View>
         ) : null}
@@ -2010,6 +2018,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                     size={projectIconSize}
                     projectTitle={props.project.title}
                     workspaceRoot={props.project.workspaceRoot}
+                    fallbackProjects={projectIconFallbacks}
                   />
                 </View>
               ) : null}

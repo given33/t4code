@@ -358,7 +358,9 @@ export function withReferenceDefinitions(
 }
 
 // Start only at the beginning of a backtick run to avoid retrying every suffix.
-const INLINE_CODE_SPAN = /(?<!`)`+([^`\r\n]+)`+/g;
+const INLINE_CODE_SPAN = /(?<!`)`+([^`]+)(?=`)/g;
+const INLINE_CODE_LINE_ENDING = /\r\n|[\r\n]/g;
+const INLINE_CODE_SOURCE_CONTINUATION = /(?:\r\n|[\r\n])(?:[ \t]*>[ \t]?)*/g;
 
 // The native regex stops at whitespace; the shared classifier decides paths with spaces.
 function isInlineCodeFileLink(code: string, fileLink: RegExp): boolean {
@@ -378,7 +380,7 @@ function transformNativeMarkdown(
   let linkFiles = false;
   let linkWebUrls = false;
   for (const [, code] of markdown.matchAll(INLINE_CODE_SPAN)) {
-    const trimmed = code!.trim();
+    const trimmed = code!.replace(INLINE_CODE_SOURCE_CONTINUATION, " ").trim();
     if (!linkFiles && fileLink && isInlineCodeFileLink(trimmed, fileLink)) {
       linkFiles = true;
     }
@@ -396,15 +398,16 @@ function transformNativeMarkdown(
     if ((linkFiles || linkWebUrls) && node.type === "inlineCode") {
       const start = node.position?.start.offset;
       const end = node.position?.end.offset;
-      const escaped = node.value.replace(/[\\[\]&]/g, "\\$&");
+      const code = node.value.replace(INLINE_CODE_LINE_ENDING, " ");
+      const escaped = code.replace(/[\\[\]&]/g, "\\$&");
       if (
         start !== undefined &&
         end !== undefined &&
         linkFiles &&
         fileLink !== undefined &&
-        isInlineCodeFileLink(node.value, fileLink) &&
-        parseMarkdownFileLink(node.value) !== null &&
-        !/[<>]/.test(node.value)
+        isInlineCodeFileLink(code, fileLink) &&
+        parseMarkdownFileLink(code) !== null &&
+        !/[<>]/.test(code)
       ) {
         const edit = {
           start,
@@ -413,7 +416,7 @@ function transformNativeMarkdown(
         };
         edits.push(edit);
         fileEdits.push(edit);
-        if (node.value.includes("|")) rewritesPipe = true;
+        if (code.includes("|")) rewritesPipe = true;
       } else if (start !== undefined && end !== undefined && linkWebUrls) {
         const webUrl = inlineCodeWebUrlCandidate(node.value);
         if (webUrl !== null) {

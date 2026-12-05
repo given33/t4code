@@ -21,6 +21,7 @@ import {
   useEffectEvent,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 import { useGT, useMessages } from "gt-react-native";
@@ -111,11 +112,14 @@ import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { threadHandoffMenuAction } from "./ThreadGitControls.logic";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { resolveMergeBackTargetThreadId } from "@t3tools/client-runtime/state/thread-relationships";
+import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { resolveLatestMergeBackRun } from "@t3tools/client-runtime/state/thread-workflows";
 import { threadEnvironment } from "../../state/threads";
 import { threadErrorText } from "@t3tools/client-runtime/state/threads";
 import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
 import { useProjects } from "../../state/entities";
+import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import {
   projectThreadContentPresentation,
   threadSyncStatusLabel,
@@ -587,6 +591,25 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   );
 }
 
+function ThreadRouteHeader(
+  props: Omit<ComponentProps<typeof ThreadHeader>, "subtitle"> & {
+    readonly project: EnvironmentProject | null;
+    readonly statusLabel: string | null;
+    readonly environmentLabel: string | null;
+    readonly originLabel: string | null;
+  },
+) {
+  const projects = useProjects();
+  const projectGroupingSettings = useMobileProjectGroupingSettings();
+  const { project, statusLabel, environmentLabel, originLabel, ...headerProps } = props;
+  const projectTitle = project
+    ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
+    : null;
+  const subtitle =
+    statusLabel ?? [environmentLabel, projectTitle, originLabel].filter(Boolean).join(" · ");
+  return <ThreadHeader {...headerProps} subtitle={subtitle} />;
+}
+
 function ThreadRouteContent(
   props: ThreadRouteScreenProps & {
     readonly selectedThreadDetailState: ReturnType<typeof useSelectedThreadQuietDetailState>;
@@ -795,20 +818,15 @@ function ThreadRouteContent(
   const environmentServerConfigs = useAtomValue(environmentServerConfigsAtom);
   const selectedThreadLinkOrigin =
     resolveLinkOriginLabel(selectedThread?.linkOrigin, environmentServerConfigs) || null;
-  const headerSubtitle = [
-    selectedEnvironmentConnection?.environmentLabel ?? null,
-    selectedThreadProject?.title ?? null,
-    // A linked environment's delegated task names its parent; other linked work its origin.
+  // A linked environment's delegated task names its parent; other linked work its origin.
+  const headerOriginLabel =
     delegatedFrom !== null
       ? gt`Subagent of ${{ title: delegatedFromThread?.title ?? delegatedFrom.title }}`
       : selectedThreadLinkOrigin !== null && selectedThread !== null
         ? isMovedThreadId(selectedThread.id)
           ? gt`Moved from ${{ origin: selectedThreadLinkOrigin }}`
           : gt`From ${{ origin: selectedThreadLinkOrigin }}`
-        : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+        : null;
   const gitStatus = useEnvironmentQuery(
     selectedThread !== null && selectedThreadCwd !== null
       ? vcsEnvironment.status({
@@ -1389,9 +1407,12 @@ function ThreadRouteContent(
         <ThreadScreenBinding
           header={
             props.inspectorPresentation ? null : (
-              <ThreadHeader
+              <ThreadRouteHeader
                 title={selectedThread.title}
-                subtitle={threadStatusLabel ?? headerSubtitle}
+                project={selectedThreadProject}
+                statusLabel={threadStatusLabel}
+                environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
+                originLabel={headerOriginLabel}
                 gitControls={threadGitControlProps}
                 hasThreadCwd={selectedThreadCwd !== null}
                 inspectorMode={inspectorMode}

@@ -132,6 +132,10 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const [expandedProviders, setExpandedProviders] = useState<Readonly<Record<string, boolean>>>({});
   const [pending, setPending] = useState<string | null>(null);
   const pendingRef = useRef(false);
+  const [updatingProviders, setUpdatingProviders] = useState<
+    ReadonlySet<ServerProvider["instanceId"]>
+  >(() => new Set());
+  const updatingProvidersRef = useRef(new Set<ServerProvider["instanceId"]>());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [releaseCheck, checkRelease] = useAtom(environmentReleaseCheckAtom(environmentId), {
@@ -159,7 +163,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const canEditServerIdentity = connected && canWriteSettings && config !== null;
   const canRename =
     canEditServerIdentity || (environment !== undefined && !environment.isRelayManaged);
-  const busy = !connected || pending !== null || running || providerBusy;
+  // Provider updates run concurrently on the server; only environment-wide actions wait for them.
+  const providerUpdateBlocked = !connected || pending !== null || running;
+  const busy = providerUpdateBlocked || providerBusy || updatingProviders.size > 0;
   const disabled = !allowed || busy;
   const version = config?.environment.serverVersion;
   const checkedRelease = release?.fromVersion === version ? release : null;
@@ -191,6 +197,10 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     const result = await settlePromise(action);
     pendingRef.current = false;
     setPending(null);
+    reportFailure(result);
+  }
+
+  function reportFailure(result: Awaited<ReturnType<typeof settlePromise>>) {
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
       setError(
@@ -327,19 +337,26 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   }
 
   function requestProviderUpdate(provider: ServerProvider) {
+    const instanceId = provider.instanceId;
     const canCliUpdate = canUpdateEnvironmentProvider(provider);
     const canManagedUpdate = canManagedInstallUpdateProvider(provider);
     if (
-      busy ||
+      providerUpdateBlocked ||
+      pendingRef.current ||
+      updatingProvidersRef.current.has(instanceId) ||
       !readEnvironmentScope(environmentId, AuthProvidersManageScope) ||
       (!canCliUpdate && !canManagedUpdate)
     )
       return;
-    void run(provider.instanceId, async () => {
+    updatingProvidersRef.current.add(instanceId);
+    setUpdatingProviders((previous) => new Set(previous).add(instanceId));
+    setError(null);
+    setNotice(null);
+    void settlePromise(async () => {
       if (canManagedUpdate) {
         const result = await startProviderInstall({
           environmentId,
-          input: { instanceId: provider.instanceId },
+          input: { instanceId },
         });
         if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
         setNotice(gt`Updating ${{ provider: provider.displayName ?? provider.driver }}…`);
@@ -347,12 +364,17 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
       }
       const result = await updateProvider({
         environmentId,
-        input: {
-          provider: provider.driver,
-          instanceId: provider.instanceId,
-        },
+        input: { provider: provider.driver, instanceId },
       });
       if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
+    }).then((result) => {
+      updatingProvidersRef.current.delete(instanceId);
+      setUpdatingProviders((previous) => {
+        const next = new Set(previous);
+        next.delete(instanceId);
+        return next;
+      });
+      reportFailure(result);
     });
   }
 
@@ -839,9 +861,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                           [provider.instanceId]: !current[provider.instanceId],
                         }))
                       }
-                      busy={busy}
+                      providerUpdateBlocked={providerUpdateBlocked}
                       canManageProviders={canManageProviders}
-                      updating={pending === provider.instanceId}
+                      updating={updatingProviders.has(provider.instanceId)}
                       onRequestUpdate={() => requestProviderUpdate(provider)}
                     />
                   ))}
@@ -868,7 +890,7 @@ function ProviderStatusRow({
   isFirst,
   expanded,
   onToggleExpanded,
-  busy,
+  providerUpdateBlocked,
   canManageProviders,
   updating,
   onRequestUpdate,
@@ -877,7 +899,7 @@ function ProviderStatusRow({
   readonly isFirst: boolean;
   readonly expanded: boolean;
   readonly onToggleExpanded: () => void;
-  readonly busy: boolean;
+  readonly providerUpdateBlocked: boolean;
   readonly canManageProviders: boolean;
   readonly updating: boolean;
   readonly onRequestUpdate: () => void;
@@ -1022,7 +1044,7 @@ function ProviderStatusRow({
             iconTileTone="neutral"
             tone="primary"
             label={gt`Update ${{ provider: provider.displayName ?? provider.driver }}`}
-            disabled={busy || !canManageProviders}
+            disabled={providerUpdateBlocked || updating || !canManageProviders}
             loading={updating}
             onPress={onRequestUpdate}
           />

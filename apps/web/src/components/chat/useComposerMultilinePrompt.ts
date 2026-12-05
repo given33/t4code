@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { observeResize } from "../../lib/observeResize";
 
 interface MultilineMeasurementState {
@@ -85,6 +85,7 @@ export function useComposerMultilinePrompt(): readonly [
   (body: HTMLElement | null) => (() => void) | undefined,
 ] {
   const [isMultiline, setIsMultiline] = useState(false);
+  const measuredMultiline = useRef(false);
   const observeBody = (body: HTMLElement | null) => {
     if (!body) return;
     const state: MultilineMeasurementState = { compactSlotWidth: 0, compactSurfaceWidth: 0 };
@@ -96,7 +97,9 @@ export function useComposerMultilinePrompt(): readonly [
       frame = requestAnimationFrame(() => {
         frame = null;
         const next = measureComposerMultilinePrompt(body, state);
-        if (next !== null) setIsMultiline(next);
+        if (next === null || next === measuredMultiline.current) return;
+        measuredMultiline.current = next;
+        setIsMultiline(next);
       });
     };
     measure();

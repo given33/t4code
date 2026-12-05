@@ -5,6 +5,7 @@ import type { UsageSource } from "@t3tools/contracts";
 import {
   formatDateTimeShort,
   formatHourShort,
+  formatPercent,
   formatTokens,
   makeUsageWindow,
   makeWindow,
@@ -266,6 +267,23 @@ describe("token formatting", () => {
     expect(formatTokens(999_999)).toBe("1M");
     expect(formatTokens(999_999_999)).toBe("1B");
     expect(formatTokens(-999_999)).toBe("-1M");
+  });
+});
+
+describe("percent formatting", () => {
+  it("clamps shares near 0% and 100%", () => {
+    expect(formatPercent(0.9996)).toBe(">99.9%");
+    expect(formatPercent(0.999)).toBe("99.9%");
+    expect(formatPercent(1)).toBe("100.0%");
+    expect(formatPercent(0)).toBe("0.0%");
+    expect(formatPercent(0.0004)).toBe("<0.1%");
+  });
+
+  it("follows the requested locale", () => {
+    expect(formatPercent(0.125, 1, "en")).toBe("12.5%");
+    expect(formatPercent(0.125, 1, "fr")).toMatch(/^12,5\s%$/);
+    expect(formatPercent(0.0004, 1, "fr")).toMatch(/^<0,1\s%$/);
+    expect(formatPercent(0.9996, 1, "de")).toMatch(/^>99,9\s%$/);
   });
 });
 

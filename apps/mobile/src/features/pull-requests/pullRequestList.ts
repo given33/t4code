@@ -16,6 +16,7 @@ import {
 } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 import type { PullRequestListControls } from "../../persistence/mobile-preferences";
+import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
 import { compareTimestamps } from "../../lib/time";
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -374,7 +375,8 @@ export function pullRequestFilterChoices(input: {
   readonly hosted: readonly string[];
   readonly query: string;
 }): readonly string[] {
-  const needle = input.query.trim().toLowerCase();
+  const plain = input.query.trim().toLowerCase();
+  const folded = foldPullRequestCompletionSearch(input.query.trim());
   const seen = new Set<string>();
   const rows: string[] = [];
   const add = (value: string) => {
@@ -383,7 +385,12 @@ export function pullRequestFilterChoices(input: {
     seen.add(key);
     rows.push(value);
   };
-  const loaded = input.suggestions.filter((value) => value.toLowerCase().includes(needle));
+  // Folding alone composes a stored "cafe\u0301" into "café", which "cafe" no longer reaches.
+  const loaded = input.suggestions.filter(
+    (value) =>
+      value.toLowerCase().includes(plain) ||
+      foldPullRequestCompletionSearch(value).includes(folded),
+  );
   for (const value of input.selected) add(value);
   // Loaded matches alone could fill the list, so the host's answers get room after the first half.
   for (const value of loaded.slice(0, FILTER_CHOICE_LIMIT / 2)) add(value);
