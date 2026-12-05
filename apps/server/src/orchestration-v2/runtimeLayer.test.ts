@@ -8743,6 +8743,150 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }),
   );
 
+  // An unsettle on an already active thread keeps its unsettledAt, so only its event shows it.
+  it.effect.each([
+    {
+      name: "an unsettle keeps a thread with no override active",
+      unsettledBefore: false,
+      followUp: "unsettle" as const,
+      expected: "active" as const,
+    },
+    {
+      name: "an unsettle keeps an already unsettled thread active",
+      unsettledBefore: true,
+      followUp: "unsettle" as const,
+      expected: "active" as const,
+    },
+    {
+      name: "a monitor wake still settles an already unsettled thread",
+      unsettledBefore: true,
+      followUp: "notification" as const,
+      expected: "settled" as const,
+    },
+  ])("after its own agent asks to settle, $name", (testCase) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+      const key = `runtime-layer-settle-then-${testCase.followUp}-${testCase.unsettledBefore}`;
+      const projectId = ProjectId.make(`${key}-project`);
+      const threadId = ThreadId.make(`${key}-thread`);
+
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make(`${key}-create`),
+        threadId,
+        projectId,
+        title: "Unsettle after settle",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: `/tmp/${key}`,
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make(`${key}-message`),
+        threadId,
+        messageId: MessageId.make(`${key}-message`),
+        text: "Settle this thread, then keep it open after all.",
+        attachments: [],
+        modelSelection,
+        dispatchMode: { type: "start_immediately" },
+      });
+      const run = (yield* orchestrator.getThreadProjection(threadId)).runs[0];
+      if (run === undefined) return yield* Effect.die(new Error("Run missing."));
+      if (testCase.unsettledBefore) {
+        yield* orchestrator.dispatch({
+          type: "thread.unsettle",
+          commandId: CommandId.make(`${key}-unsettle-before`),
+          threadId,
+          reason: "user",
+        });
+        yield* TestClock.adjust("1 second");
+      }
+
+      const pendingSettle = yield* threadManagement
+        .settleAfterRun({ projectId, threadId, runId: run.id })
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      const wakeMessageId = MessageId.make(`${key}-wake`);
+      if (testCase.followUp === "unsettle") {
+        yield* orchestrator.dispatch({
+          type: "thread.unsettle",
+          commandId: CommandId.make(`${key}-unsettle`),
+          threadId,
+          reason: "user",
+        });
+      } else {
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "agent",
+          creationSource: "provider",
+          notification: {
+            source: { kind: "monitor" },
+            outcome: "updated",
+            summary: "Monitor updated",
+          },
+          commandId: CommandId.make(`${key}-wake`),
+          threadId,
+          messageId: wakeMessageId,
+          text: "Monitor updated",
+          attachments: [],
+          modelSelection,
+          dispatchMode: { type: "queue_after_active" },
+        });
+      }
+      const complete = (completed: typeof run) =>
+        Effect.gen(function* () {
+          const now = yield* DateTime.now;
+          yield* eventSink.write({
+            commandId: CommandId.make(`${key}-completed-${completed.id}`),
+            events: [
+              {
+                id: EventId.make(`${key}-completed-${completed.id}`),
+                type: "run.updated",
+                threadId,
+                runId: completed.id,
+                occurredAt: now,
+                payload: { ...completed, status: "completed", startedAt: now, completedAt: now },
+              },
+            ],
+          });
+        });
+      const beforeCompletion = yield* orchestrator.getThreadEventSequence(threadId);
+      yield* complete(run);
+      if (testCase.followUp === "notification") {
+        const wakeStarted = yield* orchestrator
+          .streamStoredEventsFrom({
+            threadId,
+            afterSequence: beforeCompletion,
+            eventType: "run.updated",
+          })
+          .pipe(
+            Stream.filter(
+              (stored) =>
+                stored.event.type === "run.updated" &&
+                stored.event.payload.userMessageId === wakeMessageId &&
+                stored.event.payload.status !== "queued",
+            ),
+            Stream.runHead,
+          );
+        if (Option.isNone(wakeStarted) || wakeStarted.value.event.type !== "run.updated") {
+          return yield* Effect.die(new Error("Wake run did not start."));
+        }
+        yield* complete(wakeStarted.value.event.payload);
+      }
+      yield* Fiber.join(pendingSettle);
+
+      const projection = yield* orchestrator.getThreadProjection(threadId);
+      assert.equal(projection.thread.settledOverride, testCase.expected);
+    }),
+  );
+
   // Settling detaches the provider session, which ends work running inside it.
   it.effect.each([
     { name: "a native subagent", work: "subagent" as const, settles: false },
@@ -13198,7 +13342,94 @@ it.layer(layerSharedApplicationDataPlaneTest)("pending provider interruption", (
         ["user_message", "run_interrupt_request", "run_interrupt_result"],
       );
       assert.deepEqual(interrupted.providerTurns, []);
-      assert.isFalse(yield* effectWorker.runOnce());
+      // Only the rollback-point capture remains; no provider turn starts.
+      yield* effectWorker.drain();
+      assert.deepEqual((yield* orchestrator.getThreadProjection(threadId)).providerTurns, []);
+    }),
+  );
+
+  it.effect("a first prompt stopped before provider start keeps a thread-start checkpoint", () =>
+    Effect.gen(function* () {
+      const projects = yield* ProjectService.ProjectService;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+      const effectWorker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+      const projectId = ProjectId.make("runtime-layer-unsent-edit-project");
+      const threadId = ThreadId.make("runtime-layer-unsent-edit-thread");
+
+      yield* projects.create({
+        commandId: CommandId.make("runtime-layer-unsent-edit-project-create"),
+        projectId,
+        title: "Unsent edit project",
+        workspaceRoot: "/tmp/runtime-layer-unsent-edit-project",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("runtime-layer-unsent-edit-create"),
+        threadId,
+        projectId,
+        title: "Unsent edit",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("runtime-layer-unsent-edit-message"),
+        threadId,
+        messageId: MessageId.make("runtime-layer-unsent-edit-message"),
+        text: "Stopped while the provider was starting.",
+        attachments: [],
+        modelSelection,
+        dispatchMode: { type: "start_immediately" },
+      });
+      const run = (yield* orchestrator.getThreadProjection(threadId)).runs[0]!;
+      assert.equal(run.status, "starting");
+
+      yield* threadManagement.interruptThread({
+        projectId,
+        commandId: CommandId.make("runtime-layer-unsent-edit-interrupt"),
+        threadId,
+        runId: run.id,
+      });
+      yield* effectWorker.drain();
+
+      // The web offers "Edit from here" on the first prompt only when this baseline exists.
+      const { checkpoints } = yield* orchestrator.getThreadProjection(threadId);
+      const baseline = checkpoints.find(
+        (checkpoint) => checkpoint.ordinalWithinScope === 0 && checkpoint.appRunOrdinal === null,
+      );
+      assert.isDefined(baseline);
+
+      // The provider never started, so it has no conversation to rewind.
+      const rollbackThread = vi.fn(() => Effect.die("no provider conversation to roll back"));
+      const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const sessionSpy = vi.spyOn(sessions, "open").mockReturnValue(
+        Effect.succeed({
+          rollbackThread,
+        } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime),
+      );
+      yield* Effect.addFinalizer(() => Effect.sync(() => sessionSpy.mockRestore()));
+      const rewindCommandId = CommandId.make("runtime-layer-unsent-edit-rewind");
+      yield* orchestrator.dispatch({
+        type: "checkpoint.rollback",
+        commandId: rewindCommandId,
+        threadId,
+        checkpointId: baseline.id,
+        scopeId: baseline.scopeId,
+        restoreFiles: false,
+      });
+      yield* effectWorker.drain();
+      const rewound = yield* orchestrator.getThreadProjection(threadId);
+      assert.isNull(rewound.thread.rollbackFailure);
+      assert.equal(rewound.runs[0]?.status, "rolled_back");
+      assert.equal(rollbackThread.mock.calls.length, 0);
     }),
   );
 
