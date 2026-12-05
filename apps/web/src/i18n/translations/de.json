@@ -1681,6 +1681,66 @@
       }
     ]
   ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["MCP-Server ", ["count"], "-mal geprüft"],
+        "other": ["MCP-Server ", ["count"], "-mal geprüft"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"],
+        "other": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["", ["count"], " MCP-Server eingerichtet"],
+        "other": ["", ["count"], " MCP-Server eingerichtet"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " MCP-Server einzurichten"],
+        "other": ["Versucht, ", ["count"], " MCP-Server einzurichten"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["", ["count"], " MCP-Server entfernt"],
+        "other": ["", ["count"], " MCP-Server entfernt"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " MCP-Server zu entfernen"],
+        "other": ["Versucht, ", ["count"], " MCP-Server zu entfernen"]
+      }
+    ]
+  ],
   "615176df27d7c853": [
     [
       "count",
@@ -5417,6 +5477,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server aufgelistet",
+        "declined": "Auflisten der MCP-Server abgelehnt",
+        "failed": "MCP-Server konnten nicht aufgelistet werden",
+        "inProgress": "MCP-Server werden aufgelistet",
+        "other": "MCP-Server werden aufgelistet",
+        "stopped": "Auflisten der MCP-Server abgebrochen"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server eingerichtet",
+        "declined": "Einrichten des MCP-Servers abgelehnt",
+        "failed": "MCP-Server konnte nicht eingerichtet werden",
+        "inProgress": "MCP-Server wird eingerichtet",
+        "other": "MCP-Server wird eingerichtet",
+        "stopped": "Einrichten des MCP-Servers abgebrochen"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server entfernt",
+        "declined": "Entfernen des MCP-Servers abgelehnt",
+        "failed": "MCP-Server konnte nicht entfernt werden",
+        "inProgress": "MCP-Server wird entfernt",
+        "other": "MCP-Server wird entfernt",
+        "stopped": "Entfernen des MCP-Servers abgebrochen"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",
@@ -5801,6 +5903,9 @@
   "4dd1e2dd1d52ded5": "Umgebungseinstellungen aktualisieren",
   "ed540e076c53684e": "Designs lesen",
   "d2adc348f98c2ee6": "Design festlegen",
+  "97c5edf5963a188d": "MCP-Server auflisten",
+  "eb9a5eca00ab1289": "MCP-Server einrichten",
+  "8c543c73a3b7c3f5": "MCP-Server entfernen",
   "5d0073f8f89c6872": "Projekt-Thread starten",
   "4409a4deca3eda41": "Projekte auflisten",
   "f9e808763f69d497": "Projekt lesen",
@@ -6774,6 +6879,18 @@
   "ba27d9c3929e12cb": "Diese Aktion erfordert deine Bestätigung.",
   "e74139c17fab1fa1": "Bestätigen",
   "4e1e3ca19a39d805": ["Neues Gerät bei ", ["environmentLabel"], " angemeldet"],
+  "eafabd7f251f7a5b": [
+    "Neues Gerät bei ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Umgebung"],
+        "other": [["count"], " Umgebungen"]
+      }
+    ],
+    " angemeldet"
+  ],
   "2e884d1919abbaa9": [
     ["device"],
     " hat sich über ",
@@ -9474,6 +9591,7 @@
   "b90e87f4b7125237": "Details",
   "16dc67f5429d8bae": "Hintergrundarbeit",
   "2188eee8f81b0f51": "Subagent öffnen",
+  "cd4d7b3556bc9fdf": "Das eingefügte Bild ist noch nicht vollständig kopiert. Füge es gleich noch einmal ein.",
   "3a630343c380cc91": "Terminal-Ausgabe kann nicht zu einer Antwort auf eine Frage hinzugefügt werden.",
   "f18898795b277134": "Beantworte oder verwirf zuerst die Frage und füge sie dann zum Chat hinzu.",
   "8178a60ae9696668": "Aktualisiere diesen Server, um Dateien mit Antworten auf Fragen zu senden",
@@ -9724,7 +9842,6 @@
   "d8f19562174b57a4": "Optionen",
   "1ed68d1bf9db2d7a": "Keine Aufwandsstufen",
   "a8175464e9a87042": "Weitere Genehmigungsoptionen",
-  "7bae8ad099c8ab34": "Mehr",
   "6c11f1262e9345cf": "Frage und Optionen anzeigen",
   "8d81f55316b149aa": "Frage und Optionen ausblenden",
   "2b5e43938bc6c7cf": "Frage ohne Antwort schließen",
@@ -10144,8 +10261,10 @@
     },
     " kann nicht geladen werden"
   ],
-  "03266c0790a8be16": ["Bei ", ["server"], " angemeldet"],
   "247271111f0b1553": ["Bei ", ["server"], " anmelden"],
+  "03266c0790a8be16": ["Bei ", ["server"], " angemeldet"],
+  "0c8b4ced15788f38": [["server"], " braucht eine Anmeldung in T4 Code"],
+  "40444c5493b45927": "Der Agent braucht diese Anmeldung, um den Server zu nutzen. Du schließt sie in deinem Browser ab.",
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
   "2281dc87b05d4a4c": "Anmeldung wird gestartet…",
   "f91296e641fed934": "Anmeldeseite öffnen",
@@ -16859,6 +16978,7 @@
   "72a07b3f7c9cb16d": "Unterprozess",
   "a87be252d4ce5239": "Agent",
   "ac786bcaa3edca41": "Prozess",
+  "a12ba629b93d7100": ["Details zu ", ["label"]],
   "a8f05727e4d69325": "Trace-ID kopiert",
   "2cf70b56d2730517": "Vollständige Trace-ID kopieren",
   "9af1bc483925f286": [["name"], " einklappen"],
@@ -17663,6 +17783,8 @@
   "b02798098387a77e": "Behaltene übersprungene Läufe",
   "6b1cdb05ba3c8228": "Nach einer Claude-, Codex- oder Antigravity-Runde eine vorhergesagte nächste Nachricht im leeren Eingabefeld anzeigen. Tab übernimmt sie. Jede ist eine zusätzliche Anfrage in deinem Tarif. Erfordert Codex 0.165+. Claude-Threads werden nach einem Neustart aktualisiert.",
   "ab8c13ed56c1c28b": "Nächsten Prompt vorschlagen",
+  "58cfafa8067cb6fe": "Agenten erreichen HTTP-MCP-Server über T4 Code, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
+  "889c35cc22f62748": "MCP-Gateway",
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
   "852caba091be79ab": "Auf einem Mac neue Worktrees aus einem im T3-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
@@ -17853,6 +17975,60 @@
   "8482963bb6e7a568": "T4 Code startet neu und führt wieder einen Server auf diesem Computer aus.",
   "ad4c0dc7cb149010": "Neu starten und ausschalten",
   "6cf55bab5d92fa90": "Neu starten und einschalten",
+  "46d479d1b152442f": [["server"], " gespeichert"],
+  "d4a54e392cc7b9aa": [["server"], " hinzugefügt"],
+  "f59c4eab59b5c8dd": "MCP-Server hinzufügen",
+  "d3262164682ff1f5": [["server"], " bearbeiten"],
+  "069c55278ef56f42": [["server"], " zu T4 Code hinzufügen"],
+  "68be1cb4ec79785e": "Wie T4 Code ihn erreicht",
+  "b9c4c7d3dfe7987e": "Client-Registrierung",
+  "e97d4e7821636f8b": "Gespeichert. Tippe, um ihn zu ersetzen.",
+  "29dd981bf838aad1": "Nur falls der Client eines hat",
+  "cac27325b62d5e6d": ["Diese Einstellungen übernimmt T4 Code nicht: ", ["settings"], "."],
+  "be21b2f58d2e4c60": "Header-Name",
+  "1894118c5ac15892": "Variablenname",
+  "3bcdb4aa83c99ebf": "Wert",
+  "427ae6ae4b00ea39": ["Wert des Headers ", ["name"]],
+  "9d81377ebcc1ad8c": ["Wert von ", ["name"]],
+  "305dbd9eab931373": "Header entfernen",
+  "a8f1086a51ee475d": "Variable entfernen",
+  "1fc1ddeeb39b308f": "Jeder Agent erhält ihn über T4 Code. Die eigene Konfiguration des Agenten bleibt unverändert.",
+  "c6441dec648218e1": "Jeder Agent in dieser Umgebung erhält ihn.",
+  "dc634d8a4725cea7": "URL",
+  "4b38d6d240fa28ea": "Argumente, eines pro Zeile",
+  "6447d18e36447191": "Header",
+  "9cdd790f59a62a8e": "Umgebungsvariablen",
+  "c9ecf66bcd100d79": "Header hinzufügen",
+  "68a76cecbc1e0b6d": "Variable hinzufügen",
+  "51084dc8b78ed141": [
+    "Schreibe ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "${NAME}"
+    },
+    ", um einen Wert aus den Variablen der Umgebung zu lesen, statt ihn hier zu speichern."
+  ],
+  "8bc4b2121710b2ea": "Client-Registrierung",
+  "5f35cdb6701a255d": "Automatisch",
+  "503855211a14e0ae": "Manuell",
+  "655c6842f8edb5f8": "Nutze einen Client, den du beim Server registriert hast, für Server wie die von Google, bei denen T4 Code keinen registrieren kann.",
+  "e0b903fffc15f3ac": "T4 Code registriert selbst einen Client, wenn sich der Server per OAuth anmeldet und das erlaubt.",
+  "43c1f0f9ff920a00": "Client-ID",
+  "c684ff9c409fc8c0": "Client-Secret",
+  "2645be659a9140fb": "Aussteller, falls nicht der des Servers",
+  "7cdd2d273988c65d": "Token-Endpunkt, falls nicht unter der Adresse des Ausstellers",
+  "27b44316eab62b46": "Server hinzufügen",
+  "f727158449bd7da0": "T4 Code hat bereits einen Server mit diesem Namen.",
+  "d5ae1220fef464ca": "Verwende Kleinbuchstaben, Ziffern, - und _, beginnend mit einem Buchstaben.",
+  "b8f689eb90bde889": "Gib den Befehl ein, der den Server startet.",
+  "5997d8db800cf069": "Gib die URL des Servers ein.",
+  "eed34bc76fe74838": "Gib eine http://- oder https://-URL ein.",
+  "7c9b0b2119661b39": "Gib die Client-ID ein, die du registriert hast.",
+  "c2ac0eee8da337ef": "Gib ihm einen Namen ohne Leerzeichen.",
+  "25a4a012dd886310": "Dieser Name wird oben bereits verwendet.",
+  "00d8e3b4b0df9b81": "Gib einen Wert ein oder entferne ihn.",
+  "5528dc2da8d80128": "Geheim",
   "cf6dd5eb5d624b4b": "Mikrofone, bevorzugte zuerst",
   "83cae9e2273bb008": [["name"], " vergessen"],
   "e78e2b3c49707388": "Nicht verbunden",
@@ -18263,7 +18439,6 @@
   "c4f90982ee3d4516": "Auto (Magpie)",
   "35ec87449559ba42": "Einrichtung",
   "7785b9c923092c58": "Laufzeit",
-  "68a76cecbc1e0b6d": "Variable hinzufügen",
   "e141c49816ed7a1f": "Für dieses Projekt überschrieben",
   "efdd729d1ffcfa07": [
     "Angemeldet als",
@@ -18363,7 +18538,6 @@
   "99fa02dff9a66a37": "Programmdatei in dieser Umgebung. Bei Registry-Agenten ersetzt sie die Programmdatei der Distribution, behält aber deren Argumente und Umgebung bei.",
   "1bcc50cc8d8214f3": "Optionale ID der ACP-Authentifizierungsmethode. Standardmäßig wird die erste vom Agenten verwaltete Methode gewählt.",
   "cea6169a06d7fac8": "Pfad zur fx-Binärdatei. Alle fx-Instanzen auf diesem Rechner teilen sich die fx-Anmeldung.",
-  "402ea76cc48ce536": "Pfad zur Grok-CLI-Binärdatei.",
   "49c842ce00271970": "Pfad zur Kiro-CLI-Binärdatei.",
   "8c50f508a32ef536": "Pfad zur Muse-Code-Binärdatei in dieser Umgebung. Melde dich auf diesem Host mit muse login an.",
   "55c5e772a15a272b": "Pfad zur OpenCode-Binärdatei.",
@@ -19351,9 +19525,7 @@
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Neueste",
-  "5f35cdb6701a255d": "Automatisch",
   "8aeddd79a03a939e": "Herunterladen & benachrichtigen",
-  "503855211a14e0ae": "Manuell",
   "cbf6a6bbc17e75e1": "Einen Hinweis anzeigen, wenn ein anderer Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet, während die App aktiv ist.",
   "83ca942c7163904f": "Gleiche Repositorys aus verschiedenen Umgebungen zusammenfassen.",
   "609da998ca13521e": "Reihenfolge der Projekte in der Projektauswahl der Seitenleiste und in der Befehlspalette.",
@@ -20887,6 +21059,45 @@
   "101fae6e491fcc9e": "Wird an den Prompt für neue und neu generierte Thread-Titel angehängt.",
   "c8d5543577ecec87": "Anweisungen für Thread-Titel auf Standard zurücksetzen",
   "4a1a459e284d0d3e": "Titel auf wenige Wörter beschränken. Mit dem Hauptthema beginnen.",
+  "66029954dc3532cb": "MCP-Server",
+  "f0636125267e255b": ["Abmelden fehlgeschlagen: ", ["server"]],
+  "7f29049c25857579": ["Abgemeldet von ", ["server"]],
+  "50c4ca8304c74866": [["server"], " konnte nicht entfernt werden"],
+  "e63d54d19bfab6c5": [["server"], " entfernt"],
+  "3945df5ce3096fc9": ["Abmelden von ", ["server"]],
+  "ca1bdac0c5379462": [["server"], " erneut prüfen"],
+  "4f9386d0bebc066a": ["Mehr zu ", ["server"]],
+  "68175de4e6df4d1d": [["server"], " entfernen?"],
+  "ed16b7112186fcee": "In deinen Agenten gefunden",
+  "ac0e43322ffe0fa7": "Server anzeigen von",
+  "e1ddf67c8de6a38a": ["Bereits in T4 Code. Aus ", ["agents"], "."],
+  "5af86b3371a48932": ["Nutzt SSE, was T4 Code nicht unterstützt. Aus ", ["agents"], "."],
+  "79f1be4f3baf28e9": ["Aus ", ["agents"], "."],
+  "d7bf7c4fdd617190": "MCP-Server werden geprüft …",
+  "0b5843cf39b250c2": "MCP-Server konnten nicht geprüft werden",
+  "91024f68f8908901": "Keine MCP-Server",
+  "cdbde8a55afbeccc": "Füge hier einen hinzu oder übernimm unten einen Server, den deine Agenten nutzen.",
+  "ce3e67b64d87bb9c": "Wird abgemeldet …",
+  "d1795697a15f1338": "Agenten erhalten ihn nicht mehr über T4 Code, und T4 Code meldet sich von ihm ab.",
+  "eeb9b9fa38b6ac13": "Agenten erhalten ihn nicht mehr über T4 Code.",
+  "7419498e2f41f5a8": "In den Einstellungen deaktiviert. T4 Code ist weiterhin angemeldet.",
+  "3c68f10b11e4853c": "In den Einstellungen deaktiviert.",
+  "17362e8085667426": "Läuft auf diesem Rechner; Agenten starten ihn selbst.",
+  "ba38e35294500312": "Unverschlüsseltes HTTP zu einem anderen Rechner; T4 Code sendet keine Anmeldung dorthin.",
+  "473f599abfbde3ca": "Angemeldet. Aktiviere Labs → MCP-Gateway, damit Agenten ihn nutzen.",
+  "541922f7002fad01": "Aktiviere Labs → MCP-Gateway, um dich hier anzumelden.",
+  "3ae63b853b0f4061": "Angemeldet. Jeder Agent erreicht ihn über T4 Code.",
+  "b693502ec1a40dde": "Meldet sich per OAuth an. Einmal anmelden, dann kann ihn jeder Agent nutzen.",
+  "42c76af5160f47ba": "Konnte ihn nicht erreichen, um eine Anmeldung zu prüfen.",
+  "eda816c2b93ad4bc": "Nutzt die hier gesetzten Header. Jeder Agent erhält ihn.",
+  "881e38e7ede78c94": "Braucht keine Anmeldung. Jeder Agent erhält ihn.",
+  "f2c846ce767f88a5": "Server, die deine Agenten aus ihren eigenen Konfigurationen laden. Füge einen zu T4 Code hinzu, dann erhält ihn jeder Agent, mit einer Anmeldung, die T4 Code verwaltet. Die eigene Konfiguration des Agenten bleibt unverändert.",
+  "7d15dc75ec276b91": "Konfigurationen deiner Agenten werden gelesen …",
+  "14f96c8b70800339": "Konfigurationen deiner Agenten konnten nicht gelesen werden",
+  "afa0931235ed3081": "Keine MCP-Server gefunden",
+  "4002187b09b9de57": "Weder Claude, Codex, Grok Build, Kiro, Antigravity noch fx nennt einen in seiner Konfiguration.",
+  "3a47c1420ef44a91": "Alle Agenten",
+  "54c29ae41196af61": "Zu T4 Code hinzufügen",
   "885c3f0f158e54e3": "System-Monospace",
   "fcb3d30a4941a9ff": "Schrift der Oberfläche auf Standard zurücksetzen",
   "cd06083d34011f56": "Alles außerhalb von Codeblöcken und dem Terminal.",
@@ -21272,6 +21483,7 @@
   "6cc80e231e32f6d3": "Tastenkürzel",
   "60b330d6c0b5f65c": "Plugins",
   "c1d65ff684515b18": "Geplante Aufgaben",
+  "6d094f19f872ffda": "Tools",
   "d539069ef50b4453": "Versionskontrolle & Issues",
   "e3c934558953f8ae": "Freigabe & Zugriff",
   "cb42df13dee0dc91": "Geheimnisse",
@@ -21343,6 +21555,7 @@
   "250a9fc4b7e8bbda": "beta workflow dauerhafte läufe automatisierung schritte zeitplan webhook ordner",
   "ad9c3407cab83d7a": "workflow verlauf aufbewahrung löschen alte übersprungene läufe webhook history retention skipped runs",
   "7e4e0b984dd8e00d": "beta tab autovervollständigung nächste nachricht vorhersagen claude codex ghost text",
+  "68cb5aca87d53d1d": "beta mcp server gateway anmelden oauth token claude codex connector proxy",
   "6c09c8eca7fa5da8": "Simlock-Geräte-Hosts (Alpha)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "53893f6abff70b43": "beta schneller worktree checkout klonen apfs copy-on-write cache macos geschwindigkeit",
@@ -21437,6 +21650,8 @@
   "4789486105d5b4aa": "modell api api-schlüssel openai openrouter anthropic ollama lm studio eigener endpunkt basis-url thread-titel commit-nachrichten",
   "ba742ef27be1950e": "Intervall der Zustandsprüfung",
   "17705d2a5c2f4986": "aktualisieren verfügbarkeit versionen anmeldestatus modelle hintergrund prüfungen sekunden aus",
+  "d0a704131bf21945": "werkzeuge tools mcp server hinzufügen bearbeiten entfernen anmelden abmelden oauth gateway connector token widerrufen",
+  "152ac21fae301582": "importieren übernehmen mcp server claude codex grok cursor kiro antigravity konfiguration",
   "9218dce2812c9f0d": "erlauben deaktivieren aktivieren öffnen steuern vorschau tools sitzungen projekt überschreiben",
   "81aca3de1b2118ca": "gerät hosts ssh remote mac mini identität schlüssel verbindung eas expo cloud simlock pool gateway lokale simulatoren",
   "13af20be1cca2a7e": "Agenten können Geräte nutzen",
@@ -21615,6 +21830,8 @@
   "e2d530b6975f1016": "Hinweis zum Anbieter-Update schließen",
   "3cef7762c22f5fb1": "Ausblenden, bis sich der Anbieterstatus ändert",
   "689aaab6a2ebc383": ["Neuer Thread (", ["shortcut"], ")"],
+  "ec7b0cdfbad3781b": "Letzte Suchanfragen",
+  "864ca44018ff0359": "Suchverlauf löschen",
   "fb3e47fd490abb12": "Thread-Suche leeren",
   "dc86c8aff6df73a3": ["Neuer Thread im aktuellen Projekt: Shift+Klick (", ["shortcut"], ")"],
   "632c589328065f7f": "Neuer Thread im aktuellen Projekt: Shift+Klick",

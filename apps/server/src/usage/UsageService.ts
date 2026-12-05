@@ -1705,18 +1705,19 @@ export const make = Effect.gen(function* () {
         fromMemory,
       };
     });
-    const [{ scannedDirs, effectiveScannedAtMs, fromMemory }, , sessionProjects] = yield* Effect.all(
-      [
-        collect,
-        provisional ? Effect.void : ensureRates(false),
-        // Without projects the summary omits its breakdown; totals never depend on it.
-        projectStore.listProviderSessionProjects().pipe(
-          Effect.map(projectsBySession),
-          Effect.catch((error) => Effect.logWarning(error.message).pipe(Effect.as(null))),
-        ),
-      ],
-      { concurrency: 3 },
-    );
+    const [{ scannedDirs, effectiveScannedAtMs, fromMemory }, , sessionProjects] =
+      yield* Effect.all(
+        [
+          collect,
+          provisional ? Effect.void : ensureRates(false),
+          // Without projects the summary omits its breakdown; totals never depend on it.
+          projectStore.listProviderSessionProjects().pipe(
+            Effect.map(projectsBySession),
+            Effect.catch((error) => Effect.logWarning(error.message).pipe(Effect.as(null))),
+          ),
+        ],
+        { concurrency: 3 },
+      );
 
     const priceOverrides = createOverrideRateTable(settings.usagePriceOverrides);
     const modelAliases = resolveModelAliases(settings.usageModelAliases);

@@ -1670,7 +1670,9 @@ function ThreadDetailBody(
                       onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
                       onIsAtEndChange={setIsAtEnd}
                       skills={selectedProviderSkills}
-                      onCiteAssistantText={canCiteAssistantText ? handleCiteAssistantText : undefined}
+                      onCiteAssistantText={
+                        canCiteAssistantText ? handleCiteAssistantText : undefined
+                      }
                       onUseArtifactTemplate={handleUseArtifactTemplate}
                       pullActions={props.canOperateThread ? pullActions : undefined}
                       pullDefaultAction={THREAD_PULL_DEFAULT_ACTION}
