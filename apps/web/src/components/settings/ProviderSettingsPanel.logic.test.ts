@@ -119,7 +119,7 @@ describe("providerInstanceFieldsDropped", () => {
   const driver = ProviderDriverKind.make("claudeAgent");
 
   it("reports a field a server without it saved away", () => {
-    expect(providerInstanceFieldsDropped({ driver, usageAccess: "allowed" }, { driver })).toBe(
+    expect(providerInstanceFieldsDropped({ driver, displayName: "Work Claude" }, { driver })).toBe(
       true,
     );
   });
@@ -127,8 +127,8 @@ describe("providerInstanceFieldsDropped", () => {
   it("accepts an instance saved with every field it was sent", () => {
     expect(
       providerInstanceFieldsDropped(
-        { driver, usageAccess: "allowed", config: { binaryPath: "claude" } },
-        { driver, usageAccess: "allowed", config: {} },
+        { driver, displayName: "Work Claude", config: { binaryPath: "claude" } },
+        { driver, displayName: "Work Claude", config: {} },
       ),
     ).toBe(false);
   });

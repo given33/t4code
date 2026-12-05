@@ -1287,13 +1287,15 @@ function deriveTurnFolds(input: {
   for (const entry of input.timelineEntries) {
     if (entry.kind === "event" && entry.projectedItem.item.runId !== null) {
       const item = entry.projectedItem.item;
+      const runId = item.runId;
+      if (runId === null) continue;
       if (item.type === "run_interrupt_request") {
-        interruptedRunIds.add(item.runId);
-        userInterruptRequestRunIds.add(item.runId);
+        interruptedRunIds.add(runId);
+        userInterruptRequestRunIds.add(runId);
       } else if (item.type === "run_interrupt_result") {
-        interruptedRunIds.add(item.runId);
+        interruptedRunIds.add(runId);
         if (item.message === RUN_STOPPED_BY_PROVIDER_REASON) {
-          providerInterruptedRunIds.add(item.runId);
+          providerInterruptedRunIds.add(runId);
         }
       }
     }

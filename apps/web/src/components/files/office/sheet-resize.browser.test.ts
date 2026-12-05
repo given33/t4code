@@ -391,7 +391,7 @@ it("leaves modified arrow keys on sheet tabs to the browser", async () => {
   await using screen = await render(
     createElement(Spreadsheet, {
       bytes: await archive.generateAsync({ type: "arraybuffer" }),
-      view: { digitWidth: 7, themeFonts: { major: "Calibri Light", minor: "Calibri" } },
+      view: { hiddenGridlines: [], themeFonts: { major: "Calibri Light", minor: "Calibri" } },
       onDetails: vi.fn(),
       onError: vi.fn(),
     }),

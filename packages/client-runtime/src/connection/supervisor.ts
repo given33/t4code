@@ -949,10 +949,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     ).pipe(Effect.ignore, Effect.timeoutOption(RESUME_HOST_CHECK_LIMIT));
     const scope = yield* Scope.make();
     // Progress is not published, so the live session stays the one on screen.
-    const dial = driver.connect(yield* Ref.get(currentEntry), (progress) =>
-      progress.stage === "synchronizing"
-        ? Ref.update(replacementSynchronizedRoutes, (count) => count + 1)
-        : Effect.void,
+    const dial = driver.connect(
+      yield* Ref.get(currentEntry),
+      (progress) =>
+        progress.stage === "synchronizing"
+          ? Ref.update(replacementSynchronizedRoutes, (count) => count + 1)
+          : Effect.void,
+      () => Effect.void,
     );
     return yield* traceEstablishment(dial, 1, lease.generation + 1, Option.none()).pipe(
       Scope.provide(scope),

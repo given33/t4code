@@ -3919,7 +3919,7 @@ describe("v2 run and attempt history", () => {
       createdAt: time(second),
       entry: {
         id,
-        runId,
+        runId: runId as never,
         createdAt: time(second),
         completedAt: time(second + 1),
         label: id,

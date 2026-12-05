@@ -6013,7 +6013,10 @@ describe("OrchestratorMcpService provider resolution", () => {
     "follows restart continuations when interrupting an explicit runId (e.g. remote workflow timeout)",
     () =>
       Effect.gen(function* () {
-        const calls: Array<{ readonly runId?: RunId; readonly followRestart?: boolean }> = [];
+        const calls: Array<{
+          readonly runId?: RunId | undefined;
+          readonly followRestart?: boolean | undefined;
+        }> = [];
         const originalRunId = RunId.make("run-original");
         const continuationRunId = RunId.make("run-continuation");
         const layerDependencies = Layer.mergeAll(

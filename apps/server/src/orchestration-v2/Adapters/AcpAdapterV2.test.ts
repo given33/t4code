@@ -28,6 +28,7 @@ import {
   MessageId,
   type ModelSelection,
   ProviderDriverKind,
+  type ProviderTurnId,
   ProviderInstanceId,
   ProviderSessionId,
   RunId,
@@ -1685,8 +1686,9 @@ describe("AcpAdapterV2", () => {
       ]);
 
       const switched = yield* runTurn(3, "composer-2");
+      const switchedTerminal = switched.at(-1);
       assert.equal(
-        switched.at(-1)?.type === "turn.terminal" ? switched.at(-1)?.status : null,
+        switchedTerminal?.type === "turn.terminal" ? switchedTerminal.status : null,
         "completed",
       );
       assert.deepEqual(turnStarts, [

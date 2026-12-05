@@ -379,7 +379,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
     const readSenderNote = Option.match(serverSettings, {
-      onNone: () => Effect.succeed(undefined),
+      onNone: () => Effect.undefined,
       onSome: (service) =>
         service.getSettings.pipe(
           Effect.map((settings) => settings.agentMessageSenderNote),

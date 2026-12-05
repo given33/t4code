@@ -94,12 +94,16 @@ const schema = getSchemaByResolvedExtensions(
   ]),
 );
 
-function roundTrip(value: string) {
+function buildDoc(value: string) {
   const json = buildDocJson(value, (name) => ({ label: name, description: null }));
   const doc = ProseMirrorNode.fromJSON(schema, json);
   // `insertContent` validates every node against the schema; `fromJSON` does not.
   doc.check();
-  return serializeEditorDoc(doc);
+  return doc;
+}
+
+function roundTrip(value: string) {
+  return serializeEditorDoc(buildDoc(value));
 }
 
 describe("editable math source", () => {
