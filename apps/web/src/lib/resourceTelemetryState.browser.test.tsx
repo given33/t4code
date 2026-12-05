@@ -49,6 +49,7 @@ vi.mock("../components/settings/settingsLayout", () => ({
   ),
 }));
 
+vi.mock("../i18n/runtime", () => ({ getFormattingLocale: () => "en" }));
 vi.mock("../state/environments", () => ({ usePrimaryEnvironment: () => null }));
 vi.mock("../state/session", () => ({
   readEnvironmentScope: () => true,
@@ -335,4 +336,22 @@ it("shows each group's process count in German", async () => {
   );
   await expect.element(screen.getByText("3 Prozesse", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("1 Prozess", { exact: true })).toBeVisible();
+});
+
+it("translates resource history period controls for Russian", async () => {
+  using fixture = setup();
+  await using screen = await render(
+    <RegistryContext.Provider value={fixture.registry}>
+      <ResourceTelemetryDiagnostics environmentId={environmentId} />
+    </RegistryContext.Provider>,
+    { locale: "ru" },
+  );
+
+  const periodGroup = screen.getByRole("group", { name: "Период истории ресурсов" });
+  await expect.element(periodGroup).toBeVisible();
+  for (const label of ["5 мин", "15 мин", "30 мин", "1 ч"]) {
+    await expect
+      .element(periodGroup.getByRole("button", { name: label, exact: true }))
+      .toBeVisible();
+  }
 });
