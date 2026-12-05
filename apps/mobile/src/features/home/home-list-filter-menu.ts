@@ -44,6 +44,33 @@ export function toggleSelectedEnvironmentIds(
   return next;
 }
 
+export function normalizeSelectedProjectKeys(keys: ReadonlyArray<string>): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const key of keys) {
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(key);
+    }
+  }
+  return result;
+}
+
+export function toggleSelectedProjectKeys(
+  current: ReadonlyArray<string>,
+  projectKey: string,
+  availableProjectKeys: ReadonlySet<string>,
+): string[] {
+  if (current.includes(projectKey)) {
+    return current.filter((key) => key !== projectKey);
+  }
+  const next = normalizeSelectedProjectKeys([...current, projectKey]);
+  if (availableProjectKeys.size > 0 && next.length >= availableProjectKeys.size) {
+    return [];
+  }
+  return next;
+}
+
 const MACHINE_KIND_MENU_ICON: Record<EnvironmentMachineKind, string> = {
   server: "server.rack",
   cloud: "cloud",
@@ -98,10 +125,13 @@ export function buildHomeListFilterMenuItems(
     readonly selectedEnvironmentId: EnvironmentId | null;
     readonly selectedEnvironmentIds?: ReadonlyArray<EnvironmentId>;
     readonly selectedProjectKey: string | null;
+    readonly selectedProjectKeys?: ReadonlyArray<string>;
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
     readonly onToggleEnvironment?: (environmentId: EnvironmentId) => void;
     readonly onClearEnvironments?: () => void;
     readonly onProjectChange: (projectKey: string | null) => void;
+    readonly onToggleProject?: (projectKey: string) => void;
+    readonly onClearProjects?: () => void;
     readonly sort?: HomeListFilterMenuSort;
   },
   resolve: MessageResolver = m,
@@ -113,6 +143,13 @@ export function buildHomeListFilterMenuItems(
         ? [props.selectedEnvironmentId]
         : [];
   const selectedIdSet = new Set(selectedIds);
+  const selectedProjectKeys =
+    props.selectedProjectKeys !== undefined
+      ? props.selectedProjectKeys
+      : props.selectedProjectKey !== null
+        ? [props.selectedProjectKey]
+        : [];
+  const selectedProjectKeySet = new Set(selectedProjectKeys);
   const items: AppBarMenuItem[] = [
     {
       id: "environment",
@@ -157,15 +194,19 @@ export function buildHomeListFilterMenuItems(
           title: resolve(msg("All projects")),
           subtitle: resolve(msg("Show threads from every project")),
           icon: "folder",
-          selected: props.selectedProjectKey === null,
-          onPress: () => props.onProjectChange(null),
+          selected: selectedProjectKeys.length === 0,
+          onPress: () =>
+            props.onClearProjects ? props.onClearProjects() : props.onProjectChange(null),
         },
         ...props.projects.map((project) => ({
           id: `project:${project.key}`,
           title: project.label,
           icon: project.icon ?? "folder",
-          selected: props.selectedProjectKey === project.key,
-          onPress: () => props.onProjectChange(project.key),
+          selected: selectedProjectKeySet.has(project.key),
+          onPress: () =>
+            props.onToggleProject
+              ? props.onToggleProject(project.key)
+              : props.onProjectChange(project.key),
         })),
       ],
     });

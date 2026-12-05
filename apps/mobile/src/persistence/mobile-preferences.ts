@@ -84,6 +84,7 @@ const ThreadListFilters = Schema.Struct({
   environmentId: Schema.NullOr(EnvironmentId),
   environmentIds: Schema.optional(Schema.Array(EnvironmentId)),
   projectKey: Schema.NullOr(Schema.String),
+  projectKeys: Schema.optional(Schema.Array(Schema.String)),
 });
 export type ThreadListFilters = typeof ThreadListFilters.Type;
 

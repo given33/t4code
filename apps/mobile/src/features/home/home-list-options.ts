@@ -9,16 +9,19 @@ import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   normalizeSelectedEnvironmentIds,
+  normalizeSelectedProjectKeys,
   toggleSelectedEnvironmentIds,
+  toggleSelectedProjectKeys,
 } from "./home-list-filter-menu";
 import type { HomeProjectSortOrder } from "./homeThreadList";
 
-export { toggleSelectedEnvironmentIds };
+export { toggleSelectedEnvironmentIds, toggleSelectedProjectKeys };
 
 export interface HomeListOptions {
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedEnvironmentIds: ReadonlyArray<EnvironmentId>;
   readonly selectedProjectKey: string | null;
+  readonly selectedProjectKeys: ReadonlyArray<string>;
   readonly projectSortOrder: HomeProjectSortOrder;
 }
 
@@ -26,9 +29,9 @@ export interface ResolvedHomeListOptions extends HomeListOptions {
   readonly projectGroupingMode: SidebarProjectGroupingMode;
 }
 
-function sameEnvironmentIds(
-  left: ReadonlyArray<EnvironmentId>,
-  right: ReadonlyArray<EnvironmentId>,
+function sameStringArray<T extends string>(
+  left: ReadonlyArray<T>,
+  right: ReadonlyArray<T>,
 ): boolean {
   if (left.length !== right.length) return false;
   for (let i = 0; i < left.length; i += 1) {
@@ -44,14 +47,51 @@ function defaultHomeListOptions(filters?: ThreadListFilters): HomeListOptions {
       : filters?.environmentId != null
         ? [filters.environmentId]
         : [];
+  const initialProjectKeys =
+    filters?.projectKeys !== undefined
+      ? normalizeSelectedProjectKeys(filters.projectKeys)
+      : filters?.projectKey != null
+        ? [filters.projectKey]
+        : [];
   return {
     selectedEnvironmentId: initialIds.length === 1 ? initialIds[0]! : null,
     selectedEnvironmentIds: initialIds,
-    selectedProjectKey: filters?.projectKey ?? null,
+    selectedProjectKey: initialProjectKeys.length === 1 ? initialProjectKeys[0]! : null,
+    selectedProjectKeys: initialProjectKeys,
     projectSortOrder:
       DEFAULT_SIDEBAR_PROJECT_SORT_ORDER === "manual"
         ? "updated_at"
         : DEFAULT_SIDEBAR_PROJECT_SORT_ORDER,
+  };
+}
+
+function applyHomeListOptionsPatch(
+  current: HomeListOptions,
+  patch: Partial<HomeListOptions>,
+): HomeListOptions {
+  const nextIds =
+    patch.selectedEnvironmentIds !== undefined
+      ? normalizeSelectedEnvironmentIds(patch.selectedEnvironmentIds)
+      : patch.selectedEnvironmentId !== undefined
+        ? patch.selectedEnvironmentId === null
+          ? []
+          : [patch.selectedEnvironmentId]
+        : current.selectedEnvironmentIds;
+  const nextProjectKeys =
+    patch.selectedProjectKeys !== undefined
+      ? normalizeSelectedProjectKeys(patch.selectedProjectKeys)
+      : patch.selectedProjectKey !== undefined
+        ? patch.selectedProjectKey === null
+          ? []
+          : [patch.selectedProjectKey]
+        : current.selectedProjectKeys;
+  return {
+    ...current,
+    ...patch,
+    selectedEnvironmentIds: nextIds,
+    selectedEnvironmentId: nextIds.length === 1 ? nextIds[0]! : null,
+    selectedProjectKeys: nextProjectKeys,
+    selectedProjectKey: nextProjectKeys.length === 1 ? nextProjectKeys[0]! : null,
   };
 }
 
@@ -79,30 +119,18 @@ export function HomeListOptionsProvider({
   // registry, so several in one event each build on the last and save it.
   const updateOptions = (patch: Partial<HomeListOptions>) => {
     const current = registry.get(optionsAtom);
-    const nextIds =
-      patch.selectedEnvironmentIds !== undefined
-        ? normalizeSelectedEnvironmentIds(patch.selectedEnvironmentIds)
-        : patch.selectedEnvironmentId !== undefined
-          ? patch.selectedEnvironmentId === null
-            ? []
-            : [patch.selectedEnvironmentId]
-          : current.selectedEnvironmentIds;
-    const next: HomeListOptions = {
-      ...current,
-      ...patch,
-      selectedEnvironmentIds: nextIds,
-      selectedEnvironmentId: nextIds.length === 1 ? nextIds[0]! : null,
-    };
+    const next = applyHomeListOptionsPatch(current, patch);
     registry.set(optionsAtom, next);
     if (
-      !sameEnvironmentIds(next.selectedEnvironmentIds, current.selectedEnvironmentIds) ||
-      next.selectedProjectKey !== current.selectedProjectKey
+      !sameStringArray(next.selectedEnvironmentIds, current.selectedEnvironmentIds) ||
+      !sameStringArray(next.selectedProjectKeys, current.selectedProjectKeys)
     ) {
       void savePreferences({
         threadListFilters: {
           environmentId: next.selectedEnvironmentId,
           environmentIds: next.selectedEnvironmentIds,
           projectKey: next.selectedProjectKey,
+          projectKeys: next.selectedProjectKeys,
         },
       });
     }
@@ -118,22 +146,7 @@ export function useHomeListOptions(availableEnvironmentIds: ReadonlySet<Environm
   const updateOptions =
     shared?.updateOptions ??
     ((patch: Partial<HomeListOptions>) =>
-      setLocalOptions((current) => {
-        const nextIds =
-          patch.selectedEnvironmentIds !== undefined
-            ? normalizeSelectedEnvironmentIds(patch.selectedEnvironmentIds)
-            : patch.selectedEnvironmentId !== undefined
-              ? patch.selectedEnvironmentId === null
-                ? []
-                : [patch.selectedEnvironmentId]
-              : current.selectedEnvironmentIds;
-        return {
-          ...current,
-          ...patch,
-          selectedEnvironmentIds: nextIds,
-          selectedEnvironmentId: nextIds.length === 1 ? nextIds[0]! : null,
-        };
-      }));
+      setLocalOptions((current) => applyHomeListOptionsPatch(current, patch)));
   const filteredIds = options.selectedEnvironmentIds.filter((id) =>
     availableEnvironmentIds.has(id),
   );
@@ -144,7 +157,7 @@ export function useHomeListOptions(availableEnvironmentIds: ReadonlySet<Environm
   const selectedEnvironmentId =
     selectedEnvironmentIds.length === 1 ? selectedEnvironmentIds[0]! : null;
   const availableOptions =
-    sameEnvironmentIds(selectedEnvironmentIds, options.selectedEnvironmentIds) &&
+    sameStringArray(selectedEnvironmentIds, options.selectedEnvironmentIds) &&
     selectedEnvironmentId === options.selectedEnvironmentId
       ? options
       : { ...options, selectedEnvironmentIds, selectedEnvironmentId };
@@ -172,8 +185,36 @@ export function useHomeListOptions(availableEnvironmentIds: ReadonlySet<Environm
   const setSelectedEnvironmentId = (value: EnvironmentId | null) => {
     updateOptions({ selectedEnvironmentIds: value === null ? [] : [value] });
   };
+  const setSelectedProjectKeys = (
+    value: ReadonlyArray<string>,
+    availableProjectKeys?: ReadonlySet<string>,
+  ) => {
+    const next = normalizeSelectedProjectKeys(value);
+    updateOptions({
+      selectedProjectKeys:
+        availableProjectKeys &&
+        availableProjectKeys.size > 0 &&
+        next.length >= availableProjectKeys.size
+          ? []
+          : next,
+    });
+  };
+  const toggleSelectedProjectKey = (
+    projectKey: string,
+    availableProjectKeys: ReadonlySet<string>,
+    currentProjectKeys?: ReadonlyArray<string>,
+  ) => {
+    const activeProjectKeys = currentProjectKeys ?? resolvedOptions.selectedProjectKeys;
+    updateOptions({
+      selectedProjectKeys: toggleSelectedProjectKeys(
+        activeProjectKeys,
+        projectKey,
+        availableProjectKeys,
+      ),
+    });
+  };
   const setSelectedProjectKey = (value: string | null) => {
-    updateOptions({ selectedProjectKey: value });
+    updateOptions({ selectedProjectKeys: value === null ? [] : [value] });
   };
   const setProjectSortOrder = (value: HomeProjectSortOrder) => {
     updateOptions({ projectSortOrder: value });
@@ -184,6 +225,8 @@ export function useHomeListOptions(availableEnvironmentIds: ReadonlySet<Environm
     setSelectedEnvironmentIds,
     toggleSelectedEnvironmentId,
     setSelectedProjectKey,
+    setSelectedProjectKeys,
+    toggleSelectedProjectKey,
     setProjectSortOrder,
   } as const;
 }

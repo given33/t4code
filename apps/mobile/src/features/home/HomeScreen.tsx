@@ -129,6 +129,7 @@ interface HomeScreenProps {
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedEnvironmentIds: ReadonlyArray<EnvironmentId>;
   readonly selectedProjectKey: string | null;
+  readonly selectedProjectKeys: ReadonlyArray<string>;
   readonly projectSortOrder: HomeProjectSortOrder;
   readonly projectGroupingMode: SidebarProjectGroupingMode;
   readonly onSearchQueryChange: (query: string) => void;
@@ -136,6 +137,8 @@ interface HomeScreenProps {
   readonly onToggleEnvironment: (environmentId: EnvironmentId) => void;
   readonly onClearEnvironments: () => void;
   readonly onProjectChange: (projectKey: string | null) => void;
+  readonly onToggleProject: (projectKey: string) => void;
+  readonly onClearProjects: () => void;
   readonly onAddConnection: () => void;
   readonly onOpenSettings: () => void;
   readonly onOpenSortSettings?: () => void;
@@ -359,12 +362,18 @@ export function HomeScreen(props: HomeScreenProps) {
     return map;
   })();
 
-  const v2ProjectScopeKey = props.selectedProjectKey;
-  // An archived project's filter reads as all projects, matching the filter menu.
-  const v2ScopedProjectGroup = findHomeProjectScope(
-    pickableProjectGroups(projectScopes),
-    v2ProjectScopeKey,
-  );
+  const pickableProjectScopeList = pickableProjectGroups(projectScopes);
+  const v2ScopedProjectGroups = props.selectedProjectKeys
+    .map((key) => findHomeProjectScope(pickableProjectScopeList, key))
+    .filter((scope): scope is NonNullable<typeof scope> => scope !== null);
+  const v2ScopedProjectRefs =
+    v2ScopedProjectGroups.length === 0
+      ? null
+      : v2ScopedProjectGroups.flatMap((group) => group.projectRefs);
+  const v2ScopedProjectLabel =
+    v2ScopedProjectGroups.length === 0
+      ? null
+      : v2ScopedProjectGroups.map((group) => group.title).join(", ");
   const sortedProjectScopes = sortHomeProjectScopes({
     scopes: projectScopes,
     threads: props.threads,
@@ -379,9 +388,9 @@ export function HomeScreen(props: HomeScreenProps) {
   const threadSearch = useThreadSearch(
     searchEnvironmentIds,
     props.searchQuery,
-    v2ScopedProjectGroup === null
+    v2ScopedProjectRefs === null
       ? {}
-      : { projectIds: v2ScopedProjectGroup.projectRefs.map((ref) => ref.projectId) },
+      : { projectIds: [...new Set(v2ScopedProjectRefs.map((ref) => ref.projectId))] },
   );
   const threadSearchMatchByKey = useThreadListSearchMatches(props.threads, threadSearch);
   const v2ProjectTitleByProjectKey = new Map(
@@ -410,7 +419,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const [settledVisibleCount, setSettledVisibleCount] = useState(
     THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
   );
-  const settledResetKey = `${selectedEnvironmentIds.length === 0 ? "all" : selectedEnvironmentIds.join(",")}:${v2ProjectScopeKey ?? "all"}:${props.searchQuery.trim()}:${needsDecisionOnly ? "decision" : "all"}`;
+  const settledResetKey = `${selectedEnvironmentIds.length === 0 ? "all" : selectedEnvironmentIds.join(",")}:${props.selectedProjectKeys.length === 0 ? "all" : props.selectedProjectKeys.join(",")}:${props.searchQuery.trim()}:${needsDecisionOnly ? "decision" : "all"}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
   if (lastSettledResetKey !== settledResetKey) {
     setLastSettledResetKey(settledResetKey);
@@ -460,12 +469,10 @@ export function HomeScreen(props: HomeScreenProps) {
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
   const scopedProjectRefKeys =
-    v2ScopedProjectGroup === null
+    v2ScopedProjectRefs === null
       ? null
       : new Set(
-          v2ScopedProjectGroup.projectRefs.map((ref) =>
-            scopedProjectKey(ref.environmentId, ref.projectId),
-          ),
+          v2ScopedProjectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)),
         );
   let needsDecisionCount = 0;
   for (const thread of props.threads) {
@@ -494,7 +501,7 @@ export function HomeScreen(props: HomeScreenProps) {
     pendingTasks: needsDecisionOnly ? [] : props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     environmentIds: selectedEnvironmentIdSet,
-    projectRefs: v2ScopedProjectGroup === null ? null : v2ScopedProjectGroup.projectRefs,
+    projectRefs: v2ScopedProjectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
     settlementEnvironmentIds,
@@ -836,7 +843,7 @@ export function HomeScreen(props: HomeScreenProps) {
             icon: projectMenuIcons.get(scope.key) ?? null,
           }))}
           selectedEnvironmentIds={selectedEnvironmentIds}
-          selectedProjectKey={props.selectedProjectKey}
+          selectedProjectKeys={props.selectedProjectKeys}
           needsDecisionOnly={needsDecisionOnly}
           needsDecisionCount={needsDecisionCount}
           sortOrder={sortOrder}
@@ -844,7 +851,8 @@ export function HomeScreen(props: HomeScreenProps) {
           workingShelfEnabled={workingShelfEnabled}
           onToggleEnvironment={props.onToggleEnvironment}
           onClearEnvironments={props.onClearEnvironments}
-          onProjectChange={props.onProjectChange}
+          onToggleProject={props.onToggleProject}
+          onClearProjects={props.onClearProjects}
           onToggleNeedsDecision={() => setNeedsDecisionOnly((current) => !current)}
           onSortOrderChange={setSortOrder}
           onSectionOrderChange={setSectionOrder}
@@ -881,9 +889,9 @@ export function HomeScreen(props: HomeScreenProps) {
         onAction={() => setNeedsDecisionOnly(false)}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
-    ) : v2ScopedProjectGroup !== null ? (
+    ) : v2ScopedProjectLabel !== null ? (
       <EmptyState
-        title={gt`No threads in ${{ name: v2ScopedProjectGroup.title }}`}
+        title={gt`No threads in ${{ name: v2ScopedProjectLabel }}`}
         detail={gt`Choose another project or create a new task.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />

@@ -33,7 +33,7 @@ export function ThreadListFilters(props: {
   readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
   readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
   readonly selectedEnvironmentIds: ReadonlyArray<EnvironmentId>;
-  readonly selectedProjectKey: string | null;
+  readonly selectedProjectKeys: ReadonlyArray<string>;
   readonly needsDecisionOnly?: boolean;
   readonly needsDecisionCount?: number;
   readonly sortOrder: ThreadListSortOrder;
@@ -41,7 +41,8 @@ export function ThreadListFilters(props: {
   readonly workingShelfEnabled: boolean;
   readonly onToggleEnvironment: (environmentId: EnvironmentId) => void;
   readonly onClearEnvironments: () => void;
-  readonly onProjectChange: (projectKey: string | null) => void;
+  readonly onToggleProject: (projectKey: string) => void;
+  readonly onClearProjects: () => void;
   readonly onToggleNeedsDecision?: () => void;
   readonly onSortOrderChange: (order: ThreadListSortOrder) => void;
   readonly onSectionOrderChange: (order: readonly ThreadListSection[]) => void;
@@ -60,9 +61,14 @@ export function ThreadListFilters(props: {
     selectedEnvironments.length === 0
       ? gt`All environments`
       : selectedEnvironments.map((environment) => environment.label).join(", ");
-  const selectedProject = props.projects.find(
-    (project) => project.key === props.selectedProjectKey,
+  const selectedProjectKeySet = new Set(props.selectedProjectKeys);
+  const selectedProjects = props.projects.filter((project) =>
+    selectedProjectKeySet.has(project.key),
   );
+  const projectFilterLabel =
+    selectedProjects.length === 0
+      ? gt`All projects`
+      : selectedProjects.map((project) => project.label).join(", ");
   const activeSortOption =
     THREAD_LIST_SORT_OPTIONS.find((option) => option.order === props.sortOrder) ??
     THREAD_LIST_SORT_OPTIONS[0]!;
@@ -189,36 +195,35 @@ export function ThreadListFilters(props: {
         }}
       />
       <ListFilterMenu
-        label={selectedProject?.label ?? gt`All projects`}
+        label={projectFilterLabel}
         accessibilityLabel={gt`Filter threads by project`}
-        active={selectedProject !== undefined}
+        active={selectedProjects.length > 0}
         actions={[
           {
             id: "all",
             title: gt`All projects`,
             image: "folder",
-            state: props.selectedProjectKey === null ? "on" : "off",
+            state: selectedProjects.length === 0 ? "on" : "off",
           },
           ...props.projects.map((project) => ({
             id: JSON.stringify(project.key),
             title: project.label,
             image: project.icon ?? "folder",
-            state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
+            state: selectedProjectKeySet.has(project.key) ? ("on" as const) : ("off" as const),
+            ...(Platform.OS === "ios" ? { attributes: { keepsMenuPresented: true } } : {}),
           })),
         ]}
         onSelect={(id) => {
-          if (id === "all") props.onProjectChange(null);
+          if (id === "all") props.onClearProjects();
           else {
             const project = props.projects.find(
               (candidate) => JSON.stringify(candidate.key) === id,
             );
-            if (project) props.onProjectChange(project.key);
+            if (project) props.onToggleProject(project.key);
           }
         }}
       />
-      {selectedEnvironments.length > 0 ||
-      props.selectedProjectKey !== null ||
-      props.needsDecisionOnly ? (
+      {selectedEnvironments.length > 0 || selectedProjects.length > 0 || props.needsDecisionOnly ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Reset thread filters`}
@@ -226,7 +231,7 @@ export function ThreadListFilters(props: {
           className="active:opacity-70"
           onPress={() => {
             props.onClearEnvironments();
-            props.onProjectChange(null);
+            props.onClearProjects();
             if (props.needsDecisionOnly) props.onToggleNeedsDecision?.();
           }}
         >

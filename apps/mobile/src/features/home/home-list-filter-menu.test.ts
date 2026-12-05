@@ -7,6 +7,7 @@ import {
   buildHomeListFilterMenuItems,
   homeListFilterEnvironments,
   toggleSelectedEnvironmentIds,
+  toggleSelectedProjectKeys,
 } from "./home-list-filter-menu";
 
 function environment(
@@ -157,4 +158,65 @@ it("supports multi-select environments with All checked exclusively when empty",
 
   expect(toggleSelectedEnvironmentIds(two, work, available)).toEqual([]);
   expect(toggleSelectedEnvironmentIds(one, home, available)).toEqual([]);
+});
+
+it("supports multi-select projects with All checked exclusively when empty", () => {
+  const available = new Set(["repo:t4code", "repo:calends", "repo:notes"]);
+
+  const allItems = buildHomeListFilterMenuItems({
+    environments: [],
+    projects: [
+      { key: "repo:t4code", label: "t4code" },
+      { key: "repo:calends", label: "calends" },
+      { key: "repo:notes", label: "notes" },
+    ],
+    selectedEnvironmentId: null,
+    selectedProjectKey: null,
+    selectedProjectKeys: [],
+    onEnvironmentChange: () => {},
+    onProjectChange: () => {},
+    onToggleProject: () => {},
+    onClearProjects: () => {},
+  });
+  expect(findAppBarMenuItem(allItems, "project:all")?.selected).toBe(true);
+  expect(findAppBarMenuItem(allItems, "project:repo:t4code")?.selected).toBe(false);
+  expect(findAppBarMenuItem(allItems, "project:repo:calends")?.selected).toBe(false);
+  expect(findAppBarMenuItem(allItems, "project:repo:notes")?.selected).toBe(false);
+
+  const one = toggleSelectedProjectKeys([], "repo:t4code", available);
+  expect(one).toEqual(["repo:t4code"]);
+  const two = toggleSelectedProjectKeys(one, "repo:calends", available);
+  expect(two).toEqual(["repo:t4code", "repo:calends"]);
+
+  const toggled: string[] = [];
+  let cleared = 0;
+  const multiItems = buildHomeListFilterMenuItems({
+    environments: [],
+    projects: [
+      { key: "repo:t4code", label: "t4code" },
+      { key: "repo:calends", label: "calends" },
+      { key: "repo:notes", label: "notes" },
+    ],
+    selectedEnvironmentId: null,
+    selectedProjectKey: null,
+    selectedProjectKeys: two,
+    onEnvironmentChange: () => {},
+    onProjectChange: () => {},
+    onToggleProject: (key) => toggled.push(key),
+    onClearProjects: () => {
+      cleared += 1;
+    },
+  });
+  expect(findAppBarMenuItem(multiItems, "project:all")?.selected).toBe(false);
+  expect(findAppBarMenuItem(multiItems, "project:repo:t4code")?.selected).toBe(true);
+  expect(findAppBarMenuItem(multiItems, "project:repo:calends")?.selected).toBe(true);
+  expect(findAppBarMenuItem(multiItems, "project:repo:notes")?.selected).toBe(false);
+
+  findAppBarMenuItem(multiItems, "project:repo:notes")?.onPress();
+  findAppBarMenuItem(multiItems, "project:all")?.onPress();
+  expect(toggled).toEqual(["repo:notes"]);
+  expect(cleared).toBe(1);
+
+  expect(toggleSelectedProjectKeys(two, "repo:notes", available)).toEqual([]);
+  expect(toggleSelectedProjectKeys(one, "repo:t4code", available)).toEqual([]);
 });
