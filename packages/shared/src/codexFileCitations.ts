@@ -36,10 +36,14 @@ function markdownDestinationPath(path: string, isEncoded: boolean): string {
   const destination = (isEncoded ? path : path.replaceAll("%", "%25"))
     .replaceAll("#", "%23")
     .replaceAll("?", "%3F");
+  if (/^(?:[a-z][a-z\d+.-]*:|[\\/])/i.test(path)) {
+    // A citation always names a file, so mark POSIX paths the link heuristic can't recognize.
+    return /^\/(?!\/)/.test(path) && !parseMarkdownFileLink(destination)
+      ? `file://${destination}`
+      : destination;
+  }
   // Only disambiguate rejected relative paths; recognized links keep workspace lookup behavior.
-  return parseMarkdownFileLink(destination) || /^(?:[a-z][a-z\d+.-]*:|[\\/])/i.test(path)
-    ? destination
-    : `./${destination}`;
+  return parseMarkdownFileLink(destination) ? destination : `./${destination}`;
 }
 
 export function resolveCodexFileCitationLink(

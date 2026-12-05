@@ -96,7 +96,6 @@ function ChildApproval({
       ) : null}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <ComposerPendingApprovalActions
-          presentation="composer"
           requestId={approval.requestId}
           isResponding={responding}
           canRespond={approval.responseCapability === "live"}

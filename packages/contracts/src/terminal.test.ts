@@ -5,6 +5,7 @@ import {
   chunkTerminalWrite,
   DEFAULT_TERMINAL_ID,
   retainTerminalSnapshotHistory,
+  retainedTerminalHistory,
   skipTerminalSnapshotContinuation,
   TERMINAL_WRITE_MAX_LENGTH,
   TerminalError,
@@ -36,6 +37,17 @@ describe("terminal snapshot replay after an omitted DCS", () => {
   ])("keeps the line break within a %i-byte history budget", (budget, rest, replay) => {
     const history = pendingDcs + "z".repeat(50) + rest;
     expect(retainTerminalSnapshotHistory(history, budget)).toEqual({ history: replay });
+  });
+});
+
+describe("retainedTerminalHistory", () => {
+  it("keeps a new escape sequence after a clipped sequence and still consumes ST", () => {
+    expect(retainedTerminalHistory("\u001b]0;title\u001b[?2004hREADY", 15)).toBe(
+      "\u001b[?2004hREADY",
+    );
+    expect(retainedTerminalHistory("\u001b[3\r\n1\u001b[mREADY", 11)).toBe("\u001b[mREADY");
+    expect(retainedTerminalHistory("\u001b[3\r\n1\u001b", 4)).toBe("\u001b");
+    expect(retainedTerminalHistory("\u001b]0;title\u001b\\READY", 10)).toBe("READY");
   });
 });
 
