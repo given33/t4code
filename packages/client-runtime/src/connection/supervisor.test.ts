@@ -1741,6 +1741,59 @@ describe("EnvironmentSupervisor", () => {
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  it.effect(
+    "commits replacement route outcomes and cools down a failed LAN on relay takeover",
+    () =>
+      Effect.gen(function* () {
+        const lanAlive = yield* Ref.make(true);
+        const preflights = yield* Ref.make(0);
+        const harness = yield* makeHarness({
+          initialConfig: () => Effect.succeed(PROBE_CAPABLE_CONFIG),
+          probe: (attempt) => (attempt === 1 ? Effect.never : Effect.void),
+          checkHost: () => Effect.succeed("silent"),
+          checkRoute: () => Effect.succeed("answered"),
+          preflight: () =>
+            Ref.update(preflights, (count) => count + 1).pipe(Effect.as("silent" as const)),
+          prepare: (_attempt, target) =>
+            Effect.gen(function* () {
+              if (target._tag === "BearerConnectionTarget" && !(yield* Ref.get(lanAlive))) {
+                return yield* transient("LAN unreachable after resume.");
+              }
+              return preparedFor(target);
+            }),
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_RELAY_ENTRY, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+
+        yield* awaitState(
+          supervisor.state,
+          (state) => state.phase === "connected" && state.generation === 1,
+        );
+        expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
+          "BearerConnectionTarget",
+        );
+
+        yield* Ref.set(lanAlive, false);
+        yield* harness.wake("application-active-long");
+        yield* TestClock.adjust("1500 millis");
+        const gen2 = yield* awaitState(
+          supervisor.state,
+          (state) => state.phase === "connected" && state.generation === 2,
+        );
+        expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
+          "RelayConnectionTarget",
+        );
+        expect(gen2.routes.map((route) => [route.routeId, route.result])).toEqual([
+          [connectionRouteId(LAN_TARGET), "failed"],
+          [connectionRouteId(RELAY_TARGET), "answered"],
+        ]);
+        // Failed LAN must enter cooldown rather than being preflighted immediately after takeover.
+        yield* TestClock.adjust("60 seconds");
+        expect(yield* Ref.get(preflights)).toBe(0);
+      }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect("keeps a running check's window when the network changes during a long resume", () =>
     Effect.gen(function* () {
       const harness = yield* makeSilentSocketHarness();

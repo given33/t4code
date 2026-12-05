@@ -938,6 +938,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   // Counted apart from the attempt that adopts the replacement, so that attempt
   // still gives a route that reached synchronizing its snapshot budget.
   const replacementSynchronizedRoutes = yield* Ref.make(0);
+  // Buffered until the replacement is adopted so silent probes never overwrite
+  // the live session's visible route state, while adoption still records failures
+  // and triggers higher-route cooldowns.
+  const replacementRouteOutcomes = yield* Ref.make(new Map<string, ConnectionRouteOutcome>());
   const connectReplacement = Effect.fnUntraced(function* (lease: ConnectedLease) {
     yield* Effect.raceAll(
       Array.from({ length: RESUME_HOST_CHECKS }, (_, turn) =>
@@ -955,7 +959,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         progress.stage === "synchronizing"
           ? Ref.update(replacementSynchronizedRoutes, (count) => count + 1)
           : Effect.void,
-      () => Effect.void,
+      (outcome) =>
+        Ref.update(replacementRouteOutcomes, (current) =>
+          new Map(current).set(outcome.routeId, outcome),
+        ),
     );
     return yield* traceEstablishment(dial, 1, lease.generation + 1, Option.none()).pipe(
       Scope.provide(scope),
@@ -981,6 +988,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     replacement = undefined;
     replacementReady = false;
     return (running === undefined ? Effect.void : closeReplacement(running)).pipe(
+      Effect.andThen(Ref.set(replacementRouteOutcomes, new Map())),
       Effect.andThen(kept ? clearLease : Effect.void),
     );
   }).pipe(Effect.uninterruptible);
@@ -1281,6 +1289,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         if (probeEvent._tag === "ReplacementDue") {
           replacementDue = undefined;
           yield* Ref.set(replacementSynchronizedRoutes, 0);
+          yield* Ref.set(replacementRouteOutcomes, new Map());
           replacement = yield* connectReplacement(lease).pipe(Effect.forkIn(supervisorScope));
           continue;
         }
@@ -1470,6 +1479,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           attemptSpan: Option.none(),
         },
       } satisfies AttemptOutcome;
+    }
+    if (adopting !== undefined) {
+      const bufferedOutcomes = yield* Ref.getAndSet(replacementRouteOutcomes, new Map());
+      for (const outcome of bufferedOutcomes.values()) {
+        yield* recordRoute(outcome);
+      }
     }
     if (Exit.isFailure(establishment.exit)) {
       yield* logUnexpectedFailure("attempt", establishment.exit.cause);

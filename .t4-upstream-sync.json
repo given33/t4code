@@ -182,12 +182,12 @@
     {
       "sha": "2bfbbbca77",
       "pr": 48910,
-      "reason": "Depends on unported #44363 PendingSettleScripts persistence layer (Lock #38)."
+      "reason": "Depends on unported #44363 PendingSettleScripts persistence layer."
     },
     {
       "sha": "193196e071",
       "pr": 49061,
-      "reason": "Depends on unported #44363 PendingSettleScripts persistence layer (Lock #38, alongside #48910)."
+      "reason": "Depends on unported #44363 PendingSettleScripts persistence layer (alongside #48910)."
     }
   ],
   "history": [
@@ -231,7 +231,7 @@
       "date": "2026-12-05",
       "range": "62c98d9d50..276d1ee5fa",
       "portedPrs": 283,
-      "notes": "Synced 283 of 295 upstream commits via t4:sync-prep (167 clean unlocked + 116 adapted across 5 balanced disjoint buckets, plus pre-range prerequisite #45978 c074aca3ca for atPromptStart steer ordering), including unified Workflows inbox (#48616 + 7 follow-ups preserving Lock #14), Web re-render & virtualized list performance (#44833, #48244 partial 26/33 omitting absent HostPressure, preserving Locks #8/#28/#33/#39/#42), Antigravity mid-reply steer ordering (#49057 preserving Lock #11 isOutcomeResume & promptRefusedWhileAgentWaits), full .dmg HFS+ disk image preview chain (#48518/#48588/#48729/#48890/#49064), Desktop lost-download/update recovery & Linux AppImage handler (#48684/#48687/#48688/#49023 preserving Lock #10 & T4 branding), voice manual model unload (#41501), 2x history paging & archived worktree protection (#48561/#48932 preserving Lock #7), CommandPalette/ComposerModelEffort/FilePreviewPanel/Usage/Terminal/Settings fixes (#48893/#49089/#48902/#49039/#48865/#49000 preserving Locks #1/#6/#15/#16/#18/#19/#20/#27/#29/#31/#32/#33/#36/#37), and agentContextBudget updates (#48739/#49008) while preserving all 42 T4 locks. Skipped 1 commit: 276d1ee5fa (mobile 2.5.0 bump, Lock #10). Deferred 11 commits: #48455, #48479, #48495, #48531, #48571, #48681, #48740, #48747, #48872, #48910, #49061."
+      "notes": "Synced 283 of 295 upstream commits via t4:sync-prep (167 clean unlocked + 116 adapted across 5 balanced disjoint buckets, plus pre-range prerequisite #45978 c074aca3ca for atPromptStart steer ordering), including unified Workflows inbox (#48616 + 7 follow-ups preserving Lock #14), Web re-render & virtualized list performance (#44833, #48244 partial 26/33 omitting absent HostPressure, preserving Locks #8/#28/#31/#33/#42), Antigravity mid-reply steer ordering (#49057 preserving Lock #11 isOutcomeResume & promptRefusedWhileAgentWaits), full .dmg HFS+ disk image preview chain (#48518/#48588/#48729/#48890/#49064, plus CORS Range/Content-Range & HFS+ colon normalization fixes), Desktop lost-download/update recovery & Linux AppImage handler (#48684/#48687/#48688/#49023 preserving Lock #10 & T4 branding), voice manual model unload (#41501), 2x history paging & archived worktree protection (#48561/#48932 preserving Lock #7), CommandPalette/ComposerModelEffort/FilePreviewPanel/Usage/Terminal/Settings fixes (#48893/#49089/#48902/#49039/#48865/#49000 preserving Locks #1/#6/#15/#16/#18/#19/#20/#27/#29/#31/#32/#33/#36/#37), and agentContextBudget updates (#48739/#49008) while preserving all 42 T4 locks. Skipped 1 commit: 276d1ee5fa (mobile 2.5.0 bump, Lock #10). Deferred 11 commits: #48455, #48479, #48495, #48531, #48571, #48681, #48740, #48747, #48872, #48910, #49061."
     }
   ]
 }
