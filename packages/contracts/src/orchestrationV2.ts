@@ -52,6 +52,7 @@ import { ChatAttachment } from "./chatAttachment.ts";
 import { ThreadGuestShare } from "./guestShare.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
+import { ThreadToolOverrides } from "./agentTools.ts";
 import {
   OrchestrationSearchThreadsInput,
   OrchestrationSearchThreadsResult,
@@ -630,6 +631,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   activeOrderKey: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
+  /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
+  toolOverrides: Schema.optional(ThreadToolOverrides),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -1885,7 +1888,11 @@ export type OrchestrationV2UserMessageInputIntent =
 const OrchestrationV2SystemNoticeLevel = Schema.Literals(["info", "warning", "error"]);
 
 /** A notice about an MCP server that a sign-in from the thread would fix. */
-const OrchestrationV2McpSignIn = Schema.Struct({ server: Schema.String });
+const OrchestrationV2McpSignIn = Schema.Struct({
+  server: Schema.String,
+  /** An agent just added the server at the user's request, so this finishes that setup. */
+  requested: Schema.optionalKey(Schema.Literal(true)),
+});
 
 /** A same-harness model or effort change that took effect with this message. */
 export const OrchestrationV2ModelSwitch = Schema.Struct({
@@ -2354,6 +2361,7 @@ export const OrchestrationV2DomainEvent = Schema.Union([
       "thread.pin-reordered",
       "thread.active-reordered",
       "thread.tags-updated",
+      "thread.tool-overrides-updated",
       "thread.visited",
       "thread.marked-unread",
       "thread.metadata-updated",
@@ -2631,6 +2639,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   activeOrderKey: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
+  /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
+  toolOverrides: Schema.optional(ThreadToolOverrides),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   opens: Schema.optional(LenientThreadOpens),
   titleRegeneration: Schema.optional(
@@ -3328,6 +3338,7 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
       "thread.pin-reordered",
       "thread.active-reordered",
       "thread.tags-updated",
+      "thread.tool-overrides-updated",
       "thread.visited",
       "thread.marked-unread",
       "thread.pull-request-synced",
@@ -3490,6 +3501,7 @@ export const OrchestrationV2Command = Schema.Union([
     interactionMode: ProviderInteractionMode,
     branch: Schema.NullOr(GitRefName),
     worktreePath: Schema.NullOr(TrimmedNonEmptyString),
+    toolOverrides: Schema.optional(ThreadToolOverrides),
     /** The calling thread when an agent launches this one through T3 MCP tools. */
     groupedUnderThreadId: Schema.optional(ThreadId),
     /** Only the server sets this; a client's thread.create never carries one. */
@@ -3613,6 +3625,13 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     tag: ThreadTag,
     tagged: Schema.Boolean,
+  }),
+  Schema.Struct({
+    /** Replaces the thread's tool switches; the next turn starts a session with them. */
+    type: Schema.Literal("thread.tool-overrides.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    toolOverrides: ThreadToolOverrides,
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pin.reorder"),

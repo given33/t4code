@@ -102,6 +102,7 @@ import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
+import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as ThreadInspector from "./mcpApps/ThreadInspector.ts";
 import * as ModelManifest from "./provider/ModelManifest.ts";
@@ -1118,6 +1119,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(HostResources.HostResources)({}),
   Layer.mock(McpAppRequests.McpAppRequests)({}),
   Layer.mock(McpSignIn.McpSignIn)({}),
+  Layer.mock(AgentMcpServers.AgentMcpServers)({}),
   Layer.mock(ThreadInspector.ThreadInspector)({}),
   Layer.mock(ModelManifest.ModelManifest)({}),
   Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({}),
