@@ -71,4 +71,4 @@ T4 Code is a **single-user personal fork** — optimize aggressively for **low t
      git branch -d t4/upstream-sync-YYYYMMDD
      vp run i18n:check && vp run check:t4-branding && vp run check:t4-upstream-audit && vp run check:t4-worktrees
      ```
-2. Do **not** `git push` unless asked. If the user asked to release immediately, dispatch `T4 Code｜发布管理员` (`0539c9ed-8ec6-4cc4-a2a3-cb86ff6c7d22`) via `t4_thread_dispatch` and immediately call `t4_thread_unwatch(threadTaskId=...)`.
+2. Do **not** `git push` unless asked. Always include a dedicated **"耗时与 Token/子代理开销"** line in the final summary (total wall-clock duration, number of subagents / external review threads spawned, and whether any pre-range prerequisite expanded scope). If the user asked to release immediately, dispatch `T4 Code｜发布管理员` (`0539c9ed-8ec6-4cc4-a2a3-cb86ff6c7d22`) via `t4_thread_dispatch` and immediately call `t4_thread_unwatch(threadTaskId=...)`.
