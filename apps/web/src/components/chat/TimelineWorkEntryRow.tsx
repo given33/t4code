@@ -324,7 +324,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const toggleExpanded = () => {
     const next = !expanded;
     if (groupView) groupView.onToggleEntry(!next, workEntry.id);
-    else if (groupAnchorKey !== undefined) ctx.onToggleWorkEntry(groupAnchorKey, !next, workEntry.id);
+    else if (groupAnchorKey !== undefined)
+      ctx.onToggleWorkEntry(groupAnchorKey, !next, workEntry.id);
     if (next) expandedEntries.add(workEntry.id);
     else expandedEntries.delete(workEntry.id);
     setExpanded(next);

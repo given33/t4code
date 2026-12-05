@@ -2572,6 +2572,7 @@
   "3f4c4394275ba960": ["Wartet auf ", ["step"]],
   "96e261ec462ae465": "Abgeschlossen",
   "8ba17ef39c0af4ea": "Vorzeitig beendet",
+  "714fc58594f960e9": [["seconds"], " s"],
   "b153ba11b13829e6": [
     "Genehmige dieses Gerät auf ",
     ["host"],
@@ -5639,7 +5640,6 @@
   "26916b8f5cd2d44b": "E-Mail-Vorlage",
   "06b52c7c27f85367": "Slack-Vorlage",
   "a9fc75232c0c5868": [["ms"], " ms"],
-  "714fc58594f960e9": [["seconds"], " s"],
   "e52d745db2bfc09c": [["minutes"], " Min. ", ["seconds"], " s"],
   "69643c4709fff61e": [["hours"], " Std. ", ["minutes"], " Min. ", ["seconds"], " s"],
   "49be54dbb30869ff": [["hours"], " Std. ", ["seconds"], " s"],
@@ -6656,6 +6656,7 @@
       }
     ]
   ],
+  "758c8f730c4e347f": "Archivierte Threads können keine Nachrichten empfangen. Hole den Thread aus dem Archiv, um dies zu senden.",
   "464f5bbba5191b93": "Einige eingereihte Nachrichten konnten nicht geladen werden",
   "b46a3ef705cfc770": "Unlesbare Einträge und Anhangsdateien bleiben gespeichert. Andere Nachrichten können weiterhin gesendet werden.",
   "a9c009ddc444e832": "Verwerfen",

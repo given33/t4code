@@ -2557,6 +2557,7 @@
   "3f4c4394275ba960": ["Esperando a ", ["step"]],
   "96e261ec462ae465": "Finalizada",
   "8ba17ef39c0af4ea": "Terminó antes de tiempo",
+  "714fc58594f960e9": [["seconds"], " s"],
   "b153ba11b13829e6": [
     "Aprueba este dispositivo en ",
     ["host"],
@@ -5578,7 +5579,6 @@
   "26916b8f5cd2d44b": "Plantilla de correo electrónico",
   "06b52c7c27f85367": "Plantilla de Slack",
   "a9fc75232c0c5868": [["ms"], " ms"],
-  "714fc58594f960e9": [["seconds"], " s"],
   "e52d745db2bfc09c": [["minutes"], " min ", ["seconds"], " s"],
   "69643c4709fff61e": [["hours"], " h ", ["minutes"], " min ", ["seconds"], " s"],
   "49be54dbb30869ff": [["hours"], " h ", ["seconds"], " s"],
@@ -6599,6 +6599,7 @@
       }
     ]
   ],
+  "758c8f730c4e347f": "Los hilos archivados no pueden recibir mensajes. Desarchiva el hilo para enviar esto.",
   "464f5bbba5191b93": "No se pudieron cargar algunos mensajes en cola",
   "b46a3ef705cfc770": "Los registros ilegibles y los archivos adjuntos siguen guardados. Los demás mensajes se pueden seguir enviando.",
   "a9c009ddc444e832": "Descartar",

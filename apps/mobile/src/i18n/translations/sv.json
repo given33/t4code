@@ -2558,6 +2558,7 @@
   "3f4c4394275ba960": ["Väntar på ", ["step"]],
   "96e261ec462ae465": "Klar",
   "8ba17ef39c0af4ea": "Avslutad i förtid",
+  "714fc58594f960e9": [["seconds"], " s"],
   "b153ba11b13829e6": [
     "Godkänn den här enheten på ",
     ["host"],
@@ -5549,7 +5550,6 @@
   "26916b8f5cd2d44b": "E-postmall",
   "06b52c7c27f85367": "Slack-mall",
   "a9fc75232c0c5868": [["ms"], " ms"],
-  "714fc58594f960e9": [["seconds"], " s"],
   "e52d745db2bfc09c": [["minutes"], " min ", ["seconds"], " s"],
   "69643c4709fff61e": [["hours"], " h ", ["minutes"], " min ", ["seconds"], " s"],
   "49be54dbb30869ff": [["hours"], " h ", ["seconds"], " s"],
@@ -6556,6 +6556,7 @@
       }
     ]
   ],
+  "758c8f730c4e347f": "Arkiverade trådar kan inte ta emot meddelanden. Avarkivera tråden för att skicka detta.",
   "464f5bbba5191b93": "Vissa köade meddelanden kunde inte läsas in",
   "b46a3ef705cfc770": "Oläsbara poster och bilagefiler är fortfarande sparade. Andra meddelanden kan fortfarande skickas.",
   "a9c009ddc444e832": "Stäng",
