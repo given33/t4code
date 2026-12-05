@@ -5,6 +5,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
+import * as Option from "effect/Option";
 import { ServerIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useRef, useState } from "react";
@@ -15,6 +16,7 @@ import {
   useManagedTunnelUsage,
 } from "../../cloud/managedRelayState";
 import { relayFailureReason } from "../../cloud/relayFailureReason";
+import { useEnvironments, useRelayEnvironmentDiscovery } from "../../state/environments";
 import { relayEnvironmentDiscovery } from "../../state/relay";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { T3CHAT_SUBSCRIPTION_URL, TunnelUsageMeter, tunnelUpgradeCopy } from "../cloud/TunnelUsage";
@@ -56,12 +58,13 @@ function endpointLabel(
 
 function T3ConnectEnvironmentRow(props: {
   readonly environment: RelayClientEnvironmentRecord;
+  readonly displayLabel: string;
   readonly confirmationOpen: boolean;
   readonly mutationPending: boolean;
   readonly onConfirmationChange: (open: boolean) => void;
   readonly onDeregister: (environment: RelayClientEnvironmentRecord) => void;
 }) {
-  const { environment } = props;
+  const { environment, displayLabel } = props;
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
@@ -71,7 +74,7 @@ function T3ConnectEnvironmentRow(props: {
         <div className="flex items-start gap-4">
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-sm leading-4.5 font-medium text-foreground">
-              {environment.label}
+              {displayLabel}
             </h3>
             <p className="mt-1 text-xs leading-4.5 text-muted-foreground">
               {linkedAtLabel(environment.linkedAt, locale, m)} · {endpointLabel(environment, m)}
@@ -91,14 +94,14 @@ function T3ConnectEnvironmentRow(props: {
             <div
               className="rounded-lg border border-input bg-muted/32 px-5 py-4 shadow-xs/5"
               role="group"
-              aria-label={gt`Confirm deregistration of ${{ environment: environment.label }}`}
+              aria-label={gt`Confirm deregistration of ${{ environment: displayLabel }}`}
             >
               <h4 className="text-sm leading-4.5 font-semibold text-foreground">
                 <T>Deregister server</T>
               </h4>
               <p className="mt-1 text-xs leading-4.5 text-muted-foreground">
                 <T>
-                  “<Var>{environment.label}</Var>” will be removed from this account.
+                  “<Var>{displayLabel}</Var>” will be removed from this account.
                 </T>
               </p>
               <p className="mt-4 max-w-xl text-xs leading-4.5 text-muted-foreground">
@@ -263,6 +266,16 @@ export function T3ConnectUserProfilePage() {
     );
   };
 
+  const { environments: savedEnvironments } = useEnvironments();
+  const discoveredEnvironments = useRelayEnvironmentDiscovery().environments;
+  const savedLabelById = new Map(
+    savedEnvironments.map((environment) => [environment.environmentId, environment.label] as const),
+  );
+  const resolveDisplayLabel = (environment: RelayClientEnvironmentRecord) =>
+    savedLabelById.get(environment.environmentId) ??
+    Option.getOrNull(discoveredEnvironments.get(environment.environmentId)?.status ?? Option.none())
+      ?.descriptor?.label ??
+    environment.label;
   const removedEnvironmentLinkedAt =
     removedEnvironments.accountId === environmentsState.accountId
       ? removedEnvironments.linkedAtById
@@ -308,6 +321,7 @@ export function T3ConnectUserProfilePage() {
             {environments.map((environment) => (
               <T3ConnectEnvironmentRow
                 key={environment.environmentId}
+                displayLabel={resolveDisplayLabel(environment)}
                 environment={environment}
                 confirmationOpen={confirmingEnvironmentId === environment.environmentId}
                 mutationPending={deregisteringEnvironmentId !== null}

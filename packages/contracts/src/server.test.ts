@@ -5,6 +5,7 @@ import { ExecutionEnvironmentDescriptor } from "./environment.ts";
 import {
   applyServerProviderDeltas,
   OtlpEndpointCheckInput,
+  resolveEnvironmentDefaultLabel,
   resolveEnvironmentLabel,
   resolveEnvironmentMachineKind,
   ServerConfig,
@@ -194,10 +195,11 @@ describe("resolveEnvironmentMachineKind", () => {
 describe("resolveEnvironmentLabel", () => {
   const decodeDescriptor = Schema.decodeUnknownSync(ExecutionEnvironmentDescriptor);
   const decodeSettings = Schema.decodeUnknownSync(ServerSettings);
-  const descriptor = (label: string) =>
+  const descriptor = (label: string, defaultLabel?: string) =>
     decodeDescriptor({
       environmentId: "env-1",
       label,
+      ...(defaultLabel === undefined ? {} : { defaultLabel }),
       platform: { os: "darwin", arch: "arm64" },
       serverVersion: "1.0.0",
       capabilities: {},
@@ -235,6 +237,48 @@ describe("resolveEnvironmentLabel", () => {
       ),
     ).toBe("MacBook Pro");
     expect(resolveEnvironmentLabel(null, "Fallback")).toBe("Fallback");
+  });
+
+  it("restores defaultLabel when custom environmentLabel is cleared to null", () => {
+    expect(
+      resolveEnvironmentLabel(
+        {
+          environment: descriptor("Work Studio", "MacBook Pro"),
+          settings: decodeSettings({ environmentLabel: null }),
+        },
+        "Fallback",
+      ),
+    ).toBe("MacBook Pro");
+  });
+
+  it("resolves defaultLabel without leaking custom labels as the system name", () => {
+    expect(
+      resolveEnvironmentDefaultLabel(
+        {
+          environment: descriptor("Work Studio", "MacBook Pro"),
+          settings: decodeSettings({ environmentLabel: "Work Studio" }),
+        },
+        "Fallback",
+      ),
+    ).toBe("MacBook Pro");
+    expect(
+      resolveEnvironmentDefaultLabel(
+        {
+          environment: descriptor("Work Studio"),
+          settings: decodeSettings({ environmentLabel: "Work Studio" }),
+        },
+        "Fallback",
+      ),
+    ).toBe("");
+    expect(
+      resolveEnvironmentDefaultLabel(
+        {
+          environment: descriptor("MacBook Pro"),
+          settings: decodeSettings({ environmentLabel: null }),
+        },
+        "Fallback",
+      ),
+    ).toBe("MacBook Pro");
   });
 });
 

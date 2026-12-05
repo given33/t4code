@@ -392,6 +392,7 @@ export const make = Effect.gen(function* () {
       Effect.map(([agentActivityPublishing, customLabel, tailnetSignInAvailable]) => ({
         ...descriptor,
         label: customLabel ?? descriptor.label,
+        defaultLabel: descriptor.label,
         capabilities: {
           ...descriptor.capabilities,
           agentActivityPublishing,

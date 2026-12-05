@@ -11,6 +11,7 @@ import {
   AuthSettingsWriteScope,
   ENVIRONMENT_MACHINE_KINDS,
   isEnvironmentMachineKind,
+  resolveEnvironmentDefaultLabel,
   resolveEnvironmentMachineKind,
   type EnvironmentId,
   type EnvironmentMachineKind,
@@ -175,7 +176,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   // The server refuses checks and installs; say so instead of offering them.
   const updatesDenial = managedUpdatesDenial(managedPolicy, messages);
 
-  const systemLabel = config?.environment.label ?? "";
+  const systemLabel = resolveEnvironmentDefaultLabel(config);
   const hasCustomLabel = Boolean(config?.settings?.environmentLabel?.trim());
   const detectedMachineKind = config?.environment.platform.machine ?? "server";
   const resolvedMachineKind = resolveEnvironmentMachineKind(config);

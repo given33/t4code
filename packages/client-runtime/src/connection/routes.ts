@@ -10,10 +10,18 @@ import * as Option from "effect/Option";
 
 import {
   BearerConnectionProfile,
+  SshConnectionProfile,
   type ConnectionCatalogEntry,
+  type ConnectionProfile,
   type ConnectionRoute,
 } from "./catalog.ts";
-import { BearerConnectionTarget, type ConnectionTarget } from "./model.ts";
+import {
+  BearerConnectionTarget,
+  PrimaryConnectionTarget,
+  RelayConnectionTarget,
+  SshConnectionTarget,
+  type ConnectionTarget,
+} from "./model.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -42,6 +50,51 @@ export function connectionRouteId(target: ConnectionTarget): string {
 
 export function connectionRoutes(entry: ConnectionCatalogEntry): ReadonlyArray<ConnectionRoute> {
   return [{ target: entry.target, profile: entry.profile }, ...(entry.alternateRoutes ?? [])];
+}
+
+export function withTargetLabel(target: ConnectionTarget, label: string): ConnectionTarget {
+  if (target.label === label) return target;
+  switch (target._tag) {
+    case "PrimaryConnectionTarget":
+      return new PrimaryConnectionTarget({ ...target, label });
+    case "BearerConnectionTarget":
+      return new BearerConnectionTarget({ ...target, label });
+    case "RelayConnectionTarget":
+      return new RelayConnectionTarget({ ...target, label });
+    case "SshConnectionTarget":
+      return new SshConnectionTarget({ ...target, label });
+  }
+}
+
+function withProfileLabel(profile: ConnectionProfile, label: string): ConnectionProfile {
+  if (profile.label === label) return profile;
+  switch (profile._tag) {
+    case "BearerConnectionProfile":
+      return new BearerConnectionProfile({ ...profile, label });
+    case "SshConnectionProfile":
+      return new SshConnectionProfile({ ...profile, label });
+  }
+}
+
+export function withEntryLabel(
+  entry: ConnectionCatalogEntry,
+  label: string,
+): ConnectionCatalogEntry {
+  const routes = connectionRoutes(entry);
+  let changed = false;
+  const nextRoutes = routes.map((route): ConnectionRoute => {
+    const nextTarget = withTargetLabel(route.target, label);
+    const nextProfile = Option.map(route.profile, (profile) => withProfileLabel(profile, label));
+    if (
+      nextTarget !== route.target ||
+      Option.getOrNull(nextProfile) !== Option.getOrNull(route.profile)
+    ) {
+      changed = true;
+      return { target: nextTarget, profile: nextProfile };
+    }
+    return route;
+  });
+  return changed ? entryWithRoutes(entry, nextRoutes) : entry;
 }
 
 export function entryWithRoutes(

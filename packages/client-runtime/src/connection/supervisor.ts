@@ -1,4 +1,8 @@
-import { WS_METHODS } from "@t3tools/contracts";
+import {
+  resolveEnvironmentLabel,
+  WS_METHODS,
+  type ExecutionEnvironmentDescriptor,
+} from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
@@ -46,6 +50,8 @@ import {
   entryWithRoutes,
   insertRoute,
   usableRoutes,
+  withEntryLabel,
+  withTargetLabel,
   type ReportedEndpoint,
 } from "./routes.ts";
 
@@ -197,6 +203,7 @@ export interface EnvironmentSupervisorOptions {
     Option.Option<ConnectionCatalogEntry>,
     ConnectionAttemptError | ConnectionPersistenceError
   >;
+  readonly learnLabel?: (label: string) => Effect.Effect<Option.Option<ConnectionCatalogEntry>>;
 }
 
 function retryDelayMs(failureCount: number, random: number): number {
@@ -334,14 +341,16 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   | Scope.Scope
   | ConnectionWakeups.ConnectionWakeups
 > {
-  const target = entry.target;
+  let target = entry.target;
   const usesRelay = connectionRoutes(entry).some(
     (route) => route.target._tag === "RelayConnectionTarget",
   );
-  const setupTimeout = msg`${{ host: target.label }} did not respond during connection setup.`;
-  const setupTimeoutDetail = usesRelay
-    ? translatableDetail(setupTimeout, NETWORK_BLOCKING_HINT)
-    : translatableDetail(setupTimeout);
+  const setupTimeoutDetail = () => {
+    const setupTimeout = msg`${{ host: target.label }} did not respond during connection setup.`;
+    return usesRelay
+      ? translatableDetail(setupTimeout, NETWORK_BLOCKING_HINT)
+      : translatableDetail(setupTimeout);
+  };
   yield* annotateTarget(target);
 
   const connectivity = yield* Connectivity.Connectivity;
@@ -461,6 +470,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           Effect.gen(function* () {
             if (!(yield* isLiveLease(lease))) return false;
             yield* Ref.set(currentEntry, updated.value);
+            target = updated.value.target;
             // An outcome on a route that is gone would still sway the diagnosis.
             const ids = yield* currentRouteIds;
             yield* updateRouteOutcomes(
@@ -532,19 +542,63 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       };
     }, lock.withPermits(1));
 
-    const subscribe = lease.session.subscribeServerConfig().pipe(
-      Stream.filter((event) => event.type === "snapshot"),
-      Stream.map((event) => event.config.directEndpoints),
-      Stream.filter((reported) => reported !== undefined),
-      Stream.runForEach((reported) =>
-        applyReport(reported, { requestUpgrade: true, requestHttpOriginCheck: false }),
+    const applyNow = (reported: ReadonlyArray<ReportedEndpoint>) =>
+      applyReport(reported, { requestUpgrade: false, requestHttpOriginCheck: true });
+    const onSnapshot = (reported: ReadonlyArray<ReportedEndpoint>) =>
+      applyReport(reported, { requestUpgrade: true, requestHttpOriginCheck: false });
+    return { onSnapshot, applyNow };
+  });
+
+  const subscribeServerConfigUpdates = (
+    lease: ConnectedLease,
+    onDirectEndpoints?: (reported: ReadonlyArray<ReportedEndpoint>) => Effect.Effect<void>,
+  ) => {
+    let lastEnvironment: Pick<ExecutionEnvironmentDescriptor, "label" | "defaultLabel"> | undefined;
+    const applyLabel = Effect.fnUntraced(function* (label: string) {
+      const trimmed = label.trim();
+      if (trimmed.length === 0 || trimmed === target.label) return;
+      const updated =
+        options?.learnLabel !== undefined
+          ? yield* options.learnLabel(trimmed)
+          : Option.some(withEntryLabel(yield* Ref.get(currentEntry), trimmed));
+      if (!(yield* isLiveLease(lease))) return;
+      const nextEntry = Option.getOrElse(updated, () =>
+        withEntryLabel(Ref.getUnsafe(currentEntry), trimmed),
+      );
+      yield* Ref.set(currentEntry, nextEntry);
+      target = nextEntry.target;
+      yield* SubscriptionRef.update(prepared, (current) =>
+        Option.map(current, (value) =>
+          value.label === trimmed && value.target.label === trimmed
+            ? value
+            : { ...value, label: trimmed, target: withTargetLabel(value.target, trimmed) },
+        ),
+      );
+    });
+    return lease.session.subscribeServerConfig().pipe(
+      Stream.runForEach((event) =>
+        Effect.gen(function* () {
+          if (event.type === "snapshot") {
+            lastEnvironment = event.config.environment;
+            yield* applyLabel(resolveEnvironmentLabel(event.config));
+            if (onDirectEndpoints !== undefined && event.config.directEndpoints !== undefined) {
+              yield* onDirectEndpoints(event.config.directEndpoints);
+            }
+            return;
+          }
+          if (event.type === "settingsUpdated") {
+            yield* applyLabel(
+              resolveEnvironmentLabel({
+                ...(lastEnvironment === undefined ? {} : { environment: lastEnvironment }),
+                settings: event.payload.settings,
+              }),
+            );
+          }
+        }),
       ),
       Effect.ignoreCause({ log: true }),
     );
-    const applyNow = (reported: ReadonlyArray<ReportedEndpoint>) =>
-      applyReport(reported, { requestUpgrade: false, requestHttpOriginCheck: true });
-    return { subscribe, applyNow };
-  });
+  };
 
   const routeIndex = (lease: ConnectedLease) =>
     currentRoutes.pipe(
@@ -1474,7 +1528,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         failure: {
           error: new ConnectionTransientError({
             reason: "timeout",
-            ...setupTimeoutDetail,
+            ...setupTimeoutDetail(),
           }),
           attemptSpan: Option.none(),
         },
@@ -1558,9 +1612,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     yield* SubscriptionRef.set(prepared, Option.some(connectedLease.prepared));
     yield* SubscriptionRef.set(session, Option.some(connectedLease.session));
     yield* SubscriptionRef.set(openingSession, Option.none());
-    if (learner !== undefined) {
-      yield* learner.subscribe.pipe(Effect.forkScoped);
-    }
+    yield* subscribeServerConfigUpdates(connectedLease, learner?.onSnapshot).pipe(
+      Effect.forkScoped,
+    );
     yield* setState({
       desired: true,
       network: currentIntent.network,
@@ -1950,7 +2004,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   );
 
   return EnvironmentSupervisor.of({
-    target,
+    get target() {
+      return target;
+    },
     state,
     session,
     openingSession,

@@ -1,6 +1,7 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import {
+  resolveEnvironmentLabel,
   type ServerConfig,
   type ServerConfigStreamEvent,
   WsSubscribeServerConfigRpc,
@@ -211,6 +212,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
 
     const connected = yield* Deferred.make<void>();
     const disconnected = yield* Deferred.make<never, ConnectionTransientError>();
+    let hostLabel = connection.label;
     let pingTimedOut = false;
     const socketFailure = () =>
       new ConnectionTransientErrorClass({
@@ -220,15 +222,15 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
         // often overloaded or asleep than blocked.
         ...(!Deferred.isDoneUnsafe(connected)
           ? translatableDetail(
-              msg`${{ host: connection.label }} could not establish a WebSocket connection.`,
+              msg`${{ host: hostLabel }} could not establish a WebSocket connection.`,
               ...(via === "relay" ? [NETWORK_BLOCKING_HINT] : []),
             )
           : pingTimedOut
             ? translatableDetail(
-                msg`${{ host: connection.label }} stopped responding for ${{ seconds: String(PING_TIMEOUT_SECONDS) }}s.`,
+                msg`${{ host: hostLabel }} stopped responding for ${{ seconds: String(PING_TIMEOUT_SECONDS) }}s.`,
                 UNRESPONSIVE_HOST_HINT,
               )
-            : translatableDetail(msg`${{ host: connection.label }} disconnected.`)),
+            : translatableDetail(msg`${{ host: hostLabel }} disconnected.`)),
         ...socketFailureLocation(via),
       });
     const mapRpcError = (error: Parameters<typeof mapSessionRpcError>[0]) =>
@@ -320,10 +322,11 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     const configSubscriptionClosed = yield* Deferred.make<never, ConnectionAttemptError>();
     const serverConfigState = yield* Ref.make(Option.none<ServerConfigReplayState>());
     const serverConfigUpdates = yield* PubSub.sliding<BufferedServerConfigEvent>(64);
-    const configSubscriptionEndedError = new ConnectionTransientErrorClass({
-      reason: "remote-unavailable",
-      detail: `${connection.label} config subscription ended.`,
-    });
+    const configSubscriptionEndedError = () =>
+      new ConnectionTransientErrorClass({
+        reason: "remote-unavailable",
+        detail: `${hostLabel} config subscription ended.`,
+      });
     // An interrupt while the session is not closing came from the server; it ends the subscription.
     let closingSession = false;
     const configRequestedAtMs = yield* Clock.currentTimeMillis;
@@ -363,6 +366,10 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
               Option.some(next),
             ] as const;
           });
+          if (Option.isSome(buffered)) {
+            const resolvedLabel = resolveEnvironmentLabel(buffered.value.replay.projection.config);
+            if (resolvedLabel.length > 0) hostLabel = resolvedLabel;
+          }
           // Config subscribers wait for readiness and replay the first snapshot from the ref.
           if (!isInitialConfig && Option.isSome(buffered)) {
             yield* PubSub.publish(serverConfigUpdates, buffered.value);
@@ -396,7 +403,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                     ? new ConnectionTransientErrorClass({
                         reason: "remote-unavailable",
                         ...translatableDetail(
-                          msg`${{ host: connection.label }} sent a server configuration update this client could not read.`,
+                          msg`${{ host: hostLabel }} sent a server configuration update this client could not read.`,
                         ),
                         hop: "server",
                         via,
@@ -404,7 +411,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                     : new ConnectionBlockedError({
                         reason: "unsupported",
                         ...translatableDetail(
-                          msg`${{ host: connection.label }} sent an incompatible server configuration.`,
+                          msg`${{ host: hostLabel }} sent an incompatible server configuration.`,
                           msg("Update the client and server to compatible versions."),
                         ),
                         hop: "server",
@@ -419,7 +426,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
         if (Exit.isSuccess(exit) || (Cause.hasInterruptsOnly(exit.cause) && !closingSession)) {
           return Effect.all([
             Deferred.succeed(serverConfigExit, undefined),
-            Deferred.fail(configSubscriptionClosed, configSubscriptionEndedError),
+            Deferred.fail(configSubscriptionClosed, configSubscriptionEndedError()),
           ]).pipe(Effect.asVoid);
         }
         if (Cause.hasInterruptsOnly(exit.cause)) {
@@ -442,7 +449,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
       Deferred.await(initialConfigDeferred),
       Deferred.await(serverConfigExit).pipe(
         Effect.mapError(mapRpcError),
-        Effect.flatMap(() => Effect.fail(configSubscriptionEndedError)),
+        Effect.flatMap(() => Effect.fail(configSubscriptionEndedError())),
       ),
     ).pipe(
       Effect.filterOrElse(
@@ -492,7 +499,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
         return Stream.fail(
           new RpcClientError.RpcClientError({
             reason: new RpcClientError.RpcClientDefect({
-              message: `${connection.label} config subscription failed.`,
+              message: `${hostLabel} config subscription failed.`,
               cause,
             }),
           }),
@@ -504,7 +511,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
         (cause) =>
           new RpcClientError.RpcClientError({
             reason: new RpcClientError.RpcClientDefect({
-              message: `${connection.label} config subscription failed.`,
+              message: `${hostLabel} config subscription failed.`,
               cause,
             }),
           }),

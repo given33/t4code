@@ -222,7 +222,50 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
         ),
       );
       expect(descriptor.label).toBe("MacBook");
+      expect(descriptor.defaultLabel).toBe("MacBook");
       expect(descriptor.platform.machine).toBe("laptop");
+    }),
+  );
+  it.effect("preserves defaultLabel when settings.json defines a custom environmentLabel", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const baseDir = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-server-environment-custom-label-test-",
+      });
+      const result = yield* Effect.gen(function* () {
+        const config = yield* ServerConfig.ServerConfig;
+        const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
+        yield* fileSystem.writeFileString(
+          config.settingsPath,
+          JSON.stringify({ environmentLabel: "Work Studio" }),
+        );
+        const renamed = yield* serverEnvironment.getDescriptor;
+        yield* fileSystem.writeFileString(
+          config.settingsPath,
+          JSON.stringify({ environmentLabel: null }),
+        );
+        const restored = yield* serverEnvironment.getDescriptor;
+        return { renamed, restored };
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            ServerConfig.layerTest(process.cwd(), baseDir),
+            layerServerEnvironment(baseDir),
+          ).pipe(
+            Layer.provide(
+              ConfigProvider.layer(
+                ConfigProvider.fromEnv({
+                  env: { T3CODE_ENVIRONMENT_LABEL: "MacBook Pro" },
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(result.renamed.label).toBe("Work Studio");
+      expect(result.renamed.defaultLabel).toBe("MacBook Pro");
+      expect(result.restored.label).toBe("MacBook Pro");
+      expect(result.restored.defaultLabel).toBe("MacBook Pro");
     }),
   );
   it.effect.each([

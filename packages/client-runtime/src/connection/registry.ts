@@ -57,6 +57,7 @@ import {
   mergeLearnedRoutes,
   routesAfterRemoving,
   upsertRoute,
+  withEntryLabel,
   type ReportedEndpoint,
 } from "./routes.ts";
 
@@ -403,6 +404,7 @@ export const make = Effect.gen(function* () {
             // before an enabled, compatible environment starts connecting.
             initiallyDesired: entry.enabled && entry.unsupportedReason === undefined,
             learnRoutes: (input) => learnRoutes({ environmentId, ...input }),
+            learnLabel: (label) => learnLabel({ environmentId, label }),
           }).pipe(
             Effect.provideService(Connectivity.Connectivity, connectivity),
             Effect.provideService(ConnectionDriver.ConnectionDriver, driver),
@@ -693,12 +695,21 @@ export const make = Effect.gen(function* () {
         Effect.gen(function* () {
           let applied = true;
           const previous = (yield* SubscriptionRef.get(entries)).get(target.environmentId);
+          const learned = learnedPlatformLabels.get(target.environmentId);
+          const labeledRegistered =
+            learned !== undefined &&
+            registered.target.label === learned.original &&
+            previous !== undefined &&
+            pullRequestRoutingConnectionKey(previous) ===
+              pullRequestRoutingConnectionKey(registered)
+              ? withEntryLabel(registered, learned.learned)
+              : registered;
           const entry: ConnectionCatalogEntry =
             previous?.unsupportedReason !== undefined &&
             pullRequestRoutingConnectionKey(previous) ===
-              pullRequestRoutingConnectionKey(registered)
-              ? { ...registered, ...unsupportedState(previous) }
-              : registered;
+              pullRequestRoutingConnectionKey(labeledRegistered)
+              ? { ...labeledRegistered, ...unsupportedState(previous) }
+              : labeledRegistered;
           const persisted = (yield* Ref.get(persistedEnvironmentIds)).has(target.environmentId);
           if (
             persisted ||
@@ -1072,6 +1083,62 @@ export const make = Effect.gen(function* () {
           error,
         }),
       ),
+    );
+  });
+
+  const learnedPlatformLabels = new Map<
+    EnvironmentId,
+    { readonly original: string; readonly learned: string }
+  >();
+
+  const learnLabel = Effect.fn("EnvironmentRegistry.learnLabel")(function* (input: {
+    readonly environmentId: EnvironmentId;
+    readonly label: string;
+  }) {
+    const trimmed = input.label.trim();
+    if (trimmed.length === 0) return Option.none<ConnectionCatalogEntry>();
+    return yield* withLeaseLock(
+      input.environmentId,
+      Effect.gen(function* () {
+        const saved = (yield* SubscriptionRef.get(entries)).get(input.environmentId);
+        if (saved === undefined) return Option.none<ConnectionCatalogEntry>();
+        const next = withEntryLabel(saved, trimmed);
+        if (next === saved) return Option.none<ConnectionCatalogEntry>();
+        const isPlatform = (yield* Ref.get(platformEnvironmentIds)).has(input.environmentId);
+        if (isPlatform) {
+          const existing = learnedPlatformLabels.get(input.environmentId);
+          learnedPlatformLabels.set(input.environmentId, {
+            original: existing?.original ?? saved.target.label,
+            learned: trimmed,
+          });
+        } else {
+          for (const route of connectionRoutes(next)) {
+            const profile = Option.getOrNull(route.profile);
+            if (profile !== null) {
+              yield* profiles.put(profile);
+            }
+          }
+          yield* registrations.setRoutes(input.environmentId, persistedRoutes(next));
+        }
+        const lease = (yield* SubscriptionRef.get(serviceScopes)).get(input.environmentId);
+        if (lease !== undefined) {
+          yield* SubscriptionRef.update(serviceScopes, (current) =>
+            new Map(current).set(input.environmentId, { ...lease, entry: next }),
+          );
+        }
+        yield* SubscriptionRef.update(entries, (current) =>
+          new Map(current).set(input.environmentId, next),
+        );
+        return Option.some(next);
+      }).pipe(Effect.uninterruptible),
+    ).pipe(
+      Effect.tapError((error) =>
+        Effect.logWarning("Could not save updated environment label.", {
+          environmentId: input.environmentId,
+          error,
+        }),
+      ),
+      Effect.orElseSucceed(() => Option.none<ConnectionCatalogEntry>()),
     );
   });
 

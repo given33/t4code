@@ -2,6 +2,7 @@ import {
   AuthSettingsWriteScope,
   ENVIRONMENT_MACHINE_KINDS,
   isEnvironmentMachineKind,
+  resolveEnvironmentDefaultLabel,
   resolveEnvironmentLabel,
   resolveEnvironmentMachineKind,
   type EnvironmentId,
@@ -153,7 +154,7 @@ export function EnvironmentRenameDialog({
   const gt = useGT();
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const currentLabel = resolveEnvironmentLabel(serverConfig, fallbackLabel);
-  const systemLabel = serverConfig?.environment.label ?? fallbackLabel ?? "";
+  const systemLabel = resolveEnvironmentDefaultLabel(serverConfig, fallbackLabel);
   const hasCustomLabel = Boolean(serverConfig?.settings?.environmentLabel?.trim());
   const [draft, setDraft] = useState(currentLabel);
   const [lastOpen, setLastOpen] = useState(open);
@@ -166,7 +167,10 @@ export function EnvironmentRenameDialog({
   const commit = () => {
     const trimmed = draft.trim();
     updateSettings({
-      environmentLabel: trimmed.length === 0 || trimmed === systemLabel ? null : trimmed,
+      environmentLabel:
+        trimmed.length === 0 || (systemLabel.length > 0 && trimmed === systemLabel)
+          ? null
+          : trimmed,
     });
     onOpenChange(false);
   };

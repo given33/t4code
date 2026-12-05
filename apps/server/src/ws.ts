@@ -1,4 +1,8 @@
-import { GitCommandError, OrchestrationDispatchCommandError } from "@t3tools/contracts";
+import {
+  GitCommandError,
+  OrchestrationDispatchCommandError,
+  resolveEnvironmentLabel,
+} from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
@@ -471,8 +475,17 @@ export const withLateConfigDiscovery = <E, R>(
             return [{ ...current, ...event.payload }, [event]];
           case "providerStatuses":
             return [{ ...current, providers: event.payload.providers }, [event]];
-          case "settingsUpdated":
-            return [{ ...current, settings: event.payload.settings }, [event]];
+          case "settingsUpdated": {
+            const nextLabel = resolveEnvironmentLabel({
+              environment: current.environment,
+              settings: event.payload.settings,
+            });
+            const environment =
+              nextLabel.length > 0 && nextLabel !== current.environment.label
+                ? { ...current.environment, label: nextLabel }
+                : current.environment;
+            return [{ ...current, environment, settings: event.payload.settings }, [event]];
+          }
           // Themes and usage-limit sources survive snapshots because snapshots never include them.
           default:
             return [current, [event]];

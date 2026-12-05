@@ -19,6 +19,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   type EnvironmentId,
+  resolveEnvironmentLabel,
   resolveEnvironmentMachineKind,
   type ServerConfig,
 } from "@t3tools/contracts";
@@ -58,9 +59,10 @@ function discoveredCompatibilityError(
 export interface SavedCloudEnvironmentConnection {
   readonly environmentId: EnvironmentId;
   readonly entry: { readonly target: ConnectionTarget };
+  readonly label?: string;
   readonly connection: EnvironmentConnectionPresentation;
   readonly relayManaged: boolean;
-  readonly serverConfig?: Pick<ServerConfig, "environment"> | null;
+  readonly serverConfig?: Pick<ServerConfig, "environment" | "settings"> | null;
 }
 
 function RemoteEnvironmentRowsSkeleton() {
@@ -117,18 +119,30 @@ export function CloudEnvironmentConnectRows({
     if (environmentsState.refreshing || environmentsState.offline) return;
     await refreshRelayEnvironments();
   });
-  const connectRelayEnvironment = (environment: RelayClientEnvironmentRecord) =>
+  const connectRelayEnvironment = (environment: RelayClientEnvironmentRecord, label?: string) =>
     registerEnvironment(
       new RelayConnectionRegistration({
         target: new RelayConnectionTarget({
           environmentId: environment.environmentId,
-          label: environment.label,
+          label: label ?? environment.label,
         }),
       }),
     );
   const [connectingEnvironmentIds, setConnectingEnvironmentIds] = useState<
     ReadonlySet<EnvironmentId>
   >(new Set());
+  const savedLabelById = new Map(
+    savedEnvironments.map(
+      (environment) =>
+        [
+          environment.environmentId,
+          resolveEnvironmentLabel(
+            environment.serverConfig,
+            environment.label ?? environment.entry.target.label,
+          ),
+        ] as const,
+    ),
+  );
   const savedById = new Map(
     savedEnvironments
       .filter((environment) => environment.relayManaged)
@@ -161,14 +175,16 @@ export function CloudEnvironmentConnectRows({
   }, [refreshRelayEnvironments, refreshWhileEmpty, onDiscoveryReady, only]);
 
   const connectEnvironment = async (environment: RelayClientEnvironmentRecord) => {
-    if (
-      discoveredCompatibilityError(
-        environmentsState.environments.get(environment.environmentId)?.status,
-      ) !== null
-    )
-      return false;
+    const discoveredEntry = environmentsState.environments.get(environment.environmentId);
+    if (discoveredCompatibilityError(discoveredEntry?.status) !== null) return false;
+    const displayLabel =
+      savedLabelById.get(environment.environmentId) ??
+      (discoveredEntry?.status
+        ? Option.getOrNull(discoveredEntry.status)?.descriptor?.label
+        : null) ??
+      environment.label;
     setConnectingEnvironmentIds((current) => new Set([...current, environment.environmentId]));
-    const result = await connectRelayEnvironment(environment);
+    const result = await connectRelayEnvironment(environment, displayLabel);
     setConnectingEnvironmentIds((current) => {
       const next = new Set(current);
       next.delete(environment.environmentId);
@@ -181,8 +197,8 @@ export function CloudEnvironmentConnectRows({
           ? gt`T4 Connect route added`
           : gt`Environment added`,
         description: savedWithoutRelay.has(environment.environmentId)
-          ? gt`${{ environment: environment.label }} falls back to T4 Connect when its other routes are unreachable.`
-          : gt`Connecting to ${{ environment: environment.label }} through T4 Connect.`,
+          ? gt`${{ environment: displayLabel }} falls back to T4 Connect when its other routes are unreachable.`
+          : gt`Connecting to ${{ environment: displayLabel }} through T4 Connect.`,
       });
       return true;
     }
@@ -354,6 +370,8 @@ export function CloudEnvironmentConnectRows({
         : null;
     const relayStatus = status === undefined ? null : Option.getOrNull(status);
     const descriptor = relayStatus?.descriptor;
+    const displayLabel =
+      savedLabelById.get(environment.environmentId) ?? descriptor?.label ?? environment.label;
     const offlineReason =
       availability === "offline" && relayStatus !== null
         ? relayOfflineReasonMessage(relayStatus, m)
@@ -419,7 +437,7 @@ export function CloudEnvironmentConnectRows({
             className="size-4 shrink-0 text-muted-foreground"
           />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{environment.label}</span>
+            <span className="block truncate text-sm font-medium">{displayLabel}</span>
             {unsupportedDetail !== null ? (
               <span className="mt-0.5 block text-xs text-muted-foreground">
                 {unsupportedDetail}
@@ -485,7 +503,7 @@ export function CloudEnvironmentConnectRows({
                 kind={machineKind}
                 className="size-4 shrink-0 text-muted-foreground"
               />
-              <p className="truncate text-sm font-medium">{environment.label}</p>
+              <p className="truncate text-sm font-medium">{displayLabel}</p>
             </div>
             <p
               className={cn(

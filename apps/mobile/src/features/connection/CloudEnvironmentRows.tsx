@@ -313,7 +313,7 @@ function CloudEnvironmentRow(props: {
       connectionErrorTraceId={presentation.connectionErrorTraceId}
       connectionState={presentation.connectionState}
       errorExpanded={props.errorExpanded}
-      label={props.environment.environment.label}
+      label={props.environment.status?.descriptor?.label ?? props.environment.environment.label}
       machine={resolveEnvironmentMachineKind(
         props.environment.status?.descriptor === undefined
           ? null

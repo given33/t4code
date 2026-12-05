@@ -226,6 +226,8 @@ function LinkedEnvironmentRow({
   const gt = useGT();
   const m = useMessages();
   const nowMinute = useNowMinute();
+  const knownTarget = useEnvironment(link.environmentId);
+  const displayLabel = knownTarget?.label ?? link.label;
   const health = peerLinkHealth(link, DateTime.makeUnsafe(nowMinute));
   const canUnlink = useAtomValue(peerLinkEnvironment.unlink.permissionAtom(environmentId));
   const { busy, forget } = useForgetPeerLink(environmentId, link);
@@ -253,7 +255,7 @@ function LinkedEnvironmentRow({
               }
               pingClassName={null}
             />
-            <h3 className="text-sm font-medium text-foreground">{link.label}</h3>
+            <h3 className="text-sm font-medium text-foreground">{displayLabel}</h3>
             {activeTransport !== null ? (
               <span
                 className={cn(
@@ -756,11 +758,13 @@ export function peerLinkStatusText(health: PeerLinkHealth, gt: ReturnType<typeof
 /** Forgets `link` from `environmentId` after the user confirms. */
 export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSummary) {
   const gt = useGT();
+  const knownTarget = useEnvironment(link.environmentId);
+  const displayLabel = knownTarget?.label ?? link.label;
   const unlink = useAtomCommand(peerLinkEnvironment.unlink, { label: UNLINK_COMMAND_LABEL });
   const [busy, setBusy] = useState(false);
   const forget = async () => {
     const confirmed = await (requestConfirmDialog(
-      gt`Forget ${{ label: link.label }}? Agents here stop working there, and their session on ${{ label: link.label }} ends too if it answers.`,
+      gt`Forget ${{ label: displayLabel }}? Agents here stop working there, and their session on ${{ label: displayLabel }} ends too if it answers.`,
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
     if (!confirmed) return;
@@ -771,8 +775,8 @@ export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSu
       if (result.value.removed && result.value.endedThere !== true) {
         toastManager.add({
           type: "warning",
-          title: gt`${{ label: link.label }} did not answer`,
-          description: gt`Revoke "T3 Code · …" in ${{ label: link.label }}'s Sharing & access to end the session there too.`,
+          title: gt`${{ label: displayLabel }} did not answer`,
+          description: gt`Revoke "T3 Code · …" in ${{ label: displayLabel }}'s Sharing & access to end the session there too.`,
         });
       }
     } else if (!isAtomCommandInterrupted(result)) {

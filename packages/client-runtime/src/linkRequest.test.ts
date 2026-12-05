@@ -271,6 +271,55 @@ describe("linkableMachines", () => {
     ]);
   });
 
+  it("prefers custom environmentLabel for saved machines and live descriptor label for Connect machines", () => {
+    const here = presentation("environment-here", "Here");
+    const savedBase = presentation("environment-work", "Ethans-MacBook", {
+      reported: ["https://work.ts.net"],
+    });
+    const savedRenamed = {
+      ...savedBase,
+      serverConfig: {
+        ...savedBase.serverConfig!,
+        environment: {
+          ...savedBase.serverConfig!.environment,
+          label: "Ethans-MacBook",
+        },
+        settings: { environmentLabel: "Work" },
+      } as unknown as ServerConfig,
+    };
+    const connectId = EnvironmentId.make("environment-home");
+    const connectRenamed = {
+      ...discovered(connectId, "Old-Home-Mac", "mac-mini"),
+      status: Option.some({
+        environmentId: connectId,
+        endpoint: {
+          httpBaseUrl: `https://${connectId}.t3.example`,
+          wsBaseUrl: `wss://${connectId}.t3.example`,
+          providerKind: "cloudflare_tunnel",
+        },
+        status: "online",
+        checkedAt: "2026-10-01T00:00:00.000Z",
+        descriptor: {
+          environmentId: connectId,
+          label: "Home Studio",
+          platform: { os: "darwin", arch: "arm64", machine: "mac-mini" },
+          serverVersion: "1.0.0",
+          capabilities: {},
+        },
+      } as unknown as RelayEnvironmentStatusResponse),
+    };
+    const listed = linkableMachines({
+      environments: [here, savedRenamed],
+      threadEnvironmentId: here.environmentId,
+      links: [],
+      connect: new Map([[connectId, connectRenamed]]),
+    });
+    expect(listed.map((machine) => [machine.environmentId, machine.label])).toEqual([
+      [savedRenamed.environmentId, "Work"],
+      [connectId, "Home Studio"],
+    ]);
+  });
+
   it("offers a configured https address first, ahead of the address the machine binds", () => {
     const here = presentation("environment-here", "Here", { saved: ["http://localhost:3773"] });
     const pod = presentation("environment-pod", "Pod", {

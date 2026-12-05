@@ -51,6 +51,9 @@ vi.mock(import("../state/presentation"), async (original) => {
       get environmentIdsAtom() {
         return environmentIdsAtom as never;
       },
+      get identitiesAtom() {
+        return identitiesAtom as never;
+      },
     },
   };
 });
@@ -90,6 +93,9 @@ import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 let registry: AtomRegistry.AtomRegistry;
 const shellAtom = Atom.family((_id: string) => Atom.make<unknown>(null));
 const environmentIdsAtom = Atom.make<ReadonlyArray<string>>([]);
+const identitiesAtom = Atom.make<
+  ReadonlyArray<{ readonly environmentId: string; readonly label: string }>
+>([]);
 const noRequestsAtom = Atom.make(new Map());
 const noDelegatedAtom = Atom.make<ReadonlySet<string>>(new Set<string>());
 state.shells = { set: (id, value) => registry.set(shellAtom(id), value) };
@@ -466,4 +472,29 @@ it("opening a thread or removing its environment closes only its in-app toasts, 
   state.inApp = false;
   app.changeSettings();
   expect(state.closeToast.mock.calls.slice(3)).toEqual([["one-other"]]);
+});
+
+it("includes the renamed environment label in desktop and in-app notifications when multiple environments exist", async () => {
+  await using app = setup();
+  registry.set(identitiesAtom, [
+    { environmentId: "one", label: "Work" },
+    { environmentId: "two", label: "Home" },
+  ]);
+  app.start();
+  const completed = {
+    latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:05:00.000Z" },
+  };
+  state.shells.set("one", shell(completed));
+  expect(TestNotification.sent.at(-1)?.options.body).toBe("Work · Test thread");
+
+  state.inApp = true;
+  focused = true;
+  state.shells.set("two", shell(completed));
+  expect(state.toast).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      title: "Thread completed",
+      description: "Home · Test thread",
+    }),
+  );
+  registry.set(identitiesAtom, []);
 });

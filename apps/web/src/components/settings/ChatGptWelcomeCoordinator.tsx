@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { resolveEnvironmentLabel } from "@t3tools/contracts";
 import { usesChatGptSharing } from "@t3tools/shared/usageLimits";
 import { T, Var } from "gt-react";
 import { useState } from "react";
@@ -42,7 +43,10 @@ export function ChatGptWelcomeCoordinator() {
               provider.instanceId,
               provider.auth.profileId ?? provider.auth.email ?? "default",
             ]),
-            environmentLabel: presentation.entry.target.label,
+            environmentLabel: resolveEnvironmentLabel(
+              presentation.serverConfig,
+              presentation.entry.target.label,
+            ),
             providerName: provider.displayName ?? "Codex",
           })),
   );

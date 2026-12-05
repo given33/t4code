@@ -15,6 +15,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Scheduler from "effect/Scheduler";
@@ -2953,5 +2954,91 @@ describe("EnvironmentRegistry routes", () => {
         expect(entry?.alternateRoutes ?? []).toEqual([]);
       }).pipe(Effect.provide(soleFake.layer), Effect.scoped);
     }),
+  );
+
+  it.effect(
+    "learns renamed environmentLabel from live config updates without restarting the supervisor",
+    () =>
+      Effect.gen(function* () {
+        const configQueue = yield* Queue.unbounded<ServerConfigStreamEvent>();
+        const harness = yield* makeHarness([RELAY_TARGET], [], [], {
+          configEvents: Stream.fromQueue(configQueue),
+        });
+
+        yield* Effect.gen(function* () {
+          const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+          yield* registry.start;
+          yield* awaitConnectionState(
+            registry,
+            RELAY_TARGET.environmentId,
+            (state) => state.phase === "connected",
+          );
+
+          yield* Queue.offer(configQueue, {
+            version: 1,
+            type: "snapshot",
+            config: {
+              environment: {
+                environmentId: RELAY_TARGET.environmentId,
+                label: "Work Studio",
+                defaultLabel: "MacBook Pro",
+                platform: { os: "darwin", arch: "arm64" },
+                serverVersion: "1.0.0",
+                capabilities: {},
+              },
+              settings: { environmentLabel: "Work Studio" },
+            } as unknown as ServerConfig,
+          });
+          yield* SubscriptionRef.changes(registry.entries).pipe(
+            Stream.filter(
+              (entries) => entries.get(RELAY_TARGET.environmentId)?.target.label === "Work Studio",
+            ),
+            Stream.take(1),
+            Stream.runDrain,
+          );
+
+          const afterSnapshot = (yield* SubscriptionRef.get(registry.entries)).get(
+            RELAY_TARGET.environmentId,
+          );
+          expect(afterSnapshot?.target.label).toBe("Work Studio");
+          expect(
+            (yield* Ref.get(harness.storedTargets)).find(
+              (target) => target.environmentId === RELAY_TARGET.environmentId,
+            )?.label,
+          ).toBe("Work Studio");
+          const liveLabelAfterSnapshot = yield* registry.run(
+            RELAY_TARGET.environmentId,
+            EnvironmentSupervisor.EnvironmentSupervisor.pipe(
+              Effect.map((supervisor) => supervisor.target.label),
+            ),
+          );
+          expect(liveLabelAfterSnapshot).toBe("Work Studio");
+          expect(yield* Ref.get(harness.sessions)).toHaveLength(1);
+
+          yield* Queue.offer(configQueue, {
+            version: 1,
+            type: "settingsUpdated",
+            payload: {
+              settings: { environmentLabel: null },
+            },
+          } as unknown as ServerConfigStreamEvent);
+          yield* SubscriptionRef.changes(registry.entries).pipe(
+            Stream.filter(
+              (entries) => entries.get(RELAY_TARGET.environmentId)?.target.label === "MacBook Pro",
+            ),
+            Stream.take(1),
+            Stream.runDrain,
+          );
+
+          const liveLabelAfterRestore = yield* registry.run(
+            RELAY_TARGET.environmentId,
+            EnvironmentSupervisor.EnvironmentSupervisor.pipe(
+              Effect.map((supervisor) => supervisor.target.label),
+            ),
+          );
+          expect(liveLabelAfterRestore).toBe("MacBook Pro");
+          expect(yield* Ref.get(harness.sessions)).toHaveLength(1);
+        }).pipe(Effect.provide(harness.layer));
+      }),
   );
 });

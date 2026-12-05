@@ -905,7 +905,7 @@ export function resolveEnvironmentMachineKind(
 export function resolveEnvironmentLabel(
   config:
     | {
-        readonly environment?: Pick<ExecutionEnvironmentDescriptor, "label">;
+        readonly environment?: Pick<ExecutionEnvironmentDescriptor, "label" | "defaultLabel">;
         readonly settings?: Pick<ServerSettings, "environmentLabel">;
       }
     | null
@@ -914,6 +914,30 @@ export function resolveEnvironmentLabel(
 ): string {
   const custom = config?.settings?.environmentLabel?.trim();
   if (custom && custom.length > 0) return custom;
+  if (config?.settings?.environmentLabel === null) {
+    const system = config.environment?.defaultLabel?.trim();
+    if (system && system.length > 0) return system;
+  }
+  const advertised = config?.environment?.label?.trim();
+  if (advertised && advertised.length > 0) return advertised;
+  return fallback ?? "";
+}
+
+export function resolveEnvironmentDefaultLabel(
+  config:
+    | {
+        readonly environment?: Pick<ExecutionEnvironmentDescriptor, "label" | "defaultLabel">;
+        readonly settings?: Pick<ServerSettings, "environmentLabel">;
+      }
+    | null
+    | undefined,
+  fallback?: string,
+): string {
+  const system = config?.environment?.defaultLabel?.trim();
+  if (system && system.length > 0) return system;
+  if (config?.settings?.environmentLabel?.trim()) {
+    return "";
+  }
   const advertised = config?.environment?.label?.trim();
   if (advertised && advertised.length > 0) return advertised;
   return fallback ?? "";

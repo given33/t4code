@@ -45,6 +45,7 @@ function peerLinkTransportLabel(
 export function LinkedEnvironmentsSection(props: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
+  readonly environmentLabelsById?: ReadonlyMap<EnvironmentId, string>;
 }) {
   const gt = useGT();
   const config = useEnvironmentServerConfig(props.environmentId);
@@ -117,7 +118,9 @@ export function LinkedEnvironmentsSection(props: {
             channelParts.length > 0 ? `${status} · ${channelParts.join(" · ")}` : status;
           return (
             <View key={link.environmentId} className="gap-0.5 p-4">
-              <Text className="text-base font-t3-bold text-foreground">{link.label}</Text>
+              <Text className="text-base font-t3-bold text-foreground">
+                {props.environmentLabelsById?.get(link.environmentId) ?? link.label}
+              </Text>
               <Text
                 className={
                   health.kind === "reachable" && health.expiresInDays === null

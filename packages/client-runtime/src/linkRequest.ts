@@ -7,6 +7,7 @@ import {
   type PeerLinkRequestAnswerInput,
   type PeerLinkName,
   type PeerLinkSummary,
+  resolveEnvironmentLabel,
   resolveEnvironmentMachineKind,
   type ServerConfig,
 } from "@t3tools/contracts";
@@ -132,7 +133,7 @@ export function linkableMachines(input: {
       const connect = input.connect.get(environment.environmentId)?.environment.endpoint;
       return {
         environmentId: environment.environmentId,
-        label: environment.entry.target.label,
+        label: resolveEnvironmentLabel(environment.serverConfig, environment.entry.target.label),
         machine: resolveEnvironmentMachineKind(environment.serverConfig),
         connected: environment.connection.phase === "connected",
         connectOnly: false,
@@ -157,7 +158,7 @@ export function linkableMachines(input: {
       const descriptor = Option.getOrUndefined(status)?.descriptor;
       return {
         environmentId: environment.environmentId,
-        label: environment.label,
+        label: descriptor?.label ?? environment.label,
         machine: resolveEnvironmentMachineKind(
           descriptor === undefined ? null : { environment: descriptor },
         ),

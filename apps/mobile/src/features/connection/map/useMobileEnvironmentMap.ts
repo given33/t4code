@@ -9,7 +9,11 @@ import {
   relayTransportKind,
 } from "@t3tools/client-runtime/connection";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
-import { AuthAccessWriteScope, resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import {
+  AuthAccessWriteScope,
+  resolveEnvironmentDefaultLabel,
+  resolveEnvironmentMachineKind,
+} from "@t3tools/contracts";
 import { useFocusEffect } from "@react-navigation/native";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -19,11 +23,7 @@ import { AppState } from "react-native";
 
 import { useNowMinuteMs } from "../../../lib/clock";
 import { useEnvironments } from "../../../state/environments";
-import {
-  peerLinkEnvironment,
-  peerLinkListsAtom,
-  usePeerLinkHosts,
-} from "../../../state/peerLinks";
+import { peerLinkEnvironment, peerLinkListsAtom, usePeerLinkHosts } from "../../../state/peerLinks";
 import { preparedConnectionsAtom, useEnvironmentsWithScope } from "../../../state/session";
 import { resolveCloudPublicConfig } from "../../cloud/publicConfig";
 import { useConnectionController, type RelayEnvironmentView } from "../useConnectionController";
@@ -90,7 +90,10 @@ export function useMobileEnvironmentMap(): {
     return {
       environmentId: environment.environmentId,
       label: environment.label,
-      systemLabel: environment.serverConfig?.environment.label ?? environment.entry.target.label,
+      systemLabel: resolveEnvironmentDefaultLabel(
+        environment.serverConfig,
+        environment.entry.target.label,
+      ),
       machine: resolveEnvironmentMachineKind(environment.serverConfig),
       phase: environment.connection.phase,
       enabled: environment.entry.enabled,
@@ -117,7 +120,7 @@ export function useMobileEnvironmentMap(): {
   );
   const offered: MobileMapOfferedHost[] = controller.availableRelayEnvironments.map((entry) => ({
     environmentId: entry.environment.environmentId,
-    label: entry.environment.label,
+    label: entry.status?.descriptor?.label ?? entry.environment.label,
     machine: resolveEnvironmentMachineKind(
       entry.status?.descriptor === undefined ? null : { environment: entry.status.descriptor },
     ),

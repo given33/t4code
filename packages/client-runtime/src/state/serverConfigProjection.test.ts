@@ -78,6 +78,40 @@ describe("applyServerConfigProjection settingsUpdated", () => {
     } as ServerConfigStreamEvent);
     expect(Option.getOrThrow(next).config).toBe(Option.getOrThrow(current).config);
   });
+
+  it("updates environment.label live when environmentLabel changes and restores defaultLabel on clear", () => {
+    const baseSettings = decodeSettings(encodeSettings(DEFAULT_SERVER_SETTINGS));
+    const current = Option.some({
+      config: {
+        environment: {
+          environmentId: "env-1",
+          label: "MacBook Pro",
+          defaultLabel: "MacBook Pro",
+          platform: { os: "darwin", arch: "arm64" },
+          serverVersion: "1.0.0",
+          capabilities: {},
+        },
+        settings: baseSettings,
+      } as unknown as ServerConfig,
+      latestEvent: {} as ServerConfigStreamEvent,
+      source: "live" as const,
+    });
+
+    const renamed = applyServerConfigProjection(current, {
+      version: 1,
+      type: "settingsUpdated",
+      payload: { settings: { ...baseSettings, environmentLabel: "Work" } },
+    } as ServerConfigStreamEvent);
+    expect(Option.getOrThrow(renamed).config.environment.label).toBe("Work");
+    expect(Option.getOrThrow(renamed).config.environment.defaultLabel).toBe("MacBook Pro");
+
+    const restored = applyServerConfigProjection(renamed, {
+      version: 1,
+      type: "settingsUpdated",
+      payload: { settings: { ...baseSettings, environmentLabel: null } },
+    } as ServerConfigStreamEvent);
+    expect(Option.getOrThrow(restored).config.environment.label).toBe("MacBook Pro");
+  });
 });
 
 describe("applyServerConfigProjection provider catalogs", () => {

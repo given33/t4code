@@ -75,15 +75,20 @@ export function useConnectionController() {
       pairingUrl,
       ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }),
     });
-  const connectRelayEnvironment = (environment: RelayClientEnvironmentRecord) =>
-    registerEnvironment(
+  const connectRelayEnvironment = (environment: RelayClientEnvironmentRecord) => {
+    const discovered = discovery.environments.get(environment.environmentId);
+    const label =
+      (discovered ? Option.getOrNull(discovered.status)?.descriptor?.label : null) ??
+      environment.label;
+    return registerEnvironment(
       new RelayConnectionRegistration({
         target: new RelayConnectionTarget({
           environmentId: environment.environmentId,
-          label: environment.label,
+          label,
         }),
       }),
     );
+  };
   const removeEnvironment = (environmentId: EnvironmentId) =>
     removeEnvironmentMutation(environmentId);
   const setEnvironmentEnabled = (environmentId: EnvironmentId, enabled: boolean) =>

@@ -28,6 +28,7 @@ import {
   type EnvironmentId,
   type ModelSelection,
   type PreviewAnnotationPayload,
+  resolveEnvironmentLabel,
   type ResponseContextRecord,
   type ScopedThreadRef,
   type ThreadContextRecord,
@@ -622,8 +623,14 @@ export function useComposerSend(input: ComposerSendInput) {
         linkedEnvironments,
       })[0];
       if (!strandedThread) return false;
+      const ownerPresentation = readEnvironmentPresentation(strandedThread.environmentId);
       const owner =
-        readEnvironmentPresentation(strandedThread.environmentId)?.entry.target.label ?? null;
+        ownerPresentation != null
+          ? resolveEnvironmentLabel(
+              ownerPresentation.serverConfig,
+              ownerPresentation.entry.target.label,
+            )
+          : null;
       toastManager.add(
         stackedThreadToast({
           type: "warning",

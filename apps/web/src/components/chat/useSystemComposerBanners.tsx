@@ -2,7 +2,7 @@ import { T, msg, useGT, useMessages } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { type EnvironmentId } from "@t3tools/contracts";
+import { resolveEnvironmentLabel, type EnvironmentId } from "@t3tools/contracts";
 import {
   type EnvironmentConnectionPhase,
   type EnvironmentConnectionPresentation,
@@ -170,7 +170,9 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   const versionMismatch = resolveServerConfigVersionMismatch(serverConfig, messages);
   const versionMismatchServerName =
     hasMultipleRegisteredEnvironments && activeThreadEnvironmentId !== null
-      ? (activeEnvironment?.label ?? serverConfig?.environment.label ?? activeThreadEnvironmentId)
+      ? (activeEnvironment?.label ??
+        (serverConfig ? resolveEnvironmentLabel(serverConfig) : null) ??
+        activeThreadEnvironmentId)
       : null;
   const versionMismatchServerLabel =
     versionMismatchServerName !== null

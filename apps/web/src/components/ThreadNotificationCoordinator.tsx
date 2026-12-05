@@ -161,6 +161,17 @@ export function startThreadNotifications(
         hasNotificationSound(getClientSettings().notificationMode),
       );
     }
+    const environmentIds = registry.get(environmentSummaries.environmentIdsAtom);
+    const environmentLabel =
+      environmentIds.length > 1
+        ? (registry
+            .get(environmentSummaries.identitiesAtom)
+            .find((item) => item.environmentId === environmentId)?.label ?? null)
+        : null;
+    const threadBody =
+      environmentLabel && environmentLabel.length > 0
+        ? `${environmentLabel} · ${thread.title}`
+        : thread.title;
     if (
       inAppNotificationsEnabled &&
       document.visibilityState === "visible" &&
@@ -172,7 +183,7 @@ export function startThreadNotifications(
         onRemove: (): void => forgetToast(toastKey, toastId),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
-        description: thread.title,
+        description: threadBody,
         data: {
           hideCopyButton: true,
           leadingIcon:
@@ -211,7 +222,7 @@ export function startThreadNotifications(
       return;
     try {
       const notification = new Notification(title, {
-        body: thread.title,
+        body: threadBody,
         tag: threadNotificationTag(environmentId, thread.id),
         silent: true,
         // Windows drops clicks after a toast moves into Notification Center.

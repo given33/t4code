@@ -73,6 +73,13 @@ export function ConnectionsRouteScreen() {
               <LinkedEnvironmentsSection
                 environmentId={environment.environmentId}
                 environmentLabel={environment.environmentLabel}
+                environmentLabelsById={
+                  new Map(
+                    connectedEnvironments.map(
+                      (candidate) => [candidate.environmentId, candidate.environmentLabel] as const,
+                    ),
+                  )
+                }
               />
               <LinkSeveralEnvironmentsAction
                 environmentId={environment.environmentId}

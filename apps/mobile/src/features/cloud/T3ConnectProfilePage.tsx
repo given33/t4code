@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { findErrorTraceId } from "@t3tools/client-runtime/errors";
@@ -8,6 +9,7 @@ import {
 import type { MenuAction } from "@react-native-menu/menu";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
+import * as Option from "effect/Option";
 import { type ReactNode, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
@@ -19,6 +21,7 @@ import { Menu } from "../../components/ui/Menu";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { useEnvironments } from "../../state/environments";
 import { relayEnvironmentDiscovery } from "../../state/relay";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -44,10 +47,10 @@ function endpointLabel(
     : resolve(msg("Activity publishing only"));
 }
 
-function confirmDeregister(environment: RelayClientEnvironmentRecord, onConfirm: () => void) {
+function confirmDeregister(displayLabel: string, onConfirm: () => void) {
   const title = m(msg("Deregister server?"));
   const message = m(
-    msg`“${{ environment: environment.label }}” will be removed from this account. ${{ product: "T4 Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
+    msg`“${{ environment: displayLabel }}” will be removed from this account. ${{ product: "T4 Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
   );
   Dialog.confirm({
     title,
@@ -63,6 +66,16 @@ export function T3ConnectProfilePage() {
   const m = useMessages();
   const locale = useFormattingLocale();
   const environmentsState = useManagedRelayEnvironments();
+  const { environments: savedEnvironments } = useEnvironments();
+  const discovery = useAtomValue(relayEnvironmentDiscovery.stateValueAtom);
+  const savedLabelById = new Map(
+    savedEnvironments.map((environment) => [environment.environmentId, environment.label] as const),
+  );
+  const resolveDisplayLabel = (environment: RelayClientEnvironmentRecord) =>
+    savedLabelById.get(environment.environmentId) ??
+    Option.getOrNull(discovery.environments.get(environment.environmentId)?.status ?? Option.none())
+      ?.descriptor?.label ??
+    environment.label;
   const deregisterEnvironment = useAtomCommand(deregisterManagedRelayEnvironmentCommand, {
     reportFailure: false,
   });
@@ -191,47 +204,50 @@ Trace ID: ${{ traceId }}`
           </Text>
         </View>
       ) : environments.length > 0 ? (
-        environments.map((environment) => (
-          <ClerkRow
-            key={environment.environmentId}
-            title={environment.label}
-            subtitle={`${linkedAtLabel(environment.linkedAt, locale, m)} · ${endpointLabel(environment, m)}`}
-            accessory={
-              deregisteringEnvironmentId === environment.environmentId ? (
-                <AppActivityIndicator
-                  colorClassName={"accent-clerk-foreground-muted"}
-                  size="small"
-                />
-              ) : (
-                <View pointerEvents={deregisteringEnvironmentId === null ? "auto" : "none"}>
-                  <Menu
-                    actions={environmentMenuActions}
-                    isAnchoredToRight
-                    onPressAction={() =>
-                      confirmDeregister(environment, () => void handleDeregister(environment))
-                    }
-                  >
-                    <Pressable
-                      accessibilityLabel={gt`Actions for ${{ environment: environment.label }}`}
-                      accessibilityRole="button"
-                      disabled={deregisteringEnvironmentId !== null}
-                      className="size-[30px] items-center justify-center active:opacity-60 disabled:opacity-50"
+        environments.map((environment) => {
+          const displayLabel = resolveDisplayLabel(environment);
+          return (
+            <ClerkRow
+              key={environment.environmentId}
+              title={displayLabel}
+              subtitle={`${linkedAtLabel(environment.linkedAt, locale, m)} · ${endpointLabel(environment, m)}`}
+              accessory={
+                deregisteringEnvironmentId === environment.environmentId ? (
+                  <AppActivityIndicator
+                    colorClassName={"accent-clerk-foreground-muted"}
+                    size="small"
+                  />
+                ) : (
+                  <View pointerEvents={deregisteringEnvironmentId === null ? "auto" : "none"}>
+                    <Menu
+                      actions={environmentMenuActions}
+                      isAnchoredToRight
+                      onPressAction={() =>
+                        confirmDeregister(displayLabel, () => void handleDeregister(environment))
+                      }
                     >
-                      <View className="rotate-90">
-                        <SymbolView
-                          name="ellipsis"
-                          size={18}
-                          tintColorClassName={"accent-clerk-foreground-muted"}
-                          type="monochrome"
-                        />
-                      </View>
-                    </Pressable>
-                  </Menu>
-                </View>
-              )
-            }
-          />
-        ))
+                      <Pressable
+                        accessibilityLabel={gt`Actions for ${{ environment: displayLabel }}`}
+                        accessibilityRole="button"
+                        disabled={deregisteringEnvironmentId !== null}
+                        className="size-[30px] items-center justify-center active:opacity-60 disabled:opacity-50"
+                      >
+                        <View className="rotate-90">
+                          <SymbolView
+                            name="ellipsis"
+                            size={18}
+                            tintColorClassName={"accent-clerk-foreground-muted"}
+                            type="monochrome"
+                          />
+                        </View>
+                      </Pressable>
+                    </Menu>
+                  </View>
+                )
+              }
+            />
+          );
+        })
       ) : (
         <ClerkRow
           title={gt`No servers registered`}
