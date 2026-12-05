@@ -554,7 +554,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     text: "#262626",
     placeholder: "#8e8e93"
   )
-  private var fontFamily = "DMSans-Regular"
+  private var fontFamily = "System"
   private var fontSize: CGFloat = 14
   private var lineHeight: CGFloat = 20
   private var contentInsetVertical: CGFloat = 0
@@ -1155,8 +1155,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   private func makeAttachmentString(_ token: ComposerTokenPayload) -> NSAttributedString {
     let textColor = UIColor(composerHex: theme.text) ?? .label
     let color = token.accent.flatMap { UIColor(composerHex: $0) } ?? textColor
-    let chipFont = UIFont(name: "DMSans-Medium", size: fontSize)
-      ?? UIFont.systemFont(ofSize: fontSize, weight: .medium)
+    let chipFont = resolvedFont(size: fontSize, weight: .medium)
     let icon = token.iconUri.flatMap(iconImage(for:)).map {
       token.tintsIcon == true ? Self.tinted($0, color: color) : $0
     }
@@ -1262,8 +1261,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
       let availableContentWidth = max(font.pointSize * 3, availableWidth - padding * 2 - leadingSlot)
       let quoteNaturalWidth = ceil(quoteAttr.size().width)
 
-      let commentFont = UIFont(name: "DMSans-Regular", size: font.pointSize)
-        ?? UIFont.systemFont(ofSize: font.pointSize, weight: .regular)
+      let commentFont = resolvedFont(size: font.pointSize, weight: .regular)
       let commentAttr = hasComment
         ? NSAttributedString(
             string: comment ?? "",
@@ -1411,12 +1409,18 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     return nil
   }
 
+  private func resolvedFont(size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
+    if fontFamily.isEmpty || fontFamily == "System" {
+      return UIFont.systemFont(ofSize: size, weight: weight)
+    }
+    return UIFont(name: fontFamily, size: size) ?? UIFont.systemFont(ofSize: size, weight: weight)
+  }
+
   private func baseAttributes() -> [NSAttributedString.Key: Any] {
     if let cached = cachedBaseAttributes {
       return cached
     }
-    let font = UIFont(name: fontFamily, size: fontSize)
-      ?? UIFont.systemFont(ofSize: fontSize)
+    let font = resolvedFont(size: fontSize)
     let paragraph = NSMutableParagraphStyle()
     paragraph.minimumLineHeight = lineHeight
     paragraph.maximumLineHeight = lineHeight
@@ -1430,8 +1434,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   }
 
   private func applyTypography() {
-    let font = UIFont(name: fontFamily, size: fontSize)
-      ?? UIFont.systemFont(ofSize: fontSize)
+    let font = resolvedFont(size: fontSize)
     textView.font = font
     restoreBaseTypingAttributes()
     placeholderLabel.font = font

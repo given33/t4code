@@ -269,6 +269,9 @@ const config: ExpoConfig = {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
     },
     infoPlist: {
+      // Declare every shipped app language so iOS CoreText resolves Simplified Chinese (PingFang SC)
+      // instead of falling back to Japanese Hiragino Sans under an English-only bundle.
+      CFBundleLocalizations: ["en", "zh-Hans", "de", "es", "fr", "ja", "ko", "pt-BR", "ru", "sv"],
       UISupportedInterfaceOrientations: [
         "UIInterfaceOrientationPortrait",
         "UIInterfaceOrientationLandscapeLeft",
