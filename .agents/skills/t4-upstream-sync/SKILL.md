@@ -1,11 +1,11 @@
 ---
 name: t4-upstream-sync
-description: High-speed, lock-safe workflow for syncing upstream/main commits into T4 Code (~25-35 min even for 200+ commits), running split-responsibility dual cross-model blind reviews (Opus 5.5 + GPT-6.2-Astra), landing on main, and handing off to T4 Code｜发布管理员. Use whenever asked to sync, merge, or port upstream commits into T4 Code.
+description: High-speed, lock-safe workflow for syncing upstream/main commits into T4 Code (~15-25 min for daily syncs, ~30-45 min for 200+ commits), using deterministic static gates + tiered single-reviewer verification (gpt-6.2-sol / gpt-6.2-astra, escalating to dual review with Opus 5.5 only for high-risk core refactors), landing on main, and handing off to T4 Code｜发布管理员. Use whenever asked to sync, merge, or port upstream commits into T4 Code.
 ---
 
 # T4 Upstream Sync Playbook
 
-Target wall-clock budget: **25–35 minutes** for large syncs (150–250 commits) and **10–15 minutes** for daily syncs (30–80 commits), with **zero regressions** to all locked T4 customizations in `T4_CUSTOMIZATIONS.md`.
+Target wall-clock budget: **15–25 minutes** for daily syncs (30–120 commits) and **30–45 minutes** for large syncs (150–300 commits), with **zero regressions** to all locked T4 customizations in `T4_CUSTOMIZATIONS.md` and minimal review token spend.
 
 ## Phase 1 — Isolated Worktree & One-Command Prep (~3 min, 0 AI tokens)
 
@@ -46,44 +46,57 @@ Target wall-clock budget: **25–35 minutes** for large syncs (150–250 commits
    node scripts/sync-t4-i18n.ts --ref <endSha> --base <startSha>
    git diff --name-only --diff-filter=d -z main | xargs -0 ./node_modules/.bin/vp fmt
    ```
-3. Run fast static & build gates in parallel:
-   - **Gates**: `vp run i18n:check`, `vp run check:t4-branding`, `vp run check:t4-locks main..HEAD`, `vp run check:t4-upstream-audit <endSha>..upstream/main` (must report 0 remaining), `vp lint` on all changed `.ts`/`.tsx` files, and `vp test run apps/server/src/provider/AgentContextBudget.test.ts`.
-   - **Typechecks**: run per workspace (`@t3tools/contracts`, `@t3tools/shared`, `@t3tools/client-runtime`, `@t3tools/desktop`, `@t3tools/mobile`, `t3`, `@t3tools/web`) and confirm **0 new TS errors** vs `main`.
-   - **Builds**: `vp run --filter t3 build` (verify 10 locale chunks and **no `pl-*.js`**) + `vp run --filter @t3tools/desktop build`.
-4. **Sharded test verification**:
+3. Run fast static & build gates in parallel (replaces slow manual static blind reviews with <30s deterministic checks):
+   - **Gates**: `vp run i18n:check`, `vp run check:t4-branding`, `vp run check:t4-locks main..HEAD` (validates lock manifest, `.t4-upstream-sync.json` duplicates & cited lock numbers, redline/Polish exclusions, `t4-overrides.css`, and `GitHubStarPrompt.tsx` `imetn/t4code`), `vp run check:t4-upstream-audit <endSha>..upstream/main` (must report 0 remaining), `vp lint` on all changed `.ts`/`.tsx` files, and `vp test run apps/server/src/mcp/AgentContextBudget.test.ts` (whenever prompts/MCP changed).
+   - **Typechecks**: run per workspace (`@t3tools/contracts`, `@t3tools/shared`, `@t3tools/client-runtime`, `@t3tools/provider-core`, `@t3tools/provider-acp`, `@t3tools/desktop`, `@t3tools/mobile`, `t3`, `@t3tools/web`) and confirm **0 new TS errors** in touched files vs `main`.
+   - **Builds**: `vp run --filter t3 build` (verify strictly 10 locale chunks and **no `pl-*.js`**) + `vp run --filter @t3tools/desktop build`.
+4. **Sharded & targeted test verification**:
    - Server tests automatically isolate host `~/.gitconfig` (skipping slow global `core.hooksPath`) via `apps/server/src/testUtils/gitConfig.setup.ts`.
-   - Because `apps/server` uses `fileParallelism: false`, split modified server test files across **2–3 concurrent `vp test run` invocations** (putting `GitManager.test.ts` / `GitVcsDriverCore.test.ts` in their own batch, and running targeted `-t` filters on unchanged mega-files).
+   - Split modified fast/medium test files across **2–3 concurrent `vp test run` invocations** (remember in zsh: pipe file lists into `xargs ./node_modules/.bin/vp test run` rather than unquoted `$FILES`; pass `TMPDIR=/private/tmp` for `UsageService.test.ts`).
+   - **Smart mega-suite policy (saves 5–8 min/sync)**: for slow mega-suites (`storageCleanup.test.ts` ~5 min / 256 tests, `GitVcsDriverCore.test.ts`, `GitManager.test.ts`, `ClaudeAdapterV2.test.ts`, `AcpAdapterV2.test.ts`), run targeted `-t "<affected describe/test>"` when the sync only touched a narrow helper or added a small test case; run the full mega-suite only when core cleanup/VCS/adapter state-machine internals actually changed.
    - **Known pre-existing `main` / macOS baseline failures** (do NOT waste time cross-checking `main` unless our sync changed that exact failure path):
      - `apps/server/src/cli/environment.test.ts` (`links a file of environments` — 120s timeout under host proxy)
      - `apps/server/src/cli/invocation.test.ts` (2 macOS `/var/folders` vs `/private/var/folders` symlink assertions)
      - `apps/server/src/project/ManagedProjectFolders.test.ts` (`symlinked Scratch` macOS `/var/folders`)
+     - `apps/server/src/process/externalLauncher.test.ts` (`keeps the macOS VS Code Insiders bundle out of stable VS Code` — detects real `/Applications/Visual Studio Code.app` on host Mac)
      - `apps/server/src/orchestration-v2/ProjectionStore.test.ts` & `Orchestrator.control-reads.test.ts` (`statement.stat("vmStep")` requires Node 26)
+     - `apps/server/src/vcs/GitVcsDriver.test.ts` (3 `tmp_objdir-t3-checkpoint-.../pack` tests on Homebrew Git 2.55)
+     - `apps/server/src/usage/UsageService.test.ts` (needs `TMPDIR=/private/tmp` on macOS `/var` symlink)
+     - `apps/desktop/src/app/DesktopLinuxUrlHandler.test.ts` (case-sensitive FS expectation on macOS APFS)
+     - `packages/shared/src/shell.test.ts` (`~/.bashrc` `.cargo/env`) & `usageFormat.test.ts` (`formatHourShort` macOS ICU)
      - `apps/mobile/src/features/files/ZipArchiveView.test.tsx` (`uniwind` ESM subpath issue)
      - `apps/web/src/fileContextMenu.test.ts` (Lock #19 `icon: "external-link"` expectation)
      - `apps/web/src/components/chat/MessagesTimeline.browser.test.tsx` (3 pre-existing failures on `main`)
      - `apps/web/src/components/chat/ExpandedImageDialog.browser.test.tsx` (`scrolling pans` macOS wheel)
 
-## Phase 4 — Split-Responsibility Dual Blind Review (~5–7 min, in parallel)
+## Phase 4 — Tiered Single-Reviewer Verification (~2–5 min, low token cost)
 
-Create 2 read-only review threads via `create_threads` and dispatch both in parallel with `t4_thread_dispatch` against the clean committed sync worktree:
+All deterministic static checks (locks, `.t4-upstream-sync.json`, redlines, branding, 10 locales, lint, typecheck, builds) already ran in Phase 3 at **0 AI tokens**. Choose the review tier by sync risk instead of unconditionally launching Opus 5.5 on every daily sync:
 
-1. **Claude Opus 5.5** (`providerInstanceId: "claudeAgent"`, `model: "claude/claude-opus-5-5[1m]"`, `options: { effort: "medium" }`):
-   - **Scope**: **Pure static read-only blind review** — audit every touched locked file vs `T4_CUSTOMIZATIONS.md`, verify `ALREADY_ABSORBED` / skipped / deferred PRs, i18n/branding/redlines, and `.t4-upstream-sync.json`.
-   - **Speed rule**: explicitly instruct Opus 5.5 **NOT to run vitest/test suites** (except fast scripts like `check-t4-locks.ts`, `i18n-check.ts`, `check-t4-branding.ts`) so it finishes in **3–4 minutes**.
-2. **GPT-6.2-Astra** (`providerInstanceId: "codex"`, `model: "gpt-6.2-astra"`, `options: { reasoningEffort: "high" }`):
-   - **Scope**: **Focused adversarial runtime verification** — inspect high-risk adapted Server/Git/Worktree/Migration/Shared logic and run targeted tests only on adapted paths (fast by default via `gitConfig.setup.ts`; finishes in **6–8 minutes**).
+- **Tier 1 — Light Daily Sync** (`<40` hand-adapted commits AND no edits to core ACP adapter, connection supervisor, orchestration state machine, or SQLite migrations):
+  - Dispatch **1 reviewer**: **`gpt-6.2-sol`** (`providerInstanceId: "codex"`, `model: "gpt-6.2-sol"`, `options: { reasoningEffort: "medium" }`).
+  - Scope: read-only review of ONLY hand-adapted & lock-touched diffs (~2–3 min).
+- **Tier 2 — Standard Sync (DEFAULT)**:
+  - Dispatch **1 reviewer**: **`gpt-6.2-astra`** (`providerInstanceId: "codex"`, `model: "gpt-6.2-astra"`, `options: { reasoningEffort: "medium" }`; bump to `"high"` if core ACP/connection/storage logic changed).
+  - Scope: read-only focused adversarial verification of high-risk adapted paths and touched lock boundaries, running targeted tests ONLY where needed to prove concrete hypotheses (~4–5 min).
+  - **Skip Opus 5.5**: do NOT spawn Opus 5.5 for routine syncs.
+- **Tier 3 — High-Risk / Major Refactor Sync** (major ACP/orchestration state-machine overhaul, Effect/GT/React dependency upgrade, `>15` heavily-adapted locked modules, or explicitly requested by the user):
+  - Escalate to split dual review in parallel: **`gpt-6.2-astra` (`high`)** for adversarial runtime verification + **`claude/claude-opus-5-5[1m]` (`medium`, strictly static, no vitest/builds)** for deep cross-lock static audit.
 
 Distinguish real porting regressions / omissions (fix immediately!) from pre-existing upstream edge cases identical to `upstream/main` (avoid introducing unnecessary drift on unlocked upstream files).
 
 ## Phase 5 — Land on `main`, Clean Up & Release Handoff (~3 min)
 
 1. In `/Users/Ethan/Projects/t4code`:
-   ```bash
-   git merge --ff-only t4/upstream-sync-YYYYMMDD
-   git worktree remove ../t4code-sync-YYYYMMDD
-   git branch -d t4/upstream-sync-YYYYMMDD
-   vp run i18n:check && vp run check:t4-branding && vp run check:t4-upstream-audit && vp run check:t4-worktrees
-   ```
+   - Check `git status --short` and `git rev-parse --short main` first.
+   - If `main` has pre-existing uncommitted dirty files (e.g., an in-progress feature): back up `git diff > <scratch>/main-dirty-backup.patch`, verify clean compatibility with `git apply --check` in the sync worktree, then run `git stash push -m "t4-sync-preserve-dirty"` → `git merge --ff-only t4/upstream-sync-YYYYMMDD` → `git stash apply` → verify exact dirty file & diff line parity → `git stash drop`.
+   - If `main` is clean, simply run `git merge --ff-only t4/upstream-sync-YYYYMMDD`.
+   - Remove the sync worktree and branch, then run final `main` gates:
+     ```bash
+     git worktree remove ../t4code-sync-YYYYMMDD
+     git branch -d t4/upstream-sync-YYYYMMDD
+     vp run i18n:check && vp run check:t4-branding && vp run check:t4-upstream-audit && vp run check:t4-worktrees
+     ```
 2. If the user asked to release immediately after syncing:
    - Do **not** `git push` (Release Manager owns push/tag/build/notarize/TestFlight).
    - Dispatch `T4 Code｜发布管理员` (`0539c9ed-8ec6-4cc4-a2a3-cb86ff6c7d22`) via `t4_thread_dispatch` with `main` HEAD SHA, summary of changes since the previous tag, `check:t4-worktrees` audit, and verification/review results.

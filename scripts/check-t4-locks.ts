@@ -195,7 +195,146 @@ export function validateLockInvariants(
     }
   }
 
+  const githubStarPath = NodePath.join(repoRoot, "apps/web/src/components/GitHubStarPrompt.tsx");
+  if (NodeFS.existsSync(githubStarPath)) {
+    const starSource = NodeFS.readFileSync(githubStarPath, "utf8");
+    if (!starSource.includes("imetn/t4code")) {
+      errors.push(
+        `GitHubStarPrompt.tsx regression: expected repository 'imetn/t4code' to be preserved`,
+      );
+    }
+  }
+
+  for (const gtConfigRel of ["apps/web/gt.config.json", "apps/mobile/gt.config.json"]) {
+    const gtConfigPath = NodePath.join(repoRoot, gtConfigRel);
+    if (!NodeFS.existsSync(gtConfigPath)) continue;
+    try {
+      const parsed = JSON.parse(NodeFS.readFileSync(gtConfigPath, "utf8")) as {
+        locales?: unknown;
+      };
+      if (Array.isArray(parsed.locales) && parsed.locales.includes("pl")) {
+        errors.push(`Excluded Polish ('pl') locale leaked into ${gtConfigRel}`);
+      }
+    } catch (error) {
+      errors.push(`Invalid JSON in ${gtConfigRel}: ${String(error)}`);
+    }
+  }
+
+  for (const tracked of trackedFiles) {
+    if (/(?:^|\/)i18n\/translations\/pl\.json$/u.test(tracked)) {
+      errors.push(`Excluded Polish translation catalog tracked in repo: ${tracked}`);
+    }
+  }
+
+  const syncConfigPath = NodePath.join(repoRoot, ".t4-upstream-sync.json");
+  if (NodeFS.existsSync(syncConfigPath)) {
+    errors.push(...validateSyncMetadata(syncConfigPath, locks));
+  }
+
   return errors;
+}
+
+export function extractCitedLockNumbers(text: string): number[] {
+  const nums: number[] = [];
+  for (const match of text.matchAll(/\bLocks?\s+#(\d+(?:\/#\d+)*)/gu)) {
+    for (const part of match[1]!.split("/#")) {
+      const parsed = Number(part);
+      if (Number.isInteger(parsed)) nums.push(parsed);
+    }
+  }
+  return nums;
+}
+
+export function validateSyncMetadata(
+  syncConfigPath: string,
+  locks: readonly LockEntry[],
+): string[] {
+  const errors: string[] = [];
+  let raw: unknown;
+  try {
+    raw = JSON.parse(NodeFS.readFileSync(syncConfigPath, "utf8"));
+  } catch (error) {
+    return [`Invalid JSON in .t4-upstream-sync.json: ${String(error)}`];
+  }
+  if (typeof raw !== "object" || raw === null) {
+    return [`.t4-upstream-sync.json must contain a JSON object`];
+  }
+
+  const cfg = raw as {
+    permanentlySkippedPrs?: Array<{ pr?: unknown; reason?: unknown }>;
+    deferredPrs?: Array<{ sha?: unknown; pr?: unknown; reason?: unknown }>;
+    history?: Array<{ date?: unknown; range?: unknown; notes?: unknown }>;
+  };
+  const validLockNumbers = new Set(locks.map((lock) => lock.number));
+  const checkLockRefs = (context: string, text: unknown) => {
+    if (typeof text !== "string" || validLockNumbers.size === 0) return;
+    for (const num of extractCitedLockNumbers(text)) {
+      if (!validLockNumbers.has(num)) {
+        errors.push(`.t4-upstream-sync.json ${context} cites unknown Lock #${num}`);
+      }
+    }
+  };
+
+  const seenSkippedPrs = new Set<number>();
+  for (const entry of cfg.permanentlySkippedPrs ?? []) {
+    if (typeof entry.pr === "number") {
+      if (seenSkippedPrs.has(entry.pr)) {
+        errors.push(
+          `.t4-upstream-sync.json permanentlySkippedPrs contains duplicate PR #${entry.pr}`,
+        );
+      }
+      seenSkippedPrs.add(entry.pr);
+    }
+    checkLockRefs(`permanentlySkippedPrs[#${String(entry.pr)}]`, entry.reason);
+  }
+
+  const seenDeferredShas = new Set<string>();
+  const seenDeferredPrs = new Set<number>();
+  for (const entry of cfg.deferredPrs ?? []) {
+    if (typeof entry.sha === "string") {
+      const normalizedSha = entry.sha.toLowerCase();
+      if (seenDeferredShas.has(normalizedSha)) {
+        errors.push(`.t4-upstream-sync.json deferredPrs contains duplicate SHA ${entry.sha}`);
+      }
+      seenDeferredShas.add(normalizedSha);
+    }
+    if (typeof entry.pr === "number") {
+      if (seenDeferredPrs.has(entry.pr)) {
+        errors.push(`.t4-upstream-sync.json deferredPrs contains duplicate PR #${entry.pr}`);
+      }
+      seenDeferredPrs.add(entry.pr);
+    }
+    checkLockRefs(`deferredPrs[${String(entry.pr ?? entry.sha)}]`, entry.reason);
+  }
+
+  for (const entry of cfg.history ?? []) {
+    checkLockRefs(`history[${String(entry.range ?? entry.date)}]`, entry.notes);
+  }
+
+  return errors;
+}
+
+export function collectRedlineHits(repoRoot: string, changedFiles: readonly string[]): string[] {
+  const syncConfigPath = NodePath.join(repoRoot, ".t4-upstream-sync.json");
+  const patterns: RegExp[] = [/(?:^|\/)i18n\/translations\/pl\.json$/u];
+  if (NodeFS.existsSync(syncConfigPath)) {
+    try {
+      const cfg = JSON.parse(NodeFS.readFileSync(syncConfigPath, "utf8")) as {
+        redlinePathPatterns?: unknown;
+      };
+      if (Array.isArray(cfg.redlinePathPatterns)) {
+        for (const pattern of cfg.redlinePathPatterns) {
+          if (typeof pattern === "string") patterns.push(new RegExp(pattern, "iu"));
+        }
+      }
+    } catch {
+      // Reported by validateSyncMetadata.
+    }
+  }
+  return changedFiles.filter((file) => {
+    const normalized = file.split(NodePath.sep).join("/");
+    return patterns.some((re) => re.test(normalized));
+  });
 }
 
 export function collectLockHits(
@@ -286,6 +425,17 @@ function main(): void {
   }
 
   const changedFiles = getChangedFiles(repoRoot, rangeArg);
+  const redlineHits = collectRedlineHits(repoRoot, changedFiles);
+  if (redlineHits.length > 0) {
+    console.error(
+      `[check:t4-locks] FAILED — ${redlineHits.length} redline/excluded file(s) touched:`,
+    );
+    for (const file of redlineHits) {
+      console.error(`  - ${file}`);
+    }
+    process.exit(1);
+  }
+
   const hits = collectLockHits(locks, changedFiles);
 
   if (hits.size === 0) {

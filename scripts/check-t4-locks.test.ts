@@ -5,9 +5,12 @@ import * as NodePath from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   collectLockHits,
+  collectRedlineHits,
+  extractCitedLockNumbers,
   getChangedFiles,
   parseT4LocksManifest,
   validateLockInvariants,
+  validateSyncMetadata,
 } from "./check-t4-locks.ts";
 
 describe("check-t4-locks", () => {
@@ -105,6 +108,87 @@ describe("check-t4-locks", () => {
       const boardHits = hits.get(locks[0]!) ?? [];
       expect(boardHits).toContain("apps/web/src/board/Task.tsx");
       expect(boardHits).toContain("apps/web/src/board/NewUntracked.tsx");
+    } finally {
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("validates .t4-upstream-sync.json duplicates, lock references, GitHubStarPrompt, Polish locale, and redlines", () => {
+    expect(extractCitedLockNumbers("Preserving Lock #10 and Locks #8/#28/#33")).toEqual([
+      10, 8, 28, 33,
+    ]);
+
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t4-locks-meta-"));
+    try {
+      NodeFS.mkdirSync(NodePath.join(dir, "apps/web/src/components"), { recursive: true });
+      NodeFS.writeFileSync(
+        NodePath.join(dir, "apps/web/src/components/GitHubStarPrompt.tsx"),
+        'const REPOSITORY = "pingdotgg/t3code";\n',
+        "utf8",
+      );
+      NodeFS.writeFileSync(
+        NodePath.join(dir, "apps/web/gt.config.json"),
+        JSON.stringify({ defaultLocale: "en", locales: ["zh", "pl"] }),
+        "utf8",
+      );
+      const syncPath = NodePath.join(dir, ".t4-upstream-sync.json");
+      NodeFS.writeFileSync(
+        syncPath,
+        JSON.stringify({
+          redlinePathPatterns: ["^apps/marketing/", "posthog"],
+          permanentlySkippedPrs: [
+            { pr: 100, reason: "Lock #999 unknown" },
+            { pr: 100, reason: "duplicate pr" },
+          ],
+          deferredPrs: [
+            { sha: "abc123", pr: 200, reason: "deferred" },
+            { sha: "abc123", pr: 200, reason: "duplicate sha & pr" },
+          ],
+          history: [{ date: "2026-12-05", range: "a..b", notes: "preserving Locks #1/#777" }],
+        }),
+        "utf8",
+      );
+
+      const locks = parseT4LocksManifest(`
+### 1. Model Selector
+<!-- t4-lock: model-selector -->
+- **Protected Paths**:
+  - \`apps/web/src/components/GitHubStarPrompt.tsx\`
+`);
+      const metaErrors = validateSyncMetadata(syncPath, locks);
+      expect(metaErrors).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/unknown Lock #999/),
+          expect.stringMatching(/duplicate PR #100/),
+          expect.stringMatching(/duplicate SHA abc123/),
+          expect.stringMatching(/duplicate PR #200/),
+          expect.stringMatching(/unknown Lock #777/),
+        ]),
+      );
+
+      const invErrors = validateLockInvariants(dir, locks, [
+        "apps/web/src/i18n/translations/pl.json",
+      ]);
+      expect(invErrors).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/GitHubStarPrompt\.tsx regression/),
+          expect.stringMatching(/Polish \('pl'\) locale leaked/),
+          expect.stringMatching(/Polish translation catalog tracked/),
+        ]),
+      );
+
+      expect(
+        collectRedlineHits(dir, [
+          "apps/web/src/App.tsx",
+          "apps/marketing/src/index.tsx",
+          "apps/server/src/posthog.ts",
+          "apps/mobile/src/i18n/translations/pl.json",
+        ]),
+      ).toEqual([
+        "apps/marketing/src/index.tsx",
+        "apps/server/src/posthog.ts",
+        "apps/mobile/src/i18n/translations/pl.json",
+      ]);
     } finally {
       NodeFS.rmSync(dir, { recursive: true, force: true });
     }
