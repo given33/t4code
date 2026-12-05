@@ -6462,7 +6462,7 @@ describe("AntigravityAdapterV2 prompt suggestions", () => {
         const offers: Array<ProviderContinuationRequests.ProviderContinuationRequest> = [];
         const { session, until, makeTurn, emitSessionUpdate } = yield* makePromptSuggestionSession({
           promptSuggestions: Effect.succeed(false),
-          samplePromptSuggestion: () => Effect.undefined,
+          samplePromptSuggestion: () => Effect.succeed(null),
           continuationRequests: {
             offer: (request) =>
               Effect.sync(() => {
@@ -6504,7 +6504,7 @@ describe("AntigravityAdapterV2 prompt suggestions", () => {
         const offers: Array<ProviderContinuationRequests.ProviderContinuationRequest> = [];
         const { session, until, makeTurn, emitSessionUpdate } = yield* makePromptSuggestionSession({
           promptSuggestions: Effect.succeed(false),
-          samplePromptSuggestion: () => Effect.undefined,
+          samplePromptSuggestion: () => Effect.succeed(null),
           continuationRequests: {
             offer: (request) =>
               Effect.sync(() => {

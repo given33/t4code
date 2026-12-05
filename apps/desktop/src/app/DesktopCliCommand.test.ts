@@ -441,7 +441,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       yield* fs.makeDirectory(marker);
       expect((yield* Effect.flip(command.install)).message).toContain("could not record it");
       expect(registry.path).toBe(`${originalPath};${path.dirname(launcher)}`);
-      yield* fs.remove(marker);
+      yield* fs.remove(marker, { recursive: true });
 
       const retried = yield* command.install;
       expect(retried.installedPath).not.toBeNull();

@@ -36,11 +36,23 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
 
 // Narrow sidebars at the largest interface font: Woke, Snooze and Settle outgrow the row,
 // so the buttons sit wherever the Woke label pushes them.
+// In T4's project-grouped sidebar (Lock #8), unvisited woke threads are promoted to the top
+// completed shelf (rendered as `sidebar-row-card`) so they are never hidden inside folders.
 it.each([
-  { row: "sidebar-row-card", boringSidebarEnabled: false, sidebarWidth: 208 },
-  { row: "sidebar-row-folder", boringSidebarEnabled: true, sidebarWidth: 224 },
+  {
+    label: "flat sidebar card",
+    row: "sidebar-row-card",
+    boringSidebarEnabled: false,
+    sidebarWidth: 208,
+  },
+  {
+    label: "project-grouped shelf card",
+    row: "sidebar-row-card",
+    boringSidebarEnabled: true,
+    sidebarWidth: 224,
+  },
 ])(
-  "keeps the snooze menu open on a crowded Woke $row",
+  "keeps the snooze menu open on a crowded Woke $label",
   async ({ row: rowTestId, boringSidebarEnabled, sidebarWidth }) => {
     await page.viewport(1400, 900);
     localStorage.setItem(THREAD_SIDEBAR_WIDTH_STORAGE_KEY, String(sidebarWidth));
