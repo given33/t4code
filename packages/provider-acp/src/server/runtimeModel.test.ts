@@ -579,6 +579,56 @@ describe("AcpRuntimeModel", () => {
     expect(parsePermissionRequest(request).kind).toBe("unknown");
   });
 
+  it("extracts CommandLine from rawInput and avoids falling back to past-tense Ran command", () => {
+    const withCommandLine = parsePermissionRequest({
+      sessionId: "session-1",
+      options: [{ optionId: "allow-once", name: "Allow once", kind: "allow_once" }],
+      toolCall: {
+        toolCallId: "tool-cmd",
+        title: "Run command",
+        kind: "execute",
+        status: "pending",
+        rawInput: {
+          CommandLine: "curl -s https://api.cloudflare.com/client/v4/zones",
+        },
+      },
+    });
+    expect(withCommandLine.kind).toBe("execute");
+    expect(withCommandLine.detail).toBe("curl -s https://api.cloudflare.com/client/v4/zones");
+
+    const withoutCommand = parsePermissionRequest({
+      sessionId: "session-1",
+      options: [{ optionId: "allow-once", name: "Allow once", kind: "allow_once" }],
+      toolCall: {
+        toolCallId: "tool-no-cmd",
+        kind: "execute",
+        status: "pending",
+      },
+    });
+    expect(withoutCommand.kind).toBe("execute");
+    expect(withoutCommand.detail).toBeUndefined();
+
+    const withNormalizedToolCall = parsePermissionRequest(
+      {
+        sessionId: "session-1",
+        options: [{ optionId: "allow-once", name: "Allow once", kind: "allow_once" }],
+        toolCall: {
+          toolCallId: "tool-custom",
+          kind: "execute",
+          status: "pending",
+        },
+      },
+      {
+        normalizeToolCall: (toolCall) => ({
+          ...toolCall,
+          command: "browser.configureCacheRule",
+          detail: "browser.configureCacheRule",
+        }),
+      },
+    );
+    expect(withNormalizedToolCall.detail).toBe("browser.configureCacheRule");
+  });
+
   it("bounds an oversized cumulative tool_call_update content buffer to a tail window", () => {
     const hugeText = Array.from({ length: 2_000 }, (_, i) => `line ${i}: ${"x".repeat(50)}`).join(
       "\n",

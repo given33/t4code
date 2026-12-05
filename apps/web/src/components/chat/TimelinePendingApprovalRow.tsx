@@ -1,6 +1,7 @@
 import {
   FULL_ACCESS_OVERRIDE_QUESTION,
   fullAccessOverrideExplanation,
+  normalizeApprovalDetail,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
@@ -70,7 +71,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           data-approval-detail="complete"
           tabIndex={0}
         >
-          {approval.detail || m(presentation.label)}
+          {normalizeApprovalDetail(approval.detail) ?? m(presentation.label)}
         </code>
       }
     >

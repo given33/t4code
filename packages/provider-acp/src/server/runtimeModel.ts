@@ -1290,10 +1290,27 @@ export function withTrackedPermissionToolCall(
   };
 }
 
+const GENERIC_PERMISSION_DETAILS = new Set([
+  "Ran command",
+  "Run command",
+  "Command",
+  "Read file",
+  "Changed files",
+  "Tool",
+]);
+
+function nonGenericPermissionDetail(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed && !GENERIC_PERMISSION_DETAILS.has(trimmed) ? trimmed : undefined;
+}
+
 export function parsePermissionRequest(
   params: EffectAcpSchema.RequestPermissionRequest,
+  options?: {
+    readonly normalizeToolCall?: ((toolCall: AcpToolCallState) => AcpToolCallState) | undefined;
+  },
 ): AcpPermissionRequest {
-  const toolCall = makeToolCallState(
+  const rawToolCall = makeToolCallState(
     {
       toolCallId: params.toolCall.toolCallId,
       title: params.toolCall.title,
@@ -1306,12 +1323,17 @@ export function parsePermissionRequest(
     },
     { fallbackStatus: "pending" },
   );
+  const toolCall = rawToolCall
+    ? (options?.normalizeToolCall?.(rawToolCall) ?? rawToolCall)
+    : undefined;
   const kind = normalizeToolKind(params.toolCall.kind) ?? "unknown";
   const detail =
-    toolCall?.command ??
-    toolCall?.title ??
-    toolCall?.detail ??
-    (typeof params.sessionId === "string" ? `Session ${params.sessionId}` : undefined);
+    (toolCall?.command?.trim() || undefined) ??
+    nonGenericPermissionDetail(toolCall?.detail) ??
+    nonGenericPermissionDetail(
+      typeof params.toolCall.title === "string" ? params.toolCall.title : undefined,
+    ) ??
+    nonGenericPermissionDetail(toolCall?.title);
   return {
     kind,
     ...(detail ? { detail } : {}),

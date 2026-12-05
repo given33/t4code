@@ -5,8 +5,11 @@ import type {
   RuntimeRequestId,
 } from "@t3tools/contracts";
 import {
+  approvalRequestKindLabel,
   FULL_ACCESS_OVERRIDE_QUESTION,
   fullAccessOverrideExplanation,
+  localizeApprovalOptions,
+  normalizeApprovalDetail,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -28,14 +31,17 @@ export interface PendingApprovalCardProps {
 export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const gt = useGT();
   const m = useMessages();
-  const options: ReadonlyArray<ProviderApprovalOption> = props.approval.options ?? [
-    { decision: "accept", label: gt`Allow once` },
-    { decision: "acceptForSession", label: gt`Allow session` },
-    {
-      decision: "decline",
-      label: gt({ context: "verb, rejects the approval request" })`Decline`,
-    },
-  ];
+  const options: ReadonlyArray<ProviderApprovalOption> = props.approval.options
+    ? localizeApprovalOptions(props.approval.options, m)
+    : [
+        { decision: "accept", label: gt`Allow once` },
+        { decision: "acceptForSession", label: gt`Allow session` },
+        {
+          decision: "decline",
+          label: gt({ context: "verb, rejects the approval request" })`Decline`,
+        },
+      ];
+  const detail = normalizeApprovalDetail(props.approval.detail);
   const warning = options.find((option) => option.warning)?.warning;
   const canRespond = props.approval.responseCapability === "live";
   const disabled = !canRespond || props.respondingApprovalId === props.approval.requestId;
@@ -46,12 +52,10 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
         <T>Approval needed</T>
       </Text>
       <Text className="font-t3-bold text-lg text-foreground">
-        {props.approval.appName ?? props.approval.requestKind}
+        {props.approval.appName ?? approvalRequestKindLabel(props.approval.requestKind, m)}
       </Text>
-      {props.approval.detail ? (
-        <Text className="font-sans text-sm leading-normal text-foreground-secondary">
-          {props.approval.detail}
-        </Text>
+      {detail ? (
+        <Text className="font-sans text-sm leading-normal text-foreground-secondary">{detail}</Text>
       ) : null}
       {props.approval.reason ? (
         <Text className="font-sans text-xs leading-normal text-warning-foreground">
