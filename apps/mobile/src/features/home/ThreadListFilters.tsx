@@ -20,9 +20,10 @@ import {
   type ThreadListSection,
   type ThreadListSortOrder,
 } from "../threads/threadListSort";
-import type {
-  HomeListFilterMenuEnvironment,
-  HomeListFilterMenuProject,
+import {
+  formatMultiSelectFilterLabel,
+  type HomeListFilterMenuEnvironment,
+  type HomeListFilterMenuProject,
 } from "./home-list-filter-menu";
 
 const FilterResetGlass = withUniwind(GlassView, {
@@ -32,15 +33,17 @@ const FilterResetGlass = withUniwind(GlassView, {
 export function ThreadListFilters(props: {
   readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
   readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
-  readonly selectedEnvironmentId: EnvironmentId | null;
-  readonly selectedProjectKey: string | null;
+  readonly selectedEnvironmentIds: ReadonlyArray<EnvironmentId>;
+  readonly selectedProjectKeys: ReadonlyArray<string>;
   readonly needsDecisionOnly?: boolean;
   readonly needsDecisionCount?: number;
   readonly sortOrder: ThreadListSortOrder;
   readonly sectionOrder: readonly ThreadListSection[];
   readonly workingShelfEnabled: boolean;
-  readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
-  readonly onProjectChange: (projectKey: string | null) => void;
+  readonly onToggleEnvironment: (environmentId: EnvironmentId) => void;
+  readonly onClearEnvironments: () => void;
+  readonly onToggleProject: (projectKey: string) => void;
+  readonly onClearProjects: () => void;
   readonly onToggleNeedsDecision?: () => void;
   readonly onSortOrderChange: (order: ThreadListSortOrder) => void;
   readonly onSectionOrderChange: (order: readonly ThreadListSection[]) => void;
@@ -51,11 +54,27 @@ export function ThreadListFilters(props: {
   const gt = useGT();
   const m = useMessages();
   const { themeAppearance } = useAppearancePreferences();
-  const selectedEnvironment = props.environments.find(
-    (environment) => environment.environmentId === props.selectedEnvironmentId,
+  const selectedEnvironmentIdSet = new Set(props.selectedEnvironmentIds);
+  const selectedEnvironments = props.environments.filter((environment) =>
+    selectedEnvironmentIdSet.has(environment.environmentId),
   );
-  const selectedProject = props.projects.find(
-    (project) => project.key === props.selectedProjectKey,
+  const environmentFilterLabel = formatMultiSelectFilterLabel(
+    selectedEnvironments.map((environment) => environment.label),
+    {
+      all: gt`All environments`,
+      count: (count) => gt`${{ count }} environments`,
+    },
+  );
+  const selectedProjectKeySet = new Set(props.selectedProjectKeys);
+  const selectedProjects = props.projects.filter((project) =>
+    selectedProjectKeySet.has(project.key),
+  );
+  const projectFilterLabel = formatMultiSelectFilterLabel(
+    selectedProjects.map((project) => project.label),
+    {
+      all: gt`All projects`,
+      count: (count) => gt`${{ count }} projects`,
+    },
   );
   const activeSortOption =
     THREAD_LIST_SORT_OPTIONS.find((option) => option.order === props.sortOrder) ??
@@ -134,30 +153,31 @@ export function ThreadListFilters(props: {
           }
         }}
       />
-      {props.onToggleNeedsDecision ? (
+      {props.onToggleNeedsDecision &&
+      ((props.needsDecisionCount ?? 0) > 0 || Boolean(props.needsDecisionOnly)) ? (
         <Chip
-          label={
-            props.needsDecisionCount && props.needsDecisionCount > 0
-              ? gt`Needs decision (${{ count: props.needsDecisionCount }})`
-              : gt`Needs decision`
-          }
+          label={gt`Needs decision`}
           accessibilityLabel={gt`Filter threads needing a decision`}
-          icon="exclamationmark.circle"
+          trailingText={
+            (props.needsDecisionCount ?? 0) >= 2 ? String(props.needsDecisionCount) : undefined
+          }
+          trailingIcon={props.needsDecisionCount === 1 ? "hand.raised" : undefined}
+          trailingIconSize={13}
           selected={Boolean(props.needsDecisionOnly)}
           glass
           onPress={props.onToggleNeedsDecision}
         />
       ) : null}
       <ListFilterMenu
-        label={selectedEnvironment?.label ?? gt`All environments`}
+        label={environmentFilterLabel}
         accessibilityLabel={gt`Filter threads by environment`}
-        active={selectedEnvironment !== undefined}
+        active={selectedEnvironments.length > 0}
         actions={[
           {
             id: "all",
             title: gt`All environments`,
             image: "square.stack",
-            state: props.selectedEnvironmentId === null ? "on" : "off",
+            state: selectedEnvironments.length === 0 ? "on" : "off",
           },
           ...props.environments.map((environment) => ({
             id: JSON.stringify(environment.environmentId),
@@ -165,61 +185,60 @@ export function ThreadListFilters(props: {
             image: environment.machineKind
               ? ENVIRONMENT_MACHINE_SYMBOLS[environment.machineKind]
               : "desktopcomputer",
-            state:
-              environment.environmentId === props.selectedEnvironmentId
-                ? ("on" as const)
-                : ("off" as const),
+            state: selectedEnvironmentIdSet.has(environment.environmentId)
+              ? ("on" as const)
+              : ("off" as const),
+            ...(Platform.OS === "ios" ? { attributes: { keepsMenuPresented: true } } : {}),
           })),
         ]}
         onSelect={(id) => {
-          if (id === "all") props.onEnvironmentChange(null);
+          if (id === "all") props.onClearEnvironments();
           else {
             const environment = props.environments.find(
               (candidate) => JSON.stringify(candidate.environmentId) === id,
             );
-            if (environment) props.onEnvironmentChange(environment.environmentId);
+            if (environment) props.onToggleEnvironment(environment.environmentId);
           }
         }}
       />
       <ListFilterMenu
-        label={selectedProject?.label ?? gt`All projects`}
+        label={projectFilterLabel}
         accessibilityLabel={gt`Filter threads by project`}
-        active={selectedProject !== undefined}
+        active={selectedProjects.length > 0}
         actions={[
           {
             id: "all",
             title: gt`All projects`,
             image: "folder",
-            state: props.selectedProjectKey === null ? "on" : "off",
+            state: selectedProjects.length === 0 ? "on" : "off",
           },
           ...props.projects.map((project) => ({
             id: JSON.stringify(project.key),
             title: project.label,
             image: project.icon ?? "folder",
-            state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
+            state: selectedProjectKeySet.has(project.key) ? ("on" as const) : ("off" as const),
+            ...(Platform.OS === "ios" ? { attributes: { keepsMenuPresented: true } } : {}),
           })),
         ]}
         onSelect={(id) => {
-          if (id === "all") props.onProjectChange(null);
+          if (id === "all") props.onClearProjects();
           else {
             const project = props.projects.find(
               (candidate) => JSON.stringify(candidate.key) === id,
             );
-            if (project) props.onProjectChange(project.key);
+            if (project) props.onToggleProject(project.key);
           }
         }}
       />
-      {props.selectedEnvironmentId !== null ||
-      props.selectedProjectKey !== null ||
-      props.needsDecisionOnly ? (
+      {selectedEnvironments.length > 0 || selectedProjects.length > 0 || props.needsDecisionOnly ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Reset thread filters`}
           hitSlop={6}
           className="active:opacity-70"
           onPress={() => {
-            props.onEnvironmentChange(null);
-            props.onProjectChange(null);
+            props.onClearEnvironments();
+            props.onClearProjects();
             if (props.needsDecisionOnly) props.onToggleNeedsDecision?.();
           }}
         >

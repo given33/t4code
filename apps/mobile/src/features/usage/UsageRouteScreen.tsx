@@ -246,6 +246,7 @@ function UsageScreen(props: {
     : merged.daily;
 
   const [refreshingUsage, setRefreshingUsage] = useState(false);
+  const [limitsDragging, setLimitsDragging] = useState(false);
   const refreshingRef = useRef(false);
   const showingLimits = view === "limits";
   const metric: UsageChartMetric = view === "tokens" ? "tokens" : "cost";
@@ -333,6 +334,7 @@ function UsageScreen(props: {
       {headerOnly ? null : (
         <ScrollView
           maxWidth={null}
+          scrollEnabled={!(showingLimits && limitsDragging)}
           contentInsetAdjustmentBehavior="automatic"
           showsVerticalScrollIndicator={false}
           className="flex-1"
@@ -424,6 +426,7 @@ function UsageScreen(props: {
                   selectedEnvironmentIds={selectedEnvironmentIds}
                   wide={wide}
                   viewMode={limitsViewMode}
+                  onDraggingChange={setLimitsDragging}
                 />
               ) : (
                 <>
