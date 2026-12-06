@@ -324,6 +324,7 @@ describe("HtmlRender", () => {
         html: "<p>x</p>",
         title: `${fits}🚀 more`,
         height: 200,
+        localImages: false,
       });
       expect(reference.title).toBe(fits);
     }).pipe(Effect.provide(layerTest)),

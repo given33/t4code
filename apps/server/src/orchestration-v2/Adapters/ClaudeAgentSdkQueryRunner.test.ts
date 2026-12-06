@@ -876,7 +876,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
     return Effect.gen(function* () {
       yield* tracker.refresh;
       yield* tracker.refresh;
-      assert.deepStrictEqual(yield* tracker.leftovers, []);
+      assert.deepStrictEqual(yield* tracker.leftovers, { tracked: [], startedSince: [] });
     });
   });
 
@@ -913,7 +913,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
         yield* Fiber.join(newer);
         read = Effect.succeed([processRow(1200, 1, 1), processRow(1300, 1, 2)]);
         assert.deepStrictEqual(
-          (yield* tracker.leftovers).map((row) => row.pid).toSorted(byNumber),
+          (yield* tracker.leftovers).tracked.map((row) => row.pid).toSorted(byNumber),
           [1200, 1300],
         );
       });

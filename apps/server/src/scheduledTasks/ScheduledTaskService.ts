@@ -1144,9 +1144,10 @@ export const layer = Layer.effect(
           active.schedule.type !== "once" &&
           active.threadId !== null
         ) {
+          const threadId = ThreadId.make(active.threadId);
           const occurrence = yield* unfinishedOccurrence(
             active.id,
-            ThreadId.make(active.threadId),
+            threadId,
             scheduledTaskThreadMode(active) === "fresh_session",
           ).pipe(Effect.orElseSucceed(() => null));
           if (occurrence !== null) {

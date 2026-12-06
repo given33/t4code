@@ -3421,7 +3421,7 @@ export const layerWithOptions = (
                 ? projectionStore
                     .getRunningTurnContext(stall.threadId)
                     .pipe(Effect.orElseSucceed(() => undefined))
-                : Effect.succeed(undefined),
+                : Effect.undefined,
               hasPendingUserInteraction(stall.threadId).pipe(Effect.orElseSucceed(() => false)),
             ]);
 

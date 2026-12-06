@@ -62,7 +62,7 @@ vi.mock("expo-file-system", () => {
     }
 
     async copy(destination: File): Promise<void> {
-      mocks.copy(this.uri, destination.uri);
+      await mocks.copy(this.uri, destination.uri);
       const bytes = imageFiles.get(this.uri);
       if (bytes !== undefined) imageFiles.set(destination.uri, bytes);
     }
@@ -252,7 +252,11 @@ describe("composer file attachments", () => {
       const result = await pickComposerImages({ existingCount: 0 });
 
       expect(mocks.manipulate).not.toHaveBeenCalled();
-      expect(mocks.open).toHaveBeenCalledWith(photo.uri, "r");
+      if (original.extension === "png") {
+        expect(mocks.open).toHaveBeenCalledWith(photo.uri, "r");
+      } else {
+        expect(mocks.open).not.toHaveBeenCalled();
+      }
       expect(mocks.readBase64).not.toHaveBeenCalled();
       expect(result.error).toBeNull();
       expect(result.images).toEqual([
@@ -363,7 +367,7 @@ describe("composer file attachments", () => {
       const result = await pickComposerImages({ existingCount: 0 });
 
       expect(result.images).toEqual([expect.objectContaining({ name: "photo.jpg" })]);
-      expect(result.error).toBe("Failed to read 'missing.gif'.");
+      expect(result.error).toBe("missing file");
     });
 
     // regression: #11440 render photo library picks to a bounded JPEG off the JS thread
@@ -654,6 +658,7 @@ describe("composer file attachments", () => {
           ],
         });
         mocks.size.mockReturnValue(size);
+        imageFiles.set("file:///picker/photo.png", "YWJj");
         mocks.readBase64.mockResolvedValue("YWJj");
 
         const result = await pickComposerFiles({
@@ -760,12 +765,36 @@ describe("composer file attachments", () => {
       expect(imageFiles.get(`${STORED}-photo.png`)).toBe(oversized ? original : "YWJj");
     });
 
-    it("releases the owned copy when reading an image fails", async () => {
+    it("releases the owned copy when persisting a resized image fails", async () => {
+      const header = Buffer.alloc(24);
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header);
+      header.write("IHDR", 12);
+      header.writeUInt32BE(4000, 16);
+      header.writeUInt32BE(3000, 20);
+      imageFiles.set("file:///picker/photo.png", header.toString("base64"));
+      const renderAsync = vi.fn(async () => ({
+        width: 4000,
+        height: 3000,
+        release: vi.fn(),
+        saveAsync: vi.fn(async () => {
+          imageFiles.set("file:///cache/fitted.png", "YWJj");
+          return { uri: "file:///cache/fitted.png" };
+        }),
+      }));
+      mocks.manipulate.mockImplementation(() => {
+        const context = {
+          resize: () => context,
+          renderAsync,
+        };
+        return context;
+      });
       mocks.pickFile.mockResolvedValue({
         canceled: false,
         assets: [{ uri: "file:///picker/photo.png", name: "photo.png", mimeType: "image/png" }],
       });
-      mocks.readBase64.mockRejectedValue(new Error("unreadable image"));
+      mocks.copy
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error("unreadable image"));
 
       expect(await pickComposerFiles({ existingCount: 0 })).toEqual({
         files: [],

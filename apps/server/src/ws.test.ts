@@ -1258,7 +1258,7 @@ it.live.each([
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
         Layer.mock(DirectEndpoints.DirectEndpoints)({}),
         Layer.mock(TailscaleHealth.TailscaleHealth)({
-          check: Effect.succeed(undefined),
+          check: Effect.undefined,
           reads: Stream.empty,
         }),
         Layer.mock(TailnetSignIn.TailnetSignIn)({}),
@@ -1658,7 +1658,7 @@ it.effect("access changes made while the snapshot loads reach the client after i
               Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
               Layer.mock(DirectEndpoints.DirectEndpoints)({}),
               Layer.mock(TailscaleHealth.TailscaleHealth)({
-                check: Effect.succeed(undefined),
+                check: Effect.undefined,
                 reads: Stream.empty,
               }),
               Layer.mock(TailnetSignIn.TailnetSignIn)({}),
@@ -2289,7 +2289,7 @@ it.effect("a missing thread worktree gets its project's skills in the cwd snapsh
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(TailscaleHealth.TailscaleHealth)({
-        check: Effect.succeed(undefined),
+        check: Effect.undefined,
         reads: Stream.empty,
       }),
       Layer.mock(TailnetSignIn.TailnetSignIn)({}),
@@ -2398,7 +2398,7 @@ it.effect(
           Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
           Layer.mock(DirectEndpoints.DirectEndpoints)({}),
           Layer.mock(TailscaleHealth.TailscaleHealth)({
-            check: Effect.succeed(undefined),
+            check: Effect.undefined,
             reads: Stream.empty,
           }),
           Layer.mock(TailnetSignIn.TailnetSignIn)({}),
@@ -2495,7 +2495,7 @@ it.effect(
           Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
           Layer.mock(DirectEndpoints.DirectEndpoints)({}),
           Layer.mock(TailscaleHealth.TailscaleHealth)({
-            check: Effect.succeed(undefined),
+            check: Effect.undefined,
             reads: Stream.empty,
           }),
           Layer.mock(TailnetSignIn.TailnetSignIn)({}),
@@ -2586,7 +2586,7 @@ it.effect("a git action that fails partway still refreshes the repository status
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(TailscaleHealth.TailscaleHealth)({
-        check: Effect.succeed(undefined),
+        check: Effect.undefined,
         reads: Stream.empty,
       }),
       Layer.mock(TailnetSignIn.TailnetSignIn)({}),
@@ -2672,7 +2672,7 @@ it.effect("a publish whose push fails still refreshes the new remote", () =>
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(TailscaleHealth.TailscaleHealth)({
-        check: Effect.succeed(undefined),
+        check: Effect.undefined,
         reads: Stream.empty,
       }),
       Layer.mock(TailnetSignIn.TailnetSignIn)({}),
@@ -3254,7 +3254,7 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(TailscaleHealth.TailscaleHealth)({
-        check: Effect.succeed(undefined),
+        check: Effect.undefined,
         reads: Stream.empty,
       }),
       Layer.mock(TailnetSignIn.TailnetSignIn)({}),
