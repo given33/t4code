@@ -93,9 +93,7 @@ export function ComposerModelControl(props: {
         providerNameLabel ? (
           <Text
             className={
-              props.size === "large"
-                ? "text-sm text-foreground-muted"
-                : "text-xs text-foreground-muted"
+              props.size === "large" ? "text-sm text-foreground" : "text-xs text-foreground"
             }
             numberOfLines={1}
           >
@@ -105,9 +103,7 @@ export function ComposerModelControl(props: {
         ) : summary ? (
           <Text
             className={
-              props.size === "large"
-                ? "text-sm text-foreground-muted"
-                : "text-xs text-foreground-muted"
+              props.size === "large" ? "text-sm text-foreground" : "text-xs text-foreground"
             }
             numberOfLines={1}
           >
