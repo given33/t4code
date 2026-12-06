@@ -73,6 +73,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { T3Wordmark } from "../../components/T3Wordmark";
 import { BrowserAppIcon } from "./BrowserAppIcon";
 import { useAppActive, useReduceMotionEnabled } from "../../lib/appState";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { cn } from "../../lib/cn";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { THREAD_WORK_ROW_MIN_HEIGHT, type deriveThreadWorkLogSizing } from "../../lib/layout";
@@ -179,17 +180,21 @@ export function ThreadDisclosureChevron(props: {
   readonly tintColor: ColorValue;
 }) {
   const expandedAngle = props.collapsedDirection === "right" ? 90 : 180;
+  const lowPowerMode = useLowPowerModeEnabled();
   const rotation = useSharedValue(props.expanded ? expandedAngle : 0);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the chevron's Reanimated rotation value when the expanded state changes
   useLayoutEffect(() => {
+    const target = props.expanded ? expandedAngle : 0;
     rotation.set(
-      withTiming(props.expanded ? expandedAngle : 0, {
-        duration: THREAD_DISCLOSURE_TRANSITION_MS,
-        reduceMotion: ReduceMotion.System,
-      }),
+      lowPowerMode
+        ? target
+        : withTiming(target, {
+            duration: THREAD_DISCLOSURE_TRANSITION_MS,
+            reduceMotion: ReduceMotion.System,
+          }),
     );
-  }, [expandedAngle, props.expanded, rotation]);
+  }, [expandedAngle, lowPowerMode, props.expanded, rotation]);
 
   const rotationStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rotation.value}deg` }],
@@ -283,6 +288,8 @@ export function ShimmeringWorkContent(props: {
   const [textWidth, setTextWidth] = useState(0);
   const appIsActive = useAppActive();
   const reducedMotion = useReduceMotionEnabled();
+  const lowPowerMode = useLowPowerModeEnabled();
+  const disableShimmer = reducedMotion || lowPowerMode;
   const screenIsFocused = useIsFocused();
   // Native from creation, so each setValue updates the view without a React render.
   const progress = useAnimatedValue(0, { useNativeDriver: true });
@@ -298,9 +305,9 @@ export function ShimmeringWorkContent(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- steps the native shimmer value on timers while visible and active, and stops them on cleanup
   useEffect(() => {
     progress.setValue(0);
-    if (contentWidth <= 0 || reducedMotion || !appIsActive || !screenIsFocused) return;
+    if (contentWidth <= 0 || disableShimmer || !appIsActive || !screenIsFocused) return;
     return startShimmerSteps(progress);
-  }, [appIsActive, contentWidth, progress, reducedMotion, screenIsFocused]);
+  }, [appIsActive, contentWidth, disableShimmer, progress, screenIsFocused]);
 
   // The React Compiler memoizes these, so re-renders don't rebuild the native
   // animation nodes.
@@ -332,7 +339,7 @@ export function ShimmeringWorkContent(props: {
         toolIcon={props.toolIcon}
         onTextLayout={(event) => setTextWidth(event.nativeEvent.lines[0]?.width ?? 0)}
       />
-      {!reducedMotion && appIsActive && screenIsFocused && contentWidth > 0 ? (
+      {!disableShimmer && appIsActive && screenIsFocused && contentWidth > 0 ? (
         <NativeAnimated.View
           pointerEvents="none"
           accessible={false}
@@ -930,6 +937,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   },
 ) {
   const { row, expanded } = props;
+  const lowPowerMode = useLowPowerModeEnabled();
   const gt = useGT();
   const messages = useMessages();
   const serverIcon = useMcpServerIcon(row.workEntry.toolSource?.key);
@@ -1148,9 +1156,9 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
 
   return (
     <Animated.View
-      layout={isLiveRow ? undefined : WORK_LOG_LAYOUT_TRANSITION}
+      layout={isLiveRow || lowPowerMode ? undefined : WORK_LOG_LAYOUT_TRANSITION}
       className="overflow-hidden"
-      {...(isFreshRow(row.createdAt) ? { entering: FadeIn.duration(200) } : {})}
+      {...(!lowPowerMode && isFreshRow(row.createdAt) ? { entering: FadeIn.duration(200) } : {})}
     >
       {opensMcpSignIn && mcpSignInTarget !== null ? (
         <View
@@ -1342,9 +1350,9 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         outputImages.length > 0 ||
         row.workEntry.questionAnswer) ? (
         <Animated.View
-          entering={WORK_LOG_DETAIL_ENTER_TRANSITION}
-          exiting={WORK_LOG_DETAIL_EXIT_TRANSITION}
-          layout={WORK_LOG_LAYOUT_TRANSITION}
+          entering={lowPowerMode ? undefined : WORK_LOG_DETAIL_ENTER_TRANSITION}
+          exiting={lowPowerMode ? undefined : WORK_LOG_DETAIL_EXIT_TRANSITION}
+          layout={lowPowerMode ? undefined : WORK_LOG_LAYOUT_TRANSITION}
           className={reasoning ? "ml-7 py-1" : "pb-1 pt-0.5"}
         >
           {row.workEntry.questionAnswer ? (

@@ -21,6 +21,7 @@ import { IconButton } from "../../components/ui/IconButton";
 import { SettingsIconTile } from "../../components/ui/SettingsIconTile";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
@@ -118,11 +119,12 @@ export function ConnectionEnvironmentRow(props: {
       : gt`Expand details for ${{ environment: props.environment.environmentLabel }}`;
 
   const isEditing = props.editing === true;
+  const lowPowerMode = useLowPowerModeEnabled();
   const RowContent = isEditing ? View : Pressable;
 
   return (
     <Animated.View
-      layout={isEditing ? undefined : LinearTransition.duration(250)}
+      layout={isEditing || lowPowerMode ? undefined : LinearTransition.duration(250)}
       className="bg-grouped-card"
     >
       <View

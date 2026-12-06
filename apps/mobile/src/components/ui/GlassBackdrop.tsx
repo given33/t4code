@@ -2,11 +2,13 @@ import { BlurView } from "expo-blur";
 import { Platform, StyleSheet, View, type ColorValue } from "react-native";
 
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 
 export function GlassBackdrop(props: { readonly fallbackColor?: ColorValue }) {
   const { themeAppearance, themeVariables } = useAppearancePreferences();
-  const supportsBlur = Platform.OS === "ios";
+  const lowPowerMode = useLowPowerModeEnabled();
+  const supportsBlur = Platform.OS === "ios" && !lowPowerMode;
   const color = props.fallbackColor ?? themeVariables["--color-glass-fallback"];
   const colorStyle = {
     backgroundColor:

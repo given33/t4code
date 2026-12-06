@@ -20,6 +20,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ControlPill } from "../../components/ui/ControlPill";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { BrowserPreviewButton } from "../browser/browser-preview-button";
 import { DevicePreviewButton } from "../devices/device-preview-button";
@@ -76,13 +77,15 @@ export function FloatingWorkingControl(props: {
   const gt = useGT();
   const { width: windowWidth } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
+  const lowPowerMode = useLowPowerModeEnabled();
+  const disableMotion = reducedMotion || lowPowerMode;
   const [overlayWidth, setOverlayWidth] = useState(windowWidth);
   const [queueWidth, setQueueWidth] = useState(0);
   const [actionWidth, setActionWidth] = useState(0);
   const [extensionWidth, setExtensionWidth] = useState(0);
   const extensionStatus = props.extensionStatus ?? null;
   const extensionOnly = props.status?.kind === "extension";
-  const useGlass = NATIVE_LIQUID_GLASS_SUPPORTED && !extensionOnly;
+  const useGlass = NATIVE_LIQUID_GLASS_SUPPORTED && !extensionOnly && !lowPowerMode;
   const actions: ReadonlyArray<FloatingStatusAction> =
     props.status?.kind === "goal"
       ? props.status.actions
@@ -114,8 +117,9 @@ export function FloatingWorkingControl(props: {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- animates the Reanimated separation value when scroll-to-end visibility changes
   useEffect(() => {
-    separationProgress.set(withTiming(props.showScrollToEnd ? 1 : 0, CONTROL_TIMING));
-  }, [props.showScrollToEnd, separationProgress]);
+    const target = props.showScrollToEnd ? 1 : 0;
+    separationProgress.set(disableMotion ? target : withTiming(target, CONTROL_TIMING));
+  }, [disableMotion, props.showScrollToEnd, separationProgress]);
 
   const lift = props.lift;
   const liftStyle = useAnimatedStyle(() => ({
@@ -138,7 +142,7 @@ export function FloatingWorkingControl(props: {
     }
     const first = measuredWidthRef.current === null;
     measuredWidthRef.current = width;
-    capsuleWidth.set(first ? width : withTiming(width, CONTROL_TIMING));
+    capsuleWidth.set(first || disableMotion ? width : withTiming(width, CONTROL_TIMING));
   };
   const hasStatus = props.status !== null;
   const hasCapsule = hasStatus || hasQueue || hasAgents || hasPreview;
@@ -304,8 +308,8 @@ export function FloatingWorkingControl(props: {
       className="absolute left-0 right-0 z-20 items-center"
       style={[{ top: -CONTROL_OVERLAY_OFFSET }, liftStyle]}
       onLayout={(event) => setOverlayWidth(event.nativeEvent.layout.width)}
-      entering={useGlass || extensionOnly || reducedMotion ? undefined : CONTROL_ENTERING}
-      exiting={useGlass || extensionOnly || reducedMotion ? undefined : CONTROL_EXITING}
+      entering={useGlass || extensionOnly || disableMotion ? undefined : CONTROL_ENTERING}
+      exiting={useGlass || extensionOnly || disableMotion ? undefined : CONTROL_EXITING}
     >
       {hasCapsule && useGlass ? (
         <UniwindGlassContainer
@@ -364,7 +368,7 @@ export function FloatingWorkingControl(props: {
             />
           </Animated.View>
         </View>
-      ) : NATIVE_LIQUID_GLASS_SUPPORTED ? (
+      ) : NATIVE_LIQUID_GLASS_SUPPORTED && !lowPowerMode ? (
         <UniwindGlassView
           colorScheme={props.colorScheme}
           glassEffectStyle="regular"
@@ -523,12 +527,14 @@ function StatusLabelRow(props: {
   readonly onPress?: () => void;
 }) {
   const reducedMotion = useReducedMotion();
+  const lowPowerMode = useLowPowerModeEnabled();
+  const disableMotion = reducedMotion || lowPowerMode;
   const rowClassName = `h-11 flex-row items-center px-4 ${props.className ?? ""}`;
   return (
     <Animated.View
       className="absolute max-w-full"
-      entering={props.animated === false || reducedMotion ? undefined : LABEL_ENTERING}
-      exiting={props.animated === false || reducedMotion ? undefined : LABEL_EXITING}
+      entering={props.animated === false || disableMotion ? undefined : LABEL_ENTERING}
+      exiting={props.animated === false || disableMotion ? undefined : LABEL_EXITING}
       onLayout={props.onLayout}
     >
       {props.onPress ? (

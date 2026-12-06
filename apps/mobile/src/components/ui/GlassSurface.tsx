@@ -12,6 +12,7 @@ import { withUniwind } from "uniwind";
 
 import { MOBILE_SHAPE } from "../../lib/designTokens";
 import { cn } from "../../lib/cn";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { GlassBackdrop } from "./GlassBackdrop";
@@ -48,9 +49,10 @@ export function GlassSurface({
   ...props
 }: GlassSurfaceProps) {
   const { themeAppearance } = useAppearancePreferences();
+  const lowPowerMode = useLowPowerModeEnabled();
   const isDarkMode = themeAppearance === "dark";
-  const supportsGlass = NATIVE_LIQUID_GLASS_SUPPORTED;
-  const hasShadow = chrome !== "none" && Platform.OS !== "android";
+  const supportsGlass = NATIVE_LIQUID_GLASS_SUPPORTED && !lowPowerMode;
+  const hasShadow = chrome !== "none" && Platform.OS !== "android" && !lowPowerMode;
   const surfaceStyle: ViewStyle = {
     borderRadius: MOBILE_SHAPE.glass,
     // Clip only the non-glass fallback backdrop; clipsToBounds on GlassView clips shadows and edge bloom.

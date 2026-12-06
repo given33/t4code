@@ -20,6 +20,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useWorkspaceState } from "../../state/workspace";
@@ -99,6 +100,7 @@ export function PullRequestsScreen(
 ) {
   const navigation = useNavigation();
   const gt = useGT();
+  const lowPowerMode = useLowPowerModeEnabled();
   const primaryColumn = use(NativePrimaryColumnContext);
   const workspace = useWorkspaceTabs()!;
   const { environments } = useWorkspaceState();
@@ -282,7 +284,7 @@ export function PullRequestsScreen(
         keyExtractor={pullRequestKey}
         itemsAreEqual={pullRequestListRowsAreEqual}
         estimatedItemSize={88}
-        drawDistance={1_000}
+        drawDistance={lowPowerMode ? 500 : 1_000}
         maintainVisibleContentPosition={result.continued ? maintainVisiblePosition : false}
         onEndReached={() => void result.loadMore()}
         onEndReachedThreshold={0.5}

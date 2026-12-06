@@ -32,6 +32,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { usePaneRole } from "../../components/ui/Pane";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -111,6 +112,7 @@ export function IssuesScreen(
   } = {},
 ) {
   const gt = useGT();
+  const lowPowerMode = useLowPowerModeEnabled();
   const messages = useMessages();
   const primaryColumn = use(NativePrimaryColumnContext);
   const workspace = useWorkspaceTabs()!;
@@ -321,7 +323,7 @@ export function IssuesScreen(
         extraData={selectedKey}
         keyExtractor={rowKey}
         estimatedItemSize={84}
-        drawDistance={1_000}
+        drawDistance={lowPowerMode ? 500 : 1_000}
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={0.5}
         refreshControl={

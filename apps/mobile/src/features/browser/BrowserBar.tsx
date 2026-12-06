@@ -18,6 +18,7 @@ import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
 import { deriveSharedTopBand } from "../../lib/reserved-regions";
 import { isDarkThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { useBarInset } from "../../components/ui/useBarInset";
 import { WorkspaceColumnMetricsContext } from "../../native/v5-workspace-context";
 import { isDuoDevice } from "../../lib/device-type";
@@ -118,6 +119,8 @@ function BrowserBar(
   const [draft, setDraft] = useState<string | null>(null);
   const layout = useBrowserBarLayout(props.inPane);
   const reduceMotion = useReducedMotion();
+  const lowPowerMode = useLowPowerModeEnabled();
+  const useBlur = Platform.OS === "ios" && !lowPowerMode;
   const { themeVariables } = useAppearancePreferences();
   const surface = props.pageColor || themeVariables["--color-sheet-solid"];
   const ink: Ink = isDarkThemeColor(surface) ? "light" : "dark";
@@ -128,7 +131,7 @@ function BrowserBar(
   const compactHeight = pillTop + PILL_ROW_HEIGHT;
   // One bar whose height follows the scroll, so nothing under it jumps between two layouts.
   const progress = useDerivedValue(() =>
-    withTiming(compact ? 1 : 0, { duration: reduceMotion ? 0 : 280 }),
+    withTiming(compact ? 1 : 0, { duration: reduceMotion || lowPowerMode ? 0 : 280 }),
   );
   const barStyle = useAnimatedStyle(() => ({
     height: interpolate(progress.value, [0, 1], [expandedHeight, compactHeight]),
@@ -144,7 +147,7 @@ function BrowserBar(
 
   return (
     <Animated.View style={[{ overflow: "hidden" }, barStyle]}>
-      {Platform.OS === "ios" ? (
+      {useBlur ? (
         <BlurView
           pointerEvents="none"
           intensity={60}
@@ -156,7 +159,7 @@ function BrowserBar(
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
-          { backgroundColor: themeColorWithAlpha(surface, Platform.OS === "ios" ? 0.82 : 1) },
+          { backgroundColor: themeColorWithAlpha(surface, useBlur ? 0.82 : 1) },
         ]}
       />
       <Animated.View

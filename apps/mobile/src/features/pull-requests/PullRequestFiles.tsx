@@ -17,6 +17,7 @@ import { Menu } from "../../components/ui/Menu";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import type { ReviewParsedDiff, ReviewRenderableFile } from "../review/reviewModel";
@@ -393,6 +394,7 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
   const params = route.params;
   const navigation = useNavigation();
   const gt = useGT();
+  const lowPowerMode = useLowPowerModeEnabled();
   const m = useMessages();
   const files = useChangedFiles(params);
   const { diff, filter, viewed, parsed, loading } = files;
@@ -433,12 +435,12 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
           data={parsed.kind === "files" ? groupByDirectory(parsed.files, collapsed) : []}
           keyExtractor={(item) => item.key}
           getItemType={(item) => item.kind}
-          itemLayoutAnimation={PR_ROW_LAYOUT}
+          itemLayoutAnimation={lowPowerMode ? undefined : PR_ROW_LAYOUT}
           onLoad={() => setAnimationsReady(true)}
           renderItem={({ item }) => (
             <Animated.View
-              entering={animationsReady ? PR_ROW_ENTER : undefined}
-              exiting={animationsReady ? PR_ROW_EXIT : undefined}
+              entering={animationsReady && !lowPowerMode ? PR_ROW_ENTER : undefined}
+              exiting={animationsReady && !lowPowerMode ? PR_ROW_EXIT : undefined}
             >
               {item.kind === "directory" ? (
                 <DirectoryRow

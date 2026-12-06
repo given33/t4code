@@ -73,6 +73,7 @@ import { pullRequestStatus } from "./pullRequestStatus";
 import { use, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -395,6 +396,7 @@ function usePullRequestToolbarHeight(bottomInset: number) {
 }
 
 export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestParams>) {
+  const lowPowerMode = useLowPowerModeEnabled();
   const returnToList = useAndroidWorkspaceBack();
   const { layout } = useAdaptiveWorkspaceLayout();
   const navigation = useNavigation();
@@ -901,18 +903,22 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                     row.key.endsWith(":body") ? row.key : row.key.split(":")[0]
                   }
                   // Animating overview fights clipped markdown and collapse scroll correction; file rows can still fade.
-                  itemLayoutAnimation={tab === "overview" ? undefined : PR_ROW_LAYOUT}
+                  itemLayoutAnimation={
+                    tab === "overview" || lowPowerMode ? undefined : PR_ROW_LAYOUT
+                  }
                   onLoad={() => setListAnimationsReady(true)}
                   renderItem={({ item }) => (
                     <Animated.View
                       key={item.key}
                       entering={
-                        listAnimationsReady && !item.key.endsWith(":body")
+                        listAnimationsReady && !lowPowerMode && !item.key.endsWith(":body")
                           ? PR_ROW_ENTER
                           : undefined
                       }
                       exiting={
-                        listAnimationsReady && !item.key.endsWith(":body") ? PR_ROW_EXIT : undefined
+                        listAnimationsReady && !lowPowerMode && !item.key.endsWith(":body")
+                          ? PR_ROW_EXIT
+                          : undefined
                       }
                     >
                       <PullRequestMediaVisibleContext value={section === tab}>

@@ -14,9 +14,11 @@ public final class T3NativeControlsModule: Module {
   /// The last file preview that closed. Written on main, read synchronously from JS.
   private let filePreviewActivity = NSLock()
   private var finishedFilePreview: String?
+  private let lowPowerModeLock = NSLock()
+  private var lowPowerModeObserver: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
-    Events("videoPlaybackChange", "imageViewerQuote")
+    Events("videoPlaybackChange", "imageViewerQuote", "lowPowerModeChange")
     Constants {
       if #available(iOS 26.0, *) {
         return [
@@ -173,12 +175,25 @@ public final class T3NativeControlsModule: Module {
       self.filePreviewActivity.withLock { self.finishedFilePreview == identifier }
     }
 
+    Function("isLowPowerModeEnabled") { () -> Bool in
+      ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+
+    OnStartObserving("lowPowerModeChange") {
+      self.startObservingLowPowerMode()
+    }
+
+    OnStopObserving("lowPowerModeChange") {
+      self.stopObservingLowPowerMode()
+    }
+
     // A nil URL marks the item as one that could not be resolved.
     AsyncFunction("updateFile") { (identifier: String, index: Int, url: URL?) in
       if self.imageViewer?.identifier == identifier { self.imageViewer?.update(index: index, url: url) }
     }.runOnQueue(.main)
 
     OnDestroy {
+      self.stopObservingLowPowerMode()
       let presentation = self.videoPresentation
       let file = self.filePresentation
       let images = self.imageViewer
@@ -417,6 +432,32 @@ public final class T3NativeControlsModule: Module {
 
   private func setFinishedFilePreview(_ identifier: String) {
     filePreviewActivity.withLock { finishedFilePreview = identifier }
+  }
+
+  private func startObservingLowPowerMode() {
+    lowPowerModeLock.withLock {
+      guard lowPowerModeObserver == nil else { return }
+      lowPowerModeObserver = NotificationCenter.default.addObserver(
+        forName: .NSProcessInfoPowerStateDidChange,
+        object: nil,
+        queue: .main
+      ) { [weak self] _ in
+        self?.sendEvent("lowPowerModeChange", [
+          "enabled": ProcessInfo.processInfo.isLowPowerModeEnabled,
+        ])
+      }
+    }
+  }
+
+  private func stopObservingLowPowerMode() {
+    let observer = lowPowerModeLock.withLock { () -> NSObjectProtocol? in
+      let current = lowPowerModeObserver
+      lowPowerModeObserver = nil
+      return current
+    }
+    if let observer {
+      NotificationCenter.default.removeObserver(observer)
+    }
   }
 
   private func presentFile(url: URL, title: String, sourceIdentifier: String,

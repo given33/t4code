@@ -1,4 +1,5 @@
 import { MOBILE_SHAPE } from "../../lib/designTokens";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
 
@@ -11,6 +12,7 @@ export function ListSection(props: {
   readonly children: ReactNode;
   readonly footer?: string;
 }) {
+  const lowPowerMode = useLowPowerModeEnabled();
   return (
     <View className="gap-2">
       {props.title ? (
@@ -28,13 +30,15 @@ export function ListSection(props: {
         className="border-continuous bg-grouped-card"
         style={
           Platform.OS === "ios"
-            ? {
-                borderRadius: MOBILE_SHAPE.group.ios,
-                shadowColor: "#000000",
-                shadowOpacity: 0.03,
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: 1 },
-              }
+            ? lowPowerMode
+              ? { borderRadius: MOBILE_SHAPE.group.ios }
+              : {
+                  borderRadius: MOBILE_SHAPE.group.ios,
+                  shadowColor: "#000000",
+                  shadowOpacity: 0.03,
+                  shadowRadius: 8,
+                  shadowOffset: { width: 0, height: 1 },
+                }
             : { borderRadius: MOBILE_SHAPE.group.android }
         }
       >

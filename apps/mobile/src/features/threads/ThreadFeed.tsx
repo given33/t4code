@@ -173,6 +173,7 @@ import {
 import { Image as ExpoImage } from "expo-image";
 import { useResolveClassNames } from "uniwind";
 import { useReduceMotionEnabled } from "../../lib/appState";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { useFilePreviewGallery, FilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import { assetImageSource } from "../../lib/assetImageSource";
 import {
@@ -3362,7 +3363,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     (ThreadFeedReflowAnchor & { readonly rowTopOffset: number }) | null
   >(null);
   const reflowFrameRef = useRef<number | null>(null);
-  const reduceMotion = useReduceMotionEnabled();
+  const lowPowerMode = useLowPowerModeEnabled();
+  const reduceMotion = useReduceMotionEnabled() || lowPowerMode;
   const [interactionState, setInteractionState] = useState<{
     readonly copiedRowId: string | null;
     readonly expandedWorkGroups: Record<string, boolean>;
@@ -4831,7 +4833,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                 : `message:${entry.message.role}`;
             }}
             getFixedItemSize={getFixedItemSize}
-            drawDistance={900}
+            drawDistance={lowPowerMode ? 450 : 900}
             {...(retainedMediaRowId ? { alwaysRender: { keys: [retainedMediaRowId] } } : {})}
             keyboardShouldPersistTaps="always"
             keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}

@@ -7,6 +7,7 @@ import Svg, { Circle, Defs, G, LinearGradient, Rect, Stop } from "react-native-s
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { useReduceMotionEnabled } from "../../lib/appState";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 
 export type MobileSliderChoice = {
   readonly id: string;
@@ -136,7 +137,8 @@ export function MobileReasoningPowerSlider(props: {
   const [trackWidth, setTrackWidth] = useState(0);
   const reducedMotion = useReducedMotion();
   const reduceMotionEnabled = useReduceMotionEnabled();
-  const disableMotion = reducedMotion || reduceMotionEnabled;
+  const lowPowerMode = useLowPowerModeEnabled();
+  const disableMotion = reducedMotion || reduceMotionEnabled || lowPowerMode;
 
   const selectedIndex = Math.max(
     0,

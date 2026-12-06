@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
+import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { useProjects } from "../../state/entities";
 import {
   steadyLiveNavigationThreadShellsAtom,
@@ -134,6 +135,7 @@ export function ThreadNavigationSidebar(props: ThreadNavigationSidebarProps) {
 
 function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const gt = useGT();
+  const lowPowerMode = useLowPowerModeEnabled();
   const searchHistory = useThreadSearchHistory(props.onSearchQueryChange);
   const messages = useMessages();
   const floatingTabsEnabled = useAndroidFloatingTabs();
@@ -779,9 +781,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             <GestureDetector gesture={sidebarScrollGesture}>
               <AnimatedLegendList
                 renderScrollComponent={NativeScrollView}
-                itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
+                itemLayoutAnimation={lowPowerMode ? undefined : THREAD_LIST_ROW_LAYOUT}
                 data={listItems}
-                drawDistance={500}
+                drawDistance={lowPowerMode ? 250 : 500}
                 estimatedItemSize={64}
                 extraData={listExtraData}
                 getItemType={(item) => item.type}
@@ -836,9 +838,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             <GestureDetector gesture={sidebarScrollGesture}>
               {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- The Android sidebar has no native header to register with. */}
               <AnimatedLegendList
-                itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
+                itemLayoutAnimation={lowPowerMode ? undefined : THREAD_LIST_ROW_LAYOUT}
                 data={listItems}
-                drawDistance={500}
+                drawDistance={lowPowerMode ? 250 : 500}
                 estimatedItemSize={64}
                 extraData={listExtraData}
                 getItemType={(item) => item.type}
