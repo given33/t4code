@@ -6019,6 +6019,10 @@
   "f24e1d71b62d1ed7": "Media actions",
   "646ebaacca16926c": "Retry video",
   "9fb98cdaf4b1fde3": "Loading video",
+  "206e7ded56e57bd0": "Saved to Photos",
+  "c8e72948aaef7156": "Saved",
+  "3d7f0127e2fee356": "Saving…",
+  "d7607321ec3bd1a8": "Save",
   "ea076b9ec2c7dd1b": ["Video unavailable. ", ["detail"]],
   "7695b309fcb3dad0": "Video unavailable",
   "144142ac0ee6dd52": ["Play ", ["name"]],
@@ -6644,6 +6648,7 @@
   "629d11d746318d75": "Already up to date",
   "2376abb5040f2fe6": ["Pulled latest on ", ["branch"]],
   "9ca21d8f7622f31a": "Attachments are not ready",
+  "42e35a6d1296e101": "Too many attachments",
   "e8e508394f9ae7ab": "Wait for uploads to finish, or retry failed uploads.",
   "477da4673de3dc5d": "Too many context items",
   "b8e9427dcf37abec": "Remove some context from the draft and try again.",
@@ -6669,7 +6674,6 @@
   ],
   "452f59906fb9d03b": "Add a message",
   "bbc3826324ee9807": "A queued message cannot be left empty.",
-  "42e35a6d1296e101": "Too many attachments",
   "f080d6e3b4b5fd44": ["Remove attachments until there are at most ", ["max"], "."],
   "84c79b5ed7054100": "Queued message not updated",
   "d73ffe0a484114e2": [
@@ -7514,7 +7518,7 @@
   "4999654db9f660b2": "Back to document",
   "f21cba54359bc29e": "The file could not be rendered.",
   "5957c075ecbc3906": "Preview failed",
-  "c93f1b3dfbe58a92": "Too large to browse here",
+  "ff043b6f11a3c75e": "This file is too large to preview.",
   "ea130b171ebcb8cd": "Download cancelled",
   "bde787813659d239": "The ZIP wasn't downloaded. Try again to list its files.",
   "b401dc3c2f7e61bb": "Couldn't download this ZIP",
@@ -7534,11 +7538,7 @@
     " on this connection."
   ],
   "38c6c6f018794713": "Downloading the ZIP so its files can be listed.",
-  "c1d2d725cc63205d": [
-    "Browsing works up to ",
-    ["size"],
-    ". Save the ZIP to open it in another app."
-  ],
+  "20bcb51b72f81d18": "Load anyway",
   "d54c1e5dcbd19298": "Filter files in ZIP",
   "1b3dad9b33723237": [
     [
@@ -7770,7 +7770,6 @@
   "75a44bdd14d5f8f2": "Comment",
   "133d7c7d7e275e56": "Edit title",
   "5409427d66947407": "Edit description",
-  "3d7f0127e2fee356": "Saving…",
   "3ae8121f7b01bef0": "Issue title",
   "5339ba60011cc1f8": "Issue description",
   "a08dc15d5a75f0af": "Title",

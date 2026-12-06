@@ -90,9 +90,7 @@ function formatSkillChipMenuTitle(skill: SkillChipMenuInfo): string {
 export function fileChipMenu(
   target: FileChipTarget,
   resolve: MessageResolver = m,
-  skillOrResolveLibraryKind?:
-    | SkillChipMenuInfo
-    | ((mimeType: string) => "image" | "video" | null),
+  skillOrResolveLibraryKind?: SkillChipMenuInfo | ((mimeType: string) => "image" | "video" | null),
   resolveLibraryKindArg?: (mimeType: string) => "image" | "video" | null,
 ): MarkdownFileContextMenu {
   const skill =

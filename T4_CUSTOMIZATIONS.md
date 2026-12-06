@@ -817,3 +817,16 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Non-Negotiable Invariants**:
   - `apps/web/src/t4-overrides.css` sets `user-select: none` on `html, body` and interactive chrome (`button`, `[role="button"]`, `[role="tab"]`, `[role="menuitem"]`, `[role="option"]`, `kbd`) inside `@layer base` so app UI chrome feels native rather than web-selectable, while Tailwind utilities (`select-none`, `select-text`) and unlayered rules in `index.css` still take precedence without `!important`.
   - Selectable content surfaces remain explicitly `user-select: text`: text inputs/textareas/`contenteditable`/`.composer-tiptap`/`.ProseMirror`, `.chat-markdown`, `[data-assistant-citation-source]`, `article`, `diffs-container` (so `@pierre/diffs` Shadow DOM inherits selectable text), `[data-preview-row]`, `pre`, non-control `code`, non-sidebar `[data-slot="alert-description"]`, interactive file-path tooltips (`MarkdownFileLink`, `ComposerPromptEditorTiptap`, `UserMessageContextChips`), revealed `RedactedSensitiveText`, command outputs, queued message previews, plain-text PR comments, file preview Select-All containers (`VirtualTablePreview`, `ChunkedMarkdown`, `BinaryViewer`), and Project Todo body previews.
+
+### 43. iOS Low Power Mode Automatic Performance Degradation
+
+<!-- t4-lock: ios-low-power-mode-degradation -->
+
+- **Status**: `Locked`
+- **Surfaces**: Mobile (iOS — iPhone & iPad)
+- **Protected Paths**:
+  - `apps/mobile/src/lib/lowPowerMode.ts`
+  - `apps/mobile/src/lib/lowPowerMode.test.ts`
+- **Non-Negotiable Invariants**:
+  - `T3NativeControlsModule.swift` exposes synchronous `isLowPowerModeEnabled()` and `lowPowerModeChange` events (observing `NSProcessInfoPowerStateDidChange`), consumed via OTA-safe `useLowPowerModeEnabled()` in `apps/mobile/src/lib/lowPowerMode.ts` (falling back safely to `false` on Android or older native binaries).
+  - Normal mode visuals remain 100% untouched; when iOS Low Power Mode is active (`lowPowerMode === true`), `GlassSurface`/`FloatingWorkingControl` fall back from live Liquid Glass & 28pt shadows, `GlassBackdrop`/`BrowserBar` skip `<BlurView>`, `ListSection` drops 8pt card shadows, `ShimmeringWorkContent` pauses shimmer timers & `<MaskedView>`/`<Svg>`, `MobileReasoningPowerSlider` pauses its starfield loop, work-log/thread-list/PR layout & enter/exit transitions snap immediately, and list offscreen `drawDistance` halves.

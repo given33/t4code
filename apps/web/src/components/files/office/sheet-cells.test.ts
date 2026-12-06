@@ -7,7 +7,14 @@ import {
   type Selection,
 } from "@betteroffice/xlsx/headless";
 
-import { coverMerges, lastCell, selectCell, settleMerges, skipHidden, type Span } from "./sheet-cells";
+import {
+  coverMerges,
+  lastCell,
+  selectCell,
+  settleMerges,
+  skipHidden,
+  type Span,
+} from "./sheet-cells";
 
 describe("coverMerges", () => {
   it.each([false, true])("expands a long merge chain (reversed: %s)", (reversed) => {

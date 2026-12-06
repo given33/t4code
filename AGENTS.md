@@ -2,6 +2,7 @@
 
 > **CRITICAL — T4 Code Locked Customizations Protection:**
 > Read [T4_CUSTOMIZATIONS.md](T4_CUSTOMIZATIONS.md) **before** merging/porting any upstream PR, refactoring shared UI/server modules, or cutting a release.
+>
 > - **Never silently overwrite or regress any `Locked` T4 feature** (especially user-confirmed UI such as the redesigned Web/Mobile model selector, Task Board `/board`, Project Todos `/todos`, synced drafts, mobile tab dock & Nowdex widgets, usage limits, T4 branding, zero-telemetry, and self-hosted relay).
 > - Run `vp run check:t4-locks` (or `vp run check:t4-locks <base>..HEAD`) and `vp run check:t4-branding` whenever porting upstream PRs to audit locked modules and prevent `T3 Code` / `T3 Connect` UI/agent copy regressions.
 > - **Fork hygiene & low-friction upstream tracking:**
