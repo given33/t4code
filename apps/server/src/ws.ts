@@ -397,7 +397,7 @@ export const withLateConfigDiscovery = <E, R>(
   config: ClientServerConfig,
   liveUpdates: Stream.Stream<ServerConfigStreamEvent, E, R>,
   launcher: EditorDiscovery,
-  remoteOpenTargets: RemoteOpenTargets.RemoteOpenTargets["Service"],
+  remoteOpenTargets: Pick<RemoteOpenTargets.RemoteOpenTargets["Service"], "resolveTargets">,
   directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve">,
   tailscaleReads: Stream.Stream<ServerTailscaleStatus | undefined> = Stream.empty,
 ) => {
@@ -3847,15 +3847,9 @@ export const layerWsRpc = (
           Stream.callback<
             GitActionProgressEvent,
             GitManagerServiceError,
-            | GitWorkflowService.GitWorkflowService
-            | ProjectService.ProjectService
-            | ThreadManagementService.ThreadManagementService
+            Effect.Services<ReturnType<typeof assertCheckoutIdle>>
           >((queue) =>
-            Effect.context<
-              | GitWorkflowService.GitWorkflowService
-              | ProjectService.ProjectService
-              | ThreadManagementService.ThreadManagementService
-            >().pipe(
+            Effect.context<Effect.Services<ReturnType<typeof assertCheckoutIdle>>>().pipe(
               Effect.flatMap((services) =>
                 gitWorkflow.runStackedAction(input, {
                   actionId: input.actionId,
@@ -4243,14 +4237,12 @@ export const layerWsRpc = (
                 initialConfig,
                 liveUpdates,
                 {
-                  // The snapshot may hold stale editors from an expired cache; deliver its refresh.
+                  // The snapshot may hold stale editors or targets from an expired cache; deliver its refresh.
                   resolveAvailableEditors: () => externalLauncher.resolveSettledAvailableEditors(),
                   resolveFileManagerRevealKind: () =>
                     externalLauncher.resolveSettledFileManagerRevealKind(),
                 },
-                {
-                  resolveTargets: () => Fiber.join(remoteTargets),
-                },
+                { resolveTargets: () => remoteOpenTargets.resolveSettledTargets() },
                 { resolve: () => Fiber.join(directResult) },
                 tailscaleHealth.reads,
               );
