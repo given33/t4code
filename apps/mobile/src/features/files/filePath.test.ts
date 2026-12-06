@@ -6,6 +6,7 @@ import {
   isMarkdownPreviewFile,
   needsWorkspaceFileContents,
   resolveFileLinkPath,
+  resolveMarkdownFileLinkPath,
   resolveWorkspaceRelativeFilePath,
 } from "./filePath";
 
@@ -23,6 +24,20 @@ describe("resolveFileLinkPath", () => {
     expect(resolveFileLinkPath("/repo", "~/notes.md")).toBeNull();
     expect(resolveFileLinkPath(null, "~/notes.md")).toBeNull();
     expect(resolveFileLinkPath("/repo", "../notes.md")).toBeNull();
+  });
+});
+
+describe("resolveMarkdownFileLinkPath", () => {
+  it("collapses ../ in a link relative to the markdown file's folder", () => {
+    expect(resolveMarkdownFileLinkPath("/repo", "/repo/docs/internals", "../operations/a.md")).toBe(
+      "/repo/docs/operations/a.md",
+    );
+  });
+
+  it("keeps an absolute link's ../ for the filesystem to resolve", () => {
+    expect(
+      resolveMarkdownFileLinkPath("/repo", "/repo/docs", "/tmp/artifacts/link/../only.txt"),
+    ).toBe("/tmp/artifacts/link/../only.txt");
   });
 });
 

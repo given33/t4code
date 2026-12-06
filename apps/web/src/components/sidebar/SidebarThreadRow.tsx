@@ -1618,9 +1618,7 @@ export const SidebarThreadRow = memo(
       />
     );
     const activityTime = <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />;
-    const runningSubagents = thread.pendingBackgroundTasks.filter(
-      (task) => task.kind === "subagent",
-    ).length;
+    const runningSubagents = thread.runningSubagentCount ?? 0;
     const subagentsLabel = gt`${plural({ count: runningSubagents }, { one: part`${n} subagent running`, other: part`${n} subagents running` })}`;
     const subagentsBadge =
       runningSubagents > 0 ? (

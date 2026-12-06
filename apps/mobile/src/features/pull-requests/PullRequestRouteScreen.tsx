@@ -1036,7 +1036,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       : undefined;
   const filter = usePullRequestFileFilter(
     result.parsed,
-    linkPath ?? (route.params.focus ? route.params.path : undefined),
+    linkPath ?? (route.params.path || undefined),
   );
   const { refresh: refreshDetail } = detail;
   useFocusEffect(refreshDetail);

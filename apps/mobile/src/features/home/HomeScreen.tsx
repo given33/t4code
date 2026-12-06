@@ -61,7 +61,6 @@ import {
 } from "../../native/native-layout-metrics";
 import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-list-insets";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
-import { useThreadSearch } from "../../state/queries";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
 import { useThreadListV2, useThreadListV2SnoozePresets } from "../threads/useThreadListV2";
@@ -390,14 +389,19 @@ export function HomeScreen(props: HomeScreenProps) {
   const projectMenuIcons = useAtomValue(
     projectFilterMenuIconsAtom(Platform.OS === "ios" && workspace ? pickableProjects : []),
   );
-  const threadSearch = useThreadSearch(
-    searchEnvironmentIds,
-    props.searchQuery,
-    v2ScopedProjectRefs === null
-      ? {}
-      : { projectIds: [...new Set(v2ScopedProjectRefs.map((ref) => ref.projectId))] },
-  );
-  const threadSearchMatchByKey = useThreadListSearchMatches(props.threads, threadSearch);
+  const {
+    search: threadSearch,
+    searchMatches: threadSearchMatchByKey,
+    projectTitleByKey: searchProjectTitleByKey,
+    environmentLabelById: searchEnvironmentLabelById,
+  } = useThreadListSearchMatches({
+    threads: props.threads,
+    projects: props.projects,
+    savedConnectionsById: props.savedConnectionsById,
+    environmentIds: searchEnvironmentIds,
+    projectRefs: v2ScopedProjectRefs,
+    query: props.searchQuery,
+  });
   const v2ProjectTitleByProjectKey = new Map(
     projectScopes.flatMap((scope) =>
       scope.projectRefs.map(
@@ -509,6 +513,10 @@ export function HomeScreen(props: HomeScreenProps) {
     projectRefs: v2ScopedProjectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
+    projectTitleByKey: searchProjectTitleByKey,
+    ...(searchEnvironmentLabelById === undefined
+      ? {}
+      : { environmentLabelById: searchEnvironmentLabelById }),
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
     pinReorderEnvironmentIds,

@@ -94,6 +94,7 @@ import { createOrchestrationV2TurnItemVisibility } from "@t3tools/shared/orchest
 import {
   deriveBlockedOnThreadWait,
   derivePendingBackgroundWork,
+  deriveRunningSubagentCount,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -1080,9 +1081,12 @@ function preserveCompletionDelivery(
   return { ...next, completionDelivery: current.completionDelivery };
 }
 
-export function emptyProjection(
-  event: Extract<OrchestrationV2DomainEvent, { readonly type: "thread.created" }>,
-): OrchestrationV2ThreadProjection {
+export function emptyProjection<
+  Init extends Pick<
+    Extract<OrchestrationV2DomainEvent, { readonly type: "thread.created" }>,
+    "payload" | "occurredAt"
+  >,
+>(event: Init): OrchestrationV2ThreadProjection {
   return {
     thread: event.payload,
     runs: [],
@@ -1995,7 +1999,9 @@ export function threadShellFromProjection(
         DateTime.toEpochMillis(right.updatedAt) - DateTime.toEpochMillis(left.updatedAt),
     );
   const latestUserAuthoredMessageAt =
-    userMessages.find((message) => message.createdBy === "user")?.updatedAt ?? null;
+    userMessages.find(
+      (message) => message.createdBy === "user" && message.scheduledTaskId === undefined,
+    )?.updatedAt ?? null;
   if (pendingRuntimeRequest === null || pendingRuntimeRequest.kind === "user_input") {
     const waitingCard = secretRequestAsPendingInput(
       projection.turnItems
@@ -2026,6 +2032,13 @@ export function threadShellFromProjection(
     runs,
     pullRequests: projection.thread.pullRequests,
     awaitingWakeTurnItems: delegatedTaskItemsAwaitingWake(projection),
+  });
+  const runningSubagentCount = deriveRunningSubagentCount({
+    latestRun,
+    providerThreads: projection.providerThreads,
+    turnItems: projection.turnItems,
+    activeProviderThreadId: projection.thread.activeProviderThreadId,
+    runs,
   });
   return {
     createdBy: projection.thread.createdBy,
@@ -2099,6 +2112,9 @@ export function threadShellFromProjection(
       (plan) => plan.kind === "proposed_plan" && plan.status === "active",
     ),
     pendingBackgroundTasks: [...pendingBackgroundTasks],
+    ...(runningSubagentCount > 0 || pendingBackgroundTasks.some((task) => task.kind === "subagent")
+      ? { runningSubagentCount }
+      : {}),
     providerInstanceHistory: providerInstanceHistoryForShell({
       threadId: projection.thread.id,
       providerThreads: projection.providerThreads,
@@ -2233,6 +2249,7 @@ type ShellThreadState = {
   readonly latestUserAuthoredMessageAt: DateTime.Utc | null;
   readonly hasActionableProposedPlan: boolean;
   readonly pendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
+  readonly runningSubagentCount: number;
   readonly providerInstanceHistory: OrchestrationV2ThreadShell["providerInstanceHistory"];
   readonly goal: OrchestrationV2ThreadShell["goal"];
   readonly itemCount: number;
@@ -2416,6 +2433,10 @@ function shellFromState(input: {
     latestUserAuthoredMessageAt: input.state.latestUserAuthoredMessageAt,
     hasActionableProposedPlan: input.state.hasActionableProposedPlan,
     pendingBackgroundTasks: input.state.pendingBackgroundTasks,
+    ...(input.state.runningSubagentCount > 0 ||
+    (input.state.pendingBackgroundTasks?.some((task) => task.kind === "subagent") ?? false)
+      ? { runningSubagentCount: input.state.runningSubagentCount }
+      : {}),
     providerInstanceHistory: input.state.providerInstanceHistory,
     goal: input.state.goal,
     itemCount: input.state.itemCount,
@@ -9233,6 +9254,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                 WHERE message.thread_id = t.thread_id
                   AND message.role = 'user'
                   AND json_extract(message.payload_json, '$.createdBy') = 'user'
+                  AND json_extract(message.payload_json, '$.scheduledTaskId') IS NULL
                   AND NOT ${isIdleCompactionMessage("message")}
                 ORDER BY message.updated_at DESC, message.message_id DESC
                 LIMIT 1
@@ -9708,6 +9730,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                     SELECT 1 FROM orchestration_v2_projection_messages message
                     WHERE message.thread_id = t.thread_id AND message.role = 'user'
                       AND json_extract(message.payload_json, '$.createdBy') = 'user'
+                      AND json_extract(message.payload_json, '$.scheduledTaskId') IS NULL
                       AND NOT ${isIdleCompactionMessage("message")}
                       AND message.updated_at > COALESCE(
                         json_extract(link.payload_json, '$.startedAt'), link.updated_at
@@ -9981,24 +10004,33 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                 : DateTime.makeUnsafe(row.blocking_run_completed_at);
           }
         }
+        const providerThreads = providerThreadsByThreadId.get(thread.id) ?? [];
+        const pendingTurnItems = pendingTurnItemsByThreadId.get(thread.id) ?? [];
+        const latestRunForBackground =
+          latestRunId === null || latestRunStatus === "idle"
+            ? null
+            : {
+                id: latestRunId,
+                ordinal: 0,
+                status: latestRunStatus,
+              };
         const pendingBackgroundTasks = [
           ...derivePendingBackgroundWork({
-            latestRun:
-              latestRunId === null || latestRunStatus === "idle"
-                ? null
-                : {
-                    id: latestRunId,
-                    ordinal: 0,
-                    status: latestRunStatus,
-                  },
-            providerThreads: providerThreadsByThreadId.get(thread.id) ?? [],
-            turnItems: pendingTurnItemsByThreadId.get(thread.id) ?? [],
+            latestRun: latestRunForBackground,
+            providerThreads,
+            turnItems: pendingTurnItems,
             activeProviderThreadId: thread.activeProviderThreadId,
             hasActiveRun: row.active_run_id !== null,
             pullRequests: thread.pullRequests,
             awaitingWakeTurnItems: awaitingWakeTurnItemsByThreadId.get(thread.id) ?? [],
           }),
         ];
+        const runningSubagentCount = deriveRunningSubagentCount({
+          latestRun: latestRunForBackground,
+          providerThreads,
+          turnItems: pendingTurnItems,
+          activeProviderThreadId: thread.activeProviderThreadId,
+        });
         return {
           thread,
           latestRunId,
@@ -10039,6 +10071,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
           latestUserAuthoredMessageAt,
           hasActionableProposedPlan: row.has_actionable_proposed_plan === 1,
           pendingBackgroundTasks,
+          runningSubagentCount,
           providerInstanceHistory: providerInstanceHistoryForShell({
             threadId: thread.id,
             providerThreads: providerThreadsByThreadId.get(thread.id) ?? [],

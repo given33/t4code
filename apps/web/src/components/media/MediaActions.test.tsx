@@ -158,6 +158,21 @@ beforeEach(() => {
   vi.stubGlobal("navigator", { clipboard: { write: state.clipboard } });
 });
 
+it("saves the original image and copies the decoded preview", async () => {
+  const { save, copyImage } = useMediaActions({
+    kind: "image",
+    name: "scan.tiff",
+    src: "https://host.test/scan.tiff",
+    copyImageSrc: "blob:decoded-preview",
+  });
+
+  await save();
+  await copyImage();
+
+  expect(state.download).toHaveBeenCalledWith("https://host.test/scan.tiff", "scan.tiff");
+  expect(state.png).toHaveBeenCalledWith("blob:decoded-preview");
+});
+
 afterEach(() => vi.unstubAllGlobals());
 
 it.each(["workspace-file", "media-file"] as const)(

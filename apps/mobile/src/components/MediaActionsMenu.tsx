@@ -22,7 +22,8 @@ const IOS_MEDIA_ACTION_ICONS: Record<MediaActionId, string> = {
 export function MediaActionsMenu(props: {
   readonly media: ReturnType<typeof useMediaActions>;
   readonly inModal?: boolean;
-  readonly children?: ReactElement<PressableProps>;
+  readonly openOnLongPress?: boolean;
+  readonly children?: ReactElement<PressableProps> | ReactElement;
   readonly style?: StyleProp<ViewStyle>;
 }) {
   const gt = useGT();
@@ -33,7 +34,7 @@ export function MediaActionsMenu(props: {
   return (
     <MediaMenu
       style={props.style}
-      shouldOpenOnLongPress={props.children !== undefined}
+      shouldOpenOnLongPress={props.openOnLongPress ?? props.children !== undefined}
       actions={props.media.actions.map(({ id, title, disabled }) => ({
         id,
         title,
@@ -49,7 +50,7 @@ export function MediaActionsMenu(props: {
           accessible
           accessibilityRole="button"
           accessibilityLabel={gt`Media actions`}
-          className="min-h-11 min-w-11 items-center justify-center rounded-md bg-black/60"
+          className="min-h-[44px] min-w-[44px] items-center justify-center rounded-md bg-black/60 android:min-h-[48px] android:min-w-[48px]"
         >
           <SymbolView name="ellipsis" size={20} tintColor="#ffffff" type="monochrome" />
         </View>

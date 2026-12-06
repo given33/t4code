@@ -372,7 +372,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   const chipKind = documentChipKindForFileName(iconPath) ?? "mention";
 
   const isSkillFile = skill !== undefined || isSkillMarkdownPath(iconPath);
-  const tooltipVariant = isSkillFile ? "default" : "code";
+  const tooltipVariant = isSkillFile ? "default" : "path";
   const tooltipContent = isSkillFile ? (
     <SkillFileTooltip
       skill={skill}

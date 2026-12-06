@@ -1,6 +1,8 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
+import { mFallback } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import {
   BearerConnectionProfile,
@@ -14,6 +16,7 @@ import {
   connectionRouteId,
   connectionRouteKind,
   connectionRouteLabel,
+  connectionRouteLabelText,
   connectionRouteTransport,
   connectionTransportHost,
   credentialConnectionId,
@@ -108,6 +111,17 @@ describe("connection routes", () => {
     expect(routeKeepsItsHost(LAN)).toBe(false);
     expect(routeKeepsItsHost(direct("http", "http://desk.example.com/"))).toBe(false);
     expect(routeKeepsItsHost(RELAY)).toBe(false);
+  });
+
+  it("translates the Tailscale HTTPS label", () => {
+    const resolve: M = (encodedMsg, options) => {
+      const english = mFallback(encodedMsg, options);
+      return `[${english}]` as typeof english;
+    };
+    expect(connectionRouteLabelText(TAILNET, resolve)).toBe("[Tailscale HTTPS]");
+    expect(
+      connectionRouteLabelText(direct("ts", "http://desk.tail1234.ts.net:3773/"), resolve),
+    ).toBe("Tailscale");
   });
 
   it("treats only loopback and LAN addresses as nearby", () => {

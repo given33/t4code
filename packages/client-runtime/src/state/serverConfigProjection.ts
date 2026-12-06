@@ -1,5 +1,7 @@
 import {
   applyServerProviderDeltas,
+  expandCompactServerConfig,
+  expandProviderModelCapabilities,
   resolveEnvironmentLabel,
   type ServerConfig,
   type ServerConfigStreamEvent,
@@ -92,6 +94,36 @@ function withHeldProviderCatalogs(
         : { loadedCatalogDigest: held.loadedCatalogDigest }),
     };
   });
+}
+
+/** Puts model option descriptors a server sent once, as profiles, back on each model. */
+export function expandServerConfigStreamEvent(
+  event: ServerConfigStreamEvent,
+): ServerConfigStreamEvent {
+  switch (event.type) {
+    case "compactSnapshot":
+      return { version: 1, type: "snapshot", config: expandCompactServerConfig(event.config) };
+    case "providerStatuses": {
+      const { providers, modelCapabilityProfiles: profiles } = event.payload;
+      return profiles === undefined
+        ? event
+        : {
+            ...event,
+            payload: { providers: expandProviderModelCapabilities(providers, profiles) },
+          };
+    }
+    case "providerStatusDeltas": {
+      const { providers, modelCapabilityProfiles: profiles } = event.payload;
+      return profiles === undefined
+        ? event
+        : {
+            ...event,
+            payload: { providers: expandProviderModelCapabilities(providers, profiles) },
+          };
+    }
+    default:
+      return event;
+  }
 }
 
 export function applyServerConfigProjection(
@@ -192,5 +224,8 @@ export function applyServerConfigProjection(
         latestEvent: event,
         source: "live",
       }));
+    // Callers expand it into a `snapshot` first.
+    case "compactSnapshot":
+      return current;
   }
 }

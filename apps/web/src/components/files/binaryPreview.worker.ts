@@ -30,13 +30,16 @@ async function gunzip(bytes: ArrayBuffer) {
     .getReader();
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   let length = 0;
+  const limit = Math.min(
+    Math.max(BINARY_PREVIEW_MAX_BYTES, bytes.byteLength),
+    bytes.byteLength * ARCHIVE_MAX_RATIO,
+  );
   try {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
       length += value.length;
-      if (length > BINARY_PREVIEW_MAX_BYTES || length > bytes.byteLength * ARCHIVE_MAX_RATIO)
-        throw new PreviewError({ code: "archive-expanded-too-large" });
+      if (length > limit) throw new PreviewError({ code: "archive-expanded-too-large" });
       chunks.push(value);
     }
   } finally {
@@ -107,7 +110,6 @@ function tarEntries(bytes: Uint8Array<ArrayBuffer>) {
       path.length > 1024 ||
       !Number.isSafeInteger(size) ||
       size < 0 ||
-      size > BINARY_PREVIEW_MAX_BYTES ||
       offset + 512 + size > bytes.length
     )
       throw new PreviewError({ code: "archive-entry-damaged" });
@@ -226,7 +228,10 @@ async function handle(input: BinaryWorkerRequest) {
     return;
   }
   if ("src" in input) {
-    const source = await httpByteSource(input.src, BINARY_PREVIEW_MAX_BYTES);
+    const source = await httpByteSource(
+      input.src,
+      input.fullDownloadLimit ?? BINARY_PREVIEW_MAX_BYTES,
+    );
     diskImage = await listDiskImage(source);
     reply({
       type: "archive",
@@ -236,8 +241,6 @@ async function handle(input: BinaryWorkerRequest) {
     });
     return;
   }
-  if (input.bytes.byteLength > BINARY_PREVIEW_MAX_BYTES)
-    throw new PreviewError({ code: "file-too-large" });
   if (input.kind === "sqlite") {
     const [{ default: initSqlJs }, { default: wasmUrl }] = await Promise.all([
       import("sql.js"),
@@ -270,7 +273,10 @@ async function handle(input: BinaryWorkerRequest) {
       (input.bytes.byteLength >= 4 &&
         [0x04034b50, 0x06054b50].includes(new DataView(input.bytes).getUint32(0, true)))
     ) {
-      const archive = await boundedZip(input.bytes, BINARY_PREVIEW_MAX_BYTES);
+      const archive = await boundedZip(input.bytes, BINARY_PREVIEW_MAX_BYTES, {
+        maxFileBytes: Infinity,
+        totalLimit: Math.max(BINARY_PREVIEW_MAX_BYTES, input.bytes.byteLength),
+      });
       entries = [...archive].map(([path, file]) => {
         files.set(path, file.bytes);
         return {

@@ -9,6 +9,7 @@ import {
 } from "./question-attachments";
 import {
   appendUnsentQuestionAttachments,
+  moveQuestionAttachmentsToThread,
   resolveQuestionImagePreparations,
 } from "./question-attachment-preparation";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -299,6 +300,29 @@ export function useSelectedThreadRequests() {
       selectedThreadShell.id,
       requestId,
     );
+    // Lock #40: standard mobile questions let options and supplementary text/attachments coexist.
+    // Only seeded initialAnswer questions replace the custom answer when an option is chosen.
+    if (question.allowCustomAnswer !== false && question.initialAnswer !== undefined) {
+      const key = questionAttachmentDraftKey(
+        selectedThreadShell.environmentId,
+        selectedThreadShell.id,
+        requestId,
+        question.id,
+      );
+      if ((appAtomRegistry.get(questionAttachmentPreparationAtom)[key] ?? 0) > 0) {
+        Dialog.alert(m(msg("Attachments are not ready")));
+        return;
+      }
+      if (
+        !moveQuestionAttachmentsToThread(
+          key,
+          scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id),
+        )
+      ) {
+        Dialog.alert(m(msg("Too many attachments")));
+        return;
+      }
+    }
     setUserInputDraftOption(requestKey, question, value);
   };
 

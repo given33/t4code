@@ -1174,8 +1174,6 @@ async function wordExpansion(
 export async function boundedArchive(input: Extract<OfficeWorkerRequest, { type: "open" }>) {
   const { bytes } = input;
   const spreadsheet = input.kind === "xlsx";
-  if (bytes.byteLength > OFFICE_PREVIEW_MAX_BYTES)
-    throw new PreviewError({ code: "file-too-large" });
   checkZipDirectory(bytes);
   const source = await JSZip.loadAsync(bytes).catch(() => {
     throw new PreviewError({ code: "office-invalid" });

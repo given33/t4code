@@ -44,6 +44,7 @@ export interface MediaActionSource {
   readonly name: string;
   readonly mimeType?: string | undefined;
   readonly src: string | null;
+  readonly copyImageSrc?: string;
   readonly reference?: MediaReference;
   readonly asset?: { readonly environmentId: EnvironmentId; readonly resource: AssetResource };
   readonly onOpenFile?: () => void;
@@ -117,9 +118,10 @@ export function useMediaActions(source: MediaActionSource) {
       );
     }
     // Start the clipboard write in the user gesture; fetching/decoding may finish later.
-    await navigator.clipboard.write([
-      new ClipboardItem({ "image/png": actionUrl().then(readMediaPng) }),
-    ]);
+    const png = source.copyImageSrc
+      ? readMediaPng(source.copyImageSrc)
+      : actionUrl().then(readMediaPng);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
   };
   const readImageFile = async () =>
     readMediaImageFile(await actionUrl(), mediaFileName(source), source.mimeType);
@@ -317,7 +319,7 @@ export function MediaActions({
           void showMenu({ x: bounds.left, y: bounds.bottom }, "keyboard");
         }}
       />
-      <TooltipPopup variant="code">{tooltip}</TooltipPopup>
+      <TooltipPopup variant={reference?.kind === "file" ? "path" : "code"}>{tooltip}</TooltipPopup>
     </Tooltip>
   );
 }

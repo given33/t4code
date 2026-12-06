@@ -252,7 +252,12 @@ vi.mock("./use-remote-environment-registry", () => ({ setPendingConnectionError:
 import { Alert } from "react-native";
 import { useThreadComposerState } from "./use-thread-composer-state";
 import { useSelectedThreadRequests } from "./use-selected-thread-requests";
-import { questionAttachmentDraftKey } from "./question-attachments";
+import { appAtomRegistry } from "./atom-registry";
+import {
+  questionAttachmentDraftKey,
+  questionAttachmentPreparationAtom,
+} from "./question-attachments";
+import { composerDraftsAtom } from "./use-composer-drafts";
 import { startQuestionImagePreparation } from "./question-attachment-preparation";
 import { abortComposerDraftOperations } from "./composerDraftOperations";
 
@@ -629,6 +634,134 @@ describe("mobile task permissions", () => {
     expect(state.approve).toHaveBeenCalledWith({
       environmentId: "secondary",
       input: { threadId: "thread", requestId: "approval", decision: "accept" },
+    });
+  });
+
+  it("preserves supplementary notes and attachments when selecting an option on standard mobile questions", async () => {
+    state.grantedEnvironments.add("secondary");
+    const requestId = RuntimeRequestId.make("input-coexist");
+    state.pendingRequests = {
+      approvals: [],
+      userInputs: [
+        {
+          requestId,
+          createdAt: "2026-09-05T00:00:00.000Z",
+          responseCapability: "live",
+          dismissible: false,
+          questions: [state.question],
+        },
+      ],
+    };
+    const key = questionAttachmentDraftKey(
+      EnvironmentId.make("secondary"),
+      ThreadId.make("thread"),
+      requestId,
+      state.question.id,
+    );
+    const image: DraftComposerImageAttachment = {
+      type: "image",
+      id: "shade",
+      name: "shade.png",
+      mimeType: "image/png",
+      sizeBytes: 5,
+      previewUri: "file:///shade.png",
+      fileUri: "file:///shade.png",
+      uploadedAttachmentId: "uploaded-shade",
+      uploadEnvironmentId: EnvironmentId.make("secondary"),
+    };
+    appAtomRegistry.set(composerDraftsAtom, { [key]: { text: "", attachments: [image] } });
+    useSelectedThreadRequests().onChangeUserInputCustomAnswer(
+      requestId,
+      state.question.id,
+      "Maybe this shade",
+    );
+
+    useSelectedThreadRequests().onSelectUserInputOption(requestId, state.question, "TypeScript");
+
+    expect(state.appendAttachments).not.toHaveBeenCalled();
+    await useSelectedThreadRequests().onSubmitUserInput();
+    expect(state.answer).toHaveBeenCalledWith({
+      environmentId: "secondary",
+      input: {
+        threadId: "thread",
+        requestId: "input-coexist",
+        answers: { language: "TypeScript\n\nMaybe this shade" },
+        attachmentsByQuestionId: {
+          language: [
+            {
+              type: "image",
+              id: "uploaded-shade",
+              name: "shade.png",
+              mimeType: "image/png",
+              sizeBytes: 5,
+            },
+          ],
+        },
+      },
+    });
+    appAtomRegistry.set(composerDraftsAtom, {});
+  });
+
+  it("moves attachments aside when an option replaces an initialAnswer question, and blocks while preparing or full", async () => {
+    state.grantedEnvironments.add("secondary");
+    const requestId = RuntimeRequestId.make("input-seeded");
+    const seededQuestion = { ...state.question, initialAnswer: "Initial note" };
+    state.pendingRequests = {
+      approvals: [],
+      userInputs: [
+        {
+          requestId,
+          createdAt: "2026-09-05T00:00:00.000Z",
+          responseCapability: "live",
+          dismissible: false,
+          questions: [seededQuestion],
+        },
+      ],
+    };
+    const key = questionAttachmentDraftKey(
+      EnvironmentId.make("secondary"),
+      ThreadId.make("thread"),
+      requestId,
+      seededQuestion.id,
+    );
+    const image: DraftComposerImageAttachment = {
+      type: "image",
+      id: "shade",
+      name: "shade.png",
+      mimeType: "image/png",
+      sizeBytes: 5,
+      previewUri: "file:///shade.png",
+      fileUri: "file:///shade.png",
+      uploadedAttachmentId: "uploaded-shade",
+      uploadEnvironmentId: EnvironmentId.make("secondary"),
+    };
+    appAtomRegistry.set(composerDraftsAtom, { [key]: { text: "", attachments: [image] } });
+    state.draft.attachments = [image];
+    appAtomRegistry.set(questionAttachmentPreparationAtom, { [key]: 1 });
+    useSelectedThreadRequests().onSelectUserInputOption(requestId, seededQuestion, "TypeScript");
+    expect(state.appendAttachments).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalled();
+
+    appAtomRegistry.set(questionAttachmentPreparationAtom, {});
+    state.appendAttachments.mockReturnValueOnce(1);
+    useSelectedThreadRequests().onSelectUserInputOption(requestId, seededQuestion, "TypeScript");
+    expect(state.clearDraft).not.toHaveBeenCalled();
+
+    state.appendAttachments.mockReturnValueOnce(0);
+    state.clearDraft.mockImplementationOnce((draftKey: string) => {
+      const { [draftKey]: _cleared, ...drafts } = appAtomRegistry.get(composerDraftsAtom);
+      appAtomRegistry.set(composerDraftsAtom, drafts);
+    });
+    useSelectedThreadRequests().onSelectUserInputOption(requestId, seededQuestion, "TypeScript");
+    expect(state.appendAttachments).toHaveBeenLastCalledWith(
+      "secondary:thread",
+      [image],
+      expect.objectContaining({ allOrNothing: true }),
+    );
+    await useSelectedThreadRequests().onSubmitUserInput();
+    expect(state.answer).toHaveBeenCalledWith({
+      environmentId: "secondary",
+      input: { threadId: "thread", requestId: "input-seeded", answers: { language: "TypeScript" } },
     });
   });
 

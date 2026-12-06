@@ -88,7 +88,7 @@ it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
 ])(
   "digit shortcut with focus in $focus toggles an option: $toggles",
   async ({ control, toggles }) => {
-    const onToggleOption = vi.fn();
+    const onToggleOption = vi.fn(() => true);
     await using screen = await render(
       <>
         {control}

@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "9177d94cc5",
-  "lastSyncedAt": "2026-12-05",
+  "lastSyncedUpstreamCommit": "4b9f73ffbe",
+  "lastSyncedAt": "2026-12-06",
   "redlinePathPatterns": [
     "^apps/server/src/telemetry/",
     "^infra/relay/src/mobileTelemetry/",
@@ -76,6 +76,22 @@
     {
       "pr": 49255,
       "reason": "apps/marketing download results fix; marketing redline path"
+    },
+    {
+      "pr": 49268,
+      "reason": "apps/marketing download page language fix; marketing redline path"
+    },
+    {
+      "pr": 49280,
+      "reason": "apps/marketing download channel tabs keyboard fix; marketing redline path"
+    },
+    {
+      "pr": 49286,
+      "reason": "apps/marketing ARM64 AppImage homepage fix; marketing redline path"
+    },
+    {
+      "pr": 49319,
+      "reason": "Upstream deleted 21k tests across repo; skipped to retain T4 test coverage and avoid Lock #11/#16 churn"
     }
   ],
   "deferredPrs": [
@@ -273,6 +289,136 @@
       "sha": "57b352d658",
       "pr": 49262,
       "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "73005cfb02",
+      "pr": 49237,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "b030642511",
+      "pr": 49239,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "da7084a0c3",
+      "pr": 48714,
+      "reason": "Clerk stable Expo native components 1.0.0 upgrade + patch + lockfile; defer to a dedicated mobile dependency/patch pass."
+    },
+    {
+      "sha": "14d682fb2a",
+      "pr": 49296,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "32d8583a1c",
+      "pr": 49312,
+      "reason": "Follow-up feature for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "e91e6274aa",
+      "pr": 49318,
+      "reason": "Follow-up perf fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "6be1ac51ef",
+      "pr": 49328,
+      "reason": "Follow-up CI/build caching for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "e381aa7c07",
+      "pr": 35704,
+      "reason": "Cursor SDK 1.5.5 upgrade + patch + lockfile; depends on deferred #48531."
+    },
+    {
+      "sha": "70ec4c2d73",
+      "pr": 49332,
+      "reason": "Touches SidebarNavigationSettings.tsx which is absent in T4 because #45136 is deferred."
+    },
+    {
+      "sha": "67c6b8a405",
+      "pr": 49406,
+      "reason": "Touches HostPressurePill.tsx which is absent in T4 (same prerequisite as deferred #46267 and #48747)."
+    },
+    {
+      "sha": "1e9f1d69aa",
+      "pr": 49399,
+      "reason": "Follow-up test for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "19c3ed92ec",
+      "pr": 49441,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "92833c31b5",
+      "pr": 49454,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "dc545e9177",
+      "pr": 49466,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "5f01bfe0bd",
+      "pr": 49509,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "6425a53eb3",
+      "pr": 49572,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "2a882aed74",
+      "pr": 49546,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "3ec71bb90c",
+      "pr": 49569,
+      "reason": "Follow-up feature for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "09b11c3e72",
+      "pr": 49590,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "bbc36b3569",
+      "pr": 49597,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "7d2d530e9f",
+      "pr": 49589,
+      "reason": "Follow-up refactor for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "b02fad286e",
+      "pr": 49508,
+      "reason": "Follow-up port for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "2779ec7ad0",
+      "pr": 49351,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "e829bcc6cb",
+      "pr": 49366,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "4b9f73ffbe",
+      "pr": 49536,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "54702074a9",
+      "pr": 49524,
+      "reason": "Depends on unported packages/shared/src/formatBytes.ts introduced in deferred #49141 (apps/mobile-nitro)."
     }
   ],
   "history": [
@@ -323,6 +469,12 @@
       "range": "276d1ee5fa..9177d94cc5",
       "portedPrs": 91,
       "notes": "Option B sync (86 of 104 range commits + 5 pre-range MCP foundation PRs #45175/#45306/#45320/#45362/#46510 + serverActivation withoutParentSpan): full Labs MCP Gateway, OAuth & Settings -> Tools MCP server management/agent import (#47943, #47948 normalized to T4 Code branding, preserving Locks #7/#11/#12/#13/#20/#27/#29/#31/#32/#34/#36/#39), Usage tab 90%+ latency optimization (#49160 preserving T4 per-project usage, Antigravity WAL cache, SWR snapshots, Locks #20/#37), server perf/reliability/security fixes (#49083 idle session release, #48328 event-log scan skip, #49136 stop storing viewedImagePath base64 preserving Lock #11, #49180 Stop past held steer, #49178 rewound fork history, #49223 restart one-time task, #49264 handoff upload validation, #49035 worktree root validation, #49138 & 8d8a742e6d turn diffs, #49105 TanStack Source private PRs, #49240 delegated task listing, #49110/#49147/#49172 startup traces), Web/Mobile UX fixes (#45130 recent thread searches preserving Locks #5/#8, #49179/#49233/#49143 file preview undo/CRLF/wrap preserving Lock #33, #49106 diagonal hover/submenu polygon preserving Lock #19, #47834 unready pasted image preserving Locks #27/#28/#36, #49112 RTL table PNG preserving Lock #26, #49225 Appearance Contrast preserving Lock #28, #49166 consolidated T4 Connect alert). Permanently skipped 5 commits (#45139 Lock #10, #49126 README, #49127/#49132/#49255 marketing redlines). Deferred 13 commits: 6 mobile-nitro (#49141/#49175/#49181/#49182/#49194/#49262), #45136 (Lock #3/#5), #47797 (8 locks), #48707 (Lock #5/#8), #48717 (Lock #12), #48897/#49202 (EpubViewer absent), #49213 (ODT footnote prereqs absent)."
+    },
+    {
+      "date": "2026-12-06",
+      "range": "9177d94cc5..4b9f73ffbe",
+      "portedPrs": 146,
+      "notes": "Low-token v0.1.14 sync (146 of 177 commits: 48 Pass 1 + 15 Pass 2 clean 3-way unlocked + 83 adapted across 2 disjoint buckets, 0 external AI reviews): Antigravity/ACP schema v1.35.0 & Stop/exit background cleanup (#46397, #49409 preserving Locks #11/#40); 5 major mobile/client perf PRs (#46798 smaller server config pushes, #46799 skip unchanged resume/push work, #49247 19/22 launch/resume/background DPoP/Intl/modelOptions/outbox perf, #49475 quiet thread shell reuse, #49407 photo/SQLite/icon perf); mobile UX & media fixes (#49434 reflow reading-position anchor, #49659 iOS Photos video/image save preserving Locks #9/#13/#32/#36, #49355/#49517/#49639/#49643 question attachments preserving Lock #40, #49560 usage scroll, #49600/#49607 PR diff/tabs, #48852 10/11 runningSubagentCount); Web/Server/Provider upgrades (#49341/#49452 file-read code viewer, #49470 39/42 binary/office/PDF preview & security fixes preserving Locks #9/#33, #47191 search index cleanup migration 130, #49484 workflow result previews migration 131, #49516/#49645 MCP agent import, #48850 handoff submodule support, #49258 Pi MCP, #49265 HtmlRender, #49266/#49637 T4 Connect, #46614 partial URL redaction skipping Lock #10 telemetry stubs, #49417/#49490/#49644 scheduled tasks, #49381/#49638 PR sync heredoc parser). Permanently skipped 4 commits (#49268/#49280/#49286 marketing redlines, #49319 21k test deletion) + 8e229d05a1 (v0.1.14 release bump). Deferred 26 commits: 22 mobile-nitro (#49237/#49239/#49296/#49312/#49318/#49328/#49399/#49441/#49454/#49466/#49509/#49572/#49546/#49569/#49590/#49597/#49589/#49508/#49351/#49366/#49536/#49524), #48714 (Clerk 1.0.0), #35704 (Cursor SDK 1.5.5), #49406 (HostPressurePill absent), #49332 (SidebarNavigationSettings absent)."
     }
   ]
 }

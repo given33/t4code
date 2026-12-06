@@ -90,8 +90,19 @@ function formatSkillChipMenuTitle(skill: SkillChipMenuInfo): string {
 export function fileChipMenu(
   target: FileChipTarget,
   resolve: MessageResolver = m,
-  skill?: SkillChipMenuInfo,
+  skillOrResolveLibraryKind?:
+    | SkillChipMenuInfo
+    | ((mimeType: string) => "image" | "video" | null),
+  resolveLibraryKindArg?: (mimeType: string) => "image" | "video" | null,
 ): MarkdownFileContextMenu {
+  const skill =
+    typeof skillOrResolveLibraryKind === "function" ? undefined : skillOrResolveLibraryKind;
+  const resolveLibraryKind =
+    typeof skillOrResolveLibraryKind === "function"
+      ? skillOrResolveLibraryKind
+      : resolveLibraryKindArg;
+  const metadata = fileChipMetadata(target);
+  const libraryKind = metadata ? (resolveLibraryKind?.(metadata.mimeType) ?? null) : null;
   return {
     title: skill ? formatSkillChipMenuTitle(skill) : (target.fullPath ?? target.relativePath ?? ""),
     actions: [
@@ -100,11 +111,23 @@ export function fileChipMenu(
         ? [{ id: "copy-relative-path", title: resolve(msg("Copy relative path")) }]
         : []),
       { id: "open-file", title: resolve(msg("Open in file viewer")) },
-      ...(fileChipMetadata(target)
+      ...(libraryKind !== null
+        ? [
+            {
+              id: "save-to-library",
+              title:
+                libraryKind === "video" ? resolve(msg("Save video")) : resolve(msg("Save image")),
+            },
+          ]
+        : []),
+      ...(metadata
         ? [
             {
               id: "save",
-              title: resolve(msg("Save or share")),
+              title:
+                libraryKind !== null
+                  ? resolve(msg({ context: "verb, opens the system share sheet" })`Share`)
+                  : resolve(msg("Save or share")),
             },
           ]
         : []),

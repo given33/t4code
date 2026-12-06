@@ -34,7 +34,7 @@ export interface ArchiveEntry {
 export type BinaryWorkerRequest =
   | { type: "open"; kind: "archive" | "sqlite"; name: string; bytes: ArrayBuffer }
   /** Disk images run to gigabytes, so the worker reads only the ranges it needs. */
-  | { type: "open"; kind: "archive"; name: string; src: string }
+  | { type: "open"; kind: "archive"; name: string; src: string; fullDownloadLimit?: number }
   | { type: "entry"; path: string }
   | { type: "rows"; table: string; page: number };
 
