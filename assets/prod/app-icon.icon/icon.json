@@ -1,31 +1,220 @@
 {
-  "fill": {
-    "solid": "display-p3:0.00000,0.00000,0.00000,1.00000"
-  },
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.205,0.215,0.238,1.0",
+          "extended-srgb:0.088,0.094,0.108,1.0"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.135,0.142,0.160,1.0",
+          "extended-srgb:0.042,0.046,0.054,1.0"
+        ]
+      }
+    }
+  ],
   "groups": [
     {
-      "layers": [
-        {
-          "image-name": "text.svg",
-          "name": "Text",
-          "position": {
-            "scale": 8.5,
-            "translation-in-points": [0, 0]
-          }
-        }
-      ],
+      "name": "T4Mark",
+      "specular": true,
+      "lighting": "individual",
+      "translucency": {
+        "enabled": true,
+        "value": 0.34
+      },
       "shadow": {
         "kind": "neutral",
         "opacity": 0.5
       },
+      "layers": [
+        {
+          "name": "t4-light",
+          "image-name": "t4-light.svg",
+          "glass": true,
+          "hidden-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "dark",
+              "value": true
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "t4-dark",
+          "image-name": "t4-dark.svg",
+          "glass": true,
+          "hidden-specializations": [
+            {
+              "value": true
+            },
+            {
+              "appearance": "dark",
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FrostedPlaque",
+      "blur-material": 0.62,
+      "specular": true,
       "translucency": {
         "enabled": true,
-        "value": 0.5
-      }
+        "value": 0.78
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.52
+      },
+      "layers": [
+        {
+          "name": "plaque-light",
+          "image-name": "plaque-light.svg",
+          "glass": true,
+          "hidden-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "dark",
+              "value": true
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "plaque-dark",
+          "image-name": "plaque-dark.svg",
+          "glass": true,
+          "hidden-specializations": [
+            {
+              "value": true
+            },
+            {
+              "appearance": "dark",
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BackAccentSheet",
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.28
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.48
+      },
+      "layers": [
+        {
+          "name": "back-sheet-light",
+          "image-name": "back-sheet-light.svg",
+          "glass": true,
+          "hidden-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "dark",
+              "value": true
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "back-sheet-dark",
+          "image-name": "back-sheet-dark.svg",
+          "glass": true,
+          "hidden-specializations": [
+            {
+              "value": true
+            },
+            {
+              "appearance": "dark",
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BlueprintGrid",
+      "specular": false,
+      "layers": [
+        {
+          "name": "grid-light",
+          "image-name": "grid-light.svg",
+          "glass": false,
+          "hidden-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "dark",
+              "value": true
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "grid-dark",
+          "image-name": "grid-dark.svg",
+          "glass": false,
+          "hidden-specializations": [
+            {
+              "value": true
+            },
+            {
+              "appearance": "dark",
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "supported-platforms": {
-    "circles": ["watchOS"],
     "squares": "shared"
   }
 }

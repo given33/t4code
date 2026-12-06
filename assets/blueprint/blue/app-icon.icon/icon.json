@@ -1,0 +1,120 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.07,0.68,1.00,1.0",
+          "extended-srgb:0.12,0.46,0.99,1.0"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.085,0.125,0.205,1.0",
+          "extended-srgb:0.022,0.036,0.072,1.0"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "T4HeroGlass",
+      "blur-material": 0.28,
+      "specular": true,
+      "lighting": "individual",
+      "translucency": {
+        "enabled": true,
+        "value": 0.28
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.44
+      },
+      "layers": [
+        {
+          "name": "t4-light",
+          "image-name": "t4-light.svg",
+          "glass": true,
+          "hidden-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "dark",
+              "value": true
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "t4-dark",
+          "image-name": "t4-dark.svg",
+          "glass": true,
+          "hidden-specializations": [
+            {
+              "value": true
+            },
+            {
+              "appearance": "dark",
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BlueprintGrid",
+      "specular": false,
+      "layers": [
+        {
+          "name": "grid-light",
+          "image-name": "grid-light.svg",
+          "glass": false,
+          "hidden-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "dark",
+              "value": true
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "grid-dark",
+          "image-name": "grid-dark.svg",
+          "glass": false,
+          "hidden-specializations": [
+            {
+              "value": true
+            },
+            {
+              "appearance": "dark",
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

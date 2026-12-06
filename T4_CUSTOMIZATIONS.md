@@ -790,7 +790,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - Pending questions use a restrained monochrome iOS layout: single-row header with quiet `answered / total` counter, hairline dividers + `1 · header` numbering between questions (no nested gray cards), grouped iOS option container (`rounded-2xl border border-border bg-card`) with monochrome ink checkmark circles/boxes, adaptive max height (`expandToFullAvailableHeight` for multi-question/long prompts), and a single-line `rounded-[22px]` composer pill with bare inline `+` attachment button on the left.
   - Chat timeline expanded Q&A (`QuestionAnswerHistory`) separates questions with hairline dividers and `1.`/`2.` numbering, keeps questions muted (`text-foreground-muted`), and highlights user answers with a left accent hairline (`border-l-2 border-border`) and primary-ink text (`font-t3-medium text-foreground`), splitting primary choice and supplementary note onto separate lines when present.
 
-### 41. iOS Alternate App Icon Switcher (Blueprint Default)
+### 41. iOS Alternate App Icon Switcher (8 Liquid Glass Icons, Frosted Glass Blue Default)
 
 <!-- t4-lock: ios-alternate-app-icons -->
 
@@ -801,9 +801,10 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/native/native-app-icon.ts`
   - `apps/mobile/src/features/settings/appearance/sections/AppIconAppearanceSection.tsx`
   - `assets/light/app-icon.icon`
+  - `assets/blueprint`
 - **Non-Negotiable Invariants**:
-  - Production iOS builds default to the **Blueprint** (`assets/dev/app-icon.icon`) Liquid Glass app icon and bundle three alternate native `.icon` sets (`AppIconBlack`, `AppIconNightly`, `AppIconLight`) via `withIosAlternateAppIcons.cjs` (`ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` + `ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES`).
-  - Settings → Appearance exposes a 4-icon iOS switcher (`AppIconAppearanceSection`) backed by `T3NativeControlsModule.getAlternateIconState` / `setAlternateIconName`, degrading gracefully (hidden without crashing) on older native binaries running an OTA before the native build is installed.
+  - Production iOS builds default to the **Frosted Glass · Blue** (`assets/dev/app-icon.icon`) Liquid Glass app icon and bundle seven alternate native `.icon` sets (`AppIconBlack`, `AppIconNightly`, `AppIconLight`, `AppIconBlueprintBlue`, `AppIconBlueprintBlack`, `AppIconBlueprintNightly`, `AppIconBlueprintLight`) via `withIosAlternateAppIcons.cjs` (`ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` + `ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES`), covering two cohesive styles (4 Frosted Glass stacked-card icons + 4 minimalist Blueprint icons, with `AppIconBlueprintNightly` preserving the classic starry-night clouds artwork).
+  - Settings → Appearance exposes a two-row 8-icon iOS switcher (`AppIconAppearanceSection`, Frosted Glass × 4 and Blueprint × 4) backed by `T3NativeControlsModule.getAlternateIconState` / `setAlternateIconName`, degrading gracefully (hidden without crashing) on older native binaries running an OTA before the native build is installed.
 
 ### 42. Native Desktop/Web UI Text Selection Guard (`user-select: none` Chrome + Content Allowlist)
 

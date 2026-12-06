@@ -8,6 +8,10 @@ const ALTERNATE_APP_ICONS = [
   { name: "AppIconBlack", source: "../../assets/prod/app-icon.icon" },
   { name: "AppIconNightly", source: "../../assets/nightly/app-icon.icon" },
   { name: "AppIconLight", source: "../../assets/light/app-icon.icon" },
+  { name: "AppIconBlueprintBlue", source: "../../assets/blueprint/blue/app-icon.icon" },
+  { name: "AppIconBlueprintBlack", source: "../../assets/blueprint/black/app-icon.icon" },
+  { name: "AppIconBlueprintNightly", source: "../../assets/blueprint/nightly/app-icon.icon" },
+  { name: "AppIconBlueprintLight", source: "../../assets/blueprint/light/app-icon.icon" },
 ];
 
 function copyAlternateIconBundles(projectRoot, platformProjectRoot, projectName) {

@@ -1,7 +1,15 @@
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 
-export type AppIconName = null | "AppIconBlack" | "AppIconNightly" | "AppIconLight";
+export type AppIconName =
+  | null
+  | "AppIconBlack"
+  | "AppIconNightly"
+  | "AppIconLight"
+  | "AppIconBlueprintBlue"
+  | "AppIconBlueprintBlack"
+  | "AppIconBlueprintNightly"
+  | "AppIconBlueprintLight";
 
 export interface AlternateAppIconState {
   readonly supported: boolean;
@@ -23,6 +31,10 @@ function normalizeIconName(name: string | null | undefined): AppIconName {
     case "AppIconBlack":
     case "AppIconNightly":
     case "AppIconLight":
+    case "AppIconBlueprintBlue":
+    case "AppIconBlueprintBlack":
+    case "AppIconBlueprintNightly":
+    case "AppIconBlueprintLight":
       return name;
     default:
       return null;

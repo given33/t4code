@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <line x1="256" y1="0" x2="256" y2="1024" stroke="#B794FF" stroke-opacity="0.220" stroke-width="4.5"/>
+  <line x1="0" y1="256" x2="1024" y2="256" stroke="#B794FF" stroke-opacity="0.220" stroke-width="4.5"/>
+  <line x1="512" y1="0" x2="512" y2="1024" stroke="#B794FF" stroke-opacity="0.220" stroke-width="4.5"/>
+  <line x1="0" y1="512" x2="1024" y2="512" stroke="#B794FF" stroke-opacity="0.220" stroke-width="4.5"/>
+  <line x1="768" y1="0" x2="768" y2="1024" stroke="#B794FF" stroke-opacity="0.220" stroke-width="4.5"/>
+  <line x1="0" y1="768" x2="1024" y2="768" stroke="#B794FF" stroke-opacity="0.220" stroke-width="4.5"/>
+  <line x1="241" y1="256" x2="271" y2="256" stroke="#B794FF" stroke-opacity="0.407" stroke-width="5.2" stroke-linecap="round"/>
+  <line x1="256" y1="241" x2="256" y2="271" stroke="#B794FF" stroke-opacity="0.407" stroke-width="5.2" stroke-linecap="round"/>
+  <line x1="241" y1="768" x2="271" y2="768" stroke="#B794FF" stroke-opacity="0.407" stroke-width="5.2" stroke-linecap="round"/>
+  <line x1="256" y1="753" x2="256" y2="783" stroke="#B794FF" stroke-opacity="0.407" stroke-width="5.2" stroke-linecap="round"/>
+  <line x1="753" y1="256" x2="783" y2="256" stroke="#B794FF" stroke-opacity="0.407" stroke-width="5.2" stroke-linecap="round"/>
+  <line x1="768" y1="241" x2="768" y2="271" stroke="#B794FF" stroke-opacity="0.407" stroke-width="5.2" stroke-linecap="round"/>
+  <line x1="753" y1="768" x2="783" y2="768" stroke="#B794FF" stroke-opacity="0.407" stroke-width="5.2" stroke-linecap="round"/>
+  <line x1="768" y1="753" x2="768" y2="783" stroke="#B794FF" stroke-opacity="0.407" stroke-width="5.2" stroke-linecap="round"/>
+  <circle cx="168" cy="178" r="6.5" fill="#B794FF" fill-opacity="0.72"/>
+  <circle cx="376" cy="128" r="4.2" fill="#B794FF" fill-opacity="0.55"/>
+  <circle cx="868" cy="186" r="5.2" fill="#B794FF" fill-opacity="0.60"/>
+  <circle cx="144" cy="836" r="4.8" fill="#B794FF" fill-opacity="0.55"/>
+  <circle cx="856" cy="864" r="6.0" fill="#B794FF" fill-opacity="0.65"/>
+</svg>
