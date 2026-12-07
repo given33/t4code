@@ -17,7 +17,8 @@ import { createPortal } from "react-dom";
 import { ManagedRelayAuthProvider } from "../../cloud/managedAuth";
 import { registerClerkLoadRetryHandler } from "../../components/clerk/clerkLoadFailure";
 import { isElectron } from "../../env";
-import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { I18nProvider } from "../../i18n/I18nProvider";
+import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry";
 import { T4RelayAccountModal, type T4AccountModalTab } from "./T4RelayAccountModal";
 import {
   consumePendingBrowserCallback,
@@ -32,7 +33,9 @@ type ClerkProp = NonNullable<ComponentProps<typeof InternalClerkProvider>["Clerk
 
 function normalizeAccountModalTab(props: unknown): T4AccountModalTab {
   if (typeof props === "object" && props !== null && "__experimental_startPath" in props) {
-    const startPath = String((props as { __experimental_startPath?: unknown }).__experimental_startPath ?? "");
+    const startPath = String(
+      (props as { __experimental_startPath?: unknown }).__experimental_startPath ?? "",
+    );
     if (startPath.includes("mobile-clients")) return "mobile-clients";
     if (startPath.includes("sessions")) return "sessions";
   }
@@ -239,27 +242,31 @@ export default function T4RelayManagedAuthShell(props: {
       experimental={{ runtimeEnvironment: "headless" }}
     >
       <ManagedRelayAuthProvider>{props.children}</ManagedRelayAuthProvider>
-      <T4RelayAccountModal
-        open={accountModalOpen}
-        onOpenChange={setAccountModalOpen}
-        initialTab={accountModalTab}
-        authClient={runtime.authClient}
-        user={snapshot.user}
-        onSignOut={() => runtime.relayClerk.signOut()}
-      />
-      {portalNodes.map((node, index) =>
-        createPortal(
-          <T4UserButtonBadge
+      <I18nProvider>
+        <AppAtomRegistryProvider>
+          <T4RelayAccountModal
+            open={accountModalOpen}
+            onOpenChange={setAccountModalOpen}
+            initialTab={accountModalTab}
+            authClient={runtime.authClient}
             user={snapshot.user}
-            onClick={() => {
-              setAccountModalTab("t3-connect");
-              setAccountModalOpen(true);
-            }}
-          />,
-          node,
-          `t4-user-btn-${index}`,
-        ),
-      )}
+            onSignOut={() => runtime.relayClerk.signOut()}
+          />
+          {portalNodes.map((node, index) =>
+            createPortal(
+              <T4UserButtonBadge
+                user={snapshot.user}
+                onClick={() => {
+                  setAccountModalTab("t3-connect");
+                  setAccountModalOpen(true);
+                }}
+              />,
+              node,
+              `t4-user-btn-${index}`,
+            ),
+          )}
+        </AppAtomRegistryProvider>
+      </I18nProvider>
     </InternalClerkProvider>
   );
 }

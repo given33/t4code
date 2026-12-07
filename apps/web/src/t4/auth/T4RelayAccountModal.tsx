@@ -1,7 +1,13 @@
 import type { T4RelayAuthClient } from "@t3tools/client-runtime/t4/auth";
 import type { T4RelayAuthSessionRecord, T4RelayAuthUser } from "@t3tools/shared/t4RelayAuth";
 import { useGT } from "gt-react";
-import { LogOutIcon, MonitorSmartphoneIcon, ServerIcon, SmartphoneIcon, Trash2Icon } from "lucide-react";
+import {
+  LogOutIcon,
+  MonitorSmartphoneIcon,
+  ServerIcon,
+  SmartphoneIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { MobileClientsUserProfilePage } from "../../components/clerk/MobileClientsUserProfilePage";
@@ -154,9 +160,9 @@ export function T4RelayAccountModal(props: {
         </DialogHeader>
 
         <DialogPanel className="max-h-[65vh] overflow-y-auto pt-2">
-          {activeTab === "t3-connect" ? <T3ConnectUserProfilePage /> : null}
-          {activeTab === "mobile-clients" ? <MobileClientsUserProfilePage /> : null}
-          {activeTab === "sessions" ? (
+          {props.open && activeTab === "t3-connect" ? <T3ConnectUserProfilePage /> : null}
+          {props.open && activeTab === "mobile-clients" ? <MobileClientsUserProfilePage /> : null}
+          {props.open && activeTab === "sessions" ? (
             <div className="space-y-2.5">
               <p className="text-xs text-muted-foreground">
                 {gt`Devices signed in to ${{ origin: props.authClient.relayOrigin }} via Google OAuth. Revoking a session stops it from refreshing new tokens.`}
