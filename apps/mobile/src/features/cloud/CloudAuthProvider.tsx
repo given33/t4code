@@ -2,9 +2,14 @@ import { ClerkProvider, getClerkInstance } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { InternalClerkProvider } from "@clerk/react/internal";
 import { type RecoverableClerkInstance } from "@t3tools/client-runtime/relay";
-import { T4_RELAY_SYNTHETIC_PUBLISHABLE_KEY } from "@t3tools/client-runtime/t4/auth";
+import {
+  probeRelayAuthConfig,
+  T4_RELAY_SYNTHETIC_PUBLISHABLE_KEY,
+} from "@t3tools/client-runtime/t4/auth";
+import { isOfficialRelayOrigin } from "@t3tools/shared/t4RelayAuth";
 import type { ComponentProps, ReactNode } from "react";
 
+import { writeMobileCachedRelayAuthMode } from "../../t4/auth/mobileRelayOverride";
 import { getOrCreateMobileRelayAuthRuntime } from "../../t4/auth/mobileRelayRuntime";
 import { attachMobileClerkLoadRecovery } from "./clerkLoadRecovery";
 import { cloudAccountService, deactivateCloudRelayAccount } from "./cloudAccountService";
@@ -33,6 +38,21 @@ if (t4RelayRuntime) {
   const clerk = getClerkInstance({ publishableKey });
   cloudAccountService.attach(clerk);
   attachMobileClerkLoadRecovery(clerk as unknown as RecoverableClerkInstance);
+  if (
+    cloudConfig.relay.url &&
+    !isOfficialRelayOrigin(cloudConfig.relay.url) &&
+    typeof globalThis !== "undefined" &&
+    "__DEV__" in globalThis
+  ) {
+    const relayUrlToProbe = cloudConfig.relay.url;
+    void probeRelayAuthConfig(relayUrlToProbe, { timeoutMs: 3_000 })
+      .then((res) => {
+        if (res.ok && res.mode === "relay-google") {
+          return writeMobileCachedRelayAuthMode(relayUrlToProbe, "relay-google");
+        }
+      })
+      .catch(() => undefined);
+  }
 } else {
   // Without cloud config no account can ever activate, so drop anything a
   // previous build with cloud enabled left registered.

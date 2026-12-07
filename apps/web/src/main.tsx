@@ -1,3 +1,5 @@
+import { probeRelayAuthConfig } from "@t3tools/client-runtime/t4/auth";
+import { isOfficialRelayOrigin } from "@t3tools/shared/t4RelayAuth";
 import React from "react";
 import ReactDOM from "react-dom/client";
 
@@ -15,6 +17,7 @@ import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
 import { whenLocaleReady } from "./i18n/runtime";
 import { chunkLoadState } from "./lib/chunkReloadGuard";
+import { writeCachedWebRelayAuthMode } from "./t4/auth/webAuthStorage";
 
 const stopTrackingKeyboardLayout = trackKeyboardLayout();
 import.meta.hot?.dispose(stopTrackingKeyboardLayout);
@@ -28,17 +31,32 @@ const relayUrl = cloudConfig.relayUrl ?? undefined;
 
 const app = <AppRoot router={router} />;
 
-// Split by runtime to keep Clerk out of local startup and clerk-js out of browser builds.
-const t4RelayAuthShellModule =
-  cloudAuthMode === "relay-google" && relayUrl && hasCloudPublicConfig()
-    ? import("./t4/auth/T4RelayManagedAuthShell")
-    : null;
-const managedAuthShellModule =
-  t4RelayAuthShellModule === null && clerkPublishableKey && hasCloudPublicConfig()
-    ? isElectron
-      ? import("./components/clerk/ElectronManagedAuthShell")
-      : import("./components/clerk/BrowserManagedAuthShell")
-    : null;
+// When a self-hosted relay migrated from Clerk to Google OAuth, probe its discovery endpoint
+// with a short timeout so stale saved Clerk keys automatically switch to Google OAuth on startup.
+const resolvedAuthShellPromise = (async () => {
+  if (!relayUrl || !hasCloudPublicConfig()) {
+    return { t4Shell: null, clerkShell: null };
+  }
+  let effectiveMode = cloudAuthMode;
+  if (effectiveMode !== "relay-google" && !isOfficialRelayOrigin(relayUrl)) {
+    const probed = await probeRelayAuthConfig(relayUrl, { timeoutMs: 1_500 });
+    if (probed.ok && probed.mode === "relay-google") {
+      writeCachedWebRelayAuthMode(relayUrl, "relay-google");
+      effectiveMode = "relay-google";
+    }
+  }
+  if (effectiveMode === "relay-google") {
+    const mod = await import("./t4/auth/T4RelayManagedAuthShell");
+    return { t4Shell: mod.default, clerkShell: null };
+  }
+  if (clerkPublishableKey) {
+    const mod = isElectron
+      ? await import("./components/clerk/ElectronManagedAuthShell")
+      : await import("./components/clerk/BrowserManagedAuthShell");
+    return { t4Shell: null, clerkShell: mod.default };
+  }
+  return { t4Shell: null, clerkShell: null };
+})();
 
 const initialRouteLoad = router.load();
 if (isElectron) {
@@ -51,12 +69,11 @@ if (isElectron) {
 }
 
 export const startup = Promise.all([
-  t4RelayAuthShellModule?.then((module) => module.default) ?? null,
-  managedAuthShellModule?.then((module) => module.default) ?? null,
+  resolvedAuthShellPromise,
   // Chained so settings have usually hydrated; English resolves without a chunk load.
   initialRouteLoad.then(whenLocaleReady),
 ])
-  .then(([T4RelayAuthShell, ManagedAuthShell]) => {
+  .then(([{ t4Shell: T4RelayAuthShell, clerkShell: ManagedAuthShell }]) => {
     // Route chunk failures resolve router.load() and surface later through the error boundary.
     if (chunkLoadState.reloadScheduled) return;
     ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

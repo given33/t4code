@@ -25,9 +25,11 @@ export interface T4RelayAuthConfigValue {
   readonly accessTokenTtlSeconds: number;
   /** True when Clerk verification is still configured alongside T4 Google auth. */
   readonly clerkFallbackEnabled: boolean;
-  /** Optional override for Google OAuth endpoints (for unit/integration tests). */
+  /** Optional override for Google OAuth endpoints (for unit/integration tests or regional forwarders). */
   readonly googleAuthorizeEndpoint?: string;
   readonly googleTokenEndpoint?: string;
+  /** Optional shared secret header (`x-t4-proxy-secret`) sent when using a custom Google token forwarder. */
+  readonly googleTokenProxySecret?: Redacted.Redacted<string>;
 }
 
 export class T4RelayAuthConfig extends Context.Service<

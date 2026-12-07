@@ -284,6 +284,8 @@ const StandaloneConfig = Config.all({
   t4SessionAbsoluteDays: Config.Number("T4_AUTH_SESSION_MAX_DAYS").pipe(Config.withDefault(365)),
   t4AccessTokenSeconds: Config.Number("T4_AUTH_ACCESS_TOKEN_SECONDS").pipe(Config.withDefault(900)),
   t4DisableClerk: Config.Boolean("T4_AUTH_DISABLE_CLERK").pipe(Config.withDefault(false)),
+  t4GoogleTokenUrl: Config.String("T4_AUTH_GOOGLE_TOKEN_URL").pipe(Config.withDefault("")),
+  t4GoogleProxySecret: Config.String("T4_AUTH_GOOGLE_PROXY_SECRET").pipe(Config.withDefault("")),
 });
 
 const program = Effect.scoped(
@@ -364,6 +366,12 @@ const program = Effect.scoped(
           ? env.t4AccessTokenSeconds
           : 900,
       clerkFallbackEnabled: clerkEnabled,
+      ...(env.t4GoogleTokenUrl.trim().length > 0
+        ? { googleTokenEndpoint: env.t4GoogleTokenUrl.trim() }
+        : {}),
+      ...(env.t4GoogleProxySecret.trim().length > 0
+        ? { googleTokenProxySecret: Redacted.make(env.t4GoogleProxySecret.trim()) }
+        : {}),
     };
 
     const relaySettings: RelayConfiguration.RelayConfiguration["Service"] = {

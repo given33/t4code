@@ -954,11 +954,18 @@ const make = Effect.gen(function* () {
       redirect_uri: googleRedirectUri,
       code_verifier: flow.googleVerifier,
     });
-    const tokenRequest = HttpClientRequest.post(googleTokenEndpoint).pipe(
+    const tokenProxySecret = authConfig.googleTokenProxySecret
+      ? Redacted.value(authConfig.googleTokenProxySecret).trim()
+      : "";
+    const baseTokenRequest = HttpClientRequest.post(googleTokenEndpoint).pipe(
       HttpClientRequest.setHeader("content-type", "application/x-www-form-urlencoded"),
       HttpClientRequest.setHeader("accept", "application/json"),
       HttpClientRequest.bodyText(formBody.toString(), "application/x-www-form-urlencoded"),
     );
+    const tokenRequest =
+      tokenProxySecret.length > 0
+        ? HttpClientRequest.setHeader(baseTokenRequest, "x-t4-proxy-secret", tokenProxySecret)
+        : baseTokenRequest;
     const tokenHttpResponse = yield* httpClient.execute(tokenRequest).pipe(
       Effect.mapError(
         () =>
