@@ -28,6 +28,22 @@ const prompt: PendingUserInput = {
   ],
 };
 
+function panel(onToggleOption: (questionId: string, optionValue: string) => boolean) {
+  return (
+    <ComposerPendingUserInputPanel
+      pendingUserInputs={[prompt]}
+      cwd={undefined}
+      threadRef={threadRef}
+      respondingRequestIds={[]}
+      answers={{}}
+      questionIndex={0}
+      onToggleOption={onToggleOption}
+      onAdvance={vi.fn()}
+      onDismiss={vi.fn()}
+    />
+  );
+}
+
 it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
   { focus: "a page button", control: <button type="button" aria-label="Focused" />, toggles: true },
   {

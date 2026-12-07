@@ -3242,7 +3242,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canFallbackLocalFileToPath({
       runtimeMode: compatibleRuntimeMode,
       runtimeModeCeilingDenial,
-      runtimeModeLimits,
       // Writing to customAnswer clears selected options and is ignored when selections are required.
       canInsertComposerText:
         canInsertComposerText &&

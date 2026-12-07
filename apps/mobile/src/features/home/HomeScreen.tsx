@@ -790,7 +790,6 @@ export function HomeScreen(props: HomeScreenProps) {
     workingShelfEnabled,
     sortOrder,
     sectionOrder,
-    rowLayout,
   };
 
   const hasAnyThreads =

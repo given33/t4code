@@ -1046,6 +1046,18 @@ export function unshownFailedHubAccountEntries(
   return failed;
 }
 
+/** Hub accounts whose read failed and that no other report shows as a row, keyed to their display name. */
+export function unshownFailedHubAccounts(
+  presentations: LimitPresentations,
+): ReadonlyMap<UsageLimitSourceAccount, string> {
+  const entries = unshownFailedHubAccountEntries(presentations);
+  const failed = new Map<UsageLimitSourceAccount, string>();
+  for (const [account, entry] of entries) {
+    failed.set(account, entry.name);
+  }
+  return failed;
+}
+
 export interface LimitPoolMember {
   readonly account: LimitAccount;
   readonly window: ServerProviderUsageWindow;

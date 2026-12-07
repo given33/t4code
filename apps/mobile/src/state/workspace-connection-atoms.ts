@@ -14,6 +14,23 @@ export function createWorkspaceConnectionAtoms(input: {
   ) => Atom.Atom<EnvironmentPresentation | null>;
 }) {
   const { environmentsAtom } = createEnvironmentSummaryAtoms(input);
+  const leftOutEnvironmentIdsAtom = Atom.make((get) => {
+    const active = get(environmentsAtom).filter((environment) => environment.isEnabled);
+    const hasAlternative = active.some(
+      (environment) =>
+        environment.isExpectedOffline !== true &&
+        (environment.connectionState === "connected" ||
+          environment.connectionState === "connecting" ||
+          environment.connectionState === "reconnecting"),
+    );
+    return new Set(
+      hasAlternative
+        ? active
+            .filter((environment) => environment.isExpectedOffline === true)
+            .map((environment) => environment.environmentId)
+        : [],
+    );
+  }).pipe(Atom.withLabel("mobile:left-out-environment-ids"));
   const isReadyAtom = input.catalogValueAtom.pipe(Atom.map((catalog) => catalog.isReady));
   const stateAtom = Atom.make((get) =>
     projectWorkspaceConnectionState({
@@ -22,5 +39,5 @@ export function createWorkspaceConnectionAtoms(input: {
       environments: get(environmentsAtom),
     }),
   ).pipe(Atom.withLabel("mobile:workspace-connection-state"));
-  return { environmentsAtom, stateAtom, isReadyAtom };
+  return { environmentsAtom, stateAtom, isReadyAtom, leftOutEnvironmentIdsAtom };
 }

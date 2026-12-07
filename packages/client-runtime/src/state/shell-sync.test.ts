@@ -1298,6 +1298,7 @@ describe("environment shell cold start", () => {
       readonly holdLoads?: boolean | "uninterruptible";
       readonly emptyCache?: boolean;
       readonly cachedSequence?: number;
+      readonly snapshotSequence?: number;
     },
   ) {
     yield* TestClock.setTime(NOW);
@@ -1381,7 +1382,7 @@ describe("environment shell cold start", () => {
                 ? { resumable: true }
                 : {
                     ...v2ShellSnapshot,
-                    snapshotSequence: HTTP_SEQUENCE + count - 1,
+                    snapshotSequence: (early?.snapshotSequence ?? HTTP_SEQUENCE) + count - 1,
                     projectIdentities: `identities-${count}`,
                   },
             ),

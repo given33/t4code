@@ -63,6 +63,8 @@ import {
   verifyOutboundTailnetRoute,
 } from "./tailnetRoute.ts";
 
+const isPeerLinkError = Schema.is(PeerLinkError);
+
 const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
   .add(EnvironmentHttpApi.groups.metadata)
   .add(EnvironmentHttpApi.groups.mcpOAuth)
@@ -1067,8 +1069,7 @@ const make = Effect.gen(function* () {
       )
       .pipe(
         Effect.catchIf(
-          (error): error is Exclude<typeof error, PeerLinkError> =>
-            !(error instanceof PeerLinkError),
+          (error): error is Exclude<typeof error, PeerLinkError> => !isPeerLinkError(error),
           failStorage,
         ),
         Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)),

@@ -1582,6 +1582,7 @@ function makeLocalCommandHarness(input: {
       ),
     }),
   );
+  const getRuntimeRecoveryProjection = vi.fn(() => Effect.succeed(projection));
   const getInheritedBackgroundTurnItems = vi.fn<
     ProjectionStore.ProjectionStoreV2Shape["getInheritedBackgroundTurnItems"]
   >((params) =>
@@ -1733,6 +1734,7 @@ function makeLocalCommandHarness(input: {
     settledRuns,
     getThreadRecords,
     getTurnStartContext,
+    getRuntimeRecoveryProjection,
     getInheritedBackgroundTurnItems,
     getThread,
     getRun,

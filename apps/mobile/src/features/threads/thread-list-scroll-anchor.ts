@@ -3,6 +3,12 @@ import type { ThreadListV2ListItem } from "./threadListV2";
 
 type ScrollAnchorItem = ThreadListV2ListItem | { readonly type: string; readonly key: string };
 
+type ThreadRowItem = Extract<ThreadListV2ListItem, { readonly type: "v2-thread" }>;
+
+function isThreadRowItem(item: ScrollAnchorItem): item is ThreadRowItem {
+  return item.type === "v2-thread" && "item" in item;
+}
+
 interface AnchorSnapshot<ItemT extends ScrollAnchorItem> {
   readonly items: ReadonlyArray<ItemT>;
   readonly enabled: boolean;
@@ -23,8 +29,8 @@ export function isSimpleActiveInsertion<ItemT extends ScrollAnchorItem>(
     if (old?.key === item.key) {
       if (old.type !== item.type) return false;
       if (
-        old.type === "v2-thread" &&
-        item.type === "v2-thread" &&
+        isThreadRowItem(old) &&
+        isThreadRowItem(item) &&
         (old.item.pinned !== item.item.pinned ||
           old.item.variant !== item.item.variant ||
           old.item.snoozed !== item.item.snoozed)
@@ -36,7 +42,7 @@ export function isSimpleActiveInsertion<ItemT extends ScrollAnchorItem>(
       i++;
     } else if (
       seenShelf ||
-      item.type !== "v2-thread" ||
+      !isThreadRowItem(item) ||
       item.item.variant !== "card" ||
       item.item.pinned ||
       item.item.snoozed

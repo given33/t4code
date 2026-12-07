@@ -204,7 +204,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       if (source) {
         floatPanelSurfaceOnClose(activeThreadRef, source, {
           autoShowFloatingPreview: getClientSettings().browserAutoShowFloatingPreview,
-          previewState: activePreviewState,
           deviceState:
             source.kind === "device" ? readLoadedDeviceState(activeThreadRef.environmentId) : null,
         });

@@ -1423,7 +1423,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               void Haptics.selectionAsync();
               setMcpSignInOpen(true);
             }}
-            onLongPress={() => props.onCopyRow(row.id, row.getCopyText())}
+            onLongPress={() => props.onCopyRow({ row, fetchedItem: null, isRead: false })}
           >
             <WorkLogLabel tone="default">{displayText}</WorkLogLabel>
             <View className="shrink-0 flex-row items-center gap-px">

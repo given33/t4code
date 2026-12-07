@@ -38,7 +38,9 @@ const notLoaded = {
 
 describe("loadCitedHistory", () => {
   it("finds a cited response that is already loaded without paging", async () => {
-    const history = scriptedHistory([{ message: "assistant", hasMoreHistory: true }]);
+    const history = scriptedHistory([
+      { message: "assistant", hasMoreHistory: true, deferredTurnFolds: 0 },
+    ]);
     await expect(history.run()).resolves.toEqual({ _tag: "found" });
     expect(history.loads).toBe(0);
   });
@@ -122,7 +124,9 @@ describe("loadCitedHistory", () => {
   });
 
   it("rejects a citation that names a user message", async () => {
-    const history = scriptedHistory([{ message: "other", hasMoreHistory: false }]);
+    const history = scriptedHistory([
+      { message: "other", hasMoreHistory: false, deferredTurnFolds: 0 },
+    ]);
     await expect(history.run()).resolves.toMatchObject({
       _tag: "failed",
       title: "The citation does not refer to an assistant response",

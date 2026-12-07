@@ -610,6 +610,11 @@ it("falls back to local file paths when files exceed attachment limits", async (
   );
 
   // Oversized local archives and >50 MB images route to local path insertion; 10-50 MB WebP stays compressible.
+  const oversizedFile = (name: string, sizeBytes: number, type = "application/x-7z-compressed") => {
+    const file = new File(["x"], name, { type });
+    Object.defineProperty(file, "size", { value: sizeBytes });
+    return file;
+  };
   const archive = oversizedFile("Fight Night Round 3 (USA).7z", limit + 1);
   const hugePng = oversizedFile("panorama.png", MAX_COMPRESSIBLE_SOURCE_BYTES + 1, "image/png");
   const compressibleWebp = oversizedFile(

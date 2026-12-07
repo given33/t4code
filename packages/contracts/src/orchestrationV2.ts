@@ -2723,10 +2723,12 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   issues: OrchestrationV2ThreadShell.fields.issues,
   lineage: Schema.optionalKey(OrchestrationV2ThreadShell.fields.lineage),
   forkedFrom: Schema.optionalKey(OrchestrationV2ThreadShell.fields.forkedFrom),
+  groupedUnderThreadId: OrchestrationV2ThreadShell.fields.groupedUnderThreadId,
   activeProviderThreadId: Schema.optionalKey(
     OrchestrationV2ThreadShell.fields.activeProviderThreadId,
   ),
   historyOrigin: OrchestrationV2ThreadShell.fields.historyOrigin,
+  fallbackOrigin: OrchestrationV2ThreadShell.fields.fallbackOrigin,
   linkOrigin: OrchestrationV2ThreadShell.fields.linkOrigin,
   delegatedFrom: OrchestrationV2ThreadShell.fields.delegatedFrom,
   workflowRun: OrchestrationV2ThreadShell.fields.workflowRun,

@@ -12,10 +12,11 @@ import type {
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
+import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { THREAD_LIST_ROW_LAYOUT } from "./threadListAnimations";
 import { useAtomValue } from "@effect/atom-react";
-import { useMemo, useRef, useState } from "react";
+import { use, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -24,6 +25,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useLowPowerModeEnabled } from "../../lib/lowPowerMode";
 import { useProjects } from "../../state/entities";
@@ -160,6 +163,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
   const environmentLabelsById = useSavedEnvironmentLabels();
   const openSwipeableRef = useRef<SwipeableMethods | null>(null);
+  const listRef = useRef<LegendListRef>(null);
   const sidebarScrollGesture = useNativeGesture();
   const {
     archiveThread,
@@ -496,7 +500,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     workingShelfEnabled,
     sortOrder,
     sectionOrder,
-    rowLayout,
   };
   useThreadJumpShortcuts(listItems, handleSelectThread, props.onOpenPendingTask);
   const sidebarItemsAreEqual = (previous: SidebarListItem, item: SidebarListItem): boolean => {
@@ -801,6 +804,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           <SwipeableScrollGateProvider enabled={swipeEnabled}>
             <GestureDetector gesture={sidebarScrollGesture}>
               <AnimatedLegendList
+                ref={listRef}
                 renderScrollComponent={NativeScrollView}
                 itemLayoutAnimation={lowPowerMode ? undefined : THREAD_LIST_ROW_LAYOUT}
                 data={listItems}

@@ -39,8 +39,6 @@ import * as PeerLinks from "./PeerLinks.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-import type * as TailscaleHost from "../tailscale/TailscaleHost.ts";
-import type * as PeerTailnetTlsServer from "./PeerTailnetTlsServer.ts";
 
 class PeerTestApi extends HttpApi.make("environment")
   .add(EnvironmentHttpApi.groups.metadata)
@@ -83,7 +81,7 @@ export const layerEnvironmentAuth = (prefix: string) =>
  * socket. The descriptor can be swapped, as when its address comes to answer
  * as another environment, and every bearer it receives is recorded.
  */
-export const servePeer = <E, R, E2 = never, R2 = never>(
+export const servePeer = <E, R, E2 = never, R2 = never, M = never, MR = never>(
   initial: ExecutionEnvironmentDescriptor,
   tools: Layer.Layer<never, E, R>,
   /** More of its HTTP routes, whose handlers get the same auth and settings. */
@@ -95,13 +93,7 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
   base?: Context.Context<
     ServerConfig.ServerConfig | ServerSecretStore.ServerSecretStore | AssetSigner.AssetSigner
   >,
-  machine: Layer.Layer<
-    | ServerConfig.ServerConfig
-    | TailscaleHost.TailscaleHost
-    | PeerTailnetTlsServer.PeerTailnetTlsEndpoint,
-    never,
-    ServerConfig.ServerConfig
-  > = Layer.empty,
+  machine: Layer.Layer<M, never, MR> = Layer.empty as Layer.Layer<M, never, MR>,
 ) =>
   Effect.gen(function* () {
     const descriptor = yield* Ref.make(initial);

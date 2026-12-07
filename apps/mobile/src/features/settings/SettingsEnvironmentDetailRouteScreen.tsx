@@ -255,18 +255,6 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 : gt`Device renamed to ${{ name: nextLabel }}.`,
             );
           });
-          return;
-        }
-        if (!environment.isRelayManaged) {
-          if (trimmed.length === 0) return;
-          void run("rename", async () => {
-            const result = await connections.onUpdateEnvironment(environmentId, {
-              label: trimmed,
-              displayUrl: environment.displayUrl,
-            });
-            if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
-            setNotice(gt`Device renamed to ${{ name: trimmed }}.`);
-          });
         }
       },
     });
@@ -290,7 +278,6 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     if (!trimmedUrl) return;
     await run("url", async () => {
       const result = await connections.onUpdateEnvironment(environmentId, {
-        label: environment.environmentLabel,
         displayUrl: trimmedUrl,
       });
       if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);

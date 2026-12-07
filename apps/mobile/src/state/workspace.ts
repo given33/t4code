@@ -23,32 +23,10 @@ const orderedWorkspaceEnvironmentsAtom = Atom.make((get) =>
   ),
 ).pipe(Atom.withLabel("mobile:ordered-workspace-environments"));
 
-const leftOutEnvironmentIdsAtom = Atom.make((get) => {
-  const active = get(workspaceConnections.environmentsAtom).filter(
-    (environment) => environment.isEnabled,
-  );
-  const isExpectedOffline = (environmentId: (typeof active)[number]["environmentId"]) =>
-    get(environmentPresentations.presentationAtom(environmentId)).isExpectedOffline;
-  const hasAlternative = active.some(
-    (environment) =>
-      !isExpectedOffline(environment.environmentId) &&
-      (environment.connectionState === "connected" ||
-        environment.connectionState === "connecting" ||
-        environment.connectionState === "reconnecting"),
-  );
-  return new Set(
-    hasAlternative
-      ? active
-          .filter((environment) => isExpectedOffline(environment.environmentId))
-          .map((environment) => environment.environmentId)
-      : [],
-  );
-}).pipe(Atom.withLabel("mobile:left-out-environment-ids"));
-
 const environmentShellSummaryAtom = createEnvironmentShellSummaryAtom({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   shellStateValueAtom: environmentShell.stateValueAtom,
-  leftOutEnvironmentIdsAtom,
+  leftOutEnvironmentIdsAtom: workspaceConnections.leftOutEnvironmentIdsAtom,
 });
 
 // A disconnected environment's retries also leave its shell synchronizing.

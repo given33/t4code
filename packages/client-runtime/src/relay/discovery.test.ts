@@ -379,6 +379,9 @@ describe("RelayEnvironmentDiscovery", () => {
         unregisterDevice: () => Effect.die("unused"),
         registerLiveActivity: () => Effect.die("unused"),
         getAgentActivitySnapshot: () => Effect.die("unused"),
+        listHostRequests: () => Effect.die("unused"),
+        approveHostRequest: () => Effect.die("unused"),
+        rejectHostRequest: () => Effect.die("unused"),
         resetTokenCache: Effect.void,
       } satisfies ManagedRelay.ManagedRelayClient["Service"]);
       const layer = RelayEnvironmentDiscovery.layer.pipe(

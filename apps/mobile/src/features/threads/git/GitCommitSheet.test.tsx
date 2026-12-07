@@ -9,6 +9,10 @@ type PressProps = {
   disabled?: boolean;
   onPress: () => void;
 };
+type InputProps = {
+  value?: string;
+  onChangeText?: (text: string) => void;
+};
 const state = vi.hoisted(() => ({
   refName: "main" as string | null,
   cwd: "/repo",
@@ -167,6 +171,8 @@ function openSheet() {
   };
   act(render);
   const row = (path: string) => state.pressables.findLast((p) => p.accessibilityLabel === path)!;
+  const toggleAllButton = () =>
+    state.buttons.findLast((b) => b.label === "Select all" || b.label === "Deselect all");
   return {
     isIncluded: (path: string) => row(path).accessibilityState?.checked,
     hasFile: (path: string) => state.pressables.some((p) => p.accessibilityLabel === path),

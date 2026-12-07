@@ -12,7 +12,7 @@ import {
 } from "@t3tools/shared/terminalOutput";
 
 import { type OfficeWorkerResult, type NotebookCell } from "./officePreviewProtocol";
-import { PreviewError } from "./previewFailure";
+import { isPreviewError, PreviewError } from "./previewFailure";
 
 const TABLE_PREVIEW_MAX_ROWS = 500;
 const TABLE_PREVIEW_MAX_COLUMNS = 50;
@@ -477,7 +477,7 @@ export async function openDocument(
         }
       }
     } catch (cause) {
-      if (!(cause instanceof PreviewError) && !(cause instanceof RangeError)) throw cause;
+      if (!isPreviewError(cause) && !(cause instanceof RangeError)) throw cause;
     }
   }
   const rendered = [];

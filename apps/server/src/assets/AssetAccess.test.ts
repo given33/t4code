@@ -114,6 +114,7 @@ const oversizedScreenshotItem = {
 
 const layerTest = Layer.mergeAll(
   NodeHttpPlatform.layer,
+  Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
   Layer.mock(Orchestrator.OrchestratorV2)({
     getTurnItem: ({ itemId }) =>
       Effect.succeed(

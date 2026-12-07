@@ -699,6 +699,7 @@ it("anchors a scrolled thread list only when new active chats are inserted", () 
   const row = (id: string, variant: "card" | "slim" = "card", pinned = false) => ({
     thread: presentThreadShell(env, makeRawThreadShell({ id: ThreadId.make(id), title: id })),
     variant,
+    group: null,
     snoozed: false,
     pinned,
     wokeAt: null,

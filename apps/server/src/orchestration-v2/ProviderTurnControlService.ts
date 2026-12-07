@@ -128,7 +128,7 @@ export const layer: Layer.Layer<
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
     const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
     const readSenderNote = Option.match(serverSettings, {
-      onNone: () => Effect.succeed(undefined),
+      onNone: () => Effect.undefined,
       onSome: (service) =>
         service.getSettings.pipe(
           Effect.map((settings) => settings.agentMessageSenderNote),

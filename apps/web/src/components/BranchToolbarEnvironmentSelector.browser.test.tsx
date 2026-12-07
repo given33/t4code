@@ -71,6 +71,7 @@ function SelectorHarness({
       label: "This machine",
       machine: "laptop",
       isPrimary: true,
+      connection: "connected",
     },
     {
       environmentId: STUDIO,
@@ -78,6 +79,7 @@ function SelectorHarness({
       label: "Studio",
       machine: "desktop",
       isPrimary: false,
+      connection: "connected",
     },
     {
       environmentId: VPS,
@@ -85,6 +87,7 @@ function SelectorHarness({
       label: "VPS",
       machine: "server",
       isPrimary: false,
+      connection: "connected",
     },
   ];
   const availableEnvironments = base

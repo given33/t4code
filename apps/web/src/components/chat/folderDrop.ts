@@ -2,7 +2,6 @@ import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   type EnvironmentId,
-  type ProviderRuntimeModeLimit,
   type RuntimeMode,
 } from "@t3tools/contracts";
 
@@ -65,7 +64,9 @@ export function resolveLocalFilePath(
 export function canFallbackLocalFileToPath(input: {
   readonly runtimeMode: RuntimeMode;
   readonly runtimeModeCeilingDenial: string | undefined;
-  readonly runtimeModeLimits: ReadonlyArray<ProviderRuntimeModeLimit>;
+  readonly runtimeModeLimits?:
+    | ReadonlyArray<{ readonly mode: RuntimeMode; readonly reason: string }>
+    | undefined;
   readonly canInsertComposerText: boolean;
   readonly target: FolderDropTarget;
 }): boolean {
@@ -74,6 +75,6 @@ export function canFallbackLocalFileToPath(input: {
     input.canInsertComposerText &&
     input.runtimeMode === "full-access" &&
     input.runtimeModeCeilingDenial === undefined &&
-    !input.runtimeModeLimits.some((limit) => limit.mode === "full-access")
+    !(input.runtimeModeLimits ?? []).some((limit) => limit.mode === "full-access")
   );
 }

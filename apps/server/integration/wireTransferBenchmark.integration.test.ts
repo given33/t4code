@@ -143,6 +143,17 @@ import * as PeerClientPairing from "../src/peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "../src/peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../src/peer/PeerLinks.ts";
 import * as PeerThreadRelay from "../src/peer/PeerThreadRelay.ts";
+import * as TailnetSignIn from "../src/auth/TailnetSignIn.ts";
+import * as TailnetPeers from "../src/environment/TailnetPeers.ts";
+import * as TailscaleHealth from "../src/environment/TailscaleHealth.ts";
+import * as ThreadInspector from "../src/mcpApps/ThreadInspector.ts";
+import * as ActiveWaitService from "../src/t4/activeWaits/ActiveWaitService.ts";
+import * as SyncedDraftService from "../src/t4/drafts/SyncedDraftService.ts";
+import * as ExternalWatchService from "../src/t4/externalWatches/ExternalWatchService.ts";
+import * as ThreadLifecycleService from "../src/t4/lifecycle/ThreadLifecycleService.ts";
+import * as T4PluginService from "../src/t4/plugins/T4PluginService.ts";
+import * as ThreadTaskService from "../src/t4/threadTasks/ThreadTaskService.ts";
+import * as ProjectTodoService from "../src/t4/todo/ProjectTodoService.ts";
 import * as ThreadHandoff from "../src/peer/handoff/ThreadHandoff.ts";
 import * as DatabaseStorage from "../src/persistence/DatabaseStorage.ts";
 import * as OrchestrationEventStore from "../src/persistence/OrchestrationEventStore.ts";
@@ -306,7 +317,6 @@ const CLIENT_SERVER_CONFIG_OPT_INS = {
   settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
   environmentThemes: true,
   usageLimitSources: true,
-  hostPressure: true,
   usageLimitsCommand: true,
   workspaceSnapshotsOnDemand: true,
   providerCatalogsOnDemand: true,
@@ -1334,7 +1344,20 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(CodexInstallation.CodexInstallation)({ managedDirectory: "/unused" }),
         Layer.mock(DeviceService.DeviceService)({}),
         Layer.mock(EnvironmentTheme.EnvironmentThemeService)({ streamChanges: Stream.never }),
-        Layer.mock(HostResources.HostResources)({ pressure: Stream.never }),
+        Layer.mock(HostResources.HostResources)({}),
+        Layer.mock(ActiveWaitService.ActiveWaitService)({}),
+        Layer.mock(ExternalWatchService.ExternalWatchService)({
+          hasActiveWatch: () => false,
+        }),
+        Layer.mock(ProjectTodoService.ProjectTodoService)({}),
+        Layer.mock(SyncedDraftService.SyncedDraftService)({}),
+        Layer.mock(T4PluginService.T4PluginService)({}),
+        Layer.mock(TailnetPeers.TailnetPeers)({}),
+        Layer.mock(TailnetSignIn.TailnetSignIn)({}),
+        Layer.mock(TailscaleHealth.TailscaleHealth)({}),
+        Layer.mock(ThreadInspector.ThreadInspector)({}),
+        Layer.mock(ThreadLifecycleService.ThreadLifecycleService)({}),
+        Layer.mock(ThreadTaskService.ThreadTaskService)({}),
         Layer.mock(McpAppRequests.McpAppRequests)({}),
         Layer.mock(McpSignIn.McpSignIn)({}),
         Layer.mock(ModelManifest.ModelManifest)({}),

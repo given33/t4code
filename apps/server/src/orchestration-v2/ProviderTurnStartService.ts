@@ -2434,7 +2434,7 @@ export const layer: Layer.Layer<
       ];
       if (rewoundHandoff !== undefined) {
         const prior = yield* projectionStore.getTurnItem({
-          threadId,
+          threadId: projection.thread.id,
           itemId: idAllocator.derive.runSignalTurnItem({
             runId: rewoundHandoff.targetRunId,
             signal: `context-handoff:${rewoundHandoff.id}`,
@@ -2468,10 +2468,10 @@ export const layer: Layer.Layer<
           }
           for (const item of items) {
             events.push({
-              id: yield* idAllocator.allocate.event({ threadId }),
+              id: yield* idAllocator.allocate.event({ threadId: projection.thread.id }),
               type: "turn-item.updated",
-              threadId,
-              runId,
+              threadId: projection.thread.id,
+              runId: run.id,
               occurredAt: now,
               providerInstanceId: run.providerInstanceId,
               payload: item,

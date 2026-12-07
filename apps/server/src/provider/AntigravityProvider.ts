@@ -285,7 +285,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
 
   // Opt-in quota check: Refresh clicks, plus a slow timer when the user chose automatic checks.
   // One read runs at a time; sign-in and sign-out interrupt it so a stale account never lands.
-  const usageRead = yield* FiberHandle.make();
+  const usageRead = yield* FiberHandle.make<void, never>();
   const republish = yield* Deferred.make<Effect.Effect<ServerProvider>>();
   const refreshUsage = Effect.fn("AntigravityProvider.refreshUsage")(function* (
     trigger: AntigravityCliUsageTrigger = "manual",
@@ -369,7 +369,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       restricted: true,
       draft: {
         ...state.draft,
-        status: "error",
+        status: "error" as const,
         message: ACCOUNT_RESTRICTED_MESSAGE,
         checkedAt: updatedAt,
         supportsTextGeneration: false,

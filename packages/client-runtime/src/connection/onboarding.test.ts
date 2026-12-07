@@ -865,11 +865,9 @@ describe("connection onboarding", () => {
       // The saved address typed bare, as the add form accepts it.
       yield* onboarding.updateBearer({
         environmentId: PAIRED_ENVIRONMENT_ID,
-        label: "Studio",
         httpBaseUrl: "100.88.1.2",
       });
       expect(yield* savedProfile).toMatchObject({
-        label: "Studio",
         httpBaseUrl: "http://100.88.1.2:3773/",
         authorization: "tailnet",
         network: "tailscale",
@@ -879,7 +877,6 @@ describe("connection onboarding", () => {
       const refused = yield* Effect.flip(
         onboarding.updateBearer({
           environmentId: PAIRED_ENVIRONMENT_ID,
-          label: "Studio",
           httpBaseUrl: "http://192.168.1.10:3773/",
         }),
       );
@@ -887,7 +884,6 @@ describe("connection onboarding", () => {
 
       yield* onboarding.updateBearer({
         environmentId: PAIRED_ENVIRONMENT_ID,
-        label: "Studio",
         httpBaseUrl: "100.88.1.3",
       });
       expect(yield* savedProfile).toMatchObject({
@@ -899,16 +895,13 @@ describe("connection onboarding", () => {
       // A bare Tailscale address means port 3773, so a typed `:80` must stay in the saved URL.
       yield* onboarding.updateBearer({
         environmentId: PAIRED_ENVIRONMENT_ID,
-        label: "Studio",
         httpBaseUrl: "100.88.1.4:80",
       });
       yield* onboarding.updateBearer({
         environmentId: PAIRED_ENVIRONMENT_ID,
-        label: "Studio 80",
         httpBaseUrl: "http://100.88.1.4:80/",
       });
       expect(yield* savedProfile).toMatchObject({
-        label: "Studio 80",
         httpBaseUrl: "http://100.88.1.4:80/",
         authorization: "tailnet",
       });

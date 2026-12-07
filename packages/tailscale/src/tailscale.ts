@@ -1349,7 +1349,7 @@ export const manageTailscaleServe = Effect.fn("tailscale.manageTailscaleServe")(
     }),
     (active) =>
       active
-        ? Effect.all([readTailscaleServeRoutesTo(target), readTailscaleStatus], {
+        ? Effect.all([readTailscaleServeRoutesTo(target), readTailscaleStatus("active")], {
             concurrency: 2,
           }).pipe(
             // Another service may hold the root route by now, or it may sit under a

@@ -1237,7 +1237,9 @@ export const make = Effect.gen(function* () {
         },
       );
       // The next sign-in adds every account environment again, removed ones included.
-      if ((yield* storage.listRemoved).length > 0) yield* registrations.forgetRemoved;
+      if (storage.listRemoved !== undefined && (yield* storage.listRemoved).length > 0) {
+        yield* registrations.forgetRemoved;
+      }
     },
     (cleanup) => relayAdoptionLock.withPermits(1)(cleanup),
   );

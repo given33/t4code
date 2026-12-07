@@ -1641,7 +1641,7 @@ it.effect(
             nodeId: "nBox",
             url: expectedTailnetUrl,
             certSha256: certSha1,
-            epoch: routesPayload.epoch,
+            ...(routesPayload.epoch === undefined ? {} : { epoch: routesPayload.epoch }),
           },
           {
             secretName: resolvedPrimary.secretName,
@@ -1791,13 +1791,13 @@ it.live(
           label: "Regular MCP Client",
           access: "auto",
           peerLink: false,
-          client: { label: "Regular MCP Client" },
+          client: { label: "Regular MCP Client", deviceType: "desktop" },
         });
         const peerSession = yield* auth.issueMcpClientSession({
-          label: "T3 Code · Laptop",
+          label: "T4 Code · Laptop",
           access: "auto",
           peerLink: true,
-          client: { label: "T3 Code · Laptop" },
+          client: { label: "T4 Code · Laptop", deviceType: "desktop" },
         });
 
         const mcpInitialize = (url: string, token: string) =>

@@ -558,6 +558,7 @@ it.effect(
         PeerMcpClient.layer.pipe(
           Layer.provide(
             Layer.mergeAll(
+              layerHere,
               Layer.succeed(HttpClient.HttpClient, http),
               Layer.mock(PeerLinks.PeerLinks)({
                 resolve: (_envId, options) => {

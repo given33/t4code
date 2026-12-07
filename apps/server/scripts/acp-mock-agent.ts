@@ -200,7 +200,7 @@ function configOptions(): ReadonlyArray<AcpSchema.SessionConfigOption> {
               name: "Thinking Level",
               category: "thought_level",
               type: "select" as const,
-              currentValue: currentAntigravityThoughtLevel,
+              currentValue: antigravityThoughtLevel,
               options:
                 currentModelId === "gemini-test-high"
                   ? [

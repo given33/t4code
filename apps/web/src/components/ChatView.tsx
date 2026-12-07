@@ -3263,7 +3263,6 @@ export default function ChatView(props: ChatViewProps) {
       pendingUserInputs.length === 0 &&
       !composerHasNonPromptContent &&
       countPreparingComposerImages(composerDraftTargetKey) === 0 &&
-      !pendingDraftWork.has(composerDraftTargetKey) &&
       !(composerRef.current?.isVoiceInputActive() ?? false) &&
       promptRef.current.trim().length === 0,
     composerRequiresModifier: composerRequiresModifier(settings.sendShortcut, promptRef.current),
