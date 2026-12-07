@@ -1,6 +1,7 @@
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
+import type { OpenThread } from "../home/HostPressurePill";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -120,6 +121,7 @@ interface ThreadNavigationSidebarProps {
   readonly onOpenPendingTask: (pendingTask: PendingNewTask) => void;
   readonly onSearchQueryChange: (query: string) => void;
   readonly onSelectThread: (thread: EnvironmentThreadShell) => void;
+  readonly onOpenThread?: OpenThread;
   readonly onOpenThreadPullRequests: (
     thread: EnvironmentThreadShell,
     pr: ThreadPrPresentation,
@@ -837,7 +839,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               />
             </GestureDetector>
           </SwipeableScrollGateProvider>
-          <ThreadUndoNotice visible={props.visible} />
+          <ThreadUndoNotice visible={props.visible} onOpenThread={props.onOpenThread} />
         </View>
       </>
     );
@@ -895,7 +897,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         )}
       </View>
       {header}
-      <ThreadUndoNotice visible={props.visible} />
+      <ThreadUndoNotice visible={props.visible} onOpenThread={props.onOpenThread} />
     </View>
   );
 }

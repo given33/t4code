@@ -4,11 +4,11 @@ import {
   createEnvironmentPresentationAtoms,
   createEnvironmentSummaryAtoms,
 } from "@t3tools/client-runtime/state/presentation";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, HostPressure } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
-import { serverEnvironment } from "./server";
+import { environmentServerConfigsAtom, serverEnvironment } from "./server";
 import { expectsPrimaryEnvironment } from "./shell";
 
 export const environmentPresentations = createEnvironmentPresentationAtoms({
@@ -21,6 +21,15 @@ export const environmentSummaries = createEnvironmentSummaryAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   presentationAtom: environmentPresentations.presentationAtom,
 });
+
+// Host telemetry replaces the config on every sample. Only pressure widgets read the samples.
+export const environmentHostPressureAtom = Atom.make((get) => {
+  const next = new Map<EnvironmentId, HostPressure>();
+  for (const [environmentId, config] of get(environmentServerConfigsAtom)) {
+    if (config.hostPressure !== undefined) next.set(environmentId, config.hostPressure);
+  }
+  return next;
+}).pipe(Atom.withLabel("web-environment-host-pressure"));
 
 const EMPTY_ENVIRONMENT_PRESENTATION_ATOM = Atom.make<EnvironmentPresentation | null>(null).pipe(
   Atom.withLabel("web-environment-presentation:empty"),

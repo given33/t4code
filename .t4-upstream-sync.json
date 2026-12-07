@@ -109,11 +109,6 @@
       "reason": "Android PDF tile patch (patches/react-native-pdf-jsi@6.1.0.patch + pnpm-lock.yaml); defer to a dedicated mobile dependency/patch pass."
     },
     {
-      "sha": "d2d4a5623e",
-      "pr": 46267,
-      "reason": "HostResources CPU overload warning fix; previously misclassified by broad 'telemetry' redline pattern and has ~415 lines of drift in HostResources.ts — port in a dedicated server host-monitoring sync."
-    },
-    {
       "sha": "bba81027ff",
       "pr": 47067,
       "reason": "Requires patches/@effect__platform-node-shared@4.1.6.patch; defer until Effect upgrade alongside #47767."
@@ -214,24 +209,9 @@
       "reason": "Touches EpubViewer.tsx which does not exist in T4 (same prerequisite as #48150 and #48681)."
     },
     {
-      "sha": "888b4a4764",
-      "pr": 48747,
-      "reason": "Touches HostPressurePill.tsx / machine-load pill which does not exist in T4 (related to unported #46267)."
-    },
-    {
       "sha": "824808751c",
       "pr": 48872,
       "reason": "Depends on unported upstream RTF preview refactor chain (#47492, #48152, #48455) in extendedDocumentPreview.ts."
-    },
-    {
-      "sha": "2bfbbbca77",
-      "pr": 48910,
-      "reason": "Depends on unported #44363 PendingSettleScripts persistence layer."
-    },
-    {
-      "sha": "193196e071",
-      "pr": 49061,
-      "reason": "Depends on unported #44363 PendingSettleScripts persistence layer (alongside #48910)."
     },
     {
       "sha": "e8112509ad",
@@ -247,11 +227,6 @@
       "sha": "bce7294f7b",
       "pr": 48707,
       "reason": "Mobile thread list rewrite sharing web sidebar shelves; conflicts heavily with Lock #5 and Lock #8."
-    },
-    {
-      "sha": "314b013673",
-      "pr": 48717,
-      "reason": "Thread details drag handle alignment; ThreadDetailsBlocks/MachineLoad/Tasks absent in T4 Lock #12."
     },
     {
       "sha": "fdab0bf122",
@@ -342,11 +317,6 @@
       "sha": "70ec4c2d73",
       "pr": 49332,
       "reason": "Touches SidebarNavigationSettings.tsx which is absent in T4 because #45136 is deferred."
-    },
-    {
-      "sha": "67c6b8a405",
-      "pr": 49406,
-      "reason": "Touches HostPressurePill.tsx which is absent in T4 (same prerequisite as deferred #46267 and #48747)."
     },
     {
       "sha": "1e9f1d69aa",
@@ -442,11 +412,6 @@
       "sha": "8ec98d1586",
       "pr": 49878,
       "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
-    },
-    {
-      "sha": "3e81f8a7ad",
-      "pr": 49104,
-      "reason": "Touches ThreadDetailsMachineLoad.tsx / HostResources absent in T4 Lock #12 (deferred #46267/#48717)."
     },
     {
       "sha": "3e9e9803a0",

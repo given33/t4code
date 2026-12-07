@@ -35,7 +35,6 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
-import { OrchestratorToolkit } from "../../mcp/toolkits/orchestrator/tools.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import { importedThreadIdForSource } from "../../orchestration-v2/ThreadImportService.ts";
@@ -428,6 +427,10 @@ const make = Effect.gen(function* () {
     const scope = scopeFor(thread);
     const result = yield* Effect.gen(function* () {
       if (uncertain) {
+        // Lazy import breaks the static ESM cycle between ThreadHandoff and orchestrator/tools.
+        const { OrchestratorToolkit } = yield* Effect.promise(
+          () => import("../../mcp/toolkits/orchestrator/tools.ts"),
+        );
         const probe = yield* Effect.result(
           forwarding.call(scope, OrchestratorToolkit.tools.t3_thread_read, handoff.environmentId, {
             threadId: expectedImportedThreadId,

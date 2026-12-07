@@ -195,6 +195,7 @@ import {
   derivePhase,
   deriveActiveWorkStartedAt,
   deriveCanInterruptRunningThread,
+  findLatestTaskList,
   isLatestRunSettled,
   type TimelineEntry,
 } from "../session-logic";
@@ -4821,6 +4822,7 @@ export default function ChatView(props: ChatViewProps) {
                     running: isCompacting,
                     onCompact: onCompactContext,
                   }}
+                  taskList={embedded ? null : findLatestTaskList(serverProjection)}
                 />
 
                 <PullRequestThreadDialogHost

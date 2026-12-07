@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import {
+  CALM_HOST_PRESSURE,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   type Project,
@@ -18,6 +19,7 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
 import * as Environment from "../../../environment/ServerEnvironment.ts";
+import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -92,6 +94,18 @@ const layerEnvironment = (overrides: {
     Layer.mock(SecretRequests.SecretRequests)(
       overrides.consumeSecret === undefined ? {} : { consume: overrides.consumeSecret },
     ),
+    Layer.mock(HostResources.HostResources)({
+      read: Effect.succeed({
+        sampledAt: 0,
+        cpuUtilization: 0.2,
+        cpuCount: 4,
+        availableMemoryBytes: 8 * 1024 ** 3,
+        totalMemoryBytes: 16 * 1024 ** 3,
+        diskFreeBytes: 100 * 1024 ** 3,
+        diskTotalBytes: 500 * 1024 ** 3,
+      }),
+      readPressure: Effect.succeed(CALM_HOST_PRESSURE),
+    }),
   );
 
 it.effect("refuses a preferences update when the caller's turn ends while it waits", () =>

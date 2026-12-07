@@ -9,6 +9,10 @@ import { SavedViewIdentity } from "@t3tools/client-runtime/saved-views";
 import { readSearchQueryHistory } from "@t3tools/client-runtime/search-query-history";
 import { ScheduledTaskOrder } from "@t3tools/client-runtime/scheduled-task-order";
 import {
+  HostPressureDismissal,
+  type HostPressureDismissals,
+} from "@t3tools/client-runtime/host-pressure-dismissals";
+import {
   EnvironmentId,
   IssueInvolvement,
   IssueListSort,
@@ -47,6 +51,7 @@ import { MobileStorageDecodeError, MobileStorageEncodeError } from "./mobile-sto
 const PREFERENCES_KEY = "t3code.preferences";
 const PREFERENCES_FALLBACK_KEY = "t3code.preferences.fallback";
 const encodeJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 
 export const PullRequestListControls = Schema.Struct({
   state: PullRequestListState,
@@ -185,6 +190,7 @@ export interface Preferences {
   readonly dismissedMcpSignInNotices?: readonly string[];
   /** Per host, when the newest T3 Connect device this phone has announced first signed in. */
   readonly connectDevicesSeenThrough?: Readonly<Record<string, number>>;
+  readonly hostPressureDismissals?: HostPressureDismissals;
   /** Hardware-keyboard Return behavior in the composer. */
   readonly composerEnterBehavior?: ComposerEnterBehavior;
   readonly followUpBehavior?: FollowUpBehavior;
@@ -300,6 +306,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     dismissedDatabaseStorageNotices?: readonly string[];
     dismissedMcpSignInNotices?: readonly string[];
     connectDevicesSeenThrough?: Readonly<Record<string, number>>;
+    hostPressureDismissals?: HostPressureDismissals;
     composerEnterBehavior?: ComposerEnterBehavior;
     followUpBehavior?: FollowUpBehavior;
     language?: string;
@@ -482,6 +489,10 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     preferences.dismissedDatabaseStorageNotices = parsed.dismissedDatabaseStorageNotices.filter(
       (value): value is string => typeof value === "string",
     );
+  }
+  if (Array.isArray(parsed.hostPressureDismissals)) {
+    preferences.hostPressureDismissals =
+      parsed.hostPressureDismissals.filter(isHostPressureDismissal);
   }
   if (Array.isArray(parsed.dismissedMcpSignInNotices)) {
     const seen = new Set<string>();

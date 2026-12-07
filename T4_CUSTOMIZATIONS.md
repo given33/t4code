@@ -838,3 +838,17 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Non-Negotiable Invariants**:
   - `T3NativeControlsModule.swift` exposes synchronous `isLowPowerModeEnabled()` and `lowPowerModeChange` events (observing `NSProcessInfoPowerStateDidChange`), consumed via OTA-safe `useLowPowerModeEnabled()` in `apps/mobile/src/lib/lowPowerMode.ts` (falling back safely to `false` on Android or older native binaries).
   - Normal mode visuals remain 100% untouched; when iOS Low Power Mode is active (`lowPowerMode === true`), `GlassSurface`/`FloatingWorkingControl` fall back from live Liquid Glass & 28pt shadows, `GlassBackdrop`/`BrowserBar` skip `<BlurView>`, `ListSection` drops 8pt card shadows, `ShimmeringWorkContent` pauses shimmer timers & `<MaskedView>`/`<Svg>`, `MobileReasoningPowerSlider` pauses its starfield loop, work-log/thread-list/PR layout & enter/exit transitions snap immediately, and list offscreen `drawDistance` halves.
+
+### 44. Collapsible Thread Details Machine Load & Dual-Mode History Graph
+
+<!-- t4-lock: thread-details-machine-load -->
+
+- **Status**: `Locked`
+- **Surfaces**: Contracts, Server (`HostResources`), Web, Desktop, i18n
+- **Protected Paths**:
+  - `apps/web/src/components/chat/ThreadDetailsMachineLoad.tsx`
+  - `apps/web/src/components/chat/ThreadDetailsMachineLoad.logic.ts`
+- **Non-Negotiable Invariants**:
+  - `ThreadDetailsMachineLoad` renders as an independent bottom `ThreadDetailsBlocks` section (defaulting below `Context`/`Connectors`, reorderable) that starts collapsed as a single `h-8` clickable row with `GaugeIcon` (`size-4`) + `Load` (`负载`) and right-aligned compact telemetry (`24% · 18/32G · 412G/1T`, muted denominators, single-metric warning/error tint under pressure) with no right disclosure chevron and zero vertical shift (`pt-2`) when toggled.
+  - Clicking the header row switches the right subtitle to `Last 5m` (`近 5 分钟`) and expands 3 aligned detail rows (`CPU`, `Memory`, `Disk`): `CPU` shows `<1m load> / <cpu%>` (omitting load when unavailable, e.g. Windows/older servers) and `Memory` shows `used / total`; both rows render bare 24-slot inline SVG history graphs (**no box background, no shaded gradient fill**) backed by `HostResources`'s zero-subprocess in-memory 24-point ring buffer (`loadAverage`, `cpuHistory`, `memoryHistory` on `HostResourcesSnapshot`).
+  - Clicking either the CPU or Memory history graph toggles **both graphs together** between 24-bar histogram (`"bars"`, default) and 1.35px stroke sparkline (`"line"`), persisted in `localStorage` (`t4code:machine-load-chart-mode`), while `Disk` keeps the 3px hairline progress bar and multi-disk `DiskTooltip` with `T4` storage badge.
