@@ -537,3 +537,16 @@ html
     -webkit-user-select: none;
   }
 }
+
+/* ==================== T4 Relay Account Modal Alignment ==================== */
+/* ClerkUserProfilePage reserves sm:pr-8 for Clerk's own overlay close button and
+   gives descriptions sm:min-h-9; inside T4RelayAccountModal the close button sits
+   in the top modal chrome, so keep the section header and Refresh button flush right. */
+.t4-account-modal-body > div > header {
+  padding-right: 0;
+  align-items: flex-start;
+}
+
+.t4-account-modal-body > div > header p {
+  min-height: 0;
+}

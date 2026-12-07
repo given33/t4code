@@ -8,10 +8,15 @@ import {
   T4_RELAY_SYNTHETIC_PUBLISHABLE_KEY,
   T4RelayAuthClient,
   type RelayClerkInstance,
-  type T4RelayAuthSnapshot,
 } from "@t3tools/client-runtime/t4/auth";
 import type { T4RelayAuthUser } from "@t3tools/shared/t4RelayAuth";
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { ManagedRelayAuthProvider } from "../../cloud/managedAuth";
@@ -42,25 +47,38 @@ function normalizeAccountModalTab(props: unknown): T4AccountModalTab {
   return "t3-connect";
 }
 
-function T4UserButtonBadge(props: {
+export function T4UserButtonBadge(props: {
   readonly user: T4RelayAuthUser | null;
   readonly onClick: () => void;
 }) {
   const label = props.user?.name || props.user?.email || "T4";
+  const subtitle = props.user?.email && props.user.email !== label ? props.user.email : undefined;
   const initials = label.slice(0, 2).toUpperCase();
   return (
     <button
       type="button"
       onClick={props.onClick}
-      title={props.user?.email ?? label}
       aria-label={label}
-      className="flex size-7 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-primary/15 text-[11px] font-semibold text-primary transition hover:opacity-90"
+      data-testid="t4-sidebar-account-button"
+      className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 text-left text-sidebar-foreground transition-colors hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
-      {props.user?.picture ? (
-        <img src={props.user.picture} alt={label} className="size-full object-cover" />
-      ) : (
-        initials
-      )}
+      <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-primary/15 text-3xs font-semibold text-primary">
+        {props.user?.picture ? (
+          <img src={props.user.picture} alt={label} className="size-full object-cover" />
+        ) : (
+          initials
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-xs leading-4 font-medium text-sidebar-foreground">
+          {label}
+        </span>
+        {subtitle ? (
+          <span className="block truncate text-2xs leading-3.5 text-sidebar-muted-foreground">
+            {subtitle}
+          </span>
+        ) : null}
+      </span>
     </button>
   );
 }
@@ -74,8 +92,27 @@ interface T4ShellRuntime {
 
 let cachedRuntime: T4ShellRuntime | null = null;
 let openProfileCallback: ((tab: T4AccountModalTab) => void) | null = null;
-let userButtonNodesChanged: (() => void) | null = null;
 const mountedUserButtonNodes = new Set<HTMLElement>();
+let portalNodesSnapshot: ReadonlyArray<HTMLElement> = [];
+const portalNodeListeners = new Set<() => void>();
+
+function notifyPortalNodesChanged() {
+  portalNodesSnapshot = Array.from(mountedUserButtonNodes);
+  for (const listener of portalNodeListeners) {
+    listener();
+  }
+}
+
+function subscribePortalNodes(listener: () => void): () => void {
+  portalNodeListeners.add(listener);
+  return () => {
+    portalNodeListeners.delete(listener);
+  };
+}
+
+function getPortalNodesSnapshot(): ReadonlyArray<HTMLElement> {
+  return portalNodesSnapshot;
+}
 
 function getOrCreateRuntime(relayUrl: string): T4ShellRuntime {
   if (cachedRuntime?.relayUrl === relayUrl) {
@@ -150,11 +187,11 @@ function getOrCreateRuntime(relayUrl: string): T4ShellRuntime {
     },
     onMountUserButton: (node) => {
       mountedUserButtonNodes.add(node);
-      userButtonNodesChanged?.();
+      notifyPortalNodesChanged();
     },
     onUnmountUserButton: (node) => {
       mountedUserButtonNodes.delete(node);
-      userButtonNodesChanged?.();
+      notifyPortalNodesChanged();
     },
   });
 
@@ -178,33 +215,24 @@ export default function T4RelayManagedAuthShell(props: {
   readonly children: ReactNode;
 }) {
   const runtime = getOrCreateRuntime(props.relayUrl);
-  const [snapshot, setSnapshot] = useState<T4RelayAuthSnapshot>(() =>
-    runtime.authClient.getSnapshot(),
+  const snapshot = useSyncExternalStore(
+    (listener) => runtime.authClient.subscribe(listener),
+    () => runtime.authClient.getSnapshot(),
   );
+  const portalNodes = useSyncExternalStore(subscribePortalNodes, getPortalNodesSnapshot);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [accountModalTab, setAccountModalTab] = useState<T4AccountModalTab>("t3-connect");
-  const [portalNodes, setPortalNodes] = useState<ReadonlyArray<HTMLElement>>(() =>
-    Array.from(mountedUserButtonNodes),
-  );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes shell modal & UserButton portals to the RelayClerk runtime
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the global openUserProfile callback for RelayClerk
   useEffect(() => {
     openProfileCallback = (tab) => {
       setAccountModalTab(tab);
       setAccountModalOpen(true);
     };
-    userButtonNodesChanged = () => {
-      setPortalNodes(Array.from(mountedUserButtonNodes));
-    };
-    setPortalNodes(Array.from(mountedUserButtonNodes));
-    const unsubscribe = runtime.authClient.subscribe(setSnapshot);
-    setSnapshot(runtime.authClient.getSnapshot());
     return () => {
-      unsubscribe();
       openProfileCallback = null;
-      userButtonNodesChanged = null;
     };
-  }, [runtime]);
+  }, []);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches startup failure recovery & retry handler for the RelayClerk instance
   useEffect(() => {
