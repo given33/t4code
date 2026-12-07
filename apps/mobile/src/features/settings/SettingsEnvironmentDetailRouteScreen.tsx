@@ -73,6 +73,7 @@ import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import { ConnectionTraceId } from "../connection/ConnectionTraceId";
 import { LinkSeveralEnvironmentsAction } from "../connection/LinkSeveralEnvironments";
 import { LinkedEnvironmentsSection } from "../connection/LinkedEnvironmentsSection";
+import { MobileMachineLoadSection } from "../connection/MobileMachineLoadSection";
 import { EnvironmentPullRequestRoutingRow } from "../connection/PullRequestRoutingSettings";
 import { TailnetDevicesSection } from "../connection/TailnetDevicesSection";
 import { environmentStatusText } from "../connection/environmentStatusText";
@@ -618,6 +619,8 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 <Text className="text-xs leading-relaxed text-foreground-muted">{notice}</Text>
               </View>
             ) : null}
+
+            <MobileMachineLoadSection environmentId={environmentId} connected={connected} />
 
             <SettingsSection
               title={gt`Connection`}
