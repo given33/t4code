@@ -12,6 +12,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as PgClient from "@effect/sql-pg/PgClient";
 import { makeWithDefaults as makeDrizzlePg } from "drizzle-orm/effect-postgres";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
@@ -62,6 +63,7 @@ import * as EnvironmentConnector from "./environments/EnvironmentConnector.ts";
 import * as EnvironmentCredentials from "./environments/EnvironmentCredentials.ts";
 import * as EnvironmentLinker from "./environments/EnvironmentLinker.ts";
 import * as EnvironmentLinks from "./environments/EnvironmentLinks.ts";
+import * as HostRequests from "./environments/HostRequests.ts";
 import * as EnvironmentPublishSignatures from "./environments/EnvironmentPublishSignatures.ts";
 import * as ManagedEndpointAllocations from "./environments/ManagedEndpointAllocations.ts";
 import * as ManagedEndpointProvider from "./environments/ManagedEndpointProvider.ts";
@@ -237,6 +239,7 @@ const layerRelayApi = Layer.mergeAll(
   RelayHttpApi.layerTokenApi,
   RelayHttpApi.layerDpopClientApi,
   RelayHttpApi.layerServerApi,
+  RelayHttpApi.layerHostEnrollmentApi,
 );
 
 const OFFICIAL_CLERK_PUBLISHABLE_KEY = "pk_live_Y2xlcmsudDMuY29kZXMk";
@@ -461,7 +464,37 @@ const program = Effect.scoped(
       AgentActivityPublisher.layer,
     ).pipe(Layer.provideMerge(layerRuntimeTier4));
 
-    const layerRuntime = MobileRegistrations.layer.pipe(Layer.provideMerge(layerRuntimeTier5));
+    const layerRuntime = Layer.mergeAll(
+      MobileRegistrations.layer,
+      HostRequests.layer.pipe(
+        Layer.provideMerge(
+          Layer.mergeAll(HostRequests.layerStore, HostRequests.layerClerkAccountAddresses),
+        ),
+      ),
+    ).pipe(Layer.provideMerge(layerRuntimeTier5));
+
+    const hostRequestBuckets = new Map<string, { count: number; resetAtMs: number }>();
+    const layerHostRequestRateLimiter = Layer.succeed(HostRequests.HostRequestRateLimiter, {
+      allowCreate: Effect.fn("HostRequestRateLimiter.allowCreate")(function* (key: string) {
+        const nowMs = yield* Clock.currentTimeMillis;
+        if (hostRequestBuckets.size > 4_096) {
+          for (const [entryKey, bucket] of hostRequestBuckets) {
+            if (bucket.resetAtMs <= nowMs) hostRequestBuckets.delete(entryKey);
+          }
+        }
+        const periodMs = HostRequests.HOST_REQUEST_CREATE_RATE_LIMIT.periodSeconds * 1_000;
+        const current = hostRequestBuckets.get(key);
+        if (!current || current.resetAtMs <= nowMs) {
+          hostRequestBuckets.set(key, { count: 1, resetAtMs: nowMs + periodMs });
+          return true;
+        }
+        if (current.count >= HostRequests.HOST_REQUEST_CREATE_RATE_LIMIT.limit) {
+          return false;
+        }
+        current.count += 1;
+        return true;
+      }),
+    });
 
     const layerHookRateLimiter = Layer.succeed(HookForwarder.HookRateLimiter, {
       allowHook: Effect.fn("HookRateLimiter.allowHook")(function () {
@@ -479,7 +512,7 @@ const program = Effect.scoped(
     });
 
     const layerApp = Layer.mergeAll(
-      layerRelayApi,
+      layerRelayApi.pipe(Layer.provide(layerHostRequestRateLimiter)),
       HookForwarder.layerApi.pipe(
         Layer.provide(HookForwarder.layer),
         Layer.provide(layerHookRateLimiter),
@@ -529,6 +562,7 @@ const program = Effect.scoped(
         ),
       );
       yield* DeliveryAttempts.DeliveryAttempts.pipe(Effect.flatMap((a) => a.pruneExpired));
+      yield* HostRequests.HostRequests.pipe(Effect.flatMap((h) => h.pruneExpired));
     }).pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterrupts(cause)
