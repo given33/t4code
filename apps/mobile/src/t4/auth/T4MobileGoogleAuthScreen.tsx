@@ -153,6 +153,7 @@ export function T4MobileGoogleAuthScreen() {
       <AppBar title={gt`T4 Connect`} onBack={() => navigation.goBack()} />
       <ScrollView
         className="flex-1"
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           gap: 16,
           paddingHorizontal: 20,

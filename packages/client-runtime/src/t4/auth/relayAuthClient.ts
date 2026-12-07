@@ -123,6 +123,12 @@ function isPermanentGrantCode(code: string): boolean {
   );
 }
 
+function encodeFormUrlEncoded(entries: ReadonlyArray<readonly [string, string]>): string {
+  return entries
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join("&");
+}
+
 export class T4RelayAuthClient {
   readonly relayOrigin: string;
   readonly clientId: T4RelayAuthClientId;
@@ -188,16 +194,17 @@ export class T4RelayAuthClient {
     readonly codeChallenge: string;
     readonly deviceLabel?: string | null;
   }): string {
-    const url = new URL(`${this.relayOrigin}${T4_RELAY_AUTH_AUTHORIZE_PATH}`);
-    url.searchParams.set("client_id", this.clientId);
-    url.searchParams.set("redirect_uri", input.redirectUri);
-    url.searchParams.set("state", input.state);
-    url.searchParams.set("code_challenge", input.codeChallenge);
-    url.searchParams.set("code_challenge_method", "S256");
+    const entries: Array<readonly [string, string]> = [
+      ["client_id", this.clientId],
+      ["redirect_uri", input.redirectUri],
+      ["state", input.state],
+      ["code_challenge", input.codeChallenge],
+      ["code_challenge_method", "S256"],
+    ];
     if (input.deviceLabel?.trim()) {
-      url.searchParams.set("device_label", input.deviceLabel.trim());
+      entries.push(["device_label", input.deviceLabel.trim()]);
     }
-    return url.toString();
+    return `${this.relayOrigin}${T4_RELAY_AUTH_AUTHORIZE_PATH}?${encodeFormUrlEncoded(entries)}`;
   }
 
   /**
@@ -286,15 +293,15 @@ export class T4RelayAuthClient {
     readonly codeVerifier: string;
     readonly deviceLabel?: string | null;
   }): Promise<PersistedT4RelaySession> {
-    const body = new URLSearchParams({
-      grant_type: "authorization_code",
-      client_id: this.clientId,
-      code: input.code,
-      redirect_uri: input.redirectUri,
-      code_verifier: input.codeVerifier,
-    });
+    const entries: Array<readonly [string, string]> = [
+      ["grant_type", "authorization_code"],
+      ["client_id", this.clientId],
+      ["code", input.code],
+      ["redirect_uri", input.redirectUri],
+      ["code_verifier", input.codeVerifier],
+    ];
     if (input.deviceLabel?.trim()) {
-      body.set("device_label", input.deviceLabel.trim());
+      entries.push(["device_label", input.deviceLabel.trim()]);
     }
     const response = await this.fetchImpl(`${this.relayOrigin}${T4_RELAY_AUTH_TOKEN_PATH}`, {
       method: "POST",
@@ -303,7 +310,7 @@ export class T4RelayAuthClient {
         accept: "application/json",
       },
       credentials: "omit",
-      body: body.toString(),
+      body: encodeFormUrlEncoded(entries),
     });
     const raw: unknown = await response.json().catch(() => null);
     if (!response.ok) {
@@ -397,7 +404,10 @@ export class T4RelayAuthClient {
     }
     this.currentSession = session;
     const now = Date.now();
-    if (session.accessToken && session.accessTokenExpiresAtMs > now + ACCESS_TOKEN_REFRESH_BUFFER_MS) {
+    if (
+      session.accessToken &&
+      session.accessTokenExpiresAtMs > now + ACCESS_TOKEN_REFRESH_BUFFER_MS
+    ) {
       return session.accessToken;
     }
     try {
@@ -440,7 +450,9 @@ export class T4RelayAuthClient {
       }
 
       const executeRefresh = async (): Promise<string | null> => {
-        const latest = await this.storage.readSession(this.relayOrigin).catch(() => this.currentSession);
+        const latest = await this.storage
+          .readSession(this.relayOrigin)
+          .catch(() => this.currentSession);
         const session = latest ?? this.currentSession;
         if (!session || !session.refreshToken) {
           return null;
@@ -463,11 +475,11 @@ export class T4RelayAuthClient {
           return session.accessToken;
         }
 
-        const body = new URLSearchParams({
-          grant_type: "refresh_token",
-          client_id: this.clientId,
-          refresh_token: session.refreshToken,
-        });
+        const body = encodeFormUrlEncoded([
+          ["grant_type", "refresh_token"],
+          ["client_id", this.clientId],
+          ["refresh_token", session.refreshToken],
+        ]);
         const response = await this.fetchImpl(`${this.relayOrigin}${T4_RELAY_AUTH_TOKEN_PATH}`, {
           method: "POST",
           headers: {
@@ -475,7 +487,7 @@ export class T4RelayAuthClient {
             accept: "application/json",
           },
           credentials: "omit",
-          body: body.toString(),
+          body,
         });
         const raw: unknown = await response.json().catch(() => null);
         if (!response.ok) {
@@ -536,7 +548,7 @@ export class T4RelayAuthClient {
           method: "POST",
           headers: { "content-type": "application/x-www-form-urlencoded" },
           credentials: "omit",
-          body: new URLSearchParams({ token: refreshToken }).toString(),
+          body: encodeFormUrlEncoded([["token", refreshToken]]),
         }).catch(() => undefined);
       }
     }

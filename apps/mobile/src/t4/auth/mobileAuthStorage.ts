@@ -1,9 +1,7 @@
-import {
-  generatePkcePair,
-  generateRandomBase64Url,
-  type PersistedT4RelaySession,
-  type T4RelayAuthClient,
-  type T4RelayAuthStorage,
+import type {
+  PersistedT4RelaySession,
+  T4RelayAuthClient,
+  T4RelayAuthStorage,
 } from "@t3tools/client-runtime/t4/auth";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
@@ -29,12 +27,53 @@ export {
 
 const SESSION_KEY_PREFIX = "t4_relay_session_v1_";
 
+const BASE64URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
 function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]!);
+  let out = "";
+  let i = 0;
+  for (; i + 2 < bytes.length; i += 3) {
+    const n = (bytes[i]! << 16) | (bytes[i + 1]! << 8) | bytes[i + 2]!;
+    out +=
+      BASE64URL_ALPHABET[(n >>> 18) & 63]! +
+      BASE64URL_ALPHABET[(n >>> 12) & 63]! +
+      BASE64URL_ALPHABET[(n >>> 6) & 63]! +
+      BASE64URL_ALPHABET[n & 63]!;
   }
-  return btoa(binary).replace(/\+/gu, "-").replace(/\//gu, "_").replace(/=+$/gu, "");
+  const rem = bytes.length - i;
+  if (rem === 1) {
+    const n = bytes[i]! << 16;
+    out += BASE64URL_ALPHABET[(n >>> 18) & 63]! + BASE64URL_ALPHABET[(n >>> 12) & 63]!;
+  } else if (rem === 2) {
+    const n = (bytes[i]! << 16) | (bytes[i + 1]! << 8);
+    out +=
+      BASE64URL_ALPHABET[(n >>> 18) & 63]! +
+      BASE64URL_ALPHABET[(n >>> 12) & 63]! +
+      BASE64URL_ALPHABET[(n >>> 6) & 63]!;
+  }
+  return out;
+}
+
+function parseCallbackQueryParams(rawUrl: string): Record<string, string> | null {
+  const qIndex = rawUrl.indexOf("?");
+  if (qIndex < 0) return {};
+  const hashIndex = rawUrl.indexOf("#", qIndex);
+  const query = hashIndex >= 0 ? rawUrl.slice(qIndex + 1, hashIndex) : rawUrl.slice(qIndex + 1);
+  const params: Record<string, string> = {};
+  for (const part of query.split("&")) {
+    if (!part) continue;
+    const eqIndex = part.indexOf("=");
+    const rawKey = eqIndex >= 0 ? part.slice(0, eqIndex) : part;
+    const rawValue = eqIndex >= 0 ? part.slice(eqIndex + 1) : "";
+    try {
+      const key = decodeURIComponent(rawKey.replace(/\+/gu, " "));
+      const value = decodeURIComponent(rawValue.replace(/\+/gu, " "));
+      params[key] = value;
+    } catch {
+      return null;
+    }
+  }
+  return params;
 }
 
 function getMobileCallbackScheme(): string {
@@ -85,20 +124,25 @@ function getMobileDeviceLabel(): string {
 export async function startMobileGoogleSignInFlow(
   authClient: T4RelayAuthClient,
 ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> {
-  const pkce = await generatePkcePair(async (verifier) => {
-    const digest = await Crypto.digest(
-      Crypto.CryptoDigestAlgorithm.SHA256,
-      new TextEncoder().encode(verifier),
-    );
-    return bytesToBase64Url(new Uint8Array(digest));
-  });
-  const state = generateRandomBase64Url(16);
+  // Hermes on iOS/Android does not expose `globalThis.crypto.getRandomValues`, `TextEncoder`,
+  // or `URL.searchParams` reliably; use `expo-crypto` and pure-JS encoding/parsing instead.
+  const codeVerifier = bytesToBase64Url(Crypto.getRandomBytes(32));
+  const challengeBase64 = await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    codeVerifier,
+    { encoding: Crypto.CryptoEncoding.BASE64 },
+  );
+  const codeChallenge = challengeBase64
+    .replace(/\+/gu, "-")
+    .replace(/\//gu, "_")
+    .replace(/=+$/gu, "");
+  const state = bytesToBase64Url(Crypto.getRandomBytes(16));
   const redirectUri = getMobileAuthRedirectUri();
   const deviceLabel = getMobileDeviceLabel();
   const authorizeUrl = authClient.buildAuthorizeUrl({
     redirectUri,
     state,
-    codeChallenge: pkce.challenge,
+    codeChallenge,
     deviceLabel,
   });
 
@@ -110,16 +154,14 @@ export async function startMobileGoogleSignInFlow(
     return { ok: false, message: "Sign-in was cancelled." };
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(result.url);
-  } catch {
+  const params = parseCallbackQueryParams(result.url);
+  if (!params) {
     return { ok: false, message: "Invalid authorization callback URL." };
   }
-  const returnedState = parsed.searchParams.get("state");
-  const errorParam = parsed.searchParams.get("error");
-  const errorDesc = parsed.searchParams.get("error_description");
-  const code = parsed.searchParams.get("code");
+  const returnedState = params.state ?? null;
+  const errorParam = params.error ?? null;
+  const errorDesc = params.error_description ?? null;
+  const code = params.code ?? null;
 
   if (returnedState !== state) {
     return { ok: false, message: "Sign-in state mismatch. Please try again." };
@@ -131,7 +173,7 @@ export async function startMobileGoogleSignInFlow(
   await authClient.exchangeAuthorizationCode({
     code,
     redirectUri,
-    codeVerifier: pkce.verifier,
+    codeVerifier,
     deviceLabel,
   });
   return { ok: true };
