@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import * as Etag from "effect/http/Etag";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -78,6 +79,11 @@ import * as HeldHooks from "./hooks/HeldHooks.ts";
 import * as HookInbox from "./hooks/HookInbox.ts";
 import * as HookInboxObject from "./hooks/HookInboxObject.ts";
 import * as MobileTelemetry from "./mobileTelemetry/MobileTelemetry.ts";
+import { layerT4AccountAddresses } from "./t4/auth/accountAddresses.ts";
+import * as T4RelayAuthConfig from "./t4/auth/config.ts";
+import { layerMemoryT4AuthRateLimiter, layerT4AuthRoutes } from "./t4/auth/router.ts";
+import * as T4RelayAuthService from "./t4/auth/service.ts";
+import * as T4RelayAuthTokens from "./t4/auth/tokens.ts";
 
 const layerWebcrypto = Layer.mergeAll(
   Digest.layerWebCrypto,
@@ -172,9 +178,57 @@ export const layer = Api.make(
     const apnsDeliveryQueueSender = yield* Cloudflare.Queues.WriteQueue(apnsDeliveryQueue);
     const fcmDeliveryQueueSender = yield* Cloudflare.Queues.WriteQueue(fcmDeliveryQueue);
 
-    const clerkSecretKey = yield* Config.Redacted("CLERK_SECRET_KEY");
-    const clerkPublishableKey = yield* Config.String("CLERK_PUBLISHABLE_KEY");
-    const clerkJwtAudience = yield* Config.String("CLERK_JWT_AUDIENCE");
+    const clerkSecretKey = yield* Config.Redacted("CLERK_SECRET_KEY").pipe(
+      Config.withDefault(Redacted.make("")),
+    );
+    const clerkPublishableKey = yield* Config.String("CLERK_PUBLISHABLE_KEY").pipe(
+      Config.withDefault(""),
+    );
+    const clerkJwtAudience = yield* Config.String("CLERK_JWT_AUDIENCE").pipe(
+      Config.withDefault("t3-code-relay"),
+    );
+    const t4GoogleClientId = (yield* Config.String("T4_AUTH_GOOGLE_CLIENT_ID").pipe(
+      Config.withDefault(""),
+    )).trim();
+    const t4GoogleClientSecret = yield* Config.Redacted("T4_AUTH_GOOGLE_CLIENT_SECRET").pipe(
+      Config.withDefault(Redacted.make("")),
+    );
+    const t4GoogleAuthEnabled =
+      t4GoogleClientId.length > 0 && Redacted.value(t4GoogleClientSecret).trim().length > 0;
+    const t4IdentityMap = yield* Config.String("T4_AUTH_IDENTITY_MAP").pipe(
+      Config.withDefault(""),
+    );
+    const t4AllowedEmails = yield* Config.String("T4_AUTH_ALLOWED_EMAILS").pipe(
+      Config.withDefault(""),
+    );
+    const t4AllowPublicSignup = yield* Config.Boolean("T4_AUTH_ALLOW_PUBLIC_SIGNUP").pipe(
+      Config.withDefault(false),
+    );
+    const t4AllowedWebOrigins = yield* Config.String("T4_AUTH_ALLOWED_WEB_ORIGINS").pipe(
+      Config.withDefault(""),
+    );
+    const t4SessionIdleDays = yield* Config.Number("T4_AUTH_SESSION_IDLE_DAYS").pipe(
+      Config.withDefault(180),
+    );
+    const t4SessionAbsoluteDays = yield* Config.Number("T4_AUTH_SESSION_MAX_DAYS").pipe(
+      Config.withDefault(365),
+    );
+    const t4AccessTokenSeconds = yield* Config.Number("T4_AUTH_ACCESS_TOKEN_SECONDS").pipe(
+      Config.withDefault(900),
+    );
+    const t4AuthConfigValue: T4RelayAuthConfig.T4RelayAuthConfigValue = {
+      enabled: t4GoogleAuthEnabled,
+      googleClientId: t4GoogleClientId,
+      googleClientSecret: t4GoogleClientSecret,
+      identityMap: T4RelayAuthConfig.parseT4IdentityMap(t4IdentityMap),
+      allowedEmails: T4RelayAuthConfig.parseLowercaseCsvSet(t4AllowedEmails),
+      allowPublicSignup: t4AllowPublicSignup,
+      allowedWebOrigins: T4RelayAuthConfig.parseAllowedOriginsSet(t4AllowedWebOrigins),
+      sessionIdleDays: t4SessionIdleDays,
+      sessionAbsoluteDays: t4SessionAbsoluteDays,
+      accessTokenTtlSeconds: t4AccessTokenSeconds,
+      clerkFallbackEnabled: Redacted.value(clerkSecretKey).trim().length > 0,
+    };
     const clerkWebhookSigningSecret = Option.getOrUndefined(
       Option.filter(
         yield* Config.option(Config.Redacted("CLERK_WEBHOOK_SIGNING_SECRET")),
@@ -310,6 +364,33 @@ export const layer = Api.make(
       }),
     });
 
+    const layerRuntimeCore = Layer.mergeAll(
+      RelayTokens.layer.pipe(Layer.provideMerge(CloudMintSigner.layer)),
+      T4RelayAuthTokens.layer.pipe(Layer.provideMerge(CloudMintSigner.layer)),
+      DeliveryAttempts.layer,
+      LiveActivities.layer,
+      T3ChatAccounts.layer,
+      CloudflareApiPause.layer,
+      EnvironmentLinks.layer,
+      ManagedEndpointAllocations.layer,
+      EnvironmentCredentials.layer,
+      AgentActivityRows.layer,
+      Devices.layer,
+      layerHookInbox,
+      DpopProofs.layer,
+      layerMemoryT4AuthRateLimiter,
+    ).pipe(
+      Layer.provideMerge(
+        RelayDb.RelayTransactions.layer.pipe(
+          Layer.provideMerge(Layer.succeed(RelayDb.RelayDb, db)),
+        ),
+      ),
+      Layer.provideMerge(Layer.effect(RelayConfiguration.RelayConfiguration, loadSettings)),
+      Layer.provideMerge(T4RelayAuthConfig.layer(t4AuthConfigValue)),
+      Layer.provideMerge(FetchHttpClient.layer),
+      Layer.provideMerge(layerWebcrypto),
+    );
+
     const layerRuntime = Layer.empty.pipe(
       Layer.provideMerge(MobileRegistrations.layer),
       Layer.provideMerge(AgentActivityPublisher.layer),
@@ -318,9 +399,12 @@ export const layer = Api.make(
         HostRequests.layer.pipe(
           Layer.provideMerge(EnvironmentLinker.layer),
           Layer.provideMerge(
-            Layer.mergeAll(HostRequests.layerStore, HostRequests.layerClerkAccountAddresses),
+            Layer.mergeAll(HostRequests.layerStore, layerT4AccountAddresses),
           ),
         ),
+      ),
+      Layer.provideMerge(
+        t4GoogleAuthEnabled ? T4RelayAuthService.layer : T4RelayAuthService.layerDisabled,
       ),
       Layer.provideMerge(
         Layer.mergeAll(
@@ -337,7 +421,6 @@ export const layer = Api.make(
           alchemyRuntimeContext,
         ),
       ),
-      Layer.provideMerge(DpopProofs.layer),
       Layer.provideMerge(ApnsDeliveries.layer),
       Layer.provideMerge(
         FcmDeliveries.layer.pipe(
@@ -365,26 +448,8 @@ export const layer = Api.make(
       Layer.provideMerge(
         ApnsDeliveryQueue.layerCloudflareQueues(apnsDeliveryQueueSender, alchemyRuntimeContext),
       ),
-      Layer.provideMerge(Layer.mergeAll(AgentActivityRows.layer, Devices.layer, layerHookInbox)),
-      Layer.provideMerge(EnvironmentCredentials.layer),
-      Layer.provideMerge(
-        Layer.mergeAll(
-          CloudflareApiPause.layer,
-          EnvironmentLinks.layer,
-          ManagedEndpointAllocations.layer,
-          ManagedTunnelLimits.layer,
-        ),
-      ),
-      Layer.provideMerge(Layer.mergeAll(LiveActivities.layer, T3ChatAccounts.layer)),
-      Layer.provideMerge(DeliveryAttempts.layer),
-      Layer.provideMerge(RelayTokens.layer.pipe(Layer.provideMerge(CloudMintSigner.layer))),
-      Layer.provideMerge(
-        RelayDb.RelayTransactions.layer.pipe(
-          Layer.provideMerge(Layer.succeed(RelayDb.RelayDb, db)),
-        ),
-      ),
-      Layer.provideMerge(Layer.effect(RelayConfiguration.RelayConfiguration, loadSettings)),
-      Layer.provideMerge(layerWebcrypto),
+      Layer.provideMerge(ManagedTunnelLimits.layer),
+      Layer.provideMerge(layerRuntimeCore),
     );
 
     // Fails open: a limiter outage must not drop webhooks or app telemetry.
@@ -535,6 +600,9 @@ export const layer = Api.make(
             Effect.andThen(
               HostRequests.HostRequests.pipe(Effect.flatMap((requests) => requests.pruneExpired)),
             ),
+            Effect.andThen(
+              T4RelayAuthService.T4RelayAuthService.pipe(Effect.flatMap((auth) => auth.pruneExpired)),
+            ),
             Effect.catchCause((cause) =>
               Cause.hasInterrupts(cause)
                 ? Effect.interrupt
@@ -591,6 +659,7 @@ export const layer = Api.make(
         ),
         HttpApiScalar.layer(RelayApi, { path: "/docs" }),
         RelayHttpApi.layerDocsRedirectRoute,
+        layerT4AuthRoutes.pipe(HttpRouter.provideRequest(layerRuntime)),
       ).pipe(
         Layer.provide([Etag.layerWeak, layerHttpPlatformNotSupported, RelayHttpApi.layerCors]),
       ),

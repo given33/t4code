@@ -17,6 +17,7 @@ export const RELAY_ACTIVITY_PUBLISH_TYP = "t3-env-activity+jwt";
 export const RELAY_MANAGED_TUNNEL_RECOVERY_TYP = "t3-env-managed-tunnel-recovery+jwt";
 export const RELAY_HOOK_DELIVERY_TYP = "t3-relay-hook-delivery+jwt";
 export const RELAY_HOST_REQUEST_TYP = "t3-env-host-request+jwt";
+export const RELAY_T4_SESSION_TYP = "t4-relay-session+jwt";
 export const RELAY_HOOK_DELIVERY_HEADER = "x-t3-relay-delivery";
 
 export class RelayJwtError extends Schema.TaggedError<RelayJwtError>()("RelayJwtError", {
@@ -47,6 +48,24 @@ export type RelayJwtClaims = Readonly<Record<string, Schema.Json>>;
 
 export function normalizeRelayIssuer(value: string): string {
   return value.trim().replace(/\/+$/gu, "");
+}
+
+/** Reads the unverified JWT header `typ` synchronously for fast verifier routing. Never trust without verifying. */
+export function readUnverifiedJwtTyp(token: string): string | null {
+  const firstDot = token.indexOf(".");
+  if (firstDot <= 0) return null;
+  const rawHeader = token.slice(0, firstDot);
+  try {
+    const normalized = rawHeader.replace(/-/gu, "+").replace(/_/gu, "/");
+    const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), "=");
+    const json = atob(padded);
+    const parsed: unknown = JSON.parse(json);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const typ = (parsed as { readonly typ?: unknown }).typ;
+    return typeof typ === "string" && typ.length > 0 ? typ : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Reads claims without verifying them. Never authorize on the result. */

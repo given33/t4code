@@ -259,6 +259,10 @@
       "types": "./src/relayJwt.ts",
       "import": "./src/relayJwt.ts"
     },
+    "./t4RelayAuth": {
+      "types": "./src/t4RelayAuth.ts",
+      "import": "./src/t4RelayAuth.ts"
+    },
     "./oauthScope": {
       "types": "./src/oauthScope.ts",
       "import": "./src/oauthScope.ts"

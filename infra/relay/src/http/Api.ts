@@ -59,7 +59,9 @@ import {
 } from "@t3tools/contracts/relay";
 import {
   normalizeRelayIssuer,
+  readUnverifiedJwtTyp,
   RELAY_MANAGED_TUNNEL_RECOVERY_TYP,
+  RELAY_T4_SESSION_TYP,
   verifyRelayJwt,
 } from "@t3tools/shared/relayJwt";
 
@@ -86,6 +88,8 @@ import * as MobileRegistrations from "../agentActivity/MobileRegistrations.ts";
 import * as T3ChatAccounts from "../t3chat/T3ChatAccounts.ts";
 import { withSpanAttributes } from "../observability.ts";
 import { isRelayHookPath, redactRelayHookUrl } from "../hooks/HookForwarder.ts";
+import { isT4AuthSensitivePath, redactT4AuthUrl } from "../t4/auth/router.ts";
+import { T4RelayAuthService } from "../t4/auth/service.ts";
 import * as RelayDb from "../db.ts";
 
 // Delegated IDs exceed the router's default 100-character limit; match the environment server.
@@ -192,9 +196,14 @@ const relayRequestDeadline = <E, R>(
         // The enclosing operation owns the span for this inline handler.
         onNone: Effect.fnUntraced(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
+          const safeUrl = isRelayHookPath(request.url)
+            ? redactRelayHookUrl(request.url)
+            : isT4AuthSensitivePath(request.url)
+              ? redactT4AuthUrl(request.url)
+              : request.url;
           yield* Effect.logError("relay request exceeded deadline", {
             "http.method": request.method,
-            "http.url": request.url,
+            "http.url": safeUrl,
             "relay.request.deadline_ms": deadlineMs,
           });
           yield* Effect.annotateCurrentSpan({
@@ -237,6 +246,7 @@ const traceRelayHttpRequest = Effect.fnUntraced(function* <E, R>(
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const isHook = isRelayHookPath(request.url);
+  const isT4Auth = isT4AuthSensitivePath(request.url);
   // The span sees a copy of the request without the caller's address or user agent: the edge
   // location above is enough to tell where users are. Hook URLs carry a secret token, so their
   // copy is redacted too, and a webhook sender's trace context is dropped so it cannot pick the
@@ -249,7 +259,11 @@ const traceRelayHttpRequest = Effect.fnUntraced(function* <E, R>(
         (name) => name.toLowerCase() === "user-agent" || (isHook && SENDER_TRACE_HEADER.test(name)),
       ),
     ),
-    ...(isHook ? { url: redactRelayHookUrl(request.url) } : {}),
+    ...(isHook
+      ? { url: redactRelayHookUrl(request.url) }
+      : isT4Auth
+        ? { url: redactT4AuthUrl(request.url) }
+        : {}),
   });
   return yield* HttpMiddleware.tracer(
     annotateRelayEdgeLocation.pipe(
@@ -312,23 +326,39 @@ export const layerClientAuth = Layer.effect(
   RelayClientAuth,
   Effect.gen(function* () {
     const config = yield* RelayConfiguration.RelayConfiguration;
+    const t4AuthOption = yield* Effect.serviceOption(T4RelayAuthService);
     return {
       clientBearer: Effect.fn("relay.auth.client.bearer")(function* (httpEffect, { credential }) {
         const token = readHttpAuthorizationCredential(credential);
-        const verified = yield* verifyRelayClientBearerToken(config, token).pipe(
-          Effect.tapError((error) =>
-            Effect.annotateCurrentSpan(
-              "relay.auth.clerk_verification_failure",
-              clerkVerificationFailureReason(error.cause),
+        const tokenTyp = readUnverifiedJwtTyp(token);
+        let verified: { readonly sub: string; readonly mode: string };
+        if (tokenTyp === RELAY_T4_SESSION_TYP) {
+          const t4Auth = Option.getOrUndefined(t4AuthOption);
+          const t4Principal = t4Auth ? yield* t4Auth.verifySessionAccessToken(token) : null;
+          if (!t4Principal) {
+            yield* Effect.annotateCurrentSpan({
+              "relay.auth.t4_verification_failure": "invalid_session_token",
+            });
+            return yield* relayAuthInvalidError("invalid_bearer");
+          }
+          verified = { sub: t4Principal.sub, mode: "t4_relay_session_bearer" };
+        } else {
+          const clerkVerified = yield* verifyRelayClientBearerToken(config, token).pipe(
+            Effect.tapError((error) =>
+              Effect.annotateCurrentSpan(
+                "relay.auth.clerk_verification_failure",
+                clerkVerificationFailureReason(error.cause),
+              ),
             ),
-          ),
-          Effect.catch(() => relayAuthInvalidError("invalid_bearer")),
-        );
-        if (!verified.sub) {
-          yield* Effect.annotateCurrentSpan({
-            "relay.auth.clerk_verification_failure": "missing_subject",
-          });
-          return yield* relayAuthInvalidError("invalid_bearer");
+            Effect.catch(() => relayAuthInvalidError("invalid_bearer")),
+          );
+          if (!clerkVerified.sub) {
+            yield* Effect.annotateCurrentSpan({
+              "relay.auth.clerk_verification_failure": "missing_subject",
+            });
+            return yield* relayAuthInvalidError("invalid_bearer");
+          }
+          verified = clerkVerified;
         }
         if (
           config.allowedUserIds &&
@@ -1275,6 +1305,7 @@ export const layerTokenApi = HttpApiBuilder.group(
     const random = yield* SecureRandom.SecureRandom;
     const dpopProofs = yield* DpopProofs.DpopProofReplay;
     const relayTokens = yield* RelayTokens.RelayTokens;
+    const t4AuthOption = yield* Effect.serviceOption(T4RelayAuthService);
     return handlers.handle(
       "exchangeDpopAccessToken",
       Effect.fn("relay.api.token.exchangeDpopAccessToken")(function* (args) {
@@ -1284,8 +1315,12 @@ export const layerTokenApi = HttpApiBuilder.group(
           clientId: args.payload.client_id,
           scope: args.payload.scope,
         });
+        const subjectTokenTyp = readUnverifiedJwtTyp(args.payload.subject_token);
+        const isT4SessionToken = subjectTokenTyp === RELAY_T4_SESSION_TYP;
         yield* Effect.annotateCurrentSpan({
-          "relay.auth.mode": "clerk_bearer_token_exchange",
+          "relay.auth.mode": isT4SessionToken
+            ? "t4_session_token_exchange"
+            : "clerk_bearer_token_exchange",
           "relay.oauth.client_id": args.payload.client_id,
           "relay.oauth.scopes": args.payload.scope,
         });
@@ -1293,11 +1328,24 @@ export const layerTokenApi = HttpApiBuilder.group(
           return yield* new HttpApiError.Unauthorized({});
         }
 
-        const verified = yield* verifyClerkBearerToken(config, args.payload.subject_token).pipe(
-          Effect.catch(() => relayAuthInvalidError("invalid_bearer")),
-        );
-        if (!verified.sub || !hasExpectedClerkAudience(verified.aud, config.clerkJwtAudience)) {
-          return yield* relayAuthInvalidError("invalid_bearer");
+        let subjectUserId: string;
+        if (isT4SessionToken) {
+          const t4Auth = Option.getOrUndefined(t4AuthOption);
+          const t4Principal = t4Auth
+            ? yield* t4Auth.verifySessionAccessToken(args.payload.subject_token)
+            : null;
+          if (!t4Principal) {
+            return yield* relayAuthInvalidError("invalid_bearer");
+          }
+          subjectUserId = t4Principal.sub;
+        } else {
+          const verified = yield* verifyClerkBearerToken(config, args.payload.subject_token).pipe(
+            Effect.catch(() => relayAuthInvalidError("invalid_bearer")),
+          );
+          if (!verified.sub || !hasExpectedClerkAudience(verified.aud, config.clerkJwtAudience)) {
+            return yield* relayAuthInvalidError("invalid_bearer");
+          }
+          subjectUserId = verified.sub;
         }
         const proofKeyThumbprint = yield* requireDpopProof().pipe(
           Effect.provideService(DpopProofs.DpopProofReplay, dpopProofs),
@@ -1308,7 +1356,7 @@ export const layerTokenApi = HttpApiBuilder.group(
         return {
           access_token: yield* relayTokens
             .issueDpopAccessToken({
-              userId: verified.sub,
+              userId: subjectUserId,
               proofKeyThumbprint,
               jti,
               issuedAtEpochSeconds: Math.floor(now.epochMilliseconds / 1_000),
@@ -1934,6 +1982,9 @@ function verifyClerkBearerToken(
     secretKey.length === 0 &&
     typeof config.clerkJwtKey === "string" &&
     config.clerkJwtKey.length > 0;
+  if (secretKey.length === 0 && !useJwtKey) {
+    return Effect.fail(new ClerkTokenVerificationFailed({ cause: "clerk_disabled" }));
+  }
   return Effect.tryPromise({
     try: () =>
       verifyToken(

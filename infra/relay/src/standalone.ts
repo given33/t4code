@@ -75,6 +75,12 @@ import * as HookInbox from "./hooks/HookInbox.ts";
 import * as RelayHttpApi from "./http/Api.ts";
 import * as MobileTelemetry from "./mobileTelemetry/MobileTelemetry.ts";
 import * as T3ChatAccounts from "./t3chat/T3ChatAccounts.ts";
+import { layerT4AccountAddresses } from "./t4/auth/accountAddresses.ts";
+import * as T4RelayAuthConfig from "./t4/auth/config.ts";
+import { layerMemoryT4AuthRateLimiter, layerT4AuthRoutes } from "./t4/auth/router.ts";
+import { ensureT4AuthSchema } from "./t4/auth/schema.ts";
+import * as T4RelayAuthService from "./t4/auth/service.ts";
+import * as T4RelayAuthTokens from "./t4/auth/tokens.ts";
 import * as WebCrypto from "./WebCrypto.ts";
 
 class StandaloneRelayBootError extends Schema.TaggedError<StandaloneRelayBootError>()(
@@ -266,6 +272,18 @@ const StandaloneConfig = Config.all({
   allowedUserIds: Config.String("RELAY_ALLOWED_USER_IDS").pipe(Config.withDefault("")),
   exposeDocs: Config.Boolean("RELAY_EXPOSE_DOCS").pipe(Config.withDefault(false)),
   allowAllUsers: Config.Boolean("RELAY_ALLOW_ALL_USERS").pipe(Config.withDefault(false)),
+  t4GoogleClientId: Config.String("T4_AUTH_GOOGLE_CLIENT_ID").pipe(Config.withDefault("")),
+  t4GoogleClientSecret: Config.String("T4_AUTH_GOOGLE_CLIENT_SECRET").pipe(Config.withDefault("")),
+  t4IdentityMap: Config.String("T4_AUTH_IDENTITY_MAP").pipe(Config.withDefault("")),
+  t4AllowedEmails: Config.String("T4_AUTH_ALLOWED_EMAILS").pipe(Config.withDefault("")),
+  t4AllowPublicSignup: Config.Boolean("T4_AUTH_ALLOW_PUBLIC_SIGNUP").pipe(
+    Config.withDefault(false),
+  ),
+  t4AllowedWebOrigins: Config.String("T4_AUTH_ALLOWED_WEB_ORIGINS").pipe(Config.withDefault("")),
+  t4SessionIdleDays: Config.Number("T4_AUTH_SESSION_IDLE_DAYS").pipe(Config.withDefault(180)),
+  t4SessionAbsoluteDays: Config.Number("T4_AUTH_SESSION_MAX_DAYS").pipe(Config.withDefault(365)),
+  t4AccessTokenSeconds: Config.Number("T4_AUTH_ACCESS_TOKEN_SECONDS").pipe(Config.withDefault(900)),
+  t4DisableClerk: Config.Boolean("T4_AUTH_DISABLE_CLERK").pipe(Config.withDefault(false)),
 });
 
 const program = Effect.scoped(
@@ -279,12 +297,20 @@ const program = Effect.scoped(
         "../migrations/postgres",
       );
 
-    const clerkSecretKey = env.clerkSecretKey.trim();
-    const clerkJwtKey =
-      env.clerkJwtKey.trim() ||
-      (clerkSecretKey.length === 0
-        ? yield* fetchClerkJwksPublicKeyPem(env.clerkPublishableKey)
-        : undefined);
+    const t4GoogleClientId = env.t4GoogleClientId.trim();
+    const t4GoogleClientSecret = env.t4GoogleClientSecret.trim();
+    const t4GoogleAuthEnabled = t4GoogleClientId.length > 0 && t4GoogleClientSecret.length > 0;
+    const clerkSecretKey = env.t4DisableClerk ? "" : env.clerkSecretKey.trim();
+    const explicitClerkJwtKey = env.t4DisableClerk ? "" : env.clerkJwtKey.trim();
+    const clerkEnabled =
+      !env.t4DisableClerk &&
+      (!t4GoogleAuthEnabled || clerkSecretKey.length > 0 || explicitClerkJwtKey.length > 0);
+    const clerkJwtKey = !clerkEnabled
+      ? undefined
+      : explicitClerkJwtKey ||
+        (clerkSecretKey.length === 0
+          ? yield* fetchClerkJwksPublicKeyPem(env.clerkPublishableKey)
+          : undefined);
 
     const cfApiToken = env.cfApiToken.trim();
     const cfAccountId = env.cfAccountId.trim();
@@ -304,6 +330,7 @@ const program = Effect.scoped(
     // With the official T3 Clerk instance every T3 account can sign in, so an open allowlist
     // would let any of them provision tunnels on this operator's Cloudflare zone.
     if (
+      clerkEnabled &&
       allowedUserIds.length === 0 &&
       env.clerkPublishableKey.trim() === OFFICIAL_CLERK_PUBLISHABLE_KEY &&
       !env.allowAllUsers
@@ -315,6 +342,29 @@ const program = Effect.scoped(
         ),
       );
     }
+
+    const t4AuthConfigValue: T4RelayAuthConfig.T4RelayAuthConfigValue = {
+      enabled: t4GoogleAuthEnabled,
+      googleClientId: t4GoogleClientId,
+      googleClientSecret: Redacted.make(t4GoogleClientSecret),
+      identityMap: T4RelayAuthConfig.parseT4IdentityMap(env.t4IdentityMap),
+      allowedEmails: T4RelayAuthConfig.parseLowercaseCsvSet(env.t4AllowedEmails),
+      allowPublicSignup: env.t4AllowPublicSignup,
+      allowedWebOrigins: T4RelayAuthConfig.parseAllowedOriginsSet(env.t4AllowedWebOrigins),
+      sessionIdleDays:
+        Number.isFinite(env.t4SessionIdleDays) && env.t4SessionIdleDays > 0
+          ? env.t4SessionIdleDays
+          : 180,
+      sessionAbsoluteDays:
+        Number.isFinite(env.t4SessionAbsoluteDays) && env.t4SessionAbsoluteDays > 0
+          ? env.t4SessionAbsoluteDays
+          : 365,
+      accessTokenTtlSeconds:
+        Number.isFinite(env.t4AccessTokenSeconds) && env.t4AccessTokenSeconds >= 300
+          ? env.t4AccessTokenSeconds
+          : 900,
+      clerkFallbackEnabled: clerkEnabled,
+    };
 
     const relaySettings: RelayConfiguration.RelayConfiguration["Service"] = {
       relayIssuer: relayPublicOrigin,
@@ -348,6 +398,7 @@ const program = Effect.scoped(
       Effect.gen(function* () {
         const pgClient = yield* PgClient.PgClient;
         yield* runMigrations(pgClient, migrationsDir);
+        yield* ensureT4AuthSchema(pgClient);
         return yield* makeDrizzlePg();
       }),
     ).pipe(Layer.provideMerge(layerPg));
@@ -400,6 +451,7 @@ const program = Effect.scoped(
 
     const layerRuntimeTier1 = Layer.mergeAll(
       RelayConfiguration.layer(relaySettings),
+      T4RelayAuthConfig.layer(t4AuthConfigValue),
       layerWebcrypto,
       FetchHttpClient.layer,
       RelayDb.RelayTransactions.layer.pipe(Layer.provideMerge(layerDb)),
@@ -407,6 +459,7 @@ const program = Effect.scoped(
 
     const layerRuntimeTier2 = Layer.mergeAll(
       RelayTokens.layer.pipe(Layer.provideMerge(CloudMintSigner.layer)),
+      T4RelayAuthTokens.layer.pipe(Layer.provideMerge(CloudMintSigner.layer)),
       DeliveryAttempts.layer,
       LiveActivities.layer,
       T3ChatAccounts.layer,
@@ -456,19 +509,25 @@ const program = Effect.scoped(
       HeldHooks.layer,
     ).pipe(Layer.provideMerge(layerRuntimeTier3));
 
+    const layerT4AuthService = t4GoogleAuthEnabled
+      ? T4RelayAuthService.layer
+      : T4RelayAuthService.layerDisabled;
+
     const layerRuntimeTier5 = Layer.mergeAll(
       ManagedEndpointReaper.layer,
       AccountDeletion.layer,
       EnvironmentLinker.layer,
       EnvironmentConnector.layer,
       AgentActivityPublisher.layer,
+      layerT4AuthService,
     ).pipe(Layer.provideMerge(layerRuntimeTier4));
 
     const layerRuntime = Layer.mergeAll(
       MobileRegistrations.layer,
+      layerMemoryT4AuthRateLimiter,
       HostRequests.layer.pipe(
         Layer.provideMerge(
-          Layer.mergeAll(HostRequests.layerStore, HostRequests.layerClerkAccountAddresses),
+          Layer.mergeAll(HostRequests.layerStore, layerT4AccountAddresses),
         ),
       ),
     ).pipe(Layer.provideMerge(layerRuntimeTier5));
@@ -533,8 +592,12 @@ const program = Effect.scoped(
           ),
           HttpApiScalar.layer(RelayApi, { path: "/docs" }),
           RelayHttpApi.layerDocsRedirectRoute,
+          layerT4AuthRoutes.pipe(HttpRouter.provideRequest(layerRuntime)),
         )
-      : HttpApiBuilder.layer(RelayApi).pipe(Layer.provide(layerApp));
+      : Layer.mergeAll(
+          HttpApiBuilder.layer(RelayApi).pipe(Layer.provide(layerApp)),
+          layerT4AuthRoutes.pipe(HttpRouter.provideRequest(layerRuntime)),
+        );
 
     const layerServer = HttpRouter.serve(
       Layer.merge(
@@ -563,6 +626,7 @@ const program = Effect.scoped(
       );
       yield* DeliveryAttempts.DeliveryAttempts.pipe(Effect.flatMap((a) => a.pruneExpired));
       yield* HostRequests.HostRequests.pipe(Effect.flatMap((h) => h.pruneExpired));
+      yield* T4RelayAuthService.T4RelayAuthService.pipe(Effect.flatMap((a) => a.pruneExpired));
     }).pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterrupts(cause)
@@ -573,7 +637,7 @@ const program = Effect.scoped(
 
     const runtimeContext = yield* Layer.build(layerServer);
     yield* Effect.logInfo(
-      `Standalone relay listening on http://${env.host}:${env.port} (public: ${relayPublicOrigin}, maxTunnels: ${relaySettings.maxManagedTunnels}, allowlist: ${allowedUserIds.length > 0 ? `${allowedUserIds.length} user(s)` : "open"}, docs: ${env.exposeDocs ? "enabled" : "hidden"}, tunnelDomain: ${tunnelZoneName ?? "disabled"})`,
+      `Standalone relay listening on http://${env.host}:${env.port} (public: ${relayPublicOrigin}, auth: ${t4GoogleAuthEnabled ? (clerkEnabled ? "t4-google+clerk" : "t4-google") : "clerk"}, maxTunnels: ${relaySettings.maxManagedTunnels}, allowlist: ${allowedUserIds.length > 0 ? `${allowedUserIds.length} user(s)` : "open"}, docs: ${env.exposeDocs ? "enabled" : "hidden"}, tunnelDomain: ${tunnelZoneName ?? "disabled"})`,
     );
     yield* Effect.forkScoped(
       maintenanceSweep.pipe(
