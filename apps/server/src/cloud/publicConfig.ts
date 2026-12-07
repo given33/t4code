@@ -5,9 +5,20 @@ import {
 } from "@t3tools/shared/connectAuth";
 import { clerkFrontendApiUrlFromPublishableKey } from "@t3tools/shared/relayAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
+import {
+  isOfficialRelayOrigin,
+  normalizeRelayOrigin,
+  T4_RELAY_AUTH_DEVICE_PATH,
+  T4_RELAY_AUTH_DISCOVERY_PATH,
+  T4RelayAuthDiscovery,
+} from "@t3tools/shared/t4RelayAuth";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
@@ -133,11 +144,62 @@ function makePublicValueConfig(name: string, fallback: string) {
 export interface CloudCliOAuthConfig {
   readonly tokenEndpoint: string;
   readonly deviceAuthorizationEndpoint: string;
+  readonly authorizationEndpoint?: string;
+  readonly issuer?: string;
   readonly clientId: string;
   readonly loopbackPort: number;
   readonly redirectUri: string;
   readonly scopes: typeof CLOUD_CLI_OAUTH_SCOPES;
 }
+
+const decodeT4RelayAuthDiscovery = Schema.decodeUnknownOption(T4RelayAuthDiscovery);
+
+/**
+ * Resolves CLI OAuth endpoints for the active relay. For self-hosted T4 relays
+ * exposing `/.well-known/t4-relay-auth`, points loopback + device auth directly
+ * at the relay without requiring Clerk keys; otherwise uses the Clerk config.
+ */
+export const resolveCloudCliOAuthConfig = Effect.fn("cloud.publicConfig.resolveCliOAuth")(
+  function* () {
+    const relayUrlOption = yield* Effect.option(relayUrlConfig);
+    if (Option.isSome(relayUrlOption) && !isOfficialRelayOrigin(relayUrlOption.value)) {
+      const origin = normalizeRelayOrigin(relayUrlOption.value);
+      if (origin) {
+        const httpClient = yield* HttpClient.HttpClient;
+        const discoveryResponse = yield* HttpClientRequest.get(
+          `${origin}${T4_RELAY_AUTH_DISCOVERY_PATH}`,
+        ).pipe(
+          HttpClientRequest.setHeader("accept", "application/json"),
+          httpClient.execute,
+          Effect.timeout(Duration.seconds(6)),
+          Effect.option,
+        );
+        if (Option.isSome(discoveryResponse) && discoveryResponse.value.status === 200) {
+          const raw = yield* discoveryResponse.value.json.pipe(Effect.option);
+          const decoded = Option.isSome(raw) ? decodeT4RelayAuthDiscovery(raw.value) : Option.none();
+          if (
+            Option.isSome(decoded) &&
+            normalizeRelayOrigin(decoded.value.issuer) === origin
+          ) {
+            return {
+              tokenEndpoint: decoded.value.token_endpoint,
+              deviceAuthorizationEndpoint:
+                decoded.value.device_authorization_endpoint ??
+                `${origin}${T4_RELAY_AUTH_DEVICE_PATH}`,
+              authorizationEndpoint: decoded.value.authorization_endpoint,
+              issuer: origin,
+              clientId: "t4-cli",
+              loopbackPort: CLOUD_CLI_OAUTH_LOOPBACK_PORT,
+              redirectUri: connectLoopbackRedirectUri(CLOUD_CLI_OAUTH_LOOPBACK_PORT),
+              scopes: CLOUD_CLI_OAUTH_SCOPES,
+            } satisfies CloudCliOAuthConfig;
+          }
+        }
+      }
+    }
+    return yield* cloudCliOAuthConfig;
+  },
+);
 
 export function makeCloudCliOAuthConfig({
   clerkPublishableKeyFallback = buildTimeClerkPublishableKey,

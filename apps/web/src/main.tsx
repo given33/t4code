@@ -5,7 +5,11 @@ import "@fontsource-variable/inter";
 import "./index.css";
 
 import { trackKeyboardLayout } from "./keyboardLayout";
-import { hasCloudPublicConfig, resolveCloudPublicConfig } from "./cloud/publicConfig";
+import {
+  hasCloudPublicConfig,
+  resolveCloudAuthMode,
+  resolveCloudPublicConfig,
+} from "./cloud/publicConfig";
 import { isElectron } from "./env";
 import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
@@ -17,13 +21,20 @@ import.meta.hot?.dispose(stopTrackingKeyboardLayout);
 
 const router = startAppServices();
 
-const clerkPublishableKey = resolveCloudPublicConfig().clerkPublishableKey ?? undefined;
+const cloudConfig = resolveCloudPublicConfig();
+const cloudAuthMode = resolveCloudAuthMode();
+const clerkPublishableKey = cloudConfig.clerkPublishableKey ?? undefined;
+const relayUrl = cloudConfig.relayUrl ?? undefined;
 
 const app = <AppRoot router={router} />;
 
 // Split by runtime to keep Clerk out of local startup and clerk-js out of browser builds.
+const t4RelayAuthShellModule =
+  cloudAuthMode === "relay-google" && relayUrl && hasCloudPublicConfig()
+    ? import("./t4/auth/T4RelayManagedAuthShell")
+    : null;
 const managedAuthShellModule =
-  clerkPublishableKey && hasCloudPublicConfig()
+  t4RelayAuthShellModule === null && clerkPublishableKey && hasCloudPublicConfig()
     ? isElectron
       ? import("./components/clerk/ElectronManagedAuthShell")
       : import("./components/clerk/BrowserManagedAuthShell")
@@ -40,16 +51,19 @@ if (isElectron) {
 }
 
 export const startup = Promise.all([
+  t4RelayAuthShellModule?.then((module) => module.default) ?? null,
   managedAuthShellModule?.then((module) => module.default) ?? null,
   // Chained so settings have usually hydrated; English resolves without a chunk load.
   initialRouteLoad.then(whenLocaleReady),
 ])
-  .then(([ManagedAuthShell]) => {
+  .then(([T4RelayAuthShell, ManagedAuthShell]) => {
     // Route chunk failures resolve router.load() and surface later through the error boundary.
     if (chunkLoadState.reloadScheduled) return;
     ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
       <React.StrictMode>
-        {ManagedAuthShell && clerkPublishableKey ? (
+        {T4RelayAuthShell && relayUrl ? (
+          <T4RelayAuthShell relayUrl={relayUrl}>{app}</T4RelayAuthShell>
+        ) : ManagedAuthShell && clerkPublishableKey ? (
           <ManagedAuthShell publishableKey={clerkPublishableKey}>{app}</ManagedAuthShell>
         ) : (
           app

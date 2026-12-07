@@ -34,8 +34,8 @@ export const T4RelayAuthDiscovery = Schema.Struct({
   revocation_endpoint: Schema.String,
   userinfo_endpoint: Schema.String,
   sessions_endpoint: Schema.String,
-  device_authorization_endpoint: Schema.optional(Schema.String),
-  clerk_fallback_enabled: Schema.optional(Schema.Boolean),
+  device_authorization_endpoint: Schema.optionalKey(Schema.String),
+  clerk_fallback_enabled: Schema.optionalKey(Schema.Boolean),
 });
 export type T4RelayAuthDiscovery = typeof T4RelayAuthDiscovery.Type;
 
@@ -51,11 +51,11 @@ export const T4RelayAuthTokenResponse = Schema.Struct({
   access_token: Schema.String,
   token_type: Schema.Literals(["Bearer", "DPoP"]),
   expires_in: Schema.Number,
-  refresh_token: Schema.optional(Schema.String),
-  refresh_token_expires_in: Schema.optional(Schema.Number),
-  id_token: Schema.optional(Schema.String),
-  session_id: Schema.optional(Schema.String),
-  user: Schema.optional(T4RelayAuthUser),
+  refresh_token: Schema.optionalKey(Schema.String),
+  refresh_token_expires_in: Schema.optionalKey(Schema.Number),
+  id_token: Schema.optionalKey(Schema.String),
+  session_id: Schema.optionalKey(Schema.String),
+  user: Schema.optionalKey(T4RelayAuthUser),
 });
 export type T4RelayAuthTokenResponse = typeof T4RelayAuthTokenResponse.Type;
 

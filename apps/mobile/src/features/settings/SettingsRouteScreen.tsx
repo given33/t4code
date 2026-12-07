@@ -166,10 +166,19 @@ function ConfiguredSettingsRouteScreen() {
 
 function LocalSettingsRouteScreen() {
   const gt = useGT();
+  const navigation = useNavigation();
   const { savedConnectionsById } = useSavedRemoteConnections();
   return (
     <SettingsList
       connections={[
+        {
+          id: "account",
+          icon: "person.crop.circle",
+          iconTileTone: "blue",
+          label: gt`T4 Account`,
+          value: gt`Configure`,
+          onPress: () => navigation.navigate("SettingsAuth"),
+        },
         environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
         ...(Platform.OS === "ios"
           ? [

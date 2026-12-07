@@ -22,7 +22,7 @@ const T4SessionAccessClaimsSchema = Schema.Struct({
   client_id: Schema.String,
   iat: Schema.Int,
   exp: Schema.Int,
-  cnf: Schema.optional(Schema.Struct({ jkt: Schema.String })),
+  cnf: Schema.optionalKey(Schema.Struct({ jkt: Schema.String })),
 });
 export type T4SessionAccessClaims = typeof T4SessionAccessClaimsSchema.Type;
 

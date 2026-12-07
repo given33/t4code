@@ -1,6 +1,12 @@
 import { DesktopRelayProbeResultSchema, type DesktopRelayProbeResult } from "@t3tools/contracts";
 import { clerkFrontendApiHostnameFromPublishableKey } from "@t3tools/shared/relayAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
+import {
+  isOfficialRelayOrigin,
+  normalizeRelayOrigin,
+  T4_RELAY_AUTH_DISCOVERY_PATH,
+  T4RelayAuthDiscovery,
+} from "@t3tools/shared/t4RelayAuth";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -113,6 +119,34 @@ export const setCustomCloudConfig = makeIpcMethod({
 });
 
 const RELAY_PROBE_TIMEOUT_MS = 5_000;
+const decodeT4AuthDiscovery = Schema.decodeUnknownOption(T4RelayAuthDiscovery);
+
+const probeRelayAuthMode = Effect.fn("desktop.ipc.localEnvironment.probeRelayAuthMode")(function* (
+  origin: string,
+) {
+  if (isOfficialRelayOrigin(origin)) {
+    return "clerk" as const;
+  }
+  const httpClient = yield* HttpClient.HttpClient;
+  const response = yield* HttpClientRequest.get(`${origin}${T4_RELAY_AUTH_DISCOVERY_PATH}`).pipe(
+    HttpClientRequest.setHeader("accept", "application/json"),
+    httpClient.execute,
+    Effect.timeoutOption(Duration.millis(RELAY_PROBE_TIMEOUT_MS)),
+    Effect.orElseSucceed(() => Option.none()),
+  );
+  if (Option.isNone(response)) return undefined;
+  if (response.value.status === 404) return "clerk" as const;
+  if (response.value.status < 200 || response.value.status >= 300) return undefined;
+  const raw = yield* response.value.json.pipe(Effect.orElseSucceed(() => null));
+  const decoded = decodeT4AuthDiscovery(raw);
+  if (
+    Option.isSome(decoded) &&
+    normalizeRelayOrigin(decoded.value.issuer) === normalizeRelayOrigin(origin)
+  ) {
+    return "relay-google" as const;
+  }
+  return undefined;
+});
 
 function isRelayHealthPayload(value: unknown): boolean {
   return (
@@ -157,16 +191,25 @@ export const probeRelay = makeIpcMethod({
           });
         }
         return response.json.pipe(
-          Effect.map((payload): DesktopRelayProbeResult =>
-            isRelayHealthPayload(payload)
-              ? { ok: true, latencyMs, status: response.status }
-              : {
-                  ok: false,
-                  latencyMs,
-                  status: response.status,
-                  reason: "invalid-response",
-                },
-          ),
+          Effect.flatMap((payload): Effect.Effect<DesktopRelayProbeResult> => {
+            if (!isRelayHealthPayload(payload)) {
+              return Effect.succeed({
+                ok: false,
+                latencyMs,
+                status: response.status,
+                reason: "invalid-response",
+              });
+            }
+            return probeRelayAuthMode(origin).pipe(
+              Effect.provideService(HttpClient.HttpClient, httpClient),
+              Effect.map((authMode): DesktopRelayProbeResult => ({
+                ok: true,
+                latencyMs,
+                status: response.status,
+                ...(authMode ? { authMode } : {}),
+              })),
+            );
+          }),
           Effect.orElseSucceed((): DesktopRelayProbeResult => ({
             ok: false,
             latencyMs,

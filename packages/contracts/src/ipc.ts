@@ -1202,11 +1202,32 @@ export const DesktopRelayProbeFailureReasonSchema = Schema.Literals([
 ]);
 export type DesktopRelayProbeFailureReason = typeof DesktopRelayProbeFailureReasonSchema.Type;
 
+export const DesktopRelayAuthModeSchema = Schema.Literals(["clerk", "relay-google"]);
+export type DesktopRelayAuthMode = typeof DesktopRelayAuthModeSchema.Type;
+
+export const DesktopT4RelayAuthUserSchema = Schema.Struct({
+  id: Schema.String,
+  email: Schema.NullOr(Schema.String),
+  name: Schema.NullOr(Schema.String),
+  picture: Schema.NullOr(Schema.String),
+});
+export type DesktopT4RelayAuthUser = typeof DesktopT4RelayAuthUserSchema.Type;
+
+export const DesktopT4RelayAuthSessionSchema = Schema.Struct({
+  relayOrigin: Schema.String,
+  accessToken: Schema.String,
+  accessTokenExpiresAtMs: Schema.Number,
+  sessionId: Schema.NullOr(Schema.String),
+  user: Schema.NullOr(DesktopT4RelayAuthUserSchema),
+});
+export type DesktopT4RelayAuthSession = typeof DesktopT4RelayAuthSessionSchema.Type;
+
 export const DesktopRelayProbeResultSchema = Schema.Union([
   Schema.Struct({
     ok: Schema.Literal(true),
     latencyMs: Schema.Number,
     status: Schema.Int,
+    authMode: Schema.optionalKey(DesktopRelayAuthModeSchema),
   }),
   Schema.Struct({
     ok: Schema.Literal(false),
@@ -1268,6 +1289,10 @@ export interface DesktopBridge {
     readonly clerkCliOAuthClientId: string | null;
   }) => Promise<void>;
   probeRelay?: (relayUrl: string) => Promise<DesktopRelayProbeResult>;
+  t4AuthGetSession?: (relayUrl: string) => Promise<DesktopT4RelayAuthSession | null>;
+  t4AuthRefreshSession?: (relayUrl: string) => Promise<DesktopT4RelayAuthSession | null>;
+  t4AuthStartSignIn?: (relayUrl: string) => Promise<DesktopT4RelayAuthSession>;
+  t4AuthSignOut?: (relayUrl: string) => Promise<void>;
   /** The environment ID recorded in this app's T3 home, such as its own machine's background service. */
   getHostEnvironmentId?: () => Promise<string | null>;
   getLocalEnvironmentBearerToken: () => Promise<string>;

@@ -1,3 +1,4 @@
+import { probeRelayAuthConfig } from "@t3tools/client-runtime/t4/auth";
 import type {
   DesktopBridge,
   DesktopRelayProbeResult,
@@ -5,6 +6,7 @@ import type {
 } from "@t3tools/contracts";
 import { clerkFrontendApiHostnameFromPublishableKey } from "@t3tools/shared/relayAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
+import type { RelayAuthMode } from "@t3tools/shared/t4RelayAuth";
 
 export type RelayProbeResult = DesktopRelayProbeResult;
 
@@ -51,6 +53,7 @@ export function resolveRelayVerificationState(input: {
   readonly hasBuiltInCloudConfig?: boolean;
   readonly savedClerkKey: string | null;
   readonly savedCliClientId: string | null;
+  readonly detectedAuthMode?: RelayAuthMode | null;
   readonly isDesktop: boolean;
   readonly cloudLink: Pick<
     EnvironmentCloudLinkStateResult,
@@ -86,17 +89,20 @@ export function resolveRelayVerificationState(input: {
     linkAlignment = "mismatched";
   }
 
+  const isRelayGoogleAuth = input.detectedAuthMode === "relay-google";
+
   return {
     isCustomRelay,
     activeRelayUrl,
     activeHost: relayHostLabel(activeRelayUrl),
     linkedRelayUrl,
     linkedHost: relayHostLabel(linkedRelayUrl),
-    clerkHostname: clerkHostFromPublishableKey(input.savedClerkKey),
+    clerkHostname: isRelayGoogleAuth ? null : clerkHostFromPublishableKey(input.savedClerkKey),
     linkAlignment,
-    missingClerkKeyWarning: isCustomRelay && input.savedClerkKey === null,
+    missingClerkKeyWarning: isCustomRelay && !isRelayGoogleAuth && input.savedClerkKey === null,
     missingCliClientIdHint:
       isCustomRelay &&
+      !isRelayGoogleAuth &&
       input.isDesktop &&
       input.savedClerkKey !== null &&
       input.savedCliClientId === null,
@@ -158,7 +164,13 @@ export async function probeRelayHealth(
     if (!isRelayHealthPayload(payload)) {
       return { ok: false, latencyMs, status: response.status, reason: "invalid-response" };
     }
-    return { ok: true, latencyMs, status: response.status };
+    const authProbe = await probeRelayAuthConfig(origin, { fetchImpl, timeoutMs });
+    return {
+      ok: true,
+      latencyMs,
+      status: response.status,
+      ...(authProbe.ok ? { authMode: authProbe.mode } : {}),
+    };
   } catch (cause) {
     const isTimeout =
       cause instanceof Error && (cause.name === "TimeoutError" || cause.name === "AbortError");

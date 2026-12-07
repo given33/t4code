@@ -57,8 +57,8 @@ const DEVICE_INTERNAL_REDIRECT_URI = "t4code-internal://device-verify";
 
 const GoogleTokenEndpointResponse = Schema.Struct({
   id_token: Schema.String,
-  access_token: Schema.optional(Schema.String),
-  token_type: Schema.optional(Schema.String),
+  access_token: Schema.optionalKey(Schema.String),
+  token_type: Schema.optionalKey(Schema.String),
 });
 
 const GoogleIdTokenClaims = Schema.Struct({
@@ -66,11 +66,11 @@ const GoogleIdTokenClaims = Schema.Struct({
   aud: Schema.Union([Schema.String, Schema.Array(Schema.String)]),
   sub: Schema.String,
   exp: Schema.Number,
-  nonce: Schema.optional(Schema.String),
-  email: Schema.optional(Schema.String),
-  email_verified: Schema.optional(Schema.Union([Schema.Boolean, Schema.String])),
-  name: Schema.optional(Schema.String),
-  picture: Schema.optional(Schema.String),
+  nonce: Schema.optionalKey(Schema.String),
+  email: Schema.optionalKey(Schema.String),
+  email_verified: Schema.optionalKey(Schema.Union([Schema.Boolean, Schema.String])),
+  name: Schema.optionalKey(Schema.String),
+  picture: Schema.optionalKey(Schema.String),
 });
 
 const decodeGoogleTokenResponse = Schema.decodeUnknownEffect(GoogleTokenEndpointResponse);

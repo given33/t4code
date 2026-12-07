@@ -54,6 +54,10 @@ export const GET_CUSTOM_CLERK_CLI_OAUTH_CLIENT_ID_CHANNEL =
   "desktop:get-custom-clerk-cli-oauth-client-id";
 export const SET_CUSTOM_CLOUD_CONFIG_CHANNEL = "desktop:set-custom-cloud-config";
 export const PROBE_RELAY_CHANNEL = "desktop:probe-relay";
+export const T4_AUTH_GET_SESSION_CHANNEL = "desktop:t4-auth-get-session";
+export const T4_AUTH_REFRESH_SESSION_CHANNEL = "desktop:t4-auth-refresh-session";
+export const T4_AUTH_START_SIGN_IN_CHANNEL = "desktop:t4-auth-start-sign-in";
+export const T4_AUTH_SIGN_OUT_CHANNEL = "desktop:t4-auth-sign-out";
 export const GET_HOST_ENVIRONMENT_ID_CHANNEL = "desktop:get-host-environment-id";
 export const GET_LOCAL_ENVIRONMENT_BEARER_TOKEN_CHANNEL =
   "desktop:get-local-environment-bearer-token";

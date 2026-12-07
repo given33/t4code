@@ -23,6 +23,10 @@
       "types": "./src/t4/plugins.ts",
       "default": "./src/t4/plugins.ts"
     },
+    "./t4/auth": {
+      "types": "./src/t4/auth/index.ts",
+      "default": "./src/t4/auth/index.ts"
+    },
     "./search-query-history": {
       "types": "./src/searchQueryHistory.ts",
       "default": "./src/searchQueryHistory.ts"

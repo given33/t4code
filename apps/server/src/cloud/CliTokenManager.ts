@@ -31,8 +31,8 @@ import { buildConnectAuthorizeRequestUrl } from "@t3tools/shared/connectAuth";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ExternalLauncher from "../process/externalLauncher.ts";
 import {
-  cloudCliOAuthConfig,
   hostedAppUrlConfig,
+  resolveCloudCliOAuthConfig,
   type CloudCliOAuthConfig,
 } from "./publicConfig.ts";
 import { renderLoopbackAuthorizationCompleteHtml } from "./cliAuthHtml.ts";
@@ -125,7 +125,9 @@ const PersistedToken = Schema.Struct({
   accessToken: Schema.String,
   refreshToken: Schema.String,
   expiresAtEpochMs: Schema.Number,
-  identity: Schema.optional(Schema.String),
+  identity: Schema.optionalKey(Schema.String),
+  issuer: Schema.optionalKey(Schema.String),
+  clientId: Schema.optionalKey(Schema.String),
 });
 export type PersistedToken = typeof PersistedToken.Type;
 
@@ -298,6 +300,7 @@ function bytesToString(value: Uint8Array): string {
 const readTokenResponse = Effect.fn("cloud.cli_token.read_token_response")(function* (
   response: HttpClientResponse.HttpClientResponse,
   params: Record<string, string>,
+  metadata?: Pick<CloudCliOAuthConfig, "issuer" | "clientId">,
 ) {
   const body = yield* HttpClientResponse.schemaBodyJson(OAuthTokenResponse)(response);
   const now = yield* Clock.currentTimeMillis;
@@ -308,13 +311,15 @@ const readTokenResponse = Effect.fn("cloud.cli_token.read_token_response")(funct
       refreshToken: body.refresh_token ?? params.refresh_token ?? "",
       expiresAtEpochMs: now + body.expires_in * 1_000,
       ...(identity === null ? {} : { identity }),
+      ...(metadata?.issuer ? { issuer: metadata.issuer } : {}),
+      ...(metadata?.clientId ? { clientId: metadata.clientId } : {}),
     } satisfies PersistedToken,
     identity,
   };
 });
 
 const exchangeToken = Effect.fn("cloud.cli_token.exchange")(function* (
-  metadata: Pick<CloudCliOAuthConfig, "tokenEndpoint">,
+  metadata: Pick<CloudCliOAuthConfig, "tokenEndpoint" | "issuer" | "clientId">,
   params: Record<string, string>,
 ) {
   const httpClient = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
@@ -322,7 +327,7 @@ const exchangeToken = Effect.fn("cloud.cli_token.exchange")(function* (
   return yield* HttpClientRequest.post(metadata.tokenEndpoint).pipe(
     HttpClientRequest.bodyUrlParams(params),
     httpClient.execute,
-    Effect.flatMap((response) => readTokenResponse(response, params)),
+    Effect.flatMap((response) => readTokenResponse(response, params, metadata)),
     Effect.timeout(OAUTH_REQUEST_TIMEOUT),
     Effect.catchTags({
       // The enclosing operation owns the span for this inline handler.
@@ -389,7 +394,7 @@ const isTransportError = (error: unknown) =>
   HttpClientError.isHttpClientError(error) && error.reason._tag === "TransportError";
 
 const pollDeviceToken = Effect.fn("cloud.cli_token.poll_device_token")(function* (
-  metadata: Pick<CloudCliOAuthConfig, "tokenEndpoint" | "clientId">,
+  metadata: Pick<CloudCliOAuthConfig, "tokenEndpoint" | "clientId" | "issuer">,
   deviceCode: string,
   initialInterval: Duration.Duration,
 ) {
@@ -415,7 +420,7 @@ const pollDeviceToken = Effect.fn("cloud.cli_token.poll_device_token")(function*
       continue;
     }
     if (response.value.status >= 200 && response.value.status < 300) {
-      return yield* readTokenResponse(response.value, params);
+      return yield* readTokenResponse(response.value, params, metadata);
     }
     const failure = yield* HttpClientResponse.schemaBodyJson(OAuthErrorResponse)(response.value);
     switch (failure.error) {
@@ -438,7 +443,7 @@ const pollDeviceToken = Effect.fn("cloud.cli_token.poll_device_token")(function*
 
 export const deviceAuthorizationLogin = Effect.fn("cloud.cli_token.device_authorization_login")(
   function* <E, R>(showPrompt: (prompt: DeviceAuthorizationPrompt) => Effect.Effect<void, E, R>) {
-    const metadata = yield* cloudCliOAuthConfig;
+    const metadata = yield* resolveCloudCliOAuthConfig();
     const httpClient = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
     const authorization = yield* HttpClientRequest.post(metadata.deviceAuthorizationEndpoint).pipe(
       HttpClientRequest.bodyUrlParams({
@@ -498,8 +503,10 @@ export const make = Effect.gen(function* () {
     return Option.some(yield* decodePersistedToken(bytesToString(encoded.value)));
   });
 
-  const refresh = Effect.fn("cloud.cli_token.refresh")(function* (token: PersistedToken) {
-    const metadata = yield* cloudCliOAuthConfig;
+  const refresh = Effect.fn("cloud.cli_token.refresh")(function* (
+    token: PersistedToken,
+    metadata: CloudCliOAuthConfig,
+  ) {
     const { token: refreshed } = yield* exchangeToken(metadata, {
       grant_type: "refresh_token",
       refresh_token: token.refreshToken,
@@ -511,8 +518,7 @@ export const make = Effect.gen(function* () {
   });
 
   const login = Effect.fn("cloud.cli_token.login")(function* () {
-    const metadata = yield* cloudCliOAuthConfig;
-    const hostedAppUrl = yield* hostedAppUrlConfig;
+    const metadata = yield* resolveCloudCliOAuthConfig();
     const { verifier, challenge, state } = yield* makePkceRequest;
     const callback = yield* Deferred.make<string>();
     const layerCallbackRoute = HttpRouter.add(
@@ -544,13 +550,25 @@ export const make = Effect.gen(function* () {
       ),
       Layer.build,
     );
-    // /connect establishes a Clerk session first; /oauth/authorize loses parameters across sign-in.
-    const authorizationUrl = buildConnectAuthorizeRequestUrl({
-      hostedAppUrl,
-      state,
-      challenge,
-      loopbackPort: metadata.loopbackPort,
-    });
+    let authorizationUrl: string;
+    if (metadata.authorizationEndpoint) {
+      const directUrl = new URL(metadata.authorizationEndpoint);
+      directUrl.searchParams.set("client_id", metadata.clientId);
+      directUrl.searchParams.set("redirect_uri", metadata.redirectUri);
+      directUrl.searchParams.set("state", state);
+      directUrl.searchParams.set("code_challenge", challenge);
+      directUrl.searchParams.set("code_challenge_method", "S256");
+      authorizationUrl = directUrl.toString();
+    } else {
+      const hostedAppUrl = yield* hostedAppUrlConfig;
+      // /connect establishes a Clerk session first; /oauth/authorize loses parameters across sign-in.
+      authorizationUrl = buildConnectAuthorizeRequestUrl({
+        hostedAppUrl,
+        state,
+        challenge,
+        loopbackPort: metadata.loopbackPort,
+      });
+    }
     yield* Console.log(formatLoopbackAuthorizationPrompt(authorizationUrl));
     const authorization = yield* waitForLoopbackAuthorization({
       authorizationUrl,
@@ -579,14 +597,33 @@ export const make = Effect.gen(function* () {
   const getExistingNoLock = Effect.fn("cloud.cli_token.get_existing_no_lock")(function* () {
     const token = yield* read();
     if (Option.isNone(token)) return token;
+    const metadataOption = yield* Effect.option(resolveCloudCliOAuthConfig());
+    if (Option.isSome(metadataOption)) {
+      const metadata = metadataOption.value;
+      // Never send a stored refresh token to a different relay issuer or client after switching relays.
+      if (metadata.issuer && token.value.issuer !== metadata.issuer) {
+        return Option.none<PersistedToken>();
+      }
+      if (!metadata.issuer && token.value.issuer) {
+        return Option.none<PersistedToken>();
+      }
+      const now = yield* Clock.currentTimeMillis;
+      if (token.value.expiresAtEpochMs - CLOUD_CLI_OAUTH_REFRESH_EARLY_MS > now) {
+        return token;
+      }
+      return Option.some(
+        // The endpoint can rotate the refresh token before shutdown interrupts us.
+        // Keep the lock through persistence; the exchange still times out internally.
+        yield* refresh(token.value, metadata).pipe(Effect.flatMap(persist), Effect.uninterruptible),
+      );
+    }
     const now = yield* Clock.currentTimeMillis;
     if (token.value.expiresAtEpochMs - CLOUD_CLI_OAUTH_REFRESH_EARLY_MS > now) {
       return token;
     }
+    const metadata = yield* resolveCloudCliOAuthConfig();
     return Option.some(
-      // The endpoint can rotate the refresh token before shutdown interrupts us.
-      // Keep the lock through persistence; the exchange still times out internally.
-      yield* refresh(token.value).pipe(Effect.flatMap(persist), Effect.uninterruptible),
+      yield* refresh(token.value, metadata).pipe(Effect.flatMap(persist), Effect.uninterruptible),
     );
   });
 

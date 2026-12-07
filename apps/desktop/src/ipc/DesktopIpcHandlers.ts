@@ -23,6 +23,12 @@ import {
   setLocalEnvironmentEnabled,
 } from "./methods/localEnvironment.ts";
 import {
+  t4AuthGetSession,
+  t4AuthRefreshSession,
+  t4AuthSignOut,
+  t4AuthStartSignIn,
+} from "../t4/t4RelayAuth.ts";
+import {
   getAdvertisedEndpoints,
   getServerExposureState,
   discoverTailnetEnvironments,
@@ -135,6 +141,10 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handleSync(getCustomClerkCliOAuthClientId);
   yield* ipc.handle(setCustomCloudConfig);
   yield* ipc.handle(probeRelay);
+  yield* ipc.handle(t4AuthGetSession);
+  yield* ipc.handle(t4AuthRefreshSession);
+  yield* ipc.handle(t4AuthStartSignIn);
+  yield* ipc.handle(t4AuthSignOut);
   yield* ipc.handle(getHostEnvironmentId);
   yield* ipc.handle(getLocalEnvironmentBearerToken);
 

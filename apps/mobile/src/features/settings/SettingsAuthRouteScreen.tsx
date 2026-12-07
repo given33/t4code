@@ -15,8 +15,9 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { retryMobileClerkLoad } from "../cloud/clerkLoadRecovery";
 import { cloudAccountService } from "../cloud/cloudAccountService";
-import { hasCloudPublicConfig } from "../cloud/publicConfig";
+import { hasCloudPublicConfig, resolveMobileCloudAuthMode } from "../cloud/publicConfig";
 import { T3ConnectProfilePage } from "../cloud/T3ConnectProfilePage";
+import { T4MobileGoogleAuthScreen } from "../../t4/auth/T4MobileGoogleAuthScreen";
 
 const USER_PROFILE_CUSTOM_PAGES = [
   {
@@ -27,9 +28,12 @@ const USER_PROFILE_CUSTOM_PAGES = [
   },
 ] satisfies UserProfileCustomPage[];
 
-// Without cloud config the app has no entry point here and appLinking drops the deep link.
+// Renders T4 Relay Google OAuth / relay configuration screen when using self-hosted Google OAuth or unconfigured builds.
 export function SettingsAuthRouteScreen() {
-  return hasCloudPublicConfig() ? <ConfiguredSettingsAuthRouteScreen /> : null;
+  if (!hasCloudPublicConfig() || resolveMobileCloudAuthMode() === "relay-google") {
+    return <T4MobileGoogleAuthScreen />;
+  }
+  return <ConfiguredSettingsAuthRouteScreen />;
 }
 
 function ConfiguredSettingsAuthRouteScreen() {

@@ -1,7 +1,14 @@
 import Constants from "expo-constants";
+import { resolveRelayAuthMode } from "@t3tools/client-runtime/t4/auth";
 import { relayClerkTokenOptions } from "@t3tools/shared/relayAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
+import type { RelayAuthMode } from "@t3tools/shared/t4RelayAuth";
 import * as Schema from "effect/Schema";
+
+import {
+  readMobileCachedRelayAuthMode,
+  readMobileCustomRelayUrlOverride,
+} from "../../t4/auth/mobileRelayOverride";
 
 export class CloudPublicConfigMissingError extends Schema.TaggedError<CloudPublicConfigMissingError>()(
   "CloudPublicConfigMissingError",
@@ -45,11 +52,16 @@ function trimNonEmpty(value: unknown): string | null {
 
 const DEFAULT_CLERK_JWT_TEMPLATE = "t3-relay";
 
-export function resolveCloudPublicConfig(extra: ExpoExtra = Constants.expoConfig?.extra) {
-  const publishableKey = trimNonEmpty(extra?.clerk?.publishableKey);
-  const relayUrl = normalizeSecureRelayUrl(trimNonEmpty(extra?.relay?.url) ?? "");
+export function resolveCloudPublicConfig(extra?: ExpoExtra) {
+  const effectiveExtra = extra ?? (Constants.expoConfig?.extra as ExpoExtra);
+  const customRelayUrl = extra === undefined ? readMobileCustomRelayUrlOverride() : null;
+  const publishableKey = customRelayUrl
+    ? null
+    : trimNonEmpty(effectiveExtra?.clerk?.publishableKey);
+  const relayUrl =
+    customRelayUrl ?? normalizeSecureRelayUrl(trimNonEmpty(effectiveExtra?.relay?.url) ?? "");
   const jwtTemplate =
-    trimNonEmpty(extra?.clerk?.jwtTemplate) ??
+    trimNonEmpty(effectiveExtra?.clerk?.jwtTemplate) ??
     (publishableKey && relayUrl ? DEFAULT_CLERK_JWT_TEMPLATE : null);
   return {
     clerk: {
@@ -67,9 +79,21 @@ export function resolveCloudPublicConfig(extra: ExpoExtra = Constants.expoConfig
   } satisfies CloudPublicConfig;
 }
 
+export function resolveMobileCloudAuthMode(extra?: ExpoExtra): RelayAuthMode | null {
+  const config = resolveCloudPublicConfig(extra);
+  const cachedMode = extra === undefined ? readMobileCachedRelayAuthMode(config.relay.url) : null;
+  return resolveRelayAuthMode({
+    relayUrl: config.relay.url,
+    clerkPublishableKey: config.clerk.publishableKey,
+    cachedMode,
+  });
+}
+
 export function hasCloudPublicConfig(): boolean {
   const config = resolveCloudPublicConfig();
-  return Boolean(config.clerk.publishableKey && config.clerk.jwtTemplate && config.relay.url);
+  if (!config.relay.url) return false;
+  if (resolveMobileCloudAuthMode() === "relay-google") return true;
+  return Boolean(config.clerk.publishableKey && config.clerk.jwtTemplate);
 }
 
 type Configured<T> = {
@@ -87,6 +111,9 @@ export function hasTracingPublicConfig(
 }
 
 export function resolveRelayClerkTokenOptions() {
+  if (resolveMobileCloudAuthMode() === "relay-google") {
+    return undefined;
+  }
   const { jwtTemplate } = resolveCloudPublicConfig().clerk;
   if (!jwtTemplate) {
     throw new CloudPublicConfigMissingError({ key: "T3CODE_CLERK_JWT_TEMPLATE" });

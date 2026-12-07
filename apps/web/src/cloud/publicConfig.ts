@@ -1,9 +1,10 @@
-import {
-  clerkFrontendApiHostnameFromPublishableKey,
-  relayClerkTokenOptions,
-} from "@t3tools/shared/relayAuth";
+import { resolveRelayAuthMode } from "@t3tools/client-runtime/t4/auth";
+import { clerkFrontendApiHostnameFromPublishableKey, relayClerkTokenOptions } from "@t3tools/shared/relayAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
+import type { RelayAuthMode } from "@t3tools/shared/t4RelayAuth";
 import * as Schema from "effect/Schema";
+
+import { readCachedWebRelayAuthMode } from "../t4/auth/webAuthStorage";
 
 export class CloudPublicConfigMissingError extends Schema.TaggedError<CloudPublicConfigMissingError>()(
   "CloudPublicConfigMissingError",
@@ -157,9 +158,24 @@ export function resolveRelayTracingConfig(): {
   return null;
 }
 
+export function resolveCloudAuthMode(): RelayAuthMode | null {
+  const { relayUrl, clerkPublishableKey } = resolveCloudPublicConfig();
+  return resolveRelayAuthMode({
+    relayUrl,
+    cachedMode: readCachedWebRelayAuthMode(relayUrl),
+    clerkPublishableKey,
+  });
+}
+
 export function hasCloudPublicConfig(): boolean {
   const config = resolveCloudPublicConfig();
-  if (!config.clerkPublishableKey || !config.clerkJwtTemplate || !config.relayUrl) {
+  if (!config.relayUrl) {
+    return false;
+  }
+  if (resolveCloudAuthMode() === "relay-google") {
+    return true;
+  }
+  if (!config.clerkPublishableKey || !config.clerkJwtTemplate) {
     return false;
   }
 
@@ -190,6 +206,9 @@ export function hasCloudPublicConfig(): boolean {
 }
 
 export function resolveRelayClerkTokenOptions() {
+  if (resolveCloudAuthMode() === "relay-google") {
+    return undefined;
+  }
   const { clerkJwtTemplate } = resolveCloudPublicConfig();
   if (!clerkJwtTemplate) {
     throw new CloudPublicConfigMissingError({ key: "T3CODE_CLERK_JWT_TEMPLATE" });

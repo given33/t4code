@@ -1,0 +1,265 @@
+import { InternalClerkProvider } from "@clerk/react/internal";
+import {
+  createClerkLoadRecovery,
+  setManagedRelayAuthLoadState,
+} from "@t3tools/client-runtime/relay";
+import {
+  createRelayClerk,
+  T4_RELAY_SYNTHETIC_PUBLISHABLE_KEY,
+  T4RelayAuthClient,
+  type RelayClerkInstance,
+  type T4RelayAuthSnapshot,
+} from "@t3tools/client-runtime/t4/auth";
+import type { T4RelayAuthUser } from "@t3tools/shared/t4RelayAuth";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+
+import { ManagedRelayAuthProvider } from "../../cloud/managedAuth";
+import { registerClerkLoadRetryHandler } from "../../components/clerk/clerkLoadFailure";
+import { isElectron } from "../../env";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { T4RelayAccountModal, type T4AccountModalTab } from "./T4RelayAccountModal";
+import {
+  consumePendingBrowserCallback,
+  createBrowserAuthBroadcast,
+  createBrowserRelayAuthStorage,
+  createDesktopRendererRelayAuthStorage,
+  startBrowserGoogleSignIn,
+  withBrowserCrossTabLock,
+} from "./webAuthStorage";
+
+type ClerkProp = NonNullable<ComponentProps<typeof InternalClerkProvider>["Clerk"]>;
+
+function normalizeAccountModalTab(props: unknown): T4AccountModalTab {
+  if (typeof props === "object" && props !== null && "__experimental_startPath" in props) {
+    const startPath = String((props as { __experimental_startPath?: unknown }).__experimental_startPath ?? "");
+    if (startPath.includes("mobile-clients")) return "mobile-clients";
+    if (startPath.includes("sessions")) return "sessions";
+  }
+  return "t3-connect";
+}
+
+function T4UserButtonBadge(props: {
+  readonly user: T4RelayAuthUser | null;
+  readonly onClick: () => void;
+}) {
+  const label = props.user?.name || props.user?.email || "T4";
+  const initials = label.slice(0, 2).toUpperCase();
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      title={props.user?.email ?? label}
+      aria-label={label}
+      className="flex size-7 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-primary/15 text-[11px] font-semibold text-primary transition hover:opacity-90"
+    >
+      {props.user?.picture ? (
+        <img src={props.user.picture} alt={label} className="size-full object-cover" />
+      ) : (
+        initials
+      )}
+    </button>
+  );
+}
+
+interface T4ShellRuntime {
+  readonly relayUrl: string;
+  readonly authClient: T4RelayAuthClient;
+  readonly relayClerk: RelayClerkInstance;
+  readonly disposeBroadcast: () => void;
+}
+
+let cachedRuntime: T4ShellRuntime | null = null;
+let openProfileCallback: ((tab: T4AccountModalTab) => void) | null = null;
+let userButtonNodesChanged: (() => void) | null = null;
+const mountedUserButtonNodes = new Set<HTMLElement>();
+
+function getOrCreateRuntime(relayUrl: string): T4ShellRuntime {
+  if (cachedRuntime?.relayUrl === relayUrl) {
+    return cachedRuntime;
+  }
+  cachedRuntime?.disposeBroadcast();
+  cachedRuntime?.relayClerk.dispose();
+
+  const useDesktopHost = isElectron && typeof window.desktopBridge?.t4AuthGetSession === "function";
+  let authClient!: T4RelayAuthClient;
+  const broadcast = useDesktopHost
+    ? { notify: () => undefined, dispose: () => undefined }
+    : createBrowserAuthBroadcast(relayUrl, () => {
+        void authClient.syncFromStorage();
+      });
+
+  authClient = new T4RelayAuthClient({
+    relayUrl,
+    clientId: useDesktopHost ? "t4-desktop" : "t4-web",
+    storage: useDesktopHost
+      ? createDesktopRendererRelayAuthStorage()
+      : createBrowserRelayAuthStorage(),
+    ...(useDesktopHost
+      ? {
+          refreshViaHost: async () => {
+            const refreshed = await window.desktopBridge?.t4AuthRefreshSession?.(relayUrl);
+            if (!refreshed) return null;
+            return {
+              relayOrigin: refreshed.relayOrigin,
+              refreshToken: "__desktop_main_managed__",
+              accessToken: refreshed.accessToken,
+              accessTokenExpiresAtMs: refreshed.accessTokenExpiresAtMs,
+              sessionId: refreshed.sessionId,
+              user: refreshed.user,
+            };
+          },
+          signOutViaHost: async () => {
+            await window.desktopBridge?.t4AuthSignOut?.(relayUrl);
+          },
+        }
+      : {
+          withCrossTabLock: withBrowserCrossTabLock,
+          onSessionMutated: (event) => broadcast.notify(event),
+        }),
+  });
+
+  const relayClerk = createRelayClerk({
+    authClient,
+    onOpenSignIn: () => {
+      if (useDesktopHost && window.desktopBridge?.t4AuthStartSignIn) {
+        void window.desktopBridge
+          .t4AuthStartSignIn(relayUrl)
+          .then((session) =>
+            authClient.applySession({
+              relayOrigin: session.relayOrigin,
+              refreshToken: "__desktop_main_managed__",
+              accessToken: session.accessToken,
+              accessTokenExpiresAtMs: session.accessTokenExpiresAtMs,
+              sessionId: session.sessionId,
+              user: session.user,
+            }),
+          )
+          .catch((error) => {
+            console.error("[T4 Auth] Desktop Google sign-in failed:", error);
+          });
+      } else {
+        void startBrowserGoogleSignIn(authClient);
+      }
+    },
+    onOpenUserProfile: (props) => {
+      openProfileCallback?.(normalizeAccountModalTab(props));
+    },
+    onMountUserButton: (node) => {
+      mountedUserButtonNodes.add(node);
+      userButtonNodesChanged?.();
+    },
+    onUnmountUserButton: (node) => {
+      mountedUserButtonNodes.delete(node);
+      userButtonNodesChanged?.();
+    },
+  });
+
+  if (!useDesktopHost) {
+    void consumePendingBrowserCallback(authClient).catch((error) => {
+      console.error("[T4 Auth] Failed to complete Google OAuth callback:", error);
+    });
+  }
+
+  cachedRuntime = {
+    relayUrl,
+    authClient,
+    relayClerk,
+    disposeBroadcast: broadcast.dispose,
+  };
+  return cachedRuntime;
+}
+
+export default function T4RelayManagedAuthShell(props: {
+  readonly relayUrl: string;
+  readonly children: ReactNode;
+}) {
+  const runtime = getOrCreateRuntime(props.relayUrl);
+  const [snapshot, setSnapshot] = useState<T4RelayAuthSnapshot>(() =>
+    runtime.authClient.getSnapshot(),
+  );
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [accountModalTab, setAccountModalTab] = useState<T4AccountModalTab>("t3-connect");
+  const [portalNodes, setPortalNodes] = useState<ReadonlyArray<HTMLElement>>(() =>
+    Array.from(mountedUserButtonNodes),
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes shell modal & UserButton portals to the RelayClerk runtime
+  useEffect(() => {
+    openProfileCallback = (tab) => {
+      setAccountModalTab(tab);
+      setAccountModalOpen(true);
+    };
+    userButtonNodesChanged = () => {
+      setPortalNodes(Array.from(mountedUserButtonNodes));
+    };
+    setPortalNodes(Array.from(mountedUserButtonNodes));
+    const unsubscribe = runtime.authClient.subscribe(setSnapshot);
+    setSnapshot(runtime.authClient.getSnapshot());
+    return () => {
+      unsubscribe();
+      openProfileCallback = null;
+      userButtonNodesChanged = null;
+    };
+  }, [runtime]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches startup failure recovery & retry handler for the RelayClerk instance
+  useEffect(() => {
+    const recovery = createClerkLoadRecovery({
+      clerk: runtime.relayClerk,
+      isOnline: () => (typeof navigator === "undefined" ? true : navigator.onLine),
+      onStateChange: (state) => setManagedRelayAuthLoadState(appAtomRegistry, state),
+    });
+    const unregisterRetry = registerClerkLoadRetryHandler(() => {
+      void recovery.retryNow();
+    });
+    const onOnline = () => {
+      void recovery.wake("online");
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void recovery.wake("foreground");
+      }
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
+      unregisterRetry();
+      recovery.dispose();
+    };
+  }, [runtime]);
+
+  return (
+    <InternalClerkProvider
+      publishableKey={T4_RELAY_SYNTHETIC_PUBLISHABLE_KEY}
+      Clerk={runtime.relayClerk as unknown as ClerkProp}
+      standardBrowser={false}
+      experimental={{ runtimeEnvironment: "headless" }}
+    >
+      <ManagedRelayAuthProvider>{props.children}</ManagedRelayAuthProvider>
+      <T4RelayAccountModal
+        open={accountModalOpen}
+        onOpenChange={setAccountModalOpen}
+        initialTab={accountModalTab}
+        authClient={runtime.authClient}
+        user={snapshot.user}
+        onSignOut={() => runtime.relayClerk.signOut()}
+      />
+      {portalNodes.map((node, index) =>
+        createPortal(
+          <T4UserButtonBadge
+            user={snapshot.user}
+            onClick={() => {
+              setAccountModalTab("t3-connect");
+              setAccountModalOpen(true);
+            }}
+          />,
+          node,
+          `t4-user-btn-${index}`,
+        ),
+      )}
+    </InternalClerkProvider>
+  );
+}

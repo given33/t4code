@@ -38,6 +38,10 @@ import {
   resolveRelayVerificationState,
   type RelayProbeResult,
 } from "./CustomRelayUrlSetting.logic";
+import {
+  readCachedWebRelayAuthMode,
+  writeCachedWebRelayAuthMode,
+} from "../../t4/auth/webAuthStorage";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
@@ -129,21 +133,36 @@ export function CustomRelayUrlSetting() {
     normalizedClerkKey !== savedClerkKey ||
     (isDesktop && normalizedCliClientId !== savedCliClientId);
 
+  const probedAuthMode =
+    probeState.status === "done" &&
+    probeState.result.ok &&
+    probeState.targetHost === relayHostLabel(normalizedRelay ?? savedRelayUrl ?? defaultRelayUrl)
+      ? (probeState.result.authMode ?? null)
+      : null;
+  const effectiveAuthMode =
+    probedAuthMode ??
+    readCachedWebRelayAuthMode(normalizedRelay ?? savedRelayUrl ?? defaultRelayUrl);
+  const isGoogleRelay = effectiveAuthMode === "relay-google";
+
   const verification = resolveRelayVerificationState({
     savedRelayUrl,
     defaultRelayUrl,
     hasBuiltInCloudConfig,
     savedClerkKey,
     savedCliClientId,
+    detectedAuthMode: effectiveAuthMode,
     isDesktop,
     cloudLink: cloudLinkState.data,
   });
 
-  // A non-default relay (or any relay on a build without a built-in Clerk key) must bring its own
-  // Clerk publishable key so official tokens are never sent elsewhere and T4 Connect can activate.
+  // Self-hosted T4 relays with built-in Google OAuth require only the Relay URL (no Clerk key).
+  // Legacy Clerk-based custom relays still require a matching Clerk publishable key.
   const clerkKeyRequired =
-    normalizedRelay !== null && (!hasBuiltInCloudConfig || normalizedRelay !== defaultRelayUrl);
-  const draftNeedsClerkKey = clerkKeyRequired && normalizedClerkKey === null;
+    !isGoogleRelay &&
+    normalizedRelay !== null &&
+    (!hasBuiltInCloudConfig || normalizedRelay !== defaultRelayUrl);
+  const draftNeedsClerkKey =
+    clerkKeyRequired && normalizedClerkKey === null && effectiveAuthMode === "clerk";
 
   // Keep the fields visible while a save error is shown.
   const showFields = isExpanded || error !== null;
@@ -159,6 +178,9 @@ export function CustomRelayUrlSetting() {
       targetUrl,
       desktopProbeRelay ? { desktopProbe: desktopProbeRelay } : {},
     );
+    if (result.ok && result.authMode) {
+      writeCachedWebRelayAuthMode(targetUrl, result.authMode);
+    }
     if (probeSerialRef.current !== serial) return;
     setProbeState({ status: "done", targetHost, result });
   };
@@ -173,6 +195,9 @@ export function CustomRelayUrlSetting() {
       initialProbeUrl,
       desktopProbeRelay ? { desktopProbe: desktopProbeRelay } : {},
     ).then((result) => {
+      if (result.ok && result.authMode) {
+        writeCachedWebRelayAuthMode(initialProbeUrl, result.authMode);
+      }
       if (probeSerialRef.current !== serial) return;
       setProbeState({ status: "done", targetHost, result });
     });
@@ -193,18 +218,58 @@ export function CustomRelayUrlSetting() {
     setIsSaving(true);
     setError(null);
     try {
+      let resolvedClerkKey = next.clerkPublishableKey;
+      let resolvedCliClientId = next.clerkCliOAuthClientId;
+      if (
+        next.relayUrl &&
+        (!hasBuiltInCloudConfig || next.relayUrl !== defaultRelayUrl) &&
+        resolvedClerkKey === null
+      ) {
+        const probe = await probeRelayHealth(
+          next.relayUrl,
+          desktopProbeRelay ? { desktopProbe: desktopProbeRelay } : {},
+        );
+        if (probe.ok && probe.authMode === "relay-google") {
+          writeCachedWebRelayAuthMode(next.relayUrl, "relay-google");
+          resolvedClerkKey = null;
+          resolvedCliClientId = null;
+        } else if (probe.ok && probe.authMode === "clerk") {
+          writeCachedWebRelayAuthMode(next.relayUrl, "clerk");
+          setProbeState({ status: "done", targetHost: relayHostLabel(next.relayUrl), result: probe });
+          setError(
+            gt`This relay uses Clerk authentication. Enter its Clerk publishable key before saving.`,
+          );
+          setIsSaving(false);
+          return;
+        } else {
+          setProbeState({ status: "done", targetHost: relayHostLabel(next.relayUrl), result: probe });
+          setError(
+            gt`Could not verify this relay's authentication mode. Check the URL and try again.`,
+          );
+          setIsSaving(false);
+          return;
+        }
+      } else if (next.relayUrl && resolvedClerkKey !== null) {
+        writeCachedWebRelayAuthMode(next.relayUrl, "clerk");
+      }
+
+      const finalConfig = {
+        relayUrl: next.relayUrl,
+        clerkPublishableKey: resolvedClerkKey,
+        clerkCliOAuthClientId: resolvedCliClientId,
+      };
       if (isDesktop && setDesktopCustomCloudConfig) {
-        await setDesktopCustomCloudConfig(next);
+        await setDesktopCustomCloudConfig(finalConfig);
       } else {
         writeWebCustomCloudConfigOverride({
-          relayUrl: next.relayUrl,
-          clerkPublishableKey: next.clerkPublishableKey,
+          relayUrl: finalConfig.relayUrl,
+          clerkPublishableKey: finalConfig.clerkPublishableKey,
         });
-        setSavedRelayUrl(next.relayUrl);
-        setSavedClerkKey(next.clerkPublishableKey);
+        setSavedRelayUrl(finalConfig.relayUrl);
+        setSavedClerkKey(finalConfig.clerkPublishableKey);
         setSavedCliClientId(null);
-        setRelayDraft(next.relayUrl ?? "");
-        setClerkKeyDraft(next.clerkPublishableKey ?? "");
+        setRelayDraft(finalConfig.relayUrl ?? "");
+        setClerkKeyDraft(finalConfig.clerkPublishableKey ?? "");
         setCliClientIdDraft("");
         window.location.reload();
       }
@@ -443,43 +508,52 @@ export function CustomRelayUrlSetting() {
             ) : null}
           </div>
 
-          <div className="space-y-2 px-3 py-3.5 sm:px-4">
-            <div className="space-y-0.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <label htmlFor={clerkKeyInputId} className="text-sm font-medium text-foreground">
-                  <T>Clerk publishable key</T>
-                </label>
-                <span className="text-xs text-muted-foreground">
-                  {clerkKeyRequired ? gt`Required` : gt`Optional`}
-                </span>
+          {!isGoogleRelay ? (
+            <div className="space-y-2 px-3 py-3.5 sm:px-4">
+              <div className="space-y-0.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <label htmlFor={clerkKeyInputId} className="text-sm font-medium text-foreground">
+                    <T>Clerk publishable key</T>
+                  </label>
+                  <span className="text-xs text-muted-foreground">
+                    {clerkKeyRequired ? gt`Required` : gt`Optional`}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  <T>Match the Clerk instance configured on your self-hosted relay.</T>
+                </p>
               </div>
-              <p className="text-xs text-muted-foreground">
-                <T>Match the Clerk instance configured on your self-hosted relay.</T>
-              </p>
+              <Input
+                id={clerkKeyInputId}
+                font="mono"
+                value={clerkKeyDraft}
+                onChange={(event) => {
+                  setClerkKeyDraft(event.currentTarget.value);
+                  setError(null);
+                }}
+                placeholder={gt`pk_live_… or pk_test_…`}
+                aria-label={gt`Clerk publishable key`}
+                aria-invalid={isClerkKeyInvalid || undefined}
+                disabled={isSaving}
+                spellCheck={false}
+                autoComplete="off"
+              />
+              {isClerkKeyInvalid ? (
+                <p className="text-xs text-destructive">
+                  <T>Enter a valid Clerk publishable key starting with pk_live_ or pk_test_.</T>
+                </p>
+              ) : null}
             </div>
-            <Input
-              id={clerkKeyInputId}
-              font="mono"
-              value={clerkKeyDraft}
-              onChange={(event) => {
-                setClerkKeyDraft(event.currentTarget.value);
-                setError(null);
-              }}
-              placeholder={gt`pk_live_… or pk_test_…`}
-              aria-label={gt`Clerk publishable key`}
-              aria-invalid={isClerkKeyInvalid || undefined}
-              disabled={isSaving}
-              spellCheck={false}
-              autoComplete="off"
-            />
-            {isClerkKeyInvalid ? (
-              <p className="text-xs text-destructive">
-                <T>Enter a valid Clerk publishable key starting with pk_live_ or pk_test_.</T>
-              </p>
-            ) : null}
-          </div>
+          ) : (
+            <div className="flex items-center gap-2 px-3 py-3 text-xs text-muted-foreground sm:px-4">
+              <CheckCircle2Icon className="size-3.5 shrink-0 text-success-foreground" />
+              <span>
+                <T>Google OAuth detected on this relay. No Clerk key or CLI client ID needed.</T>
+              </span>
+            </div>
+          )}
 
-          {isDesktop ? (
+          {isDesktop && !isGoogleRelay ? (
             <div className="space-y-2 px-3 py-3.5 sm:px-4">
               <div className="space-y-0.5">
                 <div className="flex items-baseline justify-between gap-2">
@@ -530,6 +604,10 @@ export function CustomRelayUrlSetting() {
                   {isDesktop
                     ? gt`T4 Code restarts to apply changes.`
                     : gt`This page reloads to apply changes.`}
+                </p>
+              ) : isGoogleRelay ? (
+                <p className="truncate font-mono text-xs text-muted-foreground">
+                  {gt`T4 Relay · Google OAuth`}
                 </p>
               ) : verification.clerkHostname ? (
                 <p className="truncate font-mono text-xs text-muted-foreground">

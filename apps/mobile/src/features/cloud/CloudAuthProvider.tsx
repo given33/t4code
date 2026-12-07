@@ -1,17 +1,33 @@
 import { ClerkProvider, getClerkInstance } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
+import { InternalClerkProvider } from "@clerk/react/internal";
 import { type RecoverableClerkInstance } from "@t3tools/client-runtime/relay";
-import type { ReactNode } from "react";
+import { T4_RELAY_SYNTHETIC_PUBLISHABLE_KEY } from "@t3tools/client-runtime/t4/auth";
+import type { ComponentProps, ReactNode } from "react";
 
+import { getOrCreateMobileRelayAuthRuntime } from "../../t4/auth/mobileRelayRuntime";
 import { attachMobileClerkLoadRecovery } from "./clerkLoadRecovery";
 import { cloudAccountService, deactivateCloudRelayAccount } from "./cloudAccountService";
-import { resolveCloudPublicConfig } from "./publicConfig";
+import { resolveCloudPublicConfig, resolveMobileCloudAuthMode } from "./publicConfig";
+
+type ClerkProp = NonNullable<ComponentProps<typeof InternalClerkProvider>["Clerk"]>;
 
 const cloudConfig = resolveCloudPublicConfig();
-// Build-time constant: null when this build has no cloud config.
-const publishableKey = cloudConfig.relay.url ? cloudConfig.clerk.publishableKey : null;
+const authMode = resolveMobileCloudAuthMode();
+const t4RelayRuntime =
+  cloudConfig.relay.url && authMode === "relay-google"
+    ? getOrCreateMobileRelayAuthRuntime(cloudConfig.relay.url)
+    : null;
+// Build-time constant: null when this build has no Clerk cloud config or uses Relay Google OAuth.
+const publishableKey =
+  !t4RelayRuntime && cloudConfig.relay.url ? cloudConfig.clerk.publishableKey : null;
 
-if (publishableKey) {
+if (t4RelayRuntime) {
+  cloudAccountService.attach(
+    t4RelayRuntime.relayClerk as unknown as Parameters<typeof cloudAccountService.attach>[0],
+  );
+  attachMobileClerkLoadRecovery(t4RelayRuntime.relayClerk);
+} else if (publishableKey) {
   // The same native singleton ClerkProvider renders with, so the service
   // observes it for the app's lifetime without a React subscription.
   const clerk = getClerkInstance({ publishableKey });
@@ -24,6 +40,19 @@ if (publishableKey) {
 }
 
 export function CloudAuthProvider(props: { readonly children: ReactNode }) {
+  if (t4RelayRuntime) {
+    return (
+      <InternalClerkProvider
+        publishableKey={T4_RELAY_SYNTHETIC_PUBLISHABLE_KEY}
+        Clerk={t4RelayRuntime.relayClerk as unknown as ClerkProp}
+        standardBrowser={false}
+        experimental={{ runtimeEnvironment: "headless" }}
+      >
+        {props.children}
+      </InternalClerkProvider>
+    );
+  }
+
   if (!publishableKey) {
     return props.children;
   }
