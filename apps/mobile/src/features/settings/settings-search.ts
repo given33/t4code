@@ -54,6 +54,14 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`zen`,
     msg({ context: "settings search keyword" })`final answers only`,
   ],
+  SettingsThreadRows: [
+    msg({ context: "settings search keyword" })`thread list`,
+    msg({ context: "settings search keyword" })`layout`,
+    msg({ context: "settings search keyword" })`branch`,
+    msg({ context: "settings search keyword" })`project name`,
+    msg({ context: "settings search keyword" })`environment`,
+    msg({ context: "settings search keyword" })`row height`,
+  ],
   SettingsNavigation: [
     msg({ context: "settings search keyword" })`tabs`,
     msg({ context: "settings search keyword" })`tab order`,

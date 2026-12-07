@@ -316,6 +316,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
         page("SettingsAppearance", "paintbrush", "blue", gt`Appearance`, {
           value: appearanceLabel,
         }),
+        page("SettingsThreadRows", "text.alignleft", "indigo", gt`Thread rows`),
         page("SettingsFollowUp", "bubble.left.and.bubble.right", "green", gt`Chat`),
         ...(navigationCustomizationAvailable()
           ? [page("SettingsNavigation", "line.3.horizontal", "indigo", gt`Navigation tabs`)]

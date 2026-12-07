@@ -5514,6 +5514,18 @@
   "f8dd92a3549f906f": "Falha ao copiar a thread",
   "86dc00963b0c0848": "Link do PR copiado",
   "b081c01918943e5b": "Falha ao copiar o link do PR",
+  "54c7a415088f5c81": "Título da thread",
+  "cfa883244b228f98": "Ícone do projeto",
+  "146f0153eea600a0": "Nome do projeto",
+  "276c164b589875ce": "Ambiente",
+  "5ddfcfbf50681002": "Branch e worktree",
+  "5f4b5c713e83e97f": "Terminais em execução",
+  "cf8ae88059c0f90f": "Pull request",
+  "aa9d6b9fc5e5238a": "Issues vinculadas",
+  "f6ee86dff72ea9ff": "Provedor",
+  "bbb06b41a032f146": "Subagentes em execução",
+  "62d0b7045746d0a3": "Tempo e status",
+  "064952735a6b1186": "Espaçador",
   "df4fdf30955a7955": "Compactando antes de o cache expirar…",
   "01072a167f10eb08": "Compactando…",
   "cd7b04b6cf312a8e": "Compactado automaticamente antes de o cache expirar",
@@ -10462,7 +10474,6 @@
   "a0617ef433010e57": "PR",
   "419f0d628cf40808": "Branch",
   "ade9e61c4ba82bd0": "Projeto",
-  "276c164b589875ce": "Ambiente",
   "bbb46141e6b2842e": "ID ou link",
   "b6696b946a92478c": [
     [
@@ -12211,7 +12222,6 @@
     ]
   ],
   "e7bd97e7e42f893c": "Escolher uma pasta de trabalho",
-  "146f0153eea600a0": "Nome do projeto",
   "39db243430e8a76e": "Usar pasta",
   "afeb64b247fd2852": "Criar e clonar",
   "5af4328e261126f1": "Clonar",
@@ -13737,7 +13747,6 @@
   "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Arquivos",
   "40fbe6a49d8e0c2b": "Diff",
-  "cf8ae88059c0f90f": "Pull request",
   "3b14d39c5094189f": "Itens vinculados",
   "1764defd1d3b1deb": "Dispositivo",
   "c3117cc485d775d5": "Acompanhe um iOS Simulator ou Android Emulator.",
@@ -17087,7 +17096,6 @@
       "title"
     ]
   ],
-  "54c7a415088f5c81": "Título da thread",
   "8db02b98d4297404": [
     "Ações da thread ",
     [
@@ -26362,7 +26370,6 @@
   "4b45e056cfaefaf6": "Dispensar da thread",
   "5f029a6440de2840": "Itens vinculados indisponíveis",
   "f4c3f09d10b451b3": "O ambiente da thread não está disponível.",
-  "aa9d6b9fc5e5238a": "Issues vinculadas",
   "7079fde621bea037": [
     [
       "openCount",
@@ -30918,7 +30925,6 @@
   "1381f649a54865d2": "Nome",
   "82b10d50406f35b8": "O nome compartilhado deste grupo de projetos na barra lateral e nas listas de threads.",
   "5c0bce378e4ca231": "Redefinir o nome do projeto para o padrão",
-  "cfa883244b228f98": "Ícone do projeto",
   "6776ca527dd2a19f": "Redefinir o ícone do projeto para o padrão",
   "5529e66f8d55eb10": "Escolha um ícone para o projeto",
   "93e0eb836924340b": "Escolha um arquivo de ícone para o projeto",
@@ -36918,12 +36924,6 @@
   "204167c06dc9fb6e": "Status",
   "f4baf8deafbb227d": "Ignorado",
   "f938bb483eb3d189": "reinicia por último",
-  "5ddfcfbf50681002": "Branch e worktree",
-  "5f4b5c713e83e97f": "Terminais em execução",
-  "f6ee86dff72ea9ff": "Provedor",
-  "bbb06b41a032f146": "Subagentes em execução",
-  "62d0b7045746d0a3": "Tempo e status",
-  "064952735a6b1186": "Espaçador",
   "560e6548202808e5": "atualize o T4 Code nessa máquina",
   "4a537961b4c9ed6d": "não conectado",
   "b65827a0bb2842d9": "precisa de atualização manual",

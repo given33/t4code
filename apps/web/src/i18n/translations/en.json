@@ -5511,6 +5511,18 @@
   "f8dd92a3549f906f": "Failed to copy thread",
   "86dc00963b0c0848": "PR link copied",
   "b081c01918943e5b": "Failed to copy PR link",
+  "54c7a415088f5c81": "Thread title",
+  "cfa883244b228f98": "Project icon",
+  "146f0153eea600a0": "Project name",
+  "276c164b589875ce": "Environment",
+  "5ddfcfbf50681002": "Branch and worktree",
+  "5f4b5c713e83e97f": "Running terminals",
+  "cf8ae88059c0f90f": "Pull request",
+  "aa9d6b9fc5e5238a": "Linked issues",
+  "f6ee86dff72ea9ff": "Provider",
+  "bbb06b41a032f146": "Running subagents",
+  "62d0b7045746d0a3": "Time and status",
+  "064952735a6b1186": "Spacer",
   "df4fdf30955a7955": "Compacting before the cache expires…",
   "01072a167f10eb08": "Compacting…",
   "cd7b04b6cf312a8e": "Auto-compacted before cache expiry",
@@ -10468,7 +10480,6 @@
   "a0617ef433010e57": "PR",
   "419f0d628cf40808": "Branch",
   "ade9e61c4ba82bd0": "Project",
-  "276c164b589875ce": "Environment",
   "bbb46141e6b2842e": "ID or link",
   "b6696b946a92478c": [
     [
@@ -12229,7 +12240,6 @@
     " account"
   ],
   "e7bd97e7e42f893c": "Choose a workspace folder",
-  "146f0153eea600a0": "Project name",
   "39db243430e8a76e": "Use folder",
   "afeb64b247fd2852": "Create & Clone",
   "5af4328e261126f1": "Clone",
@@ -13758,7 +13768,6 @@
   "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Files",
   "40fbe6a49d8e0c2b": "Diff",
-  "cf8ae88059c0f90f": "Pull request",
   "3b14d39c5094189f": "Linked items",
   "1764defd1d3b1deb": "Device",
   "c3117cc485d775d5": "Watch an iOS Simulator or Android Emulator.",
@@ -17088,7 +17097,6 @@
       "title"
     ]
   ],
-  "54c7a415088f5c81": "Thread title",
   "8db02b98d4297404": [
     "Thread actions for ",
     [
@@ -26401,7 +26409,6 @@
   "4b45e056cfaefaf6": "Dismiss from thread",
   "5f029a6440de2840": "Linked items unavailable",
   "f4c3f09d10b451b3": "The thread's environment is not available.",
-  "aa9d6b9fc5e5238a": "Linked issues",
   "7079fde621bea037": [
     [
       "openCount",
@@ -30957,7 +30964,6 @@
   "1381f649a54865d2": "Name",
   "82b10d50406f35b8": "The shared name for this project group in the sidebar and thread lists.",
   "5c0bce378e4ca231": "Reset project name to default",
-  "cfa883244b228f98": "Project icon",
   "6776ca527dd2a19f": "Reset project icon to default",
   "5529e66f8d55eb10": "Choose a project icon",
   "93e0eb836924340b": "Choose a project icon file",
@@ -36973,12 +36979,6 @@
   "204167c06dc9fb6e": "Status",
   "f4baf8deafbb227d": "Skipped",
   "f938bb483eb3d189": "restarts last",
-  "5ddfcfbf50681002": "Branch and worktree",
-  "5f4b5c713e83e97f": "Running terminals",
-  "f6ee86dff72ea9ff": "Provider",
-  "bbb06b41a032f146": "Running subagents",
-  "62d0b7045746d0a3": "Time and status",
-  "064952735a6b1186": "Spacer",
   "560e6548202808e5": "update T4 Code on that machine",
   "4a537961b4c9ed6d": "not connected",
   "b65827a0bb2842d9": "needs a manual update",

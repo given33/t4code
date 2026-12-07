@@ -5512,6 +5512,18 @@
   "f8dd92a3549f906f": "Det gick inte att kopiera tråden",
   "86dc00963b0c0848": "PR-länken kopierades",
   "b081c01918943e5b": "Det gick inte att kopiera PR-länken",
+  "54c7a415088f5c81": "Trådtitel",
+  "cfa883244b228f98": "Projektikon",
+  "146f0153eea600a0": "Projektnamn",
+  "276c164b589875ce": "Miljö",
+  "5ddfcfbf50681002": "Gren och worktree",
+  "5f4b5c713e83e97f": "Terminaler som körs",
+  "cf8ae88059c0f90f": "Pull request",
+  "aa9d6b9fc5e5238a": "Länkade ärenden",
+  "f6ee86dff72ea9ff": "Leverantör",
+  "bbb06b41a032f146": "Körande subagenter",
+  "62d0b7045746d0a3": "Tid och status",
+  "064952735a6b1186": "Mellanrum",
   "df4fdf30955a7955": "Komprimerar innan cachen går ut…",
   "01072a167f10eb08": "Komprimerar…",
   "cd7b04b6cf312a8e": "Komprimerades automatiskt innan cachen gick ut",
@@ -10465,7 +10477,6 @@
   "a0617ef433010e57": "PR",
   "419f0d628cf40808": "Gren",
   "ade9e61c4ba82bd0": "Projekt",
-  "276c164b589875ce": "Miljö",
   "bbb46141e6b2842e": "ID eller länk",
   "b6696b946a92478c": [
     [
@@ -12214,7 +12225,6 @@
     "-konto"
   ],
   "e7bd97e7e42f893c": "Välj en arbetsmapp",
-  "146f0153eea600a0": "Projektnamn",
   "39db243430e8a76e": "Använd mapp",
   "afeb64b247fd2852": "Skapa och klona",
   "5af4328e261126f1": "Klona",
@@ -13743,7 +13753,6 @@
   "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Filer",
   "40fbe6a49d8e0c2b": "Diff",
-  "cf8ae88059c0f90f": "Pull request",
   "3b14d39c5094189f": "Länkade objekt",
   "1764defd1d3b1deb": "Enhet",
   "c3117cc485d775d5": "Titta på en iOS-simulator eller Android-emulator.",
@@ -17072,7 +17081,6 @@
       "title"
     ]
   ],
-  "54c7a415088f5c81": "Trådtitel",
   "8db02b98d4297404": [
     "Trådåtgärder för ",
     [
@@ -26359,7 +26367,6 @@
   "4b45e056cfaefaf6": "Avfärda från tråden",
   "5f029a6440de2840": "Länkade objekt är inte tillgängliga",
   "f4c3f09d10b451b3": "Trådens miljö är inte tillgänglig.",
-  "aa9d6b9fc5e5238a": "Länkade ärenden",
   "7079fde621bea037": [
     [
       "openCount",
@@ -30917,7 +30924,6 @@
   "1381f649a54865d2": "Namn",
   "82b10d50406f35b8": "Det gemensamma namnet för projektgruppen i sidofältet och trådlistorna.",
   "5c0bce378e4ca231": "Återställ projektnamn till standard",
-  "cfa883244b228f98": "Projektikon",
   "6776ca527dd2a19f": "Återställ projektikon till standard",
   "5529e66f8d55eb10": "Välj en projektikon",
   "93e0eb836924340b": "Välj en fil för projektikonen",
@@ -36933,12 +36939,6 @@
   "204167c06dc9fb6e": "Status",
   "f4baf8deafbb227d": "Överhoppad",
   "f938bb483eb3d189": "startar om sist",
-  "5ddfcfbf50681002": "Gren och worktree",
-  "5f4b5c713e83e97f": "Terminaler som körs",
-  "f6ee86dff72ea9ff": "Leverantör",
-  "bbb06b41a032f146": "Körande subagenter",
-  "62d0b7045746d0a3": "Tid och status",
-  "064952735a6b1186": "Mellanrum",
   "560e6548202808e5": "uppdatera T4 Code på den datorn",
   "4a537961b4c9ed6d": "inte ansluten",
   "b65827a0bb2842d9": "behöver uppdateras manuellt",

@@ -5418,6 +5418,18 @@
   "f8dd92a3549f906f": "Échec de la copie du fil",
   "86dc00963b0c0848": "Lien de la PR copié",
   "b081c01918943e5b": "Échec de la copie du lien de la PR",
+  "54c7a415088f5c81": "Titre du fil",
+  "cfa883244b228f98": "Icône du projet",
+  "146f0153eea600a0": "Nom du projet",
+  "276c164b589875ce": "Environnement",
+  "5ddfcfbf50681002": "Branche et worktree",
+  "5f4b5c713e83e97f": "Terminaux en cours",
+  "cf8ae88059c0f90f": "Pull request",
+  "aa9d6b9fc5e5238a": "Tickets associés",
+  "f6ee86dff72ea9ff": "Fournisseur",
+  "bbb06b41a032f146": "Sous-agents en cours",
+  "62d0b7045746d0a3": "Heure et statut",
+  "064952735a6b1186": "Espace",
   "df4fdf30955a7955": "Compactage avant l’expiration du cache…",
   "01072a167f10eb08": "Compactage…",
   "cd7b04b6cf312a8e": "Compacté automatiquement avant l’expiration du cache",
@@ -10358,7 +10370,6 @@
   "a0617ef433010e57": "PR",
   "419f0d628cf40808": "Branche",
   "ade9e61c4ba82bd0": "Projet",
-  "276c164b589875ce": "Environnement",
   "bbb46141e6b2842e": "ID ou lien",
   "b6696b946a92478c": [
     [
@@ -12106,7 +12117,6 @@
     ]
   ],
   "e7bd97e7e42f893c": "Choisir un dossier de travail",
-  "146f0153eea600a0": "Nom du projet",
   "39db243430e8a76e": "Utiliser ce dossier",
   "afeb64b247fd2852": "Créer et cloner",
   "5af4328e261126f1": "Cloner",
@@ -13635,7 +13645,6 @@
   "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Fichiers",
   "40fbe6a49d8e0c2b": "Diff",
-  "cf8ae88059c0f90f": "Pull request",
   "3b14d39c5094189f": "Éléments associés",
   "1764defd1d3b1deb": "Appareil",
   "c3117cc485d775d5": "Regardez un simulateur iOS ou un émulateur Android.",
@@ -16949,7 +16958,6 @@
       "title"
     ]
   ],
-  "54c7a415088f5c81": "Titre du fil",
   "8db02b98d4297404": [
     "Actions du fil ",
     [
@@ -26212,7 +26220,6 @@
   "4b45e056cfaefaf6": "Écarter du fil",
   "5f029a6440de2840": "Éléments associés indisponibles",
   "f4c3f09d10b451b3": "L’environnement du fil n’est pas disponible.",
-  "aa9d6b9fc5e5238a": "Tickets associés",
   "7079fde621bea037": [
     [
       "openCount",
@@ -30763,7 +30770,6 @@
   "1381f649a54865d2": "Nom",
   "82b10d50406f35b8": "Le nom commun de ce groupe de projets dans la barre latérale et les listes de fils.",
   "5c0bce378e4ca231": "Réinitialiser le nom du projet à la valeur par défaut",
-  "cfa883244b228f98": "Icône du projet",
   "6776ca527dd2a19f": "Réinitialiser l’icône du projet à la valeur par défaut",
   "5529e66f8d55eb10": "Choisir une icône de projet",
   "93e0eb836924340b": "Choisir un fichier d’icône de projet",
@@ -36764,12 +36770,6 @@
   "204167c06dc9fb6e": "État",
   "f4baf8deafbb227d": "Ignorés",
   "f938bb483eb3d189": "redémarre en dernier",
-  "5ddfcfbf50681002": "Branche et worktree",
-  "5f4b5c713e83e97f": "Terminaux en cours",
-  "f6ee86dff72ea9ff": "Fournisseur",
-  "bbb06b41a032f146": "Sous-agents en cours",
-  "62d0b7045746d0a3": "Heure et statut",
-  "064952735a6b1186": "Espace",
   "560e6548202808e5": "mettez à jour T4 Code sur cette machine",
   "4a537961b4c9ed6d": "non connecté",
   "b65827a0bb2842d9": "nécessite une mise à jour manuelle",
