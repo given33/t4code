@@ -5,6 +5,7 @@ import {
   type HostResourcesSnapshot,
   worstHostPressureLevel,
 } from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT, plural, part } from "gt-react";
 import { GaugeIcon } from "lucide-react";
@@ -421,7 +422,8 @@ export function ThreadDetailsMachineLoad({
   );
   // A reconnecting query keeps its last sample, also briefly after it reconnects. Live gauges
   // stay hidden until a sample newer than the one held when the connection dropped arrives.
-  const sample = result._tag === "Success" ? result.value : null;
+  // While still connected, keep showing the last good reading if a single 2s sample times out.
+  const sample = Option.getOrNull(AsyncResult.value(result));
   const [staleSample, setStaleSample] = useState<typeof sample>(null);
   if (!connected && sample !== null && sample !== staleSample) setStaleSample(sample);
   if (!connected || sample === null || sample === staleSample) return null;
@@ -502,8 +504,8 @@ export function ThreadDetailsMachineLoad({
           </span>
           <span className="flex-1" />
           {expanded ? (
-            <span className="text-[11px] font-normal tabular-nums text-muted-foreground/65">
-              {gt`Last 5m`}
+            <span className="text-2xs font-normal tabular-nums text-muted-foreground/65">
+              {gt`Last 2m`}
             </span>
           ) : (
             <span className="inline-flex items-baseline text-xs font-medium tabular-nums">

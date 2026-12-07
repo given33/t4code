@@ -1,10 +1,32 @@
 // Read all four identity fields from the same Darwin kernel snapshot.
 #include <errno.h>
+#include <mach/mach.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <sys/sysctl.h>
 
 typedef void (*identity_visitor)(void *, int, int, int, int64_t, const char *);
+
+// Read macOS available memory via a single Mach syscall instead of spawning `/usr/bin/vm_stat`.
+// Note: in XNU `vm_statistics64`, `free_count` already includes `speculative_count` (whereas the
+// `vm_stat` CLI subtracts it when printing "Pages free"), so `free_count + inactive_count` matches
+// `vm_stat`'s `free + inactive + speculative` without double-counting speculative pages.
+int t3_macos_available_memory_bytes(uint64_t *out_bytes) {
+    if (!out_bytes) return -1;
+    mach_port_t host = mach_host_self();
+    vm_size_t page_size = 0;
+    if (host_page_size(host, &page_size) != KERN_SUCCESS || page_size == 0) {
+        return -1;
+    }
+    vm_statistics64_data_t vm_stat;
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    if (host_statistics64(host, HOST_VM_INFO64, (host_info64_t)&vm_stat, &count) != KERN_SUCCESS) {
+        return -1;
+    }
+    uint64_t available_pages = (uint64_t)vm_stat.free_count + (uint64_t)vm_stat.inactive_count;
+    *out_bytes = available_pages * (uint64_t)page_size;
+    return 0;
+}
 
 int t3_process_identities(void *context, identity_visitor visit) {
     int mib[] = {CTL_KERN, KERN_PROC, KERN_PROC_ALL};

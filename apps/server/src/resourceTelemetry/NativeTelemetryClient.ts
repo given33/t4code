@@ -181,6 +181,11 @@ export interface NativeTelemetrySnapshot {
   readonly snapshot: ResourceMonitorSnapshotEvent;
 }
 
+export interface NativeHostMemoryInfo {
+  readonly level: number | null;
+  readonly availableBytes: number | null;
+}
+
 export class NativeTelemetryClient extends Context.Service<
   NativeTelemetryClient,
   {
@@ -206,6 +211,8 @@ export class NativeTelemetryClient extends Context.Service<
     >;
     /** macOS pressure level (1, 2 or 4), or null where the sidecar cannot read it. */
     readonly memoryPressureLevel: Effect.Effect<number | null, NativeTelemetryClientError>;
+    /** macOS pressure level and available memory bytes from a single sidecar round-trip. */
+    readonly hostMemoryInfo?: Effect.Effect<NativeHostMemoryInfo, NativeTelemetryClientError>;
     readonly retry: Effect.Effect<boolean>;
     readonly health: Effect.Effect<NativeTelemetryClientHealth>;
     readonly subscribeHealth: Effect.Effect<
@@ -424,7 +431,7 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
     >(),
   );
   const pendingPressureLevels = yield* Ref.make(
-    new Map<string, Deferred.Deferred<number | null, NativeTelemetryClientError>>(),
+    new Map<string, Deferred.Deferred<NativeHostMemoryInfo, NativeTelemetryClientError>>(),
   );
   const pendingHistories = yield* Ref.make(new Map<string, PendingHistoryRequest>());
   const snapshots = yield* PubSub.sliding<NativeTelemetrySnapshot>(8);
@@ -559,7 +566,11 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
           Effect.flatMap(
             Option.match({
               onNone: () => Effect.void,
-              onSome: (deferred) => Deferred.succeed(deferred, event.level),
+              onSome: (deferred) =>
+                Deferred.succeed(deferred, {
+                  level: event.level,
+                  availableBytes: event.availableBytes ?? null,
+                }),
             }),
           ),
           Effect.asVoid,
@@ -1068,8 +1079,8 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
     );
   });
 
-  const memoryPressureLevel: NativeTelemetryClient["Service"]["memoryPressureLevel"] = Effect.gen(
-    function* () {
+  const hostMemoryInfo: Effect.Effect<NativeHostMemoryInfo, NativeTelemetryClientError> =
+    Effect.gen(function* () {
       const current = yield* Ref.get(state);
       if (!canCommandNativeTelemetrySidecar(current.status, Option.isSome(current.handle))) {
         return yield* new NativeTelemetryUnavailable({
@@ -1083,7 +1094,7 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
             (cause) => new NativeTelemetryCommandFailed({ operation: "createRequestId", cause }),
           ),
         );
-      const deferred = yield* Deferred.make<number | null, NativeTelemetryClientError>();
+      const deferred = yield* Deferred.make<NativeHostMemoryInfo, NativeTelemetryClientError>();
       yield* Ref.update(pendingPressureLevels, (pending) =>
         new Map(pending).set(requestId, deferred),
       );
@@ -1112,8 +1123,10 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
           }),
         ),
       );
-    },
-  );
+    });
+
+  const memoryPressureLevel: NativeTelemetryClient["Service"]["memoryPressureLevel"] =
+    hostMemoryInfo.pipe(Effect.map((info) => info.level));
 
   const health = currentHealth;
 
@@ -1139,6 +1152,7 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
     processTable: processTable(false),
     processIdentities: processTable(true),
     memoryPressureLevel,
+    hostMemoryInfo,
     retry: Ref.get(state).pipe(
       Effect.flatMap((current) =>
         !canRequestNativeTelemetryRetry(current.status, Option.isSome(current.handle))

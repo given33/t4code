@@ -2096,10 +2096,12 @@ export function createServerEnvironmentAtoms<R, E>(
     liveHostResources: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:server:live-host-resources",
       idleTtlMs: 0,
-      staleTimeMs: 15_000,
-      refreshIntervalMs: 15_000,
+      staleTimeMs: 5_000,
+      refreshIntervalMs: 5_000,
+      // Keep timeout strictly below the 5s refresh interval so stalled samples drop cleanly
+      // under heavy host load without overlapping or piling up requests.
       execute: (input: EnvironmentRpcInput<typeof WS_METHODS.serverGetHostResources>) =>
-        request(WS_METHODS.serverGetHostResources, input).pipe(Effect.timeout("5 seconds")),
+        request(WS_METHODS.serverGetHostResources, input).pipe(Effect.timeout("2 seconds")),
     }),
     processResourceHistory: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:process-resource-history",

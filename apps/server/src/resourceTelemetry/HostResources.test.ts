@@ -707,4 +707,61 @@ describe("HostResources pressure on macOS", () => {
       ]);
     }).pipe(Effect.provide(layerDarwin(answersOnce(4)))),
   );
+
+  it.effect(
+    "reads macOS available memory from sidecar without spawning vm_stat and skips sleep on warm reads",
+    () =>
+      Effect.gen(function* () {
+        setup(0.4);
+        const spawnedCommands: string[] = [];
+        const darwinZeroForkLayer = HostResources.layer.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.succeed(HostProcess.Platform, "darwin"),
+              NativeTelemetryClient.layerTest({
+                hostMemoryInfo: Effect.succeed({ level: 1, availableBytes: 3 * GiB }),
+              }),
+              FileSystem.layerNoop({}),
+              layerConfig,
+              Layer.succeed(
+                ChildProcessSpawner.ChildProcessSpawner,
+                ChildProcessSpawner.make((command) => {
+                  if (command._tag === "StandardCommand") {
+                    spawnedCommands.push(command.command);
+                    if (command.command === "/sbin/mount") {
+                      return Effect.succeed({
+                        exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+                        stdout: Stream.make(
+                          new TextEncoder().encode("/dev/disk3s1s1 on / (apfs)\n"),
+                        ),
+                        stderr: Stream.empty,
+                        kill: () => Effect.void,
+                      } as unknown as ChildProcessSpawner.ChildProcessHandle);
+                    }
+                  }
+                  return Effect.die(`unexpected subprocess spawn: ${JSON.stringify(command)}`);
+                }),
+              ),
+            ),
+          ),
+        );
+        const result = yield* Effect.gen(function* () {
+          const hostResources = yield* HostResources.HostResources;
+          // Cold read sleeps 200ms once for CPU baseline.
+          const firstFiber = yield* Effect.forkChild(hostResources.read);
+          yield* TestClock.adjust("200 millis");
+          const first = yield* Fiber.join(firstFiber);
+
+          // Advance past the 4s cache TTL: warm read computes CPU delta with 0ms sleep.
+          yield* TestClock.adjust("5 seconds");
+          const second = yield* hostResources.read;
+          return { first, second };
+        }).pipe(Effect.provide(darwinZeroForkLayer));
+
+        expect(result.first.availableMemoryBytes).toBe(3 * GiB);
+        expect(result.second.availableMemoryBytes).toBe(3 * GiB);
+        expect(result.second.cpuUtilization).toBeCloseTo(0.4, 2);
+        expect(spawnedCommands).not.toContain("/usr/bin/vm_stat");
+      }),
+  );
 });

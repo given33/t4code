@@ -134,6 +134,10 @@ struct MemoryPressureEvent<'a> {
     request_id: &'a str,
     /// macOS `kern.memorystatus_vm_pressure_level`: 1 normal, 2 warning, 4 critical.
     level: Option<u32>,
+    /// macOS available memory bytes from Mach `host_statistics64` (free + inactive, where
+    /// kernel `free_count` already includes speculative pages).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    available_bytes: Option<u64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1124,6 +1128,23 @@ fn memory_pressure_level() -> Option<u32> {
     None
 }
 
+#[cfg(target_os = "macos")]
+fn available_memory_bytes() -> Option<u64> {
+    use std::ffi::c_int;
+    unsafe extern "C" {
+        fn t3_macos_available_memory_bytes(out_bytes: *mut u64) -> c_int;
+    }
+    let mut bytes: u64 = 0;
+    // SAFETY: `bytes` is a valid, aligned stack buffer owned by this call.
+    let status = unsafe { t3_macos_available_memory_bytes(&raw mut bytes) };
+    (status == 0 && bytes > 0).then_some(bytes)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn available_memory_bytes() -> Option<u64> {
+    None
+}
+
 fn write_event<T: Serialize>(writer: &mut impl Write, event: &T) -> io::Result<()> {
     serde_json::to_writer(&mut *writer, event)?;
     writer.write_all(b"\n")?;
@@ -1379,6 +1400,7 @@ fn main() -> io::Result<()> {
                                 event_type: "memoryPressure",
                                 request_id: &request_id,
                                 level: memory_pressure_level(),
+                                available_bytes: available_memory_bytes(),
                             },
                         )?;
                     }
@@ -1406,13 +1428,19 @@ mod tests {
         );
 
         let level = memory_pressure_level();
+        let available = available_memory_bytes();
         if cfg!(target_os = "macos") {
             assert!(
                 matches!(level, Some(1 | 2 | 4)),
                 "unexpected level {level:?}"
             );
+            assert!(
+                matches!(available, Some(bytes) if bytes > 0),
+                "unexpected available memory {available:?}"
+            );
         } else {
             assert_eq!(level, None);
+            assert_eq!(available, None);
         }
     }
 

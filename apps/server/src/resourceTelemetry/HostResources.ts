@@ -282,10 +282,10 @@ export function nextPressureLevels(
 
 const PRESSURE_INTERVAL = "5 seconds";
 const HISTORY_MAX_POINTS = 24;
-const HISTORY_SAMPLE_MIN_GAP_MS = 12_000;
+const HISTORY_SAMPLE_MIN_GAP_MS = 4_000;
+const CPU_WARM_DELTA_MIN_MS = 500;
 const roundLoadAvg = (value: number) => Math.round(Math.max(0, value) * 100) / 100;
-const toHistoryPercent = (fraction: number) =>
-  Math.round(Math.min(1, Math.max(0, fraction)) * 100);
+const toHistoryPercent = (fraction: number) => Math.round(Math.min(1, Math.max(0, fraction)) * 100);
 // Sampling stops while nobody listens; after a longer gap a problem may have cleared and returned.
 const EPISODE_GAP_MS = 30_000;
 const MAX_UNREAD_PRESSURE_SAMPLES = 6;
@@ -661,6 +661,8 @@ const make = Effect.fn("makeHostResources")(function* () {
     });
   const unreadSamples = yield* Ref.make({ memory: 0, cpu: 0, io: 0, disk: 0 });
   const lastHostCpu = yield* Ref.make<CpuReading | null>(null);
+  const lastSampleCpu = yield* Ref.make<CpuReading | null>(null);
+  const vmStatInFlight = yield* Ref.make(false);
   const lastAgentCpu = yield* Ref.make<{
     readonly at: number;
     readonly usage: ReadonlyMap<string, number>;
@@ -979,10 +981,23 @@ const make = Effect.fn("makeHostResources")(function* () {
     const memoryAvailable = /^MemAvailable:\s+(\d+)\s+kB$/m.exec(meminfo)?.[1];
     const memoryTotal = /^MemTotal:\s+(\d+)\s+kB$/m.exec(meminfo)?.[1];
     // The running sidecar reads it: under pressure a newly spawned `sysctl` may never start.
-    const darwinMemoryLevel =
+    const darwinMemoryInfo =
       platform === "darwin"
-        ? yield* nativeTelemetry.memoryPressureLevel.pipe(Effect.orElseSucceed(() => null))
-        : null;
+        ? nativeTelemetry.hostMemoryInfo
+          ? yield* nativeTelemetry.hostMemoryInfo.pipe(
+              Effect.orElseSucceed(() => ({ level: null, availableBytes: null })),
+            )
+          : {
+              level: yield* nativeTelemetry.memoryPressureLevel.pipe(
+                Effect.orElseSucceed(() => null),
+              ),
+              availableBytes: null,
+            }
+        : { level: null, availableBytes: null };
+    if (darwinMemoryInfo.availableBytes !== null) {
+      yield* Ref.set(lastDarwinAvailableMem, darwinMemoryInfo.availableBytes);
+    }
+    const darwinMemoryLevel = darwinMemoryInfo.level;
     const cpuSome = psiAverage(cpuPsi, "some", "avg60");
     // Windows reports a zero load average, which would read as calm.
     const loadPerCpu =
@@ -1149,9 +1164,28 @@ const make = Effect.fn("makeHostResources")(function* () {
 
   const sample = Effect.fn("HostResources.sample")(function* () {
     const cgroup = yield* serverCgroup;
-    const previousCpu = yield* readServerCpu(cgroup);
-    yield* Effect.sleep("200 millis");
-    const cpu = yield* readServerCpu(cgroup);
+    const firstCpu = yield* readServerCpu(cgroup);
+    const cachedPrevCpu = yield* Ref.get(lastSampleCpu);
+    // Reuse the prior sample's CPU reading when warm (0.5s–30s old) so steady-state polls
+    // compute accurate interval averages with zero 200ms sleep overhead.
+    const canReusePreviousCpu =
+      cachedPrevCpu !== null &&
+      firstCpu.at - cachedPrevCpu.at >= CPU_WARM_DELTA_MIN_MS &&
+      firstCpu.at - cachedPrevCpu.at <= CPU_SAMPLE_MAX_AGE_MS &&
+      cachedPrevCpu.count === firstCpu.count &&
+      firstCpu.total > cachedPrevCpu.total &&
+      firstCpu.idle >= cachedPrevCpu.idle;
+    let previousCpu: CpuReading;
+    let cpu: CpuReading;
+    if (canReusePreviousCpu) {
+      previousCpu = cachedPrevCpu;
+      cpu = firstCpu;
+    } else {
+      previousCpu = firstCpu;
+      yield* Effect.sleep("200 millis");
+      cpu = yield* readServerCpu(cgroup);
+    }
+    yield* Ref.set(lastSampleCpu, cpu);
     const elapsedMicros = (cpu.at - previousCpu.at) * 1000;
     const totalDelta = cpu.total - previousCpu.total;
     const idleDelta = cpu.idle - previousCpu.idle;
@@ -1185,16 +1219,45 @@ const make = Effect.fn("makeHostResources")(function* () {
       const available = /^MemAvailable:\s+(\d+)\s+kB$/m.exec(meminfo)?.[1];
       if (available) availableMemoryBytes = Number(available) * 1024;
     } else if (platform === "darwin") {
-      const output = yield* spawner
-        .string(ChildProcess.make("/usr/bin/vm_stat", [], { stdin: "ignore", stderr: "ignore" }))
-        .pipe(
-          Effect.timeout("1 second"),
-          Effect.orElseSucceed(() => ""),
+      // Prefer the running Rust sidecar's Mach `host_statistics64` syscall (0 fork).
+      const nativeAvailable = nativeTelemetry.hostMemoryInfo
+        ? yield* nativeTelemetry.hostMemoryInfo.pipe(
+            Effect.map((info) => info.availableBytes),
+            Effect.timeout("400 millis"),
+            Effect.orElseSucceed(() => null),
+          )
+        : null;
+      if (nativeAvailable !== null) {
+        availableMemoryBytes = nativeAvailable;
+        yield* Ref.set(lastDarwinAvailableMem, nativeAvailable);
+      } else {
+        // Fallback when the native sidecar is absent or older: single-flight `/usr/bin/vm_stat`
+        // so slow invocations under heavy load never stack up.
+        const acquired = yield* Ref.modify(vmStatInFlight, (busy) =>
+          busy ? ([false, true] as const) : ([true, true] as const),
         );
-      const darwinAvailable = darwinAvailableMemory(output);
-      if (darwinAvailable !== null) {
-        availableMemoryBytes = darwinAvailable;
-        yield* Ref.set(lastDarwinAvailableMem, darwinAvailable);
+        let darwinAvailable: number | null = null;
+        if (acquired) {
+          const output = yield* spawner
+            .string(
+              ChildProcess.make("/usr/bin/vm_stat", [], { stdin: "ignore", stderr: "ignore" }),
+            )
+            .pipe(
+              Effect.timeout("500 millis"),
+              Effect.orElseSucceed(() => ""),
+              Effect.ensuring(Ref.set(vmStatInFlight, false)),
+            );
+          darwinAvailable = darwinAvailableMemory(output);
+        }
+        if (darwinAvailable !== null) {
+          availableMemoryBytes = darwinAvailable;
+          yield* Ref.set(lastDarwinAvailableMem, darwinAvailable);
+        } else {
+          const cachedDarwin = yield* Ref.get(lastDarwinAvailableMem);
+          if (cachedDarwin !== null) {
+            availableMemoryBytes = cachedDarwin;
+          }
+        }
       }
     }
     const memoryMax = cgroup
@@ -1227,7 +1290,11 @@ const make = Effect.fn("makeHostResources")(function* () {
     const rawLoad = platform !== "win32" ? NodeOS.loadavg() : null;
     const loadAverage =
       rawLoad !== null && rawLoad.length >= 3 && rawLoad.every(Number.isFinite)
-        ? ([roundLoadAvg(rawLoad[0]!), roundLoadAvg(rawLoad[1]!), roundLoadAvg(rawLoad[2]!)] as const)
+        ? ([
+            roundLoadAvg(rawLoad[0]!),
+            roundLoadAvg(rawLoad[1]!),
+            roundLoadAvg(rawLoad[2]!),
+          ] as const)
         : undefined;
     return {
       sampledAt,
@@ -1247,7 +1314,7 @@ const make = Effect.fn("makeHostResources")(function* () {
   const cache = yield* Cache.make({
     capacity: 1,
     lookup: (_key: "host") => sample(),
-    timeToLive: "5 seconds",
+    timeToLive: "4 seconds",
   });
   const pressure = yield* Stream.fromEffectSchedule(
     samplePressure(),
