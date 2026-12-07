@@ -194,7 +194,8 @@ export function useThreadListV2(input: {
   const sortOrder = input.sortOrder ?? DEFAULT_THREAD_LIST_SORT_ORDER;
   const sectionOrder = input.sectionOrder ?? DEFAULT_THREAD_LIST_SECTION_ORDER;
   const statusGroupingEnabled = workingShelfEnabled && sortOrder !== "manual";
-  const activeManualReorder = sortOrder === "manual";
+  const activeManualReorder =
+    input.sortOrder === undefined ? !workingShelfEnabled : sortOrder === "manual";
   const layoutTime = useMemo(
     () => threadListV2LayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],

@@ -232,6 +232,8 @@ const resolveAntigravityPathMaintenance = Effect.fn(
     makeManualOnlyProviderMaintenanceCapabilities({
       provider: DRIVER,
       packageName: null,
+      latestVersionCacheKey: `${DRIVER}-cli-manifest`,
+      lookupLatestVersion: input.lookupLatestVersion,
       ...(installPath ? { installPath } : {}),
     });
   const realCommandPath = yield* input.fileSystem
@@ -1179,9 +1181,11 @@ export const AntigravityDriver: ProviderDriver<
       persistedRestricted,
       persistRestricted: persistAccountRestriction,
       enrichVersionAdvisory: (snapshot) =>
-        Effect.all([managedRuntimeState, updateChecksEnabled]).pipe(
-          Effect.flatMap(([state, checksEnabled]) =>
-            snapshot.versionAdvisory !== undefined || state?.installedVersion != null
+        Effect.all([managedRuntimeState, installation.latestVersion, updateChecksEnabled]).pipe(
+          Effect.flatMap(([state, manifestLatestVersion, checksEnabled]) =>
+            state === undefined ||
+            state.installedVersion != null ||
+            (activeObservation?.executable.source === "path" && manifestLatestVersion !== null)
               ? Effect.succeed(snapshot)
               : enrichProviderSnapshotWithVersionAdvisory(
                   snapshot,

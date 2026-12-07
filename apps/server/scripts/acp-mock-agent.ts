@@ -134,6 +134,7 @@ let currentModeId = antigravityProfile
     ? copilotModeId("agent")
     : "ask";
 let currentModelId = antigravityProfile ? "gemini-test-low" : "default";
+let currentAntigravityThoughtLevel = "medium";
 let parameterizedModelPicker = false;
 let currentReasoning = "medium";
 let currentContext = "272k";
@@ -200,7 +201,7 @@ function configOptions(): ReadonlyArray<AcpSchema.SessionConfigOption> {
               name: "Thinking Level",
               category: "thought_level",
               type: "select" as const,
-              currentValue: antigravityThoughtLevel,
+              currentValue: currentAntigravityThoughtLevel,
               options:
                 currentModelId === "gemini-test-high"
                   ? [

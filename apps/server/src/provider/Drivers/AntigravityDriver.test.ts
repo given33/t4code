@@ -166,7 +166,7 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
         ...(options.initialMode === undefined
           ? []
           : [`export T3_ACP_INITIAL_MODE=${shellQuote(options.initialMode)}`]),
-        `export T3_ACP_AGENT_VERSION=${shellQuote(options.agentVersion ?? "1.5.12")}`,
+        `export T3_ACP_AGENT_VERSION=${shellQuote(options.agentVersion ?? "1.5.22")}`,
         `exec ${shellQuote(nodePath)} ${shellQuote(mockAgentPath)} "$@"`,
         "",
       ].join("\n"),
@@ -235,7 +235,9 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
     latestVersionChanges: SubscriptionRef.changes(manifestVersion),
     start: Effect.succeed(installSteps[0] ?? noManagedRuntime),
     checkForUpdate: Deferred.succeed(updateChecked, undefined).pipe(Effect.asVoid),
-    fetchChannelVersion: SubscriptionRef.get(manifestVersion),
+    fetchChannelVersion: SubscriptionRef.get(manifestVersion).pipe(
+      Effect.map((version) => controls.latestVersion ?? version),
+    ),
     invalidateUpdateCheck: Effect.sync(() => {
       updateCheckInvalidations += 1;
     }),
@@ -715,11 +717,8 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
       }),
   );
 
-  for (const [agentVersion, expected] of [
-    ["1.4.5", "does not work with this T4 Code release"],
-    // 1.5.0 offers Claude and GPT only to allowlisted editors such as Zed.
-    ["1.5.0", "only serves allowlisted editors, not T4 Code"],
-  ] as const) {
+  // 1.5.0 offers Claude and GPT only to allowlisted editors such as Zed, so the manifest rates it broken.
+  for (const agentVersion of ["1.4.5", "1.5.0"] as const) {
     it.effect.skipIf(windowsHost)(
       `refuses to open a session on a PATH executable at ${agentVersion}`,
       () =>
@@ -750,8 +749,7 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
               yield* session.ensureThread({ threadId, modelSelection, runtimePolicy });
             }),
           ).pipe(Effect.flip);
-          const target = agentVersion === "1.4.5" ? ">=1.5.22 <2" : "1.5.1 or newer";
-          const message = `Antigravity ${agentVersion} ${expected}. Update the Antigravity executable at ${old.executablePath} to ${target}, then retry.`;
+          const message = `Antigravity ${agentVersion} does not work with this T4 Code release. Update the Antigravity executable at ${old.executablePath} to >=1.5.22 <2, then retry.`;
           expect(knownProviderFailureMessage(error)).toBe(message);
           expect((yield* h.refresh().pipe(Effect.flip)).detail).toBe(message);
           const methods = (yield* h.readRequests).map((request) => request.method);
@@ -1347,22 +1345,22 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
       Effect.gen(function* () {
         const h = yield* makeHarness();
         h.controls.selected = {
-          ...(yield* h.makeExecutable("v1-5-12")),
-          version: "1.5.12",
+          ...(yield* h.makeExecutable("v1-5-22")),
+          version: "1.5.22",
         };
         h.controls.latestVersion = "1.6.0";
         const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
         yield* latestVersions.invalidateAll;
         const behind = yield* h.instance.snapshot.refresh;
-        expect(behind.version).toBe("1.5.12");
+        expect(behind.version).toBe("1.5.22");
         expect(behind.versionAdvisory?.status).toBe("behind_latest");
         expect(behind.versionAdvisory?.latestVersion).toBe("1.6.0");
 
-        h.controls.latestVersion = "1.5.12";
+        h.controls.latestVersion = "1.5.22";
         yield* latestVersions.invalidateAll;
         const current = yield* h.instance.snapshot.refresh;
         expect(current.versionAdvisory?.status).toBe("current");
-        expect(current.versionAdvisory?.latestVersion).toBe("1.5.12");
+        expect(current.versionAdvisory?.latestVersion).toBe("1.5.22");
       }),
   );
 
@@ -1377,9 +1375,9 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
 
         const custom = yield* makeHarness({ pathRuntime: true });
         custom.controls.selected = {
-          ...(yield* custom.makeExecutable("v1-5-12-path")),
+          ...(yield* custom.makeExecutable("v1-5-22-path")),
           source: "path",
-          version: "1.5.12",
+          version: "1.5.22",
         };
         custom.controls.latestVersion = "1.6.0";
         const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
@@ -1392,11 +1390,11 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
         expect(behind.versionAdvisory?.status).toBe("behind_latest");
         expect(behind.versionAdvisory?.latestVersion).toBe("1.6.0");
 
-        custom.controls.latestVersion = "1.5.12";
+        custom.controls.latestVersion = "1.5.22";
         yield* Effect.forEach(cacheKeys, latestVersions.invalidate, { discard: true });
         const current = yield* custom.instance.snapshot.refresh;
         expect(current.versionAdvisory?.status).toBe("current");
-        expect(current.versionAdvisory?.latestVersion).toBe("1.5.12");
+        expect(current.versionAdvisory?.latestVersion).toBe("1.5.22");
       }),
   );
 

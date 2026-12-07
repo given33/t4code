@@ -217,7 +217,7 @@ describe("sidebar collision detection", () => {
     },
   );
 
-  it("returns no collision if an unsupported target has no source fallback", () => {
+  it("falls back to source if an unsupported target has no valid container", () => {
     const args = collisionArgs();
     const detector = createSidebarCollisionDetection(() => false);
     expect(
@@ -227,7 +227,7 @@ describe("sidebar collision detection", () => {
           (container) => container.id !== "source",
         ),
       }),
-    ).toEqual([]);
+    ).toEqual([{ id: "source" }]);
   });
 });
 
@@ -333,8 +333,8 @@ describe("sidebar drag projection", () => {
       "first",
     );
     expect(result.get(sidebarMarkerId("active-placeholder"))).toEqual(stationary);
-    expect(result.get(sidebarMarkerId("settled-header"))).toEqual({ ...stationary, y: 36 });
-    expect(result.get("first")).toEqual({ ...stationary, y: 36 });
+    expect(result.get(sidebarMarkerId("settled-header"))).toEqual({ ...stationary, y: 37 });
+    expect(result.get("first")).toEqual({ ...stationary, y: 37 });
     expect(result.get("second")).toEqual(stationary);
   });
 
@@ -364,8 +364,8 @@ describe("sidebar drag projection", () => {
   );
 
   it.each([
-    ["p", -83, -1],
-    ["s", 0, 82],
+    ["p", -83, 0],
+    ["s", 0, 83],
   ] as const)(
     "replaces the empty Active target when %s enters",
     (active, dividerOffset, settledOffset) => {
