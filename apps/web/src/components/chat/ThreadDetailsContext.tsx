@@ -248,7 +248,7 @@ export function ThreadDetailsContext({
           >
             <span
               className={cn(
-                "shrink-0 truncate",
+                "shrink-0 truncate text-xs",
                 isExpanded && "min-w-0 flex-1",
                 THREAD_DETAILS_PANEL_LABEL_CLASS,
               )}

@@ -1762,7 +1762,7 @@ function CheckoutGitActionsControl({
                   </TooltipPopup>
                 </Tooltip>
               ) : null}
-              <span className="ml-auto flex shrink-0 items-baseline gap-2 ps-2 font-mono tabular-nums">
+              <span className="ml-auto flex shrink-0 items-baseline gap-2 ps-2 font-mono text-xs tabular-nums">
                 <span
                   className={
                     changesTotals.insertions

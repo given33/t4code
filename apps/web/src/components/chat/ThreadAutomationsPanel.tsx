@@ -33,6 +33,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
+  THREAD_DETAILS_PANEL_PRIMARY_TEXT_CLASS,
   THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
 } from "./threadDetailsPanelStyles";
 
@@ -198,10 +199,15 @@ export function ThreadAutomationsPanel(props: {
             </span>
             <Tooltip>
               <TooltipTrigger render={<div className="min-w-0 flex-1" />}>
-                <span className="block truncate text-sm font-medium text-foreground/80">
+                <span
+                  className={cn(
+                    "block truncate font-medium text-foreground/80",
+                    THREAD_DETAILS_PANEL_PRIMARY_TEXT_CLASS,
+                  )}
+                >
                   {task.title}
                 </span>
-                <p className="truncate text-2xs text-muted-foreground">
+                <p className="truncate text-xs text-muted-foreground">
                   {taskScheduleLine(task, timestampFormat, tasksQuery.data?.timeZone, m)}
                 </p>
               </TooltipTrigger>

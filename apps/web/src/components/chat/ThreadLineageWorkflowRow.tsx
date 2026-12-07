@@ -104,7 +104,7 @@ function WorkflowMemberRow({
           <span className="min-w-0 flex-1 truncate">{member.title}</span>
           <span className="sr-only">{member.status}</span>
           {member.startedAt ? (
-            <span className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">
+            <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
               <AgentElapsed agent={member} />
             </span>
           ) : null}

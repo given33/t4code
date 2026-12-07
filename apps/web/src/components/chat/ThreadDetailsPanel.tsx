@@ -261,7 +261,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                   ) : (
                     <FolderIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
                   )}
-                  <span className="flex min-w-0 flex-1 items-center gap-1 text-xs">
+                  <span className="flex min-w-0 flex-1 items-center gap-1">
                     {props.activeProjectName ? (
                       <span className="shrink-0 font-medium text-foreground/80">
                         {props.activeProjectName}
@@ -274,7 +274,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                     ) : null}
                     <StartTruncatedPath
                       path={formatCompactFilePath(workspacePath, null)}
-                      className="flex-1 text-muted-foreground"
+                      className="flex-1 font-normal text-muted-foreground"
                     />
                   </span>
                 </ThreadDetailsControl>
