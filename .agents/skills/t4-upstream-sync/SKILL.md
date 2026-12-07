@@ -5,7 +5,7 @@ description: Ultra-lightweight, low-token, lock-safe workflow for syncing upstre
 
 # T4 Upstream Sync Playbook (Personal-Use Low-Token Mode)
 
-T4 Code is a **single-user personal fork** — optimize aggressively for **low token spend, fast turnaround (~10–20 min), and clean rollbackability**, never enterprise-grade multi-model review ceremonies. If something breaks at runtime, rolling back a commit on `main` is trivial.
+T4 Code is a **single-user personal fork** — optimize aggressively for **low token spend, fast turnaround (~10–25 min), and clean rollbackability**, never enterprise-grade multi-model review ceremonies. If something breaks at runtime, rolling back a commit on `main` is trivial.
 
 ## Phase 1 — Pre-Flight Dependency Check & Isolated Worktree (~2 min, 0 AI tokens)
 
@@ -15,24 +15,40 @@ T4 Code is a **single-user personal fork** — optimize aggressively for **low t
    vp run check:t4-worktrees
    ```
 2. **Pre-check hidden prerequisites BEFORE porting big features (0 tokens)**:
-   - Before proposing or starting any large feature PR (e.g. MCP, Workflows, Disk Images), check with `git log` / imports whether it depends on unported pre-range foundation PRs. If pulling it requires >20 extra files or pre-range prerequisites, state the real scope/token cost up front before executing.
+   - Before proposing or starting any large feature PR (e.g. MCP, Workflows, Read Aloud, Disk Images), check with `git log` / imports whether it depends on unported pre-range foundation PRs, lockfile/native deps, or T4 locks. If pulling it requires >20 extra files or pre-range prerequisites, state the real scope/token cost up front before executing.
 3. Create an isolated sibling worktree (never edit `main` directly during a sync) and install deps once:
    ```bash
    git worktree add ../t4code-sync-$(date +%Y%m%d) -b t4/upstream-sync-$(date +%Y%m%d) main
    cd ../t4code-sync-$(date +%Y%m%d) && vp i
    ```
-4. Auto-apply all clean unlocked commits (stripping `*/i18n/translations/*.json`, redlines, and any explicitly excluded feature commits like `apps/mobile-nitro`) in 0 tokens, and commit Pass 1:
+4. **One-shot 0-token exclusion + clean auto-apply + disjoint bucketing**:
+   - Pass explicit exclusions up front via `--exclude-pr`, `--exclude-sha`, and repeatable `--exclude-path` so unwanted features (e.g. `apps/mobile-nitro`, deferred feature chains, lock-conflicting PRs) are stripped BEFORE Pass 1, Pass 2, and bucketing — never abandon `t4:sync-prep` just because some PRs are skipped!
+   - Always pass `--include-clean-locked`: Pass 1 auto-applies clean unlocked commits in an iterative fixpoint, and Pass 2 runs a combined 3-way zero-conflict fixpoint over lock-adjacent commits (excluding any commit that adds `T3 Code` / `T3 Connect` brand copy or touches held paths like `pnpm-lock.yaml`, `patches/`, `apps/mobile/deps/`, `.t4-upstream-sync.json`, `T4_CUSTOMIZATIONS.md`) PLUS any newly unblocked unlocked commits that depended on them.
    ```bash
-   vp run t4:sync-prep -- --apply --include-clean-locked --commit --out <scratch>/sync-plan
+   vp run t4:sync-prep -- --apply --include-clean-locked --commit \
+     --exclude-pr=35910,49794 \
+     --exclude-path='^apps/mobile-nitro/' \
+     --buckets=2 \
+     --out <scratch>/sync-plan
    ```
-   - Inspect `summary.json` first if exclusions apply (e.g., `apps/mobile-nitro`, `EpubViewer`) so excluded `CLEAN_DIRECT` commits never slip in.
+   - Inspect `<scratch>/sync-plan/summary.json` and `excluded.json` (useful when recording deferred/skipped commits in `.t4-upstream-sync.json` later).
+   - Dry-run first (omit `--apply --commit`) if you are unsure which PRs or paths should be excluded.
 
-## Phase 2 — Minimal-Token Porting (0–2 Subagents Max)
+## Phase 2 — Minimal-Token Porting, 0-Token Pre-Expansion & Oversized-Bucket Relay (0–2 Subagents Max)
 
 - **Cap subagent fan-out to save input tokens**:
   - **≤15 remaining commits**: port directly in the coordinator (0 subagents).
-  - **16–50 remaining commits**: spawn **at most 2** strictly file-disjoint `self` subagents (instead of fanning out 4–7 redundant context windows).
-  - **>50 remaining commits**: cap at **3** disjoint subagents max.
+  - **16–50 remaining commits**: spawn **at most 2** strictly file-disjoint `self` subagents.
+  - **>50 remaining commits**: cap at **3** disjoint subagents max — and for any **oversized bucket (`>40` commits)**, use **0-token pre-expansion + serial relay segments** instead of stuffing 60–100 commits into a single bloated subagent context!
+- **Large-bucket 0-token pre-expansion (`--pre-expand`) & serial relay rule**:
+  - When `summary.json` marks a bucket `oversized: true` (`>40` commits by default, tunable via `--oversized-threshold=N` and `--segment-size=35`), `t4:sync-prep` automatically writes chronological serial relay manifests: `bucket-<N>-segment-1.json`, `bucket-<N>-segment-2.json`, … (each `≤35` commits).
+  - **Relay segments of the same bucket share files and MUST run serially** (Segment 1 → commit checkpoint → fresh subagent for Segment 2 → …), while other disjoint buckets can still run in parallel.
+  - **Before handing a large bucket or segment to an AI worker**, run 0-token index-free 3-way pre-expansion:
+    ```bash
+    vp run t4:sync-prep -- --pre-expand <scratch>/sync-plan/bucket-1-segment-1.json --out <scratch>/sync-plan
+    ```
+    - It never touches `.git/index` (safe alongside parallel disjoint buckets), applies all clean files automatically, writes readable 1-level `--diff3` conflict markers ONLY on true conflicts, halts further mutations on any already-conflicted file so subsequent commits never double-mark it, leaves held files (`pnpm-lock.yaml`, `patches/`, `apps/mobile/deps/`, etc.) untouched, and writes `pre-expand-<label>.json` listing exact conflicted files, lock numbers, deferred subsequent commits, missing T4 files, clean-applied locked files (for quick invariant spot-check), and branding alerts.
+    - Give the AI worker `pre-expand-<label>.json` so it spends **100% of its tokens resolving real conflicts, deferred subsequent commits, missing-file adaptations, branding alerts, and Lock invariants** rather than replaying clean hunks one commit at a time.
 - Mandatory guardrails for any worker:
   1. **Zero git mutations** (`add`/`commit`/`reset`/`checkout`/`clean`/`vp i` forbidden).
   2. **Strict file ownership**: only edit assigned files; never edit `*/i18n/translations/*.json`, `pnpm-lock.yaml`, `patches/`, `apps/marketing/`, `apps/docs/`, `apps/mobile-nitro/`, or `.t4-upstream-sync.json`.

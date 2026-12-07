@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Audits upstream commits, batch-applies clean commits, and partitions the rest into disjoint buckets.
-// Usage: vp run t4:sync-prep -- [start..end] [--apply] [--include-clean-locked] [--commit] [--buckets=N] [--out=<dir>] [--json]
+// Upstream sync prep: audit/filter commits, batch-apply clean commits, partition into disjoint
+// buckets + serial relay segments, and optionally `--pre-expand` via index-free 3-way merge.
+// See `.agents/skills/t4-upstream-sync/SKILL.md` for full CLI flags and workflow.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
@@ -33,6 +35,37 @@ export interface BucketableCommit {
   readonly hasBrandingCopy: boolean;
 }
 
+export interface SyncExcludeFilters {
+  readonly prs?: readonly number[];
+  readonly shas?: readonly string[];
+  readonly pathPatterns?: readonly string[];
+}
+
+export interface ExcludedCommitEntry {
+  readonly sha: string;
+  readonly shortSha: string;
+  readonly pr: number | null;
+  readonly subject: string;
+  readonly bucket: AuditBucket;
+  readonly matchedBy: readonly string[];
+  readonly files: readonly string[];
+  readonly locks: readonly number[];
+}
+
+export interface BucketRelaySegment<T extends BucketableCommit = BucketableCommit> {
+  readonly bucketIndex: number;
+  readonly segmentIndex: number;
+  readonly totalSegments: number;
+  readonly mode: "serial-relay";
+  readonly commitCount: number;
+  readonly fileCount: number;
+  readonly lockNumbers: readonly number[];
+  readonly startSha: string;
+  readonly endSha: string;
+  readonly files: readonly string[];
+  readonly commits: readonly T[];
+}
+
 export interface DisjointBucket<T extends BucketableCommit = BucketableCommit> {
   readonly index: number;
   readonly commitCount: number;
@@ -40,6 +73,8 @@ export interface DisjointBucket<T extends BucketableCommit = BucketableCommit> {
   readonly weight: number;
   readonly lockedCommitCount: number;
   readonly lockNumbers: readonly number[];
+  readonly oversized: boolean;
+  readonly relaySegments: readonly BucketRelaySegment<T>[];
   readonly files: readonly string[];
   readonly commits: readonly T[];
 }
@@ -48,7 +83,28 @@ export interface DisjointBucketPlan<T extends BucketableCommit = BucketableCommi
   readonly totalCommits: number;
   readonly totalFiles: number;
   readonly componentCount: number;
+  readonly oversizedThreshold: number;
+  readonly segmentSize: number;
   readonly buckets: readonly DisjointBucket<T>[];
+}
+
+export interface AppliedUnlockedCommit {
+  readonly sha: string;
+  readonly shortSha: string;
+  readonly pr: number | null;
+  readonly subject: string;
+  readonly mode: "exact" | "3way";
+  readonly pass: number;
+}
+
+export interface AppliedCleanLockedCommit {
+  readonly sha: string;
+  readonly shortSha: string;
+  readonly pr: number | null;
+  readonly subject: string;
+  readonly locks: readonly number[];
+  readonly mode: "exact" | "3way";
+  readonly pass: number;
 }
 
 export interface SyncPrepResult {
@@ -59,25 +115,98 @@ export interface SyncPrepResult {
   readonly totalUpstreamCommits: number;
   readonly alreadyAbsorbed: readonly CommitAudit[];
   readonly autoSkippedRedline: readonly CommitAudit[];
+  readonly excludedByFilter: readonly ExcludedCommitEntry[];
   readonly i18nOnly: readonly CommitAudit[];
-  readonly appliedUnlocked: readonly {
-    readonly sha: string;
-    readonly shortSha: string;
-    readonly pr: number | null;
-    readonly subject: string;
-    readonly mode: "exact" | "3way";
-    readonly pass: number;
-  }[];
-  readonly appliedCleanLocked: readonly {
-    readonly sha: string;
-    readonly shortSha: string;
-    readonly pr: number | null;
-    readonly subject: string;
-    readonly locks: readonly number[];
-  }[];
+  readonly appliedUnlocked: readonly AppliedUnlockedCommit[];
+  readonly appliedCleanLocked: readonly AppliedCleanLockedCommit[];
   readonly unlockedCommitSha: string | null;
   readonly cleanLockedCommitSha: string | null;
   readonly bucketPlan: DisjointBucketPlan<BucketableCommit>;
+}
+
+export interface CommitRefSummary {
+  readonly sha: string;
+  readonly shortSha: string;
+  readonly pr: number | null;
+  readonly subject: string;
+}
+
+export type PreExpandConflictReason =
+  | "content-conflict"
+  | "add-add"
+  | "modify-delete"
+  | "binary-conflict"
+  | "special-mode";
+
+export interface PreExpandConflictEntry {
+  readonly file: string;
+  readonly reason: PreExpandConflictReason;
+  readonly conflictCount: number;
+  readonly markersWritten: boolean;
+  readonly locks: readonly number[];
+  readonly firstConflictCommit: CommitRefSummary;
+  readonly deferredSubsequentCommits: readonly CommitRefSummary[];
+}
+
+export interface PreExpandMissingFileEntry {
+  readonly file: string;
+  readonly locks: readonly number[];
+  readonly commits: readonly CommitRefSummary[];
+}
+
+export interface PreExpandHeldFileEntry {
+  readonly file: string;
+  readonly commits: readonly CommitRefSummary[];
+}
+
+export interface PreExpandCleanLockedFileEntry {
+  readonly file: string;
+  readonly locks: readonly number[];
+  readonly commits: readonly CommitRefSummary[];
+}
+
+export interface BucketPreExpandInput {
+  readonly index?: number;
+  readonly bucketIndex?: number;
+  readonly segmentIndex?: number;
+  readonly totalSegments?: number;
+  readonly files: readonly string[];
+  readonly commits: readonly BucketableCommit[];
+}
+
+export interface BucketPreExpandResult {
+  readonly sourcePath: string | null;
+  readonly label: string;
+  readonly totalCommits: number;
+  readonly totalFiles: number;
+  readonly cleanCommitCount: number;
+  readonly partialOrConflictedCommitCount: number;
+  readonly cleanCommits: readonly CommitRefSummary[];
+  readonly partialOrConflictedCommits: readonly CommitRefSummary[];
+  readonly cleanFilesCount: number;
+  readonly cleanLockedFiles: readonly PreExpandCleanLockedFileEntry[];
+  readonly conflicts: readonly PreExpandConflictEntry[];
+  readonly missingFiles: readonly PreExpandMissingFileEntry[];
+  readonly heldFiles: readonly PreExpandHeldFileEntry[];
+  readonly brandingAlertFiles: readonly string[];
+}
+
+export interface ParsedSyncPrepArgs {
+  readonly mode: "prep" | "pre-expand";
+  readonly rangeArg?: string;
+  readonly apply: boolean;
+  readonly includeCleanLocked: boolean;
+  readonly commit: boolean;
+  readonly asJson: boolean;
+  readonly maxBuckets?: number;
+  readonly segmentSize?: number;
+  readonly oversizedThreshold?: number;
+  readonly outDir?: string;
+  readonly exclude: SyncExcludeFilters;
+  readonly preExpandPath?: string;
+  readonly reportPath?: string;
+  readonly writeConflicts: boolean;
+  readonly force: boolean;
 }
 
 const defaultRepoRoot = NodePath.resolve(
@@ -85,11 +214,18 @@ const defaultRepoRoot = NodePath.resolve(
   "..",
 );
 
+const DEFAULT_OVERSIZED_BUCKET_THRESHOLD = 40;
+const DEFAULT_RELAY_SEGMENT_SIZE = 35;
+const MAX_FIXPOINT_PASSES = 6;
+const CONFLICT_MARKER_LINE = /^<{7} /mu;
+const BRAND_ADDED_LINE = /^\+.*\bT3(?:[\s-]|%20)(?:Code|Connect)\b/mu;
+
 const AUTO_APPLY_HOLD_PATTERNS: readonly RegExp[] = [
   /^pnpm-lock\.yaml$/u,
   /^patches\//u,
   /^\.t4-upstream-sync\.json$/u,
   /^T4_CUSTOMIZATIONS\.md$/u,
+  /^apps\/mobile\/deps\//u,
 ];
 
 const HEAVY_PATH_PATTERNS: readonly RegExp[] = [
@@ -106,6 +242,37 @@ function gitExec(repoRoot: string, args: readonly string[]): string {
     encoding: "utf8",
     maxBuffer: 128 * 1024 * 1024,
   });
+}
+
+function gitShowBuffer(repoRoot: string, revSpec: string): Buffer | null {
+  const res = NodeChildProcess.spawnSync("git", ["show", revSpec], {
+    cwd: repoRoot,
+    maxBuffer: 128 * 1024 * 1024,
+  });
+  if (res.status !== 0 || !Buffer.isBuffer(res.stdout)) return null;
+  return res.stdout;
+}
+
+function isBinaryBuffer(buf: Buffer): boolean {
+  const limit = Math.min(buf.length, 8192);
+  for (let i = 0; i < limit; i += 1) {
+    if (buf[i] === 0) return true;
+  }
+  return false;
+}
+
+function toCommitRef(commit: {
+  readonly sha: string;
+  readonly shortSha: string;
+  readonly pr: number | null;
+  readonly subject: string;
+}): CommitRefSummary {
+  return {
+    sha: commit.sha,
+    shortSha: commit.shortSha,
+    pr: commit.pr,
+    subject: commit.subject,
+  };
 }
 
 export function filterSyncCommitFiles(
@@ -138,6 +305,58 @@ export function shouldHoldFromAutoApply(files: readonly string[]): boolean {
   return files.some((file) => AUTO_APPLY_HOLD_PATTERNS.some((rx) => rx.test(file)));
 }
 
+export interface CompiledExcludeFilters {
+  readonly prs: ReadonlySet<number>;
+  readonly shas: readonly string[];
+  readonly pathRegexes: readonly { readonly pattern: string; readonly regex: RegExp }[];
+}
+
+export function compileExcludeFilters(filters?: SyncExcludeFilters): CompiledExcludeFilters {
+  const prs = new Set<number>((filters?.prs ?? []).filter((n) => Number.isInteger(n) && n > 0));
+  const shas = [
+    ...new Set(
+      (filters?.shas ?? []).map((s) => s.trim().toLowerCase()).filter((s) => s.length > 0),
+    ),
+  ];
+  const pathRegexes = [
+    ...new Set((filters?.pathPatterns ?? []).map((p) => p.trim()).filter((p) => p.length > 0)),
+  ].map((pattern) => ({ pattern, regex: new RegExp(pattern, "iu") }));
+  return { prs, shas, pathRegexes };
+}
+
+export function matchExcludeFilters(
+  commit: {
+    readonly sha: string;
+    readonly shortSha: string;
+    readonly pr: number | null;
+  },
+  rawFiles: readonly string[],
+  compiled: CompiledExcludeFilters,
+): string[] {
+  const matches: string[] = [];
+  if (commit.pr !== null && compiled.prs.has(commit.pr)) {
+    matches.push(`pr:#${commit.pr}`);
+  }
+  const shaLower = commit.sha.toLowerCase();
+  const shortLower = commit.shortSha.toLowerCase();
+  for (const shaFilter of compiled.shas) {
+    if (
+      shaLower === shaFilter ||
+      shortLower === shaFilter ||
+      (shaFilter.length >= 4 && shaLower.startsWith(shaFilter))
+    ) {
+      matches.push(`sha:${shaFilter}`);
+      break;
+    }
+  }
+  for (const { pattern, regex } of compiled.pathRegexes) {
+    if (rawFiles.some((file) => regex.test(file))) {
+      matches.push(`path:${pattern}`);
+    }
+  }
+  return matches;
+}
+
 export function computeCommitComplexityWeight(item: {
   readonly files: readonly string[];
   readonly locks: readonly unknown[];
@@ -151,15 +370,85 @@ export function computeCommitComplexityWeight(item: {
   return weight;
 }
 
+export function buildBucketRelaySegments<T extends BucketableCommit>(
+  bucketIndex: number,
+  commits: readonly T[],
+  options?: {
+    readonly oversizedThreshold?: number;
+    readonly segmentSize?: number;
+  },
+): {
+  readonly oversized: boolean;
+  readonly relaySegments: readonly BucketRelaySegment<T>[];
+} {
+  const oversizedThreshold = Math.max(
+    1,
+    options?.oversizedThreshold ?? DEFAULT_OVERSIZED_BUCKET_THRESHOLD,
+  );
+  const segmentSize = Math.max(1, options?.segmentSize ?? DEFAULT_RELAY_SEGMENT_SIZE);
+
+  if (commits.length <= oversizedThreshold) {
+    return { oversized: false, relaySegments: [] };
+  }
+
+  const totalSegments = Math.ceil(commits.length / segmentSize);
+  // Spread commits evenly across totalSegments (still strictly <= segmentSize and chronological)
+  // so the last relay segment is never a tiny 2-commit stub.
+  const baseSize = Math.floor(commits.length / totalSegments);
+  const remainder = commits.length % totalSegments;
+
+  const relaySegments: BucketRelaySegment<T>[] = [];
+  let cursor = 0;
+  for (let segIdx = 0; segIdx < totalSegments; segIdx += 1) {
+    const size = baseSize + (segIdx < remainder ? 1 : 0);
+    const slice = commits.slice(cursor, cursor + size);
+    cursor += size;
+    const files = [...new Set(slice.flatMap((c) => c.files))].sort();
+    const lockNumbers = [...new Set(slice.flatMap((c) => c.locks.map((l) => l.number)))].sort(
+      (a, b) => a - b,
+    );
+    relaySegments.push({
+      bucketIndex,
+      segmentIndex: segIdx + 1,
+      totalSegments,
+      mode: "serial-relay",
+      commitCount: slice.length,
+      fileCount: files.length,
+      lockNumbers,
+      startSha: slice[0]!.shortSha,
+      endSha: slice[slice.length - 1]!.shortSha,
+      files,
+      commits: slice,
+    });
+  }
+
+  return { oversized: true, relaySegments };
+}
+
 export function partitionCommitsIntoDisjointBuckets<T extends BucketableCommit>(
   commits: readonly T[],
   options?: {
     readonly maxBuckets?: number;
     readonly targetCommitsPerBucket?: number;
+    readonly oversizedThreshold?: number;
+    readonly segmentSize?: number;
   },
 ): DisjointBucketPlan<T> {
+  const oversizedThreshold = Math.max(
+    1,
+    options?.oversizedThreshold ?? DEFAULT_OVERSIZED_BUCKET_THRESHOLD,
+  );
+  const segmentSize = Math.max(1, options?.segmentSize ?? DEFAULT_RELAY_SEGMENT_SIZE);
+
   if (commits.length === 0) {
-    return { totalCommits: 0, totalFiles: 0, componentCount: 0, buckets: [] };
+    return {
+      totalCommits: 0,
+      totalFiles: 0,
+      componentCount: 0,
+      oversizedThreshold,
+      segmentSize,
+      buckets: [],
+    };
   }
 
   const maxBuckets = Math.max(1, options?.maxBuckets ?? 5);
@@ -257,13 +546,21 @@ export function partitionCommitsIntoDisjointBuckets<T extends BucketableCommit>(
         seenFiles.set(file, idx + 1);
       }
 
+      const bucketIndex = idx + 1;
+      const { oversized, relaySegments } = buildBucketRelaySegments(bucketIndex, ordered, {
+        oversizedThreshold,
+        segmentSize,
+      });
+
       return {
-        index: idx + 1,
+        index: bucketIndex,
         commitCount: ordered.length,
         fileCount: files.length,
         weight: Math.round(bin.weight * 10) / 10,
         lockedCommitCount: ordered.filter((c) => c.locks.length > 0).length,
         lockNumbers,
+        oversized,
+        relaySegments,
         files,
         commits: ordered,
       };
@@ -273,22 +570,80 @@ export function partitionCommitsIntoDisjointBuckets<T extends BucketableCommit>(
     totalCommits: commits.length,
     totalFiles: seenFiles.size,
     componentCount: components.length,
+    oversizedThreshold,
+    segmentSize,
     buckets,
   };
 }
 
-export function assertSafeSyncWorktree(repoRoot: string): void {
+export function assertSafeSyncWorktree(
+  repoRoot: string,
+  options?: { readonly allowedDirtyDisjointFiles?: readonly string[]; readonly force?: boolean },
+): void {
   const branch = gitExec(repoRoot, ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
   if (branch === "main" || branch === "master" || branch === "HEAD") {
     throw new Error(
-      `[t4:sync-prep] Refusing --apply on branch '${branch}'. Create an isolated sync worktree branch first (e.g. git worktree add ../t4code-sync-YYYYMMDD -b t4/upstream-sync-YYYYMMDD main).`,
+      `[t4:sync-prep] Refusing mutation on branch '${branch}'. Create an isolated sync worktree branch first (e.g. git worktree add ../t4code-sync-YYYYMMDD -b t4/upstream-sync-YYYYMMDD main).`,
     );
   }
-  const dirty = gitExec(repoRoot, ["status", "--porcelain"]).trim();
-  if (dirty.length > 0) {
+  if (options?.force) return;
+  const dirtyRaw = gitExec(repoRoot, ["status", "--porcelain", "-z"]);
+  if (dirtyRaw.length === 0) return;
+
+  if (!options?.allowedDirtyDisjointFiles) {
     throw new Error(
       `[t4:sync-prep] Refusing --apply in a dirty worktree. Commit or clean pending edits first.`,
     );
+  }
+
+  const owned = new Set(options.allowedDirtyDisjointFiles);
+  const overlapping: string[] = [];
+  const entries = dirtyRaw.split("\0");
+  for (let idx = 0; idx < entries.length; idx += 1) {
+    const entry = entries[idx]!;
+    if (entry.length < 4) continue;
+    const status = entry.slice(0, 2);
+    const filePath = entry.slice(3);
+    if (owned.has(filePath)) overlapping.push(filePath);
+    if (status.includes("R") || status.includes("C")) {
+      idx += 1;
+      const origPath = entries[idx];
+      if (origPath && owned.has(origPath)) overlapping.push(origPath);
+    }
+  }
+  if (overlapping.length > 0) {
+    throw new Error(
+      `[t4:sync-prep] Refusing --pre-expand because owned bucket files already have uncommitted edits (${overlapping.slice(0, 5).join(", ")}${overlapping.length > 5 ? ", ..." : ""}). Commit, revert, or pass --force.`,
+    );
+  }
+}
+
+function hasWorktreeConflictMarkers(repoRoot: string, files: readonly string[]): boolean {
+  for (const file of files) {
+    const absPath = NodePath.join(repoRoot, file);
+    if (!NodeFS.existsSync(absPath)) continue;
+    const stat = NodeFS.lstatSync(absPath);
+    if (!stat.isFile()) continue;
+    const buf = NodeFS.readFileSync(absPath);
+    if (isBinaryBuffer(buf)) continue;
+    if (CONFLICT_MARKER_LINE.test(buf.toString("utf8"))) return true;
+  }
+  return false;
+}
+
+function rollbackToSavedTree(
+  repoRoot: string,
+  savedTree: string,
+  files: readonly string[],
+  preexistingFiles: ReadonlySet<string>,
+): void {
+  gitExec(repoRoot, ["read-tree", "--reset", "-u", savedTree]);
+  for (const file of files) {
+    if (preexistingFiles.has(file)) continue;
+    const absPath = NodePath.join(repoRoot, file);
+    if (NodeFS.existsSync(absPath)) {
+      NodeFS.rmSync(absPath, { force: true });
+    }
   }
 }
 
@@ -331,18 +686,426 @@ function tryApplyPatchToIndexAndWorktree(params: {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
-  if (threeWay.status === 0) return "3way";
+  if (threeWay.status === 0) {
+    if (!hasWorktreeConflictMarkers(repoRoot, files)) return "3way";
+    rollbackToSavedTree(repoRoot, savedTree, files, preexistingFiles);
+    return null;
+  }
 
-  // Roll back index + tracked files to savedTree and remove any newly-created files from the failed attempt.
-  gitExec(repoRoot, ["read-tree", "--reset", "-u", savedTree]);
-  for (const file of files) {
-    if (preexistingFiles.has(file)) continue;
-    const absPath = NodePath.join(repoRoot, file);
-    if (NodeFS.existsSync(absPath)) {
-      NodeFS.rmSync(absPath, { force: true });
+  rollbackToSavedTree(repoRoot, savedTree, files, preexistingFiles);
+  return null;
+}
+
+interface RawCommitFileChange {
+  readonly file: string;
+  readonly status: "A" | "M" | "D" | "T" | string;
+  readonly oldMode: string;
+  readonly newMode: string;
+}
+
+function readCommitFileChanges(
+  repoRoot: string,
+  sha: string,
+  files: readonly string[],
+): Map<string, RawCommitFileChange> {
+  const map = new Map<string, RawCommitFileChange>();
+  if (files.length === 0) return map;
+  const raw = gitExec(repoRoot, [
+    "diff-tree",
+    "--no-commit-id",
+    "--raw",
+    "--no-renames",
+    "--root",
+    "-r",
+    "-z",
+    sha,
+    "--",
+    ...files,
+  ]);
+  const tokens = raw.split("\0");
+  for (let i = 0; i + 1 < tokens.length; i += 2) {
+    const meta = tokens[i]!;
+    const file = tokens[i + 1]!;
+    if (!meta.startsWith(":") || !file) continue;
+    const parts = meta.slice(1).trim().split(/\s+/u);
+    if (parts.length < 5) continue;
+    const oldMode = parts[0]!;
+    const newMode = parts[1]!;
+    const status = parts[4]!.slice(0, 1);
+    map.set(file, { file, status, oldMode, newMode });
+  }
+  return map;
+}
+
+function countConflictBlocks(content: string): number {
+  const matches = content.match(/^<{7} /gmu);
+  return matches ? matches.length : 0;
+}
+
+function writeBufferWithMode(absPath: string, content: Buffer, mode: string): void {
+  NodeFS.mkdirSync(NodePath.dirname(absPath), { recursive: true });
+  NodeFS.writeFileSync(absPath, content);
+  if (mode === "100755") {
+    NodeFS.chmodSync(absPath, 0o755);
+  }
+}
+
+export function preExpandBucket(options: {
+  readonly repoRoot?: string;
+  readonly bucket: BucketPreExpandInput;
+  readonly sourcePath?: string;
+  readonly writeConflicts?: boolean;
+  readonly force?: boolean;
+  readonly reportPath?: string;
+  readonly outDir?: string;
+}): BucketPreExpandResult {
+  const repoRoot = options.repoRoot ?? defaultRepoRoot;
+  const writeConflicts = options.writeConflicts ?? true;
+  const { bucket } = options;
+
+  assertSafeSyncWorktree(repoRoot, {
+    allowedDirtyDisjointFiles: bucket.files,
+    ...(options.force ? { force: true } : {}),
+  });
+
+  const label =
+    bucket.segmentIndex !== undefined
+      ? `bucket-${bucket.bucketIndex ?? bucket.index ?? 1}-segment-${bucket.segmentIndex}`
+      : `bucket-${bucket.index ?? bucket.bucketIndex ?? 1}`;
+
+  const locksByFile = new Map<string, Set<number>>();
+  for (const commit of bucket.commits) {
+    for (const lock of commit.locks) {
+      for (const file of lock.files) {
+        let set = locksByFile.get(file);
+        if (!set) {
+          set = new Set<number>();
+          locksByFile.set(file, set);
+        }
+        set.add(lock.number);
+      }
     }
   }
-  return null;
+  const locksForFile = (file: string): number[] =>
+    [...(locksByFile.get(file) ?? [])].sort((a, b) => a - b);
+
+  const conflictsByFile = new Map<
+    string,
+    {
+      readonly file: string;
+      readonly reason: PreExpandConflictReason;
+      readonly conflictCount: number;
+      readonly markersWritten: boolean;
+      readonly locks: readonly number[];
+      readonly firstConflictCommit: CommitRefSummary;
+      readonly deferredSubsequentCommits: CommitRefSummary[];
+    }
+  >();
+  const missingByFile = new Map<string, CommitRefSummary[]>();
+  const heldByFile = new Map<string, CommitRefSummary[]>();
+  const cleanCommitsByFile = new Map<string, CommitRefSummary[]>();
+  const brandingAlertFiles = new Set<string>();
+  const cleanCommits: CommitRefSummary[] = [];
+  const partialOrConflictedCommits: CommitRefSummary[] = [];
+
+  const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t4-pre-expand-"));
+  const oursTmp = NodePath.join(tmpDir, "ours");
+  const baseTmp = NodePath.join(tmpDir, "base");
+  const theirsTmp = NodePath.join(tmpDir, "theirs");
+
+  const recordClean = (file: string, ref: CommitRefSummary): void => {
+    const list = cleanCommitsByFile.get(file);
+    if (list) list.push(ref);
+    else cleanCommitsByFile.set(file, [ref]);
+  };
+  const recordMissing = (file: string, ref: CommitRefSummary): void => {
+    const list = missingByFile.get(file);
+    if (list) list.push(ref);
+    else missingByFile.set(file, [ref]);
+  };
+  const recordHeld = (file: string, ref: CommitRefSummary): void => {
+    const list = heldByFile.get(file);
+    if (list) list.push(ref);
+    else heldByFile.set(file, [ref]);
+  };
+
+  try {
+    for (const commit of bucket.commits) {
+      const ref = toCommitRef(commit);
+      const changes = readCommitFileChanges(repoRoot, commit.sha, commit.files);
+      let commitClean = true;
+
+      for (const file of commit.files) {
+        if (shouldHoldFromAutoApply([file])) {
+          recordHeld(file, ref);
+          commitClean = false;
+          continue;
+        }
+
+        const existingConflict = conflictsByFile.get(file);
+        if (existingConflict) {
+          existingConflict.deferredSubsequentCommits.push(ref);
+          commitClean = false;
+          continue;
+        }
+
+        const change = changes.get(file);
+        if (!change) continue;
+
+        if (
+          change.oldMode === "120000" ||
+          change.newMode === "120000" ||
+          change.oldMode === "160000" ||
+          change.newMode === "160000"
+        ) {
+          conflictsByFile.set(file, {
+            file,
+            reason: "special-mode",
+            conflictCount: 1,
+            markersWritten: false,
+            locks: locksForFile(file),
+            firstConflictCommit: ref,
+            deferredSubsequentCommits: [],
+          });
+          commitClean = false;
+          continue;
+        }
+
+        const absPath = NodePath.join(repoRoot, file);
+        const exists = NodeFS.existsSync(absPath);
+
+        if (change.status === "A") {
+          const theirs = gitShowBuffer(repoRoot, `${commit.sha}:${file}`);
+          if (theirs === null) {
+            recordMissing(file, ref);
+            commitClean = false;
+            continue;
+          }
+          if (!exists) {
+            writeBufferWithMode(absPath, theirs, change.newMode);
+            recordClean(file, ref);
+            if (commit.hasBrandingCopy && !isBinaryBuffer(theirs)) {
+              if (/\bT3(?:[\s-]|%20)(?:Code|Connect)\b/u.test(theirs.toString("utf8"))) {
+                brandingAlertFiles.add(file);
+              }
+            }
+            continue;
+          }
+          const ours = NodeFS.readFileSync(absPath);
+          if (ours.equals(theirs)) {
+            recordClean(file, ref);
+            continue;
+          }
+          conflictsByFile.set(file, {
+            file,
+            reason: "add-add",
+            conflictCount: 1,
+            markersWritten: false,
+            locks: locksForFile(file),
+            firstConflictCommit: ref,
+            deferredSubsequentCommits: [],
+          });
+          commitClean = false;
+          continue;
+        }
+
+        if (change.status === "D") {
+          if (!exists) {
+            recordClean(file, ref);
+            continue;
+          }
+          const base = gitShowBuffer(repoRoot, `${commit.sha}^:${file}`);
+          const ours = NodeFS.readFileSync(absPath);
+          if (base !== null && ours.equals(base)) {
+            NodeFS.rmSync(absPath, { force: true });
+            recordClean(file, ref);
+            continue;
+          }
+          conflictsByFile.set(file, {
+            file,
+            reason: "modify-delete",
+            conflictCount: 1,
+            markersWritten: false,
+            locks: locksForFile(file),
+            firstConflictCommit: ref,
+            deferredSubsequentCommits: [],
+          });
+          commitClean = false;
+          continue;
+        }
+
+        // Modified file
+        if (!exists) {
+          recordMissing(file, ref);
+          commitClean = false;
+          continue;
+        }
+
+        const ours = NodeFS.readFileSync(absPath);
+        const base = gitShowBuffer(repoRoot, `${commit.sha}^:${file}`);
+        const theirs = gitShowBuffer(repoRoot, `${commit.sha}:${file}`);
+        if (base === null || theirs === null) {
+          recordMissing(file, ref);
+          commitClean = false;
+          continue;
+        }
+
+        if (ours.equals(theirs)) {
+          recordClean(file, ref);
+          continue;
+        }
+        if (ours.equals(base)) {
+          writeBufferWithMode(absPath, theirs, change.newMode);
+          recordClean(file, ref);
+          if (commit.hasBrandingCopy) {
+            const filePatch = buildCommitPatch(repoRoot, commit.sha, false, [file]);
+            if (BRAND_ADDED_LINE.test(filePatch)) brandingAlertFiles.add(file);
+          }
+          continue;
+        }
+
+        if (isBinaryBuffer(ours) || isBinaryBuffer(base) || isBinaryBuffer(theirs)) {
+          conflictsByFile.set(file, {
+            file,
+            reason: "binary-conflict",
+            conflictCount: 1,
+            markersWritten: false,
+            locks: locksForFile(file),
+            firstConflictCommit: ref,
+            deferredSubsequentCommits: [],
+          });
+          commitClean = false;
+          continue;
+        }
+
+        if (CONFLICT_MARKER_LINE.test(ours.toString("utf8"))) {
+          conflictsByFile.set(file, {
+            file,
+            reason: "content-conflict",
+            conflictCount: countConflictBlocks(ours.toString("utf8")),
+            markersWritten: true,
+            locks: locksForFile(file),
+            firstConflictCommit: ref,
+            deferredSubsequentCommits: [],
+          });
+          commitClean = false;
+          continue;
+        }
+
+        NodeFS.writeFileSync(oursTmp, ours);
+        NodeFS.writeFileSync(baseTmp, base);
+        NodeFS.writeFileSync(theirsTmp, theirs);
+
+        const mergeRes = NodeChildProcess.spawnSync(
+          "git",
+          [
+            "merge-file",
+            "-p",
+            "--diff3",
+            "-L",
+            "T4 (ours)",
+            "-L",
+            `upstream-base (${commit.shortSha}^)`,
+            "-L",
+            `upstream (${commit.shortSha})`,
+            oursTmp,
+            baseTmp,
+            theirsTmp,
+          ],
+          {
+            cwd: repoRoot,
+            encoding: "utf8",
+            maxBuffer: 64 * 1024 * 1024,
+          },
+        );
+
+        if (mergeRes.status === 0) {
+          writeBufferWithMode(absPath, Buffer.from(mergeRes.stdout, "utf8"), change.newMode);
+          recordClean(file, ref);
+          if (commit.hasBrandingCopy) {
+            const filePatch = buildCommitPatch(repoRoot, commit.sha, false, [file]);
+            if (BRAND_ADDED_LINE.test(filePatch)) brandingAlertFiles.add(file);
+          }
+          continue;
+        }
+
+        // Exit status 1..127 from git merge-file reports the number of conflict regions; <0 / >=128 is fatal.
+        const mergedText = mergeRes.stdout ?? "";
+        const conflictCount =
+          mergeRes.status !== null && mergeRes.status > 0 && mergeRes.status < 128
+            ? Math.max(mergeRes.status, countConflictBlocks(mergedText))
+            : Math.max(1, countConflictBlocks(mergedText));
+        const canWriteMarkers =
+          writeConflicts &&
+          mergedText.length > 0 &&
+          mergeRes.status !== null &&
+          mergeRes.status < 128;
+        if (canWriteMarkers) {
+          writeBufferWithMode(absPath, Buffer.from(mergedText, "utf8"), change.newMode);
+        }
+        conflictsByFile.set(file, {
+          file,
+          reason: "content-conflict",
+          conflictCount,
+          markersWritten: canWriteMarkers,
+          locks: locksForFile(file),
+          firstConflictCommit: ref,
+          deferredSubsequentCommits: [],
+        });
+        commitClean = false;
+      }
+
+      if (commitClean) cleanCommits.push(ref);
+      else partialOrConflictedCommits.push(ref);
+    }
+  } finally {
+    NodeFS.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  const conflicts: PreExpandConflictEntry[] = [...conflictsByFile.values()].sort((a, b) =>
+    a.file.localeCompare(b.file),
+  );
+  const missingFiles: PreExpandMissingFileEntry[] = [...missingByFile.entries()]
+    .map(([file, commits]) => ({ file, locks: locksForFile(file), commits }))
+    .sort((a, b) => a.file.localeCompare(b.file));
+  const heldFiles: PreExpandHeldFileEntry[] = [...heldByFile.entries()]
+    .map(([file, commits]) => ({ file, commits }))
+    .sort((a, b) => a.file.localeCompare(b.file));
+
+  const cleanOnlyFiles = [...cleanCommitsByFile.entries()].filter(
+    ([file]) => !conflictsByFile.has(file) && !missingByFile.has(file) && !heldByFile.has(file),
+  );
+  const cleanLockedFiles: PreExpandCleanLockedFileEntry[] = cleanOnlyFiles
+    .map(([file, commits]) => ({ file, locks: locksForFile(file), commits }))
+    .filter((entry) => entry.locks.length > 0)
+    .sort((a, b) => a.file.localeCompare(b.file));
+
+  const result: BucketPreExpandResult = {
+    sourcePath: options.sourcePath ?? null,
+    label,
+    totalCommits: bucket.commits.length,
+    totalFiles: bucket.files.length,
+    cleanCommitCount: cleanCommits.length,
+    partialOrConflictedCommitCount: partialOrConflictedCommits.length,
+    cleanCommits,
+    partialOrConflictedCommits,
+    cleanFilesCount: cleanOnlyFiles.length,
+    cleanLockedFiles,
+    conflicts,
+    missingFiles,
+    heldFiles,
+    brandingAlertFiles: [...brandingAlertFiles].sort(),
+  };
+
+  const targetReportPath =
+    options.reportPath ??
+    (options.outDir ? NodePath.join(options.outDir, `pre-expand-${label}.json`) : undefined);
+  if (targetReportPath) {
+    NodeFS.mkdirSync(NodePath.dirname(targetReportPath), { recursive: true });
+    NodeFS.writeFileSync(targetReportPath, `${JSON.stringify(result, null, 2)}\n`, "utf8");
+  }
+
+  return result;
 }
 
 export function runSyncPrep(options: {
@@ -352,13 +1115,21 @@ export function runSyncPrep(options: {
   readonly includeCleanLocked?: boolean;
   readonly commit?: boolean;
   readonly maxBuckets?: number;
+  readonly segmentSize?: number;
+  readonly oversizedThreshold?: number;
   readonly outDir?: string;
+  readonly exclude?: SyncExcludeFilters;
 }): SyncPrepResult {
   const repoRoot = options.repoRoot ?? defaultRepoRoot;
   const syncConfig = JSON.parse(
     NodeFS.readFileSync(NodePath.join(repoRoot, ".t4-upstream-sync.json"), "utf8"),
   ) as SyncConfig;
   const redlineRegexes = syncConfig.redlinePathPatterns.map((p) => new RegExp(p, "iu"));
+  const compiledExclude = compileExcludeFilters(options.exclude);
+  const hasExcludes =
+    compiledExclude.prs.size > 0 ||
+    compiledExclude.shas.length > 0 ||
+    compiledExclude.pathRegexes.length > 0;
 
   const report = auditUpstreamRange({
     repoRoot,
@@ -372,9 +1143,49 @@ export function runSyncPrep(options: {
 
   const alreadyAbsorbed = report.audits.filter((a) => a.bucket === "ALREADY_ABSORBED");
   const autoSkippedRedline = report.audits.filter((a) => a.bucket === "AUTO_SKIP_REDLINE");
-  const i18nOnly = report.audits.filter((a) => a.bucket === "I18N_ONLY");
 
-  const candidateAudits = report.audits.filter(
+  const rawFilesBySha = new Map<string, string[]>();
+  const getRawFiles = (sha: string): string[] => {
+    let files = rawFilesBySha.get(sha);
+    if (!files) {
+      files = listCommitFiles(repoRoot, sha);
+      rawFilesBySha.set(sha, files);
+    }
+    return files;
+  };
+
+  const excludedByFilter: ExcludedCommitEntry[] = [];
+  const excludedShas = new Set<string>();
+  const activeAudits: CommitAudit[] = [];
+
+  for (const audit of report.audits) {
+    if (audit.bucket === "ALREADY_ABSORBED" || audit.bucket === "AUTO_SKIP_REDLINE") {
+      continue;
+    }
+    if (hasExcludes) {
+      const rawFiles = getRawFiles(audit.sha);
+      const matchedBy = matchExcludeFilters(audit, rawFiles, compiledExclude);
+      if (matchedBy.length > 0) {
+        excludedShas.add(audit.sha);
+        excludedByFilter.push({
+          sha: audit.sha,
+          shortSha: audit.shortSha,
+          pr: audit.pr,
+          subject: audit.subject,
+          bucket: audit.bucket,
+          matchedBy,
+          files: filterSyncCommitFiles(rawFiles, redlineRegexes).kept,
+          locks: audit.locks.map((l) => l.number),
+        });
+        continue;
+      }
+    }
+    activeAudits.push(audit);
+  }
+
+  const i18nOnly = activeAudits.filter((a) => a.bucket === "I18N_ONLY");
+
+  const candidateAudits = activeAudits.filter(
     (a) =>
       a.bucket === "CLEAN_DIRECT" ||
       a.bucket === "NEEDS_ADAPT_UNLOCKED" ||
@@ -384,7 +1195,7 @@ export function runSyncPrep(options: {
 
   const enriched = new Map<string, BucketableCommit>();
   for (const audit of candidateAudits) {
-    const rawFiles = listCommitFiles(repoRoot, audit.sha);
+    const rawFiles = getRawFiles(audit.sha);
     const { kept } = filterSyncCommitFiles(rawFiles, redlineRegexes);
     enriched.set(audit.sha, {
       sha: audit.sha,
@@ -400,21 +1211,8 @@ export function runSyncPrep(options: {
     });
   }
 
-  const appliedUnlocked: Array<{
-    readonly sha: string;
-    readonly shortSha: string;
-    readonly pr: number | null;
-    readonly subject: string;
-    readonly mode: "exact" | "3way";
-    readonly pass: number;
-  }> = [];
-  const appliedCleanLocked: Array<{
-    readonly sha: string;
-    readonly shortSha: string;
-    readonly pr: number | null;
-    readonly subject: string;
-    readonly locks: readonly number[];
-  }> = [];
+  const appliedUnlocked: AppliedUnlockedCommit[] = [];
+  const appliedCleanLocked: AppliedCleanLockedCommit[] = [];
   let unlockedCommitSha: string | null = null;
   let cleanLockedCommitSha: string | null = null;
 
@@ -428,7 +1226,7 @@ export function runSyncPrep(options: {
         !shouldHoldFromAutoApply(enriched.get(a.sha)!.files),
     );
     let pass = 1;
-    while (pendingUnlocked.length > 0 && pass <= 4) {
+    while (pendingUnlocked.length > 0 && pass <= MAX_FIXPOINT_PASSES) {
       let appliedInPass = 0;
       const nextPending: CommitAudit[] = [];
       for (const audit of pendingUnlocked) {
@@ -470,40 +1268,74 @@ export function runSyncPrep(options: {
       unlockedCommitSha = gitExec(repoRoot, ["rev-parse", "--short=10", "HEAD"]).trim();
     }
 
-    // Pass 2 (optional): exact-only clean apply on lock-adjacent commits that add no T3 branding copy.
+    // Pass 2 (optional): combined fixpoint over clean 3-way lock-adjacent commits (no added T3
+    // branding copy, no held manual paths) + any remaining unlocked commits unblocked by them.
     if (options.includeCleanLocked) {
-      const pendingLocked = candidateAudits.filter(
-        (a) =>
-          a.bucket === "TOUCHES_LOCK" &&
-          !a.hasBrandingCopy &&
-          !shouldHoldFromAutoApply(enriched.get(a.sha)!.files),
-      );
-      for (const audit of pendingLocked) {
-        const item = enriched.get(audit.sha)!;
-        if (item.files.length === 0) continue;
-        const patch = buildCommitPatch(repoRoot, audit.sha, false, item.files);
-        const mode = tryApplyPatchToIndexAndWorktree({
-          repoRoot,
-          patch,
-          files: item.files,
-          allowThreeWay: false,
-        });
-        if (mode === "exact") {
-          appliedShas.add(audit.sha);
-          appliedCleanLocked.push({
-            sha: audit.sha,
-            shortSha: audit.shortSha,
-            pr: audit.pr,
-            subject: audit.subject,
-            locks: item.locks.map((l) => l.number),
+      let pendingCombined = candidateAudits.filter((a) => {
+        if (appliedShas.has(a.sha)) return false;
+        const item = enriched.get(a.sha)!;
+        if (item.files.length === 0 || shouldHoldFromAutoApply(item.files)) return false;
+        if (a.bucket === "TOUCHES_LOCK") return !a.hasBrandingCopy;
+        return a.bucket === "CLEAN_DIRECT" || a.bucket === "NEEDS_ADAPT_UNLOCKED";
+      });
+      let pass2AppliedCount = 0;
+      let pass2CascadedUnlockedCount = 0;
+      let lockedPass = 1;
+      while (pendingCombined.length > 0 && lockedPass <= MAX_FIXPOINT_PASSES) {
+        let appliedInPass = 0;
+        const nextPending: CommitAudit[] = [];
+        for (const audit of pendingCombined) {
+          const item = enriched.get(audit.sha)!;
+          const patch = buildCommitPatch(repoRoot, audit.sha, false, item.files);
+          const mode = tryApplyPatchToIndexAndWorktree({
+            repoRoot,
+            patch,
+            files: item.files,
+            allowThreeWay: true,
           });
+          if (mode !== null) {
+            appliedShas.add(audit.sha);
+            pass2AppliedCount += 1;
+            if (audit.bucket === "TOUCHES_LOCK") {
+              appliedCleanLocked.push({
+                sha: audit.sha,
+                shortSha: audit.shortSha,
+                pr: audit.pr,
+                subject: audit.subject,
+                locks: item.locks.map((l) => l.number),
+                mode,
+                pass: lockedPass,
+              });
+            } else {
+              pass2CascadedUnlockedCount += 1;
+              appliedUnlocked.push({
+                sha: audit.sha,
+                shortSha: audit.shortSha,
+                pr: audit.pr,
+                subject: audit.subject,
+                mode,
+                pass: pass + lockedPass,
+              });
+            }
+            appliedInPass += 1;
+          } else {
+            nextPending.push(audit);
+          }
         }
+        pendingCombined = nextPending;
+        if (appliedInPass === 0) break;
+        lockedPass += 1;
       }
-      if (options.commit && appliedCleanLocked.length > 0) {
+
+      if (options.commit && pass2AppliedCount > 0) {
+        const cascadeSuffix =
+          pass2CascadedUnlockedCount > 0
+            ? ` + ${pass2CascadedUnlockedCount} cascaded unlocked`
+            : "";
         gitExec(repoRoot, [
           "commit",
           "-m",
-          `chore(sync): port ${appliedCleanLocked.length} clean lock-adjacent upstream fixes (${report.range})`,
+          `chore(sync): port ${appliedCleanLocked.length} clean lock-adjacent${cascadeSuffix} upstream commits (${report.range})`,
         ]);
         cleanLockedCommitSha = gitExec(repoRoot, ["rev-parse", "--short=10", "HEAD"]).trim();
       }
@@ -511,14 +1343,17 @@ export function runSyncPrep(options: {
   }
 
   const remaining = candidateAudits
-    .filter((a) => !appliedShas.has(a.sha))
+    .filter((a) => !appliedShas.has(a.sha) && !excludedShas.has(a.sha))
     .map((a) => enriched.get(a.sha)!)
     .filter((item) => item.files.length > 0);
 
-  const bucketPlan = partitionCommitsIntoDisjointBuckets(
-    remaining,
-    options.maxBuckets !== undefined ? { maxBuckets: options.maxBuckets } : undefined,
-  );
+  const bucketPlan = partitionCommitsIntoDisjointBuckets(remaining, {
+    ...(options.maxBuckets !== undefined ? { maxBuckets: options.maxBuckets } : {}),
+    ...(options.segmentSize !== undefined ? { segmentSize: options.segmentSize } : {}),
+    ...(options.oversizedThreshold !== undefined
+      ? { oversizedThreshold: options.oversizedThreshold }
+      : {}),
+  });
 
   const result: SyncPrepResult = {
     range: report.range,
@@ -528,6 +1363,7 @@ export function runSyncPrep(options: {
     totalUpstreamCommits: report.counts.total,
     alreadyAbsorbed,
     autoSkippedRedline,
+    excludedByFilter,
     i18nOnly,
     appliedUnlocked,
     appliedCleanLocked,
@@ -543,27 +1379,84 @@ export function runSyncPrep(options: {
       `${JSON.stringify(result, null, 2)}\n`,
       "utf8",
     );
+    if (excludedByFilter.length > 0) {
+      NodeFS.writeFileSync(
+        NodePath.join(options.outDir, "excluded.json"),
+        `${JSON.stringify(excludedByFilter, null, 2)}\n`,
+        "utf8",
+      );
+    }
     for (const bucket of bucketPlan.buckets) {
       NodeFS.writeFileSync(
         NodePath.join(options.outDir, `bucket-${bucket.index}.json`),
         `${JSON.stringify(bucket, null, 2)}\n`,
         "utf8",
       );
+      for (const segment of bucket.relaySegments) {
+        NodeFS.writeFileSync(
+          NodePath.join(
+            options.outDir,
+            `bucket-${bucket.index}-segment-${segment.segmentIndex}.json`,
+          ),
+          `${JSON.stringify(segment, null, 2)}\n`,
+          "utf8",
+        );
+      }
     }
   }
 
   return result;
 }
 
-function main(): void {
-  const args = process.argv.slice(2).filter((a) => a !== "--");
+function parsePrList(raw: string): number[] {
+  const prs: number[] = [];
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim().replace(/^#/u, "");
+    if (!trimmed) continue;
+    const parsed = Number.parseInt(trimmed, 10);
+    if (!Number.isInteger(parsed) || parsed <= 0 || String(parsed) !== trimmed) {
+      throw new Error(`[t4:sync-prep] Invalid PR number in --exclude-pr: '${part}'`);
+    }
+    prs.push(parsed);
+  }
+  return prs;
+}
+
+function parseShaList(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => part.length > 0);
+}
+
+export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
+  const args = argv.filter((a) => a !== "--");
   let apply = false;
   let includeCleanLocked = false;
   let commit = false;
   let asJson = false;
   let maxBuckets: number | undefined;
+  let segmentSize: number | undefined;
+  let oversizedThreshold: number | undefined;
   let outDir: string | undefined;
+  let preExpandPath: string | undefined;
+  let reportPath: string | undefined;
+  let writeConflicts = true;
+  let force = false;
+  const excludePrs: number[] = [];
+  const excludeShas: string[] = [];
+  const excludePaths: string[] = [];
   const positional: string[] = [];
+
+  const readValue = (flag: string, arg: string, index: number): [string, number] => {
+    const prefix = `${flag}=`;
+    if (arg.startsWith(prefix)) return [arg.slice(prefix.length), index];
+    const next = args[index + 1];
+    if (!next) {
+      throw new Error(`[t4:sync-prep] Missing value for ${flag}`);
+    }
+    return [next, index + 1];
+  };
 
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i]!;
@@ -571,14 +1464,44 @@ function main(): void {
     else if (arg === "--include-clean-locked") includeCleanLocked = true;
     else if (arg === "--commit") commit = true;
     else if (arg === "--json") asJson = true;
-    else if (arg.startsWith("--buckets=")) {
-      maxBuckets = Number.parseInt(arg.slice("--buckets=".length), 10);
-    } else if (arg === "--buckets" && args[i + 1]) {
-      maxBuckets = Number.parseInt(args[++i]!, 10);
-    } else if (arg.startsWith("--out=")) {
-      outDir = arg.slice("--out=".length);
-    } else if (arg === "--out" && args[i + 1]) {
-      outDir = args[++i]!;
+    else if (arg === "--no-write-conflicts") writeConflicts = false;
+    else if (arg === "--force") force = true;
+    else if (arg === "--buckets" || arg.startsWith("--buckets=")) {
+      const [val, nextI] = readValue("--buckets", arg, i);
+      i = nextI;
+      maxBuckets = Number.parseInt(val, 10);
+    } else if (arg === "--segment-size" || arg.startsWith("--segment-size=")) {
+      const [val, nextI] = readValue("--segment-size", arg, i);
+      i = nextI;
+      segmentSize = Number.parseInt(val, 10);
+    } else if (arg === "--oversized-threshold" || arg.startsWith("--oversized-threshold=")) {
+      const [val, nextI] = readValue("--oversized-threshold", arg, i);
+      i = nextI;
+      oversizedThreshold = Number.parseInt(val, 10);
+    } else if (arg === "--out" || arg.startsWith("--out=")) {
+      const [val, nextI] = readValue("--out", arg, i);
+      i = nextI;
+      outDir = val;
+    } else if (arg === "--exclude-pr" || arg.startsWith("--exclude-pr=")) {
+      const [val, nextI] = readValue("--exclude-pr", arg, i);
+      i = nextI;
+      excludePrs.push(...parsePrList(val));
+    } else if (arg === "--exclude-sha" || arg.startsWith("--exclude-sha=")) {
+      const [val, nextI] = readValue("--exclude-sha", arg, i);
+      i = nextI;
+      excludeShas.push(...parseShaList(val));
+    } else if (arg === "--exclude-path" || arg.startsWith("--exclude-path=")) {
+      const [val, nextI] = readValue("--exclude-path", arg, i);
+      i = nextI;
+      if (val.trim()) excludePaths.push(val.trim());
+    } else if (arg === "--pre-expand" || arg.startsWith("--pre-expand=")) {
+      const [val, nextI] = readValue("--pre-expand", arg, i);
+      i = nextI;
+      preExpandPath = val;
+    } else if (arg === "--report" || arg.startsWith("--report=")) {
+      const [val, nextI] = readValue("--report", arg, i);
+      i = nextI;
+      reportPath = val;
     } else if (arg.startsWith("-")) {
       throw new Error(`[t4:sync-prep] Unknown flag: ${arg}`);
     } else {
@@ -586,20 +1509,115 @@ function main(): void {
     }
   }
 
+  if (preExpandPath !== undefined) {
+    if (positional.length > 0) {
+      throw new Error(
+        `[t4:sync-prep] Unexpected positional args with --pre-expand: ${positional.join(" ")}`,
+      );
+    }
+    return {
+      mode: "pre-expand",
+      apply: false,
+      includeCleanLocked: false,
+      commit: false,
+      asJson,
+      ...(outDir ? { outDir } : {}),
+      exclude: {},
+      preExpandPath,
+      ...(reportPath ? { reportPath } : {}),
+      writeConflicts,
+      force,
+    };
+  }
+
   if (positional.length > 1) {
     throw new Error(`[t4:sync-prep] Unexpected extra positional args: ${positional.join(" ")}`);
   }
 
-  const result = runSyncPrep({
+  return {
+    mode: "prep",
     ...(positional[0] ? { rangeArg: positional[0] } : {}),
     apply,
     includeCleanLocked,
     commit,
+    asJson,
     ...(maxBuckets !== undefined && Number.isFinite(maxBuckets) ? { maxBuckets } : {}),
+    ...(segmentSize !== undefined && Number.isFinite(segmentSize) ? { segmentSize } : {}),
+    ...(oversizedThreshold !== undefined && Number.isFinite(oversizedThreshold)
+      ? { oversizedThreshold }
+      : {}),
     ...(outDir ? { outDir } : {}),
+    exclude: {
+      ...(excludePrs.length > 0 ? { prs: excludePrs } : {}),
+      ...(excludeShas.length > 0 ? { shas: excludeShas } : {}),
+      ...(excludePaths.length > 0 ? { pathPatterns: excludePaths } : {}),
+    },
+    writeConflicts,
+    force,
+  };
+}
+
+function main(): void {
+  const parsed = parseSyncPrepArgs(process.argv.slice(2));
+
+  if (parsed.mode === "pre-expand" && parsed.preExpandPath) {
+    const absManifest = NodePath.resolve(parsed.preExpandPath);
+    const bucket = JSON.parse(NodeFS.readFileSync(absManifest, "utf8")) as BucketPreExpandInput;
+    const result = preExpandBucket({
+      bucket,
+      sourcePath: absManifest,
+      writeConflicts: parsed.writeConflicts,
+      force: parsed.force,
+      ...(parsed.outDir ? { outDir: parsed.outDir } : {}),
+      ...(parsed.reportPath ? { reportPath: parsed.reportPath } : {}),
+    });
+
+    if (parsed.asJson) {
+      console.log(JSON.stringify(result, null, 2));
+      return;
+    }
+
+    console.log(
+      `[t4:sync-prep] Pre-expanded ${result.label}: ${result.cleanCommitCount}/${result.totalCommits} commits fully clean | ${result.cleanFilesCount} clean files (${result.cleanLockedFiles.length} locked)`,
+    );
+    console.log(
+      `  • Conflicts: ${result.conflicts.length} | Missing in T4: ${result.missingFiles.length} | Held manual: ${result.heldFiles.length} | Branding alerts: ${result.brandingAlertFiles.length}`,
+    );
+    for (const conflict of result.conflicts) {
+      const lockNote = conflict.locks.length > 0 ? ` [locks: #${conflict.locks.join(", #")}]` : "";
+      const deferredNote =
+        conflict.deferredSubsequentCommits.length > 0
+          ? ` (+${conflict.deferredSubsequentCommits.length} deferred commits)`
+          : "";
+      const prNote = conflict.firstConflictCommit.pr ? ` #${conflict.firstConflictCommit.pr}` : "";
+      console.log(
+        `    - ${conflict.file} (${conflict.reason}, ${conflict.conflictCount} hunk(s)) @ ${conflict.firstConflictCommit.shortSha}${prNote}${lockNote}${deferredNote}`,
+      );
+    }
+    for (const missing of result.missingFiles) {
+      console.log(`    - [missing] ${missing.file} (${missing.commits.length} commit(s))`);
+    }
+    for (const held of result.heldFiles) {
+      console.log(`    - [held] ${held.file} (${held.commits.length} commit(s))`);
+    }
+    return;
+  }
+
+  const result = runSyncPrep({
+    ...(parsed.rangeArg ? { rangeArg: parsed.rangeArg } : {}),
+    apply: parsed.apply,
+    includeCleanLocked: parsed.includeCleanLocked,
+    commit: parsed.commit,
+    ...(parsed.maxBuckets !== undefined ? { maxBuckets: parsed.maxBuckets } : {}),
+    ...(parsed.segmentSize !== undefined ? { segmentSize: parsed.segmentSize } : {}),
+    ...(parsed.oversizedThreshold !== undefined
+      ? { oversizedThreshold: parsed.oversizedThreshold }
+      : {}),
+    ...(parsed.outDir ? { outDir: parsed.outDir } : {}),
+    exclude: parsed.exclude,
   });
 
-  if (asJson) {
+  if (parsed.asJson) {
     console.log(JSON.stringify(result, null, 2));
     return;
   }
@@ -608,15 +1626,16 @@ function main(): void {
     `[t4:sync-prep] Range: ${result.range} (${result.totalUpstreamCommits} commits; target ${result.endSha.slice(0, 10)} @ ${result.endDate})`,
   );
   console.log(
-    `  • Already absorbed: ${result.alreadyAbsorbed.length} | Redline skipped: ${result.autoSkippedRedline.length} | i18n-only: ${result.i18nOnly.length}`,
+    `  • Already absorbed: ${result.alreadyAbsorbed.length} | Redline skipped: ${result.autoSkippedRedline.length} | Excluded by filter: ${result.excludedByFilter.length} | i18n-only: ${result.i18nOnly.length}`,
   );
-  if (apply) {
+  if (parsed.apply) {
     console.log(
       `  • Auto-applied unlocked: ${result.appliedUnlocked.length}${result.unlockedCommitSha ? ` (commit ${result.unlockedCommitSha})` : ""}`,
     );
-    if (includeCleanLocked) {
+    if (parsed.includeCleanLocked) {
+      const threeWayLocked = result.appliedCleanLocked.filter((c) => c.mode === "3way").length;
       console.log(
-        `  • Auto-applied clean lock-adjacent: ${result.appliedCleanLocked.length}${result.cleanLockedCommitSha ? ` (commit ${result.cleanLockedCommitSha})` : ""}`,
+        `  • Auto-applied clean lock-adjacent: ${result.appliedCleanLocked.length} (${threeWayLocked} via 3-way)${result.cleanLockedCommitSha ? ` (commit ${result.cleanLockedCommitSha})` : ""}`,
       );
     }
   }
@@ -626,12 +1645,15 @@ function main(): void {
   for (const bucket of result.bucketPlan.buckets) {
     const lockNote =
       bucket.lockNumbers.length > 0 ? ` | locks: #${bucket.lockNumbers.join(", #")}` : "";
+    const relayNote = bucket.oversized
+      ? ` | OVERSIZED -> ${bucket.relaySegments.length} serial relay segments (<= ${result.bucketPlan.segmentSize} commits each; pre-expand with --pre-expand)`
+      : "";
     console.log(
-      `    - Bucket ${bucket.index}: ${bucket.commitCount} commits, ${bucket.fileCount} files, weight ${bucket.weight}${lockNote}`,
+      `    - Bucket ${bucket.index}: ${bucket.commitCount} commits, ${bucket.fileCount} files, weight ${bucket.weight}${lockNote}${relayNote}`,
     );
   }
-  if (outDir) {
-    console.log(`  • Wrote bucket plan JSONs to ${outDir}`);
+  if (parsed.outDir) {
+    console.log(`  • Wrote bucket plan JSONs to ${parsed.outDir}`);
   }
 }
 

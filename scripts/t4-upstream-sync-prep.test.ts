@@ -6,9 +6,15 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   assertSafeSyncWorktree,
+  buildBucketRelaySegments,
+  compileExcludeFilters,
   computeCommitComplexityWeight,
   filterSyncCommitFiles,
+  matchExcludeFilters,
+  parseSyncPrepArgs,
   partitionCommitsIntoDisjointBuckets,
+  preExpandBucket,
+  runSyncPrep,
   shouldHoldFromAutoApply,
   type BucketableCommit,
 } from "./t4-upstream-sync-prep.ts";
@@ -29,6 +35,126 @@ function makeCommit(
     files,
     hasI18n: false,
     hasBrandingCopy: false,
+  };
+}
+
+function createTempSyncRepo() {
+  const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t4-sync-prep-e2e-"));
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  const git = (args: string[]) =>
+    NodeChildProcess.execFileSync("git", args, { cwd: tmpDir, env, encoding: "utf8" }).trim();
+  const write = (rel: string, content: string) => {
+    const abs = NodePath.join(tmpDir, rel);
+    NodeFS.mkdirSync(NodePath.dirname(abs), { recursive: true });
+    NodeFS.writeFileSync(abs, content, "utf8");
+  };
+  const commitAll = (message: string) => {
+    git(["add", "-A"]);
+    git(["commit", "-m", message]);
+    return git(["rev-parse", "HEAD"]);
+  };
+
+  git(["init", "-b", "upstream-main"]);
+  git(["config", "user.name", "Test"]);
+  git(["config", "user.email", "test@example.com"]);
+
+  write(
+    "locked/widget.ts",
+    [
+      "// header",
+      "export const a = 1;",
+      "export const b = 2;",
+      "export const c = 3;",
+      "export const d = 4;",
+      "export const e = 5;",
+      "",
+    ].join("\n"),
+  );
+  write(
+    "src/hub.ts",
+    [
+      "export const h1 = 1;",
+      "export const h2 = 2;",
+      "export const h3 = 3;",
+      "export const h4 = 4;",
+      "export const h5 = 5;",
+      "",
+    ].join("\n"),
+  );
+  write("src/feature.ts", "export const feature = 0;\n");
+  write("pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
+  write("apps/mobile/deps/pkg.tgz", "base-tgz\n");
+  const baseSha = commitAll("chore: initial upstream base");
+
+  // Branch local T4 sync worktree from base and add T4-only customizations & sync manifests.
+  git(["checkout", "-b", "t4/upstream-sync-test", baseSha]);
+  write(
+    "T4_CUSTOMIZATIONS.md",
+    [
+      "# T4 Customizations",
+      "",
+      "### 1. Custom Widget",
+      "",
+      "<!-- t4-lock: custom-widget -->",
+      "",
+      "- **Status**: `Locked`",
+      "- **Protected Paths**:",
+      "  - `locked/widget.ts`",
+      "",
+    ].join("\n"),
+  );
+  write(
+    ".t4-upstream-sync.json",
+    `${JSON.stringify(
+      {
+        upstreamRemote: "upstream",
+        upstreamBranch: "main",
+        lastSyncedUpstreamCommit: baseSha,
+        lastSyncedAt: "2026-12-06",
+        redlinePathPatterns: ["^apps/marketing/"],
+        permanentlySkippedPrs: [],
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  // Local T4 edit on lines 1 & 3 of locked/widget.ts: line 3 sits inside the 3-line diff context
+  // of line 6 so exact `git apply` fails while `git apply --3way` merges cleanly without conflict.
+  write(
+    "locked/widget.ts",
+    [
+      "// T4 custom header",
+      "export const a = 1;",
+      "export const b = 222;",
+      "export const c = 3;",
+      "export const d = 4;",
+      "export const e = 5;",
+      "",
+    ].join("\n"),
+  );
+  // Local T4 edit on line 1 of src/hub.ts (will conflict with an upstream edit on line 1).
+  write(
+    "src/hub.ts",
+    [
+      "export const h1 = 999;",
+      "export const h2 = 2;",
+      "export const h3 = 3;",
+      "export const h4 = 4;",
+      "export const h5 = 5;",
+      "",
+    ].join("\n"),
+  );
+  commitAll("feat(t4): local T4 customizations");
+
+  // Switch back to upstream-main to add upstream commits.
+  git(["checkout", "upstream-main"]);
+  return {
+    tmpDir,
+    baseSha,
+    git,
+    write,
+    commitAll,
+    cleanup: () => NodeFS.rmSync(tmpDir, { recursive: true, force: true }),
   };
 }
 
@@ -63,13 +189,93 @@ describe("t4-upstream-sync-prep", () => {
     ]);
   });
 
-  it("holds lockfile, patch, and sync-manifest commits out of blind auto-apply", () => {
+  it("holds lockfile, patch, sync-manifest, and mobile deps tarball commits out of blind auto-apply", () => {
     expect(shouldHoldFromAutoApply(["pnpm-lock.yaml", "apps/web/src/a.ts"])).toBe(true);
     expect(shouldHoldFromAutoApply(["patches/effect@4.2.0.patch"])).toBe(true);
     expect(shouldHoldFromAutoApply(["T4_CUSTOMIZATIONS.md"])).toBe(true);
+    expect(shouldHoldFromAutoApply([".t4-upstream-sync.json"])).toBe(true);
+    expect(
+      shouldHoldFromAutoApply(["apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.21.tgz"]),
+    ).toBe(true);
     expect(
       shouldHoldFromAutoApply(["packages/shared/package.json", "packages/shared/src/a.ts"]),
     ).toBe(false);
+  });
+
+  it("parses --exclude-pr, --exclude-sha, --exclude-path, segment options, and --pre-expand CLI flags", () => {
+    const prep = parseSyncPrepArgs([
+      "abc123..def456",
+      "--apply",
+      "--include-clean-locked",
+      "--commit",
+      "--exclude-pr=35910,#49794",
+      "--exclude-pr",
+      "50025",
+      "--exclude-sha=66ff3db82e,0c623088b1",
+      "--exclude-path=^apps/mobile-nitro/",
+      "--exclude-path",
+      "packages/audio-cpp",
+      "--buckets=3",
+      "--segment-size=30",
+      "--oversized-threshold=45",
+      "--out=/tmp/plan",
+    ]);
+    expect(prep.mode).toBe("prep");
+    expect(prep.rangeArg).toBe("abc123..def456");
+    expect(prep.apply).toBe(true);
+    expect(prep.includeCleanLocked).toBe(true);
+    expect(prep.commit).toBe(true);
+    expect(prep.exclude.prs).toEqual([35910, 49794, 50025]);
+    expect(prep.exclude.shas).toEqual(["66ff3db82e", "0c623088b1"]);
+    expect(prep.exclude.pathPatterns).toEqual(["^apps/mobile-nitro/", "packages/audio-cpp"]);
+    expect(prep.maxBuckets).toBe(3);
+    expect(prep.segmentSize).toBe(30);
+    expect(prep.oversizedThreshold).toBe(45);
+    expect(prep.outDir).toBe("/tmp/plan");
+
+    const preExpand = parseSyncPrepArgs([
+      "--pre-expand",
+      "/tmp/plan/bucket-1-segment-1.json",
+      "--no-write-conflicts",
+      "--report=/tmp/plan/report.json",
+      "--force",
+    ]);
+    expect(preExpand.mode).toBe("pre-expand");
+    expect(preExpand.preExpandPath).toBe("/tmp/plan/bucket-1-segment-1.json");
+    expect(preExpand.writeConflicts).toBe(false);
+    expect(preExpand.reportPath).toBe("/tmp/plan/report.json");
+    expect(preExpand.force).toBe(true);
+
+    expect(() => parseSyncPrepArgs(["--exclude-pr=not-a-number"])).toThrow(/Invalid PR number/u);
+  });
+
+  it("matches commits against PR, SHA prefix, and path regex exclude filters", () => {
+    const compiled = compileExcludeFilters({
+      prs: [35910],
+      shas: ["66ff3db"],
+      pathPatterns: ["^apps/mobile-nitro/"],
+    });
+    expect(
+      matchExcludeFilters(
+        { sha: "66ff3db82ebf19d0d278", shortSha: "66ff3db82e", pr: 35910 },
+        ["packages/audio-cpp/src/index.ts"],
+        compiled,
+      ),
+    ).toEqual(["pr:#35910", "sha:66ff3db"]);
+    expect(
+      matchExcludeFilters(
+        { sha: "153eef2b4e5a880e2168", shortSha: "153eef2b4e", pr: 49680 },
+        ["apps/mobile-nitro/src/terminal.ts", "apps/mobile/src/shared.ts"],
+        compiled,
+      ),
+    ).toEqual(["path:^apps/mobile-nitro/"]);
+    expect(
+      matchExcludeFilters(
+        { sha: "abcdef1234567890", shortSha: "abcdef1234", pr: 50001 },
+        ["apps/web/src/App.tsx"],
+        compiled,
+      ),
+    ).toEqual([]);
   });
 
   it("weights locked and server git/vcs/orchestration commits higher for load balancing", () => {
@@ -121,6 +327,8 @@ describe("t4-upstream-sync-prep", () => {
     // Every file appears in strictly one bucket.
     const seen = new Set<string>();
     for (const bucket of plan.buckets) {
+      expect(bucket.oversized).toBe(false);
+      expect(bucket.relaySegments).toEqual([]);
       for (const file of bucket.files) {
         expect(seen.has(file)).toBe(false);
         seen.add(file);
@@ -139,7 +347,38 @@ describe("t4-upstream-sync-prep", () => {
     expect(gitBucket.files).not.toContain("apps/server/src/orchestration-v2/Orchestrator.ts");
   });
 
-  it("refuses --apply on main or dirty worktree", () => {
+  it("emits balanced chronological serial-relay segments for oversized connected buckets", () => {
+    const commits = Array.from({ length: 92 }, (_, idx) =>
+      makeCommit(idx + 1, ["shared/hub.ts", `feature/file-${idx + 1}.ts`], {
+        locks: idx % 10 === 0 ? [8] : [],
+      }),
+    );
+
+    const plan = partitionCommitsIntoDisjointBuckets(commits, {
+      maxBuckets: 3,
+      oversizedThreshold: 40,
+      segmentSize: 35,
+    });
+
+    expect(plan.buckets).toHaveLength(1);
+    const giant = plan.buckets[0]!;
+    expect(giant.oversized).toBe(true);
+    expect(giant.relaySegments).toHaveLength(3);
+    expect(giant.relaySegments.map((s) => s.commitCount)).toEqual([31, 31, 30]);
+    expect(giant.relaySegments.every((s) => s.mode === "serial-relay")).toBe(true);
+    expect(giant.relaySegments.flatMap((s) => s.commits.map((c) => c.pr))).toEqual(
+      commits.map((c) => c.pr),
+    );
+
+    const small = buildBucketRelaySegments(1, commits.slice(0, 40), {
+      oversizedThreshold: 40,
+      segmentSize: 35,
+    });
+    expect(small.oversized).toBe(false);
+    expect(small.relaySegments).toEqual([]);
+  });
+
+  it("refuses mutations on main or overlapping dirty files while allowing disjoint dirty files on --pre-expand", () => {
     const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t4-sync-prep-guard-"));
     try {
       const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
@@ -148,19 +387,312 @@ describe("t4-upstream-sync-prep", () => {
       run(["init", "-b", "main"]);
       run(["config", "user.name", "Test"]);
       run(["config", "user.email", "test@example.com"]);
-      NodeFS.writeFileSync(NodePath.join(tmpDir, "README.md"), "hi\n");
-      run(["add", "README.md"]);
+      NodeFS.writeFileSync(NodePath.join(tmpDir, "a.txt"), "a\n");
+      NodeFS.writeFileSync(NodePath.join(tmpDir, "b.txt"), "b\n");
+      run(["add", "."]);
       run(["commit", "-m", "init"]);
 
-      expect(() => assertSafeSyncWorktree(tmpDir)).toThrow(/Refusing --apply on branch 'main'/u);
+      expect(() => assertSafeSyncWorktree(tmpDir)).toThrow(/Refusing mutation on branch 'main'/u);
 
       run(["checkout", "-b", "t4/upstream-sync-test"]);
       expect(() => assertSafeSyncWorktree(tmpDir)).not.toThrow();
 
-      NodeFS.writeFileSync(NodePath.join(tmpDir, "README.md"), "dirty\n");
+      NodeFS.writeFileSync(NodePath.join(tmpDir, "a.txt"), "dirty-a\n");
       expect(() => assertSafeSyncWorktree(tmpDir)).toThrow(/Refusing --apply in a dirty worktree/u);
+      expect(() =>
+        assertSafeSyncWorktree(tmpDir, { allowedDirtyDisjointFiles: ["b.txt"] }),
+      ).not.toThrow();
+      expect(() =>
+        assertSafeSyncWorktree(tmpDir, { allowedDirtyDisjointFiles: ["a.txt"] }),
+      ).toThrow(/owned bucket files already have uncommitted edits/u);
     } finally {
       NodeFS.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("excludes filtered PRs/SHAs/paths, auto-applies clean 3-way locked commits + cascaded unlocked commits, and holds risky/branding commits", () => {
+    const repo = createTempSyncRepo();
+    try {
+      // 1) Excluded by --exclude-pr
+      repo.write("src/read-aloud.ts", "export const readAloud = true;\n");
+      repo.commitAll("feat(read-aloud): speech playback (#35910)");
+
+      // 2) Excluded by --exclude-path
+      repo.write("apps/mobile-nitro/index.ts", "export const nitro = 1;\n");
+      repo.commitAll("fix(mobile-nitro): nitro tweak (#49680)");
+
+      // 3) Excluded by --exclude-sha
+      repo.write("src/skip-by-sha.ts", "export const skip = 1;\n");
+      const excludedBySha = repo.commitAll("fix: skip via sha (#49794)");
+
+      // 4) Clean 3-way lock-adjacent commit (edits bottom of locked/widget.ts while T4 edited top; no T3 branding)
+      //    AND creates src/from-locked.ts which a later unlocked commit builds on (cascades in Pass 2 fixpoint!).
+      repo.write(
+        "locked/widget.ts",
+        [
+          "// header",
+          "export const a = 1;",
+          "export const b = 2;",
+          "export const c = 3;",
+          "export const d = 4;",
+          "export const e = 50;",
+          "",
+        ].join("\n"),
+      );
+      repo.write("src/from-locked.ts", "export const step = 1;\n");
+      const cleanLockedSha = repo.commitAll("fix(widget): clean 3-way locked tweak (#50001)");
+
+      // 5a) Clean unlocked commit (applied in Pass 1).
+      repo.write("src/feature.ts", "export const feature = 1;\n");
+      const unlockedSha = repo.commitAll("fix(feature): clean unlocked update (#50002)");
+
+      // 5b) Unlocked commit depending on src/from-locked.ts from the clean locked commit:
+      //     cannot apply in Pass 1, then cascades automatically inside Pass 2 fixpoint!
+      repo.write("src/from-locked.ts", "export const step = 2;\n");
+      const cascadedUnlockedSha = repo.commitAll("fix(feature): cascade after locked (#50006)");
+
+      // 5c) Locked commit adding T3 Code brand copy (must NOT auto-apply!).
+      repo.write(
+        "locked/widget.ts",
+        [
+          "// header",
+          "export const a = 1;",
+          "export const b = 2;",
+          "export const c = 3;",
+          "export const d = 40;",
+          "export const e = 50;",
+          'export const brand = "T3 Code";',
+          "",
+        ].join("\n"),
+      );
+      const brandingLockedSha = repo.commitAll("feat(widget): add T3 Code label (#50003)");
+
+      // 6) Held path commit (pnpm-lock.yaml + source) must NOT auto-apply.
+      repo.write("pnpm-lock.yaml", "lockfileVersion: '9.1'\n");
+      repo.write("src/held-companion.ts", "export const held = true;\n");
+      const heldSha = repo.commitAll("chore(deps): bump lockfile (#50004)");
+
+      // 7) Conflicting commit on src/hub.ts (line 1 differs from T4) -> stays in remaining bucket.
+      repo.write(
+        "src/hub.ts",
+        [
+          "export const h1 = 111;",
+          "export const h2 = 2;",
+          "export const h3 = 3;",
+          "export const h4 = 4;",
+          "export const h5 = 5;",
+          "",
+        ].join("\n"),
+      );
+      const conflictSha = repo.commitAll("fix(hub): edit line 1 (#50005)");
+
+      const endSha = repo.git(["rev-parse", "upstream-main"]);
+      repo.git(["checkout", "t4/upstream-sync-test"]);
+
+      const outDir = NodePath.join(repo.tmpDir, ".out-plan");
+      const result = runSyncPrep({
+        repoRoot: repo.tmpDir,
+        rangeArg: `${repo.baseSha}..${endSha}`,
+        apply: true,
+        includeCleanLocked: true,
+        commit: true,
+        outDir,
+        exclude: {
+          prs: [35910],
+          shas: [excludedBySha.slice(0, 8)],
+          pathPatterns: ["^apps/mobile-nitro/"],
+        },
+      });
+
+      expect(result.excludedByFilter.map((e) => e.pr)).toEqual([35910, 49680, 49794]);
+      expect(NodeFS.existsSync(NodePath.join(outDir, "excluded.json"))).toBe(true);
+      expect(NodeFS.existsSync(NodePath.join(repo.tmpDir, "src/read-aloud.ts"))).toBe(false);
+      expect(NodeFS.existsSync(NodePath.join(repo.tmpDir, "apps/mobile-nitro/index.ts"))).toBe(
+        false,
+      );
+      expect(NodeFS.existsSync(NodePath.join(repo.tmpDir, "src/skip-by-sha.ts"))).toBe(false);
+
+      expect(result.appliedUnlocked.map((c) => c.sha)).toEqual([unlockedSha, cascadedUnlockedSha]);
+      expect(result.appliedCleanLocked.map((c) => c.sha)).toEqual([cleanLockedSha]);
+      expect(result.appliedCleanLocked[0]!.mode).toBe("3way");
+      expect(result.unlockedCommitSha).toBeTruthy();
+      expect(result.cleanLockedCommitSha).toBeTruthy();
+      expect(NodeFS.readFileSync(NodePath.join(repo.tmpDir, "src/from-locked.ts"), "utf8")).toBe(
+        "export const step = 2;\n",
+      );
+
+      // Verify T4 local header on locked/widget.ts was preserved while upstream e = 50 merged cleanly!
+      const widgetText = NodeFS.readFileSync(
+        NodePath.join(repo.tmpDir, "locked/widget.ts"),
+        "utf8",
+      );
+      expect(widgetText).toContain("// T4 custom header");
+      expect(widgetText).toContain("export const e = 50;");
+      expect(widgetText).not.toContain("T3 Code");
+
+      // Branding locked commit, held pnpm-lock.yaml commit, and conflicting hub commit stay in buckets.
+      const remainingShas = result.bucketPlan.buckets.flatMap((b) => b.commits.map((c) => c.sha));
+      expect(remainingShas).toContain(brandingLockedSha);
+      expect(remainingShas).toContain(heldSha);
+      expect(remainingShas).toContain(conflictSha);
+      expect(remainingShas).not.toContain(cleanLockedSha);
+      expect(remainingShas).not.toContain(unlockedSha);
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it("pre-expands a bucket via index-free 3-way merge, writes diff3 conflict markers once, and defers subsequent commits on conflicted files", () => {
+    const repo = createTempSyncRepo();
+    try {
+      // Upstream chain touching both a clean file (src/feature.ts) and a conflicting file (src/hub.ts) + a missing file.
+      // Commit A: modifies src/hub.ts line 1 (conflicts with T4's 999) + cleanly modifies src/feature.ts + adds src/new-helper.ts
+      repo.write(
+        "src/hub.ts",
+        [
+          "export const h1 = 10;",
+          "export const h2 = 2;",
+          "export const h3 = 3;",
+          "export const h4 = 4;",
+          "export const h5 = 5;",
+          "",
+        ].join("\n"),
+      );
+      repo.write("src/feature.ts", "export const feature = 10;\n");
+      repo.write("src/new-helper.ts", "export const helper = 'ok';\n");
+      const shaA = repo.commitAll("fix: commit A (#51001)");
+
+      // Commit B: modifies src/hub.ts line 5 (must be DEFERRED because src/hub.ts already conflicted in A!)
+      //           AND cleanly updates src/feature.ts (must still merge cleanly!).
+      repo.write(
+        "src/hub.ts",
+        [
+          "export const h1 = 10;",
+          "export const h2 = 2;",
+          "export const h3 = 3;",
+          "export const h4 = 4;",
+          "export const h5 = 50;",
+          "",
+        ].join("\n"),
+      );
+      repo.write("src/feature.ts", "export const feature = 20;\n");
+      const shaB = repo.commitAll("fix: commit B (#51002)");
+
+      // Commit C: edits locked/widget.ts bottom cleanly (0 conflicts, reported in cleanLockedFiles)
+      //           + edits pnpm-lock.yaml (held).
+      repo.write(
+        "locked/widget.ts",
+        [
+          "// header",
+          "export const a = 1;",
+          "export const b = 2;",
+          "export const c = 3;",
+          "export const d = 4;",
+          "export const e = 99;",
+          "",
+        ].join("\n"),
+      );
+      repo.write("pnpm-lock.yaml", "lockfileVersion: '9.2'\n");
+      const shaC = repo.commitAll("fix: commit C (#51003)");
+
+      repo.git(["checkout", "t4/upstream-sync-test"]);
+      const indexBefore = repo.git(["diff", "--cached", "--name-only"]);
+
+      const reportPath = NodePath.join(repo.tmpDir, ".out-pre", "pre-expand.json");
+      const res = preExpandBucket({
+        repoRoot: repo.tmpDir,
+        reportPath,
+        bucket: {
+          index: 1,
+          files: [
+            "src/hub.ts",
+            "src/feature.ts",
+            "src/new-helper.ts",
+            "locked/widget.ts",
+            "pnpm-lock.yaml",
+          ],
+          commits: [
+            {
+              sha: shaA,
+              shortSha: shaA.slice(0, 10),
+              pr: 51001,
+              subject: "fix: commit A (#51001)",
+              bucket: "NEEDS_ADAPT_UNLOCKED",
+              reason: null,
+              locks: [],
+              files: ["src/hub.ts", "src/feature.ts", "src/new-helper.ts"],
+              hasI18n: false,
+              hasBrandingCopy: false,
+            },
+            {
+              sha: shaB,
+              shortSha: shaB.slice(0, 10),
+              pr: 51002,
+              subject: "fix: commit B (#51002)",
+              bucket: "NEEDS_ADAPT_UNLOCKED",
+              reason: null,
+              locks: [],
+              files: ["src/hub.ts", "src/feature.ts"],
+              hasI18n: false,
+              hasBrandingCopy: false,
+            },
+            {
+              sha: shaC,
+              shortSha: shaC.slice(0, 10),
+              pr: 51003,
+              subject: "fix: commit C (#51003)",
+              bucket: "TOUCHES_LOCK",
+              reason: null,
+              locks: [{ number: 1, id: "custom-widget", files: ["locked/widget.ts"] }],
+              files: ["locked/widget.ts", "pnpm-lock.yaml"],
+              hasI18n: false,
+              hasBrandingCopy: false,
+            },
+          ],
+        },
+      });
+
+      // Index must remain untouched (index-free merge).
+      expect(repo.git(["diff", "--cached", "--name-only"])).toBe(indexBefore);
+
+      // Clean files applied across all commits.
+      expect(NodeFS.readFileSync(NodePath.join(repo.tmpDir, "src/feature.ts"), "utf8")).toBe(
+        "export const feature = 20;\n",
+      );
+      expect(NodeFS.readFileSync(NodePath.join(repo.tmpDir, "src/new-helper.ts"), "utf8")).toBe(
+        "export const helper = 'ok';\n",
+      );
+      const widgetText = NodeFS.readFileSync(
+        NodePath.join(repo.tmpDir, "locked/widget.ts"),
+        "utf8",
+      );
+      expect(widgetText).toContain("// T4 custom header");
+      expect(widgetText).toContain("export const e = 99;");
+      expect(res.cleanLockedFiles.map((entry) => entry.file)).toEqual(["locked/widget.ts"]);
+      expect(res.cleanLockedFiles[0]!.locks).toEqual([1]);
+
+      // Held file stayed untouched.
+      expect(NodeFS.readFileSync(NodePath.join(repo.tmpDir, "pnpm-lock.yaml"), "utf8")).toBe(
+        "lockfileVersion: '9.0'\n",
+      );
+      expect(res.heldFiles.map((entry) => entry.file)).toEqual(["pnpm-lock.yaml"]);
+
+      // Conflicted file got exactly 1-level diff3 markers from commit A, with commit B deferred cleanly.
+      expect(res.conflicts).toHaveLength(1);
+      expect(res.conflicts[0]!.file).toBe("src/hub.ts");
+      expect(res.conflicts[0]!.reason).toBe("content-conflict");
+      expect(res.conflicts[0]!.markersWritten).toBe(true);
+      expect(res.conflicts[0]!.firstConflictCommit.pr).toBe(51001);
+      expect(res.conflicts[0]!.deferredSubsequentCommits.map((c) => c.pr)).toEqual([51002]);
+      const hubText = NodeFS.readFileSync(NodePath.join(repo.tmpDir, "src/hub.ts"), "utf8");
+      expect(hubText).toContain("<<<<<<< T4 (ours)");
+      expect(hubText).toContain("||||||| upstream-base");
+      expect(hubText).toContain(">>>>>>> upstream");
+      expect(hubText.match(/^<{7} /gmu)?.length).toBe(1);
+
+      expect(NodeFS.existsSync(reportPath)).toBe(true);
+    } finally {
+      repo.cleanup();
     }
   });
 });
