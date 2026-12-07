@@ -401,6 +401,9 @@ describe("wordsHast", () => {
     const plain = "Compare **/foo/**, build\\** and 2**3 * 4.";
     expect(wordsHtml(plain, options)).not.toBe(plain);
     expect(wordsHtml(escapeAsterisksOutsideMath(plain), options)).toBe(plain);
+    for (const text of ["Compare build\\** and dist\\** now.", "path\\\\*glob"]) {
+      expect(wordsHtml(escapeAsterisksOutsideMath(text), options)).toBe(text);
+    }
     expect(wordsHtml(escapeAsterisksOutsideMath("**x** $a*b$"), options)).toMatch(
       /^\*\*x\*\* <span[^>]* data-markdown-math="inline"[^>]*><svg [^>]*aria-label="a\*b"/,
     );
@@ -513,6 +516,11 @@ describe("wordsHast", () => {
       "Hard  \nbreak and a\\\nbackslash",
       '<p dir="ltr">Hard<br>\nbreak and a<br>\nbackslash</p>',
       '<p dir="ltr">Hard<br>\nbreak and a<br>\nbackslash</p>',
+    ],
+    [
+      "First<br>Second\nThird",
+      '<p dir="ltr">First<br>Second\nThird</p>',
+      '<p dir="ltr">First<br>Second<br>\nThird</p>',
     ],
   ])(
     "breaks lines next to images and hard breaks as remark did: %j",

@@ -929,7 +929,7 @@ function breakLines(paragraph: Element, breaks: boolean) {
     lines.forEach((line, index) => {
       // A hard break's own line ending follows its <br>, and adds no second one;
       // structural line endings around a list item's block children stay breaks between blocks.
-      const afterHardBreak = index === 1 && isElement(items[at - 1], "br");
+      const afterHardBreak = index === 1 && lines[0] === "" && isElement(items[at - 1], "br");
       const blockBoundary =
         (index === 1 && lines[0] === "" && afterBlock) ||
         (index === lines.length - 1 && line === "" && beforeBlock);
@@ -1472,16 +1472,20 @@ export function markdownMathRanges(text: string): Array<{ start: number; end: nu
   return ranges;
 }
 
+// Backslashes before a `*` are doubled too, or `\\*` would leave the `*` unescaped.
+// The lookbehind starts each match at a run's first backslash, keeping long runs linear.
+const escapeAsterisks = (text: string) => text.replace(/(?<!\\)(\\*)\*/g, "$1$1\\*");
+
 /** Text whose emphasis is already resolved, for a Markdown preview: `*` stays literal, formulas stay math. */
 export function escapeAsterisksOutsideMath(text: string): string {
   if (!text.includes("*")) return text;
   let escaped = "";
   let from = 0;
   for (const { start, end } of markdownMathRanges(text)) {
-    escaped += text.slice(from, start).replaceAll("*", "\\*") + text.slice(start, end);
+    escaped += escapeAsterisks(text.slice(from, start)) + text.slice(start, end);
     from = end;
   }
-  return escaped + text.slice(from).replaceAll("*", "\\*");
+  return escaped + escapeAsterisks(text.slice(from));
 }
 
 /** The HTML comments Words reads as raw HTML in `markdown`, not as code or text, as source offsets. */
