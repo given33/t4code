@@ -738,6 +738,10 @@
     "./turnFoldReplies": {
       "types": "./src/turnFoldReplies.ts",
       "import": "./src/turnFoldReplies.ts"
+    },
+    "./notebookOutput": {
+      "types": "./src/notebookOutput.ts",
+      "import": "./src/notebookOutput.ts"
     }
   },
   "scripts": {

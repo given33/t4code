@@ -219,6 +219,7 @@ import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useWorkspacePaneState } from "../layout/adaptive-workspace-context";
 import { T3ScrollPull } from "../../native/T3ScrollPull";
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
+import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import { splitMarkdownDetails } from "../../lib/markdownDetails";
 import { markdownReferenceDefinitions, withReferenceDefinitions } from "../../lib/markdownDocument";
 import { hasWideMarkdownBlock } from "../../lib/wideMarkdownBlocks";
@@ -488,6 +489,7 @@ export interface ThreadFeedProps {
   readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
   readonly pullActions?: ReadonlyArray<PullAction>;
   readonly pullDefaultAction?: number;
+  readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
 }
 
 function UserMessageCopyButton(props: {
@@ -5180,14 +5182,22 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             <ThreadFeedUndoNotice bottom={bottomContentInset + 12} />
           </>
         ) : null}
-        <VideoPreviewModal source={expandedVideo} onRequestClose={closeVideoPreview} />
+        <VideoPreviewModal
+          source={expandedVideo}
+          onRequestClose={closeVideoPreview}
+          onAttachFile={props.onAttachPreviewFile}
+        />
         {setupDetailsOpen && props.worktreeSetup ? (
           <WorktreeSetupDetails
             {...props.worktreeSetup}
             onClose={() => setSetupDetailsThreadId(null)}
           />
         ) : null}
-        <FilePreviewModal source={expandedFile} onRequestClose={closeFilePreview} />
+        <FilePreviewModal
+          source={expandedFile}
+          onRequestClose={closeFilePreview}
+          onAttachFile={props.onAttachPreviewFile}
+        />
         {Platform.OS === "ios" && savedToPhotos ? (
           <View
             pointerEvents="none"

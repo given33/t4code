@@ -10280,6 +10280,9 @@
   "ad271893f311ae30": "Dieses Archiv enthält mehr als 2.048 Einträge.",
   "81cddad25a0e45f4": "Ein Pfad im Archiv ist zu lang für die Vorschau.",
   "a8d5b9d8311f2ff6": "Das entpackte Archiv überschreitet das Größen- oder Kompressionslimit der Vorschau.",
+  "3f88500d7601f8a7": "Diese Datei erfordert ein Passwort.",
+  "92b38d7625968c1e": "Falsches Passwort. Versuche es erneut.",
+  "8ef0298ad4b4bc51": "Die Vorschau kann diese Verschlüsselung nicht öffnen.",
   "87d593f7d18f1d57": "Dies ist kein lesbares ZIP-Archiv.",
   "baeb1c0595509188": "Nicht unterstütztes ZIP64-Verzeichnis.",
   "fd84b9005becf313": "Dieses ZIP64-Verzeichnis ist zu groß oder beschädigt.",
@@ -11615,6 +11618,8 @@
     ]
   ],
   "fc03a45686bf5d40": "Bild konnte nicht zitiert werden",
+  "6c268814a463830b": "Foto oder Video konnte nicht angehängt werden",
+  "150c59747cd2f473": "Datei konnte nicht angehängt werden",
   "adf5b34fa8c2558e": "Video konnte nicht gespeichert werden",
   "5d9ec13a4496fad2": "Bild konnte nicht gespeichert werden",
   "803b8be95bc84f86": [
@@ -11626,6 +11631,7 @@
   ],
   "cf490a84cde4fe7f": "Bild wird zitiert…",
   "dd8782239b1e0228": "Bild zitieren",
+  "3326a14ee3ac5341": "Zum Chat hinzufügen",
   "3751256d2cd6d469": "Vollständigen Pfad kopieren",
   "3ca50086601d8df1": "Pfad kopieren",
   "a8d56811af708de0": "Relativen Pfad kopieren",
@@ -12040,8 +12046,6 @@
   "b46a3ef705cfc770": "Unlesbare Einträge und Anhangsdateien bleiben gespeichert. Andere Nachrichten können weiterhin gesendet werden.",
   "a9c009ddc444e832": "Verwerfen",
   "49413c094f376c9d": "Diese Umgebung konnte keine Nutzung melden.",
-  "6c268814a463830b": "Foto oder Video konnte nicht angehängt werden",
-  "150c59747cd2f473": "Datei konnte nicht angehängt werden",
   "646d46d0975c2a7b": "Bilder konnten nicht eingefügt werden",
   "97275f1e88685cc7": "Eingefügter Text konnte nicht angehängt werden",
   "a2727c6c78833ec4": "Eingereihte Nachrichten konnten nicht beibehalten werden.",
@@ -12158,6 +12162,8 @@
       }
     ]
   ],
+  "ee73f305272c8fa9": "Die eingereihte Nachricht konnte nicht gespeichert werden",
+  "023ea5007bca3f66": "Warte, bis die Änderungen am Entwurf abgeschlossen sind, bevor du speicherst.",
   "452f59906fb9d03b": "Nachricht hinzufügen",
   "bbc3826324ee9807": "Eine eingereihte Nachricht darf nicht leer sein.",
   "f080d6e3b4b5fd44": [
@@ -12179,7 +12185,6 @@
     ],
     ", um sie zu speichern."
   ],
-  "ee73f305272c8fa9": "Die eingereihte Nachricht konnte nicht gespeichert werden",
   "bec1ad1f8e0c8823": "Deine Bearbeitung ist noch im Eingabefeld.",
   "38e12614234123c2": "Sie wurde möglicherweise bereits gestartet. Deine Bearbeitung ist noch im Eingabefeld.",
   "6523120a122f473a": "Zu viel Kontext",
@@ -13728,7 +13733,10 @@
   "5971649eec406dd6": "15 Sekunden vor",
   "393214c42bc1b7a0": "Dieses Audio konnte nicht abgespielt werden. Versuch es erneut oder speichere es, um es in einer anderen App zu öffnen.",
   "8d035762fcba998e": "Tabelle auf die ersten 100 Zeilen und 30 Spalten begrenzt. „Quelltext“ zeigt den Rest.",
+  "f21cba54359bc29e": "Die Datei konnte nicht dargestellt werden.",
   "21737fd15a710fa9": "Datei öffnen",
+  "d4f11bddd5433567": "Dateipasswort",
+  "bbd1f0ff713dfe01": "Entsperren",
   "e659068c7ee0070c": [
     [
       "name"
@@ -13778,7 +13786,6 @@
   "39b2599ab56ad7c3": "Diese Datei fehlt möglicherweise, wird nicht unterstützt oder ist in dieser Umgebung nicht verfügbar.",
   "0db4c2630cd8e7d9": "Vorschau wird vorbereitet...",
   "4999654db9f660b2": "Zurück zum Dokument",
-  "f21cba54359bc29e": "Die Datei konnte nicht dargestellt werden.",
   "5957c075ecbc3906": "Vorschau fehlgeschlagen",
   "ff043b6f11a3c75e": "Diese Datei ist zu groß für die Vorschau.",
   "ea130b171ebcb8cd": "Download abgebrochen",
@@ -13874,7 +13881,6 @@
   "da7046455e7d4ecb": "ZIP-Datei wird geöffnet...",
   "2677b2dcc81ecb76": "Quelltext anzeigen",
   "c308e920ea5b5be3": "Vorschau anzeigen",
-  "3326a14ee3ac5341": "Zum Chat hinzufügen",
   "875b2caa1031dd9a": "Datei speichern",
   "6df2107ecf71b549": "Zu groß für eine Vorschau",
   "c2907381c6545c71": "Diese Datei konnte nicht gelesen werden",
@@ -13926,7 +13932,7 @@
       }
     ]
   ],
-  "fbb9504e55a0caac": [
+  "767a67990e9f80df": [
     [
       "minutes",
       "plural",
@@ -21793,6 +21799,7 @@
       "v": "v"
     }
   ],
+  "7f9ba1635ae9dda1": "Workflow-Ausführungen",
   "b44898ac71701021": "Arbeitet",
   "aaf400e28af2acba": "Fehlgeschlagen",
   "6f9212ed860d178f": "Fertig",

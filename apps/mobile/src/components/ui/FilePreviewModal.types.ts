@@ -1,7 +1,7 @@
 import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
 
 import type { FileBackedComposerAttachment } from "../../lib/composerImages";
-import type { MediaActionsSource } from "../../lib/mediaActionsSource";
+import type { AttachPreviewFile, MediaActionsSource } from "../../lib/mediaActionsSource";
 
 interface FilePreviewMetadata {
   readonly kind: "image" | "pdf" | "document";
@@ -49,6 +49,7 @@ export interface FilePreviewModalProps {
   readonly onOpenError?: (error: unknown) => void;
   /** Set false when previewing images already attached to the composer. */
   readonly quotable?: boolean;
+  readonly onAttachFile?: AttachPreviewFile | undefined;
 }
 
 /** A platform's viewer for one presentation, once FilePreviewSession has resolved it. */
@@ -57,6 +58,7 @@ export interface FilePreviewViewerProps {
   readonly onRequestClose: () => void;
   readonly onOpenError?: (error: unknown) => void;
   readonly quotable?: boolean;
+  readonly onAttachFile?: AttachPreviewFile | undefined;
   /** Called once the viewer hands its file to a native presentation, with a check for its close. */
   readonly onPresent?: (isFinished: () => boolean) => void;
 }

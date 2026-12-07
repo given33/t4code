@@ -114,11 +114,6 @@
       "reason": "Requires patches/@effect__platform-node-shared@4.1.6.patch; defer until Effect upgrade alongside #47767."
     },
     {
-      "sha": "25570095d6",
-      "pr": 47163,
-      "reason": "Depends on unported Workflows subject column & WorkflowRunsAbout UI; port together with the workflow-subjects feature."
-    },
-    {
       "sha": "7c34669e94",
       "pr": 47252,
       "reason": "Android background-kill share patch (patches/expo-sharing@58.0.23.patch + pnpm-lock.yaml); defer to a dedicated dependency/patch pass."
@@ -132,11 +127,6 @@
       "sha": "a9ee66e158",
       "pr": 47446,
       "reason": "Test-only tweak for an unported citation comment browser test case in ComposerPromptEditorTiptap.citationDraft.browser.test.tsx."
-    },
-    {
-      "sha": "0353e276be",
-      "pr": 47492,
-      "reason": "Depends on unported upstream RTF footnote & whitespace preview implementation in extendedDocumentPreview.ts."
     },
     {
       "sha": "42dbf4debc",
@@ -159,29 +149,9 @@
       "reason": "Expanded diff scroll rewrite fix (patches/@pierre__diffs@1.7.0-beta.4.patch + pnpm-lock.yaml); defer to a dedicated dependency/patch pass."
     },
     {
-      "sha": "39d3eaa0bd",
-      "pr": 48150,
-      "reason": "Touches EpubViewer.tsx which does not exist in T4 (T4 renders EPUBs via OfficeViewer.tsx + DocumentPages.tsx without dedicated EpubViewer zoom controls)."
-    },
-    {
-      "sha": "5ac8f4aaae",
-      "pr": 48152,
-      "reason": "Depends on unported upstream RTF preview refactor chain (#44694, #44886, 7d25181413, #47492) in extendedDocumentPreview.ts."
-    },
-    {
       "sha": "e3cfabeaf9",
       "pr": 48240,
       "reason": "Requires patches/@effect__platform-node-shared@4.2.0.patch + pnpm-lock.yaml; defer until Effect 4.2.0 upgrade alongside #47767, #47858, and #47067."
-    },
-    {
-      "sha": "cbc90f205f",
-      "pr": 48455,
-      "reason": "Depends on unported upstream RTF preview refactor chain (#44694, #44886, 7d25181413, #47492, #48152) in extendedDocumentPreview.ts."
-    },
-    {
-      "sha": "0ba1418323",
-      "pr": 48479,
-      "reason": "Depends on unported DOCX footnotes preview support in extendedDocumentPreview.ts."
     },
     {
       "sha": "49cf444a1b",
@@ -199,39 +169,14 @@
       "reason": "Depends on unported #46363 Grok Build rename (Grok Build provider display rename is absent in T4)."
     },
     {
-      "sha": "89ff6d4cf5",
-      "pr": 48681,
-      "reason": "Touches EpubViewer.tsx which does not exist in T4 (same prerequisite as #48150)."
-    },
-    {
-      "sha": "361b6873ab",
-      "pr": 48740,
-      "reason": "Touches EpubViewer.tsx which does not exist in T4 (same prerequisite as #48150 and #48681)."
-    },
-    {
-      "sha": "824808751c",
-      "pr": 48872,
-      "reason": "Depends on unported upstream RTF preview refactor chain (#47492, #48152, #48455) in extendedDocumentPreview.ts."
-    },
-    {
       "sha": "e8112509ad",
       "pr": 45136,
       "reason": "Hide unused navigation entries; conflicts with Lock #3 Task Board and Lock #5 centered Mobile Tab Dock."
     },
     {
-      "sha": "5113a69098",
-      "pr": 47797,
-      "reason": "Add previewed files to draft; touches 8 locks (#13, #27, #28, #31, #33, #36) and unrequested under Option B."
-    },
-    {
       "sha": "bce7294f7b",
       "pr": 48707,
       "reason": "Mobile thread list rewrite sharing web sidebar shelves; conflicts heavily with Lock #5 and Lock #8."
-    },
-    {
-      "sha": "fdab0bf122",
-      "pr": 48897,
-      "reason": "Touches EpubViewer.tsx which does not exist in T4 (same prerequisite as #48150, #48681, #48740)."
     },
     {
       "sha": "faa07394bd",
@@ -257,16 +202,6 @@
       "sha": "74fbcc3f5b",
       "pr": 49194,
       "reason": "Follow-up CI workflow for deferred apps/mobile-nitro (#49141)."
-    },
-    {
-      "sha": "7a1afd031f",
-      "pr": 49202,
-      "reason": "Touches EpubViewer.tsx which does not exist in T4 (same prerequisite as #48150, #48681, #48740, #48897)."
-    },
-    {
-      "sha": "55f878d126",
-      "pr": 49213,
-      "reason": "Depends on unported ODT footnote/style preview extraction (#44624, #46724, #46761) in extendedDocumentPreview.ts."
     },
     {
       "sha": "57b352d658",
@@ -482,11 +417,6 @@
       "sha": "6f893b22fc",
       "pr": 50159,
       "reason": "Follow-up fix for deferred #35910 Read Aloud."
-    },
-    {
-      "sha": "5fa8a12c0f",
-      "pr": 50228,
-      "reason": "Touches officeEncryptedStreams.ts (password-unlock Office decryption absent in T4)."
     },
     {
       "sha": "5ff8b08f4c",

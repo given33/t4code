@@ -10260,6 +10260,9 @@
   "ad271893f311ae30": "Cette archive contient plus de 2 048 entrées.",
   "81cddad25a0e45f4": "Un chemin de l’archive est trop long pour l’aperçu.",
   "a8d5b9d8311f2ff6": "L’archive décompressée dépasse la taille ou le taux de compression autorisés pour l’aperçu.",
+  "3f88500d7601f8a7": "Ce fichier nécessite un mot de passe.",
+  "92b38d7625968c1e": "Mot de passe incorrect. Réessayez.",
+  "8ef0298ad4b4bc51": "L’aperçu ne peut pas ouvrir les fichiers utilisant ce chiffrement.",
   "87d593f7d18f1d57": "Ce n’est pas une archive ZIP lisible.",
   "baeb1c0595509188": "Répertoire ZIP64 non pris en charge.",
   "fd84b9005becf313": "Ce répertoire ZIP64 est trop volumineux ou endommagé.",
@@ -11597,6 +11600,8 @@
     ]
   ],
   "fc03a45686bf5d40": "Impossible de citer l’image",
+  "6c268814a463830b": "Impossible de joindre la photo ou la vidéo",
+  "150c59747cd2f473": "Impossible de joindre le fichier",
   "adf5b34fa8c2558e": "Impossible d’enregistrer la vidéo",
   "5d9ec13a4496fad2": "Impossible d’enregistrer l’image",
   "803b8be95bc84f86": [
@@ -11607,6 +11612,7 @@
   ],
   "cf490a84cde4fe7f": "Citation de l’image…",
   "dd8782239b1e0228": "Citer l’image",
+  "3326a14ee3ac5341": "Ajouter à la discussion",
   "3751256d2cd6d469": "Copier le chemin complet",
   "3ca50086601d8df1": "Copier le chemin",
   "a8d56811af708de0": "Copier le chemin relatif",
@@ -12021,8 +12027,6 @@
   "b46a3ef705cfc770": "Les enregistrements illisibles et les fichiers joints sont toujours sauvegardés. Les autres messages peuvent encore être envoyés.",
   "a9c009ddc444e832": "Ignorer",
   "49413c094f376c9d": "Cet environnement n’a pas pu signaler son utilisation.",
-  "6c268814a463830b": "Impossible de joindre la photo ou la vidéo",
-  "150c59747cd2f473": "Impossible de joindre le fichier",
   "646d46d0975c2a7b": "Impossible de coller les images",
   "97275f1e88685cc7": "Impossible de joindre le texte collé",
   "a2727c6c78833ec4": "Impossible de conserver les messages en file d’attente.",
@@ -12140,6 +12144,8 @@
       }
     ]
   ],
+  "ee73f305272c8fa9": "Impossible d’enregistrer le message en file d’attente",
+  "023ea5007bca3f66": "Attendez la fin des modifications du brouillon avant d’enregistrer.",
   "452f59906fb9d03b": "Ajoutez un message",
   "bbc3826324ee9807": "Un message en file d’attente ne peut pas rester vide.",
   "f080d6e3b4b5fd44": [
@@ -12161,7 +12167,6 @@
     ],
     " pour l’enregistrer."
   ],
-  "ee73f305272c8fa9": "Impossible d’enregistrer le message en file d’attente",
   "bec1ad1f8e0c8823": "Votre modification est toujours dans la zone de saisie.",
   "38e12614234123c2": "Il a peut-être déjà démarré. Votre modification est toujours dans la zone de saisie.",
   "6523120a122f473a": "Trop de contexte",
@@ -13718,7 +13723,10 @@
   "5971649eec406dd6": "Avancer de 15 secondes",
   "393214c42bc1b7a0": "Cet audio n’a pas pu être lu. Réessayez ou enregistrez-le pour l’ouvrir dans une autre app.",
   "8d035762fcba998e": "Tableau limité aux 100 premières lignes et 30 premières colonnes. La vue Source affiche le reste.",
+  "f21cba54359bc29e": "Le fichier n’a pas pu être affiché.",
   "21737fd15a710fa9": "Ouvrir le fichier",
+  "d4f11bddd5433567": "Mot de passe du fichier",
+  "bbd1f0ff713dfe01": "Déverrouiller",
   "e659068c7ee0070c": [
     "Chargement de ",
     [
@@ -13767,7 +13775,6 @@
   "39b2599ab56ad7c3": "Ce fichier est peut-être manquant, non pris en charge ou indisponible dans cet environnement.",
   "0db4c2630cd8e7d9": "Préparation de l’aperçu...",
   "4999654db9f660b2": "Retour au document",
-  "f21cba54359bc29e": "Le fichier n’a pas pu être affiché.",
   "5957c075ecbc3906": "Échec de l’aperçu",
   "ff043b6f11a3c75e": "Ce fichier est trop volumineux pour être prévisualisé.",
   "ea130b171ebcb8cd": "Téléchargement annulé",
@@ -13865,7 +13872,6 @@
   "da7046455e7d4ecb": "Ouverture du ZIP...",
   "2677b2dcc81ecb76": "Afficher la source",
   "c308e920ea5b5be3": "Afficher l’aperçu",
-  "3326a14ee3ac5341": "Ajouter à la discussion",
   "875b2caa1031dd9a": "Enregistrer le fichier",
   "6df2107ecf71b549": "Trop volumineux pour l’aperçu",
   "c2907381c6545c71": "Impossible de lire ce fichier",
@@ -13917,7 +13923,7 @@
       }
     ]
   ],
-  "fbb9504e55a0caac": [
+  "767a67990e9f80df": [
     [
       "minutes",
       "plural",
@@ -21754,6 +21760,7 @@
       "v": "v"
     }
   ],
+  "7f9ba1635ae9dda1": "Exécutions de workflow",
   "b44898ac71701021": "En cours",
   "aaf400e28af2acba": "Échec",
   "6f9212ed860d178f": "Terminé",

@@ -23,7 +23,7 @@ import {
   resolveOwnedComposerAttachmentFileUri,
   isDocumentPickerCacheFile,
 } from "./composerAttachmentFiles";
-import { imageMimeType } from "@t3tools/shared/image";
+import { imageMimeType, imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { videoMimeType } from "@t3tools/shared/video";
 import {
   downscalableImageMimeType,
@@ -687,6 +687,7 @@ export async function convertPastedImagesToAttachments(input: {
   readonly uris: ReadonlyArray<string>;
   readonly names?: ReadonlyArray<string | undefined>;
   readonly existingCount?: number;
+  readonly previewNames?: ReadonlyArray<string>;
 }): Promise<{
   readonly attachments: ReadonlyArray<DraftComposerImageAttachment>;
   readonly error: string | null;
@@ -708,14 +709,21 @@ export async function convertPastedImagesToAttachments(input: {
       const file = new File(uri);
       const preferredName = input.names?.[index]?.trim();
       const reportedMimeType = file.type;
-      const sourceMimeType = reportedMimeType?.startsWith("image/")
-        ? reportedMimeType
-        : mimeTypeFromUri(/\.[a-z0-9]{1,8}$/i.test(uri) ? uri : (preferredName ?? uri));
+      const originalName = input.previewNames?.[index];
+      const previewBase64 = originalName === undefined ? undefined : await file.base64();
+      const sourceMimeType =
+        previewBase64 !== undefined
+          ? (imageMimeTypeFromBytes(
+              Uint8Array.from(atob(previewBase64.slice(0, 16)), (byte) => byte.charCodeAt(0)),
+            ) ?? "image/*")
+          : reportedMimeType?.startsWith("image/")
+            ? reportedMimeType
+            : mimeTypeFromUri(/\.[a-z0-9]{1,8}$/i.test(uri) ? uri : (preferredName ?? uri));
       let mimeType = isProviderSendTurnSupportedImageMimeType(sourceMimeType)
         ? sourceMimeType
         : "image/jpeg";
       const rendered = mimeType === sourceMimeType ? null : await renderPhoto(uri);
-      const pastedBase64 = rendered?.base64 ?? (await file.base64());
+      const pastedBase64 = rendered?.base64 ?? previewBase64 ?? (await file.base64());
       const fitted = rendered ?? (await fitComposerImage({ uri, mimeType, base64: pastedBase64 }));
       if (fitted !== null) {
         temporaryUris.push(fitted.uri);
@@ -741,10 +749,14 @@ export async function convertPastedImagesToAttachments(input: {
         continue;
       }
       const extension = mimeType.split("/")[1] ?? "png";
-      const name = preferredName
-        ? /\.[a-z0-9]{1,8}$/i.test(preferredName)
-          ? preferredName.replace(/\.[a-z0-9]{1,8}$/i, `.${extension}`)
-          : `${preferredName}.${extension}`
+      const name = originalName
+        ? mimeType === sourceMimeType
+          ? originalName
+          : `${originalName.replace(/\.[^.]+$/, "")}.${extension}`
+        : preferredName
+          ? /\.[a-z0-9]{1,8}$/i.test(preferredName)
+            ? preferredName.replace(/\.[a-z0-9]{1,8}$/i, `.${extension}`)
+            : `${preferredName}.${extension}`
         : `pasted-image.${extension}`;
       const { CryptoDigestAlgorithm, digestStringAsync } = await import("expo-crypto");
       const contentDigest = await digestStringAsync(CryptoDigestAlgorithm.SHA256, base64);

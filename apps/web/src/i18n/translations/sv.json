@@ -10367,6 +10367,9 @@
   "ad271893f311ae30": "Det här arkivet innehåller fler än 2 048 poster.",
   "81cddad25a0e45f4": "En sökväg i arkivet är för lång för att förhandsvisas.",
   "a8d5b9d8311f2ff6": "Det uppackade arkivet överskrider gränsen för förhandsvisningens storlek eller komprimeringsgrad.",
+  "3f88500d7601f8a7": "Den här filen kräver ett lösenord.",
+  "92b38d7625968c1e": "Fel lösenord. Försök igen.",
+  "8ef0298ad4b4bc51": "Förhandsvisningen kan inte öppna filer med den här krypteringen.",
   "87d593f7d18f1d57": "Det här är inget läsbart ZIP-arkiv.",
   "baeb1c0595509188": "ZIP64-katalogen stöds inte.",
   "fd84b9005becf313": "Den här ZIP64-katalogen är för stor eller skadad.",
@@ -10980,6 +10983,7 @@
     "."
   ],
   "43b5e7f50eda6595": "Den här anslutningen kan inte öppna en redigerare i den här miljön.",
+  "0e573160f73e19bc": "Filen är inte tillgänglig.",
   "6d55f7af5d5b5d2c": "Öppna",
   "6bf73d8f769e6ec7": "Öppna med",
   "f3ccff9ed3620d1d": [
@@ -12037,6 +12041,7 @@
   "04c97ae61f290b83": "Sidochattar startar efter det första meddelandet.",
   "48b6684ebd5e0190": "Tillgängligt när trådens worktree har konfigurerats.",
   "f8abce94738017ae": "Det gick inte att komprimera kontexten.",
+  "b5c3bd0f05b3cde3": "Chatten kan inte ta emot inmatning just nu.",
   "a4207f6bc2774754": [
     [
       "count",
@@ -19314,7 +19319,13 @@
       "value"
     ]
   ],
+  "df59607ab19ac969": "Byt historikdiagram till linjediagram",
+  "edcbf1aa6e1b5d51": "Byt historikdiagram till stapeldiagram",
+  "f38b1cb6ba4d29bc": "Klicka på diagrammet för att byta till linjediagram",
+  "ca162251b348ef26": "Klicka på diagrammet för att byta till stapeldiagram",
   "6db1a671fe0d556c": "Datorns belastning",
+  "898eb01e86332cab": "Belastning",
+  "29675f639b4e4a49": "Senaste 5 min",
   "a249c54a2e2de3b4": "CPU",
   "15166c1be00d83be": "Inte tillgänglig",
   "9086c514bf648d6b": [
@@ -19338,6 +19349,12 @@
     ]
   ],
   "84abaaf04253aea5": "Arbetet väntar på en ledig processor eller på disken, så agenterna går långsamt.",
+  "70e34369b5e68637": [
+    "Medelbelastning: ",
+    [
+      "load"
+    ]
+  ],
   "74e11fa4858279e7": "Minne",
   "1c528b5b00db717f": [
     [
@@ -22327,6 +22344,30 @@
   "848822d3afa775b2": "Minska textstorleken för läsning",
   "5d389cb6fccc8743": "Öka textstorleken för läsning",
   "2344a4d2b1304376": "Återställ textstorleken för läsning",
+  "8fb4451717425201": "Videoförhandsvisning",
+  "2d65ecab1d4b2e9e": "Ljudförhandsvisning",
+  "6b15826a94660c9d": "Pausa uppläsningen",
+  "e8390228d598643b": "Läs upp",
+  "db2ceba8607de735": "Det gick inte att spela upp uppläsningen.",
+  "23bbde5000dbfcac": [
+    "Kapitel ",
+    [
+      "number"
+    ]
+  ],
+  "2eadad21918d4f2e": "Föregående kapitel",
+  "1e3cfab852f4e9e7": "Kapitel",
+  "8235cb84aab88fdf": "Nästa kapitel",
+  "2c55e87df6e25a97": [
+    "Kapitel ",
+    [
+      "page"
+    ],
+    " av ",
+    [
+      "count"
+    ]
+  ],
   "bd3814105d61faa7": "Inga poster från den här mappen finns i det partiella indexet för arbetsytan.",
   "ba3207016a512c9f": "Den här mappen är tom.",
   "05d9f72f0ecd2ea7": [
@@ -22356,7 +22397,6 @@
   "9b06e8601b5b3727": "Kopiera omnämnande",
   "b0e67819483ba238": "Det gick inte att kopiera omnämnandet",
   "95acc5776c80a51d": "Öppna en chatt för det här projektet och försök igen.",
-  "b5c3bd0f05b3cde3": "Chatten kan inte ta emot inmatning just nu.",
   "da538f16f19de0d3": "Läser in…",
   "4a60f865b23293c1": [
     "Sök filer i ",
@@ -22381,6 +22421,8 @@
   "723d88a5fa7e2fdd": "Inga matchande filer.",
   "4f35510f82831e79": "Filutforskare",
   "6e121d73fc197357": "Ändra storlek på filutforskaren",
+  "d4f11bddd5433567": "Filens lösenord",
+  "51cbb1c3dc221ce0": "Lås upp",
   "d3712f31ab236465": "Den här filen är inte tillgänglig.",
   "7cf00bd57f039338": "Fil",
   "d78cfeb7477ba03b": "Den här anslutningen kan inte läsa värdens filer.",
@@ -22558,26 +22600,10 @@
       "number"
     ]
   ],
-  "23bbde5000dbfcac": [
-    "Kapitel ",
-    [
-      "number"
-    ]
-  ],
   "878dcb18b94a11d9": [
     "Sida ",
     [
       "number"
-    ]
-  ],
-  "2c55e87df6e25a97": [
-    "Kapitel ",
-    [
-      "page"
-    ],
-    " av ",
-    [
-      "count"
     ]
   ],
   "8112bef16ed1f818": [
@@ -22596,26 +22622,6 @@
             "count"
           ],
           " bilder"
-        ]
-      }
-    ]
-  ],
-  "8884cc0b9558c120": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " blad"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " blad"
         ]
       }
     ]
@@ -22643,13 +22649,10 @@
   "26d7347b2c4ebb6d": "Föregående blad",
   "824833fb91b7bd13": "Föregående sida",
   "469b418f19575d8e": "Föregående bild",
-  "2eadad21918d4f2e": "Föregående kapitel",
   "7b5d16b083976c01": "Nästa blad",
   "134f15fef3d90829": "Nästa sida",
   "67c16462cae72b42": "Nästa bild",
-  "8235cb84aab88fdf": "Nästa kapitel",
   "b4c3fbeba12067e8": "Blad",
-  "1e3cfab852f4e9e7": "Kapitel",
   "574b6dbc53fdd351": [
     "Bild ",
     [
@@ -22808,7 +22811,7 @@
   "31325a7e80a9c84f": "Det här dokumentet har inga sidor eller för många sidor för att förhandsvisas.",
   "544ca0669101a2cc": "Den här EPUB-filen har inget läsbart paket.",
   "5834f1af0bd80ae1": "Den här EPUB-filen har inga kapitel eller för många kapitel för att förhandsvisas.",
-  "bda18dfa68e56f54": "Den här EPUB-filen har inga läsbara XHTML-kapitel.",
+  "118c1c3478dc67f9": "Den här EPUB-filen saknar läsbara kapitel eller bildsidor.",
   "38ddc7b1336999bb": "En notebook-cell är för stor för att förhandsvisas.",
   "0215dca0f25dada7": "Förhandsvisningen stöder notebooks av version 4 med upp till 500 celler.",
   "aa896fe79afbd359": "En notebook-cell har för många utdata för att förhandsvisas.",
@@ -22844,13 +22847,14 @@
   "721aafb62c6c47a6": "Den här arbetsboken innehåller ogiltig cellmetadata.",
   "9c66c79545c1fca3": "Den här arbetsboken har inga bladdata.",
   "167b8cebbfe25923": "Den här arbetsboken innehåller dubblerade formatmallsblock.",
-  "0a9b11b62aa3a08c": "Den här arbetsboken har för många anpassade talformat.",
   "457e3363ea87cb16": "Den här arbetsboken har ogiltiga eller för många blad.",
   "6138c85625cbc814": "Den här arbetsboken saknar ett blad.",
   "d256f9f183698353": "Det uppackade dokumentet är för stort för att förhandsvisas säkert.",
-  "bc0e7dcfe6815949": "Den här filen är skadad, krypterad eller inget giltigt Office-dokument.",
+  "caa4db7790be1bff": "Det krävs för mycket bearbetning för att dekryptera dokumentet i förhandsvisningen.",
+  "dcc1b9236fc4f330": "Filen är skadad eller är inte ett giltigt Office-dokument.",
+  "73b730302b8f5dda": "Den här e-boken kräver en läsare som stöder dess DRM.",
   "5fa8c0a0aa63ccbb": "Den här filen innehåller för många arkivposter för att förhandsvisas.",
-  "7da59889bcd2d8f4": "Det här är ingen giltig Office Open XML-fil. Krypterade filer stöds inte.",
+  "38ba7f6a28ec3fab": "Det här är inte en giltig Office Open XML-fil.",
   "ff81197abcc7f1b3": "Office-motorn stoppades",
   "c252a565d232cc28": "Office-motorn skickade ett oläsligt svar",
   "b2e270059d7496e5": "Den här webbläsaren har inga typsnitt i workers",
@@ -23405,7 +23409,6 @@
   "1c35fb6a7a485b6a": "Förbereder nedladdning av video…",
   "f4595aabc7a61377": "Kopierar bild…",
   "646ebaacca16926c": "Försök med videon igen",
-  "8fb4451717425201": "Videoförhandsvisning",
   "2095109f28cf40e5": "Videoförhandsvisning är inte tillgänglig",
   "9fb98cdaf4b1fde3": "Läser in video",
   "98ee8f5ba993e3fd": "Spela upp video",
@@ -38783,6 +38786,26 @@
   "b8699141a765d996": "Dold bild",
   "cc8f5047ecbc7757": "Arbetsboken har inga synliga blad.",
   "e89641b1ab544173": "Bladet kunde inte öppnas.",
+  "8884cc0b9558c120": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " blad"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " blad"
+        ]
+      }
+    ]
+  ],
   "b59e148b58063f63": "Cellerna kunde inte ritas. Försök rulla till ett annat område.",
   "47c6aaf52712cbf0": "Cellerna kunde inte ritas.",
   "949398bd7daa657e": "Ändrar storlek på förhandsvisningen...",
@@ -39312,17 +39335,5 @@
   "8cd580f0e5bd5c8e": "Group by day",
   "f77f2efe3ef7b2d3": "Group by status",
   "25e5450dd59f93df": "All",
-  "7a4041f8a9b415ed": "No todos or memory notes recorded in this month.",
-  "df59607ab19ac969": "Byt historikdiagram till linjediagram",
-  "edcbf1aa6e1b5d51": "Byt historikdiagram till stapeldiagram",
-  "f38b1cb6ba4d29bc": "Klicka på diagrammet för att byta till linjediagram",
-  "ca162251b348ef26": "Klicka på diagrammet för att byta till stapeldiagram",
-  "898eb01e86332cab": "Belastning",
-  "29675f639b4e4a49": "Senaste 5 min",
-  "70e34369b5e68637": [
-    "Medelbelastning: ",
-    [
-      "load"
-    ]
-  ]
+  "7a4041f8a9b415ed": "No todos or memory notes recorded in this month."
 }

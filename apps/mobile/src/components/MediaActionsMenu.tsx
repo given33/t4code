@@ -8,8 +8,9 @@ import type { useMediaActions } from "../state/mediaActions";
 import { SymbolView } from "./ui/AppSymbol";
 import { Menu } from "./ui/Menu";
 
-const IOS_MEDIA_ACTION_ICONS: Record<MediaActionId, string> = {
+const IOS_MEDIA_ACTION_ICONS: Record<MediaActionId | "add-to-chat", string> = {
   "quote-image": "quote.bubble",
+  "add-to-chat": "plus.bubble",
   "copy-image": "doc.on.doc",
   "copy-full-path": "doc.on.doc",
   "copy-relative-path": "doc.on.doc",

@@ -10372,6 +10372,9 @@
   "ad271893f311ae30": "Este archivo comprimido contiene más de 2048 entradas.",
   "81cddad25a0e45f4": "Una ruta del archivo comprimido es demasiado larga para previsualizarla.",
   "a8d5b9d8311f2ff6": "El archivo comprimido descomprimido supera el límite de tamaño o de tasa de compresión de la vista previa.",
+  "3f88500d7601f8a7": "Este archivo requiere una contraseña.",
+  "92b38d7625968c1e": "Contraseña incorrecta. Inténtalo de nuevo.",
+  "8ef0298ad4b4bc51": "La vista previa no puede abrir archivos con este tipo de cifrado.",
   "87d593f7d18f1d57": "No es un archivo ZIP legible.",
   "baeb1c0595509188": "Directorio ZIP64 no compatible.",
   "fd84b9005becf313": "Este directorio ZIP64 es demasiado grande o está dañado.",
@@ -11710,6 +11713,8 @@
     ]
   ],
   "fc03a45686bf5d40": "No se pudo citar la imagen",
+  "6c268814a463830b": "No se pudo adjuntar la foto o el vídeo",
+  "150c59747cd2f473": "No se pudo adjuntar el archivo",
   "adf5b34fa8c2558e": "No se pudo guardar el vídeo",
   "5d9ec13a4496fad2": "No se pudo guardar la imagen",
   "803b8be95bc84f86": [
@@ -11720,6 +11725,7 @@
   ],
   "cf490a84cde4fe7f": "Citando imagen…",
   "dd8782239b1e0228": "Citar imagen",
+  "3326a14ee3ac5341": "Añadir al chat",
   "3751256d2cd6d469": "Copiar ruta completa",
   "3ca50086601d8df1": "Copiar ruta",
   "a8d56811af708de0": "Copiar ruta relativa",
@@ -12134,8 +12140,6 @@
   "b46a3ef705cfc770": "Los registros ilegibles y los archivos adjuntos siguen guardados. Los demás mensajes se pueden seguir enviando.",
   "a9c009ddc444e832": "Descartar",
   "49413c094f376c9d": "Este entorno no pudo informar del uso.",
-  "6c268814a463830b": "No se pudo adjuntar la foto o el vídeo",
-  "150c59747cd2f473": "No se pudo adjuntar el archivo",
   "646d46d0975c2a7b": "No se pudieron pegar las imágenes",
   "97275f1e88685cc7": "No se pudo adjuntar el texto pegado",
   "a2727c6c78833ec4": "No se pudieron conservar los mensajes en cola.",
@@ -12256,6 +12260,8 @@
       }
     ]
   ],
+  "ee73f305272c8fa9": "No se pudo guardar el mensaje en cola",
+  "023ea5007bca3f66": "Espera a que terminen los cambios del borrador antes de guardar.",
   "452f59906fb9d03b": "Añade un mensaje",
   "bbc3826324ee9807": "Un mensaje en cola no puede quedar vacío.",
   "f080d6e3b4b5fd44": [
@@ -12277,7 +12283,6 @@
     ],
     " para guardarlo."
   ],
-  "ee73f305272c8fa9": "No se pudo guardar el mensaje en cola",
   "bec1ad1f8e0c8823": "Tu edición sigue en el cuadro de mensaje.",
   "38e12614234123c2": "Puede que ya haya empezado. Tu edición sigue en el cuadro de mensaje.",
   "6523120a122f473a": "Demasiado contexto",
@@ -13840,7 +13845,10 @@
   "5971649eec406dd6": "Avanzar 15 segundos",
   "393214c42bc1b7a0": "No se pudo reproducir este audio. Inténtalo de nuevo o guárdalo para abrirlo en otra app.",
   "8d035762fcba998e": "La tabla se limita a las primeras 100 filas y 30 columnas. Código fuente muestra el resto.",
+  "f21cba54359bc29e": "No se pudo renderizar el archivo.",
   "21737fd15a710fa9": "Abrir archivo",
+  "d4f11bddd5433567": "Contraseña del archivo",
+  "bbd1f0ff713dfe01": "Desbloquear",
   "e659068c7ee0070c": [
     "Cargando ",
     [
@@ -13889,7 +13897,6 @@
   "39b2599ab56ad7c3": "Puede que este archivo falte, no sea compatible o no esté disponible en este entorno.",
   "0db4c2630cd8e7d9": "Preparando la vista previa...",
   "4999654db9f660b2": "Volver al documento",
-  "f21cba54359bc29e": "No se pudo renderizar el archivo.",
   "5957c075ecbc3906": "Falló la vista previa",
   "ff043b6f11a3c75e": "Este archivo es demasiado grande para la vista previa.",
   "ea130b171ebcb8cd": "Descarga cancelada",
@@ -13987,7 +13994,6 @@
   "da7046455e7d4ecb": "Abriendo ZIP...",
   "2677b2dcc81ecb76": "Mostrar el código fuente",
   "c308e920ea5b5be3": "Mostrar vista previa",
-  "3326a14ee3ac5341": "Añadir al chat",
   "875b2caa1031dd9a": "Guardar archivo",
   "6df2107ecf71b549": "Demasiado grande para la vista previa",
   "c2907381c6545c71": "No se pudo leer este archivo",
@@ -14039,7 +14045,7 @@
       }
     ]
   ],
-  "fbb9504e55a0caac": [
+  "767a67990e9f80df": [
     [
       "minutes",
       "plural",
@@ -21885,6 +21891,7 @@
       "v": "v"
     }
   ],
+  "7f9ba1635ae9dda1": "Ejecuciones de flujos de trabajo",
   "b44898ac71701021": "Trabajando",
   "aaf400e28af2acba": "Falló",
   "6f9212ed860d178f": "Terminado",

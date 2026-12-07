@@ -1,3 +1,4 @@
+import { GENERIC_MIME_TYPES, imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import {
@@ -33,7 +34,12 @@ import { m } from "../../i18n/messages";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { downloadMedia, readMediaImageFile, readMediaPng } from "./mediaContent";
+import {
+  downloadMedia,
+  readMediaBlob,
+  readMediaImageFile,
+  readMediaPng,
+} from "./mediaContent";
 
 export type QuoteMediaHandler = (file: File) => boolean | Promise<boolean>;
 
@@ -125,7 +131,16 @@ export function useMediaActions(source: MediaActionSource) {
   };
   const readImageFile = async () =>
     readMediaImageFile(await actionUrl(), mediaFileName(source), source.mimeType);
-  return { save, copyImage, readImageFile, canReadMedia, assertCanReadMedia };
+  const readAttachmentFile = async () => {
+    const blob = await readMediaBlob(await actionUrl());
+    const reportedType = blob.type.split(";", 1)[0]?.trim() ?? "";
+    const sniffedType =
+      source.kind === "image" && (!reportedType || GENERIC_MIME_TYPES.has(reportedType))
+        ? imageMimeTypeFromBytes(new Uint8Array(await blob.slice(0, 12).arrayBuffer()))
+        : null;
+    return new File([blob], mediaFileName(source), { type: sniffedType ?? reportedType });
+  };
+  return { save, copyImage, readImageFile, readAttachmentFile, canReadMedia, assertCanReadMedia };
 }
 
 export function MediaActions({

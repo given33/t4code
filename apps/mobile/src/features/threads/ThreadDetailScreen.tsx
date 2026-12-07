@@ -150,6 +150,7 @@ import {
   assistantCitationDraftWithinLimit,
   buildStandaloneAssistantCitationInsertion,
 } from "../../lib/composerContext";
+import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import type { AssistantCitation } from "@t3tools/contracts";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import {
@@ -314,6 +315,7 @@ export interface ThreadDetailScreenProps {
   readonly onPickDraftMedia: (source: "library" | "camera") => Promise<void>;
   readonly onPickDraftFiles: () => Promise<void>;
   readonly onNativePasteImages: (uris: ReadonlyArray<string>) => Promise<boolean>;
+  readonly onAttachPreviewFile?: AttachPreviewFile;
   readonly onNativePasteText: (paste: ComposerTextPaste) => Promise<void>;
   readonly onQuoteImage?: QuoteMediaHandler;
   readonly onRemoveDraftImage: (imageId: string) => void;
@@ -1674,6 +1676,15 @@ function ThreadDetailBody(
                       skills={selectedProviderSkills}
                       onCiteAssistantText={
                         canCiteAssistantText ? handleCiteAssistantText : undefined
+                      }
+                      onAttachPreviewFile={
+                        props.canOperateThread &&
+                        !isProviderSubagent &&
+                        !composerSlotHidden &&
+                        !props.isSavingQueuedEdit &&
+                        props.composerDraftKey !== null
+                          ? props.onAttachPreviewFile
+                          : undefined
                       }
                       onUseArtifactTemplate={handleUseArtifactTemplate}
                       pullActions={props.canOperateThread ? pullActions : undefined}
