@@ -1988,7 +1988,7 @@ function OpenCommandPaletteDialog(props: {
         title: gt`Open Plugin Center`,
         icon: <PuzzleIcon className={ITEM_ICON_CLASS} />,
         run: async () => {
-          await navigate({ to: "/plugins" });
+          await navigate({ to: "/settings/plugins" });
         },
       });
     }

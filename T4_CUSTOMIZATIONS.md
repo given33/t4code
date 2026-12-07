@@ -771,7 +771,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - Declarative contribution points (`t4-plugin.json`) + server-side isolated `exec` subprocess runtime (JSON-RPC 2.0 over stdio, process-group timeout cleanup, env whitelist excluding tokens, circuit breaker, `T4_PLUGINS_DISABLED=1` kill switch) + isolated external storage under `<stateDir>/plugins/` (`t4-registry.json`, `packages/`, `data/<id>/cache.sqlite`, `data/<id>/config.json`, `logs/<id>.log`) with zero mutation of chat messages or `statev2.sqlite` / `t4.sqlite`.
   - Standard T4 Code builds ship with an empty built-in plugin catalog (`getBuiltinPluginBundles() => []`); third-party or organization-specific plugins are installed externally via `inspectLocal` hash verification (`expectedPackageHash`) + explicit trust approval. Corrupted registries are backed up without resurrecting disabled or uninstalled plugins.
   - Link-resolver plugins resolve bare URLs in batches into native icons, titles, and hover metadata cards while preserving original URLs via `data-markdown-copy` on bare links and preserving custom markdown link labels.
-  - Plugin Center is reachable from both the Main Sidebar (`/plugins`) and Settings (`/settings/plugins`, Mobile Settings → Plugins), gated by `capabilities.plugins`.
+  - Plugin Center is reachable from Settings (`/settings/plugins`, Mobile Settings → Plugins) and Command Palette (`Open Plugin Center` → `/settings/plugins`), gated by `capabilities.plugins` (the main Web/Desktop sidebar bottom utility bar intentionally omits the Plugins icon, while `/plugins` remains routed for backward compatibility).
 
 ### 40. Mobile Pending Q&A Redesign & Option + Supplement Coexistence
 
