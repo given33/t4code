@@ -1,37 +1,28 @@
-import { T, useGT } from "gt-react-native";
-import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { useNavigation } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import { managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
-import { RefreshControl } from "../../components/ui/RefreshControl";
-import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../components/ui/AppText";
-
-import { SettingsScreen } from "./components/SettingsScreen";
-import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
-import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
-import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
-import { MobileEnvironmentMapView } from "../connection/map/MobileEnvironmentMapView";
-import {
-  shouldShowLocalEnvironmentList,
-  splitEnvironmentSections,
-} from "../connection/environmentSections";
+import { RefreshControl } from "../../components/ui/RefreshControl";
+import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
-import { useEnvironmentOrder } from "../../state/use-environment-order";
-import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { relayEnvironmentDiscovery } from "../../state/relay";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useEnvironmentOrder } from "../../state/use-environment-order";
+import { useRemoteConnections } from "../../state/use-remote-environment-registry";
+import { UnifiedEnvironmentList } from "../connection/UnifiedEnvironmentList";
+import { MobileEnvironmentMapView } from "../connection/map/MobileEnvironmentMapView";
 import {
   applyShowcaseLocalEnvironmentDisplayUrls,
-  resolveShowcaseEnvironmentUpdateDisplayUrl,
   SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS,
   SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS,
 } from "../showcase/showcaseEnvironmentRows";
+import { SettingsScreen } from "./components/SettingsScreen";
 
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
 
@@ -43,30 +34,9 @@ export function SettingsEnvironmentsRouteScreen() {
     onRemoveEnvironmentPress,
     onSetEnvironmentEnabled,
     onSetEnvironmentPinned,
-    onUpdateEnvironment,
   } = useRemoteConnections();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const environmentSections = splitEnvironmentSections({
-    connectedEnvironments,
-    cloudEnvironments: null,
-  });
-  const localEnvironments = SHOWCASE_ENABLED
-    ? applyShowcaseLocalEnvironmentDisplayUrls(environmentSections.localEnvironments)
-    : environmentSections.localEnvironments;
-  const connectedCloudEnvironments = SHOWCASE_ENABLED
-    ? SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS
-    : environmentSections.connectedCloudEnvironments;
-  const pinnedEnvironments = [
-    ...localEnvironments.filter((environment) => environment.isPinned),
-    ...connectedCloudEnvironments.filter((environment) => environment.isPinned),
-  ];
-  const unpinnedLocalEnvironments = localEnvironments.filter(
-    (environment) => !environment.isPinned,
-  );
-  const unpinnedCloudEnvironments = connectedCloudEnvironments.filter(
-    (environment) => !environment.isPinned,
-  );
   const headerIconColor = useUniwindTheme()["--color-icon"];
   const relaySession = useAtomValue(managedRelaySessionAtom);
   const refreshRelayEnvironments = useAtomCommand(
@@ -78,6 +48,16 @@ export function SettingsEnvironmentsRouteScreen() {
   const [isRefreshingCloud, setIsRefreshingCloud] = useState(false);
   const { reorderEnvironments } = useEnvironmentOrder();
   const cloudRefreshPendingRef = useRef(false);
+
+  const displayedEnvironments = SHOWCASE_ENABLED
+    ? [
+        ...applyShowcaseLocalEnvironmentDisplayUrls(
+          connectedEnvironments.filter((environment) => !environment.isRelayManaged),
+        ),
+        ...SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS,
+      ]
+    : connectedEnvironments;
+
   async function refreshCloudEnvironments() {
     if (!relaySession || cloudRefreshPendingRef.current) return;
     cloudRefreshPendingRef.current = true;
@@ -89,29 +69,6 @@ export function SettingsEnvironmentsRouteScreen() {
 
   const openEnvironment = (environmentId: EnvironmentId) => {
     navigation.navigate("SettingsEnvironmentDetail", { environmentId });
-  };
-  const handleUpdateEnvironment = (
-    environmentId: EnvironmentId,
-    updates: { readonly displayUrl: string },
-  ) => {
-    if (!SHOWCASE_ENABLED) return onUpdateEnvironment(environmentId, updates);
-    const actualEnvironment = environmentSections.localEnvironments.find(
-      (environment) => environment.environmentId === environmentId,
-    );
-    const presentedEnvironment = localEnvironments.find(
-      (environment) => environment.environmentId === environmentId,
-    );
-    return onUpdateEnvironment(environmentId, {
-      ...updates,
-      displayUrl:
-        actualEnvironment && presentedEnvironment
-          ? resolveShowcaseEnvironmentUpdateDisplayUrl({
-              actualDisplayUrl: actualEnvironment.displayUrl,
-              presentedDisplayUrl: presentedEnvironment.displayUrl,
-              submittedDisplayUrl: updates.displayUrl,
-            })
-          : updates.displayUrl,
-    });
   };
 
   return (
@@ -178,79 +135,22 @@ export function SettingsEnvironmentsRouteScreen() {
             bottomInset={12}
           />
         ) : (
-          <>
-            {pinnedEnvironments.length > 0 ? (
-              <View collapsable={false} className="gap-3">
-                <View className="px-1">
-                  <Text className="text-sm font-t3-bold uppercase text-foreground-muted">
-                    <T context="section heading for pinned environments">Pinned</T>
-                  </Text>
-                </View>
-                <LocalEnvironmentList
-                  environments={pinnedEnvironments}
-                  expandedId={null}
-                  onToggle={openEnvironment}
-                  opensDetails
-                  onReconnect={onReconnectEnvironment}
-                  onRemove={onRemoveEnvironmentPress}
-                  onSetEnabled={onSetEnvironmentEnabled}
-                  onSetPinned={onSetEnvironmentPinned}
-                  onUpdate={handleUpdateEnvironment}
-                  onReorder={reorderEnvironments}
-                  onDraggingChange={setIsDraggingEnvironment}
-                />
-              </View>
-            ) : null}
-
-            {/* Its empty state would claim nothing is connected while saved T4 Connect rows are listed below. */}
-            {unpinnedLocalEnvironments.length > 0 ||
-            (pinnedEnvironments.length === 0 &&
-              shouldShowLocalEnvironmentList({ localEnvironments, connectedCloudEnvironments })) ? (
-              <View
-                collapsable={false}
-                className={pinnedEnvironments.length > 0 ? "gap-3" : undefined}
-              >
-                {pinnedEnvironments.length > 0 ? (
-                  <View className="px-1">
-                    <Text className="text-sm font-t3-bold uppercase text-foreground-muted">
-                      <T context="section heading for unpinned environments">Other environments</T>
-                    </Text>
-                  </View>
-                ) : null}
-                <LocalEnvironmentList
-                  environments={unpinnedLocalEnvironments}
-                  expandedId={null}
-                  onToggle={openEnvironment}
-                  opensDetails
-                  onReconnect={onReconnectEnvironment}
-                  onRemove={onRemoveEnvironmentPress}
-                  onSetEnabled={onSetEnvironmentEnabled}
-                  onSetPinned={onSetEnvironmentPinned}
-                  onUpdate={handleUpdateEnvironment}
-                  onReorder={reorderEnvironments}
-                  onDraggingChange={setIsDraggingEnvironment}
-                />
-              </View>
-            ) : null}
-
-            {/* Keep connected relays visible and removable without cloud config or sign-in; this component gates discovery. */}
-            <CloudEnvironmentRows
-              connectedCloudEnvironments={unpinnedCloudEnvironments}
-              onOpenEnvironment={openEnvironment}
-              onSetEnvironmentEnabled={onSetEnvironmentEnabled}
-              onSetEnvironmentPinned={onSetEnvironmentPinned}
-              onRemoveEnvironment={onRemoveEnvironmentPress}
-              onReorderEnvironments={reorderEnvironments}
-              onDraggingChange={setIsDraggingEnvironment}
-              {...(SHOWCASE_ENABLED
-                ? {
-                    showcaseAvailableEnvironments: SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS,
-                    showcaseSignedIn: true,
-                  }
-                : {})}
-            />
-            <PullRequestRoutingSettings />
-          </>
+          <UnifiedEnvironmentList
+            environments={displayedEnvironments}
+            onOpenEnvironment={openEnvironment}
+            onReconnectEnvironment={onReconnectEnvironment}
+            onSetEnvironmentEnabled={onSetEnvironmentEnabled}
+            onSetEnvironmentPinned={onSetEnvironmentPinned}
+            onRemoveEnvironment={onRemoveEnvironmentPress}
+            onReorderEnvironments={reorderEnvironments}
+            onDraggingChange={setIsDraggingEnvironment}
+            {...(SHOWCASE_ENABLED
+              ? {
+                  showcaseAvailableEnvironments: SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS,
+                  showcaseSignedIn: true,
+                }
+              : {})}
+          />
         )}
       </ScrollView>
     </SettingsScreen>

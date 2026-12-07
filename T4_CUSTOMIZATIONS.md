@@ -332,14 +332,15 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Protected Paths**:
   - `apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx`
   - `apps/mobile/src/features/settings/SettingsEnvironmentsRouteScreen.tsx`
+  - `apps/mobile/src/features/connection/UnifiedEnvironmentList.tsx`
   - `apps/mobile/src/features/connection/PullRequestRoutingSettings.tsx`
   - `apps/mobile/src/features/connection/ReorderableEnvironmentRows.tsx`
   - `apps/mobile/src/features/connection/map/`
   - `apps/mobile/src/state/environmentOrder.ts`
 - **Non-Negotiable Invariants**:
-  - Environment Detail screen supports renaming any connected environment (including T4 Connect relay-managed hosts) and changing its machine icon via `serverEnvironment.updateSettings` (`environmentLabel` / `environmentIcon`), with renamed labels consistently surfaced across PR routing and all connection notices.
-  - `Settings → Environments` exposes a native `List | Connection map` segmented control: iPhone renders a narrow vertical spine + right peer-link rail + bottom focused inspector; iPad renders a container-width-responsive horizontal topology map with auto-fit scaling (full-width canvas + compact horizontal inspector below in sheets `< 1040pt`, side-by-side split in fullscreen `>= 1040pt`) requiring zero default horizontal scrolling.
-  - `Settings → Environments` (`List`) supports drag-to-reorder via `Edit / Done` + `SettingsDragHandle` persisted in `mobilePreferences.environmentOrder`, automatically ordering environment lists and filter pickers across Sessions (`ThreadListFilters` / filter menu / sidebar), Archived Threads, Pull Requests, Usage, Settings scope, and `@` mentions.
+  - **Apple-HIG unified device-first `Settings → Environments`**: Direct and T4 Connect saved devices live in ONE unified `Devices` list (`UnifiedEnvironmentList`) — never fragmented into separate Pinned / Direct / T4 Connect / duplicated PR Routing cards — with each row showing live active route + PR routing summary, enable switch, tap-to-detail chevron, long-press context menu (Reconnect, Pin/Unpin, Pull Request Routing submenu, Remove), and unified `Edit / Done` drag-to-reorder persisted in `mobilePreferences.environmentOrder` (ordering pickers across Sessions, Archived Threads, PRs, Usage, Settings scope, and `@` mentions). Unadded T4 Connect devices appear in a secondary section only when discovered.
+  - **Apple-HIG Environment Detail**: Centered floating device hero (tappable `64×64` squircle icon picker, tappable rename title, live status & active transport pill), unified `Connection` section integrating Enabled switch, Rename, Pin switch, inline native `Pull request routing` menu picker, direct URL editor, and Reconnect, followed by `Routes`, `Linked machines`, `Tailscale devices`, `Server` updates, `Providers`, and `Remove environment`.
+  - **Apple-HIG Connection Map**: `List | Connection map` segmented control using native grouped surfaces and Apple system semantic colors (`systemBlue`, `systemGreen`, `systemIndigo`, `systemOrange`, `systemRed`); iPhone renders a calm centered client pill + curved hairline spine + full-width device cards with inline peer chips + Apple-grouped Device Inspector; iPad renders an auto-fit horizontal Bezier canvas + Apple-grouped Device Inspector (below in sheets `< 1040pt`, side-by-side in fullscreen `>= 1040pt`).
 
 ### 16. Unified Agent CLI Version Status & Update Checks (Web / Desktop & Mobile)
 

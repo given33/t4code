@@ -1,5 +1,13 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { hasSavedBearerRoute, hostFreezeNotice } from "@t3tools/client-runtime/connection";
+import {
+  connectionRouteAddress,
+  connectionRouteId,
+  connectionRouteKind,
+  connectionRouteLabelText,
+  connectionRoutes,
+  hasSavedBearerRoute,
+  hostFreezeNotice,
+} from "@t3tools/client-runtime/connection";
 import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
@@ -20,6 +28,7 @@ import {
 import { sessionPermissionsUnavailableMessage } from "@t3tools/shared/authScopeOptions";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -43,10 +52,10 @@ import { ListRow } from "../../components/ui/ListRow";
 import { Menu } from "../../components/ui/Menu";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { SettingsIconTile } from "../../components/ui/SettingsIconTile";
-import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/cn";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { environmentCatalog } from "../../connection/catalog";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentPresentations } from "../../state/presentation";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
@@ -60,7 +69,11 @@ import {
   useConnectionDiagnosis,
 } from "../connection/ConnectionDiagnosisDetails";
 import { ConnectionFormField } from "../connection/ConnectionFormField";
+import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import { ConnectionTraceId } from "../connection/ConnectionTraceId";
+import { LinkSeveralEnvironmentsAction } from "../connection/LinkSeveralEnvironments";
+import { LinkedEnvironmentsSection } from "../connection/LinkedEnvironmentsSection";
+import { EnvironmentPullRequestRoutingRow } from "../connection/PullRequestRoutingSettings";
 import { TailnetDevicesSection } from "../connection/TailnetDevicesSection";
 import { environmentStatusText } from "../connection/environmentStatusText";
 import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
@@ -123,6 +136,8 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const sessionResult = useAtomValue(environmentSession.sessionStateAtom(environmentId));
   const updateState = useAtomValue(serverEnvironment.updateStateAtom(environmentId));
   const presentation = useAtomValue(environmentPresentations.presentationAtom(environmentId));
+  const catalogEntry = useAtomValue(environmentCatalog.catalogValueAtom).entries.get(environmentId);
+  const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
   const outdated = presentation?.entry.serverUpdateRequired === true;
   const updateServer = useAtomCommand(serverEnvironment.updateServer);
   const updateProvider = useAtomCommand(serverEnvironment.updateProvider);
@@ -390,24 +405,58 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     : [];
 
   const iconBadge = (
-    <View className="size-11 shrink-0 items-center justify-center rounded-[12px] border-continuous bg-subtle">
+    <View className="size-16 shrink-0 items-center justify-center rounded-[18px] border border-border/60 border-continuous bg-grouped-card">
       <EnvironmentMachineSymbol
         kind={resolvedMachineKind}
-        size={20}
+        size={28}
         tintColorClassName="accent-foreground"
       />
       {canEditServerIdentity ? (
-        <View className="absolute -right-1 -bottom-1 size-[18px] items-center justify-center rounded-full border border-grouped-card bg-subtle-strong">
+        <View className="absolute -right-1 -bottom-1 size-5 items-center justify-center rounded-full border border-screen bg-subtle-strong">
           <SymbolView
-            name="chevron.down"
-            size={8}
+            name="pencil"
+            size={10}
             tintColorClassName="accent-foreground-muted"
             type="monochrome"
-            weight="bold"
+            weight="semibold"
           />
         </View>
       ) : null}
     </View>
+  );
+
+  const activeRoute =
+    connected && catalogEntry && Option.isSome(prepared)
+      ? connectionRoutes(catalogEntry).find(
+          (route) => connectionRouteId(route.target) === connectionRouteId(prepared.value.target),
+        )
+      : undefined;
+  const activeTransportLabel = activeRoute
+    ? (() => {
+        const label = connectionRouteLabelText(activeRoute, messages);
+        const address = connectionRouteAddress(activeRoute);
+        return connectionRouteKind(activeRoute) === "lan" && address
+          ? `${label} · ${address}`
+          : label;
+      })()
+    : environment?.isRelayManaged
+      ? "T4 Connect"
+      : environment?.displayUrl.trim() || null;
+
+  const heroSubtitleParts = [
+    hasCustomLabel && systemLabel !== "" && systemLabel !== environment?.environmentLabel
+      ? systemLabel
+      : null,
+    version ? `v${version}` : null,
+  ].filter(Boolean);
+
+  const effectiveStatusState =
+    enabled || unsupported ? (environment?.connectionState ?? "available") : "available";
+
+  const environmentLabelsById = new Map(
+    connections.connectedEnvironments.map(
+      (candidate) => [candidate.environmentId, candidate.environmentLabel] as const,
+    ),
   );
 
   const serverUpdateAvailable =
@@ -445,127 +494,147 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
           </Text>
         ) : (
           <>
+            {/* Apple Settings-style centered device hero */}
+            <View className="items-center gap-2.5 px-4 pb-1 pt-2">
+              {canEditServerIdentity ? (
+                <Menu
+                  title={gt`Device icon`}
+                  actions={machineIconMenuActions}
+                  onPressAction={({ nativeEvent }) => {
+                    if (isEnvironmentMachineKind(nativeEvent.event)) {
+                      handleSelectMachineIcon(nativeEvent.event);
+                    }
+                  }}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={gt`Change device icon`}
+                    className="active:opacity-75"
+                  >
+                    {iconBadge}
+                  </Pressable>
+                </Menu>
+              ) : (
+                iconBadge
+              )}
+
+              <View className="items-center gap-0.5">
+                <Pressable
+                  disabled={!canRename || pending !== null}
+                  accessibilityRole={canRename ? "button" : undefined}
+                  accessibilityLabel={canRename ? gt`Rename` : undefined}
+                  onPress={canRename ? handleRenamePress : undefined}
+                  className="active:opacity-70"
+                >
+                  <Text
+                    className="text-center text-[22px] font-t3-bold leading-snug text-foreground"
+                    numberOfLines={1}
+                  >
+                    {environment.environmentLabel}
+                  </Text>
+                </Pressable>
+                {heroSubtitleParts.length > 0 ? (
+                  <Text className="text-center text-xs tabular-nums text-foreground-muted">
+                    {heroSubtitleParts.join(" · ")}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View className="max-w-full flex-row items-center gap-1.5 rounded-full border border-border/60 bg-grouped-card px-3 py-1">
+                <ConnectionStatusDot
+                  state={effectiveStatusState}
+                  pulse={
+                    enabled &&
+                    (environment.connectionState === "connecting" ||
+                      environment.connectionState === "reconnecting")
+                  }
+                  size={7}
+                />
+                <Text
+                  className={cn(
+                    "shrink text-xs font-t3-medium",
+                    diagnosis || hasConnectionFailure
+                      ? "text-danger-foreground"
+                      : "text-foreground-muted",
+                  )}
+                  numberOfLines={1}
+                  selectable
+                >
+                  {diagnosis
+                    ? diagnosis.headline
+                    : connected && activeTransportLabel
+                      ? `${statusLabel ?? gt`Connected`} · ${activeTransportLabel}`
+                      : (statusLabel ?? gt`Offline`)}
+                  {statusTraceId ? (
+                    <ConnectionTraceId
+                      traceId={statusTraceId}
+                      tone={hasConnectionFailure ? "danger" : "muted"}
+                      activation="longPress"
+                    />
+                  ) : null}
+                </Text>
+              </View>
+
+              {diagnosis && connectionState.attempt > 0 ? (
+                <Text className="text-xs text-foreground-muted">
+                  {connectionState.retryAt === null
+                    ? gt`Attempt ${{ attempt: connectionState.attempt }}`
+                    : gt`Retrying · attempt ${{ attempt: connectionState.attempt }}`}
+                </Text>
+              ) : null}
+            </View>
+
+            {diagnosis ? (
+              <View className="rounded-[20px] border border-danger-border/50 bg-grouped-card px-4 py-3.5">
+                <ConnectionDiagnosisDetails
+                  hostLabel={environment.environmentLabel}
+                  diagnosis={diagnosis}
+                />
+              </View>
+            ) : null}
+
+            {!diagnosis && enabled && presentation !== null ? (
+              <HostTailscaleNotice presentation={presentation} />
+            ) : null}
+
+            {freeze ? (
+              <View className="rounded-[20px] bg-warning/15 px-4 py-3">
+                <Text className="text-xs leading-relaxed text-warning-foreground">
+                  {`${freeze.title}. ${freeze.description}`}
+                </Text>
+              </View>
+            ) : null}
+
+            {error ? (
+              <View className="rounded-[20px] border border-danger-border/60 bg-danger/15 px-4 py-3">
+                <Text selectable className="text-xs leading-relaxed text-danger-foreground">
+                  {error}
+                </Text>
+              </View>
+            ) : null}
+
+            {notice ? (
+              <View className="rounded-[20px] bg-grouped-card px-4 py-3">
+                <Text className="text-xs leading-relaxed text-foreground-muted">{notice}</Text>
+              </View>
+            ) : null}
+
             <SettingsSection
-              title={gt`Device`}
+              title={gt`Connection`}
               footer={
                 environment.isRelayManaged
                   ? gt`Managed by ${{ product: "T4 Connect" }}. Tunnel details update automatically.`
-                  : undefined
+                  : gt`Pull request routing applies only to this client.`
               }
             >
-              <View className="gap-3 px-4 py-3.5">
-                <View className="flex-row items-center gap-3.5">
-                  {canEditServerIdentity ? (
-                    <Menu
-                      title={gt`Device icon`}
-                      actions={machineIconMenuActions}
-                      onPressAction={({ nativeEvent }) => {
-                        if (isEnvironmentMachineKind(nativeEvent.event)) {
-                          handleSelectMachineIcon(nativeEvent.event);
-                        }
-                      }}
-                    >
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={gt`Change device icon`}
-                        className="active:opacity-70"
-                      >
-                        {iconBadge}
-                      </Pressable>
-                    </Menu>
-                  ) : (
-                    iconBadge
-                  )}
-
-                  <View className="min-w-0 flex-1 gap-0.5">
-                    <Text
-                      className="text-[17px] font-t3-semibold leading-snug text-foreground"
-                      numberOfLines={1}
-                    >
-                      {environment.environmentLabel}
-                    </Text>
-
-                    {hasCustomLabel &&
-                    systemLabel !== "" &&
-                    systemLabel !== environment.environmentLabel ? (
-                      <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-                        {systemLabel}
-                      </Text>
-                    ) : !environment.isRelayManaged && environment.displayUrl.trim() ? (
-                      <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-                        {environment.displayUrl}
-                      </Text>
-                    ) : null}
-
-                    {diagnosis ? (
-                      <Text className="text-[13px] text-danger-foreground">
-                        {diagnosis.headline}
-                      </Text>
-                    ) : statusLabel ? (
-                      <Text
-                        className={cn(
-                          "text-[13px]",
-                          hasConnectionFailure
-                            ? "text-danger-foreground"
-                            : connected
-                              ? "text-adaptive-emerald-700-300"
-                              : "text-foreground-muted",
-                        )}
-                        numberOfLines={2}
-                        selectable
-                      >
-                        {statusLabel}
-                        {environment.isRelayManaged && connected ? (
-                          <Text className="text-[13px] text-foreground-muted"> · T4 Connect</Text>
-                        ) : null}
-                        {statusTraceId ? (
-                          <ConnectionTraceId
-                            traceId={statusTraceId}
-                            tone={hasConnectionFailure ? "danger" : "muted"}
-                            activation="longPress"
-                          />
-                        ) : null}
-                      </Text>
-                    ) : null}
-
-                    {diagnosis && connectionState.attempt > 0 ? (
-                      <Text className="text-xs text-foreground-muted">
-                        {connectionState.retryAt === null
-                          ? gt`Attempt ${{ attempt: connectionState.attempt }}`
-                          : gt`Retrying · attempt ${{ attempt: connectionState.attempt }}`}
-                      </Text>
-                    ) : null}
-                  </View>
-
-                  <ThemedSwitch
-                    accessibilityLabel={gt`Enable ${{ environment: environment.environmentLabel }}`}
-                    disabled={unsupported && !canRetry}
-                    onValueChange={(next) => {
-                      void connections.onSetEnvironmentEnabled(environment.environmentId, next);
-                    }}
-                    value={enabled}
-                  />
-                </View>
-
-                {diagnosis ? (
-                  <ConnectionDiagnosisDetails
-                    hostLabel={environment.environmentLabel}
-                    diagnosis={diagnosis}
-                  />
-                ) : null}
-
-                {!diagnosis && enabled && presentation !== null ? (
-                  <HostTailscaleNotice presentation={presentation} />
-                ) : null}
-
-                {freeze ? (
-                  <View className="rounded-xl bg-warning/15 px-3 py-2">
-                    <Text className="text-xs leading-relaxed text-warning-foreground">
-                      {`${freeze.title}. ${freeze.description}`}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
+              <SettingsSwitchRow
+                label={gt`Enabled`}
+                value={enabled}
+                disabled={unsupported && !canRetry}
+                onValueChange={(next) => {
+                  void connections.onSetEnvironmentEnabled(environment.environmentId, next);
+                }}
+              />
 
               <ListDivider inset="text" />
               <ListRow
@@ -574,6 +643,18 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 disabled={!canRename || pending !== null}
                 onPress={handleRenamePress}
               />
+
+              <ListDivider inset="text" />
+              <SettingsSwitchRow
+                icon="pin"
+                label={gt({ context: "verb, keep the environment at the top" })`Pin`}
+                value={environment.isPinned}
+                onValueChange={(pinned) =>
+                  void connections.onSetEnvironmentPinned(environmentId, pinned)
+                }
+              />
+
+              <EnvironmentPullRequestRoutingRow environmentId={environmentId} topDivider />
 
               {!environment.isRelayManaged ? (
                 <>
@@ -643,30 +724,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 disabled={!enabled}
                 onPress={() => connections.onReconnectEnvironment(environment.environmentId)}
               />
-              <ListDivider inset="text" />
-              <SettingsSwitchRow
-                icon="pin"
-                label={gt({ context: "verb, keep the environment at the top" })`Pin`}
-                subtitle={gt`Pinned environments come first in environment pickers.`}
-                value={environment.isPinned}
-                onValueChange={(pinned) =>
-                  void connections.onSetEnvironmentPinned(environmentId, pinned)
-                }
-              />
             </SettingsSection>
-
-            {error ? (
-              <View className="rounded-[20px] border border-danger-border/60 bg-danger/15 px-4 py-3">
-                <Text selectable className="text-xs leading-relaxed text-danger-foreground">
-                  {error}
-                </Text>
-              </View>
-            ) : null}
-            {notice ? (
-              <View className="rounded-[20px] bg-grouped-card px-4 py-3">
-                <Text className="text-xs leading-relaxed text-foreground-muted">{notice}</Text>
-              </View>
-            ) : null}
 
             <EnvironmentRoutesSection
               environmentId={environmentId}
@@ -675,6 +733,21 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })
               }
             />
+
+            {connected ? (
+              <View className="gap-3">
+                <LinkedEnvironmentsSection
+                  environmentId={environmentId}
+                  environmentLabel={environment.environmentLabel}
+                  environmentLabelsById={environmentLabelsById}
+                  className="gap-3"
+                />
+                <LinkSeveralEnvironmentsAction
+                  environmentId={environmentId}
+                  environmentLabel={environment.environmentLabel}
+                />
+              </View>
+            ) : null}
 
             {outdated ? (
               <OutdatedServerUpdateSection

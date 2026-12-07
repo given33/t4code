@@ -9,7 +9,7 @@ import {
   type PeerLinkTransport,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { useCallback, useContext, useState } from "react";
+import { Fragment, useCallback, useContext, useState } from "react";
 import { AppState, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -46,6 +46,7 @@ export function LinkedEnvironmentsSection(props: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
   readonly environmentLabelsById?: ReadonlyMap<EnvironmentId, string>;
+  readonly className?: string;
 }) {
   const gt = useGT();
   const config = useEnvironmentServerConfig(props.environmentId);
@@ -91,9 +92,9 @@ export function LinkedEnvironmentsSection(props: {
   if (!supported || links.error || !links.data || links.data.links.length === 0) return null;
   const now = DateTime.makeUnsafe(nowMs);
   return (
-    <View className="mt-5 gap-3">
+    <View className={props.className ?? "mt-5 gap-3"}>
       <SettingsSection title={gt`Linked from ${{ environment: props.environmentLabel }}`}>
-        {links.data.links.map((link) => {
+        {links.data.links.map((link, index) => {
           const health = peerLinkHealth(link, now);
           const status =
             health.kind === "expired"
@@ -117,21 +118,24 @@ export function LinkedEnvironmentsSection(props: {
           const subtitle =
             channelParts.length > 0 ? `${status} · ${channelParts.join(" · ")}` : status;
           return (
-            <View key={link.environmentId} className="gap-0.5 p-4">
-              <Text className="text-base font-t3-bold text-foreground">
-                {props.environmentLabelsById?.get(link.environmentId) ?? link.label}
-              </Text>
-              <Text
-                className={
-                  health.kind === "reachable" && health.expiresInDays === null
-                    ? "text-xs text-foreground-muted"
-                    : "text-xs text-danger-foreground"
-                }
-                numberOfLines={2}
-              >
-                {subtitle}
-              </Text>
-            </View>
+            <Fragment key={link.environmentId}>
+              {index > 0 ? <View className="ml-4 border-t border-border" /> : null}
+              <View className="gap-0.5 px-4 py-3">
+                <Text textRole="body" className="font-t3-medium text-foreground">
+                  {props.environmentLabelsById?.get(link.environmentId) ?? link.label}
+                </Text>
+                <Text
+                  className={
+                    health.kind === "reachable" && health.expiresInDays === null
+                      ? "text-[13px] text-foreground-muted"
+                      : "text-[13px] text-danger-foreground"
+                  }
+                  numberOfLines={2}
+                >
+                  {subtitle}
+                </Text>
+              </View>
+            </Fragment>
           );
         })}
       </SettingsSection>

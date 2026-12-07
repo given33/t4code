@@ -6,11 +6,12 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, TailnetDevice } from "@t3tools/contracts";
 import { useGT, part, plural } from "gt-react-native";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { View } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListDivider } from "../../components/ui/ListDivider";
 import { m } from "../../i18n/messages";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
@@ -89,23 +90,25 @@ export function TailnetDevicesSection(props: {
   return (
     <View className={props.className ?? "mt-5 gap-3"}>
       <SettingsSection title={gt`Tailscale devices on ${{ environment: props.environmentLabel }}`}>
-        {devices.map((device) => (
-          <ListActionRow
-            key={device.stableNodeId}
-            label={device.label ?? device.stableNodeId}
-            description={
-              device.current
-                ? device.blockedAt !== null
-                  ? gt`This device · Blocked`
-                  : gt`This device · ${plural({ count: device.activeSessionCount }, { one: part`${{ count: device.activeSessionCount }} session`, other: part`${{ count: device.activeSessionCount }} sessions` })}`
-                : device.blockedAt !== null
-                  ? gt`Blocked`
-                  : gt`${plural({ count: device.activeSessionCount }, { one: part`${{ count: device.activeSessionCount }} session`, other: part`${{ count: device.activeSessionCount }} sessions` })}`
-            }
-            detail={device.blockedAt === null ? gt`Block` : gt`Unblock`}
-            loading={busyId === device.stableNodeId}
-            onPress={() => toggle(device)}
-          />
+        {devices.map((device, index) => (
+          <Fragment key={device.stableNodeId}>
+            {index > 0 ? <ListDivider inset="text" /> : null}
+            <ListActionRow
+              label={device.label ?? device.stableNodeId}
+              description={
+                device.current
+                  ? device.blockedAt !== null
+                    ? gt`This device · Blocked`
+                    : gt`This device · ${plural({ count: device.activeSessionCount }, { one: part`${{ count: device.activeSessionCount }} session`, other: part`${{ count: device.activeSessionCount }} sessions` })}`
+                  : device.blockedAt !== null
+                    ? gt`Blocked`
+                    : gt`${plural({ count: device.activeSessionCount }, { one: part`${{ count: device.activeSessionCount }} session`, other: part`${{ count: device.activeSessionCount }} sessions` })}`
+              }
+              detail={device.blockedAt === null ? gt`Block` : gt`Unblock`}
+              loading={busyId === device.stableNodeId}
+              onPress={() => toggle(device)}
+            />
+          </Fragment>
         ))}
       </SettingsSection>
     </View>
