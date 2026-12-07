@@ -1,4 +1,5 @@
 import { filePreviewResponseSize, readFilePreviewSize } from "@t3tools/client-runtime/file-preview";
+import { FilePasswordPrompt } from "./FilePasswordPrompt";
 import { errorDisplayMessage, Marked } from "@t3tools/client-runtime/errors";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
@@ -21,7 +22,7 @@ import * as Schema from "effect/Schema";
 import { fetch } from "expo/fetch";
 import { File } from "expo-file-system";
 import { useNavigation, usePreventRemove } from "@react-navigation/native";
-import { msg, T, useGT, useMessages, Var, part, plural } from "gt-react-native";
+import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Keyboard, Pressable, ScrollView, TextInput, View } from "react-native";
 
@@ -142,15 +143,21 @@ async function readArchiveBody(
   return bytes.buffer;
 }
 
-async function openArchive(bytes: ArrayBuffer, signal: AbortSignal): Promise<ZipArchive> {
+async function openArchive(bytes: ArrayBuffer, signal: AbortSignal, password?: string) {
   let files: Awaited<ReturnType<typeof boundedZip>>;
   try {
     files = await boundedZip(bytes, ARCHIVE_MAX_BYTES, {
+      password,
       signal,
       maxFileBytes: Infinity,
       totalLimit: Math.max(ARCHIVE_MAX_BYTES, bytes.byteLength),
     });
   } catch (cause) {
+    if (
+      isZipError(cause) &&
+      (cause.code === "password-required" || cause.code === "password-incorrect")
+    )
+      return { status: "locked", bytes, incorrect: cause.code === "password-incorrect" } as const;
     throw new ZipFailureError({
       failure: {
         title: msg("Couldn't browse this ZIP"),
@@ -176,12 +183,16 @@ async function openArchive(bytes: ArrayBuffer, signal: AbortSignal): Promise<Zip
       bytes: file.bytes,
     };
   });
-  return { entries, fileCount: entries.filter((entry) => !entry.isDirectory).length };
+  const archive: ZipArchive = {
+    entries,
+    fileCount: entries.filter((entry) => !entry.isDirectory).length,
+  };
+  return { status: "ready", archive } as const;
 }
 
 type ArchiveState =
   | { readonly status: "loading"; readonly receivedBytes: number; readonly timeLeft: string | null }
-  | { readonly status: "ready"; readonly archive: ZipArchive }
+  | Awaited<ReturnType<typeof openArchive>>
   | { readonly status: "failed"; readonly failure: ZipFailure };
 
 function useZipArchive(input: {
@@ -245,8 +256,8 @@ function useZipArchive(input: {
       abort.signal.throwIfAborted();
       return openArchive(bytes, abort.signal);
     })()
-      .then((archive) => {
-        if (!abort.signal.aborted) setState({ status: "ready", archive });
+      .then((result) => {
+        if (!abort.signal.aborted) setState(result);
       })
       .catch((cause: unknown) => {
         if (abort.signal.aborted) return;
@@ -264,6 +275,23 @@ function useZipArchive(input: {
   }, [uri, isLocal, sizeBytes, revision, limit]);
   return {
     state,
+    unlock: (password: string) => {
+      const signal = controller.current?.signal;
+      if (state.status !== "locked" || !signal || signal.aborted) return;
+      setState({ status: "loading", receivedBytes: 0, timeLeft: null });
+      void openArchive(state.bytes, signal, password).then(
+        (result) => {
+          if (!signal.aborted) setState(result);
+        },
+        (cause: unknown) => {
+          if (!signal.aborted)
+            setState({
+              status: "failed",
+              failure: isZipFailureError(cause) ? cause.failure : NETWORK,
+            });
+        },
+      );
+    },
     retry: () => setRevision((value) => value + 1),
     loadAnyway: () => setLoadAnyway(true),
     cancel: () => {
@@ -321,7 +349,13 @@ function ZipTreeRowView(props: {
         {entry
           ? formatAttachmentSize(entry.sizeBytes, messages, locale)
           : props.collapsed
-            ? gt`${plural({ count: node.fileCount }, { one: part`${{ count: node.fileCount }} file`, other: part`${{ count: node.fileCount }} files` })}`
+            ? gt`${plural(
+                { count: node.fileCount },
+                {
+                  one: part`${{ count: node.fileCount }} file`,
+                  other: part`${{ count: node.fileCount }} files`,
+                },
+              )}`
             : ""}
       </Text>
     </Pressable>
@@ -482,7 +516,13 @@ function ZipArchiveList(props: {
                 accessibilityLabel={gt`Filter files in ZIP`}
                 autoCapitalize="none"
                 autoCorrect={false}
-                placeholder={gt`${plural({ count: fileCount }, { one: part`Filter ${{ count: fileCount }} file`, other: part`Filter ${{ count: fileCount }} files` })}`}
+                placeholder={gt`${plural(
+                  { count: fileCount },
+                  {
+                    one: part`Filter ${{ count: fileCount }} file`,
+                    other: part`Filter ${{ count: fileCount }} files`,
+                  },
+                )}`}
                 placeholderTextColorClassName="accent-placeholder"
                 cursorColorClassName="accent-focus"
                 className="min-w-0 flex-1 font-sans text-[15px] text-foreground"
@@ -548,7 +588,7 @@ export function ZipArchiveView(props: {
   readonly onSave: () => void;
   readonly onRemove: (() => void) | null;
 }) {
-  const { state, retry, loadAnyway, cancel } = useZipArchive(props);
+  const { state, unlock, retry, loadAnyway, cancel } = useZipArchive(props);
   const gt = useGT();
   const messages = useMessages();
   const locale = useFormattingLocale();
@@ -569,8 +609,20 @@ export function ZipArchiveView(props: {
           subtitle={
             archive
               ? props.sizeBytes > 0
-                ? gt`${plural({ count: archive.fileCount }, { one: part`${{ count: archive.fileCount }} file · ${{ size: formatAttachmentSize(props.sizeBytes, messages, locale) }}`, other: part`${{ count: archive.fileCount }} files · ${{ size: formatAttachmentSize(props.sizeBytes, messages, locale) }}` })}`
-                : gt`${plural({ count: archive.fileCount }, { one: part`${{ count: archive.fileCount }} file`, other: part`${{ count: archive.fileCount }} files` })}`
+                ? gt`${plural(
+                    { count: archive.fileCount },
+                    {
+                      one: part`${{ count: archive.fileCount }} file · ${{ size: formatAttachmentSize(props.sizeBytes, messages, locale) }}`,
+                      other: part`${{ count: archive.fileCount }} files · ${{ size: formatAttachmentSize(props.sizeBytes, messages, locale) }}`,
+                    },
+                  )}`
+                : gt`${plural(
+                    { count: archive.fileCount },
+                    {
+                      one: part`${{ count: archive.fileCount }} file`,
+                      other: part`${{ count: archive.fileCount }} files`,
+                    },
+                  )}`
               : props.subtitle
           }
           onSave={props.onSave}
@@ -599,6 +651,8 @@ export function ZipArchiveView(props: {
                 onCancel={cancel}
               />
             )
+          ) : state.status === "locked" ? (
+            <FilePasswordPrompt incorrect={state.incorrect} onSubmit={unlock} />
           ) : (
             <ZipArchiveFailure
               failure={state.failure}

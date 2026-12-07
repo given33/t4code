@@ -619,10 +619,7 @@ async function readCatalog(volume: HfsVolume, catalog: Fork): Promise<DiskImageL
       const parentId = view.getUint32(offset + 2);
       const nameLength = view.getUint16(offset + 6);
       if (keyLength < 6 || 8 + nameLength * 2 > keyLength + 2) throw damaged();
-      // HFS+ stores POSIX colons as `/` inside catalog entry names; restore `:` before path joining.
-      const name = utf16(node, offset + 8, nameLength)
-        .normalize("NFC")
-        .replaceAll("/", ":");
+      const name = utf16(node, offset + 8, nameLength).normalize("NFC");
       const data = offset + 2 + keyLength;
       if (data + 2 > node.length) throw damaged();
       const type = view.getInt16(data);

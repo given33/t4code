@@ -12,7 +12,7 @@ import {
   type WorkflowRunNode,
 } from "@t3tools/client-runtime/workflows";
 import type { WorkflowQuestion } from "@t3tools/contracts";
-import { useGT, useMessages, part, plural } from "gt-react-native";
+import { useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -136,7 +136,7 @@ function StepDot(props: { readonly tone: StepTone; readonly palette: Palette }) 
 }
 
 const VERB_TONE = {
-  working: "text-primary-text",
+  working: "text-primary",
   input: "text-warning-foreground",
   quiet: "text-foreground-muted",
 } as const;
@@ -338,7 +338,13 @@ export function WorkflowTimeline(props: {
       case "queue":
         return beat.ahead === undefined || beat.ahead === 0
           ? gt({ context: "a workflow step waits for a free place" })`queued, next in line`
-          : gt`${plural({ count: beat.ahead }, { one: part`queued, ${{ count: beat.ahead }} ahead`, other: part`queued, ${{ count: beat.ahead }} ahead` })}`;
+          : gt`${plural(
+              { count: beat.ahead },
+              {
+                one: gtPart`queued, ${{ count: beat.ahead }} ahead`,
+                other: gtPart`queued, ${{ count: beat.ahead }} ahead`,
+              },
+            )}`;
       default:
         return gt`under way`;
     }

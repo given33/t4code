@@ -9,7 +9,7 @@ export function diskChange(input: {
   readonly saving: string | null;
 }): "follow" | "stale" | "settle" | "ignore" {
   if (input.saving !== null) return input.source === input.saving ? "ignore" : "stale";
-  if (input.source === input.baseline) return "settle";
+  if (input.source === input.baseline) return input.dirty ? "settle" : "ignore";
   return input.dirty ? "stale" : "follow";
 }
 

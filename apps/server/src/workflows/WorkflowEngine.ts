@@ -18,6 +18,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as References from "effect/References";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Result from "effect/Result";
@@ -57,7 +58,7 @@ import {
   type Woke,
   type WorkflowDefinition,
 } from "./workflow.ts";
-import { issueReference, noteFor, stepReferences } from "./runReferences.ts";
+import { issueReference, noteFor, stepReferences, subjectSet } from "./runReferences.ts";
 import { forStep, KeyValues, layerKeyValues, EngineLink, layerEngineLink } from "./stepServices.ts";
 import { WorkflowAgents } from "./WorkflowAgents.ts";
 import { answerProblem, settleTurn, TurnEnd, TurnWatch } from "./workflowAgent.ts";
@@ -82,6 +83,7 @@ import {
   Workflows,
 } from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
+import { routineSpan, withoutRoutineSpans } from "@t3tools/shared/observability";
 
 const SWEEP_EVERY = Duration.seconds(15);
 const STOP_RETRY_EVERY = Duration.seconds(30);
@@ -162,10 +164,14 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const digest = yield* Digest.Digest;
   const context = yield* Effect.context<WorkflowEngine.WorkflowEngine>();
   // The engine keeps 64-bit ids, which this SQLite client only reads when asked for BigInts.
+  // Callers keep their own span annotations, so a user's start or cancel is not marked routine.
   const withEngine = <A, E>(effect: Effect.Effect<A, E, WorkflowEngine.WorkflowEngine>) =>
-    effect.pipe(
-      Effect.provideContext(context),
-      Effect.provideService(SqlClient.SafeIntegers, true),
+    Effect.flatMap(References.TracerSpanAnnotations, (annotations) =>
+      effect.pipe(
+        Effect.provideService(References.TracerSpanAnnotations, annotations),
+        Effect.provideContext(context),
+        Effect.provideService(SqlClient.SafeIntegers, true),
+      ),
     );
   const byTag = new Map(registered.map(([, engine]) => [engine._tag, engine] as const));
   const definitionByTag = new Map(
@@ -180,9 +186,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const resumesAt = (row: WorkflowStore.RunSummaryRow) => {
     if (row.status !== "paused" || Number(row.held) === 1) return undefined;
     const rest = definitionByTag.get(row.engine_tag)?.resumeAfter[Number(row.pauses) - 1];
-    return rest === undefined
-      ? undefined
-      : DateTime.addDuration(DateTime.makeUnsafe(row.updated_at), Duration.fromInputUnsafe(rest));
+    if (rest === undefined) return undefined;
+    const due = DateTime.addDuration(DateTime.makeUnsafe(row.updated_at), rest);
+    return Number.isNaN(DateTime.toDateUtc(due).getTime()) ? undefined : due;
   };
   const toRun = (row: WorkflowStore.RunSummaryRow): WorkflowStore.WorkflowRun => {
     const resumes = resumesAt(row);
@@ -208,6 +214,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     ...(row.tags_json === "[]"
       ? {}
       : { tags: WorkflowStore.jsonValue(row.tags_json) as ReadonlyArray<string> }),
+    ...(row.subject_json === null ? {} : { subject: WorkflowStore.subjectOf(row.subject_json) }),
     startedAt: row.started_at,
     updatedAt: row.updated_at,
     endedAt: row.ended_at,
@@ -393,6 +400,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       // The key is unique, so the row holding it is the run, even one another version started.
       const holder = yield* store.runByKey(name, options.idempotencyKey);
       if (holder !== undefined && holder.run_id !== runId) return yield* other(holder);
+      if (earlier === undefined && options.subject !== undefined) {
+        yield* subjectSet(store, runId, options.subject);
+      }
       yield* handOver(runId, withEngine(engine.execute(payload, { discard: true })));
       if (options.parent !== undefined) {
         // The key named a run that someone else started: it would never tell this parent.
@@ -856,11 +866,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       const decode = Schema.decodeEffect(payloadCodec);
       yield* decode(row.input_json === null ? null : WorkflowStore.jsonValue(row.input_json)).pipe(
         Effect.flatMap((input) =>
-          onEnd(input as never, {
-            id: row.run_id,
-            outcome: "cancelled",
-            reason: row.detail ?? undefined,
-          }),
+          withoutRoutineSpans(
+            onEnd(input as never, {
+              id: row.run_id,
+              outcome: "cancelled",
+              reason: row.detail ?? undefined,
+            }),
+          ),
         ),
         Effect.provideContext(forStep(store, keyValues, link, forge, row.run_id, END_STEP)),
         // The sweep that runs it reads the engine's BigInts; the cleanup's own code must not.
@@ -994,9 +1006,12 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     if (trigger.schedule.type === "interval") {
       return `every ${Duration.format(Duration.millis(trigger.schedule.everyMs))}`;
     }
-    const days = trigger.schedule.weekdays;
+    // Read as the schedule does: repeats once, in order, and all seven are every day.
+    const days = [...new Set(trigger.schedule.weekdays)].toSorted();
     return `daily at ${trigger.schedule.timeOfDay}${
-      days === undefined ? "" : ` on ${days.map((day) => WEEKDAYS[day] ?? day).join(", ")}`
+      days.length > 0 && days.length < 7
+        ? ` on ${days.map((day) => WEEKDAYS[day] ?? day).join(", ")}`
+        : ""
     }`;
   };
   const summaries = [...new Set(registered.map(([definition]) => definition.name))].flatMap(
@@ -1463,6 +1478,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         status: row.status,
         detail: row.detail,
         tags: WorkflowStore.jsonValue(row.tags_json) as ReadonlyArray<string>,
+        subject: row.subject_json === null ? null : WorkflowStore.subjectOf(row.subject_json),
         startedAt: row.started_at,
         endedAt: row.ended_at,
       }));
@@ -1514,11 +1530,55 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       };
     }),
     list: Effect.fn("Workflows.list")(function* (filter) {
-      const rows =
-        filter?.tag === undefined
-          ? yield* store.runs(filter?.status)
-          : yield* store.runsWhere({ status: filter.status, tag: filter.tag });
-      return rows.map(toRun);
+      if (filter?.tag === undefined && filter?.subject === undefined)
+        return (yield* store.runs(filter?.status)).map(toRun);
+      const where = { status: filter.status, tag: filter.tag, subject: filter.subject };
+      if (filter.status !== undefined) return (yield* store.runsWhere(where)).map(toRun);
+      // Skipped runs are counted apart, as in the unfiltered list, so they cannot push out the rest.
+      const rows = [
+        ...(yield* store.runsWhere({ ...where, skippedTopLevel: false })),
+        ...(yield* store.runsWhere({ ...where, skippedTopLevel: true })),
+      ];
+      // The two reads are separate, so a run that turned skipped between them can be in both.
+      return [...new Map(rows.map((row) => [row.run_id, row])).values()]
+        .toSorted((a, b) => b.started_at.localeCompare(a.started_at))
+        .map(toRun);
+    }),
+    about: Effect.fn("Workflows.about")(function* (item) {
+      // Keyed as the subject was kept, so an item named without its address is found too.
+      const identity =
+        item.issue !== undefined
+          ? issueReference(item.issue)
+          : item.pullRequest !== undefined
+            ? pullRequestReferenceOf(item.pullRequest, { url: item.subject })
+            : undefined;
+      // Each partition is capped on its own, as in `list`, so skipped runs cannot push out the rest.
+      const newestFirst = (left: { started_at: string }, right: { started_at: string }) =>
+        right.started_at.localeCompare(left.started_at);
+      const found = [];
+      for (const skippedTopLevel of [false, true]) {
+        const rows = [
+          ...(yield* store.runsWhere({ subject: item.subject, skippedTopLevel })),
+          ...(identity === undefined
+            ? []
+            : yield* store.runsWhere({
+                subject: { kind: identity.kind, key: identity.key },
+                skippedTopLevel,
+              })),
+        ];
+        found.push(
+          ...[...new Map(rows.map((row) => [row.run_id, row])).values()]
+            .toSorted(newestFirst)
+            .slice(0, 500),
+        );
+      }
+      // The two lookups are separate reads, so a run that turned skipped between them can be in both.
+      const runs = [...new Map(found.map((row) => [row.run_id, row])).values()]
+        .toSorted(newestFirst)
+        .map(toRun);
+      const about = new Set(runs.map((run) => run.runId));
+      const open = yield* questions;
+      return { runs, questions: open.filter((question) => about.has(question.runId)) };
     }),
     waitFor: Effect.fn("Workflows.waitFor")(function* (runId, done) {
       // Subscribed before the first look, so a change in between is not missed.
@@ -1576,5 +1636,7 @@ export const layer = (
           ),
     ),
     Layer.provide(Layer.succeed(SqlClient.SafeIntegers, true)),
+    // Engine fibers fork from this build, so polls, activities and their store calls are all marked.
+    Layer.provide(Layer.succeed(References.TracerSpanAnnotations, routineSpan)),
   );
 };

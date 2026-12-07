@@ -3,9 +3,11 @@ import {
   MilestoneId,
   type WorkflowCounts,
   type WorkflowRunProgress,
+  WorkflowReferenceKind,
   WorkflowRun,
   type WorkflowRunReference,
   WorkflowRunStatus,
+  type WorkflowRunSubject,
   WorkflowStep,
 } from "@t3tools/contracts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
@@ -54,6 +56,8 @@ export interface RunSummaryRow {
   readonly title: string;
   /** The run's tags, as a JSON list of text. */
   readonly tags_json: string;
+  /** What the run is about, as a `WorkflowRunSubject` in JSON; null when it declared nothing. */
+  readonly subject_json: string | null;
   readonly status: WorkflowRunStatus;
   readonly detail: string | null;
   readonly result_json: string | null;
@@ -166,6 +170,9 @@ const resultPreviewJson = (json: string | null) =>
     ? null
     : jsonText(shortenResult(jsonValue(json)));
 
+/** A `subject_json` as this store wrote it. */
+export const subjectOf = (text: string) => JSON.parse(text) as WorkflowRunSubject;
+
 const now = Effect.map(DateTime.now, DateTime.formatIso);
 
 type WorkflowMilestone = Extract<MilestoneEvent, { readonly workflowRunId: string }>;
@@ -206,6 +213,12 @@ export const detailCut = (text: string) =>
     : text.slice(0, splitsSurrogatePair(text, DETAIL_KEPT) ? DETAIL_KEPT - 1 : DETAIL_KEPT);
 const SIGNAL_IDS_KEPT = Duration.days(7);
 const REFERENCE_TITLE_KEPT = 300;
+const SUBJECT_TITLE_KEPT = 200;
+const subjectTitle = (title: string) =>
+  title.slice(
+    0,
+    splitsSurrogatePair(title, SUBJECT_TITLE_KEPT) ? SUBJECT_TITLE_KEPT - 1 : SUBJECT_TITLE_KEPT,
+  );
 const idsKeptUntil = Effect.map(DateTime.now, (at) =>
   DateTime.formatIso(DateTime.addDuration(at, SIGNAL_IDS_KEPT)),
 );
@@ -225,6 +238,21 @@ const mailAddress = (address: SignalAddress) =>
       ? ["run", address.runId, address.wait]
       : ["key", address.workflow, address.channel],
   );
+// Smallest string above every key starting with `prefix` in SQLite's UTF-8 byte order, or null when none exists.
+export const prefixUpperBound = (prefix: string): string | null => {
+  const normalized = prefix.toWellFormed();
+  for (let i = normalized.length; i > 0;) {
+    const prev = normalized.charCodeAt(i - 1);
+    const start = prev >= 0xdc00 && prev <= 0xdfff ? i - 2 : i - 1;
+    const codePoint = normalized.codePointAt(start);
+    if (codePoint !== undefined && codePoint < 0x10ffff) {
+      const next = codePoint === 0xd7ff ? 0xe000 : codePoint + 1;
+      return `${normalized.slice(0, start)}${String.fromCodePoint(next)}`;
+    }
+    i = start;
+  }
+  return null;
+};
 
 export class WorkflowStore extends Context.Service<
   WorkflowStore,
@@ -273,6 +301,8 @@ export class WorkflowStore extends Context.Service<
     readonly runTitle: (runId: string, title: string) => Effect.Effect<void>;
     /** The run's tags from now on, in place of any it had. */
     readonly runTags: (runId: string, tags: ReadonlyArray<string>) => Effect.Effect<void>;
+    /** What the run is about from now on, in place of anything it said before. */
+    readonly runSubject: (runId: string, subject: ReferenceInput) => Effect.Effect<void>;
     /** Marks the step running and returns how many times it has now been started. */
     readonly stepStarted: (
       runId: string,
@@ -476,6 +506,10 @@ export class WorkflowStore extends Context.Service<
       readonly kind?: string | undefined;
       /** Runs tagged with this. */
       readonly tag?: string | undefined;
+      /** Runs about this or that touched it as an issue or pull request: its kind and key, or text that is its web address or key. */
+      readonly subject?: { readonly kind: string; readonly key: string } | string | undefined;
+      /** Only skipped runs no other run invoked (true), or only the rest (false). */
+      readonly skippedTopLevel?: boolean | undefined;
     }) => Effect.Effect<ReadonlyArray<RunSummaryRow>>;
     readonly triggerNext: (triggerId: string) => Effect.Effect<string | undefined>;
     readonly triggerSet: (triggerId: string, nextAt: string) => Effect.Effect<void>;
@@ -546,7 +580,19 @@ export const make = Effect.gen(function* () {
   const write = <A, E>(runId: string, effect: Effect.Effect<A, E>) =>
     effect.pipe(Effect.orDie, Effect.andThen(PubSub.publish(changes, runId)), Effect.asVoid);
   const waitColumns = sql`run_id, name, token, schema_json, request_json, watch_json, deadline, opened_at, woke_json`;
-  const runColumns = sql`run_id, workflow, idempotency_key, version, engine_tag, title, status, detail, parent_run_id, parent_wait, pauses, held, tags_json, started_at, updated_at, ended_at`;
+  // A run is also about each issue and pull request it touched, such as one it opened.
+  const touchedKinds = [WorkflowReferenceKind.issue, WorkflowReferenceKind.pullRequest];
+  const subjectMatch = (subject: { readonly kind: string; readonly key: string } | string) =>
+    typeof subject === "string"
+      ? sql`(subject_url = ${subject} OR subject_key = ${subject} OR run_id IN (
+          SELECT run_id FROM workflow_run_references
+          WHERE ${sql.in("kind", touchedKinds)} AND (url = ${subject} OR key = ${subject})
+        ))`
+      : sql`((subject_kind = ${subject.kind} AND subject_key = ${subject.key}) OR run_id IN (
+          SELECT run_id FROM workflow_run_references
+          WHERE ${sql.in("kind", touchedKinds)} AND kind = ${subject.kind} AND key = ${subject.key}
+        ))`;
+  const runColumns = sql`run_id, workflow, idempotency_key, version, engine_tag, title, status, detail, parent_run_id, parent_wait, pauses, held, tags_json, subject_json, started_at, updated_at, ended_at`;
   const summaryColumns = sql`${runColumns}, result_json`;
   const previewColumns = sql`${runColumns}, COALESCE(
     (SELECT preview_json FROM workflow_run_result_previews WHERE run_id = workflow_runs.run_id),
@@ -578,6 +624,36 @@ export const make = Effect.gen(function* () {
   const openQuestionRuns = sql`
     SELECT run_id FROM workflow_waits WHERE request_json IS NOT NULL AND signalled_at IS NULL
   `;
+
+  /**
+   * A run's subject is also among what it touched: when a touch learns that thing's title or web
+   * address, the subject the lists show learns it too. A title it has is replaced only by another.
+   */
+  const subjectLearned = Effect.fn("WorkflowStore.subjectLearned")(function* (
+    runId: string,
+    reference: { readonly kind: string; readonly key: string },
+    title: string,
+    url: string | null,
+  ) {
+    const rows = yield* sql<{ readonly subject_json: string }>`
+      SELECT subject_json FROM workflow_runs
+      WHERE run_id = ${runId} AND subject_kind = ${reference.kind}
+        AND subject_key = ${reference.key}
+    `;
+    const row = rows[0];
+    if (row === undefined) return;
+    const held = subjectOf(row.subject_json);
+    const next = {
+      ...held,
+      title: title === "" ? held.title : subjectTitle(title),
+      url: held.url ?? url,
+    };
+    if (next.title === held.title && next.url === held.url) return;
+    yield* sql`
+      UPDATE workflow_runs SET subject_url = ${next.url}, subject_json = ${jsonText(next)}
+      WHERE run_id = ${runId}
+    `;
+  });
 
   const hub = yield* Effect.serviceOption(MilestoneHub.MilestoneHub);
   /** Tells the milestone hub of a transition this store just wrote, under an id stable for it. */
@@ -985,6 +1061,29 @@ export const make = Effect.gen(function* () {
       yield* write(
         runId,
         sql`UPDATE workflow_runs SET tags_json = ${jsonText([...tags])} WHERE run_id = ${runId}`,
+      );
+    }),
+    runSubject: Effect.fn("WorkflowStore.runSubject")(function* (runId, subject) {
+      // What a step already learned of it stands in for what the workflow did not say.
+      const known = (yield* sql<{ readonly title: string; readonly url: string | null }>`
+        SELECT title, url FROM workflow_run_references
+        WHERE run_id = ${runId} AND kind = ${subject.kind} AND key = ${subject.key}
+      `.pipe(Effect.orDie))[0];
+      const kept = {
+        kind: subject.kind,
+        key: subject.key,
+        address: subject.address,
+        title: subjectTitle(subject.title === "" ? (known?.title ?? "") : subject.title),
+        url: subject.url ?? known?.url ?? null,
+      } satisfies WorkflowRunSubject;
+      yield* write(
+        runId,
+        sql`
+          UPDATE workflow_runs
+          SET subject_kind = ${kept.kind}, subject_key = ${kept.key}, subject_url = ${kept.url},
+            subject_json = ${jsonText(kept)}
+          WHERE run_id = ${runId}
+        `,
       );
     }),
     // Progress is cached by watchers. Once a step write commits, its notification must go out.
@@ -1651,19 +1750,25 @@ export const make = Effect.gen(function* () {
     }),
     runsWhere: Effect.fn("WorkflowStore.runsWhere")(function* (filter) {
       const prefix = filter.keyPrefix ?? null;
+      const prefixEnd = prefix === null ? null : prefixUpperBound(prefix);
       // Only the filters given, so SQLite can use an index for them.
       const where = sql.and([
         ...(filter.workflow === undefined ? [] : [sql`workflow = ${filter.workflow}`]),
         ...(filter.status === undefined ? [] : [sql`status = ${filter.status}`]),
         // A range, not LIKE, which would read `%` and `_` in a key as patterns.
-        ...(prefix === null
+        ...(prefix === null ? [] : [sql`idempotency_key >= ${prefix}`]),
+        ...(prefixEnd === null ? [] : [sql`idempotency_key < ${prefixEnd}`]),
+        ...(filter.skippedTopLevel === undefined
           ? []
-          : [sql`idempotency_key >= ${prefix} AND idempotency_key < ${`${prefix}\u{10FFFF}`}`]),
+          : filter.skippedTopLevel
+            ? [sql`status = 'skipped' AND parent_run_id IS NULL`]
+            : [sql`NOT (status = 'skipped' AND parent_run_id IS NULL)`]),
         ...(filter.tag === undefined
           ? []
           : [
               sql`EXISTS (SELECT 1 FROM json_each(r.tags_json) WHERE json_each.value = ${filter.tag})`,
             ]),
+        ...(filter.subject === undefined ? [] : [subjectMatch(filter.subject)]),
         ...(filter.kind === undefined
           ? []
           : [
@@ -1677,7 +1782,10 @@ export const make = Effect.gen(function* () {
       // SQLite picks workflow_runs_status_started, which reads every run of the status to get at
       // its tags; this index holds the tags itself, so only tagged runs are read.
       const index =
-        filter.status !== undefined && filter.tag !== undefined && filter.workflow === undefined
+        filter.status !== undefined &&
+        filter.tag !== undefined &&
+        filter.workflow === undefined &&
+        filter.subject === undefined
           ? sql`INDEXED BY workflow_runs_status_tags`
           : sql``;
       return yield* sql<RunSummaryRow>`
@@ -1762,9 +1870,9 @@ export const make = Effect.gen(function* () {
       return rows.length > 0;
     }),
     steps: Effect.fn("WorkflowStore.steps")(function* (runId) {
-      // A resumed run waiting to take back a place it held is queued at that step again. Ahead of
-      // it are the resumed runs that asked before it; ahead of a queued one, those and every
-      // resumed run.
+      // A resumed run waiting to take back a held place is queued at that step again, but the
+      // places it takes back together do not queue behind each other. Resumed runs go back in the
+      // order of their first returning place in any pool, as `give` lets them in.
       return yield* sql<StepRow>`
         SELECT s.name, s.kind,
                CASE WHEN back.seq IS NULL THEN s.status ELSE 'running' END AS status,
@@ -1773,9 +1881,15 @@ export const make = Effect.gen(function* () {
                CASE WHEN s.kind = 'queue' AND (s.status = 'running' OR back.seq IS NOT NULL) THEN (
                  SELECT COUNT(*) FROM workflow_pool_places me
                  JOIN workflow_pool_places other
-                   ON other.pool = me.pool AND other.run_id != me.run_id
-                   AND ((other.state = 'returning' AND (me.state = 'queued' OR other.seq < me.seq))
+                   ON other.pool = me.pool
+                   AND ((other.state = 'returning' AND (me.state = 'queued'
+                     OR (me.state = 'returning' AND other.run_id != me.run_id
+                       AND (SELECT MIN(seq) FROM workflow_pool_places
+                            WHERE run_id = other.run_id AND state = 'returning')
+                         < (SELECT MIN(seq) FROM workflow_pool_places
+                            WHERE run_id = me.run_id AND state = 'returning'))))
                      OR (other.state = 'queued' AND me.state = 'queued' AND other.seq < me.seq))
+                 JOIN workflow_runs r ON r.run_id = other.run_id AND r.status != 'paused'
                  WHERE me.run_id = s.run_id AND me.name = s.name
                ) END AS ahead
         FROM workflow_steps s
@@ -1814,6 +1928,7 @@ export const make = Effect.gen(function* () {
                   ${at}
                 )
               `;
+              yield* subjectLearned(runId, reference, title, reference.url ?? null);
               return true;
             }
             const steps = jsonValue(row.steps_json) as ReadonlyArray<string>;
@@ -1841,6 +1956,7 @@ export const make = Effect.gen(function* () {
                   state = ${next.state}, steps_json = ${next.steps_json}
               WHERE run_id = ${runId} AND kind = ${reference.kind} AND key = ${reference.key}
             `;
+            yield* subjectLearned(runId, reference, next.title, next.url);
             return true;
           }),
         )

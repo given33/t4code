@@ -1,7 +1,6 @@
 /* oxlint-disable react/no-array-index-key -- Text spans retain their order within an immutable page. */
 /* oxlint-disable react/no-unstable-nested-components -- These callbacks return overlays, and are invoked as render functions. */
-import { Tooltip, TooltipTrigger, TooltipPopup } from "~/components/ui/tooltip";
-import { msg, part, plural } from "gt-react";
+import { msg, plural, part } from "gt-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { m } from "~/i18n/messages";
 import { FileSurfaceLoading, selectRenderedContentOnSelectAll } from "../fileSurfaceChrome";
@@ -16,6 +15,7 @@ import {
   type WordSpan,
   type WordLink,
 } from "./word-protocol";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 type Opened = {
   pages: readonly WordPageSize[];
@@ -100,7 +100,13 @@ export default function WordDocument(props: {
           first.loading
             ? m(msg`${{ count: String(first.pages.length) }}+ pages`)
             : m(
-                msg`${plural({ count: first.pages.length }, { one: part`${{ count: first.pages.length }} page`, other: part`${{ count: first.pages.length }} pages` })}`,
+                msg`${plural(
+                  { count: first.pages.length },
+                  {
+                    one: part`${{ count: first.pages.length }} page`,
+                    other: part`${{ count: first.pages.length }} pages`,
+                  },
+                )}`,
               ),
         );
         bookmarks.laidOut = !first.loading;
@@ -113,7 +119,13 @@ export default function WordDocument(props: {
           setOpened({ pages: step.pages, paint, engine });
           onDetails(
             m(
-              msg`${plural({ count: step.pages.length }, { one: part`${{ count: step.pages.length }} page`, other: part`${{ count: step.pages.length }} pages` })}`,
+              msg`${plural(
+                { count: step.pages.length },
+                {
+                  one: part`${{ count: step.pages.length }} page`,
+                  other: part`${{ count: step.pages.length }} pages`,
+                },
+              )}`,
             ),
           );
           bookmarks.laidOut = true;
@@ -249,14 +261,7 @@ function WordTextLayer(props: {
         );
         return (
           <Fragment key={index}>
-            {span.title ? (
-              <Tooltip>
-                <TooltipTrigger render={text} />
-                <TooltipPopup>{span.title}</TooltipPopup>
-              </Tooltip>
-            ) : (
-              text
-            )}
+            {span.title ? <SharedTooltipTrigger render={text} label={span.title} /> : text}
             {span.after === "br" ? <br /> : span.after === "tab" ? "\t" : null}
           </Fragment>
         );

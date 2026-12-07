@@ -100,7 +100,7 @@ const shortcutContext = () => ({
 /** Opens the reference on its own page, where it has the whole window. Null for a kind with none. */
 export function useOpenReferencePage(
   environmentId: EnvironmentId,
-): (reference: WorkflowRunSubject) => (() => void) | null {
+): (reference: WorkflowRunReference) => (() => void) | null {
   const navigate = useNavigate();
   return (reference) => {
     const issue = workflowReferenceIssue(reference);
@@ -156,7 +156,7 @@ export function WorkflowReferencePanel({
   reference,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly reference: Shown;
+  readonly reference: WorkflowRunReference;
 }) {
   const issue = workflowReferenceIssue(reference);
   if (issue !== null) {
@@ -182,7 +182,7 @@ export function WorkflowReferencePanel({
       <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         <WorkflowReferenceMark reference={reference} />
         <span>{reference.kind}</span>
-        {reference.state == null ? null : (
+        {reference.state === null ? null : (
           <>
             <span aria-hidden>·</span>
             <span>{reference.state}</span>

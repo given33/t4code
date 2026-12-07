@@ -657,20 +657,11 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     Stream.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
         ? Stream.empty
-        : Stream.unwrap(
-            Effect.gen(function* () {
-              yield* Effect.logWarning(
-                "Workflow definitions are not watched for changes",
-                Cause.pretty(cause),
-              );
-              const exists = yield* fileSystem
-                .exists(directory)
-                .pipe(Effect.orElseSucceed(() => true));
-              if (!exists && !(yield* Ref.get(directoryMissing))) {
-                return Stream.make(undefined);
-              }
-              return Stream.empty;
-            }),
+        : Stream.fromEffectDrain(
+            Effect.logWarning(
+              "Workflow definitions are not watched for changes",
+              Cause.pretty(cause),
+            ),
           ),
     ),
   );
@@ -733,6 +724,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     }),
     list: Effect.fn("Workflows.list")(function* (...input) {
       return yield* (yield* current).list(...input);
+    }),
+    about: Effect.fn("Workflows.about")(function* (...input) {
+      return yield* (yield* current).about(...input);
     }),
     waitFor: Effect.fn("Workflows.waitFor")(function* (...input) {
       // A reload replaces the engine, and a wait on the old one would never hear of the run again.
@@ -1003,6 +997,9 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
     }),
     list: Effect.fn("Workflows.list")(function* (...input) {
       return yield* (yield* current).list(...input);
+    }),
+    about: Effect.fn("Workflows.about")(function* (...input) {
+      return yield* (yield* current).about(...input);
     }),
     waitFor: Effect.fn("Workflows.waitFor")(function* (...input) {
       // Off, nothing changes a run; a wait goes on once workflows are on again.

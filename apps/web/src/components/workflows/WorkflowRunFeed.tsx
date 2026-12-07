@@ -13,8 +13,8 @@ import {
   type WorkflowRunReference,
 } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
-import { formatDuration } from "@t3tools/shared/orchestrationTiming";
-import { msg, ordinal, part, plural, T, useGT, useMessages, Var } from "gt-react";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { msg, T, useGT, useMessages, Var, ordinal, part as gtPart, plural } from "gt-react";
 import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
@@ -195,10 +195,10 @@ const nthTry = (count: number, resolve: MessageResolver) =>
     msg`${ordinal(
       { count },
       {
-        one: part`${{ count }}st try`,
-        two: part`${{ count }}nd try`,
-        few: part`${{ count }}rd try`,
-        other: part`${{ count }}th try`,
+        one: gtPart`${{ count }}st try`,
+        two: gtPart`${{ count }}nd try`,
+        few: gtPart`${{ count }}rd try`,
+        other: gtPart`${{ count }}th try`,
       },
     )}`,
   );
@@ -207,7 +207,13 @@ const queuedText = (beat: WorkflowBeat, resolve: MessageResolver) =>
   beat.ahead === undefined || beat.ahead === 0
     ? resolve(msg({ context: "a workflow step waits for a free place" })`queued, next in line`)
     : resolve(
-        msg`${plural({ count: beat.ahead }, { one: part`queued, ${{ count: beat.ahead }} ahead`, other: part`queued, ${{ count: beat.ahead }} ahead` })}`,
+        msg`${plural(
+          { count: beat.ahead },
+          {
+            one: gtPart`queued, ${{ count: beat.ahead }} ahead`,
+            other: gtPart`queued, ${{ count: beat.ahead }} ahead`,
+          },
+        )}`,
       );
 
 // The loading view and the timeline each draw a question's card, so a reason typed while the
@@ -252,6 +258,7 @@ export function WorkflowRunFeed({
 }) {
   const { run } = node;
   const gt = useGT();
+  const m = useMessages();
   const clockMs = useRunNowMs(node.run.endedAt === null);
   // An ended run's last step can still read as running for a moment; it ran until the run ended.
   const nowMs = node.run.endedAt === null ? clockMs : Date.parse(node.run.endedAt);
@@ -553,8 +560,8 @@ export function WorkflowRunFeed({
                 <span aria-hidden>·</span>
                 <span>
                   {ended
-                    ? gt`took ${{ duration: formatDuration(ranMs) }}`
-                    : gt`${{ duration: formatDuration(ranMs) }} so far`}
+                    ? gt`took ${{ duration: formatDuration(ranMs, m) }}`
+                    : gt`${{ duration: formatDuration(ranMs, m) }} so far`}
                 </span>
               </>
             )}
@@ -1305,7 +1312,7 @@ function WorkflowBeatRow({
           : null;
       case "sleep":
         return Number.isFinite(wakes) && wakes > nowMs
-          ? gt`wakes in ${{ duration: formatDuration(wholeSeconds(wakes - nowMs)) }}`
+          ? gt`wakes in ${{ duration: formatDuration(wholeSeconds(wakes - nowMs), m) }}`
           : gt`about to wake`;
       case "wait":
         return gt`waiting`;
@@ -1550,7 +1557,7 @@ function WorkflowBeatCard({
   const m = useMessages();
   const sessionId = useEnvironmentSessionId(environmentId);
   const under = beat.status === "running";
-  const length = formatDuration(elapsedOf(beat));
+  const length = formatDuration(elapsedOf(beat), m);
   const tries = beat.attempts > 1 ? ` · ${nthTry(beat.attempts, m)}` : "";
   switch (beat.kind) {
     case "agent":
@@ -1643,7 +1650,7 @@ function WorkflowBeatCard({
             name={beat.name}
             sub={
               Number.isFinite(wakes) && wakes > nowMs
-                ? gt`wakes in ${{ duration: formatDuration(wholeSeconds(wakes - nowMs)) }}`
+                ? gt`wakes in ${{ duration: formatDuration(wholeSeconds(wakes - nowMs), m) }}`
                 : gt`about to wake`
             }
           />
@@ -1752,7 +1759,7 @@ function WorkflowAgentCard({
     .get(threadEnvironmentId)
     ?.find((candidate) => candidate.instanceId === shell?.modelSelection.instanceId);
   const under = beat.status === "running";
-  const length = formatDuration(elapsedOf(beat));
+  const length = formatDuration(elapsedOf(beat), m);
   const summary = workflowAgentSummary(beat);
   const start = summary.said === null ? null : workflowSaidStart(summary.said, SAID_SHOWN);
   const liveWord = !under
@@ -1875,7 +1882,7 @@ function WorkflowPauseCard({
     : !Number.isFinite(resumes)
       ? gt`waits for you to resume it`
       : resumes > nowMs
-        ? gt`tries again by itself in ${{ duration: formatDuration(resumes - nowMs) }}`
+        ? gt`tries again by itself in ${{ duration: formatDuration(resumes - nowMs, m) }}`
         : gt`about to try again by itself`;
   return (
     <FeedCard tone="failed" label={gt`Why it paused`} reveal>

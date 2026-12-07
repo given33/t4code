@@ -34,6 +34,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { formatEnvironmentQueryError } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useWorkflowSubjectOpener, workflowSubjectLine } from "./WorkflowSubject";
 
 const TABS = [
   {
@@ -56,14 +57,14 @@ const NOTHING: Record<WorkflowListTab, string> = {
 export const WORKFLOW_TONE_CLASS: Record<WorkflowRunTone, string> = {
   input: "text-warning-foreground",
   failed: "text-danger-foreground",
-  working: "text-primary-text",
+  working: "text-primary",
   quiet: "text-foreground-muted",
   done: "text-foreground-muted",
 };
 
 // The same few colours every time for one workflow, so a list is read by its marks.
 const CHIP_CLASS = [
-  "bg-primary/15 text-primary-text",
+  "bg-primary/15 text-primary",
   "bg-warning/20 text-warning-foreground",
   "bg-danger/15 text-danger-foreground",
   "bg-subtle-strong text-foreground-secondary",
@@ -80,7 +81,12 @@ export function WorkflowChip(props: { readonly name: string }) {
   );
 }
 
-function RunRow(props: { readonly node: WorkflowRunNode; readonly onOpen: () => void }) {
+function RunRow(props: {
+  readonly node: WorkflowRunNode;
+  readonly onOpen: () => void;
+  /** Null when the run has no subject, or one this device cannot open. */
+  readonly onOpenSubject: (() => void) | null;
+}) {
   const { run } = props.node;
   const m = useMessages();
   const state = workflowRunState(props.node, m);
@@ -103,6 +109,25 @@ function RunRow(props: { readonly node: WorkflowRunNode; readonly onOpen: () => 
       <Text className="font-t3-medium text-base text-foreground" numberOfLines={1}>
         {run.title}
       </Text>
+      {run.subject === undefined ? null : (
+        <Pressable
+          accessibilityRole="link"
+          disabled={props.onOpenSubject === null}
+          onPress={props.onOpenSubject ?? undefined}
+          hitSlop={6}
+          className="self-start active:opacity-60"
+        >
+          <Text
+            className={cn(
+              "text-xs",
+              props.onOpenSubject === null ? "text-foreground-secondary" : "text-primary",
+            )}
+            numberOfLines={1}
+          >
+            {workflowSubjectLine(run.subject)}
+          </Text>
+        </Pressable>
+      )}
       <View className="flex-row items-center gap-2">
         <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
           {workflowRunNow(props.node, m)}
@@ -127,6 +152,7 @@ function EnvironmentRuns(props: {
   const navigation = useNavigation();
   const gt = useGT();
   const m = useMessages();
+  const subjectOpener = useWorkflowSubjectOpener(props.environmentId);
   const [showSkipped, setShowSkipped] = useState(false);
   const { snapshot, tab } = props;
   const visible = listedWorkflowRuns(snapshot.runs, showSkipped);
@@ -154,6 +180,7 @@ function EnvironmentRuns(props: {
           <RunRow
             key={node.run.runId}
             node={node}
+            onOpenSubject={node.run.subject === undefined ? null : subjectOpener(node.run.subject)}
             onOpen={() =>
               navigation.navigate("WorkflowRun", {
                 environmentId: props.environmentId,
@@ -286,7 +313,6 @@ export function WorkflowsScreen() {
               selected={shown}
               onSelect={setTab}
               role="tab"
-              className="w-full max-w-md self-center"
             />
           </View>
           {kinds.length === 0 ? null : (
