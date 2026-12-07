@@ -151,7 +151,7 @@ const MAX_TIMELINE_ENTRIES = 12;
 export function createWidgetRefresher<Id>(refresh: (id: Id) => Promise<unknown>) {
   const attempted = new Map<Id, number>();
   const pending = new Set<Id>();
-  return async (connected: readonly Id[], now: number) => {
+  const run = async (connected: readonly Id[], now: number) => {
     await Promise.allSettled(
       connected.map(async (id) => {
         if (pending.has(id) || now - (attempted.get(id) ?? -Infinity) < WIDGET_REFRESH_INTERVAL)
@@ -166,6 +166,11 @@ export function createWidgetRefresher<Id>(refresh: (id: Id) => Promise<unknown>)
       }),
     );
   };
+  return Object.assign(run, {
+    resetCooldown: () => {
+      attempted.clear();
+    },
+  });
 }
 
 // Widget snapshots must not persist account emails.
@@ -292,6 +297,7 @@ function subscriptionUsageText(
       msg`${{ provider: "{provider}" }}. ${{ detail: "{detail}" }}.`,
     ),
     windowAccessibility: resolve(
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- placeholders the widget fills in
       msg`${{ provider: "{provider}" }}, ${{ window: "{window}" }}, ${{ remaining: "{remaining}" }} percent remaining. ${{ reset: "{reset}" }}. ${{ detail: "{detail}" }}.`,
     ),
     moreInApp: Object.fromEntries(

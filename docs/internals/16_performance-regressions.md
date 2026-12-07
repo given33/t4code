@@ -1,5 +1,25 @@
 # Performance regression checks
 
+One benchmark per surface, a CI gate on wire size, and a startup profiler:
+
+| Checks                 | Run                               | Source                                                                       |
+| :--------------------- | :-------------------------------- | :--------------------------------------------------------------------------- |
+| Server process         | `vp run report:server`            | [`scripts/metrics/server`](../../scripts/metrics/server)                     |
+| Web client             | `vp run report:client`            | [`scripts/metrics/web`](../../scripts/metrics/web)                           |
+| Mobile client          | `vp run mobile:metrics`           | [`scripts/metrics/mobile`](../../scripts/metrics/mobile)                     |
+| Wire transfer (RX+TX)  | `vp run report:wire`              | [`scripts/metrics/wire`](../../scripts/metrics/wire)                         |
+| Thread payload budgets | CI (`thread-transfer-report.yml`) | [`apps/server/integration`](../../apps/server/integration) `TransferBudget*` |
+| Cold start             | `vp run profile:startup`          | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)           |
+
+Each benchmark takes `run`, `ab <checkoutA> <checkoutB>` and `compare`, and `--help` says what
+each case measures. Isolated runs on a loaded machine say nothing: compare refs with `ab` on one
+machine, which alternates them (A B, then B A) so drift lands on both sides.
+
+[`scripts/metrics/core`](../../scripts/metrics/core) is what the benchmarks share: the alternating
+rounds, the machine watcher that warns when other processes competed with a run, the bootstrap
+comparison and A/A noise floors, the fake GitHub, and the 40-file branch the web and mobile runs
+seed. A benchmark imports shared code from `core`, never from another benchmark.
+
 ## Wire and payload budgets
 
 ```bash
@@ -9,8 +29,16 @@ vp run test:perf:v2-wire
 Exercises real V2 projections and client reducers. Payload budgets are enforced in
 [`transferBudgetV2.integration.test.ts`](../../apps/server/integration/transferBudgetV2.integration.test.ts)
 (whose opt-in objects are typed `Required` against contracts so new client opt-ins must be tested)
-and reported in CI via `TransferBudgetReport.integration.ts`. Run this whenever changing projection
-schemas, history paging, shell synchronization, or thread state.
+and reported on PRs by `TransferBudgetReport.integration.ts`. Broad bidirectional (RX + TX) wire
+transfer across real HTTP, SSE, and WebSocket handlers (in both `remote` compressed and
+`uncompressed` modes) is enforced in
+[`wireTransferBenchmark.integration.test.ts`](../../apps/server/integration/wireTransferBenchmark.integration.test.ts),
+and client-side subscription, prefetch, Ack, and refetch efficiency is enforced in
+[`wireEfficiency.test.ts`](../../packages/client-runtime/src/state/wireEfficiency.test.ts). Run
+`vp run report:wire run --out <path>` and `vp run report:wire compare <before> <after>` locally
+whenever changing wire schemas, RPC streaming, compression, config/settings/shell sync, or client
+query/subscription wiring; CI publishes all three measurements in the single PR comment managed by
+[`thread-transfer-report.yml`](../../.github/workflows/thread-transfer-report.yml).
 
 Core wire invariants:
 

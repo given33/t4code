@@ -213,6 +213,8 @@ async function imageData(archive: JSZip, path: string | null): Promise<string> {
 let markupBytes = 0;
 // Impress saves a slide number field in a slide shape as the placeholder "<number>".
 let odfSlide = 0;
+// Impress marks a layer hidden on screen once in styles.xml; its objects only name the layer.
+let odfHiddenLayers = new Set<string>();
 function reserveMarkup(size: number) {
   markupBytes += size;
   if (markupBytes > 16 * 1024 * 1024) throw new PreviewError({ code: "rendered-too-large" });
@@ -327,7 +329,8 @@ async function odfHtml(
       "text:alphabetical-index-source",
       "text:bibliography-source",
       "table:covered-table-cell",
-    ].includes(node.name)
+    ].includes(node.name) ||
+    odfHiddenLayers.has(node.attrs["draw:layer"] ?? "")
   )
     return "";
   const childImageAlt =
@@ -458,6 +461,25 @@ export async function openDocument(
   }
   const pages = kind === "odp" ? find(root, "draw:page") : find(root, "office:text");
   if (!pages.length || pages.length > 500) throw new PreviewError({ code: "odf-page-count" });
+  odfHiddenLayers = new Set();
+  if (kind === "odp") {
+    const styles = await archive.file("styles.xml")?.async("string");
+    try {
+      if (styles) {
+        const stylesRoot = parseXml(styles);
+        for (const layer of find(stylesRoot, "draw:layer")) {
+          if (
+            layer.attrs["draw:name"] &&
+            ["none", "printer"].includes(layer.attrs["draw:display"]?.trim() ?? "")
+          ) {
+            odfHiddenLayers.add(layer.attrs["draw:name"]);
+          }
+        }
+      }
+    } catch (cause) {
+      if (!(cause instanceof PreviewError) && !(cause instanceof RangeError)) throw cause;
+    }
+  }
   const rendered = [];
   for (const page of pages) {
     odfSlide = kind === "odp" ? rendered.length + 1 : 0;

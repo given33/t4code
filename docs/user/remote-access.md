@@ -9,40 +9,25 @@ T4 Connect makes an environment available to your other devices without setting
 up router forwarding. In the desktop app on the host, open **Settings →
 Sharing & access**, sign in, and enable **T4 Connect** for that environment.
 
-For a command-line host, run:
+- **Desktop host**: Open **Settings → Sharing & access**, sign in, and turn on **T4 Connect** (note: closing the desktop app's last window stops its local server—use the [background service](./background-service.md) for unattended access).
+- **CLI / headless host**: Run `t3 up` (or `t3 connect` / `t3 up --connect --lan --yes` for non-interactive scripts) and complete the printed sign-in link on any device. Check status with `t3 status [--json]`.
+- **Other devices**: Sign in to the same T4 Connect account. Every environment on the account is added and connects by itself. To leave one out on a device, switch it off or remove it in **Settings → Environments**. A removed environment stays removed on that device until you add it again or sign out.
 
-```bash
-t3 up
+### Add a machine without signing in on it
+
+On the machine you want to add, run this command with a verified email address on your T4 account. Check the address carefully. Whoever owns it can approve the request and control this machine.
+
+```sh
+t3 connect --for you@example.com
 ```
 
-It asks how your other devices reach the machine: Tailscale (offered when it runs
-there), T4 Connect, the local network, or more than one. Choose T4 Connect and
-follow the sign-in instructions. It then runs T4 Code as a
-[background service](./background-service.md).
-`t3 connect` is the same as `t3 up --connect`. Run `t3 up` again to change your
-choice, and `t3 status` to see it.
+Save the code the command prints. You can close the terminal. Within 7 days, open your account menu → **T4 Connect** on a signed-in device. Check that the code matches before you approve the machine. The background service connects it automatically.
 
-Instead of the background service, you can keep the desktop app running with
-its local environment enabled. Closing the desktop app's last window stops its
-local server unless you turn on **Settings > Labs > Keep running in tray** on
-Windows or Linux; then T4 Code keeps running in the system tray until you choose
-**Quit** from the tray icon. Saving your sign-in alone does not start a server
-or make the machine reachable.
+Run `t3 connect request status` to check progress or `t3 connect request cancel` to withdraw the request. If setup fails after the machine uses your approval, run the command again and approve the new code.
 
-On Linux, close-to-tray needs system tray support from your desktop environment.
-If no tray icon appears, launch T4 Code again to restore the window.
+### Name your environments
 
-On your other device, sign in to the same T4 Connect account and choose the
-environment. On the app.t3.codes home page with no computer added yet, signing
-in adds compatible computers linked to your account. Over SSH, the CLI prints a
-browser link and a short code. Open the link on any device, confirm the code
-matches, and approve. The CLI continues on its own, so you do not need to forward
-an OAuth callback port.
-
-T4 Connect renews access credentials when needed without disconnecting a healthy
-connection. Pull request diffs and provider settings keep working after the
-previous credential expires. A failed renewal affects that request; it does not
-disconnect an otherwise healthy conversation.
+Environments use their machine's name. To rename one on every device, choose **Rename…** from its menu in **Settings → Environments**, run `t3 environment name "Big Box"` on the host, or set `"environmentName"` in its `userdata/settings.json`. Connected devices show the new name right away.
 
 ### Approve new devices
 
@@ -350,6 +335,9 @@ On Linux, T4 Code also needs permission to manage Tailscale; see
 for non-root users. If any of these is missing, T4 Code still starts but can't
 add the HTTPS route.
 
+- **Desktop**: Enable **Settings → Sharing & access → Tailscale HTTPS**. In WSL-only mode, sign in to Tailscale on Windows and keep WSL localhost forwarding enabled.
+- **CLI**: Run `t3 serve --tailscale-serve` or `t3 pair --tailscale` (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`).
+
 To start a command-line server with Tailscale HTTPS:
 
 ```bash
@@ -430,6 +418,10 @@ server address and asks you to confirm before adding it.
 For a plain HTTP LAN endpoint, use the direct pairing URL in a browser that can
 open it, or pair from the desktop app. On mobile, an IP address entered without a
 scheme uses HTTP, so include `https://` when your server uses HTTPS.
+
+### Machines that are often offline
+
+T4 Code learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, mobile loads without waiting for it and does not report it as failing to connect. Load balancing picks it only when no other machine can take the thread, also while it is online. There is no setting.
 
 ## Desktop-managed SSH
 
@@ -726,7 +718,7 @@ If you choose a machine this app is connected to and it still needs a link, you 
 
 The thread continues there in a new worktree of the project with the same repository, and the copy here becomes read-only with a way to open it there. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the branch first. A long conversation arrives with its most recent messages. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip**—commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
 
-If the other machine's branch has commits this one lacks, the move is refused and nothing changes on either side. Repositories with Git LFS files stay on the source machine.
+If the other machine's branch has commits this one lacks, the move is refused and nothing changes on either side. Repositories with Git LFS files stay on the source machine, and a thread whose folder is not a Git repository with at least one commit cannot move.
 
 Over a link with less than full access, the thread arrives limited the way that link's delegated work is: it runs at most in the link's mode, and its agent cannot change your other threads there or use that machine's links. Moving it from an app that is also connected to the other machine lifts this. Otherwise open the thread there and choose **Make it a normal thread**.
 

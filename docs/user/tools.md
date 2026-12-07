@@ -7,8 +7,8 @@ never into settings.json. You can also edit the environment's `<t3-home>/userdat
 (`~/.t3/userdata/settings.json` by default) yourself. T4 Code reads the file as soon as it's saved.
 Agent sessions get the change when they next start.
 
-**Found in your agents** in Settings → Tools lists the servers Claude, Codex, Cursor, Kiro,
-Antigravity and fx load from their own config files on that environment. **Add to T4 Code** copies one
+**Found in your agents** in Settings → Tools lists the servers Claude, Codex, Cursor, Grok Build,
+Kiro, Antigravity and fx load from their own config files on that environment. **Add** copies one
 into T4 Code's list, so every agent gets it. `${NAME}` references come along; keys and other values
 written into the agent's config don't, so the form asks for them again. T4 Code never changes those
 files. A server that signs in with OAuth needs signing in again in T4 Code.

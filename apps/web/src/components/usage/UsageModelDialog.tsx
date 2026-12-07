@@ -1,4 +1,4 @@
-import { T, useGT, useLocale, Var } from "gt-react";
+import { part, plural, T, useGT, useLocale, Var } from "gt-react";
 import { formatPercent, formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
 import { isModelCostUnknown, type ModelTotals } from "@t3tools/shared/usageMerge";
 import { parseUsageModelDisplay } from "@t3tools/shared/usageModelPresentation";
@@ -64,7 +64,7 @@ export function UsageModelDialog({
   const perMillion = costPerMillionTokens(model);
   const stats = [
     { label: gt`Cost`, value: costUnknown ? gt`Unpriced` : formatUsd(model.costUsd, locale) },
-    { label: gt`Tokens`, value: formatTokens(model.totalTokens) },
+    { label: gt`Tokens`, value: formatTokens(model.totalTokens, locale) },
     perMillion === null ? null : { label: gt`Per 1M tokens`, value: formatUsd(perMillion, locale) },
     hitRate === null
       ? null
@@ -137,7 +137,7 @@ export function UsageModelDialog({
               <UsageShareBar
                 label={gt`Tokens by type`}
                 segments={tokenTypeSegments(model.tokens)}
-                format={formatTokens}
+                format={(value) => formatTokens(value, locale)}
               />
               {usage.speedCost.fast + usage.speedCost.ultrafast > 0 ? (
                 <UsageShareBar
@@ -152,8 +152,14 @@ export function UsageModelDialog({
         </DialogPanel>
         {model.unpricedTokens > 0 ? (
           <DialogFooter variant="bare" className="items-center sm:justify-between">
-            <span className="text-xs text-muted-foreground">
-              {gt`${{ tokens: formatTokens(model.unpricedTokens) }} tokens have no known price`}
+            <span className="text-xs text-muted-foreground sm:flex-1">
+              {gt`${plural(
+                { n: Math.round(model.unpricedTokens) },
+                {
+                  one: part`${{ tokens: formatTokens(model.unpricedTokens, locale) }} token has no known price`,
+                  other: part`${{ tokens: formatTokens(model.unpricedTokens, locale) }} tokens have no known price`,
+                },
+              )}`}
             </span>
             <Button onClick={onSetPrice}>
               <T>Set price</T>

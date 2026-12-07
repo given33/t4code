@@ -8,9 +8,11 @@ export const browserApiCorsAllowedHeaders = [
   "content-type",
   "dpop",
   "range",
+  "if-none-match",
+  "if-modified-since",
   ORCHESTRATION_PROTOCOL_HEADER,
 ] as const;
-export const browserApiCorsExposedHeaders = ["content-range"] as const;
+export const browserApiCorsExposedHeaders = ["content-range", "etag"] as const;
 
 export const DESKTOP_RENDERER_ORIGINS = ["t3code://app", "t3code-dev://app"] as const;
 

@@ -176,13 +176,16 @@ export function makeAntigravityAcpAdapterFlavor(
 ): AcpAdapterV2Flavor {
   const { fileSystem, path, profileDirectory } = options;
   const antigravityClientFileRoots = Effect.fn("AntigravityAdapterV2.antigravityClientFileRoots")(
-    function* (cwd: string | null): Effect.fn.Return<ReadonlyArray<ClientFileRoot>> {
+    function* (
+      cwd: string | null,
+      extraRoots: ReadonlyArray<string>,
+    ): Effect.fn.Return<ReadonlyArray<ClientFileRoot>> {
       const { attachmentsDir } = options.host.paths;
-      if (cwd === null) return [attachmentsDir];
+      if (cwd === null) return [...extraRoots, attachmentsDir];
       const worktreeGitDir = yield* resolveGitWorktreeDirectory({ fileSystem, path, cwd });
       return worktreeGitDir === undefined
-        ? [cwd, attachmentsDir]
-        : [cwd, attachmentsDir, worktreeGitDir];
+        ? [cwd, ...extraRoots, attachmentsDir]
+        : [cwd, ...extraRoots, attachmentsDir, worktreeGitDir];
     },
   );
   const makeRuntime = Effect.fn("AntigravityAdapterV2.makeRuntime")(
@@ -310,6 +313,7 @@ export function makeAntigravityAcpAdapterFlavor(
         Effect.provideService(Path.Path, options.path),
       ),
     // Loading history replays tool calls; resume avoids replay.
+    preferResumeSession: true,
     subagentsIdleOnTurnCompletion: true,
     // A finished background command or timer wakes the agent with no prompt open: it streams a
     // reply and asks for permissions, and no prompt response ever ends that reply.
@@ -350,8 +354,12 @@ export function makeAntigravityAcpAdapterFlavor(
     sessionModeForPolicy: (policy) => antigravityPermissionMode(policy.runtimeMode),
     runtimeModeForSessionMode: antigravityRuntimeModeForSessionMode,
     clientFileSystem: {
-      readTextFile: Effect.fn("AntigravityAdapterV2.readTextFile")(function* (request, cwd) {
-        const allowedRoots = yield* antigravityClientFileRoots(cwd);
+      readTextFile: Effect.fn("AntigravityAdapterV2.readTextFile")(function* (
+        request,
+        cwd,
+        extraRoots,
+      ) {
+        const allowedRoots = yield* antigravityClientFileRoots(cwd, extraRoots);
         return yield* readAntigravityClientTextFile({
           fileSystem,
           path,

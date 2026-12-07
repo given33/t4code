@@ -67,36 +67,15 @@ See [images and videos](#images-and-videos-in-messages) for previewing and savin
 
 ## Send while the agent is working
 
-On web and desktop, choose **Settings → Chat → Follow-up behavior** to queue
-new messages for a later turn or steer the running turn immediately. The setting
-applies to this client; already queued messages keep their place. Queued messages
-are saved on the server and can be edited or removed before they send.
-When Enter sends, `Cmd+Enter` on macOS or `Ctrl+Enter` on Windows and Linux uses
-the opposite action: it steers when your default is Queue and queues when your
-default is Steer.
-A slash command such as `/compact` or `/context` waits for the current turn to
-finish, because a command steered into a turn would replace the agent's task.
-Sending a queued command now moves it to the front of the queue. [Goal](#goals)
-commands are the exception: some can stop the current turn.
-If your **Send shortcut** requires `Cmd+Enter` or `Ctrl+Enter`, that shortcut uses
-your default follow-up behavior; add **Shift** to use the opposite action. This
-applies only to multiline messages when you choose the multiline send option.
+Choose your default follow-up behavior in **Settings → Chat → Follow-up behavior** (per client):
 
-Use `Cmd+Shift+Enter` on macOS or `Ctrl+Shift+Enter` on Windows and Linux to send
-the oldest queued message as a steer. This leaves the current draft intact and
-requires an active turn that supports steering. If that shortcut sends the opposite
-action for your draft, move focus outside the composer to steer the queued message. Change
-`thread.steerQueuedMessage` in **Settings → Keybindings** to use another shortcut. To make
-`Cmd+Enter` or `Ctrl+Enter` steer the oldest queued message when the composer is empty, add
-this rule to your [keybindings file](keybindings.md#edit-the-configuration-file):
+- **Queue**: Holds the message on the server for the next turn.
+- **Steer**: Injects the message into the running turn (when supported by the agent).
 
-```json
-{
-  "key": "mod+enter",
-  "command": "thread.steerQueuedMessage",
-  "when": "composerFocus && turnRunning && composerEmpty"
-}
-```
+Shortcuts while a turn is running:
+
+- **Opposite action**: `Cmd+Enter` (macOS) or `Ctrl+Enter` (Windows/Linux) uses the non-default action. If your send shortcut already requires `Cmd/Ctrl+Enter`, add `Shift`. On mobile, long-press the send button or use `Cmd/Ctrl+Return` on a hardware keyboard.
+- **Send oldest queued message now**: `Ctrl+Enter` sends the first queued message immediately outside the terminal and other text inputs (including while typing in the composer on macOS, or when the composer is empty on Windows/Linux). `Cmd+Shift+Enter` (macOS) or `Ctrl+Shift+Enter` (Windows/Linux) works from anywhere outside the terminal, including while typing in the composer. Remap `thread.steerQueuedMessage` in **Settings → Keybindings**.
 
 Press `Option+Up` on macOS or `Alt+Up` on Windows and Linux with the cursor at the
 start of the composer to edit the most recently queued message. Change
@@ -184,11 +163,11 @@ into a normal draft.
 ## Suggested next prompt
 
 Turn on **Suggest next prompt** in Settings > Labs. After a Claude, Codex, or Antigravity turn
-completes, the empty composer shows a predicted next message. Press `Tab` to fill it in, then edit
+completes, the empty composer shows a predicted next message. Press `Tab` or `Right Arrow` to fill it in, then edit
 or send it, or press `Escape` to dismiss it. Each suggestion is one extra request on your plan;
 Claude and Codex reuse the turn's prompt cache, while Antigravity sends a short separate request
 with recent messages. Claude skips suggestions on the first turn of a thread and near usage limits.
-Codex needs version 0.165 or later; if T3 Code manages Codex, update it in Settings > Providers.
+Codex needs version 0.165 or later; if T4 Code manages Codex, update it in Settings > Providers.
 Codex and Antigravity follow a change to the setting at once; open Claude threads follow it after
 they restart. Suggestions show on web and desktop.
 

@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "4b9f73ffbe",
-  "lastSyncedAt": "2026-12-06",
+  "lastSyncedUpstreamCommit": "a7ed469c9a",
+  "lastSyncedAt": "2026-12-07",
   "redlinePathPatterns": [
     "^apps/server/src/telemetry/",
     "^infra/relay/src/mobileTelemetry/",
@@ -92,6 +92,14 @@
     {
       "pr": 49319,
       "reason": "Upstream deleted 21k tests across repo; skipped to retain T4 test coverage and avoid Lock #11/#16 churn"
+    },
+    {
+      "pr": 49794,
+      "reason": "Removes Done button in mobile model selector; conflicts with Lock #1 redesigned Mobile model picker"
+    },
+    {
+      "pr": 49938,
+      "reason": "Removes Android Date.prototype.toLocale* monkey-patch which does not exist in T4 intl-polyfills.ts (N/A)"
     }
   ],
   "deferredPrs": [
@@ -419,6 +427,136 @@
       "sha": "54702074a9",
       "pr": 49524,
       "reason": "Depends on unported packages/shared/src/formatBytes.ts introduced in deferred #49141 (apps/mobile-nitro)."
+    },
+    {
+      "sha": "153eef2b4e",
+      "pr": 49680,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "6d7c23e409",
+      "pr": 49717,
+      "reason": "Depends on deferred #48707 mobile thread list rewrite (packages/client-runtime/src/state/threadListV2.ts, homeProjectScopes.ts)."
+    },
+    {
+      "sha": "8ec98d1586",
+      "pr": 49878,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "3e81f8a7ad",
+      "pr": 49104,
+      "reason": "Touches ThreadDetailsMachineLoad.tsx / HostResources absent in T4 Lock #12 (deferred #46267/#48717)."
+    },
+    {
+      "sha": "3e9e9803a0",
+      "pr": 49913,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "66ff3db82e",
+      "pr": 35910,
+      "reason": "Read Aloud speech playback (packages/audio-cpp + 5 deps + Lock #30 react-native-enriched-markdown t4quote1.tgz conflict); deferred per user request for dedicated evaluation."
+    },
+    {
+      "sha": "16b7ca4428",
+      "pr": 49941,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "4d32577cae",
+      "pr": 49932,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "ae09a88a5f",
+      "pr": 50025,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "a368e4d82b",
+      "pr": 50042,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "dc0e58edd9",
+      "pr": 50087,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "76d4e9ca4b",
+      "pr": 50104,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "2634ad9b6e",
+      "pr": 50116,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "21410f0e4a",
+      "pr": 50151,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "af50f7b293",
+      "pr": 50158,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "e8d0842577",
+      "pr": 50168,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "cf7ede64a5",
+      "pr": 50163,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "6f893b22fc",
+      "pr": 50159,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "5fa8a12c0f",
+      "pr": 50228,
+      "reason": "Touches officeEncryptedStreams.ts (password-unlock Office decryption absent in T4)."
+    },
+    {
+      "sha": "5ff8b08f4c",
+      "pr": 50232,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "0e82795b8d",
+      "pr": 50245,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "d9c87368da",
+      "pr": 50240,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "def874ed0c",
+      "pr": 50213,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "c4b83aeaa4",
+      "pr": 50248,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "a279138b98",
+      "pr": 48546,
+      "reason": "Upstream usageAccess/needsUsageAccess/withUsageAccess permission gate absent in T4 (T4 uses Lock #6/#11/#19/#24/#37 opt-in usageProbeMode)."
+    },
+    {
+      "sha": "3196692ac3",
+      "pr": 48745,
+      "reason": "Follow-up to skipped #48546 usageAccess/denyUsage flow; superseded by T4 Lock #6/#11/#19/#24/#37 manual refreshUsageLimits."
     }
   ],
   "history": [
@@ -475,6 +613,12 @@
       "range": "9177d94cc5..4b9f73ffbe",
       "portedPrs": 146,
       "notes": "Low-token v0.1.14 sync (146 of 177 commits: 48 Pass 1 + 15 Pass 2 clean 3-way unlocked + 83 adapted across 2 disjoint buckets, 0 external AI reviews): Antigravity/ACP schema v1.35.0 & Stop/exit background cleanup (#46397, #49409 preserving Locks #11/#40); 5 major mobile/client perf PRs (#46798 smaller server config pushes, #46799 skip unchanged resume/push work, #49247 19/22 launch/resume/background DPoP/Intl/modelOptions/outbox perf, #49475 quiet thread shell reuse, #49407 photo/SQLite/icon perf); mobile UX & media fixes (#49434 reflow reading-position anchor, #49659 iOS Photos video/image save preserving Locks #9/#13/#32/#36, #49355/#49517/#49639/#49643 question attachments preserving Lock #40, #49560 usage scroll, #49600/#49607 PR diff/tabs, #48852 10/11 runningSubagentCount); Web/Server/Provider upgrades (#49341/#49452 file-read code viewer, #49470 39/42 binary/office/PDF preview & security fixes preserving Locks #9/#33, #47191 search index cleanup migration 130, #49484 workflow result previews migration 131, #49516/#49645 MCP agent import, #48850 handoff submodule support, #49258 Pi MCP, #49265 HtmlRender, #49266/#49637 T4 Connect, #46614 partial URL redaction skipping Lock #10 telemetry stubs, #49417/#49490/#49644 scheduled tasks, #49381/#49638 PR sync heredoc parser). Permanently skipped 4 commits (#49268/#49280/#49286 marketing redlines, #49319 21k test deletion) + 8e229d05a1 (v0.1.14 release bump). Deferred 26 commits: 22 mobile-nitro (#49237/#49239/#49296/#49312/#49318/#49328/#49399/#49441/#49454/#49466/#49509/#49572/#49546/#49569/#49590/#49597/#49589/#49508/#49351/#49366/#49536/#49524), #48714 (Clerk 1.0.0), #35704 (Cursor SDK 1.5.5), #49406 (HostPressurePill absent), #49332 (SidebarNavigationSettings absent)."
+    },
+    {
+      "date": "2026-12-07",
+      "range": "4b9f73ffbe..a7ed469c9a",
+      "portedPrs": 203,
+      "notes": "Low-token Option 1 sync (203 of 231 commits: 65 Pass 1/2/2B clean unlocked + 138 adapted across 2 disjoint buckets, 0 external AI reviews): all 35 full-stack performance PRs including the 12 [NBR] wire/snapshot/bandwidth/cold-open PRs (#48440/#48441/#48443/#48446/#48467/#48472/#48474/#48480/#48483/#48486/#48490/#48506/#48507/#48522/#48543, plus #49737/#49874/#49935/#49777/#49990 migration 133 StripStoredToolOutputImageBytes); Antigravity/ACP fixes (#49863 cancelled-turn grace, #39930 configureSession error reset, #48738, #48039, #48754 alias slug resolution, #49811 sortUsageWindows, #50130, #47244 preserving Locks #1/#11/#12/#16/#17); major features (#49354 pin favorite environments, #49799 cross-device environment rename harmonization, #49783 Welcome page provider install/sign-in preserving Lock #10/#16/#17); plus Web/Mobile/Server/Desktop fixes (#49748/#50259 sidebar drag preserving Locks #3/#8, #49827/#50133 feed scroll preserving Locks #13/#30/#32/#36/#43, #50031 locale-formatted tokens preserving Locks #19/#37, #49448/#49988/#49995 T4 Connect/Tailscale). Permanently skipped 2 commits (#49794 Lock #1 model selector conflict, #49938 N/A Android Date.prototype patch). Deferred 26 commits: 11 Read Aloud (#35910 + 10 follow-ups #50025/#50042/#50116/#50158/#50168/#50163/#50159/#50245/#50240/#50213 for dedicated evaluation), 10 mobile-nitro (#49680/#49878/#49913/#49941/#49932/#50087/#50104/#50151/#50232/#50248), 3 absent-prereq (#49717, #49104, #50228), and 2 upstream usageAccess-only (#48546/#48745)."
     }
   ]
 }

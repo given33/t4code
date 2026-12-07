@@ -20,6 +20,12 @@ const requestLogPath = process.env.T3_ACP_REQUEST_LOG_PATH;
 const sessionListNextCursor = process.env.T3_ACP_SESSION_LIST_NEXT_CURSOR;
 const listedAdditionalDirectory = process.env.T3_ACP_LIST_ADDITIONAL_DIRECTORY;
 const antigravityProfile = process.env.T3_ACP_ANTIGRAVITY === "1";
+const antigravityThoughtLevel = process.env.T3_ACP_ANTIGRAVITY_THOUGHT_LEVEL === "1";
+const antigravityDefaultWithoutThoughtLevel =
+  process.env.T3_ACP_ANTIGRAVITY_DEFAULT_WITHOUT_THOUGHT_LEVEL === "1";
+// Google-account agy can answer a reopened session without its model list.
+const loadOmitsConfigOptions = process.env.T3_ACP_LOAD_OMITS_CONFIG_OPTIONS === "1";
+let resumesOmittingConfigOptions = Number(process.env.T3_ACP_RESUMES_OMITTING_CONFIG_OPTIONS ?? 0);
 // GitHub Copilot CLI advertises URL-shaped session mode ids.
 const copilotModesProfile = process.env.T3_ACP_COPILOT_MODES === "1";
 const copilotModeId = (name: string) =>
@@ -167,6 +173,9 @@ function configOptions(): ReadonlyArray<AcpSchema.SessionConfigOption> {
     return [];
   }
   if (antigravityProfile) {
+    const hasThoughtLevel =
+      antigravityThoughtLevel &&
+      (!antigravityDefaultWithoutThoughtLevel || currentModelId !== "gemini-test-low");
     return [
       {
         configId: "model",
@@ -184,6 +193,30 @@ function configOptions(): ReadonlyArray<AcpSchema.SessionConfigOption> {
         currentValue: currentModeId,
         options: availableModes.map((mode) => ({ value: mode.id, name: mode.name })),
       },
+      ...(hasThoughtLevel
+        ? [
+            {
+              configId: "thought_level",
+              name: "Thinking Level",
+              category: "thought_level",
+              type: "select" as const,
+              currentValue: currentAntigravityThoughtLevel,
+              options:
+                currentModelId === "gemini-test-high"
+                  ? [
+                      { value: "low", name: "Low" },
+                      { value: "medium", name: "Medium" },
+                      { value: "high", name: "High" },
+                    ]
+                  : [
+                      { value: "low", name: "Low" },
+                      { value: "medium", name: "Medium" },
+                      { value: "high", name: "High" },
+                      { value: "xhigh", name: "Extra" },
+                    ],
+            },
+          ]
+        : []),
     ];
   }
   if (parameterizedModelPicker) {
@@ -679,10 +712,12 @@ const program = Effect.gen(function* () {
       if (antigravityProfile) {
         yield* publishAntigravityCommands(request.sessionId);
       }
+      const omitConfigOptions = resumesOmittingConfigOptions > 0;
+      if (omitConfigOptions) resumesOmittingConfigOptions -= 1;
       return {
         modes: modeState(),
         models: modelState(),
-        configOptions: configOptions(),
+        ...(omitConfigOptions ? {} : { configOptions: configOptions() }),
         _meta: { nativeResume: true },
       };
     }),
@@ -799,9 +834,7 @@ const program = Effect.gen(function* () {
         yield* Effect.sleep(`${loadReplyDelayMs} millis`);
       }
       sessionsLoading.delete(requestedSessionId);
-      return {
-        configOptions: configOptions(),
-      };
+      return loadOmitsConfigOptions ? {} : { configOptions: configOptions() };
     }),
   );
 

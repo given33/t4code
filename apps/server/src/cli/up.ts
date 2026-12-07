@@ -43,6 +43,11 @@ import {
   runCloudCommand,
   waitForReachability,
 } from "./connect.ts";
+import {
+  connectRequestCommand,
+  hostRequestFlags,
+  requestHostEnrollment,
+} from "./connectRequest.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import * as CliService from "./service.ts";
 import { readFailure, signInBlocker, turnOnRequireGrant } from "./tailscale.ts";
@@ -85,9 +90,9 @@ const sameSettings = (a: ServiceSettings, b: ServiceSettings) =>
 /** How other devices reach this machine now. */
 interface Setup {
   readonly service: BootService.BootServiceStatus;
-  /** Null in builds without T3 Connect. Off when T3 Connect revoked the link. */
+  /** Null in builds without T4 Connect. Off when T4 Connect revoked the link. */
   readonly connect: boolean | null;
-  /** T3 Connect revoked the link; `t3 connect` links again. */
+  /** T4 Connect revoked the link; `t3 connect` links again. */
   readonly connectRevoked: boolean;
   readonly entries: Readonly<Record<string, string>>;
   readonly settings: ServiceSettings;
@@ -98,7 +103,7 @@ interface Setup {
 }
 
 /**
- * T3 Connect is on when this CLI asked for a managed link, or when the desktop or
+ * T4 Connect is on when this CLI asked for a managed link, or when the desktop or
  * web app made one: that saves the tunnel config but no CLI marker. Revoked is off.
  */
 export const connectEnabled = (link: {
@@ -145,7 +150,7 @@ const readSetup = Effect.fn("cli.up.read_setup")(function* () {
 /**
  * The routes `t3 up` starts from. With no route flag it asks about every
  * route it can offer, starting a machine with no service from Tailscale when
- * it runs here, else T3 Connect. Any route flag means it asks nothing and
+ * it runs here, else T4 Connect. Any route flag means it asks nothing and
  * keeps the routes not named as they are.
  */
 export const planRoutes = (
@@ -189,7 +194,7 @@ const CHOICES = {
     title: "Tailscale",
     description: "Devices your policy grants, else your untagged devices. No pairing code.",
   },
-  connect: { title: "T3 Connect", description: "Creates a tunnel to control your PC." },
+  connect: { title: "T4 Connect", description: "Creates a tunnel to control your PC." },
   lan: { title: "Local network", description: "LAN and tailnet. Pairing code required." },
 } satisfies Record<Route, { readonly title: string; readonly description: string }>;
 
@@ -243,7 +248,7 @@ const formatSetup = (setup: Setup, hints: Hints) => {
       ? []
       : [
           [
-            "T3 Connect",
+            "T4 Connect",
             setup.connect
               ? "on · your T3 account"
               : setup.connectRevoked
@@ -287,15 +292,15 @@ const formatSetup = (setup: Setup, hints: Hints) => {
 const formatNextSteps = (routes: Routes, serviceInstalled: boolean, hints: Hints) =>
   [
     ...(routes.connect
-      ? ["On your other device, sign in to T3 Connect with the same account."]
+      ? ["On your other device, sign in to T4 Connect with the same account."]
       : []),
     ...(routes.lan ? [`Run \`${hints.pair}\`. Use the code on your other device.`] : []),
     ...(routes.connect || routes.lan || routes.tailscale
       ? []
       : [
           serviceInstalled
-            ? "Remote access is off. T3 Code still runs here in the background."
-            : `Remote access is off. Run \`${hints.run}\` to use T3 Code here.`,
+            ? "Remote access is off. T4 Code still runs here in the background."
+            : `Remote access is off. Run \`${hints.run}\` to use T4 Code here.`,
         ]),
   ].join("\n");
 
@@ -465,7 +470,7 @@ const tailscaleEntries = Effect.fn("cli.up.tailscale_entries")(function* (
   });
   if (portCheck === "manual") {
     return yield* upError(
-      `T3 Code is already running outside the service for ${config.baseDir}. Stop it, then run \`t3 up\`.`,
+      `T4 Code is already running outside the service for ${config.baseDir}. Stop it, then run \`t3 up\`.`,
     );
   }
   if (portCheck === "taken") {
@@ -564,7 +569,7 @@ const setUp = Effect.fn("cli.up")(function* (
   if ((yield* HostProcess.UserId) === 0) {
     const env = yield* HostProcess.Environment;
     return yield* upError(
-      `Run t3 up as the user who should own T3 Code, not as root:\n  sudo -iu ${env.SUDO_USER ?? "<user>"} npx t3 up`,
+      `Run t3 up as the user who should own T4 Code, not as root:\n  sudo -iu ${env.SUDO_USER ?? "<user>"} npx t3 up`,
     );
   }
   const config = yield* ServerConfig.ServerConfig;
@@ -583,7 +588,7 @@ const setUp = Effect.fn("cli.up")(function* (
     });
   }
   if (before.connect === null && Option.getOrElse(flags.connect, () => false)) {
-    return yield* upError("T3 Connect is unavailable in this build.");
+    return yield* upError("T4 Connect is unavailable in this build.");
   }
   const current: Routes = {
     tailscale: before.settings.tailscale,
@@ -682,7 +687,7 @@ const setUp = Effect.fn("cli.up")(function* (
       (state) => state.serviceManaged !== true && isProcessAlive(state.pid),
     );
     const runningElsewhere =
-      "T3 Code is running here outside the background service, with the access it started with. In the desktop app, turn access off in Settings → Sharing & access. Otherwise, stop the server.";
+      "T4 Code is running here outside the background service, with the access it started with. In the desktop app, turn access off in Settings → Sharing & access. Otherwise, stop the server.";
     if (handStarted) return yield* Console.log(runningElsewhere);
     // Nothing runs here to remove a Serve mapping a stopped server left, so do it now,
     // holding the T3 home's lock so no server starts meanwhile.
@@ -802,7 +807,7 @@ const setUp = Effect.fn("cli.up")(function* (
     const confirmed = yield* Prompt.run(
       Prompt.Confirm({
         message: update
-          ? "Update and restart T3 Code? Running agent turns will stop."
+          ? "Update and restart T4 Code? Running agent turns will stop."
           : changed
             ? "Apply changes and restart? Running agent turns will stop."
             : `Write Tailscale ${tailscaleOffChosen ? "" : "Serve "}off, so the service cannot inherit it, and restart? Running agent turns will stop.`,
@@ -823,7 +828,7 @@ const setUp = Effect.fn("cli.up")(function* (
     });
     if (linked === null) return;
     yield* Console.log(
-      `✓ Signed in to T3 Connect${linked.identity ? ` as ${linked.identity}` : ""}`,
+      `✓ Signed in to T4 Connect${linked.identity ? ` as ${linked.identity}` : ""}`,
     );
   }
   // A running server unlinks live; when that fails, only a restart stops its tunnel.
@@ -835,7 +840,7 @@ const setUp = Effect.fn("cli.up")(function* (
   // Also with no service manager: the file records the choices that `t3 status` shows.
   yield* CliService.writeServiceEnv(config.baseDir, writes);
   // When the service step fails, an installed service still runs with the old values,
-  // so the file goes back to match it. A new T3 Connect link is undone too, with any
+  // so the file goes back to match it. A new T4 Connect link is undone too, with any
   // tunnel the failed start saved, so a rerun sees it as a change. The sign-in stays.
   const restoreServiceEnv = before.service.installed
     ? CliService.writeServiceEnv(
@@ -894,7 +899,7 @@ const setUp = Effect.fn("cli.up")(function* (
       yield* Console.log(`Keeping installed service version t3@${installedVersion}.`);
     }
     if (update && !interactive) {
-      yield* Console.log("Updating T3 Code. Running agent turns will stop.");
+      yield* Console.log("Updating T4 Code. Running agent turns will stop.");
     }
     const result = newer
       ? ({ changed: false } as const)
@@ -924,16 +929,16 @@ const setUp = Effect.fn("cli.up")(function* (
         (yield* Prompt.run(
           Prompt.Confirm({
             message:
-              "The running service still has T3 Connect on. Restart it? Running agent turns will stop.",
+              "The running service still has T4 Connect on. Restart it? Running agent turns will stop.",
             initial: true,
           }),
         ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) })));
       if (!confirmed) {
         const { command } = yield* resolveHostCliCommand("service restart", baseDirArgs);
-        yield* Console.log(`Run \`${command}\` to turn T3 Connect off.`);
+        yield* Console.log(`Run \`${command}\` to turn T4 Connect off.`);
       } else {
         if (!interactive && !stopped) {
-          yield* Console.log("Restarting T3 Code. Running agent turns will stop.");
+          yield* Console.log("Restarting T4 Code. Running agent turns will stop.");
         }
         const outcome = yield* service.restart.pipe(Effect.tapError(() => rollBack));
         if (outcome === "queued") {
@@ -979,7 +984,7 @@ export const upCommand = Command.make("up", {
   ),
   connect: routeFlag(
     "connect",
-    "Allow access through T3 Connect with your T3 account. Turn off with --no-connect.",
+    "Allow access through T4 Connect with your T3 account. Turn off with --no-connect.",
   ),
   lan: routeFlag(
     "lan",
@@ -1003,20 +1008,20 @@ export const upCommand = Command.make("up", {
   ),
   yes: Flag.Boolean("yes").pipe(
     Flag.withDescription(
-      "Ask nothing. Keep the access settings; a new machine gets Tailscale if it runs here, else T3 Connect. A restart stops running agent turns.",
+      "Ask nothing. Keep the access settings; a new machine gets Tailscale if it runs here, else T4 Connect. A restart stops running agent turns.",
     ),
     Flag.withDefault(false),
   ),
   headless: headlessFlag,
 }).pipe(
-  Command.withShortDescription("Set up remote access and the T3 Code background service."),
+  Command.withShortDescription("Set up remote access and the T4 Code background service."),
   Command.withDescription(
-    "Set up remote access and the T3 Code background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
+    "Set up remote access and the T4 Code background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
   ),
   Command.withExamples([
     { command: "t3 up", description: "Choose remote access." },
     { command: "t3 up --tailscale", description: "Turn on Tailscale. Keep other settings." },
-    { command: "t3 up --connect", description: "Turn on T3 Connect. Keep other settings." },
+    { command: "t3 up --connect", description: "Turn on T4 Connect. Keep other settings." },
     { command: "t3 up --lan", description: "Allow LAN access with pairing codes." },
     { command: "t3 up --no-lan", description: "Stop LAN access." },
     {
@@ -1054,25 +1059,51 @@ export const upCommand = Command.make("up", {
 export const connectCommand = Command.make("connect", {
   ...projectLocationFlags,
   headless: headlessFlag,
+  ...hostRequestFlags,
 }).pipe(
-  Command.withDescription("Set up T3 Connect for this machine. Same as `t3 up --connect`."),
+  Command.withDescription(
+    "Set up T4 Connect for this machine. Same as `t3 up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
+  ),
+  Command.withExamples([
+    { command: "t3 connect", description: "Sign in here and turn on T4 Connect." },
+    {
+      command: "t3 connect --for you@example.com --json",
+      description: "Ask to join that account. Approve from a signed-in device, even hours later.",
+    },
+    { command: "t3 connect request status", description: "Check that request." },
+  ]),
   Command.withHandler((flags) =>
     runCloudCommand(
       flags,
-      setUp({
-        ...flags,
-        connect: Option.some(true),
-        tailscale: Option.none(),
-        lan: Option.none(),
-        yes: false,
-        owner: Option.none(),
-        requireGrant: false,
-        tailscaleServe: Option.none(),
+      Effect.gen(function* () {
+        if (Option.isSome(flags.for)) {
+          return yield* requestHostEnrollment({
+            baseDir: flags.baseDir,
+            address: flags.for.value,
+            json: flags.json,
+          });
+        }
+        if (flags.json) {
+          return yield* new CliError.UserError({
+            cause: "connect",
+            userMessage: "--json needs --for.",
+          });
+        }
+        return yield* setUp({
+          ...flags,
+          connect: Option.some(true),
+          tailscale: Option.none(),
+          lan: Option.none(),
+          yes: false,
+          owner: Option.none(),
+          requireGrant: false,
+          tailscaleServe: Option.none(),
+        });
       }),
       { quietLogs: true },
     ),
   ),
-  Command.withSubcommands(connectSubcommands),
+  Command.withSubcommands([...connectSubcommands, connectRequestCommand]),
 );
 
 /** `t3 status --json`, for scripts and agents. */
@@ -1115,7 +1146,7 @@ export const statusCommand = Command.make("status", {
       const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel, {
         quietLogs: flags.json,
       });
-      // Only what readSetup reads: no database, unlike the T3 Connect commands.
+      // Only what readSetup reads: no database, unlike the T4 Connect commands.
       const setup = yield* readSetup().pipe(
         Effect.provide(
           Layer.merge(CliService.layer(config), ServerSecretStore.layer).pipe(

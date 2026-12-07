@@ -24,9 +24,11 @@ import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { useEnvironments } from "../../state/environments";
 import { relayEnvironmentDiscovery } from "../../state/relay";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { HostRequestsSection } from "./HostRequestsSection";
 import {
   deregisterManagedRelayEnvironmentCommand,
   useManagedRelayEnvironments,
+  useManagedRelayHostRequests,
 } from "./managedRelayState";
 
 function linkedAtLabel(value: string, locale: string, resolve: MessageResolver): string {
@@ -76,6 +78,7 @@ export function T3ConnectProfilePage() {
     Option.getOrNull(discovery.environments.get(environment.environmentId)?.status ?? Option.none())
       ?.descriptor?.label ??
     environment.label;
+  const hostRequests = useManagedRelayHostRequests();
   const deregisterEnvironment = useAtomCommand(deregisterManagedRelayEnvironmentCommand, {
     reportFailure: false,
   });
@@ -175,10 +178,14 @@ Trace ID: ${{ traceId }}`
       refreshControl={
         <RefreshControl
           refreshing={environmentsState.isPending && environmentsState.data !== null}
-          onRefresh={environmentsState.refresh}
+          onRefresh={() => {
+            environmentsState.refresh();
+            hostRequests.refresh();
+          }}
         />
       }
     >
+      <HostRequestsSection />
       <ClerkSectionHeader>{gt`Registered servers`}</ClerkSectionHeader>
 
       {environmentsState.error ? (

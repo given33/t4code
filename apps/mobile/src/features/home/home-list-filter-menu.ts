@@ -1,3 +1,4 @@
+import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
 
 import { msg } from "gt-react-native";
@@ -118,15 +119,19 @@ export function homeListFilterEnvironments(
   environments: ReadonlyArray<WorkspaceEnvironment>,
   environmentOrder?: readonly string[],
 ) {
-  return sortEnvironmentsWithPreferenceFallback(
-    environments
-      .filter((environment) => environment.isEnabled)
-      .map((environment) => ({
-        environmentId: environment.environmentId,
-        label: environment.environmentLabel,
-        connectionState: environment.connectionState,
-      })),
-    environmentOrder,
+  return orderPinnedEnvironmentsFirst(
+    sortEnvironmentsWithPreferenceFallback(
+      environments
+        .filter((environment) => environment.isEnabled)
+        .map((environment) => ({
+          environmentId: environment.environmentId,
+          label: environment.environmentLabel,
+          connectionState: environment.connectionState,
+          isPinned: environment.isPinned,
+        })),
+      environmentOrder,
+    ),
+    (environment) => environment.isPinned,
   );
 }
 

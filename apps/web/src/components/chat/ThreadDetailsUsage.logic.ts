@@ -17,6 +17,7 @@ import {
   findMagpieAccountForProvider,
   hubRoutes,
   instanceHubs,
+  sortUsageWindows,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
@@ -405,9 +406,15 @@ export function resolveThreadDetailsLimits(
   const report = collectProviderUsageLimits(provider.instanceId, providers, sources, now, model);
   // Only this instance's data: the report keeps one instance per login, and any other entry may be
   // a different login or workspace, so fall back to the instance's own snapshot.
+  const fallbackOwn = provider.usageLimits;
+  const fallbackWindows = fallbackOwn
+    ? sortUsageWindows(provider.driver, fallbackOwn.windows)
+    : undefined;
   const own =
     report?.accounts.find((entry) => entry.instanceId === provider.instanceId)?.limits ??
-    provider.usageLimits;
+    (fallbackOwn && fallbackWindows !== fallbackOwn.windows
+      ? { ...fallbackOwn, windows: fallbackWindows! }
+      : fallbackOwn);
 
   let ownHadNoModelWindows = false;
   if (own && limitsNotice(own) === null) {
@@ -422,7 +429,6 @@ export function resolveThreadDetailsLimits(
     // fall through so a hub or peer with matching windows can still answer.
     ownHadNoModelWindows = true;
   }
-
   const hubs = instanceHubs(provider, sources);
   if (hubs.length > 0) {
     const pooled = hubPool(provider.driver, model, providers, hubs, now, hiddenSet);

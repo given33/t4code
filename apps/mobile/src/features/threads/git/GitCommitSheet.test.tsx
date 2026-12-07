@@ -6,17 +6,47 @@ type PressProps = {
   label?: string;
   accessibilityLabel?: string;
   accessibilityState?: { checked?: boolean };
+  disabled?: boolean;
   onPress: () => void;
 };
 const state = vi.hoisted(() => ({
   refName: "main" as string | null,
+  cwd: "/repo",
+  files: [
+    { path: "include.ts", insertions: 1, deletions: 0 },
+    { path: "later.ts", insertions: 1, deletions: 0 },
+  ],
+  slimStatus: undefined as
+    | {
+        readonly data: unknown;
+        readonly error?: string | null;
+        readonly isPending?: boolean;
+        readonly refresh?: () => void;
+      }
+    | undefined,
+  fullStatus: undefined as
+    | {
+        readonly data: unknown;
+        readonly error?: string | null;
+        readonly isPending?: boolean;
+        readonly refresh?: () => void;
+      }
+    | undefined,
   result: null as object | null,
   pressables: [] as PressProps[],
   buttons: [] as PressProps[],
+  inputs: [] as InputProps[],
+  texts: [] as Array<{ readonly accessibilityRole?: string; readonly children?: ReactNode }>,
+  loading: false,
+  headerSubtitle: undefined as string | undefined,
   ran: [] as object[],
 }));
 
 vi.mock("react-native", () => ({
+  ActivityIndicator: () => {
+    state.loading = true;
+    return null;
+  },
   View: ({ children }: { children: ReactNode }) => children,
   Pressable: (props: PressProps & { children: ReactNode }) => {
     state.pressables.push(props);
@@ -24,34 +54,76 @@ vi.mock("react-native", () => ({
   },
 }));
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ goBack: () => {} }) }));
-vi.mock("../../../components/ui/SheetHeader", () => ({ SheetHeader: () => null }));
+vi.mock("../../../components/ui/SheetHeader", () => ({
+  SheetHeader: ({ subtitle }: { readonly subtitle?: string }) => {
+    state.headerSubtitle = subtitle;
+    return null;
+  },
+}));
 vi.mock("../../../components/ui/FitSheet", () => ({
-  FitSheet: ({ children }: { children: ReactNode }) => children,
+  FitSheet: ({
+    header,
+    children,
+  }: {
+    readonly header?: ReactNode;
+    readonly children: ReactNode;
+  }) => (
+    <>
+      {header}
+      {children}
+    </>
+  ),
 }));
 vi.mock("../../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../../components/ui/AppText", () => ({
-  AppText: () => null,
-  AppTextInput: () => null,
+  AppText: (props: { readonly accessibilityRole?: string; readonly children?: ReactNode }) => {
+    state.texts.push(props);
+    return <span role={props.accessibilityRole}>{props.children}</span>;
+  },
+  AppTextInput: (props: InputProps) => {
+    state.inputs.push(props);
+    return null;
+  },
 }));
 vi.mock("../../../components/ui/Button", () => ({
-  Button: (props: PressProps) => {
+  Button: (props: PressProps & { readonly disabled?: boolean }) => {
     state.buttons.push(props);
     return null;
   },
 }));
 vi.mock("../../../state/query", () => ({
-  useEnvironmentQuery: () => ({
-    data: {
-      refName: state.refName,
-      isDefaultRef: false,
-      workingTree: {
-        files: [
-          { path: "include.ts", insertions: 1, deletions: 0 },
-          { path: "later.ts", insertions: 1, deletions: 0 },
-        ],
+  useEnvironmentQuery: (target: {
+    readonly input?: { readonly omitWorkingTreeFiles?: boolean };
+  }) => {
+    if (target?.input?.omitWorkingTreeFiles === false && state.fullStatus !== undefined) {
+      return {
+        error: null,
+        isPending: false,
+        refresh: () => {},
+        ...state.fullStatus,
+      };
+    }
+    if (target?.input?.omitWorkingTreeFiles !== false && state.slimStatus !== undefined) {
+      return {
+        error: null,
+        isPending: false,
+        refresh: () => {},
+        ...state.slimStatus,
+      };
+    }
+    return {
+      data: {
+        refName: state.refName,
+        isDefaultRef: false,
+        workingTree: {
+          files: [...state.files],
+        },
       },
-    },
-  }),
+      error: null,
+      isPending: false,
+      refresh: () => {},
+    };
+  },
 }));
 vi.mock("../../../state/use-thread-selection", () => ({
   useThreadSelection: () => ({ selectedThread: { environmentId: "environment" } }),
@@ -72,16 +144,23 @@ vi.mock("../../../state/use-selected-thread-git-actions", () => ({
     },
   }),
 }));
-vi.mock("../../../state/vcs", () => ({ vcsEnvironment: { status: () => null } }));
+vi.mock("../../../state/vcs", () => ({
+  vcsEnvironment: { status: (target: unknown) => target },
+}));
 
 import { GitCommitSheet } from "./GitCommitSheet";
 
 function openSheet() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  const root = createRoot(document.createElement("div"));
+  const container = document.createElement("div");
+  const root = createRoot(container);
   const render = () => {
     state.pressables = [];
     state.buttons = [];
+    state.inputs = [];
+    state.texts = [];
+    state.loading = false;
+    state.headerSubtitle = undefined;
     root.render(
       <GitCommitSheet route={{ params: { environmentId: "environment", threadId: "thread" } }} />,
     );
@@ -90,7 +169,17 @@ function openSheet() {
   const row = (path: string) => state.pressables.findLast((p) => p.accessibilityLabel === path)!;
   return {
     isIncluded: (path: string) => row(path).accessibilityState?.checked,
+    hasFile: (path: string) => state.pressables.some((p) => p.accessibilityLabel === path),
+    isLoading: () => state.loading,
+    headerSubtitle: () => state.headerSubtitle,
+    isButtonDisabled: (label: string) => state.buttons.findLast((b) => b.label === label)?.disabled,
     toggle: (path: string) => act(() => row(path).onPress()),
+    toggleAllLabel: () => toggleAllButton()?.label,
+    toggleAll: () => act(() => toggleAllButton()!.onPress()),
+    message: () => state.inputs.at(-1)?.value,
+    setMessage: (text: string) => act(() => state.inputs.at(-1)?.onChangeText?.(text)),
+    refresh: () => act(render),
+    textContent: () => container.textContent ?? "",
     // The sheet closes on submit, so it unmounts once the commit settles.
     commit: async () => {
       await act(async () => state.buttons.findLast((b) => b.label === "Commit changes")!.onPress());
@@ -149,4 +238,303 @@ it("resets excluded files when moving from detached HEAD to a named branch", asy
     { action: "commit", featureBranch: false, filePaths: ["include.ts"] },
     { action: "commit", featureBranch: false },
   ]);
+});
+
+it("shows full-file subscription errors with retry for initial and refresh failures without exposing stale files", () => {
+  const retry = vi.fn();
+  state.cwd = "/repo/full-file-error";
+  state.slimStatus = {
+    data: {
+      refName: "feature/test",
+      isDefaultRef: false,
+      workingTree: {
+        files: [],
+        filesOmitted: true,
+        fileCount: 3,
+      },
+    },
+    error: null,
+    isPending: false,
+  };
+  const retainedFullStatus = {
+    refName: "feature/test",
+    isDefaultRef: false,
+    workingTree: {
+      files: [{ path: "stale.ts", insertions: 2, deletions: 0 }],
+    },
+  };
+  state.fullStatus = {
+    data: null,
+    error: "Failed to read working tree files.",
+    isPending: false,
+    refresh: retry,
+  };
+
+  const sheet = openSheet();
+  try {
+    expect(state.texts.find((t) => t.accessibilityRole === "alert")?.children).toBe(
+      "Failed to read working tree files.",
+    );
+    expect(sheet.textContent()).not.toContain("No changed files to commit.");
+    const retryButton = state.buttons.find((b) => b.label === "Try again");
+    expect(retryButton).toBeDefined();
+    act(() => retryButton!.onPress());
+    expect(retry).toHaveBeenCalledOnce();
+
+    // Initial retry succeeds and loads full files.
+    state.fullStatus = {
+      data: retainedFullStatus,
+      error: null,
+      isPending: false,
+      refresh: retry,
+    };
+    sheet.refresh();
+    expect(state.texts.find((t) => t.accessibilityRole === "alert")).toBeUndefined();
+    expect(state.pressables.some((p) => p.accessibilityLabel === "stale.ts")).toBe(true);
+    expect(state.buttons.find((b) => b.label === "Commit changes")?.disabled).toBe(false);
+    expect(state.buttons.find((b) => b.label === "Commit on a new branch")?.disabled).toBe(false);
+
+    // Subsequent refresh failure with retained full-file data surfaces the error and disables stale commits.
+    state.fullStatus = {
+      data: retainedFullStatus,
+      error: "Failed to refresh working tree files.",
+      isPending: false,
+      refresh: retry,
+    };
+    sheet.refresh();
+    expect(state.texts.find((t) => t.accessibilityRole === "alert")?.children).toBe(
+      "Failed to refresh working tree files.",
+    );
+    expect(state.pressables.some((p) => p.accessibilityLabel === "stale.ts")).toBe(false);
+    expect(state.buttons.find((b) => b.label === "Deselect all")).toBeUndefined();
+    expect(sheet.textContent()).not.toContain("selected");
+    expect(state.buttons.find((b) => b.label === "Commit changes")?.disabled).toBe(true);
+    expect(state.buttons.find((b) => b.label === "Commit on a new branch")?.disabled).toBe(true);
+    const refreshRetryButton = state.buttons.find((b) => b.label === "Try again");
+    expect(refreshRetryButton).toBeDefined();
+    act(() => refreshRetryButton!.onPress());
+    expect(retry).toHaveBeenCalledTimes(2);
+
+    // While the retry is in flight, stale retained files stay hidden and uncommittable.
+    state.fullStatus = {
+      data: retainedFullStatus,
+      error: "Failed to refresh working tree files.",
+      isPending: true,
+      refresh: retry,
+    };
+    sheet.refresh();
+    expect(state.texts.find((t) => t.accessibilityRole === "alert")).toBeUndefined();
+    expect(state.pressables.some((p) => p.accessibilityLabel === "stale.ts")).toBe(false);
+    expect(state.buttons.find((b) => b.label === "Commit changes")?.disabled).toBe(true);
+    expect(state.buttons.find((b) => b.label === "Commit on a new branch")?.disabled).toBe(true);
+
+    // Settling cleanly restores the current working tree view.
+    state.fullStatus = {
+      data: {
+        refName: "feature/test",
+        isDefaultRef: false,
+        workingTree: {
+          files: [],
+        },
+      },
+      error: null,
+      isPending: false,
+      refresh: retry,
+    };
+    sheet.refresh();
+    expect(state.texts.find((t) => t.accessibilityRole === "alert")).toBeUndefined();
+    expect(state.buttons.find((b) => b.label === "Try again")).toBeUndefined();
+    expect(sheet.textContent()).toContain("No changed files to commit.");
+  } finally {
+    sheet.close();
+    state.slimStatus = undefined;
+    state.fullStatus = undefined;
+  }
+});
+
+it("treats mismatched full-file status as pending and binds expectedBranch once full status matches", async () => {
+  state.cwd = "/repo/snapshot-expected-branch";
+  state.result = { commit: { status: "created" } };
+  state.ran = [];
+  const featureSlim = {
+    refName: "feature/next",
+    isDefaultRef: false,
+    workingTree: {
+      files: [],
+      filesOmitted: true,
+      fileCount: 1,
+    },
+  };
+  const mainFull = {
+    refName: "main",
+    isDefaultRef: true,
+    workingTree: {
+      files: [{ path: "keep.ts", insertions: 1, deletions: 0 }],
+    },
+  };
+  const featureFull = {
+    refName: "feature/next",
+    isDefaultRef: false,
+    workingTree: {
+      files: [{ path: "feature.ts", insertions: 1, deletions: 0 }],
+    },
+  };
+  const detachedSlim = {
+    refName: null,
+    isDefaultRef: false,
+    workingTree: {
+      files: [],
+      filesOmitted: true,
+      fileCount: 1,
+    },
+  };
+  const detachedFull = {
+    refName: null,
+    isDefaultRef: false,
+    workingTree: {
+      files: [{ path: "detached.ts", insertions: 1, deletions: 0 }],
+    },
+  };
+
+  state.slimStatus = { data: featureSlim };
+  state.fullStatus = { data: mainFull };
+
+  const sheet = openSheet();
+  try {
+    expect(sheet.headerSubtitle()).toBe("feature/next");
+    expect(sheet.isLoading()).toBe(true);
+    expect(sheet.hasFile("keep.ts")).toBe(false);
+    expect(sheet.isButtonDisabled("Commit changes")).toBe(true);
+    expect(sheet.isButtonDisabled("Commit on a new branch")).toBe(true);
+
+    state.fullStatus = { data: featureFull };
+    sheet.refresh();
+    expect(sheet.isLoading()).toBe(false);
+    expect(sheet.hasFile("feature.ts")).toBe(true);
+    expect(sheet.isButtonDisabled("Commit changes")).toBe(false);
+
+    await sheet.commit();
+    expect(state.ran).toEqual([
+      {
+        action: "commit",
+        featureBranch: false,
+      },
+    ]);
+
+    // Detached HEAD mismatch (slim refName === null vs named-branch cached full status) stays pending.
+    state.slimStatus = { data: detachedSlim };
+    state.fullStatus = { data: featureFull };
+    const detachedSheet = openSheet();
+    try {
+      expect(detachedSheet.headerSubtitle()).toBe("(detached HEAD)");
+      expect(detachedSheet.isLoading()).toBe(true);
+      expect(detachedSheet.hasFile("feature.ts")).toBe(false);
+      expect(detachedSheet.isButtonDisabled("Commit changes")).toBe(true);
+
+      state.fullStatus = { data: detachedFull };
+      detachedSheet.refresh();
+      expect(detachedSheet.isLoading()).toBe(false);
+      expect(detachedSheet.hasFile("detached.ts")).toBe(true);
+      expect(detachedSheet.isButtonDisabled("Commit changes")).toBe(false);
+
+      await detachedSheet.commit();
+      expect(state.ran.at(-1)).toEqual({
+        action: "commit",
+        featureBranch: false,
+      });
+    } finally {
+      detachedSheet.close();
+    }
+  } finally {
+    state.slimStatus = undefined;
+    state.fullStatus = undefined;
+  }
+});
+
+it("keeps exclusions from clearing prematurely when slim status advances before full status catches up", async () => {
+  state.cwd = "/repo/open-slim-ahead-of-full";
+  state.result = { commit: { status: "created" } };
+  state.ran = [];
+  const mainSlim = {
+    refName: "main",
+    isDefaultRef: true,
+    workingTree: {
+      files: [],
+      filesOmitted: true,
+      fileCount: 2,
+    },
+  };
+  const mainFull = {
+    refName: "main",
+    isDefaultRef: true,
+    workingTree: {
+      files: [
+        { path: "include.ts", insertions: 1, deletions: 0 },
+        { path: "later.ts", insertions: 1, deletions: 0 },
+      ],
+    },
+  };
+  const featureSlim = {
+    refName: "feature/next",
+    isDefaultRef: false,
+    workingTree: {
+      files: [],
+      filesOmitted: true,
+      fileCount: 2,
+    },
+  };
+  const featureFull = {
+    refName: "feature/next",
+    isDefaultRef: false,
+    workingTree: {
+      files: [
+        { path: "later.ts", insertions: 1, deletions: 0 },
+        { path: "feature.ts", insertions: 1, deletions: 0 },
+      ],
+    },
+  };
+
+  state.slimStatus = { data: mainSlim };
+  state.fullStatus = { data: mainFull };
+  const sheet = openSheet();
+  try {
+    sheet.toggle("later.ts");
+    expect(sheet.isIncluded("later.ts")).toBe(false);
+
+    // Slim status advances before full status catches up: treat stale full status as pending.
+    state.slimStatus = { data: featureSlim };
+    sheet.refresh();
+    expect(sheet.headerSubtitle()).toBe("feature/next");
+    expect(sheet.isLoading()).toBe(true);
+    expect(sheet.hasFile("include.ts")).toBe(false);
+    expect(sheet.isButtonDisabled("Commit changes")).toBe(true);
+
+    // Returning to main before full status moves proves exclusions were not cleared prematurely.
+    state.slimStatus = { data: mainSlim };
+    sheet.refresh();
+    expect(sheet.isLoading()).toBe(false);
+    expect(sheet.isIncluded("later.ts")).toBe(false);
+
+    // Once slim and full both advance to feature/next, branch, files, and exclusions update together.
+    state.slimStatus = { data: featureSlim };
+    sheet.refresh();
+    expect(sheet.isLoading()).toBe(true);
+    state.fullStatus = { data: featureFull };
+    sheet.refresh();
+    expect(sheet.isLoading()).toBe(false);
+    expect(sheet.hasFile("feature.ts")).toBe(true);
+    expect(sheet.isIncluded("later.ts")).toBe(true);
+    expect(sheet.isButtonDisabled("Commit changes")).toBe(false);
+
+    await sheet.commit();
+    expect(state.ran).toEqual([
+      {
+        action: "commit",
+        featureBranch: false,
+      },
+    ]);
+  } finally {
+    state.slimStatus = undefined;
+    state.fullStatus = undefined;
+  }
 });

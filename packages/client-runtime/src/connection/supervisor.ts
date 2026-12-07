@@ -18,6 +18,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Random from "effect/Random";
 import * as Ref from "effect/Ref";
+import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -236,7 +237,10 @@ export interface EnvironmentSupervisorOptions {
     Option.Option<ConnectionCatalogEntry>,
     ConnectionAttemptError | ConnectionPersistenceError
   >;
-  readonly learnLabel?: (label: string) => Effect.Effect<Option.Option<ConnectionCatalogEntry>>;
+  /** Saves the name the connected server reports for itself, as it changes. */
+  readonly followLabel?: (
+    label: string,
+  ) => Effect.Effect<Option.Option<ConnectionCatalogEntry>, ConnectionPersistenceError>;
 }
 
 function retryDelayMs(failureCount: number, random: number): number {
@@ -591,8 +595,16 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       const trimmed = label.trim();
       if (trimmed.length === 0 || trimmed === target.label) return;
       const updated =
-        options?.learnLabel !== undefined
-          ? yield* options.learnLabel(trimmed)
+        options?.followLabel !== undefined
+          ? yield* options.followLabel(trimmed).pipe(
+              // A failed save retries and never ends the stream, so later renames still apply.
+              Effect.retry({ schedule: Schedule.exponential("1 second"), times: 3 }),
+              Effect.catch((error) =>
+                Effect.logWarning("Could not save the environment's new name.", {
+                  ...safeErrorLogAttributes(error),
+                }).pipe(Effect.as(Option.none<ConnectionCatalogEntry>())),
+              ),
+            )
           : Option.some(withEntryLabel(yield* Ref.get(currentEntry), trimmed));
       if (!(yield* isLiveLease(lease))) return;
       const nextEntry = Option.getOrElse(updated, () =>
@@ -616,6 +628,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
             yield* applyLabel(resolveEnvironmentLabel(event.config));
             if (onDirectEndpoints !== undefined && event.config.directEndpoints !== undefined) {
               yield* onDirectEndpoints(event.config.directEndpoints);
+            }
+            return;
+          }
+          if (event.type === "discoveryUpdated") {
+            if (onDirectEndpoints !== undefined && event.payload.directEndpoints !== undefined) {
+              yield* onDirectEndpoints(event.payload.directEndpoints);
             }
             return;
           }
@@ -814,13 +832,25 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     { discard: true },
   );
 
+  // Thread lists compare `confirmedResumes` with the count they saw last, so every later state
+  // keeps it.
+  let confirmedResumes = 0;
   // These and `reportProgress` are untraced: they run per event inside the attempt's span, and
   // a traced call captures a stack each time.
   const setState = Effect.fnUntraced(function* (next: PhaseState) {
     const routes = next.desired ? [...(yield* Ref.get(routeOutcomes)).values()] : [];
     if (!next.desired) yield* Ref.set(routeOutcomes, new Map());
-    yield* setIfChanged(state, { ...next, routes }, sameConnectionState);
+    yield* setIfChanged(
+      state,
+      confirmedResumes === 0 ? { ...next, routes } : { ...next, routes, confirmedResumes },
+      sameConnectionState,
+    );
   }, routeOutcomesLock.withPermits(1));
+
+  const confirmResume = Effect.suspend(() => {
+    confirmedResumes += 1;
+    return SubscriptionRef.update(state, (current) => ({ ...current, confirmedResumes }));
+  });
 
   // A route check can end after a disconnect cleared the outcomes, or after
   // learned routes replaced the route it checked.
@@ -1317,6 +1347,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       // the socket, needs a fresh check only if the running one sees a frame.
       let recheck = false;
       let longResume = isLongResume(next);
+      let mobileResume = isMobileResume(next);
       const startSilentSocketCheck = Effect.gen(function* () {
         silentSocket = yield* Effect.forkChild(awaitSilentSocket(lease, routeKind, longResume));
         recheck = false;
@@ -1431,6 +1462,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           if (Exit.isSuccess(probeEvent.exit)) {
             yield* Ref.set(probeUnanswered, false);
             yield* dropReplacement;
+            if (mobileResume) yield* confirmResume;
           }
           yield* probeEvent.exit;
           break;
@@ -1442,6 +1474,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           yield* stopSilentSocketCheck;
           return endDuringProbe === "reset";
         }
+        mobileResume ||= isMobileResume(probeEvent.signal);
         const signalTimeout = probeTimeoutFor(probeEvent.signal, routeKind);
         if (signalTimeout !== undefined) {
           // A retry or network signal wants a definite answer, even when its

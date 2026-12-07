@@ -359,6 +359,8 @@ describe("IssueDetailPanel", () => {
     const send = screen.getByRole("button", { name: "Comment", exact: true });
 
     await userEvent.fill(field, body);
+    await userEvent.keyboard("{Control>}{Alt>}{Enter}{/Alt}{/Control}");
+    expect(state.comment).not.toHaveBeenCalled();
 
     await screen.rerender(panel("SUP-13"));
     await expect.element(field).toHaveValue("");

@@ -1214,7 +1214,7 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
           " D old.ts",
           " M app.ts",
           "?? .gitignore",
-          "?? new.ts",
+          "A  new.ts",
         ]);
         // Ignored files stay where they were.
         assert.isFalse(yield* fileSystem.exists(path.join(worktree, ".env")));
@@ -1288,6 +1288,39 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
         });
 
         assert.equal(yield* sh(worktree, ["symbolic-ref", "HEAD"]), `refs/heads/${branch}`);
+      }),
+    ),
+  );
+
+  it.effect("carries a staged version that differs from the working tree", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const handoff = yield* HandoffGit.HandoffGit;
+        const { laptop, box, outDir, root } = yield* repos;
+        yield* sh(laptop, ["checkout", "--quiet", "-b", "fix/staged"]);
+        yield* fileSystem.writeFileString(path.join(laptop, "app.ts"), "staged content\n");
+        yield* sh(laptop, ["add", "app.ts"]);
+        yield* fileSystem.writeFileString(path.join(laptop, "app.ts"), "unstaged content\n");
+
+        const packed = yield* handoff.pack({ cwd: laptop, handoffId: "staged", outDir });
+        const worktree = path.join(root, "box-staged");
+        yield* handoff.apply({
+          repoRoot: box,
+          worktreePath: worktree,
+          handoffId: "staged",
+          bundlePath: packed.bundlePath,
+          branch: packed.branch,
+          tip: packed.tip,
+          snapshot: packed.snapshot,
+        });
+
+        assert.equal(
+          yield* fileSystem.readFileString(path.join(worktree, "app.ts")),
+          "unstaged content\n",
+        );
+        assert.equal(yield* sh(worktree, ["show", ":app.ts"]), "staged content");
       }),
     ),
   );
@@ -1450,8 +1483,8 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
           " D old.ts",
           " M app.ts",
           "?? .gitignore",
-          "?? new.ts",
           "?? packages/",
+          "A  new.ts",
         ]);
       }),
     ),
@@ -1725,6 +1758,81 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
           assert.equal(yield* sh(box, ["for-each-ref", "refs/heads/lfs-in-tip"]), "");
         }),
       ),
+  );
+
+  it.effect("leaves out what a remote not named origin has, and fetches the base from it", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const handoff = yield* HandoffGit.HandoffGit;
+        const { laptop, box, outDir, root, origin } = yield* repos;
+        // Both checkouts cloned with `git clone --origin gitlab`.
+        yield* sh(laptop, ["remote", "rename", "origin", "gitlab"]);
+        yield* sh(box, ["remote", "rename", "origin", "gitlab"]);
+        // A branch published after the box cloned; the laptop is clean and 0 ahead of it.
+        yield* sh(laptop, ["checkout", "--quiet", "-b", "fix/login"]);
+        yield* fileSystem.writeFileString(path.join(laptop, "pushed.ts"), "export const p = 1;\n");
+        yield* sh(laptop, ["add", "."]);
+        yield* sh(laptop, ["commit", "--quiet", "-m", "pushed"]);
+        yield* sh(laptop, ["push", "--quiet", "-u", "gitlab", "fix/login"]);
+        const published = yield* sh(laptop, ["rev-parse", "HEAD"]);
+
+        const packed = yield* handoff.pack({ cwd: laptop, handoffId: "gitlab", outDir });
+        // Published history stays out: the bundle builds on the commit the remote has.
+        const header =
+          (yield* fileSystem.readFileString(packed.bundlePath, "latin1")).split("\n\n")[0] ?? "";
+        assert.isTrue(header.split("\n").some((line) => line.startsWith(`-${published}`)));
+        assert.equal(packed.baseRemoteUrl, origin);
+
+        const applied = yield* handoff.apply({
+          repoRoot: box,
+          worktreePath: path.join(root, "box-worktree"),
+          handoffId: "gitlab",
+          bundlePath: packed.bundlePath,
+          branch: packed.branch,
+          tip: packed.tip,
+          snapshot: packed.snapshot,
+        });
+        assert.equal(applied.branch, "fix/login");
+        assert.isTrue(yield* fileSystem.exists(path.join(root, "box-worktree", "pushed.ts")));
+      }),
+    ),
+  );
+
+  it.effect("keeps commits only a fork remote has when the branch tracks it beside origin", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const handoff = yield* HandoffGit.HandoffGit;
+        const { laptop, box, outDir, root, origin } = yield* repos;
+        const fork = path.join(root, "fork.git");
+        yield* sh(root, ["clone", "--quiet", "--bare", origin, fork]);
+        yield* sh(laptop, ["remote", "add", "me", fork]);
+        yield* sh(laptop, ["checkout", "--quiet", "-b", "feat"]);
+        yield* fileSystem.writeFileString(path.join(laptop, "forked.ts"), "export const f = 1;\n");
+        yield* sh(laptop, ["add", "."]);
+        yield* sh(laptop, ["commit", "--quiet", "-m", "on the fork"]);
+        yield* sh(laptop, ["push", "--quiet", "-u", "me", "feat"]);
+
+        const packed = yield* handoff.pack({ cwd: laptop, handoffId: "fork", outDir });
+        assert.equal(packed.baseRemoteUrl, origin);
+
+        // The box cloned upstream only and cannot fetch from the fork.
+        const applied = yield* handoff.apply({
+          repoRoot: box,
+          worktreePath: path.join(root, "box-worktree"),
+          handoffId: "fork",
+          bundlePath: packed.bundlePath,
+          branch: packed.branch,
+          tip: packed.tip,
+          snapshot: packed.snapshot,
+        });
+        assert.equal(applied.branch, "feat");
+        assert.isTrue(yield* fileSystem.exists(path.join(root, "box-worktree", "forked.ts")));
+      }),
+    ),
   );
 
   it.effect("carries deleting every tracked file in a SHA-256 repository", () =>

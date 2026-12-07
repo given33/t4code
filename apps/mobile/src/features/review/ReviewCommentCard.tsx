@@ -2,6 +2,7 @@ import { useMessages } from "gt-react-native";
 import { memo, useMemo, useState } from "react";
 import { getFiletypeFromFileName } from "@pierre/diffs/utils/getFiletypeFromFileName";
 import { ScrollView, StyleSheet, Text as NativeText, View, type ColorValue } from "react-native";
+import { isUserAuthoredReviewComment } from "@t3tools/shared/reviewCommentFormat";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import { tryOpenWebLink } from "../../lib/openExternalUrl";
@@ -171,6 +172,7 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
         <View className="px-3 py-3">
           <SelectableMarkdownText
             markdown={props.comment.text}
+            userMessage={isUserAuthoredReviewComment(props.comment)}
             textStyle={markdownStyles.nativeTextStyle}
             onLinkPress={(href) => {
               const link = resolveMarkdownLinkPresentation(href);

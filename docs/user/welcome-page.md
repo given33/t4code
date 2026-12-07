@@ -1,7 +1,7 @@
 # Welcome page
 
-T3 Code shows a Welcome page when you open a new installation. Existing
-workspaces skip it. It shows what T3 Code found on the computer you are using,
+T4 Code shows a Welcome page when you open a new installation. Existing
+workspaces skip it. It shows what T4 Code found on the computer you are using,
 on one page: your agents, projects from your Claude Code, Codex, and Pi history,
 and the phone app. Only an agent is needed to start chatting.
 
@@ -9,68 +9,57 @@ To see the page again, go to **Settings → About → Welcome page** and select
 **Open**. Direct links, such as Settings, open normally before setup is done.
 
 The hosted app at app.t3.codes does not open the page. With no computer connected,
-it asks you to sign in to T3 Connect, then to install T3 Code and run
+it asks you to sign in to T4 Connect, then to install T4 Code and run
 `t3 connect` on your computer. From home, it adds compatible computers linked to your account and
 opens the app. To add more computers later, use **Settings → Environments**.
 
-If T3 Code cannot confirm the workspace during startup, it shows
+If T4 Code cannot confirm the workspace during startup, it shows
 **Still connecting** instead of opening the app. Select **Reload** to try again.
 
-If T3 Code cannot read your saved settings, it shows **Could not read settings**.
+If T4 Code cannot read your saved settings, it shows **Could not read settings**.
 Select **Retry** after storage becomes available. Setup does not replace
 unreadable settings with defaults.
 
 ## Agents
 
-T3 Code lists the agents it found on the computer first, ready ones on top.
-**Add more agents** lists every other agent T3 Code supports, A to Z. When no agent
-is found, it reads **Set up an agent** and opens by itself:
+Claude Code, Codex, and Antigravity are always listed first. Other agents on the computer follow, then **Add more agents** for everything else.
 
-- **Turn on** enables an agent that is off on this computer, including one only
-  some projects use. T3 Code then checks whether it is installed and signed in.
-- For Claude Code, **Install** or **Sign in** opens a terminal with the correct
-  command ready to run. Install uses the vendor's own installer, which keeps
-  **Update now** working in Settings.
-- For Codex, **Set up** offers sign-in with your ChatGPT account or your own
-  Codex CLI. **Use existing CLI** opens the terminal to install or sign in, and
-  **Continue with ChatGPT** stays available until Codex is signed in.
-- When T3 Code knows an installed version does not work with it, **Update** opens
-  the agent in **Settings → Providers**, which shows the version to use and updates it
-  when it can.
-- Other agents, and agents that could not load, open their page in
-  **Settings → Providers**.
-- **Browse** opens the ACP Registry for more agents.
+**Set up** opens one agent and walks you through numbered steps. Only one agent is open at a time.
 
-On the desktop app, when the folder of the `t3` command is not on your `PATH`,
-**Add to PATH** adds one line to your shell's startup file.
+1. **Install**: Installs the official CLI with the vendor's own installer. **Show command** shows what runs. Skipped when the CLI is already installed.
+2. **Sign in**: Press **Open** to open the vendor's sign-in page in a new tab. Nothing opens until you press it.
+3. **Paste the code**: When the page shows a code, paste it and press **Finish**. On the same computer the page finishes the sign-in by itself, so there is no third step.
 
-The setup terminal uses the home directory and environment configured for the
-provider instance. Sensitive values remain redacted in Settings and
-terminal metadata while the terminal process can use them.
+Codex on another device shows a code instead: copy it, then enter it on the page that **Open** shows. **Other ways to sign in** lists other methods, such as an API key, and a terminal. **Cancel** stops the agent's install or sign-in.
 
-**Start** waits for one ready agent. Select **Start without an agent** to finish
-without one. Checked projects are still imported.
+- **Set up all**: Installs every agent that is not ready at the same time, then opens them one by one. When one is ready, the next one opens.
+- **Older servers**: When the computer cannot install or sign in for you, the step opens a terminal with the command typed in.
+- **Outdated or other agents**: **Update** or selecting the agent opens its page in **Settings → Providers**. **Browse** opens the ACP Registry.
+- **Desktop CLI**: Click **Add to PATH** if the `t3` command isn't yet on your shell `PATH`.
+- **From a chat**: When an agent is not installed or not signed in, its banner offers **Set up**, which opens this page with that agent's setup started.
+
+Projects and the phone open once one agent is ready. Click **Start** then, or **Start without an agent** to enter the app immediately.
 
 ## Phone
 
 Select **Set up** and scan the code with your phone. It opens the App Store on an
-iPhone and Google Play on Android. Then select **Sign in to T3 Connect** and allow
-this computer when T3 Code asks, so the app can reach it. Sign in to the app with
+iPhone and Google Play on Android. Then select **Sign in to T4 Connect** and allow
+this computer when T4 Code asks, so the app can reach it. Sign in to the app with
 the same account. If you are signed in but this computer is not shared yet, select
-**Set up T3 Connect**. If T3 Connect is on but the app cannot reach this computer,
-select **Check T3 Connect** to see why. The page leaves the phone out on builds
-without T3 Connect, or when your organization turns it off. You can still pair the
+**Set up T4 Connect**. If T4 Connect is on but the app cannot reach this computer,
+select **Check T4 Connect** to see why. The page leaves the phone out on builds
+without T4 Connect, or when your organization turns it off. You can still pair the
 app with a code from **Settings → Sharing & access**.
 
 ## Projects
 
-T3 Code finds directories that Claude Code, Codex or Pi has used. Git repositories
+T4 Code finds directories that Claude Code, Codex or Pi has used. Git repositories
 are listed first, newest activity on top. When the remote is on GitHub, the
 group shows the repository as `owner/name`. Clones with the same remote share
 one group. Directories that are not git repositories sit under "Other folders".
 
 The page offers git repositories active within the last 30 days with at least
-three conversations, already checked. Projects already in T3 Code are not checked
+three conversations, already checked. Projects already in T4 Code are not checked
 again. Uncheck the box to start without them, or
 select **Review all** to pick from everything found, with "Select all" and
 "Select none". Linked worktrees of bare repositories
@@ -79,23 +68,23 @@ count toward their main checkout, so a repository is offered even if you only
 worked in its worktrees. Codex scratch directories under `Documents/Codex`, and
 anything under `Downloads` are not offered.
 
-A large or malformed history can reach the scan limit. T3 Code keeps the
+A large or malformed history can reach the scan limit. T4 Code keeps the
 projects it found and warns when projects or conversations may be missing.
 
 Imported projects include Claude, Codex and Pi conversations active within the last
-30 days. You can continue those conversations in T3 Code. Pi is off by default:
+30 days. You can continue those conversations in T4 Code. Pi is off by default:
 open **Add more agents** and select **Turn on** next to Pi, and the page looks for
 its sessions too. Pi sessions
 are read from each enabled Pi provider's session directory, which follows
 `PI_CODING_AGENT_SESSION_DIR` and `PI_CODING_AGENT_DIR` in its environment. A
 Pi conversation imports its active branch, the one Pi reopens.
 
-Conversation import is best effort. T3 Code keeps the first user prompt and the
+Conversation import is best effort. T4 Code keeps the first user prompt and the
 newest remaining visible user and assistant messages, with 200 messages total.
 It omits tool activity and attachments. For Codex, it omits generated setup
 context only when a canonical user event and a valid shared turn ID identify the
 same user turn. Ambiguous legacy or response-only context stays in the imported
-conversation so T3 Code does not remove user text. For Claude, slash commands
+conversation so T4 Code does not remove user text. For Claude, slash commands
 and `!` shell commands appear as you typed them; their output, background task
 notifications and interruption markers are left out, and a conversation that
 only ran commands such as `/clear`, with no reply, is skipped. It reads one
@@ -112,6 +101,6 @@ continue a large batch, open the Welcome page again and pick the project in
 **Review all**. Completed conversations are not imported again. You can continue
 without the remaining history.
 
-You can start without importing. While an import runs, T3 Code stays on the
+You can start without importing. While an import runs, T4 Code stays on the
 Welcome page. If you quit, open the Welcome page again from **Settings → About**; the
 projects you started stay checked.

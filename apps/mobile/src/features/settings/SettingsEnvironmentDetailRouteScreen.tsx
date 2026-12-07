@@ -67,6 +67,7 @@ import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
 import { OutdatedServerUpdateSection } from "./OutdatedServerUpdateSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import {
   canManagedInstallUpdateProvider,
   canMaintainEnvironment,
@@ -654,6 +655,16 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 tone="primary"
                 disabled={!enabled}
                 onPress={() => connections.onReconnectEnvironment(environment.environmentId)}
+              />
+              <ListDivider inset="text" />
+              <SettingsSwitchRow
+                icon="pin"
+                label={gt({ context: "verb, keep the environment at the top" })`Pin`}
+                subtitle={gt`Pinned environments come first in environment pickers.`}
+                value={environment.isPinned}
+                onValueChange={(pinned) =>
+                  void connections.onSetEnvironmentPinned(environmentId, pinned)
+                }
               />
             </SettingsSection>
 

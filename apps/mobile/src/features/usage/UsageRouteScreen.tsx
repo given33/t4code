@@ -672,7 +672,7 @@ function UsageSummary(props: { readonly merged: MergedUsage; readonly metric: Us
       <Text className="text-4xl font-t3-bold tabular-nums text-foreground">
         {metric === "cost"
           ? `${formatUsd(merged.costUsd, locale)}*`
-          : formatTokens(merged.totalTokens)}
+          : formatTokens(merged.totalTokens, locale)}
       </Text>
       <Text className="text-sm text-foreground-muted">
         {metric === "cost"
@@ -735,7 +735,7 @@ function ProviderSection(props: {
               >
                 {metric === "cost"
                   ? formatUsd(provider.costUsd, locale)
-                  : formatTokens(provider.totalTokens)}
+                  : formatTokens(provider.totalTokens, locale)}
               </Text>
             </View>
             {props.compact ? null : (
@@ -749,7 +749,7 @@ function ProviderSection(props: {
             )}
             <Text className="text-sm text-foreground-muted">
               {metric === "cost"
-                ? gt`${{ share: formatPercent(share, undefined, locale) }} of cost · ${{ tokens: formatTokens(provider.totalTokens) }} tokens`
+                ? gt`${{ share: formatPercent(share, undefined, locale) }} of cost · ${{ tokens: formatTokens(provider.totalTokens, locale) }} tokens`
                 : gt`${{ share: formatPercent(share, undefined, locale) }} of tokens · ${{ cost: formatUsd(provider.costUsd, locale) }}`}
             </Text>
           </View>
@@ -780,11 +780,11 @@ function TotalsSection(props: {
         <MetricCell
           columns={props.columns}
           label={gt`Processed tokens`}
-          value={formatTokens(merged.totalTokens)}
+          value={formatTokens(merged.totalTokens, locale)}
           detail={
             props.isHourly
-              ? gt`${{ tokens: formatTokens(periodAverage) }} per active hour`
-              : gt`${{ tokens: formatTokens(periodAverage) }} per active day`
+              ? gt`${{ tokens: formatTokens(periodAverage, locale) }} per active hour`
+              : gt`${{ tokens: formatTokens(periodAverage, locale) }} per active day`
           }
         />
         <MetricCell
@@ -807,20 +807,20 @@ function TotalsSection(props: {
         <MetricCell
           columns={props.columns}
           label={gt`Cached input`}
-          value={formatTokens(merged.cachedInputTokens)}
+          value={formatTokens(merged.cachedInputTokens, locale)}
           detail={gt`${{ share: formatPercent(cachedShare, undefined, locale) }} of observed input`}
         />
         <MetricCell
           columns={props.columns}
           label={gt`Uncached input`}
-          value={formatTokens(merged.uncachedInputTokens)}
-          detail={gt`${plural({ n: merged.cacheCreationTokens }, { one: part`${{ tokens: formatTokens(merged.cacheCreationTokens) }} token written to cache`, other: part`${{ tokens: formatTokens(merged.cacheCreationTokens) }} tokens written to cache` })}`}
+          value={formatTokens(merged.uncachedInputTokens, locale)}
+          detail={gt`${plural({ n: merged.cacheCreationTokens }, { one: part`${{ tokens: formatTokens(merged.cacheCreationTokens, locale) }} token written to cache`, other: part`${{ tokens: formatTokens(merged.cacheCreationTokens, locale) }} tokens written to cache` })}`}
         />
         <MetricCell
           columns={props.columns}
           label={gt({ context: "output tokens" })`Output`}
-          value={formatTokens(merged.outputTokens)}
-          detail={gt`incl. ${{ tokens: formatTokens(merged.reasoningTokens) }} reasoning`}
+          value={formatTokens(merged.outputTokens, locale)}
+          detail={gt`incl. ${{ tokens: formatTokens(merged.reasoningTokens, locale) }} reasoning`}
         />
         <MetricCell
           columns={props.columns}
@@ -943,7 +943,11 @@ function EnvironmentsShareSection(props: {
       <ShareBar
         label={gt`By environment`}
         segments={segments}
-        format={metric === "tokens" ? formatTokens : (value) => formatUsd(value, locale)}
+        format={
+          metric === "tokens"
+            ? (value) => formatTokens(value, locale)
+            : (value) => formatUsd(value, locale)
+        }
         showPercent
       />
     </SettingsSection>
@@ -1094,7 +1098,7 @@ function ModelsSection(props: {
               magnitude > 0 && peak > 0 ? Math.max(2, (magnitude / peak) * 100) : 0;
             const primaryValue =
               metric === "tokens"
-                ? formatTokens(model.totalTokens)
+                ? formatTokens(model.totalTokens, locale)
                 : unknown
                   ? unpricedLabel
                   : formatUsd(model.costUsd, locale);
@@ -1103,7 +1107,7 @@ function ModelsSection(props: {
                 ? unknown
                   ? unpricedLabel
                   : formatUsd(model.costUsd, locale)
-                : formatTokens(model.totalTokens);
+                : formatTokens(model.totalTokens, locale);
             const subtitle =
               share !== null
                 ? `${harnessLabel} · ${formatPercent(share, undefined, locale)}`
@@ -1231,7 +1235,7 @@ function ProjectRows(props: {
         const label = project.kind === "project" ? project.title : gt`No project`;
         const value =
           metric === "tokens"
-            ? formatTokens(project.totalTokens)
+            ? formatTokens(project.totalTokens, locale)
             : unknown
               ? gt({ context: "model with no known price" })`Unpriced`
               : formatUsd(project.costUsd, locale);
@@ -1243,8 +1247,8 @@ function ProjectRows(props: {
               ? gt`${{ share: formatPercent(project.tokenShare, undefined, locale) }} of tokens · no known rates`
               : gt`${{ share: formatPercent(project.tokenShare, undefined, locale) }} of tokens · ${{ cost: formatUsd(project.costUsd, locale) }}`
             : unknown
-              ? gt`no known rates · ${{ tokens: formatTokens(project.totalTokens) }} tokens`
-              : gt`${{ share: formatPercent(project.costShare, undefined, locale) }} of cost · ${{ tokens: formatTokens(project.totalTokens) }} tokens`,
+              ? gt`no known rates · ${{ tokens: formatTokens(project.totalTokens, locale) }} tokens`
+              : gt`${{ share: formatPercent(project.costShare, undefined, locale) }} of cost · ${{ tokens: formatTokens(project.totalTokens, locale) }} tokens`,
           !unknown && project.unpricedRecords > 0 ? gt`Some unpriced` : null,
         ]
           .filter((part) => part !== null)
@@ -1319,7 +1323,7 @@ function EnvironmentRows(props: {
         const magnitude = metric === "tokens" ? environment.totalTokens : environment.costUsd;
         const value =
           metric === "tokens"
-            ? formatTokens(environment.totalTokens)
+            ? formatTokens(environment.totalTokens, locale)
             : unknown
               ? gt({ context: "model with no known price" })`Unpriced`
               : formatUsd(environment.costUsd, locale);
@@ -1331,8 +1335,8 @@ function EnvironmentRows(props: {
               ? gt`${{ share: formatPercent(environment.tokenShare, undefined, locale) }} of tokens · no known rates`
               : gt`${{ share: formatPercent(environment.tokenShare, undefined, locale) }} of tokens · ${{ cost: formatUsd(environment.costUsd, locale) }}`
             : unknown
-              ? gt`no known rates · ${{ tokens: formatTokens(environment.totalTokens) }} tokens`
-              : gt`${{ share: formatPercent(environment.costShare, undefined, locale) }} of cost · ${{ tokens: formatTokens(environment.totalTokens) }} tokens`,
+              ? gt`no known rates · ${{ tokens: formatTokens(environment.totalTokens, locale) }} tokens`
+              : gt`${{ share: formatPercent(environment.costShare, undefined, locale) }} of cost · ${{ tokens: formatTokens(environment.totalTokens, locale) }} tokens`,
           !unknown && environment.unpricedRecords > 0 ? gt`Some unpriced` : null,
         ]
           .filter((part) => part !== null)

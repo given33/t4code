@@ -1,8 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
+import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useMemo, useState } from "react";
 
+import { environmentCatalog } from "../../connection/catalog";
 import { sortEnvironmentsWithPreferenceFallback } from "../../state/environmentOrder";
 import { environmentOrderAtom } from "../../state/use-environment-order";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -20,20 +22,25 @@ import {
 export function ArchivedThreadsRouteScreen() {
   const { savedConnectionsById } = useSavedRemoteConnections();
   const environmentOrder = useAtomValue(environmentOrderAtom);
+  const catalogEntries = useAtomValue(environmentCatalog.catalogValueAtom).entries;
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(null);
   const [sortOrder, setSortOrder] = useState<ArchivedThreadSortOrder>("newest");
   const environments = useMemo<ReadonlyArray<ArchivedThreadsHeaderEnvironment>>(
     () =>
-      sortEnvironmentsWithPreferenceFallback(
-        Object.values(savedConnectionsById).map((connection) => ({
-          environmentId: connection.environmentId,
-          label: connection.environmentLabel,
-        })),
-        environmentOrder,
-        { caseInsensitive: true },
+      orderPinnedEnvironmentsFirst(
+        sortEnvironmentsWithPreferenceFallback(
+          Object.values(savedConnectionsById).map((connection) => ({
+            environmentId: connection.environmentId,
+            label: connection.environmentLabel,
+            isPinned: catalogEntries.get(connection.environmentId)?.pinned === true,
+          })),
+          environmentOrder,
+          { caseInsensitive: true },
+        ),
+        (environment) => environment.isPinned,
       ),
-    [environmentOrder, savedConnectionsById],
+    [catalogEntries, environmentOrder, savedConnectionsById],
   );
   const environmentIds = useMemo(
     () => environments.map((environment) => environment.environmentId),

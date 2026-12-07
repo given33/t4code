@@ -150,6 +150,11 @@ A few settings need care:
   variables, settings file and desktop startup input, which a policy cannot override.
 - Manage `idleCompaction`, not the older `compactIdleThreads`. A Claude instance's own idle
   compaction choice still wins over `idleCompaction`.
+- Locking `linkedEnvironmentsEnabled` to `false` also disables existing links. T4 Code stops
+  reading, waiting on, or interrupting threads through those links and stops checking whether
+  linked machines are reachable. You can still unlink and revoke access. Saved links work again
+  after removing the policy and restarting T4 Code if the links are still valid and linked
+  environments are enabled.
 - A provider instance's fields override each other, so lock `providerInstances.<id>` as a whole,
   or pin single fields with [`providers.instances`](#providers). T3 Code refuses a lock on one
   field inside an instance. A whole-instance lock covers only that instance; to cover every

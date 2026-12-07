@@ -19,10 +19,17 @@ export function LocalEnvironmentList({
   onToggle,
   onReorder,
   onDraggingChange,
+  draftUrls,
   ...rowActions
 }: Pick<
   EnvironmentRowProps,
-  "onReconnect" | "onRemove" | "onSetEnabled" | "onUpdate" | "opensDetails"
+  | "onDraftUrlChange"
+  | "onReconnect"
+  | "onRemove"
+  | "onSetEnabled"
+  | "onSetPinned"
+  | "onUpdate"
+  | "opensDetails"
 > & {
   readonly environments: ReadonlyArray<EnvironmentRowProps["environment"]>;
   readonly expandedId: EnvironmentId | null;
@@ -33,6 +40,7 @@ export function LocalEnvironmentList({
     toIndex: number,
   ) => void;
   readonly onDraggingChange?: (dragging: boolean) => void;
+  readonly draftUrls?: Readonly<Partial<Record<EnvironmentId, string>>>;
 }) {
   const gt = useGT();
   const [editing, setEditing] = useState(false);
@@ -100,6 +108,7 @@ export function LocalEnvironmentList({
             expanded={expandedId === environment.environmentId}
             editing={controls.editing}
             dragHandle={controls.dragHandle}
+            draftUrl={draftUrls?.[environment.environmentId]}
             onToggle={() => onToggle(environment.environmentId)}
             {...rowActions}
           />
