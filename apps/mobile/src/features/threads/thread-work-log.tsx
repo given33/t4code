@@ -166,7 +166,6 @@ async function resolveWorkRowCopyText(input: {
   const abortFetch = () => fetchController.abort();
   input.signal?.addEventListener("abort", abortFetch, { once: true });
   const timeoutMs = input.timeoutMs ?? COPY_DETAIL_FETCH_TIMEOUT_MS;
-  // @effect-diagnostics-next-line globalTimers:off - Plain promise timeout for UI clipboard fetch, outside an Effect runtime.
   const timer = timeoutMs > 0 ? setTimeout(() => fetchController.abort(), timeoutMs) : undefined;
   try {
     const item = await input.fetchTurnItem(

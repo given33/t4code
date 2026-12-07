@@ -12,6 +12,7 @@ import {
   PackagingError,
   runLogged,
   summarizeBuildFailure,
+  validateExpoConfig,
 } from "./package-t4-ios.ts";
 
 it("formatDuration formats sub-minute and multi-minute durations", () => {
@@ -84,6 +85,74 @@ it("summarizeBuildFailure clips gigantic single lines and enforces maxChars", ()
 it("summarizeBuildFailure handles empty logs cleanly", () => {
   assert.strictEqual(summarizeBuildFailure("   \n\r\n"), "(日志为空)");
 });
+
+it.effect(
+  "validateExpoConfig accepts pure relay-google config with or without Clerk associatedDomains",
+  () =>
+    Effect.gen(function* () {
+      const baseConfig = {
+        ios: {
+          supportsTablet: true,
+          bundleIdentifier: "com.frameflowtech.t4code",
+          appleTeamId: "PRYY9PKKUP",
+          associatedDomains: ["applinks:app.t3.codes"],
+        },
+        extra: {
+          relay: { url: "https://relay.appstoreprice.com" },
+          clerk: { publishableKey: null, jwtTemplate: null },
+        },
+      };
+
+      yield* validateExpoConfig(JSON.stringify(baseConfig));
+      yield* validateExpoConfig(
+        JSON.stringify({
+          ...baseConfig,
+          extra: { ...baseConfig.extra, clerk: {} },
+        }),
+      );
+      yield* validateExpoConfig(
+        JSON.stringify({
+          ...baseConfig,
+          extra: { ...baseConfig.extra, clerk: { publishableKey: {}, jwtTemplate: {} } },
+        }),
+      );
+      yield* validateExpoConfig(
+        JSON.stringify({
+          ...baseConfig,
+          ios: {
+            ...baseConfig.ios,
+            associatedDomains: [
+              "applinks:clerk.appstoreprice.com",
+              "webcredentials:clerk.appstoreprice.com",
+              "applinks:app.t3.codes",
+            ],
+          },
+        }),
+      );
+
+      const withClerkKey = yield* validateExpoConfig(
+        JSON.stringify({
+          ...baseConfig,
+          extra: {
+            ...baseConfig.extra,
+            clerk: { publishableKey: "pk_live_stale", jwtTemplate: "t3-relay" },
+          },
+        }),
+      ).pipe(Effect.flip);
+      assert.instanceOf(withClerkKey, PackagingError);
+
+      const withWrongRelay = yield* validateExpoConfig(
+        JSON.stringify({
+          ...baseConfig,
+          extra: {
+            ...baseConfig.extra,
+            relay: { url: "https://relay.t3.codes" },
+          },
+        }),
+      ).pipe(Effect.flip);
+      assert.instanceOf(withWrongRelay, PackagingError);
+    }),
+);
 
 it.layer(NodeServices.layer)("runLogged", (it) => {
   it.effect("writes stdout+stderr to log file and overwrites across runs on success", () =>

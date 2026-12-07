@@ -2,7 +2,6 @@
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { clerkFrontendApiHostnameFromPublishableKey } from "@t3tools/shared/relayAuth";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
@@ -20,7 +19,6 @@ import { acquireDevRunnerLock } from "./lib/dev-runner-lock.ts";
 import { loadRepoEnv } from "./lib/public-config.ts";
 
 const relay = "https://relay.appstoreprice.com";
-const clerk = "clerk.appstoreprice.com";
 const team = "PRYY9PKKUP";
 const bundleId = "com.frameflowtech.t4code";
 const APP_STORE_PROVISIONING_PROFILES = {
@@ -233,30 +231,47 @@ const ExpoConfig = Schema.fromJsonString(
       supportsTablet: Schema.Boolean,
       bundleIdentifier: Schema.String,
       appleTeamId: Schema.String,
-      associatedDomains: Schema.Array(Schema.String),
+      associatedDomains: Schema.optional(Schema.Array(Schema.String)),
     }),
     extra: Schema.Struct({
-      clerk: Schema.Struct({ publishableKey: Schema.String, jwtTemplate: Schema.String }),
-      relay: Schema.Struct({ url: Schema.String }),
+      clerk: Schema.optional(
+        Schema.Struct({
+          publishableKey: Schema.optional(Schema.Unknown),
+          jwtTemplate: Schema.optional(Schema.Unknown),
+        }),
+      ),
+      relay: Schema.Struct({ url: Schema.Unknown }),
     }),
   }),
 );
 const decodeExpo = Schema.decodeEffect(ExpoConfig);
-const validateExpoConfig = Effect.fn("ios-package.validateExpoConfig")(function* (json: string) {
+
+function nonEmptyManifestString(value: unknown): string | null {
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
+
+function isAbsentManifestValue(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  if (typeof value === "string") return value.trim().length === 0;
+  // Expo's public config serializer converts `null` inside `extra` into `{}`.
+  return typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0;
+}
+
+export const validateExpoConfig = Effect.fn("ios-package.validateExpoConfig")(function* (
+  json: string,
+) {
   const { ios, extra } = yield* decodeExpo(json);
   yield* ensure(
-    ios.bundleIdentifier === bundleId &&
-      ios.appleTeamId === team &&
-      ios.associatedDomains.includes("webcredentials:" + clerk) &&
-      ios.associatedDomains.includes("applinks:" + clerk),
-    "请检查 Expo 正式版的包名、T3CODE_IOS_TEAM_ID 和 T3CODE_IOS_RELYING_PARTY。",
+    ios.bundleIdentifier === bundleId && ios.appleTeamId === team,
+    "请检查 Expo 正式版的包名和 T3CODE_IOS_TEAM_ID。",
   );
+  const relayUrl = nonEmptyManifestString(extra.relay.url);
   yield* ensure(
     ios.supportsTablet &&
-      extra.relay.url.replace(/\/$/u, "") === relay &&
-      clerkFrontendApiHostnameFromPublishableKey(extra.clerk.publishableKey) === clerk &&
-      extra.clerk.jwtTemplate === "t3-relay",
-    "Expo 配置未同时满足自建 Relay、Clerk 和 iPad 要求",
+      relayUrl !== null &&
+      relayUrl.replace(/\/$/u, "") === relay &&
+      isAbsentManifestValue(extra.clerk?.publishableKey),
+    "Expo 配置未同时满足自建 Relay (relay-google，无 Clerk publishableKey) 和 iPad 要求。",
   );
 });
 
@@ -340,16 +355,12 @@ export const verifyIpa = Effect.fn("ios-package.verifyIpa")(function* (
       `${id} 的签名、有效期或描述文件类型有误`,
     );
     if (target === app) {
-      const domains = ent["com.apple.developer.associated-domains"] ?? [];
       const families = yield* decodeFamilies(
         (yield* capture("plutil", ["-extract", "UIDeviceFamily", "json", "-o", "-", info])).out,
       );
       yield* ensure(
-        domains.includes("applinks:" + clerk) &&
-          domains.includes("webcredentials:" + clerk) &&
-          families.includes(1) &&
-          families.includes(2),
-        "主 App 的 Clerk 关联域或设备类型有误",
+        families.includes(1) && families.includes(2),
+        "主 App 的设备类型有误（需同时支持 iPhone 与 iPad）",
       );
     }
   }
@@ -601,6 +612,12 @@ const command = Command.make(
         APP_VARIANT: "production",
         T3CODE_MOBILE_UPDATES_ENABLED: "0",
         T3CODE_IOS_TEAM_ID: team,
+        T3CODE_RELAY_URL: relay,
+        T4_AUTH_DISABLE_CLERK: "1",
+        T3CODE_CLERK_PUBLISHABLE_KEY: "",
+        EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: "",
+        T3CODE_CLERK_JWT_TEMPLATE: "",
+        EXPO_PUBLIC_CLERK_JWT_TEMPLATE: "",
         DEVELOPER_DIR: yield* developerDir(),
         TMPDIR: tmpDir,
       },
@@ -613,7 +630,7 @@ const command = Command.make(
     )).out;
     yield* validateExpoConfig(config);
     yield* Console.log(
-      `打包来源：${root} · main ${revision} · 模式：${testflight ? "TestFlight (App Store)" : "Ad Hoc"}\nRelay：${relay} · Clerk：${clerk}\n构建缓存：${cache}`,
+      `打包来源：${root} · main ${revision} · 模式：${testflight ? "TestFlight (App Store)" : "Ad Hoc"}\nRelay：${relay} · Auth：Google OAuth (relay-google)\n构建缓存：${cache}`,
     );
 
     const prebuildLog = path.join(cache, "expo-prebuild.log");

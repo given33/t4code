@@ -21,6 +21,22 @@ type Environment = Readonly<Record<string, string | undefined>>;
 
 const REPO_ROOT = NodePath.resolve(NodeURL.fileURLToPath(import.meta.url), "../../..");
 
+const CLERK_ENV_KEYS = [
+  "T3CODE_CLERK_PUBLISHABLE_KEY",
+  "VITE_CLERK_PUBLISHABLE_KEY",
+  "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY",
+  "T3CODE_CLERK_JWT_TEMPLATE",
+  "VITE_CLERK_JWT_TEMPLATE",
+  "EXPO_PUBLIC_CLERK_JWT_TEMPLATE",
+  "T3CODE_CLERK_CLI_OAUTH_CLIENT_ID",
+  "VITE_CLERK_CLI_OAUTH_CLIENT_ID",
+] as const;
+
+function isClerkDisabled(sources: readonly Environment[]): boolean {
+  const value = firstNonEmpty(sources, "T4_AUTH_DISABLE_CLERK")?.toLowerCase();
+  return value === "1" || value === "true";
+}
+
 export function loadRepoEnv({
   baseEnv = process.env,
   repoRoot = REPO_ROOT,
@@ -30,12 +46,15 @@ export function loadRepoEnv({
 } = {}): Record<string, string | undefined> {
   const rootEnv = readEnvFile(NodePath.join(repoRoot, ".env"));
   const localEnv = readEnvFile(NodePath.join(repoRoot, ".env.local"));
-  const config = resolvePublicConfig(baseEnv, localEnv, rootEnv);
+  const sources = [baseEnv, localEnv, rootEnv] as const;
+  const clerkDisabled = isClerkDisabled(sources);
+  const config = resolvePublicConfig(sources, clerkDisabled);
 
   return {
     ...rootEnv,
     ...localEnv,
     ...baseEnv,
+    ...(clerkDisabled ? Object.fromEntries(CLERK_ENV_KEYS.map((key) => [key, ""] as const)) : {}),
     ...(config.clerkPublishableKey
       ? {
           T3CODE_CLERK_PUBLISHABLE_KEY: config.clerkPublishableKey,
@@ -65,25 +84,34 @@ export function loadRepoEnv({
   };
 }
 
-function resolvePublicConfig(...sources: readonly Environment[]): T3CodePublicConfig {
+function resolvePublicConfig(
+  sources: readonly Environment[],
+  clerkDisabled: boolean,
+): T3CodePublicConfig {
   return {
-    clerkPublishableKey: firstNonEmpty(
-      sources,
-      "T3CODE_CLERK_PUBLISHABLE_KEY",
-      "VITE_CLERK_PUBLISHABLE_KEY",
-      "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY",
-    ),
-    clerkJwtTemplate: firstNonEmpty(
-      sources,
-      "T3CODE_CLERK_JWT_TEMPLATE",
-      "VITE_CLERK_JWT_TEMPLATE",
-      "EXPO_PUBLIC_CLERK_JWT_TEMPLATE",
-    ),
-    clerkCliOAuthClientId: firstNonEmpty(
-      sources,
-      "T3CODE_CLERK_CLI_OAUTH_CLIENT_ID",
-      "VITE_CLERK_CLI_OAUTH_CLIENT_ID",
-    ),
+    clerkPublishableKey: clerkDisabled
+      ? undefined
+      : firstNonEmpty(
+          sources,
+          "T3CODE_CLERK_PUBLISHABLE_KEY",
+          "VITE_CLERK_PUBLISHABLE_KEY",
+          "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY",
+        ),
+    clerkJwtTemplate: clerkDisabled
+      ? undefined
+      : firstNonEmpty(
+          sources,
+          "T3CODE_CLERK_JWT_TEMPLATE",
+          "VITE_CLERK_JWT_TEMPLATE",
+          "EXPO_PUBLIC_CLERK_JWT_TEMPLATE",
+        ),
+    clerkCliOAuthClientId: clerkDisabled
+      ? undefined
+      : firstNonEmpty(
+          sources,
+          "T3CODE_CLERK_CLI_OAUTH_CLIENT_ID",
+          "VITE_CLERK_CLI_OAUTH_CLIENT_ID",
+        ),
     relayUrl: firstNonEmpty(sources, "T3CODE_RELAY_URL", "VITE_T3CODE_RELAY_URL"),
     mobileOtlpTracesUrl: undefined,
     mobileOtlpTracesDataset: undefined,

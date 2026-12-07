@@ -459,14 +459,15 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     const stamped = yield* options.stampIdentity(next.draft);
     if (!options.enrichVersionAdvisory) return stamped;
     const enriched = yield* options.enrichVersionAdvisory(stamped);
+    const versionAdvisory = enriched.versionAdvisory;
     if (
       !deferFailure &&
-      enriched.versionAdvisory !== undefined &&
-      enriched.versionAdvisory !== stamped.versionAdvisory
+      versionAdvisory !== undefined &&
+      versionAdvisory !== stamped.versionAdvisory
     ) {
       yield* SubscriptionRef.update(metadata, (state) =>
         state.authRevision === next.authRevision
-          ? { ...state, draft: { ...state.draft, versionAdvisory: enriched.versionAdvisory } }
+          ? { ...state, draft: { ...state.draft, versionAdvisory } }
           : state,
       );
     }

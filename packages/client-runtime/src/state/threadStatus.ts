@@ -1,4 +1,4 @@
-import type { EnvironmentConnectionPhase } from "../connection/types.ts";
+import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { type EnvironmentThreadShell } from "./models.ts";
 import { hasUnseenRunFailure } from "./threadSettled.ts";
 
@@ -22,8 +22,10 @@ function resolveOptionalConnectionStatus(
       return "connecting";
     case "reconnecting":
       return "reconnecting";
-    case "disconnected":
-    case "failed":
+    case "available":
+    case "offline":
+    case "error":
+    case "unsupported":
       return "offline";
     default:
       return null;

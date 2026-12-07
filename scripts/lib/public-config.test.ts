@@ -51,6 +51,29 @@ describe("loadRepoEnv", () => {
       VITE_T3CODE_RELAY_URL: "https://ci.example.test",
     });
   });
+
+  it("clears Clerk config keys when T4_AUTH_DISABLE_CLERK is enabled", () => {
+    const repoRoot = makeTemporaryDirectory();
+    NodeFS.writeFileSync(
+      NodePath.join(repoRoot, ".env"),
+      "T3CODE_CLERK_PUBLISHABLE_KEY=pk_root\nT3CODE_CLERK_JWT_TEMPLATE=template_root\nT3CODE_CLERK_CLI_OAUTH_CLIENT_ID=oauth_root\nT3CODE_RELAY_URL=https://root.example.test\n",
+    );
+
+    const env = loadRepoEnv({
+      baseEnv: {
+        T4_AUTH_DISABLE_CLERK: "1",
+        T3CODE_RELAY_URL: "https://relay.appstoreprice.com",
+      },
+      repoRoot,
+    });
+
+    expect(env.T3CODE_RELAY_URL).toBe("https://relay.appstoreprice.com");
+    expect(env.T3CODE_CLERK_PUBLISHABLE_KEY).toBe("");
+    expect(env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY).toBe("");
+    expect(env.T3CODE_CLERK_JWT_TEMPLATE).toBe("");
+    expect(env.EXPO_PUBLIC_CLERK_JWT_TEMPLATE).toBe("");
+    expect(env.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID).toBe("");
+  });
 });
 
 function makeTemporaryDirectory() {
