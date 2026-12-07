@@ -9,7 +9,7 @@ import {
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { serverEnvironment } from "../../state/server";
@@ -41,8 +41,17 @@ const IDLE_HOST_RESOURCES_ATOM = Atom.make(
   AsyncResult.initial<HostResourcesSnapshot, never>(),
 ).pipe(Atom.withLabel("mobile:host-resources:idle"));
 
+// Preserves the last live snapshot across focused screen transitions (e.g. list -> detail)
+// while liveHostResources (idleTtlMs: 0) briefly resubscribes; cleared on disconnect or background.
+const warmHostResourcesByEnv = new Map<EnvironmentId, HostResourcesSnapshot>();
+
 function subscribeAppForeground(listener: () => void): () => void {
-  const subscription = AppState.addEventListener("change", listener);
+  const subscription = AppState.addEventListener("change", (nextState) => {
+    if (nextState === "background") {
+      warmHostResourcesByEnv.clear();
+    }
+    listener();
+  });
   return () => {
     subscription.remove();
   };
@@ -87,29 +96,44 @@ export function useMobileHostResources(
   if (!connected && rawSample !== null && rawSample !== staleSample) {
     setStaleSample(rawSample);
   }
-  if (!connected || rawSample === null || rawSample === staleSample) {
+
+  const liveSample =
+    connected && rawSample !== null && rawSample !== staleSample ? rawSample : null;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- syncs the cross-screen warm snapshot cache with live RPC samples so list <-> detail navigation does not flash empty
+  useEffect(() => {
+    if (!connected) {
+      warmHostResourcesByEnv.delete(environmentId);
+      return;
+    }
+    if (liveSample !== null) {
+      warmHostResourcesByEnv.set(environmentId, liveSample);
+    }
+  }, [connected, environmentId, liveSample]);
+
+  const sample =
+    liveSample ??
+    (connected && isForeground ? (warmHostResourcesByEnv.get(environmentId) ?? null) : null);
+  if (!connected || sample === null) {
     return null;
   }
 
-  const cpuPercent =
-    rawSample.cpuUtilization === null ? null : clampPercent(rawSample.cpuUtilization);
-  const memoryTotalBytes = rawSample.totalMemoryBytes > 0 ? rawSample.totalMemoryBytes : null;
+  const cpuPercent = sample.cpuUtilization === null ? null : clampPercent(sample.cpuUtilization);
+  const memoryTotalBytes = sample.totalMemoryBytes > 0 ? sample.totalMemoryBytes : null;
   const memoryUsedBytes =
-    memoryTotalBytes === null
-      ? null
-      : Math.max(0, memoryTotalBytes - rawSample.availableMemoryBytes);
+    memoryTotalBytes === null ? null : Math.max(0, memoryTotalBytes - sample.availableMemoryBytes);
   const memoryPercent =
     memoryTotalBytes !== null && memoryUsedBytes !== null
       ? clampPercent(memoryUsedBytes / memoryTotalBytes)
       : null;
 
-  const disks = rawSample.disks ?? [];
+  const disks = sample.disks ?? [];
   const primaryDisk = disks.find((disk) => disk.isT3Storage) ?? disks[0] ?? null;
-  const fallbackDiskTotal = rawSample.diskTotalBytes ?? null;
+  const fallbackDiskTotal = sample.diskTotalBytes ?? null;
   const diskTotalBytes =
     primaryDisk?.totalBytes ??
     (fallbackDiskTotal !== null && fallbackDiskTotal > 0 ? fallbackDiskTotal : null);
-  const diskFreeBytes = primaryDisk?.freeBytes ?? rawSample.diskFreeBytes ?? null;
+  const diskFreeBytes = primaryDisk?.freeBytes ?? sample.diskFreeBytes ?? null;
   const diskUsedBytes =
     diskTotalBytes !== null && diskFreeBytes !== null
       ? Math.max(0, diskTotalBytes - diskFreeBytes)
@@ -128,13 +152,13 @@ export function useMobileHostResources(
   const overallTone = pressure === undefined ? null : toneOf(worstHostPressureLevel(pressure));
 
   const load1m =
-    rawSample.loadAverage !== undefined && Number.isFinite(rawSample.loadAverage[0])
-      ? rawSample.loadAverage[0].toFixed(2)
+    sample.loadAverage !== undefined && Number.isFinite(sample.loadAverage[0])
+      ? sample.loadAverage[0].toFixed(2)
       : null;
 
   return {
-    snapshot: rawSample,
-    cpuCount: rawSample.cpuCount,
+    snapshot: sample,
+    cpuCount: sample.cpuCount,
     cpuPercent,
     memoryPercent,
     memoryUsedBytes,
@@ -149,7 +173,7 @@ export function useMobileHostResources(
     diskTone,
     overallTone,
     load1m,
-    cpuHistory: rawSample.cpuHistory ?? [],
-    memoryHistory: rawSample.memoryHistory ?? [],
+    cpuHistory: sample.cpuHistory ?? [],
+    memoryHistory: sample.memoryHistory ?? [],
   };
 }

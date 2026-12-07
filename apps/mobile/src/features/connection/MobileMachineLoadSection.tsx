@@ -36,7 +36,8 @@ const HISTORY_SLOT_IDS = [
   "s22",
   "s23",
 ] as const;
-const SPARK_HEIGHT = 24;
+const SPARK_HEIGHT = 28;
+const EMPTY_HISTORY: ReadonlyArray<number> = [];
 
 function formatStorageBytes(bytes: number): string {
   if (bytes >= 1024 ** 4) {
@@ -67,19 +68,27 @@ function MiniHistoryBars(props: {
   const activeBarClass = toneBarClassName(props.tone);
 
   return (
-    <View className="h-[24px] flex-row items-end gap-[1.5px]" accessible={false}>
+    <View
+      className="h-[28px] min-w-0 max-w-[260px] flex-1 flex-row items-end gap-[2.5px]"
+      accessible={false}
+    >
       {HISTORY_SLOT_IDS.map((slotId, index) => {
         const valueIndex = index - padCount;
         const sample = valueIndex >= 0 ? visible[valueIndex] : undefined;
         if (sample === undefined || !Number.isFinite(sample)) {
-          return <View key={slotId} className="h-[2px] w-[2px] rounded-full bg-subtle-strong" />;
+          return (
+            <View
+              key={slotId}
+              className="h-[3px] min-w-[2px] flex-1 rounded-full bg-subtle-strong"
+            />
+          );
         }
         const clamped = Math.max(0, Math.min(100, sample));
-        const height = Math.max(2.5, (clamped / 100) * SPARK_HEIGHT);
+        const height = Math.max(3, (clamped / 100) * SPARK_HEIGHT);
         return (
           <View
             key={slotId}
-            className={cn("w-[2px] rounded-full", activeBarClass)}
+            className={cn("min-w-[2px] flex-1 rounded-full", activeBarClass)}
             style={{ height }}
           />
         );
@@ -95,23 +104,29 @@ export function MobileMachineLoadSection(props: {
   const gt = useGT();
   const load = useMobileHostResources(props.environmentId, props.connected);
 
-  if (!props.connected || load === null) {
+  if (!props.connected) {
     return null;
   }
 
   const cpuSubtitleParts: Array<string> = [];
-  if (load.cpuCount > 0) {
+  if (load !== null && load.cpuCount > 0) {
     cpuSubtitleParts.push(gt`${{ count: load.cpuCount }} cores`);
   }
-  if (load.load1m !== null) {
+  if (load?.load1m !== null && load?.load1m !== undefined) {
     cpuSubtitleParts.push(gt`load ${{ value: load.load1m }}`);
   }
   const cpuSubtitle = cpuSubtitleParts.join(" · ");
 
   const memorySubtitle =
-    load.memoryUsedBytes !== null && load.memoryTotalBytes !== null
+    load !== null && load.memoryUsedBytes !== null && load.memoryTotalBytes !== null
       ? `${formatStorageBytes(load.memoryUsedBytes)} / ${formatStorageBytes(load.memoryTotalBytes)}`
       : null;
+
+  const cpuPercent = load?.cpuPercent ?? null;
+  const memoryPercent = load?.memoryPercent ?? null;
+  const cpuTone = load?.cpuTone ?? null;
+  const memoryTone = load?.memoryTone ?? null;
+  const diskTone = load?.diskTone ?? null;
 
   const diskRows: ReadonlyArray<{
     readonly key: string;
@@ -120,35 +135,37 @@ export function MobileMachineLoadSection(props: {
     readonly totalBytes: number;
     readonly percent: number;
   }> =
-    load.disks.length > 0
-      ? load.disks
-          .filter((disk) => disk.totalBytes > 0)
-          .slice(0, 4)
-          .map((disk) => {
-            const usedBytes = Math.max(0, disk.totalBytes - disk.freeBytes);
-            const percent = Math.max(
-              0,
-              Math.min(100, Math.round((usedBytes / disk.totalBytes) * 100)),
-            );
-            return {
-              key: disk.mount,
-              label: load.disks.length === 1 ? gt`Disk` : (disk.label ?? disk.mount),
-              freeBytes: disk.freeBytes,
-              totalBytes: disk.totalBytes,
-              percent,
-            };
-          })
-      : load.diskTotalBytes !== null && load.diskFreeBytes !== null && load.diskPercent !== null
-        ? [
-            {
-              key: "primary",
-              label: gt`Disk`,
-              freeBytes: load.diskFreeBytes,
-              totalBytes: load.diskTotalBytes,
-              percent: load.diskPercent,
-            },
-          ]
-        : [];
+    load === null
+      ? []
+      : load.disks.length > 0
+        ? load.disks
+            .filter((disk) => disk.totalBytes > 0)
+            .slice(0, 4)
+            .map((disk) => {
+              const usedBytes = Math.max(0, disk.totalBytes - disk.freeBytes);
+              const percent = Math.max(
+                0,
+                Math.min(100, Math.round((usedBytes / disk.totalBytes) * 100)),
+              );
+              return {
+                key: disk.mount,
+                label: load.disks.length === 1 ? gt`Disk` : (disk.label ?? disk.mount),
+                freeBytes: disk.freeBytes,
+                totalBytes: disk.totalBytes,
+                percent,
+              };
+            })
+        : load.diskTotalBytes !== null && load.diskFreeBytes !== null && load.diskPercent !== null
+          ? [
+              {
+                key: "primary",
+                label: gt`Disk`,
+                freeBytes: load.diskFreeBytes,
+                totalBytes: load.diskTotalBytes,
+                percent: load.diskPercent,
+              },
+            ]
+          : [];
 
   return (
     <SettingsSection
@@ -159,93 +176,120 @@ export function MobileMachineLoadSection(props: {
         </Text>
       }
     >
-      <View className="flex-row items-center justify-between gap-3 px-4 py-3.5">
-        <View className="min-w-0 flex-1 gap-0.5">
-          <Text textRole="body" className="font-t3-medium text-foreground">
+      <View className="min-h-[64px] flex-row items-center gap-2.5 px-4 py-3">
+        <View className="w-[116px] shrink-0 gap-0.5">
+          <Text textRole="body" className="font-t3-medium text-foreground" numberOfLines={1}>
             CPU
           </Text>
-          {cpuSubtitle ? (
-            <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
-              {cpuSubtitle}
-            </Text>
-          ) : null}
+          <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
+            {cpuSubtitle || "--"}
+          </Text>
         </View>
-        <View className="shrink-0 flex-row items-center gap-3">
-          <MiniHistoryBars values={load.cpuHistory} tone={load.cpuTone} />
+        <View className="min-w-0 flex-1 flex-row items-center justify-end gap-2.5">
+          <MiniHistoryBars values={load?.cpuHistory ?? EMPTY_HISTORY} tone={cpuTone} />
           <Text
             className={cn(
-              "min-w-[40px] text-right text-[15px] font-t3-semibold tabular-nums",
-              toneTextClassName(load.cpuTone, load.cpuPercent === null),
+              "w-[42px] shrink-0 text-right text-[15px] font-t3-semibold tabular-nums",
+              toneTextClassName(cpuTone, cpuPercent === null),
             )}
+            numberOfLines={1}
           >
-            {load.cpuPercent === null ? "--" : `${load.cpuPercent}%`}
+            {cpuPercent === null ? "--" : `${cpuPercent}%`}
           </Text>
         </View>
       </View>
 
       <ListDivider inset="text" />
 
-      <View className="flex-row items-center justify-between gap-3 px-4 py-3.5">
-        <View className="min-w-0 flex-1 gap-0.5">
-          <Text textRole="body" className="font-t3-medium text-foreground">
+      <View className="min-h-[64px] flex-row items-center gap-2.5 px-4 py-3">
+        <View className="w-[116px] shrink-0 gap-0.5">
+          <Text textRole="body" className="font-t3-medium text-foreground" numberOfLines={1}>
             {gt`Memory`}
           </Text>
-          {memorySubtitle ? (
-            <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
-              {memorySubtitle}
-            </Text>
-          ) : null}
+          <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
+            {memorySubtitle ?? "--"}
+          </Text>
         </View>
-        <View className="shrink-0 flex-row items-center gap-3">
-          <MiniHistoryBars values={load.memoryHistory} tone={load.memoryTone} />
+        <View className="min-w-0 flex-1 flex-row items-center justify-end gap-2.5">
+          <MiniHistoryBars values={load?.memoryHistory ?? EMPTY_HISTORY} tone={memoryTone} />
           <Text
             className={cn(
-              "min-w-[40px] text-right text-[15px] font-t3-semibold tabular-nums",
-              toneTextClassName(load.memoryTone, load.memoryPercent === null),
+              "w-[42px] shrink-0 text-right text-[15px] font-t3-semibold tabular-nums",
+              toneTextClassName(memoryTone, memoryPercent === null),
             )}
+            numberOfLines={1}
           >
-            {load.memoryPercent === null ? "--" : `${load.memoryPercent}%`}
+            {memoryPercent === null ? "--" : `${memoryPercent}%`}
           </Text>
         </View>
       </View>
 
-      {diskRows.map((disk) => (
-        <Fragment key={disk.key}>
+      {diskRows.length > 0 ? (
+        diskRows.map((disk) => (
+          <Fragment key={disk.key}>
+            <ListDivider inset="text" />
+            <View className="min-h-[60px] justify-center gap-2 px-4 py-3">
+              <View className="flex-row items-baseline justify-between gap-3">
+                <Text
+                  textRole="body"
+                  className="min-w-0 flex-1 font-t3-medium text-foreground"
+                  numberOfLines={1}
+                >
+                  {disk.label}
+                </Text>
+                <View className="shrink-0 flex-row items-baseline gap-2">
+                  <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
+                    {gt`${{ free: formatStorageBytes(disk.freeBytes) }} free`}
+                    {" / "}
+                    {formatStorageBytes(disk.totalBytes)}
+                  </Text>
+                  <Text
+                    className={cn(
+                      "min-w-[38px] text-right text-[14px] font-t3-semibold tabular-nums",
+                      toneTextClassName(diskTone, false),
+                    )}
+                  >
+                    {`${disk.percent}%`}
+                  </Text>
+                </View>
+              </View>
+              <View className="h-[4px] w-full overflow-hidden rounded-full bg-subtle-strong">
+                <View
+                  className={cn("h-full rounded-full", toneBarClassName(diskTone))}
+                  style={{ width: `${Math.max(4, Math.min(100, disk.percent))}%` }}
+                />
+              </View>
+            </View>
+          </Fragment>
+        ))
+      ) : (
+        <>
           <ListDivider inset="text" />
-          <View className="gap-2 px-4 py-3.5">
+          <View className="min-h-[60px] justify-center gap-2 px-4 py-3">
             <View className="flex-row items-baseline justify-between gap-3">
               <Text
                 textRole="body"
                 className="min-w-0 flex-1 font-t3-medium text-foreground"
                 numberOfLines={1}
               >
-                {disk.label}
+                {gt`Disk`}
               </Text>
               <View className="shrink-0 flex-row items-baseline gap-2">
-                <Text className="text-xs tabular-nums text-foreground-muted">
-                  {gt`${{ free: formatStorageBytes(disk.freeBytes) }} free`}
-                  {" / "}
-                  {formatStorageBytes(disk.totalBytes)}
-                </Text>
+                <Text className="text-xs tabular-nums text-foreground-muted">--</Text>
                 <Text
                   className={cn(
                     "min-w-[38px] text-right text-[14px] font-t3-semibold tabular-nums",
-                    toneTextClassName(load.diskTone, false),
+                    toneTextClassName(null, true),
                   )}
                 >
-                  {`${disk.percent}%`}
+                  --
                 </Text>
               </View>
             </View>
-            <View className="h-[4px] w-full overflow-hidden rounded-full bg-subtle-strong">
-              <View
-                className={cn("h-full rounded-full", toneBarClassName(load.diskTone))}
-                style={{ width: `${Math.max(4, Math.min(100, disk.percent))}%` }}
-              />
-            </View>
+            <View className="h-[4px] w-full overflow-hidden rounded-full bg-subtle-strong" />
           </View>
-        </Fragment>
-      ))}
+        </>
+      )}
     </SettingsSection>
   );
 }
