@@ -79,7 +79,13 @@ export type ReportRouteOutcome = (outcome: ConnectionRouteOutcome) => Effect.Eff
 const ROUTE_CHECK_TIMEOUT_MS = 2_500;
 // Preferred direct routes share one head start, so a relay connection does not
 // wait the full probe timeout for a LAN the device has already left.
+// Public direct routes (e.g. cross-region HTTPS endpoints) need a wider window
+// so cold TCP+TLS+HTTP probes do not lose to relay fallback prematurely.
 const ROUTE_CHECK_HEAD_START_MS = 500;
+const PUBLIC_ROUTE_CHECK_HEAD_START_MS = 1_500;
+
+const isPublicDirectRoute = (route: ConnectionRoute) =>
+  Option.isSome(route.profile) && connectionRouteKind(route) === "public";
 
 export class ConnectionDriver extends Context.Service<
   ConnectionDriver,
@@ -154,15 +160,20 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
       Effect.forkIn(attemptScope),
     ),
   );
-  const headStart =
+  const defaultHeadStart =
     routeOrder === "responsive"
       ? yield* Effect.forkChild(Effect.sleep(ROUTE_CHECK_HEAD_START_MS))
+      : undefined;
+  const publicHeadStart =
+    routeOrder === "responsive" && routes.some(isPublicDirectRoute)
+      ? yield* Effect.forkChild(Effect.sleep(PUBLIC_ROUTE_CHECK_HEAD_START_MS))
       : undefined;
   const silent: Array<{ readonly route: ConnectionRoute; readonly index: number }> = [];
   const stillSilent: typeof silent = [];
   for (const [index, route] of routes.entries()) {
     if (unusedWithTailnetSignIn(entry, route)) continue;
     const checked = Fiber.join(checks[index]!);
+    const headStart = isPublicDirectRoute(route) ? publicHeadStart : defaultHeadStart;
     const check = yield* headStart === undefined
       ? checked
       : Effect.raceFirst(checked, Fiber.join(headStart).pipe(Effect.as<RouteCheck>("silent")));

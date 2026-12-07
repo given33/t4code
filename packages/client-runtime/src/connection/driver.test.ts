@@ -10,7 +10,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
-import type { ConnectionCatalogEntry } from "./catalog.ts";
+import { BearerConnectionProfile, type ConnectionCatalogEntry } from "./catalog.ts";
 import * as ConnectionDriver from "./driver.ts";
 import {
   BearerConnectionTarget,
@@ -255,5 +255,54 @@ describe("ConnectionDriver", () => {
         );
         expect(attempted).toEqual(expected);
       }),
+  );
+
+  it.effect("gives public direct routes a 1500ms head start before falling back to relay", () =>
+    Effect.gen(function* () {
+      const environment = { environmentId: EnvironmentId.make("environment-1"), label: "US4" };
+      const publicDirect = new BearerConnectionTarget({
+        ...environment,
+        connectionId: "public-direct",
+      });
+      const publicProfile = new BearerConnectionProfile({
+        connectionId: "public-direct",
+        environmentId: environment.environmentId,
+        label: environment.label,
+        httpBaseUrl: "https://t4-us4.example.com",
+        wsBaseUrl: "wss://t4-us4.example.com",
+      });
+      const relay = new RelayConnectionTarget(environment);
+      const connection = {
+        prepared: { target: publicDirect } as PreparedConnection,
+        session: {} as RpcSession.RpcSession,
+      };
+      const attempted: Array<string> = [];
+
+      const fiber = yield* ConnectionDriver.connectOverRoutes(
+        {
+          target: publicDirect,
+          profile: Option.some(publicProfile),
+          enabled: true,
+          alternateRoutes: [{ target: relay, profile: Option.none() }],
+        },
+        (route) =>
+          route.target === relay
+            ? Effect.succeed<ConnectionDriver.RouteCheck>("unchecked")
+            : Effect.sleep("900 millis").pipe(Effect.as<ConnectionDriver.RouteCheck>("answered")),
+        (route) => {
+          attempted.push(route.target === relay ? "relay" : "public-direct");
+          return Effect.succeed(connection);
+        },
+        () => Effect.void,
+      ).pipe(Effect.scoped, Effect.forkChild);
+
+      yield* TestClock.adjust("1000 millis");
+
+      const exit = fiber.pollUnsafe();
+      expect(exit && Exit.isSuccess(exit) ? exit.value.prepared : undefined).toBe(
+        connection.prepared,
+      );
+      expect(attempted).toEqual(["public-direct"]);
+    }),
   );
 });
