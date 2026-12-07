@@ -139,11 +139,6 @@
       "reason": "Requires patches/@effect__platform-node-shared@4.2.0.patch; defer until Effect 4.2.0 upgrade alongside #47767 and #47067."
     },
     {
-      "sha": "08acacd321",
-      "pr": 47914,
-      "reason": "iOS terminal swap to official libghostty-vt (93 files, XCFramework + VTTerminalViewport.swift, touches Lock #5); deferred under Option A for dedicated iOS native build/device verification."
-    },
-    {
       "sha": "2b348c0a18",
       "pr": 48057,
       "reason": "Expanded diff scroll rewrite fix (patches/@pierre__diffs@1.7.0-beta.4.patch + pnpm-lock.yaml); defer to a dedicated dependency/patch pass."
