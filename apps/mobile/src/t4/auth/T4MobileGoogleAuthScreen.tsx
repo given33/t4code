@@ -142,15 +142,7 @@ function AccountAvatar(props: {
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   return (
-    <View
-      className="size-[80px] items-center justify-center rounded-full border border-border-subtle bg-card p-[3px]"
-      style={{
-        shadowColor: "#000000",
-        shadowOpacity: 0.06,
-        shadowRadius: 10,
-        shadowOffset: { width: 0, height: 3 },
-      }}
-    >
+    <View className="size-14 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-card p-[2px]">
       {props.picture && !imageFailed ? (
         <Image
           source={{ uri: props.picture }}
@@ -159,7 +151,7 @@ function AccountAvatar(props: {
         />
       ) : (
         <View className="size-full items-center justify-center rounded-full bg-update">
-          <Text className="font-t3-bold text-2xl text-update-foreground">{props.initials}</Text>
+          <Text className="font-t3-bold text-lg text-update-foreground">{props.initials}</Text>
         </View>
       )}
     </View>
@@ -593,42 +585,46 @@ Trace ID: ${{ traceId }}`
               ) : undefined
             }
             contentContainerStyle={{
-              gap: 24,
+              gap: 20,
               paddingHorizontal: 16,
-              paddingTop: 14,
+              paddingTop: 10,
               paddingBottom: Math.max(insets.bottom, 20) + 28,
             }}
           >
             {isSignedIn ? (
               <>
-                <View className="items-center px-4 pt-2 pb-1">
-                  <AccountAvatar picture={snapshot.user.picture} initials={initials} />
-                  <Text
-                    className="mt-3.5 text-center font-t3-bold text-[22px] leading-7 tracking-tight text-foreground"
-                    numberOfLines={1}
-                  >
-                    {displayName}
-                  </Text>
-                  {snapshot.user.email && snapshot.user.email !== displayName ? (
-                    <Text
-                      className="mt-0.5 text-center text-sm text-foreground-muted"
-                      numberOfLines={1}
-                    >
-                      {snapshot.user.email}
-                    </Text>
-                  ) : null}
-                  {relayHost ? (
-                    <View className="mt-2.5 flex-row items-center gap-1.5 rounded-full border border-border-subtle bg-grouped-card px-3 py-1">
-                      <View className="size-1.5 rounded-full bg-adaptive-emerald-600-400" />
+                <ListSection>
+                  <View className="flex-row items-center gap-3.5 px-4 py-3.5">
+                    <AccountAvatar picture={snapshot.user.picture} initials={initials} />
+                    <View className="min-w-0 flex-1 gap-0.5">
                       <Text
-                        className="font-t3-medium text-xs text-foreground-muted"
+                        className="font-t3-semibold text-[17px] leading-[22px] tracking-tight text-foreground"
                         numberOfLines={1}
                       >
-                        {relayHost}
+                        {displayName}
                       </Text>
+                      {snapshot.user.email && snapshot.user.email !== displayName ? (
+                        <Text
+                          className="text-[13px] leading-[18px] text-foreground-muted"
+                          numberOfLines={1}
+                        >
+                          {snapshot.user.email}
+                        </Text>
+                      ) : null}
+                      {relayHost ? (
+                        <View className="mt-0.5 flex-row items-center gap-1.5">
+                          <View className="size-1.5 rounded-full bg-adaptive-emerald-600-400" />
+                          <Text
+                            className="font-t3-medium text-xs text-foreground-tertiary"
+                            numberOfLines={1}
+                          >
+                            {relayHost}
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
-                  ) : null}
-                </View>
+                  </View>
+                </ListSection>
 
                 <T4HostRequestsSection />
 
