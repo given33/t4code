@@ -1474,6 +1474,7 @@ export const SETTINGS_SEARCH_ITEMS = [
       ),
     ],
     environmentOnly: true,
+    scope: "project-defaults",
   },
   {
     id: "follow-change-request-templates",
@@ -1483,6 +1484,7 @@ export const SETTINGS_SEARCH_ITEMS = [
       msg("repository pr pull request merge request change request description structure"),
     ],
     environmentOnly: true,
+    scope: "project-defaults",
   },
   {
     id: "source-control-writer-model",
