@@ -1284,7 +1284,6 @@ export const readT3EnvironmentId = Effect.fn("tailscale.readT3EnvironmentId")(
   Effect.orElseSucceed(() => Option.none<string>()),
 );
 
-
 const TAILSCALE_SERVE_REPAIR_INTERVAL = Duration.seconds(30);
 
 /**

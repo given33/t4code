@@ -17686,7 +17686,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
   );
 
-
   it.effect("shows Claude's root refusal when its query exits before the turn starts", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -25874,7 +25873,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       );
     },
   );
-
 
   it.effect("refuses a thinking change that would kill a running background subagent", () =>
     Effect.gen(function* () {

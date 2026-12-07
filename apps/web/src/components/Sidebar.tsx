@@ -486,8 +486,7 @@ function resolveDraggedSettledOrder(
   return sortSettledThreads([
     ...settledThreads.filter(
       (candidate) =>
-        threadShellKey(candidate) !== drag.activeKey &&
-        settledLeads.has(threadShellKey(candidate)),
+        threadShellKey(candidate) !== drag.activeKey && settledLeads.has(threadShellKey(candidate)),
     ),
     applySidebarThreadDrop(thread, "settled", drag.occurredAt),
   ]).map(threadShellKey);

@@ -992,69 +992,69 @@ it.layer(ProjectionStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMe
         }),
     );
 
-  it.effect("retires the task list and proposed plan of a rolled-back run", () =>
-    Effect.gen(function* () {
-      const history = yield* seedRollbackHistory;
-      const { threadId, runId, nodeId, store, now } = history;
-      const applyPlan = (
-        payload: Extract<OrchestrationV2DomainEvent, { type: "plan.updated" }>["payload"],
-      ) =>
-        store.apply({
-          type: "plan.updated",
-          id: EventId.make(`rollback-history-plan-event-${payload.id}`),
+    it.effect("retires the task list and proposed plan of a rolled-back run", () =>
+      Effect.gen(function* () {
+        const history = yield* seedRollbackHistory;
+        const { threadId, runId, nodeId, store, now } = history;
+        const applyPlan = (
+          payload: Extract<OrchestrationV2DomainEvent, { type: "plan.updated" }>["payload"],
+        ) =>
+          store.apply({
+            type: "plan.updated",
+            id: EventId.make(`rollback-history-plan-event-${payload.id}`),
+            threadId,
+            ...(payload.runId === null ? {} : { runId: payload.runId }),
+            nodeId: payload.nodeId,
+            occurredAt: now,
+            payload,
+          });
+        // Run 1 is kept; run 3 is discarded by the rewind to checkpoint 2.
+        yield* applyPlan({
+          id: PlanId.make("rollback-history-kept-tasks"),
           threadId,
-          ...(payload.runId === null ? {} : { runId: payload.runId }),
-          nodeId: payload.nodeId,
-          occurredAt: now,
-          payload,
+          runId: runId(1),
+          nodeId: nodeId(1),
+          status: "active",
+          kind: "todo_list",
+          steps: [{ id: "kept", text: "Kept turn step", status: "completed" }],
         });
-      // Run 1 is kept; run 3 is discarded by the rewind to checkpoint 2.
-      yield* applyPlan({
-        id: PlanId.make("rollback-history-kept-tasks"),
-        threadId,
-        runId: runId(1),
-        nodeId: nodeId(1),
-        status: "active",
-        kind: "todo_list",
-        steps: [{ id: "kept", text: "Kept turn step", status: "completed" }],
-      });
-      yield* applyPlan({
-        id: PlanId.make("rollback-history-discarded-tasks"),
-        threadId,
-        runId: runId(3),
-        nodeId: nodeId(3),
-        status: "active",
-        kind: "todo_list",
-        steps: [{ id: "discarded", text: "Discarded turn step", status: "running" }],
-      });
-      yield* applyPlan({
-        id: PlanId.make("rollback-history-discarded-plan"),
-        threadId,
-        runId: runId(3),
-        nodeId: nodeId(3),
-        status: "active",
-        kind: "proposed_plan",
-        markdown: "# Discarded plan",
-      });
-      assert.isTrue((yield* store.getThreadShell(threadId))?.hasActionableProposedPlan);
+        yield* applyPlan({
+          id: PlanId.make("rollback-history-discarded-tasks"),
+          threadId,
+          runId: runId(3),
+          nodeId: nodeId(3),
+          status: "active",
+          kind: "todo_list",
+          steps: [{ id: "discarded", text: "Discarded turn step", status: "running" }],
+        });
+        yield* applyPlan({
+          id: PlanId.make("rollback-history-discarded-plan"),
+          threadId,
+          runId: runId(3),
+          nodeId: nodeId(3),
+          status: "active",
+          kind: "proposed_plan",
+          markdown: "# Discarded plan",
+        });
+        assert.isTrue((yield* store.getThreadShell(threadId))?.hasActionableProposedPlan);
 
-      yield* history.rollback(2, false);
+        yield* history.rollback(2, false);
 
-      const { plans } = yield* store.getThreadRecords(threadId, ["plans"]);
-      assert.deepEqual(
-        plans.map((plan) => [plan.id, plan.status]),
-        [
-          ["rollback-history-discarded-plan", "superseded"],
-          ["rollback-history-discarded-tasks", "superseded"],
-          ["rollback-history-kept-tasks", "active"],
-        ],
-      );
-      // The sidebar's Plan Ready badge reads this.
-      assert.isFalse((yield* store.getThreadShell(threadId))?.hasActionableProposedPlan);
-    }),
-  );
+        const { plans } = yield* store.getThreadRecords(threadId, ["plans"]);
+        assert.deepEqual(
+          plans.map((plan) => [plan.id, plan.status]),
+          [
+            ["rollback-history-discarded-plan", "superseded"],
+            ["rollback-history-discarded-tasks", "superseded"],
+            ["rollback-history-kept-tasks", "active"],
+          ],
+        );
+        // The sidebar's Plan Ready badge reads this.
+        assert.isFalse((yield* store.getThreadShell(threadId))?.hasActionableProposedPlan);
+      }),
+    );
 
-  it.effect("rewinds the conversation to a run whose snapshot capture failed", () =>
+    it.effect("rewinds the conversation to a run whose snapshot capture failed", () =>
       Effect.gen(function* () {
         const history = yield* seedRollbackHistory;
         const sql = yield* SqlClient.SqlClient;

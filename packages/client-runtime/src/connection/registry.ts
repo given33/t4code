@@ -650,7 +650,7 @@ export const make = Effect.gen(function* () {
           options?.adopt !== undefined &&
           (options.adopt !== (yield* Ref.get(relayGeneration)) ||
             previous !== undefined ||
-            (yield* (storage.listRemoved ?? storage.listDismissed)).includes(environmentId))
+            (yield* storage.listRemoved ?? storage.listDismissed).includes(environmentId))
         ) {
           return false;
         }

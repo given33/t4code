@@ -1,9 +1,7 @@
 import { useRef } from "react";
 import type { ThreadListV2ListItem } from "./threadListV2";
 
-type ScrollAnchorItem =
-  | ThreadListV2ListItem
-  | { readonly type: string; readonly key: string };
+type ScrollAnchorItem = ThreadListV2ListItem | { readonly type: string; readonly key: string };
 
 interface AnchorSnapshot<ItemT extends ScrollAnchorItem> {
   readonly items: ReadonlyArray<ItemT>;

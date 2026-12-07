@@ -354,20 +354,18 @@ export function makeAntigravityAcpAdapterFlavor(
     sessionModeForPolicy: (policy) => antigravityPermissionMode(policy.runtimeMode),
     runtimeModeForSessionMode: antigravityRuntimeModeForSessionMode,
     clientFileSystem: {
-      readTextFile: Effect.fn("AntigravityAdapterV2.readTextFile")(function* (
-        request,
-        cwd,
-        extraRoots,
-      ) {
-        const allowedRoots = yield* antigravityClientFileRoots(cwd, extraRoots);
-        return yield* readAntigravityClientTextFile({
-          fileSystem,
-          path,
-          cwd,
-          allowedRoots,
-          request,
-        });
-      }),
+      readTextFile: Effect.fn("AntigravityAdapterV2.readTextFile")(
+        function* (request, cwd, extraRoots) {
+          const allowedRoots = yield* antigravityClientFileRoots(cwd, extraRoots);
+          return yield* readAntigravityClientTextFile({
+            fileSystem,
+            path,
+            cwd,
+            allowedRoots,
+            request,
+          });
+        },
+      ),
     },
     permissionDisposition: antigravityPermissionDisposition,
     approvalOptions: antigravityApprovalOptions,
