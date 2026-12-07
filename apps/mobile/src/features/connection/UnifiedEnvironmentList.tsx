@@ -172,6 +172,7 @@ function useEnvironmentRowSummary(environment: ConnectedEnvironmentSummary) {
     hasConnectionFailure,
     freeze,
     routeSummary,
+    prSuffix,
     statusText,
     subtitle,
   };
@@ -185,7 +186,8 @@ export function UnifiedEnvironmentList(props: UnifiedEnvironmentListProps) {
   const orderedEnvironments = props.environments;
   const canReorder = orderedEnvironments.length > 1;
   const isEditing = editing && canReorder;
-  const columnCount = width >= 700 ? 3 : 2;
+  // Phones always show single-column full-width horizontal cards; wide tablets/iPads use 2 horizontal columns.
+  const columnCount = width >= 760 ? 2 : 1;
   const cardRows = chunkIntoRows(orderedEnvironments, columnCount);
 
   const availableCloudSection = (
@@ -262,38 +264,56 @@ export function UnifiedEnvironmentList(props: UnifiedEnvironmentListProps) {
             ) : null}
           </View>
 
-          <View collapsable={false} className="gap-3">
-            {cardRows.map((row) => {
-              const rowKey = row.map((environment) => environment.environmentId).join("|");
-              const spacerKeys = ["a", "b"].slice(0, Math.max(0, columnCount - row.length));
-              return (
-                <View key={rowKey} className="flex-row gap-3">
-                  {row.map((environment) => (
-                    <View key={environment.environmentId} className="min-w-0 flex-1">
-                      <EnvironmentBentoCard
-                        environment={environment}
-                        onOpen={() => props.onOpenEnvironment(environment.environmentId)}
-                        onReconnect={() => props.onReconnectEnvironment(environment.environmentId)}
-                        onSetEnabled={(enabled) =>
-                          props.onSetEnvironmentEnabled(environment.environmentId, enabled)
-                        }
-                        onSetPinned={(pinned) =>
-                          props.onSetEnvironmentPinned(environment.environmentId, pinned)
-                        }
-                        onRemove={() => props.onRemoveEnvironment(environment.environmentId)}
-                      />
+          <View collapsable={false} className="gap-2.5">
+            {columnCount === 1
+              ? orderedEnvironments.map((environment) => (
+                  <EnvironmentHorizontalCard
+                    key={environment.environmentId}
+                    environment={environment}
+                    onOpen={() => props.onOpenEnvironment(environment.environmentId)}
+                    onReconnect={() => props.onReconnectEnvironment(environment.environmentId)}
+                    onSetEnabled={(enabled) =>
+                      props.onSetEnvironmentEnabled(environment.environmentId, enabled)
+                    }
+                    onSetPinned={(pinned) =>
+                      props.onSetEnvironmentPinned(environment.environmentId, pinned)
+                    }
+                    onRemove={() => props.onRemoveEnvironment(environment.environmentId)}
+                  />
+                ))
+              : cardRows.map((row) => {
+                  const rowKey = row.map((environment) => environment.environmentId).join("|");
+                  const spacerKeys = ["a"].slice(0, Math.max(0, columnCount - row.length));
+                  return (
+                    <View key={rowKey} className="flex-row gap-3">
+                      {row.map((environment) => (
+                        <View key={environment.environmentId} className="min-w-0 flex-1">
+                          <EnvironmentHorizontalCard
+                            environment={environment}
+                            onOpen={() => props.onOpenEnvironment(environment.environmentId)}
+                            onReconnect={() =>
+                              props.onReconnectEnvironment(environment.environmentId)
+                            }
+                            onSetEnabled={(enabled) =>
+                              props.onSetEnvironmentEnabled(environment.environmentId, enabled)
+                            }
+                            onSetPinned={(pinned) =>
+                              props.onSetEnvironmentPinned(environment.environmentId, pinned)
+                            }
+                            onRemove={() => props.onRemoveEnvironment(environment.environmentId)}
+                          />
+                        </View>
+                      ))}
+                      {spacerKeys.map((slot) => (
+                        <View
+                          key={`spacer-${rowKey}-${slot}`}
+                          className="flex-1"
+                          pointerEvents="none"
+                        />
+                      ))}
                     </View>
-                  ))}
-                  {spacerKeys.map((slot) => (
-                    <View
-                      key={`spacer-${rowKey}-${slot}`}
-                      className="flex-1"
-                      pointerEvents="none"
-                    />
-                  ))}
-                </View>
-              );
-            })}
+                  );
+                })}
           </View>
 
           <Text textRole="footnote" className="px-4 leading-relaxed text-foreground-muted">
@@ -307,35 +327,37 @@ export function UnifiedEnvironmentList(props: UnifiedEnvironmentListProps) {
   );
 }
 
-function MetricMiniGauge(props: {
+function HorizontalMetricGauge(props: {
   readonly label: string;
   readonly percent: number | null;
   readonly tone: MobileHostLoadTone;
 }) {
   return (
-    <View className="min-w-0 flex-1">
-      <Text
-        className="text-[10px] leading-[12px] font-t3-medium text-foreground-muted"
-        numberOfLines={1}
-      >
-        {props.label}
-      </Text>
-      <Text
-        className={cn(
-          "mt-0.5 text-[13px] leading-[16px] font-t3-semibold tabular-nums",
-          props.tone === "error"
-            ? "text-danger-foreground"
-            : props.tone === "warning"
-              ? "text-warning-foreground"
-              : props.percent === null
-                ? "text-foreground-muted"
-                : "text-foreground",
-        )}
-        numberOfLines={1}
-      >
-        {props.percent === null ? "--" : `${props.percent}%`}
-      </Text>
-      <View className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-subtle-strong">
+    <View className="min-w-0 flex-1 gap-1.5">
+      <View className="flex-row items-baseline justify-between gap-1">
+        <Text
+          className="text-[11px] leading-[13px] font-t3-medium text-foreground-muted"
+          numberOfLines={1}
+        >
+          {props.label}
+        </Text>
+        <Text
+          className={cn(
+            "text-[12px] leading-[14px] font-t3-semibold tabular-nums",
+            props.tone === "error"
+              ? "text-danger-foreground"
+              : props.tone === "warning"
+                ? "text-warning-foreground"
+                : props.percent === null
+                  ? "text-foreground-muted"
+                  : "text-foreground",
+          )}
+          numberOfLines={1}
+        >
+          {props.percent === null ? "--" : `${props.percent}%`}
+        </Text>
+      </View>
+      <View className="h-[3.5px] w-full overflow-hidden rounded-full bg-subtle-strong">
         {props.percent !== null ? (
           <View
             className={cn(
@@ -354,7 +376,7 @@ function MetricMiniGauge(props: {
   );
 }
 
-function EnvironmentBentoCard(props: {
+function EnvironmentHorizontalCard(props: {
   readonly environment: ConnectedEnvironmentSummary;
   readonly onOpen: () => void;
   readonly onReconnect: () => void;
@@ -378,6 +400,7 @@ function EnvironmentBentoCard(props: {
     hasConnectionFailure,
     freeze,
     routeSummary,
+    prSuffix,
     statusText,
   } = useEnvironmentRowSummary(environment);
 
@@ -402,13 +425,22 @@ function EnvironmentBentoCard(props: {
               ? gt`Error`
               : gt`Offline`;
 
+  const routeWithPr = routeSummary ? `${routeSummary}${prSuffix}` : prSuffix.replace(/^ · /, "");
   const cardSubtitle = freeze
-    ? freeze.title
+    ? `${freeze.title} · ${freeze.description}`
     : diagnosis
       ? diagnosis.headline
       : hasConnectionFailure
         ? statusText
-        : (routeSummary ?? (connected ? gt`Connected` : statusText));
+        : !enabled && !unsupported
+          ? routeSummary
+            ? `${routeSummary} · ${gt`Tap to enable`}`
+            : gt`Tap to enable`
+          : connected
+            ? routeWithPr || gt`Connected`
+            : routeSummary && statusText && statusText !== routeSummary
+              ? `${routeSummary} · ${statusText}`
+              : routeSummary || statusText;
 
   const contextMenuActions = [
     ...(!(unsupported && !canRetry)
@@ -457,7 +489,7 @@ function EnvironmentBentoCard(props: {
     },
   ];
 
-  const cardRadius = Platform.OS === "ios" ? 22 : MOBILE_SHAPE.group.android;
+  const cardRadius = Platform.OS === "ios" ? 20 : MOBILE_SHAPE.group.android;
 
   return (
     <Menu
@@ -487,7 +519,7 @@ function EnvironmentBentoCard(props: {
         accessibilityLabel={gt`Manage ${{ environment: environment.environmentLabel }}`}
         onPress={props.onOpen}
         className={cn(
-          "min-h-[172px] justify-between border border-continuous bg-grouped-card p-3.5 active:opacity-80",
+          "border border-continuous bg-grouped-card px-3.5 py-3 active:opacity-80",
           isErrorState
             ? "border-danger-border/60"
             : freeze || overallTone === "error"
@@ -503,62 +535,38 @@ function EnvironmentBentoCard(props: {
                   borderRadius: cardRadius,
                   shadowColor: "#000000",
                   shadowOpacity: 0.04,
-                  shadowRadius: 10,
+                  shadowRadius: 9,
                   shadowOffset: { width: 0, height: 2 },
                 }
             : { borderRadius: cardRadius }
         }
       >
-        <View>
-          <View className="flex-row items-start justify-between gap-2">
-            <View className="size-10 items-center justify-center rounded-[12px] border-continuous bg-subtle">
-              <EnvironmentMachineSymbol
-                kind={resolveEnvironmentMachineKind(serverConfig)}
-                size={19}
-                tintColorClassName="accent-icon"
-              />
-            </View>
+        <View className="flex-row items-center gap-3">
+          <View className="size-10 shrink-0 items-center justify-center rounded-[12px] border-continuous bg-subtle">
+            <EnvironmentMachineSymbol
+              kind={resolveEnvironmentMachineKind(serverConfig)}
+              size={19}
+              tintColorClassName="accent-icon"
+            />
+          </View>
 
+          <View className="min-w-0 flex-1 gap-0.5">
             <View className="flex-row items-center gap-1.5">
+              <Text
+                className="min-w-0 shrink text-[16px] leading-[20px] font-t3-semibold tracking-[-0.2px] text-foreground"
+                numberOfLines={1}
+              >
+                {environment.environmentLabel}
+              </Text>
               {environment.isPinned ? (
                 <SymbolView
                   name="pin"
-                  size={10}
+                  size={11}
                   tintColorClassName="accent-foreground-muted"
                   type="monochrome"
                 />
               ) : null}
-              <View className="flex-row items-center gap-1.5 rounded-full bg-subtle px-2 py-1">
-                <View
-                  className={cn(
-                    "size-[6px] rounded-full",
-                    statusDotClassName(effectiveStatusState, overallTone),
-                  )}
-                />
-                <Text
-                  className={cn(
-                    "text-[11px] leading-[13px] font-t3-medium",
-                    isErrorState || overallTone === "error"
-                      ? "text-danger-foreground"
-                      : isConnecting || overallTone === "warning"
-                        ? "text-warning-foreground"
-                        : "text-foreground-muted",
-                  )}
-                  numberOfLines={1}
-                >
-                  {pillLabel}
-                </Text>
-              </View>
             </View>
-          </View>
-
-          <View className="mt-2.5 gap-0.5">
-            <Text
-              className="text-[16px] leading-[20px] font-t3-semibold tracking-[-0.2px] text-foreground"
-              numberOfLines={1}
-            >
-              {environment.environmentLabel}
-            </Text>
             {cardSubtitle ? (
               <Text
                 className={cn(
@@ -575,57 +583,62 @@ function EnvironmentBentoCard(props: {
               </Text>
             ) : null}
           </View>
+
+          <View className="shrink-0 flex-row items-center gap-2">
+            <View className="flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 py-1">
+              {isConnecting ? (
+                <AppActivityIndicator size="small" colorClassName="accent-icon" />
+              ) : (
+                <View
+                  className={cn(
+                    "size-[6px] rounded-full",
+                    statusDotClassName(effectiveStatusState, overallTone),
+                  )}
+                />
+              )}
+              <Text
+                className={cn(
+                  "text-[11px] leading-[13px] font-t3-medium",
+                  isErrorState || overallTone === "error"
+                    ? "text-danger-foreground"
+                    : isConnecting || overallTone === "warning"
+                      ? "text-warning-foreground"
+                      : "text-foreground-muted",
+                )}
+                numberOfLines={1}
+              >
+                {pillLabel}
+              </Text>
+            </View>
+            <SymbolView
+              name="chevron.right"
+              size={11}
+              tintColorClassName="accent-chevron"
+              type="monochrome"
+              weight="semibold"
+            />
+          </View>
         </View>
 
-        <View className="mt-3 min-h-[46px] justify-end border-t border-separator pt-2.5">
-          {connected ? (
-            <View className="flex-row gap-2">
-              <MetricMiniGauge
-                label="CPU"
-                percent={hostLoad?.cpuPercent ?? null}
-                tone={hostLoad?.cpuTone ?? null}
-              />
-              <MetricMiniGauge
-                label={gt`Mem`}
-                percent={hostLoad?.memoryPercent ?? null}
-                tone={hostLoad?.memoryTone ?? null}
-              />
-              <MetricMiniGauge
-                label={gt`Disk`}
-                percent={hostLoad?.diskPercent ?? null}
-                tone={hostLoad?.diskTone ?? null}
-              />
-            </View>
-          ) : (
-            <View className="flex-row items-center justify-between gap-2 pb-0.5">
-              <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
-                {isConnecting ? (
-                  <AppActivityIndicator size="small" colorClassName="accent-icon" />
-                ) : null}
-                <Text
-                  className={cn(
-                    "min-w-0 shrink text-[11px] leading-[14px]",
-                    isErrorState ? "text-danger-foreground" : "text-foreground-muted",
-                  )}
-                  numberOfLines={2}
-                >
-                  {!enabled && !unsupported
-                    ? gt`Tap to enable`
-                    : isConnecting
-                      ? gt`Connecting…`
-                      : statusText || gt`Tap to manage`}
-                </Text>
-              </View>
-              <SymbolView
-                name="chevron.right"
-                size={10}
-                tintColorClassName="accent-chevron"
-                type="monochrome"
-                weight="semibold"
-              />
-            </View>
-          )}
-        </View>
+        {connected ? (
+          <View className="mt-2.5 flex-row items-center gap-3 border-t border-separator pt-2.5">
+            <HorizontalMetricGauge
+              label="CPU"
+              percent={hostLoad?.cpuPercent ?? null}
+              tone={hostLoad?.cpuTone ?? null}
+            />
+            <HorizontalMetricGauge
+              label={gt`Mem`}
+              percent={hostLoad?.memoryPercent ?? null}
+              tone={hostLoad?.memoryTone ?? null}
+            />
+            <HorizontalMetricGauge
+              label={gt`Disk`}
+              percent={hostLoad?.diskPercent ?? null}
+              tone={hostLoad?.diskTone ?? null}
+            />
+          </View>
+        ) : null}
       </Pressable>
     </Menu>
   );
