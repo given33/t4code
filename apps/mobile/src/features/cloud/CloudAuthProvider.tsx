@@ -1,6 +1,6 @@
 import { ClerkProvider, getClerkInstance } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
-import { InternalClerkProvider } from "@clerk/react/internal";
+import type { InternalClerkProvider as InternalClerkProviderComponent } from "@clerk/react/internal";
 import { type RecoverableClerkInstance } from "@t3tools/client-runtime/relay";
 import {
   probeRelayAuthConfig,
@@ -15,7 +15,14 @@ import { attachMobileClerkLoadRecovery } from "./clerkLoadRecovery";
 import { cloudAccountService, deactivateCloudRelayAccount } from "./cloudAccountService";
 import { resolveCloudPublicConfig, resolveMobileCloudAuthMode } from "./publicConfig";
 
-type ClerkProp = NonNullable<ComponentProps<typeof InternalClerkProvider>["Clerk"]>;
+// Load via CJS `require` so Metro resolves `@clerk/react/internal` through the `"require"`
+// export condition (`dist/internal.cjs`), sharing the exact same ClerkInstanceContext as
+// `@clerk/expo`'s `require("@clerk/react")` (`dist/index.cjs`).
+const { InternalClerkProvider } = require("@clerk/react/internal") as {
+  readonly InternalClerkProvider: typeof InternalClerkProviderComponent;
+};
+
+type ClerkProp = NonNullable<ComponentProps<typeof InternalClerkProviderComponent>["Clerk"]>;
 
 const cloudConfig = resolveCloudPublicConfig();
 const authMode = resolveMobileCloudAuthMode();
