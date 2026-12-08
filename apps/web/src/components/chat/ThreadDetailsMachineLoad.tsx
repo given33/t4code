@@ -8,7 +8,6 @@ import {
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT, plural, part } from "gt-react";
-import { GaugeIcon } from "lucide-react";
 import { use, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { formatBytes } from "../../lib/formatBytes";
@@ -27,10 +26,7 @@ import {
   percentOf,
   summarizeHostStorage,
 } from "./ThreadDetailsMachineLoad.logic";
-import {
-  THREAD_DETAILS_PANEL_ICON_CLASS,
-  THREAD_DETAILS_PANEL_LABEL_CLASS,
-} from "./threadDetailsPanelStyles";
+import { THREAD_DETAILS_PANEL_LABEL_CLASS } from "./threadDetailsPanelStyles";
 
 type LoadTone = "error" | "warning" | null;
 type LoadChartMode = "bars" | "line";
@@ -276,7 +272,7 @@ function LoadHistoryGraph({
         onToggleMode();
       }}
       aria-label={ariaLabel}
-      className="flex h-5 w-full cursor-pointer items-center bg-transparent p-0 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="flex h-5 w-full cursor-pointer items-center bg-transparent p-0 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <svg
         viewBox={`0 0 ${width} ${height}`}
@@ -301,7 +297,7 @@ function LoadHistoryGraph({
             const isLatest = index === usablePoints.length - 1;
             return (
               <rect
-                key={index}
+                key={`bar-${x}`}
                 x={x}
                 y={y}
                 width={barWidth}
@@ -381,7 +377,7 @@ function LoadDetailRow({
 }
 
 /**
- * Collapsible single-row machine load section (`Gauge` + `Load` + right-aligned compact numbers).
+ * Collapsible single-row machine load section (`Load` + right-aligned compact numbers).
  * Clicking toggles the expanded 3-row history view without shifting the header row position.
  */
 export function ThreadDetailsMachineLoad({
@@ -441,7 +437,6 @@ export function ThreadDetailsMachineLoad({
       : toneOf(worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }));
   const memoryTone = toneOf(pressure?.memory);
   const diskTone = toneOf(pressure?.disk);
-  const overallTone = pressure === undefined ? null : toneOf(worstHostPressureLevel(pressure));
 
   const compactMem =
     snapshot.totalMemoryBytes > 0
@@ -488,18 +483,7 @@ export function ThreadDetailsMachineLoad({
           aria-expanded={expanded}
           onClick={() => setExpanded((current) => !current)}
         >
-          <GaugeIcon
-            className={cn(
-              THREAD_DETAILS_PANEL_ICON_CLASS,
-              overallTone === "error"
-                ? "text-error-foreground"
-                : overallTone === "warning"
-                  ? "text-warning-foreground"
-                  : undefined,
-            )}
-            aria-hidden
-          />
-          <span className={cn("shrink-0", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+          <span className={cn("shrink-0 text-xs", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
             {gt({ context: "thread details machine load header" })`Load`}
           </span>
           <span className="flex-1" />
@@ -510,7 +494,7 @@ export function ThreadDetailsMachineLoad({
           ) : (
             <span className="inline-flex items-baseline text-xs font-medium tabular-nums">
               <span className={toneValueClass(cpuTone)}>
-                {cpuPercent === null ? "—" : `${cpuPercent}%`}
+                {cpuPercent === null ? "--" : `${cpuPercent}%`}
               </span>
               {compactMem !== null ? (
                 <>

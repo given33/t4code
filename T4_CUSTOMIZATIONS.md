@@ -625,11 +625,13 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/chat/useSideChat.ts`
   - `apps/web/src/components/ChatView.tsx`
   - `apps/web/src/lib/sideChatPane.ts`
+  - `apps/web/src/components/chat/t4/sideChatGrouping.ts`
 - **Non-Negotiable Invariants**:
   - Selecting text in an assistant message on a main server thread with side chats available shows a unified frosted-glass capsule toolbar (`Cite` | smart side-chat action) separated by a hairline vertical divider.
   - When a side chat is already open and active in the right panel (`rightPanelOpen && activeRightPanelSurface.kind === "thread"` with `sideThreadKindOf === "side-chat"`), the action reads **Add to side chat** (`添加到侧边聊天`) and appends the citation on its own line into that open side chat's draft without forking a new tab, focusing the side chat composer at the end.
   - When no side chat is currently open/active, the action reads **Ask in side chat** (`在侧边聊天中提问`), forks a new side chat inheriting the parent thread's model and runtime mode, pre-fills the citation in the new side chat's composer, opens it in the right panel, and focuses its composer at the end.
   - Inside a side chat, subagent, or unsent draft thread, the toolbar stays single-action (`Cite` only) so side chats never nest.
+  - In `ThreadDetailsPanel` (`ThreadRelationshipsControl.tsx` + `t4/sideChatGrouping.ts`), side chats share the unified `Lineage` (`会话关系`) section: active, pending-request, or unread finished/failed side chats surface directly at the top, while already-read side chats collapse cleanly beneath `Previous agents` into a single `MessagesSquareIcon` + `Side chats` (`侧聊`) count row.
 
 ### 32. Remove Hosted `app.t3.codes` Prompt Link Copy Actions
 
@@ -850,6 +852,6 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/chat/ThreadDetailsMachineLoad.tsx`
   - `apps/web/src/components/chat/ThreadDetailsMachineLoad.logic.ts`
 - **Non-Negotiable Invariants**:
-  - `ThreadDetailsMachineLoad` renders as an independent `ThreadDetailsBlocks` section positioned **above** `Context` (default order: `... → Changes → divider → Machine load → divider → Connectors → Context`, with `Context` always anchored at the very bottom, and reorderable via drag) that starts collapsed as a single `h-8` clickable row with `GaugeIcon` (`size-4`) + `Load` (`负载`) and right-aligned compact telemetry (`24% · 18/32G · 412G/1T`, muted denominators, single-metric warning/error tint under pressure) with no right disclosure chevron and zero vertical shift (`pt-2`) when toggled.
+  - `ThreadDetailsMachineLoad` renders as an independent `ThreadDetailsBlocks` section positioned **above** `Context` (default order: `... → Changes → divider → Machine load → divider → Connectors → Context`, with `Context` always anchored at the very bottom, and reorderable via drag) that starts collapsed as a single `h-8` clickable row with a flush-left `12px` `Load` (`负载`) label (no leading icon, matching `Usage` and `Context`) and right-aligned compact telemetry (`24% · 18/32G · 412G/1T`, muted denominators, single-metric warning/error tint under pressure) with no right disclosure chevron and zero vertical shift (`pt-2`) when toggled.
   - Clicking the header row switches the right subtitle to `Last 5m` (`近 5 分钟`) and expands 3 aligned detail rows (`CPU`, `Memory`, `Disk`): `CPU` shows `<1m load> / <cpu%>` (omitting load when unavailable, e.g. Windows/older servers) and `Memory` shows `used / total`; both rows render bare 24-slot inline SVG history graphs (**no box background, no shaded gradient fill**) backed by `HostResources`'s zero-subprocess in-memory 24-point ring buffer (`loadAverage`, `cpuHistory`, `memoryHistory` on `HostResourcesSnapshot`).
   - Clicking either the CPU or Memory history graph toggles **both graphs together** between 24-bar histogram (`"bars"`, default) and 1.35px stroke sparkline (`"line"`), persisted in `localStorage` (`t4code:machine-load-chart-mode`), while `Disk` keeps the 3px hairline progress bar and multi-disk `DiskTooltip` with `T4` storage badge.

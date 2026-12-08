@@ -457,9 +457,10 @@ it("shows the current Fast mode while a child runs and after its shell is omitte
   await expect.element(fast).toBeInTheDocument();
 });
 
-it("shows a side chat's full title in its tooltip", async () => {
+it("folds read side chats under Side chats and keeps running or unread ones visible", async () => {
   setup();
   const longTitle = "Side chat question with a title that the side chat row truncates";
+  const unreadTitle = "Finished side chat waiting to be read";
   state.relatedShells = [
     {
       id: "side",
@@ -470,9 +471,11 @@ it("shows a side chat's full title in its tooltip", async () => {
         rootThreadId: threadId,
         sideChat: true,
       },
+      latestRunCompletedAt: DateTime.makeUnsafe("2026-10-31T20:00:00.000Z"),
+      lastVisitedAt: DateTime.makeUnsafe("2026-10-31T20:05:00.000Z"),
     },
   ];
-  await using _screen = await render(
+  await using screen = await render(
     <ThreadRelationshipsPanel
       environmentId={environmentId}
       threadId={threadId}
@@ -481,10 +484,40 @@ it("shows a side chat's full title in its tooltip", async () => {
     />,
   );
 
+  await expect.element(screen.getByRole("heading", { name: "Side chats" })).not.toBeInTheDocument();
+  await expect.element(screen.getByText(longTitle, { exact: true })).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: /Side chats/ }).click();
   await userEvent.hover(page.getByText(longTitle, { exact: true }));
   await vi.waitFor(() =>
     expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain(longTitle),
   );
+
+  state.relatedShells = [
+    ...state.relatedShells,
+    {
+      id: "side-unread",
+      title: unreadTitle,
+      lineage: {
+        parentThreadId: threadId,
+        relationshipToParent: "fork",
+        rootThreadId: threadId,
+        sideChat: true,
+      },
+      latestRunCompletedAt: DateTime.makeUnsafe("2026-10-31T20:10:00.000Z"),
+      lastVisitedAt: DateTime.makeUnsafe("2026-10-31T20:00:00.000Z"),
+    },
+  ];
+  await screen.rerender(
+    <ThreadRelationshipsPanel
+      environmentId={environmentId}
+      threadId={threadId}
+      showLineage={false}
+      showSideChats
+    />,
+  );
+
+  await expect.element(screen.getByRole("heading", { name: "Side chats" })).toBeVisible();
+  await expect.element(screen.getByText(unreadTitle, { exact: true })).toBeVisible();
 });
 
 it("shows a remote subagent's current title and falls back when disconnected", async () => {
