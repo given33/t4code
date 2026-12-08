@@ -571,6 +571,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   private var contentSizeRevision = 0
   private var lastMeasuredContentSizeRevision = -1
   private var lastMeasuredBoundsWidth: CGFloat = 0
+  private var lastMeasuredTextContainerWidth: CGFloat = -1
   private var lastMeasuredTextLength = 0
   private var cachedBaseAttributes: [NSAttributedString.Key: Any]?
   private static let jsonDecoder = JSONDecoder()
@@ -1574,7 +1575,10 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
 
   private func emitContentSizeIfNeeded() {
     guard bounds.width > 0 else { return }
-    let widthUnchanged = bounds.width == lastMeasuredBoundsWidth
+    let textContainerWidth = textView.textContainer.size.width
+    let widthUnchanged =
+      bounds.width == lastMeasuredBoundsWidth &&
+      textContainerWidth == lastMeasuredTextContainerWidth
     if contentSizeRevision == lastMeasuredContentSizeRevision && widthUnchanged {
       return
     }
@@ -1593,6 +1597,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     }
     lastMeasuredContentSizeRevision = contentSizeRevision
     lastMeasuredBoundsWidth = bounds.width
+    lastMeasuredTextContainerWidth = textContainerWidth
     lastMeasuredTextLength = currentLength
     // Fit independently of the animated viewport: when scrolling is disabled,
     // its current height can clip TextKit's laid-out line fragments.
