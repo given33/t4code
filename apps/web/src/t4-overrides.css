@@ -550,3 +550,18 @@ html
 .t4-account-modal-body > div > header p {
   min-height: 0;
 }
+
+/* ==================== Sidebar MachineStatusIcon Corner Dot Clip Fix ==================== */
+/* Upstream MachineStatusIcon offsets its corner dot with -bottom-0.5 + ring-1, extending 3px
+   below the 14px icon so 16px overflow-hidden sidebar rows clip the bottom edge flat.
+   Isolated here (zero upstream TSX diff) to stay conflict-free across upstream syncs. */
+[data-sidebar-row] span.relative.inline-flex > span[role="img"].absolute.rounded-full.ring-1 {
+  bottom: 0;
+  right: -1px;
+}
+
+[data-sidebar-row]
+  .overflow-hidden:has(span.relative.inline-flex > span[role="img"].absolute.rounded-full.ring-1) {
+  overflow-x: clip;
+  overflow-y: visible;
+}
