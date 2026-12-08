@@ -107,9 +107,9 @@ function toneChartColorClass(tone: LoadTone): {
     };
   }
   return {
-    base: "fill-foreground/55",
-    latest: "fill-foreground/85",
-    stroke: "stroke-foreground/70",
+    base: "fill-foreground/65",
+    latest: "fill-foreground",
+    stroke: "stroke-foreground/75",
   };
 }
 
@@ -355,7 +355,7 @@ function DiskCapacityGauge({
 }) {
   if (mode === "line") {
     return (
-      <span className="relative h-[2px] w-full rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20">
+      <span className="relative h-[2px] w-full rounded-full bg-muted-foreground/24 dark:bg-muted-foreground/20">
         {usedPercent > 0 ? (
           <span
             className={cn(
@@ -381,8 +381,7 @@ function DiskCapacityGauge({
         : Math.max(1, Math.min(HISTORY_SLOTS - 1, Math.round((usedPercent / 100) * HISTORY_SLOTS)));
   const segmentHeight = 5.2;
   const segmentY = (GRAPH_HEIGHT - segmentHeight) / 2;
-  const filledClass =
-    tone === "error" ? "fill-error" : tone === "warning" ? "fill-warning" : "fill-foreground/75";
+  const colors = toneChartColorClass(tone);
 
   return (
     <span className="flex h-5 w-full items-center">
@@ -394,6 +393,8 @@ function DiskCapacityGauge({
       >
         {Array.from({ length: HISTORY_SLOTS }, (_, slot) => {
           const x = slot * GRAPH_SLOT_STEP;
+          const isFilled = slot < filledSlots;
+          const isBoundary = isFilled && slot === filledSlots - 1;
           return (
             <rect
               key={`disk-${x}`}
@@ -403,9 +404,11 @@ function DiskCapacityGauge({
               height={segmentHeight}
               rx={0.9}
               className={
-                slot < filledSlots
-                  ? filledClass
-                  : "fill-muted-foreground/22 dark:fill-muted-foreground/20"
+                isBoundary
+                  ? colors.latest
+                  : isFilled
+                    ? colors.base
+                    : "fill-muted-foreground/22 dark:fill-muted-foreground/20"
               }
             />
           );

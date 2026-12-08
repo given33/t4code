@@ -153,7 +153,7 @@ export function ThreadDetailsContext({
   const renderProgressBar = (heightClass: string, interactive: boolean) => (
     <span
       className={cn(
-        "relative flex w-full gap-px overflow-hidden rounded-full bg-muted-foreground/22 dark:bg-muted-foreground/20",
+        "relative flex w-full gap-px overflow-hidden rounded-full bg-muted-foreground/24 dark:bg-muted-foreground/20",
         heightClass,
       )}
     >
@@ -257,7 +257,7 @@ export function ThreadDetailsContext({
             </span>
             {isExpanded ? null : (
               <span className="flex min-w-10 flex-1 items-center">
-                {renderProgressBar("h-1", false)}
+                {renderProgressBar("h-[3px]", false)}
               </span>
             )}
             {percentLabel}
