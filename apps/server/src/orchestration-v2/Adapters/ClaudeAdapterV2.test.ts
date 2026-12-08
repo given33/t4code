@@ -14,6 +14,7 @@ import type {
   SDKMessage,
   SDKResultMessage,
   SDKUserMessage,
+  SessionCronSummary,
   SpawnedProcess,
   SpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
@@ -1997,13 +1998,13 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
       );
 
       assert.deepStrictEqual(log, [`enter ${instanceId}`, "open query", "exit"]);
-      // The step reported while the process opens is cleared before the turn runs.
+      // Once the open's own step ends, the CLI is still launching when the turn runs.
       const startup = yield* runtime.events.pipe(
         Stream.filter(
           (event) =>
             event.type === "provider_session.updated" || event.type === "provider_turn.updated",
         ),
-        Stream.take(3),
+        Stream.take(4),
         Stream.runCollect,
       );
       assert.deepStrictEqual(
@@ -2014,7 +2015,7 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
               ? event.providerTurn.status
               : null,
         ),
-        ["mcp", null, "running"],
+        ["launch", "mcp", "launch", "running"],
       );
     }).pipe(
       Effect.provide(
@@ -4854,7 +4855,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
-  it.effect("reports connecting while a process's first API request is unanswered", () =>
+  it.effect("shows the launch label until Claude's first message, not while a request waits", () =>
     Effect.gen(function* () {
       const harness = yield* makeWakeHarnessWithOptions({
         freshQueueOnReopen: true,
@@ -4903,8 +4904,8 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       yield* harness.offerAndWait(status("00000000-0000-4000-8000-000000000903"));
       yield* harness.offerAndWait(turnOneResult);
       yield* Queue.take(harness.terminalReceipts);
-      assert.deepEqual(phases(), ["connecting", null]);
-      // The next turn reuses the running process, so its request is not startup either.
+      assert.deepEqual(phases(), ["launch", null]);
+      // The next turn reuses the running process, so it shows no startup label.
       yield* harness.runtime.startTurn(turn(2));
       yield* harness.offerAndWait(status("00000000-0000-4000-8000-000000000904"));
       yield* harness.offerAndWait(
@@ -4912,7 +4913,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       );
       yield* Queue.take(harness.terminalReceipts);
       assert.equal(harness.processQueues.length, 1);
-      assert.deepEqual(phases(), ["connecting", null]);
+      assert.deepEqual(phases(), ["launch", null]);
       yield* harness.runtime.interruptTurn({
         providerThread: latest(),
         providerTurnId: lastProviderTurn(harness.events).id,
@@ -4934,7 +4935,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         makeResultFrame({ uuid: "00000000-0000-4000-8000-000000000908", result: "Three." }),
       );
       yield* Queue.take(harness.terminalReceipts);
-      assert.deepEqual(phases(), ["connecting", null, "connecting", null]);
+      assert.deepEqual(phases(), ["launch", null, "resume", null]);
     }).pipe(
       Effect.scoped,
       Effect.provide(
@@ -16221,6 +16222,68 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     yield* Queue.offer(harness.sdkMessages, result);
     yield* harness.awaitTerminal(1);
   });
+
+  // CronCreate and /loop jobs live only in the Claude process, which the SDK
+  // reports only through the Stop hook's session_crons.
+  it.effect("a pending session cron keeps the idle Claude session from being released", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeWakeHarness;
+      const now = yield* DateTime.now;
+      yield* harness.runtime.startTurn(
+        makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now,
+          attemptId: RunAttemptId.make("attempt-claude-session-cron-1"),
+          text: "Run this at 00:13.",
+          attachments: [],
+        }),
+      );
+      const cron: SessionCronSummary = {
+        id: "35f28405",
+        schedule: "13 0 * * *",
+        recurring: false,
+        prompt: "Start the overnight task.",
+      };
+      yield* Effect.promise(() =>
+        Promise.all(
+          (harness.getOpenedOptions()?.hooks?.Stop ?? []).flatMap((matcher) =>
+            matcher.hooks.map((hook) =>
+              hook(
+                {
+                  hook_event_name: "Stop",
+                  session_id: WAKE_NATIVE_SESSION,
+                  transcript_path: "/tmp/transcript.jsonl",
+                  cwd: "/tmp",
+                  stop_hook_active: false,
+                  session_crons: [cron],
+                },
+                undefined,
+                { signal: new AbortController().signal },
+              ),
+            ),
+          ),
+        ),
+      );
+      yield* harness.offerAndWait(
+        makeResultFrame({ uuid: "00000000-0000-4000-8000-000000013439", result: "Scheduled." }),
+      );
+      yield* harness.awaitTerminal(1);
+      assert.isTrue(
+        yield* harness.hasPendingBackgroundWork,
+        "a session cron that has not fired must keep the session from being released",
+      );
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
 
   const publishedRoster = (harness: Effect.Success<typeof makeWakeHarness>) =>
     providerThreadRosterEvents(harness.events).at(-1)?.providerThread.pendingBackgroundTasks ?? [];

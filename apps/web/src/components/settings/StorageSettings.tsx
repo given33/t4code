@@ -22,6 +22,7 @@ import { AnimatedHeight } from "../AnimatedHeight";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { msg, T, useGT, useMessages, Var, part, plural } from "gt-react";
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 import { Input } from "../ui/input";
@@ -325,6 +326,7 @@ function CleanupResults({
   environmentLabel: string;
 }) {
   const gt = useGT();
+  const locale = useFormattingLocale();
   return (
     <>
       {report.entries.map((entry, index) => {
@@ -383,7 +385,13 @@ function CleanupResults({
                 <span className="text-xs text-muted-foreground">
                   {[
                     entry.kind !== "worktree" && entry.files !== null
-                      ? gt`${plural({ count: entry.files }, { one: part`${{ formatted: entry.files.toLocaleString() }} file`, other: part`${{ formatted: entry.files.toLocaleString() }} files` })}`
+                      ? gt`${plural(
+                          { count: entry.files },
+                          {
+                            one: part`${{ formatted: entry.files.toLocaleString(locale) }} file`,
+                            other: part`${{ formatted: entry.files.toLocaleString(locale) }} files`,
+                          },
+                        )}`
                       : null,
                     entry.bytes !== null ? formatBytes(entry.bytes) : null,
                   ]
@@ -397,7 +405,13 @@ function CleanupResults({
       })}
       {report.omittedCount > 0 && (
         <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-          {gt`${plural({ omitted: report.omittedCount }, { one: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString() }} more result.`, other: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString() }} more results.` })}`}
+          {gt`${plural(
+            { omitted: report.omittedCount },
+            {
+              one: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more result.`,
+              other: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more results.`,
+            },
+          )}`}
         </p>
       )}
       {report.entries.length === 0 && report.omittedCount === 0 && (

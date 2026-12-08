@@ -1015,6 +1015,10 @@ describe("findSearchTokenRanges", () => {
       ]);
     }
   });
+
+  it("keeps a word's trailing decomposed accent inside its highlight", () => {
+    expect(findSearchTokenRanges("Le Cafe\u0301 ouvert", "cafe")).toEqual([{ start: 3, end: 8 }]);
+  });
 });
 
 describe("scoreMessageMatch", () => {
@@ -1200,7 +1204,7 @@ describe("scoreMessageMatch", () => {
       expect(scoreMessageMatch(text, query), `${query} in ${text}`).toEqual(expected);
     }
     expect(findSearchTokenRanges("Cafe\u0301teria, cafe\u0301", '"cafe"')).toEqual([
-      { start: 12, end: 16 },
+      { start: 12, end: 17 },
     ]);
     expect(findSearchTokenRanges("Cafe\u1ab0\u1ab1Tools", '"cafe\u1ab0"')).toEqual([
       { start: 0, end: 5 },
@@ -1228,15 +1232,15 @@ describe("scoreMessageMatch", () => {
         "resume draft",
         { quality: 1.25, offset: 0 },
         [
-          [0, 7],
+          [0, 8],
           [9, 14],
         ],
       ],
-      ["Open résumé", '"resume"', { quality: 1, offset: 5 }, [[5, 12]]],
-      ["Open résumé", "résumé", { quality: 1, offset: 5 }, [[5, 12]]],
+      ["Open résumé", '"resume"', { quality: 1, offset: 5 }, [[5, 13]]],
+      ["Open résumé", "résumé", { quality: 1, offset: 5 }, [[5, 13]]],
       ["résumés draft", '"resume draft"', null, []],
       ["résumés", '"resume"', null, []],
-      ["résumés", "resume", { quality: 0.8, offset: 0 }, [[0, 7]]],
+      ["résumés", "resume", { quality: 0.8, offset: 0 }, [[0, 8]]],
       ["ré́́́sume draft", '"resume draft"', { quality: 1.25, offset: 0 }, [[0, 16]]],
       // The server's index keeps this mark, so search does not read through it either.
       ["a᪰bc draft", '"abc draft"', null, []],

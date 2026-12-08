@@ -180,7 +180,7 @@ const make = Effect.gen(function* () {
         "Could not resolve a GitHub repository (owner/repo). Pass repository or runUrl.",
       );
     }
-    const api = reactor.findWorkflowRunsApi(host);
+    const api = yield* reactor.findWorkflowRunsApi(host);
     if (!api) {
       return yield* invalidWatch(`Unsupported or invalid GitHub host: ${host}`);
     }

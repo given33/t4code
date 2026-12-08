@@ -2,7 +2,7 @@ import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
 import * as NodeURL from "node:url";
 import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
-import { cachedTestTasks } from "./scripts/lib/cached-tests.ts";
+import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 
 const TEST_EXCLUDE = [
   "**/.repos/**",
@@ -27,6 +27,8 @@ const TEST_CONFIG_PACKAGES = [
 // config. Packages that borrow this config (`--config ../../vite.config.ts`) run
 // from their own directory, as CI does, so they keep one plain project.
 const isRepoRootTestRun = process.cwd() === import.meta.dirname;
+
+const cachedInclude = await cachedTestInclude();
 
 const RESTRICTED_IMPORT_PATHS = [
   {
@@ -119,7 +121,8 @@ export default defineConfig({
   test: {
     environment: "node",
     // Fixture subprocesses must not inherit the outer task runner’s cache policy.
-    env: { VP_REMOTE_CACHE: "off", VP_REMOTE_CACHE_URL: "" },
+    env: { VP_REMOTE_CACHE: "off", VP_REMOTE_CACHE_URL: "", T3_CACHED_TEST_INCLUDE: "" },
+    ...(cachedInclude ? { include: cachedInclude } : {}),
     exclude: TEST_EXCLUDE,
     hookTimeout: 60_000,
     testTimeout: 60_000,

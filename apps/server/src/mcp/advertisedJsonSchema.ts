@@ -1,5 +1,15 @@
 import * as Predicate from "effect/Predicate";
+import * as SchemaAST from "effect/SchemaAST";
 import { Tool } from "effect/ai";
+
+declare module "effect/Schema" {
+  namespace Annotations {
+    interface Annotations {
+      /** On an optional tool parameter: `null` means something other than omitting it, so advertise it. */
+      readonly advertiseNull?: boolean | undefined;
+    }
+  }
+}
 
 type Json = unknown;
 type JsonObject = { [key: string]: Json };
@@ -71,7 +81,11 @@ const mergeTaggedObjects = (branches: ReadonlyArray<Json>): JsonObject | undefin
   return { type: "object", properties, required: [tag, ...requiredByAll] };
 };
 
-const compact = (schema: Json, optional: boolean): Json => {
+const compact = (
+  schema: Json,
+  optional: boolean,
+  keepsNull: ReadonlySet<string> = new Set(),
+): Json => {
   if (Array.isArray(schema)) return schema.map((item) => compact(item, false));
   if (!Predicate.isObject(schema)) return schema;
   const required = new Set(Array.isArray(schema.required) ? schema.required : []);
@@ -85,7 +99,7 @@ const compact = (schema: Json, optional: boolean): Json => {
         ? Object.fromEntries(
             Object.entries(value).map(([name, property]) => [
               name,
-              compact(property, !required.has(name)),
+              compact(property, !required.has(name) && !keepsNull.has(name)),
             ]),
           )
         : compact(value, false);
@@ -93,7 +107,11 @@ const compact = (schema: Json, optional: boolean): Json => {
   if (Array.isArray(result.anyOf)) {
     const branches = result.anyOf
       .flatMap((branch) => (isBareAnyOf(branch) ? branch.anyOf : [branch]))
-      .filter((branch) => !(optional && isNullSchema(branch)) && !isJsonStringSchema(branch));
+      .filter((branch) => !(optional && isNullSchema(branch)) && !isJsonStringSchema(branch))
+      .filter(
+        (branch, index, all) =>
+          all.findIndex((other) => JSON.stringify(other) === JSON.stringify(branch)) === index,
+      );
     const { anyOf: _anyOf, ...rest } = result;
     const only = branches.length === 1 ? branches[0] : mergeTaggedObjects(branches);
     result = Predicate.isObject(only) ? { ...only, ...rest } : { ...rest, anyOf: branches };
@@ -102,10 +120,20 @@ const compact = (schema: Json, optional: boolean): Json => {
 };
 
 /**
- * The input schema T3 advertises for a tool. Drops JSON noise that every thread pays for:
- * `additionalProperties: true`, safe-integer bounds, nested `anyOf`, JSON-string fallbacks, and
- * the `null` branch of optional properties. A tagged union of objects becomes one object.
- * Decoding still uses the full schema, so each tag's own required fields still apply.
+ * The input schema T3 advertises for a tool, without JSON noise every thread pays for. Optional
+ * properties lose their `null` branch unless annotated `advertiseNull`. A tagged union of objects
+ * becomes one object. Decoding still uses the full schema, so each tag's own required fields still apply.
  */
-export const advertisedJsonSchema = (tool: Tool.Any) =>
-  compact(Tool.getJsonSchema(tool), false) as ReturnType<typeof Tool.getJsonSchema>;
+export const advertisedJsonSchema = (tool: Tool.Any) => {
+  const parameters = tool.parametersSchema.ast;
+  const keepsNull = new Set(
+    SchemaAST.isObjects(parameters)
+      ? parameters.propertySignatures
+          .filter((property) => property.type.context?.annotations?.advertiseNull === true)
+          .map((property) => String(property.name))
+      : [],
+  );
+  return compact(Tool.getJsonSchema(tool), false, keepsNull) as ReturnType<
+    typeof Tool.getJsonSchema
+  >;
+};

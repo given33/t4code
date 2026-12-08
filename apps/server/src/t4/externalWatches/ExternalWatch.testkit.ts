@@ -128,17 +128,13 @@ export const makeDriversLayer = (controller: FakeWorkflowRunsController) => {
     },
   };
   const instance = {
+    sourceControl: { kind: SourceControlProviderKind.make("github") },
     workflowRuns: api,
   } as unknown as SourceControlDriverInstance;
-  return Layer.succeed(BuiltInDrivers.SourceControlDrivers, [
-    {
-      driver: {
-        kind: SourceControlProviderKind.make("github"),
-        definition: {} as BuiltInDrivers.SourceControlDriverEntry["driver"]["definition"],
-      },
-      instance,
-    },
-  ]);
+  return Layer.succeed(
+    BuiltInDrivers.SourceControlDrivers,
+    BuiltInDrivers.fromInstances([instance]),
+  );
 };
 
 export const makeExternalWatchLayer = (options?: {

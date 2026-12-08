@@ -23,7 +23,7 @@ interface ParsedListMarker {
 function parseListMarker(line: string): ParsedListMarker | null {
   const indent = line.match(/^[ \t]*/)?.[0] ?? "";
   const rest = line.slice(indent.length);
-  const ordered = rest.match(/^(\d+)([.)])((?:[ \t]+)|\s*$)/);
+  const ordered = rest.match(/^(\d{1,9})([.)])((?:[ \t]+)|\s*$)/);
   if (ordered && ordered[1] !== undefined && ordered[2] !== undefined) {
     const space = ordered[3] ?? "";
     return {

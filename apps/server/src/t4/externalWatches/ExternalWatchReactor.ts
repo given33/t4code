@@ -206,13 +206,14 @@ const make = Effect.gen(function* () {
   let recoveredStops = false;
   let lastPrunedAtMs = 0;
 
-  const findWorkflowRunsApi = (host: string): SourceControlWorkflowRunsApi | null => {
-    for (const entry of drivers) {
-      const api = entry.instance.workflowRuns;
+  // Drivers load on first use, so stop at the first host match instead of loading every forge.
+  const findWorkflowRunsApi = Effect.fnUntraced(function* (host: string) {
+    for (const kind of drivers.kinds) {
+      const api = (yield* drivers.get(kind))?.workflowRuns;
       if (api?.supportsHost(host)) return api;
     }
     return null;
-  };
+  });
 
   const track = (subscriberThreadId: ThreadId, watchId: T4ExternalWatchId, active: boolean) => {
     const entries = bySubscriber.get(subscriberThreadId);
@@ -796,7 +797,7 @@ const make = Effect.gen(function* () {
     const nowMs = yield* Clock.currentTimeMillis;
     const at = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
     const expired = row.expires_at <= at;
-    const api = findWorkflowRunsApi(spec.host);
+    const api = yield* findWorkflowRunsApi(spec.host);
     if (!api) {
       yield* commitTerminal({
         row,

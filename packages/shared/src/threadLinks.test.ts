@@ -341,6 +341,23 @@ describe("thread links", () => {
     }
   });
 
+  it("keeps code spans and autolinks that cross link brackets literal", () => {
+    // Code spans and autolinks bind tighter than link brackets.
+    for (const literal of [
+      "See [label `](t3-thread://v2/local/t1)`",
+      "[see <https://example.com/a](t3-thread://v2/local/t1)>",
+    ]) {
+      expect(relabelThreadLinks(literal, local, () => "New")).toBe(literal);
+    }
+    expect(
+      relabelThreadLinks(
+        "Note [x `a](b)` see <t3-thread://v2/local/t1> in `src/app.ts`",
+        local,
+        () => "New",
+      ),
+    ).toBe("Note [x `a](b)` see [New](t3-thread://v2/local/t1) in `src/app.ts`");
+  });
+
   it("ends code where CommonMark does, so a link after it stays live", () => {
     const after = "See <t3-thread://v2/env-1/t1>";
     const hidden = "<t3-thread://v2/local/in-code>";

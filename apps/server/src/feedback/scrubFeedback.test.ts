@@ -148,6 +148,12 @@ describe("scrubFeedback", () => {
       "t3 thread send failed for t3",
     ],
     ["a 1,200-character adversarial path", `/a/b${" x/".repeat(398)}`, [], "[redacted]"],
+    [
+      "Windows home paths",
+      `Opened ~\\acme\\secret.txt\nRead "~\\My Notes\\a.txt" for ~ and a~b\\c`,
+      [],
+      'Opened [redacted]\nRead "[redacted]" for ~ and a~b\\c',
+    ],
   ])("scrubs %s", (_, text, sensitive, expected) => {
     expect(scrubFeedback(text, sensitive)).toBe(expected);
   });

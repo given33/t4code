@@ -2174,12 +2174,16 @@ it("stops stranded thinking after a steer and follows the next thought or tool",
   expect(first.status).toBe("running");
 });
 
-it.each(["provider_error", "usage_limit"] as const)(
-  "keeps a historical %s failure and preceding work visible without disclosures",
-  (failureClass) => {
-    const at = "2026-06-20T00:00:03.000Z";
+it.each(
+  (["provider_error", "usage_limit"] as const).flatMap((failureClass) =>
+    (["completed", "running"] as const).map((toolStatus) => ({ failureClass, toolStatus })),
+  ),
+)(
+  "keeps a $failureClass failure visible while preceding $toolStatus work collapses and reopens cleanly",
+  ({ failureClass, toolStatus }) => {
+    const at = "2026-06-20T00:00:04.000Z";
     const error: OrchestrationV2TurnItem = {
-      ...base("failure", at, 2),
+      ...base("failure", at, 3),
       type: "error",
       status: "failed",
       failure: {
@@ -2189,19 +2193,30 @@ it.each(["provider_error", "usage_limit"] as const)(
         retryable: true,
       },
     };
-    const command: OrchestrationV2TurnItem = {
+    const firstCommand: OrchestrationV2TurnItem = {
       ...base("command", "2026-06-20T00:00:02.000Z", 1),
       type: "command_execution",
       input: "pwd",
       output: "",
       exitCode: 0,
     };
+    const secondCommand: OrchestrationV2TurnItem = {
+      ...base("command-2", "2026-06-20T00:00:03.000Z", 2),
+      type: "command_execution",
+      status: toolStatus,
+      completedAt:
+        toolStatus === "running" ? null : DateTime.makeUnsafe("2026-06-20T00:00:03.000Z"),
+      input: "ls",
+      output: "",
+      ...(toolStatus === "completed" ? { exitCode: 0 } : {}),
+    };
     const sourceFeed = buildThreadFeed([
       projected(userMessage(), 0),
-      projected(command, 1),
-      projected(error, 2),
+      projected(firstCommand, 1),
+      projected(secondCommand, 2),
+      projected(error, 3),
     ]);
-    const feed = deriveThreadFeedPresentation(
+    const historicalFeed = deriveThreadFeedPresentation(
       sourceFeed,
       { runId: RunId.make("newer-run"), status: "completed", startedAt: at, completedAt: at },
       new Set(),
@@ -2211,25 +2226,61 @@ it.each(["provider_error", "usage_limit"] as const)(
       { runId: RunId.make("newer-run"), status: "running", startedAt: at, completedAt: null },
       new Set(),
     );
-    for (const entry of feed) {
+    for (const entry of historicalFeed) {
       expect(whileWorking.find((row) => row.id === entry.id)).toBe(entry);
     }
-    expect(feed.some((entry) => entry.type === "run-fold" || entry.type === "work-toggle")).toBe(
-      false,
-    );
-    const activities = feed.flatMap((entry) =>
-      entry.type === "activity-group" ? entry.activities : [],
-    );
-    expect(activities.map((activity) => activity.projectedItem.item.id)).toEqual([
-      "command",
-      "failure",
-    ]);
-    expect(activities.at(-1)).toMatchObject({
-      detail: error.failure.message,
-      createdAt: at,
-      canExpand: false,
-      prominent: true,
+
+    const latestFailedRun = { runId, status: "failed" as const, startedAt: at, completedAt: at };
+    const latestFeed = deriveThreadFeedPresentation(sourceFeed, latestFailedRun, new Set());
+    for (const collapsedFeed of [historicalFeed, latestFeed]) {
+      expect(collapsedFeed.find((entry) => entry.type === "run-fold")).toMatchObject({
+        runId,
+        expanded: false,
+      });
+      expect(collapsedFeed.find((entry) => entry.type === "work-toggle")).toBeUndefined();
+      const activities = collapsedFeed.flatMap((entry) =>
+        entry.type === "activity-group" ? entry.activities : [],
+      );
+      expect(activities.map((activity) => activity.projectedItem.item.id)).toEqual(["failure"]);
+      expect(activities.at(-1)).toMatchObject({
+        detail: error.failure.message,
+        createdAt: at,
+        canExpand: false,
+        prominent: true,
+      });
+    }
+
+    const expanded = deriveThreadFeedPresentation(sourceFeed, latestFailedRun, new Set([runId]));
+    expect(expanded.find((entry) => entry.type === "run-fold")).toMatchObject({
+      runId,
+      expanded: true,
     });
+    const workToggle = expanded.find((entry) => entry.type === "work-toggle");
+    expect(workToggle).toMatchObject({
+      hiddenCount: 2,
+      expanded: false,
+    });
+    expect(
+      expanded.flatMap((entry) =>
+        entry.type === "activity-group"
+          ? entry.activities.map((activity) => activity.projectedItem.item.id)
+          : [],
+      ),
+    ).toEqual(["failure"]);
+
+    const expandedTools = deriveThreadFeedPresentation(
+      sourceFeed,
+      latestFailedRun,
+      new Set([runId]),
+      new Set(workToggle ? [workToggle.groupId] : []),
+    );
+    expect(
+      expandedTools.flatMap((entry) =>
+        entry.type === "activity-group"
+          ? entry.activities.map((activity) => activity.projectedItem.item.id)
+          : [],
+      ),
+    ).toEqual(["command", "command-2", "failure"]);
   },
 );
 

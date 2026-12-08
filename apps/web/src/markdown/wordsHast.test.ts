@@ -219,6 +219,10 @@ const CASES: ReadonlyArray<readonly [markdown: string, html: string]> = [
     '<h3 id="x">Raw heading</h3>\n\n## Markdown heading',
     '<h3 id="user-content-x" dir="ltr">Raw heading</h3>\n<h2 id="user-content-markdown-heading" dir="ltr">Markdown heading</h2>',
   ],
+  [
+    "From <A> to <A> keeps /tmp/a.ts",
+    '<p dir="ltr">From &#x3C;A> to &#x3C;A> keeps <a href="/tmp/a.ts">/tmp/a.ts</a></p>',
+  ],
 ];
 
 describe("wordsHast", () => {
@@ -394,6 +398,19 @@ describe("wordsHast", () => {
       "[y](./y.ts)",
       "[z](./z.ts)",
     ]);
+  });
+
+  it("drops the line ending right after a raw HTML <pre>, as an HTML parser does", () => {
+    const preText = (markdown: string) => {
+      const pre = wordsHast(markdown, ASSISTANT).children.find(
+        (node): node is Element => node.type === "element" && node.tagName === "pre",
+      );
+      return pre?.children.map((node) => (node.type === "text" ? node.value : "")).join("");
+    };
+    expect(preText("<pre>\n$ npm install\n</pre>")).toBe("$ npm install\n");
+    expect(preText("<pre>\r\n$ npm install\r\n</pre>")).toBe("$ npm install\n");
+    expect(preText("<pre>\n\nafter a blank line\n</pre>")).toBe("\nafter a blank line\n");
+    expect(preText("<pre>  kept indent\n</pre>")).toBe("  kept indent\n");
   });
 
   it("shows raw HTML as its text when asked", () => {

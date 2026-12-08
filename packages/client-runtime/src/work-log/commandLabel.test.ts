@@ -29,12 +29,23 @@ describe("commandProgramName", () => {
     ["pwsh -NoProfile -Command Start-Process -FilePath git", "git"],
     ['powershell -Command "git;pwd" > out.txt', "git"],
     ['cmd /c "git&&npm test" 2>&1', "git"],
+    // cmd strips the outer pair of doubled quotes, leaving the spaced path quoted
+    ['cmd /s /c ""C:\\Program Files\\Git\\cmd\\git.exe" status"', "git.exe"],
+    // one quoted pair cannot be told from an inline script: the first word is the program
+    ['cmd /c "C:\\Python312\\python scripts\\build.bat"', "python"],
     ["pwsh -Command '& Get-Date; Get-Location'", "Get-Date"],
     ["pwsh -Command '& git|Out-Null'", "git"],
     ["pwsh -Command '& “./build;release.ps1”'", "build;release.ps1”"],
   ])("unwraps shell scripts without executing them: %s", (command, program) => {
     expect(commandProgramName(command)).toBe(program);
   });
+
+  it.each(["pwsh -NoProfile -Command -", "powershell -c -", "powershell.exe -File -"])(
+    "does not take a PowerShell stdin marker for a program: %s",
+    (command) => {
+      expect(commandProgramName(command)).toBeNull();
+    },
+  );
 
   it.each([
     'VAR="' + "$((".repeat(5000) + "echo hi" + ") )".repeat(5000) + '" && pnpm test',
@@ -156,6 +167,8 @@ describe("commandProgramName", () => {
 
   it.each([
     ["timeout 10s python3 script.py", "python3"],
+    ['script -qec "cd /app && pytest -q" /dev/null', "pytest"],
+    ["script -q -a /dev/null git status", "git"],
     ["arch -arch arm64 /opt/tools/check", "check"],
     ["timeout 60 script -q /dev/null env CI=1 node app.js", "node"],
     ["timeout -s KILL 30 npm test", "npm"],
@@ -222,6 +235,22 @@ describe("commandProgramName", () => {
   ])("does not hide legitimate or case-distinct program names: %s", (command, program) => {
     expect(commandProgramName(command)).toBe(program);
   });
+
+  it.each([
+    ['>"" git status', "git"],
+    ["2>'' git status", "git"],
+    ['nohup >"" git status', "git"],
+    ['command sudo >"" git status', "git"],
+    ["command nohup 2>err git status", "git"],
+    ["command nohup > out git status", "git"],
+    ['command <<<"" -p git status', "git"],
+    ['builtin <<<"" -- echo hi', "echo"],
+  ])(
+    "skips redirections, including empty quoted targets, before the program: %s",
+    (command, program) => {
+      expect(commandProgramName(command)).toBe(program);
+    },
+  );
 
   it("uses the command after leading shell comments", () => {
     expect(commandProgramName("# first comment\n  # second comment\ngit status")).toBe("git");
@@ -367,6 +396,7 @@ describe("commandDisplayText with Windows shell wrappers", () => {
     ],
     ['pwsh -v ignored -c "git status"', 'pwsh -v ignored -c "git status"'],
     ['powershell -v 5.1 -c "git status"', "git status"],
+    ["pwsh -NoProfile -Command -", "pwsh -NoProfile -Command -"],
   ])("shows %j as %j", (input, expected) => {
     expect(commandDisplayText(input)).toBe(expected);
   });

@@ -350,7 +350,6 @@ export function ChatMarkdownImage(props: {
           data-assistant-citation-image-ref={assistantImageContext ? stableImageRef : undefined}
           decoding="async"
           loading="lazy"
-          draggable={false}
           className={cn(
             CHAT_MARKDOWN_IMAGE_SIZE_CLASS_NAME,
             props.className,
