@@ -805,25 +805,18 @@ const yamlDependency = /^(?:"[^"]+"|'[^']+'|[\w@./-]+):\s+(?:"[^"]*"|'[^']*'|[\w
 
 function unionAdditions(base: string, ours: string, theirs: string): string | null {
   if (!base) return ours + theirs;
-  const core = base.match(/[^\n]*\n|[^\n]+$/gu) ?? [];
-  const additions = (side: string) => {
-    const lines: string[] = side.match(/[^\n]*\n|[^\n]+$/gu) ?? [];
-    // Anchor every base line in order; collect insertions at the gaps before and after it.
-    const gaps: string[][] = [];
-    let cursor = 0;
-    for (const line of core) {
-      const next = lines.indexOf(line, cursor);
-      if (next < 0) return null;
-      gaps.push(lines.slice(cursor, next));
-      cursor = next + 1;
-    }
-    gaps.push(lines.slice(cursor));
-    return gaps;
+  // Base must survive as one contiguous block, exactly once, on each side; otherwise a repeated
+  // line such as `});` could anchor one side's insertion inside the other's new block.
+  const split = (side: string) => {
+    const at = side.indexOf(base);
+    return at < 0 || (at > 0 && side[at - 1] !== "\n") || side.indexOf(base, at + 1) >= 0
+      ? null
+      : [side.slice(0, at), side.slice(at + base.length)];
   };
-  const left = additions(ours);
-  const right = additions(theirs);
+  const left = split(ours);
+  const right = split(theirs);
   if (!left || !right) return null;
-  return left.map((gap, i) => gap.join("") + right[i]!.join("") + (core[i] ?? "")).join("");
+  return left[0]! + right[0]! + base + left[1]! + right[1]!;
 }
 
 export function resolveConflictHunks(

@@ -715,6 +715,10 @@ describe("resolveConflictHunks", () => {
       resolveConflictHunks("a.test.mjs", hunk("a\ncore\nb\n", "core\n", "c\ncore\nd\n")).content,
     ).toBe("a\nc\ncore\nb\nd\n");
   });
+  it("leaves the hunk marked when a side's insertion repeats a base line", () => {
+    const content = hunk("it(a, () => {\n});\n});\n", "});\n", "});\nit(b);\n");
+    expect(resolveConflictHunks("a.test.ts", content).hunks).toBe(0);
+  });
   it("holds workspace catalog versions without swallowing build-policy changes", () => {
     const marker = hunk("  foo: 1\n", "  foo: 0\n", "  foo: 2\n");
     expect(resolveConflictHunks("pnpm-workspace.yaml", "catalog:\n" + marker).content).toBe(
