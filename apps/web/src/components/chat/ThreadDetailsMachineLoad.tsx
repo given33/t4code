@@ -103,9 +103,9 @@ function toneChartColorClass(tone: LoadTone): {
     };
   }
   return {
-    base: "fill-muted-foreground/70",
-    latest: "fill-foreground/80",
-    stroke: "stroke-muted-foreground",
+    base: "fill-foreground/55",
+    latest: "fill-foreground/85",
+    stroke: "stroke-foreground/70",
   };
 }
 
@@ -248,7 +248,7 @@ function LoadHistoryGraph({
                 ? "bg-error"
                 : tone === "warning"
                   ? "bg-warning"
-                  : "bg-muted-foreground",
+                  : "bg-foreground/75",
             )}
             style={{ width: `max(${fallbackPercent}%, 6px)` }}
           />
@@ -487,11 +487,7 @@ export function ThreadDetailsMachineLoad({
             {gt({ context: "thread details machine load header" })`Load`}
           </span>
           <span className="flex-1" />
-          {expanded ? (
-            <span className="text-2xs font-normal tabular-nums text-muted-foreground/65">
-              {gt`Last 2m`}
-            </span>
-          ) : (
+          {expanded ? null : (
             <span className="inline-flex items-baseline text-xs font-medium tabular-nums">
               <span className={toneValueClass(cpuTone)}>
                 {cpuPercent === null ? "--" : `${cpuPercent}%`}
@@ -621,7 +617,12 @@ export function ThreadDetailsMachineLoad({
               <LoadDetailRow
                 label={gt({ context: "machine load row label" })`Disk`}
                 middle={
-                  <span className="relative h-[3px] w-full rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20">
+                  <span
+                    className={cn(
+                      "relative w-full rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20",
+                      chartMode === "line" ? "h-[2px]" : "h-[3px]",
+                    )}
+                  >
                     {storage.primary.usedPercent > 0 ? (
                       <span
                         className={cn(
@@ -630,7 +631,7 @@ export function ThreadDetailsMachineLoad({
                             ? "bg-error"
                             : diskTone === "warning"
                               ? "bg-warning"
-                              : "bg-muted-foreground",
+                              : "bg-foreground/75",
                         )}
                         style={{ width: `max(${storage.primary.usedPercent}%, 6px)` }}
                       />
