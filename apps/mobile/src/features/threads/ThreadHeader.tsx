@@ -27,10 +27,6 @@ function menuIconName(icon: AppBarMenu["icon"]): string {
 
 const TABULAR_NUMS_STYLE = { fontVariant: ["tabular-nums"] as Array<"tabular-nums"> };
 
-function formatHeaderPercent(value: number): string {
-  return `${Math.min(99, Math.max(0, Math.round(value)))}%`;
-}
-
 function ThreadHeaderTitle(props: {
   readonly title: string;
   readonly subtitle: string;
@@ -71,26 +67,18 @@ function ThreadHeaderTitle(props: {
               {props.subtitle ? (
                 <Text
                   maxFontSizeMultiplier={1.0}
-                  className="mr-[3px] text-[13px] leading-[17px] text-foreground-muted"
+                  className="text-[13px] leading-[17px] text-foreground-muted"
                 >
-                  {" ·"}
+                  {" · "}
                 </Text>
               ) : null}
               <Text
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.0}
-                className="w-[29px] text-right text-[13px] leading-[17px] tabular-nums text-foreground-muted"
+                className="text-[13px] leading-[17px] tabular-nums text-foreground-muted"
                 style={TABULAR_NUMS_STYLE}
               >
-                {formatHeaderPercent(hostLoad.cpuPercent)}
-              </Text>
-              <Text
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.0}
-                className="ml-[5px] w-[29px] text-left text-[13px] leading-[17px] tabular-nums text-foreground-muted"
-                style={TABULAR_NUMS_STYLE}
-              >
-                {formatHeaderPercent(hostLoad.memoryPercent)}
+                {`${hostLoad.cpuPercent}% ${hostLoad.memoryPercent}%`}
               </Text>
             </View>
           ) : null}
