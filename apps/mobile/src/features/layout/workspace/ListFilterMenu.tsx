@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Platform, Pressable } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { Chip } from "../../../components/ui/Chip";
 import { Menu } from "../../../components/ui/Menu";
 import type { MenuProps } from "../../../components/ui/Menu.types";
@@ -43,6 +43,7 @@ export function ListFilterMenu(props: {
       onPressAction={({ nativeEvent }) => props.onSelect(nativeEvent.event)}
     >
       <Pressable
+        collapsable={false}
         accessibilityRole="button"
         accessibilityLabel={props.accessibilityLabel}
         accessibilityState={{ selected: displayedActive }}
@@ -56,6 +57,17 @@ export function ListFilterMenu(props: {
           glass
           colorScheme={themeAppearance}
         />
+        {Platform.OS === "ios" ? (
+          // Opt filter pills out of MenuViewImplementation's iOS 26 single-child morph preview,
+          // which hides the pill's UIVisualEffectView behind the open menu and leaves a gap.
+          <View
+            collapsable={false}
+            pointerEvents="none"
+            accessible={false}
+            importantForAccessibility="no"
+            style={{ position: "absolute", width: 0, height: 0 }}
+          />
+        ) : null}
       </Pressable>
     </Menu>
   );
