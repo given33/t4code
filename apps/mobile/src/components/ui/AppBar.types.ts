@@ -79,6 +79,8 @@ export interface AppBarSearch {
 
 export interface AppBarProps {
   readonly title: string;
+  /** iOS: replaces the navigation bar title & subtitle view while preserving native title metadata. */
+  readonly headerTitle?: () => ReactNode;
   /** Android: replaces the title text, such as the brand title. iOS ignores it. */
   readonly titleContent?: ReactNode;
   readonly subtitle?: string | null;

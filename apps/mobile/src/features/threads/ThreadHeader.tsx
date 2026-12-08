@@ -1,8 +1,14 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
+import { use } from "react";
+import { Platform, useWindowDimensions, View } from "react-native";
 
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
-import { useDeviceType } from "../../native/native-layout-metrics";
+import { AppText as Text } from "../../components/ui/AppText";
+import { HeaderItemsWidthContext } from "../../native/header-items-width";
+import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import { useMobileHostResources } from "../connection/useMobileHostResources";
 import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
@@ -19,9 +25,84 @@ function menuIconName(icon: AppBarMenu["icon"]): string {
   return typeof icon === "string" ? icon : icon.ios;
 }
 
+const TABULAR_NUMS_STYLE = { fontVariant: ["tabular-nums"] as Array<"tabular-nums"> };
+
+function ThreadHeaderTitle(props: {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly columnWidth: number;
+  readonly environmentId: EnvironmentId;
+  readonly loadEnabled: boolean;
+}) {
+  const itemsWidth = use(HeaderItemsWidthContext) ?? 120;
+  const maxWidth = Math.max(0, props.columnWidth - itemsWidth - 16);
+  const hostLoad = useMobileHostResources(props.environmentId, props.loadEnabled);
+  const hasLoad =
+    hostLoad !== null && hostLoad.cpuPercent !== null && hostLoad.memoryPercent !== null;
+
+  return (
+    <View style={{ width: maxWidth, justifyContent: "center" }}>
+      <Text
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        maxFontSizeMultiplier={1.0}
+        className="text-[17px] leading-[21px] font-t3-semibold text-foreground"
+      >
+        {props.title}
+      </Text>
+      {props.subtitle || hasLoad ? (
+        <View className="flex-row items-center">
+          {props.subtitle ? (
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              maxFontSizeMultiplier={1.0}
+              className="shrink text-[12px] leading-[15px] text-foreground-muted"
+            >
+              {props.subtitle}
+            </Text>
+          ) : null}
+          {hasLoad ? (
+            <View className="shrink-0 flex-row items-center">
+              {props.subtitle ? (
+                <Text
+                  maxFontSizeMultiplier={1.0}
+                  className="text-[12px] leading-[15px] text-foreground-muted"
+                >
+                  {" · "}
+                </Text>
+              ) : null}
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.0}
+                className="w-[36px] text-[12px] leading-[15px] tabular-nums text-foreground-muted"
+                style={TABULAR_NUMS_STYLE}
+              >
+                {`${hostLoad.cpuPercent}%`}
+              </Text>
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.0}
+                className="w-[34px] text-[12px] leading-[15px] tabular-nums text-foreground-muted"
+                style={TABULAR_NUMS_STYLE}
+              >
+                {`${hostLoad.memoryPercent}%`}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function ThreadHeader(props: {
   readonly title: string;
   readonly subtitle: string;
+  readonly hostResourcesTarget?: {
+    readonly environmentId: EnvironmentId;
+    readonly enabled: boolean;
+  };
   readonly gitControls: ThreadGitControlsProps;
   readonly onReturnToThread?: () => void;
   readonly onRenameThread?: () => void;
@@ -34,6 +115,9 @@ export function ThreadHeader(props: {
   const gt = useGT();
   const m = useMessages();
   const deviceType = useDeviceType();
+  const columnMetrics = useNativeColumnLayoutMetrics();
+  const { width: windowWidth } = useWindowDimensions();
+  const columnWidth = columnMetrics?.width ?? windowWidth;
   const goBack = useWorkspaceBackNavigation();
   const { toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
@@ -130,10 +214,36 @@ export function ThreadHeader(props: {
     menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
   }
 
+  const hostResourcesTarget = props.hostResourcesTarget;
+  const headerTitle =
+    Platform.OS === "ios" && hostResourcesTarget
+      ? () => (
+          <ThreadHeaderTitle
+            title={props.title}
+            subtitle={props.subtitle}
+            columnWidth={columnWidth}
+            environmentId={hostResourcesTarget.environmentId}
+            loadEnabled={hostResourcesTarget.enabled}
+          />
+        )
+      : undefined;
+
   return (
     <AppBar
       title={props.title}
       subtitle={props.subtitle}
+      headerTitle={headerTitle}
+      optionsVersion={
+        headerTitle
+          ? [
+              props.title,
+              props.subtitle,
+              columnWidth,
+              hostResourcesTarget?.environmentId,
+              hostResourcesTarget?.enabled,
+            ]
+          : undefined
+      }
       onBackToList={goBack}
       onCompose={props.draft ? undefined : startNewTask}
       backInSplitView={

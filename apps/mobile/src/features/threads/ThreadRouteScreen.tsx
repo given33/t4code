@@ -663,6 +663,8 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
 
 function ThreadRouteHeader(
   props: Omit<ComponentProps<typeof ThreadHeader>, "subtitle"> & {
+    readonly environmentId: EnvironmentId;
+    readonly connected: boolean;
     readonly project: EnvironmentProject | null;
     readonly statusLabel: string | null;
     readonly environmentLabel: string | null;
@@ -671,13 +673,27 @@ function ThreadRouteHeader(
 ) {
   const projects = useProjects();
   const projectGroupingSettings = useMobileProjectGroupingSettings();
-  const { project, statusLabel, environmentLabel, originLabel, ...headerProps } = props;
+  const {
+    environmentId,
+    connected,
+    project,
+    statusLabel,
+    environmentLabel,
+    originLabel,
+    ...headerProps
+  } = props;
   const projectTitle = project
     ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
     : null;
   const subtitle =
     statusLabel ?? [environmentLabel, projectTitle, originLabel].filter(Boolean).join(" · ");
-  return <ThreadHeader {...headerProps} subtitle={subtitle} />;
+  return (
+    <ThreadHeader
+      {...headerProps}
+      subtitle={subtitle}
+      hostResourcesTarget={{ environmentId, enabled: connected && statusLabel === null }}
+    />
+  );
 }
 
 function ThreadRouteContent(
@@ -1489,6 +1505,8 @@ function ThreadRouteContent(
             props.inspectorPresentation ? null : (
               <ThreadRouteHeader
                 title={selectedThread.title}
+                environmentId={selectedThread.environmentId}
+                connected={routeConnectionState === "connected"}
                 project={selectedThreadProject}
                 statusLabel={threadStatusLabel}
                 environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
