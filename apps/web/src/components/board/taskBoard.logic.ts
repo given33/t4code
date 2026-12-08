@@ -238,6 +238,7 @@ export function buildDesktopTrayState(input: {
   readonly enabled: boolean;
   readonly columns: TaskBoardColumns;
   readonly maxThreads?: number;
+  readonly localEnvironmentId?: string | null;
 }): DesktopTrayState {
   const maxThreads = Math.min(12, Math.max(1, input.maxThreads ?? 8));
   const prioritized = [
@@ -270,6 +271,11 @@ export function buildDesktopTrayState(input: {
   return {
     enabled: input.enabled,
     workingCount: input.columns.working.length,
+    localWorkingCount: input.localEnvironmentId
+      ? input.columns.working.filter(
+          (item) => item.thread.environmentId === input.localEnvironmentId,
+        ).length
+      : 0,
     attentionCount: input.columns.attention.length,
     activeCount: input.columns.active.length,
     threads: prioritized,

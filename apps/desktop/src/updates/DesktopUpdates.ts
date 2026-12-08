@@ -1313,6 +1313,9 @@ export const make = Effect.gen(function* () {
       return;
     }
 
+    const localWorkIdle = Ref.get(desktopState.localWorkingCount).pipe(
+      Effect.map((count) => count === 0),
+    );
     const deadlineIso = DateTime.formatIso(
       DateTime.addDuration(yield* DateTime.now, AUTO_INSTALL_DEADLINE),
     );
@@ -1329,20 +1332,30 @@ export const make = Effect.gen(function* () {
         const triggerContext = yield* Effect.context<never>();
         yield* electronPowerMonitor.onSimpleEvent("lock-screen", () => {
           void Effect.runPromiseWith(triggerContext)(
-            Deferred.succeed(trigger, "lock-screen").pipe(Effect.asVoid),
+            Effect.when(Deferred.succeed(trigger, "lock-screen"), localWorkIdle).pipe(
+              Effect.asVoid,
+            ),
           );
         });
         yield* Effect.sleep(AUTO_INSTALL_IDLE_POLL_INTERVAL).pipe(
           Effect.andThen(electronPowerMonitor.getSystemIdleTime),
           Effect.flatMap((idleSeconds) =>
             idleSeconds >= AUTO_INSTALL_IDLE_THRESHOLD_SECONDS
-              ? Deferred.succeed(trigger, "idle").pipe(Effect.asVoid)
+              ? Effect.when(Deferred.succeed(trigger, "idle"), localWorkIdle).pipe(Effect.asVoid)
               : Effect.void,
           ),
           Effect.forever,
           Effect.forkScoped,
         );
         yield* Effect.sleep(AUTO_INSTALL_DEADLINE).pipe(
+          Effect.andThen(
+            localWorkIdle.pipe(
+              Effect.repeat({
+                until: (idle) => idle,
+                schedule: Schedule.spaced(AUTO_INSTALL_IDLE_POLL_INTERVAL),
+              }),
+            ),
+          ),
           Effect.andThen(Deferred.succeed(trigger, "deadline").pipe(Effect.asVoid)),
           Effect.forkScoped,
         );

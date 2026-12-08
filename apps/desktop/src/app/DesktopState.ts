@@ -16,6 +16,7 @@ export type PrimaryBackendStartup =
 export class DesktopState extends Context.Service<
   DesktopState,
   {
+    readonly localWorkingCount: Ref.Ref<number>;
     readonly backendReady: Ref.Ref<boolean>;
     readonly quitting: Ref.Ref<boolean>;
     // Set by DesktopUpdates.configure, which runs before the first backend start.
@@ -28,6 +29,7 @@ export class DesktopState extends Context.Service<
 >()("@t3tools/desktop/app/DesktopState") {}
 
 const make = Effect.all({
+  localWorkingCount: Ref.make(0),
   backendReady: Ref.make(false),
   quitting: Ref.make(false),
   canInstallUpdates: Ref.make(false),

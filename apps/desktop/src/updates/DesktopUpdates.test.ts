@@ -1760,6 +1760,43 @@ describe("DesktopUpdates automatic updates", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
+  it.effect("defers every auto-install trigger while local agent work is running", () => {
+    const harness = makeHarness({
+      autoUpdateMode: "auto",
+      initialIdleTimeSeconds: DesktopUpdates.AUTO_INSTALL_IDLE_THRESHOLD_SECONDS,
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        const desktopState = yield* DesktopState.DesktopState;
+        yield* Ref.set(desktopState.localWorkingCount, 1);
+        yield* updates.configure;
+
+        harness.emit("update-downloaded", { version: "1.2.4" });
+        yield* flushCallbacks;
+        yield* flushCallbacks;
+
+        yield* TestClock.adjust("1 minute");
+        assert.equal(harness.quitAndInstalls(), 0);
+
+        harness.emitPowerEvent("lock-screen");
+        yield* flushCallbacks;
+        yield* flushCallbacks;
+        assert.equal(harness.quitAndInstalls(), 0);
+
+        harness.setIdleTimeSeconds(0);
+        yield* TestClock.adjust("150 minutes");
+        assert.equal(harness.quitAndInstalls(), 0);
+
+        yield* Ref.set(desktopState.localWorkingCount, 0);
+        yield* TestClock.adjust("1 minute");
+        yield* flushCallbacks;
+        assert.equal(harness.quitAndInstalls(), 1);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
   it.effect("auto-downloads in notify mode without ever auto-installing", () => {
     const harness = makeHarness({ autoUpdateMode: "notify", initialIdleTimeSeconds: 999 });
 

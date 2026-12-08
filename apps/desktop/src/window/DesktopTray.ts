@@ -372,6 +372,7 @@ export const make = Effect.gen(function* () {
         );
     }),
     updateState: Effect.fn("desktop.tray.updateState")(function* (nextState) {
+      yield* Ref.set(desktopState.localWorkingCount, nextState.localWorkingCount ?? 0);
       yield* configureMutex.withPermits(1)(
         Effect.gen(function* () {
           yield* Ref.set(trayStateRef, nextState);

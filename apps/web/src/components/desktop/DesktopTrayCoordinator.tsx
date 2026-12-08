@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../../state/entities";
-import { useEnvironments } from "../../state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { buildDesktopTrayState, partitionTaskBoardThreads } from "../board/taskBoard.logic";
 
 export function DesktopTrayCoordinator() {
@@ -11,6 +11,7 @@ export function DesktopTrayCoordinator() {
   const projects = useProjects();
   const delegatedUnderParent = useDelegatedUnderParent();
   const { environments } = useEnvironments();
+  const localEnvironmentId = usePrimaryEnvironmentId();
   const lastPayloadRef = useRef<string | null>(null);
 
   const projectNameByScopedKey = new Map(
@@ -30,6 +31,7 @@ export function DesktopTrayCoordinator() {
   const trayState = buildDesktopTrayState({
     enabled,
     columns,
+    localEnvironmentId,
   });
   const serialized = JSON.stringify(trayState);
 

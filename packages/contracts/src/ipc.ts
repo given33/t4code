@@ -139,6 +139,10 @@ export type DesktopTrayThreadSummary = typeof DesktopTrayThreadSummarySchema.Typ
 export const DesktopTrayStateSchema = Schema.Struct({
   enabled: Schema.Boolean,
   workingCount: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 })),
+  /** Working threads on this desktop's own backend; auto-install waits while it is above 0. */
+  localWorkingCount: Schema.optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 })),
+  ),
   attentionCount: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 })),
   activeCount: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 })),
   threads: Schema.Array(DesktopTrayThreadSummarySchema).check(Schema.isMaxLength(12)),
