@@ -565,7 +565,11 @@ export function ThreadDetailsMachineLoad({
             {gt({ context: "thread details machine load header" })`Load`}
           </span>
           <span className="flex-1" />
-          {expanded ? null : (
+          {expanded ? (
+            <span className="text-2xs font-normal tabular-nums text-muted-foreground/65">
+              {gt`Last 2m`}
+            </span>
+          ) : (
             <span className="inline-flex items-baseline text-xs font-medium tabular-nums">
               <span className={toneValueClass(cpuTone)}>
                 {cpuPercent === null ? "--" : `${cpuPercent}%`}
