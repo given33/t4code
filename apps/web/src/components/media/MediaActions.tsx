@@ -34,12 +34,7 @@ import { m } from "../../i18n/messages";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import {
-  downloadMedia,
-  readMediaBlob,
-  readMediaImageFile,
-  readMediaPng,
-} from "./mediaContent";
+import { downloadMedia, readMediaBlob, readMediaImageFile, readMediaPng } from "./mediaContent";
 
 export type QuoteMediaHandler = (file: File) => boolean | Promise<boolean>;
 

@@ -3123,6 +3123,7 @@
     ["reason"],
     ")."
   ],
+  "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung.",
   "60b223a4ed49fb07": "Der Schlüssel dieses Rechners hat sich geändert. Aktualisiere und vergleiche den Code erneut.",
   "93cd1976850fed52": ["Relay hat die Rechneranfrage abgelehnt (", ["reason"], ")."],
   "2bd26446508bc312": "Diese Rechneranfrage existiert nicht mehr.",
@@ -3723,6 +3724,7 @@
     ]
   ],
   "e9f7bbee69f6ff6b": [["items"], " und ", ["last"]],
+  "9cbfb8fc9be6b579": ["Pull Requests ", ["references"], " werden beobachtet"],
   "6c9cb181dee397d3": ["Wartet · ", ["label"]],
   "d6e16bc660376879": ["Läuft · ", ["label"]],
   "82aeb2358dc16045": ["Wartet auf ", ["groups"]],
@@ -11753,6 +11755,8 @@
   "95f83c7a8fca3def": "Zurück in die Quelle mergen",
   "fede19a76d60aea1": "Continue on…",
   "40676cb9dd979252": "Mehr",
+  "2a2fa55f8a6965af": "Zielvorgabe",
+  "a49ef781dc54ea85": "Ziel kopieren",
   "c5385a5c132bc69a": "Freigabe beenden?",
   "cbd275d81dc7eb35": "Der Gast verliert den Zugriff und der Link funktioniert nicht mehr.",
   "cf022fee5e77cd2f": "Freigabe beenden",
@@ -12040,6 +12044,7 @@
     ]
   ],
   "17b875b68b15c9d7": "Zum Ende scrollen",
+  "8a4854e7c82b6069": "Zeigt die Zielvorgabe und die Nutzung an",
   "0670e7f30dbecd48": "Warte auf Gerätegenehmigung",
   "54749e4dbf685fcb": "Verbinde neu…",
   "20973d6691a119af": "Verbindung wird erneut versucht…",

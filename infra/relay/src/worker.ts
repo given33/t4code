@@ -195,9 +195,7 @@ export const layer = Api.make(
     );
     const t4GoogleAuthEnabled =
       t4GoogleClientId.length > 0 && Redacted.value(t4GoogleClientSecret).trim().length > 0;
-    const t4IdentityMap = yield* Config.String("T4_AUTH_IDENTITY_MAP").pipe(
-      Config.withDefault(""),
-    );
+    const t4IdentityMap = yield* Config.String("T4_AUTH_IDENTITY_MAP").pipe(Config.withDefault(""));
     const t4AllowedEmails = yield* Config.String("T4_AUTH_ALLOWED_EMAILS").pipe(
       Config.withDefault(""),
     );
@@ -408,9 +406,7 @@ export const layer = Api.make(
       Layer.provideMerge(
         HostRequests.layer.pipe(
           Layer.provideMerge(EnvironmentLinker.layer),
-          Layer.provideMerge(
-            Layer.mergeAll(HostRequests.layerStore, layerT4AccountAddresses),
-          ),
+          Layer.provideMerge(Layer.mergeAll(HostRequests.layerStore, layerT4AccountAddresses)),
         ),
       ),
       Layer.provideMerge(
@@ -623,7 +619,9 @@ export const layer = Api.make(
               HostRequests.HostRequests.pipe(Effect.flatMap((requests) => requests.pruneExpired)),
             ),
             Effect.andThen(
-              T4RelayAuthService.T4RelayAuthService.pipe(Effect.flatMap((auth) => auth.pruneExpired)),
+              T4RelayAuthService.T4RelayAuthService.pipe(
+                Effect.flatMap((auth) => auth.pruneExpired),
+              ),
             ),
             Effect.catchCause((cause) =>
               Cause.hasInterrupts(cause)

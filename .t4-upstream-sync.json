@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "a7ed469c9a",
-  "lastSyncedAt": "2026-12-07",
+  "lastSyncedUpstreamCommit": "d6af543d8f",
+  "lastSyncedAt": "2026-12-08",
   "redlinePathPatterns": [
     "^apps/server/src/telemetry/",
     "^infra/relay/src/mobileTelemetry/",
@@ -447,6 +447,46 @@
       "sha": "3196692ac3",
       "pr": 48745,
       "reason": "Follow-up to skipped #48546 usageAccess/denyUsage flow; superseded by T4 Lock #6/#11/#19/#24/#37 manual refreshUsageLimits."
+    },
+    {
+      "sha": "c56d38ff89",
+      "pr": 50630,
+      "reason": "Mobile staged model pick (Save/Done header) conflicts with Lock #1 tap-to-apply model sheet; logic/state parts dropped."
+    },
+    {
+      "sha": "53f0eb7e8f",
+      "pr": 50416,
+      "reason": "Restyles upstream grouped-card settings rows replaced by Lock #1 flat checkmark rows."
+    },
+    {
+      "sha": "afc9ff500e",
+      "pr": 50871,
+      "reason": "Upstream Ask in side chat toolbar duplicates Lock #31/#33 side-chat capsule; T4 kept (find-highlight marker from 3a9e9d0d64 ported)."
+    },
+    {
+      "sha": "3f49079806",
+      "pr": 50581,
+      "reason": "Jira assignee-by-email filter depends on unported upstream Jira issue tracker."
+    },
+    {
+      "sha": "9f2673ff58",
+      "pr": 50493,
+      "reason": "vite-plus 1.9.0 bump; lockfile held — dedicated dependency pass."
+    },
+    {
+      "sha": "119cf27dff",
+      "pr": 50495,
+      "reason": "pnpm 12.26.0 bump; lockfile held — dedicated dependency pass."
+    },
+    {
+      "sha": "e0663ac04f",
+      "pr": 50522,
+      "reason": "oxc dedupe; lockfile held — dedicated dependency pass."
+    },
+    {
+      "sha": "161d82cbfc",
+      "pr": 50551,
+      "reason": "knip 6.53 bump + patch; lockfile held — dedicated dependency pass."
     }
   ],
   "history": [
@@ -509,6 +549,15 @@
       "range": "4b9f73ffbe..a7ed469c9a",
       "portedPrs": 203,
       "notes": "Low-token Option 1 sync (203 of 231 commits: 65 Pass 1/2/2B clean unlocked + 138 adapted across 2 disjoint buckets, 0 external AI reviews): all 35 full-stack performance PRs including the 12 [NBR] wire/snapshot/bandwidth/cold-open PRs (#48440/#48441/#48443/#48446/#48467/#48472/#48474/#48480/#48483/#48486/#48490/#48506/#48507/#48522/#48543, plus #49737/#49874/#49935/#49777/#49990 migration 133 StripStoredToolOutputImageBytes); Antigravity/ACP fixes (#49863 cancelled-turn grace, #39930 configureSession error reset, #48738, #48039, #48754 alias slug resolution, #49811 sortUsageWindows, #50130, #47244 preserving Locks #1/#11/#12/#16/#17); major features (#49354 pin favorite environments, #49799 cross-device environment rename harmonization, #49783 Welcome page provider install/sign-in preserving Lock #10/#16/#17); plus Web/Mobile/Server/Desktop fixes (#49748/#50259 sidebar drag preserving Locks #3/#8, #49827/#50133 feed scroll preserving Locks #13/#30/#32/#36/#43, #50031 locale-formatted tokens preserving Locks #19/#37, #49448/#49988/#49995 T4 Connect/Tailscale). Permanently skipped 2 commits (#49794 Lock #1 model selector conflict, #49938 N/A Android Date.prototype patch). Deferred 26 commits: 11 Read Aloud (#35910 + 10 follow-ups #50025/#50042/#50116/#50158/#50168/#50163/#50159/#50245/#50240/#50213 for dedicated evaluation), 10 mobile-nitro (#49680/#49878/#49913/#49941/#49932/#50087/#50104/#50151/#50232/#50248), 3 absent-prereq (#49717, #49104, #50228), and 2 upstream usageAccess-only (#48546/#48745)."
+    },
+    {
+      "date": "2026-12-08",
+      "range": "a7ed469c9a..d6af543d8f",
+      "commits": 217,
+      "autoApplied": 96,
+      "handPorted": 90,
+      "excludedNitro": 31,
+      "notes": "3 disjoint subagents; locks #1/#31/#33 kept; dependency bumps held."
     }
   ]
 }

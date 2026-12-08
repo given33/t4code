@@ -37,6 +37,15 @@ function parseChangeRequestUrl(url: URL) {
 
 const KIND = SourceControlProviderKind.make("gitcafe");
 
+export function decodeGitCafePath(path: string): string | null {
+  try {
+    const segments = path.split("/").map(decodeURIComponent);
+    return segments.some((segment) => /[\s/]/u.test(segment)) ? null : segments.join("/");
+  } catch {
+    return null;
+  }
+}
+
 export const settings = makeProviderSettingsSchema({
   token: SettingsSecretValue.pipe(
     Schema.withDecodingDefault(Effect.succeed("")),

@@ -209,8 +209,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     ipcRenderer.invoke(IpcChannels.T4_AUTH_REFRESH_SESSION_CHANNEL, relayUrl),
   t4AuthStartSignIn: (relayUrl) =>
     ipcRenderer.invoke(IpcChannels.T4_AUTH_START_SIGN_IN_CHANNEL, relayUrl),
-  t4AuthSignOut: (relayUrl) =>
-    ipcRenderer.invoke(IpcChannels.T4_AUTH_SIGN_OUT_CHANNEL, relayUrl),
+  t4AuthSignOut: (relayUrl) => ipcRenderer.invoke(IpcChannels.T4_AUTH_SIGN_OUT_CHANNEL, relayUrl),
   getHostEnvironmentId: () => ipcRenderer.invoke(IpcChannels.GET_HOST_ENVIRONMENT_ID_CHANNEL),
   getClientSettings: () => ipcRenderer.invoke(IpcChannels.GET_CLIENT_SETTINGS_CHANNEL),
   setClientSettings: (settings) =>
