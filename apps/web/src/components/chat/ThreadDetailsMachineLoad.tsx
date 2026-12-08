@@ -327,7 +327,7 @@ function LoadHistoryGraph({
                 .join(" ")}
               fill="none"
               className={colors.stroke}
-              strokeWidth={1.35}
+              strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -355,7 +355,7 @@ function DiskCapacityGauge({
 }) {
   if (mode === "line") {
     return (
-      <span className="relative h-1 w-full rounded-full bg-muted-foreground/24 dark:bg-muted-foreground/20">
+      <span className="relative h-[3.5px] w-full rounded-full bg-muted-foreground/24 dark:bg-muted-foreground/20">
         {usedPercent > 0 ? (
           <span
             className={cn(
