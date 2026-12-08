@@ -17,7 +17,7 @@ import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
-import * as Duration from "effect/Duration";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -613,6 +613,7 @@ function cgroupNumber(text: string, pattern: RegExp): number | null {
 }
 
 const make = Effect.fn("makeHostResources")(function* () {
+  const scope = yield* Effect.scope;
   const fs = yield* FileSystem.FileSystem;
   const platform = yield* HostProcess.Platform;
   const hostEnv = yield* HostProcess.Environment;
@@ -623,42 +624,44 @@ const make = Effect.fn("makeHostResources")(function* () {
   const levels = yield* Ref.make(CALM);
   const severeSince = yield* Ref.make<HostPressureSevereSince>({});
   const lastSampledAt = yield* Ref.make<number | null>(null);
-  const lastHistoryAt = yield* Ref.make<number | null>(null);
+  const lastCpuHistoryAt = yield* Ref.make<number | null>(null);
+  const lastMemoryHistoryAt = yield* Ref.make<number | null>(null);
   const lastDarwinAvailableMem = yield* Ref.make<number | null>(null);
   const cpuHistoryRing: number[] = [];
   const memoryHistoryRing: number[] = [];
-  const recordHistoryPoint = (
+  const recordHistoryPoint = Effect.fnUntraced(function* (
     atMs: number,
     cpuUtilization: number | null,
     memoryUsedFraction: number | null,
     force = false,
-  ) =>
-    Effect.gen(function* () {
-      const previousAt = yield* Ref.get(lastHistoryAt);
+  ) {
+    if (cpuUtilization !== null && Number.isFinite(cpuUtilization)) {
+      const previousCpuAt = yield* Ref.get(lastCpuHistoryAt);
       if (
-        !force &&
-        previousAt !== null &&
-        atMs - previousAt < HISTORY_SAMPLE_MIN_GAP_MS &&
-        cpuHistoryRing.length > 0 &&
-        memoryHistoryRing.length > 0
+        force ||
+        previousCpuAt === null ||
+        atMs - previousCpuAt >= HISTORY_SAMPLE_MIN_GAP_MS ||
+        cpuHistoryRing.length === 0
       ) {
-        return;
-      }
-      let recorded = false;
-      if (cpuUtilization !== null && Number.isFinite(cpuUtilization)) {
         cpuHistoryRing.push(toHistoryPercent(cpuUtilization));
         if (cpuHistoryRing.length > HISTORY_MAX_POINTS) cpuHistoryRing.shift();
-        recorded = true;
+        yield* Ref.set(lastCpuHistoryAt, atMs);
       }
-      if (memoryUsedFraction !== null && Number.isFinite(memoryUsedFraction)) {
+    }
+    if (memoryUsedFraction !== null && Number.isFinite(memoryUsedFraction)) {
+      const previousMemAt = yield* Ref.get(lastMemoryHistoryAt);
+      if (
+        force ||
+        previousMemAt === null ||
+        atMs - previousMemAt >= HISTORY_SAMPLE_MIN_GAP_MS ||
+        memoryHistoryRing.length === 0
+      ) {
         memoryHistoryRing.push(toHistoryPercent(memoryUsedFraction));
         if (memoryHistoryRing.length > HISTORY_MAX_POINTS) memoryHistoryRing.shift();
-        recorded = true;
+        yield* Ref.set(lastMemoryHistoryAt, atMs);
       }
-      if (recorded) {
-        yield* Ref.set(lastHistoryAt, atMs);
-      }
-    });
+    }
+  });
   const unreadSamples = yield* Ref.make({ memory: 0, cpu: 0, io: 0, disk: 0 });
   const lastHostCpu = yield* Ref.make<CpuReading | null>(null);
   const lastSampleCpu = yield* Ref.make<CpuReading | null>(null);
@@ -886,7 +889,9 @@ const make = Effect.fn("makeHostResources")(function* () {
           ),
         )
         .pipe(
-          Effect.timeout("1500 millis"),
+          // Runs in a detached service-scoped fiber so slow Windows PowerShell cold start never
+          // blocks or livelocks hot RPC polls.
+          Effect.timeout("4 seconds"),
           Effect.orElseSucceed(() => ""),
         );
       return parseWindowsDrives(output, resolvedDirs);
@@ -894,17 +899,71 @@ const make = Effect.fn("makeHostResources")(function* () {
     return [] as ReadonlyArray<DiscoveredMount>;
   });
 
-  // Cache subprocess discovery on macOS/Windows (short TTL when empty so a slow cold start recovers).
-  const subprocessMountCache = yield* Cache.makeWith(
-    (_key: "mounts") => discoverSubprocessMounts(),
-    {
-      capacity: 1,
-      timeToLive: (exit) =>
-        Exit.isSuccess(exit) && exit.value.length > 0 && platform === "win32"
-          ? Duration.minutes(5)
-          : Duration.seconds(30),
-    },
-  );
+  // Single-flight background mount cache for macOS/Windows: RPC cancellation never aborts a
+  // cold PowerShell probe, and hot polls never stall waiting on subprocess startup.
+  const mountDiscoveryState = yield* Ref.make<{
+    readonly mounts: ReadonlyArray<DiscoveredMount>;
+    readonly refreshedAt: number | null;
+    readonly inFlight: Deferred.Deferred<ReadonlyArray<DiscoveredMount>> | null;
+  }>({ mounts: [], refreshedAt: null, inFlight: null });
+
+  const discoverSubprocessMountsNonBlocking = Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    const current = yield* Ref.get(mountDiscoveryState);
+    const ttlMs = current.mounts.length > 0 && platform === "win32" ? 5 * 60_000 : 30_000;
+    if (current.refreshedAt !== null && now - current.refreshedAt < ttlMs) {
+      return current.mounts;
+    }
+
+    let deferred = current.inFlight;
+    let shouldFork = false;
+    if (deferred === null) {
+      const created = yield* Deferred.make<ReadonlyArray<DiscoveredMount>>();
+      const result = yield* Ref.modify(mountDiscoveryState, (state) => {
+        if (state.inFlight !== null) {
+          return [{ deferred: state.inFlight, started: false }, state] as const;
+        }
+        return [
+          { deferred: created, started: true },
+          { ...state, inFlight: created },
+        ] as const;
+      });
+      deferred = result.deferred;
+      shouldFork = result.started;
+    }
+
+    if (shouldFork) {
+      const activeDeferred = deferred;
+      yield* discoverSubprocessMounts().pipe(
+        Effect.onExit((exit) =>
+          Effect.gen(function* () {
+            const completedAt = yield* Clock.currentTimeMillis;
+            const discovered = Exit.isSuccess(exit) ? exit.value : [];
+            const nextMounts = yield* Ref.modify(mountDiscoveryState, (state) => {
+              const resolved = discovered.length > 0 ? discovered : state.mounts;
+              const nextRefreshedAt = Exit.isSuccess(exit) ? completedAt : state.refreshedAt;
+              return [
+                resolved,
+                {
+                  mounts: resolved,
+                  refreshedAt: nextRefreshedAt,
+                  inFlight: state.inFlight === activeDeferred ? null : state.inFlight,
+                },
+              ] as const;
+            });
+            yield* Deferred.succeed(activeDeferred, nextMounts);
+          }),
+        ),
+        Effect.forkIn(scope, { startImmediately: true }),
+      );
+    }
+
+    if (current.refreshedAt !== null && current.mounts.length > 0) {
+      return current.mounts;
+    }
+    const awaited = yield* Deferred.await(deferred).pipe(Effect.timeoutOption("150 millis"));
+    return awaited._tag === "Some" ? awaited.value : current.mounts;
+  });
 
   const discoverMounts = Effect.gen(function* () {
     if (platform === "linux") {
@@ -912,7 +971,7 @@ const make = Effect.fn("makeHostResources")(function* () {
       const resolvedDirs = yield* Effect.forEach(t3DiskDirs, resolveStorageDir, { concurrency: 1 });
       return parseLinuxMounts(yield* readFile("/proc/self/mountinfo"), resolvedDirs);
     }
-    return yield* Cache.get(subprocessMountCache, "mounts");
+    return yield* discoverSubprocessMountsNonBlocking;
   });
 
   const sampleDisks = Effect.gen(function* () {
@@ -946,7 +1005,7 @@ const make = Effect.fn("makeHostResources")(function* () {
           ),
         { concurrency: MAX_IN_FLIGHT_OPTIONAL_PROBES, discard: true },
       );
-    }).pipe(Effect.timeoutOption(platform === "win32" ? "2 seconds" : "1500 millis"));
+    }).pipe(Effect.timeoutOption("1500 millis"));
     const disks: Array<HostDiskSnapshot> = [];
     for (const entry of mounts) {
       const stats = statsByPath.get(entry.mount) ?? null;
@@ -958,6 +1017,21 @@ const make = Effect.fn("makeHostResources")(function* () {
         totalBytes: stats.total,
         ...(entry.isT3Storage ? { isT3Storage: true } : {}),
       });
+    }
+    if (disks.length === 0 && platform === "win32") {
+      const seenLetters = new Set<string>();
+      for (const dir of t3DiskDirs) {
+        const stats = statsByPath.get(dir) ?? null;
+        const letter = windowsDriveLetter(dir);
+        if (!letter || seenLetters.has(letter) || stats === null || stats.total <= 0) continue;
+        seenLetters.add(letter);
+        disks.push({
+          mount: `${letter}:\\`,
+          freeBytes: stats.free,
+          totalBytes: stats.total,
+          isT3Storage: true,
+        });
+      }
     }
     disks.sort((left, right) => {
       const t3Delta = Number(right.isT3Storage === true) - Number(left.isT3Storage === true);
@@ -1014,7 +1088,7 @@ const make = Effect.fn("makeHostResources")(function* () {
     // Load can far exceed busy CPUs (Linux counts disk waits; a swapping Mac read 9.6 on 8 cores
     // at 85% idle), so it means work waits for a CPU only while the CPUs are nearly all busy.
     let hostCpu =
-      loadPerCpu !== null
+      loadPerCpu !== null || platform === "win32"
         ? {
             ...readCpu(),
             quota: null,

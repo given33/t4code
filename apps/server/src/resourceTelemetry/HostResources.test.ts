@@ -414,6 +414,74 @@ describe("HostResources.layer", () => {
       ]);
     }),
   );
+
+  it.effect(
+    "returns primary Windows disk stats without blocking on slow PowerShell cold start and caches discovered drives in background",
+    () =>
+      Effect.gen(function* () {
+        setup();
+        let spawnCount = 0;
+        const releasePowerShell = yield* Deferred.make<void>();
+        const powerShellStarted = yield* Deferred.make<void>();
+        const winConfig = Layer.succeed(Config.ServerConfig, {
+          baseDir: String.raw`C:\Users\dev\.t3`,
+          worktreesDir: String.raw`C:\Users\dev\.t3\worktrees`,
+        } as unknown as Config.ServerConfig["Service"]);
+        const encoder = new TextEncoder();
+        const winLayer = HostResources.layer.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              FileSystem.layerNoop({}),
+              Layer.succeed(HostProcess.Platform, "win32"),
+              Layer.succeed(HostProcess.Environment, { SystemRoot: "C:\\Windows" }),
+              NativeTelemetryClient.layerTest(),
+              winConfig,
+              Layer.succeed(
+                ChildProcessSpawner.ChildProcessSpawner,
+                ChildProcessSpawner.make(() => {
+                  spawnCount++;
+                  Deferred.doneUnsafe(powerShellStarted, Exit.void);
+                  return Effect.gen(function* () {
+                    yield* Deferred.await(releasePowerShell);
+                    return ChildProcessSpawner.makeHandle({
+                      pid: ChildProcessSpawner.ProcessId(42),
+                      exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+                      isRunning: Effect.succeed(false),
+                      kill: () => Effect.void,
+                      stdin: Stream.empty as never,
+                      stdout: Stream.make(encoder.encode("C:\\\tWindows\r\nD:\\\tData\r\n")),
+                      stderr: Stream.empty,
+                      all: Stream.empty,
+                      getInputFd: () => Stream.empty as never,
+                      getOutputFd: () => Stream.empty,
+                    });
+                  });
+                }),
+              ),
+            ),
+          ),
+        );
+
+        yield* Effect.gen(function* () {
+          const hostResources = yield* HostResources.HostResources;
+          const firstFiber = yield* Effect.forkChild(hostResources.read);
+          yield* TestClock.adjust("200 millis");
+          yield* Deferred.await(powerShellStarted);
+          yield* TestClock.adjust("150 millis");
+          const first = yield* Fiber.join(firstFiber);
+          expect(first.diskFreeBytes).toBeGreaterThan(0);
+          expect(first.disks?.map((disk) => disk.mount)).toEqual(["C:\\"]);
+          expect(spawnCount).toBe(1);
+
+          // PowerShell completes 1.8s later in the detached service scope without blocking or restarting.
+          yield* Deferred.succeed(releasePowerShell, undefined);
+          yield* TestClock.adjust("5 seconds");
+          const second = yield* hostResources.read;
+          expect(second.disks?.map((disk) => disk.mount)).toEqual(["C:\\", "D:\\"]);
+          expect(spawnCount).toBe(1);
+        }).pipe(Effect.provide(winLayer));
+      }),
+  );
 });
 
 describe("host mount parsers", () => {

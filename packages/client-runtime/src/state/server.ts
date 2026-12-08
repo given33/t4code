@@ -2099,9 +2099,9 @@ export function createServerEnvironmentAtoms<R, E>(
       staleTimeMs: 5_000,
       refreshIntervalMs: 5_000,
       // Keep timeout strictly below the 5s refresh interval so stalled samples drop cleanly
-      // under heavy host load without overlapping or piling up requests.
+      // under heavy host load without overlapping, while leaving headroom for remote/relay RTT.
       execute: (input: EnvironmentRpcInput<typeof WS_METHODS.serverGetHostResources>) =>
-        request(WS_METHODS.serverGetHostResources, input).pipe(Effect.timeout("2 seconds")),
+        request(WS_METHODS.serverGetHostResources, input).pipe(Effect.timeout("4 seconds")),
     }),
     processResourceHistory: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:process-resource-history",
