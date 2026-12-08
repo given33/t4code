@@ -163,6 +163,7 @@ import {
   subagentThreadTitle,
 } from "@t3tools/provider-core/server/subagentProjection";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { makeInactivityAutoResumeController } from "./t4InactivityAutoResume.ts";
 
 export const ACP_PROTOCOL = "acp.ndjson-jsonrpc" as const;
 
@@ -837,6 +838,12 @@ export interface AcpAdapterV2Flavor {
    * agent request, tool or subagent is open, and replaces the agent before the next turn.
    */
   readonly promptInactivityTimeout?: Duration.Input;
+  /**
+   * Maximum consecutive automatic continuation runs after `promptInactivityTimeout` restarts a
+   * reusable session. The original inactivity error stays visible in the timeline and each
+   * automatic resume emits a visible system notification. Defaults to 0 (manual resume only).
+   */
+  readonly promptInactivityAutoResumeMaxAttempts?: number;
   /** Grok can retain task_already_running until process exit. */
   readonly restartRuntimeAfterInterrupt?: boolean;
   /** Prompt failures after which the agent process keeps failing until replaced. */
@@ -3254,6 +3261,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           flavor.compactSession !== undefined ||
           flavor.compactViaAdvertisedCommand === true;
         const runtimeRestartRequired = yield* Ref.make(false);
+        const inactivityAutoResume = yield* makeInactivityAutoResumeController(
+          flavor.promptInactivityAutoResumeMaxAttempts,
+        );
         const runtimeTeardownState = yield* Ref.make<AcpRuntimeTeardownState>({ _tag: "Idle" });
         const runtimeCallbackGeneration = yield* Ref.make(0);
         const runtimeCallbackGenerationCounter = yield* Ref.make(0);
@@ -3851,6 +3861,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               yield* Ref.set(wakeReports, noWakeReports);
               yield* Ref.set(continuationRequested, false);
               yield* Ref.set(runningBackgroundTaskIds, new Set());
+              yield* inactivityAutoResume.clearPending;
               expiredHoldCommandIds.clear();
               yield* Ref.set(detachedBackgroundCommands, new Map());
               yield* Ref.set(midTurnUnreportedCompletedTaskIds, new Set());
@@ -10705,6 +10716,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               yield* Ref.set(wakeReports, noWakeReports);
               yield* Ref.set(continuationRequested, false);
               yield* Ref.set(runningBackgroundTaskIds, new Set());
+              yield* inactivityAutoResume.clearPending;
               expiredHoldCommandIds.clear();
               yield* Ref.set(detachedBackgroundCommands, new Map());
               yield* Ref.set(midTurnUnreportedCompletedTaskIds, new Set());
@@ -10778,6 +10790,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             yield* Fiber.interrupt(outcomeResumeFiber).pipe(Effect.forkDetach, Effect.asVoid);
           }
           if (settledStatus === "completed") {
+            yield* inactivityAutoResume.onTurnCompleted;
             yield* confirmSessionModel(context.nativeThreadId, context.turnModel);
           }
           const directStopQuarantine = yield* Ref.get(stoppedRunQuarantine);
@@ -11154,34 +11167,53 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                         }).pipe(Effect.as(undefined)),
                       ),
                     );
-              const minutes = Math.max(1, Math.round(timeoutMillis / 60_000));
+              const resumeDecision = yield* inactivityAutoResume.prepareOnInactivity({
+                timeoutMillis,
+                harnessName: flavor.runtimeHarness ?? driver,
+                threadDisposition: recorded?.threadDisposition ?? "reusable",
+                hasContinuationRequests: continuationRequests !== undefined,
+                continuationClosed: yield* Ref.get(continuationClosed),
+              });
               yield* finalizeTurn(
                 context,
                 "failed",
                 recorded?.failure ??
                   makeProviderFailure({
                     class: "provider_error",
-                    message: `${flavor.runtimeHarness ?? driver} sent nothing for ${minutes} ${minutes === 1 ? "minute" : "minutes"}, so T4 Code stopped the turn and restarted the agent. Send a message to continue.`,
+                    message: resumeDecision.providerErrorMessage,
                   }),
                 recorded === undefined
                   ? undefined
                   : { threadDisposition: recorded.threadDisposition },
               );
-              return "retired" as const;
+              return { status: "retired" as const, autoResume: resumeDecision.plan };
             }),
           );
-          if (Option.isNone(retired) || retired.value !== "retired") {
-            return Option.getOrElse(retired, () => "done" as const);
+          if (Option.isNone(retired) || typeof retired.value === "string") {
+            return Option.isSome(retired) && retired.value === "rearm"
+              ? ("rearm" as const)
+              : ("done" as const);
           }
           yield* Effect.logWarning("orchestration-v2.acp-prompt-inactive", {
             driver,
             providerSessionId: input.providerSessionId,
             providerTurnId: context.providerTurnId,
             timeoutMillis,
+            autoResuming: retired.value.autoResume !== undefined,
           });
           if (runtimeScope !== undefined) {
             yield* Scope.close(runtimeScope, Exit.void).pipe(Effect.ignore);
           }
+          yield* inactivityAutoResume.offerIfPlanned({
+            plan: retired.value.autoResume,
+            threadId: context.input.threadId,
+            providerThreadId: context.input.providerThread.id,
+            driver,
+            continuationRequests,
+            isStoppedOrClosed: Effect.gen(function* () {
+              return (yield* Ref.get(stoppedRunQuarantine)) || (yield* Ref.get(continuationClosed));
+            }),
+          });
           return "retired" as const;
         });
 
@@ -11973,6 +12005,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               (postSettleContinuationEnabled || followsAgentWorkState) &&
               acpIsProviderContinuationMessage(turnInput.message);
             const isAppOwnedWakeTurn = acpIsAppOwnedWakeTurn(turnInput.message);
+            yield* inactivityAutoResume.onTurnStarted({
+              isAppOwnedWakeTurn,
+              messageText: turnInput.message.text,
+            });
             if (!isAppOwnedWakeTurn) {
               yield* Ref.set(midTurnUnreportedCompletedTaskIds, new Set());
             }

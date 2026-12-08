@@ -637,6 +637,12 @@ const makePromptInactivityHarness = Effect.fnUntraced(function* (input: {
   ) => AcpSessionRuntime.AcpSessionRuntime["Service"]["prompt"];
   readonly cancelled?: Deferred.Deferred<void>;
   readonly followAgentWorkState?: boolean;
+  readonly promptInactivityAutoResumeMaxAttempts?: number;
+  readonly continuationRequests?: {
+    readonly offer: (
+      request: ProviderContinuationRequests.ProviderContinuationRequest,
+    ) => Effect.Effect<void>;
+  };
   readonly sessionScope?: Scope.Scope;
 }) {
   const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -648,6 +654,11 @@ const makePromptInactivityHarness = Effect.fnUntraced(function* (input: {
       driver: ACP_TEST_DRIVER,
       capabilities: AcpProviderCapabilitiesV2,
       promptInactivityTimeout: "15 minutes",
+      ...(input.promptInactivityAutoResumeMaxAttempts === undefined
+        ? {}
+        : {
+            promptInactivityAutoResumeMaxAttempts: input.promptInactivityAutoResumeMaxAttempts,
+          }),
       ...(input.watchPromptOutcome === undefined
         ? {}
         : { watchPromptOutcome: input.watchPromptOutcome }),
@@ -670,9 +681,11 @@ const makePromptInactivityHarness = Effect.fnUntraced(function* (input: {
       }),
     },
     selfInvocation: yield* resolveSelfInvocation(),
-    ...(input.followAgentWorkState === true
-      ? { continuationRequests: { offer: () => Effect.void } }
-      : {}),
+    ...(input.continuationRequests !== undefined
+      ? { continuationRequests: input.continuationRequests }
+      : input.followAgentWorkState === true
+        ? { continuationRequests: { offer: () => Effect.void } }
+        : {}),
   });
   const threadId = ThreadId.make("thread-acp-prompt-inactivity");
   const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
@@ -691,13 +704,26 @@ const makePromptInactivityHarness = Effect.fnUntraced(function* (input: {
     ? opened
     : opened.pipe(Effect.provideService(Scope.Scope, input.sessionScope));
   const providerThread = yield* runtime.ensureThread({ threadId, modelSelection, runtimePolicy });
-  const startTurn = (ordinal: number) =>
+  const startTurn = (
+    ordinal: number,
+    messageOverrides?: Partial<ProviderAdapter.ProviderAdapterV2TurnInput["message"]>,
+  ) =>
     DateTime.now.pipe(
-      Effect.flatMap((now) =>
-        runtime.startTurn(
-          makeTurnInput({ threadId, providerThread, instanceId, runtimePolicy, now, ordinal }),
-        ),
-      ),
+      Effect.flatMap((now) => {
+        const base = makeTurnInput({
+          threadId,
+          providerThread,
+          instanceId,
+          runtimePolicy,
+          now,
+          ordinal,
+        });
+        return runtime.startTurn(
+          messageOverrides === undefined
+            ? base
+            : { ...base, message: { ...base.message, ...messageOverrides } },
+        );
+      }),
     );
   return {
     runtime,
@@ -7029,6 +7055,92 @@ describe("AcpAdapterV2", () => {
       const [silent] = yield* harness.terminals(1);
       assert.equal(silent?.status, "failed");
       assert.deepEqual(silent?.failure, badGateway);
+    }).pipe(Effect.provide(layerTest), Effect.scoped),
+  );
+
+  it.effect(
+    "auto-resumes once with a visible error and system notification after prompt inactivity, then stops on a second consecutive stall",
+    () =>
+      Effect.gen(function* () {
+        const offers: Array<ProviderContinuationRequests.ProviderContinuationRequest> = [];
+        const offered =
+          yield* Queue.unbounded<ProviderContinuationRequests.ProviderContinuationRequest>();
+        const harness = yield* makePromptInactivityHarness({
+          environment: () => ({ T3_ACP_HANG_PROMPT_FOREVER: "1" }),
+          promptInactivityAutoResumeMaxAttempts: 1,
+          continuationRequests: {
+            offer: (request) =>
+              Effect.sync(() => {
+                offers.push(request);
+              }).pipe(Effect.andThen(Queue.offer(offered, request)), Effect.asVoid),
+          },
+        });
+
+        yield* harness.startTurn(1);
+        yield* TestClock.adjust("15 minutes");
+
+        const autoResume = yield* Queue.take(offered);
+        assert.lengthOf(offers, 1);
+        assert.equal(autoResume.delivery, "message_text");
+        assert.equal(autoResume.notification?.source.kind, "system");
+        assert.include(autoResume.notification?.summary, "1/1");
+        assert.isString(autoResume.detail);
+
+        // Dispatch the offered continuation run as the orchestrator does.
+        const dispatched = yield* autoResume.dispatchIfCurrent!(
+          harness.startTurn(2, {
+            createdBy: "agent",
+            creationSource: "server",
+            text: autoResume.detail!,
+          }),
+        );
+        assert.isTrue(Option.isSome(dispatched));
+        assert.lengthOf(harness.natives, 2);
+
+        // If the auto-resumed run also stalls for 15 minutes, stop and do not loop again.
+        yield* TestClock.adjust("15 minutes");
+        const [first, second] = yield* harness.terminals(2);
+        assert.equal(first?.status, "failed");
+        assert.include(first?.failure?.message, "Automatically resuming once (1/1)");
+        assert.equal(second?.status, "failed");
+        assert.include(second?.failure?.message, "Send a message to continue.");
+        assert.lengthOf(offers, 1);
+      }).pipe(Effect.provide(layerTest), Effect.scoped),
+  );
+
+  it.effect("does not auto-resume after prompt inactivity when the session is marked broken", () =>
+    Effect.gen(function* () {
+      const offers: Array<ProviderContinuationRequests.ProviderContinuationRequest> = [];
+      const broken = {
+        class: "provider_error",
+        message: "Conversation state corrupted",
+        retryable: false,
+      } as const;
+      const harness = yield* makePromptInactivityHarness({
+        environment: () => ({ T3_ACP_HANG_PROMPT_FOREVER: "1" }),
+        promptInactivityAutoResumeMaxAttempts: 1,
+        continuationRequests: {
+          offer: (request) =>
+            Effect.sync(() => {
+              offers.push(request);
+            }),
+        },
+        watchPromptOutcome: () =>
+          Effect.succeed((_result, options) =>
+            Effect.succeed(
+              options?.retired === true
+                ? { failure: broken, threadDisposition: "broken" as const }
+                : undefined,
+            ),
+          ),
+      });
+
+      yield* harness.startTurn(1);
+      yield* TestClock.adjust("15 minutes");
+      const [silent] = yield* harness.terminals(1);
+      assert.equal(silent?.status, "failed");
+      assert.equal(silent?.threadDisposition, "broken");
+      assert.lengthOf(offers, 0);
     }).pipe(Effect.provide(layerTest), Effect.scoped),
   );
 
