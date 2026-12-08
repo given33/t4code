@@ -1,5 +1,6 @@
 import { GlassView } from "expo-glass-effect";
 import { useGT, useMessages } from "gt-react-native";
+import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import type { MenuAction } from "@react-native-menu/menu";
 import { withUniwind } from "uniwind";
@@ -29,6 +30,22 @@ import {
 const FilterResetGlass = withUniwind(GlassView, {
   style: { fromClassName: "className" },
 });
+
+type FilterMenuId = "sort" | "environment" | "project";
+
+interface FrozenFilterBarLayout {
+  readonly menuId: FilterMenuId;
+  readonly sortLabel: string;
+  readonly sortActive: boolean;
+  readonly showNeedsDecision: boolean;
+  readonly needsDecisionCount: number | undefined;
+  readonly needsDecisionOnly: boolean;
+  readonly environmentLabel: string;
+  readonly environmentActive: boolean;
+  readonly projectLabel: string;
+  readonly projectActive: boolean;
+  readonly showReset: boolean;
+}
 
 export function ThreadListFilters(props: {
   readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
@@ -116,6 +133,50 @@ export function ThreadListFilters(props: {
         ]
       : []),
   ];
+  const [frozenBar, setFrozenBar] = useState<FrozenFilterBarLayout | null>(null);
+  const sortLabel = m(activeSortOption.shortLabel);
+  const showNeedsDecision = Boolean(
+    props.onToggleNeedsDecision &&
+    ((props.needsDecisionCount ?? 0) > 0 || Boolean(props.needsDecisionOnly)),
+  );
+  const environmentActive = selectedEnvironments.length > 0;
+  const projectActive = selectedProjects.length > 0;
+  const showReset = environmentActive || projectActive || Boolean(props.needsDecisionOnly);
+
+  const displayedSortLabel = frozenBar?.sortLabel ?? sortLabel;
+  const displayedSortActive = frozenBar?.sortActive ?? sortCustomized;
+  const displayedShowNeedsDecision = frozenBar?.showNeedsDecision ?? showNeedsDecision;
+  const displayedNeedsDecisionCount = frozenBar
+    ? frozenBar.needsDecisionCount
+    : props.needsDecisionCount;
+  const displayedNeedsDecisionOnly =
+    frozenBar?.needsDecisionOnly ?? Boolean(props.needsDecisionOnly);
+  const displayedEnvironmentLabel = frozenBar?.environmentLabel ?? environmentFilterLabel;
+  const displayedEnvironmentActive = frozenBar?.environmentActive ?? environmentActive;
+  const displayedProjectLabel = frozenBar?.projectLabel ?? projectFilterLabel;
+  const displayedProjectActive = frozenBar?.projectActive ?? projectActive;
+  const displayedShowReset = frozenBar?.showReset ?? showReset;
+
+  const freezeBarForMenu = (menuId: FilterMenuId) => {
+    if (Platform.OS !== "ios") return;
+    setFrozenBar({
+      menuId,
+      sortLabel,
+      sortActive: sortCustomized,
+      showNeedsDecision,
+      needsDecisionCount: props.needsDecisionCount,
+      needsDecisionOnly: Boolean(props.needsDecisionOnly),
+      environmentLabel: environmentFilterLabel,
+      environmentActive,
+      projectLabel: projectFilterLabel,
+      projectActive,
+      showReset,
+    });
+  };
+  const unfreezeBarForMenu = (menuId: FilterMenuId) => {
+    setFrozenBar((current) => (current?.menuId === menuId ? null : current));
+  };
+
   return (
     <ScrollView
       horizontal
@@ -130,10 +191,12 @@ export function ThreadListFilters(props: {
       }}
     >
       <ListFilterMenu
-        label={m(activeSortOption.shortLabel)}
+        label={displayedSortLabel}
         accessibilityLabel={gt`Sort threads`}
-        active={sortCustomized}
+        active={displayedSortActive}
         actions={sortActions}
+        onOpenMenu={() => freezeBarForMenu("sort")}
+        onCloseMenu={() => unfreezeBarForMenu("sort")}
         onSelect={(id) => {
           if (id === "sort:settings") {
             props.onOpenSortSettings?.();
@@ -153,25 +216,28 @@ export function ThreadListFilters(props: {
           }
         }}
       />
-      {props.onToggleNeedsDecision &&
-      ((props.needsDecisionCount ?? 0) > 0 || Boolean(props.needsDecisionOnly)) ? (
+      {displayedShowNeedsDecision && props.onToggleNeedsDecision ? (
         <Chip
           label={gt`Needs decision`}
           accessibilityLabel={gt`Filter threads needing a decision`}
           trailingText={
-            (props.needsDecisionCount ?? 0) >= 2 ? String(props.needsDecisionCount) : undefined
+            (displayedNeedsDecisionCount ?? 0) >= 2
+              ? String(displayedNeedsDecisionCount)
+              : undefined
           }
-          trailingIcon={props.needsDecisionCount === 1 ? "hand.raised" : undefined}
+          trailingIcon={displayedNeedsDecisionCount === 1 ? "hand.raised" : undefined}
           trailingIconSize={13}
-          selected={Boolean(props.needsDecisionOnly)}
+          selected={displayedNeedsDecisionOnly}
           glass
           onPress={props.onToggleNeedsDecision}
         />
       ) : null}
       <ListFilterMenu
-        label={environmentFilterLabel}
+        label={displayedEnvironmentLabel}
         accessibilityLabel={gt`Filter threads by environment`}
-        active={selectedEnvironments.length > 0}
+        active={displayedEnvironmentActive}
+        onOpenMenu={() => freezeBarForMenu("environment")}
+        onCloseMenu={() => unfreezeBarForMenu("environment")}
         actions={[
           {
             id: "all",
@@ -202,9 +268,11 @@ export function ThreadListFilters(props: {
         }}
       />
       <ListFilterMenu
-        label={projectFilterLabel}
+        label={displayedProjectLabel}
         accessibilityLabel={gt`Filter threads by project`}
-        active={selectedProjects.length > 0}
+        active={displayedProjectActive}
+        onOpenMenu={() => freezeBarForMenu("project")}
+        onCloseMenu={() => unfreezeBarForMenu("project")}
         actions={[
           {
             id: "all",
@@ -230,7 +298,7 @@ export function ThreadListFilters(props: {
           }
         }}
       />
-      {selectedEnvironments.length > 0 || selectedProjects.length > 0 || props.needsDecisionOnly ? (
+      {displayedShowReset ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Reset thread filters`}
