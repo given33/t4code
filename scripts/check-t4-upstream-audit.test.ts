@@ -2,7 +2,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   auditUpstreamRange,
   parseAndResolveRange,
@@ -40,6 +40,29 @@ function setupTempRepo() {
 }
 
 describe("check-t4-upstream-audit", () => {
+  it("skips lock parsing, index setup and historical deferred audits for an empty range", () => {
+    const { dir, baseSha } = setupTempRepo();
+    try {
+      const report = auditUpstreamRange({
+        repoRoot: dir,
+        rangeArg: "HEAD..HEAD",
+        syncConfig: {
+          upstreamRemote: "origin",
+          upstreamBranch: "main",
+          lastSyncedUpstreamCommit: baseSha,
+          lastSyncedAt: "",
+          redlinePathPatterns: [],
+          permanentlySkippedPrs: [],
+          deferredPrs: [{ sha: baseSha, reason: "old" }],
+        },
+      });
+      expect(report.counts.total).toBe(0);
+      expect(report.deferredAudits).toEqual([]);
+    } finally {
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects malformed ranges including symmetric three-dot, open-ended, and flag-like args", () => {
     const { dir, baseSha } = setupTempRepo();
     const cfg: SyncConfig = {

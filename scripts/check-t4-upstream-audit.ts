@@ -22,6 +22,12 @@ export interface SyncConfig {
   readonly lastSyncedAt: string;
   readonly redlinePathPatterns: readonly string[];
   readonly permanentlySkippedPrs: readonly { readonly pr: number; readonly reason: string }[];
+  readonly lockDecisions?: readonly {
+    lock: number;
+    pathPatterns: readonly string[];
+    resolution: "ours";
+    note: string;
+  }[];
   readonly deferredPrs?: readonly DeferredPrEntry[];
 }
 
@@ -99,8 +105,9 @@ export function extractPrNumber(subject: string): number | null {
 }
 
 function gitExec(repoRoot: string, args: readonly string[], env?: NodeJS.ProcessEnv): string {
-  return NodeChildProcess.execFileSync("git", [...args], {
+  return NodeChildProcess.execFileSync("git", ["--no-pager", ...args], {
     cwd: repoRoot,
+    timeout: 60000,
     encoding: "utf8",
     maxBuffer: 128 * 1024 * 1024,
     ...(env ? { env } : {}),
@@ -148,8 +155,10 @@ export function parseAndResolveRange(
   const resolveCommit = (ref: string): string => {
     const res = NodeChildProcess.spawnSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], {
       cwd: repoRoot,
+      timeout: 60000,
       encoding: "utf8",
     });
+    if (res.error) throw res.error;
     if (res.status !== 0 || !res.stdout.trim()) {
       throw new Error(
         `[check:t4-upstream-audit] Cannot resolve git ref '${ref}': ${(res.stderr || "").trim()}`,
@@ -244,11 +253,13 @@ function checkPatchAgainstHeadIndex(
     : ["apply", "--cached", "--check", "-"];
   const res = NodeChildProcess.spawnSync("git", args, {
     cwd: repoRoot,
+    timeout: 60000,
     env: indexEnv,
     input: patch,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
+  if (res.error) throw res.error;
   return { ok: res.status === 0, stderr: res.stderr ?? "" };
 }
 
@@ -390,20 +401,11 @@ export function auditUpstreamRange(options: {
     (JSON.parse(
       NodeFS.readFileSync(NodePath.join(repoRoot, ".t4-upstream-sync.json"), "utf8"),
     ) as SyncConfig);
-  const locks =
-    options.locks ??
-    parseT4LocksManifest(
-      NodeFS.readFileSync(NodePath.join(repoRoot, "T4_CUSTOMIZATIONS.md"), "utf8"),
-    );
-
   const { range, startSha, endSha, endDate } = parseAndResolveRange(
     repoRoot,
     options.rangeArg,
     syncConfig,
   );
-  const skippedPrMap = new Map(syncConfig.permanentlySkippedPrs.map((s) => [s.pr, s.reason]));
-  const redlineRegexes = syncConfig.redlinePathPatterns.map((p) => new RegExp(p, "iu"));
-
   const logRaw = gitExec(repoRoot, [
     "log",
     "--reverse",
@@ -411,6 +413,38 @@ export function auditUpstreamRange(options: {
     "--format=%H%x00%h%x00%s%x1e",
     `${startSha}..${endSha}`,
   ]).trim();
+
+  if (!logRaw) {
+    return {
+      range,
+      startSha,
+      endSha,
+      endDate,
+      audits: [],
+      deferredAudits: [],
+      topDriftFiles: [],
+      counts: {
+        total: 0,
+        ALREADY_ABSORBED: 0,
+        CLEAN_DIRECT: 0,
+        I18N_ONLY: 0,
+        MERGE_COMMIT: 0,
+        NEEDS_ADAPT_UNLOCKED: 0,
+        TOUCHES_LOCK: 0,
+        AUTO_SKIP_REDLINE: 0,
+        hasI18n: 0,
+        hasBrandingCopy: 0,
+      },
+    };
+  }
+  const locks =
+    options.locks ??
+    parseT4LocksManifest(
+      NodeFS.readFileSync(NodePath.join(repoRoot, "T4_CUSTOMIZATIONS.md"), "utf8"),
+    );
+
+  const skippedPrMap = new Map(syncConfig.permanentlySkippedPrs.map((s) => [s.pr, s.reason]));
+  const redlineRegexes = syncConfig.redlinePathPatterns.map((p) => new RegExp(p, "iu"));
 
   const headFilesDiffingEnd = new Set(
     splitNull(gitExec(repoRoot, ["diff", "--name-only", "--no-renames", "-z", "HEAD", endSha])),
@@ -422,37 +456,36 @@ export function auditUpstreamRange(options: {
 
   const tempIndex = createTempHeadIndex(repoRoot);
   try {
-    if (logRaw) {
-      const records = logRaw
-        .split("\x1e")
-        .map((r) => r.trim())
-        .filter(Boolean);
-      for (const record of records) {
-        const [sha, shortSha, subject] = record.split("\0");
-        if (!sha || !shortSha || subject === undefined) continue;
-        audits.push(
-          auditSingleCommit({
-            repoRoot,
-            sha,
-            shortSha,
-            subject,
-            locks,
-            skippedPrMap,
-            redlineRegexes,
-            headFilesDiffingEnd,
-            indexEnv: tempIndex.env,
-            failingNonLockedFiles,
-          }),
-        );
-      }
+    const records = logRaw
+      .split("\x1e")
+      .map((r) => r.trim())
+      .filter(Boolean);
+    for (const record of records) {
+      const [sha, shortSha, subject] = record.split("\0");
+      if (!sha || !shortSha || subject === undefined) continue;
+      audits.push(
+        auditSingleCommit({
+          repoRoot,
+          sha,
+          shortSha,
+          subject,
+          locks,
+          skippedPrMap,
+          redlineRegexes,
+          headFilesDiffingEnd,
+          indexEnv: tempIndex.env,
+          failingNonLockedFiles,
+        }),
+      );
     }
 
     for (const deferred of syncConfig.deferredPrs ?? []) {
       const res = NodeChildProcess.spawnSync(
         "git",
         ["rev-parse", "--verify", `${deferred.sha}^{commit}`],
-        { cwd: repoRoot, encoding: "utf8" },
+        { cwd: repoRoot, timeout: 60000, encoding: "utf8" },
       );
+      if (res.error) throw res.error;
       if (res.status !== 0 || !res.stdout.trim()) {
         deferredAudits.push({
           sha: deferred.sha,
@@ -530,7 +563,7 @@ function main(): void {
   }
   const rangeArg = positional[0];
 
-  const report = auditUpstreamRange({ rangeArg });
+  const report = auditUpstreamRange(rangeArg ? { rangeArg } : {});
 
   if (asJson) {
     console.log(JSON.stringify(report, null, 2));
@@ -538,7 +571,11 @@ function main(): void {
   }
 
   const { counts } = report;
-  const pct = (n: number) => (counts.total === 0 ? "0.0" : ((n / counts.total) * 100).toFixed(1));
+  if (!counts.total) {
+    process.stdout.write(`[check:t4-upstream-audit] OK: ${report.range} (0 commits)\n`);
+    return;
+  }
+  const pct = (n: number) => ((n / counts.total) * 100).toFixed(1);
   console.log(
     `[check:t4-upstream-audit] Range: ${report.range} (${counts.total} commits; target ${report.endSha.slice(0, 10)} @ ${report.endDate})`,
   );

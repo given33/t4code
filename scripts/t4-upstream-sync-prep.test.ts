@@ -14,6 +14,7 @@ import {
   parseSyncPrepArgs,
   partitionCommitsIntoDisjointBuckets,
   preExpandBucket,
+  resolveConflictHunks,
   runSyncPrep,
   shouldHoldFromAutoApply,
   type BucketableCommit,
@@ -695,4 +696,80 @@ describe("t4-upstream-sync-prep", () => {
       repo.cleanup();
     }
   });
+});
+
+describe("resolveConflictHunks", () => {
+  const hunk = (ours: string, base: string, theirs: string) =>
+    `<<<<<<< T4 (ours)\n${ours}||||||| upstream-base (abc^)\n${base}=======\n${theirs}>>>>>>> upstream (abc)\n`;
+  it("combines additions and leaves base modifications marked in the same file", () => {
+    const a = hunk("old\nleft\n", "old\n", "old\nright\n");
+    const b = hunk("replacement\n", "old\n", "old\nright\n");
+    expect(resolveConflictHunks("a.browser.test.tsx", a + b)).toEqual({
+      content: "old\nleft\nright\n" + b,
+      strategy: "union-additions",
+      hunks: 1,
+    });
+  });
+  it("keeps base lines in order when both sides add around the same core", () => {
+    expect(
+      resolveConflictHunks("a.test.mjs", hunk("a\ncore\nb\n", "core\n", "c\ncore\nd\n")).content,
+    ).toBe("a\nc\ncore\nb\nd\n");
+  });
+  it("holds workspace catalog versions without swallowing build-policy changes", () => {
+    const marker = hunk("  foo: 1\n", "  foo: 0\n", "  foo: 2\n");
+    expect(resolveConflictHunks("pnpm-workspace.yaml", "catalog:\n" + marker).content).toBe(
+      "catalog:\n  foo: 1\n",
+    );
+    expect(resolveConflictHunks("pnpm-workspace.yaml", "allowBuilds:\n" + marker).hunks).toBe(0);
+  });
+  it("holds dependency entries but preserves conflicts under scripts and when disabled", () => {
+    const versions = hunk('    "foo": "1"\n', '    "foo": "0"\n', '    "foo": "2"\n');
+    for (const section of ["dependencies", "scripts"]) {
+      const prefix = `{\n  "${section}": {\n`;
+      const content = prefix + versions + "  }\n}\n";
+      const result = resolveConflictHunks("apps/server/package.json", content);
+      expect(result.content).toBe(
+        section === "dependencies" ? prefix + '    "foo": "1"\n  }\n}\n' : content,
+      );
+      expect(resolveConflictHunks("package.json", content, [], true).content).toBe(content);
+    }
+  });
+  it("keeps T4 hunks for matching lock decisions", () => {
+    const content = hunk("t4\n", "base\n", "upstream\n");
+    const rule = {
+      lock: 1,
+      pathPatterns: ["^sheet$"],
+      resolution: "ours" as const,
+      note: "T4 sheet",
+    };
+    expect(resolveConflictHunks("sheet", content, [rule])).toEqual({
+      content: "t4\n",
+      strategy: "lock-decision",
+      hunks: 1,
+    });
+    expect(resolveConflictHunks("sheet2", content, [rule]).content).toBe(content);
+  });
+});
+
+it("packs linked files by unique remaining hunk weight", () => {
+  const commits = [
+    makeCommit(1, ["a", "b"]),
+    makeCommit(2, ["b"]),
+    makeCommit(3, ["c"]),
+    makeCommit(4, ["d"]),
+  ];
+  const bins = partitionCommitsIntoDisjointBuckets(commits, {
+    maxBuckets: 2,
+    targetCommitsPerBucket: 1,
+    fileWeights: new Map([
+      ["a", 5],
+      ["b", 2],
+      ["c", 4],
+      ["d", 3],
+    ]),
+  }).buckets;
+  expect(bins.map((b) => [b.files, b.weight])).toEqual([
+    [["a", "b"], 7],
+    [["c", "d"], 7],
+  ]);
 });

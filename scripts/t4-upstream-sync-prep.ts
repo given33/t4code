@@ -185,6 +185,7 @@ export interface BucketPreExpandResult {
   readonly partialOrConflictedCommits: readonly CommitRefSummary[];
   readonly cleanFilesCount: number;
   readonly cleanLockedFiles: readonly PreExpandCleanLockedFileEntry[];
+  readonly autoResolved: readonly { path: string; strategy: string; hunks: number }[];
   readonly conflicts: readonly PreExpandConflictEntry[];
   readonly missingFiles: readonly PreExpandMissingFileEntry[];
   readonly heldFiles: readonly PreExpandHeldFileEntry[];
@@ -192,7 +193,9 @@ export interface BucketPreExpandResult {
 }
 
 export interface ParsedSyncPrepArgs {
-  readonly mode: "prep" | "pre-expand";
+  readonly mode: "prep" | "pre-expand" | "pre-expand-all";
+  readonly workers?: number;
+  readonly takeTheirsDeps?: boolean;
   readonly rangeArg?: string;
   readonly apply: boolean;
   readonly includeCleanLocked: boolean;
@@ -430,6 +433,7 @@ export function partitionCommitsIntoDisjointBuckets<T extends BucketableCommit>(
   options?: {
     readonly maxBuckets?: number;
     readonly targetCommitsPerBucket?: number;
+    readonly fileWeights?: ReadonlyMap<string, number>;
     readonly oversizedThreshold?: number;
     readonly segmentSize?: number;
   },
@@ -491,9 +495,11 @@ export function partitionCommitsIntoDisjointBuckets<T extends BucketableCommit>(
     let weight = 0;
     for (const idx of indices) {
       const commit = commits[idx]!;
-      weight += computeCommitComplexityWeight(commit);
+      if (!options?.fileWeights) weight += computeCommitComplexityWeight(commit);
       for (const file of commit.files) fileSet.add(file);
     }
+    if (options?.fileWeights)
+      for (const file of fileSet) weight += options.fileWeights.get(file) ?? 0;
     return { indices, fileSet, weight };
   });
 
@@ -742,6 +748,126 @@ function countConflictBlocks(content: string): number {
   return matches ? matches.length : 0;
 }
 
+const depSections = new Set([
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+  "overrides",
+  "patchedDependencies",
+  "catalog",
+]);
+
+const diff3Hunk =
+  /^<<<<<<< T4 \(ours\)\r?\n([\s\S]*?)^\|{7} upstream-base [^\n]*\n([\s\S]*?)^=======\r?\n([\s\S]*?)^>>>>>>> upstream [^\n]*(?:\n|$)/gmu;
+
+function dependencyEntries(file: string, prefix: string, section: string, suffix: string): boolean {
+  const lines = section.split("\n").filter((line) => line.trim());
+  if (!lines.length) return true;
+  if (file === "pnpm-workspace.yaml") {
+    const context = prefix
+      .split("\n")
+      .filter((line) => line.trim() && !line.trimStart().startsWith("#"));
+    const parent = context.findLast((line) => /^\S/u.test(line))?.trim();
+    if (parent === "catalogs:") {
+      if (!/^  [\w-]+:\s*$/u.test(context.findLast((line) => /^ {2}\S/u.test(line)) ?? ""))
+        return false;
+      return lines.every((line) => /^ {4}\S/u.test(line) && yamlDependency.test(line.trim()));
+    }
+    return (
+      !!parent &&
+      depSections.has(parent.slice(0, -1)) &&
+      parent.endsWith(":") &&
+      lines.every((line) => /^ {2}\S/u.test(line) && yamlDependency.test(line.trim()))
+    );
+  }
+
+  // Tag the edited values, then verify their actual JSON paths (scripts and arbitrary metadata can look like dependency maps).
+  const marker = "__t4_sync_dep_probe__";
+  if ((prefix + suffix + section).includes(marker)) return false;
+  const entry = /^(\s*"(?:[^"\\]|\\.)+"\s*:\s*)"(?:[^"\\]|\\.)*"(\s*,?\s*)$/u;
+  if (!lines.every((line) => entry.test(line))) return false;
+  const tagged = lines.map((line) => line.replace(entry, `$1"${marker}"$2`)).join("\n");
+  try {
+    const json = JSON.parse(prefix + tagged + suffix);
+    const values = [json.version, json.packageManager];
+    for (const key of depSections) {
+      values.push(...Object.values(json[key] ?? {}));
+      if (key === "overrides" || key === "patchedDependencies")
+        values.push(...Object.values(json.pnpm?.[key] ?? {}));
+    }
+    return values.filter((value) => value === marker).length === lines.length;
+  } catch {
+    return false;
+  }
+}
+const yamlDependency = /^(?:"[^"]+"|'[^']+'|[\w@./-]+):\s+(?:"[^"]*"|'[^']*'|[\w@^~./:+*-]+)\s*$/u;
+
+function unionAdditions(base: string, ours: string, theirs: string): string | null {
+  if (!base) return ours + theirs;
+  const core = base.match(/[^\n]*\n|[^\n]+$/gu) ?? [];
+  const additions = (side: string) => {
+    const lines: string[] = side.match(/[^\n]*\n|[^\n]+$/gu) ?? [];
+    // Anchor every base line in order; collect insertions at the gaps before and after it.
+    const gaps: string[][] = [];
+    let cursor = 0;
+    for (const line of core) {
+      const next = lines.indexOf(line, cursor);
+      if (next < 0) return null;
+      gaps.push(lines.slice(cursor, next));
+      cursor = next + 1;
+    }
+    gaps.push(lines.slice(cursor));
+    return gaps;
+  };
+  const left = additions(ours);
+  const right = additions(theirs);
+  if (!left || !right) return null;
+  return left.map((gap, i) => gap.join("") + right[i]!.join("") + (core[i] ?? "")).join("");
+}
+
+export function resolveConflictHunks(
+  file: string,
+  content: string,
+  decisions: NonNullable<SyncConfig["lockDecisions"]> = [],
+  takeTheirsDeps = false,
+) {
+  const lock = decisions.some(
+    (d) => d.resolution === "ours" && d.pathPatterns.some((p) => new RegExp(p, "u").test(file)),
+  );
+  const strategy = lock
+    ? "lock-decision"
+    : /\.test\.(?:tsx?|mjs)$/u.test(file)
+      ? "union-additions"
+      : !takeTheirsDeps &&
+          (NodePath.basename(file) === "package.json" || file === "pnpm-workspace.yaml")
+        ? "ours-deps"
+        : null;
+  let hunks = 0;
+  if (!strategy) return { content, strategy, hunks };
+  const merged = content.replace(
+    diff3Hunk,
+    (whole: string, ours: string, base: string, theirs: string, offset: number) => {
+      if ([ours, base, theirs].some((s) => /^(?:<{7}|>{7}|\|{7}|={7})(?: |$)/mu.test(s)))
+        return whole;
+      let result = ours;
+      if (strategy === "ours-deps") {
+        const prefix = content.slice(0, offset).replace(diff3Hunk, "$1");
+        const suffix = content.slice(offset + whole.length).replace(diff3Hunk, "$1");
+        if (![ours, base, theirs].every((s) => dependencyEntries(file, prefix, s, suffix)))
+          return whole;
+      } else if (strategy === "union-additions") {
+        const union = unionAdditions(base, ours, theirs);
+        if (union === null) return whole;
+        result = union;
+      }
+      hunks++;
+      return result;
+    },
+  );
+  return { content: merged, strategy, hunks };
+}
+
 function writeBufferWithMode(absPath: string, content: Buffer, mode: string): void {
   NodeFS.mkdirSync(NodePath.dirname(absPath), { recursive: true });
   NodeFS.writeFileSync(absPath, content);
@@ -752,6 +878,7 @@ function writeBufferWithMode(absPath: string, content: Buffer, mode: string): vo
 
 export function preExpandBucket(options: {
   readonly repoRoot?: string;
+  readonly takeTheirsDeps?: boolean;
   readonly bucket: BucketPreExpandInput;
   readonly sourcePath?: string;
   readonly writeConflicts?: boolean;
@@ -762,6 +889,11 @@ export function preExpandBucket(options: {
   const repoRoot = options.repoRoot ?? defaultRepoRoot;
   const writeConflicts = options.writeConflicts ?? true;
   const { bucket } = options;
+  const configPath = NodePath.join(repoRoot, ".t4-upstream-sync.json");
+  const decisions = NodeFS.existsSync(configPath)
+    ? (JSON.parse(NodeFS.readFileSync(configPath, "utf8")) as SyncConfig).lockDecisions
+    : [];
+  const resolved = new Map<string, { path: string; strategy: string; hunks: number }>();
 
   assertSafeSyncWorktree(repoRoot, {
     allowedDirtyDisjointFiles: bucket.files,
@@ -1030,18 +1162,37 @@ export function preExpandBucket(options: {
         }
 
         // Exit status 1..127 from git merge-file reports the number of conflict regions; <0 / >=128 is fatal.
-        const mergedText = mergeRes.stdout ?? "";
-        const conflictCount =
-          mergeRes.status !== null && mergeRes.status > 0 && mergeRes.status < 128
-            ? Math.max(mergeRes.status, countConflictBlocks(mergedText))
-            : Math.max(1, countConflictBlocks(mergedText));
-        const canWriteMarkers =
-          writeConflicts &&
-          mergedText.length > 0 &&
-          mergeRes.status !== null &&
-          mergeRes.status < 128;
-        if (canWriteMarkers) {
-          writeBufferWithMode(absPath, Buffer.from(mergedText, "utf8"), change.newMode);
+        if (
+          mergeRes.error ||
+          mergeRes.status === null ||
+          mergeRes.status >= 128 ||
+          !countConflictBlocks(mergeRes.stdout)
+        ) {
+          throw (
+            mergeRes.error ?? new Error(`git merge-file failed for ${file}: ${mergeRes.stderr}`)
+          );
+        }
+        const merged = resolveConflictHunks(
+          file,
+          mergeRes.stdout,
+          decisions,
+          options.takeTheirsDeps,
+        );
+        const conflictCount = countConflictBlocks(merged.content);
+        const canWriteMarkers = writeConflicts && conflictCount > 0;
+        if (!conflictCount || canWriteMarkers) {
+          writeBufferWithMode(absPath, Buffer.from(merged.content), change.newMode);
+        }
+        if (!conflictCount && merged.strategy) {
+          resolved.set(file, {
+            path: file,
+            strategy: merged.strategy,
+            hunks: (resolved.get(file)?.hunks ?? 0) + merged.hunks,
+          });
+          recordClean(file, ref);
+          if (commit.hasBrandingCopy && /\bT3(?:[\s-]|%20)(?:Code|Connect)\b/u.test(merged.content))
+            brandingAlertFiles.add(file);
+          continue;
         }
         conflictsByFile.set(file, {
           file,
@@ -1091,6 +1242,9 @@ export function preExpandBucket(options: {
     partialOrConflictedCommits,
     cleanFilesCount: cleanOnlyFiles.length,
     cleanLockedFiles,
+    autoResolved: [...resolved.values()].filter(
+      (entry) => !conflictsByFile.has(entry.path) && !missingByFile.has(entry.path),
+    ),
     conflicts,
     missingFiles,
     heldFiles,
@@ -1439,6 +1593,9 @@ export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
   let segmentSize: number | undefined;
   let oversizedThreshold: number | undefined;
   let outDir: string | undefined;
+  let preExpandAll = false;
+  let takeTheirsDeps = false;
+  let workers = 3;
   let preExpandPath: string | undefined;
   let reportPath: string | undefined;
   let writeConflicts = true;
@@ -1465,7 +1622,12 @@ export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
     else if (arg === "--commit") commit = true;
     else if (arg === "--json") asJson = true;
     else if (arg === "--no-write-conflicts") writeConflicts = false;
-    else if (arg === "--force") force = true;
+    else if (arg === "--pre-expand-all") preExpandAll = true;
+    else if (arg === "--deps=take-theirs") takeTheirsDeps = true;
+    else if (arg.startsWith("--workers=")) {
+      workers = Number(arg.slice(10));
+      if (!Number.isSafeInteger(workers) || workers < 1) throw new Error("Invalid --workers");
+    } else if (arg === "--force") force = true;
     else if (arg === "--buckets" || arg.startsWith("--buckets=")) {
       const [val, nextI] = readValue("--buckets", arg, i);
       i = nextI;
@@ -1509,21 +1671,25 @@ export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
     }
   }
 
-  if (preExpandPath !== undefined) {
+  if (preExpandAll && (!outDir || preExpandPath))
+    throw new Error("--pre-expand-all requires --out and no --pre-expand");
+  if (preExpandPath !== undefined || preExpandAll) {
     if (positional.length > 0) {
       throw new Error(
         `[t4:sync-prep] Unexpected positional args with --pre-expand: ${positional.join(" ")}`,
       );
     }
     return {
-      mode: "pre-expand",
+      mode: preExpandAll ? "pre-expand-all" : "pre-expand",
+      ...(preExpandAll ? { workers } : {}),
+      ...(takeTheirsDeps ? { takeTheirsDeps } : {}),
       apply: false,
       includeCleanLocked: false,
       commit: false,
       asJson,
       ...(outDir ? { outDir } : {}),
       exclude: {},
-      preExpandPath,
+      ...(preExpandPath ? { preExpandPath } : {}),
       ...(reportPath ? { reportPath } : {}),
       writeConflicts,
       force,
@@ -1557,8 +1723,66 @@ export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
   };
 }
 
+export function preExpandAll(
+  outDir: string,
+  workers: number,
+  options: Pick<ParsedSyncPrepArgs, "force" | "writeConflicts" | "takeTheirsDeps">,
+) {
+  const plan = JSON.parse(
+    NodeFS.readFileSync(NodePath.join(outDir, "summary.json"), "utf8"),
+  ) as SyncPrepResult;
+  const conflicts = new Map<string, PreExpandConflictEntry>();
+  const missing = new Map<string, PreExpandMissingFileEntry>();
+  const weights = new Map<string, number>();
+  const relevant: BucketableCommit[] = [];
+  for (const { index } of plan.bucketPlan.buckets) {
+    const sourcePath = NodePath.join(outDir, `bucket-${index}.json`);
+    const bucket = JSON.parse(NodeFS.readFileSync(sourcePath, "utf8")) as BucketPreExpandInput;
+    const report = preExpandBucket({ bucket, sourcePath, outDir, ...options });
+    for (const entry of report.missingFiles) {
+      missing.set(entry.file, entry);
+      weights.set(entry.file, 0);
+    }
+    for (const entry of report.conflicts) {
+      conflicts.set(entry.file, entry);
+      weights.set(entry.file, entry.conflictCount * (entry.locks.length ? 2 : 1));
+    }
+    for (const commit of bucket.commits) {
+      const files = commit.files.filter((file) => weights.has(file));
+      if (files.length) relevant.push({ ...commit, files });
+    }
+  }
+  const bins = partitionCommitsIntoDisjointBuckets(relevant, {
+    maxBuckets: workers,
+    targetCommitsPerBucket: 1,
+    fileWeights: weights,
+  }).buckets;
+  return Array.from({ length: workers }, (_, i) => {
+    const bin = bins[i];
+    const files = bin?.files ?? [];
+    const manifest = {
+      weight: bin?.weight ?? 0,
+      files,
+      conflicts: files.flatMap((f) => conflicts.get(f) ?? []),
+      missingFiles: files.flatMap((f) => missing.get(f) ?? []),
+      commits: bin?.commits.map((c) => c.sha) ?? [],
+    };
+    NodeFS.writeFileSync(
+      NodePath.join(outDir, `worker-${i + 1}.json`),
+      JSON.stringify(manifest, null, 2) + "\n",
+    );
+    return manifest.weight;
+  });
+}
+
 function main(): void {
   const parsed = parseSyncPrepArgs(process.argv.slice(2));
+
+  if (parsed.mode === "pre-expand-all" && parsed.outDir) {
+    const weights = preExpandAll(parsed.outDir, parsed.workers ?? 3, parsed);
+    process.stdout.write(`summary: ${weights.map((w, i) => `worker-${i + 1}=${w}`).join(" ")}\n`);
+    return;
+  }
 
   if (parsed.mode === "pre-expand" && parsed.preExpandPath) {
     const absManifest = NodePath.resolve(parsed.preExpandPath);
@@ -1568,6 +1792,7 @@ function main(): void {
       sourcePath: absManifest,
       writeConflicts: parsed.writeConflicts,
       force: parsed.force,
+      takeTheirsDeps: parsed.takeTheirsDeps ?? false,
       ...(parsed.outDir ? { outDir: parsed.outDir } : {}),
       ...(parsed.reportPath ? { reportPath: parsed.reportPath } : {}),
     });
