@@ -153,7 +153,7 @@ export function ThreadDetailsContext({
   const renderProgressBar = (heightClass: string, interactive: boolean) => (
     <span
       className={cn(
-        "relative flex w-full gap-px overflow-hidden rounded-full bg-muted-foreground/24 dark:bg-muted-foreground/20",
+        "relative flex w-full gap-px overflow-hidden rounded-full bg-muted-foreground/22 dark:bg-muted-foreground/20",
         heightClass,
       )}
     >
