@@ -619,8 +619,8 @@ export function ThreadDetailsMachineLoad({
                   <span className="text-muted-foreground">{gt`Unavailable`}</span>
                 ) : load1m !== null ? (
                   <span className={toneValueClass(cpuTone)}>
-                    <span className={toneSubClass(cpuTone)}>{`${load1m} / `}</span>
-                    {`${cpuPercent}%`}
+                    {`${cpuPercent}%`}{" "}
+                    <span className={toneSubClass(cpuTone)}>{`/ ${load1m}`}</span>
                   </span>
                 ) : (
                   <span className={toneValueClass(cpuTone)}>{`${cpuPercent}%`}</span>
@@ -630,7 +630,7 @@ export function ThreadDetailsMachineLoad({
                 cpuPercent === null
                   ? gt`Unavailable`
                   : load1m !== null
-                    ? `${load1m} / ${cpuPercent}%`
+                    ? `${cpuPercent}% / ${load1m}`
                     : `${cpuPercent}%`
               }
               tooltip={
