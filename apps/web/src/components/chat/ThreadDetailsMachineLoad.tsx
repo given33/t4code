@@ -33,6 +33,10 @@ type LoadChartMode = "bars" | "line";
 
 const CHART_MODE_STORAGE_KEY = "t4code:machine-load-chart-mode";
 const HISTORY_SLOTS = 24;
+const GRAPH_WIDTH = 120;
+const GRAPH_HEIGHT = 16;
+const GRAPH_SLOT_STEP = GRAPH_WIDTH / HISTORY_SLOTS;
+const GRAPH_BAR_WIDTH = Math.max(2, GRAPH_SLOT_STEP - 1.8);
 
 const IDLE_HOST_RESOURCES_ATOM = Atom.make(
   AsyncResult.initial<HostResourcesSnapshot, never>(),
@@ -257,11 +261,11 @@ function LoadHistoryGraph({
     );
   }
 
-  const width = 120;
-  const height = 16;
+  const width = GRAPH_WIDTH;
+  const height = GRAPH_HEIGHT;
   const baseline = height - 0.5;
-  const slotStep = width / HISTORY_SLOTS;
-  const barWidth = Math.max(2, slotStep - 1.8);
+  const slotStep = GRAPH_SLOT_STEP;
+  const barWidth = GRAPH_BAR_WIDTH;
   const startSlot = HISTORY_SLOTS - usablePoints.length;
 
   return (
@@ -337,6 +341,77 @@ function LoadHistoryGraph({
         )}
       </svg>
     </button>
+  );
+}
+
+function DiskCapacityGauge({
+  usedPercent,
+  mode,
+  tone,
+}: {
+  readonly usedPercent: number;
+  readonly mode: LoadChartMode;
+  readonly tone: LoadTone;
+}) {
+  if (mode === "line") {
+    return (
+      <span className="relative h-[2px] w-full rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20">
+        {usedPercent > 0 ? (
+          <span
+            className={cn(
+              "absolute inset-y-0 left-0 rounded-full",
+              tone === "error"
+                ? "bg-error"
+                : tone === "warning"
+                  ? "bg-warning"
+                  : "bg-foreground/75",
+            )}
+            style={{ width: `max(${usedPercent}%, 6px)` }}
+          />
+        ) : null}
+      </span>
+    );
+  }
+
+  const filledSlots =
+    usedPercent <= 0
+      ? 0
+      : usedPercent >= 100
+        ? HISTORY_SLOTS
+        : Math.max(1, Math.min(HISTORY_SLOTS - 1, Math.round((usedPercent / 100) * HISTORY_SLOTS)));
+  const segmentHeight = 5.2;
+  const segmentY = (GRAPH_HEIGHT - segmentHeight) / 2;
+  const filledClass =
+    tone === "error" ? "fill-error" : tone === "warning" ? "fill-warning" : "fill-foreground/75";
+
+  return (
+    <span className="flex h-5 w-full items-center">
+      <svg
+        viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}
+        preserveAspectRatio="none"
+        className="block h-4 w-full overflow-visible"
+        aria-hidden
+      >
+        {Array.from({ length: HISTORY_SLOTS }, (_, slot) => {
+          const x = slot * GRAPH_SLOT_STEP;
+          return (
+            <rect
+              key={`disk-${x}`}
+              x={x}
+              y={segmentY}
+              width={GRAPH_BAR_WIDTH}
+              height={segmentHeight}
+              rx={0.9}
+              className={
+                slot < filledSlots
+                  ? filledClass
+                  : "fill-muted-foreground/22 dark:fill-muted-foreground/20"
+              }
+            />
+          );
+        })}
+      </svg>
+    </span>
   );
 }
 
@@ -617,26 +692,11 @@ export function ThreadDetailsMachineLoad({
               <LoadDetailRow
                 label={gt({ context: "machine load row label" })`Disk`}
                 middle={
-                  <span
-                    className={cn(
-                      "relative w-full rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20",
-                      chartMode === "line" ? "h-[2px]" : "h-[3px]",
-                    )}
-                  >
-                    {storage.primary.usedPercent > 0 ? (
-                      <span
-                        className={cn(
-                          "absolute inset-y-0 left-0 rounded-full",
-                          diskTone === "error"
-                            ? "bg-error"
-                            : diskTone === "warning"
-                              ? "bg-warning"
-                              : "bg-foreground/75",
-                        )}
-                        style={{ width: `max(${storage.primary.usedPercent}%, 6px)` }}
-                      />
-                    ) : null}
-                  </span>
+                  <DiskCapacityGauge
+                    usedPercent={storage.primary.usedPercent}
+                    mode={chartMode}
+                    tone={diskTone}
+                  />
                 }
                 value={
                   <span className={toneValueClass(diskTone)}>
