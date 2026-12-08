@@ -45,7 +45,6 @@ import {
   preloadPullRequestDetailPanel,
   preloadThreadPullRequestsPanel,
 } from "./chat/rightPanelSurfacePreload";
-import { Button } from "./ui/button";
 import { revealThreadTerminal } from "../lib/revealThreadTerminal";
 import { preloadThreadTerminalDrawer } from "./PersistentThreadTerminals";
 
