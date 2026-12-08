@@ -12,7 +12,6 @@ import type {
 import { CALM_HOST_PRESSURE, HOST_PRESSURE_KINDS, ThreadId } from "@t3tools/contracts";
 import * as AgentScope from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -579,33 +578,9 @@ export function parseDarwinMounts(
 
 const windowsDriveLetter = (path: string) => /^([A-Za-z]):/.exec(path.trim())?.[1]?.toUpperCase();
 
-/** Local fixed drives from PowerShell `[System.IO.DriveInfo]::GetDrives()` TSV output. */
-function parseWindowsDrives(
-  output: string,
-  t3Dirs: ReadonlyArray<string>,
-): ReadonlyArray<DiscoveredMount> {
-  const t3Letters = new Set<string>();
-  for (const dir of t3Dirs) {
-    const letter = windowsDriveLetter(dir);
-    if (letter) t3Letters.add(letter);
-  }
-  const kept = new Map<string, DiscoveredMount>();
-  for (const rawLine of output.split(/\r?\n/)) {
-    if (!rawLine.trim()) continue;
-    const tab = rawLine.indexOf("\t");
-    const rawMount = (tab === -1 ? rawLine : rawLine.slice(0, tab)).trim();
-    const rawLabel = tab === -1 ? "" : rawLine.slice(tab + 1).trim();
-    if (!/^[A-Za-z]:\\?$/.test(rawMount)) continue;
-    const letter = rawMount[0]!.toUpperCase();
-    if (kept.has(letter)) continue;
-    kept.set(letter, {
-      mount: `${letter}:\\`,
-      ...(rawLabel ? { label: rawLabel } : {}),
-      isT3Storage: t3Letters.has(letter),
-    });
-  }
-  return [...kept.values()];
-}
+const WINDOWS_DRIVE_LETTERS = Array.from({ length: 26 }, (_, index) =>
+  String.fromCharCode(65 + index),
+);
 
 function cgroupNumber(text: string, pattern: RegExp): number | null {
   const value = pattern.exec(text)?.[1];
@@ -616,7 +591,6 @@ const make = Effect.fn("makeHostResources")(function* () {
   const scope = yield* Effect.scope;
   const fs = yield* FileSystem.FileSystem;
   const platform = yield* HostProcess.Platform;
-  const hostEnv = yield* HostProcess.Environment;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const agentScope = yield* AgentScope.AgentScope;
   const nativeTelemetry = yield* NativeTelemetryClient.NativeTelemetryClient;
@@ -874,33 +848,29 @@ const make = Effect.fn("makeHostResources")(function* () {
         );
       return parseDarwinMounts(output, resolvedDirs);
     }
-    if (platform === "win32") {
-      const output = yield* spawner
-        .string(
-          ChildProcess.make(
-            windowsPowerShellPath(hostEnv),
-            [
-              "-NoProfile",
-              "-NonInteractive",
-              "-Command",
-              "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); [System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } | ForEach-Object { \"$($_.Name)`t$($_.VolumeLabel)\" }",
-            ],
-            { stdin: "ignore", stderr: "ignore" },
-          ),
-        )
-        .pipe(
-          // Runs in a detached service-scoped fiber so slow Windows PowerShell cold start never
-          // blocks or livelocks hot RPC polls.
-          Effect.timeout("4 seconds"),
-          Effect.orElseSucceed(() => ""),
-        );
-      return parseWindowsDrives(output, resolvedDirs);
-    }
     return [] as ReadonlyArray<DiscoveredMount>;
   });
 
-  // Single-flight background mount cache for macOS/Windows: RPC cancellation never aborts a
-  // cold PowerShell probe, and hot polls never stall waiting on subprocess startup.
+  // Probing drive letters with statfs takes ~10 ms on Windows; spawning PowerShell took 2.6–4 s,
+  // longer than client RPC timeouts. Missing letters fail fast with ENOENT.
+  const discoverWindowsDrives = Effect.fn("HostResources.discoverWindowsDrives")(function* (
+    statsByPath: Map<string, { readonly free: number; readonly total: number } | null>,
+  ) {
+    const resolvedDirs = yield* Effect.forEach(t3DiskDirs, resolveStorageDir, { concurrency: 1 });
+    const t3Letters = new Set(resolvedDirs.map(windowsDriveLetter));
+    const drives: Array<DiscoveredMount> = [];
+    for (const letter of WINDOWS_DRIVE_LETTERS) {
+      const mount = `${letter}:\\`;
+      const stats = yield* readDiskSpace(mount, { optional: true });
+      if (stats === null || stats.total <= 0) continue;
+      statsByPath.set(mount, stats);
+      drives.push({ mount, isT3Storage: t3Letters.has(letter) });
+    }
+    return drives;
+  });
+
+  // Single-flight background mount cache for macOS: RPC cancellation never aborts a slow
+  // `mount` probe, and hot polls never stall waiting on subprocess startup.
   const mountDiscoveryState = yield* Ref.make<{
     readonly mounts: ReadonlyArray<DiscoveredMount>;
     readonly refreshedAt: number | null;
@@ -910,8 +880,7 @@ const make = Effect.fn("makeHostResources")(function* () {
   const discoverSubprocessMountsNonBlocking = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     const current = yield* Ref.get(mountDiscoveryState);
-    const ttlMs = current.mounts.length > 0 && platform === "win32" ? 5 * 60_000 : 30_000;
-    if (current.refreshedAt !== null && now - current.refreshedAt < ttlMs) {
+    if (current.refreshedAt !== null && now - current.refreshedAt < 30_000) {
       return current.mounts;
     }
 
@@ -965,7 +934,10 @@ const make = Effect.fn("makeHostResources")(function* () {
     return awaited._tag === "Some" ? awaited.value : current.mounts;
   });
 
-  const discoverMounts = Effect.gen(function* () {
+  const discoverMounts = Effect.fn("HostResources.discoverMounts")(function* (
+    statsByPath: Map<string, { readonly free: number; readonly total: number } | null>,
+  ) {
+    if (platform === "win32") return yield* discoverWindowsDrives(statsByPath);
     if (platform === "linux") {
       // Read Linux mountinfo fresh so unmounted drives disappear immediately instead of probing their parent.
       const resolvedDirs = yield* Effect.forEach(t3DiskDirs, resolveStorageDir, { concurrency: 1 });
@@ -985,7 +957,7 @@ const make = Effect.fn("makeHostResources")(function* () {
     // Reserve primary slots strictly for `t3DiskDirs`; run all optional discovery and mount probes
     // (T3-first) under one shared deadline so slow drives never starve pressure checks or the 5 s RPC.
     yield* Effect.gen(function* () {
-      const discovered = yield* discoverMounts;
+      const discovered = yield* discoverMounts(statsByPath);
       mounts = [
         ...discovered.filter((entry) => entry.isT3Storage),
         ...discovered.filter((entry) => !entry.isT3Storage),

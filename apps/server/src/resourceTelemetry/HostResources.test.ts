@@ -34,6 +34,7 @@ const host = vi.hoisted(() => ({
   hangRealPath: false,
   realpathCalls: 0,
   hangStatfs: false,
+  missingWindowsDrives: false,
   statfsCalls: 0,
 }));
 vi.mock("node:fs/promises", async (importOriginal) => ({
@@ -54,6 +55,9 @@ vi.mock("node:fs/promises", async (importOriginal) => ({
     host.onStatfsStart?.(path);
     if (host.hangStatfs || host.hungStatfsPaths.has(path)) return new Promise(() => {});
     const exact = host.disksByPath[path];
+    if (!exact && host.missingWindowsDrives && /^[A-Z]:\\$/.test(path)) {
+      return Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
+    }
     const resolved = exact
       ? { ...exact }
       : { ...(path.endsWith("/worktrees") && host.worktreesDisk ? host.worktreesDisk : host.disk) };
@@ -99,6 +103,7 @@ const setup = (busy = 0) => {
   host.hangRealPath = false;
   host.realpathCalls = 0;
   host.hangStatfs = false;
+  host.missingWindowsDrives = false;
   host.statfsCalls = 0;
 };
 
@@ -405,18 +410,25 @@ describe("HostResources.layer", () => {
     ),
   );
 
-  it.effect("runs Windows PowerShell by absolute system path when discovering fixed drives", () =>
+  it.effect("discovers Windows drives by probing drive letters without spawning PowerShell", () =>
     Effect.gen(function* () {
       setup();
+      host.missingWindowsDrives = true;
+      host.disksByPath = {
+        "C:\\": { bavail: 60 * GiB, blocks: 190 * GiB, bsize: 1 },
+        "D:\\": { bavail: 250 * GiB, blocks: 318 * GiB, bsize: 1 },
+      };
       const commands: Array<string> = [];
       const winLayer = HostResources.layer.pipe(
         Layer.provide(
           Layer.mergeAll(
             FileSystem.layerNoop({}),
             Layer.succeed(HostProcess.Platform, "win32"),
-            Layer.succeed(HostProcess.Environment, { SystemRoot: "D:\\WinSys" }),
             NativeTelemetryClient.layerTest(),
-            layerConfig,
+            Layer.succeed(Config.ServerConfig, {
+              baseDir: String.raw`C:\Users\dev\.t3`,
+              worktreesDir: String.raw`C:\Users\dev\.t3\worktrees`,
+            } as unknown as Config.ServerConfig["Service"]),
             Layer.succeed(
               ChildProcessSpawner.ChildProcessSpawner,
               ChildProcessSpawner.make((command) => {
@@ -433,79 +445,13 @@ describe("HostResources.layer", () => {
           ),
         ),
       );
-      yield* read.pipe(Effect.provide(winLayer));
-      expect(commands).toEqual([
-        String.raw`D:\WinSys\System32\WindowsPowerShell\v1.0\powershell.exe`,
+      const snapshot = yield* read.pipe(Effect.provide(winLayer));
+      expect(snapshot.disks).toEqual([
+        { mount: "C:\\", freeBytes: 60 * GiB, totalBytes: 190 * GiB, isT3Storage: true },
+        { mount: "D:\\", freeBytes: 250 * GiB, totalBytes: 318 * GiB },
       ]);
+      expect(commands.filter((command) => /powershell/i.test(command))).toEqual([]);
     }),
-  );
-
-  it.effect(
-    "returns primary Windows disk stats without blocking on slow PowerShell cold start and caches discovered drives in background",
-    () =>
-      Effect.gen(function* () {
-        setup();
-        let spawnCount = 0;
-        const releasePowerShell = yield* Deferred.make<void>();
-        const powerShellStarted = yield* Deferred.make<void>();
-        const winConfig = Layer.succeed(Config.ServerConfig, {
-          baseDir: String.raw`C:\Users\dev\.t3`,
-          worktreesDir: String.raw`C:\Users\dev\.t3\worktrees`,
-        } as unknown as Config.ServerConfig["Service"]);
-        const encoder = new TextEncoder();
-        const winLayer = HostResources.layer.pipe(
-          Layer.provide(
-            Layer.mergeAll(
-              FileSystem.layerNoop({}),
-              Layer.succeed(HostProcess.Platform, "win32"),
-              Layer.succeed(HostProcess.Environment, { SystemRoot: "C:\\Windows" }),
-              NativeTelemetryClient.layerTest(),
-              winConfig,
-              Layer.succeed(
-                ChildProcessSpawner.ChildProcessSpawner,
-                ChildProcessSpawner.make(() => {
-                  spawnCount++;
-                  Deferred.doneUnsafe(powerShellStarted, Exit.void);
-                  return Effect.gen(function* () {
-                    yield* Deferred.await(releasePowerShell);
-                    return ChildProcessSpawner.makeHandle({
-                      pid: ChildProcessSpawner.ProcessId(42),
-                      exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
-                      isRunning: Effect.succeed(false),
-                      kill: () => Effect.void,
-                      stdin: Stream.empty as never,
-                      stdout: Stream.make(encoder.encode("C:\\\tWindows\r\nD:\\\tData\r\n")),
-                      stderr: Stream.empty,
-                      all: Stream.empty,
-                      getInputFd: () => Stream.empty as never,
-                      getOutputFd: () => Stream.empty,
-                    });
-                  });
-                }),
-              ),
-            ),
-          ),
-        );
-
-        yield* Effect.gen(function* () {
-          const hostResources = yield* HostResources.HostResources;
-          const firstFiber = yield* Effect.forkChild(hostResources.read);
-          yield* TestClock.adjust("200 millis");
-          yield* Deferred.await(powerShellStarted);
-          yield* TestClock.adjust("150 millis");
-          const first = yield* Fiber.join(firstFiber);
-          expect(first.diskFreeBytes).toBeGreaterThan(0);
-          expect(first.disks?.map((disk) => disk.mount)).toEqual(["C:\\"]);
-          expect(spawnCount).toBe(1);
-
-          // PowerShell completes 1.8s later in the detached service scope without blocking or restarting.
-          yield* Deferred.succeed(releasePowerShell, undefined);
-          yield* TestClock.adjust("5 seconds");
-          const second = yield* hostResources.read;
-          expect(second.disks?.map((disk) => disk.mount)).toEqual(["C:\\", "D:\\"]);
-          expect(spawnCount).toBe(1);
-        }).pipe(Effect.provide(winLayer));
-      }),
   );
 });
 
