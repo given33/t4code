@@ -259,6 +259,10 @@ function checkPatchAgainstHeadIndex(
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
+  // A huge patch (e.g. a 1000-file app import) can exceed the timeout; treat it as not applying.
+  if ((res.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
+    return { ok: false, stderr: "git apply --check timed out" };
+  }
   if (res.error) throw res.error;
   return { ok: res.status === 0, stderr: res.stderr ?? "" };
 }
