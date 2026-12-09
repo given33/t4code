@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "d6af543d8f",
-  "lastSyncedAt": "2026-12-08",
+  "lastSyncedUpstreamCommit": "08573b2f7b",
+  "lastSyncedAt": "2026-12-09",
   "lockDecisions": [
     {
       "lock": 1,
@@ -577,6 +577,15 @@
       "handPorted": 90,
       "excludedNitro": 31,
       "notes": "3 disjoint subagents; locks #1/#31/#33 kept; dependency bumps held."
+    },
+    {
+      "date": "2026-12-09",
+      "range": "d6af543d8f..08573b2f7b",
+      "commits": 289,
+      "autoApplied": 145,
+      "handPorted": 131,
+      "excludedNitro": 12,
+      "notes": "Thread groups (beta) ported alongside T4 launch groups (user chose to keep both). Lock 1 model picker: upstream Add-provider button not added. Upstream pop-out windows kept next to Lock 19. --exclude-path now strips mobile-nitro files from mixed commits. Read Aloud still deferred."
     }
   ]
 }

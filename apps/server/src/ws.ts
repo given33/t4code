@@ -434,6 +434,7 @@ export const withLateConfigDiscovery = <E, R>(
   directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve">,
   tailscaleReads: Stream.Stream<ServerTailscaleStatus | undefined> = Stream.empty,
   environmentLabel: Effect.Effect<string> = Effect.succeed(""),
+  scratchRoot: Effect.Effect<Option.Option<string>> = Effect.succeedNone,
   options?: { readonly discoveryDeltas?: boolean },
 ) => {
   const discoveryDeltas = options?.discoveryDeltas === true;
@@ -493,11 +494,24 @@ export const withLateConfigDiscovery = <E, R>(
     Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })),
   );
 
+  // A Git check that timed out during the snapshot left scratch off; deliver it once Git answers.
+  const lateScratchRoot =
+    config.scratchWorkspaceRoot === undefined
+      ? Stream.fromEffect(scratchRoot).pipe(
+          Stream.catchCause(() => Stream.empty),
+          Stream.filter(Option.isSome),
+          Stream.map((root) => ({ type: "scratchRootResolved" as const, root: root.value })),
+        )
+      : Stream.empty;
+
   return Stream.merge(
     labelledUpdates,
     Stream.merge(
       lateEditorConfig,
-      Stream.merge(lateRemoteOpenTargets, Stream.merge(lateDirectEndpoints, lateTailscale)),
+      Stream.merge(
+        lateRemoteOpenTargets,
+        Stream.merge(lateDirectEndpoints, Stream.merge(lateTailscale, lateScratchRoot)),
+      ),
     ),
   ).pipe(
     Stream.mapAccum(
@@ -559,6 +573,10 @@ export const withLateConfigDiscovery = <E, R>(
             const { tailscale: _previous, ...rest } = current;
             const next =
               event.tailscale === undefined ? rest : { ...rest, tailscale: event.tailscale };
+            return [next, [{ version: 1, type: "snapshot", config: next }]];
+          }
+          case "scratchRootResolved": {
+            const next = { ...current, scratchWorkspaceRoot: event.root };
             return [next, [{ version: 1, type: "snapshot", config: next }]];
           }
           case "keybindingsUpdated":
@@ -3245,6 +3263,7 @@ export const layerWsRpc = (
                             runtimeMode: input.runtimeMode,
                             interactionMode: input.interactionMode,
                             workspaceStrategy,
+                            ...(input.group === undefined ? {} : { group: input.group }),
                             ...(input.initialMessage === undefined
                               ? {}
                               : {
@@ -4940,6 +4959,7 @@ export const layerWsRpc = (
                 { resolve: () => directDiscovery.settled },
                 tailscaleHealth.reads,
                 serverEnvironment.getDescriptor.pipe(Effect.map((descriptor) => descriptor.label)),
+                managedFolders.settledScratchRoot,
                 { discoveryDeltas: input.discoveryDeltas === true },
               );
               const events = Stream.concat(

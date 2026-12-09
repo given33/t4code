@@ -12,6 +12,18 @@ import {
 
 const stationary = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
 const hidden = { ...stationary, scaleY: 0 };
+// A row re-renders when its transform is a new object. Most rows keep their offset when the drop
+// slot changes, so each offset has one object.
+const offsets = new Map<number, typeof stationary>([[0, stationary]]);
+function offsetBy(y: number) {
+  let offset = offsets.get(y);
+  if (!offset) {
+    if (offsets.size > 2000) offsets.clear();
+    offsets.set(y, (offset = { ...stationary, y }));
+  }
+  return offset;
+}
+type Row = Exclude<SidebarListItem, { kind: "marker" }>;
 type ThreadItem = Extract<SidebarListItem, { kind: "thread" }>;
 type Layout = Parameters<SortingStrategy>[0];
 const isCardSection = (section: SidebarSection) =>
@@ -22,6 +34,47 @@ const isShelfHeader = (item: SidebarListItem | undefined) =>
     item.marker === "working-header" ||
     item.marker === "snoozed-header" ||
     item.marker === "settled-header");
+
+const endsSection = (item: SidebarListItem) =>
+  item.kind === "marker" && (item.marker === "pinned-divider" || isShelfHeader(item));
+
+/**
+ * The row a dragged group is over. A heading and its member rows move as one block, which can be
+ * taller than the room it has to travel. So its leading edge picks the slot: the top edge on the
+ * way up, the bottom edge on the way down. Crossing the middle of a row moves the block past it.
+ * The block stays in its section, and its own members are not targets.
+ */
+function groupDragOver(
+  items: readonly SidebarListItem[],
+  heading: Extract<Row, { kind: "group" }>,
+  { droppableRects: rects, collisionRect }: Parameters<CollisionDetection>[0],
+  valid: (id: string) => boolean,
+) {
+  const home = rects.get(heading.key);
+  if (!home) return heading.key;
+  const start = items.indexOf(heading);
+  let end = start + 1;
+  let height = home.height;
+  for (let item = items[end]; item?.kind === "thread" && item.group === heading.group;) {
+    height = Math.max(height, (rects.get(item.key)?.bottom ?? home.bottom) - home.top);
+    item = items[++end];
+  }
+  const up = collisionRect.top < home.top;
+  const edge = collisionRect.top + (up ? 0 : height);
+  // The rows whose middle the edge crossed, nearest first.
+  const crossed: string[] = [];
+  for (let index = up ? start - 1 : end; index >= 0 && index < items.length; index += up ? -1 : 1) {
+    const item = items[index]!;
+    if (endsSection(item)) break;
+    const id = sidebarListItemId(item);
+    const rect = rects.get(id);
+    if (!rect) continue;
+    const middle = rect.top + rect.height / 2;
+    if (up ? middle < edge : middle > edge) break;
+    crossed.push(id);
+  }
+  return crossed.findLast(valid) ?? heading.key;
+}
 
 export function restrictBelowSidebarLabel(
   { transform, containerNodeRect, draggingNodeRect }: Parameters<Modifier>[0],
@@ -50,11 +103,15 @@ export function createSidebarCollisionDetection(
   let section: "pinned" | "active" | undefined;
   return (args) => {
     const { active, pointerCoordinates: pointer, droppableRects: rects, collisionRect } = args;
-    const source = items?.find((item) => item.kind === "thread" && item.key === active.id);
-    // A lifted group moves past whole groups, so only rows that lead a block
+    const source = items?.find(
+      (item): item is Row => item.kind !== "marker" && item.key === active.id,
+    );
+    // A lifted launch group moves past whole launch groups, so only rows that lead a block
     // are targets. Its own rows ride along with it.
     const nestedTargets =
-      source?.kind === "thread" && source.group !== undefined && !isNestedSidebarListItem(source)
+      source?.kind === "thread" &&
+      source.launchGroup !== undefined &&
+      !isNestedSidebarListItem(source)
         ? new Set(
             items!.flatMap((item) =>
               isNestedSidebarListItem(item) && item.kind === "thread" ? [item.key] : [],
@@ -66,7 +123,14 @@ export function createSidebarCollisionDetection(
       ?.node.current?.querySelector(".sidebar-drag-boundary-label")
       ?.getBoundingClientRect();
     let nearest: string | number | undefined;
-    if (items && pointer && boundary && source?.kind === "thread" && divider >= 0) {
+    const valid = (id: string) => {
+      const known = validity.get(id) ?? isValidTarget(id);
+      validity.set(id, known);
+      return known;
+    };
+    if (items && source?.kind === "group")
+      return [{ id: groupDragOver(items, source, args, valid) }];
+    if (items && pointer && boundary && source && divider >= 0) {
       section ??= source.section === "pinned" ? "pinned" : "active";
       // Scroll moves the pointer through the list too. Opening a gap moves only the label.
       const top = rects.get(sidebarMarkerId("pinned-header"))?.top ?? 0;
@@ -105,10 +169,7 @@ export function createSidebarCollisionDetection(
     nearest ??= closestCenter(args).find((c) => !nestedTargets?.has(String(c.id)))?.id;
     if (nearest === undefined) return [];
     if (nearest === active.id) return [{ id: nearest }];
-    const id = String(nearest);
-    const valid = validity.get(id) ?? isValidTarget(id);
-    validity.set(id, valid);
-    return [{ id: valid ? nearest : active.id }];
+    return [{ id: valid(String(nearest)) ? nearest : active.id }];
   };
 }
 
@@ -129,7 +190,7 @@ export function createSidebarSortingStrategy(input: {
   let previous: Pick<Layout, "rects" | "activeIndex" | "overIndex"> | undefined;
   let transforms: ReturnType<SortingStrategy>[] = [];
 
-  function project({ rects, activeIndex, overIndex }: Layout) {
+  function projectLaunch({ rects, activeIndex, overIndex }: Layout) {
     const active = items[activeIndex];
     const over = items[overIndex] ?? active;
     if (active?.kind !== "thread" || !over || !rects[0]) return [];
@@ -154,7 +215,7 @@ export function createSidebarSortingStrategy(input: {
         continue;
       }
       if (item.kind === "thread") nestedKeys.add(item.key);
-      if (item.kind === "thread" && item.key === item.group) pending = [item];
+      if (item.kind === "thread" && item.key === item.launchGroup) pending = [item];
       else if (pending !== null) pending.push(item);
       else if (lead !== null) trailing.set(lead, [...(trailing.get(lead) ?? []), item]);
     }
@@ -176,9 +237,9 @@ export function createSidebarSortingStrategy(input: {
         }
         continue;
       }
-      if (isNestedSidebarListItem(item)) continue;
-      // A group's top row also holds the group header, so it is taller.
-      if (item.group === undefined) {
+      if (item.kind !== "thread" || isNestedSidebarListItem(item)) continue;
+      // A launch group's top row also holds the group header, so it is taller.
+      if (item.launchGroup === undefined) {
         if (item.section === "pinned" || item.section === "active" || item.section === "working")
           cardHeight ??= rects[index]?.height;
         else slimHeight ??= rects[index]?.height;
@@ -305,7 +366,188 @@ export function createSidebarSortingStrategy(input: {
       }
       const index = indices.get(sidebarListItemId(item));
       const rect = index === undefined ? undefined : rects[index];
-      if (index !== undefined && rect) result[index] = { ...stationary, y: top - rect.top };
+      if (index !== undefined && rect) result[index] = offsetBy(top - rect.top);
+      top += heights[projectedIndex]! + 1;
+    }
+    result[activeIndex] = stationary;
+    return result;
+  }
+
+  // Without thread groups in the list, the sidebar keeps T4's launch-group projection.
+  const listsThreadGroups = items.some((item) => item.kind === "group");
+
+  function project(layout: Layout) {
+    if (!listsThreadGroups) return projectLaunch(layout);
+    const { rects, activeIndex, overIndex } = layout;
+    const active = items[activeIndex];
+    const over = items[overIndex] ?? active;
+    if (!active || active.kind === "marker" || !over || !rects[0]) return [];
+    const target = resolveSidebarDropTarget(items, active.key, sidebarListItemId(over));
+    if (!target) return [];
+    if (target.membership?.kind === "stay" || target.membership?.kind === "join") {
+      return projectLaunch(layout);
+    }
+    // A heading drags its members with it, and a launch group's lead row its launch group.
+    const launchGroup =
+      active.kind === "thread" && !isNestedSidebarListItem(active) ? active.launchGroup : undefined;
+    const inBlock = (item: SidebarListItem | undefined): item is Row =>
+      item?.kind === "thread" &&
+      (active.kind === "group"
+        ? item.group === active.group
+        : launchGroup !== undefined && item.launchGroup === launchGroup);
+    let start = activeIndex;
+    if (active.kind === "thread") while (inBlock(items[start - 1])) start -= 1;
+    let end = activeIndex + 1;
+    while (inBlock(items[end])) end += 1;
+    const block = items.slice(start, end).filter((item): item is Row => item.kind !== "marker");
+    const groups: Record<SidebarSection, Row[]> = {
+      pinned: [],
+      active: [],
+      working: [],
+      snoozed: [],
+      settled: [],
+    };
+    let cardHeight = input.cardHeight;
+    let slimHeight = input.slimHeight;
+    let headerScale: number | undefined;
+    for (const [index, item] of items.entries()) {
+      if (item.kind === "marker") {
+        if (isShelfHeader(item)) {
+          const height = rects[index]?.height;
+          if (height) headerScale ??= height / 32;
+        }
+        continue;
+      }
+      if (item.kind === "thread" && item.hidden) continue;
+      // Rows under a group heading have their own height.
+      if (item.kind === "thread" && item.group === undefined) {
+        if (item.section === "pinned" || item.section === "active" || item.section === "working")
+          cardHeight ??= rects[index]?.height;
+        else slimHeight ??= rects[index]?.height;
+      }
+      // A heading whose last listed member is leaving has no row after the drop.
+      const emptied =
+        item.kind === "group" &&
+        active.kind === "thread" &&
+        active.group === item.group &&
+        active.section === item.section &&
+        target.group !== item.group &&
+        !items.some(
+          (other) =>
+            other.kind === "thread" &&
+            other !== active &&
+            other.group === item.group &&
+            other.section === item.section,
+        );
+      if (!block.includes(item) && !emptied) groups[item.section].push(item);
+    }
+    const scale =
+      slimHeight !== undefined ? slimHeight / 36 : (headerScale ?? (cardHeight ?? 82) / 82);
+    cardHeight ??= 82 * scale;
+    slimHeight ??= 36 * scale;
+    const group = groups[target.section];
+    const order = target.section === "settled" ? input.settledOrder : target.rows;
+    const ranks = new Map(order.map((key, index) => [key, index]));
+    const rank = ranks.get(block[0]!.key) ?? Number.POSITIVE_INFINITY;
+    // The settled order has no headings. There, a thread that sorts first in a group goes above it.
+    let index = group.findIndex(
+      (item) =>
+        (ranks.get(item.key) ?? (item.kind === "group" ? -1 : Number.POSITIVE_INFINITY)) > rank,
+    );
+    const heading = group[index - 1];
+    if (target.section === "settled" && heading?.kind === "group" && heading.group !== target.group)
+      index -= 1;
+    group.splice(
+      index < 0 ? group.length : index,
+      0,
+      ...block.flatMap((item) =>
+        item.kind === "thread" && item.hidden ? [] : [{ ...item, section: target.section }],
+      ),
+    );
+    const settledOrder = (
+      input.settledOrder.length > 0 ? input.settledOrder : groups.settled.map((item) => item.key)
+    ).filter((key) => key !== active.key || target.section === "settled");
+    const visible = input.settledExpanded
+      ? settledOrder.slice(0, input.settledVisibleCount ?? settledOrder.length)
+      : [];
+    const routeKey = input.routeThreadKey;
+    if (routeKey && settledOrder.includes(routeKey) && !visible.includes(routeKey)) {
+      visible.push(routeKey);
+    }
+    // The settled order names threads only, so a shelf with group headings keeps its rows as listed.
+    if (!groups.settled.some((item) => item.kind === "group")) {
+      groups.settled = visible.map((key) => ({ kind: "thread", key, section: "settled" }));
+    }
+    const projected: SidebarListItem[] = [];
+    const marker = (name: SidebarListMarker) => projected.push({ kind: "marker", marker: name });
+    const section = (name: "active" | "settled") => {
+      if (groups[name].length > 0) projected.push(...groups[name]);
+      else marker(`${name}-placeholder`);
+    };
+    marker("pinned-header");
+    projected.push(...groups.pinned);
+    marker("pinned-divider");
+    section("active");
+    if (items.some((item) => item.kind === "marker" && item.marker === "working-header")) {
+      marker("working-header");
+      projected.push(...groups.working);
+    }
+    if (
+      groups.snoozed.length > 0 ||
+      ((active.section !== "snoozed" || (input.snoozedThreadCount ?? 0) > 1) &&
+        items.some((item) => item.kind === "marker" && item.marker === "snoozed-header"))
+    ) {
+      marker("snoozed-header");
+      projected.push(...groups.snoozed);
+    }
+    marker("settled-header");
+    section("settled");
+    const heights = projected.map((item) => {
+      const index = indices.get(sidebarListItemId(item));
+      const rect = index === undefined ? undefined : rects[index];
+      const fallback =
+        item.kind === "thread" &&
+        item.group === undefined &&
+        (item.section === "pinned" || item.section === "active" || item.section === "working")
+          ? cardHeight
+          : slimHeight;
+      const moved =
+        item.kind === "thread" && item.key === active.key && active.section !== item.section;
+      if (
+        item.kind === "marker" &&
+        (item.marker === "pinned-header" || item.marker === "pinned-divider")
+      ) {
+        // Each boundary cancels the list's 1px gap with a negative margin.
+        return (rect?.height ?? 0) - 1;
+      }
+      return item.kind === "marker" && item.marker.endsWith("placeholder")
+        ? slimHeight
+        : moved
+          ? fallback
+          : (rect?.height ?? fallback);
+    });
+    const firstShelf = items.findIndex(isShelfHeader);
+    const shelfRect = rects[firstShelf];
+    // Collapsed group members mount no row, so their rects are holes.
+    const beforeShelf = rects.slice(0, firstShelf).findLast(Boolean);
+    const lastRect = rects.findLast(Boolean);
+    let shelfSpace =
+      shelfRect && beforeShelf && lastRect && shelfRect.top > beforeShelf.bottom + 1
+        ? Math.max(
+            0,
+            lastRect.bottom - rects[0].top - heights.reduce((sum, height) => sum + height + 1, -1),
+          )
+        : 0;
+    const result = items.map(() => hidden);
+    let top = rects[0].top;
+    for (const [projectedIndex, item] of projected.entries()) {
+      if (isShelfHeader(item)) {
+        top += shelfSpace;
+        shelfSpace = 0;
+      }
+      const index = indices.get(sidebarListItemId(item));
+      const rect = index === undefined ? undefined : rects[index];
+      if (index !== undefined && rect) result[index] = offsetBy(top - rect.top);
       top += heights[projectedIndex]! + 1;
     }
     result[activeIndex] = stationary;

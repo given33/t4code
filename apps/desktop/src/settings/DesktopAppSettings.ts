@@ -31,11 +31,18 @@ import {
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { isValidDistroName } from "../wsl/wslPathParsing.ts";
 
+const CustomFrontend = Schema.Union([
+  Schema.Struct({ directory: Schema.NonEmptyString }),
+  Schema.Struct({ server: Schema.NonEmptyString, publicKey: Schema.NonEmptyString }),
+]);
+export type CustomFrontend = typeof CustomFrontend.Type;
+
 export interface DesktopSettings {
   readonly autoUpdateMode: DesktopAutoUpdateMode;
   readonly customRelayUrl: string | null;
   readonly customClerkPublishableKey: string | null;
   readonly customClerkCliOAuthClientId: string | null;
+  readonly customFrontend: CustomFrontend | null;
   readonly localEnvironmentEnabled: boolean;
   readonly linuxPasswordStore: LinuxPasswordStorePreference;
   readonly mainWindowBounds: DesktopWindowBounds | null;
@@ -83,6 +90,7 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   customRelayUrl: null,
   customClerkPublishableKey: null,
   customClerkCliOAuthClientId: null,
+  customFrontend: null,
   localEnvironmentEnabled: true,
   linuxPasswordStore: DEFAULT_LINUX_PASSWORD_STORE,
   mainWindowBounds: null,
@@ -116,6 +124,7 @@ const DesktopSettingsDocument = Schema.Struct({
   customRelayUrl: optionalReadableKey(Schema.NullOr(Schema.String)),
   customClerkPublishableKey: optionalReadableKey(Schema.NullOr(Schema.String)),
   customClerkCliOAuthClientId: optionalReadableKey(Schema.NullOr(Schema.String)),
+  customFrontend: optionalReadableKey(CustomFrontend),
   localEnvironmentEnabled: optionalReadableKey(Schema.Boolean),
   linuxPasswordStore: optionalReadableKey(Schema.Unknown),
   mainWindowBounds: optionalReadableKey(Schema.NullOr(DesktopWindowBoundsDocument)),
@@ -180,6 +189,9 @@ export class DesktopAppSettings extends Context.Service<
       readonly clerkPublishableKey: string | null;
       readonly clerkCliOAuthClientId: string | null;
     }) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
+    readonly setCustomFrontend: (
+      frontend: CustomFrontend | null,
+    ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
     readonly setLocalEnvironmentEnabled: (
       enabled: boolean,
     ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
@@ -287,6 +299,7 @@ function normalizeDesktopSettingsDocument(
     customRelayUrl: normalizeCustomRelayUrl(parsed.customRelayUrl),
     customClerkPublishableKey: normalizeCustomClerkPublishableKey(parsed.customClerkPublishableKey),
     customClerkCliOAuthClientId: normalizeTrimmedNonEmpty(parsed.customClerkCliOAuthClientId),
+    customFrontend: parsed.customFrontend ?? null,
     localEnvironmentEnabled: parsed.localEnvironmentEnabled !== false,
     linuxPasswordStore: normalizeLinuxPasswordStorePreference(parsed.linuxPasswordStore),
     mainWindowBounds,
@@ -326,6 +339,7 @@ function toDesktopSettingsDocument(
     document.customClerkCliOAuthClientId = settings.customClerkCliOAuthClientId;
   }
 
+  if (settings.customFrontend) document.customFrontend = settings.customFrontend;
   if (settings.localEnvironmentEnabled !== defaults.localEnvironmentEnabled) {
     document.localEnvironmentEnabled = settings.localEnvironmentEnabled;
   }
@@ -745,6 +759,9 @@ export const make = Effect.gen(function* () {
 
       return yield* persist((settings) => setCustomCloudConfig(settings, config));
     }),
+    setCustomFrontend: Effect.fn("desktop.settings.setCustomFrontend")((customFrontend) =>
+      persist((settings) => ({ ...settings, customFrontend })),
+    ),
     setLocalEnvironmentEnabled: Effect.fn("desktop.settings.setLocalEnvironmentEnabled")(
       function* (enabled) {
         yield* Effect.annotateCurrentSpan({ enabled });
@@ -823,6 +840,9 @@ export const layerTest = (initialSettings: DesktopSettings = DEFAULT_DESKTOP_SET
           function (config) {
             return update((settings) => setCustomCloudConfig(settings, config));
           },
+        ),
+        setCustomFrontend: Effect.fn("DesktopAppSettings.setCustomFrontend")((customFrontend) =>
+          update((settings) => ({ ...settings, customFrontend })),
         ),
         setLocalEnvironmentEnabled: Effect.fn("DesktopAppSettings.setLocalEnvironmentEnabled")(
           function (enabled) {

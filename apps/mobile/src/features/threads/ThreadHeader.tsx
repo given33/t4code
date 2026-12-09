@@ -134,6 +134,7 @@ export function ThreadHeader(props: {
     readonly environmentId: EnvironmentId;
     readonly enabled: boolean;
   };
+  readonly subtitleAccent?: boolean;
   readonly gitControls: ThreadGitControlsProps;
   readonly onReturnToThread?: () => void;
   readonly onRenameThread?: () => void;
@@ -150,7 +151,7 @@ export function ThreadHeader(props: {
   const { width: windowWidth } = useWindowDimensions();
   const columnWidth = columnMetrics?.width ?? windowWidth;
   const goBack = useWorkspaceBackNavigation();
-  const { toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
+  const { toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
@@ -272,11 +273,12 @@ export function ThreadHeader(props: {
               columnWidth,
               hostResourcesTarget?.environmentId,
               hostResourcesTarget?.enabled,
+              props.subtitleAccent,
             ]
           : undefined
       }
+      subtitleAccent={props.subtitleAccent}
       onBackToList={goBack}
-      onCompose={props.draft ? undefined : startNewTask}
       backInSplitView={
         props.onReturnToThread
           ? {

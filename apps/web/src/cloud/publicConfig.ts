@@ -1,5 +1,8 @@
 import { resolveRelayAuthMode } from "@t3tools/client-runtime/t4/auth";
-import { clerkFrontendApiHostnameFromPublishableKey, relayClerkTokenOptions } from "@t3tools/shared/relayAuth";
+import {
+  clerkFrontendApiHostnameFromPublishableKey,
+  relayClerkTokenOptions,
+} from "@t3tools/shared/relayAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import type { RelayAuthMode } from "@t3tools/shared/t4RelayAuth";
 import * as Schema from "effect/Schema";
@@ -124,14 +127,40 @@ export function writeWebCustomCloudConfigOverride(config: {
 
 const DEFAULT_CLERK_JWT_TEMPLATE = "t3-relay";
 
-export function resolveCloudPublicConfig(): CloudPublicConfig {
-  const clerkPublishableKey =
-    readCustomClerkPublishableKeyOverride() ??
-    trimNonEmpty(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined);
-  const relayUrl = readCustomRelayUrlOverride() ?? resolveDefaultRelayUrl();
+function resolveConnectConfig() {
+  const customClerkKey = readCustomClerkPublishableKeyOverride();
+  const customRelayUrl = readCustomRelayUrlOverride();
+  const envClerkKey = trimNonEmpty(
+    import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined,
+  );
+  const envJwtTemplate = trimNonEmpty(
+    import.meta.env.VITE_CLERK_JWT_TEMPLATE as string | undefined,
+  );
+  const envRelayUrl = resolveDefaultRelayUrl();
+
+  // Keep each deployment's Clerk identity and relay together, even with a partial override.
+  if (
+    !customClerkKey &&
+    !customRelayUrl &&
+    !envClerkKey &&
+    !envJwtTemplate &&
+    !envRelayUrl &&
+    typeof window !== "undefined"
+  ) {
+    const bundled = window.desktopBridge?.connectConfig;
+    if (bundled) {
+      return { ...bundled, relayUrl: normalizeSecureRelayUrl(bundled.relayUrl) };
+    }
+  }
+  const clerkPublishableKey = customClerkKey ?? envClerkKey;
+  const relayUrl = customRelayUrl ?? envRelayUrl;
   const clerkJwtTemplate =
-    trimNonEmpty(import.meta.env.VITE_CLERK_JWT_TEMPLATE as string | undefined) ??
-    (clerkPublishableKey && relayUrl ? DEFAULT_CLERK_JWT_TEMPLATE : null);
+    envJwtTemplate ?? (clerkPublishableKey && relayUrl ? DEFAULT_CLERK_JWT_TEMPLATE : null);
+  return { clerkPublishableKey, clerkJwtTemplate, relayUrl };
+}
+
+export function resolveCloudPublicConfig(): CloudPublicConfig {
+  const { clerkPublishableKey, clerkJwtTemplate, relayUrl } = resolveConnectConfig();
   return {
     clerkPublishableKey,
     clerkJwtTemplate,
@@ -167,8 +196,7 @@ export function resolveCloudAuthMode(): RelayAuthMode | null {
   });
 }
 
-export function hasCloudPublicConfig(): boolean {
-  const config = resolveCloudPublicConfig();
+export function hasCloudPublicConfig(config = resolveCloudPublicConfig()): boolean {
   if (!config.relayUrl) {
     return false;
   }

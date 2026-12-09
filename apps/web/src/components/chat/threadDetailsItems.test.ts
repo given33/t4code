@@ -35,6 +35,33 @@ describe("thread details items", () => {
     },
   );
 
+  it.each([
+    { items: { repositories: false }, gitActions: true },
+    { items: { gitActions: false }, gitActions: false },
+  ])("Repositories follows Git actions unless set on its own: %o", (row) => {
+    const visibility = resolveThreadDetailsVisibility({
+      threadDetailsItems: row.items,
+      threadDetailsUsageEnabled: false,
+    });
+    expect(visibility.gitActions).toBe(row.gitActions);
+    expect(visibility.repositories).toBe(false);
+  });
+
+  it.each([{}, { gitActions: false }])(
+    "keeps Repositories where it was when Git actions changes: %o",
+    (items) => {
+      const settings = { threadDetailsItems: items, threadDetailsUsageEnabled: false };
+      const before = resolveThreadDetailsVisibility(settings);
+      const gitActions = THREAD_DETAILS_ITEMS.find((item) => item.id === "gitActions")!;
+      const after = resolveThreadDetailsVisibility({
+        ...settings,
+        threadDetailsItems: setThreadDetailsItem(settings, gitActions, !before.gitActions),
+      });
+      expect(after.gitActions).toBe(!before.gitActions);
+      expect(after.repositories).toBe(before.repositories);
+    },
+  );
+
   it("stores only choices that differ from the default", () => {
     const legacyOn = { threadDetailsItems: {}, threadDetailsUsageEnabled: true };
     expect(setThreadDetailsItem(legacyOn, usage, false)).toEqual({ usage: false });

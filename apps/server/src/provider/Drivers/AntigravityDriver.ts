@@ -78,6 +78,7 @@ import {
   legacyAntigravityFamily,
   makeAntigravityAcpRuntime,
   OPEN_MODEL_ACCESS_RELEASE,
+  readAntigravityProfileMcpNames,
   type AntigravityAcpRuntimeInput,
 } from "../acp/AntigravityAcpSupport.ts";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
@@ -641,7 +642,7 @@ export const AntigravityDriver: ProviderDriver<
     const prepareSpawn = Effect.fn("AntigravityDriver.prepareSpawn")(function* (
       cwd: string,
       baseEnv: NodeJS.ProcessEnv,
-      options?: { readonly isolateHelperProfile?: boolean },
+      options?: { readonly isolateHelperProfile?: boolean; readonly profileMcpLogFile?: string },
     ): Effect.fn.Return<
       {
         readonly executable: AntigravityInstallation.AntigravityExecutable;
@@ -695,6 +696,23 @@ export const AntigravityDriver: ProviderDriver<
               Effect.provideService(Path.Path, path),
             )
           : baseProfile;
+      const profileMcpLogFile =
+        options?.isolateHelperProfile === true ? undefined : options?.profileMcpLogFile;
+      const logFile =
+        profileMcpLogFile === undefined
+          ? undefined
+          : yield* readAntigravityProfileMcpNames(profileDirectory).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, path),
+              Effect.flatMap((names) =>
+                names.length === 0
+                  ? Effect.undefined
+                  : fileSystem
+                      .makeDirectory(path.dirname(profileMcpLogFile), { recursive: true })
+                      .pipe(Effect.as(profileMcpLogFile)),
+              ),
+              Effect.orElseSucceed(() => undefined),
+            );
       return {
         executable,
         spawn: buildAntigravityAcpSpawnInput({
@@ -703,6 +721,7 @@ export const AntigravityDriver: ProviderDriver<
           cwd,
           baseEnv,
           auth,
+          logFile,
         }),
       };
     });
@@ -719,6 +738,7 @@ export const AntigravityDriver: ProviderDriver<
       const {
         processEnvironment: threadEnvironment,
         isolateHelperProfile,
+        profileMcpLogFile,
         ...runtimeInput
       } = input;
       const { executable, spawn } = yield* prepareSpawn(
@@ -726,7 +746,10 @@ export const AntigravityDriver: ProviderDriver<
         threadEnvironment === undefined
           ? agentEnvironment
           : { ...agentEnvironment, ...threadEnvironment },
-        isolateHelperProfile === true ? { isolateHelperProfile: true } : undefined,
+        {
+          ...(isolateHelperProfile === true ? { isolateHelperProfile: true } : {}),
+          ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
+        },
       );
       const runtime = yield* makeAntigravityAcpRuntime({
         ...runtimeInput,

@@ -37,6 +37,52 @@ describe("parseGrepOutput", () => {
       { fileName: "src/a.ts", line: 4, preview: "  const a = 1;" },
       { fileName: "src/a.ts", line: 7, preview: "a();" },
     ]);
+    expect(
+      parseGrepOutput(
+        "docs/Release notes.md \n2:match\n\ndocs/Release notes.md\n6:another match",
+        ".",
+      ),
+    ).toEqual([
+      { fileName: "docs/Release notes.md ", line: 2, preview: "match" },
+      { fileName: "docs/Release notes.md", line: 6, preview: "another match" },
+    ]);
+    expect(
+      parseGrepOutput(
+        "README.md\n1:needle first\n\ndocs/Release notes:12:draft.md\n2:needle second\n",
+        ".",
+      ),
+    ).toEqual([
+      { fileName: "README.md", line: 1, preview: "needle first" },
+      { fileName: "docs/Release notes:12:draft.md", line: 2, preview: "needle second" },
+    ]);
+    expect(
+      parseGrepOutput("README.md\n1:needle first\n\n2026:12:draft.md\n2:at 10:30:00 needle", "."),
+    ).toEqual([
+      { fileName: "README.md", line: 1, preview: "needle first" },
+      { fileName: "2026:12:draft.md", line: 2, preview: "at 10:30:00 needle" },
+    ]);
+    expect(parseGrepOutput("(notes:12:draft.md)\n2:needle", ".")).toEqual([
+      { fileName: "(notes:12:draft.md)", line: 2, preview: "needle" },
+    ]);
+    expect(parseGrepOutput(" notes.md\n2:needle", ".")).toEqual([
+      { fileName: " notes.md", line: 2, preview: "needle" },
+    ]);
+    expect(parseGrepOutput("a.ts:1:first\na.ts:2:second\n2026:notes.md:3:third", ".")).toEqual([
+      { fileName: "a.ts", line: 1, preview: "first" },
+      { fileName: "a.ts", line: 2, preview: "second" },
+      { fileName: "2026:notes.md", line: 3, preview: "third" },
+    ]);
+    expect(parseGrepOutput("2026:3:needle", ".")).toEqual([
+      { fileName: "2026", line: 3, preview: "needle" },
+    ]);
+    const searchedFile = { searchedFile: true };
+    expect(parseGrepOutput("12:const foo = 1;\n13:foo();\n", "src/a.ts", searchedFile)).toEqual([
+      { fileName: "src/a.ts", line: 12, preview: "const foo = 1;" },
+      { fileName: "src/a.ts", line: 13, preview: "foo();" },
+    ]);
+    expect(parseGrepOutput("2026:notes.md\n3:needle", "2026:notes.md", searchedFile)).toEqual([
+      { fileName: "2026:notes.md", line: 3, preview: "needle" },
+    ]);
   });
 
   it("reads Gemini's File and L-numbered form", () => {

@@ -404,6 +404,7 @@ function modelReconciliationHarness(
     catalogValueAtom,
     snapshotAtom: () => snapshotAtom,
     hiddenThreadTagsAtom: () => Atom.make(null),
+    threadGroupsEnabledAtom: () => Atom.make(true),
   });
   const selectedShell = shells.threadShellAtom({ environmentId, threadId: selectedThreadId });
   onTestFinished(registry.mount(selectedShell));
@@ -541,7 +542,7 @@ describe("mobile composer drafts", () => {
       };
       appendComposerDraftAttachments(key, [file], { appendReference: true });
       const original = getComposerDraftSnapshot(key);
-      const history = createComposerDraftContextHistory();
+      const history = createComposerDraftContextHistory(EnvironmentId.make("environment"));
       const changeText = (text: string) => {
         const restored = history.restore(text, getComposerDraftSnapshot(key));
         setComposerDraftText(key, text);
@@ -559,6 +560,11 @@ describe("mobile composer drafts", () => {
           { ...file, uploadedAttachmentId: undefined, uploadEnvironmentId: undefined },
         ]);
         changeText("");
+        const environmentId = EnvironmentId.make("environment");
+        expect(
+          findLocalComposerClipboardAttachment([environmentId], environmentId, "pending-upload")
+            ?.id,
+        ).toBe(uploaded ? file.id : undefined);
       } finally {
         history.dispose();
       }

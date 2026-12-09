@@ -36,11 +36,13 @@ import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { TailscaleStatus } from "@t3tools/tailscale";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -49,6 +51,7 @@ import { relayUrlConfig } from "../cloud/publicConfig.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TailscaleHost from "../tailscale/TailscaleHost.ts";
+import * as PeerNameLookup from "./PeerNameLookup.ts";
 import {
   classifyPeerLinkTransport,
   isRfc1918LanAddress,
@@ -421,7 +424,27 @@ const make = Effect.gen(function* () {
 
   // Only the origin `peerOrigin` checked may receive a pairing code or token:
   // a redirect could forward them anywhere, including plain http.
-  const peerHttpClient = noRedirectHttpClient(httpClient);
+  // Their connections look names up through the peer gate, so names the resolver does not
+  // answer cannot hold up other outbound requests.
+  const clock = yield* Clock.clockWith(Effect.succeed);
+  const peerNameResolver =
+    (yield* PeerNameLookup.Resolver) ??
+    (yield* Effect.acquireRelease(
+      Effect.all({
+        executable: HostProcess.ExecutablePath,
+        isExecutable: HostProcess.IsExecutable,
+        environment: HostProcess.Environment,
+      }).pipe(Effect.map(PeerNameLookup.makeWorkerResolver)),
+      (resolver) => Effect.sync(resolver.close),
+    ));
+  const peerNames = PeerNameLookup.make(peerNameResolver, () => clock.currentTimeMillisUnsafe());
+  const peerFetch = yield* Effect.acquireRelease(
+    Effect.sync(() => PeerNameLookup.makeFetch(peerNames.lookup)),
+    (made) => Effect.promise(() => made.close()),
+  );
+  const peerHttpClient = HttpClient.transform(noRedirectHttpClient(httpClient), (response) =>
+    Effect.provideService(response, FetchHttpClient.Fetch, peerFetch.fetch),
+  );
 
   const clientFor = (origin: string, client: HttpClient.HttpClient = peerHttpClient) =>
     HttpApiClient.make(PeerHttpApi, { baseUrl: origin }).pipe(

@@ -21,9 +21,14 @@ import {
   threadSearchSubject,
 } from "@t3tools/client-runtime/state/thread-search";
 import {
+  adjacentGroupMembers,
+  groupRowsEqual,
   layoutThreadGroups,
+  placePinnedGroups,
   routeRowOnly,
+  threadGroupRows,
   type ThreadGroupBlock,
+  type ThreadGroupOutline,
 } from "@t3tools/client-runtime/state/thread-groups";
 import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
 import {
@@ -369,6 +374,7 @@ export function threadListV2RowAccessibilityLabel(
       : input.woke
         ? resolve(msg({ context: "thread came back from snooze" })`Woke`)
         : (input.statusLabel ?? input.timeLabel);
+  // Leaves out empty parts, such as a ready row's time label while its Done is hidden.
   return [
     input.title,
     meta,
@@ -376,7 +382,7 @@ export function threadListV2RowAccessibilityLabel(
     input.hasQueuedMessages ? resolve(msg("messages queued to send")) : null,
     input.regeneratingTitle ? resolve(msg("regenerating title")) : null,
   ]
-    .filter((part) => part !== null)
+    .filter(Boolean)
     .join(", ");
 }
 
@@ -470,9 +476,10 @@ function layoutThreadListV2OrderSections(input: ThreadListV2OrderInput) {
       effectiveSnoozed(thread, { now: input.now });
     (settled || snoozed ? parked : thread.pinnedAt != null ? pinned : active).push(thread);
   }
+  placePinnedGroups(pinned, active);
   const sections = {
     pinned: sortPinnedThreadsByOrderKey(pinned),
-    active: sortActiveThreadsByOrderKey(active),
+    active: sortActiveThreadsByOrderKey(active, undefined, input.threads),
     parked,
   };
   const layout = layoutThreadGroups({
@@ -501,7 +508,8 @@ export function getThreadListV2OrderedSection(
     input.pendingOrder?.section === input.section
       ? reconcilePendingThreadOrder(input.pendingOrder, ordered)
       : null;
-  return applyPendingThreadOrder(ordered, input.section, pending);
+  // Moves plan against the visible order, which keeps named-group members together.
+  return [...adjacentGroupMembers(applyPendingThreadOrder(ordered, input.section, pending))];
 }
 
 /** Every thread in a group that sits in Pinned or Active, including a
@@ -525,6 +533,7 @@ export type ThreadListV2Group =
   | { readonly role: "child"; readonly last: boolean };
 
 export interface ThreadListV2Item {
+  readonly outline?: ThreadGroupOutline | undefined;
   readonly thread: EnvironmentThreadShell;
   readonly variant: "card" | "slim";
   /** Null outside a group. */
@@ -673,6 +682,7 @@ export function threadListV2ListItemsAreEqual(
         previous.type === "v2-thread" &&
         previous.key === item.key &&
         previous.item.thread === item.item.thread &&
+        groupRowsEqual(previous.item.outline, item.item.outline) &&
         previous.item.variant === item.item.variant &&
         previous.item.snoozed === item.item.snoozed &&
         previous.item.pinned === item.item.pinned &&
@@ -1274,6 +1284,10 @@ export function buildThreadListV2Items(input: {
     };
   }
 
+  // A pinned member keeps its whole named group in Pinned. Snoozed and settled stay per thread.
+  placePinnedGroups(pinned, completed);
+  placePinnedGroups(pinned, working);
+  placePinnedGroups(pinned, active);
   const activityReturnAt = (thread: EnvironmentThreadShell) => {
     const observed = input.inboxReturnAt?.(thread);
     const messageAt = thread.latestUserMessageAt ? parseTimestampMs(thread.latestUserMessageAt) : 0;
@@ -1287,7 +1301,7 @@ export function buildThreadListV2Items(input: {
     const sorted =
       sortOrder === "created_at"
         ? sortThreadsByCreatedAt(group)
-        : sortInboxThreadsByReturn(group, activityReturnAt);
+        : sortInboxThreadsByReturn(group, activityReturnAt, listedThreads);
     if (!floatDrafts || !draftThreadKeys) return sorted;
     return promoteDraftThreadsFirst(
       sorted,
@@ -1368,12 +1382,23 @@ export function buildThreadListV2Items(input: {
 
   const items: ThreadListV2Item[] = [];
   const sectionHeaders: ThreadListV2SectionHeaderSlot[] = [];
-  const pushBlocks = (blocks: readonly ThreadListBlock[]) => {
-    for (const block of blocks) {
+  // Named groups list their shown members together under one heading, at the highest
+  // member's place. `loaded` is the whole shelf when `blocks` is one page of it.
+  const pushBlocks = (
+    blocks: readonly ThreadListBlock[],
+    loaded: readonly EnvironmentThreadShell[] | null = null,
+  ) => {
+    const gathered = adjacentGroupMembers(
+      blocks.map((block) => ({ block, group: block.rows[0]?.thread.group })),
+    ).map(({ block }) => block);
+    const threads = gathered.flatMap((block) => block.rows.map((row) => row.thread));
+    const outlines = threadGroupRows(threads, loaded ?? threads);
+    for (const block of gathered) {
       block.rows.forEach((row, index) => {
         const isSlim = row.section === "snoozed" || row.section === "settled";
         items.push({
           thread: row.thread,
+          outline: outlines.get(row.thread),
           variant: isSlim ? "slim" : "card",
           group:
             block.rows.length === 1
@@ -1382,7 +1407,8 @@ export function buildThreadListV2Items(input: {
                 ? { role: "parent", members: block.rows.slice(1).map((member) => member.thread) }
                 : { role: "child", last: index === block.rows.length - 1 },
           snoozed: row.section === "snoozed",
-          pinned: row.section === "pinned",
+          // A pinned group brings its unpinned members into Pinned.
+          pinned: row.section === "pinned" && row.thread.pinnedAt != null,
           wokeAt: isSlim ? null : resolveThreadListV2WokeAt(row.thread, { now }),
           isLast: false,
         });
@@ -1437,7 +1463,7 @@ export function buildThreadListV2Items(input: {
   if (settledShelfHeaderIndex !== null) {
     sectionHeaders.push({ index: settledShelfHeaderIndex, kind: "settled" });
   }
-  pushBlocks(shelf(pagedSettled, input.settledShelfExpanded !== false));
+  pushBlocks(shelf(pagedSettled, input.settledShelfExpanded !== false), orderedSettled);
   const last = items.at(-1);
   if (last) {
     items[items.length - 1] = { ...last, isLast: true };

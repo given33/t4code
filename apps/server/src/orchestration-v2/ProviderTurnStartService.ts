@@ -2453,7 +2453,7 @@ export const layer: Layer.Layer<
               toProviderThreadId: providerThread.id,
               toModel: run.modelSelection.model,
               ordinal: yield* turnItemPositions.allocate({
-                threadId,
+                threadId: projection.thread.id,
                 turnItemId: prior.id,
                 runId,
                 runOrdinal: run.ordinal,

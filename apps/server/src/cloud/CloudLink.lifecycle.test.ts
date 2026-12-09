@@ -1274,7 +1274,9 @@ describe("releaseManagedTunnelOnShutdown", () => {
         store,
         applyConfigCalls: [],
         requests: [],
-        latestReachability: Effect.succeedSome(notLinked),
+        // The service drops a check made against a tunnel other than the one now configured.
+        latestReachability: (tunnel) =>
+          tunnel.configured ? Effect.succeedNone : Effect.succeedSome(notLinked),
         connector: {
           pid: 123,
           readyConnections: 0,
@@ -1304,7 +1306,7 @@ describe("releaseManagedTunnelOnShutdown", () => {
         store,
         applyConfigCalls: [],
         requests: [],
-        latestReachability: Effect.succeedSome(reachable),
+        latestReachability: () => Effect.succeedSome(reachable),
       }),
     );
   });

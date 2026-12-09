@@ -409,6 +409,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   docked?: boolean;
   onFocusEffort?: () => void;
   listFooter?: ReactNode;
+  onAddProvider?: () => void;
 }) {
   const gt = useGT();
   const messages = useMessages();

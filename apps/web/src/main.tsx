@@ -34,7 +34,7 @@ const app = <AppRoot router={router} />;
 // When a self-hosted relay migrated from Clerk to Google OAuth, probe its discovery endpoint
 // with a short timeout so stale saved Clerk keys automatically switch to Google OAuth on startup.
 const resolvedAuthShellPromise = (async () => {
-  if (!relayUrl || !hasCloudPublicConfig()) {
+  if (!relayUrl || !hasCloudPublicConfig(cloudConfig)) {
     return { t4Shell: null, clerkShell: null };
   }
   let effectiveMode = cloudAuthMode;

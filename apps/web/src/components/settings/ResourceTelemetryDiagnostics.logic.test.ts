@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ResourceTelemetryProcess } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -8,10 +8,21 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { initializeI18n } from "../../i18n/initializeI18n";
 import {
+  formatCpuPercent,
   formatCpuTime,
   formatSamplingStatus,
   visibleResourceTelemetryProcesses,
 } from "./ResourceTelemetryDiagnostics.logic";
+
+const runtime = vi.hoisted(() => ({ formattingLocale: "en" as string | undefined }));
+vi.mock("../../i18n/runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../i18n/runtime")>()),
+  getFormattingLocale: () => runtime.formattingLocale,
+}));
+
+afterEach(() => {
+  runtime.formattingLocale = "en";
+});
 
 const process = (pid: number, ppid: number, depth: number): ResourceTelemetryProcess => ({
   identity: { pid, startTimeMs: pid * 1_000 },
@@ -106,5 +117,17 @@ describe("formatSamplingStatus", () => {
       "Sampling every 500 ms",
       "Sampling every 2 seconds",
     ]);
+  });
+});
+
+describe("formatCpuPercent", () => {
+  it("uses the app language's decimal separator", () => {
+    runtime.formattingLocale = "de";
+    expect(formatCpuPercent(12.34)).toBe("12,3");
+  });
+
+  it("keeps toFixed rounding and skips digit grouping", () => {
+    expect(formatCpuPercent(0.15)).toBe((0.15).toFixed(1));
+    expect(formatCpuPercent(1234.56)).toBe("1234.6");
   });
 });

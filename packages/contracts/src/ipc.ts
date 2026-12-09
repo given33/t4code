@@ -1243,6 +1243,13 @@ export const DesktopRelayProbeResultSchema = Schema.Union([
 export type DesktopRelayProbeResult = typeof DesktopRelayProbeResultSchema.Type;
 
 export interface DesktopBridge {
+  isCustomFrontend?: () => boolean;
+  restoreBundledFrontend?: () => Promise<void>;
+  readonly connectConfig?: {
+    readonly clerkPublishableKey: string;
+    readonly clerkJwtTemplate: string;
+    readonly relayUrl: string;
+  } | null;
   getAppBranding: () => DesktopAppBranding | null;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
   /** `null` until the desktop host has read the login shell's environment; ask again later. */
@@ -1270,6 +1277,12 @@ export interface DesktopBridge {
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;
   }) => Promise<void>;
+  /**
+   * A thread pop-out is an empty window this page draws into. The main process refuses
+   * `window.open`, so this lets the next `window.open("about:blank", name)` through.
+   */
+  allowThreadPopout: (name: string) => Promise<void>;
+  revealThreadPopout: (name: string) => Promise<void>;
   /**
    * The OS locale as a BCP-47 tag, which the renderer cannot read for itself:
    * the packaged app ships only the `en-US` Chromium locale pak, so

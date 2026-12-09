@@ -111,8 +111,8 @@ honoring `inherits`, `include_only`, and `exclude`.
 
 Global MCP servers in `~/.gemini/config/mcp_config.json` (or
 `~/.gemini/antigravity/mcp_config.json`) are available in Antigravity threads. A
-new session waits up to 5 seconds for them to start before the first turn, so a
-broken server delays it. T4 Code runs lightweight helpers (such as title
+new session gives its profile MCP servers up to 10 seconds to finish starting
+before the first turn. T4 Code runs lightweight helpers (such as title
 generation and prompt suggestions) in an isolated helper profile without user
 MCP servers so they stay fast.
 

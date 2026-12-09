@@ -3484,7 +3484,10 @@ export const layerWithOptions = (
             return;
           }
 
-          const messageId = yield* idAllocator.allocate.message({ threadId: stall.threadId });
+          const messageId = yield* idAllocator.allocate.message({
+            threadId: stall.threadId,
+            ordinal: (yield* projectionStore.getMessageCount(stall.threadId)) + 1,
+          });
           if (!isCommandStillActive()) return;
 
           const steerOutcome = yield* entry.exposedRuntime

@@ -90,12 +90,12 @@ describe("buildThreadActionMenuItems", () => {
     const ids = (state: ThreadActionMenuState) =>
       buildThreadActionMenuItems(state).map((item) => item.id);
     expect(ids({ ...baseState, leadsLaunchGroup: { settleCount: 3 } })).toEqual(
-      expect.arrayContaining(["settle-group", "ungroup"]),
+      expect.arrayContaining(["settle-group", "ungroup-launch-group"]),
     );
     const settled = ids({ ...baseState, leadsLaunchGroup: { settleCount: 0 } });
-    expect(settled).toContain("ungroup");
+    expect(settled).toContain("ungroup-launch-group");
     expect(settled).not.toContain("settle-group");
-    expect(ids(baseState)).not.toContain("ungroup");
+    expect(ids(baseState)).not.toContain("ungroup-launch-group");
   });
 
   it("disables only rename where no inline title editor exists", () => {

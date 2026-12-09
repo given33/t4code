@@ -7,6 +7,8 @@ import type { WorkspaceState } from "../../state/workspaceModel";
 export interface WorkspaceConnectionStatusPresentation {
   readonly label: string;
   readonly showsProgress: boolean;
+  /** Listed rows are checking in: a static accent status with a sync symbol, not a spinner. */
+  readonly syncing: boolean;
 }
 
 function shouldShowWorkspaceConnectionStatus(state: WorkspaceState): boolean {
@@ -53,16 +55,31 @@ function workspaceConnectionStatusLabel(state: WorkspaceState, resolve: MessageR
   return resolve(msg("Not connected"));
 }
 
+/**
+ * What a header shows in place of its title while the workspace connects, if anything.
+ * `syncingRows`: listed rows are checking in (`syncingThreadsEnvironmentIdsAtom` is not empty).
+ * That replaces the plain sync status; offline, reconnect and error statuses keep their place.
+ */
 export function workspaceConnectionStatusPresentation(
   state: WorkspaceState,
   resolve: MessageResolver = m,
+  syncingRows = false,
 ): WorkspaceConnectionStatusPresentation | null {
-  if (!shouldShowWorkspaceConnectionStatus(state)) return null;
+  const shown = shouldShowWorkspaceConnectionStatus(state);
+  if (
+    syncingRows &&
+    state.networkStatus !== "offline" &&
+    (!shown || (state.hasReadyEnvironment && state.hasLoadedShellSnapshot))
+  ) {
+    return { label: resolve(msg("Syncing threads...")), showsProgress: false, syncing: true };
+  }
+  if (!shown) return null;
   return {
     label: workspaceConnectionStatusLabel(state, resolve),
     showsProgress:
       state.networkStatus !== "offline" &&
       (state.hasReadyEnvironment || state.connectionError === null) &&
       (state.connectingEnvironments.length > 0 || state.hasPendingShellSnapshot),
+    syncing: false,
   };
 }

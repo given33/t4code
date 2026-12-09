@@ -102,6 +102,21 @@ function stripFetches(parent: RuleParent): void {
   }
 }
 
+const themeCssListeners = new Set<() => void>();
+
+/**
+ * The applied theme rules as text, after cleaning, and a way to hear when they change. A
+ * constructed sheet belongs to one document, so a thread pop-out keeps its own copy.
+ */
+export function readAppliedThemeCss(): string {
+  return themeSheet ? Array.from(themeSheet.cssRules, (rule) => rule.cssText).join("\n") : "";
+}
+
+export function subscribeThemeCss(listener: () => void): () => void {
+  themeCssListeners.add(listener);
+  return () => themeCssListeners.delete(listener);
+}
+
 export function applyThemeCss(css: string | undefined): void {
   if (typeof document === "undefined" || typeof CSSStyleSheet === "undefined") return;
   const next = css ?? "";
@@ -114,4 +129,5 @@ export function applyThemeCss(css: string | undefined): void {
   }
   themeSheet.replaceSync(withoutFetchingShorthands(next));
   stripFetches(themeSheet);
+  for (const listener of themeCssListeners) listener();
 }
