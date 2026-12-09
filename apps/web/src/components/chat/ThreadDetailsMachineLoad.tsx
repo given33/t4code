@@ -32,6 +32,7 @@ type LoadTone = "error" | "warning" | null;
 type LoadChartMode = "bars" | "line";
 
 const CHART_MODE_STORAGE_KEY = "t4code:machine-load-chart-mode";
+const EXPANDED_ENVS_STORAGE_KEY = "t4code:machine-load-expanded-envs";
 const HISTORY_SLOTS = 24;
 const GRAPH_WIDTH = 120;
 const GRAPH_HEIGHT = 16;
@@ -71,6 +72,74 @@ function persistChartMode(mode: LoadChartMode): void {
     // Ignore storage quota / private mode failures.
   }
 }
+
+const expandedEnvListeners = new Set<() => void>();
+let expandedEnvIdsCache: ReadonlySet<string> | null = null;
+
+function readExpandedEnvIdsFromStorage(): ReadonlySet<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = window.localStorage.getItem(EXPANDED_ENVS_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((item): item is string => typeof item === "string"));
+  } catch {
+    return new Set();
+  }
+}
+
+function getExpandedEnvIds(): ReadonlySet<string> {
+  if (expandedEnvIdsCache === null) {
+    expandedEnvIdsCache = readExpandedEnvIdsFromStorage();
+  }
+  return expandedEnvIdsCache;
+}
+
+function emitExpandedEnvIdsChange(): void {
+  for (const listener of expandedEnvListeners) {
+    listener();
+  }
+}
+
+function subscribeExpandedEnvIds(listener: () => void): () => void {
+  expandedEnvListeners.add(listener);
+  if (typeof window === "undefined") {
+    return () => {
+      expandedEnvListeners.delete(listener);
+    };
+  }
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== EXPANDED_ENVS_STORAGE_KEY) return;
+    expandedEnvIdsCache = readExpandedEnvIdsFromStorage();
+    emitExpandedEnvIdsChange();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    expandedEnvListeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function toggleExpandedEnvId(environmentId: EnvironmentId): void {
+  const next = new Set(getExpandedEnvIds());
+  if (next.has(environmentId)) {
+    next.delete(environmentId);
+  } else {
+    next.add(environmentId);
+  }
+  expandedEnvIdsCache = next;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(EXPANDED_ENVS_STORAGE_KEY, JSON.stringify([...next]));
+    } catch {
+      // Ignore storage quota / private mode failures.
+    }
+  }
+  emitExpandedEnvIdsChange();
+}
+
+const readServerExpanded = () => false;
 
 const toneOf = (level: HostPressureLevel | undefined): LoadTone =>
   level === "severe" ? "error" : level === "elevated" ? "warning" : null;
@@ -470,7 +539,11 @@ export function ThreadDetailsMachineLoad({
     readDocumentVisible,
     readServerDocumentVisible,
   );
-  const [expanded, setExpanded] = useState(false);
+  const expanded = useSyncExternalStore(
+    subscribeExpandedEnvIds,
+    () => getExpandedEnvIds().has(environmentId),
+    readServerExpanded,
+  );
   const [chartMode, setChartMode] = useState<LoadChartMode>(readInitialChartMode);
 
   const toggleChartMode = () => {
@@ -559,7 +632,7 @@ export function ThreadDetailsMachineLoad({
           size="sm"
           part="row"
           aria-expanded={expanded}
-          onClick={() => setExpanded((current) => !current)}
+          onClick={() => toggleExpandedEnvId(environmentId)}
         >
           <span className={cn("shrink-0 text-xs", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
             {gt({ context: "thread details machine load header" })`Load`}

@@ -956,11 +956,12 @@ export function ThreadRelationshipsPanel(props: {
       (isParent && threadId === parentRef?.threadId
         ? (node?.thread?.activityRunStatus ?? parentNativeStatus)
         : undefined) ?? threadRelationshipRowStatus(graph, { threadId, edge });
+    const isSideChatRow = !isParent && !isSubagent && node?.thread?.lineage.sideChat === true;
     const RelationshipIcon = isParent
       ? CornerLeftUpIcon
       : isSubagent
         ? BotIcon
-        : node?.thread?.lineage.sideChat === true
+        : isSideChatRow
           ? MessageSquareIcon
           : GitForkIcon;
 
@@ -1042,6 +1043,7 @@ export function ThreadRelationshipsPanel(props: {
           provider={provider}
           providerEntries={providerEntries}
           fallbackIcon={RelationshipIcon}
+          compactFallback={isSideChatRow}
           status={rowStatus}
         />
         <span className="min-w-0 flex-1">
