@@ -20,14 +20,14 @@ function barColorClassName(tone: MobileHostLoadTone): string {
 }
 
 function barOpacity(tone: MobileHostLoadTone): number {
-  if (tone === "error") return 0.8;
-  if (tone === "warning") return 0.78;
-  return 0.56;
+  if (tone === "error") return 0.58;
+  if (tone === "warning") return 0.56;
+  return 0.54;
 }
 
 function percentClassName(tone: MobileHostLoadTone): string {
-  if (tone === "error") return "font-t3-semibold text-danger-foreground";
-  if (tone === "warning") return "font-t3-medium text-warning-foreground";
+  if (tone === "error") return "font-t3-medium text-danger-foreground/75";
+  if (tone === "warning") return "font-t3-medium text-warning-foreground/75";
   return "text-foreground-muted";
 }
 
@@ -41,10 +41,7 @@ function HeaderMiniBars(props: {
   const activeOpacity = barOpacity(props.tone);
 
   return (
-    <View
-      accessible={false}
-      className="h-[10px] flex-row items-end gap-[1px] border-b-[0.5px] border-border pb-[1px]"
-    >
+    <View accessible={false} className="h-[9px] flex-row items-end gap-[1px]">
       {BAR_SLOT_IDS.map((slotId, index) => {
         const value = buckets[index];
         if (value === null || value === undefined) {

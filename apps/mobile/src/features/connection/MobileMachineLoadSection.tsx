@@ -47,15 +47,15 @@ function formatStorageBytes(bytes: number): string {
 }
 
 function toneTextClassName(tone: MobileHostLoadTone, isEmpty: boolean): string {
-  if (tone === "error") return "text-danger-foreground";
-  if (tone === "warning") return "text-warning-foreground";
+  if (tone === "error") return "text-danger-foreground/80";
+  if (tone === "warning") return "text-warning-foreground/80";
   if (isEmpty) return "text-foreground-muted";
   return "text-foreground";
 }
 
 function toneBarClassName(tone: MobileHostLoadTone): string {
-  if (tone === "error") return "bg-danger-foreground";
-  if (tone === "warning") return "bg-warning-foreground";
+  if (tone === "error") return "bg-danger-foreground/65";
+  if (tone === "warning") return "bg-warning-foreground/65";
   return "bg-foreground/75";
 }
 

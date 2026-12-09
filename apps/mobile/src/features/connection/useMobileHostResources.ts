@@ -98,6 +98,24 @@ function toneOf(level: HostPressureLevel | undefined): MobileHostLoadTone {
   return null;
 }
 
+export function resolveMemoryLoadTone(
+  memoryPercent: number | null,
+  fallbackPressure?: HostPressureLevel,
+): MobileHostLoadTone {
+  if (memoryPercent !== null) {
+    if (memoryPercent >= 95) return "error";
+    if (memoryPercent > 80) return "warning";
+    return null;
+  }
+  return toneOf(fallbackPressure);
+}
+
+function worstMobileTone(...tones: ReadonlyArray<MobileHostLoadTone>): MobileHostLoadTone {
+  if (tones.includes("error")) return "error";
+  if (tones.includes("warning")) return "warning";
+  return null;
+}
+
 function clampPercent(fraction: number): number {
   return Math.max(0, Math.min(100, Math.round(fraction * 100)));
 }
@@ -177,9 +195,9 @@ export function useMobileHostResources(
     pressure === undefined
       ? null
       : toneOf(worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }));
-  const memoryTone = toneOf(pressure?.memory);
+  const memoryTone = resolveMemoryLoadTone(memoryPercent, pressure?.memory);
   const diskTone = toneOf(pressure?.disk);
-  const overallTone = pressure === undefined ? null : toneOf(worstHostPressureLevel(pressure));
+  const overallTone = worstMobileTone(cpuTone, memoryTone, diskTone);
 
   const load1m =
     sample.loadAverage !== undefined && Number.isFinite(sample.loadAverage[0])

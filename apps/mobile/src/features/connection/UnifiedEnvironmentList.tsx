@@ -345,9 +345,9 @@ function HorizontalMetricGauge(props: {
           className={cn(
             "text-[12px] leading-[14px] font-t3-semibold tabular-nums",
             props.tone === "error"
-              ? "text-danger-foreground"
+              ? "text-danger-foreground/80"
               : props.tone === "warning"
-                ? "text-warning-foreground"
+                ? "text-warning-foreground/80"
                 : props.percent === null
                   ? "text-foreground-muted"
                   : "text-foreground",
@@ -363,9 +363,9 @@ function HorizontalMetricGauge(props: {
             className={cn(
               "h-full rounded-full",
               props.tone === "error"
-                ? "bg-danger-foreground"
+                ? "bg-danger-foreground/65"
                 : props.tone === "warning"
-                  ? "bg-warning-foreground"
+                  ? "bg-warning-foreground/65"
                   : "bg-foreground/75",
             )}
             style={{ width: `${Math.max(4, Math.min(100, props.percent))}%` }}
