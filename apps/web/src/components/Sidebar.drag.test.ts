@@ -866,6 +866,73 @@ describe("sidebar drag projection", () => {
     const lifted = preview(input, "heading", "a");
     expect(["a", "g1", "g2"].map((id) => lifted.get(id)?.y)).toEqual([111, -83, -83]);
   });
+
+  it("keeps a top Working shelf in place while dragging an Active row into a thread group", () => {
+    const items: SidebarListItem[] = [
+      pinnedHeader,
+      divider,
+      marker("working-header"),
+      thread("w1", "working"),
+      marker("active-placeholder"),
+      { kind: "group", key: "heading", section: "active", group: "G" },
+      { kind: "thread", key: "g1", section: "active", group: "G" },
+      { kind: "thread", key: "g2", section: "active", group: "G" },
+      thread("a", "active"),
+      settledHeader,
+      marker("settled-placeholder"),
+    ];
+    const result = preview({ items, settledOrder: [], settledExpanded: true }, "a", "g1");
+    expect(result.get(sidebarMarkerId("working-header"))).toEqual(stationary);
+    expect(result.get("w1")).toEqual(stationary);
+    expect(result.get("heading")).toEqual(stationary);
+    expect(result.get("g1")?.y).toBe(83);
+    expect(result.get("g2")?.y).toBe(83);
+
+    // Collision detection must not treat top working-header as the bottom shelf boundary.
+    const { rects, activeIndex } = layout(items, "a", "g1");
+    const sourceRect = rects[activeIndex]!;
+    const g1Rect = rects[items.findIndex((item) => sidebarListItemId(item) === "g1")]!;
+    const settledRect = rects[items.findIndex((item) => item === settledHeader)]!;
+    const dividerRect = rects[items.findIndex((item) => item === divider)]!;
+    const detect = createSidebarCollisionDetection(
+      (id) => resolveSidebarDropTarget(items, "a", id) !== null,
+      { items, activationY: sourceRect.top + sourceRect.height / 2 },
+    );
+    const center = g1Rect.top + g1Rect.height / 2;
+    const collisionRect = {
+      ...sourceRect,
+      top: center - sourceRect.height / 2,
+      bottom: center + sourceRect.height / 2,
+    };
+    const hit = detect({
+      active: {
+        id: "a",
+        data: { current: {} },
+        rect: { current: { initial: sourceRect, translated: collisionRect } },
+      },
+      collisionRect,
+      pointerCoordinates: { x: 130, y: center },
+      droppableRects: new Map(items.map((item, index) => [sidebarListItemId(item), rects[index]!])),
+      droppableContainers: items.map((item, index) => ({
+        id: sidebarListItemId(item),
+        key: sidebarListItemId(item),
+        disabled: false,
+        data: { current: {} },
+        node: {
+          current:
+            item === divider
+              ? ({
+                  querySelector: () => ({ getBoundingClientRect: () => dividerRect }),
+                } as unknown as HTMLElement)
+              : item === settledHeader
+                ? ({ getBoundingClientRect: () => settledRect } as unknown as HTMLElement)
+                : null,
+        },
+        rect: { current: rects[index]! },
+      })),
+    });
+    expect(hit[0]?.id).toBe("g1");
+  });
 });
 
 describe("lifted card clearance", () => {

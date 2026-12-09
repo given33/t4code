@@ -271,12 +271,51 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
   for (let i = 0; i < index && i < items.length; i += 1) {
     const item = items[i]!;
     if (item.kind !== "marker") continue;
-    if (item.marker === "pinned-divider") section = "active";
-    else if (item.marker === "working-header") section = "working";
+    if (item.marker === "pinned-divider" || item.marker === "active-placeholder") {
+      section = "active";
+    } else if (item.marker === "working-header") section = "working";
     else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "settled-header") section = "settled";
   }
   return section;
+}
+
+/**
+ * Adjusts an insertion slot so top-of-Active drops stay inside Active when the Working shelf
+ * sits between `pinned-divider` and `active-placeholder`.
+ */
+function adjustInsertionSlotForTopWorkingShelf(
+  rest: readonly SidebarListItem[],
+  over: SidebarListItem,
+  at: number,
+  down: boolean,
+): number | null {
+  const activePlaceholderIndex = rest.findIndex(
+    (item) => item.kind === "marker" && item.marker === "active-placeholder",
+  );
+  const workingHeaderIndex = rest.findIndex(
+    (item) => item.kind === "marker" && item.marker === "working-header",
+  );
+  const topWorkingShelf =
+    workingHeaderIndex >= 0 &&
+    activePlaceholderIndex >= 0 &&
+    workingHeaderIndex < activePlaceholderIndex;
+  if (over.kind === "marker" && over.marker === "working-header" && topWorkingShelf) {
+    return null;
+  }
+  if (over.kind === "marker" && over.marker === "active-placeholder" && !down) {
+    return rest[at] === over ? at + 1 : at;
+  }
+  if (
+    over.kind === "marker" &&
+    over.marker === "pinned-divider" &&
+    down &&
+    topWorkingShelf &&
+    at <= workingHeaderIndex
+  ) {
+    return activePlaceholderIndex + 1;
+  }
+  return at;
 }
 
 /** How a drop changes the lifted row's launch group. */
@@ -321,14 +360,12 @@ export function sidebarDropOrders(
   let currentSection: SidebarSection = "pinned";
   for (const item of items) {
     if (item.kind === "marker") {
-      if (item.marker === "pinned-divider") currentSection = "active";
-      else if (
-        item.marker === "working-header" ||
-        item.marker === "snoozed-header" ||
-        item.marker === "settled-header"
-      )
-        break;
+      if (item.marker === "pinned-divider" || item.marker === "active-placeholder") {
+        currentSection = "active";
+      } else if (item.marker === "working-header") currentSection = "working";
+      else if (item.marker === "snoozed-header" || item.marker === "settled-header") break;
     } else if (item.kind === "group") continue;
+    else if (currentSection !== "pinned" && currentSection !== "active") continue;
     else if (isNestedSidebarListItem(item) && item.key !== includeKey) continue;
     else if (currentSection === "pinned") pinnedOrder.push(item.key);
     else activeOrder.push(item.key);
@@ -348,15 +385,23 @@ function resolveSidebarLaunchDropTarget(
   if (active.launchGroup !== undefined && !isNestedSidebarListItem(active)) {
     return resolveSidebarGroupDropTarget(items, active, items[overIndex]!, overIndex > activeIndex);
   }
+  const over = items[overIndex]!;
   const moved = items.filter((_, index) => index !== activeIndex);
-  moved.splice(overIndex, 0, active);
+  const insertAt = adjustInsertionSlotForTopWorkingShelf(
+    moved,
+    over,
+    overIndex,
+    overIndex > activeIndex,
+  );
+  if (insertAt === null) return null;
+  moved.splice(insertAt, 0, active);
   const groupAt = (index: number) => {
     const item = moved[index];
     return item?.kind === "thread" ? item.launchGroup : undefined;
   };
-  const above = groupAt(overIndex - 1);
-  const below = groupAt(overIndex + 1);
-  const section = sectionAtSidebarSlot(moved, overIndex);
+  const above = groupAt(insertAt - 1);
+  const below = groupAt(insertAt + 1);
+  const section = sectionAtSidebarSlot(moved, insertAt);
   // Group drops change membership only, so they keep the current orders.
   if (above !== undefined && (above === active.launchGroup || above === below)) {
     const orders = sidebarDropOrders(items);
@@ -407,7 +452,13 @@ function resolveSidebarGroupDropTarget(
   const leads = items.filter((item) => item !== active && !isNestedSidebarListItem(item));
   const overAt = overLead === undefined ? -1 : leads.indexOf(overLead);
   if (overAt === -1) return null;
-  const at = overAt + (movingDown ? 1 : 0);
+  const at = adjustInsertionSlotForTopWorkingShelf(
+    leads,
+    over,
+    overAt + (movingDown ? 1 : 0),
+    movingDown,
+  );
+  if (at === null) return null;
   const moved = [...leads.slice(0, at), active, ...leads.slice(at)];
   const section = sectionAtSidebarSlot(moved, at);
   if (section === "working" || section === "snoozed") return null;
@@ -470,7 +521,10 @@ export function resolveSidebarDropTarget(
   const block = items.slice(start, end);
   const rest = [...items.slice(0, start), ...items.slice(end)];
   const down = overIndex > activeIndex;
-  let at = down ? Math.max(start, overIndex - block.length + 1) : Math.min(overIndex, start);
+  const rawAt = down ? Math.max(start, overIndex - block.length + 1) : Math.min(overIndex, start);
+  const adjustedAt = adjustInsertionSlotForTopWorkingShelf(rest, over, rawAt, down);
+  if (adjustedAt === null) return null;
+  let at = adjustedAt;
   const prior = rest[at - 1];
   if (active.kind === "group") {
     const host = prior?.kind === "marker" ? undefined : prior?.group;
@@ -507,15 +561,13 @@ export function resolveSidebarDropTarget(
   let currentSection: SidebarSection = "pinned";
   for (const item of moved) {
     if (item.kind === "marker") {
-      if (item.marker === "pinned-divider") currentSection = "active";
-      else if (
-        item.marker === "working-header" ||
-        item.marker === "snoozed-header" ||
-        item.marker === "settled-header"
-      )
-        break;
+      if (item.marker === "pinned-divider" || item.marker === "active-placeholder") {
+        currentSection = "active";
+      } else if (item.marker === "working-header") currentSection = "working";
+      else if (item.marker === "snoozed-header" || item.marker === "settled-header") break;
       continue;
     }
+    if (currentSection !== "pinned" && currentSection !== "active") continue;
     (currentSection === "pinned" ? pinnedRows : activeRows).push(item.key);
     if (item.kind === "group") {
       if (currentSection === section) listsGroup = true;
@@ -565,8 +617,8 @@ export function resolveSidebarDropTarget(
     if (!item) return null;
     if (item.kind === "marker") {
       // The Pinned label and the placeholders sit inside a section, before its rows. A drop on
-      // one still has the section's first row as its bound; without it the keys sort last.
-      return item.marker === "pinned-header" || item.marker.endsWith("-placeholder")
+      // one still has the section's first row as its bound; stepping backward hits the section top.
+      return step === 1 && (item.marker === "pinned-header" || item.marker.endsWith("-placeholder"))
         ? lead(index + step, step)
         : null;
     }

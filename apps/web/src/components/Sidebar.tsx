@@ -3282,7 +3282,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (outline) {
       const pinned = target.section === "pinned";
       const order = pinned ? target.pinnedOrder : target.activeOrder;
-      const current = pinned ? pinnedKeys : activeKeys;
+      const current = pinned ? currentDropOrders.pinnedOrder : currentDropOrders.activeOrder;
       if (order.every((key, index) => key === current[index])) return null;
       // Unpinned members of a pinned group follow its pinned members and hold no place of their own.
       const members = outline.members.filter((member) => !pinned || member.pinnedAt != null);
@@ -3364,7 +3364,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       // No plan also means the order could not be written. Only a drop that keeps the order and
       // leaves the group's first place alone can change the group with no key write.
       const order = target.section === "pinned" ? target.pinnedOrder : target.activeOrder;
-      const current = target.section === "pinned" ? pinnedKeys : activeKeys;
+      const current =
+        target.section === "pinned" ? currentDropOrders.pinnedOrder : currentDropOrders.activeOrder;
       if (
         group === undefined ||
         target.section !== source ||

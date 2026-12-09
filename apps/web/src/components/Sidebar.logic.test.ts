@@ -1456,6 +1456,66 @@ describe("Working shelf (beta)", () => {
           after: "a",
         });
       });
+
+      // regression: T4 places the Working shelf above Active by default. Drops into Active and
+      // its thread groups must not treat that top working-header as the bottom shelf boundary.
+      it("allows Active reordering and group drops when the Working shelf sits above Active", () => {
+        const listed: SidebarListItem[] = [
+          marker("pinned-header"),
+          row("p1", "pinned"),
+          marker("pinned-divider"),
+          marker("working-header"),
+          row("w1", "working"),
+          marker("active-placeholder"),
+          { kind: "group", key: "heading:G", section: "active", group: "G" },
+          { kind: "thread", key: "g1", section: "active", group: "G" },
+          { kind: "thread", key: "g2", section: "active", group: "G" },
+          row("a1", "active"),
+          marker("settled-header"),
+          marker("settled-placeholder"),
+        ];
+        const joinTop = resolveSidebarDropTarget(listed, "a1", "g1")!;
+        expect(joinTop.section).toBe("active");
+        expect(joinTop.group).toBe("G");
+        expect(joinTop.activeOrder).toEqual(["a1", "g1", "g2"]);
+        expect(joinTop.bounds).toEqual({ before: null, after: "g1" });
+
+        const toTop = resolveSidebarDropTarget(
+          listed,
+          "a1",
+          sidebarMarkerId("active-placeholder"),
+        )!;
+        expect(toTop.section).toBe("active");
+        expect(toTop.group).toBeNull();
+        expect(toTop.activeOrder).toEqual(["a1", "g1", "g2"]);
+        expect(toTop.bounds).toEqual({ before: null, after: "g1" });
+
+        const unpin = resolveSidebarDropTarget(listed, "p1", sidebarMarkerId("pinned-divider"))!;
+        expect(unpin.section).toBe("active");
+        expect(unpin.activeOrder).toEqual(["p1", "g1", "g2", "a1"]);
+        expect(unpin.bounds).toEqual({ before: null, after: "g1" });
+
+        expect(
+          resolveSidebarDropTarget(listed, "a1", sidebarMarkerId("working-header")),
+        ).toBeNull();
+        expect(resolveSidebarDropTarget(listed, "a1", "w1")).toBeNull();
+
+        // Also verify the non-grouped Active path with top Working shelf.
+        const ungrouped: SidebarListItem[] = [
+          marker("pinned-header"),
+          marker("pinned-divider"),
+          marker("working-header"),
+          row("w1", "working"),
+          marker("active-placeholder"),
+          row("a1", "active"),
+          row("a2", "active"),
+          marker("settled-header"),
+        ];
+        const reorder = resolveSidebarDropTarget(ungrouped, "a2", "a1")!;
+        expect(reorder.section).toBe("active");
+        expect(reorder.activeOrder).toEqual(["a2", "a1"]);
+        expect(resolveSidebarDropTarget(ungrouped, "a2", "w1")).toBeNull();
+      });
     });
 
     describe("reordering with cached offline configuration", () => {
