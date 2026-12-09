@@ -182,7 +182,7 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(serialized).toContain('{"$modifier":"widgetAccentedRenderingMode","value":"accented"}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#e07855"}');
     expect(serialized).toContain(
-      '{"$modifier":"containerBackground","value":{"type":"material","material":"ultraThin"}}',
+      '{"$modifier":"containerBackground","value":{"type":"material","material":"thick"}}',
     );
     expect(serialized).not.toContain('"type":"Circle"');
     expect(serialized).not.toContain("As of");
@@ -211,11 +211,12 @@ describe("SubscriptionUsage iOS widget", () => {
       expect(serialized).toContain('"type":"RoundedRectangle"');
       expect(serialized).not.toContain("As of");
       if (widgetFamily === "systemMedium") {
-        // Weekly percentage as main 19pt semibold hero, 5h secondary on the right, 12 rounded tiles (radius 10), and 3.8pt smooth capsule line.
+        // Weekly percentage as compact 13pt semibold hero, 5h secondary on the right, 12 rounded square tiles (radius 2.5), and 3.6pt smooth capsule line.
         expect(serialized).toContain('"5h 70%"');
-        expect(serialized).toContain('"height":8.8');
-        expect(serialized).toContain('"cornerRadius":10');
-        expect(serialized).toContain('"height":3.8');
+        expect(serialized).toContain('"size":13');
+        expect(serialized).toContain('"height":8.6');
+        expect(serialized).toContain('"cornerRadius":2.5');
+        expect(serialized).toContain('"height":3.6');
         // Default shows weekly countdown (3d 5h) with hourglass icon and hides non-exhausted 5h countdown (4h13m).
         expect(serialized).toContain('"3d 5h"');
         expect(serialized).not.toContain('"4h13m"');
@@ -270,7 +271,7 @@ describe("SubscriptionUsage iOS widget", () => {
         configuration: { appearance: "light" },
       }),
     );
-    expect(lightTree).toContain('"#fbfbfd","#f4f5f7"');
+    expect(lightTree).toContain('"#f2f2f6","#ebebf0"');
     expect(lightTree).toContain('{"$modifier":"foregroundStyle","value":"#e07855"}');
 
     const darkTree = JSON.stringify(
@@ -481,11 +482,11 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(serialized).toContain('{"$modifier":"opacity","value":0.78}');
     expect(serialized).toContain('{"$modifier":"opacity","value":0.5}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#e07855"}');
-    // 1-line Codex: 10.8pt rounded tiles (radius 10) + exact 1%-step overlay pace needle (height 10.8 + 3 = 13.8) with cutout halo.
-    expect(serialized).toContain('"height":10.8');
-    expect(serialized).toContain('"cornerRadius":10');
-    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.8,"height":13.8}}');
-    expect(serialized).toContain('{"$modifier":"frame","value":{"width":3.4,"height":14.8}}');
+    // 1-line Codex: 10.6pt rounded square tiles (radius 2.8) + exact 1%-step overlay pace needle (height 10.6 + 3 = 13.6) with cutout halo.
+    expect(serialized).toContain('"height":10.6');
+    expect(serialized).toContain('"cornerRadius":2.8');
+    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.8,"height":13.6}}');
+    expect(serialized).toContain('{"$modifier":"frame","value":{"width":3.4,"height":14.6}}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#2f7fd4"}');
     // Antigravity 3P Claude window must not leak into Antigravity's Medium cell.
     expect(serialized).not.toContain('"Claude 12%"');

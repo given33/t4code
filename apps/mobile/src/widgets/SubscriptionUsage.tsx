@@ -88,7 +88,7 @@ export function SubscriptionUsage(
 
   const solidLightBg = {
     type: "linearGradient" as const,
-    colors: ["#fbfbfd", "#f4f5f7"],
+    colors: ["#f2f2f6", "#ebebf0"],
     startPoint: { x: 0.5, y: 0 },
     endPoint: { x: 0.5, y: 1 },
   };
@@ -365,7 +365,7 @@ export function SubscriptionUsage(
     const clampedPace = Math.max(1, Math.min(99, Math.round(paceLeft)));
     const tens = Math.floor(clampedPace / 10);
     const ones = clampedPace % 10;
-    const haloColor = isDarkPalette ? "#22242a" : "#f8f9fb";
+    const haloColor = isDarkPalette ? "#22242a" : "#efeff3";
     const glassNeedleColor = isMono ? primary : isDarkPalette ? "#ffffff" : "#1d1d1f";
     const glassNeedleOpacity = isMono ? 0.86 : 0.78;
 
@@ -458,7 +458,7 @@ export function SubscriptionUsage(
     segments: number,
     height: number,
     spacing = 2.2,
-    slatRadius = 10,
+    slatRadius = 2.5,
     forceMono = false,
     paceLeft?: number,
     barOpacity?: number,
@@ -529,7 +529,7 @@ export function SubscriptionUsage(
         alignment="leading"
         modifiers={[
           frame({ maxWidth: Infinity }),
-          frame({ height: 3.8 }),
+          frame({ height: 3.6 }),
           cornerRadius(10),
           clipped(),
         ]}
@@ -539,7 +539,7 @@ export function SubscriptionUsage(
             foregroundStyle(primary),
             opacity(trackOpacity),
             frame({ maxWidth: Infinity }),
-            frame({ height: 3.8 }),
+            frame({ height: 3.6 }),
           ]}
         />
         {clamped >= 100 ? (
@@ -548,14 +548,14 @@ export function SubscriptionUsage(
               foregroundStyle(fillColor),
               opacity(fillOpacity),
               frame({ maxWidth: Infinity }),
-              frame({ height: 3.8 }),
+              frame({ height: 3.6 }),
             ]}
           />
         ) : clamped > 0 ? (
           <HStack
             spacing={0}
             alignment="center"
-            modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.8 })]}
+            modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.6 })]}
           >
             {Array.from({ length: 10 }, (_, t) => {
               if (t < tens) {
@@ -566,7 +566,7 @@ export function SubscriptionUsage(
                       foregroundStyle(fillColor),
                       opacity(fillOpacity),
                       frame({ maxWidth: Infinity }),
-                      frame({ height: 3.8 }),
+                      frame({ height: 3.6 }),
                     ]}
                   />
                 );
@@ -575,7 +575,7 @@ export function SubscriptionUsage(
                 return (
                   <Rectangle
                     key={t}
-                    modifiers={[opacity(0), frame({ maxWidth: Infinity }), frame({ height: 3.8 })]}
+                    modifiers={[opacity(0), frame({ maxWidth: Infinity }), frame({ height: 3.6 })]}
                   />
                 );
               }
@@ -584,7 +584,7 @@ export function SubscriptionUsage(
                   key={t}
                   spacing={0}
                   alignment="center"
-                  modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.8 })]}
+                  modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.6 })]}
                 >
                   {Array.from({ length: 10 }, (_, o) => (
                     <Rectangle
@@ -593,7 +593,7 @@ export function SubscriptionUsage(
                         foregroundStyle(fillColor),
                         opacity(o < ones ? fillOpacity : 0),
                         frame({ maxWidth: Infinity }),
-                        frame({ height: 3.8 }),
+                        frame({ height: 3.6 }),
                       ]}
                     />
                   ))}
@@ -788,7 +788,7 @@ export function SubscriptionUsage(
   const rootModifiers = [
     ...(props.url ? [widgetURL(props.url)] : []),
     ...(isGlassSurface
-      ? [containerBackground({ type: "material", material: "ultraThin" }, "widget")]
+      ? [containerBackground({ type: "material", material: "thick" }, "widget")]
       : isSolidSurface
         ? [
             containerBackground(isDarkPalette ? solidDarkBg : solidLightBg, "widget"),
@@ -909,7 +909,7 @@ export function SubscriptionUsage(
                       12,
                       10,
                       2.2,
-                      10,
+                      2.6,
                       false,
                       paceRemainingFor(lead),
                     )}
@@ -933,7 +933,7 @@ export function SubscriptionUsage(
                             10,
                             5.5,
                             1.8,
-                            10,
+                            1.8,
                             false,
                             paceRemainingFor(sub),
                           )}
@@ -1023,7 +1023,7 @@ export function SubscriptionUsage(
                 12,
                 11,
                 2.2,
-                10,
+                2.8,
                 false,
                 paceRemainingFor(soloWindow),
               )}
@@ -1121,7 +1121,7 @@ export function SubscriptionUsage(
                         12,
                         10,
                         2.2,
-                        10,
+                        2.6,
                         false,
                         paceRemainingFor(win),
                       )}
@@ -1206,7 +1206,7 @@ export function SubscriptionUsage(
             12,
             6,
             2,
-            10,
+            1.8,
             false,
             target ? paceRemainingFor(target) : undefined,
           )}
@@ -1354,12 +1354,12 @@ export function SubscriptionUsage(
             <HStack
               alignment="lastTextBaseline"
               spacing={4}
-              modifiers={[frame({ minHeight: 21, alignment: "bottom" })]}
+              modifiers={[frame({ minHeight: 18, alignment: "bottom" })]}
             >
               <HStack alignment="lastTextBaseline" spacing={1}>
                 <Text
                   modifiers={[
-                    font({ size: 19, weight: "semibold" }),
+                    font({ size: 13, weight: "semibold" }),
                     monospacedDigit(),
                     lineLimit(1),
                     layoutPriority(1),
@@ -1371,7 +1371,7 @@ export function SubscriptionUsage(
                 </Text>
                 <Text
                   modifiers={[
-                    font({ size: 9, weight: "medium" }),
+                    font({ size: 8.5, weight: "medium" }),
                     foregroundStyle(tertiary),
                     opacity(tertiaryOpacity),
                   ]}
@@ -1442,9 +1442,9 @@ export function SubscriptionUsage(
                     primaryWin.remaining,
                     color,
                     12,
-                    8.8,
+                    8.6,
                     2.2,
-                    10,
+                    2.5,
                     false,
                     paceRemainingFor(primaryWin),
                   )}
@@ -1459,9 +1459,9 @@ export function SubscriptionUsage(
                     primaryWin.remaining,
                     color,
                     12,
-                    8.8,
+                    8.6,
                     2.2,
-                    10,
+                    2.5,
                     false,
                     paceRemainingFor(primaryWin),
                   )}
@@ -1472,9 +1472,9 @@ export function SubscriptionUsage(
                   primaryWin.remaining,
                   color,
                   12,
-                  10.8,
+                  10.6,
                   2.2,
-                  10,
+                  2.8,
                   false,
                   paceRemainingFor(primaryWin),
                 )
@@ -1622,7 +1622,7 @@ export function SubscriptionUsage(
                     12,
                     8.5,
                     2.2,
-                    10,
+                    2.5,
                     false,
                     paceRemainingFor(win),
                   )}
@@ -1680,7 +1680,7 @@ export function SubscriptionUsage(
                   20,
                   8.5,
                   2.2,
-                  10,
+                  2.5,
                   false,
                   paceRemainingFor(win),
                 )}
@@ -1759,7 +1759,7 @@ export function SubscriptionUsage(
                     12,
                     8.5,
                     2.2,
-                    10,
+                    2.5,
                     false,
                     paceRemainingFor(win),
                   )}

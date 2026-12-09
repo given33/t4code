@@ -11,7 +11,7 @@ import type { MobileHostLoadTone, MobileHostLoadView } from "./useMobileHostReso
 const TABULAR_NUMS_STYLE = { fontVariant: ["tabular-nums"] as Array<"tabular-nums"> };
 const BAR_SLOT_IDS = ["b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7"] as const;
 const MAX_BAR_HEIGHT = 9;
-const MIN_BAR_HEIGHT = 1.8;
+const MIN_BAR_HEIGHT = 2;
 
 function barColorClassName(tone: MobileHostLoadTone): string {
   if (tone === "error") return "bg-danger-foreground";
@@ -43,24 +43,18 @@ function HeaderMiniBars(props: {
   return (
     <View
       accessible={false}
-      className="h-[10.5px] flex-row items-end gap-[1.2px] border-b-[0.5px] border-border pb-[1px]"
-      style={{ transform: [{ translateY: -0.5 }] }}
+      className="h-[10px] flex-row items-end gap-[1px] border-b-[0.5px] border-border pb-[1px]"
     >
       {BAR_SLOT_IDS.map((slotId, index) => {
         const value = buckets[index];
         if (value === null || value === undefined) {
-          return (
-            <View key={slotId} className="h-[1.5px] w-[1.6px] rounded-full bg-subtle-strong" />
-          );
+          return <View key={slotId} className="h-[2px] w-[2px] rounded-full bg-subtle-strong" />;
         }
-        const height = Math.max(
-          MIN_BAR_HEIGHT,
-          Math.round((value / 100) * MAX_BAR_HEIGHT * 10) / 10,
-        );
+        const height = Math.max(MIN_BAR_HEIGHT, Math.round((value / 100) * MAX_BAR_HEIGHT));
         return (
           <View
             key={slotId}
-            className={cn("w-[1.6px] rounded-full", activeClass)}
+            className={cn("w-[2px] rounded-full", activeClass)}
             style={{ height, opacity: activeOpacity }}
           />
         );
@@ -96,7 +90,7 @@ export function MobileHeaderHostLoad(props: {
       ) : null}
 
       <View className={cn("flex-row items-center", showBars ? "gap-[7px]" : "gap-[5px]")}>
-        <View className="flex-row items-center gap-[3.5px]">
+        <View className="flex-row items-center gap-[4px]">
           {showBars ? (
             <HeaderMiniBars
               history={props.hostLoad.cpuHistory}
@@ -118,7 +112,7 @@ export function MobileHeaderHostLoad(props: {
         </View>
 
         {showMemory ? (
-          <View className="flex-row items-center gap-[3.5px]">
+          <View className="flex-row items-center gap-[4px]">
             {showBars ? (
               <HeaderMiniBars
                 history={props.hostLoad.memoryHistory}
