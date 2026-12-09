@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
-import { use } from "react";
+import { use, useState } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -8,6 +8,11 @@ import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/
 import { AppText as Text } from "../../components/ui/AppText";
 import { HeaderItemsWidthContext } from "../../native/header-items-width";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import { MobileHeaderHostLoad } from "../connection/MobileHeaderHostLoad";
+import {
+  estimateHeaderSubtitleWidth,
+  resolveHeaderLoadDisplayMode,
+} from "../connection/MobileHeaderHostLoad.logic";
 import { useMobileHostResources } from "../connection/useMobileHostResources";
 import {
   useAdaptiveWorkspaceLayout,
@@ -25,7 +30,14 @@ function menuIconName(icon: AppBarMenu["icon"]): string {
   return typeof icon === "string" ? icon : icon.ios;
 }
 
-const TABULAR_NUMS_STYLE = { fontVariant: ["tabular-nums"] as Array<"tabular-nums"> };
+const SUBTITLE_MEASURE_CONTAINER_STYLE = {
+  position: "absolute",
+  opacity: 0,
+  left: 0,
+  top: 0,
+  width: 2000,
+  flexDirection: "row",
+} as const;
 
 function ThreadHeaderTitle(props: {
   readonly title: string;
@@ -37,11 +49,51 @@ function ThreadHeaderTitle(props: {
   const itemsWidth = use(HeaderItemsWidthContext) ?? 120;
   const maxWidth = Math.max(0, props.columnWidth - itemsWidth - 16);
   const hostLoad = useMobileHostResources(props.environmentId, props.loadEnabled);
-  const hasLoad =
-    hostLoad !== null && hostLoad.cpuPercent !== null && hostLoad.memoryPercent !== null;
+  const [measuredSubtitle, setMeasuredSubtitle] = useState<{
+    readonly text: string;
+    readonly width: number;
+  } | null>(null);
+
+  const hasSubtitle = props.subtitle.length > 0;
+  const subtitleWidth = !hasSubtitle
+    ? 0
+    : measuredSubtitle?.text === props.subtitle
+      ? measuredSubtitle.width
+      : estimateHeaderSubtitleWidth(props.subtitle);
+
+  const loadDisplayMode =
+    hostLoad !== null
+      ? resolveHeaderLoadDisplayMode({
+          maxWidth,
+          subtitleWidth,
+          hasSubtitle,
+          hasCpu: hostLoad.cpuPercent !== null,
+          hasMemory: hostLoad.memoryPercent !== null,
+        })
+      : "hidden";
+  const showLoad = hostLoad !== null && loadDisplayMode !== "hidden";
 
   return (
-    <View style={{ width: maxWidth, justifyContent: "center" }}>
+    <View style={{ width: maxWidth, justifyContent: "center", overflow: "hidden" }}>
+      {hasSubtitle && hostLoad !== null ? (
+        <View pointerEvents="none" accessible={false} style={SUBTITLE_MEASURE_CONTAINER_STYLE}>
+          <Text
+            maxFontSizeMultiplier={1.0}
+            className="text-[13px] leading-[17px]"
+            onLayout={(event) => {
+              const nextWidth = Math.ceil(event.nativeEvent.layout.width);
+              setMeasuredSubtitle((prev) =>
+                prev?.text === props.subtitle && Math.abs(prev.width - nextWidth) < 1
+                  ? prev
+                  : { text: props.subtitle, width: nextWidth },
+              );
+            }}
+          >
+            {props.subtitle}
+          </Text>
+        </View>
+      ) : null}
+
       <Text
         numberOfLines={1}
         ellipsizeMode="tail"
@@ -50,9 +102,9 @@ function ThreadHeaderTitle(props: {
       >
         {props.title}
       </Text>
-      {props.subtitle || hasLoad ? (
+      {hasSubtitle || showLoad ? (
         <View className="flex-row items-center">
-          {props.subtitle ? (
+          {hasSubtitle ? (
             <Text
               numberOfLines={1}
               ellipsizeMode="tail"
@@ -62,25 +114,12 @@ function ThreadHeaderTitle(props: {
               {props.subtitle}
             </Text>
           ) : null}
-          {hasLoad ? (
-            <View className="shrink-0 flex-row items-center">
-              {props.subtitle ? (
-                <Text
-                  maxFontSizeMultiplier={1.0}
-                  className="text-[13px] leading-[17px] text-foreground-muted"
-                >
-                  {" · "}
-                </Text>
-              ) : null}
-              <Text
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.0}
-                className="text-[13px] leading-[17px] tabular-nums text-foreground-muted"
-                style={TABULAR_NUMS_STYLE}
-              >
-                {`${hostLoad.cpuPercent}% ${hostLoad.memoryPercent}%`}
-              </Text>
-            </View>
+          {showLoad ? (
+            <MobileHeaderHostLoad
+              mode={loadDisplayMode}
+              hostLoad={hostLoad}
+              showLeadingDot={hasSubtitle}
+            />
           ) : null}
         </View>
       ) : null}
