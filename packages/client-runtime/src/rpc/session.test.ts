@@ -2524,4 +2524,52 @@ describe("RpcSessionFactory", () => {
         expect(received.map((event) => event.type)).toEqual(["snapshot", "snapshot"]);
       }),
   );
+
+  it.effect("keeps the socket alive when an RPC response observer throws synchronously", () =>
+    Effect.gen(function* () {
+      const { factory, sockets } = yield* makeFactory();
+      const session = yield* factory.connect(PREPARED);
+      const readyFiber = yield* Effect.forkChild(session.ready);
+      const socket = yield* awaitSocket(sockets);
+      socket.open();
+      yield* completeInitialConfig(socket);
+      yield* Fiber.join(readyFiber);
+
+      const closedFiber = yield* Effect.forkChild(Effect.exit(session.closed));
+      const failingObserverFiber = yield* Effect.forkChild(
+        session.client[WS_METHODS.serverProbe]({}),
+      );
+      let observerCalled = false;
+      failingObserverFiber.addObserver(() => {
+        observerCalled = true;
+        throw new ReferenceError("synthetic subscriber crash");
+      });
+
+      const firstProbe = yield* awaitRequest(socket, 1);
+      socket.serverMessage(
+        encodeJson({
+          _tag: "Exit",
+          requestId: firstProbe.id,
+          exit: { _tag: "Success", value: { serverTime: "2026-04-10T00:00:00.000Z" } },
+        }),
+      );
+      yield* Fiber.join(failingObserverFiber);
+      expect(observerCalled).toBe(true);
+      expect(closedFiber.pollUnsafe()).toBeUndefined();
+
+      const secondProbeFiber = yield* Effect.forkChild(session.client[WS_METHODS.serverProbe]({}));
+      const secondProbe = yield* awaitRequest(socket, 2);
+      socket.serverMessage(
+        encodeJson({
+          _tag: "Exit",
+          requestId: secondProbe.id,
+          exit: { _tag: "Success", value: { serverTime: "2026-04-10T00:00:01.000Z" } },
+        }),
+      );
+      const secondResult = yield* Fiber.join(secondProbeFiber);
+      expect(secondResult.serverTime).toBe("2026-04-10T00:00:01.000Z");
+      expect(closedFiber.pollUnsafe()).toBeUndefined();
+      yield* Fiber.interrupt(closedFiber);
+    }),
+  );
 });

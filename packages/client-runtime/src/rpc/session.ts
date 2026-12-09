@@ -476,7 +476,20 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                   byteWindowedRequests.clear();
                   ackedChunksByRequest.clear();
                 }
-                return handle(message);
+                // Isolate synchronous subscriber defects during response delivery so a
+                // UI callback exception cannot abort the socket read loop.
+                return handle(message).pipe(
+                  Effect.catchDefect((defect) =>
+                    Effect.logError(
+                      "Unhandled defect while delivering RPC response; keeping socket alive.",
+                      {
+                        environmentId: connection.environmentId,
+                        messageTag: message._tag,
+                        defect,
+                      },
+                    ),
+                  ),
+                );
               }),
             ),
           send: (clientId, request, transferables) =>
@@ -723,8 +736,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                         payload: { sources: projection.value.config.usageLimitSources ?? [] },
                       }
                     : previous?.sourcesEvent,
-              pressureEvent:
-                event.type === "hostPressureUpdated" ? event : previous?.pressureEvent,
+              pressureEvent: event.type === "hostPressureUpdated" ? event : previous?.pressureEvent,
             } satisfies ServerConfigReplayState;
             return [
               Option.some({ event, replay: next, revision: next.revision }),
