@@ -41,9 +41,40 @@ const IDLE_HOST_RESOURCES_ATOM = Atom.make(
   AsyncResult.initial<HostResourcesSnapshot, never>(),
 ).pipe(Atom.withLabel("mobile:host-resources:idle"));
 
-// Preserves the last live snapshot across focused screen transitions (e.g. list -> detail)
-// while liveHostResources (idleTtlMs: 0) briefly resubscribes; cleared on disconnect or background.
-const warmHostResourcesByEnv = new Map<EnvironmentId, HostResourcesSnapshot>();
+// Preserves the last live snapshot across focused screen transitions (e.g. list -> detail,
+// rapid thread/device switching) while liveHostResources (idleTtlMs: 0) briefly resubscribes;
+// expires after 2 minutes so stale 2m bar charts never flash, and clears on disconnect/background.
+const WARM_CACHE_TTL_MS = 2 * 60_000;
+
+interface WarmHostResourcesEntry {
+  readonly snapshot: HostResourcesSnapshot;
+  readonly storedAtMs: number;
+}
+
+const warmHostResourcesByEnv = new Map<EnvironmentId, WarmHostResourcesEntry>();
+
+function readWarmHostResources(environmentId: EnvironmentId): HostResourcesSnapshot | null {
+  const entry = warmHostResourcesByEnv.get(environmentId);
+  if (!entry) return null;
+  if (Date.now() - entry.storedAtMs > WARM_CACHE_TTL_MS) {
+    warmHostResourcesByEnv.delete(environmentId);
+    return null;
+  }
+  return entry.snapshot;
+}
+
+function writeWarmHostResources(
+  environmentId: EnvironmentId,
+  snapshot: HostResourcesSnapshot,
+): void {
+  const now = Date.now();
+  warmHostResourcesByEnv.set(environmentId, { snapshot, storedAtMs: now });
+  for (const [id, entry] of warmHostResourcesByEnv) {
+    if (now - entry.storedAtMs > WARM_CACHE_TTL_MS) {
+      warmHostResourcesByEnv.delete(id);
+    }
+  }
+}
 
 function subscribeAppForeground(listener: () => void): () => void {
   const subscription = AppState.addEventListener("change", (nextState) => {
@@ -107,13 +138,12 @@ export function useMobileHostResources(
       return;
     }
     if (liveSample !== null) {
-      warmHostResourcesByEnv.set(environmentId, liveSample);
+      writeWarmHostResources(environmentId, liveSample);
     }
   }, [connected, environmentId, liveSample]);
 
   const sample =
-    liveSample ??
-    (connected && isForeground ? (warmHostResourcesByEnv.get(environmentId) ?? null) : null);
+    liveSample ?? (connected && isForeground ? readWarmHostResources(environmentId) : null);
   if (!connected || sample === null) {
     return null;
   }
