@@ -14,6 +14,7 @@ import {
   accessibilityLabel,
   clipped,
   containerBackground,
+  cornerRadius,
   environment,
   fixedSize,
   font,
@@ -33,10 +34,13 @@ import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
 import type { SubscriptionUsageSnapshot as SubscriptionUsageProps } from "./subscriptionUsageSnapshot";
 
+type UsageAppearance = "glass" | "monoGlass" | "auto" | "light" | "dark";
+
 type UsageConfiguration = {
   providers?: readonly string[];
   provider?: string;
   period?: "auto" | "weekly" | "session" | "both";
+  appearance?: UsageAppearance;
 };
 
 export function SubscriptionUsage(
@@ -59,22 +63,51 @@ export function SubscriptionUsage(
     (widgetEnvironment.widgetRenderingMode !== undefined &&
       widgetEnvironment.widgetRenderingMode !== "fullColor") ||
     widgetEnvironment.isLuminanceReduced === true;
-  const mode = props.theme?.mode;
-  const appearance =
-    mode === "light" || mode === "dark"
-      ? mode
-      : widgetEnvironment.colorScheme === "dark"
-        ? "dark"
-        : "light";
-  // StandBy can remove the card even in full color; text must then follow the host.
-  const palette =
-    !accessory && !monochrome && widgetEnvironment.showsContainerBackground !== false
-      ? props.theme?.[appearance]
-      : undefined;
-  const primary = palette?.foreground ?? "primary";
-  const secondary = palette?.secondary ?? "secondary";
-  const dividerColor = appearance === "dark" ? "#32343b" : "#e2e4ea";
-  const dangerColor = palette?.danger ?? (appearance === "light" ? "#dc2626" : "#f87171");
+  const systemScheme: "light" | "dark" =
+    widgetEnvironment.colorScheme === "dark" ? "dark" : "light";
+  const rawAppearance = widgetEnvironment.configuration?.appearance;
+  const appearancePref: UsageAppearance =
+    rawAppearance === "glass" ||
+    rawAppearance === "monoGlass" ||
+    rawAppearance === "auto" ||
+    rawAppearance === "light" ||
+    rawAppearance === "dark"
+      ? rawAppearance
+      : "glass";
+  const canPaintBackground =
+    !accessory && !monochrome && widgetEnvironment.showsContainerBackground !== false;
+  const isGlassSurface =
+    canPaintBackground && (appearancePref === "glass" || appearancePref === "monoGlass");
+  const isSolidSurface =
+    canPaintBackground &&
+    (appearancePref === "auto" || appearancePref === "light" || appearancePref === "dark");
+  const appearance: "light" | "dark" =
+    appearancePref === "light" ? "light" : appearancePref === "dark" ? "dark" : systemScheme;
+  const isDarkPalette = appearance === "dark";
+  const useMonochromeBars = monochrome || appearancePref === "monoGlass";
+
+  const solidLightBg = {
+    type: "linearGradient" as const,
+    colors: ["#fbfbfd", "#f4f5f7"],
+    startPoint: { x: 0.5, y: 0 },
+    endPoint: { x: 0.5, y: 1 },
+  };
+  const solidDarkBg = {
+    type: "linearGradient" as const,
+    colors: ["#26282e", "#1c1e23"],
+    startPoint: { x: 0.5, y: 0 },
+    endPoint: { x: 0.5, y: 1 },
+  };
+
+  // StandBy / iOS Clear mode can remove or own the card; semantic primary/secondary follow host contrast.
+  const primary = isSolidSurface ? (isDarkPalette ? "#f2f2f7" : "#1c1c1e") : "primary";
+  const secondary = isSolidSurface ? (isDarkPalette ? "#98989f" : "#6e6e73") : "secondary";
+  const tertiary = isSolidSurface ? (isDarkPalette ? "#787880" : "#8e8e93") : "secondary";
+  const tertiaryOpacity = useMonochromeBars ? 0.48 : isSolidSurface ? 1 : 0.72;
+  const heroTextOpacity = useMonochromeBars ? 0.84 : 1;
+  const nameTextOpacity = useMonochromeBars ? 0.62 : isSolidSurface ? 1 : 0.84;
+  const dividerColor = isDarkPalette ? "#32343b" : "#e2e4ea";
+  const dangerColor = isDarkPalette ? "#ff453a" : "#ff3b30";
 
   // English until the app publishes its first snapshot in the UI language.
   const text = props.text ?? {
@@ -183,51 +216,54 @@ export function SubscriptionUsage(
   const providerBarColor = (provider: SnapshotProvider) => {
     switch (provider.driver) {
       case "claudeAgent":
-        return "#d97757";
+        return isDarkPalette ? "#ee8e6b" : "#e07855";
       case "antigravity":
-        return "#8b7cf6";
+        return isDarkPalette ? "#9b91e6" : "#6e63d2";
       case "codex":
-        return "#339cff";
+        return isDarkPalette ? "#5ca4e6" : "#2f7fd4";
       case "cursor":
-        return appearance === "dark" ? "#34d399" : "#10b981";
+        return isDarkPalette ? "#4cc099" : "#239972";
       case "grok":
-        return appearance === "dark" ? "#b4b7bf" : "#52525b";
+        return isDarkPalette ? "#a1a1aa" : "#52525b";
       case "opencode":
-        return "#38bdf8";
+        return isDarkPalette ? "#5cb8f0" : "#2b8fd6";
       case "pi":
-        return "#f59e0b";
+        return isDarkPalette ? "#f0ae4a" : "#d98a1f";
       case "muse":
-        return "#0081fb";
+        return isDarkPalette ? "#4d9ff5" : "#1a7be8";
       default:
-        return provider.colors?.[appearance] ?? "#339cff";
+        return provider.colors?.[appearance] ?? (isDarkPalette ? "#5ca4e6" : "#2f7fd4");
     }
   };
 
   const providerIconAsset = (driver: string) => {
+    const mutedTint = secondary;
     switch (driver) {
       case "codex":
-        return { assetName: "ProviderCodex", original: false, tintColor: primary };
+        return { assetName: "ProviderCodex", original: false, tintColor: mutedTint };
       case "claudeAgent":
         return {
           assetName: "ProviderClaude",
           original: false,
-          tintColor: monochrome ? primary : "#d97757",
+          tintColor: useMonochromeBars ? mutedTint : isDarkPalette ? "#ee8e6b" : "#e07855",
         };
       case "antigravity":
-        return { assetName: "ProviderAntigravity", original: true, tintColor: primary };
+        return useMonochromeBars
+          ? { assetName: "ProviderAntigravityMono", original: false, tintColor: mutedTint }
+          : { assetName: "ProviderAntigravity", original: true, tintColor: mutedTint };
       case "cursor":
-        return { assetName: "ProviderCursor", original: false, tintColor: primary };
+        return { assetName: "ProviderCursor", original: false, tintColor: mutedTint };
       case "grok":
-        return { assetName: "ProviderGrok", original: false, tintColor: primary };
+        return { assetName: "ProviderGrok", original: false, tintColor: mutedTint };
       case "opencode":
-        return { assetName: "ProviderOpenCode", original: false, tintColor: primary };
+        return { assetName: "ProviderOpenCode", original: false, tintColor: mutedTint };
       case "pi":
-        return { assetName: "ProviderPi", original: false, tintColor: primary };
+        return { assetName: "ProviderPi", original: false, tintColor: mutedTint };
       case "muse":
         return {
           assetName: "ProviderMuse",
           original: false,
-          tintColor: monochrome ? primary : "#0081fb",
+          tintColor: useMonochromeBars ? mutedTint : isDarkPalette ? "#4d9ff5" : "#1a7be8",
         };
       default:
         return null;
@@ -242,7 +278,8 @@ export function SubscriptionUsage(
       return (
         <Circle
           modifiers={[
-            foregroundStyle(monochrome ? primary : providerBarColor(provider)),
+            foregroundStyle(useMonochromeBars ? secondary : providerBarColor(provider)),
+            opacity(useMonochromeBars ? 0.72 : 1),
             frame({ width: dotSize, height: dotSize }),
           ]}
         />
@@ -253,6 +290,7 @@ export function SubscriptionUsage(
         modifiers={[
           frame({ width: size, height: size }),
           ...(icon.original ? [] : [foregroundStyle(icon.tintColor)]),
+          ...(useMonochromeBars ? [opacity(0.76)] : []),
         ]}
       >
         <Image
@@ -282,14 +320,14 @@ export function SubscriptionUsage(
     );
   };
 
-  const renderResetChip = (label: string, size = 9) => (
+  const renderResetChip = (label: string, size = 8.5) => (
     <HStack spacing={2} alignment="center">
       <Image
         systemName="clock"
         modifiers={[
-          font({ size: Math.max(7.5, size - 1), weight: "medium" }),
-          foregroundStyle(secondary),
-          opacity(0.75),
+          font({ size: Math.max(7.2, size - 1), weight: "medium" }),
+          foregroundStyle(tertiary),
+          opacity(useMonochromeBars ? 0.44 : tertiaryOpacity * 0.85),
         ]}
       />
       <Text
@@ -298,7 +336,8 @@ export function SubscriptionUsage(
           monospacedDigit(),
           lineLimit(1),
           layoutPriority(1),
-          foregroundStyle(secondary),
+          foregroundStyle(tertiary),
+          opacity(tertiaryOpacity),
         ]}
       >
         {label}
@@ -320,37 +359,38 @@ export function SubscriptionUsage(
     barColor: string,
     segments: number,
     height: number,
-    spacing = 2,
-    cornerRadius = 1.4,
-    monochromeBar = false,
+    spacing = 1.8,
+    slatRadius = 1,
+    forceMono = false,
     paceLeft?: number,
+    barOpacity?: number,
   ) => {
     const clamped = Math.max(0, Math.min(100, remaining));
-    const fillColor =
-      monochromeBar || monochrome ? primary : clamped <= 10 ? dangerColor : barColor;
+    const isMono = forceMono || useMonochromeBars;
+    const fillColor = isMono ? primary : clamped <= 0 ? dangerColor : barColor;
     const filled = (clamped / 100) * segments;
-    const showPaceTick = !monochromeBar && paceLeft !== undefined && paceLeft > 3 && paceLeft < 97;
+    const showPaceTick = !forceMono && paceLeft !== undefined && paceLeft > 3 && paceLeft < 97;
     const paceSlot = showPaceTick
       ? Math.max(1, Math.min(segments - 1, Math.round((paceLeft / 100) * segments)))
       : -1;
-    const tickHeight = height + 4;
+    const tickHeight = height + 2;
+    const fillAlpha = barOpacity ?? (isMono ? 0.68 : 0.92);
+    const trackOpacity = isMono ? 0.14 : isDarkPalette ? 0.14 : 0.1;
     return (
       <HStack
         spacing={spacing}
         alignment="center"
         modifiers={[
           frame({ maxWidth: Infinity }),
-          frame({ height: showPaceTick ? tickHeight : height }),
+          frame({ height: forceMono ? height : tickHeight }),
         ]}
       >
         {Array.from({ length: segments }, (_, index) => index).flatMap((index) => {
           const lit = Math.max(0, Math.min(1, filled - index));
-          // Use translucent foreground so unfilled slots stay clearly legible over iOS dark/Liquid Glass surfaces.
-          const trackOpacity = monochromeBar ? 0.22 : appearance === "dark" ? 0.16 : 0.11;
           const segmentNode = (
             <ZStack key={index} modifiers={[frame({ maxWidth: Infinity }), frame({ height })]}>
               <RoundedRectangle
-                cornerRadius={cornerRadius}
+                cornerRadius={slatRadius}
                 modifiers={[
                   foregroundStyle(primary),
                   opacity(trackOpacity),
@@ -360,10 +400,10 @@ export function SubscriptionUsage(
               />
               {lit > 0 ? (
                 <RoundedRectangle
-                  cornerRadius={cornerRadius}
+                  cornerRadius={slatRadius}
                   modifiers={[
                     foregroundStyle(fillColor),
-                    opacity(lit * (monochromeBar ? 0.92 : 0.94)),
+                    opacity(lit * fillAlpha),
                     frame({ maxWidth: Infinity }),
                     frame({ height }),
                   ]}
@@ -375,8 +415,12 @@ export function SubscriptionUsage(
             return [
               <RoundedRectangle
                 key="pace-tick"
-                cornerRadius={1}
-                modifiers={[foregroundStyle(fillColor), frame({ width: 2, height: tickHeight })]}
+                cornerRadius={0.9}
+                modifiers={[
+                  foregroundStyle(fillColor),
+                  opacity(isMono ? 0.8 : 0.96),
+                  frame({ width: 1.8, height: tickHeight }),
+                ]}
               />,
               segmentNode,
             ];
@@ -384,6 +428,77 @@ export function SubscriptionUsage(
           return [segmentNode];
         })}
       </HStack>
+    );
+  };
+
+  // Seamless 3.2pt rounded capsule line rendered with zero-gap slices so pace pins align inline without GeometryReader.
+  const renderSlimCapsuleLine = (
+    remaining: number,
+    barColor: string,
+    fillOpacity: number,
+    paceLeft?: number,
+    segments = 24,
+  ) => {
+    const clamped = Math.max(0, Math.min(100, remaining));
+    const fillColor = useMonochromeBars ? primary : clamped <= 0 ? dangerColor : barColor;
+    const filledCount = clamped <= 0 ? 0 : Math.max(1, Math.round((clamped / 100) * segments));
+    const showPace = paceLeft !== undefined && paceLeft > 4 && paceLeft < 96;
+    const paceIdx = showPace
+      ? Math.max(1, Math.min(segments - 1, Math.round((paceLeft / 100) * segments)))
+      : -1;
+    const trackOpacity = useMonochromeBars ? 0.14 : isDarkPalette ? 0.14 : 0.1;
+    const pinColor = useMonochromeBars ? primary : isDarkPalette ? "#ffffff" : "#fbfbfd";
+    const pinOpacity = useMonochromeBars ? 0.8 : 0.92;
+    return (
+      <ZStack
+        alignment="leading"
+        modifiers={[
+          frame({ maxWidth: Infinity }),
+          frame({ height: 3.2 }),
+          cornerRadius(1.6),
+          clipped(),
+        ]}
+      >
+        <Rectangle
+          modifiers={[
+            foregroundStyle(primary),
+            opacity(trackOpacity),
+            frame({ maxWidth: Infinity }),
+            frame({ height: 3.2 }),
+          ]}
+        />
+        <HStack
+          spacing={0}
+          alignment="center"
+          modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.2 })]}
+        >
+          {Array.from({ length: segments }, (_, index) => {
+            if (index === paceIdx) {
+              return (
+                <Rectangle
+                  key={index}
+                  modifiers={[
+                    foregroundStyle(pinColor),
+                    opacity(pinOpacity),
+                    frame({ width: 1.4, height: 3.2 }),
+                  ]}
+                />
+              );
+            }
+            return (
+              <Rectangle
+                key={index}
+                modifiers={[
+                  foregroundStyle(fillColor),
+                  opacity(index < filledCount ? fillOpacity : 0),
+                  frame({ maxWidth: Infinity }),
+                  frame({ height: 3.2 }),
+                ]}
+              />
+            );
+          })}
+        </HStack>
+      </ZStack>
     );
   };
 
@@ -429,7 +544,29 @@ export function SubscriptionUsage(
   };
 
   const percentColor = (remaining: number) =>
-    remaining <= 10 && !monochrome ? dangerColor : primary;
+    remaining <= 0 && !useMonochromeBars ? dangerColor : primary;
+
+  const compactBucketLabel = (provider: SnapshotProvider, win: SnapshotWindow) => {
+    if (win.kind === "session") return text.shortSession;
+    const trimmed = win.label
+      .replace(/\s+(weekly|models|quota|limit)$/i, "")
+      .replace(/额度$/u, "")
+      .trim();
+    const withoutProvider = trimmed.startsWith(`${provider.name} `)
+      ? trimmed.slice(provider.name.length + 1).trim()
+      : trimmed;
+    return withoutProvider || win.label;
+  };
+
+  const singleWindowQuietLabel = (provider: SnapshotProvider, win: SnapshotWindow) => {
+    if (win.kind === "weekly") return text.weeklyQuotaLabel ?? text.weeklyLabel;
+    if (win.kind === "session") return text.sessionLabel;
+    if (win.label.startsWith(`${provider.name} `)) {
+      const stripped = win.label.slice(provider.name.length + 1).trim();
+      if (stripped) return stripped;
+    }
+    return win.label;
+  };
 
   const shortKindTag = (win: SnapshotWindow) =>
     win.kind === "weekly" ? text.shortWeekly : win.kind === "session" ? text.shortSession : "";
@@ -465,9 +602,9 @@ export function SubscriptionUsage(
     if (period === "session") {
       return { stale: false, weekly: undefined, session, shown: session ? [session] : [] };
     }
-    // Both / Auto: keep 5h session first, then weekly, matching the in-app Limits layout.
+    // Both / Auto: keep 5h session first, then weekly, plus own extra buckets (never Antigravity 3P windows).
     const pair = [session, weekly].filter((w): w is SnapshotWindow => w !== undefined);
-    const extras = windows.filter((w) => !pair.includes(w));
+    const extras = windows.filter((w) => !pair.includes(w) && isOwnGemini(w));
     return {
       stale: false,
       weekly,
@@ -540,9 +677,14 @@ export function SubscriptionUsage(
 
   const rootModifiers = [
     ...(props.url ? [widgetURL(props.url)] : []),
-    ...(palette
-      ? [containerBackground(palette.background, "widget"), environment("colorScheme", appearance)]
-      : []),
+    ...(isGlassSurface
+      ? [containerBackground({ type: "material", material: "ultraThin" }, "widget")]
+      : isSolidSurface
+        ? [
+            containerBackground(isDarkPalette ? solidDarkBg : solidLightBg, "widget"),
+            environment("colorScheme", appearance),
+          ]
+        : []),
   ];
 
   const disconnectedFooter = !props.checkedAt ? (
@@ -997,167 +1139,254 @@ export function SubscriptionUsage(
     );
   }
 
-  // Medium Widget — 2x2 Matrix for 3-4 Providers (Nowdex Segmented Scale, 5h above Weekly)
+  // Medium Widget — Borderless 2x2 Matrix for 3-4 Providers (Weekly Hero + 20-slat Comb + Slim 3.2pt Secondary Line)
   const renderMediumCell = (provider: SnapshotProvider) => {
     const color = providerBarColor(provider);
     const picked = pickWindows(provider);
-    const rows =
-      period === "weekly"
-        ? picked.weekly
-          ? [picked.weekly]
-          : picked.shown.slice(0, 1)
-        : period === "session"
+    const primaryWin =
+      period === "session"
+        ? picked.session
+        : period === "weekly"
+          ? (picked.weekly ?? picked.shown[0])
+          : (picked.weekly ?? picked.shown[0]);
+    const sessionWin =
+      period === "auto" || period === "both"
+        ? picked.session && picked.session !== primaryWin
           ? picked.session
-            ? [picked.session]
-            : []
-          : [picked.session, picked.weekly].filter((w): w is SnapshotWindow => w !== undefined);
-    const effectiveRows = rows.length > 0 ? rows : picked.shown.slice(0, 2);
-    const singleWindow = effectiveRows.length === 1 ? effectiveRows[0] : undefined;
-    const sessionCountdown = picked.session ? formatCountdown(picked.session) : undefined;
-    const weeklyCountdown = picked.weekly ? formatCountdown(picked.weekly) : undefined;
-    const headerCountdown =
-      !singleWindow && effectiveRows.length > 0
-        ? picked.weekly && picked.weekly.remaining <= 10
-          ? (weeklyCountdown ?? sessionCountdown)
-          : (sessionCountdown ?? weeklyCountdown)
+          : undefined
         : undefined;
-    const singleCountdown = singleWindow ? formatCountdown(singleWindow) : undefined;
+    const extraWin =
+      period === "auto" || period === "both"
+        ? picked.shown.find((w) => w !== primaryWin && w !== sessionWin)
+        : undefined;
+    const isThreeLine = Boolean(primaryWin && extraWin && sessionWin);
+    const soloSecondary = !isThreeLine ? (sessionWin ?? extraWin) : undefined;
+    const isTwoLine = Boolean(primaryWin && soloSecondary);
+
+    const primaryCountdown = primaryWin ? formatCountdown(primaryWin) : undefined;
+    const sessionCountdown = sessionWin ? formatCountdown(sessionWin) : undefined;
+    const extraCountdown = extraWin ? formatCountdown(extraWin) : undefined;
+    const headerCountdown = !primaryWin
+      ? undefined
+      : isTwoLine || isThreeLine
+        ? primaryWin.remaining <= 0
+          ? (primaryCountdown ?? sessionCountdown ?? extraCountdown)
+          : (sessionCountdown ?? primaryCountdown ?? extraCountdown)
+        : primaryCountdown;
+
+    const rightPrimaryOpacity = useMonochromeBars ? 0.58 : isSolidSurface ? 1 : 0.88;
+    const rightSecondaryOpacity = useMonochromeBars ? 0.44 : tertiaryOpacity;
+    const capsuleSoloOpacity = useMonochromeBars ? 0.54 : 0.65;
+    const capsuleLeftOpacity = useMonochromeBars ? 0.54 : 0.78;
+    const capsuleRightOpacity = useMonochromeBars ? 0.38 : 0.54;
 
     return (
       <VStack
         key={provider.driver}
         alignment="leading"
-        spacing={singleWindow ? 5 : 4.5}
+        spacing={2.5}
         modifiers={[
           frame({ maxWidth: Infinity, alignment: "leading" }),
           fixedSize({ horizontal: false, vertical: true }),
         ]}
       >
         <HStack spacing={4.5} alignment="center">
-          {renderProviderIcon(provider, 13)}
+          {renderProviderIcon(provider, 11.5)}
           <Text
             modifiers={[
-              font({ size: 11.5, weight: "bold" }),
-              foregroundStyle(primary),
+              font({ size: 10, weight: "medium" }),
+              foregroundStyle(secondary),
+              opacity(nameTextOpacity),
               lineLimit(1),
             ]}
           >
             {provider.name}
           </Text>
           <Spacer minLength={2} />
-          {singleWindow ? (
-            <Text
-              modifiers={[
-                font({ size: 11.5, weight: "bold" }),
-                monospacedDigit(),
-                layoutPriority(1),
-                foregroundStyle(percentColor(singleWindow.remaining)),
-              ]}
-            >
-              {`${singleWindow.remaining}%`}
-            </Text>
-          ) : headerCountdown ? (
-            renderResetChip(headerCountdown, 8.5)
-          ) : null}
+          {headerCountdown ? renderResetChip(headerCountdown, 8.5) : null}
         </HStack>
-        {effectiveRows.length === 0 ? (
-          <Text modifiers={[font({ size: 10 }), foregroundStyle(secondary), lineLimit(1)]}>
-            {picked.stale
-              ? text.refresh
-              : period === "session" && provider.windows.length > 0
-                ? text.noSessionLimit
-                : provider.detail}
-          </Text>
-        ) : singleWindow ? (
+
+        {!primaryWin ? (
           <VStack
             alignment="leading"
-            spacing={4}
+            spacing={0}
+            modifiers={[frame({ height: 39, alignment: "leading" })]}
+          >
+            <Spacer minLength={0} />
+            <Text modifiers={[font({ size: 10 }), foregroundStyle(secondary), lineLimit(2)]}>
+              {picked.stale
+                ? text.refresh
+                : period === "session" && provider.windows.length > 0
+                  ? text.noSessionLimit
+                  : period === "weekly" && provider.windows.length > 0
+                    ? text.noWeeklyLimit
+                    : provider.detail}
+            </Text>
+            <Spacer minLength={0} />
+          </VStack>
+        ) : (
+          <VStack
+            alignment="leading"
+            spacing={3}
             modifiers={[
               accessibilityElement("ignore"),
               accessibilityLabel(
                 text.windowAccessibility
                   .replace("{provider}", provider.name)
-                  .replace("{window}", singleWindow.label)
-                  .replace("{remaining}", String(singleWindow.remaining))
-                  .replace("{reset}", singleWindow.reset)
+                  .replace("{window}", primaryWin.label)
+                  .replace("{remaining}", String(primaryWin.remaining))
+                  .replace("{reset}", primaryWin.reset)
                   .replace("{detail}", provider.detail),
               ),
             ]}
           >
-            {renderSegmentedScale(
-              singleWindow.remaining,
-              color,
-              14,
-              8,
-              2,
-              1.4,
-              false,
-              paceRemainingFor(singleWindow),
-            )}
-            <HStack spacing={4} alignment="center">
-              <Text modifiers={[font({ size: 9.5 }), foregroundStyle(secondary), lineLimit(1)]}>
-                {singleWindow.kind === "weekly"
-                  ? (text.weeklyQuotaLabel ?? singleWindow.label)
-                  : singleWindow.label}
-              </Text>
-              <Spacer minLength={2} />
-              {singleCountdown ? renderResetChip(singleCountdown, 8.5) : null}
-            </HStack>
-          </VStack>
-        ) : (
-          <VStack alignment="leading" spacing={4}>
-            {effectiveRows.map((win) => (
-              <HStack
-                key={`${win.kind}:${win.label}`}
-                spacing={5}
-                alignment="center"
-                modifiers={[
-                  accessibilityElement("ignore"),
-                  accessibilityLabel(
-                    text.windowAccessibility
-                      .replace("{provider}", provider.name)
-                      .replace("{window}", win.label)
-                      .replace("{remaining}", String(win.remaining))
-                      .replace("{reset}", win.reset)
-                      .replace("{detail}", provider.detail),
-                  ),
-                ]}
-              >
+            <HStack
+              alignment="lastTextBaseline"
+              spacing={4}
+              modifiers={[frame({ minHeight: 21, alignment: "bottom" })]}
+            >
+              <HStack alignment="lastTextBaseline" spacing={1}>
                 <Text
                   modifiers={[
-                    font({ size: 9.5, weight: "semibold" }),
-                    foregroundStyle(secondary),
-                    lineLimit(1),
-                    frame({ width: 15, alignment: "leading" }),
-                  ]}
-                >
-                  {shortKindTag(win) || "•"}
-                </Text>
-                {renderSegmentedScale(
-                  win.remaining,
-                  color,
-                  12,
-                  6.5,
-                  1.8,
-                  1.2,
-                  false,
-                  paceRemainingFor(win),
-                )}
-                <Text
-                  modifiers={[
-                    font({ size: 10, weight: "semibold" }),
+                    font({ size: 20, weight: "regular" }),
                     monospacedDigit(),
                     lineLimit(1),
-                    fixedSize({ horizontal: true, vertical: false }),
                     layoutPriority(1),
-                    frame({ minWidth: 34, alignment: "trailing" }),
-                    foregroundStyle(percentColor(win.remaining)),
+                    foregroundStyle(percentColor(primaryWin.remaining)),
+                    opacity(heroTextOpacity),
                   ]}
                 >
-                  {`${win.remaining}%`}
+                  {String(primaryWin.remaining)}
+                </Text>
+                <Text
+                  modifiers={[
+                    font({ size: 8.5, weight: "medium" }),
+                    foregroundStyle(tertiary),
+                    opacity(tertiaryOpacity),
+                  ]}
+                >
+                  %
                 </Text>
               </HStack>
-            ))}
+              <Spacer minLength={2} />
+              {isThreeLine && extraWin && sessionWin ? (
+                <VStack alignment="trailing" spacing={1}>
+                  <Text
+                    modifiers={[
+                      font({ size: 8.5, weight: "medium" }),
+                      monospacedDigit(),
+                      lineLimit(1),
+                      foregroundStyle(secondary),
+                      opacity(rightPrimaryOpacity),
+                    ]}
+                  >
+                    {`${compactBucketLabel(provider, extraWin)} ${extraWin.remaining}%`}
+                  </Text>
+                  <Text
+                    modifiers={[
+                      font({ size: 8.5, weight: "medium" }),
+                      monospacedDigit(),
+                      lineLimit(1),
+                      foregroundStyle(tertiary),
+                      opacity(rightSecondaryOpacity),
+                    ]}
+                  >
+                    {`${text.shortSession} ${sessionWin.remaining}%`}
+                  </Text>
+                </VStack>
+              ) : isTwoLine && soloSecondary ? (
+                <Text
+                  modifiers={[
+                    font({ size: 8.5, weight: "medium" }),
+                    monospacedDigit(),
+                    lineLimit(1),
+                    foregroundStyle(secondary),
+                    opacity(rightPrimaryOpacity),
+                  ]}
+                >
+                  {`${compactBucketLabel(provider, soloSecondary)} ${soloSecondary.remaining}%`}
+                </Text>
+              ) : (
+                <Text
+                  modifiers={[
+                    font({ size: 8.5, weight: "medium" }),
+                    lineLimit(1),
+                    foregroundStyle(tertiary),
+                    opacity(tertiaryOpacity),
+                  ]}
+                >
+                  {singleWindowQuietLabel(provider, primaryWin)}
+                </Text>
+              )}
+            </HStack>
+
+            <VStack
+              alignment="leading"
+              spacing={0}
+              modifiers={[frame({ height: 17.2, alignment: "bottom" })]}
+            >
+              {isThreeLine && extraWin && sessionWin ? (
+                <VStack alignment="leading" spacing={2.5}>
+                  {renderSegmentedScale(
+                    primaryWin.remaining,
+                    color,
+                    20,
+                    9.5,
+                    1.8,
+                    1,
+                    false,
+                    paceRemainingFor(primaryWin),
+                  )}
+                  <HStack spacing={5} alignment="center">
+                    {renderSlimCapsuleLine(
+                      extraWin.remaining,
+                      color,
+                      capsuleLeftOpacity,
+                      paceRemainingFor(extraWin),
+                      14,
+                    )}
+                    {renderSlimCapsuleLine(
+                      sessionWin.remaining,
+                      color,
+                      capsuleRightOpacity,
+                      paceRemainingFor(sessionWin),
+                      14,
+                    )}
+                  </HStack>
+                </VStack>
+              ) : isTwoLine && soloSecondary ? (
+                <VStack alignment="leading" spacing={2.5}>
+                  {renderSegmentedScale(
+                    primaryWin.remaining,
+                    color,
+                    20,
+                    9.5,
+                    1.8,
+                    1,
+                    false,
+                    paceRemainingFor(primaryWin),
+                  )}
+                  {renderSlimCapsuleLine(
+                    soloSecondary.remaining,
+                    color,
+                    capsuleSoloOpacity,
+                    paceRemainingFor(soloSecondary),
+                    24,
+                  )}
+                </VStack>
+              ) : (
+                renderSegmentedScale(
+                  primaryWin.remaining,
+                  color,
+                  20,
+                  11.4,
+                  1.8,
+                  1,
+                  false,
+                  paceRemainingFor(primaryWin),
+                )
+              )}
+            </VStack>
           </VStack>
         )}
       </VStack>
@@ -1170,16 +1399,16 @@ export function SubscriptionUsage(
     return (
       <VStack
         alignment="leading"
-        spacing={14}
+        spacing={15}
         modifiers={[
           ...rootModifiers,
           frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: "center" }),
         ]}
       >
-        <HStack alignment="top" spacing={16}>
+        <HStack alignment="top" spacing={15}>
           {topRow.map(renderMediumCell)}
         </HStack>
-        <HStack alignment="top" spacing={16}>
+        <HStack alignment="top" spacing={15}>
           {bottomRow.map(renderMediumCell)}
           {bottomRow.length === 1 ? (
             <VStack modifiers={[frame({ maxWidth: Infinity })]}>

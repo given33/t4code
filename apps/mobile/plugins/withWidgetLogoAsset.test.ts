@@ -26,6 +26,7 @@ describe("withWidgetLogoAsset", () => {
       "ProviderCodex",
       "ProviderClaude",
       "ProviderAntigravity",
+      "ProviderAntigravityMono",
       "ProviderCursor",
       "ProviderGrok",
       "ProviderOpenCode",

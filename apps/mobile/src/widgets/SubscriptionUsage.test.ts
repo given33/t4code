@@ -19,6 +19,7 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => {
     accessibilityLabel: named("accessibilityLabel"),
     clipped: named("clipped"),
     containerBackground: named("containerBackground"),
+    cornerRadius: named("cornerRadius"),
     environment: named("environment"),
     fixedSize: named("fixedSize"),
     font: named("font"),
@@ -179,12 +180,15 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(serialized).toContain('"assetName":"ProviderClaude"');
     expect(serialized).toContain('"type":"RoundedRectangle"');
     expect(serialized).toContain('{"$modifier":"widgetAccentedRenderingMode","value":"accented"}');
-    expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#d97757"}');
+    expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#e07855"}');
+    expect(serialized).toContain(
+      '{"$modifier":"containerBackground","value":{"type":"material","material":"ultraThin"}}',
+    );
     expect(serialized).not.toContain('"type":"Circle"');
     expect(serialized).not.toContain("As of");
   });
 
-  it("renders 5h above weekly, compact live countdowns, and corner watermark across widget families", () => {
+  it("renders weekly hero + 20-slat comb + 3.2pt 5h capsule line in medium 2x2 and harmonizes other families", () => {
     const families = [
       "systemSmall",
       "systemMedium",
@@ -207,9 +211,12 @@ describe("SubscriptionUsage iOS widget", () => {
       expect(serialized).toContain('"type":"RoundedRectangle"');
       expect(serialized).not.toContain("As of");
       if (widgetFamily === "systemMedium") {
-        expect(serialized.indexOf('"5h"')).toBeGreaterThan(-1);
-        expect(serialized.indexOf('"W"')).toBeGreaterThan(serialized.indexOf('"5h"'));
+        // Weekly percentage as main 20pt hero, 5h secondary on the right, and 3.2pt capsule line.
+        expect(serialized).toContain('"5h 70%"');
+        expect(serialized).toContain('"height":9.5');
+        expect(serialized).toContain('"height":3.2');
         expect(serialized).toContain('"4h13m"');
+        expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#ee8e6b"}');
       }
       if (widgetFamily === "systemSmall") {
         expect(serialized).toContain('{"$modifier":"offset","value":{"x":20,"y":20}}');
@@ -223,10 +230,64 @@ describe("SubscriptionUsage iOS widget", () => {
     }
   });
 
-  it("uses primary foreground in monochrome mode and falls back to Circle for unknown drivers", () => {
+  it("supports monoGlass softened monochrome mode, ProviderAntigravityMono, and Porcelain/Graphite solid themes", () => {
+    const monoTree = JSON.stringify(
+      SubscriptionUsage(
+        makeSnapshot([
+          makeProvider("claudeAgent", "Claude", 50),
+          makeProvider("antigravity", "Antigravity", 60),
+          makeProvider("custom", "Custom", 80),
+        ]),
+        {
+          widgetFamily: "systemMedium",
+          colorScheme: "dark",
+          widgetRenderingMode: "fullColor",
+          isLuminanceReduced: false,
+          date: new Date(now),
+          configuration: { appearance: "monoGlass" },
+        },
+      ),
+    );
+    expect(monoTree).toContain('"assetName":"ProviderClaude"');
+    expect(monoTree).toContain('"assetName":"ProviderAntigravityMono"');
+    expect(monoTree).not.toContain('"assetName":"ProviderAntigravity"');
+    expect(monoTree).not.toContain('{"$modifier":"foregroundStyle","value":"#ee8e6b"}');
+    expect(monoTree).toContain('{"$modifier":"opacity","value":0.84}');
+    expect(monoTree).toContain('{"$modifier":"opacity","value":0.68}');
+    expect(monoTree).toContain('"type":"Circle"');
+
+    const lightTree = JSON.stringify(
+      SubscriptionUsage(makeSnapshot(coreProviders), {
+        widgetFamily: "systemMedium",
+        colorScheme: "dark",
+        widgetRenderingMode: "fullColor",
+        isLuminanceReduced: false,
+        date: new Date(now),
+        configuration: { appearance: "light" },
+      }),
+    );
+    expect(lightTree).toContain('"#fbfbfd","#f4f5f7"');
+    expect(lightTree).toContain('{"$modifier":"foregroundStyle","value":"#e07855"}');
+
+    const darkTree = JSON.stringify(
+      SubscriptionUsage(makeSnapshot(coreProviders), {
+        widgetFamily: "systemMedium",
+        colorScheme: "light",
+        widgetRenderingMode: "fullColor",
+        isLuminanceReduced: false,
+        date: new Date(now),
+        configuration: { appearance: "dark" },
+      }),
+    );
+    expect(darkTree).toContain('"#26282e","#1c1e23"');
+    expect(darkTree).toContain('{"$modifier":"foregroundStyle","value":"#ee8e6b"}');
+  });
+
+  it("uses primary foreground in system accented/monochrome mode and falls back to Circle for unknown drivers", () => {
     const tree = SubscriptionUsage(
       makeSnapshot([
         makeProvider("claudeAgent", "Claude", 50),
+        makeProvider("antigravity", "Antigravity", 60),
         makeProvider("custom", "Custom", 80),
       ]),
       {
@@ -241,7 +302,8 @@ describe("SubscriptionUsage iOS widget", () => {
     const serialized = JSON.stringify(tree);
 
     expect(serialized).toContain('"assetName":"ProviderClaude"');
-    expect(serialized).not.toContain('{"$modifier":"foregroundStyle","value":"#d97757"}');
+    expect(serialized).toContain('"assetName":"ProviderAntigravityMono"');
+    expect(serialized).not.toContain('{"$modifier":"foregroundStyle","value":"#ee8e6b"}');
     expect(serialized).toContain('"type":"Circle"');
   });
 
@@ -287,12 +349,57 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(serialized).toContain('"3h42m"');
     expect(serialized).toContain('"systemName":"clock"');
     expect(serialized).not.toContain('"systemName":"arrow.clockwise"');
-    expect(serialized).toContain('"minWidth":34');
-    expect(serialized).not.toContain('"width":28');
+    expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#ff3b30"}');
   });
 
-  it("renders inline uniform 2pt same-color pace markers and light deficit blocks when burning ahead of pace", () => {
-    const codexAhead: SubscriptionUsageSnapshot["providers"][number] = {
+  it("renders 1-line optical 11.4pt comb, 3-line split single-hue capsules for Claude extra weekly + 5h, and hides Antigravity 3P windows", () => {
+    const claudeThreeLine: SubscriptionUsageSnapshot["providers"][number] = {
+      driver: "claudeAgent",
+      name: "Claude",
+      detail: "Subscription remaining",
+      expiresAt: now + 60 * 60_000,
+      totalWindows: 3,
+      windows: [
+        {
+          id: "seven_day",
+          kind: "weekly",
+          label: "Weekly",
+          remaining: 62,
+          reset: "Next reset Mon 9:00 AM",
+          resetsAt: now + 3 * 24 * 60 * 60_000,
+          durationMs: 7 * 24 * 60 * 60_000,
+        },
+        {
+          id: "fable_weekly",
+          kind: "other",
+          label: "Fable Weekly",
+          remaining: 78,
+          reset: "Next reset Mon 9:00 AM",
+        },
+        {
+          id: "five_hour",
+          kind: "session",
+          label: "5-hour",
+          remaining: 100,
+          reset: "Next reset 3:00 PM",
+          resetsAt: now + (3 * 60 + 52) * 60_000,
+          durationMs: 5 * 60 * 60_000,
+        },
+      ],
+    };
+    const agWith3p: SubscriptionUsageSnapshot["providers"][number] = {
+      driver: "antigravity",
+      name: "Antigravity",
+      detail: "Subscription remaining",
+      expiresAt: now + 60 * 60_000,
+      totalWindows: 3,
+      windows: [
+        { id: "gemini-weekly", kind: "weekly", label: "Weekly", remaining: 50, reset: "" },
+        { id: "gemini-5h", kind: "session", label: "5-hour", remaining: 97, reset: "" },
+        { id: "claude-weekly", kind: "other", label: "Claude Weekly", remaining: 12, reset: "" },
+      ],
+    };
+    const codexSingle: SubscriptionUsageSnapshot["providers"][number] = {
       driver: "codex",
       name: "Codex",
       detail: "Subscription remaining",
@@ -303,9 +410,8 @@ describe("SubscriptionUsage iOS widget", () => {
           id: "weekly",
           kind: "weekly",
           label: "Weekly",
-          remaining: 49,
+          remaining: 27,
           reset: "Next reset Mon 9:00 AM",
-          shortReset: "Mon",
           resetsAt: now + 5 * 24 * 60 * 60_000,
           durationMs: 7 * 24 * 60 * 60_000,
           pace: "ahead",
@@ -313,23 +419,28 @@ describe("SubscriptionUsage iOS widget", () => {
         },
       ],
     };
-    const tree = SubscriptionUsage(
-      makeSnapshot([codexAhead, coreProviders[1]!, coreProviders[2]!]),
-      {
-        widgetFamily: "systemMedium",
-        colorScheme: "light",
-        widgetRenderingMode: "fullColor",
-        isLuminanceReduced: false,
-        date: new Date(now),
-        configuration: {},
-      },
-    );
+    const tree = SubscriptionUsage(makeSnapshot([claudeThreeLine, agWith3p, codexSingle]), {
+      widgetFamily: "systemMedium",
+      colorScheme: "light",
+      widgetRenderingMode: "fullColor",
+      isLuminanceReduced: false,
+      date: new Date(now),
+      configuration: {},
+    });
     const serialized = JSON.stringify(tree);
 
-    // Inline 2pt same-color pace bar (height 8 + 4 = 12) + light 0.28 deficit segments in Codex blue.
-    expect(serialized).toContain('{"$modifier":"frame","value":{"width":2,"height":12}}');
-    expect(serialized).toContain('{"$modifier":"opacity","value":0.28}');
-    expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#339cff"}');
+    // 3-line Claude: Weekly 62% hero + Fable 78% / 5h 100% stacked on right + split 0.78 / 0.54 capsules in #e07855.
+    expect(serialized).toContain('"Fable 78%"');
+    expect(serialized).toContain('"5h 100%"');
+    expect(serialized).toContain('{"$modifier":"opacity","value":0.78}');
+    expect(serialized).toContain('{"$modifier":"opacity","value":0.54}');
+    expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#e07855"}');
+    // 1-line Codex: 11.4pt optically balanced comb + inline 1.8pt pace tick (height 11.4 + 2 = 13.4) in #2f7fd4.
+    expect(serialized).toContain('"height":11.4');
+    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.8,"height":13.4}}');
+    expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#2f7fd4"}');
+    // Antigravity 3P Claude window must not leak into Antigravity's Medium cell.
+    expect(serialized).not.toContain('"Claude 12%"');
   });
 
   it("renders selected providers in exact user-selected order for independent multi-widget configurations", () => {

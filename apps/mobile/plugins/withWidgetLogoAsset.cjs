@@ -24,6 +24,11 @@ const WIDGET_ASSETS = [
     renderingIntent: "original",
   },
   {
+    name: "ProviderAntigravityMono",
+    source: "assets/widget/ProviderAntigravityMono.svg",
+    renderingIntent: "template",
+  },
+  {
     name: "ProviderCursor",
     source: "assets/widget/ProviderCursor.svg",
     renderingIntent: "template",

@@ -56,6 +56,13 @@ describe("withWidgetMultiProviderIntent", () => {
       withWidgetMultiProviderIntent.patchSubscriptionUsageSwift(SAMPLE_GENERATED_SWIFT);
     expect(patched).toContain("struct SubscriptionUsageProviderEntity: AppEntity");
     expect(patched).toContain("var providers: [SubscriptionUsageProviderEntity]?");
+    expect(patched).toContain(
+      "enum SubscriptionUsageAppearanceEnum: String, CaseIterable, AppEnum",
+    );
+    expect(patched).toContain(
+      '@Parameter(title: "Appearance", default: SubscriptionUsageAppearanceEnum.glass)',
+    );
+    expect(patched).toContain('"appearance": entry.configuration.appearance.rawValue');
     expect(patched).toContain("__expo_widgets_SubscriptionUsage_timeline");
     expect(patched).toContain('"providers": selectedProviderIds');
     expect(patched).toContain("enum SubscriptionUsagePeriodEnum");

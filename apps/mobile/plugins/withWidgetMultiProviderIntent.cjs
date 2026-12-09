@@ -67,15 +67,36 @@ struct SubscriptionUsageProviderQuery: EntityQuery {
   }
 }
 
+enum SubscriptionUsageAppearanceEnum: String, CaseIterable, AppEnum {
+  case glass
+  case monoGlass
+  case auto
+  case light
+  case dark
+
+  static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Appearance")
+
+  static var caseDisplayRepresentations: [SubscriptionUsageAppearanceEnum: DisplayRepresentation] = [
+    .glass: DisplayRepresentation(title: "Liquid Glass"),
+    .monoGlass: DisplayRepresentation(title: "Monochrome Glass"),
+    .auto: DisplayRepresentation(title: "System (Light / Dark)"),
+    .light: DisplayRepresentation(title: "Soft Light"),
+    .dark: DisplayRepresentation(title: "Graphite Dark")
+  ]
+}
+
 struct SubscriptionUsageConfigurationAppIntent: WidgetConfigurationIntent {
   static var title: LocalizedStringResource = "Subscription usage Configuration"
-  static var description: LocalizedStringResource = "Choose which providers and limit period to show. Leave Providers empty to show all in T4 Code order."
+  static var description: LocalizedStringResource = "Choose which providers, limit period, and appearance to show. Leave Providers empty to show all in T4 Code order."
 
   @Parameter(title: "Providers")
   var providers: [SubscriptionUsageProviderEntity]?
 
   @Parameter(title: "Limit period", default: SubscriptionUsagePeriodEnum.auto)
   var period: SubscriptionUsagePeriodEnum
+
+  @Parameter(title: "Appearance", default: SubscriptionUsageAppearanceEnum.glass)
+  var appearance: SubscriptionUsageAppearanceEnum
 
   func perform() async throws -> some IntentResult {
     return .result()
@@ -108,7 +129,8 @@ function patchSubscriptionUsageSwift(source) {
     env["configuration"] = [
       "providers": selectedProviderIds,
       "provider": selectedProviderIds.count == 1 ? selectedProviderIds[0] : "all",
-      "period": entry.configuration.period.rawValue
+      "period": entry.configuration.period.rawValue,
+      "appearance": entry.configuration.appearance.rawValue
     ]`,
   );
   return patched;
