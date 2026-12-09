@@ -475,18 +475,19 @@ describe("SubscriptionUsage iOS widget", () => {
     });
     const serialized = JSON.stringify(tree);
 
-    // 3-line Claude: "Weekly · Fable" strips prefix cleanly to "Fable 78%" + "5h 100%" + split 0.78 / 0.50 smooth capsules in #e07855.
+    // 3-line Claude: "Weekly · Fable" strips prefix cleanly to "Fable 78%" + "5h 100%" + split 0.78 / 0.50 smooth capsules in #e07855 + mini 1.4x5.8 overlay pace needle.
     expect(serialized).toContain('"Fable 78%"');
     expect(serialized).not.toContain('"Weekly · Fable 78%"');
     expect(serialized).toContain('"5h 100%"');
     expect(serialized).toContain('{"$modifier":"opacity","value":0.78}');
     expect(serialized).toContain('{"$modifier":"opacity","value":0.5}');
+    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.4,"height":5.8}}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#e07855"}');
     // 1-line Codex: 10.6pt rounded square tiles (radius 2.8) + exact 1%-step overlay pace needle (height 10.6 + 3 = 13.6) with cutout halo.
     expect(serialized).toContain('"height":10.6');
     expect(serialized).toContain('"cornerRadius":2.8');
     expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.8,"height":13.6}}');
-    expect(serialized).toContain('{"$modifier":"frame","value":{"width":3.4,"height":14.6}}');
+    expect(serialized).toContain('{"$modifier":"frame","value":{"width":3.2,"height":14.4}}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#2f7fd4"}');
     // Antigravity 3P Claude window must not leak into Antigravity's Medium cell.
     expect(serialized).not.toContain('"Claude 12%"');

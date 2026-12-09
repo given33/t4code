@@ -361,13 +361,16 @@ export function SubscriptionUsage(
     fillColor: string,
     tickHeight: number,
     isMono: boolean,
+    needleWidth = 1.8,
   ) => {
     const clampedPace = Math.max(1, Math.min(99, Math.round(paceLeft)));
     const tens = Math.floor(clampedPace / 10);
     const ones = clampedPace % 10;
     const haloColor = isDarkPalette ? "#22242a" : "#efeff3";
     const glassNeedleColor = isMono ? primary : isDarkPalette ? "#ffffff" : "#1d1d1f";
-    const glassNeedleOpacity = isMono ? 0.86 : 0.78;
+    const glassNeedleOpacity = isMono ? 0.84 : needleWidth < 1.6 ? 0.72 : 0.78;
+    const haloWidth = needleWidth + 1.4;
+    const needleRadius = needleWidth / 2;
 
     return (
       <HStack
@@ -417,28 +420,28 @@ export function SubscriptionUsage(
                     {isSolidSurface && !isMono ? (
                       <>
                         <RoundedRectangle
-                          cornerRadius={1.8}
+                          cornerRadius={haloWidth / 2}
                           modifiers={[
                             foregroundStyle(haloColor),
-                            frame({ width: 3.4, height: tickHeight + 1 }),
+                            frame({ width: haloWidth, height: tickHeight + 0.8 }),
                           ]}
                         />
                         <RoundedRectangle
-                          cornerRadius={0.9}
+                          cornerRadius={needleRadius}
                           modifiers={[
                             foregroundStyle(fillColor),
                             opacity(0.96),
-                            frame({ width: 1.8, height: tickHeight }),
+                            frame({ width: needleWidth, height: tickHeight }),
                           ]}
                         />
                       </>
                     ) : (
                       <RoundedRectangle
-                        cornerRadius={0.9}
+                        cornerRadius={needleRadius}
                         modifiers={[
                           foregroundStyle(glassNeedleColor),
                           opacity(glassNeedleOpacity),
-                          frame({ width: 1.8, height: tickHeight }),
+                          frame({ width: needleWidth, height: tickHeight }),
                         ]}
                       />
                     )}
@@ -517,91 +520,110 @@ export function SubscriptionUsage(
     );
   };
 
-  // Pure uninterrupted 3.8pt smooth capsule line with exact 1%-step fill (10x10 decimal split, zero cutouts).
-  const renderSlimCapsuleLine = (remaining: number, barColor: string, fillOpacity: number) => {
+  // Pure uninterrupted 3.6pt smooth capsule line with exact 1%-step fill and optional mini overlay pace needle.
+  const renderSlimCapsuleLine = (
+    remaining: number,
+    barColor: string,
+    fillOpacity: number,
+    paceLeft?: number,
+  ) => {
     const clamped = Math.max(0, Math.min(100, Math.round(remaining)));
     const fillColor = useMonochromeBars ? primary : clamped <= 0 ? dangerColor : barColor;
     const trackOpacity = useMonochromeBars ? 0.14 : isDarkPalette ? 0.14 : 0.1;
     const tens = Math.floor(clamped / 10);
     const ones = clamped % 10;
+    const showPace = paceLeft !== undefined && paceLeft > 2 && paceLeft < 98;
+    const miniTickHeight = 5.8;
     return (
       <ZStack
-        alignment="leading"
-        modifiers={[
-          frame({ maxWidth: Infinity }),
-          frame({ height: 3.6 }),
-          cornerRadius(10),
-          clipped(),
-        ]}
+        alignment="center"
+        modifiers={[frame({ maxWidth: Infinity }), frame({ height: miniTickHeight })]}
       >
-        <Rectangle
+        <ZStack
+          alignment="leading"
           modifiers={[
-            foregroundStyle(primary),
-            opacity(trackOpacity),
             frame({ maxWidth: Infinity }),
             frame({ height: 3.6 }),
+            cornerRadius(10),
+            clipped(),
           ]}
-        />
-        {clamped >= 100 ? (
+        >
           <Rectangle
             modifiers={[
-              foregroundStyle(fillColor),
-              opacity(fillOpacity),
+              foregroundStyle(primary),
+              opacity(trackOpacity),
               frame({ maxWidth: Infinity }),
               frame({ height: 3.6 }),
             ]}
           />
-        ) : clamped > 0 ? (
-          <HStack
-            spacing={0}
-            alignment="center"
-            modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.6 })]}
-          >
-            {Array.from({ length: 10 }, (_, t) => {
-              if (t < tens) {
-                return (
-                  <Rectangle
-                    key={t}
-                    modifiers={[
-                      foregroundStyle(fillColor),
-                      opacity(fillOpacity),
-                      frame({ maxWidth: Infinity }),
-                      frame({ height: 3.6 }),
-                    ]}
-                  />
-                );
-              }
-              if (t > tens) {
-                return (
-                  <Rectangle
-                    key={t}
-                    modifiers={[opacity(0), frame({ maxWidth: Infinity }), frame({ height: 3.6 })]}
-                  />
-                );
-              }
-              return (
-                <HStack
-                  key={t}
-                  spacing={0}
-                  alignment="center"
-                  modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.6 })]}
-                >
-                  {Array.from({ length: 10 }, (_, o) => (
+          {clamped >= 100 ? (
+            <Rectangle
+              modifiers={[
+                foregroundStyle(fillColor),
+                opacity(fillOpacity),
+                frame({ maxWidth: Infinity }),
+                frame({ height: 3.6 }),
+              ]}
+            />
+          ) : clamped > 0 ? (
+            <HStack
+              spacing={0}
+              alignment="center"
+              modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.6 })]}
+            >
+              {Array.from({ length: 10 }, (_, t) => {
+                if (t < tens) {
+                  return (
                     <Rectangle
-                      key={o}
+                      key={t}
                       modifiers={[
                         foregroundStyle(fillColor),
-                        opacity(o < ones ? fillOpacity : 0),
+                        opacity(fillOpacity),
                         frame({ maxWidth: Infinity }),
                         frame({ height: 3.6 }),
                       ]}
                     />
-                  ))}
-                </HStack>
-              );
-            })}
-          </HStack>
-        ) : null}
+                  );
+                }
+                if (t > tens) {
+                  return (
+                    <Rectangle
+                      key={t}
+                      modifiers={[
+                        opacity(0),
+                        frame({ maxWidth: Infinity }),
+                        frame({ height: 3.6 }),
+                      ]}
+                    />
+                  );
+                }
+                return (
+                  <HStack
+                    key={t}
+                    spacing={0}
+                    alignment="center"
+                    modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.6 })]}
+                  >
+                    {Array.from({ length: 10 }, (_, o) => (
+                      <Rectangle
+                        key={o}
+                        modifiers={[
+                          foregroundStyle(fillColor),
+                          opacity(o < ones ? fillOpacity : 0),
+                          frame({ maxWidth: Infinity }),
+                          frame({ height: 3.6 }),
+                        ]}
+                      />
+                    ))}
+                  </HStack>
+                );
+              })}
+            </HStack>
+          ) : null}
+        </ZStack>
+        {showPace && paceLeft !== undefined
+          ? renderExactPaceOverlay(paceLeft, fillColor, miniTickHeight, useMonochromeBars, 1.4)
+          : null}
       </ZStack>
     );
   };
@@ -1285,8 +1307,6 @@ export function SubscriptionUsage(
           ? (primaryCountdown ?? sessionExhaustedCountdown ?? extraCountdown)
           : (primaryCountdown ?? extraCountdown);
 
-    const rightPrimaryOpacity = useMonochromeBars ? 0.58 : isSolidSurface ? 1 : 0.88;
-    const rightSecondaryOpacity = useMonochromeBars ? 0.44 : tertiaryOpacity;
     const capsuleSoloOpacity = useMonochromeBars ? 0.54 : 0.6;
     const capsuleLeftOpacity = useMonochromeBars ? 0.54 : 0.78;
     const capsuleRightOpacity = useMonochromeBars ? 0.38 : 0.5;
@@ -1387,8 +1407,8 @@ export function SubscriptionUsage(
                       font({ size: 8.5, weight: "medium" }),
                       monospacedDigit(),
                       lineLimit(1),
-                      foregroundStyle(secondary),
-                      opacity(rightPrimaryOpacity),
+                      foregroundStyle(tertiary),
+                      opacity(tertiaryOpacity),
                     ]}
                   >
                     {`${compactBucketLabel(provider, extraWin)} ${extraWin.remaining}%`}
@@ -1399,7 +1419,7 @@ export function SubscriptionUsage(
                       monospacedDigit(),
                       lineLimit(1),
                       foregroundStyle(tertiary),
-                      opacity(rightSecondaryOpacity),
+                      opacity(tertiaryOpacity),
                     ]}
                   >
                     {`${text.shortSession} ${sessionWin.remaining}%`}
@@ -1411,8 +1431,8 @@ export function SubscriptionUsage(
                     font({ size: 8.5, weight: "medium" }),
                     monospacedDigit(),
                     lineLimit(1),
-                    foregroundStyle(secondary),
-                    opacity(rightPrimaryOpacity),
+                    foregroundStyle(tertiary),
+                    opacity(tertiaryOpacity),
                   ]}
                 >
                   {`${compactBucketLabel(provider, soloSecondary)} ${soloSecondary.remaining}%`}
@@ -1434,10 +1454,10 @@ export function SubscriptionUsage(
             <VStack
               alignment="leading"
               spacing={0}
-              modifiers={[frame({ height: 18, alignment: "bottom" })]}
+              modifiers={[frame({ height: 19.5, alignment: "bottom" })]}
             >
               {isThreeLine && extraWin && sessionWin ? (
-                <VStack alignment="leading" spacing={2.5}>
+                <VStack alignment="leading" spacing={2}>
                   {renderSegmentedScale(
                     primaryWin.remaining,
                     color,
@@ -1449,12 +1469,22 @@ export function SubscriptionUsage(
                     paceRemainingFor(primaryWin),
                   )}
                   <HStack spacing={5} alignment="center">
-                    {renderSlimCapsuleLine(extraWin.remaining, color, capsuleLeftOpacity)}
-                    {renderSlimCapsuleLine(sessionWin.remaining, color, capsuleRightOpacity)}
+                    {renderSlimCapsuleLine(
+                      extraWin.remaining,
+                      color,
+                      capsuleLeftOpacity,
+                      paceRemainingFor(extraWin),
+                    )}
+                    {renderSlimCapsuleLine(
+                      sessionWin.remaining,
+                      color,
+                      capsuleRightOpacity,
+                      paceRemainingFor(sessionWin),
+                    )}
                   </HStack>
                 </VStack>
               ) : isTwoLine && soloSecondary ? (
-                <VStack alignment="leading" spacing={2.5}>
+                <VStack alignment="leading" spacing={2}>
                   {renderSegmentedScale(
                     primaryWin.remaining,
                     color,
@@ -1465,7 +1495,12 @@ export function SubscriptionUsage(
                     false,
                     paceRemainingFor(primaryWin),
                   )}
-                  {renderSlimCapsuleLine(soloSecondary.remaining, color, capsuleSoloOpacity)}
+                  {renderSlimCapsuleLine(
+                    soloSecondary.remaining,
+                    color,
+                    capsuleSoloOpacity,
+                    paceRemainingFor(soloSecondary),
+                  )}
                 </VStack>
               ) : (
                 renderSegmentedScale(
