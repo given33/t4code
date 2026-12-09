@@ -18,6 +18,7 @@ import {
   wordsHast,
   type WordsHastOptions,
 } from "./wordsHast";
+import { splitMarkdown } from "@t3tools/shared/markdownChunks";
 
 const ASSISTANT: WordsHastOptions = {
   math: false,
@@ -731,5 +732,26 @@ describe("wordsHast", () => {
     const html = wordsHtml("都能转化成**“寻找隐藏周期”**的问题。");
     expect(html).toContain("<strong>“寻找隐藏周期”</strong>");
     expect(html).not.toContain("**");
+  });
+});
+
+// The chunked file preview collects footnote references itself; they must match what Words links.
+describe("chunked footnote references", () => {
+  it.each([
+    ["a newline-opened $$ whose closer carries text", "$$\nx [^hidden]\n$$ text [^note]"],
+    ["multiline $$ math whose closer carries text", "$$x [^hidden]\ny$$ text [^note]"],
+  ])("match the rendered document: %s", (_name, body) => {
+    const text = `${body}\n\n${"filler paragraph text.\n\n".repeat(200)}See[^note].\n\n[^hidden]: hidden\n[^note]: note\n`;
+    const html = wordsHtml(text, { math: true });
+    const labels = new Map(
+      Array.from(html.matchAll(/id="user-content-user-content-fn-(\d+)">\s*<p>(\w+)/g), (m) => [
+        m[1],
+        m[2],
+      ]),
+    );
+    const rendered = Array.from(html.matchAll(/href="#user-content-fn-(\d+)"/g), (m) =>
+      labels.get(m[1]),
+    );
+    expect(splitMarkdown(text).footnotes?.chunkRefs.flat()).toEqual(rendered);
   });
 });

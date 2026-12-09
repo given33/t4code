@@ -178,6 +178,13 @@ describe("extractTerminalLinks", () => {
     ]);
   });
 
+  it("finds a local Markdown destination after a URL label", () => {
+    expect(extractTerminalLinks("[https://example.com](./src/main.ts:12)")).toEqual([
+      { kind: "url", text: "https://example.com", start: 1, end: 20 },
+      { kind: "path", text: "./src/main.ts:12", start: 22, end: 38 },
+    ]);
+  });
+
   it.each([
     ["    at main (", "file:///tmp/esm/boom.mjs:2:9", ")", "file:///tmp/esm/boom.mjs#L2C9"],
     ["    at main (", "file:///tmp/esm/boom.mjs#v1:2:9", ")", "file:///tmp/esm/boom.mjs#L2C9"],
@@ -481,6 +488,16 @@ describe("extractTerminalLinks", () => {
     const path = "/tmp/report?draft";
     expect(extractTerminalLinks(`wrote ${path}`)).toEqual([
       { kind: "path", text: path, start: 6, end: 6 + path.length },
+    ]);
+  });
+
+  it.each([
+    ["GET https://registry.npmjs.org/left-pad: 404", "https://registry.npmjs.org/left-pad"],
+    ["see http://localhost:8080/a:b", "http://localhost:8080/a:b"],
+  ])("drops only a colon that ends the URL in %s", (line, text) => {
+    const start = line.indexOf(text);
+    expect(extractTerminalLinks(line)).toEqual([
+      { kind: "url", text, start, end: start + text.length },
     ]);
   });
 

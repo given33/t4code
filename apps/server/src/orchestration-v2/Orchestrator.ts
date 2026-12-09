@@ -1642,13 +1642,15 @@ function conversationProviderThread(
       )
       .map((run) => scheduledRunTaskId(run, projection.turnItems)),
   );
-  // A fresh-session schedule that launched the thread sent its first run without freshContext.
+  // A fresh-session schedule that launched the thread sent its first run without freshContext;
+  // once another run continued that session, it is the thread's conversation.
   const startedByScheduledFreshRun = (providerThread: OrchestrationV2ProviderThread) =>
     projection.runs.some(
       (run) =>
         run.ordinal === providerThread.firstRunOrdinal &&
         (isScheduledFreshRun(run, projection.turnItems) ||
           (run.ordinal === 1 &&
+            providerThread.lastRunOrdinal === run.ordinal &&
             freshScheduleIds.has(scheduledRunTaskId(run, projection.turnItems)))),
     );
   const active = projection.providerThreads.find(
@@ -3096,8 +3098,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ),
         ...(freshContext ? sessionsReleasedByFreshContext(projection, activeProviderThread) : []),
       ]);
+      // A busy session left behind by a user's fresh run would wake on its background work and
+      // take turns outside the new conversation, so it ends; its release reports that work.
+      const endsBusySessions = freshContext && queuedMessage.scheduledTaskId === undefined;
       const busySessionIds = new Set<ProviderSessionId>();
-      for (const session of releasableSessions) {
+      for (const session of endsBusySessions ? [] : releasableSessions) {
         if (yield* sessionHasBackgroundWork(session, projection.providerThreads)) {
           busySessionIds.add(session.id);
         }
@@ -17548,14 +17553,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           deletion: typeof command,
         ) {
           const projection = yield* projectionStore
-            .getThreadRecords(deletion.threadId, [
-              "runs",
-              "attempts",
-              "nodes",
-              "runtimeRequests",
-              "subagents",
-              "providerSessions",
-            ])
+            .getThreadRecords(
+              deletion.threadId,
+              ["runs", "attempts", "nodes", "runtimeRequests", "subagents", "providerSessions"],
+              // The plan cancels only active runs' work, so finished runs' history stays unread.
+              { recentCommandRuns: { keepRunIds: [] }, runtimeRequestStatuses: ["pending"] },
+            )
             .pipe(
               Effect.mapError(
                 (cause) => new OrchestratorProjectionError({ threadId: deletion.threadId, cause }),
@@ -17890,7 +17893,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           });
         }
         const now = yield* DateTime.now;
+        // A turn-end capture can defer the start; the selected message stays next in line.
+        const messageOrder =
+          selectedRun === undefined
+            ? []
+            : [
+                selectedRun,
+                ...queuedRunsInDeliveryOrder(projection).filter(
+                  (run) => run.id !== selectedRun.id && !isAutomaticCompletionRun(projection, run),
+                ),
+              ];
         for (const run of queued) {
+          const position = messageOrder.indexOf(run);
           yield* emit(
             events,
             command,
@@ -17900,7 +17914,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             runId: run.id,
             providerInstanceId: run.providerInstanceId,
             occurredAt: now,
-            payload: { ...run, queueHeld: false },
+            payload: {
+              ...run,
+              queueHeld: false,
+              ...(position === -1 ? {} : { queuePosition: position + 1 }),
+            },
           });
         }
         if (queued.length === 0) {

@@ -38,7 +38,11 @@ function renderedMarkdownText(markdown: string, math: boolean): string {
   };
   const visit = (node: Nodes, inPre: boolean) => {
     if (node.type === "text") {
-      text += inPre ? node.value : node.value.replace(/\r?\n/g, " ");
+      if (inPre) text += node.value;
+      else {
+        const value = node.value.replace(/[ \t\n\r\f]+/g, " ");
+        text += text.endsWith(" ") && value.startsWith(" ") ? value.slice(1) : value;
+      }
       return;
     }
     if (node.type !== "element" && node.type !== "root") return;

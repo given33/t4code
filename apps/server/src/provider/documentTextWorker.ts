@@ -832,6 +832,8 @@ function* rtf(source: string): Generator<string, void> {
     ["ldblquote", "“"],
     ["rdblquote", "”"],
     ["bullet", "•"],
+    ["zwbo", "\u200b"],
+    ["zwnbo", "\u2060"],
     ["zwj", "\u200d"],
     ["zwnj", "\u200c"],
     ["ltrmark", "\u200e"],
