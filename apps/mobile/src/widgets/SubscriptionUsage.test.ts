@@ -216,16 +216,19 @@ describe("SubscriptionUsage iOS widget", () => {
         expect(serialized).toContain('"height":8.8');
         expect(serialized).toContain('"cornerRadius":10');
         expect(serialized).toContain('"height":3.8');
-        expect(serialized).toContain('"4h13m"');
+        // Default shows weekly countdown (3d 5h) with hourglass icon and hides non-exhausted 5h countdown (4h13m).
+        expect(serialized).toContain('"3d 5h"');
+        expect(serialized).not.toContain('"4h13m"');
+        expect(serialized).toContain('"systemName":"hourglass"');
         expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#ee8e6b"}');
       }
       if (widgetFamily === "systemSmall") {
         expect(serialized).toContain('{"$modifier":"offset","value":{"x":20,"y":20}}');
-        expect(serialized).toContain('"4h13m"');
+        expect(serialized).not.toContain('"4h13m"');
         expect(serialized).toContain('"3d 5h"');
       }
       if (widgetFamily === "systemLarge") {
-        expect(serialized).toContain('"5-hour · 4h13m"');
+        expect(serialized).not.toContain('"5-hour · 4h13m"');
         expect(serialized).toContain('"Weekly · 3d 5h"');
       }
     }
@@ -308,8 +311,34 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(serialized).toContain('"type":"Circle"');
   });
 
-  it("falls back to the weekly countdown in medium 2x2 when session reset is absent and uses crisp clock glyph", () => {
-    const claudeExhausted: SubscriptionUsageSnapshot["providers"][number] = {
+  it("shows weekly countdown by default, switches to 5h refill countdown only when 5h is exhausted, and uses hourglass glyph", () => {
+    const claudeFiveHourExhausted: SubscriptionUsageSnapshot["providers"][number] = {
+      driver: "claudeAgent",
+      name: "Claude",
+      detail: "Subscription remaining",
+      expiresAt: now + 60 * 60_000,
+      totalWindows: 2,
+      windows: [
+        {
+          id: "five_hour",
+          kind: "session",
+          label: "Session",
+          remaining: 0,
+          reset: "Next reset 3:00 PM",
+          resetsAt: now + (2 * 60 + 15) * 60_000,
+        },
+        {
+          id: "seven_day",
+          kind: "weekly",
+          label: "Weekly",
+          remaining: 55,
+          reset: "Next reset Mon 9:00 AM",
+          shortReset: "Mon",
+          resetsAt: now + (4 * 24 + 2) * 60 * 60_000,
+        },
+      ],
+    };
+    const claudeAllExhausted: SubscriptionUsageSnapshot["providers"][number] = {
       driver: "claudeAgent",
       name: "Claude",
       detail: "Subscription remaining",
@@ -334,23 +363,38 @@ describe("SubscriptionUsage iOS widget", () => {
         },
       ],
     };
-    const tree = SubscriptionUsage(
-      makeSnapshot([claudeExhausted, coreProviders[1]!, coreProviders[2]!]),
-      {
+    const fiveHourExhaustedTree = JSON.stringify(
+      SubscriptionUsage(
+        makeSnapshot([claudeFiveHourExhausted, coreProviders[1]!, coreProviders[2]!]),
+        {
+          widgetFamily: "systemMedium",
+          colorScheme: "light",
+          widgetRenderingMode: "fullColor",
+          isLuminanceReduced: false,
+          date: new Date(now),
+          configuration: {},
+        },
+      ),
+    );
+    expect(fiveHourExhaustedTree).toContain('"2h15m"');
+    expect(fiveHourExhaustedTree).not.toContain('"4d 2h"');
+    expect(fiveHourExhaustedTree).toContain('"systemName":"hourglass"');
+    expect(fiveHourExhaustedTree).not.toContain('"systemName":"clock"');
+
+    const allExhaustedTree = JSON.stringify(
+      SubscriptionUsage(makeSnapshot([claudeAllExhausted, coreProviders[1]!, coreProviders[2]!]), {
         widgetFamily: "systemMedium",
         colorScheme: "light",
         widgetRenderingMode: "fullColor",
         isLuminanceReduced: false,
         date: new Date(now),
         configuration: {},
-      },
+      }),
     );
-    const serialized = JSON.stringify(tree);
-
-    expect(serialized).toContain('"3h42m"');
-    expect(serialized).toContain('"systemName":"clock"');
-    expect(serialized).not.toContain('"systemName":"arrow.clockwise"');
-    expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#ff3b30"}');
+    expect(allExhaustedTree).toContain('"3h42m"');
+    expect(allExhaustedTree).toContain('"systemName":"hourglass"');
+    expect(allExhaustedTree).not.toContain('"systemName":"arrow.clockwise"');
+    expect(allExhaustedTree).toContain('{"$modifier":"foregroundStyle","value":"#ff3b30"}');
   });
 
   it("renders 1-line optical 10.8pt rounded tiles with exact overlay pace needle, 3-line split single-hue capsules stripping Weekly prefix, and hides Antigravity 3P windows", () => {

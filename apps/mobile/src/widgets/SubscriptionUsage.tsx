@@ -324,7 +324,7 @@ export function SubscriptionUsage(
   const renderResetChip = (label: string, size = 8.5) => (
     <HStack spacing={2} alignment="center">
       <Image
-        systemName="clock"
+        systemName="hourglass"
         modifiers={[
           font({ size: Math.max(7.2, size - 1), weight: "medium" }),
           foregroundStyle(tertiary),
@@ -640,6 +640,11 @@ export function SubscriptionUsage(
     return win.label;
   };
 
+  const visibleCountdownFor = (win: SnapshotWindow): string | undefined => {
+    if (win.kind === "session" && win.remaining > 0) return undefined;
+    return formatCountdown(win);
+  };
+
   const paceDisplayText = (pace: SnapshotWindow["pace"]) => {
     if (pace === "ahead") return text.paceAhead;
     if (pace === "on") return text.paceOn;
@@ -855,7 +860,7 @@ export function SubscriptionUsage(
               {(() => {
                 const lead = shown[0]!;
                 const subRows = shown.slice(1, 3);
-                const leadCountdown = formatCountdown(lead);
+                const leadCountdown = visibleCountdownFor(lead);
                 return (
                   <>
                     <Spacer minLength={6} />
@@ -983,7 +988,7 @@ export function SubscriptionUsage(
                     {windowDisplayLabel(provider, soloWindow)}
                   </Text>
                   {(() => {
-                    const countdown = formatCountdown(soloWindow);
+                    const countdown = visibleCountdownFor(soloWindow);
                     return countdown ? renderResetChip(countdown, 8.5) : null;
                   })()}
                 </VStack>
@@ -1054,7 +1059,7 @@ export function SubscriptionUsage(
               <Spacer minLength={4} />
               <VStack alignment="leading" spacing={10}>
                 {shown.map((win) => {
-                  const countdown = formatCountdown(win);
+                  const countdown = visibleCountdownFor(win);
                   return (
                     <VStack
                       key={`${win.kind}:${win.label}`}
@@ -1268,16 +1273,17 @@ export function SubscriptionUsage(
     const soloSecondary = !isThreeLine ? (sessionWin ?? extraWin) : undefined;
     const isTwoLine = Boolean(primaryWin && soloSecondary);
 
-    const primaryCountdown = primaryWin ? formatCountdown(primaryWin) : undefined;
-    const sessionCountdown = sessionWin ? formatCountdown(sessionWin) : undefined;
-    const extraCountdown = extraWin ? formatCountdown(extraWin) : undefined;
+    const primaryCountdown = primaryWin ? visibleCountdownFor(primaryWin) : undefined;
+    const sessionExhaustedCountdown =
+      sessionWin && sessionWin.remaining <= 0 ? formatCountdown(sessionWin) : undefined;
+    const extraCountdown = extraWin ? visibleCountdownFor(extraWin) : undefined;
     const headerCountdown = !primaryWin
       ? undefined
-      : isTwoLine || isThreeLine
-        ? primaryWin.remaining <= 0
-          ? (primaryCountdown ?? sessionCountdown ?? extraCountdown)
-          : (sessionCountdown ?? primaryCountdown ?? extraCountdown)
-        : primaryCountdown;
+      : primaryWin.remaining > 0 && sessionExhaustedCountdown
+        ? sessionExhaustedCountdown
+        : primaryWin.remaining <= 0
+          ? (primaryCountdown ?? sessionExhaustedCountdown ?? extraCountdown)
+          : (primaryCountdown ?? extraCountdown);
 
     const rightPrimaryOpacity = useMonochromeBars ? 0.58 : isSolidSurface ? 1 : 0.88;
     const rightSecondaryOpacity = useMonochromeBars ? 0.44 : tertiaryOpacity;
@@ -1563,7 +1569,7 @@ export function SubscriptionUsage(
         ) : shown.length === 2 ? (
           <HStack alignment="top" spacing={12}>
             {shown.map((win) => {
-              const countdown = formatCountdown(win);
+              const countdown = visibleCountdownFor(win);
               const label =
                 win.kind === "session"
                   ? (text.sessionLabel ?? win.label)
@@ -1627,7 +1633,7 @@ export function SubscriptionUsage(
         ) : (
           (() => {
             const win = shown[0]!;
-            const countdown = formatCountdown(win);
+            const countdown = visibleCountdownFor(win);
             return (
               <VStack
                 alignment="leading"
@@ -1721,7 +1727,7 @@ export function SubscriptionUsage(
         ) : (
           <VStack alignment="leading" spacing={8}>
             {shown.map((win) => {
-              const countdown = formatCountdown(win);
+              const countdown = visibleCountdownFor(win);
               return (
                 <VStack key={`${win.kind}:${win.label}`} alignment="leading" spacing={3.5}>
                   <HStack spacing={4} alignment="center">
