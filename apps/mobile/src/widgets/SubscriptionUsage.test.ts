@@ -211,10 +211,11 @@ describe("SubscriptionUsage iOS widget", () => {
       expect(serialized).toContain('"type":"RoundedRectangle"');
       expect(serialized).not.toContain("As of");
       if (widgetFamily === "systemMedium") {
-        // Weekly percentage as main 20pt hero, 5h secondary on the right, and 3.2pt capsule line.
+        // Weekly percentage as main 19pt semibold hero, 5h secondary on the right, 12 rounded tiles (radius 10), and 3.8pt smooth capsule line.
         expect(serialized).toContain('"5h 70%"');
-        expect(serialized).toContain('"height":9.5');
-        expect(serialized).toContain('"height":3.2');
+        expect(serialized).toContain('"height":8.8');
+        expect(serialized).toContain('"cornerRadius":10');
+        expect(serialized).toContain('"height":3.8');
         expect(serialized).toContain('"4h13m"');
         expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#ee8e6b"}');
       }
@@ -352,7 +353,7 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#ff3b30"}');
   });
 
-  it("renders 1-line optical 11.4pt comb, 3-line split single-hue capsules for Claude extra weekly + 5h, and hides Antigravity 3P windows", () => {
+  it("renders 1-line optical 10.8pt rounded tiles with exact overlay pace needle, 3-line split single-hue capsules stripping Weekly prefix, and hides Antigravity 3P windows", () => {
     const claudeThreeLine: SubscriptionUsageSnapshot["providers"][number] = {
       driver: "claudeAgent",
       name: "Claude",
@@ -372,7 +373,7 @@ describe("SubscriptionUsage iOS widget", () => {
         {
           id: "fable_weekly",
           kind: "other",
-          label: "Fable Weekly",
+          label: "Weekly · Fable",
           remaining: 78,
           reset: "Next reset Mon 9:00 AM",
         },
@@ -425,19 +426,22 @@ describe("SubscriptionUsage iOS widget", () => {
       widgetRenderingMode: "fullColor",
       isLuminanceReduced: false,
       date: new Date(now),
-      configuration: {},
+      configuration: { appearance: "light" },
     });
     const serialized = JSON.stringify(tree);
 
-    // 3-line Claude: Weekly 62% hero + Fable 78% / 5h 100% stacked on right + split 0.78 / 0.54 capsules in #e07855.
+    // 3-line Claude: "Weekly · Fable" strips prefix cleanly to "Fable 78%" + "5h 100%" + split 0.78 / 0.50 smooth capsules in #e07855.
     expect(serialized).toContain('"Fable 78%"');
+    expect(serialized).not.toContain('"Weekly · Fable 78%"');
     expect(serialized).toContain('"5h 100%"');
     expect(serialized).toContain('{"$modifier":"opacity","value":0.78}');
-    expect(serialized).toContain('{"$modifier":"opacity","value":0.54}');
+    expect(serialized).toContain('{"$modifier":"opacity","value":0.5}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#e07855"}');
-    // 1-line Codex: 11.4pt optically balanced comb + inline 1.8pt pace tick (height 11.4 + 2 = 13.4) in #2f7fd4.
-    expect(serialized).toContain('"height":11.4');
-    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.8,"height":13.4}}');
+    // 1-line Codex: 10.8pt rounded tiles (radius 10) + exact 1%-step overlay pace needle (height 10.8 + 3 = 13.8) with cutout halo.
+    expect(serialized).toContain('"height":10.8');
+    expect(serialized).toContain('"cornerRadius":10');
+    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.8,"height":13.8}}');
+    expect(serialized).toContain('{"$modifier":"frame","value":{"width":3.4,"height":14.8}}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#2f7fd4"}');
     // Antigravity 3P Claude window must not leak into Antigravity's Medium cell.
     expect(serialized).not.toContain('"Claude 12%"');

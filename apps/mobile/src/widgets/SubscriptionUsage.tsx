@@ -100,12 +100,12 @@ export function SubscriptionUsage(
   };
 
   // StandBy / iOS Clear mode can remove or own the card; semantic primary/secondary follow host contrast.
-  const primary = isSolidSurface ? (isDarkPalette ? "#f2f2f7" : "#1c1c1e") : "primary";
+  const primary = isSolidSurface ? (isDarkPalette ? "#f2f2f7" : "#1d1d1f") : "primary";
   const secondary = isSolidSurface ? (isDarkPalette ? "#98989f" : "#6e6e73") : "secondary";
-  const tertiary = isSolidSurface ? (isDarkPalette ? "#787880" : "#8e8e93") : "secondary";
-  const tertiaryOpacity = useMonochromeBars ? 0.48 : isSolidSurface ? 1 : 0.72;
-  const heroTextOpacity = useMonochromeBars ? 0.84 : 1;
-  const nameTextOpacity = useMonochromeBars ? 0.62 : isSolidSurface ? 1 : 0.84;
+  const tertiary = isSolidSurface ? (isDarkPalette ? "#8e8e93" : "#86868b") : "secondary";
+  const tertiaryOpacity = useMonochromeBars ? 0.48 : isSolidSurface ? 1 : 0.76;
+  const heroTextOpacity = useMonochromeBars ? 0.84 : isSolidSurface ? 1 : 0.88;
+  const nameTextOpacity = useMonochromeBars ? 0.72 : isSolidSurface ? 1 : 0.88;
   const dividerColor = isDarkPalette ? "#32343b" : "#e2e4ea";
   const dangerColor = isDarkPalette ? "#ff453a" : "#ff3b30";
 
@@ -237,33 +237,33 @@ export function SubscriptionUsage(
   };
 
   const providerIconAsset = (driver: string) => {
-    const mutedTint = secondary;
+    const neutralTint = useMonochromeBars ? secondary : primary;
     switch (driver) {
       case "codex":
-        return { assetName: "ProviderCodex", original: false, tintColor: mutedTint };
+        return { assetName: "ProviderCodex", original: false, tintColor: neutralTint };
       case "claudeAgent":
         return {
           assetName: "ProviderClaude",
           original: false,
-          tintColor: useMonochromeBars ? mutedTint : isDarkPalette ? "#ee8e6b" : "#e07855",
+          tintColor: useMonochromeBars ? secondary : isDarkPalette ? "#ee8e6b" : "#e07855",
         };
       case "antigravity":
         return useMonochromeBars
-          ? { assetName: "ProviderAntigravityMono", original: false, tintColor: mutedTint }
-          : { assetName: "ProviderAntigravity", original: true, tintColor: mutedTint };
+          ? { assetName: "ProviderAntigravityMono", original: false, tintColor: secondary }
+          : { assetName: "ProviderAntigravity", original: true, tintColor: secondary };
       case "cursor":
-        return { assetName: "ProviderCursor", original: false, tintColor: mutedTint };
+        return { assetName: "ProviderCursor", original: false, tintColor: neutralTint };
       case "grok":
-        return { assetName: "ProviderGrok", original: false, tintColor: mutedTint };
+        return { assetName: "ProviderGrok", original: false, tintColor: neutralTint };
       case "opencode":
-        return { assetName: "ProviderOpenCode", original: false, tintColor: mutedTint };
+        return { assetName: "ProviderOpenCode", original: false, tintColor: neutralTint };
       case "pi":
-        return { assetName: "ProviderPi", original: false, tintColor: mutedTint };
+        return { assetName: "ProviderPi", original: false, tintColor: neutralTint };
       case "muse":
         return {
           assetName: "ProviderMuse",
           original: false,
-          tintColor: useMonochromeBars ? mutedTint : isDarkPalette ? "#4d9ff5" : "#1a7be8",
+          tintColor: useMonochromeBars ? secondary : isDarkPalette ? "#4d9ff5" : "#1a7be8",
         };
       default:
         return null;
@@ -285,12 +285,13 @@ export function SubscriptionUsage(
         />
       );
     }
+    const iconOpacity = useMonochromeBars ? 0.76 : icon.original || isSolidSurface ? 1 : 0.88;
     return (
       <HStack
         modifiers={[
           frame({ width: size, height: size }),
           ...(icon.original ? [] : [foregroundStyle(icon.tintColor)]),
-          ...(useMonochromeBars ? [opacity(0.76)] : []),
+          ...(iconOpacity < 1 ? [opacity(iconOpacity)] : []),
         ]}
       >
         <Image
@@ -354,13 +355,110 @@ export function SubscriptionUsage(
     return win.paceTimeLeft;
   };
 
+  // 100% exact 1%-step continuous overlay pace line (10x10 decimal split, zero tile displacement).
+  const renderExactPaceOverlay = (
+    paceLeft: number,
+    fillColor: string,
+    tickHeight: number,
+    isMono: boolean,
+  ) => {
+    const clampedPace = Math.max(1, Math.min(99, Math.round(paceLeft)));
+    const tens = Math.floor(clampedPace / 10);
+    const ones = clampedPace % 10;
+    const haloColor = isDarkPalette ? "#22242a" : "#f8f9fb";
+    const glassNeedleColor = isMono ? primary : isDarkPalette ? "#ffffff" : "#1d1d1f";
+    const glassNeedleOpacity = isMono ? 0.86 : 0.78;
+
+    return (
+      <HStack
+        spacing={0}
+        alignment="center"
+        modifiers={[frame({ maxWidth: Infinity }), frame({ height: tickHeight })]}
+      >
+        {Array.from({ length: 10 }, (_, t) => {
+          if (t !== tens) {
+            return (
+              <Rectangle
+                key={t}
+                modifiers={[
+                  opacity(0),
+                  frame({ maxWidth: Infinity }),
+                  frame({ height: tickHeight }),
+                ]}
+              />
+            );
+          }
+          return (
+            <HStack
+              key={t}
+              spacing={0}
+              alignment="center"
+              modifiers={[frame({ maxWidth: Infinity }), frame({ height: tickHeight })]}
+            >
+              {Array.from({ length: 10 }, (_, o) => {
+                if (o !== ones) {
+                  return (
+                    <Rectangle
+                      key={o}
+                      modifiers={[
+                        opacity(0),
+                        frame({ maxWidth: Infinity }),
+                        frame({ height: tickHeight }),
+                      ]}
+                    />
+                  );
+                }
+                return (
+                  <ZStack
+                    key={o}
+                    alignment="center"
+                    modifiers={[frame({ maxWidth: Infinity }), frame({ height: tickHeight })]}
+                  >
+                    {isSolidSurface && !isMono ? (
+                      <>
+                        <RoundedRectangle
+                          cornerRadius={1.8}
+                          modifiers={[
+                            foregroundStyle(haloColor),
+                            frame({ width: 3.4, height: tickHeight + 1 }),
+                          ]}
+                        />
+                        <RoundedRectangle
+                          cornerRadius={0.9}
+                          modifiers={[
+                            foregroundStyle(fillColor),
+                            opacity(0.96),
+                            frame({ width: 1.8, height: tickHeight }),
+                          ]}
+                        />
+                      </>
+                    ) : (
+                      <RoundedRectangle
+                        cornerRadius={0.9}
+                        modifiers={[
+                          foregroundStyle(glassNeedleColor),
+                          opacity(glassNeedleOpacity),
+                          frame({ width: 1.8, height: tickHeight }),
+                        ]}
+                      />
+                    )}
+                  </ZStack>
+                );
+              })}
+            </HStack>
+          );
+        })}
+      </HStack>
+    );
+  };
+
   const renderSegmentedScale = (
     remaining: number,
     barColor: string,
     segments: number,
     height: number,
-    spacing = 1.8,
-    slatRadius = 1,
+    spacing = 2.2,
+    slatRadius = 10,
     forceMono = false,
     paceLeft?: number,
     barOpacity?: number,
@@ -369,93 +467,70 @@ export function SubscriptionUsage(
     const isMono = forceMono || useMonochromeBars;
     const fillColor = isMono ? primary : clamped <= 0 ? dangerColor : barColor;
     const filled = (clamped / 100) * segments;
-    const showPaceTick = !forceMono && paceLeft !== undefined && paceLeft > 3 && paceLeft < 97;
-    const paceSlot = showPaceTick
-      ? Math.max(1, Math.min(segments - 1, Math.round((paceLeft / 100) * segments)))
-      : -1;
-    const tickHeight = height + 2;
+    const showPaceTick = !forceMono && paceLeft !== undefined && paceLeft > 2 && paceLeft < 98;
+    const tickHeight = height + 3;
+    const containerHeight = forceMono ? height : tickHeight;
     const fillAlpha = barOpacity ?? (isMono ? 0.68 : 0.92);
     const trackOpacity = isMono ? 0.14 : isDarkPalette ? 0.14 : 0.1;
     return (
-      <HStack
-        spacing={spacing}
+      <ZStack
         alignment="center"
-        modifiers={[
-          frame({ maxWidth: Infinity }),
-          frame({ height: forceMono ? height : tickHeight }),
-        ]}
+        modifiers={[frame({ maxWidth: Infinity }), frame({ height: containerHeight })]}
       >
-        {Array.from({ length: segments }, (_, index) => index).flatMap((index) => {
-          const lit = Math.max(0, Math.min(1, filled - index));
-          const segmentNode = (
-            <ZStack key={index} modifiers={[frame({ maxWidth: Infinity }), frame({ height })]}>
-              <RoundedRectangle
-                cornerRadius={slatRadius}
-                modifiers={[
-                  foregroundStyle(primary),
-                  opacity(trackOpacity),
-                  frame({ maxWidth: Infinity }),
-                  frame({ height }),
-                ]}
-              />
-              {lit > 0 ? (
+        <HStack
+          spacing={spacing}
+          alignment="center"
+          modifiers={[frame({ maxWidth: Infinity }), frame({ height })]}
+        >
+          {Array.from({ length: segments }, (_, index) => {
+            const lit = Math.max(0, Math.min(1, filled - index));
+            return (
+              <ZStack key={index} modifiers={[frame({ maxWidth: Infinity }), frame({ height })]}>
                 <RoundedRectangle
                   cornerRadius={slatRadius}
                   modifiers={[
-                    foregroundStyle(fillColor),
-                    opacity(lit * fillAlpha),
+                    foregroundStyle(primary),
+                    opacity(trackOpacity),
                     frame({ maxWidth: Infinity }),
                     frame({ height }),
                   ]}
                 />
-              ) : null}
-            </ZStack>
-          );
-          if (index === paceSlot) {
-            return [
-              <RoundedRectangle
-                key="pace-tick"
-                cornerRadius={0.9}
-                modifiers={[
-                  foregroundStyle(fillColor),
-                  opacity(isMono ? 0.8 : 0.96),
-                  frame({ width: 1.8, height: tickHeight }),
-                ]}
-              />,
-              segmentNode,
-            ];
-          }
-          return [segmentNode];
-        })}
-      </HStack>
+                {lit > 0 ? (
+                  <RoundedRectangle
+                    cornerRadius={slatRadius}
+                    modifiers={[
+                      foregroundStyle(fillColor),
+                      opacity(lit * fillAlpha),
+                      frame({ maxWidth: Infinity }),
+                      frame({ height }),
+                    ]}
+                  />
+                ) : null}
+              </ZStack>
+            );
+          })}
+        </HStack>
+        {showPaceTick && paceLeft !== undefined
+          ? renderExactPaceOverlay(paceLeft, fillColor, tickHeight, isMono)
+          : null}
+      </ZStack>
     );
   };
 
-  // Seamless 3.2pt rounded capsule line rendered with zero-gap slices so pace pins align inline without GeometryReader.
-  const renderSlimCapsuleLine = (
-    remaining: number,
-    barColor: string,
-    fillOpacity: number,
-    paceLeft?: number,
-    segments = 24,
-  ) => {
-    const clamped = Math.max(0, Math.min(100, remaining));
+  // Pure uninterrupted 3.8pt smooth capsule line with exact 1%-step fill (10x10 decimal split, zero cutouts).
+  const renderSlimCapsuleLine = (remaining: number, barColor: string, fillOpacity: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(remaining)));
     const fillColor = useMonochromeBars ? primary : clamped <= 0 ? dangerColor : barColor;
-    const filledCount = clamped <= 0 ? 0 : Math.max(1, Math.round((clamped / 100) * segments));
-    const showPace = paceLeft !== undefined && paceLeft > 4 && paceLeft < 96;
-    const paceIdx = showPace
-      ? Math.max(1, Math.min(segments - 1, Math.round((paceLeft / 100) * segments)))
-      : -1;
     const trackOpacity = useMonochromeBars ? 0.14 : isDarkPalette ? 0.14 : 0.1;
-    const pinColor = useMonochromeBars ? primary : isDarkPalette ? "#ffffff" : "#fbfbfd";
-    const pinOpacity = useMonochromeBars ? 0.8 : 0.92;
+    const tens = Math.floor(clamped / 10);
+    const ones = clamped % 10;
     return (
       <ZStack
         alignment="leading"
         modifiers={[
           frame({ maxWidth: Infinity }),
-          frame({ height: 3.2 }),
-          cornerRadius(1.6),
+          frame({ height: 3.8 }),
+          cornerRadius(10),
           clipped(),
         ]}
       >
@@ -464,40 +539,69 @@ export function SubscriptionUsage(
             foregroundStyle(primary),
             opacity(trackOpacity),
             frame({ maxWidth: Infinity }),
-            frame({ height: 3.2 }),
+            frame({ height: 3.8 }),
           ]}
         />
-        <HStack
-          spacing={0}
-          alignment="center"
-          modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.2 })]}
-        >
-          {Array.from({ length: segments }, (_, index) => {
-            if (index === paceIdx) {
+        {clamped >= 100 ? (
+          <Rectangle
+            modifiers={[
+              foregroundStyle(fillColor),
+              opacity(fillOpacity),
+              frame({ maxWidth: Infinity }),
+              frame({ height: 3.8 }),
+            ]}
+          />
+        ) : clamped > 0 ? (
+          <HStack
+            spacing={0}
+            alignment="center"
+            modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.8 })]}
+          >
+            {Array.from({ length: 10 }, (_, t) => {
+              if (t < tens) {
+                return (
+                  <Rectangle
+                    key={t}
+                    modifiers={[
+                      foregroundStyle(fillColor),
+                      opacity(fillOpacity),
+                      frame({ maxWidth: Infinity }),
+                      frame({ height: 3.8 }),
+                    ]}
+                  />
+                );
+              }
+              if (t > tens) {
+                return (
+                  <Rectangle
+                    key={t}
+                    modifiers={[opacity(0), frame({ maxWidth: Infinity }), frame({ height: 3.8 })]}
+                  />
+                );
+              }
               return (
-                <Rectangle
-                  key={index}
-                  modifiers={[
-                    foregroundStyle(pinColor),
-                    opacity(pinOpacity),
-                    frame({ width: 1.4, height: 3.2 }),
-                  ]}
-                />
+                <HStack
+                  key={t}
+                  spacing={0}
+                  alignment="center"
+                  modifiers={[frame({ maxWidth: Infinity }), frame({ height: 3.8 })]}
+                >
+                  {Array.from({ length: 10 }, (_, o) => (
+                    <Rectangle
+                      key={o}
+                      modifiers={[
+                        foregroundStyle(fillColor),
+                        opacity(o < ones ? fillOpacity : 0),
+                        frame({ maxWidth: Infinity }),
+                        frame({ height: 3.8 }),
+                      ]}
+                    />
+                  ))}
+                </HStack>
               );
-            }
-            return (
-              <Rectangle
-                key={index}
-                modifiers={[
-                  foregroundStyle(fillColor),
-                  opacity(index < filledCount ? fillOpacity : 0),
-                  frame({ maxWidth: Infinity }),
-                  frame({ height: 3.2 }),
-                ]}
-              />
-            );
-          })}
-        </HStack>
+            })}
+          </HStack>
+        ) : null}
       </ZStack>
     );
   };
@@ -549,7 +653,8 @@ export function SubscriptionUsage(
   const compactBucketLabel = (provider: SnapshotProvider, win: SnapshotWindow) => {
     if (win.kind === "session") return text.shortSession;
     const trimmed = win.label
-      .replace(/\s+(weekly|models|quota|limit)$/i, "")
+      .replace(/^(?:weekly|周(?:额度)?)\s*[·•:\-–—]\s*/iu, "")
+      .replace(/\s+(?:weekly|models|quota|limit)$/i, "")
       .replace(/额度$/u, "")
       .trim();
     const withoutProvider = trimmed.startsWith(`${provider.name} `)
@@ -796,10 +901,10 @@ export function SubscriptionUsage(
                     {renderSegmentedScale(
                       lead.remaining,
                       color,
-                      16,
+                      12,
                       10,
-                      2,
-                      1.4,
+                      2.2,
+                      10,
                       false,
                       paceRemainingFor(lead),
                     )}
@@ -822,8 +927,8 @@ export function SubscriptionUsage(
                             color,
                             10,
                             5.5,
-                            1.5,
-                            1,
+                            1.8,
+                            10,
                             false,
                             paceRemainingFor(sub),
                           )}
@@ -910,10 +1015,10 @@ export function SubscriptionUsage(
               {renderSegmentedScale(
                 soloWindow.remaining,
                 color,
-                16,
+                12,
                 11,
-                2,
-                1.5,
+                2.2,
+                10,
                 false,
                 paceRemainingFor(soloWindow),
               )}
@@ -1008,10 +1113,10 @@ export function SubscriptionUsage(
                       {renderSegmentedScale(
                         win.remaining,
                         color,
-                        16,
+                        12,
                         10,
-                        2,
-                        1.4,
+                        2.2,
+                        10,
                         false,
                         paceRemainingFor(win),
                       )}
@@ -1093,10 +1198,10 @@ export function SubscriptionUsage(
           {renderSegmentedScale(
             target ? target.remaining : 0,
             color,
-            16,
-            5.5,
-            1.5,
-            1,
+            12,
+            6,
+            2,
+            10,
             false,
             target ? paceRemainingFor(target) : undefined,
           )}
@@ -1176,9 +1281,9 @@ export function SubscriptionUsage(
 
     const rightPrimaryOpacity = useMonochromeBars ? 0.58 : isSolidSurface ? 1 : 0.88;
     const rightSecondaryOpacity = useMonochromeBars ? 0.44 : tertiaryOpacity;
-    const capsuleSoloOpacity = useMonochromeBars ? 0.54 : 0.65;
+    const capsuleSoloOpacity = useMonochromeBars ? 0.54 : 0.6;
     const capsuleLeftOpacity = useMonochromeBars ? 0.54 : 0.78;
-    const capsuleRightOpacity = useMonochromeBars ? 0.38 : 0.54;
+    const capsuleRightOpacity = useMonochromeBars ? 0.38 : 0.5;
 
     return (
       <VStack
@@ -1191,11 +1296,11 @@ export function SubscriptionUsage(
         ]}
       >
         <HStack spacing={4.5} alignment="center">
-          {renderProviderIcon(provider, 11.5)}
+          {renderProviderIcon(provider, 12.5)}
           <Text
             modifiers={[
-              font({ size: 10, weight: "medium" }),
-              foregroundStyle(secondary),
+              font({ size: 11.5, weight: "semibold" }),
+              foregroundStyle(primary),
               opacity(nameTextOpacity),
               lineLimit(1),
             ]}
@@ -1210,7 +1315,7 @@ export function SubscriptionUsage(
           <VStack
             alignment="leading"
             spacing={0}
-            modifiers={[frame({ height: 39, alignment: "leading" })]}
+            modifiers={[frame({ height: 40, alignment: "leading" })]}
           >
             <Spacer minLength={0} />
             <Text modifiers={[font({ size: 10 }), foregroundStyle(secondary), lineLimit(2)]}>
@@ -1248,7 +1353,7 @@ export function SubscriptionUsage(
               <HStack alignment="lastTextBaseline" spacing={1}>
                 <Text
                   modifiers={[
-                    font({ size: 20, weight: "regular" }),
+                    font({ size: 19, weight: "semibold" }),
                     monospacedDigit(),
                     lineLimit(1),
                     layoutPriority(1),
@@ -1260,7 +1365,7 @@ export function SubscriptionUsage(
                 </Text>
                 <Text
                   modifiers={[
-                    font({ size: 8.5, weight: "medium" }),
+                    font({ size: 9, weight: "medium" }),
                     foregroundStyle(tertiary),
                     opacity(tertiaryOpacity),
                   ]}
@@ -1323,35 +1428,23 @@ export function SubscriptionUsage(
             <VStack
               alignment="leading"
               spacing={0}
-              modifiers={[frame({ height: 17.2, alignment: "bottom" })]}
+              modifiers={[frame({ height: 18, alignment: "bottom" })]}
             >
               {isThreeLine && extraWin && sessionWin ? (
                 <VStack alignment="leading" spacing={2.5}>
                   {renderSegmentedScale(
                     primaryWin.remaining,
                     color,
-                    20,
-                    9.5,
-                    1.8,
-                    1,
+                    12,
+                    8.8,
+                    2.2,
+                    10,
                     false,
                     paceRemainingFor(primaryWin),
                   )}
                   <HStack spacing={5} alignment="center">
-                    {renderSlimCapsuleLine(
-                      extraWin.remaining,
-                      color,
-                      capsuleLeftOpacity,
-                      paceRemainingFor(extraWin),
-                      14,
-                    )}
-                    {renderSlimCapsuleLine(
-                      sessionWin.remaining,
-                      color,
-                      capsuleRightOpacity,
-                      paceRemainingFor(sessionWin),
-                      14,
-                    )}
+                    {renderSlimCapsuleLine(extraWin.remaining, color, capsuleLeftOpacity)}
+                    {renderSlimCapsuleLine(sessionWin.remaining, color, capsuleRightOpacity)}
                   </HStack>
                 </VStack>
               ) : isTwoLine && soloSecondary ? (
@@ -1359,29 +1452,23 @@ export function SubscriptionUsage(
                   {renderSegmentedScale(
                     primaryWin.remaining,
                     color,
-                    20,
-                    9.5,
-                    1.8,
-                    1,
+                    12,
+                    8.8,
+                    2.2,
+                    10,
                     false,
                     paceRemainingFor(primaryWin),
                   )}
-                  {renderSlimCapsuleLine(
-                    soloSecondary.remaining,
-                    color,
-                    capsuleSoloOpacity,
-                    paceRemainingFor(soloSecondary),
-                    24,
-                  )}
+                  {renderSlimCapsuleLine(soloSecondary.remaining, color, capsuleSoloOpacity)}
                 </VStack>
               ) : (
                 renderSegmentedScale(
                   primaryWin.remaining,
                   color,
-                  20,
-                  11.4,
-                  1.8,
-                  1,
+                  12,
+                  10.8,
+                  2.2,
+                  10,
                   false,
                   paceRemainingFor(primaryWin),
                 )
@@ -1527,9 +1614,9 @@ export function SubscriptionUsage(
                     win.remaining,
                     color,
                     12,
-                    8,
-                    2,
-                    1.4,
+                    8.5,
+                    2.2,
+                    10,
                     false,
                     paceRemainingFor(win),
                   )}
@@ -1584,10 +1671,10 @@ export function SubscriptionUsage(
                 {renderSegmentedScale(
                   win.remaining,
                   color,
-                  24,
-                  8,
-                  2,
-                  1.4,
+                  20,
+                  8.5,
+                  2.2,
+                  10,
                   false,
                   paceRemainingFor(win),
                 )}
@@ -1663,10 +1750,10 @@ export function SubscriptionUsage(
                   {renderSegmentedScale(
                     win.remaining,
                     color,
-                    16,
-                    8,
-                    2,
-                    1.4,
+                    12,
+                    8.5,
+                    2.2,
+                    10,
                     false,
                     paceRemainingFor(win),
                   )}
