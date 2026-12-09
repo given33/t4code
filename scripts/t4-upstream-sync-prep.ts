@@ -352,8 +352,10 @@ export function matchExcludeFilters(
       break;
     }
   }
+  // A path filter drops a commit only when every file matches; mixed commits keep their other
+  // files (the matching ones are stripped like redline paths).
   for (const { pattern, regex } of compiled.pathRegexes) {
-    if (rawFiles.some((file) => regex.test(file))) {
+    if (rawFiles.length > 0 && rawFiles.every((file) => regex.test(file))) {
       matches.push(`path:${pattern}`);
     }
   }
@@ -1268,11 +1270,16 @@ export function runSyncPrep(options: {
   readonly exclude?: SyncExcludeFilters;
 }): SyncPrepResult {
   const repoRoot = options.repoRoot ?? defaultRepoRoot;
-  const syncConfig = JSON.parse(
+  const rawSyncConfig = JSON.parse(
     NodeFS.readFileSync(NodePath.join(repoRoot, ".t4-upstream-sync.json"), "utf8"),
   ) as SyncConfig;
-  const redlineRegexes = syncConfig.redlinePathPatterns.map((p) => new RegExp(p, "iu"));
   const compiledExclude = compileExcludeFilters(options.exclude);
+  const excludedPathPatterns = compiledExclude.pathRegexes.map((entry) => entry.pattern);
+  const syncConfig = {
+    ...rawSyncConfig,
+    redlinePathPatterns: [...rawSyncConfig.redlinePathPatterns, ...excludedPathPatterns],
+  };
+  const redlineRegexes = syncConfig.redlinePathPatterns.map((p) => new RegExp(p, "iu"));
   const hasExcludes =
     compiledExclude.prs.size > 0 ||
     compiledExclude.shas.length > 0 ||

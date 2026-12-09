@@ -269,6 +269,13 @@ describe("t4-upstream-sync-prep", () => {
         ["apps/mobile-nitro/src/terminal.ts", "apps/mobile/src/shared.ts"],
         compiled,
       ),
+    ).toEqual([]);
+    expect(
+      matchExcludeFilters(
+        { sha: "153eef2b4e5a880e2168", shortSha: "153eef2b4e", pr: 49680 },
+        ["apps/mobile-nitro/src/terminal.ts"],
+        compiled,
+      ),
     ).toEqual(["path:^apps/mobile-nitro/"]);
     expect(
       matchExcludeFilters(
@@ -421,6 +428,9 @@ describe("t4-upstream-sync-prep", () => {
       // 2) Excluded by --exclude-path
       repo.write("apps/mobile-nitro/index.ts", "export const nitro = 1;\n");
       repo.commitAll("fix(mobile-nitro): nitro tweak (#49680)");
+      repo.write("apps/mobile-nitro/shared.ts", "export const nitroShared = 1;\n");
+      repo.write("src/shared-fix.ts", "export const sharedFix = 1;\n");
+      const mixedNitroSha = repo.commitAll("fix(mobile,mobile-nitro): shared fix (#49681)");
 
       // 3) Excluded by --exclude-sha
       repo.write("src/skip-by-sha.ts", "export const skip = 1;\n");
@@ -505,7 +515,12 @@ describe("t4-upstream-sync-prep", () => {
         },
       });
 
-      expect(result.excludedByFilter.map((e) => e.pr)).toEqual([35910, 49680, 49794]);
+      // Nitro-only commits skip as redline; mixed commits keep their non-nitro files.
+      expect(result.excludedByFilter.map((e) => e.pr)).toEqual([35910, 49794]);
+      expect(NodeFS.existsSync(NodePath.join(repo.tmpDir, "src/shared-fix.ts"))).toBe(true);
+      expect(NodeFS.existsSync(NodePath.join(repo.tmpDir, "apps/mobile-nitro/shared.ts"))).toBe(
+        false,
+      );
       expect(NodeFS.existsSync(NodePath.join(outDir, "excluded.json"))).toBe(true);
       expect(NodeFS.existsSync(NodePath.join(repo.tmpDir, "src/read-aloud.ts"))).toBe(false);
       expect(NodeFS.existsSync(NodePath.join(repo.tmpDir, "apps/mobile-nitro/index.ts"))).toBe(
@@ -513,7 +528,11 @@ describe("t4-upstream-sync-prep", () => {
       );
       expect(NodeFS.existsSync(NodePath.join(repo.tmpDir, "src/skip-by-sha.ts"))).toBe(false);
 
-      expect(result.appliedUnlocked.map((c) => c.sha)).toEqual([unlockedSha, cascadedUnlockedSha]);
+      expect(result.appliedUnlocked.map((c) => c.sha)).toEqual([
+        mixedNitroSha,
+        unlockedSha,
+        cascadedUnlockedSha,
+      ]);
       expect(result.appliedCleanLocked.map((c) => c.sha)).toEqual([cleanLockedSha]);
       expect(result.appliedCleanLocked[0]!.mode).toBe("3way");
       expect(result.unlockedCommitSha).toBeTruthy();
