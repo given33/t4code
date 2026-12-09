@@ -39,6 +39,7 @@ if (t4RelayRuntime) {
     t4RelayRuntime.relayClerk as unknown as Parameters<typeof cloudAccountService.attach>[0],
   );
   attachMobileClerkLoadRecovery(t4RelayRuntime.relayClerk);
+  void t4RelayRuntime.relayClerk.load().catch(() => undefined);
 } else if (publishableKey) {
   // The same native singleton ClerkProvider renders with, so the service
   // observes it for the app's lifetime without a React subscription.

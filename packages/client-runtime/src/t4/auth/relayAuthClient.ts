@@ -217,7 +217,21 @@ export class T4RelayAuthClient {
       return this.inFlightBootstrap;
     }
     const run = (async (): Promise<T4RelayAuthSnapshot> => {
-      const stored = await this.storage.readSession(this.relayOrigin).catch(() => null);
+      let stored: PersistedT4RelaySession | null;
+      try {
+        stored = await this.storage.readSession(this.relayOrigin);
+      } catch (error) {
+        // Storage/Keychain read error (e.g. locked iOS device during background wakeup):
+        // stay unconfirmed so recovery retries instead of falsely declaring signed-out.
+        this.emit({
+          status: "error",
+          confirmedByRelay: false,
+          user: this.currentSession?.user ?? null,
+          sessionId: this.currentSession?.sessionId ?? null,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return this.snapshot;
+      }
       if (!stored || !stored.refreshToken) {
         this.currentSession = null;
         this.emit({
@@ -421,7 +435,9 @@ export class T4RelayAuthClient {
       if (session.accessToken && session.accessTokenExpiresAtMs > now + 5_000) {
         return session.accessToken;
       }
-      return null;
+      // Rethrow transient refresh failures so connection authorization treats them as
+      // retryable network errors instead of permanently blocking with an auth failure.
+      throw error;
     }
   }
 

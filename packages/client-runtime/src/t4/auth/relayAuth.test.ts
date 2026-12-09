@@ -48,21 +48,22 @@ describe("T4 relay auth discovery", () => {
   });
 
   it("discovers relay-google when issuer matches origin and fails closed on mismatch", async () => {
-    const validFetch = vi.fn<typeof fetch>(async () =>
-      new Response(
-        JSON.stringify({
-          version: 1,
-          mode: "relay-google",
-          issuer: "https://relay.example.com",
-          providers: ["google"],
-          authorization_endpoint: "https://relay.example.com/v1/t4/auth/authorize",
-          token_endpoint: "https://relay.example.com/v1/t4/auth/token",
-          revocation_endpoint: "https://relay.example.com/v1/t4/auth/revoke",
-          userinfo_endpoint: "https://relay.example.com/v1/t4/auth/userinfo",
-          sessions_endpoint: "https://relay.example.com/v1/t4/auth/sessions",
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      ),
+    const validFetch = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            version: 1,
+            mode: "relay-google",
+            issuer: "https://relay.example.com",
+            providers: ["google"],
+            authorization_endpoint: "https://relay.example.com/v1/t4/auth/authorize",
+            token_endpoint: "https://relay.example.com/v1/t4/auth/token",
+            revocation_endpoint: "https://relay.example.com/v1/t4/auth/revoke",
+            userinfo_endpoint: "https://relay.example.com/v1/t4/auth/userinfo",
+            sessions_endpoint: "https://relay.example.com/v1/t4/auth/sessions",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
     );
     const okResult = await probeRelayAuthConfig("https://relay.example.com", {
       fetchImpl: validFetch,
@@ -72,21 +73,22 @@ describe("T4 relay auth discovery", () => {
       expect(okResult.mode).toBe("relay-google");
     }
 
-    const mismatchFetch = vi.fn<typeof fetch>(async () =>
-      new Response(
-        JSON.stringify({
-          version: 1,
-          mode: "relay-google",
-          issuer: "https://evil.example.com",
-          providers: ["google"],
-          authorization_endpoint: "https://evil.example.com/v1/t4/auth/authorize",
-          token_endpoint: "https://evil.example.com/v1/t4/auth/token",
-          revocation_endpoint: "https://evil.example.com/v1/t4/auth/revoke",
-          userinfo_endpoint: "https://evil.example.com/v1/t4/auth/userinfo",
-          sessions_endpoint: "https://evil.example.com/v1/t4/auth/sessions",
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      ),
+    const mismatchFetch = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            version: 1,
+            mode: "relay-google",
+            issuer: "https://evil.example.com",
+            providers: ["google"],
+            authorization_endpoint: "https://evil.example.com/v1/t4/auth/authorize",
+            token_endpoint: "https://evil.example.com/v1/t4/auth/token",
+            revocation_endpoint: "https://evil.example.com/v1/t4/auth/revoke",
+            userinfo_endpoint: "https://evil.example.com/v1/t4/auth/userinfo",
+            sessions_endpoint: "https://evil.example.com/v1/t4/auth/sessions",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
     );
     const mismatchResult = await probeRelayAuthConfig("https://relay.example.com", {
       fetchImpl: mismatchFetch,
@@ -238,6 +240,114 @@ describe("T4RelayAuthClient + RelayClerk + cloudAccountService", () => {
     expect(expired).toContain("t4u_1");
 
     detach();
+    relayClerk.dispose();
+  });
+
+  it("stays unconfirmed on locked storage read errors and recovers without false signed-out", async () => {
+    const relayOrigin = "https://relay.example.com";
+    const storedSession: PersistedT4RelaySession = {
+      relayOrigin,
+      refreshToken: "t4rt_locked_device",
+      accessToken: "valid_access",
+      accessTokenExpiresAtMs: 9_999_999_999_999,
+      sessionId: "t4s_locked",
+      user: { id: "t4u_1", email: "user@example.com", name: "User", picture: null },
+    };
+    let locked = true;
+    const storage: T4RelayAuthStorage = {
+      readSession: async () => {
+        if (locked) {
+          throw new Error("Keychain interaction not allowed while device is locked");
+        }
+        return storedSession;
+      },
+      writeSession: async () => undefined,
+    };
+
+    const authClient = new T4RelayAuthClient({
+      relayUrl: relayOrigin,
+      clientId: "t4-mobile",
+      storage,
+      fetchImpl: vi.fn<typeof fetch>(),
+    });
+    const relayClerk = createRelayClerk({ authClient });
+
+    const activated: Array<string> = [];
+    const expired: Array<string | null> = [];
+    const cleanedUp: Array<string | null> = [];
+    const accountService = createCloudAccountService({
+      deactivate: () => undefined,
+      detach: () => undefined,
+      cleanUp: async ({ accountId }) => {
+        cleanedUp.push(accountId);
+      },
+      onSessionExpired: async ({ accountId }) => {
+        expired.push(accountId);
+      },
+      activate: ({ accountId }) => {
+        activated.push(accountId);
+      },
+    });
+    const detach = accountService.attach(relayClerk);
+
+    await relayClerk.load();
+    await flushQueue();
+    expect(relayClerk.status).toBe("error");
+    expect(relayClerk.client).toBeNull();
+    expect(expired).toEqual([]);
+    expect(cleanedUp).toEqual([]);
+
+    locked = false;
+    await relayClerk.__internal_reloadInitialResources();
+    await flushQueue();
+    expect(relayClerk.status).toBe("ready");
+    expect(relayClerk.client?.id).toBe("t4_relay_client");
+    expect(activated).toEqual(["t4u_1"]);
+    expect(expired).toEqual([]);
+    expect(cleanedUp).toEqual([]);
+
+    detach();
+    relayClerk.dispose();
+  });
+
+  it("rethrows transient refresh failures from getToken instead of returning null", async () => {
+    const relayOrigin = "https://relay.example.com";
+    const { storage, sessions } = createMemoryStorage({
+      relayOrigin,
+      refreshToken: "t4rt_transient",
+      accessToken: "valid_access",
+      accessTokenExpiresAtMs: 9_999_999_999_999,
+      sessionId: "t4s_transient",
+      user: { id: "t4u_1", email: "user@example.com", name: "User", picture: null },
+    });
+
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      throw new Error("Network temporarily unreachable");
+    });
+
+    const authClient = new T4RelayAuthClient({
+      relayUrl: relayOrigin,
+      clientId: "t4-mobile",
+      storage,
+      fetchImpl: fetchMock,
+    });
+    const relayClerk = createRelayClerk({ authClient });
+
+    await relayClerk.load();
+    expect(relayClerk.status).toBe("ready");
+
+    // Expire access token so getToken must refresh over the network.
+    const current = sessions.get(relayOrigin)!;
+    sessions.set(relayOrigin, { ...current, accessTokenExpiresAtMs: 1_000 });
+    await authClient.syncFromStorage();
+
+    await expect(relayClerk.session!.getToken({ template: "t3-relay" })).rejects.toThrow(
+      "Network temporarily unreachable",
+    );
+    // Session must remain intact locally for automatic retry once network recovers.
+    expect(sessions.get(relayOrigin)?.refreshToken).toBe("t4rt_transient");
+    expect(relayClerk.user?.id).toBe("t4u_1");
+
     relayClerk.dispose();
   });
 });
