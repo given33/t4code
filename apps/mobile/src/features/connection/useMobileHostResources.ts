@@ -1,12 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
-import {
-  type EnvironmentId,
-  type HostDiskSnapshot,
-  type HostPressureLevel,
-  type HostResourcesSnapshot,
-  worstHostPressureLevel,
-} from "@t3tools/contracts";
+import type { EnvironmentId, HostDiskSnapshot, HostResourcesSnapshot } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -92,9 +86,16 @@ function readAppForeground(): boolean {
   return AppState.currentState !== "background";
 }
 
-function toneOf(level: HostPressureLevel | undefined): MobileHostLoadTone {
-  if (level === "severe") return "error";
-  if (level === "elevated") return "warning";
+export function toneForUsagePercent(percent: number | null): MobileHostLoadTone {
+  if (percent === null) return null;
+  if (percent >= 95) return "error";
+  if (percent > 85) return "warning";
+  return null;
+}
+
+function worstLoadTone(...tones: ReadonlyArray<MobileHostLoadTone>): MobileHostLoadTone {
+  if (tones.includes("error")) return "error";
+  if (tones.includes("warning")) return "warning";
   return null;
 }
 
@@ -119,8 +120,6 @@ export function useMobileHostResources(
       ? serverEnvironment.liveHostResources({ environmentId, input: {} })
       : IDLE_HOST_RESOURCES_ATOM,
   );
-  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
-  const pressure = serverConfig?.hostPressure;
 
   const rawSample = Option.getOrNull(AsyncResult.value(result));
   const [staleSample, setStaleSample] = useState<HostResourcesSnapshot | null>(null);
@@ -173,13 +172,10 @@ export function useMobileHostResources(
       ? clampPercent(diskUsedBytes / diskTotalBytes)
       : null;
 
-  const cpuTone =
-    pressure === undefined
-      ? null
-      : toneOf(worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }));
-  const memoryTone = toneOf(pressure?.memory);
-  const diskTone = toneOf(pressure?.disk);
-  const overallTone = pressure === undefined ? null : toneOf(worstHostPressureLevel(pressure));
+  const cpuTone = toneForUsagePercent(cpuPercent);
+  const memoryTone = toneForUsagePercent(memoryPercent);
+  const diskTone = toneForUsagePercent(diskPercent);
+  const overallTone = worstLoadTone(cpuTone, memoryTone, diskTone);
 
   const load1m =
     sample.loadAverage !== undefined && Number.isFinite(sample.loadAverage[0])

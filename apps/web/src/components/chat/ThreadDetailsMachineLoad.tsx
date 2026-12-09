@@ -141,8 +141,12 @@ function toggleExpandedEnvId(environmentId: EnvironmentId): void {
 
 const readServerExpanded = () => false;
 
-const toneOf = (level: HostPressureLevel | undefined): LoadTone =>
-  level === "severe" ? "error" : level === "elevated" ? "warning" : null;
+function toneForPercent(percent: number | null): LoadTone {
+  if (percent === null) return null;
+  if (percent >= 95) return "error";
+  if (percent > 85) return "warning";
+  return null;
+}
 
 function toneValueClass(tone: LoadTone): string {
   if (tone === "error") return "text-error-foreground font-semibold";
@@ -582,12 +586,13 @@ export function ThreadDetailsMachineLoad({
     snapshot.totalMemoryBytes > 0 ? percentOf(usedMemory / snapshot.totalMemoryBytes) : null;
   const storage = summarizeHostStorage(snapshot);
 
-  const cpuTone =
+  const cpuPressure =
     pressure === undefined
-      ? null
-      : toneOf(worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }));
-  const memoryTone = toneOf(pressure?.memory);
-  const diskTone = toneOf(pressure?.disk);
+      ? "none"
+      : worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" });
+  const cpuTone = toneForPercent(cpuPercent);
+  const memoryTone = toneForPercent(memoryPercent);
+  const diskTone = toneForPercent(storage?.primary.usedPercent ?? null);
 
   const compactMem =
     snapshot.totalMemoryBytes > 0
@@ -709,7 +714,7 @@ export function ThreadDetailsMachineLoad({
               tooltip={
                 <>
                   <span className="text-foreground">
-                    {cpuTone === null
+                    {cpuPressure === "none"
                       ? gt`${plural(
                           { count: snapshot.cpuCount },
                           {

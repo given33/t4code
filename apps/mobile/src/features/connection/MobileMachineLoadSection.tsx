@@ -8,7 +8,11 @@ import { ListDivider } from "../../components/ui/ListDivider";
 import { cn } from "../../lib/cn";
 import { formatBytes } from "../../lib/formatBytes";
 import { SettingsSection } from "../settings/components/SettingsSection";
-import { type MobileHostLoadTone, useMobileHostResources } from "./useMobileHostResources";
+import {
+  type MobileHostLoadTone,
+  toneForUsagePercent,
+  useMobileHostResources,
+} from "./useMobileHostResources";
 
 const HISTORY_SLOT_IDS = [
   "s00",
@@ -126,7 +130,6 @@ export function MobileMachineLoadSection(props: {
   const memoryPercent = load?.memoryPercent ?? null;
   const cpuTone = load?.cpuTone ?? null;
   const memoryTone = load?.memoryTone ?? null;
-  const diskTone = load?.diskTone ?? null;
 
   const diskRows: ReadonlyArray<{
     readonly key: string;
@@ -225,43 +228,46 @@ export function MobileMachineLoadSection(props: {
       </View>
 
       {diskRows.length > 0 ? (
-        diskRows.map((disk) => (
-          <Fragment key={disk.key}>
-            <ListDivider inset="text" />
-            <View className="min-h-[60px] justify-center gap-2 px-4 py-3">
-              <View className="flex-row items-baseline justify-between gap-3">
-                <Text
-                  textRole="body"
-                  className="min-w-0 flex-1 font-t3-medium text-foreground"
-                  numberOfLines={1}
-                >
-                  {disk.label}
-                </Text>
-                <View className="shrink-0 flex-row items-baseline gap-2">
-                  <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
-                    {gt`${{ free: formatStorageBytes(disk.freeBytes) }} free`}
-                    {" / "}
-                    {formatStorageBytes(disk.totalBytes)}
-                  </Text>
+        diskRows.map((disk) => {
+          const rowTone = toneForUsagePercent(disk.percent);
+          return (
+            <Fragment key={disk.key}>
+              <ListDivider inset="text" />
+              <View className="min-h-[60px] justify-center gap-2 px-4 py-3">
+                <View className="flex-row items-baseline justify-between gap-3">
                   <Text
-                    className={cn(
-                      "min-w-[38px] text-right text-[14px] font-t3-semibold tabular-nums",
-                      toneTextClassName(diskTone, false),
-                    )}
+                    textRole="body"
+                    className="min-w-0 flex-1 font-t3-medium text-foreground"
+                    numberOfLines={1}
                   >
-                    {`${disk.percent}%`}
+                    {disk.label}
                   </Text>
+                  <View className="shrink-0 flex-row items-baseline gap-2">
+                    <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
+                      {gt`${{ free: formatStorageBytes(disk.freeBytes) }} free`}
+                      {" / "}
+                      {formatStorageBytes(disk.totalBytes)}
+                    </Text>
+                    <Text
+                      className={cn(
+                        "min-w-[38px] text-right text-[14px] font-t3-semibold tabular-nums",
+                        toneTextClassName(rowTone, false),
+                      )}
+                    >
+                      {`${disk.percent}%`}
+                    </Text>
+                  </View>
+                </View>
+                <View className="h-[4px] w-full overflow-hidden rounded-full bg-subtle-strong">
+                  <View
+                    className={cn("h-full rounded-full", toneBarClassName(rowTone))}
+                    style={{ width: `${Math.max(4, Math.min(100, disk.percent))}%` }}
+                  />
                 </View>
               </View>
-              <View className="h-[4px] w-full overflow-hidden rounded-full bg-subtle-strong">
-                <View
-                  className={cn("h-full rounded-full", toneBarClassName(diskTone))}
-                  style={{ width: `${Math.max(4, Math.min(100, disk.percent))}%` }}
-                />
-              </View>
-            </View>
-          </Fragment>
-        ))
+            </Fragment>
+          );
+        })
       ) : (
         <>
           <ListDivider inset="text" />
