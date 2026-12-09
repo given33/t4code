@@ -2,18 +2,18 @@
 
 > **Single source of truth for T4 Code (`imetn/t4code`) fork customizations.**
 >
-> Every module listed below has been **designed, verified, and finalized (`Locked`)** for T4 Code.
-> Upstream (`pingdotgg/t3code`) fixes and features are welcome, **but upstream merges, cherry-picks, and refactors MUST NEVER silently overwrite, regress, or drop any locked behavior below.**
+> Every module listed below has been designed, verified, and finalized (`Locked`) for T4 Code.
+> Upstream (`pingdotgg/t3code`) fixes and features are welcome, while keeping locked behaviors intact across merges, cherry-picks, and refactors.
+> **Targeted lookup:** Run `vp run check:t4-locks` or search by path / `<!-- t4-lock: <id> -->` to read only the sections relevant to your diff.
 
 ## Fork Merge & Release Protocol
 
 1. **Protect locked behavior by default.**
-   - Before merging or porting any upstream PR, run `vp run check:t4-locks` (or inspect this file) to see if any locked module is touched.
-   - When resolving conflicts in a locked module, **preserve T4 Code's finalized UI, copy, layout, and semantics** and graft only the orthogonal upstream fix/feature around them.
-   - If you believe an upstream change is genuinely better and should **replace** a locked T4 customization, **stop and present a side-by-side comparison to the user for explicit approval first.** Never silently replace it.
+   - Before merging or porting any upstream PR, run `vp run check:t4-locks` (or search this file for touched paths) to see if any locked module is affected.
+   - When resolving conflicts in a locked module, preserve T4 Code's finalized UI, copy, layout, and semantics and graft only the orthogonal upstream fix/feature around them.
+   - If an upstream change looks genuinely better and should replace a locked T4 customization, stop and present a side-by-side comparison to the user for approval first.
 2. **Release from latest `main` only.**
-   - Every macOS Desktop (`v0.1.12-t4.x`) and iOS/Android Mobile release MUST be built from the latest `main` branch after all user-confirmed changes (especially confirmed UI changes) have been landed and verified on `main`.
-   - Never release from an unmerged side branch or stale commit that omits recently confirmed UI work.
+   - Build every macOS Desktop (`v*-t4.*`) and iOS/Android Mobile release from the latest `main` branch after all user-confirmed changes (especially confirmed UI changes) have been landed and verified on `main`, rather than from an unmerged side branch or stale commit.
 3. **Keep this manifest current.**
    - Whenever the user confirms and finalizes a new custom feature or UI redesign, append or update its entry here in the same commit.
 

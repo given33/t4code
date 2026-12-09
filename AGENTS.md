@@ -1,18 +1,16 @@
 # T4 Code (Fork of T3 Code)
 
-> **CRITICAL — T4 Code Locked Customizations Protection:**
-> Read [T4_CUSTOMIZATIONS.md](T4_CUSTOMIZATIONS.md) **before** merging/porting any upstream PR, refactoring shared UI/server modules, or cutting a release.
+> **T4 Code Locked Customizations:**
+> When porting upstream changes, refactoring shared UI/server modules, or cutting a release, run `vp run check:t4-locks` (or search [T4_CUSTOMIZATIONS.md](T4_CUSTOMIZATIONS.md) for the touched path) and read only the matching `<!-- t4-lock: ... -->` section(s) rather than loading the whole file upfront.
 >
-> - **Never silently overwrite or regress any `Locked` T4 feature** (especially user-confirmed UI such as the redesigned Web/Mobile model selector, Task Board `/board`, Project Todos `/todos`, synced drafts, mobile tab dock & Nowdex widgets, usage limits, T4 branding, zero-telemetry, and self-hosted relay).
-> - Run `vp run check:t4-locks` (or `vp run check:t4-locks <base>..HEAD`) and `vp run check:t4-branding` whenever porting upstream PRs to audit locked modules and prevent `T3 Code` / `T3 Connect` UI/agent copy regressions.
-> - **Fork hygiene & low-friction upstream tracking:**
+> - Preserve all `Locked` T4 features (e.g., redesigned Web/Mobile model selector, Task Board `/board`, Project Todos `/todos`, synced drafts, mobile tab dock & Nowdex widgets, usage limits, T4 branding, zero-telemetry, and self-hosted relay); run `vp run check:t4-locks` and `vp run check:t4-branding` when porting upstream PRs.
+> - **Fork hygiene & upstream tracking:**
 >   - Keep new T4 customizations in isolated `t4/` modules or `apps/web/src/t4-overrides.css` with minimal hook points into upstream files; avoid adding broad directory locks covering untouched upstream files.
->   - Track upstream sync state in [.t4-upstream-sync.json](.t4-upstream-sync.json) and audit new upstream commits with `vp run check:t4-upstream-audit` (or prepare a full sync worktree in one shot with `vp run t4:sync-prep` following [.agents/skills/t4-upstream-sync/SKILL.md](.agents/skills/t4-upstream-sync/SKILL.md)). Default to porting non-redline upstream fixes (skip only telemetry/analytics, marketing/website, branding-only, or lock-conflicting regressions) so unlocked modules do not accumulate context drift.
->   - When porting upstream commits, strip `*/i18n/translations/*.json` from raw patches and run `vp run sync:t4-i18n` followed by `vp run i18n:check` and `vp run check:t4-branding` to auto-merge translations and normalize T4 branding cleanly.
-> - If an upstream change looks genuinely better than a locked T4 customization, **stop and ask the user with a clear comparison before replacing our implementation**.
-> - **Personal-use fast sync & release rule:** T4 Code is a **single-user personal fork**—releases do **not** need heavy enterprise review gates. Prioritize low token spend, fast iteration, and simple git rollback over exhaustive pre-release ceremonies: **never** spawn external AI blind-review threads (Opus / GPT) or run broad regression suites by default unless the user explicitly asks; rely on fast 0-token static checks (`check:t4-locks`, `check:t4-branding`, `i18n:check`), typecheck, and build. Always cut macOS Desktop and Mobile releases from the latest `main` branch after user-confirmed changes are landed on `main`, and run `vp run check:t4-worktrees` before cutting a release to confirm no other worktree has uncommitted (`dirty`) or unmerged (`ahead`) feature work that would be accidentally omitted.
-> - **GPT delegation routing:** When delegating tasks to GPT (`codex`)—only when explicitly needed, not as a default pre-merge review step—choose dynamically by complexity: default to **`gpt-6.2-astra`** for complex tasks (heavy conflict resolution, architecture changes, complex debugging/refactors), and use **`gpt-6.2-sol`** for lighter/routine tasks.
-> - Whenever a new T4 custom feature or UI redesign is finalized by the user, record it in [T4_CUSTOMIZATIONS.md](T4_CUSTOMIZATIONS.md) in the same commit.
+>   - Track upstream sync state in [.t4-upstream-sync.json](.t4-upstream-sync.json) and follow [.agents/skills/t4-upstream-sync/SKILL.md](.agents/skills/t4-upstream-sync/SKILL.md) (or `vp run check:t4-upstream-audit` / `vp run t4:sync-prep`). Default to porting non-redline upstream fixes (skipping telemetry/analytics, marketing/website, branding-only, or lock-conflicting regressions) so unlocked modules do not drift. Do not hand-merge `*/i18n/translations/*.json`; regenerate them with `vp run sync:t4-i18n`.
+> - If an upstream change looks genuinely better than a locked T4 customization, stop and ask the user with a side-by-side comparison before replacing it.
+> - **Personal-use fast sync & release rule:** T4 Code is a single-user personal fork—prioritize low token spend, fast iteration, and simple git rollback over heavy pre-release ceremonies. Do not spawn external AI blind-review threads (Opus / GPT) or run broad regression suites by default unless explicitly requested (or when opting into `t4-boost` for tricky concurrency/security bugs); rely on fast 0-token static checks (`check:t4-locks`, `check:t4-branding`, `i18n:check`), typecheck, and build. Cut macOS Desktop and Mobile releases from latest `main` after confirmed changes land, and run `vp run check:t4-worktrees` beforehand so no dirty/ahead worktree work is omitted.
+> - **GPT delegation routing:** When delegating to GPT (`codex`) on request, default to `gpt-6.2-astra` for complex work (heavy conflict resolution, architecture, debugging/refactors) and `gpt-6.2-sol` for lighter/routine tasks.
+> - Record newly finalized T4 custom features or UI redesigns in [T4_CUSTOMIZATIONS.md](T4_CUSTOMIZATIONS.md) in the same commit.
 
 ---
 
@@ -89,7 +87,6 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 
 - **Worktree setup:** Wait while `.t3/setup-running` names a live PID; do not run `vp i` concurrently. If no `.t3/setup-*` marker exists, run `vp i` yourself.
 - **Process lifecycle:** Start dev servers, Metro, and builds from your own shell so they exit with your session—never detach with `systemd-run`, `nohup`, `setsid`, or `tmux` unless asked. Stop background tasks with your harness's own stop (`vp` does not forward SIGTERM to child Vite/server processes).
-- **Remote users:** When a user prompt begins with a `[T3 Code: User sent this message from ...]` remote note, hand them tailnet (`--share`) links, not `localhost`.
 - **Sharing (`vp run dev --share`):** Wait for `pairingUrl:` and hand the full URL to the user. Never wire `tailscale serve` by hand, open the URL yourself, or consume the user's one-time pairing link. Mint another with `node apps/server/src/bin.ts pair` if needed.
 - **Test data:** Always copy in (never symlink) and refresh `statev2.sqlite`, not `state.sqlite`. Bring `secrets` / `settings.json` only if the flow under test needs them.
 - **Extra checkouts:** Put `git worktree add` next to this worktree, not in `/tmp`, and remove it when done.
