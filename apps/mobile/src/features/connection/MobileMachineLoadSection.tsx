@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { Fragment } from "react";
@@ -7,6 +8,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ListDivider } from "../../components/ui/ListDivider";
 import { cn } from "../../lib/cn";
 import { formatBytes } from "../../lib/formatBytes";
+import { serverEnvironment } from "../../state/server";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import {
   type MobileHostLoadTone,
@@ -56,20 +58,18 @@ function formatCompactDecimal(value: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-/** Formats disk capacity in SI decimal (1000-based) units to match macOS Finder & Storage. */
-function formatDiskBytes(bytes: number): string {
+/** Formats disk capacity by host OS convention (1000-based on macOS, 1024-based on Windows/Linux). */
+function formatDiskBytes(bytes: number, base: 1000 | 1024): string {
   const safe = Math.max(0, bytes);
-  if (Math.round(safe) < 1000) return `${Math.round(safe)} B`;
-  if (safe >= 1000 ** 4 - 1000 ** 3 / 2) {
-    return `${formatCompactDecimal(safe / 1000 ** 4)} TB`;
-  }
-  if (safe >= 1000 ** 3 - 1000 ** 2 / 2) {
-    return `${formatCompactDecimal(safe / 1000 ** 3)} GB`;
-  }
-  if (safe >= 1000 ** 2 - 1000 / 2) {
-    return `${formatCompactDecimal(safe / 1000 ** 2)} MB`;
-  }
-  return `${formatCompactDecimal(safe / 1000)} KB`;
+  if (Math.round(safe) < base) return `${Math.round(safe)} B`;
+  const kb = base;
+  const mb = kb * base;
+  const gb = mb * base;
+  const tb = gb * base;
+  if (safe >= tb - gb / 2) return `${formatCompactDecimal(safe / tb)} TB`;
+  if (safe >= gb - mb / 2) return `${formatCompactDecimal(safe / gb)} GB`;
+  if (safe >= mb - kb / 2) return `${formatCompactDecimal(safe / mb)} MB`;
+  return `${formatCompactDecimal(safe / kb)} KB`;
 }
 
 function toneTextClassName(tone: MobileHostLoadTone, isEmpty: boolean): string {
@@ -129,6 +129,11 @@ export function MobileMachineLoadSection(props: {
 }) {
   const gt = useGT();
   const load = useMobileHostResources(props.environmentId, props.connected);
+  const hostOs = useAtomValue(
+    serverEnvironment.configValueAtom(props.environmentId),
+    (config) => config?.environment.platform.os ?? null,
+  );
+  const diskBase: 1000 | 1024 = hostOs === "darwin" ? 1000 : 1024;
 
   if (!props.connected) {
     return null;
@@ -266,9 +271,9 @@ export function MobileMachineLoadSection(props: {
                   </Text>
                   <View className="shrink-0 flex-row items-baseline gap-2">
                     <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
-                      {gt`${{ free: formatDiskBytes(disk.freeBytes) }} free`}
+                      {gt`${{ free: formatDiskBytes(disk.freeBytes, diskBase) }} free`}
                       {" / "}
-                      {formatDiskBytes(disk.totalBytes)}
+                      {formatDiskBytes(disk.totalBytes, diskBase)}
                     </Text>
                     <Text
                       className={cn(

@@ -110,6 +110,11 @@ export function summarizeHostStorage(
 
 export type ByteUnitBase = 1000 | 1024;
 
+/** macOS Finder & System Settings report disk sizes in decimal GB (1000^3); Windows & Linux use binary (1024^3). */
+export function diskByteUnitBaseForOs(os: string | null | undefined): ByteUnitBase {
+  return os === "darwin" ? 1000 : 1024;
+}
+
 function pickByteUnit(
   bytes: number,
   base: ByteUnitBase,
@@ -131,11 +136,11 @@ function formatCompactNumber(value: number, allowDecimal: boolean): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-/** Formats disk byte counts using SI decimal (1000-based) units to match macOS Finder & Storage. */
-export function formatDiskBytes(bytes: number): string {
+/** Formats disk byte counts using the host OS convention (1000-based on macOS, 1024-based elsewhere). */
+export function formatDiskBytes(bytes: number, base: ByteUnitBase = 1024): string {
   const safe = Math.max(0, bytes);
-  if (Math.round(safe) < 1000) return `${Math.round(safe)} B`;
-  const unit = pickByteUnit(safe, 1000);
+  if (Math.round(safe) < base) return `${Math.round(safe)} B`;
+  const unit = pickByteUnit(safe, base);
   const scaled = safe / unit.divisor;
   return `${formatCompactNumber(scaled, true)} ${unit.fullUnit}`;
 }

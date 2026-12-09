@@ -22,7 +22,11 @@ import { memo } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { formatDiskBytes } from "../chat/ThreadDetailsMachineLoad.logic";
+import {
+  type ByteUnitBase,
+  diskByteUnitBaseForOs,
+  formatDiskBytes,
+} from "../chat/ThreadDetailsMachineLoad.logic";
 import { formatBytes } from "../../lib/formatBytes";
 import { useServerConfigs, useThreadShell } from "../../state/entities";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
@@ -36,6 +40,7 @@ type GT = ReturnType<typeof useGT>;
 type Strained = {
   readonly environmentId: EnvironmentId;
   readonly label: string;
+  readonly diskBase: ByteUnitBase;
   readonly pressure: HostPressure;
   /** Severe kinds this device has not hidden, most actionable first. */
   readonly kinds: ReadonlyArray<HostPressureKind>;
@@ -59,7 +64,15 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
     if (!connected || pressure === undefined) return [];
     const kinds = shownHostPressureKinds(dismissals, { environmentId, pressure }, now);
     return kinds.length > 0
-      ? [{ environmentId, label: config.environment.label, pressure, kinds }]
+      ? [
+          {
+            environmentId,
+            label: config.environment.label,
+            diskBase: diskByteUnitBaseForOs(config.environment.platform.os),
+            pressure,
+            kinds,
+          },
+        ]
       : [];
   });
   const only = strained.length === 1 ? strained[0]! : null;
@@ -113,6 +126,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
             <KindExplanations
               kinds={only.kinds}
               pressure={only.pressure}
+              diskBase={only.diskBase}
               machineName={only.label}
             />
             <AgentList environmentId={only.environmentId} pressure={only.pressure} />
@@ -173,14 +187,19 @@ function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string 
 }
 
 /** Without a single machine's reading, the disk explanation leaves out the free space. */
-function kindExplanation(gt: GT, kind: HostPressureKind, pressure: HostPressure | null): string {
+function kindExplanation(
+  gt: GT,
+  kind: HostPressureKind,
+  pressure: HostPressure | null,
+  diskBase: ByteUnitBase,
+): string {
   switch (kind) {
     case "memory":
       return gt`Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.`;
     case "disk":
       return pressure === null || pressure.diskFreeBytes === null
         ? gt`Agents fail once the disk is full. Remove worktrees you no longer need.`
-        : gt`${{ free: formatDiskBytes(pressure.diskFreeBytes) }} left where T4 Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need.`;
+        : gt`${{ free: formatDiskBytes(pressure.diskFreeBytes, diskBase) }} left where T4 Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need.`;
     case "cpu":
       return gt`Work waits for a free CPU most of the time, so agents and builds run slowly.`;
     case "io":
@@ -191,6 +210,7 @@ function kindExplanation(gt: GT, kind: HostPressureKind, pressure: HostPressure 
 function KindExplanations(props: {
   readonly kinds: ReadonlyArray<HostPressureKind>;
   readonly pressure: HostPressure | null;
+  readonly diskBase: ByteUnitBase;
   readonly machineName: string | null;
 }) {
   const gt = useGT();
@@ -200,7 +220,7 @@ function KindExplanations(props: {
         <PopoverTitle>{kindTitle(gt, kind, props.machineName)}</PopoverTitle>
       ) : null}
       <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
-        {kindExplanation(gt, kind, props.pressure)}
+        {kindExplanation(gt, kind, props.pressure, props.diskBase)}
       </p>
     </div>
   ));
@@ -214,7 +234,7 @@ function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) 
   );
   return (
     <>
-      <KindExplanations kinds={kinds} pressure={null} machineName={null} />
+      <KindExplanations kinds={kinds} pressure={null} diskBase={1024} machineName={null} />
       {props.strained.map((entry) => (
         <section key={entry.environmentId} className="mt-3 border-t border-border/60 pt-2">
           <p className="truncate text-xs font-medium">{entry.label}</p>
