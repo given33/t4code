@@ -347,10 +347,18 @@ export function SubscriptionUsage(
   );
 
   const paceRemainingFor = (win: SnapshotWindow): number | undefined => {
-    if (win.resetsAt !== undefined && win.durationMs !== undefined && win.durationMs > 0) {
+    const durationMs =
+      win.durationMs && win.durationMs > 0
+        ? win.durationMs
+        : win.kind === "session"
+          ? 5 * 60 * 60_000
+          : win.kind === "weekly"
+            ? 7 * 24 * 60 * 60_000
+            : undefined;
+    if (win.resetsAt !== undefined && durationMs !== undefined) {
       const leftMs = win.resetsAt - now;
       if (leftMs <= 0) return undefined;
-      return Math.max(0, Math.min(100, (leftMs / win.durationMs) * 100));
+      return Math.max(0, Math.min(100, (leftMs / durationMs) * 100));
     }
     return win.paceTimeLeft;
   };
@@ -367,8 +375,9 @@ export function SubscriptionUsage(
     const tens = Math.floor(clampedPace / 10);
     const ones = clampedPace % 10;
     const haloColor = isDarkPalette ? "#22242a" : "#efeff3";
-    const glassNeedleColor = isMono ? primary : isDarkPalette ? "#ffffff" : "#1d1d1f";
-    const glassNeedleOpacity = isMono ? 0.84 : needleWidth < 1.6 ? 0.72 : 0.78;
+    // Solid opaque needle on glass prevents alpha-stacking darkening over dark tiles like Grok.
+    const glassNeedleColor = isMono ? primary : isDarkPalette ? "#e5e5ea" : "#3a3a3c";
+    const glassNeedleOpacity = isMono ? 0.82 : 1;
     const haloWidth = needleWidth + 1.4;
     const needleRadius = needleWidth / 2;
 
@@ -470,7 +479,7 @@ export function SubscriptionUsage(
     const isMono = forceMono || useMonochromeBars;
     const fillColor = isMono ? primary : clamped <= 0 ? dangerColor : barColor;
     const filled = (clamped / 100) * segments;
-    const showPaceTick = !forceMono && paceLeft !== undefined && paceLeft > 2 && paceLeft < 98;
+    const showPaceTick = !forceMono && paceLeft !== undefined && paceLeft > 0 && paceLeft < 100;
     const tickHeight = height + 3;
     const containerHeight = forceMono ? height : tickHeight;
     const fillAlpha = barOpacity ?? (isMono ? 0.68 : 0.92);
@@ -532,7 +541,7 @@ export function SubscriptionUsage(
     const trackOpacity = useMonochromeBars ? 0.14 : isDarkPalette ? 0.14 : 0.1;
     const tens = Math.floor(clamped / 10);
     const ones = clamped % 10;
-    const showPace = paceLeft !== undefined && paceLeft > 2 && paceLeft < 98;
+    const showPace = paceLeft !== undefined && paceLeft > 0 && paceLeft < 100;
     const miniTickHeight = 5.8;
     return (
       <ZStack
@@ -1307,9 +1316,7 @@ export function SubscriptionUsage(
           ? (primaryCountdown ?? sessionExhaustedCountdown ?? extraCountdown)
           : (primaryCountdown ?? extraCountdown);
 
-    const capsuleSoloOpacity = useMonochromeBars ? 0.54 : 0.6;
-    const capsuleLeftOpacity = useMonochromeBars ? 0.54 : 0.78;
-    const capsuleRightOpacity = useMonochromeBars ? 0.38 : 0.5;
+    const capsuleOpacity = useMonochromeBars ? 0.54 : 0.78;
 
     return (
       <VStack
@@ -1472,13 +1479,13 @@ export function SubscriptionUsage(
                     {renderSlimCapsuleLine(
                       extraWin.remaining,
                       color,
-                      capsuleLeftOpacity,
+                      capsuleOpacity,
                       paceRemainingFor(extraWin),
                     )}
                     {renderSlimCapsuleLine(
                       sessionWin.remaining,
                       color,
-                      capsuleRightOpacity,
+                      capsuleOpacity,
                       paceRemainingFor(sessionWin),
                     )}
                   </HStack>
@@ -1498,7 +1505,7 @@ export function SubscriptionUsage(
                   {renderSlimCapsuleLine(
                     soloSecondary.remaining,
                     color,
-                    capsuleSoloOpacity,
+                    capsuleOpacity,
                     paceRemainingFor(soloSecondary),
                   )}
                 </VStack>
