@@ -52,6 +52,7 @@ import {
   ChevronDownIcon,
   CornerLeftUpIcon,
   GitForkIcon,
+  MessageSquareIcon,
   MessagesSquareIcon,
   MoreHorizontalIcon,
   PlusIcon,
@@ -960,7 +961,7 @@ export function ThreadRelationshipsPanel(props: {
       : isSubagent
         ? BotIcon
         : node?.thread?.lineage.sideChat === true
-          ? MessagesSquareIcon
+          ? MessageSquareIcon
           : GitForkIcon;
 
     const projectedAgent = isSubagent && !isParent ? subagentsByThreadId.get(threadId) : undefined;
