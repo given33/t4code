@@ -108,16 +108,21 @@ export function summarizeHostStorage(
   return null;
 }
 
-const BYTES_KB = 1024;
-const BYTES_MB = BYTES_KB * 1024;
-const BYTES_GB = BYTES_MB * 1024;
-const BYTES_TB = BYTES_GB * 1024;
+export type ByteUnitBase = 1000 | 1024;
 
-function pickByteUnit(bytes: number): { readonly divisor: number; readonly shortUnit: string; readonly fullUnit: string } {
-  if (bytes >= BYTES_TB) return { divisor: BYTES_TB, shortUnit: "T", fullUnit: "TB" };
-  if (bytes >= BYTES_GB) return { divisor: BYTES_GB, shortUnit: "G", fullUnit: "GB" };
-  if (bytes >= BYTES_MB) return { divisor: BYTES_MB, shortUnit: "M", fullUnit: "MB" };
-  return { divisor: BYTES_KB, shortUnit: "K", fullUnit: "KB" };
+function pickByteUnit(
+  bytes: number,
+  base: ByteUnitBase,
+): { readonly divisor: number; readonly shortUnit: string; readonly fullUnit: string } {
+  const kb = base;
+  const mb = kb * base;
+  const gb = mb * base;
+  const tb = gb * base;
+  // Promote right before rounding so e.g. 999.6 GB displays as "1 TB" instead of "1000 GB".
+  if (bytes >= tb - gb / 2) return { divisor: tb, shortUnit: "T", fullUnit: "TB" };
+  if (bytes >= gb - mb / 2) return { divisor: gb, shortUnit: "G", fullUnit: "GB" };
+  if (bytes >= mb - kb / 2) return { divisor: mb, shortUnit: "M", fullUnit: "MB" };
+  return { divisor: kb, shortUnit: "K", fullUnit: "KB" };
 }
 
 function formatCompactNumber(value: number, allowDecimal: boolean): string {
@@ -126,18 +131,28 @@ function formatCompactNumber(value: number, allowDecimal: boolean): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
+/** Formats disk byte counts using SI decimal (1000-based) units to match macOS Finder & Storage. */
+export function formatDiskBytes(bytes: number): string {
+  const safe = Math.max(0, bytes);
+  if (Math.round(safe) < 1000) return `${Math.round(safe)} B`;
+  const unit = pickByteUnit(safe, 1000);
+  const scaled = safe / unit.divisor;
+  return `${formatCompactNumber(scaled, true)} ${unit.fullUnit}`;
+}
+
 /** Compact `used` + `/total` pair for the collapsed 1-row status summary (e.g. `18` + `/32G`, `412G` + `/1T`). */
 export function formatCompactStoragePair(
   usedBytes: number,
   totalBytes: number,
+  base: ByteUnitBase = 1024,
 ): { readonly used: string; readonly total: string } {
   const safeTotal = Math.max(0, totalBytes);
   const safeUsed = Math.min(safeTotal, Math.max(0, usedBytes));
-  const totalUnit = pickByteUnit(safeTotal);
-  const usedUnit = safeUsed === 0 ? totalUnit : pickByteUnit(safeUsed);
-  const totalText = `${formatCompactNumber(safeTotal / totalUnit.divisor, safeTotal >= BYTES_TB)}${totalUnit.shortUnit}`;
+  const totalUnit = pickByteUnit(safeTotal, base);
+  const usedUnit = safeUsed === 0 ? totalUnit : pickByteUnit(safeUsed, base);
+  const totalText = `${formatCompactNumber(safeTotal / totalUnit.divisor, totalUnit.shortUnit === "T")}${totalUnit.shortUnit}`;
   if (usedUnit.shortUnit === totalUnit.shortUnit) {
-    const usedText = formatCompactNumber(safeUsed / totalUnit.divisor, safeTotal >= BYTES_TB);
+    const usedText = formatCompactNumber(safeUsed / totalUnit.divisor, totalUnit.shortUnit === "T");
     return { used: usedText, total: `/${totalText}` };
   }
   const usedText = `${formatCompactNumber(safeUsed / usedUnit.divisor, usedUnit.shortUnit === "T")}${usedUnit.shortUnit}`;
@@ -148,11 +163,12 @@ export function formatCompactStoragePair(
 export function formatExpandedStoragePair(
   usedBytes: number,
   totalBytes: number,
+  base: ByteUnitBase = 1024,
 ): { readonly used: string; readonly total: string } {
   const safeTotal = Math.max(0, totalBytes);
   const safeUsed = Math.min(safeTotal, Math.max(0, usedBytes));
-  const totalUnit = pickByteUnit(safeTotal);
-  const usedUnit = safeUsed === 0 ? totalUnit : pickByteUnit(safeUsed);
+  const totalUnit = pickByteUnit(safeTotal, base);
+  const usedUnit = safeUsed === 0 ? totalUnit : pickByteUnit(safeUsed, base);
   const totalNum = formatCompactNumber(safeTotal / totalUnit.divisor, true);
   if (usedUnit.fullUnit === totalUnit.fullUnit) {
     const usedNum = formatCompactNumber(safeUsed / totalUnit.divisor, true);
@@ -181,4 +197,3 @@ export function formatLoadAvgTriple(
   if (!loadAverage.every(Number.isFinite)) return null;
   return loadAverage.map((v) => v.toFixed(2)).join(" / ");
 }
-

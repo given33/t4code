@@ -20,6 +20,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import {
   type HostStorageSummary,
   formatCompactStoragePair,
+  formatDiskBytes,
   formatExpandedStoragePair,
   formatLoadAvg1m,
   formatLoadAvgTriple,
@@ -196,11 +197,11 @@ function DiskTooltip({
   readonly pressureFreeBytes: number | null | undefined;
 }) {
   const gt = useGT();
-  const primaryFree = formatBytes(storage.primary.freeBytes);
-  const primaryTotal = formatBytes(storage.primary.totalBytes);
-  const totalUsed = formatBytes(storage.usedAllBytes);
-  const totalCapacity = formatBytes(storage.totalAllBytes);
-  const totalFree = formatBytes(storage.freeAllBytes);
+  const primaryFree = formatDiskBytes(storage.primary.freeBytes);
+  const primaryTotal = formatDiskBytes(storage.primary.totalBytes);
+  const totalUsed = formatDiskBytes(storage.usedAllBytes);
+  const totalCapacity = formatDiskBytes(storage.totalAllBytes);
+  const totalFree = formatDiskBytes(storage.freeAllBytes);
   const diskCount = storage.disks.length;
   const hasWarning = diskPressure === "severe" || diskPressure === "elevated";
   const warningFreeBytes =
@@ -209,7 +210,7 @@ function DiskTooltip({
         ? Math.min(storage.primary.freeBytes, pressureFreeBytes)
         : storage.primary.freeBytes
       : (pressureFreeBytes ?? null);
-  const warningFree = warningFreeBytes === null ? null : formatBytes(warningFreeBytes);
+  const warningFree = warningFreeBytes === null ? null : formatDiskBytes(warningFreeBytes);
   const singleDiskMatchesGauge =
     diskCount === 1 &&
     (storage.primarySource === "disks" ||
@@ -277,7 +278,7 @@ function DiskTooltip({
                 ) : null}
               </span>
               <span className="whitespace-nowrap text-end text-foreground/80">
-                {`${formatBytes(disk.usedBytes)} / ${formatBytes(disk.totalBytes)}`}
+                {`${formatDiskBytes(disk.usedBytes)} / ${formatDiskBytes(disk.totalBytes)}`}
               </span>
               <span className="whitespace-nowrap text-end text-muted-foreground">
                 {`${disk.usedPercent}%`}
@@ -600,7 +601,7 @@ export function ThreadDetailsMachineLoad({
       : null;
   const compactDisk =
     storage !== null
-      ? formatCompactStoragePair(storage.primary.usedBytes, storage.primary.totalBytes)
+      ? formatCompactStoragePair(storage.primary.usedBytes, storage.primary.totalBytes, 1000)
       : null;
 
   const expandedMem =
@@ -609,7 +610,7 @@ export function ThreadDetailsMachineLoad({
       : null;
   const expandedDisk =
     storage !== null
-      ? formatExpandedStoragePair(storage.primary.usedBytes, storage.primary.totalBytes)
+      ? formatExpandedStoragePair(storage.primary.usedBytes, storage.primary.totalBytes, 1000)
       : null;
 
   const load1m = formatLoadAvg1m(snapshot.loadAverage);
@@ -789,7 +790,7 @@ export function ThreadDetailsMachineLoad({
                     <span className={toneSubClass(diskTone)}>{expandedDisk.total}</span>
                   </span>
                 }
-                ariaValue={gt`${{ used: formatBytes(storage.primary.usedBytes) }} of ${{ total: formatBytes(storage.primary.totalBytes) }} used, ${{ free: formatBytes(storage.primary.freeBytes) }} free`}
+                ariaValue={gt`${{ used: formatDiskBytes(storage.primary.usedBytes) }} of ${{ total: formatDiskBytes(storage.primary.totalBytes) }} used, ${{ free: formatDiskBytes(storage.primary.freeBytes) }} free`}
                 tooltip={
                   <DiskTooltip
                     storage={storage}

@@ -43,11 +43,33 @@ const HISTORY_SLOT_IDS = [
 const SPARK_HEIGHT = 28;
 const EMPTY_HISTORY: ReadonlyArray<number> = [];
 
-function formatStorageBytes(bytes: number): string {
+function formatMemoryBytes(bytes: number): string {
   if (bytes >= 1024 ** 4) {
     return `${(bytes / 1024 ** 4).toFixed(1)} TB`;
   }
   return formatBytes(bytes);
+}
+
+function formatCompactDecimal(value: number): string {
+  if (value >= 100) return String(Math.round(value));
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+/** Formats disk capacity in SI decimal (1000-based) units to match macOS Finder & Storage. */
+function formatDiskBytes(bytes: number): string {
+  const safe = Math.max(0, bytes);
+  if (Math.round(safe) < 1000) return `${Math.round(safe)} B`;
+  if (safe >= 1000 ** 4 - 1000 ** 3 / 2) {
+    return `${formatCompactDecimal(safe / 1000 ** 4)} TB`;
+  }
+  if (safe >= 1000 ** 3 - 1000 ** 2 / 2) {
+    return `${formatCompactDecimal(safe / 1000 ** 3)} GB`;
+  }
+  if (safe >= 1000 ** 2 - 1000 / 2) {
+    return `${formatCompactDecimal(safe / 1000 ** 2)} MB`;
+  }
+  return `${formatCompactDecimal(safe / 1000)} KB`;
 }
 
 function toneTextClassName(tone: MobileHostLoadTone, isEmpty: boolean): string {
@@ -123,7 +145,7 @@ export function MobileMachineLoadSection(props: {
 
   const memorySubtitle =
     load !== null && load.memoryUsedBytes !== null && load.memoryTotalBytes !== null
-      ? `${formatStorageBytes(load.memoryUsedBytes)} / ${formatStorageBytes(load.memoryTotalBytes)}`
+      ? `${formatMemoryBytes(load.memoryUsedBytes)} / ${formatMemoryBytes(load.memoryTotalBytes)}`
       : null;
 
   const cpuPercent = load?.cpuPercent ?? null;
@@ -244,9 +266,9 @@ export function MobileMachineLoadSection(props: {
                   </Text>
                   <View className="shrink-0 flex-row items-baseline gap-2">
                     <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
-                      {gt`${{ free: formatStorageBytes(disk.freeBytes) }} free`}
+                      {gt`${{ free: formatDiskBytes(disk.freeBytes) }} free`}
                       {" / "}
-                      {formatStorageBytes(disk.totalBytes)}
+                      {formatDiskBytes(disk.totalBytes)}
                     </Text>
                     <Text
                       className={cn(
