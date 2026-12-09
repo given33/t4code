@@ -1798,6 +1798,15 @@ export function createServerEnvironmentAtoms<R, E>(
   );
   const bumpMcpGateway = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) =>
     Effect.sync(() => bumpMcpGatewayRevision(registry, environmentId));
+  const rememberedSecretsRevision = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make(0).pipe(
+      Atom.withLabel(`environment-data:server:secrets:remembered-rev:${environmentId}`),
+    ),
+  );
+  const bumpRememberedSecrets = (
+    registry: AtomRegistry.AtomRegistry,
+    environmentId: EnvironmentId,
+  ) => Effect.sync(() => registry.update(rememberedSecretsRevision(environmentId), (n) => n + 1));
   const lifecycleStateFamily = Atom.family((environmentId: EnvironmentId) =>
     runtime
       .atom(serverLifecycleStateChanges(environmentId), {
@@ -2610,6 +2619,24 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) =>
           JSON.stringify([environmentId, input.threadId, input.turnItemId]),
       },
+      onSuccess: ({ environmentId, input }, registry) =>
+        input.answer.type === "save" && "remember" in input.answer && input.answer.remember === true
+          ? bumpRememberedSecrets(registry, environmentId)
+          : Effect.void,
+    }),
+    listRememberedSecrets: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:secrets:list-remembered",
+      tag: WS_METHODS.secretsListRemembered,
+      refreshTrigger: ({ environmentId }) => rememberedSecretsRevision(environmentId),
+    }),
+    forgetRememberedSecret: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:secrets:forget-remembered",
+      tag: WS_METHODS.secretsForgetRemembered,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.key]),
+      },
+      onSuccess: ({ environmentId }, registry) => bumpRememberedSecrets(registry, environmentId),
     }),
     answerFeedbackRequest: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:agent-feedback:answer-request",

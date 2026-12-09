@@ -4,8 +4,12 @@
 // A secret the user pasted in chat goes straight to such a file, with no card.
 import {
   CommandId,
+  resolveRememberedSecretCandidate,
   SecretRef,
   SecretRequestError,
+  type ForgetRememberedSecretInput,
+  type ForgetRememberedSecretResult,
+  type ListRememberedSecretsResult,
   type OrchestrationV2TurnItem,
   type ProjectId,
   type SecretReference,
@@ -30,6 +34,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import { makeT4RememberedSecrets } from "./t4RememberedSecrets.ts";
 
 const SECRET_REF_PREFIX = "secret-ref:";
 const storeName = (ref: SecretRef) => `secret-request-${ref.slice(SECRET_REF_PREFIX.length)}`;
@@ -97,6 +102,10 @@ export class SecretRequests extends Context.Service<
       readonly requestKey: string;
       readonly value: string;
     }) => Effect.Effect<string, SecretRequestError>;
+    readonly listRemembered: () => Effect.Effect<ListRememberedSecretsResult, SecretRequestError>;
+    readonly forgetRemembered: (
+      input: ForgetRememberedSecretInput,
+    ) => Effect.Effect<ForgetRememberedSecretResult, SecretRequestError>;
   }
 >()("t3/secrets/SecretRequests") {}
 
@@ -106,6 +115,7 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const resolver = yield* SecretResolver.SecretResolver;
+  const remembered = yield* makeT4RememberedSecrets(store);
   // Beside the store's own files so the same owner-only directory and cleanup rules apply.
   const filesDir = store.directory === undefined ? undefined : path.join(store.directory, "files");
 
@@ -185,8 +195,23 @@ const make = Effect.gen(function* () {
         ? undefined
         : input.answer.type === "reference" && item.fields === undefined
           ? [[undefined, yield* readReference(input.answer.reference)] as const]
-          : (answerValues(item, input.answer) ??
-            (yield* new SecretRequestError({ reason: "fields_mismatch" })));
+          : input.answer.type === "remembered" && item.fields === undefined
+            ? [
+                [
+                  undefined,
+                  yield* remembered.read(input.answer.key).pipe(
+                    Effect.flatMap(
+                      Option.match({
+                        onNone: () =>
+                          Effect.fail(new SecretRequestError({ reason: "remembered_not_found" })),
+                        onSome: Effect.succeed,
+                      }),
+                    ),
+                  ),
+                ] as const,
+              ]
+            : (answerValues(item, input.answer) ??
+              (yield* new SecretRequestError({ reason: "fields_mismatch" })));
     if (values !== undefined) {
       const savedAt = yield* Clock.currentTimeMillis;
       // Cleared when interrupted too, or a retry would keep these values beside its own.
@@ -247,6 +272,27 @@ const make = Effect.gen(function* () {
     if (card?.type === "secret_request" && card.secretStatus !== "saved") {
       yield* removeAnswered(input.threadId, item);
       return yield* new SecretRequestError({ reason: "agent_stopped" });
+    }
+    if (
+      input.answer.type === "save" &&
+      "secret" in input.answer &&
+      input.answer.remember === true &&
+      item.fields === undefined
+    ) {
+      const candidate = resolveRememberedSecretCandidate(item);
+      if (candidate !== null) {
+        yield* remembered
+          .save({
+            key: candidate.key,
+            label: candidate.displayLabel,
+            value: input.answer.secret,
+          })
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Could not remember secret for reuse", cause),
+            ),
+          );
+      }
     }
   }, answerLock.withPermits(1));
 
@@ -444,7 +490,29 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  return SecretRequests.of({ answer, savedRef, consume, saveToFile, savePasted });
+  const listRemembered: SecretRequests["Service"]["listRemembered"] = Effect.fn(
+    "SecretRequests.listRemembered",
+  )(function* () {
+    const secrets = yield* remembered.list();
+    return { secrets: [...secrets] };
+  });
+
+  const forgetRemembered: SecretRequests["Service"]["forgetRemembered"] = Effect.fn(
+    "SecretRequests.forgetRemembered",
+  )(function* (input) {
+    const deleted = yield* remembered.forget(input.key);
+    return { deleted };
+  });
+
+  return SecretRequests.of({
+    answer,
+    savedRef,
+    consume,
+    saveToFile,
+    savePasted,
+    listRemembered,
+    forgetRemembered,
+  });
 });
 
 export const layer = Layer.effect(SecretRequests, make);

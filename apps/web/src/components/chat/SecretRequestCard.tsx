@@ -1,5 +1,8 @@
 import { pipe } from "effect/Function";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom } from "effect/reactivity";
 import {
+  resolveRememberedSecretCandidate,
   secretRequestAnswerInput,
   secretRequestDisplay,
   secretRequestFailureMessage,
@@ -21,6 +24,7 @@ import {
 import {
   AuthProvidersManageScope,
   type EnvironmentId,
+  type ListRememberedSecretsResult,
   type OrchestrationV2ProjectedTurnItem,
   type SecretProviderId,
 } from "@t3tools/contracts";
@@ -32,6 +36,7 @@ import {
   ExternalLinkIcon,
   EyeIcon,
   EyeOffIcon,
+  KeyRoundIcon,
   LockIcon,
   MinusIcon,
   ShieldCheckIcon,
@@ -43,6 +48,7 @@ import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { SecretSourceSelect } from "../settings/SecretSourceInput";
@@ -79,6 +85,9 @@ export function SecretRequestCard(props: {
 }
 
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
+const IDLE_REMEMBERED_SECRETS_ATOM = Atom.make(
+  AsyncResult.initial<ListRememberedSecretsResult, never>(),
+).pipe(Atom.withLabel("secret-request:remembered:idle"));
 
 function useSecretRequestSources(environmentId: EnvironmentId) {
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
@@ -105,7 +114,24 @@ function PendingSecretRequestForm(props: {
     reportFailure: false,
     reportDefect: false,
   });
+  const forgetRemembered = useAtomCommand(serverEnvironment.forgetRememberedSecret, {
+    label: "forget remembered secret",
+    reportFailure: false,
+    reportDefect: false,
+  });
   const multiple = item.fields !== undefined;
+  const candidate = resolveRememberedSecretCandidate(item);
+  const rememberedResult = useAtomValue(
+    candidate !== null
+      ? serverEnvironment.listRememberedSecrets({ environmentId: props.environmentId, input: {} })
+      : IDLE_REMEMBERED_SECRETS_ATOM,
+  );
+  const rememberedMatch =
+    candidate !== null
+      ? (Option.getOrNull(AsyncResult.value(rememberedResult))?.secrets.find(
+          (entry) => entry.key === candidate.key,
+        ) ?? null)
+      : null;
   // A reference answers one value, so a card with fields is always typed.
   const configuredSources = useSecretRequestSources(props.environmentId);
   const sources = multiple ? NO_SOURCES : configuredSources;
@@ -113,15 +139,20 @@ function PendingSecretRequestForm(props: {
   const source = sources.find((candidate) => candidate.id === sourceId) ?? null;
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const [reference, setReference] = useState("");
+  const [enterManually, setEnterManually] = useState(false);
+  const [remember, setRemember] = useState(() => candidate?.defaultRemember ?? false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Enter and click can both submit before a render.
   const inFlight = useRef(false);
   const inputs = secretRequestInputs(item, messages);
   const inputId = (index: number) => `${formId}-${index}`;
+  const rememberId = `${formId}-remember`;
   const describedBy = error !== null ? `${privacyId} ${errorId}` : privacyId;
-  const canSave =
-    source === null
+  const usingRemembered = source === null && rememberedMatch !== null && !enterManually;
+  const canSave = usingRemembered
+    ? true
+    : source === null
       ? secretRequestAnswerInput(item, { type: "save", values }) !== null
       : reference.trim().length > 0;
 
@@ -145,6 +176,37 @@ function PendingSecretRequestForm(props: {
     }
     setValues(typed);
     if (!isAtomCommandInterrupted(result)) {
+      const failure = squashAtomCommandFailure(result);
+      if (
+        reply.type === "remembered" &&
+        typeof failure === "object" &&
+        failure !== null &&
+        "reason" in failure &&
+        failure.reason === "remembered_not_found"
+      ) {
+        setEnterManually(true);
+      }
+      pipe(failure, (cause) => secretRequestFailureMessage(cause, messages), setError);
+    }
+  };
+
+  const handleForget = async () => {
+    if (rememberedMatch === null || inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    setError(null);
+    const result = await forgetRemembered({
+      environmentId: props.environmentId,
+      input: { key: rememberedMatch.key },
+    }).finally(() => {
+      inFlight.current = false;
+      setSubmitting(false);
+    });
+    if (result._tag === "Success") {
+      setEnterManually(true);
+      return;
+    }
+    if (!isAtomCommandInterrupted(result)) {
       pipe(
         squashAtomCommandFailure(result),
         (failure) => secretRequestFailureMessage(failure, messages),
@@ -155,8 +217,10 @@ function PendingSecretRequestForm(props: {
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (source === null) {
-      void send({ type: "save", values });
+    if (usingRemembered && rememberedMatch !== null) {
+      void send({ type: "remembered", key: rememberedMatch.key });
+    } else if (source === null) {
+      void send({ type: "save", values, remember: candidate !== null && remember });
     } else if (secretRequestReference(source, reference) === undefined) {
       setError(source.invalidReferenceMessage);
     } else {
@@ -234,44 +298,113 @@ function PendingSecretRequestForm(props: {
       ) : null}
       {multiple ? (
         <div className="flex min-w-0 flex-col gap-2.5">{inputs.map(field)}</div>
-      ) : (
-        <div className="flex min-w-0 items-center gap-2">
-          {sources.length > 0 ? (
-            <SecretSourceSelect
-              value={source?.id ?? null}
-              sources={sources}
-              label={item.label}
+      ) : usingRemembered ? (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-3 py-2">
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <KeyRoundIcon className="size-3.5 shrink-0 text-foreground/70" aria-hidden />
+            <span className="truncate">
+              <T>Saved on this machine</T>
+            </span>
+          </span>
+          <div className="ms-auto flex shrink-0 items-center gap-1.5">
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost-muted"
               disabled={submitting}
-              onValueChange={(next) => {
-                setSourceId(next);
+              onClick={() => {
+                setEnterManually(true);
                 setError(null);
               }}
-            />
-          ) : null}
-          <div className="min-w-0 flex-1">
-            {source === null ? (
-              inputs.map(field)
-            ) : (
-              <Input
-                id={inputId(0)}
-                font="mono"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                placeholder={source.referencePlaceholder}
-                value={reference}
+            >
+              <T>Enter manually</T>
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost-muted"
+              disabled={submitting}
+              onClick={() => void handleForget()}
+            >
+              <T>Forget</T>
+            </Button>
+            <Button type="submit" size="sm" disabled={submitting}>
+              <T>Approve with saved password</T>
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {sources.length > 0 ? (
+              <SecretSourceSelect
+                value={source?.id ?? null}
+                sources={sources}
+                label={item.label}
                 disabled={submitting}
-                aria-invalid={error !== null || undefined}
-                aria-describedby={describedBy}
-                onChange={(event) => {
-                  setReference(event.currentTarget.value);
+                onValueChange={(next) => {
+                  setSourceId(next);
                   setError(null);
                 }}
               />
-            )}
+            ) : null}
+            <div className="min-w-0 flex-1">
+              {source === null ? (
+                inputs.map(field)
+              ) : (
+                <Input
+                  id={inputId(0)}
+                  font="mono"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder={source.referencePlaceholder}
+                  value={reference}
+                  disabled={submitting}
+                  aria-invalid={error !== null || undefined}
+                  aria-describedby={describedBy}
+                  onChange={(event) => {
+                    setReference(event.currentTarget.value);
+                    setError(null);
+                  }}
+                />
+              )}
+            </div>
+            {saveButton}
           </div>
-          {saveButton}
+          {source === null && candidate !== null ? (
+            <div className="flex min-w-0 items-center justify-between gap-2">
+              <label
+                htmlFor={rememberId}
+                className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground select-none"
+              >
+                <Checkbox
+                  id={rememberId}
+                  checked={remember}
+                  disabled={submitting}
+                  onCheckedChange={(checked) => setRemember(Boolean(checked))}
+                />
+                <span>
+                  <T>Remember on this machine for one-click approval next time</T>
+                </span>
+              </label>
+              {rememberedMatch !== null ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost-muted"
+                  disabled={submitting}
+                  onClick={() => {
+                    setEnterManually(false);
+                    setError(null);
+                  }}
+                >
+                  <T>Use saved</T>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       )}
       {error !== null ? (

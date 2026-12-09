@@ -1,13 +1,24 @@
 import { errorDisplayMessage } from "./errors/translatable.ts";
 import {
+  resolveRememberedSecretCandidate,
   SecretReference,
   secretRequestPageUrl,
   type OrchestrationV2TurnItem,
+  type RememberedSecretCandidate,
+  type RememberedSecretKey,
+  type RememberedSecretSummary,
   type SecretProviderId,
   type SecretRequestAnswerInput,
   type ServerConfig,
   type ServerSettings,
 } from "@t3tools/contracts";
+
+export {
+  resolveRememberedSecretCandidate,
+  type RememberedSecretCandidate,
+  type RememberedSecretKey,
+  type RememberedSecretSummary,
+};
 import { builtInSecretProviderDefinitions } from "@t3tools/secret-provider-definitions/registry";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -250,9 +261,15 @@ export const secretRequestValue = (values: Readonly<Record<string, string>>, key
 
 export type SecretRequestReply =
   /** Keyed by `SecretRequestInput.key`. */
-  | { readonly type: "save"; readonly values: Readonly<Record<string, string>> }
+  | {
+      readonly type: "save";
+      readonly values: Readonly<Record<string, string>>;
+      readonly remember?: boolean;
+    }
   /** Single-value cards only: the server reads it through `source`. */
   | { readonly type: "reference"; readonly source: SecretRequestSource; readonly reference: string }
+  /** Single-value cards only: reuse a secret previously remembered on the host. */
+  | { readonly type: "remembered"; readonly key: RememberedSecretKey }
   | { readonly type: "decline" };
 
 /** Null until every input has a value, or while a reference is not `source`'s syntax. */
@@ -262,6 +279,11 @@ export function secretRequestAnswerInput(
 ): SecretRequestAnswerInput | null {
   const base = { threadId: item.threadId, turnItemId: item.id };
   if (answer.type === "decline") return { ...base, answer: { type: "decline" } };
+  if (answer.type === "remembered") {
+    return item.fields === undefined
+      ? { ...base, answer: { type: "remembered", key: answer.key } }
+      : null;
+  }
   if (answer.type === "reference") {
     const reference =
       item.fields === undefined
@@ -274,7 +296,14 @@ export function secretRequestAnswerInput(
   );
   if (entries.some(([, value]) => value.length === 0)) return null;
   if (item.fields === undefined) {
-    return { ...base, answer: { type: "save", secret: entries[0]?.[1] ?? "" } };
+    return {
+      ...base,
+      answer: {
+        type: "save",
+        secret: entries[0]?.[1] ?? "",
+        ...(answer.remember === true ? { remember: true } : {}),
+      },
+    };
   }
 
   return { ...base, answer: { type: "save", values: Object.fromEntries(entries) } };
