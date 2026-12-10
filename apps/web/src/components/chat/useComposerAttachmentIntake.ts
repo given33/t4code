@@ -296,7 +296,7 @@ export function useComposerAttachmentIntake(input: {
         error = attachmentLimitError;
         continue;
       }
-      if (attachmentKind === "unsupported-image") {
+      if (attachmentKind !== "file" && unstageableError !== null) {
         error = unstageableError;
         continue;
       }
