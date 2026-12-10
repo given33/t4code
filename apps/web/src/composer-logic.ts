@@ -12,6 +12,7 @@ import {
 import {
   detectComposerPullRequestTrigger,
   isCurrencyAmountQuery,
+  isLineReferenceQuery,
   isPathWord,
 } from "@t3tools/shared/composerTrigger";
 import {
@@ -171,7 +172,7 @@ export function expandCollapsedComposerCursor(
       expandedCursor += expandedLength;
       continue;
     }
-    if (segment.type === "skill" || segment.type === "model") {
+    if (segment.type === "skill" || segment.type === "model" || segment.type === "plugin-link") {
       const expandedLength = segment.source.length;
       if (remaining <= 1) {
         return expandedCursor + (remaining === 0 ? 0 : expandedLength);
@@ -257,7 +258,7 @@ export function collapseExpandedComposerCursor(
       collapsedCursor += 1;
       continue;
     }
-    if (segment.type === "skill" || segment.type === "model") {
+    if (segment.type === "skill" || segment.type === "model" || segment.type === "plugin-link") {
       const expandedLength = segment.source.length;
       if (remaining === 0) {
         return collapsedCursor;
@@ -306,7 +307,7 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
       rangeEnd: cursor,
     };
   }
-  if (!token.startsWith("@")) {
+  if (!token.startsWith("@") || isLineReferenceQuery(token.slice(1))) {
     return null;
   }
 

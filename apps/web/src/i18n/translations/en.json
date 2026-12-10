@@ -3940,7 +3940,6 @@
   "8596c2ed86e11334": "Invalid speech stream response.",
   "f821e2d5a7b9f13b": "The voice connection closed. Please record again.",
   "08a665e9d68c0120": "Could not connect to live transcription.",
-  "83d4b58f3b272668": "Voice recordings are limited to five minutes.",
   "e5dd1bc7e06d05c5": "Could not send microphone audio.",
   "2aa7bc5b038bc9b2": "Could not finish live transcription.",
   "35bce3e0c031e2f9": "Context compaction failed",
@@ -8329,6 +8328,18 @@
   ],
   "07c842b71b071d03": [["tooltipLead"], ": ", ["title"]],
   "81a0a9e28d128393": "Terminal process running",
+  "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
+  "35e3215e8ad8e268": ["Issue ", ["key"], ": ", ["title"]],
+  "aa39617918698ec0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linked issue"],
+        "other": [["count"], " linked issues"]
+      }
+    ]
+  ],
   "156e2b42b0b5133e": [
     [
       "count",
@@ -8341,6 +8352,22 @@
   ],
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "391fcf82f628f2a0": ["Worktree: ", ["path"]],
+  "b30fabc48dd2052e": [
+    "+",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " more"
+  ],
+  "c4ad04f7777187ad": [
+    "+",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " more in Linked items"
+  ],
   "56f37ff8ca568059": "stack",
   "6831e9a46cbd8939": "chain",
   "3326a14ee3ac5341": "Add to chat",
@@ -8542,6 +8569,7 @@
   "6fe02f72ebeedc56": "Configure",
   "1a1f6c37865a03ce": "Build",
   "b4126ac8b7bff51c": "Debug",
+  "a58c31c2faf929f3": "Script not found.",
   "d24bd290598ff8dc": "This connection cannot change project actions.",
   "63e94a56d1d6fda2": "This connection cannot change keyboard shortcuts.",
   "23aec268bfdb8bfa": "Name is required.",
@@ -10098,7 +10126,6 @@
   "1b701d046029f013": "Unable to open file in browser",
   "e302f2ff8b95e12b": "Failed to copy relative path",
   "62464c2e857ca14f": "Failed to copy full path",
-  "b0f0eb1ac68d5dc8": "Clipboard API unavailable.",
   "c0da2587fc795ced": "Preview media",
   "ca22903258f8a238": "Open in integrated browser",
   "46377bad527326ed": "Download",
@@ -10683,7 +10710,6 @@
     },
     " more"
   ],
-  "35e3215e8ad8e268": ["Issue ", ["key"], ": ", ["title"]],
   "0d98ad687ea383e8": [
     [
       "count",
@@ -11698,6 +11724,8 @@
   "5608ecc50b01947d": "Stashed machines can't go in an answer",
   "ef4cb923bcc27e45": "Stashed files belong to another environment",
   "accf62d0df299c53": "Restore this prompt in the environment that received its files.",
+  "3a642798c6a63f6d": "Stashed thread mentions belong to another environment",
+  "766a05f89d701f65": "Restore this prompt in an environment that can read those threads.",
   "0fd73b26bb7d56d5": "Restore this prompt once its images are saved.",
   "ba7c2c6a906261d5": "Restored prompt may reappear in the stash",
   "8cab6f88570418eb": "Browser storage rejected the update, so this entry could still be there after a reload.",
@@ -11796,7 +11824,6 @@
   "403ea72058c9e917": "Retry",
   "0b4734029bbd1829": "The script was deleted, but its keyboard shortcut could not be removed because permission changed.",
   "547d15c444d601ac": "The script was saved, but this connection can no longer change keyboard shortcuts.",
-  "a58c31c2faf929f3": "Script not found.",
   "ba23dd67ab86b83e": ["Deleted action \"", ["name"], "\""],
   "a2a2f8a1295648e2": "Unknown",
   "5fb57d41f6b19fc6": "Could not delete action",
@@ -13619,6 +13646,7 @@
   "fd70fd2901ce4695": "Attach to chat",
   "f5c8b08a9b00899b": "Unable to copy screenshot path",
   "a46a40ee11ab130e": "Unable to copy recording path",
+  "b0f0eb1ac68d5dc8": "Clipboard API unavailable.",
   "409b7b3fddc75973": "Unable to stop recording",
   "cb25da6e6a0ee47f": "Unable to start recording",
   "51c6114e19228270": "Unable to capture screenshot",
@@ -14768,6 +14796,7 @@
   "4a0fe16bbac8d9cf": "Add a reaction",
   "0a1e46afca4b6be6": "Unresolve",
   "fa70d2a49fb3a393": "Resolve",
+  "80b5e637e4e2b99b": "Comments must be anchored to a line within the diff.",
   "704006c1c712ddb9": "Discard this comment",
   "7df673527a70fc21": [
     [
@@ -20784,6 +20813,7 @@
   "2e487089c231536b": "Service",
   "c732b08a5fa8c3d7": "Base URL",
   "3953d1cccd71ab7e": "Name (optional)",
+  "ab87d14b862648c5": "This text generator no longer exists.",
   "9d9bb2b3999c408b": [
     {
       "i": 1,
@@ -21923,17 +21953,6 @@
   "615d2fdc0a93bb24": "Woke",
   "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
-  "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
-  "aa39617918698ec0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " linked issue"],
-        "other": [["count"], " linked issues"]
-      }
-    ]
-  ],
   "5d951bbad16901a1": "Pinned",
   "366ade05db7181a3": [
     "Fold ",

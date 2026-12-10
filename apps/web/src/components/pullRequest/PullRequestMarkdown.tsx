@@ -16,6 +16,7 @@ import { cn } from "~/lib/utils";
 import { PULL_REQUESTS_PANEL_REF } from "~/rightPanelStore";
 
 import ChatMarkdown from "../ChatMarkdown";
+import { markdownImageSource } from "../chat/ChatMarkdownMedia";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import {
   pullRequestFootnoteExtensions,
@@ -128,7 +129,7 @@ function PullRequestBodySegmentView({
   if (segment.kind === "markdown" || segment.media === "image") {
     return (
       <ChatMarkdown
-        text={segment.kind === "markdown" ? segment.text : `![](<${segment.url}>)`}
+        text={segment.kind === "markdown" ? segment.text : markdownImageSource("", segment.url)}
         cwd={cwd}
         threadRef={threadRef}
         pullRequestPanelRef={threadRef ?? listPanelRef}

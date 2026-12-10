@@ -4016,7 +4016,6 @@
   "8596c2ed86e11334": "Ogiltigt svar från talströmmen.",
   "f821e2d5a7b9f13b": "Röstanslutningen stängdes. Spela in igen.",
   "08a665e9d68c0120": "Kunde inte ansluta till livetranskribering.",
-  "83d4b58f3b272668": "Röstinspelningar är begränsade till fem minuter.",
   "e5dd1bc7e06d05c5": "Kunde inte skicka ljud från mikrofonen.",
   "2aa7bc5b038bc9b2": "Kunde inte slutföra livetranskriberingen.",
   "35bce3e0c031e2f9": "Kontextkomprimeringen misslyckades",
@@ -8412,6 +8411,18 @@
   ],
   "07c842b71b071d03": [["tooltipLead"], ": ", ["title"]],
   "81a0a9e28d128393": "Terminalprocess körs",
+  "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
+  "35e3215e8ad8e268": ["Ärende ", ["key"], ": ", ["title"]],
+  "aa39617918698ec0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linked issue"],
+        "other": [["count"], " linked issues"]
+      }
+    ]
+  ],
   "156e2b42b0b5133e": [
     [
       "count",
@@ -8424,6 +8435,22 @@
   ],
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "391fcf82f628f2a0": ["Worktree: ", ["path"]],
+  "b30fabc48dd2052e": [
+    "+",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " till"
+  ],
+  "c4ad04f7777187ad": [
+    "+",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " till i Länkade objekt"
+  ],
   "56f37ff8ca568059": "stack",
   "6831e9a46cbd8939": "kedja",
   "3326a14ee3ac5341": "Lägg till i chatten",
@@ -8644,6 +8671,7 @@
   "6fe02f72ebeedc56": "Konfigurera",
   "1a1f6c37865a03ce": "Bygg",
   "b4126ac8b7bff51c": "Felsök",
+  "a58c31c2faf929f3": "Skriptet hittades inte.",
   "d24bd290598ff8dc": "Den här anslutningen kan inte ändra projektåtgärder.",
   "63e94a56d1d6fda2": "Den här anslutningen kan inte ändra kortkommandon.",
   "23aec268bfdb8bfa": "Namn krävs.",
@@ -10219,7 +10247,6 @@
   "1b701d046029f013": "Det gick inte att öppna filen i webbläsaren",
   "e302f2ff8b95e12b": "Det gick inte att kopiera den relativa sökvägen",
   "62464c2e857ca14f": "Det gick inte att kopiera den fullständiga sökvägen",
-  "b0f0eb1ac68d5dc8": "Urklipps-API:t är inte tillgängligt.",
   "c0da2587fc795ced": "Förhandsvisa media",
   "ca22903258f8a238": "Öppna i den integrerade webbläsaren",
   "46377bad527326ed": "Ladda ned",
@@ -10811,7 +10838,6 @@
     },
     " till"
   ],
-  "35e3215e8ad8e268": ["Ärende ", ["key"], ": ", ["title"]],
   "0d98ad687ea383e8": [
     [
       "count",
@@ -11835,6 +11861,8 @@
   "5608ecc50b01947d": "Undanlagda datorer kan inte ingå i ett svar",
   "ef4cb923bcc27e45": "Undanlagda filer tillhör en annan miljö",
   "accf62d0df299c53": "Återställ den här prompten i miljön som tog emot dess filer.",
+  "3a642798c6a63f6d": "Undanlagda trådomnämnanden tillhör en annan miljö",
+  "766a05f89d701f65": "Återställ den här prompten i en miljö som kan läsa de trådarna.",
   "0fd73b26bb7d56d5": "Återställ den här prompten när dess bilder har sparats.",
   "ba7c2c6a906261d5": "Den återställda prompten kan dyka upp bland de undanlagda igen",
   "8cab6f88570418eb": "Webbläsarens lagring avvisade uppdateringen, så posten kan finnas kvar efter en omladdning.",
@@ -11940,7 +11968,6 @@
   "403ea72058c9e917": "Försök igen",
   "0b4734029bbd1829": "Skriptet togs bort, men dess kortkommando kunde inte tas bort eftersom behörigheten ändrades.",
   "547d15c444d601ac": "Skriptet sparades, men den här anslutningen kan inte längre ändra kortkommandon.",
-  "a58c31c2faf929f3": "Skriptet hittades inte.",
   "ba23dd67ab86b83e": ["Tog bort åtgärden ”", ["name"], "”"],
   "a2a2f8a1295648e2": "Okänd",
   "5fb57d41f6b19fc6": "Kunde inte ta bort åtgärden",
@@ -13775,6 +13802,7 @@
   "fd70fd2901ce4695": "Bifoga i chatten",
   "f5c8b08a9b00899b": "Det gick inte att kopiera skärmbildens sökväg",
   "a46a40ee11ab130e": "Det gick inte att kopiera inspelningens sökväg",
+  "b0f0eb1ac68d5dc8": "Urklipps-API:t är inte tillgängligt.",
   "409b7b3fddc75973": "Det gick inte att stoppa inspelningen",
   "cb25da6e6a0ee47f": "Det gick inte att starta inspelningen",
   "51c6114e19228270": "Det gick inte att ta en skärmbild",
@@ -14897,6 +14925,7 @@
   "4a0fe16bbac8d9cf": "Lägg till en reaktion",
   "0a1e46afca4b6be6": "Markera som olöst",
   "fa70d2a49fb3a393": "Markera som löst",
+  "80b5e637e4e2b99b": "Kommentarer måste förankras på en rad i diffen.",
   "704006c1c712ddb9": "Kasta den här kommentaren",
   "7df673527a70fc21": [
     [
@@ -20920,6 +20949,7 @@
   "2e487089c231536b": "Tjänst",
   "c732b08a5fa8c3d7": "Bas-URL",
   "3953d1cccd71ab7e": "Namn (valfritt)",
+  "ab87d14b862648c5": "Textgeneratorn finns inte längre.",
   "9d9bb2b3999c408b": [
     {
       "i": 1,
@@ -22095,17 +22125,6 @@
   "615d2fdc0a93bb24": "Woke",
   "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
-  "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
-  "aa39617918698ec0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " linked issue"],
-        "other": [["count"], " linked issues"]
-      }
-    ]
-  ],
   "5d951bbad16901a1": "Fäst",
   "366ade05db7181a3": [
     "Fold ",

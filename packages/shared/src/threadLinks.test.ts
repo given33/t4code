@@ -550,11 +550,15 @@ describe("hosted thread links", () => {
   });
 
   it("titles hosted links in every Markdown form and writes them as v2 links", () => {
-    const title = titlesIn({ there: { t1: "There" } });
+    const title = titlesIn({ there: { t1: "There" }, local: { "task.foo": "Dotted" } });
     expect(
       relabelThreadLinks(
         [
           "See https://app.t3.codes/threads/there/t1.",
+          "See https://app.t3.codes/threads/local/task.foo.",
+          "Did you check https://app.t3.codes/threads/there/t1?",
+          "(https://app.t3.codes/threads/there/t1?)",
+          "https://app.t3.codes/threads/there/t1?.x",
           "[old](https://app.t3.codes/threads/there/t1)",
           "<https://app.t3.codes/threads/there/t1>",
           "`https://app.t3.codes/threads/there/t1`",
@@ -566,6 +570,10 @@ describe("hosted thread links", () => {
     ).toBe(
       [
         "See [There](t3-thread://v2/there/t1).",
+        "See [Dotted](t3-thread://v2/local/task.foo).",
+        "Did you check [There](t3-thread://v2/there/t1)?",
+        "([There](t3-thread://v2/there/t1)?)",
+        "https://app.t3.codes/threads/there/t1?.x",
         "[There](t3-thread://v2/there/t1)",
         "[There](t3-thread://v2/there/t1)",
         "`https://app.t3.codes/threads/there/t1`",

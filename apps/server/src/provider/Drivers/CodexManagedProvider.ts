@@ -7,6 +7,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Option from "effect/Option";
 import { ChildProcessSpawner } from "effect/process";
@@ -47,6 +48,7 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
   const path = yield* Path.Path;
   const host = yield* ProviderHost.ProviderHost;
   const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
+  const providerScope = yield* Scope.Scope;
   const runtime = yield* makeCodexManagedRuntime({
     instanceId,
     enabled,
@@ -139,7 +141,7 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
             undefined,
             effective.environment,
             managedAuth,
-          );
+          ).pipe(Effect.provideService(Scope.Scope, providerScope));
           const credentials = yield* runtime.auth.access;
           // Another server can replace the saved profile while the native probe runs.
           // Never send that account's token with the launch profile's catalog labels.

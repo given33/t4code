@@ -520,7 +520,7 @@ export interface ProjectOverrideEntry {
   readonly projectId: ProjectId;
 }
 
-/** For a row that edits one field of an object setting, an override counts only when that field differs. */
+/** For a row that edits fields of an object setting, an override counts only when those fields differ. */
 export function overrideChangesField(
   override: unknown,
   inherited: unknown,
@@ -529,7 +529,6 @@ export function overrideChangesField(
   if (field === undefined) return true;
   return !Equal.equals(pickSettingField(override, field), pickSettingField(inherited, field));
 }
-
 export function listProjectOverrides(
   environments: readonly ScopedSettingsEnvironment[],
   keys: readonly (keyof ServerSettings)[],

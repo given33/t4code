@@ -7,6 +7,7 @@
   /* Default native family names (Android uses bundled DM Sans; iOS overrides to System below). */
   --font-sans: "DMSans-Regular";
   --font-medium: "DMSans-Medium";
+  --t3-font-semibold: "DMSans-Bold";
   --font-bold: "DMSans-Bold";
 
   /* Keep this scale aligned with src/lib/typography.ts for native style props. */
@@ -38,6 +39,7 @@
     @variant ios {
       --font-sans: "System";
       --font-medium: "System";
+      --t3-font-semibold: "System";
       --font-bold: "System";
       --font-mono: "ui-monospace";
     }
@@ -51,16 +53,20 @@
 }
 
 /* ─── Custom utilities ──────────────────────────────────────────────── */
+@utility font-t3-regular {
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+
 @utility font-t3-medium {
   font-family: var(--font-medium);
   font-weight: 500;
 }
 
 @utility font-t3-semibold {
-  font-family: var(--font-medium);
+  font-family: var(--t3-font-semibold);
   font-weight: 600;
 }
-
 @utility font-t3-bold {
   font-family: var(--font-bold);
   font-weight: 700;

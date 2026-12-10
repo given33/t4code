@@ -4078,7 +4078,6 @@
   "8596c2ed86e11334": "Réponse du flux vocal non valide.",
   "f821e2d5a7b9f13b": "La connexion vocale s’est fermée. Veuillez enregistrer à nouveau.",
   "08a665e9d68c0120": "Impossible de se connecter à la transcription en direct.",
-  "83d4b58f3b272668": "Les enregistrements vocaux sont limités à cinq minutes.",
   "e5dd1bc7e06d05c5": "Impossible d’envoyer l’audio du microphone.",
   "2aa7bc5b038bc9b2": "Impossible de terminer la transcription en direct.",
   "35bce3e0c031e2f9": "Échec du compactage du contexte",
@@ -8525,6 +8524,18 @@
   ],
   "07c842b71b071d03": [["tooltipLead"], " : ", ["title"]],
   "81a0a9e28d128393": "Processus du terminal en cours",
+  "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
+  "35e3215e8ad8e268": ["Ticket ", ["key"], " : ", ["title"]],
+  "aa39617918698ec0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linked issue"],
+        "other": [["count"], " linked issues"]
+      }
+    ]
+  ],
   "156e2b42b0b5133e": [
     [
       "count",
@@ -8537,6 +8548,22 @@
   ],
   "e1d1f5b504ae072f": ["Worktree : ", ["path"], " (", ["branch"], ")"],
   "391fcf82f628f2a0": ["Worktree : ", ["path"]],
+  "b30fabc48dd2052e": [
+    "+",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de plus"
+  ],
+  "c4ad04f7777187ad": [
+    "+",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de plus dans Éléments associés"
+  ],
   "56f37ff8ca568059": "pile",
   "6831e9a46cbd8939": "chaîne",
   "3326a14ee3ac5341": "Ajouter à la discussion",
@@ -8749,6 +8776,7 @@
   "6fe02f72ebeedc56": "Configurer",
   "1a1f6c37865a03ce": "Compiler",
   "b4126ac8b7bff51c": "Déboguer",
+  "a58c31c2faf929f3": "Script introuvable.",
   "d24bd290598ff8dc": "Cette connexion ne peut pas modifier les actions du projet.",
   "63e94a56d1d6fda2": "Cette connexion ne peut pas modifier les raccourcis clavier.",
   "23aec268bfdb8bfa": "Le nom est obligatoire.",
@@ -10333,7 +10361,6 @@
   "1b701d046029f013": "Impossible d’ouvrir le fichier dans le navigateur",
   "e302f2ff8b95e12b": "Échec de la copie du chemin relatif",
   "62464c2e857ca14f": "Échec de la copie du chemin complet",
-  "b0f0eb1ac68d5dc8": "API Presse-papiers indisponible.",
   "c0da2587fc795ced": "Aperçu du média",
   "ca22903258f8a238": "Ouvrir dans le navigateur intégré",
   "46377bad527326ed": "Télécharger",
@@ -10927,7 +10954,6 @@
     },
     " de plus"
   ],
-  "35e3215e8ad8e268": ["Ticket ", ["key"], " : ", ["title"]],
   "0d98ad687ea383e8": [
     [
       "count",
@@ -11955,6 +11981,8 @@
   "5608ecc50b01947d": "Les machines mises de côté ne peuvent pas aller dans une réponse",
   "ef4cb923bcc27e45": "Les fichiers mis de côté appartiennent à un autre environnement",
   "accf62d0df299c53": "Restaurez ce prompt dans l’environnement qui a reçu ses fichiers.",
+  "3a642798c6a63f6d": "Les mentions de threads mises de côté appartiennent à un autre environnement",
+  "766a05f89d701f65": "Restaurez ce prompt dans un environnement qui peut lire ces threads.",
   "0fd73b26bb7d56d5": "Restaurez ce prompt une fois ses images enregistrées.",
   "ba7c2c6a906261d5": "Le prompt restauré peut réapparaître dans la réserve",
   "8cab6f88570418eb": "Le stockage du navigateur a refusé la mise à jour ; cette entrée pourrait donc encore être là après un rechargement.",
@@ -12060,7 +12088,6 @@
   "403ea72058c9e917": "Réessayer",
   "0b4734029bbd1829": "Le script a été supprimé, mais son raccourci clavier n’a pas pu être retiré car les autorisations ont changé.",
   "547d15c444d601ac": "Le script a été enregistré, mais cette connexion ne peut plus modifier les raccourcis clavier.",
-  "a58c31c2faf929f3": "Script introuvable.",
   "ba23dd67ab86b83e": ["Action « ", ["name"], " » supprimée"],
   "a2a2f8a1295648e2": "Inconnue",
   "5fb57d41f6b19fc6": "Impossible de supprimer l’action",
@@ -13915,6 +13942,7 @@
   "fd70fd2901ce4695": "Joindre au chat",
   "f5c8b08a9b00899b": "Impossible de copier le chemin de la capture d’écran",
   "a46a40ee11ab130e": "Impossible de copier le chemin de l’enregistrement",
+  "b0f0eb1ac68d5dc8": "API Presse-papiers indisponible.",
   "409b7b3fddc75973": "Impossible d’arrêter l’enregistrement",
   "cb25da6e6a0ee47f": "Impossible de démarrer l’enregistrement",
   "51c6114e19228270": "Impossible de prendre la capture d’écran",
@@ -15039,6 +15067,7 @@
   "4a0fe16bbac8d9cf": "Ajouter une réaction",
   "0a1e46afca4b6be6": "Rouvrir",
   "fa70d2a49fb3a393": "Résoudre",
+  "80b5e637e4e2b99b": "Les commentaires doivent être rattachés à une ligne du diff.",
   "704006c1c712ddb9": "Abandonner ce commentaire",
   "7df673527a70fc21": [
     [
@@ -21123,6 +21152,7 @@
   "2e487089c231536b": "Service",
   "c732b08a5fa8c3d7": "URL de base",
   "3953d1cccd71ab7e": "Nom (facultatif)",
+  "ab87d14b862648c5": "Ce générateur de texte n’existe plus.",
   "9d9bb2b3999c408b": [
     {
       "i": 1,
@@ -22310,17 +22340,6 @@
   "615d2fdc0a93bb24": "Woke",
   "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
-  "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
-  "aa39617918698ec0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " linked issue"],
-        "other": [["count"], " linked issues"]
-      }
-    ]
-  ],
   "5d951bbad16901a1": "Épinglés",
   "366ade05db7181a3": [
     "Fold ",

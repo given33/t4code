@@ -36,6 +36,20 @@ describe("commandProgramName", () => {
     ["pwsh -Command '& Get-Date; Get-Location'", "Get-Date"],
     ["pwsh -Command '& git|Out-Null'", "git"],
     ["pwsh -Command '& “./build;release.ps1”'", "build;release.ps1”"],
+    // cmd reads a payload attached to /c or /k
+    ['cmd /c"npm test"', "npm"],
+    ["cmd.exe /s /Kgit status", "git"],
+    // POSIX shells read `\` as an escape, not a path separator
+    ["bash -c 'my\\tool --version'", "mytool"],
+    // fish option values: separate, attached, and long, before the script
+    ["fish -C 'set -x CI 1' -c 'git status'", "git"],
+    ["fish -dcomplete -lc 'git status'", "git"],
+    ["fish --debug-output fish.log -c 'git status'", "git"],
+    // Bash's `-O` takes a shopt name; zsh's is a flag
+    ["bash -O extglob -c 'git status'", "git"],
+    ["zsh -O -c 'git status'", "git"],
+    // zsh's `--emulate` takes the emulation mode as the next word
+    ["zsh --emulate sh -c 'git status'", "git"],
   ])("unwraps shell scripts without executing them: %s", (command, program) => {
     expect(commandProgramName(command)).toBe(program);
   });
@@ -342,6 +356,7 @@ describe("commandDisplayText with shell option terminators", () => {
   it.each([
     ['bash -lc -- "printf ok"', "printf ok"],
     ['bash -eo pipefail -c "printf ok"', "printf ok"],
+    ["zsh --emulate sh -c 'printf ok'", "printf ok"],
     ['bash -lc "echo $(echo "hello world")"', 'echo $(echo "hello world")'],
     ['fish -c -- "printf ok"', 'fish -c -- "printf ok"'],
     ['bash -c -- "printf ok" arg0', 'bash -c -- "printf ok" arg0'],
@@ -396,6 +411,7 @@ describe("commandDisplayText with Windows shell wrappers", () => {
     ],
     ['pwsh -v ignored -c "git status"', 'pwsh -v ignored -c "git status"'],
     ['powershell -v 5.1 -c "git status"', "git status"],
+    ['cmd.exe /c"npm test"', "npm test"],
     ["pwsh -NoProfile -Command -", "pwsh -NoProfile -Command -"],
   ])("shows %j as %j", (input, expected) => {
     expect(commandDisplayText(input)).toBe(expected);

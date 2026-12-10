@@ -175,6 +175,15 @@ describe("extractTerminalLinks", () => {
   });
 
   it.each([
+    ["See “https://example.com/docs” for details", "https://example.com/docs"],
+    ["see ‘/tmp/dir/notes.md’ now", "/tmp/dir/notes.md"],
+    ["voir «https://example.com/docs» ici", "https://example.com/docs"],
+    ["More at https://example.com/docs… soon", "https://example.com/docs"],
+  ])("ends a link at a typographic quote or ellipsis in %j", (line, text) => {
+    expect(extractTerminalLinks(line).map((link) => link.text)).toEqual([text]);
+  });
+
+  it.each([
     ["https://example.com/a(b)c)", "https://example.com/a(b)c"],
     ["https://example.com/(docs)", "https://example.com/(docs)"],
     ["https://example.com/wiki/Dune_(2021)", "https://example.com/wiki/Dune_(2021)"],

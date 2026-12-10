@@ -247,15 +247,15 @@ describe("bounded binary previews", () => {
     }
   });
 
-  it("names archive folders whose paths have leading or repeated slashes", async () => {
-    const bytes = new Uint8Array(2048);
+  it("names archive folders whose paths have leading slashes, repeated slashes or ./", async () => {
+    const bytes = new Uint8Array(4608);
     const write = (offset: number, value: string) =>
       bytes.set(new TextEncoder().encode(value), offset);
-    const member = (offset: number, name: string, content: string) => {
+    const member = (offset: number, name: string, content: string, type = "0") => {
       write(offset, name);
       write(offset + 124, content.length.toString(8).padStart(11, "0") + "\0");
       bytes.fill(32, offset + 148, offset + 156);
-      write(offset + 156, "0");
+      write(offset + 156, type);
       write(
         offset + 148,
         bytes
@@ -268,6 +268,11 @@ describe("bounded binary previews", () => {
     };
     member(0, "/a//hello.txt", "nested hello");
     member(1024, "a/hello.txt", "plain hello");
+    // `tar cf x.tar .` names every member from "./"; `tar cf x.tar a/./dot.txt` keeps the inner one.
+    member(2048, "./a/./dot.ipynb", "dot hello");
+    // ...and starts with a directory member for the root itself, named ".".
+    member(3072, ".", "", "5");
+    member(3584, "a/notes.rtf", "{\\rtf1 rtf hello}");
     const src = URL.createObjectURL(new Blob([bytes]));
     try {
       await using screen = await render(<BinaryViewer src={src} name="paths.tar" kind="archive" />);
@@ -280,14 +285,24 @@ describe("bounded binary previews", () => {
       const preview = () => screen.container.querySelector("pre")?.textContent;
       await vi.waitFor(() => expect(rows()).toEqual(["a"]), 10_000);
       await act(() => buttons()[0]!.click());
-      await vi.waitFor(() => expect(rows()).toEqual(["hello.txt", "hello.txt"]));
-      await act(() => buttons()[0]!.click());
+      await vi.waitFor(() =>
+        expect(rows()).toEqual(["dot.ipynb", "hello.txt", "hello.txt", "notes.rtf"]),
+      );
+      await act(() => buttons()[1]!.click());
       await vi.waitFor(() => expect(preview()).toContain("nested hello"), 10_000);
       await act(() => back().click());
-      await act(() => buttons()[1]!.click());
+      await act(() => buttons()[2]!.click());
       await vi.waitFor(() => expect(preview()).toContain("plain hello"), 10_000);
       await act(() => back().click());
-      await vi.waitFor(() => expect(rows()).toEqual(["hello.txt", "hello.txt"]));
+      await act(() => buttons()[0]!.click());
+      await vi.waitFor(() => expect(preview()).toContain("dot hello"), 10_000);
+      await act(() => back().click());
+      await act(() => buttons()[3]!.click());
+      await vi.waitFor(() => expect(preview()).toContain("rtf hello"), 10_000);
+      await act(() => back().click());
+      await vi.waitFor(() =>
+        expect(rows()).toEqual(["dot.ipynb", "hello.txt", "hello.txt", "notes.rtf"]),
+      );
       const parent = () =>
         screen.container.querySelector<HTMLButtonElement>('[aria-label="Parent folder"]')!;
       await act(() => parent().click());
@@ -2569,16 +2584,25 @@ it("does not call an OpenDocument sheet empty when its values are beyond the col
   );
 });
 
-it.each(["epub", "odt", "ipynb", "html", "encoded-html"] as const)(
+it.each(["epub", "odt", "ipynb", "html", "encoded-html", "jpg-html"] as const)(
   "bounds %s image pixels before returning browser markup",
   async (kind) => {
+    const isJpg = kind === "jpg-html";
     const canvas = new OffscreenCanvas(2, 3);
     canvas.getContext("2d");
-    const blob = await canvas.convertToBlob({ type: "image/png" });
+    const blob = await canvas.convertToBlob({ type: isJpg ? "image/jpeg" : "image/png" });
     for (const width of [2, 12000]) {
       const image = await blob.arrayBuffer();
-      new DataView(image).setUint32(16, width);
-      new DataView(image).setUint32(20, width === 2 ? 3 : 12000);
+      const view = new DataView(image);
+      if (isJpg) {
+        // Rewrite the JPEG SOF frame's dimensions so the pixel bound sees the oversize width.
+        let i = 2;
+        while (view.getUint8(i + 1) !== 0xc0) i += 2 + view.getUint16(i + 2);
+        view.setUint32(i + 5, ((width === 2 ? 3 : 12000) << 16) | width);
+      } else {
+        new DataView(image).setUint32(16, width);
+        new DataView(image).setUint32(20, width === 2 ? 3 : 12000);
+      }
       const archive = new JSZip();
       archive.file("cover.png", image);
       if (kind === "epub") {
@@ -2599,9 +2623,11 @@ it.each(["epub", "odt", "ipynb", "html", "encoded-html"] as const)(
           "content.xml",
           '<office:document><office:text><text:p>retained caption</text:p><draw:image xlink:href="cover.png"/></office:text></office:document>',
         );
-      const base64 = btoa(String.fromCharCode(...new Uint8Array(image)));
+      let base64 = btoa(String.fromCharCode(...new Uint8Array(image)));
+      if (isJpg) base64 = `${base64.replace(/.{76}/g, "$&\n")}\n`;
+      const isHtmlKind = kind === "html" || kind === "encoded-html" || kind === "jpg-html";
       const bytes =
-        kind === "ipynb" || kind === "html" || kind === "encoded-html"
+        kind === "ipynb" || isHtmlKind
           ? new TextEncoder().encode(
               JSON.stringify({
                 nbformat: 4,
@@ -2612,9 +2638,9 @@ it.each(["epub", "odt", "ipynb", "html", "encoded-html"] as const)(
                     outputs: [
                       {
                         data: {
-                          ...(kind === "html" || kind === "encoded-html"
+                          ...(isHtmlKind
                             ? {
-                                "text/html": `<table><tr><td>retained caption</td></tr></table><img src="${kind === "encoded-html" ? "&#100ata" : "data"}:image/png;base64,${base64}">`,
+                                "text/html": `<table><tr><td>retained caption</td></tr></table><img src="${kind === "encoded-html" ? "&#100ata" : "data"}:image/${isJpg ? "jpg" : "png"};base64,${base64}">`,
                               }
                             : { "image/png": base64 }),
                           "text/plain": "retained caption",
@@ -2639,7 +2665,8 @@ it.each(["epub", "odt", "ipynb", "html", "encoded-html"] as const)(
           worker.postMessage(
             {
               type: "open",
-              kind: kind === "html" || kind === "encoded-html" ? "ipynb" : kind,
+              kind:
+                kind === "html" || kind === "encoded-html" || kind === "jpg-html" ? "ipynb" : kind,
               bytes,
             },
             [bytes],
@@ -2648,7 +2675,11 @@ it.each(["epub", "odt", "ipynb", "html", "encoded-html"] as const)(
         if (result.type === "notebook") {
           const output = result.cells[0]!.outputs[0]!;
           expect(output.kind).toBe(
-            width === 2 ? (kind === "html" || kind === "encoded-html" ? "html" : "image") : "text",
+            width === 2
+              ? kind === "html" || kind === "encoded-html" || kind === "jpg-html"
+                ? "html"
+                : "image"
+              : "text",
           );
           if (output.kind === "html") {
             const rendered = new DOMParser().parseFromString(

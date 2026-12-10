@@ -6,6 +6,8 @@ import {
 } from "@t3tools/shared/pullRequestAnchor";
 import { stripInlineContextReferences } from "~/lib/composerContextReferences";
 import type { Nodes } from "hast";
+import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
+import { expandGithubEmojiAliases } from "@t3tools/client-runtime/pull-request-markdown";
 
 import { markdownHtmlComments, markdownTree } from "~/markdown/wordsHast";
 import {
@@ -721,12 +723,33 @@ export type PullRequestLinkSubject =
 const LINK_EXCERPT_LENGTH = 280;
 
 /** The words of a markdown body, without markup, HTML or images, for a short preview. */
-function markdownExcerpt(body: string): string | null {
+function markdownExcerpt(body: string, githubEmoji: boolean): string | null {
   const words: string[] = [];
-  const visit = (node: Nodes) => {
-    if (node.type === "text") words.push(node.value);
+  const visit = (node: Nodes, inCode = false) => {
+    if (node.type === "text") {
+      words.push(githubEmoji && !inCode ? expandGithubEmojiAliases(node.value) : node.value);
+    }
+    if (node.type === "element" && (node.tagName === "br" || node.tagName === "img"))
+      words.push(" ");
     if (node.type === "element" && node.tagName === "pre") return;
-    if ("children" in node) for (const child of node.children) visit(child);
+    // Footnote markers and the footnote list are not part of the comment's prose.
+    if (
+      node.type === "element" &&
+      (node.properties.dataFootnotes !== undefined || node.properties.dataFootnoteRef !== undefined)
+    )
+      return;
+    if (node.type === "element" && node.tagName === "blockquote") {
+      const paragraph = node.children.find((child) => child.type === "element");
+      const first = paragraph?.tagName === "p" ? paragraph.children[0] : undefined;
+      if (first?.type === "text") {
+        const marker = GITHUB_ALERT_MARKER.exec(first.value);
+        if (marker && (/[\r\n]$/.test(marker[0]) || paragraph?.children.length === 1)) {
+          first.value = first.value.slice(marker[0].length);
+        }
+      }
+    }
+    const code = inCode || (node.type === "element" && node.tagName === "code");
+    if ("children" in node) for (const child of node.children) visit(child, code);
   };
   visit(markdownTree(body, { skipHtml: true }));
   // GitHub's alert marker (`> [!NOTE]`) parses as text but reads as markup.
@@ -774,7 +797,11 @@ export function pullRequestLinkSubject(
     author: found.author,
     createdAt: found.createdAt,
     reviewState: comment?.reviewState ?? null,
-    excerpt: markdownExcerpt(found.body),
+    // The comment renders GitHub's emoji shortcodes, so its excerpt does too.
+    excerpt: markdownExcerpt(
+      found.body,
+      sourceControlClients.parseChangeRequestUrl(url)?.definition.kind === "github",
+    ),
   };
 }
 

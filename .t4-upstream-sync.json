@@ -1,7 +1,7 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "34bf3431f3",
+  "lastSyncedUpstreamCommit": "ae184b7f27",
   "lastSyncedAt": "2026-12-10",
   "lockDecisions": [
     {
@@ -516,6 +516,26 @@
       "sha": "d96c89a827",
       "pr": 51974,
       "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "e36c930a58",
+      "pr": 52426,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "f91f1dc379",
+      "pr": 52531,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "5ded2b0570",
+      "pr": 52560,
+      "reason": "Requires patches/electron-updater@6.8.9.patch + pnpm-lock.yaml; defer to a dedicated dependency/patch pass."
+    },
+    {
+      "sha": "2180ccbbb1",
+      "pr": 52442,
+      "reason": "Requires Effect 4.2 OtlpTracer.make({ concurrency }) option; defer until Effect 4.2.0 upgrade alongside #47767."
     }
   ],
   "history": [
@@ -605,6 +625,15 @@
       "handPorted": 118,
       "excludedReadAloud": 2,
       "notes": "Full sync of remaining 118 commits across 3 disjoint workers (weights 82/82/82) on top of 105 pre-synced + 37 auto-applied clean commits: Subagents panel & inspector parity (#49751), usage limit bar fill direction (#49835 preserving Locks #6/#12/#24 and T4 collapsible 5H/7D ThreadDetails card), ACP approval path/command details (#49833 preserving Lock #11), 2 GiB attachments (#51627), environment access error diagnosis (#49759), Projects perf (#51877), scheduled task warm-cache compaction (#51064), Antigravity plugin manifests/MCP filtering/auth (#51783/#51840/#51858/#51757 preserving Locks #11/#16/#20/#34), DesktopUpdates grace (#52091 preserving Lock #10), voice/sidebar/composer fixes preserving Locks #1/#4/#7/#8/#18/#27/#28/#31/#32/#33/#36. Deferred Read Aloud follow-ups #51762 & #51974; stripped apps/mobile-nitro/ via --exclude-path."
+    },
+    {
+      "date": "2026-12-10",
+      "range": "34bf3431f3..ae184b7f27",
+      "commits": 162,
+      "autoApplied": 82,
+      "handPorted": 75,
+      "excludedReadAloud": 2,
+      "notes": "Full night sync across 3 balanced parallel workers (Kuka-T / seed-serving / Gemini 4 Neon, 63 conflicts resolved, 0 conflict markers) on top of 60 pre-synced + 22 auto-applied clean commits: RefreshLinkLabelSearchText renumbered to migration 137 (#52612), accent-insensitive voice language filter (#52648), hosted pairing dedup, browser/composer/markdown/PR/provider/ACP/mobile updates preserving all T4 locks (Locks #1/#5/#8/#10/#12/#16/#31/#33). Deferred Read Aloud follow-ups #52426 & #52531 and electron-updater patch #52560; stripped apps/mobile-nitro/ via --exclude-path."
     }
   ]
 }

@@ -5,10 +5,12 @@ export const FONT_FAMILIES =
     ? ({
         regular: "System",
         medium: "System",
+        semibold: "System",
         bold: "System",
       } as const)
     : ({
         regular: "DMSans-Regular",
         medium: "DMSans-Medium",
+        semibold: "DMSans-Bold",
         bold: "DMSans-Bold",
       } as const);

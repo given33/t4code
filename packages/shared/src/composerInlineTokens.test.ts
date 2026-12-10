@@ -347,6 +347,16 @@ describe("collectComposerInlineTokens", () => {
     );
   });
 
+  it.each(['"', "'", "“”", "‘’"])("keeps a file link chip wrapped in %s quotes", (quotes) => {
+    const [open = "", close = open] = [...quotes];
+    expect(collectComposerInlineTokens(`See ${open}[a.md](a.md)${close} `)).toEqual([
+      { type: "mention", value: "a.md", source: "[a.md](a.md)", start: 5, end: 17 },
+    ]);
+    expect(composerFileLinksToPlainText(`See ${open}[a.md](a.md)${close}`)).toBe(
+      `See ${open}a.md${close}`,
+    );
+  });
+
   it("leaves a context reference link alone", () => {
     expect(
       collectComposerInlineTokens("see [checkout.png](t3-context://v1/image/ctx_abc) ok"),
@@ -531,6 +541,9 @@ describe("restoreTrailingTokenSpace", () => {
       "use $ui-taste $ui-ux-pro-max ",
     );
     expect(restoreTrailingTokenSpace("look at @AGENTS.md", collect)).toBe("look at @AGENTS.md ");
+    expect(restoreTrailingTokenSpace("看 @AGENTS.md。", collect)).toBe("看 @AGENTS.md。 ");
+    expect(restoreTrailingTokenSpace("See @AGENTS.md…", collect)).toBe("See @AGENTS.md… ");
+    expect(restoreTrailingTokenSpace("See [a.md](a.md)…", collect)).toBe("See [a.md](a.md)… ");
     expect(restoreTrailingTokenSpace("看 @AGENTS.md。", collect)).toBe("看 @AGENTS.md。 ");
     expect(restoreTrailingTokenSpace("See @AGENTS.md…", collect)).toBe("See @AGENTS.md… ");
     expect(restoreTrailingTokenSpace("See [a.md](a.md)…", collect)).toBe("See [a.md](a.md)… ");
