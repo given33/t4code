@@ -49,6 +49,26 @@ try {
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Electron exposes the client platform in its sandboxed preload process.
 const clientPlatform = process.platform;
 
+let wheelZoomEnabled = false;
+void ipcRenderer
+  .invoke(IpcChannels.GET_CLIENT_SETTINGS_CHANNEL)
+  .then((settings: unknown) => {
+    if (
+      typeof settings === "object" &&
+      settings !== null &&
+      "wheelZoomEnabled" in settings &&
+      typeof settings.wheelZoomEnabled === "boolean"
+    ) {
+      wheelZoomEnabled = settings.wheelZoomEnabled;
+    }
+  })
+  .catch(() => undefined);
+ipcRenderer.on(IpcChannels.WHEEL_ZOOM_ENABLED_CHANGED_CHANNEL, (_event, enabled: unknown) => {
+  if (typeof enabled === "boolean") {
+    wheelZoomEnabled = enabled;
+  }
+});
+
 if (clientPlatform === "darwin") {
   // Native buttons ignore Chromium zoom; reserve native points even after reload.
   const syncWindowControlInset = () => {
@@ -65,7 +85,7 @@ if (clientPlatform === "darwin") {
   window.addEventListener(
     "wheel",
     (event) => {
-      if (!event.metaKey || event.ctrlKey || event.deltaY === 0) return;
+      if (!wheelZoomEnabled || !event.metaKey || event.ctrlKey || event.deltaY === 0) return;
       // Capture phase, so the terminal or list under the pointer does not scroll as well.
       event.preventDefault();
       event.stopPropagation();
@@ -75,6 +95,17 @@ if (clientPlatform === "darwin") {
     { capture: true, passive: false },
   );
 }
+
+// Chromium zooms on Ctrl+wheel (and macOS trackpad pinch, which arrives with ctrlKey).
+// Bubble phase lets inner widgets like the fleet map handle Ctrl+wheel first.
+window.addEventListener(
+  "wheel",
+  (event) => {
+    if (wheelZoomEnabled || !event.ctrlKey || event.defaultPrevented) return;
+    event.preventDefault();
+  },
+  { passive: false },
+);
 
 const syncHtmlFullscreen = () => {
   const element = document.fullscreenElement;
@@ -219,8 +250,12 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   t4AuthSignOut: (relayUrl) => ipcRenderer.invoke(IpcChannels.T4_AUTH_SIGN_OUT_CHANNEL, relayUrl),
   getHostEnvironmentId: () => ipcRenderer.invoke(IpcChannels.GET_HOST_ENVIRONMENT_ID_CHANNEL),
   getClientSettings: () => ipcRenderer.invoke(IpcChannels.GET_CLIENT_SETTINGS_CHANNEL),
-  setClientSettings: (settings) =>
-    ipcRenderer.invoke(IpcChannels.SET_CLIENT_SETTINGS_CHANNEL, settings),
+  setClientSettings: (settings) => {
+    if (typeof settings?.wheelZoomEnabled === "boolean") {
+      wheelZoomEnabled = settings.wheelZoomEnabled;
+    }
+    return ipcRenderer.invoke(IpcChannels.SET_CLIENT_SETTINGS_CHANNEL, settings);
+  },
   requestSnapShotPermissions: (includeAccessibility) =>
     ipcRenderer.invoke(IpcChannels.REQUEST_SNAP_SHOT_PERMISSIONS_CHANNEL, includeAccessibility),
   getSnapShotState: () => ipcRenderer.invoke(IpcChannels.GET_SNAP_SHOT_STATE_CHANNEL),

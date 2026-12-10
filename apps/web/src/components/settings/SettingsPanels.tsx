@@ -905,6 +905,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.historySwipeNavigation !== DEFAULT_UNIFIED_SETTINGS.historySwipeNavigation
       ? [gt`Swipe to navigate`]
       : []),
+    ...(settings.wheelZoomEnabled !== DEFAULT_UNIFIED_SETTINGS.wheelZoomEnabled
+      ? [gt`Scroll-wheel zoom`]
+      : []),
     ...(isTextGenerationModelDirty ? [gt`Text generation model`] : []),
     ...(settings.threadTitleInstructions !== DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions
       ? [gt`Thread title instructions`]
@@ -1035,6 +1038,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       confirmThreadUnpin: DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin,
       confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit,
       historySwipeNavigation: DEFAULT_UNIFIED_SETTINGS.historySwipeNavigation,
+      wheelZoomEnabled: DEFAULT_UNIFIED_SETTINGS.wheelZoomEnabled,
       textGenerationModelSelection: DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
       threadTitleInstructions: DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions,
       agentMessageSenderNote: DEFAULT_UNIFIED_SETTINGS.agentMessageSenderNote,
@@ -1376,8 +1380,8 @@ export function GeneralSettingsPanel() {
         ) : null}
       </SettingsSection>
 
-      {isElectron && isMacPlatform(navigator.platform) ? (
-        <SettingsSection id="navigation" title={gt`Navigation`}>
+      <SettingsSection id="navigation" title={gt`Navigation`}>
+        {isElectron && isMacPlatform(navigator.platform) ? (
           <SettingsRow
             {...setting("history-swipe-navigation")}
             description={
@@ -1406,8 +1410,43 @@ export function GeneralSettingsPanel() {
               />
             }
           />
-        </SettingsSection>
-      ) : null}
+        ) : null}
+        <SettingsRow
+          {...setting("wheel-zoom")}
+          description={
+            isMacPlatform(navigator.platform) ? (
+              <T>
+                Hold Command or Control while scrolling to zoom the window. Keyboard shortcuts (⌘+,
+                ⌘−, ⌘0) stay available.
+              </T>
+            ) : (
+              <T>
+                Hold Control while scrolling to zoom the window. Keyboard shortcuts (Ctrl+, Ctrl−,
+                Ctrl0) stay available.
+              </T>
+            )
+          }
+          resetAction={
+            settings.wheelZoomEnabled !== DEFAULT_UNIFIED_SETTINGS.wheelZoomEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset scroll-wheel zoom to default`}
+                onClick={() =>
+                  updateSettings({
+                    wheelZoomEnabled: DEFAULT_UNIFIED_SETTINGS.wheelZoomEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.wheelZoomEnabled}
+              onCheckedChange={(checked) => updateSettings({ wheelZoomEnabled: Boolean(checked) })}
+              aria-label={gt`Scroll-wheel zoom`}
+            />
+          }
+        />
+      </SettingsSection>
 
       <SettingsSection id="confirmations" title={gt`Confirmations`}>
         <SettingsRow

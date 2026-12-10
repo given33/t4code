@@ -4,6 +4,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { applyLanguage } from "../../i18n/messages.ts";
+import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import * as DesktopClientSettings from "../../settings/DesktopClientSettings.ts";
 import * as DesktopSnapShot from "../../snapShot/DesktopSnapShot.ts";
 import * as DesktopTray from "../../window/DesktopTray.ts";
@@ -26,9 +27,14 @@ export const setClientSettings = DesktopIpc.makeIpcMethod({
   result: Schema.Void,
   handler: Effect.fn("desktop.ipc.clientSettings.set")(function* (settings) {
     const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
+    const electronWindow = yield* ElectronWindow.ElectronWindow;
     const snapShot = yield* DesktopSnapShot.DesktopSnapShot;
     const tray = yield* DesktopTray.DesktopTray;
     yield* clientSettings.set(settings);
+    yield* electronWindow.sendAll(
+      IpcChannels.WHEEL_ZOOM_ENABLED_CHANGED_CHANNEL,
+      settings.wheelZoomEnabled,
+    );
     yield* snapShot.configure(settings);
     yield* tray.configure(settings.keepRunningInTray);
     yield* applyLanguage(settings.language);

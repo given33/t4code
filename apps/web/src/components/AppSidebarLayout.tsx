@@ -493,6 +493,19 @@ function SidebarControl({
   );
 }
 
+function BrowserWheelZoomGuard() {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers and cleans up the window wheel listener while scroll-wheel zoom is disabled
+  useEffect(() => {
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey || event.defaultPrevented) return;
+      event.preventDefault();
+    };
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => window.removeEventListener("wheel", onWheel);
+  }, []);
+  return null;
+}
+
 export function AppSidebarLayout({
   children,
   showSidebar = true,
@@ -504,6 +517,7 @@ export function AppSidebarLayout({
 }) {
   const gt = useGT();
   const historySwipeNavigation = useClientSettings((settings) => settings.historySwipeNavigation);
+  const wheelZoomEnabled = useClientSettings((settings) => settings.wheelZoomEnabled);
   const settingsHydrated = useClientSettingsHydrated();
   const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
@@ -592,6 +606,7 @@ export function AppSidebarLayout({
         {!popoutChatWindow && isElectron && settingsHydrated && historySwipeNavigation ? (
           <HistorySwipeNavigation />
         ) : null}
+        {!isElectron && !wheelZoomEnabled ? <BrowserWheelZoomGuard /> : null}
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>
   );

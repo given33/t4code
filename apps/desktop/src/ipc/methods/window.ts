@@ -1,6 +1,7 @@
 import {
   ContextMenuItemSchema,
   ContextMenuSource,
+  DEFAULT_CLIENT_SETTINGS,
   DesktopAppBrandingSchema,
   DatabaseMigrationProgress,
   DesktopEnvironmentBootstrapSchema,
@@ -37,6 +38,7 @@ import * as DesktopCustomFrontend from "../../app/DesktopCustomFrontend.ts";
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopPrimaryPaste from "../../app/DesktopPrimaryPaste.ts";
 import * as DesktopAppSettings from "../../settings/DesktopAppSettings.ts";
+import * as DesktopClientSettings from "../../settings/DesktopClientSettings.ts";
 import * as DesktopWslBackend from "../../wsl/DesktopWslBackend.ts";
 import * as DesktopWindow from "../../window/DesktopWindow.ts";
 import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
@@ -626,6 +628,17 @@ export const wheelZoom = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.window.wheelZoom")(function* (direction, event) {
     const window = yield* resolveSenderTrustedWindow(event);
     if (Option.isNone(window)) {
+      return;
+    }
+    const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
+    const storedSettings = yield* clientSettings.get.pipe(
+      Effect.orElseSucceed(() => Option.none()),
+    );
+    const wheelZoomEnabled = Option.match(storedSettings, {
+      onNone: () => DEFAULT_CLIENT_SETTINGS.wheelZoomEnabled,
+      onSome: (settings) => settings.wheelZoomEnabled,
+    });
+    if (!wheelZoomEnabled) {
       return;
     }
     const electronWindow = yield* ElectronWindow.ElectronWindow;

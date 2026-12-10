@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { ManagedPolicyLimits } from "@t3tools/contracts";
-import { EDITORS, REMOTE_CAPABLE_EDITOR_IDS } from "@t3tools/contracts";
+import { DEFAULT_CLIENT_SETTINGS, EDITORS, REMOTE_CAPABLE_EDITOR_IDS } from "@t3tools/contracts";
 import { resolveEditorCommand } from "@t3tools/shared/editor";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { makePathDirectoryListings, PathDirectoryListings } from "@t3tools/shared/shell";
@@ -30,6 +30,7 @@ import * as DesktopBackendConfiguration from "../../backend/DesktopBackendConfig
 import * as DesktopBackendManager from "../../backend/DesktopBackendManager.ts";
 import * as DesktopBackendPool from "../../backend/DesktopBackendPool.ts";
 import * as DesktopAppSettings from "../../settings/DesktopAppSettings.ts";
+import * as DesktopClientSettings from "../../settings/DesktopClientSettings.ts";
 import * as DesktopShellEnvironment from "../../shell/DesktopShellEnvironment.ts";
 import * as DesktopManagedPolicy from "../../app/DesktopManagedPolicy.ts";
 import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
@@ -532,8 +533,17 @@ describe("pickProjectFavicon", () => {
 });
 
 describe("wheelZoom", () => {
-  const wheelZoomLayer = (zooms: Array<DesktopWindow.MainWindowZoomDirection>) =>
+  const wheelZoomLayer = (
+    zooms: Array<DesktopWindow.MainWindowZoomDirection>,
+    wheelZoomEnabled = true,
+  ) =>
     Layer.mergeAll(
+      DesktopClientSettings.layerTest(
+        Option.some({
+          ...DEFAULT_CLIENT_SETTINGS,
+          wheelZoomEnabled,
+        }),
+      ),
       Layer.mock(ElectronWindow.ElectronWindow)({
         main: Effect.succeedSome({
           webContents: { id: 1 },
@@ -549,13 +559,22 @@ describe("wheelZoom", () => {
       }),
     );
 
-  it.effect("zooms the app like the menu does", () => {
+  it.effect("zooms the app like the menu does when scroll-wheel zoom is enabled", () => {
     const zooms: Array<DesktopWindow.MainWindowZoomDirection> = [];
     return Effect.gen(function* () {
       yield* wheelZoom.handler("in", { sender: { id: 1 } });
       yield* wheelZoom.handler("out", { sender: { id: 1 } });
       assert.deepEqual(zooms, ["in", "out"]);
-    }).pipe(Effect.provide(wheelZoomLayer(zooms)));
+    }).pipe(Effect.provide(wheelZoomLayer(zooms, true)));
+  });
+
+  it.effect("ignores wheel zoom requests when scroll-wheel zoom is disabled", () => {
+    const zooms: Array<DesktopWindow.MainWindowZoomDirection> = [];
+    return Effect.gen(function* () {
+      yield* wheelZoom.handler("in", { sender: { id: 1 } });
+      yield* wheelZoom.handler("out", { sender: { id: 1 } });
+      assert.deepEqual(zooms, []);
+    }).pipe(Effect.provide(wheelZoomLayer(zooms, false)));
   });
 
   it.effect("ignores renderers other than the main window's", () => {
@@ -563,7 +582,7 @@ describe("wheelZoom", () => {
     return Effect.gen(function* () {
       yield* wheelZoom.handler("in", { sender: { id: 2 } });
       assert.deepEqual(zooms, []);
-    }).pipe(Effect.provide(wheelZoomLayer(zooms)));
+    }).pipe(Effect.provide(wheelZoomLayer(zooms, true)));
   });
 });
 

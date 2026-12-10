@@ -1110,6 +1110,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     macOnly: true,
   },
   {
+    id: "wheel-zoom",
+    title: msg("Scroll-wheel zoom"),
+    to: "/settings/general",
+    searchTerms: [
+      msg("zoom mouse wheel scroll command cmd ctrl pinch trackpad accidental magnification"),
+    ],
+  },
+  {
     id: "text-generation-model",
     title: msg("Text generation model"),
     to: "/settings/threads",

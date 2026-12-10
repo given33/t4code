@@ -358,6 +358,19 @@ describe("ClientSettings history swipe navigation", () => {
   });
 });
 
+describe("ClientSettings scroll-wheel zoom", () => {
+  it.each([undefined, true, false])("decodes and round-trips %s", (wheelZoomEnabled) => {
+    const input = wheelZoomEnabled === undefined ? {} : { wheelZoomEnabled };
+    const settings = decodeClientSettings(input);
+
+    expect(settings.wheelZoomEnabled).toBe(wheelZoomEnabled ?? false);
+    expect(decodeClientSettings(encodeClientSettings(settings)).wheelZoomEnabled).toBe(
+      wheelZoomEnabled ?? false,
+    );
+    expect(decodeClientSettingsPatch(input)).toEqual(input);
+  });
+});
+
 describe("provider enabled defaults", () => {
   it("resolves instance enabled state with explicit false winning", () => {
     const grok = ProviderDriverKind.make("grok");
