@@ -11,7 +11,6 @@ import { mFallback, type Msg } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 import { trackKeyboardLayout } from "../../keyboardLayout";
 import { resolveShortcutCommand } from "../../keybindings";
-import { type MessageResolver } from "../../i18n/messages";
 
 import {
   buildKeybindingRows,
