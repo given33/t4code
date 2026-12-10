@@ -47,7 +47,6 @@ import {
   usePendingNewTasks,
   type PendingNewTask,
 } from "../../state/use-pending-new-tasks";
-import { useComposerDraftThreadKeys } from "../../state/use-composer-drafts";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { useWorkspaceState } from "../../state/workspace";
 import { environmentOrderAtom } from "../../state/use-environment-order";
@@ -358,7 +357,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
-  const draftThreadKeys = useComposerDraftThreadKeys();
   const {
     layout: threadListV2Layout,
     items: threadListV2Items,
@@ -381,7 +379,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     pinReorderEnvironmentIds,
     activeReorderEnvironmentIds,
     queuedThreadKeys,
-    draftThreadKeys,
     settledLimit: settledVisibleCount,
     now,
     pendingOrder,

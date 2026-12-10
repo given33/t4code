@@ -251,7 +251,6 @@ import {
   sidebarDropOrders,
   sidebarListItemId,
   sidebarThreadKeyAtY,
-  promoteDraftThreadsFirst,
   sortInboxThreadsByReturn,
   sortPinnedThreadsForSidebar,
   sortThreadsForSidebar,
@@ -323,7 +322,6 @@ import {
   composerDraftHasUserContent,
   DraftId,
   useComposerDraftStore,
-  useComposerDraftThreadKeysSignature,
   usePromotingDraftThreadKeys,
 } from "../composerDraftStore";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
@@ -497,7 +495,6 @@ interface SidebarThreadPartitionInput {
   readonly workingShelfEnabled: boolean;
   /** Boring mode: folders list active threads by the user's latest message. */
   readonly sortActiveBySend: boolean;
-  readonly draftThreadKeys?: ReadonlySet<string>;
   // Snooze wakes, the queued-turn grace and the Working shelf's exit grace depend
   // on the clock, so the minute tick, the precise snooze-wake tick and the inbox
   // tracker's expiry version are inputs: a new key repartitions.
@@ -638,12 +635,6 @@ function useSidebarThreads(input: {
   const settledVisibleCount =
     settledTail.scopeKey === projectScopeKey ? settledTail.count : SETTLED_TAIL_INITIAL_COUNT;
 
-  const draftThreadKeysSignature = useComposerDraftThreadKeysSignature();
-  const draftThreadKeys: ReadonlySet<string> =
-    draftThreadKeysSignature.length === 0
-      ? EMPTY_STRING_SET
-      : new Set(draftThreadKeysSignature.split("\n"));
-
   const partition = partitionSidebarThreads({
     threads,
     scopedProjectKeys,
@@ -654,7 +645,6 @@ function useSidebarThreads(input: {
     optimisticDrop,
     workingShelfEnabled,
     sortActiveBySend: folderGroups !== null,
-    draftThreadKeys,
     clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
@@ -818,22 +808,17 @@ function useSidebarThreads(input: {
   const completedThreads =
     folderGroups === null
       ? EMPTY_THREADS
-      : promoteDraftThreadsFirst(
-          sortInboxThreadsByReturn(
-            activeThreads.filter((thread) => {
-              const threadKey = threadShellKey(thread);
-              return isThreadInProjectGroupedCompletedShelf(thread, {
-                now: partition.snoozeNow,
-                lastVisitedAt: resolveThreadLastVisitedAt(
-                  thread.lastVisitedAt,
-                  localLastVisitedAtById[threadKey],
-                ),
-                hasDraft: draftThreadKeys.has(threadKey) && !isThreadWorking(thread),
-              });
+      : sortInboxThreadsByReturn(
+          activeThreads.filter((thread) =>
+            isThreadInProjectGroupedCompletedShelf(thread, {
+              now: partition.snoozeNow,
+              lastVisitedAt: resolveThreadLastVisitedAt(
+                thread.lastVisitedAt,
+                localLastVisitedAtById[threadShellKey(thread)],
+              ),
             }),
-            inboxReturns.returnedAt,
           ),
-          draftThreadKeys,
+          inboxReturns.returnedAt,
         );
   const completedThreadKeys: ReadonlySet<string> =
     completedThreads.length === 0
@@ -972,7 +957,6 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     optimisticDrop,
     workingShelfEnabled,
     sortActiveBySend,
-    draftThreadKeys,
   } = input;
   const preciseNow = new Date().toISOString();
   const visible = filterSidebarV2VisibleThreads(
@@ -1058,10 +1042,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     sortActiveBySend
       ? sortWorkingThreadsBySend(active)
       : workingShelfEnabled
-        ? promoteDraftThreadsFirst(
-            sortInboxThreadsByReturn(active, inboxObservation.returnedAt, visible),
-            draftThreadKeys,
-          )
+        ? sortInboxThreadsByReturn(active, inboxObservation.returnedAt, visible)
         : sortThreadsForSidebar(active, undefined, visible),
   );
   return {

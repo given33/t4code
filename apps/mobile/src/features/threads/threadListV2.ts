@@ -34,7 +34,6 @@ import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/sh
 import {
   createInboxReturnTracker,
   isThreadWorking,
-  promoteDraftThreadsFirst,
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "@t3tools/client-runtime/state/thread-inbox";
@@ -1120,7 +1119,6 @@ export function buildThreadListV2Items(input: {
   readonly settledShelfExpanded?: boolean;
   readonly selectedThreadKey?: string | null;
   readonly queuedThreadKeys?: ReadonlySet<string>;
-  readonly draftThreadKeys?: ReadonlySet<string>;
   /** Whether the shelf may list a settled row yet; older settled rows load in pages. */
   readonly isListedSettled?: (thread: EnvironmentThreadShell) => boolean;
   /** Settled threads in scope that are not local (older settled threads not loaded). */
@@ -1156,7 +1154,6 @@ export function buildThreadListV2Items(input: {
   const snoozed: EnvironmentThreadShell[] = [];
   let nextSnoozeWakeAt: string | null = null;
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
-  const draftThreadKeys = input.draftThreadKeys?.size ? input.draftThreadKeys : undefined;
   const checkIsWorking = input.isWorking ?? isThreadWorking;
   const scopedEnvIds =
     input.environmentIds !== undefined &&
@@ -1229,11 +1226,7 @@ export function buildThreadListV2Items(input: {
       pinned.push(thread);
     } else if (statusGroupingEnabled && checkIsWorking(thread)) {
       working.push(thread);
-    } else if (
-      statusGroupingEnabled &&
-      (isThreadCompletedOrNeedsAttention(thread, { now }) ||
-        draftThreadKeys?.has(threadListKey(thread)) === true)
-    ) {
+    } else if (statusGroupingEnabled && isThreadCompletedOrNeedsAttention(thread, { now })) {
       completed.push(thread);
     } else {
       active.push(thread);
@@ -1294,24 +1287,17 @@ export function buildThreadListV2Items(input: {
     if (observed === undefined) return messageAt > 0 ? messageAt : undefined;
     return Math.max(observed, messageAt);
   };
-  const sortGroup = (group: readonly EnvironmentThreadShell[], floatDrafts: boolean) => {
+  const sortGroup = (group: readonly EnvironmentThreadShell[]) => {
     if (sortOrder === "manual") {
       return applyPendingThreadOrder(sortThreadsForListV2(group), "active", pending);
     }
-    const sorted =
-      sortOrder === "created_at"
-        ? sortThreadsByCreatedAt(group)
-        : sortInboxThreadsByReturn(group, activityReturnAt, listedThreads);
-    if (!floatDrafts || !draftThreadKeys) return sorted;
-    return promoteDraftThreadsFirst(
-      sorted,
-      draftThreadKeys,
-      statusGroupingEnabled ? undefined : (thread) => !checkIsWorking(thread),
-    );
+    return sortOrder === "created_at"
+      ? sortThreadsByCreatedAt(group)
+      : sortInboxThreadsByReturn(group, activityReturnAt, listedThreads);
   };
 
-  const orderedCompleted = statusGroupingEnabled ? sortGroup(completed, true) : [];
-  const orderedActive = sortGroup(active, !statusGroupingEnabled);
+  const orderedCompleted = statusGroupingEnabled ? sortGroup(completed) : [];
+  const orderedActive = sortGroup(active);
   const orderedWorking =
     sortOrder === "created_at"
       ? sortThreadsByCreatedAt(working)

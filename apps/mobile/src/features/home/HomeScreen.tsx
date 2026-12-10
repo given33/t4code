@@ -74,7 +74,6 @@ import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissions";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
-import { useComposerDraftThreadKeys } from "../../state/use-composer-drafts";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
@@ -534,7 +533,6 @@ export function HomeScreen(props: HomeScreenProps) {
   const visibleThreadsForList = needsDecisionOnly
     ? props.threads.filter((thread) => isThreadNeedsDecision(thread))
     : props.threads;
-  const draftThreadKeys = useComposerDraftThreadKeys();
   const {
     layout: threadListV2Layout,
     items: threadListV2Items,
@@ -557,7 +555,6 @@ export function HomeScreen(props: HomeScreenProps) {
     pinReorderEnvironmentIds,
     activeReorderEnvironmentIds,
     queuedThreadKeys,
-    draftThreadKeys,
     settledLimit: settledVisibleCount,
     now,
     pendingOrder,
