@@ -14,6 +14,7 @@ import {
   TextGenerationError,
 } from "@t3tools/contracts";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";

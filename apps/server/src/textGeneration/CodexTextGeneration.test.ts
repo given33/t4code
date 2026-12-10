@@ -561,7 +561,6 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
     withFakeCodexEnv(
       {
         output: JSON.stringify({ title: "Background title" }),
-        cliVersion: row.cliVersion,
         cliProbeVersion: row.cliProbeVersion,
         launchArgs: `${row.strict ? "--strict-config " : ""}${row.expected ? "--config daybreak=true" : ""}`,
         requireDaybreakOff: row.expected,

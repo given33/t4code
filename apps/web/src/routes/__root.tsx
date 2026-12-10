@@ -76,10 +76,6 @@ import { installWebSyncedDrafts } from "../state/syncedDrafts";
 // page must stay on its result instead of falling through to the hosted app.
 let hostedPairingPageOpened = false;
 
-// Confirming a hosted pairing link strips its token from the URL, which reloads the routes; the
-// page must stay on its result instead of falling through to the hosted app.
-let hostedPairingPageOpened = false;
-
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
     if (location.pathname !== "/pair") hostedPairingPageOpened = false;
