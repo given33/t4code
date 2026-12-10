@@ -481,7 +481,7 @@ export function SubscriptionUsage(
     const fillColor = isMono ? primary : clamped <= 0 ? dangerColor : barColor;
     const filled = (clamped / 100) * segments;
     const showPaceTick = !forceMono && paceLeft !== undefined && paceLeft >= 0 && paceLeft <= 100;
-    const tickHeight = height + 3.2;
+    const tickHeight = height + 3;
     const containerHeight = forceMono ? height : tickHeight;
     const fillAlpha = barOpacity ?? (isMono ? 0.68 : 1);
     const opaqueTrackColor = isDarkPalette ? "#383a42" : "#dcdce2";
@@ -1469,7 +1469,7 @@ export function SubscriptionUsage(
               modifiers={[frame({ height: 20, alignment: "bottom" })]}
             >
               {isThreeLine && extraWin && sessionWin ? (
-                <VStack alignment="leading" spacing={1.8}>
+                <VStack alignment="leading" spacing={2}>
                   {renderSegmentedScale(
                     primaryWin.remaining,
                     color,
@@ -1498,7 +1498,7 @@ export function SubscriptionUsage(
                   </HStack>
                 </VStack>
               ) : isTwoLine && soloSecondary ? (
-                <VStack alignment="leading" spacing={1.8}>
+                <VStack alignment="leading" spacing={2}>
                   {renderSegmentedScale(
                     primaryWin.remaining,
                     color,
