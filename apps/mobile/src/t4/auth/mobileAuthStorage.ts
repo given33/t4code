@@ -91,26 +91,44 @@ export function getMobileAuthRedirectUri(): string {
   return `${getMobileCallbackScheme()}://auth/callback`;
 }
 
+const SESSION_STORAGE_OPTIONS: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+};
+
 export function createMobileRelayAuthStorage(): T4RelayAuthStorage {
+  const migratedSessionKeys = new Set<string>();
   return {
     async readSession(relayOrigin) {
       const key = `${SESSION_KEY_PREFIX}${secureStoreSlug(relayOrigin)}`;
+      // Let iOS Keychain access errors (e.g. locked-device background wakeup) propagate
+      // so T4RelayAuthClient enters retryable "error" instead of confirming "signed-out".
+      const raw = await SecureStore.getItemAsync(key, SESSION_STORAGE_OPTIONS);
+      if (!raw) return null;
+      let parsed: PersistedT4RelaySession;
       try {
-        const raw = await SecureStore.getItemAsync(key);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as PersistedT4RelaySession;
-        return parsed && typeof parsed.refreshToken === "string" ? parsed : null;
+        parsed = JSON.parse(raw) as PersistedT4RelaySession;
       } catch {
         return null;
       }
+      if (!parsed || typeof parsed.refreshToken !== "string") return null;
+      if (!migratedSessionKeys.has(key)) {
+        migratedSessionKeys.add(key);
+        // Await migration before returning so a subsequent refresh rotation cannot race with it.
+        await SecureStore.setItemAsync(key, raw, SESSION_STORAGE_OPTIONS).catch(() => {
+          migratedSessionKeys.delete(key);
+        });
+      }
+      return parsed;
     },
     async writeSession(relayOrigin, session) {
       const key = `${SESSION_KEY_PREFIX}${secureStoreSlug(relayOrigin)}`;
       if (session === null) {
-        await SecureStore.deleteItemAsync(key).catch(() => undefined);
+        migratedSessionKeys.delete(key);
+        await SecureStore.deleteItemAsync(key, SESSION_STORAGE_OPTIONS).catch(() => undefined);
         return;
       }
-      await SecureStore.setItemAsync(key, JSON.stringify(session));
+      migratedSessionKeys.add(key);
+      await SecureStore.setItemAsync(key, JSON.stringify(session), SESSION_STORAGE_OPTIONS);
     },
   };
 }
