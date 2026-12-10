@@ -6,10 +6,6 @@ import ipadAir13Url from "./bezels/ipad-air-13.webp?url";
 import ipadMiniUrl from "./bezels/ipad-mini.webp?url";
 import ipadPro11Url from "./bezels/ipad-pro-11.webp?url";
 import ipadPro13Url from "./bezels/ipad-pro-13.webp?url";
-import iphone16PlusUrl from "./bezels/iphone-16-plus.webp?url";
-import iphone16ProMaxUrl from "./bezels/iphone-16-pro-max.webp?url";
-import iphone16ProUrl from "./bezels/iphone-16-pro.webp?url";
-import iphone16Url from "./bezels/iphone-16.webp?url";
 import iphone17ProMaxUrl from "./bezels/iphone-17-pro-max.webp?url";
 import iphone17ProUrl from "./bezels/iphone-17-pro.webp?url";
 import iphone17Url from "./bezels/iphone-17.webp?url";
@@ -24,10 +20,6 @@ export type AppleBezelId =
   | "iphone-17-pro-max"
   | "iphone-17"
   | "iphone-air"
-  | "iphone-16-pro"
-  | "iphone-16-pro-max"
-  | "iphone-16"
-  | "iphone-16-plus"
   | "ipad-pro-13"
   | "ipad-pro-11"
   | "ipad-air-13"
@@ -35,24 +27,51 @@ export type AppleBezelId =
   | "ipad-mini"
   | "ipad-a16";
 
-export interface AppleDeviceBezel {
+export type SyntheticBezelVariant = "android-phone" | "android-tablet" | "ios-phone" | "ios-tablet";
+
+export interface BezelScreenRect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+  /** Circular CSS corner radius as a ratio of screen short edge. */
+  readonly radiusRatio: number;
+}
+
+export interface AppleImageBezel {
+  readonly kind: "apple-image";
   readonly id: AppleBezelId;
   readonly url: string;
   readonly width: number;
   readonly height: number;
-  /** Portrait-normalized transparent screen opening inside the trimmed bezel image. */
-  readonly screen: {
-    readonly left: number;
-    readonly top: number;
-    readonly width: number;
-    readonly height: number;
-    /** Circular CSS corner radius as a ratio of screen short edge (kept slightly under squircle). */
-    readonly radiusRatio: number;
-  };
+  readonly screen: BezelScreenRect;
 }
 
-const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleDeviceBezel>> = {
+export interface SyntheticBezelSpec {
+  readonly variant: SyntheticBezelVariant;
+  readonly width: number;
+  readonly height: number;
+  readonly bezelX: number;
+  readonly bezelY: number;
+  readonly screenWidth: number;
+  readonly screenHeight: number;
+  readonly screenRx: number;
+  readonly bodyRx: number;
+}
+
+export interface SyntheticDeviceBezelModel {
+  readonly kind: "synthetic";
+  readonly spec: SyntheticBezelSpec;
+  readonly width: number;
+  readonly height: number;
+  readonly screen: BezelScreenRect;
+}
+
+export type DeviceBezel = AppleImageBezel | SyntheticDeviceBezelModel;
+
+const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
   "iphone-18-pro": {
+    kind: "apple-image",
     id: "iphone-18-pro",
     url: iphone18ProUrl,
     width: 584,
@@ -60,6 +79,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleDeviceBezel>> = {
     screen: { left: 0.0439, top: 0.0184, width: 0.9123, height: 0.9636, radiusRatio: 0.13 },
   },
   "iphone-18-pro-max": {
+    kind: "apple-image",
     id: "iphone-18-pro-max",
     url: iphone18ProMaxUrl,
     width: 580,
@@ -67,6 +87,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleDeviceBezel>> = {
     screen: { left: 0.0391, top: 0.0162, width: 0.9218, height: 0.9679, radiusRatio: 0.12 },
   },
   "iphone-17-pro": {
+    kind: "apple-image",
     id: "iphone-17-pro",
     url: iphone17ProUrl,
     width: 584,
@@ -74,6 +95,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleDeviceBezel>> = {
     screen: { left: 0.0439, top: 0.0184, width: 0.9123, height: 0.9636, radiusRatio: 0.13 },
   },
   "iphone-17-pro-max": {
+    kind: "apple-image",
     id: "iphone-17-pro-max",
     url: iphone17ProMaxUrl,
     width: 580,
@@ -81,6 +103,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleDeviceBezel>> = {
     screen: { left: 0.0391, top: 0.0162, width: 0.9218, height: 0.9679, radiusRatio: 0.12 },
   },
   "iphone-17": {
+    kind: "apple-image",
     id: "iphone-17",
     url: iphone17Url,
     width: 582,
@@ -88,41 +111,15 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleDeviceBezel>> = {
     screen: { left: 0.0418, top: 0.0166, width: 0.9171, height: 0.9668, radiusRatio: 0.13 },
   },
   "iphone-air": {
+    kind: "apple-image",
     id: "iphone-air",
     url: iphoneAirUrl,
     width: 582,
     height: 1200,
     screen: { left: 0.0415, top: 0.0173, width: 0.917, height: 0.9658, radiusRatio: 0.124 },
   },
-  "iphone-16-pro": {
-    id: "iphone-16-pro",
-    url: iphone16ProUrl,
-    width: 580,
-    height: 1200,
-    screen: { left: 0.0404, top: 0.0169, width: 0.9192, height: 0.9661, radiusRatio: 0.13 },
-  },
-  "iphone-16-pro-max": {
-    id: "iphone-16-pro-max",
-    url: iphone16ProMaxUrl,
-    width: 580,
-    height: 1200,
-    screen: { left: 0.0378, top: 0.0155, width: 0.9244, height: 0.9689, radiusRatio: 0.119 },
-  },
-  "iphone-16": {
-    id: "iphone-16",
-    url: iphone16Url,
-    width: 590,
-    height: 1200,
-    screen: { left: 0.0524, top: 0.0228, width: 0.8952, height: 0.9544, radiusRatio: 0.116 },
-  },
-  "iphone-16-plus": {
-    id: "iphone-16-plus",
-    url: iphone16PlusUrl,
-    width: 588,
-    height: 1200,
-    screen: { left: 0.0483, top: 0.0209, width: 0.9034, height: 0.9582, radiusRatio: 0.106 },
-  },
   "ipad-pro-13": {
+    kind: "apple-image",
     id: "ipad-pro-13",
     url: ipadPro13Url,
     width: 920,
@@ -130,6 +127,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleDeviceBezel>> = {
     screen: { left: 0.0408, top: 0.0327, width: 0.9161, height: 0.9361, radiusRatio: 0.023 },
   },
   "ipad-pro-11": {
+    kind: "apple-image",
     id: "ipad-pro-11",
     url: ipadPro11Url,
     width: 854,
@@ -137,6 +135,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleDeviceBezel>> = {
     screen: { left: 0.0501, top: 0.0372, width: 0.8977, height: 0.9272, radiusRatio: 0.028 },
   },
   "ipad-air-13": {
+    kind: "apple-image",
     id: "ipad-air-13",
     url: ipadAir13Url,
     width: 920,
@@ -144,6 +143,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleDeviceBezel>> = {
     screen: { left: 0.0436, top: 0.0348, width: 0.911, height: 0.9318, radiusRatio: 0.013 },
   },
   "ipad-air-11": {
+    kind: "apple-image",
     id: "ipad-air-11",
     url: ipadAir11Url,
     width: 866,
@@ -151,6 +151,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleDeviceBezel>> = {
     screen: { left: 0.06, top: 0.0448, width: 0.8779, height: 0.9119, radiusRatio: 0.018 },
   },
   "ipad-mini": {
+    kind: "apple-image",
     id: "ipad-mini",
     url: ipadMiniUrl,
     width: 814,
@@ -158,6 +159,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleDeviceBezel>> = {
     screen: { left: 0.0558, top: 0.0402, width: 0.8884, height: 0.9216, radiusRatio: 0.05 },
   },
   "ipad-a16": {
+    kind: "apple-image",
     id: "ipad-a16",
     url: ipadA16Url,
     width: 868,
@@ -174,27 +176,22 @@ export function resolveAppleDeviceBezelId(
   const name = deviceName.trim();
   if (!name || /\bduo\b/i.test(name)) return null;
 
-  // iPhone (Dynamic Island generations only so notch/home-button simulators never get a false island)
+  // Official Apple Product Bezels for iPhone 17/18/Air (older Dynamic Island generations reuse matching 17 sizes).
   if (/^iPhone\b/i.test(name)) {
     if (/\b18\b.*\bPro\s+Max\b/i.test(name)) return "iphone-18-pro-max";
-    if (/\b18\b.*\bPro\b/i.test(name)) return "iphone-18-pro";
     if (/\b18\b/i.test(name)) return "iphone-18-pro";
     if (/\b17\b.*\bPro\s+Max\b/i.test(name)) return "iphone-17-pro-max";
     if (/\b17\b.*\bPro\b/i.test(name)) return "iphone-17-pro";
     if (/\b17\b(?!e\b)/i.test(name)) return "iphone-17";
     if (/\bAir\b/i.test(name)) return "iphone-air";
-    if (/\b16\b.*\bPro\s+Max\b/i.test(name)) return "iphone-16-pro-max";
-    if (/\b16\b.*\bPro\b/i.test(name)) return "iphone-16-pro";
-    if (/\b16\b.*\bPlus\b/i.test(name)) return "iphone-16-plus";
-    if (/\b16\b(?!e\b)/i.test(name)) return "iphone-16";
-    if (/\b1[45]\b.*\bPro\s+Max\b/i.test(name)) return "iphone-16-plus";
-    if (/\b1[45]\b.*\bPro\b/i.test(name)) return "iphone-16";
-    if (/\b15\b.*\bPlus\b/i.test(name)) return "iphone-16-plus";
-    if (/\b15\b/i.test(name)) return "iphone-16";
+    if (/\b1[456]\b.*\b(Pro\s+Max|Plus)\b/i.test(name)) return "iphone-17-pro-max";
+    if (/\b16\b.*\bPro\b/i.test(name)) return "iphone-17-pro";
+    if (/\b16\b(?!e\b)/i.test(name) || /\b15\b/i.test(name) || /\b14\b.*\bPro\b/i.test(name)) {
+      return "iphone-17";
+    }
     return null;
   }
 
-  // iPad (modern edge-to-edge families)
   if (/^iPad\b/i.test(name)) {
     if (/\bmini\b/i.test(name)) {
       return /\b(4|5th)\b/i.test(name) ? null : "ipad-mini";
@@ -216,12 +213,68 @@ export function resolveAppleDeviceBezelId(
   return null;
 }
 
-export function resolveAppleDeviceBezel(
+export function createSyntheticDeviceBezel(
+  variant: SyntheticBezelVariant,
+  portraitAspect: number,
+): SyntheticDeviceBezelModel {
+  const safeAspect = Math.min(0.95, Math.max(0.38, portraitAspect || 9 / 20));
+  const isTablet = variant === "android-tablet" || variant === "ios-tablet";
+  const screenHeight = 900;
+  const screenWidth = Math.round(screenHeight * safeAspect);
+  const bezelX = isTablet ? 28 : 16;
+  const bezelY = isTablet ? 28 : 15;
+  const width = screenWidth + bezelX * 2;
+  const height = screenHeight + bezelY * 2;
+  const screenRx = isTablet ? 20 : variant === "ios-phone" ? 46 : 40;
+  const bodyRx = isTablet ? 38 : variant === "ios-phone" ? 58 : 52;
+  return {
+    kind: "synthetic",
+    spec: {
+      variant,
+      width,
+      height,
+      bezelX,
+      bezelY,
+      screenWidth,
+      screenHeight,
+      screenRx,
+      bodyRx,
+    },
+    width,
+    height,
+    screen: {
+      left: bezelX / width,
+      top: bezelY / height,
+      width: screenWidth / width,
+      height: screenHeight / height,
+      radiusRatio: (screenRx * 0.96) / Math.min(screenWidth, screenHeight),
+    },
+  };
+}
+
+export function resolveDeviceBezel(
   platform: DevicePlatform,
   deviceName: string,
-): AppleDeviceBezel | null {
-  const id = resolveAppleDeviceBezelId(platform, deviceName);
-  return id ? APPLE_BEZELS[id] : null;
+  portraitAspect: number,
+): DeviceBezel | null {
+  const name = deviceName.trim();
+  if (platform === "ios" && /\bduo\b/i.test(name)) return null;
+
+  const appleId = resolveAppleDeviceBezelId(platform, name);
+  if (appleId) return APPLE_BEZELS[appleId];
+
+  const namedTablet = /\b(ipad|tablet|pad)\b/i.test(name);
+  const namedPhone = /\b(iphone|phone)\b/i.test(name);
+  const isTablet = namedTablet || (!namedPhone && portraitAspect >= 0.6);
+  const variant: SyntheticBezelVariant =
+    platform === "ios"
+      ? isTablet
+        ? "ios-tablet"
+        : "ios-phone"
+      : isTablet
+        ? "android-tablet"
+        : "android-phone";
+  return createSyntheticDeviceBezel(variant, portraitAspect);
 }
 
 export interface BezelFrameLayout {
@@ -259,8 +312,8 @@ export function resolveBezelRotation(
   }
 }
 
-export function fitAppleBezelFrame(
-  bezel: AppleDeviceBezel,
+export function fitDeviceBezelFrame(
+  bezel: DeviceBezel,
   hostWidth: number,
   hostHeight: number,
   rightInset: number,

@@ -9,11 +9,8 @@ import { Button } from "~/components/ui/button";
 import { renewDeviceHubAccess, useDeviceHubAccess } from "~/state/device";
 import { resolveDeviceShape } from "@t3tools/client-runtime/device/shape-profile";
 import { deviceKeyboard, deviceModel } from "./deviceModels";
-import {
-  fitAppleBezelFrame,
-  resolveAppleDeviceBezel,
-  resolveBezelRotation,
-} from "./t4/deviceBezels";
+import { fitDeviceBezelFrame, resolveBezelRotation, resolveDeviceBezel } from "./t4/deviceBezels";
+import { SyntheticDeviceBezel } from "./t4/SyntheticDeviceBezel";
 import { fitDeviceFrame } from "./deviceFrameLayout";
 import { DeviceDuoViewport } from "./DeviceDuoViewport";
 import { DeviceDuoControls } from "./DeviceDuoControls";
@@ -103,13 +100,9 @@ export function DeviceStreamView(props: {
   readonly serveSimOnly?: boolean;
 }) {
   const model = deviceModel(props.platform, props.deviceName ?? "");
-  const bezel = props.allowPhoneView
-    ? resolveAppleDeviceBezel(props.platform, props.deviceName ?? "")
-    : null;
   const isDuo = model?.id === "iphone-duo";
   const gt = useGT();
   const [presentationOverride, setPresentationOverride] = useState<"phone" | "flat" | null>(null);
-  const presentation = presentationOverride ?? (bezel && !isDuo ? "flat" : "phone");
   const [keyboardAttached, setKeyboardAttached] = useState(false);
   const cancelPhoneInputRef = useRef<(() => void) | null>(null);
   const cancelPhoneInput = () => cancelPhoneInputRef.current?.();
@@ -157,6 +150,12 @@ export function DeviceStreamView(props: {
   };
 
   const aspect = screenAspect(props.platform, screen);
+  const portraitAspect = Math.min(aspect, 1 / aspect);
+  const bezel = props.allowPhoneView
+    ? resolveDeviceBezel(props.platform, props.deviceName ?? "", portraitAspect)
+    : null;
+  const presentation =
+    presentationOverride ?? (bezel && !isDuo && foldAngle === null ? "flat" : "phone");
 
   const retainingFrame =
     status === "connecting" && hasFrame && inputState.connected && screen !== null;
@@ -190,7 +189,7 @@ export function DeviceStreamView(props: {
   const showBezel = !showPhone && bezel !== null;
   const bezelRotation = showBezel ? resolveBezelRotation(screen) : 0;
   const bezelLayout = showBezel
-    ? fitAppleBezelFrame(bezel, host.width, host.height, controlsInset, bezelRotation)
+    ? fitDeviceBezelFrame(bezel, host.width, host.height, controlsInset, bezelRotation)
     : null;
   const screenFrame = bezelLayout
     ? { width: bezelLayout.screenWidth, height: bezelLayout.screenHeight }
@@ -466,14 +465,18 @@ export function DeviceStreamView(props: {
           bezel &&
           bezelLayout &&
           bezelOverlayStyle ? (
-            <img
-              src={bezel.url}
-              alt=""
-              aria-hidden
-              draggable={false}
-              className="pointer-events-none absolute top-0 left-0 max-w-none select-none drop-shadow-xl"
-              style={bezelOverlayStyle}
-            />
+            bezel.kind === "apple-image" ? (
+              <img
+                src={bezel.url}
+                alt=""
+                aria-hidden
+                draggable={false}
+                className="pointer-events-none absolute top-0 left-0 max-w-none select-none drop-shadow-xl"
+                style={bezelOverlayStyle}
+              />
+            ) : (
+              <SyntheticDeviceBezel spec={bezel.spec} style={bezelOverlayStyle} />
+            )
           ) : null}
         </div>
         {session && showPhone && isDuo && model ? (

@@ -856,7 +856,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - Clicking the header row switches the right subtitle to `Last 5m` (`近 5 分钟`) and expands 3 aligned detail rows (`CPU`, `Memory`, `Disk`): `CPU` shows `<1m load> / <cpu%>` (omitting load when unavailable, e.g. Windows/older servers) and `Memory` shows `used / total`; both rows render bare 24-slot inline SVG history graphs (**no box background, no shaded gradient fill**) backed by `HostResources`'s zero-subprocess in-memory 24-point ring buffer (`loadAverage`, `cpuHistory`, `memoryHistory` on `HostResourcesSnapshot`).
   - Clicking either the CPU or Memory history graph toggles **both graphs together** between 24-bar histogram (`"bars"`, default) and 1.35px stroke sparkline (`"line"`), persisted in `localStorage` (`t4code:machine-load-chart-mode`), while `Disk` keeps the 3px hairline progress bar and multi-disk `DiskTooltip` with `T4` storage badge.
 
-### 45. Official Apple Product Bezels in Device Simulator Panel
+### 45. Official Apple Product Bezels & Flagship Synthetic Device Frames
 
 <!-- t4-lock: device-apple-bezels -->
 
@@ -865,7 +865,9 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Protected Paths**:
   - `apps/web/src/components/device/t4/deviceBezels.ts`
   - `apps/web/src/components/device/t4/deviceBezels.test.ts`
+  - `apps/web/src/components/device/t4/SyntheticDeviceBezel.tsx`
   - `apps/web/src/components/device/t4/bezels/`
 - **Non-Negotiable Invariants**:
-  - Bundles 16 trimmed, 1200px 2x WebP official Apple Product Bezels (`159 KB` total across iPhone 16/16 Plus/16 Pro/16 Pro Max, iPhone 17/17 Pro/17 Pro Max/Air, iPhone 18 Pro/18 Pro Max, iPad Pro 11"/13", iPad Air 11"/13", iPad mini, and iPad A16) with pixel-measured transparent screen opening coordinates and inner squircle clip ratios.
-  - In `DeviceStreamView` (when `allowPhoneView` is true; compact floating mini-player and raw flat tests remain bezel-free), supported non-Duo iOS simulators default to the crisp 2D official Apple Bezel view instead of the procedural 3D gray fallback (while keeping the 3D `<Box />` rail toggle available), rotating the single portrait bezel asset accurately across portrait, upside-down, `landscape_left`, and `landscape_right` orientations without breaking screen touch hit-testing, focus, or accessibility overlays.
+  - Bundles 12 trimmed, 1200px 2x WebP official Apple Product Bezels (`~115 KB` total across iPhone 17/17 Pro/17 Pro Max/Air, iPhone 18 Pro/18 Pro Max, iPad Pro 11"/13", iPad Air 11"/13", iPad mini, and iPad A16; older Dynamic Island iPhones reuse matching iPhone 17 series bezels) with pixel-measured transparent screen opening coordinates and inner squircle clip ratios.
+  - Android phones, Android tablets, and non-Dynamic-Island iOS devices render a zero-asset, aspect-ratio-adaptive studio vector hardware frame (`SyntheticDeviceBezel`: slim metallic titanium bezel, side buttons, subtle earpiece slit, and punch-hole / rim camera) instead of the chunky procedural 3D gray fallback.
+  - In `DeviceStreamView` (when `allowPhoneView` is true; compact floating mini-player and raw flat tests remain bezel-free), all non-Duo / non-actively-folded devices default to this crisp 2D real-hardware bezel view (while keeping the 3D `<Box />` rail toggle available), rotating accurately across portrait, upside-down, `landscape_left`, and `landscape_right` orientations without breaking screen touch hit-testing, focus, or accessibility overlays.
