@@ -486,3 +486,83 @@ export function createSyncedDraftScheduler(
     },
   };
 }
+
+export interface DraftPromotionRouteState {
+  readonly routeThreadKey: string | null;
+  readonly activeThreadPromoted: boolean;
+}
+
+export const INITIAL_DRAFT_PROMOTION_ROUTE_STATE: DraftPromotionRouteState = {
+  routeThreadKey: null,
+  activeThreadPromoted: false,
+};
+
+/**
+ * Keeps a freshly opened draftless thread in place while editing; promotes on leave,
+ * holds already-promoted threads when re-entered, and disarms if cleared to empty.
+ */
+export function advanceDraftPromotionRouteState(
+  previous: DraftPromotionRouteState,
+  routeThreadKey: string | null,
+  draftThreadKeys: ReadonlySet<string>,
+): DraftPromotionRouteState {
+  const hasDraftOnRoute = routeThreadKey !== null && draftThreadKeys.has(routeThreadKey);
+  if (previous.routeThreadKey !== routeThreadKey) {
+    return { routeThreadKey, activeThreadPromoted: hasDraftOnRoute };
+  }
+  if (previous.activeThreadPromoted && !hasDraftOnRoute) {
+    return { routeThreadKey, activeThreadPromoted: false };
+  }
+  return previous;
+}
+
+/**
+ * Filters `draftThreadKeys` to only those currently eligible to float to the top of the list.
+ */
+export function resolvePromotedDraftThreadKeys(
+  draftThreadKeys: ReadonlySet<string>,
+  routeState: DraftPromotionRouteState,
+): ReadonlySet<string> {
+  if (draftThreadKeys.size === 0) return draftThreadKeys;
+  if (
+    routeState.routeThreadKey !== null &&
+    !routeState.activeThreadPromoted &&
+    draftThreadKeys.has(routeState.routeThreadKey)
+  ) {
+    const filtered = new Set(draftThreadKeys);
+    filtered.delete(routeState.routeThreadKey);
+    return filtered;
+  }
+  return draftThreadKeys;
+}
+
+/**
+ * Stably floats threads with a promoted unsent draft to the top of a sorted list
+ * while preserving relative order among drafted threads and among non-draft threads.
+ */
+export function promoteDraftThreadsFirst<
+  T extends { readonly id: string; readonly environmentId: string },
+>(
+  threads: readonly T[],
+  promotedDraftKeys?: ReadonlySet<string>,
+  predicate?: (thread: T) => boolean,
+): T[] {
+  if (!promotedDraftKeys || promotedDraftKeys.size === 0 || threads.length <= 1) {
+    return [...threads];
+  }
+  const withDraft: T[] = [];
+  const withoutDraft: T[] = [];
+  for (const thread of threads) {
+    if (
+      promotedDraftKeys.has(`${thread.environmentId}:${thread.id}`) &&
+      (predicate === undefined || predicate(thread))
+    ) {
+      withDraft.push(thread);
+    } else {
+      withoutDraft.push(thread);
+    }
+  }
+  return withDraft.length === 0 || withoutDraft.length === 0
+    ? [...threads]
+    : [...withDraft, ...withoutDraft];
+}

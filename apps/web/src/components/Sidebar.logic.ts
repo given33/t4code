@@ -1568,6 +1568,7 @@ export function isThreadInProjectGroupedCompletedShelf(
   options: {
     readonly now: string;
     readonly lastVisitedAt: string | undefined;
+    readonly hasDraft?: boolean;
   },
 ): boolean {
   const effectiveThread = { ...thread, lastVisitedAt: options.lastVisitedAt };
@@ -1583,6 +1584,9 @@ export function isThreadInProjectGroupedCompletedShelf(
   }
   if (status === "working" || status === "waiting" || status === "preparing") {
     return false;
+  }
+  if (options.hasDraft === true) {
+    return true;
   }
   if (status === "ready" && hasUnseenCompletion(effectiveThread)) {
     return true;

@@ -1,11 +1,17 @@
 import type { OlderSettledScope } from "@t3tools/client-runtime/state/threads";
+import {
+  advanceDraftPromotionRouteState,
+  INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
+  resolvePromotedDraftThreadKeys,
+} from "@t3tools/client-runtime/t4/synced-drafts";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { useLocale, useMessages } from "gt-react-native";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
+import { useComposerDraftThreadKeys } from "../../state/use-composer-drafts";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
   buildThreadListV2Items,
@@ -298,6 +304,22 @@ export function useThreadListV2(input: {
     visibleCount: input.searchQuery.trim().length === 0 ? input.settledLimit : 0,
   });
   const { isListed, unloadedCount } = olderSettledShelf;
+  const draftThreadKeys = useComposerDraftThreadKeys();
+  const [draftPromotionState, setDraftPromotionState] = useState(
+    INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
+  );
+  const nextDraftPromotionState = advanceDraftPromotionRouteState(
+    draftPromotionState,
+    input.selectedThreadKey,
+    draftThreadKeys,
+  );
+  if (nextDraftPromotionState !== draftPromotionState) {
+    setDraftPromotionState(nextDraftPromotionState);
+  }
+  const promotedDraftThreadKeys = useMemo(
+    () => resolvePromotedDraftThreadKeys(draftThreadKeys, nextDraftPromotionState),
+    [draftThreadKeys, nextDraftPromotionState],
+  );
   const layout = useMemo(
     () =>
       buildThreadListV2Items({
@@ -317,6 +339,7 @@ export function useThreadListV2(input: {
         settlementEnvironmentIds: input.settlementEnvironmentIds,
         snoozeEnvironmentIds: input.snoozeEnvironmentIds,
         queuedThreadKeys: input.queuedThreadKeys,
+        promotedDraftThreadKeys,
         settledLimit: input.settledLimit,
         now: layoutTime,
         workingShelfEnabled,
@@ -356,6 +379,7 @@ export function useThreadListV2(input: {
       input.settlementEnvironmentIds,
       input.snoozeEnvironmentIds,
       input.queuedThreadKeys,
+      promotedDraftThreadKeys,
       input.settledLimit,
       layoutTime,
       workingShelfEnabled,

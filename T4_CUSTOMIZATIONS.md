@@ -107,7 +107,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/state/syncedDrafts.ts`
   - `apps/mobile/src/state/use-composer-drafts.ts`
 - **Non-Negotiable Invariants**:
-  - Cross-device draft sync across Web/Desktop/Mobile and local draft highlight badges in the mobile thread list.
+  - Cross-device draft sync across Web/Desktop/Mobile, local draft highlight badges, and anti-jump draft promotion (`@t3tools/client-runtime/t4/synced-drafts`): typing/deleting inside a freshly opened thread keeps it in place until switching away or viewing from another device, then promotes non-working drafted threads to the top of `Active` (right below `Working`) / `Completed` (never inside `Working`, never overriding manual sort), holding a re-entered drafted thread at the top until its draft is cleared or sent.
 
 ### 5. Mobile Chat List Sort/Grouping, PR Tab Toggle, Centered Tab Dock & Nowdex iOS Widgets
 
@@ -211,7 +211,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Non-Negotiable Invariants**:
   - Runtime-readable custom `environmentLabel` from `settings.json` in `ServerEnvironment.ts`.
   - Pinned `All` tab, icon-labeled drag-to-reorder environment filter chips with horizontal scroll fade, and top `Working` sidebar shelf.
-  - In project-grouped (`按项目分组` / `boringSidebarEnabled`) sidebar mode, sections order as `Pinned` → `Completed` (unseen completed / attention-needing threads, hidden completely when empty and returning each thread to its project folder once visited) → `Working` (when top shelf is enabled) → `Project folders` (without duplicating threads currently shown in `Completed`) → `Snoozed` / `Settled`. Unsent drafts follow upstream default in-place highlighting without reordering threads.
+  - In project-grouped (`按项目分组` / `boringSidebarEnabled`) sidebar mode, sections order as `Pinned` → `Completed` (unseen completed / attention-needing threads plus promoted non-working drafted threads, hidden completely when empty and returning each thread to its project folder once visited and draft-free) → `Working` (when top shelf is enabled; working threads never move out of `Working`) → `Project folders` (without duplicating threads currently shown in `Completed`) → `Snoozed` / `Settled`. In flat inbox mode (`workingShelfEnabled`), promoted non-working drafted threads float to #1 of `Active` (directly below top `Working`) only after leaving the thread or syncing from another device.
 
 ### 9. Quote Images from Chat Context Menu & Dashboard Project Icons
 

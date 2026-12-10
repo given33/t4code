@@ -2,7 +2,11 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  advanceDraftPromotionRouteState,
   createSyncedDraftScheduler,
+  INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
+  promoteDraftThreadsFirst,
+  resolvePromotedDraftThreadKeys,
   SYNCED_DRAFT_DEBOUNCE_MS,
   SYNCED_DRAFT_MAX_WAIT_MS,
   type SyncedDraftPayload,
@@ -237,5 +241,54 @@ describe("createSyncedDraftScheduler", () => {
     expect(flushed).toEqual(["already synced", ""]);
     expect(scheduler.isDirty(key)).toBe(false);
     scheduler.dispose();
+  });
+});
+
+describe("draft promotion route state & promoteDraftThreadsFirst", () => {
+  const keyA = `${envId}:thread-a`;
+  const keyB = `${envId}:thread-b`;
+  const keyC = `${envId}:thread-c`;
+
+  it("holds a freshly typed draft in place until leaving, keeps re-entered drafts at top, and drops on clear without re-bouncing", () => {
+    // 1. Open thread A with no draft: typing, deleting, re-typing never promotes A.
+    let state = advanceDraftPromotionRouteState(
+      INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
+      keyA,
+      new Set(),
+    );
+    state = advanceDraftPromotionRouteState(state, keyA, new Set([keyA]));
+    expect([...resolvePromotedDraftThreadKeys(new Set([keyA]), state)]).toEqual([]);
+
+    state = advanceDraftPromotionRouteState(state, keyA, new Set());
+    state = advanceDraftPromotionRouteState(state, keyA, new Set([keyA]));
+    expect([...resolvePromotedDraftThreadKeys(new Set([keyA]), state)]).toEqual([]);
+
+    // 2. Switch to thread B: A's unsent draft promotes immediately (and cross-device draft C promotes too).
+    const draftsAfterSwitch = new Set([keyA, keyC]);
+    state = advanceDraftPromotionRouteState(state, keyB, draftsAfterSwitch);
+    expect([...resolvePromotedDraftThreadKeys(draftsAfterSwitch, state)]).toEqual([keyA, keyC]);
+
+    // 3. Re-enter A while it already has a draft: A stays promoted instead of dropping on click.
+    state = advanceDraftPromotionRouteState(state, keyA, draftsAfterSwitch);
+    expect([...resolvePromotedDraftThreadKeys(draftsAfterSwitch, state)]).toEqual([keyA, keyC]);
+
+    // 4. Delete A's draft completely: A drops back immediately, and re-typing in the same visit won't bounce it back up.
+    state = advanceDraftPromotionRouteState(state, keyA, new Set([keyC]));
+    expect([...resolvePromotedDraftThreadKeys(new Set([keyC]), state)]).toEqual([keyC]);
+
+    state = advanceDraftPromotionRouteState(state, keyA, draftsAfterSwitch);
+    expect([...resolvePromotedDraftThreadKeys(draftsAfterSwitch, state)]).toEqual([keyC]);
+  });
+
+  it("stably promotes drafted threads to the top while honoring predicates", () => {
+    const items = [
+      { environmentId: envId, id: "thread-a", working: false },
+      { environmentId: envId, id: "thread-b", working: true },
+      { environmentId: envId, id: "thread-c", working: false },
+    ];
+    const promoted = new Set([keyB, keyC]);
+    expect(
+      promoteDraftThreadsFirst(items, promoted, (item) => !item.working).map((item) => item.id),
+    ).toEqual(["thread-c", "thread-a", "thread-b"]);
   });
 });
