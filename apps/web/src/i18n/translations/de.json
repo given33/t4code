@@ -11000,6 +11000,10 @@
   "edcbf1aa6e1b5d51": "Verlaufsdiagramm auf Balkendiagramm umschalten",
   "f38b1cb6ba4d29bc": "Diagramm klicken, um auf Liniendiagramm umzuschalten",
   "ca162251b348ef26": "Diagramm klicken, um auf Balkendiagramm umzuschalten",
+  "4f037b9505007be4": "Datenträgerblöcke auf spaltenweise Füllung umstellen",
+  "eea9d78e9bdec0ff": "Datenträgerblöcke auf zeilenweise Füllung umstellen",
+  "fe33b0ad948d799c": "Blöcke anklicken, um spaltenweise zu füllen",
+  "6dd4b3377c43a1ec": "Blöcke anklicken, um zeilenweise zu füllen",
   "6db1a671fe0d556c": "Rechnerauslastung",
   "898eb01e86332cab": "Last",
   "2445f6c210ca46d6": "Letzte 2 Min.",
@@ -22243,6 +22247,8 @@
   "dd34a9899eea60c4": "Gruppe abschließen",
   "1a6b9a352e22522d": "Gruppe reaktivieren",
   "4f6d4b853f5e7adc": "Gruppe zurückstellen",
+  "5993dfb33c6070c6": "Kompakte Zeilen verwenden",
+  "a17e7478384f7321": "Vollständige Karten anzeigen",
   "9061c9db0c7c9863": "Gruppe umbenennen",
   "67f766e89d72d0c8": "Gruppierung aufheben",
   "689aaab6a2ebc383": ["Neuer Thread (", ["shortcut"], ")"],
@@ -24025,7 +24031,5 @@
   "8cd580f0e5bd5c8e": "Group by day",
   "f77f2efe3ef7b2d3": "Group by status",
   "25e5450dd59f93df": "All",
-  "7a4041f8a9b415ed": "No todos or memory notes recorded in this month.",
-  "5993dfb33c6070c6": "Kompakte Zeilen verwenden",
-  "a17e7478384f7321": "Vollständige Karten anzeigen"
+  "7a4041f8a9b415ed": "No todos or memory notes recorded in this month."
 }

@@ -10925,6 +10925,10 @@
   "edcbf1aa6e1b5d51": "Alternar gráfico de histórico para barras",
   "f38b1cb6ba4d29bc": "Clique no gráfico para alternar para linha",
   "ca162251b348ef26": "Clique no gráfico para alternar para barras",
+  "4f037b9505007be4": "Alternar blocos do disco para preenchimento por coluna",
+  "eea9d78e9bdec0ff": "Alternar blocos do disco para preenchimento por linha",
+  "fe33b0ad948d799c": "Clique nos blocos para preencher por coluna",
+  "6dd4b3377c43a1ec": "Clique nos blocos para preencher por linha",
   "6db1a671fe0d556c": "Carga da máquina",
   "898eb01e86332cab": "Carga",
   "2445f6c210ca46d6": "Últimos 2 min",
@@ -22160,6 +22164,8 @@
   "dd34a9899eea60c4": "Concluir grupo",
   "1a6b9a352e22522d": "Reativar grupo",
   "4f6d4b853f5e7adc": "Adiar grupo",
+  "5993dfb33c6070c6": "Usar linhas compactas",
+  "a17e7478384f7321": "Mostrar cartões completos",
   "9061c9db0c7c9863": "Renomear grupo",
   "67f766e89d72d0c8": "Desagrupar threads",
   "689aaab6a2ebc383": ["Nova thread (", ["shortcut"], ")"],
@@ -23944,7 +23950,5 @@
   "8cd580f0e5bd5c8e": "Group by day",
   "f77f2efe3ef7b2d3": "Group by status",
   "25e5450dd59f93df": "All",
-  "7a4041f8a9b415ed": "No todos or memory notes recorded in this month.",
-  "5993dfb33c6070c6": "Usar linhas compactas",
-  "a17e7478384f7321": "Mostrar cartões completos"
+  "7a4041f8a9b415ed": "No todos or memory notes recorded in this month."
 }

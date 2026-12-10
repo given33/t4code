@@ -33,14 +33,19 @@ import { THREAD_DETAILS_PANEL_LABEL_CLASS } from "./threadDetailsPanelStyles";
 
 type LoadTone = "error" | "warning" | null;
 type LoadChartMode = "bars" | "line";
+type DiskFillOrder = "row" | "col";
 
 const CHART_MODE_STORAGE_KEY = "t4code:machine-load-chart-mode";
+const DISK_FILL_ORDER_STORAGE_KEY = "t4code:machine-load-disk-fill-order";
 const EXPANDED_ENVS_STORAGE_KEY = "t4code:machine-load-expanded-envs";
 const HISTORY_SLOTS = 24;
 const GRAPH_WIDTH = 120;
 const GRAPH_HEIGHT = 12;
 const GRAPH_SLOT_STEP = GRAPH_WIDTH / HISTORY_SLOTS;
 const GRAPH_BAR_WIDTH = Math.max(2, GRAPH_SLOT_STEP - 1.8);
+const DISK_MATRIX_ROWS = 2;
+const DISK_MATRIX_SLOTS = HISTORY_SLOTS * DISK_MATRIX_ROWS;
+const DISK_MATRIX_HEIGHT = GRAPH_BAR_WIDTH * DISK_MATRIX_ROWS + (GRAPH_SLOT_STEP - GRAPH_BAR_WIDTH);
 
 const IDLE_HOST_RESOURCES_ATOM = Atom.make(
   AsyncResult.initial<HostResourcesSnapshot, never>(),
@@ -71,6 +76,24 @@ function persistChartMode(mode: LoadChartMode): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(CHART_MODE_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage quota / private mode failures.
+  }
+}
+
+function readInitialDiskFillOrder(): DiskFillOrder {
+  if (typeof window === "undefined") return "row";
+  try {
+    return window.localStorage.getItem(DISK_FILL_ORDER_STORAGE_KEY) === "col" ? "col" : "row";
+  } catch {
+    return "row";
+  }
+}
+
+function persistDiskFillOrder(order: DiskFillOrder): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(DISK_FILL_ORDER_STORAGE_KEY, order);
   } catch {
     // Ignore storage quota / private mode failures.
   }
@@ -194,11 +217,13 @@ function DiskTooltip({
   diskPressure,
   pressureFreeBytes,
   diskBase,
+  switchHint,
 }: {
   readonly storage: HostStorageSummary;
   readonly diskPressure: HostPressureLevel | undefined;
   readonly pressureFreeBytes: number | null | undefined;
   readonly diskBase: ByteUnitBase;
+  readonly switchHint?: string | null;
 }) {
   const gt = useGT();
   const primaryFree = formatDiskBytes(storage.primary.freeBytes, diskBase);
@@ -292,6 +317,7 @@ function DiskTooltip({
           ))}
         </div>
       ) : null}
+      {switchHint ? <span className="mt-1 text-muted-foreground">{switchHint}</span> : null}
     </>
   );
 }
@@ -426,11 +452,17 @@ function LoadHistoryGraph({
 function DiskCapacityGauge({
   usedPercent,
   mode,
+  fillOrder,
   tone,
+  ariaLabel,
+  onToggleFillOrder,
 }: {
   readonly usedPercent: number;
   readonly mode: LoadChartMode;
+  readonly fillOrder: DiskFillOrder;
   readonly tone: LoadTone;
+  readonly ariaLabel: string;
+  readonly onToggleFillOrder: () => void;
 }) {
   if (mode === "line") {
     return (
@@ -456,31 +488,41 @@ function DiskCapacityGauge({
     usedPercent <= 0
       ? 0
       : usedPercent >= 100
-        ? HISTORY_SLOTS
-        : Math.max(1, Math.min(HISTORY_SLOTS - 1, Math.round((usedPercent / 100) * HISTORY_SLOTS)));
-  const segmentHeight = 4.5;
-  const segmentY = (GRAPH_HEIGHT - segmentHeight) / 2;
+        ? DISK_MATRIX_SLOTS
+        : Math.max(
+            1,
+            Math.min(DISK_MATRIX_SLOTS - 1, Math.round((usedPercent / 100) * DISK_MATRIX_SLOTS)),
+          );
   const colors = toneChartColorClass(tone);
 
   return (
-    <span className="flex h-5 w-full items-center">
+    <button
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggleFillOrder();
+      }}
+      aria-label={ariaLabel}
+      className="flex h-5 w-full cursor-pointer items-center bg-transparent p-0 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+    >
       <svg
-        viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}
-        preserveAspectRatio="none"
-        className="block h-3 w-full overflow-visible"
+        viewBox={`0 0 ${GRAPH_WIDTH} ${DISK_MATRIX_HEIGHT}`}
+        className="block h-auto w-full overflow-visible"
         aria-hidden
       >
-        {Array.from({ length: HISTORY_SLOTS }, (_, slot) => {
-          const x = slot * GRAPH_SLOT_STEP;
-          const isFilled = slot < filledSlots;
-          const isBoundary = isFilled && slot === filledSlots - 1;
+        {Array.from({ length: DISK_MATRIX_SLOTS }, (_, cell) => {
+          const row = Math.floor(cell / HISTORY_SLOTS);
+          const col = cell % HISTORY_SLOTS;
+          const idx = fillOrder === "col" ? col * DISK_MATRIX_ROWS + row : cell;
+          const isFilled = idx < filledSlots;
+          const isBoundary = isFilled && idx === filledSlots - 1;
           return (
             <rect
-              key={`disk-${x}`}
-              x={x}
-              y={segmentY}
+              key={`disk-${row}-${col}`}
+              x={col * GRAPH_SLOT_STEP}
+              y={row * GRAPH_SLOT_STEP}
               width={GRAPH_BAR_WIDTH}
-              height={segmentHeight}
+              height={GRAPH_BAR_WIDTH}
               rx={0.9}
               className={
                 isBoundary
@@ -493,7 +535,7 @@ function DiskCapacityGauge({
           );
         })}
       </svg>
-    </span>
+    </button>
   );
 }
 
@@ -555,11 +597,20 @@ export function ThreadDetailsMachineLoad({
     readServerExpanded,
   );
   const [chartMode, setChartMode] = useState<LoadChartMode>(readInitialChartMode);
+  const [diskFillOrder, setDiskFillOrder] = useState<DiskFillOrder>(readInitialDiskFillOrder);
 
   const toggleChartMode = () => {
     setChartMode((current) => {
       const next: LoadChartMode = current === "bars" ? "line" : "bars";
       persistChartMode(next);
+      return next;
+    });
+  };
+
+  const toggleDiskFillOrder = () => {
+    setDiskFillOrder((current) => {
+      const next: DiskFillOrder = current === "row" ? "col" : "row";
+      persistDiskFillOrder(next);
       return next;
     });
   };
@@ -636,6 +687,12 @@ export function ThreadDetailsMachineLoad({
     chartMode === "bars"
       ? gt`Click graph to switch to line chart`
       : gt`Click graph to switch to bar chart`;
+  const switchDiskFillAriaLabel =
+    diskFillOrder === "row"
+      ? gt`Switch disk blocks to column fill`
+      : gt`Switch disk blocks to row fill`;
+  const switchDiskFillTooltip =
+    diskFillOrder === "row" ? gt`Click blocks to fill by column` : gt`Click blocks to fill by row`;
 
   return (
     <section
@@ -791,7 +848,10 @@ export function ThreadDetailsMachineLoad({
                   <DiskCapacityGauge
                     usedPercent={storage.primary.usedPercent}
                     mode={chartMode}
+                    fillOrder={diskFillOrder}
                     tone={diskTone}
+                    ariaLabel={switchDiskFillAriaLabel}
+                    onToggleFillOrder={toggleDiskFillOrder}
                   />
                 }
                 value={
@@ -807,6 +867,7 @@ export function ThreadDetailsMachineLoad({
                     diskPressure={pressure?.disk}
                     pressureFreeBytes={pressure?.diskFreeBytes}
                     diskBase={diskBase}
+                    switchHint={chartMode === "bars" ? switchDiskFillTooltip : null}
                   />
                 }
               />
