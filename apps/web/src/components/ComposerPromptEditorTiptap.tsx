@@ -1,3 +1,4 @@
+import { matchPluginLinkInSnapshot } from "@t3tools/client-runtime/t4/plugins";
 import { useNativeFileDrag } from "../useNativeFileDrag";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { useAtomValue } from "@effect/atom-react";
@@ -106,6 +107,7 @@ import {
   surroundSelectionWithMark,
   stepCaretAcrossStyledEdge,
   type IsKnownModel,
+  type IsKnownPluginLink,
   type SkillMeta,
 } from "~/composer-rich-text-doc";
 import {
@@ -137,6 +139,8 @@ import { FileTagChipContent } from "./chat/FileTagChip";
 import { SkillChipPopover, skillPopoverDescription } from "./chat/SkillInlineText";
 import { AssistantCitationChip } from "./chat/AssistantCitationChip";
 import { ModelMentionChip, modelMentionKey, modelMentionKeysAtom } from "./chat/ModelMentionChip";
+import { ComposerPluginLinkChip } from "./t4/plugins/ComposerPluginLinkChip";
+import { usePluginRegistrySnapshot } from "~/state/plugins";
 import { getTimelinePageScrollKey } from "./chat/pageScrollController";
 import { ContextChip } from "./ContextChip";
 import {
@@ -455,6 +459,57 @@ const ComposerModelExtension = Node.create({
   },
   addNodeView() {
     return ReactNodeViewRenderer(ComposerModelNodeView);
+  },
+});
+
+function ComposerPluginLinkNodeView({ node }: NodeViewProps) {
+  const actions = use(ComposerContextActionsContext);
+  return (
+    <NodeViewWrapper as="span" className={CHIP_NODE_SELECTION_CLASS_NAME}>
+      <ComposerPluginLinkChip
+        environmentId={actions.environmentId}
+        url={String(node.attrs.url)}
+        source={String(node.attrs.source)}
+      />
+    </NodeViewWrapper>
+  );
+}
+
+/** Bare URL matched by an enabled link-resolver plugin; `source` stays the exact prompt URL. */
+const ComposerPluginLinkExtension = Node.create({
+  name: "composer-plugin-link",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      url: { default: "" },
+      source: { default: "" },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "span[data-composer-plugin-link]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", { "data-composer-plugin-link": "", ...HTMLAttributes }];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ComposerPluginLinkNodeView);
+  },
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleDOMEvents: {
+            // Keep link clicks from node-selecting the chip so the next keystroke cannot overwrite it.
+            mousedown: (_view, event) =>
+              event.target instanceof Element &&
+              event.target.closest("[data-composer-plugin-link-chip]") !== null,
+          },
+        },
+      }),
+    ];
   },
 });
 
@@ -1080,6 +1135,7 @@ function createComposerExtensions(richText: boolean) {
     ComposerMentionExtension,
     ComposerSkillExtension,
     ComposerModelExtension,
+    ComposerPluginLinkExtension,
     ComposerCitationExtension,
     ComposerContextReferenceExtension,
     ComposerChipSelectionExtension,
@@ -1222,10 +1278,22 @@ function ComposerPromptEditorTiptapInner(
 
   const { environmentId } = use(ComposerContextActionsContext);
   const modelKeys = useAtomValue(modelMentionKeysAtom(environmentId ?? ""));
-  // Stable so a skills or models refresh does not rerun the controlled-value effect.
+  const pluginSnapshot = usePluginRegistrySnapshot(environmentId);
+  // Stable so a skills, models, or plugin refresh does not rerun the controlled-value effect.
   const skillLabelFor = useStableCallback((name: string) => composerSkillMeta(skills, name));
   const isKnownModel = useStableCallback((instanceId: string, model: string) =>
     modelKeys.has(modelMentionKey(instanceId, model)),
+  );
+  const hasEnabledLinkPlugins = useStableCallback(
+    () =>
+      pluginSnapshot !== null &&
+      !pluginSnapshot.pluginsDisabledByEnv &&
+      pluginSnapshot.plugins.some(
+        (plugin) => plugin.enabled && (plugin.contributes.linkResolvers?.length ?? 0) > 0,
+      ),
+  );
+  const isKnownPluginLink = useStableCallback(
+    (url: string) => matchPluginLinkInSnapshot(url, pluginSnapshot) !== null,
   );
 
   const initialExpandedCursor = Math.max(0, Math.min(value.length, props.initialExpandedCursor));
@@ -1409,9 +1477,12 @@ function ComposerPromptEditorTiptapInner(
       !literalText && importFragment
         ? importPastedComposerText(clipboardData, importFragment)
         : pastedText;
-    const tokens = literalText ? [] : collectComposerPromptInlineTokens(`${text}\n`);
+    const tokens = literalText
+      ? []
+      : collectComposerPromptInlineTokens(`${text}\n`, { isKnownPluginLink });
     const isChip = (token: (typeof tokens)[number] | undefined) =>
       token?.type === "mention" ||
+      token?.type === "plugin-link" ||
       (token?.type === "skill" && skillLabelFor(token.value) !== null) ||
       (token?.type === "model" && isKnownModel(token.instanceId, token.model));
     const lastToken = tokens.at(-1);
@@ -1439,7 +1510,14 @@ function ComposerPromptEditorTiptapInner(
       insertMarkdownParagraphs(
         text,
         skillLabelFor,
-        { styling: richText, blocks: !nested, literalText, literalLength, isKnownModel },
+        {
+          styling: richText,
+          blocks: !nested,
+          literalText,
+          literalLength,
+          isKnownModel,
+          isKnownPluginLink,
+        },
         (content) => {
           editorInstance
             .chain()
@@ -1830,15 +1908,38 @@ function ComposerPromptEditorTiptapInner(
         },
       },
       onUpdate: ({ editor: updated, transaction }) => {
-        // Undo can restore a chip for a skill or model the environment no longer offers.
+        // Undo can restore a chip for a skill, model, or plugin the environment no longer offers.
         if (!literalText && isHistoryTransaction(transaction)) {
           const stale = skillChipReplacements(
             updated.state.doc,
             skillLabelFor,
             isKnownModel,
+            isKnownPluginLink,
           ).filter(({ node }) => node.isText);
           if (stale.length > 0) {
             replaceSkillChips(updated, stale);
+            return;
+          }
+        }
+        // Convert manually typed plugin URLs into chips once followed by whitespace.
+        if (
+          !literalText &&
+          transaction.docChanged &&
+          !isHistoryTransaction(transaction) &&
+          !updated.view.composing &&
+          !isApplyingControlledUpdateRef.current &&
+          hasEnabledLinkPlugins() &&
+          updated.state.doc.textContent.includes("://")
+        ) {
+          const typedPluginLinks = skillChipReplacements(
+            updated.state.doc,
+            skillLabelFor,
+            isKnownModel,
+            isKnownPluginLink,
+            { requirePluginLinkTrailingWhitespace: true },
+          ).filter(({ node }) => node.type.name === "composer-plugin-link");
+          if (typedPluginLinks.length > 0) {
+            replaceSkillChips(updated, typedPluginLinks);
             return;
           }
         }
@@ -2014,6 +2115,7 @@ function ComposerPromptEditorTiptapInner(
                   styling: richText,
                   literalText,
                   isKnownModel,
+                  isKnownPluginLink,
                 }),
               ),
               plugins: editor.state.plugins,
@@ -2022,7 +2124,12 @@ function ComposerPromptEditorTiptapInner(
       if (restoresDraft) {
         // Answer edits were the last ones grouped, so the draft's next edit must start its own step.
         editor.view.dispatch(closeHistory(editor.state.tr));
-        const replacements = skillChipReplacements(editor.state.doc, skillLabelFor, isKnownModel);
+        const replacements = skillChipReplacements(
+          editor.state.doc,
+          skillLabelFor,
+          isKnownModel,
+          isKnownPluginLink,
+        );
         if (replacements.length > 0) replaceSkillChips(editor, replacements);
       }
     } else if (initialSelection && value.length > 0) {
@@ -2034,6 +2141,7 @@ function ComposerPromptEditorTiptapInner(
               styling: richText,
               literalText,
               isKnownModel,
+              isKnownPluginLink,
             }),
           ),
           plugins: editor.state.plugins,
@@ -2042,7 +2150,12 @@ function ComposerPromptEditorTiptapInner(
     } else if (previousSnapshot.value !== value) {
       saveCitationDraft(editor, previousSnapshot.value, draftKey);
       editor.commands.setContent(
-        buildDocJson(value, skillLabelFor, { styling: richText, literalText, isKnownModel }),
+        buildDocJson(value, skillLabelFor, {
+          styling: richText,
+          literalText,
+          isKnownModel,
+          isKnownPluginLink,
+        }),
         {
           emitUpdate: false,
         },
@@ -2091,6 +2204,7 @@ function ComposerPromptEditorTiptapInner(
     richText,
     skillLabelFor,
     isKnownModel,
+    isKnownPluginLink,
     value,
   ]);
 
@@ -2106,17 +2220,18 @@ function ComposerPromptEditorTiptapInner(
     [editor],
   );
 
-  // Reconcile loaded or switched provider skills and models without rebuilding citation node views.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- replaces skill and model chip nodes in the Tiptap document when the provider skill or model list loads or changes
+  // Reconcile loaded or switched provider skills, models, and plugins without rebuilding citation node views.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- replaces skill, model, and plugin-link chip nodes in the Tiptap document when provider catalogs or plugins change
   useEffect(() => {
     if (!editor || literalText) return;
     const replacements = skillChipReplacements(
       editor.state.doc,
       (name) => composerSkillMeta(skills, name),
       (instanceId, model) => modelKeys.has(modelMentionKey(instanceId, model)),
+      (url) => matchPluginLinkInSnapshot(url, pluginSnapshot) !== null,
     );
     if (replacements.length > 0) replaceSkillChips(editor, replacements);
-  }, [editor, literalText, modelKeys, skills]);
+  }, [editor, literalText, modelKeys, pluginSnapshot, skills]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the mounted editor's visible text anchored while its DOM width changes
   useLayoutEffect(() => {
@@ -2406,6 +2521,7 @@ function insertMarkdownParagraphs(
     literalText?: boolean;
     literalLength?: number;
     isKnownModel?: IsKnownModel;
+    isKnownPluginLink?: IsKnownPluginLink;
   },
   insertContent: (content: JSONContent[] | JSONContent) => void,
 ): void {

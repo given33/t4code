@@ -54,12 +54,16 @@ export type SkillMeta = { label: string; description: string | null };
 
 export type IsKnownModel = (instanceId: string, model: string) => boolean;
 
+export type IsKnownPluginLink = (url: string) => boolean;
+
 interface ChipResolver {
   skill: (name: string) => SkillMeta | null;
   model: IsKnownModel;
+  pluginLink: IsKnownPluginLink;
 }
 
 const NO_MODELS: IsKnownModel = () => false;
+const NO_PLUGIN_LINKS: IsKnownPluginLink = () => false;
 
 const MARK_NESTING_ORDER: RichTextMark[] = ["strike", "bold", "italic", "code"];
 
@@ -824,6 +828,13 @@ function atomJsonForSegment(
       attrs: { instanceId: segment.instanceId, model: segment.model, source: segment.source },
     };
   }
+  if (segment.type === "plugin-link") {
+    if (!chips.pluginLink(segment.url)) return null;
+    return {
+      type: "composer-plugin-link",
+      attrs: { url: segment.url, source: segment.source },
+    };
+  }
   if (segment.type === "citation") {
     return {
       type: "composer-citation",
@@ -908,10 +919,15 @@ export function buildTiptapContent(
     literalText?: boolean;
     literalLength?: number;
     isKnownModel?: IsKnownModel;
+    isKnownPluginLink?: IsKnownPluginLink;
     underscoreEmphasis?: boolean;
   },
 ): Record<string, unknown>[] {
-  const chips = { skill: skillLabelFor, model: options?.isKnownModel ?? NO_MODELS };
+  const chips: ChipResolver = {
+    skill: skillLabelFor,
+    model: options?.isKnownModel ?? NO_MODELS,
+    pluginLink: options?.isKnownPluginLink ?? NO_PLUGIN_LINKS,
+  };
   if (options?.literalText) {
     return value.split("\n").map((line) => ({
       type: "paragraph",
@@ -945,7 +961,10 @@ export function buildTiptapContent(
         atomSources.push(chunk.source);
         return sentinel;
       }
-      return splitPromptIntoComposerSegments(chunk.text)
+      return splitPromptIntoComposerSegments(
+        chunk.text,
+        options?.isKnownPluginLink ? { isKnownPluginLink: options.isKnownPluginLink } : undefined,
+      )
         .map((segment) => {
           if (segment.type === "text") return segment.text;
           const atom = atomJsonForSegment(segment, chips);
@@ -1169,7 +1188,12 @@ export function buildTiptapContent(
 export function buildDocJson(
   value: string,
   skillLabelFor: (name: string) => SkillMeta | null,
-  options?: { styling?: boolean; literalText?: boolean; isKnownModel?: IsKnownModel },
+  options?: {
+    styling?: boolean;
+    literalText?: boolean;
+    isKnownModel?: IsKnownModel;
+    isKnownPluginLink?: IsKnownPluginLink;
+  },
 ) {
   // The composer writes emphasis with `*`, so an underscore in its draft was typed as text.
   const content = buildTiptapContent(value, skillLabelFor, {
@@ -1207,6 +1231,7 @@ function readAtomSource(node: ProseMirrorNode): string {
   switch (node.type.name) {
     case "composer-mention":
     case "composer-model":
+    case "composer-plugin-link":
     case "composer-citation":
     case "composer-context-reference":
       return typeof attrs.source === "string" ? attrs.source : "";
@@ -1799,11 +1824,14 @@ export interface SkillChipReplacement {
 }
 
 function isStaleChip(node: ProseMirrorNode, chips: ChipResolver): boolean {
-  const { skillName, instanceId, model } = node.attrs as Record<string, unknown>;
+  const { skillName, instanceId, model, url } = node.attrs as Record<string, unknown>;
   if (node.type.name === "composer-skill") {
     return typeof skillName === "string" && skillName !== "" && !chips.skill(skillName);
   }
   if (node.type.name === "composer-model") return !chips.model(String(instanceId), String(model));
+  if (node.type.name === "composer-plugin-link") {
+    return typeof url === "string" && url !== "" && !chips.pluginLink(url);
+  }
   return false;
 }
 
@@ -1815,8 +1843,14 @@ export function skillChipReplacements(
   doc: ProseMirrorNode,
   skillLabelFor: (name: string) => SkillMeta | null,
   isKnownModel: IsKnownModel = NO_MODELS,
+  isKnownPluginLink: IsKnownPluginLink = NO_PLUGIN_LINKS,
+  options?: { readonly requirePluginLinkTrailingWhitespace?: boolean },
 ): SkillChipReplacement[] {
-  const chips = { skill: skillLabelFor, model: isKnownModel };
+  const chips: ChipResolver = {
+    skill: skillLabelFor,
+    model: isKnownModel,
+    pluginLink: isKnownPluginLink,
+  };
   const schema = doc.type.schema;
   const replacements: SkillChipReplacement[] = [];
   doc.descendants((node, pos) => {
@@ -1829,10 +1863,15 @@ export function skillChipReplacements(
   });
   const map = serializeEditorDoc(doc);
   let end = 0;
-  for (const segment of splitPromptIntoComposerSegments(map.value)) {
+  for (const segment of splitPromptIntoComposerSegments(map.value, {
+    isKnownPluginLink,
+    ...(options?.requirePluginLinkTrailingWhitespace ? { requireTrailingWhitespace: true } : {}),
+  })) {
     const start = end;
     end += segment.type === "text" ? segment.text.length : segment.source.length;
-    if (segment.type !== "skill" && segment.type !== "model") continue;
+    if (segment.type !== "skill" && segment.type !== "model" && segment.type !== "plugin-link") {
+      continue;
+    }
     const atom = atomJsonForSegment(segment, chips);
     const type = atom && schema.nodes[atom.type];
     if (!atom || !type) continue;

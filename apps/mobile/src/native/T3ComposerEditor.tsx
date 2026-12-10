@@ -10,6 +10,8 @@ import type { ComposerEditorProps } from "./T3ComposerEditor.types";
 export function ComposerEditor({
   ref,
   skills: _skills,
+  models: _models,
+  pluginLinks: _pluginLinks,
   selection,
   onPasteImages,
   onPasteImagesPending: _onPasteImagesPending,

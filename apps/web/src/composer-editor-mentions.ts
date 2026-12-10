@@ -1,5 +1,5 @@
 import { collectComposerModelMentions } from "@t3tools/client-runtime/composer-model-mentions";
-import type { AssistantCitation } from "@t3tools/contracts";
+import { collectBareExternalUrls, type AssistantCitation } from "@t3tools/contracts";
 import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import {
@@ -41,7 +41,17 @@ export type ComposerPromptSegment =
       contextId: string;
       label: string;
       source: string;
+    }
+  | {
+      type: "plugin-link";
+      url: string;
+      source: string;
     };
+
+export interface ComposerPluginLinkCollectOptions {
+  readonly isKnownPluginLink?: (url: string) => boolean;
+  readonly requireTrailingWhitespace?: boolean;
+}
 
 function rangeIncludesIndex(start: number, end: number, index: number): boolean {
   return start <= index && index < end;
@@ -98,7 +108,10 @@ function collectModelTokens(text: string, inlineTokens: ReadonlyArray<ComposerIn
     .map((mention) => ({ ...mention, type: "model" as const }));
 }
 
-export function collectComposerPromptInlineTokens(text: string) {
+export function collectComposerPromptInlineTokens(
+  text: string,
+  options?: ComposerPluginLinkCollectOptions,
+) {
   const inlineTokens = collectComposerInlineTokens(text, { findMath: markdownMathRanges });
   const models = collectModelTokens(text, inlineTokens);
   const tokens =
@@ -107,28 +120,54 @@ export function collectComposerPromptInlineTokens(text: string) {
       : [...inlineTokens, ...models].sort((left, right) => left.start - right.start);
   const citations = collectAssistantCitations(text);
   const references = collectComposerContextReferences(text);
-  if (citations.length === 0 && references.length === 0) return tokens;
 
   // An unfinished @ mention can otherwise consume the start of a link label.
   const links = [
     ...citations.map((match) => ({ ...match, type: "citation" as const })),
     ...references.map((match) => ({ ...match, type: "context-reference" as const })),
   ];
-  return [
-    ...tokens.filter(
-      (token) => !links.some((link) => token.start < link.end && token.end > link.start),
-    ),
-    ...links,
-  ].sort((left, right) => left.start - right.start);
+  const baseTokens =
+    links.length === 0
+      ? tokens
+      : [
+          ...tokens.filter(
+            (token) => !links.some((link) => token.start < link.end && token.end > link.start),
+          ),
+          ...links,
+        ].sort((left, right) => left.start - right.start);
+
+  const isKnownPluginLink = options?.isKnownPluginLink;
+  if (!isKnownPluginLink) return baseTokens;
+
+  const rawUrls = collectBareExternalUrls(
+    text,
+    options?.requireTrailingWhitespace ? { requireTrailingWhitespace: true } : undefined,
+  );
+  if (rawUrls.length === 0) return baseTokens;
+
+  const taken = [...baseTokens, ...composerMathRanges(text, markdownMathRanges)];
+  const pluginLinks = rawUrls
+    .filter(
+      (candidate) =>
+        !taken.some((range) => candidate.start < range.end && candidate.end > range.start) &&
+        isKnownPluginLink(candidate.url),
+    )
+    .map((candidate) => ({ ...candidate, type: "plugin-link" as const }));
+
+  if (pluginLinks.length === 0) return baseTokens;
+  return [...baseTokens, ...pluginLinks].sort((left, right) => left.start - right.start);
 }
 
-function splitPromptTextIntoComposerSegments(text: string): ComposerPromptSegment[] {
+function splitPromptTextIntoComposerSegments(
+  text: string,
+  options?: ComposerPluginLinkCollectOptions,
+): ComposerPromptSegment[] {
   const segments: ComposerPromptSegment[] = [];
   if (!text) {
     return segments;
   }
 
-  const tokenMatches = collectComposerPromptInlineTokens(text);
+  const tokenMatches = collectComposerPromptInlineTokens(text, options);
   let cursor = 0;
   for (const match of tokenMatches) {
     if (match.start < cursor) {
@@ -147,6 +186,12 @@ function splitPromptTextIntoComposerSegments(text: string): ComposerPromptSegmen
         kind: match.kind,
         contextId: match.contextId,
         label: match.label,
+        source: match.source,
+      });
+    } else if (match.type === "plugin-link") {
+      segments.push({
+        type: "plugin-link",
+        url: match.url,
         source: match.source,
       });
     } else if (match.type === "mention") {
@@ -210,6 +255,9 @@ export function selectionTouchesMentionBoundary(
   });
 }
 
-export function splitPromptIntoComposerSegments(prompt: string): ComposerPromptSegment[] {
-  return splitPromptTextIntoComposerSegments(prompt);
+export function splitPromptIntoComposerSegments(
+  prompt: string,
+  options?: ComposerPluginLinkCollectOptions,
+): ComposerPromptSegment[] {
+  return splitPromptTextIntoComposerSegments(prompt, options);
 }

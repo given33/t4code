@@ -50,6 +50,7 @@ import type { ComposerEditorProps, ComposerEditorSelection } from "./T3ComposerE
 const NATIVE_MODULE_NAME = "T3ComposerEditor";
 const EMPTY_SKILLS: NonNullable<ComposerEditorProps["skills"]> = [];
 const EMPTY_MODELS: NonNullable<ComposerEditorProps["models"]> = [];
+const EMPTY_PLUGIN_LINKS: NonNullable<ComposerEditorProps["pluginLinks"]> = [];
 
 type NativeEditorEvent = NativeSyntheticEvent<{
   readonly value: string;
@@ -132,6 +133,7 @@ export function ComposerEditor({
   ref,
   skills = EMPTY_SKILLS,
   models = EMPTY_MODELS,
+  pluginLinks = EMPTY_PLUGIN_LINKS,
   selection,
   style,
   textStyle,
@@ -187,55 +189,87 @@ export function ComposerEditor({
   const { modelsBySource, modelTokens } = useComposerModelTokens(props.value, models);
   const chipTextColor = createNativeComposerTheme(theme).text;
   const tokensJson = useMemo(() => {
+    const baseTokens = composerContextEditorTokens(props.value, tokens, skillLabels, modelTokens);
+    const serializedBase = baseTokens.map((token) => {
+      const model = token.type === "model" ? modelsBySource.get(token.source) : undefined;
+      const record =
+        token.type === "context"
+          ? props.context?.records.find((record) => record.contextId === token.contextId)
+          : undefined;
+      const presentation = contextChipPresentation(
+        token.type === "context" ? token.kind : token.type,
+        record,
+      );
+      const icon = contextChipIcon(
+        presentation,
+        token.type === "mention" ? token.value : contextRecordFileName(record),
+      );
+      return {
+        // Android taps only known token types; a model chip opens like a skill chip.
+        type: token.type === "model" ? "skill" : token.type === "citation" ? "context" : token.type,
+        source: token.source,
+        start: token.start,
+        end: token.end,
+        accent: contextChipAccent(
+          model ? modelChipIcon(model).accent : presentation.accent,
+          theme,
+          chipTextColor,
+        ),
+        label:
+          token.type === "skill"
+            ? (skillLabels.get(token.value) ?? token.value)
+            : model
+              ? model.label
+              : token.type === "context"
+                ? contextChipLabel(token.label, record !== undefined, messages)
+                : token.type === "citation"
+                  ? token.value
+                  : fileDisplayName(token.value),
+        detail: token.type === "context" ? composerChipSizeSuffix(record, messages, locale) : "",
+        badge: token.type === "citation" ? String(token.citationIndex) : undefined,
+        comment: token.type === "citation" ? token.comment : undefined,
+        iconUri:
+          token.type === "citation"
+            ? undefined
+            : model
+              ? modelChipIconUri(model)
+              : contextChipIconUri(icon),
+        tintsIcon: model ? modelChipIcon(model).tintsIcon : icon.kind === "chip",
+      };
+    });
+
+    if (pluginLinks.length === 0) {
+      return JSON.stringify(serializedBase);
+    }
+
+    const linkAccent = contextChipAccent("mention", theme, chipTextColor);
+    const takenRanges = [...baseTokens, ...markdownMathRanges(props.value)];
+    const serializedLinks = pluginLinks
+      .filter(
+        (link) =>
+          !takenRanges.some((range) => link.start < range.end && link.end > range.start) &&
+          props.value.slice(link.start, link.end) === link.source,
+      )
+      .map((link) => ({
+        type: "context",
+        source: link.source,
+        start: link.start,
+        end: link.end,
+        accent: linkAccent,
+        label: link.label,
+        detail: "",
+        badge: undefined,
+        comment: undefined,
+        iconUri: link.iconUri ?? undefined,
+        tintsIcon: false,
+      }));
+
+    if (serializedLinks.length === 0) {
+      return JSON.stringify(serializedBase);
+    }
+
     return JSON.stringify(
-      composerContextEditorTokens(props.value, tokens, skillLabels, modelTokens).map((token) => {
-        const model = token.type === "model" ? modelsBySource.get(token.source) : undefined;
-        const record =
-          token.type === "context"
-            ? props.context?.records.find((record) => record.contextId === token.contextId)
-            : undefined;
-        const presentation = contextChipPresentation(
-          token.type === "context" ? token.kind : token.type,
-          record,
-        );
-        const icon = contextChipIcon(
-          presentation,
-          token.type === "mention" ? token.value : contextRecordFileName(record),
-        );
-        return {
-          // Android taps only known token types; a model chip opens like a skill chip.
-          type:
-            token.type === "model" ? "skill" : token.type === "citation" ? "context" : token.type,
-          source: token.source,
-          start: token.start,
-          end: token.end,
-          accent: contextChipAccent(
-            model ? modelChipIcon(model).accent : presentation.accent,
-            theme,
-            chipTextColor,
-          ),
-          label:
-            token.type === "skill"
-              ? (skillLabels.get(token.value) ?? token.value)
-              : model
-                ? model.label
-                : token.type === "context"
-                  ? contextChipLabel(token.label, record !== undefined, messages)
-                  : token.type === "citation"
-                    ? token.value
-                    : fileDisplayName(token.value),
-          detail: token.type === "context" ? composerChipSizeSuffix(record, messages, locale) : "",
-          badge: token.type === "citation" ? String(token.citationIndex) : undefined,
-          comment: token.type === "citation" ? token.comment : undefined,
-          iconUri:
-            token.type === "citation"
-              ? undefined
-              : model
-                ? modelChipIconUri(model)
-                : contextChipIconUri(icon),
-          tintsIcon: model ? modelChipIcon(model).tintsIcon : icon.kind === "chip",
-        };
-      }),
+      [...serializedBase, ...serializedLinks].sort((left, right) => left.start - right.start),
     );
   }, [
     props.value,
@@ -244,6 +278,7 @@ export function ComposerEditor({
     skillLabels,
     modelsBySource,
     modelTokens,
+    pluginLinks,
     theme,
     chipTextColor,
     messages,

@@ -482,3 +482,180 @@ export function isBareExternalLinkText(
   const withoutScheme = href.replace(/^https?:\/\//iu, "").replace(/\/+$/u, "");
   return trimmed.replace(/\/+$/u, "").toLowerCase() === withoutScheme.toLowerCase();
 }
+
+export interface BareExternalUrlOccurrence {
+  readonly start: number;
+  readonly end: number;
+  readonly url: string;
+  readonly source: string;
+}
+
+export interface T4PluginTextLinkMatch extends BareExternalUrlOccurrence {
+  readonly matched: T4MatchedPluginLink;
+}
+
+const TRAILING_PROSE_PUNCTUATION = new Set([".", ",", ";", ":", "!", "?", "]", "}", ">"]);
+
+function trimTrailingUrlPunctuation(raw: string): string {
+  let end = raw.length;
+  while (end > 0) {
+    const ch = raw[end - 1]!;
+    if (TRAILING_PROSE_PUNCTUATION.has(ch)) {
+      end -= 1;
+      continue;
+    }
+    if (ch === ")") {
+      let openCount = 0;
+      let closeCount = 0;
+      for (let i = 0; i < end; i += 1) {
+        if (raw[i] === "(") openCount += 1;
+        else if (raw[i] === ")") closeCount += 1;
+      }
+      if (closeCount > openCount) {
+        end -= 1;
+        continue;
+      }
+    }
+    break;
+  }
+  return raw.slice(0, end);
+}
+
+function collectSkippedCodeRanges(text: string): ReadonlyArray<readonly [number, number]> {
+  const ranges: Array<readonly [number, number]> = [];
+  let index = 0;
+  let fenceChar: "`" | "~" | null = null;
+  let fenceLen = 0;
+  let fenceStart = -1;
+
+  while (index < text.length) {
+    const lineStart = index;
+    const newline = text.indexOf("\n", index);
+    const lineEnd = newline === -1 ? text.length : newline;
+    const line = text.slice(lineStart, lineEnd);
+
+    const fenceMatch = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (fenceMatch) {
+      const marker = fenceMatch[1]!;
+      const char = marker[0] as "`" | "~";
+      if (fenceChar === null) {
+        fenceChar = char;
+        fenceLen = marker.length;
+        fenceStart = lineStart;
+      } else if (
+        char === fenceChar &&
+        marker.length >= fenceLen &&
+        /^[ \t]*$/.test(line.slice(fenceMatch[0].length))
+      ) {
+        ranges.push([fenceStart, newline === -1 ? lineEnd : lineEnd + 1]);
+        fenceChar = null;
+        fenceLen = 0;
+        fenceStart = -1;
+      }
+    } else if (fenceChar === null) {
+      let cursor = lineStart;
+      while (cursor < lineEnd) {
+        if (text[cursor] !== "`") {
+          cursor += 1;
+          continue;
+        }
+        let ticks = 0;
+        while (cursor + ticks < lineEnd && text[cursor + ticks] === "`") ticks += 1;
+        const closeIndex = text.indexOf("`".repeat(ticks), cursor + ticks);
+        if (closeIndex !== -1 && closeIndex < lineEnd) {
+          ranges.push([cursor, closeIndex + ticks]);
+          cursor = closeIndex + ticks;
+        } else {
+          cursor += ticks;
+        }
+      }
+    }
+
+    index = newline === -1 ? text.length : newline + 1;
+  }
+
+  if (fenceChar !== null && fenceStart >= 0) {
+    ranges.push([fenceStart, text.length]);
+  }
+  return ranges;
+}
+
+function isInsideMarkdownLinkDestination(text: string, urlStart: number): boolean {
+  if (urlStart >= 2 && text[urlStart - 1] === "(" && text[urlStart - 2] === "]") {
+    return true;
+  }
+  if (
+    urlStart >= 3 &&
+    text[urlStart - 1] === "<" &&
+    text[urlStart - 2] === "(" &&
+    text[urlStart - 3] === "]"
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function collectBareExternalUrls(
+  text: string,
+  options?: { readonly requireTrailingWhitespace?: boolean },
+): ReadonlyArray<BareExternalUrlOccurrence> {
+  if (!text || (!text.includes("http://") && !text.includes("https://"))) {
+    return [];
+  }
+  const skippedRanges = collectSkippedCodeRanges(text);
+  const results: BareExternalUrlOccurrence[] = [];
+  // Stop URLs at whitespace, CJK punctuation/ideographs, and fullwidth characters so Chinese prose attached directly to a link never gets absorbed.
+  const pattern = /https?:\/\/[^\s<>"'`\u2018-\u201F\u3000-\u303F\u4E00-\u9FFF\uFF00-\uFFEF]+/gu;
+
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index;
+    const raw = match[0];
+    if (start === undefined || !raw) continue;
+
+    if (start > 0) {
+      const prev = text[start - 1]!;
+      if (/[A-Za-z0-9_]/u.test(prev)) {
+        continue;
+      }
+    }
+    if (isInsideMarkdownLinkDestination(text, start)) {
+      continue;
+    }
+
+    const url = trimTrailingUrlPunctuation(raw);
+    if (!url || url === "http://" || url === "https://") continue;
+    const end = start + url.length;
+
+    if (skippedRanges.some(([rangeStart, rangeEnd]) => start < rangeEnd && end > rangeStart)) {
+      continue;
+    }
+
+    if (options?.requireTrailingWhitespace) {
+      const next = text[end];
+      if (!next || !/\s/u.test(next)) continue;
+    }
+
+    results.push({ start, end, url, source: url });
+  }
+
+  return results;
+}
+
+export function collectBarePluginLinks(
+  text: string,
+  plugins: ReadonlyArray<
+    Pick<T4InstalledPluginSummary, "id" | "enabled" | "contributes" | "config">
+  >,
+  options?: { readonly requireTrailingWhitespace?: boolean },
+): ReadonlyArray<T4PluginTextLinkMatch> {
+  if (plugins.length === 0) return [];
+  const occurrences = collectBareExternalUrls(text, options);
+  if (occurrences.length === 0) return [];
+  const matches: T4PluginTextLinkMatch[] = [];
+  for (const occurrence of occurrences) {
+    const matched = matchPluginLinkUrl(occurrence.url, plugins);
+    if (!matched) continue;
+    matches.push({ ...occurrence, matched });
+  }
+  return matches;
+}

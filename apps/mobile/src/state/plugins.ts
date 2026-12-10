@@ -9,13 +9,17 @@ import {
 import {
   AuthEnvironmentMaintainScope,
   AuthOrchestrationReadScope,
+  collectBarePluginLinks,
   type EnvironmentId,
   type T4PluginCommandInput,
   type T4PluginCommandResult,
   type T4PluginRegistrySnapshot,
+  type T4PluginTextLinkMatch,
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+
+import type { ComposerPluginLinkToken } from "../native/T3ComposerEditor.types";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
@@ -299,5 +303,113 @@ export function useMobilePluginLinkEnrichments(
   return useMemo(
     () => buildMobileEnrichmentMap(environmentId, matchedEntries, markdown, version),
     [environmentId, matchedEntries, markdown, version],
+  );
+}
+
+const EMPTY_COMPOSER_PLUGIN_LINKS: ReadonlyArray<ComposerPluginLinkToken> = [];
+
+function buildMobileComposerPluginLinkTokens(
+  environmentId: EnvironmentId | null | undefined,
+  snapshot: T4PluginRegistrySnapshot | null,
+  matches: ReadonlyArray<T4PluginTextLinkMatch>,
+  _batcherVersion: string,
+): ReadonlyArray<ComposerPluginLinkToken> {
+  if (!environmentId || !snapshot || matches.length === 0) return EMPTY_COMPOSER_PLUGIN_LINKS;
+  const pluginsById = new Map(snapshot.plugins.map((plugin) => [plugin.id, plugin] as const));
+  const result: ComposerPluginLinkToken[] = [];
+  for (const item of matches) {
+    const plugin = pluginsById.get(item.matched.pluginId);
+    if (!plugin || !plugin.enabled) continue;
+    const state = mobilePluginLinkBatcher.getState(environmentId, item.url);
+    const resolved = state.resolved;
+    const iconUri =
+      (resolved?.iconKey ? plugin.icons[resolved.iconKey] : null) ??
+      plugin.icons[item.matched.iconKey] ??
+      null;
+    const resolvedTitle = resolved?.status === "ok" && resolved.title ? resolved.title : null;
+    const fallbackLabel = item.url.replace(/^https?:\/\//iu, "");
+    result.push({
+      start: item.start,
+      end: item.end,
+      source: item.source,
+      url: item.url,
+      label: truncateMobilePluginTitle(resolvedTitle ?? fallbackLabel),
+      iconUri,
+      resolvedTitle,
+    });
+  }
+  return result.length === 0 ? EMPTY_COMPOSER_PLUGIN_LINKS : result;
+}
+
+export function useMobileComposerPluginLinkTokens(
+  environmentId: EnvironmentId | null | undefined,
+  text: string,
+): ReadonlyArray<ComposerPluginLinkToken> {
+  const snapshot = useMobilePluginSnapshot(environmentId);
+
+  const { matches, resolvableUrls, resolvableKey } = useMemo(() => {
+    if (
+      !environmentId ||
+      !snapshot ||
+      snapshot.pluginsDisabledByEnv ||
+      snapshot.plugins.length === 0 ||
+      (!text.includes("http://") && !text.includes("https://"))
+    ) {
+      return {
+        matches: [] as ReadonlyArray<T4PluginTextLinkMatch>,
+        resolvableUrls: [] as string[],
+        resolvableKey: "",
+      };
+    }
+    const found = collectBarePluginLinks(text, snapshot.plugins);
+    if (found.length === 0) {
+      return {
+        matches: [] as ReadonlyArray<T4PluginTextLinkMatch>,
+        resolvableUrls: [] as string[],
+        resolvableKey: "",
+      };
+    }
+    const seen = new Set<string>();
+    const resolvable: string[] = [];
+    for (const item of found) {
+      if (!item.matched.resolve || seen.has(item.url)) continue;
+      seen.add(item.url);
+      resolvable.push(item.url);
+    }
+    return {
+      matches: found,
+      resolvableUrls: resolvable,
+      resolvableKey: resolvable.join("\n"),
+    };
+  }, [environmentId, snapshot, text]);
+
+  const version = useSyncExternalStore(
+    (onStoreChange) =>
+      environmentId && resolvableUrls.length > 0
+        ? mobilePluginLinkBatcher.subscribeUrls(environmentId, resolvableUrls, onStoreChange)
+        : () => undefined,
+    () => {
+      if (!environmentId || resolvableUrls.length === 0) return "";
+      return resolvableUrls
+        .map((url) => {
+          const state = mobilePluginLinkBatcher.getState(environmentId, url);
+          return `${url}:${state.status}:${state.resolved?.title ?? ""}:${state.resolved?.iconKey ?? ""}`;
+        })
+        .join("|");
+    },
+    () => "",
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- enqueues external RPC link resolution for pasted plugin links in the composer
+  useEffect(() => {
+    if (!environmentId || !resolvableKey) return;
+    for (const url of resolvableKey.split("\n")) {
+      if (url) mobilePluginLinkBatcher.request(environmentId, url, snapshot?.generation);
+    }
+  }, [environmentId, resolvableKey, snapshot?.generation]);
+
+  return useMemo(
+    () => buildMobileComposerPluginLinkTokens(environmentId, snapshot, matches, version),
+    [environmentId, snapshot, matches, version],
   );
 }

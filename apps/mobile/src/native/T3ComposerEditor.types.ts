@@ -19,6 +19,16 @@ export type ComposerTextPaste = {
   readonly selection: ComposerEditorSelection;
 };
 
+export type ComposerPluginLinkToken = {
+  readonly start: number;
+  readonly end: number;
+  readonly source: string;
+  readonly url: string;
+  readonly label: string;
+  readonly iconUri: string | null;
+  readonly resolvedTitle: string | null;
+};
+
 export interface ComposerEditorHandle {
   focus: () => void;
   blur: () => void;
@@ -46,6 +56,7 @@ export interface ComposerEditorProps {
       Partial<Pick<ServerProviderSkill, "path">>
   >;
   readonly models?: ReadonlyArray<SelectableMarkdownModel>;
+  readonly pluginLinks?: ReadonlyArray<ComposerPluginLinkToken>;
   readonly selection?: ComposerEditorSelection;
   readonly placeholder?: string;
   readonly autoFocus?: boolean;

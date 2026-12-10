@@ -38,6 +38,9 @@ import { appAtomRegistry } from "../state/atom-registry";
 import { queuedEditAttachmentIds } from "../state/queued-run-edit";
 import { enrichedModelDetails, enrichedModelReference } from "../lib/enrichedLinkPresentation";
 import { useModelMentions } from "../state/model-mentions";
+import { useMobileComposerPluginLinkTokens } from "../state/plugins";
+import { tryCopyTextWithHaptic } from "../lib/copyTextWithHaptic";
+import { tryOpenExternalUrl } from "../lib/openExternalUrl";
 import { mobilePreferencesAtom } from "../state/preferences";
 import { useOpenThreadLink } from "../features/threads/useOpenThreadLink";
 import { useLinkedEnvironments } from "../state/peerLinks";
@@ -100,7 +103,9 @@ export function ComposerEditor({
     null,
   );
   const linkedEnvironments = useLinkedEnvironments(environmentId ?? null);
-  const models = useModelMentions(environmentId ?? draft.project?.environmentId, props.value);
+  const effectiveEnvironmentId = environmentId ?? draft.project?.environmentId;
+  const models = useModelMentions(effectiveEnvironmentId, props.value);
+  const pluginLinks = useMobileComposerPluginLinkTokens(effectiveEnvironmentId, props.value);
   const contextImports = useAtomValue(composerContextImportsAtom);
   const importing = draftKey ? contextImports[draftKey] === true : false;
   const pasteContext = async (
@@ -256,6 +261,7 @@ export function ComposerEditor({
         key={hidden ? "hidden" : "visible"}
         {...props}
         models={models}
+        pluginLinks={pluginLinks}
         enterBehavior={props.enterBehavior ?? preferredEnterBehavior}
         onChangeText={changeText}
         readResetGeneration={readResetGeneration}
@@ -277,6 +283,40 @@ export function ComposerEditor({
           const model = enrichedModelReference(selection.source, models);
           if (model) {
             Dialog.alert(model.label, enrichedModelDetails(model));
+            return;
+          }
+          const pluginLink = pluginLinks.find((item) => item.source === selection.source);
+          if (pluginLink) {
+            const buttons: Parameters<typeof Dialog.alert>[2] = [
+              {
+                text: gt`Open link`,
+                onPress: () => {
+                  void tryOpenExternalUrl(pluginLink.url);
+                },
+              },
+              {
+                text: gt`Copy link`,
+                onPress: () => {
+                  void tryCopyTextWithHaptic(pluginLink.url, { target: "link" });
+                },
+              },
+            ];
+            if (!props.readOnly && props.editable !== false) {
+              buttons.push({
+                text: gt`Remove`,
+                style: "destructive",
+                onPress: () => {
+                  if (props.value.slice(selection.start, selection.end) === selection.source) {
+                    changeText(
+                      props.value.slice(0, selection.start) + props.value.slice(selection.end),
+                    );
+                    props.onSelectionChange?.({ start: selection.start, end: selection.start });
+                  }
+                },
+              });
+            }
+            buttons.push({ text: gt`Cancel`, style: "cancel" });
+            Dialog.alert(pluginLink.resolvedTitle ?? pluginLink.label, pluginLink.url, buttons);
             return;
           }
           const document = composerDocumentAttachment(selection.source, draft.context);

@@ -75,6 +75,10 @@ const schema = getSchemaByResolvedExtensions(
       model: { default: "" },
       source: { default: "" },
     }),
+    stubAtom("composer-plugin-link", {
+      url: { default: "" },
+      source: { default: "" },
+    }),
     stubAtom("composer-citation", {
       citation: { default: null },
       source: { default: "" },
@@ -203,6 +207,10 @@ const plainSchema = getSchemaByResolvedExtensions(
     stubAtom("composer-model", {
       instanceId: { default: "" },
       model: { default: "" },
+      source: { default: "" },
+    }),
+    stubAtom("composer-plugin-link", {
+      url: { default: "" },
       source: { default: "" },
     }),
     stubAtom("composer-citation", {
@@ -1574,5 +1582,40 @@ describe("surroundSelectionWithMark", () => {
     doc.check();
     const state = EditorState.create({ doc });
     expect(surroundSelectionWithMark(state, 1, doc.content.size - 1, "`")).toBeNull();
+  });
+
+  it("builds, round-trips, upgrades, and reverts composer-plugin-link chips cleanly", () => {
+    const url = "https://team.docs.example.com/doc/DOC42";
+    const prompt = `请看这篇：${url}，谢谢`;
+    const isKnownPluginLink = (candidate: string) =>
+      candidate.startsWith("https://team.docs.example.com/doc/");
+
+    const json = buildDocJson(prompt, () => null, { isKnownPluginLink });
+    const doc = schema.nodeFromJSON(json);
+    const chipNodes: ProseMirrorNode[] = [];
+    doc.descendants((node) => {
+      if (node.type.name === "composer-plugin-link") chipNodes.push(node);
+    });
+    expect(chipNodes).toHaveLength(1);
+    expect(chipNodes[0]?.attrs).toEqual({ url, source: url });
+    expect(serializeEditorDoc(doc).value).toBe(prompt);
+
+    // When the plugin is disabled, stale chips revert back to plain URL text.
+    const reverted = skillChipReplacements(
+      doc,
+      () => null,
+      undefined,
+      () => false,
+    );
+    expect(reverted).toHaveLength(1);
+    expect(reverted[0]?.node.isText).toBe(true);
+    expect(reverted[0]?.node.text).toBe(url);
+
+    // When a plugin is enabled later, plain URLs in an existing draft upgrade to chips.
+    const plainDoc = schema.nodeFromJSON(buildDocJson(prompt, () => null));
+    const upgraded = skillChipReplacements(plainDoc, () => null, undefined, isKnownPluginLink);
+    expect(upgraded).toHaveLength(1);
+    expect(upgraded[0]?.node.type.name).toBe("composer-plugin-link");
+    expect(upgraded[0]?.node.attrs).toEqual({ url, source: url });
   });
 });

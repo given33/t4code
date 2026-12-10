@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  collectBarePluginLinks,
   isBareExternalLinkText,
   matchPluginLinkHost,
   matchPluginLinkUrl,
@@ -88,5 +89,42 @@ describe("t4 plugin link matching contracts", () => {
     expect(isBareExternalLinkText("team.docs.example.com/doc/ABC123xyz", url)).toBe(true);
     expect(isBareExternalLinkText("Architecture Proposal", url)).toBe(false);
     expect(isBareExternalLinkText(null, url)).toBe(false);
+  });
+
+  it("collects bare plugin URLs in prompt text while skipping code spans, fences, and markdown links", () => {
+    const prompt = [
+      "请看这篇：https://team.docs.example.com/doc/DOC1?from=share，还有（https://docs.internal.example/wiki/WIKI2）。",
+      "跳过内联代码 `https://team.docs.example.com/doc/CODE1` 和已有链接 [说明](https://team.docs.example.com/doc/LINK1)。",
+      "```",
+      "https://team.docs.example.com/doc/FENCE1",
+      "```",
+      "普通链接 https://github.com/t3tools/t3code 不匹配。",
+    ].join("\n");
+
+    const matches = collectBarePluginLinks(prompt, samplePlugins);
+    expect(matches.map((item) => item.url)).toEqual([
+      "https://team.docs.example.com/doc/DOC1?from=share",
+      "https://docs.internal.example/wiki/WIKI2",
+    ]);
+    expect(prompt.slice(matches[0]!.start, matches[0]!.end)).toBe(
+      "https://team.docs.example.com/doc/DOC1?from=share",
+    );
+    expect(prompt.slice(matches[1]!.start, matches[1]!.end)).toBe(
+      "https://docs.internal.example/wiki/WIKI2",
+    );
+
+    const trailingOnly = collectBarePluginLinks(
+      "https://team.docs.example.com/doc/TYPING",
+      samplePlugins,
+      { requireTrailingWhitespace: true },
+    );
+    expect(trailingOnly).toHaveLength(0);
+
+    const afterSpace = collectBarePluginLinks(
+      "https://team.docs.example.com/doc/TYPING ",
+      samplePlugins,
+      { requireTrailingWhitespace: true },
+    );
+    expect(afterSpace).toHaveLength(1);
   });
 });
