@@ -1874,11 +1874,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       );
       return;
     }
-    setEnvironmentScopeIds(
-      environmentScopeIds.length === 1 && environmentScopeIds[0] === environmentId
-        ? []
-        : [environmentId],
-    );
+    if (environmentScopeIds.length === 1 && environmentScopeIds[0] === environmentId) {
+      return;
+    }
+    setEnvironmentScopeIds([environmentId]);
   };
   // The widened scope outlives the reveal, so it is written back to the persisted
   // scope. Route changes arrive from history, links and the palette, and only this

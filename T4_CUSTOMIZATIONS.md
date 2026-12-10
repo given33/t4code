@@ -210,7 +210,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/sidebar/SidebarListMarkers.tsx`
 - **Non-Negotiable Invariants**:
   - Runtime-readable custom `environmentLabel` from `settings.json` in `ServerEnvironment.ts`.
-  - Pinned `All` tab, icon-labeled drag-to-reorder environment filter chips with horizontal scroll fade, and top `Working` sidebar shelf.
+  - Pinned `All` tab, icon-labeled drag-to-reorder environment filter chips with horizontal scroll fade (clicking an environment chip always selects that environment without toggling back to `All`; click `All` to reset or Shift-click to multi-select), and top `Working` sidebar shelf.
   - In project-grouped (`按项目分组` / `boringSidebarEnabled`) sidebar mode, sections order as `Pinned` → `Completed` (unseen completed / attention-needing threads plus promoted non-working drafted threads, hidden completely when empty and returning each thread to its project folder once visited and draft-free) → `Working` (when top shelf is enabled; working threads never move out of `Working`) → `Project folders` (without duplicating threads currently shown in `Completed`) → `Snoozed` / `Settled`. In flat inbox mode (`workingShelfEnabled`), promoted non-working drafted threads float to #1 of `Active` (directly below top `Working`) only after leaving the thread or syncing from another device.
 
 ### 9. Quote Images from Chat Context Menu & Dashboard Project Icons
