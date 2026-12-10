@@ -158,4 +158,17 @@ describe("findForMessageMatch", () => {
       expect(find.query).toBe("Résumé");
     }
   });
+
+  it("starts at the snippet's hit, which the message can hold earlier too", () => {
+    const messageId = MessageId.make("message-1");
+    const snippet = "…offer décafé, then café with dessert.";
+    expect(findForMessageMatch({ snippet, messageId }, "cafe")).toEqual({
+      query: "café",
+      start: {
+        entryId: messageId,
+        occurrence: 0,
+        near: { before: "…offer décafé, then ", after: " with dessert." },
+      },
+    });
+  });
 });
