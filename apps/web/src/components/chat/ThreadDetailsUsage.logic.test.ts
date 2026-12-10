@@ -10,9 +10,12 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  formatCompactUsageWindowLabels,
   poolSources,
   resolveThreadDetailsLimits,
   resolveThreadHttpQuotas,
+  resolveUsageHeaderReset,
+  usageLimitTone,
 } from "./ThreadDetailsUsage.logic";
 
 const now = Date.parse("2026-10-30T12:00:00.000Z");
@@ -972,5 +975,79 @@ describe("resolveThreadHttpQuotas", () => {
       resolveThreadHttpQuotas(instanceId, [source]).map((quota) => quota.accountLabel),
     ).toEqual(["Work plan"]);
     expect(resolveThreadHttpQuotas(null, [source])).toEqual([]);
+  });
+});
+
+describe("usageLimitTone", () => {
+  it("matches load thresholds in remaining-percent terms (<15% warning, <=5% error)", () => {
+    expect(usageLimitTone(100)).toBeNull();
+    expect(usageLimitTone(15)).toBeNull();
+    expect(usageLimitTone(14)).toBe("warning");
+    expect(usageLimitTone(6)).toBe("warning");
+    expect(usageLimitTone(5)).toBe("error");
+    expect(usageLimitTone(0)).toBe("error");
+  });
+});
+
+describe("formatCompactUsageWindowLabels", () => {
+  it("strips model prefixes and maps session/weekly windows to uppercase 5H/7D", () => {
+    const labels = formatCompactUsageWindowLabels([
+      { id: "gemini-5h", kind: "session", label: "Gemini · 5-hour" },
+      { id: "gemini-weekly", kind: "weekly", label: "Gemini · Weekly" },
+    ]);
+    expect(labels.get("gemini-5h")).toBe("5H");
+    expect(labels.get("gemini-weekly")).toBe("7D");
+  });
+
+  it("keeps qualifiers when multiple windows share the same short label", () => {
+    const labels = formatCompactUsageWindowLabels([
+      { id: "all-weekly", kind: "weekly", label: "Weekly" },
+      { id: "sonnet-weekly", kind: "weekly", label: "Sonnet · Weekly" },
+    ]);
+    expect(labels.get("all-weekly")).toBe("7D");
+    expect(labels.get("sonnet-weekly")).toBe("Sonnet 7D");
+  });
+});
+
+describe("resolveUsageHeaderReset", () => {
+  it("prefers the weekly reset window and falls back to the first future reset", () => {
+    const resolved = {
+      kind: "instance" as const,
+      limits: {
+        checkedAt,
+        windows: [
+          {
+            id: "gemini-5h",
+            kind: "session" as const,
+            label: "Gemini · 5-hour",
+            usedPercent: 10,
+            resetsAt: "2026-10-30T15:00:00.000Z",
+          },
+          {
+            id: "gemini-weekly",
+            kind: "weekly" as const,
+            label: "Gemini · Weekly",
+            usedPercent: 60,
+            resetsAt: "2026-11-02T12:00:00.000Z",
+          },
+        ],
+      },
+    };
+    expect(resolveUsageHeaderReset({ resolved, quotas: [], now })).toEqual({
+      isWeekly: true,
+      remainingMs: 3 * 24 * 60 * 60 * 1000,
+    });
+
+    const sessionOnly = {
+      kind: "instance" as const,
+      limits: {
+        checkedAt,
+        windows: [resolved.limits.windows[0]!],
+      },
+    };
+    expect(resolveUsageHeaderReset({ resolved: sessionOnly, quotas: [], now })).toEqual({
+      isWeekly: false,
+      remainingMs: 3 * 60 * 60 * 1000,
+    });
   });
 });

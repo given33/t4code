@@ -1734,6 +1734,18 @@ export default function ChatView(props: ChatViewProps) {
       composerModelSelectionApplies ? composerSelectedModelSelection : null,
       activeThread?.modelSelection,
     ].find((selection) => selection?.instanceId === activeProviderInstanceId)?.model ?? null;
+  // Reflect pending cross-provider model switches in the usage card before the turn is sent.
+  const pendingUsageSelection =
+    supportsProviderSwitchingViaHandoff &&
+    composerModelSelectionApplies &&
+    composerSelectedModelSelection !== null &&
+    providerInstanceEntries.some(
+      (entry) => entry.instanceId === composerSelectedModelSelection.instanceId,
+    )
+      ? composerSelectedModelSelection
+      : null;
+  const usageProviderInstanceId = pendingUsageSelection?.instanceId ?? activeProviderInstanceId;
+  const usageModel = pendingUsageSelection?.model ?? activeUsageModel;
   const conversationProviderStatus =
     providerStatuses.find((status) => status.instanceId === activeRuntime?.providerInstanceId) ??
     activeProviderStatus;
@@ -4893,8 +4905,8 @@ export default function ChatView(props: ChatViewProps) {
                   onUpdateProjectScript={updateProjectScriptStable}
                   onDeleteProjectScript={deleteProjectScriptStable}
                   usage={{
-                    providerInstanceId: activeProviderInstanceId,
-                    model: activeUsageModel,
+                    providerInstanceId: usageProviderInstanceId,
+                    model: usageModel,
                     providers: providerStatuses,
                     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
                     contextWindow: activeContextWindow,

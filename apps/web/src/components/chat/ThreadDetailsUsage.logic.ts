@@ -583,3 +583,108 @@ export function poolSources(window: LimitPoolWindow) {
   const signedIn = window.members.some(({ account }) => account.environments.length > 0);
   return { hubs: [...new Set(hubs)], signedIn };
 }
+
+export type UsageLimitTone = "error" | "warning" | null;
+
+/** Matches Machine Load thresholds (used > 85% amber, >= 95% red) in remaining-percent terms. */
+export function usageLimitTone(leftPercent: number): UsageLimitTone {
+  if (leftPercent <= 5) return "error";
+  if (leftPercent < 15) return "warning";
+  return null;
+}
+
+function compactWindowParts(window: {
+  readonly kind: ServerProviderUsageWindow["kind"];
+  readonly label: string;
+}): { readonly short: string; readonly qualifier: string | null } {
+  const parts = window.label
+    .split(/\s*·\s*/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  const base = parts.at(-1) ?? window.label.trim();
+  const qualifier = parts.length > 1 ? parts.slice(0, -1).join(" · ") : null;
+  if (window.kind === "session" || /^5[\s-]?h(our)?s?$/i.test(base)) {
+    return { short: "5H", qualifier };
+  }
+  if (window.kind === "weekly" || /^(weekly|7[\s-]?d(ay)?s?)$/i.test(base)) {
+    return { short: "7D", qualifier };
+  }
+  return { short: base || window.label, qualifier };
+}
+
+/**
+ * Strips redundant model/provider prefixes from usage window labels and normalizes
+ * standard 5-hour / weekly windows to uppercase `5H` / `7D`. Retains qualifiers only when
+ * multiple rows in the same card would otherwise collide on the same short label.
+ */
+export function formatCompactUsageWindowLabels<
+  T extends {
+    readonly id: string;
+    readonly kind: ServerProviderUsageWindow["kind"];
+    readonly label: string;
+  },
+>(windows: readonly T[]): ReadonlyMap<string, string> {
+  const parsed = windows.map((window) => ({
+    id: window.id,
+    ...compactWindowParts(window),
+  }));
+  const counts = new Map<string, number>();
+  for (const entry of parsed) {
+    counts.set(entry.short, (counts.get(entry.short) ?? 0) + 1);
+  }
+  return new Map(
+    parsed.map((entry) => [
+      entry.id,
+      (counts.get(entry.short) ?? 0) > 1 && entry.qualifier
+        ? `${entry.qualifier} ${entry.short}`
+        : entry.short,
+    ]),
+  );
+}
+
+export interface UsageHeaderReset {
+  readonly isWeekly: boolean;
+  readonly remainingMs: number;
+}
+
+/** Picks the primary reset countdown for the expanded Usage header (preferring weekly). */
+export function resolveUsageHeaderReset(input: {
+  readonly resolved: ThreadDetailsLimits | null;
+  readonly quotas: ReadonlyArray<{ readonly window: ServerProviderUsageWindow }>;
+  readonly now: number;
+}): UsageHeaderReset | null {
+  const { resolved, quotas, now } = input;
+  const candidates: Array<{
+    readonly kind: ServerProviderUsageWindow["kind"];
+    readonly at: number;
+  }> = [];
+
+  if (resolved?.kind === "pool") {
+    for (const window of resolved.windows) {
+      const next = nextPoolReset(window, now);
+      if (next && next.at > now) {
+        candidates.push({ kind: window.kind, at: next.at });
+      }
+    }
+  } else if (resolved?.kind === "instance" && limitsNotice(resolved.limits) === null) {
+    for (const window of resolved.limits.windows) {
+      const at = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
+      if (Number.isFinite(at) && at > now) {
+        candidates.push({ kind: window.kind, at });
+      }
+    }
+  }
+
+  for (const { window } of quotas) {
+    const at = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
+    if (Number.isFinite(at) && at > now) {
+      candidates.push({ kind: window.kind, at });
+    }
+  }
+
+  const weekly = candidates.find((candidate) => candidate.kind === "weekly");
+  if (weekly) return { isWeekly: true, remainingMs: weekly.at - now };
+  const first = candidates[0];
+  if (first) return { isWeekly: false, remainingMs: first.at - now };
+  return null;
+}
