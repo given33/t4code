@@ -538,7 +538,7 @@ export const discoverAntigravitySkills = Effect.fn("discoverAntigravitySkills")(
       const pluginDirectory = path.join(pluginsDirectory, plugin);
       const info = yield* readIfPresent(fileSystem.stat(pluginDirectory), pluginDirectory);
       if (info?.type !== "Directory") continue;
-      const manifestSkillPaths = yield* readPluginSkillPaths(pluginDirectory, enabled);
+      const manifestSkillPaths = yield* readPluginSkillPaths(pluginDirectory, enabled ?? undefined);
       if (manifestSkillPaths === undefined) continue;
       yield* scanDirectory(
         path.join(pluginDirectory, "skills"),

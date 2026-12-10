@@ -427,11 +427,11 @@ const linkAntigravityUserConfig = Effect.fn("linkAntigravityUserConfig")(functio
             ? Effect.gen(function* () {
                 const info = yield* fs.stat(link);
                 if (info.type !== "File" || info.size > MAX_EMPTY_MCP_CONFIG_BYTES) {
-                  return yield* Effect.fail(error);
+                  return yield* error;
                 }
                 const text = yield* fs.readFileString(link);
                 if (!isEmptyAntigravityMcpConfig(text)) {
-                  return yield* Effect.fail(error);
+                  return yield* error;
                 }
                 yield* fs.remove(link);
                 return undefined;

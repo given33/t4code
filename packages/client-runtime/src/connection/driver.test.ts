@@ -360,6 +360,9 @@ describe("ConnectionDriver", () => {
               authorizeDirectDpop: () => Effect.die("unused"),
               authorizeDirectDpopHttp: () => Effect.die("unused"),
               authorizeDpopHttp: () => Effect.die("unused"),
+              signInTailnet: () => Effect.die("unused"),
+              authorizeTailnet: () => Effect.die("unused"),
+              authorizeTailnetHttp: () => Effect.die("unused"),
               renewDpopBeforeExpiry: () => Effect.void,
             }),
             FetchHttpClient.layer.pipe(
@@ -402,7 +405,11 @@ describe("ConnectionDriver", () => {
 
           const error = yield* Effect.gen(function* () {
             const driver = yield* ConnectionDriver.ConnectionDriver;
-            return yield* driver.connect(entry, () => Effect.void);
+            return yield* driver.connect(
+              entry,
+              () => Effect.void,
+              () => Effect.void,
+            );
           }).pipe(Effect.scoped, Effect.provide(layer), Effect.flip);
 
           expect(error).toMatchObject({
@@ -434,7 +441,11 @@ describe("ConnectionDriver", () => {
 
           const error = yield* Effect.gen(function* () {
             const driver = yield* ConnectionDriver.ConnectionDriver;
-            return yield* driver.connect(entry, () => Effect.void);
+            return yield* driver.connect(
+              entry,
+              () => Effect.void,
+              () => Effect.void,
+            );
           }).pipe(Effect.scoped, Effect.provide(layer), Effect.flip);
 
           expect(error).toBe(transportFailure);
@@ -450,7 +461,11 @@ describe("ConnectionDriver", () => {
 
         const error = yield* Effect.gen(function* () {
           const driver = yield* ConnectionDriver.ConnectionDriver;
-          return yield* driver.connect(entry, () => Effect.void);
+          return yield* driver.connect(
+            entry,
+            () => Effect.void,
+            () => Effect.void,
+          );
         }).pipe(Effect.scoped, Effect.provide(layer), Effect.flip);
 
         expect(error).toBe(transportFailure);

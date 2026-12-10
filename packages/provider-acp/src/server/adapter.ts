@@ -7103,7 +7103,6 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           noticedSkippedMcpServers.set(context.nativeThreadId, key);
           if (names.length === 0) return;
           yield* emitNotice(context, {
-            severity: "warning",
             // The row shows one truncated line, so the names come first.
             title: `MCP servers skipped: ${names.join(", ")}`,
             description:

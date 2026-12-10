@@ -79,7 +79,7 @@ function renderExplicitProjectIcon(
       <DashboardProjectIcon
         icon={project.projectIcon}
         projectName={project.title}
-        className={input.className}
+        className={className}
       />
     );
   }

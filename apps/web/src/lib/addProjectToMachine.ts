@@ -18,6 +18,7 @@ import { m } from "../i18n/messages";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { suggestAppAccessForRemote } from "../components/sourceControlAppAccessToast";
 import { projectEnvironment } from "../state/projects";
+import { environmentProjectClonesAtom } from "../state/projectClones";
 import { sourceControlEnvironment } from "../state/sourceControl";
 
 /** Matches the server's read cap: a larger file would arrive truncated. */

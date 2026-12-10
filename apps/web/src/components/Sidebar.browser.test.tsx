@@ -1637,6 +1637,7 @@ describe("sidebar thread card layout", () => {
       const card = item.querySelector<HTMLElement>("[data-testid=sidebar-row-card] > div")!;
       const rawReserved = item.style.containIntrinsicSize.replace("auto ", "");
       const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const scale = rootFontSize / 16;
       const reserved = rawReserved.endsWith("rem")
         ? Number.parseFloat(rawReserved) * rootFontSize
         : Number.parseFloat(rawReserved);
@@ -1883,8 +1884,10 @@ describe("sidebar project-grouped Completed shelf", () => {
       latestRun: {
         runId: "run-done" as never,
         status: "completed",
+        requestedAt: "2026-03-09T10:00:00.000Z",
         startedAt: "2026-03-09T10:00:00.000Z",
         completedAt: "2026-03-09T10:05:00.000Z",
+        assistantMessageId: null,
       },
       lastVisitedAt: "2026-03-09T10:01:00.000Z",
     });
@@ -1918,8 +1921,10 @@ describe("sidebar project-grouped Completed shelf", () => {
       latestRun: {
         runId: "run-seen" as never,
         status: "completed",
+        requestedAt: "2026-03-09T08:00:00.000Z",
         startedAt: "2026-03-09T08:00:00.000Z",
         completedAt: "2026-03-09T08:05:00.000Z",
+        assistantMessageId: null,
       },
       lastVisitedAt: "2026-03-09T08:10:00.000Z",
     });

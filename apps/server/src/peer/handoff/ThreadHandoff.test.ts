@@ -1759,6 +1759,7 @@ it.live("uploads handoff bundles through the resolved link's pinned httpClient",
         Layer.provide(VcsProcess.layer),
         Layer.provide(NodeCrypto.layer),
         Layer.provide(FetchHttpClient.layer),
+        Layer.provide(Layer.mock(TaskFolders.TaskFolders)({})),
       );
       const here = yield* Layer.build(layerHere);
       const handoff = Context.get(here, ThreadHandoff.ThreadHandoff);
