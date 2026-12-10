@@ -94,6 +94,8 @@ describe("T4RelayAccountModal and T4UserButtonBadge layout", () => {
     const buttonRect = buttonEl.getBoundingClientRect();
     const avatarRect = avatarEl!.getBoundingClientRect();
     const avatarCenterFromButtonLeft = avatarRect.left - buttonRect.left + avatarRect.width / 2;
+    expect(Math.abs(buttonRect.height - 32)).toBeLessThanOrEqual(1);
+    expect(Math.abs(avatarRect.width - 16)).toBeLessThanOrEqual(1);
     expect(Math.abs(avatarCenterFromButtonLeft - 18)).toBeLessThanOrEqual(1);
 
     await button.click();

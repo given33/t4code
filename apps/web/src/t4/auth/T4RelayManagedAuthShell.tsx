@@ -59,18 +59,16 @@ export function T4UserButtonBadge(props: {
       onClick={props.onClick}
       aria-label={label}
       data-testid="t4-sidebar-account-button"
-      className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 text-left text-sidebar-foreground transition-colors hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="flex h-8 w-full cursor-pointer items-center gap-(--sidebar-control-gap) rounded-(--control-radius) px-(--sidebar-row-content-inset) py-1.5 text-left text-sm font-medium text-sidebar-muted-foreground/80 transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground active:bg-sidebar-row-active active:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
-      <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-primary/15 text-3xs font-semibold text-primary">
+      <span className="flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/15 text-4xs leading-none font-semibold text-primary ring-1 ring-border/50">
         {props.user?.picture ? (
           <img src={props.user.picture} alt={label} className="size-full object-cover" />
         ) : (
           initials
         )}
       </span>
-      <span className="min-w-0 flex-1 truncate text-sm leading-5 font-medium text-sidebar-foreground">
-        {label}
-      </span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
     </button>
   );
 }
