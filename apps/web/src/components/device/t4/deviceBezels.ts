@@ -219,14 +219,14 @@ export function createSyntheticDeviceBezel(
 ): SyntheticDeviceBezelModel {
   const safeAspect = Math.min(0.95, Math.max(0.38, portraitAspect || 9 / 20));
   const isTablet = variant === "android-tablet" || variant === "ios-tablet";
-  const screenHeight = 900;
+  const screenHeight = isTablet ? 856 : 911;
   const screenWidth = Math.round(screenHeight * safeAspect);
-  const bezelX = isTablet ? 28 : 16;
-  const bezelY = isTablet ? 28 : 15;
+  const bezelX = isTablet ? 32 : 20;
+  const bezelY = isTablet ? 33 : 18.5;
   const width = screenWidth + bezelX * 2;
   const height = screenHeight + bezelY * 2;
-  const screenRx = isTablet ? 20 : variant === "ios-phone" ? 46 : 40;
-  const bodyRx = isTablet ? 38 : variant === "ios-phone" ? 58 : 52;
+  const screenRx = isTablet ? 22 : 56;
+  const bodyRx = isTablet ? 42 : 71;
   return {
     kind: "synthetic",
     spec: {

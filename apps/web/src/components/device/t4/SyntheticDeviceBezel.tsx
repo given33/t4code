@@ -12,15 +12,22 @@ export function SyntheticDeviceBezel(props: {
   const { width, height, bezelX, bezelY, screenWidth, screenHeight, screenRx, bodyRx, variant } =
     spec;
 
-  const frameId = `${uid}-frame`;
-  const rimId = `${uid}-rim`;
-  const btnId = `${uid}-btn`;
-  const lensId = `${uid}-lens`;
-  const cutoutId = `${uid}-cutout`;
+  const metalHId = `${uid}-mh`;
+  const metalVId = `${uid}-mv`;
+  const chamferId = `${uid}-ch`;
+  const glassId = `${uid}-gl`;
+  const btnId = `${uid}-bt`;
+  const lensId = `${uid}-ln`;
+  const cutoutId = `${uid}-co`;
 
   const isTablet = variant === "android-tablet" || variant === "ios-tablet";
   const isAndroidPhone = variant === "android-phone";
   const isIosPhone = variant === "ios-phone";
+
+  const glassInset = isTablet ? 9.5 : 10.5;
+  const chamferInset = isTablet ? 7 : 7.5;
+  const antennaTop = Math.round(height * 0.097);
+  const antennaBottom = Math.round(height * 0.896);
 
   return (
     <svg
@@ -30,28 +37,50 @@ export function SyntheticDeviceBezel(props: {
       style={style}
     >
       <defs>
-        <linearGradient id={frameId} x1="0" y1="0" x2="1" y2="0.16">
-          <stop offset="0%" stopColor="#3c4048" />
-          <stop offset="13%" stopColor="#5e6470" />
-          <stop offset="50%" stopColor="#262930" />
-          <stop offset="87%" stopColor="#525862" />
-          <stop offset="100%" stopColor="#2c3037" />
+        <linearGradient id={metalHId} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#2a3140" />
+          <stop offset={isTablet ? "1.2%" : "1.8%"} stopColor="#7c879c" />
+          <stop offset={isTablet ? "2.4%" : "3.5%"} stopColor="#3c4454" />
+          <stop offset="15%" stopColor="#5a6478" />
+          <stop offset="50%" stopColor={isTablet ? "#697385" : "#7b869b"} />
+          <stop offset="85%" stopColor="#5a6478" />
+          <stop offset={isTablet ? "97.6%" : "96.5%"} stopColor="#3c4454" />
+          <stop offset={isTablet ? "98.8%" : "98.2%"} stopColor="#7c879c" />
+          <stop offset="100%" stopColor="#252b38" />
         </linearGradient>
-        <linearGradient id={rimId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="rgba(255,255,255,0.40)" />
-          <stop offset="18%" stopColor="rgba(255,255,255,0.10)" />
-          <stop offset="82%" stopColor="rgba(255,255,255,0.08)" />
-          <stop offset="100%" stopColor="rgba(255,255,255,0.26)" />
+        <linearGradient id={metalVId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#b6c1d6" stopOpacity="0.70" />
+          <stop offset="3%" stopColor="#6b768c" stopOpacity="0.30" />
+          <stop offset="14%" stopColor="#1e2430" stopOpacity="0.26" />
+          <stop offset="50%" stopColor="#8b97ad" stopOpacity="0.14" />
+          <stop offset="86%" stopColor="#1a1f2a" stopOpacity="0.30" />
+          <stop offset="97.5%" stopColor="#687389" stopOpacity="0.36" />
+          <stop offset="100%" stopColor="#9ca8be" stopOpacity="0.60" />
         </linearGradient>
-        <linearGradient id={btnId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#2f333a" />
-          <stop offset="55%" stopColor="#6c7380" />
-          <stop offset="100%" stopColor="#3a3f47" />
+        <linearGradient id={chamferId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#dde6f5" stopOpacity="0.72" />
+          <stop offset="8%" stopColor="#8895ad" stopOpacity="0.32" />
+          <stop offset="50%" stopColor="#4e586b" stopOpacity="0.22" />
+          <stop offset="92%" stopColor="#8895ad" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#cbd6ea" stopOpacity="0.58" />
         </linearGradient>
-        <radialGradient id={lensId} cx="38%" cy="35%" r="60%">
-          <stop offset="0%" stopColor="#3b5b96" stopOpacity="0.78" />
-          <stop offset="45%" stopColor="#111827" stopOpacity="0.96" />
-          <stop offset="100%" stopColor="#040507" />
+        <linearGradient id={glassId} x1="0.1" y1="0" x2="0.9" y2="1">
+          <stop offset="0%" stopColor="#161920" />
+          <stop offset="22%" stopColor="#0a0c10" />
+          <stop offset="78%" stopColor="#08090c" />
+          <stop offset="100%" stopColor="#14171e" />
+        </linearGradient>
+        <linearGradient id={btnId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#98a4ba" />
+          <stop offset="14%" stopColor="#586274" />
+          <stop offset="50%" stopColor="#424a59" />
+          <stop offset="86%" stopColor="#5b6578" />
+          <stop offset="100%" stopColor="#222731" />
+        </linearGradient>
+        <radialGradient id={lensId} cx="38%" cy="34%" r="60%">
+          <stop offset="0%" stopColor="#4a6fb0" stopOpacity="0.82" />
+          <stop offset="42%" stopColor="#152036" stopOpacity="0.96" />
+          <stop offset="100%" stopColor="#050609" />
         </radialGradient>
         <mask id={cutoutId}>
           <rect x={0} y={0} width={width} height={height} fill="white" />
@@ -69,20 +98,40 @@ export function SyntheticDeviceBezel(props: {
       {isAndroidPhone ? (
         <>
           <rect
-            x={width - 2.5}
-            y={Math.round(height * 0.24)}
-            width={5}
-            height={Math.round(height * 0.068)}
-            rx={2.2}
+            x={width - 5}
+            y={Math.round(height * 0.228)}
+            width={6.5}
+            height={Math.round(height * 0.066)}
+            rx={3}
             fill={`url(#${btnId})`}
+            stroke="#1b2029"
+            strokeWidth={0.8}
+          />
+          <line
+            x1={width - 3.8}
+            y1={Math.round(height * 0.228) + 4}
+            x2={width - 3.8}
+            y2={Math.round(height * 0.228) + Math.round(height * 0.066) - 4}
+            stroke="rgba(255,255,255,0.28)"
+            strokeWidth={0.9}
           />
           <rect
-            x={width - 2.5}
-            y={Math.round(height * 0.34)}
-            width={5}
-            height={Math.round(height * 0.125)}
-            rx={2.2}
+            x={width - 5}
+            y={Math.round(height * 0.325)}
+            width={6.5}
+            height={Math.round(height * 0.124)}
+            rx={3}
             fill={`url(#${btnId})`}
+            stroke="#1b2029"
+            strokeWidth={0.8}
+          />
+          <line
+            x1={width - 3.8}
+            y1={Math.round(height * 0.325) + 4}
+            x2={width - 3.8}
+            y2={Math.round(height * 0.325) + Math.round(height * 0.124) - 4}
+            stroke="rgba(255,255,255,0.28)"
+            strokeWidth={0.9}
           />
         </>
       ) : null}
@@ -90,36 +139,44 @@ export function SyntheticDeviceBezel(props: {
       {isIosPhone ? (
         <>
           <rect
-            x={-2.5}
-            y={Math.round(height * 0.17)}
-            width={5}
+            x={-1.5}
+            y={Math.round(height * 0.168)}
+            width={6}
             height={Math.round(height * 0.038)}
-            rx={2.2}
+            rx={2.8}
             fill={`url(#${btnId})`}
+            stroke="#1b2029"
+            strokeWidth={0.8}
           />
           <rect
-            x={-2.5}
-            y={Math.round(height * 0.24)}
-            width={5}
+            x={-1.5}
+            y={Math.round(height * 0.236)}
+            width={6}
             height={Math.round(height * 0.072)}
-            rx={2.2}
+            rx={2.8}
             fill={`url(#${btnId})`}
+            stroke="#1b2029"
+            strokeWidth={0.8}
           />
           <rect
-            x={-2.5}
-            y={Math.round(height * 0.33)}
-            width={5}
+            x={-1.5}
+            y={Math.round(height * 0.328)}
+            width={6}
             height={Math.round(height * 0.072)}
-            rx={2.2}
+            rx={2.8}
             fill={`url(#${btnId})`}
+            stroke="#1b2029"
+            strokeWidth={0.8}
           />
           <rect
-            x={width - 2.5}
-            y={Math.round(height * 0.27)}
-            width={5}
-            height={Math.round(height * 0.105)}
-            rx={2.2}
+            x={width - 4.5}
+            y={Math.round(height * 0.268)}
+            width={6}
+            height={Math.round(height * 0.104)}
+            rx={2.8}
             fill={`url(#${btnId})`}
+            stroke="#1b2029"
+            strokeWidth={0.8}
           />
         </>
       ) : null}
@@ -127,50 +184,104 @@ export function SyntheticDeviceBezel(props: {
       {isTablet ? (
         <>
           <rect
-            x={Math.round(width * 0.82)}
+            x={Math.round(width * 0.83)}
             y={-2.5}
-            width={Math.round(width * 0.075)}
-            height={4.5}
-            rx={2}
-            fill={`url(#${btnId})`}
+            width={Math.round(width * 0.074)}
+            height={5}
+            rx={2.2}
+            fill="#5e6778"
+            stroke="#1e232d"
+            strokeWidth={0.8}
           />
           <rect
-            x={width - 2}
-            y={Math.round(height * 0.11)}
-            width={4.5}
+            x={width - 3}
+            y={Math.round(height * 0.096)}
+            width={5}
             height={Math.round(height * 0.1)}
-            rx={2}
-            fill={`url(#${btnId})`}
+            rx={2.2}
+            fill="#5e6778"
+            stroke="#1e232d"
+            strokeWidth={0.8}
           />
         </>
       ) : null}
 
       <g mask={`url(#${cutoutId})`}>
         <rect
-          x={2}
+          x={3}
           y={2}
-          width={width - 4}
+          width={width - 6}
           height={height - 4}
           rx={bodyRx}
-          fill={`url(#${frameId})`}
-        />
-        <rect
-          x={6.5}
-          y={6.5}
-          width={width - 13}
-          height={height - 13}
-          rx={Math.max(8, bodyRx - 4.5)}
-          fill="#0c0d10"
+          fill={`url(#${metalHId})`}
         />
         <rect
           x={3}
-          y={3}
+          y={2}
           width={width - 6}
-          height={height - 6}
-          rx={Math.max(8, bodyRx - 1)}
+          height={height - 4}
+          rx={bodyRx}
+          fill={`url(#${metalVId})`}
+        />
+        {!isTablet ? (
+          <>
+            <rect x={3} y={antennaTop} width={8.5} height={5} fill="#2c3342" opacity={0.65} />
+            <rect
+              x={width - 11.5}
+              y={antennaTop}
+              width={8.5}
+              height={5}
+              fill="#2c3342"
+              opacity={0.65}
+            />
+            <rect x={3} y={antennaBottom} width={8.5} height={5} fill="#2c3342" opacity={0.65} />
+            <rect
+              x={width - 11.5}
+              y={antennaBottom}
+              width={8.5}
+              height={5}
+              fill="#2c3342"
+              opacity={0.65}
+            />
+          </>
+        ) : null}
+        <rect
+          x={3.5}
+          y={2.5}
+          width={width - 7}
+          height={height - 5}
+          rx={bodyRx - 0.5}
           fill="none"
-          stroke={`url(#${rimId})`}
-          strokeWidth={1.5}
+          stroke="rgba(16,20,28,0.72)"
+          strokeWidth={1.2}
+        />
+        <rect
+          x={chamferInset}
+          y={chamferInset - 1}
+          width={width - chamferInset * 2}
+          height={height - (chamferInset - 1) * 2}
+          rx={Math.max(8, bodyRx - 4.5)}
+          fill="none"
+          stroke={`url(#${chamferId})`}
+          strokeWidth={isTablet ? 1.8 : 2}
+        />
+        <rect
+          x={glassInset}
+          y={glassInset - 1}
+          width={width - glassInset * 2}
+          height={height - (glassInset - 1) * 2}
+          rx={Math.max(8, bodyRx - 7.5)}
+          fill={`url(#${glassId})`}
+        />
+        <rect
+          x={glassInset + 0.5}
+          y={glassInset - 0.5}
+          width={width - (glassInset + 0.5) * 2}
+          height={height - (glassInset - 0.5) * 2}
+          rx={Math.max(8, bodyRx - 8)}
+          fill="none"
+          stroke="rgba(255,255,255,0.13)"
+          strokeWidth={0.9}
         />
         <rect
           x={bezelX - 0.5}
@@ -179,18 +290,18 @@ export function SyntheticDeviceBezel(props: {
           height={screenHeight + 1}
           rx={screenRx + 0.5}
           fill="none"
-          stroke="rgba(255,255,255,0.09)"
+          stroke="rgba(255,255,255,0.08)"
           strokeWidth={1}
         />
         {!isTablet ? (
           <rect
-            x={Math.round(width / 2 - 32)}
-            y={7.5}
-            width={64}
-            height={3}
-            rx={1.5}
+            x={Math.round(width / 2 - 38)}
+            y={9.5}
+            width={76}
+            height={3.2}
+            rx={1.6}
             fill="#040507"
-            stroke="rgba(255,255,255,0.08)"
+            stroke="rgba(255,255,255,0.14)"
             strokeWidth={0.6}
           />
         ) : null}
@@ -198,9 +309,16 @@ export function SyntheticDeviceBezel(props: {
 
       {isAndroidPhone ? (
         <>
-          <circle cx={width / 2} cy={bezelY + 21} r={9.5} fill="#060709" />
-          <circle cx={width / 2} cy={bezelY + 21} r={5.6} fill={`url(#${lensId})`} />
-          <circle cx={width / 2 - 1.8} cy={bezelY + 19.2} r={1.5} fill="rgba(190,220,255,0.55)" />
+          <circle
+            cx={width / 2}
+            cy={bezelY + 20.5}
+            r={8.2}
+            fill="#050608"
+            stroke="rgba(255,255,255,0.08)"
+            strokeWidth={0.6}
+          />
+          <circle cx={width / 2} cy={bezelY + 20.5} r={4.8} fill={`url(#${lensId})`} />
+          <circle cx={width / 2 - 1.6} cy={bezelY + 18.9} r={1.2} fill="rgba(195,222,255,0.65)" />
         </>
       ) : null}
 
@@ -208,13 +326,14 @@ export function SyntheticDeviceBezel(props: {
         <>
           <circle
             cx={width / 2}
-            cy={bezelY / 2 + 2}
-            r={5}
-            fill="#060709"
-            stroke="rgba(255,255,255,0.12)"
+            cy={bezelY / 2 + 4}
+            r={5.5}
+            fill="#06070a"
+            stroke="rgba(255,255,255,0.14)"
             strokeWidth={0.8}
           />
-          <circle cx={width / 2} cy={bezelY / 2 + 2} r={2.4} fill={`url(#${lensId})`} />
+          <circle cx={width / 2} cy={bezelY / 2 + 4} r={3} fill={`url(#${lensId})`} />
+          <circle cx={width / 2 - 1.2} cy={bezelY / 2 + 2.9} r={0.8} fill="rgba(195,222,255,0.6)" />
         </>
       ) : null}
     </svg>
