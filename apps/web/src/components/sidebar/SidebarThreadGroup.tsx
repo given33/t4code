@@ -27,9 +27,11 @@ import {
   ChevronDownIcon,
   CircleCheckIcon,
   EllipsisIcon,
+  LayoutListIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
+  Rows3Icon,
   SquarePenIcon,
   Undo2Icon,
   UngroupIcon,
@@ -70,6 +72,7 @@ interface Outline {
   readonly differences: GroupDifferences;
   readonly active: boolean;
   readonly collapsed: boolean;
+  readonly detailed: boolean;
   readonly sharedWakeAt: string | null;
 }
 
@@ -90,6 +93,7 @@ function collapseKey(section: SidebarSection, groupId: string) {
 function sidebarOutlines(
   sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>,
   collapsed: ReadonlySet<string>,
+  detailed: ReadonlySet<string>,
   activeKey: string | null,
   projects: ReadonlyMap<string, string>,
   settledThreads: readonly Thread[],
@@ -113,6 +117,7 @@ function sidebarOutlines(
           section === "settled" && (settledGroups.get(groupId)?.length ?? 0) > members.length,
         active: activeKey !== null && keys.includes(activeKey),
         collapsed: collapsed.has(collapseKey(section, groupId)),
+        detailed: detailed.has(groupId),
         differences: groupDifferences(members, projectKey),
         sharedWakeAt:
           section === "snoozed" && members.every((t) => t.snoozedUntil === members[0]!.snoozedUntil)
@@ -126,6 +131,7 @@ function sidebarOutlines(
 }
 
 const COLLAPSED_GROUPS_KEY = "t3code:sidebar:collapsed-groups";
+const DETAILED_GROUPS_KEY = "t4code:sidebar:detailed-groups";
 const CollapsedGroupIds = Schema.Array(Schema.String);
 const MAX_COLLAPSED_GROUPS = 200;
 const NO_COLLAPSED_GROUPS: ReadonlyArray<string> = [];
@@ -151,7 +157,13 @@ export function useSidebarOutlines(input: {
     NO_COLLAPSED_GROUPS,
     CollapsedGroupIds,
   );
+  const [storedDetailed, setStoredDetailed] = useLocalStorage(
+    DETAILED_GROUPS_KEY,
+    NO_COLLAPSED_GROUPS,
+    CollapsedGroupIds,
+  );
   const collapsed = new Set(stored);
+  const detailed = new Set(storedDetailed);
   const toggleGroup = (section: SidebarSection, groupId: string) => {
     const key = collapseKey(section, groupId);
     // The list can hide a group's threads, so ids it does not show stay saved. The cap bounds storage.
@@ -161,9 +173,17 @@ export function useSidebarOutlines(input: {
         : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
     );
   };
+  const toggleGroupDetails = (groupId: string) => {
+    setStoredDetailed((ids) =>
+      ids.includes(groupId)
+        ? ids.filter((id) => id !== groupId)
+        : [...ids, groupId].slice(-MAX_COLLAPSED_GROUPS),
+    );
+  };
   const outlines = sidebarOutlines(
     input.sections,
     collapsed,
+    detailed,
     routeKey,
     input.projects,
     input.settledThreads,
@@ -178,6 +198,7 @@ export function useSidebarOutlines(input: {
       [...outlines.values()].map((outline) => [outline.group.id, outline]),
     ),
     toggleGroup,
+    toggleGroupDetails,
     orderedThreadKeys:
       collapsed.size === 0
         ? threadKeys
@@ -198,6 +219,7 @@ export function SidebarThreadGroup(props: {
   /** The drag left the list, so the heading stays in place. */
   contextDrag: boolean;
   onToggle: () => void;
+  onToggleDetails: () => void;
   onSettle: () => void;
   timestampFormat: TimestampFormat;
   snoozeNow: string;
@@ -447,6 +469,11 @@ export function SidebarThreadGroup(props: {
               </MenuSubPopup>
             </MenuSub>
           )}
+          <MenuSeparator />
+          <MenuItem onClick={props.onToggleDetails}>
+            {props.outline.detailed ? <Rows3Icon /> : <LayoutListIcon />}
+            {props.outline.detailed ? <T>Use compact rows</T> : <T>Show full cards</T>}
+          </MenuItem>
           <MenuSeparator />
           <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("rename")}>
             <PencilIcon />

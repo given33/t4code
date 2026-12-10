@@ -2085,21 +2085,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ),
     ),
   );
-  const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
-    useSidebarOutlines({
-      // Rows as rendered, so a launched thread nested under its launcher counts where it shows.
-      sections: [
-        ["pinned", launchBlockThreads(renderedLaunchBlocks.pinned)],
-        ["active", projectFolders === null ? launchBlockThreads(renderedLaunchBlocks.active) : []],
-        ["working", workingShelfExpanded ? launchBlockThreads(renderedLaunchBlocks.working) : []],
-        ["snoozed", snoozedShelfExpanded ? launchBlockThreads(renderedLaunchBlocks.snoozed) : []],
-        ["settled", settledShelfExpanded ? launchBlockThreads(renderedLaunchBlocks.settled) : []],
-      ],
-      routeKey: routeRowThreadKey,
-      threadKeys: allOrderedThreadKeys,
-      projects: logicalProjectKeys,
-      settledThreads,
-    });
+  const {
+    outlines,
+    groupOutlines,
+    groupOutlinesByGroup,
+    toggleGroup,
+    toggleGroupDetails,
+    orderedThreadKeys,
+  } = useSidebarOutlines({
+    // Rows as rendered, so a launched thread nested under its launcher counts where it shows.
+    sections: [
+      ["pinned", launchBlockThreads(renderedLaunchBlocks.pinned)],
+      ["active", projectFolders === null ? launchBlockThreads(renderedLaunchBlocks.active) : []],
+      ["working", workingShelfExpanded ? launchBlockThreads(renderedLaunchBlocks.working) : []],
+      ["snoozed", snoozedShelfExpanded ? launchBlockThreads(renderedLaunchBlocks.snoozed) : []],
+      ["settled", settledShelfExpanded ? launchBlockThreads(renderedLaunchBlocks.settled) : []],
+    ],
+    routeKey: routeRowThreadKey,
+    threadKeys: allOrderedThreadKeys,
+    projects: logicalProjectKeys,
+    settledThreads,
+  });
   // Unpin group also covers pinned members the outline hides (other projects, snoozed, settled),
   // since any of them would bring the group back to Pinned.
   const pinnedThreadsByGroup = threadGroups(
@@ -4804,15 +4810,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         const isCard =
                           section === "active" || section === "pinned" || section === "working";
                         const outline = outlines.get(threadKey);
-                        const rowVariant = outline
-                          ? "outline"
-                          : folderRow
-                            ? folderRowsMultiline
-                              ? "folder-multiline"
-                              : "folder"
-                            : isCard
-                              ? "card"
-                              : "slim";
+                        const outlineDetailedCard = outline?.detailed === true && isCard;
+                        const rowVariant = outlineDetailedCard
+                          ? "card"
+                          : outline
+                            ? "outline"
+                            : folderRow
+                              ? folderRowsMultiline
+                                ? "folder-multiline"
+                                : "folder"
+                              : isCard
+                                ? "card"
+                                : "slim";
                         return (
                           <MemoSortableThreadRow
                             key={threadKey}
@@ -4827,7 +4836,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }
                             thread={thread}
                             variant={rowVariant}
-                            showsModelName={outline?.differences.model}
+                            inOutlineGroup={outlineDetailedCard}
+                            showsModelName={
+                              outlineDetailedCard ? undefined : outline?.differences.model
+                            }
                             lastInGroup={
                               outline?.collapsed === true || outline?.members.at(-1) === thread
                             }
@@ -4839,7 +4851,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 : null
                             }
                             activeGroup={outline?.active}
-                            layout={outline?.differences.layout ?? rowLayout}
+                            layout={
+                              outline && !outlineDetailedCard
+                                ? outline.differences.layout
+                                : rowLayout
+                            }
                             section={section}
                             launchGroupPlace={
                               folderRow ? null : (launchGroupPlaceByKey.get(threadKey) ?? null)
@@ -5002,6 +5018,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   attemptUnsnooze(scopeThreadRef(member.environmentId, member.id));
                               }}
                               onToggle={() => toggleGroup(outline.section, outline.group.id)}
+                              onToggleDetails={() => toggleGroupDetails(outline.group.id)}
                               onSettle={() => {
                                 if (!checkThreadOperations(outline.members, true)) return;
                                 if (outline.section === "settled") {

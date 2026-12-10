@@ -90,6 +90,7 @@ import { useCanMoveThreadWorkspace } from "./useThreadWorkspace";
 import { canTurnThreadIntoProject, turnThreadIntoProject } from "./turnThreadIntoProject";
 import { threadCanArchive } from "../home/threadArchive";
 import { threadHandoffMenuAction } from "./ThreadGitControls.logic";
+import { useDetailedThreadGroup, useToggleDetailedThreadGroup } from "./thread-row-layout";
 import {
   THREAD_LIST_V2_SETTLED_PAGE_COUNT,
   resolveThreadListV2SnoozeGateExpiryMs,
@@ -1397,9 +1398,21 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       isRegeneratingTitle,
     ],
   );
+  const outlineGroupId = props.outline ? (thread.group?.id ?? null) : null;
+  const groupDetailed = useDetailedThreadGroup(outlineGroupId);
+  const toggleGroupDetails = useToggleDetailedThreadGroup();
   const groupMenuItems = useMemo<MenuAction[]>(
-    () =>
-      onUngroupThreads === undefined || (group === null && thread.groupedUnderThreadId == null)
+    () => [
+      ...(outlineGroupId !== null
+        ? [
+            {
+              id: "toggle-group-details",
+              title: groupDetailed ? gt`Use compact rows` : gt`Show full cards`,
+              image: groupDetailed ? "list.bullet" : "rectangle.grid.1x2",
+            },
+          ]
+        : []),
+      ...(onUngroupThreads === undefined || (group === null && thread.groupedUnderThreadId == null)
         ? []
         : [
             group?.role === "parent"
@@ -1409,8 +1422,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                   title: gt`Remove from group`,
                   image: "rectangle.stack.badge.minus",
                 },
-          ],
-    [group, gt, onUngroupThreads, thread.groupedUnderThreadId],
+          ]),
+    ],
+    [group, groupDetailed, gt, onUngroupThreads, outlineGroupId, thread.groupedUnderThreadId],
   );
   const menuActions = useMemo<MenuAction[]>(() => {
     const nested = Platform.OS === "ios";
@@ -1568,6 +1582,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       if (nativeEvent.event === "move-up") handleMoveUp();
       if (nativeEvent.event === "move-down") handleMoveDown();
       if (nativeEvent.event === "archive") handleArchive();
+      if (nativeEvent.event === "toggle-group-details" && outlineGroupId !== null) {
+        toggleGroupDetails(outlineGroupId);
+      }
       if (nativeEvent.event === "remove-from-group") onUngroupThreads?.([thread]);
       if (nativeEvent.event === "ungroup" && group?.role === "parent") {
         onUngroupThreads?.(group.members);
@@ -1639,6 +1656,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       m,
       onNewThreadOnBranch,
       onUngroupThreads,
+      outlineGroupId,
+      toggleGroupDetails,
       group,
       thread,
       navigation,
@@ -1777,9 +1796,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       ? {
           instance: providerInstance,
           iconUrl: providerIconUrl,
-          nameLabel: props.outline?.differences.model
-            ? formatModelSlugName(thread.modelSelection.model)
-            : providerNameLabel,
+          nameLabel:
+            props.outline && !groupDetailed && props.outline.differences.model
+              ? formatModelSlugName(thread.modelSelection.model)
+              : providerNameLabel,
         }
       : null,
     subagents: thread.pendingBackgroundTasks.filter((task) => task.kind === "subagent").length,
@@ -1804,7 +1824,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={props.outline?.differences.layout ?? rowLayout}
+      layout={props.outline && !groupDetailed ? props.outline.differences.layout : rowLayout}
       error={
         showsError
           ? {
@@ -1900,33 +1920,49 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     />
   );
 
-  const fadedCardContent = props.outline ? (
-    <View>
-      {props.outline.heading ? (
-        <Text
-          className={cn(
-            "mb-2 font-t3-medium text-sm",
-            selected
-              ? selectedThreadRowColors.foregroundClassName
-              : rowAppearance.foregroundClassName,
-          )}
-          numberOfLines={1}
+  const outlineHeadingHeader = props.outline?.heading ? (
+    <View
+      className={cn(
+        "flex-row items-center justify-between gap-2 pt-2.5 pb-1",
+        sidebarPane ? "px-3" : "px-5",
+      )}
+    >
+      <Text
+        className="min-w-0 flex-1 font-t3-medium text-xs text-foreground-secondary"
+        numberOfLines={1}
+      >
+        {props.outline.heading}
+      </Text>
+      {outlineGroupId !== null ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={groupDetailed ? gt`Use compact rows` : gt`Show full cards`}
+          hitSlop={8}
+          onPress={() => toggleGroupDetails(outlineGroupId)}
+          className="flex-row items-center gap-1 rounded-full px-1.5 py-0.5 active:opacity-60"
         >
-          {props.outline.heading}
-        </Text>
+          <SymbolView
+            name={groupDetailed ? "line.3.horizontal" : "square.grid.2x2"}
+            size={13}
+            tintColorClassName={rowAppearance.mutedIconTintClassName}
+          />
+        </Pressable>
       ) : null}
-      <View className="ml-1 border-l border-border-subtle pl-3">
-        {recede ? (
-          <View style={{ opacity: 0.55 }}>{cardContent}</View>
-        ) : syncDimmed ? (
-          <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
-        ) : (
-          cardContent
-        )}
-        {snoozedRow && snoozeWakeLabelText ? (
-          <Text className="text-xs text-foreground-muted">{snoozeWakeLabelText}</Text>
-        ) : null}
-      </View>
+    </View>
+  ) : null;
+
+  const fadedCardContent = props.outline ? (
+    <View className="ml-1 border-l border-border-subtle pl-3">
+      {recede ? (
+        <View style={{ opacity: 0.55 }}>{cardContent}</View>
+      ) : syncDimmed ? (
+        <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
+      ) : (
+        cardContent
+      )}
+      {snoozedRow && snoozeWakeLabelText ? (
+        <Text className="text-xs text-foreground-muted">{snoozeWakeLabelText}</Text>
+      ) : null}
     </View>
   ) : recede ? (
     <View style={{ opacity: 0.55 }}>{cardContent}</View>
@@ -2099,13 +2135,19 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     );
 
   if (!canSwipe)
-    return <View style={rowAppearance.swipeContainerStyle}>{rowContent(() => {})}</View>;
+    return (
+      <View>
+        {outlineHeadingHeader}
+        <View style={rowAppearance.swipeContainerStyle}>{rowContent(() => {})}</View>
+      </View>
+    );
 
   return (
     <View collapsable={false}>
       {customSnoozeOpen && (
         <CustomSnoozeSheet onClose={() => setCustomSnoozeOpen(false)} onSnooze={handleSnooze} />
       )}
+      {outlineHeadingHeader}
       <ThreadSwipeable
         dormant={dormant}
         threadKey={`${thread.environmentId}:${thread.id}`}

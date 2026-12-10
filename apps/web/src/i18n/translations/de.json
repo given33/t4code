@@ -22931,6 +22931,7 @@
   "066377f8ba4cbc92": [["label"], " pace"],
   "5e4cae23c9e73854": "Pace curve",
   "1d276746d73a51bd": "Reset-Guthaben wird verwendet…",
+  "f2c3b9cc64335370": [["account"], ", ", ["window"], ", ", ["used"], " % verbraucht"],
   "366ed93f53244a37": [["account"], ", ", ["window"], ", ", ["remaining"], " % übrig"],
   "de38fba724287b7b": [["count"], " Konten"],
   "95e7bb99ed0bf082": ["Move ", ["label"], " up"],
@@ -22960,6 +22961,13 @@
     ]
   ],
   "0aaccfeb2f3992e0": "Hinweise schließen",
+  "d5cf40334ad0833a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% verbraucht"
+  ],
   "f1e28cef7c4fda7e": [
     {
       "i": 1,
@@ -24018,12 +24026,6 @@
   "f77f2efe3ef7b2d3": "Group by status",
   "25e5450dd59f93df": "All",
   "7a4041f8a9b415ed": "No todos or memory notes recorded in this month.",
-  "d5cf40334ad0833a": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% verbraucht"
-  ],
-  "f2c3b9cc64335370": [["account"], ", ", ["window"], ", ", ["used"], " % verbraucht"]
+  "5993dfb33c6070c6": "Kompakte Zeilen verwenden",
+  "a17e7478384f7321": "Vollständige Karten anzeigen"
 }

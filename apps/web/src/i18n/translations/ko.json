@@ -21748,6 +21748,7 @@
   "066377f8ba4cbc92": [["label"], " pace"],
   "5e4cae23c9e73854": "Pace curve",
   "1d276746d73a51bd": "초기화 크레딧 사용 중…",
+  "f2c3b9cc64335370": [["account"], ", ", ["window"], ", ", ["used"], "% 사용"],
   "366ed93f53244a37": [["account"], ", ", ["window"], ", ", ["remaining"], "% 남음"],
   "de38fba724287b7b": [["count"], "개 계정"],
   "95e7bb99ed0bf082": ["Move ", ["label"], " up"],
@@ -21775,6 +21776,13 @@
     ]
   ],
   "0aaccfeb2f3992e0": "알림 닫기",
+  "d5cf40334ad0833a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% 사용"
+  ],
   "f1e28cef7c4fda7e": [
     {
       "i": 1,
@@ -22780,12 +22788,6 @@
   "f77f2efe3ef7b2d3": "Group by status",
   "25e5450dd59f93df": "All",
   "7a4041f8a9b415ed": "No todos or memory notes recorded in this month.",
-  "d5cf40334ad0833a": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% 사용"
-  ],
-  "f2c3b9cc64335370": [["account"], ", ", ["window"], ", ", ["used"], "% 사용"]
+  "5993dfb33c6070c6": "컴팩트 행 사용",
+  "a17e7478384f7321": "전체 카드 표시"
 }

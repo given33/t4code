@@ -12614,6 +12614,14 @@
   ],
   "7e32a392a38c9183": "Resets",
   "640a2f40944a62a4": "Even pace",
+  "74c350e6b5927f49": [
+    "Debería haberse usado un ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% a estas alturas"
+  ],
   "587194698d05929d": [
     {
       "i": 1,
@@ -13516,12 +13524,6 @@
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
   "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
-  "74c350e6b5927f49": [
-    "Debería haberse usado un ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% a estas alturas"
-  ]
+  "8c93527f76b81526": "Usar filas compactas",
+  "c847079f92132ae3": "Mostrar tarjetas completas"
 }

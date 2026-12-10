@@ -187,6 +187,7 @@ export interface Preferences {
   readonly connectionTracesEnabled?: boolean;
   readonly connectOnboardingOptOutAccounts?: ReadonlyArray<string>;
   readonly collapsedProjectGroups?: readonly string[];
+  readonly detailedThreadGroups?: readonly string[];
   readonly dismissedDatabaseStorageNotices?: readonly string[];
   readonly dismissedMcpSignInNotices?: readonly string[];
   /** Per host, when the newest T3 Connect device this phone has announced first signed in. */
@@ -307,6 +308,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     connectionTracesEnabled?: boolean;
     connectOnboardingOptOutAccounts?: ReadonlyArray<string>;
     collapsedProjectGroups?: readonly string[];
+    detailedThreadGroups?: readonly string[];
     dismissedDatabaseStorageNotices?: readonly string[];
     dismissedMcpSignInNotices?: readonly string[];
     connectDevicesSeenThrough?: Readonly<Record<string, number>>;
@@ -489,6 +491,11 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (Array.isArray(parsed.collapsedProjectGroups)) {
     preferences.collapsedProjectGroups = parsed.collapsedProjectGroups.filter(
+      (key): key is string => typeof key === "string",
+    );
+  }
+  if (Array.isArray(parsed.detailedThreadGroups)) {
+    preferences.detailedThreadGroups = parsed.detailedThreadGroups.filter(
       (key): key is string => typeof key === "string",
     );
   }

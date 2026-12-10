@@ -792,6 +792,8 @@ type SidebarThreadRowProps = {
   // "folder-multiline" adds the card's top and bottom line items under it.
   // "outline" is a row under a thread group. Its layout holds only what differs in the group.
   variant: "card" | "slim" | "folder" | "folder-multiline" | "outline";
+  /** Card row rendered inside a thread group with full Appearance card layout and tree connector. */
+  inOutlineGroup?: boolean | undefined;
   /** Outline rows: the group names its model when members use different ones. */
   showsModelName?: boolean | undefined;
   /** Outline rows: the last row ends the group's connector line. */
@@ -2230,6 +2232,7 @@ export const SidebarThreadRow = memo(
       );
     }
 
+    const cardInGroup = props.inOutlineGroup === true;
     return (
       <li
         data-thread-item={threadKey}
@@ -2239,13 +2242,35 @@ export const SidebarThreadRow = memo(
         // The hints are the rendered heights inside py-0.5. Revealing the open thread measures rows
         // that have not rendered yet, so a hint off by a pixel lands it a pixel short per row above.
         className={cn(
-          "list-none py-0.5 [content-visibility:auto]",
+          "list-none py-0.5",
+          !cardInGroup && "[content-visibility:auto]",
           launchGroupBoxClassName(launchGroupPlace),
           sortable?.isDragging && "relative z-20",
-          props.dragInGroup && "ps-5",
+          props.followsGroupDrag && "z-20 bg-sidebar",
+          (props.dragInGroup ?? cardInGroup) && "ps-5",
+          cardInGroup && "relative",
         )}
-        style={{ ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeightRem}` }}
+        style={
+          cardInGroup
+            ? sortableRootProps.style
+            : { ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeightRem}` }
+        }
       >
+        {cardInGroup && props.dragInGroup !== false ? (
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute start-3 -top-px bottom-0 w-2",
+              "text-sidebar-foreground",
+              props.activeGroup ? "opacity-40" : "opacity-20",
+            )}
+          >
+            {props.lastInGroup ? null : (
+              <span className="absolute inset-y-0 start-0 w-px bg-current" />
+            )}
+            <span className="absolute start-0 top-0 h-7 w-full rounded-es border-s border-b border-current" />
+          </span>
+        ) : null}
         {inLaunchGroup(
           <Tooltip disabled={props.preview || isRenaming || snoozeMenuOpen || sortable?.isDragging}>
             <TooltipTrigger
@@ -2260,7 +2285,10 @@ export const SidebarThreadRow = memo(
                   aria-current={accessibility.current}
                   data-testid="sidebar-row-card"
                   aria-busy={isRegeneratingTitle || undefined}
-                  className={rowSurfaceClassName}
+                  className={cn(rowSurfaceClassName, cardInGroup && "[content-visibility:auto]")}
+                  style={
+                    cardInGroup ? { containIntrinsicSize: `auto ${cardHeightRem}` } : undefined
+                  }
                   onClick={handleClick}
                   onPointerEnter={intentPrefetch.onPointerEnter}
                   onPointerLeave={intentPrefetch.onPointerLeave}

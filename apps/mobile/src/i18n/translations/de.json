@@ -12654,6 +12654,13 @@
   ],
   "7e32a392a38c9183": "Resets",
   "640a2f40944a62a4": "Even pace",
+  "74c350e6b5927f49": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " % sollten jetzt verbraucht sein"
+  ],
   "587194698d05929d": [
     {
       "i": 1,
@@ -13558,11 +13565,6 @@
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
   "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
-  "74c350e6b5927f49": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % sollten jetzt verbraucht sein"
-  ]
+  "8c93527f76b81526": "Kompakte Zeilen verwenden",
+  "c847079f92132ae3": "Vollständige Karten anzeigen"
 }

@@ -21899,6 +21899,7 @@
   "066377f8ba4cbc92": [["label"], " pace"],
   "5e4cae23c9e73854": "Pace curve",
   "1d276746d73a51bd": "リセットクレジットを使用しています…",
+  "f2c3b9cc64335370": [["account"], "、", ["window"], "、", ["used"], "% 使用済み"],
   "366ed93f53244a37": [["account"], "、", ["window"], "、残り ", ["remaining"], "%"],
   "de38fba724287b7b": [["count"], " アカウント"],
   "95e7bb99ed0bf082": ["Move ", ["label"], " up"],
@@ -21926,6 +21927,13 @@
     ]
   ],
   "0aaccfeb2f3992e0": "通知を閉じる",
+  "d5cf40334ad0833a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% 使用済み"
+  ],
   "f1e28cef7c4fda7e": [
     "残り ",
     {
@@ -22937,12 +22945,6 @@
   "f77f2efe3ef7b2d3": "Group by status",
   "25e5450dd59f93df": "All",
   "7a4041f8a9b415ed": "No todos or memory notes recorded in this month.",
-  "d5cf40334ad0833a": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% 使用済み"
-  ],
-  "f2c3b9cc64335370": [["account"], "、", ["window"], "、", ["used"], "% 使用済み"]
+  "5993dfb33c6070c6": "コンパクト行を使用",
+  "a17e7478384f7321": "フルカードを表示"
 }
