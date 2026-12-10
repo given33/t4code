@@ -1413,7 +1413,11 @@ export function runSyncPrep(options: {
       pass += 1;
     }
 
-    if (options.commit && appliedUnlocked.length > 0) {
+    if (
+      options.commit &&
+      appliedUnlocked.length > 0 &&
+      gitExec(repoRoot, ["diff", "--cached", "--name-only"]).trim().length > 0
+    ) {
       gitExec(repoRoot, [
         "commit",
         "-m",
@@ -1481,7 +1485,11 @@ export function runSyncPrep(options: {
         lockedPass += 1;
       }
 
-      if (options.commit && pass2AppliedCount > 0) {
+      if (
+        options.commit &&
+        pass2AppliedCount > 0 &&
+        gitExec(repoRoot, ["diff", "--cached", "--name-only"]).trim().length > 0
+      ) {
         const cascadeSuffix =
           pass2CascadedUnlockedCount > 0
             ? ` + ${pass2CascadedUnlockedCount} cascaded unlocked`
