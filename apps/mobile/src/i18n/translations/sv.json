@@ -12172,6 +12172,8 @@
   "14d96e3d6fdce978": "Aldrig",
   "9d28d58651b90271": "Markera som oläst",
   "be9c6f9e4e9bd781": "Gör om till projekt",
+  "8c93527f76b81526": "Använd kompakta rader",
+  "c847079f92132ae3": "Visa fullständiga kort",
   "f871bbe3acab5bf4": "Ungroup",
   "78b96e6088c4cb45": "Remove from group",
   "646a8bc95b317f8c": "Kopiera tråd",
@@ -13433,7 +13435,5 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "8c93527f76b81526": "Använd kompakta rader",
-  "c847079f92132ae3": "Visa fullständiga kort"
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }

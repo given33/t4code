@@ -12257,6 +12257,8 @@
   "14d96e3d6fdce978": "Nunca",
   "9d28d58651b90271": "Marcar como no leído",
   "be9c6f9e4e9bd781": "Convertir en proyecto",
+  "8c93527f76b81526": "Usar filas compactas",
+  "c847079f92132ae3": "Mostrar tarjetas completas",
   "f871bbe3acab5bf4": "Ungroup",
   "78b96e6088c4cb45": "Remove from group",
   "646a8bc95b317f8c": "Copiar hilo",
@@ -13523,7 +13525,5 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
-  "8c93527f76b81526": "Usar filas compactas",
-  "c847079f92132ae3": "Mostrar tarjetas completas"
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
 }

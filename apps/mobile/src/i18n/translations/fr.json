@@ -12302,6 +12302,8 @@
   "14d96e3d6fdce978": "Jamais",
   "9d28d58651b90271": "Marquer comme non lu",
   "be9c6f9e4e9bd781": "Transformer en projet",
+  "8c93527f76b81526": "Utiliser des lignes compactes",
+  "c847079f92132ae3": "Afficher les cartes complètes",
   "f871bbe3acab5bf4": "Ungroup",
   "78b96e6088c4cb45": "Remove from group",
   "646a8bc95b317f8c": "Copier le fil",
@@ -13571,7 +13573,5 @@
   "729aee320c60dae6": "Tout masquer",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
-  "8c93527f76b81526": "Utiliser des lignes compactes",
-  "c847079f92132ae3": "Afficher les cartes complètes"
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
 }

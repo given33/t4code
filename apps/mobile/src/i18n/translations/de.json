@@ -12296,6 +12296,8 @@
   "14d96e3d6fdce978": "Nie",
   "9d28d58651b90271": "Als ungelesen markieren",
   "be9c6f9e4e9bd781": "In Projekt umwandeln",
+  "8c93527f76b81526": "Kompakte Zeilen verwenden",
+  "c847079f92132ae3": "Vollständige Karten anzeigen",
   "f871bbe3acab5bf4": "Ungroup",
   "78b96e6088c4cb45": "Remove from group",
   "646a8bc95b317f8c": "Thread kopieren",
@@ -13564,7 +13566,5 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
-  "8c93527f76b81526": "Kompakte Zeilen verwenden",
-  "c847079f92132ae3": "Vollständige Karten anzeigen"
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
 }
