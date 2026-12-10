@@ -546,21 +546,65 @@ describe("SubscriptionUsage iOS widget", () => {
     });
     const serialized = JSON.stringify(tree);
 
-    // 3-line Claude: "Weekly · Fable" strips prefix cleanly to "Fable 78%" + "5h 100%" + uniform 0.78 smooth capsules in #e07855 + mini 1.4x5.8 overlay pace needle.
+    // 3-line Claude: "Weekly · Fable" strips prefix cleanly to "Fable 78%" + "5h 100%" + opaque pre-blended capsule #e89477 masking behind-bar 1.6x6.2 brand-colored pace needle.
     expect(serialized).toContain('"Fable 78%"');
     expect(serialized).not.toContain('"Weekly · Fable 78%"');
     expect(serialized).toContain('"5h 100%"');
-    expect(serialized).toContain('{"$modifier":"opacity","value":0.78}');
-    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.4,"height":5.8}}');
+    expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#e89477"}');
+    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.6,"height":6.2}}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#e07855"}');
-    // 1-line Codex: 10.6pt rounded square tiles (radius 2.8) + exact 1%-step overlay pace needle (height 10.6 + 3 = 13.6) with cutout halo.
+    // 1-line Codex: 10.6pt rounded square tiles (radius 2.8) + brand-colored behind-bar pace needle (height 10.6 + 2.4 = 13).
     expect(serialized).toContain('"height":10.6');
     expect(serialized).toContain('"cornerRadius":2.8');
-    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.8,"height":13.6}}');
-    expect(serialized).toContain('{"$modifier":"frame","value":{"width":3.2,"height":14.4}}');
+    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.8,"height":13}}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#2f7fd4"}');
+    // Behind-bar layering: pace needle appears BEFORE the tiles in the ZStack.
+    expect(
+      serialized.indexOf('{"$modifier":"frame","value":{"width":1.8,"height":13}}'),
+    ).toBeLessThan(serialized.indexOf('"cornerRadius":2.8'));
     // Antigravity 3P Claude window must not leak into Antigravity's Medium cell.
     expect(serialized).not.toContain('"Claude 12%"');
+
+    // Past-reset 0% boundary (e.g. Antigravity 5h "已到重置时间") still renders its behind-bar pace needle at the leading edge.
+    const agPastReset: SubscriptionUsageSnapshot["providers"][number] = {
+      driver: "antigravity",
+      name: "Antigravity",
+      detail: "Subscription remaining",
+      expiresAt: now + 60 * 60_000,
+      totalWindows: 2,
+      windows: [
+        {
+          id: "gemini-weekly",
+          kind: "weekly",
+          label: "Weekly",
+          remaining: 29,
+          reset: "",
+          resetsAt: now + 2.5 * 24 * 60 * 60_000,
+          durationMs: 7 * 24 * 60 * 60_000,
+        },
+        {
+          id: "gemini-5h",
+          kind: "session",
+          label: "5-hour",
+          remaining: 81,
+          reset: "",
+          resetsAt: now - 60_000,
+          durationMs: 5 * 60 * 60_000,
+        },
+      ],
+    };
+    const agPastResetTree = JSON.stringify(
+      SubscriptionUsage(makeSnapshot([agPastReset, codexSingle, claudeThreeLine]), {
+        widgetFamily: "systemMedium",
+        colorScheme: "light",
+        widgetRenderingMode: "fullColor",
+        isLuminanceReduced: false,
+        date: new Date(now),
+        configuration: {},
+      }),
+    );
+    expect(agPastResetTree).toContain('{"$modifier":"foregroundStyle","value":"#8c83dc"}');
+    expect(agPastResetTree).toContain('{"$modifier":"frame","value":{"width":1.6,"height":6.2}}');
   });
 
   it("renders selected providers in exact user-selected order for independent multi-widget configurations", () => {

@@ -236,6 +236,30 @@ export function SubscriptionUsage(
     }
   };
 
+  // Pre-blended opaque softer brand tones so secondary capsules stay gentle while cleanly masking the behind-bar pace needle.
+  const providerCapsuleColor = (provider: SnapshotProvider) => {
+    switch (provider.driver) {
+      case "claudeAgent":
+        return isDarkPalette ? "#c97a5e" : "#e89477";
+      case "antigravity":
+        return isDarkPalette ? "#827ac0" : "#8c83dc";
+      case "codex":
+        return isDarkPalette ? "#4e89bf" : "#5b9be0";
+      case "cursor":
+        return isDarkPalette ? "#41a182" : "#52b091";
+      case "grok":
+        return isDarkPalette ? "#868690" : "#767680";
+      case "opencode":
+        return isDarkPalette ? "#4e98c7" : "#58a7e0";
+      case "pi":
+        return isDarkPalette ? "#c79240" : "#e2a34f";
+      case "muse":
+        return isDarkPalette ? "#4385cc" : "#4c97ee";
+      default:
+        return providerBarColor(provider);
+    }
+  };
+
   const providerIconAsset = (driver: string) => {
     const neutralTint = useMonochromeBars ? secondary : primary;
     switch (driver) {
@@ -357,13 +381,13 @@ export function SubscriptionUsage(
             : undefined;
     if (win.resetsAt !== undefined && durationMs !== undefined) {
       const leftMs = win.resetsAt - now;
-      if (leftMs <= 0) return undefined;
+      if (leftMs <= 0) return 0;
       return Math.max(0, Math.min(100, (leftMs / durationMs) * 100));
     }
     return win.paceTimeLeft;
   };
 
-  // 100% exact 1%-step continuous overlay pace line (10x10 decimal split, zero tile displacement).
+  // Exact 1%-step brand-colored pace needle placed behind tiles/capsules so opaque fills mask its center.
   const renderExactPaceOverlay = (
     paceLeft: number,
     fillColor: string,
@@ -374,11 +398,8 @@ export function SubscriptionUsage(
     const clampedPace = Math.max(1, Math.min(99, Math.round(paceLeft)));
     const tens = Math.floor(clampedPace / 10);
     const ones = clampedPace % 10;
-    const haloColor = isDarkPalette ? "#22242a" : "#efeff3";
-    // Solid opaque needle on glass prevents alpha-stacking darkening over dark tiles like Grok.
-    const glassNeedleColor = isMono ? primary : isDarkPalette ? "#e5e5ea" : "#3a3a3c";
-    const glassNeedleOpacity = isMono ? 0.82 : 1;
-    const haloWidth = needleWidth + 1.4;
+    const needleColor = isMono ? primary : fillColor;
+    const needleOpacity = isMono ? 0.72 : 0.95;
     const needleRadius = needleWidth / 2;
 
     return (
@@ -426,34 +447,14 @@ export function SubscriptionUsage(
                     alignment="center"
                     modifiers={[frame({ maxWidth: Infinity }), frame({ height: tickHeight })]}
                   >
-                    {isSolidSurface && !isMono ? (
-                      <>
-                        <RoundedRectangle
-                          cornerRadius={haloWidth / 2}
-                          modifiers={[
-                            foregroundStyle(haloColor),
-                            frame({ width: haloWidth, height: tickHeight + 0.8 }),
-                          ]}
-                        />
-                        <RoundedRectangle
-                          cornerRadius={needleRadius}
-                          modifiers={[
-                            foregroundStyle(fillColor),
-                            opacity(0.96),
-                            frame({ width: needleWidth, height: tickHeight }),
-                          ]}
-                        />
-                      </>
-                    ) : (
-                      <RoundedRectangle
-                        cornerRadius={needleRadius}
-                        modifiers={[
-                          foregroundStyle(glassNeedleColor),
-                          opacity(glassNeedleOpacity),
-                          frame({ width: needleWidth, height: tickHeight }),
-                        ]}
-                      />
-                    )}
+                    <RoundedRectangle
+                      cornerRadius={needleRadius}
+                      modifiers={[
+                        foregroundStyle(needleColor),
+                        opacity(needleOpacity),
+                        frame({ width: needleWidth, height: tickHeight }),
+                      ]}
+                    />
                   </ZStack>
                 );
               })}
@@ -479,16 +480,22 @@ export function SubscriptionUsage(
     const isMono = forceMono || useMonochromeBars;
     const fillColor = isMono ? primary : clamped <= 0 ? dangerColor : barColor;
     const filled = (clamped / 100) * segments;
-    const showPaceTick = !forceMono && paceLeft !== undefined && paceLeft > 0 && paceLeft < 100;
-    const tickHeight = height + 3;
+    const showPaceTick = !forceMono && paceLeft !== undefined && paceLeft >= 0 && paceLeft <= 100;
+    const tickHeight = height + 2.4;
     const containerHeight = forceMono ? height : tickHeight;
-    const fillAlpha = barOpacity ?? (isMono ? 0.68 : 0.92);
-    const trackOpacity = isMono ? 0.14 : isDarkPalette ? 0.14 : 0.1;
+    const fillAlpha = barOpacity ?? (isMono ? 0.68 : 1);
+    const opaqueTrackColor = isDarkPalette ? "#383a42" : "#dcdce2";
+    const trackStyle = isMono
+      ? [foregroundStyle(primary), opacity(0.14)]
+      : [foregroundStyle(opaqueTrackColor)];
     return (
       <ZStack
         alignment="center"
         modifiers={[frame({ maxWidth: Infinity }), frame({ height: containerHeight })]}
       >
+        {showPaceTick && paceLeft !== undefined
+          ? renderExactPaceOverlay(paceLeft, fillColor, tickHeight, isMono)
+          : null}
         <HStack
           spacing={spacing}
           alignment="center"
@@ -500,12 +507,7 @@ export function SubscriptionUsage(
               <ZStack key={index} modifiers={[frame({ maxWidth: Infinity }), frame({ height })]}>
                 <RoundedRectangle
                   cornerRadius={slatRadius}
-                  modifiers={[
-                    foregroundStyle(primary),
-                    opacity(trackOpacity),
-                    frame({ maxWidth: Infinity }),
-                    frame({ height }),
-                  ]}
+                  modifiers={[...trackStyle, frame({ maxWidth: Infinity }), frame({ height })]}
                 />
                 {lit > 0 ? (
                   <RoundedRectangle
@@ -522,32 +524,37 @@ export function SubscriptionUsage(
             );
           })}
         </HStack>
-        {showPaceTick && paceLeft !== undefined
-          ? renderExactPaceOverlay(paceLeft, fillColor, tickHeight, isMono)
-          : null}
       </ZStack>
     );
   };
 
-  // Pure uninterrupted 3.6pt smooth capsule line with exact 1%-step fill and optional mini overlay pace needle.
+  // Pure uninterrupted 3.6pt opaque capsule line with exact 1%-step fill and behind-bar mini pace needle.
   const renderSlimCapsuleLine = (
     remaining: number,
-    barColor: string,
+    capsuleColor: string,
+    needleColor: string,
     fillOpacity: number,
     paceLeft?: number,
   ) => {
     const clamped = Math.max(0, Math.min(100, Math.round(remaining)));
-    const fillColor = useMonochromeBars ? primary : clamped <= 0 ? dangerColor : barColor;
-    const trackOpacity = useMonochromeBars ? 0.14 : isDarkPalette ? 0.14 : 0.1;
+    const fillColor = useMonochromeBars ? primary : clamped <= 0 ? dangerColor : capsuleColor;
+    const paceColor = useMonochromeBars ? primary : clamped <= 0 ? dangerColor : needleColor;
+    const opaqueTrackColor = isDarkPalette ? "#383a42" : "#dcdce2";
+    const trackStyle = useMonochromeBars
+      ? [foregroundStyle(primary), opacity(0.14)]
+      : [foregroundStyle(opaqueTrackColor)];
     const tens = Math.floor(clamped / 10);
     const ones = clamped % 10;
-    const showPace = paceLeft !== undefined && paceLeft > 0 && paceLeft < 100;
-    const miniTickHeight = 5.8;
+    const showPace = paceLeft !== undefined && paceLeft >= 0 && paceLeft <= 100;
+    const miniTickHeight = 6.2;
     return (
       <ZStack
         alignment="center"
         modifiers={[frame({ maxWidth: Infinity }), frame({ height: miniTickHeight })]}
       >
+        {showPace && paceLeft !== undefined
+          ? renderExactPaceOverlay(paceLeft, paceColor, miniTickHeight, useMonochromeBars, 1.6)
+          : null}
         <ZStack
           alignment="leading"
           modifiers={[
@@ -558,12 +565,7 @@ export function SubscriptionUsage(
           ]}
         >
           <Rectangle
-            modifiers={[
-              foregroundStyle(primary),
-              opacity(trackOpacity),
-              frame({ maxWidth: Infinity }),
-              frame({ height: 3.6 }),
-            ]}
+            modifiers={[...trackStyle, frame({ maxWidth: Infinity }), frame({ height: 3.6 })]}
           />
           {clamped >= 100 ? (
             <Rectangle
@@ -630,9 +632,6 @@ export function SubscriptionUsage(
             </HStack>
           ) : null}
         </ZStack>
-        {showPace && paceLeft !== undefined
-          ? renderExactPaceOverlay(paceLeft, fillColor, miniTickHeight, useMonochromeBars, 1.4)
-          : null}
       </ZStack>
     );
   };
@@ -1288,6 +1287,7 @@ export function SubscriptionUsage(
   // Medium Widget — Borderless 2x2 Matrix for 3-4 Providers (Weekly Hero + 20-slat Comb + Slim 3.2pt Secondary Line)
   const renderMediumCell = (provider: SnapshotProvider) => {
     const color = providerBarColor(provider);
+    const capsuleColor = providerCapsuleColor(provider);
     const picked = pickWindows(provider);
     const primaryWin =
       period === "session"
@@ -1321,7 +1321,7 @@ export function SubscriptionUsage(
           ? (primaryCountdown ?? sessionExhaustedCountdown ?? extraCountdown)
           : (primaryCountdown ?? extraCountdown);
 
-    const capsuleOpacity = useMonochromeBars ? 0.54 : 0.78;
+    const capsuleOpacity = useMonochromeBars ? 0.54 : 1;
 
     return (
       <VStack
@@ -1483,12 +1483,14 @@ export function SubscriptionUsage(
                   <HStack spacing={5} alignment="center">
                     {renderSlimCapsuleLine(
                       extraWin.remaining,
+                      capsuleColor,
                       color,
                       capsuleOpacity,
                       paceRemainingFor(extraWin),
                     )}
                     {renderSlimCapsuleLine(
                       sessionWin.remaining,
+                      capsuleColor,
                       color,
                       capsuleOpacity,
                       paceRemainingFor(sessionWin),
@@ -1509,6 +1511,7 @@ export function SubscriptionUsage(
                   )}
                   {renderSlimCapsuleLine(
                     soloSecondary.remaining,
+                    capsuleColor,
                     color,
                     capsuleOpacity,
                     paceRemainingFor(soloSecondary),
