@@ -1494,6 +1494,20 @@ export const make = Effect.gen(function* () {
         void runPromise(electronShell.openExternal(url));
       }
     });
+    popout.webContents.on("before-input-event", (event, input) => {
+      if (popout.isDestroyed()) return;
+      const primaryModifier = environment.platform === "darwin" ? input.meta : input.control;
+      if (
+        input.type === "keyDown" &&
+        primaryModifier &&
+        !input.alt &&
+        !input.shift &&
+        input.key.toLowerCase() === "w"
+      ) {
+        event.preventDefault();
+        if (!input.isAutoRepeat) popout.close();
+      }
+    });
     popout.webContents.on("input-event", (_event, inputEvent) => {
       if (popout.isDestroyed()) return;
       if (inputEvent.type === "gestureScrollBegin") {

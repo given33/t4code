@@ -1962,6 +1962,26 @@ describe("DesktopWindow", () => {
           assert.equal(yield* Ref.get(createCount), 1);
           assert.equal(onReveal.mock.calls.length, 1);
 
+          // Cmd+W closes the standalone popout window directly instead of being swallowed by the menu shortcut.
+          const beforeInput = fakePopout.webContentsListeners.get("before-input-event");
+          assert.isDefined(beforeInput);
+          const closeSpy = vi.spyOn(fakePopout.window, "close");
+          const preventDefault = vi.fn();
+          beforeInput?.(
+            { preventDefault },
+            {
+              type: "keyDown",
+              key: "w",
+              meta: true,
+              control: false,
+              alt: false,
+              shift: false,
+              isAutoRepeat: false,
+            },
+          );
+          assert.equal(preventDefault.mock.calls.length, 1);
+          assert.equal(closeSpy.mock.calls.length, 1);
+
           // Once closed, opening the same thread creates a fresh window.
           fakePopout.windowListeners.get("closed")?.();
           yield* desktopWindow.openThreadWindow(ref);
