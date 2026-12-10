@@ -553,14 +553,14 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#e89477"}');
     expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.6,"height":6.2}}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#e07855"}');
-    // 1-line Codex: 10.6pt rounded square tiles (radius 2.8) + brand-colored behind-bar pace needle (height 10.6 + 2.4 = 13).
+    // 1-line Codex: 10.6pt rounded square tiles (radius 2.8) + brand-colored overlay pace needle (height 10.6 + 3.2 = 13.8).
     expect(serialized).toContain('"height":10.6');
     expect(serialized).toContain('"cornerRadius":2.8');
-    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.8,"height":13}}');
+    expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.8,"height":13.8}}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#2f7fd4"}');
     // Overlay layering: pace needle appears AFTER the tiles in the ZStack.
     expect(
-      serialized.indexOf('{"$modifier":"frame","value":{"width":1.8,"height":13}}'),
+      serialized.indexOf('{"$modifier":"frame","value":{"width":1.8,"height":13.8}}'),
     ).toBeGreaterThan(serialized.indexOf('"cornerRadius":2.8'));
     // Antigravity 3P Claude window must not leak into Antigravity's Medium cell.
     expect(serialized).not.toContain('"Claude 12%"');
