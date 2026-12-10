@@ -52,7 +52,6 @@ export function T4UserButtonBadge(props: {
   readonly onClick: () => void;
 }) {
   const label = props.user?.name || props.user?.email || "T4";
-  const subtitle = props.user?.email && props.user.email !== label ? props.user.email : undefined;
   const initials = label.slice(0, 2).toUpperCase();
   return (
     <button
@@ -69,15 +68,8 @@ export function T4UserButtonBadge(props: {
           initials
         )}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs leading-4 font-medium text-sidebar-foreground">
-          {label}
-        </span>
-        {subtitle ? (
-          <span className="block truncate text-2xs leading-3.5 text-sidebar-muted-foreground">
-            {subtitle}
-          </span>
-        ) : null}
+      <span className="min-w-0 flex-1 truncate text-sm leading-5 font-medium text-sidebar-foreground">
+        {label}
       </span>
     </button>
   );

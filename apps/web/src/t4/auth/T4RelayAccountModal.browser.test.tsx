@@ -65,7 +65,7 @@ function createTestAuthClient(sessions: ReadonlyArray<T4RelayAuthSessionRecord>)
 }
 
 describe("T4RelayAccountModal and T4UserButtonBadge layout", () => {
-  it("aligns the sidebar account avatar center to x=18px and renders name and email", async () => {
+  it("aligns the sidebar account avatar center to x=18px and renders name without exposing email", async () => {
     await page.viewport(1280, 800);
     const onClick = vi.fn();
 
@@ -86,7 +86,7 @@ describe("T4RelayAccountModal and T4UserButtonBadge layout", () => {
     const button = screen.getByTestId("t4-sidebar-account-button");
     await expect.element(button).toBeVisible();
     await expect.element(screen.getByText("Ethan Zhao")).toBeVisible();
-    await expect.element(screen.getByText("ethan@example.com")).toBeVisible();
+    await expect.element(screen.getByText("ethan@example.com")).not.toBeInTheDocument();
 
     const buttonEl = button.element();
     const avatarEl = buttonEl.querySelector("span");
