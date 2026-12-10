@@ -37,6 +37,7 @@ export function QuestionAttachments(props: {
   questions: ReadonlyArray<UserInputQuestion>;
   disabled: boolean;
   hasSelectedOption?: boolean;
+  inline?: boolean;
   value: string;
   onChangeText: (value: string) => void;
   onInputFocusChange?: ((focused: boolean) => void) | undefined;
@@ -160,33 +161,41 @@ export function QuestionAttachments(props: {
     ? gt`Add a note (optional)`
     : gt`Or type a custom answer`;
   return (
-    <View className="gap-2">
-      <ComposerAttachmentStrip
-        environmentId={environmentId}
-        attachments={attachments}
-        onRemove={(id) => {
-          if (!props.disabled) removeComposerDraftAttachment(key, id);
-        }}
-        onPressPreview={setPreviewFile}
-        onPressVideo={(attachment, sourceIdentifier) =>
-          setPreviewVideo({ type: "local", attachment, sourceIdentifier })
-        }
-        onPressDocument={(attachment) =>
-          navigation.navigate("ThreadAttachment", {
-            environmentId: String(environmentId),
-            threadId: String(threadId),
-            attachmentId: attachment.id,
-            name: attachment.name,
-            mimeType: attachment.mimeType,
-            sizeBytes: String(attachment.sizeBytes),
-            draftKey: key,
-          })
-        }
-      />
+    <View className={props.inline ? undefined : "gap-2"}>
+      {attachments.length > 0 ? (
+        <View className={props.inline ? "px-3 pt-2.5" : undefined}>
+          <ComposerAttachmentStrip
+            environmentId={environmentId}
+            attachments={attachments}
+            onRemove={(id) => {
+              if (!props.disabled) removeComposerDraftAttachment(key, id);
+            }}
+            onPressPreview={setPreviewFile}
+            onPressVideo={(attachment, sourceIdentifier) =>
+              setPreviewVideo({ type: "local", attachment, sourceIdentifier })
+            }
+            onPressDocument={(attachment) =>
+              navigation.navigate("ThreadAttachment", {
+                environmentId: String(environmentId),
+                threadId: String(threadId),
+                attachmentId: attachment.id,
+                name: attachment.name,
+                mimeType: attachment.mimeType,
+                sizeBytes: String(attachment.sizeBytes),
+                draftKey: key,
+              })
+            }
+          />
+        </View>
+      ) : null}
       <FilePreviewModal source={previewFile} onRequestClose={() => setPreviewFile(null)} />
       <VideoPreviewModal source={previewVideo} onRequestClose={() => setPreviewVideo(null)} />
       <View
-        className={`min-h-[44px] flex-row items-end rounded-[22px] border border-input-border bg-input py-[2px] pr-3.5 ${canAttach ? "pl-1" : "pl-3.5"}`}
+        className={
+          props.inline
+            ? `min-h-[44px] flex-row items-end bg-transparent py-[3px] pr-3.5 ${canAttach ? "pl-0.5" : "pl-3"}`
+            : `min-h-[44px] flex-row items-end rounded-[22px] border border-input-border bg-input py-[2px] pr-3.5 ${canAttach ? "pl-1" : "pl-3.5"}`
+        }
       >
         {canAttach ? (
           <ComposerAttachmentButton
@@ -217,7 +226,7 @@ export function QuestionAttachments(props: {
               onInputFocusChange?.(false);
             }}
             placeholder={placeholder}
-            className="max-h-[112px] min-h-[38px] w-full rounded-none border-0 border-transparent bg-transparent px-0 py-[9px] font-sans text-[15px] leading-[20px] text-foreground"
+            className="max-h-[112px] min-h-[38px] w-full rounded-none border-0 border-transparent bg-transparent px-0 py-[9px] font-sans text-[14px] leading-[20px] text-foreground"
           />
         </TextInputWrapper>
       </View>

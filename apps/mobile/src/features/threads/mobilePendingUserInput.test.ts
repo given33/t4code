@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   buildMobileUserInputAnswers,
   countAnsweredMobileQuestions,
+  isGenericQuestionHeader,
   isMobileUserInputOptionSelected,
   resolveMobileUserInputAnswer,
   setMobileUserInputCustomAnswer,
@@ -120,7 +121,7 @@ describe("mobilePendingUserInput", () => {
     ).toEqual(["1", "2\n\nwith extra context"]);
   });
 
-  it("splits recommended suffixes cleanly without mutating plain labels", () => {
+  it("splits leading and trailing recommended markers cleanly without mutating plain labels", () => {
     expect(splitRecommendedOptionLabel("去掉（推荐）")).toEqual({
       title: "去掉",
       recommended: true,
@@ -129,10 +130,28 @@ describe("mobilePendingUserInput", () => {
       title: "Remove",
       recommended: true,
     });
+    expect(splitRecommendedOptionLabel("(Recommended) 独立新建原生 apps/harmony")).toEqual({
+      title: "独立新建原生 apps/harmony",
+      recommended: true,
+    });
+    expect(splitRecommendedOptionLabel("（推荐）核心账本闭环")).toEqual({
+      title: "核心账本闭环",
+      recommended: true,
+    });
     expect(splitRecommendedOptionLabel("留在菜单里")).toEqual({
       title: "留在菜单里",
       recommended: false,
     });
+  });
+
+  it("detects generic Question N placeholder headers while preserving semantic headers", () => {
+    expect(isGenericQuestionHeader("")).toBe(true);
+    expect(isGenericQuestionHeader("Question 1")).toBe(true);
+    expect(isGenericQuestionHeader("question 2")).toBe(true);
+    expect(isGenericQuestionHeader("问题 1")).toBe(true);
+    expect(isGenericQuestionHeader("Q2")).toBe(true);
+    expect(isGenericQuestionHeader("Scope")).toBe(false);
+    expect(isGenericQuestionHeader("技术路线")).toBe(false);
   });
 
   it("splits combined primary answer and supplementary note", () => {

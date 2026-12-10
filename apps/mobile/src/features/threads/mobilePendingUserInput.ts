@@ -7,17 +7,29 @@ import {
   type PendingUserInputQuestion,
 } from "@t3tools/client-runtime/state/pending-user-input";
 
+const RECOMMENDED_PREFIX_PATTERN = /^\s*(?:（推荐）|\(推荐\)|\(Recommended\))\s*/i;
 const RECOMMENDED_SUFFIX_PATTERN = /\s*(?:（推荐）|\(推荐\)|\(Recommended\))\s*$/i;
+const GENERIC_QUESTION_HEADER_PATTERN = /^(?:question|q|问题)\s*\d+$/iu;
+
+export function isGenericQuestionHeader(header: string): boolean {
+  const trimmed = header.trim();
+  return trimmed.length === 0 || GENERIC_QUESTION_HEADER_PATTERN.test(trimmed);
+}
 
 export function splitRecommendedOptionLabel(label: string): {
   readonly title: string;
   readonly recommended: boolean;
 } {
   const trimmed = label.trim();
-  if (!RECOMMENDED_SUFFIX_PATTERN.test(trimmed)) {
+  const hasPrefix = RECOMMENDED_PREFIX_PATTERN.test(trimmed);
+  const hasSuffix = RECOMMENDED_SUFFIX_PATTERN.test(trimmed);
+  if (!hasPrefix && !hasSuffix) {
     return { title: label, recommended: false };
   }
-  const stripped = trimmed.replace(RECOMMENDED_SUFFIX_PATTERN, "").trim();
+  const stripped = trimmed
+    .replace(RECOMMENDED_PREFIX_PATTERN, "")
+    .replace(RECOMMENDED_SUFFIX_PATTERN, "")
+    .trim();
   if (stripped.length === 0) {
     return { title: label, recommended: false };
   }
