@@ -156,6 +156,13 @@ function enrichedStyle(
       // The bullet is centred on the gap's edge and scales with the system text size; the gap must too.
       gapWidth: 12 * fontScale,
     },
+    image: {
+      maxHeight: 360,
+      resizeMode: "contain",
+      borderRadius: 10,
+      marginTop: 0,
+      marginBottom: 16,
+    },
     thematicBreak: { color: style.dividerColor, height: 1, marginTop: 8, marginBottom: 8 },
     table: {
       ...body,

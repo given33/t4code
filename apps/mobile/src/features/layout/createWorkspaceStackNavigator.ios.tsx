@@ -37,6 +37,7 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { WorkspaceTabsProvider, useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 import { WorkspaceNativeTabs } from "./workspace/WorkspaceNativeTabs.ios";
 import { WorkspaceTabDock } from "./workspace/WorkspaceTabDock";
+import { useCompactWorkspaceTabs } from "./workspace/useSystemWorkspaceTabBar";
 import { NAVIGATION_TAB_ORDER } from "./workspace/navigation-tab-order";
 import { workspaceUsesColumns } from "./workspace/workspace-tabs-state";
 import { useWorkspaceCompose } from "./workspace/useWorkspaceCompose";
@@ -476,6 +477,7 @@ function WorkspaceColumns(
 function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean }) {
   const { layout } = useAdaptiveWorkspaceLayout();
   const deviceType = useDeviceType();
+  const compactTabs = useCompactWorkspaceTabs();
   const workspace = useWorkspaceTabs()!;
   // Native dismiss commits the route pop after the transition. Restore the dock
   // when the primary screen starts appearing, including interactive back gestures.
@@ -500,6 +502,8 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   const baseRoute = { key: `${props.state.key}:workspace`, name: "Workspace" };
   const visibleRoute = projection.detail.at(-1) ?? primaryRoute;
   const workspacePage = !workspaceUsesColumns(workspace.state.selectedTab, workspace.settingsOpen);
+  const cardStackOwnsTabDock =
+    compactTabs || deviceType === "pad" || (layout.variant === "medium" && workspacePage);
   const baseDescriptor: Descriptor = {
     ...primaryDescriptor,
     navigation: props.descriptors[visibleRoute.key]!.navigation,
@@ -509,7 +513,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
     options: { headerShown: false, statusBarStyle: primaryDescriptor.options.statusBarStyle },
     render: () => (
       <WorkspaceNativeTabs
-        tabsInSidebarColumn={props.nativeColumns && !workspacePage && deviceType === "pad"}
+        tabsInSidebarColumn={cardStackOwnsTabDock}
         hidden={
           projection.detail.length > 0 &&
           !primaryVisible &&
@@ -521,6 +525,14 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
           // A tab not shown yet renders the page opening it shows, under the key it opens with,
           // so that page is already on screen in the tab when it's selected.
           const tab = slotWorkspace.settingsOpen ? "settings" : slotWorkspace.state.selectedTab;
+          const slotUsesColumns =
+            props.nativeColumns &&
+            workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen);
+          const slotOwnsTabDock =
+            compactTabs ||
+            deviceType === "pad" ||
+            (layout.variant === "medium" &&
+              !workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen));
           const page = headerOnly
             ? (workspaceTabPage(props.state, tab, currentWorkspaceSelections(), {
                 columns: workspaceTabColumns(Platform.OS, tab, layout.usesSplitView),
@@ -533,8 +545,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
             page && !descriptors[page.key]
               ? { ...descriptors, [page.key]: props.describe(page, true) }
               : descriptors;
-          return props.nativeColumns &&
-            workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen) ? (
+          return slotUsesColumns ? (
             <WorkspaceColumns
               {...props}
               descriptors={slotDescriptors}
@@ -546,6 +557,11 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
               {...props}
               onRootVisibilityChange={active && !headerOnly ? setPrimaryVisible : undefined}
               onNativePopChange={setNativelyPoppingWorkspaceRoute}
+              rootFooter={
+                slotOwnsTabDock ? (
+                  <WorkspaceTabDock placement={compactTabs ? "column" : "window"} />
+                ) : undefined
+              }
               descriptors={slotDescriptors}
               state={{
                 ...props.state,

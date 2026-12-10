@@ -565,43 +565,92 @@ const isImage = (node: MarkdownNode) => node.type === "image" || node.type === "
 const isSpace = (node: MarkdownNode) =>
   node.type === "break" || (node.type === "text" && node.value.trim() === "");
 
+function paragraphContainerPrefix(
+  markdown: string,
+  blockStart: number,
+  insideTaskItem: boolean,
+): { readonly blankLine: string; readonly continuation: string } {
+  let lineStart = blockStart;
+  while (lineStart > 0 && !/[\r\n]/.test(markdown[lineStart - 1]!)) lineStart -= 1;
+  let raw = markdown.slice(lineStart, blockStart);
+  if (!raw) return { blankLine: "", continuation: "" };
+  if (insideTaskItem) {
+    raw = raw.replace(/\[[ xX]\][ \t]+$/, "");
+  }
+  const continuation = raw.replace(/(?:[-+*]|\d{1,9}[.)])(?=[ \t]+)/g, (marker) =>
+    " ".repeat(marker.length),
+  );
+  const lastQuote = continuation.lastIndexOf(">");
+  const blankLine = lastQuote === -1 ? "" : continuation.slice(0, lastQuote + 1);
+  return { blankLine, continuation };
+}
+
 /**
- * Native Markdown sizes an image as a block only when it starts its paragraph. These are the
- * images web puts on their own line: one alone on its source line, and the images that end a
- * paragraph after its text, like a screenshot after its caption. A row of those can't sit side
- * by side natively, so each gets its own paragraph.
+ * Native Markdown sizes an image as a block only when it starts its paragraph. Give own-line and
+ * trailing images their own paragraph—including inside lists and blockquotes—so screenshots stay full size.
  */
 function markdownWithImageParagraphs(markdown: string): string {
   if (!markdown.includes("![")) return markdown;
   const edits = new Map<number, MarkdownEdit>();
-  const split = (start: number, gap: string) => {
-    const ending = /\r\n?|\n/.exec(gap)?.[0] ?? "\n";
-    edits.set(start, { start, end: start + gap.length, content: ending.repeat(2) });
-  };
-  for (const block of parse(markdown).children) {
-    const blockStart = block.position?.start.offset;
-    const blockEnd = block.position?.end.offset;
-    if (block.type !== "paragraph" || blockStart === undefined || blockEnd === undefined) continue;
-    let trailingStart: number | undefined;
-    for (let index = block.children.length - 1; index >= 0; index--) {
-      const child = block.children[index]!;
-      if (isImage(child)) trailingStart = index;
-      else if (!isSpace(child)) break;
-    }
-    block.children.forEach((child, index) => {
-      const start = child.position?.start.offset;
-      const end = child.position?.end.offset;
-      if (!isImage(child) || start === undefined || end === undefined) return;
-      const before = markdown.slice(blockStart, start);
-      const after = markdown.slice(end, blockEnd);
-      const ownsLine = /(?:^|\r|\n)[ \t]*$/.test(before) && /^[ \t]*\\?(?:\r\n?|\n|$)/.test(after);
-      if (before.trim() && (ownsLine || (trailingStart !== undefined && index >= trailingStart))) {
-        const gap = /[ \t]*(?:\\?(?:\r\n?|\n)[ \t]*)?$/.exec(before)![0];
-        split(start - gap.length, gap);
+  const visit = (node: MarkdownNode, insideTaskItem = false) => {
+    if (node.type === "paragraph") {
+      const blockStart = node.position?.start.offset;
+      const blockEnd = node.position?.end.offset;
+      if (blockStart === undefined || blockEnd === undefined) return;
+      let trailingStart: number | undefined;
+      for (let index = node.children.length - 1; index >= 0; index--) {
+        const child = node.children[index]!;
+        if (isImage(child)) trailingStart = index;
+        else if (!isSpace(child)) break;
       }
-      if (ownsLine && after.trim()) split(end, /^[ \t]*\\?(?:\r\n?|\n)[ \t]*/.exec(after)![0]);
-    });
-  }
+      const { blankLine, continuation } = paragraphContainerPrefix(
+        markdown,
+        blockStart,
+        insideTaskItem,
+      );
+      const split = (start: number, gap: string) => {
+        const ending = /\r\n?|\n/.exec(gap)?.[0] ?? "\n";
+        edits.set(start, {
+          start,
+          end: start + gap.length,
+          content: `${ending}${blankLine}${ending}${continuation}`,
+        });
+      };
+      node.children.forEach((child, index) => {
+        const start = child.position?.start.offset;
+        const end = child.position?.end.offset;
+        if (!isImage(child) || start === undefined || end === undefined) return;
+        const before = markdown.slice(blockStart, start);
+        const after = markdown.slice(end, blockEnd);
+        const ownsLine =
+          /(?:^|\r|\n)[ \t>]*$/.test(before) && /^[ \t]*\\?(?:\r\n?|\n|$)/.test(after);
+        if (
+          before.trim() &&
+          (ownsLine || (trailingStart !== undefined && index >= trailingStart))
+        ) {
+          const gap = /[ \t]*(?:\\?(?:\r\n?|\n)[ \t>]*)?$/.exec(before)![0];
+          split(start - gap.length, gap);
+        }
+        if (ownsLine && after.trim()) {
+          split(end, /^[ \t]*\\?(?:\r\n?|\n)[ \t>]*/.exec(after)![0]);
+        }
+      });
+      return;
+    }
+    if (
+      node.type === "root" ||
+      node.type === "list" ||
+      node.type === "listItem" ||
+      node.type === "blockquote"
+    ) {
+      const isTask =
+        node.type === "listItem" &&
+        "checked" in node &&
+        (node.checked === true || node.checked === false);
+      node.children.forEach((child, index) => visit(child, isTask && index === 0));
+    }
+  };
+  visit(parse(markdown));
   return applyMarkdownEdits(
     markdown,
     [...edits.values()].sort((a, b) => a.start - b.start),

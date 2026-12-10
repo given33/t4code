@@ -20,7 +20,7 @@ import {
   type NativeStackNavigatorProps,
   type NativeStackTypeBag,
 } from "@react-navigation/native-stack";
-import { use, useCallback, useRef, useState, type ComponentProps } from "react";
+import { use, useCallback, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   NativeWorkspaceTabActivityContext,
   WorkspaceSlotOptionsContext,
@@ -61,6 +61,8 @@ export function V5CardStackView(
     readonly onRootVisibilityChange?: (visible: boolean) => void;
     /** The card native Back is popping, which the router still shows until the pop finishes. */
     readonly onNativePopChange?: (key: string | null) => void;
+    /** Mounted inside the root screen so pushed detail cards naturally cover it during swipe-back. */
+    readonly rootFooter?: ReactNode;
   },
 ) {
   const { preventedRoutes } = usePreventRemoveContext();
@@ -281,6 +283,7 @@ export function V5CardStackView(
                       {descriptor.render()}
                     </NativeScrollEdgeEffectsContext>
                   </NativeColumnContent>
+                  {index === 0 ? props.rootFooter : null}
                 </NavigationRouteContext>
               </NavigationContext>
             </Stack.Screen>

@@ -186,3 +186,56 @@ it("clears root visibility when a detail card finishes appearing after a cancell
     vi.unstubAllGlobals();
   }
 });
+
+it("mounts rootFooter only inside the root screen so pushed detail cards cover it", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  screens.clear();
+  const state: StackNavigationState<ParamListBase> = {
+    key: "stack",
+    type: "stack",
+    stale: false,
+    index: 1,
+    routeNames: ["Home", "Thread"],
+    routes: [home, thread],
+    preloadedRoutes: [],
+  };
+  const navigation = { getState: () => state, emit: vi.fn(), dispatch: vi.fn() };
+  const descriptor = (route: typeof home) => ({
+    route,
+    navigation,
+    options: {},
+    render: () => null,
+  });
+  const footer = <div data-testid="dock" />;
+  const root = createRoot(document.createElement("div"));
+  try {
+    act(() =>
+      root.render(
+        <V5CardStackView
+          {...({
+            state,
+            navigation,
+            descriptors: { home: descriptor(home), thread: descriptor(thread) },
+            describe: () => descriptor(home),
+          } as unknown as V5StackViewProps)}
+          rootFooter={footer}
+        />,
+      ),
+    );
+
+    const hasFooter = (node: unknown): boolean => {
+      if (node === footer) return true;
+      if (Array.isArray(node)) return node.some(hasFooter);
+      if (node && typeof node === "object" && "props" in node) {
+        return hasFooter((node as { props?: { children?: unknown } }).props?.children);
+      }
+      return false;
+    };
+
+    expect(hasFooter(screens.get("home")?.children)).toBe(true);
+    expect(hasFooter(screens.get("thread")?.children)).toBe(false);
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
