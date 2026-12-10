@@ -144,23 +144,94 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(render("session")).not.toContain("Open T4 to refresh");
   });
 
-  it("surfaces 0% weekly exhaustion over non-zero 5h session in single-row auto widgets", () => {
-    const exhaustedWeekly = makeProvider("antigravity", "Antigravity", 0);
-    exhaustedWeekly.windows = exhaustedWeekly.windows.map((w) =>
-      w.kind === "session" ? { ...w, remaining: 10 } : { ...w, remaining: 0 },
+  it("defaults single-row widgets to weekly without a W tag, and escalates to 5h only when weekly > 0 and 5h <= 5%", () => {
+    const normalClaude: SubscriptionUsageSnapshot["providers"][number] = {
+      ...makeProvider("claudeAgent", "Claude", 62),
+      windows: [
+        { id: "weekly", kind: "weekly", label: "Weekly", remaining: 62, reset: "" },
+        { id: "session", kind: "session", label: "5-hour", remaining: 100, reset: "" },
+      ],
+    };
+    const low5hAntigravity: SubscriptionUsageSnapshot["providers"][number] = {
+      ...makeProvider("antigravity", "Antigravity", 46),
+      windows: [
+        { id: "gemini-weekly", kind: "weekly", label: "Weekly", remaining: 46, reset: "" },
+        { id: "gemini-5h", kind: "session", label: "5-hour", remaining: 5, reset: "" },
+      ],
+    };
+    const exhaustedWeeklyCodex: SubscriptionUsageSnapshot["providers"][number] = {
+      ...makeProvider("codex", "Codex", 0),
+      windows: [
+        { id: "weekly", kind: "weekly", label: "Weekly", remaining: 0, reset: "" },
+        { id: "session", kind: "session", label: "5-hour", remaining: 10, reset: "" },
+      ],
+    };
+    const exhausted5hGrok: SubscriptionUsageSnapshot["providers"][number] = {
+      ...makeProvider("grok", "Grok", 42),
+      windows: [
+        { id: "weekly", kind: "weekly", label: "Weekly", remaining: 42, reset: "" },
+        { id: "session", kind: "session", label: "5-hour", remaining: 0, reset: "" },
+      ],
+    };
+
+    const autoSmallTree = JSON.stringify(
+      SubscriptionUsage(
+        makeSnapshot([normalClaude, low5hAntigravity, exhaustedWeeklyCodex, exhausted5hGrok]),
+        {
+          widgetFamily: "systemSmall",
+          colorScheme: "light",
+          widgetRenderingMode: "fullColor",
+          isLuminanceReduced: false,
+          date: new Date(now),
+          configuration: { period: "auto" },
+        },
+      ),
     );
-    const smallTree = JSON.stringify(
-      SubscriptionUsage(makeSnapshot([exhaustedWeekly, coreProviders[0]!]), {
+    // Claude (weekly 62%, 5h 100%) shows weekly 62% without redundant "W" tag.
+    expect(autoSmallTree).toContain('"62%"');
+    expect(autoSmallTree).not.toContain('"100%"');
+    expect(autoSmallTree).not.toContain('"W"');
+    // Antigravity (weekly 46%, 5h 5%) and Grok (weekly 42%, 5h 0%) escalate to 5h with "5h" badge.
+    expect(autoSmallTree).toContain('"5%"');
+    expect(autoSmallTree).not.toContain('"46%"');
+    expect(autoSmallTree).not.toContain('"42%"');
+    expect(autoSmallTree).toContain('"5h"');
+    // Codex (weekly 0%, 5h 10%) keeps weekly 0% rather than misleading 10% 5h.
+    expect(autoSmallTree).toContain('"0%"');
+    expect(autoSmallTree).not.toContain('"10%"');
+
+    // Explicit weekly mode shows weekly for all rows without "W" or "5h" tags.
+    const weeklySmallTree = JSON.stringify(
+      SubscriptionUsage(makeSnapshot([normalClaude, low5hAntigravity]), {
         widgetFamily: "systemSmall",
         colorScheme: "light",
         widgetRenderingMode: "fullColor",
         isLuminanceReduced: false,
         date: new Date(now),
+        configuration: { period: "weekly" },
+      }),
+    );
+    expect(weeklySmallTree).toContain('"62%"');
+    expect(weeklySmallTree).toContain('"46%"');
+    expect(weeklySmallTree).not.toContain('"W"');
+    expect(weeklySmallTree).not.toContain('"5h"');
+
+    // Lock screen accessoryRectangular follows the exact same weekly-default + no-W-tag rule.
+    const lockScreenTree = JSON.stringify(
+      SubscriptionUsage(makeSnapshot([normalClaude, low5hAntigravity]), {
+        widgetFamily: "accessoryRectangular",
+        colorScheme: "dark",
+        widgetRenderingMode: "accented",
+        isLuminanceReduced: false,
+        date: new Date(now),
         configuration: { period: "auto" },
       }),
     );
-    expect(smallTree).toContain('"0%"');
-    expect(smallTree).not.toContain('"10%"');
+    expect(lockScreenTree).toContain('"Claude"');
+    expect(lockScreenTree).not.toContain('"Claude · W"');
+    expect(lockScreenTree).toContain('"62%"');
+    expect(lockScreenTree).toContain('"Antigravity · 5h"');
+    expect(lockScreenTree).toContain('"5%"');
   });
 
   it("renders mini provider icons and segmented scales without timestamps in small 4-in-1 layout", () => {

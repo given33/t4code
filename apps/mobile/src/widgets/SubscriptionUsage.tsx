@@ -709,8 +709,7 @@ export function SubscriptionUsage(
     return win.label;
   };
 
-  const shortKindTag = (win: SnapshotWindow) =>
-    win.kind === "weekly" ? text.shortWeekly : win.kind === "session" ? text.shortSession : "";
+  const shortKindTag = (win: SnapshotWindow) => (win.kind === "session" ? text.shortSession : "");
 
   const pickWindows = (provider: SnapshotProvider) => {
     // Keep every known window visible so the widget always matches the in-app Limits view
@@ -757,9 +756,15 @@ export function SubscriptionUsage(
   const primaryAutoWindow = (picked: ReturnType<typeof pickWindows>) => {
     if (period === "session") return picked.session;
     if (period === "weekly") return picked.weekly ?? picked.shown[0];
-    // Never surface a non-zero 5h window in single-row layouts when weekly quota is already 0%.
-    if (picked.weekly && picked.weekly.remaining <= 0) return picked.weekly;
-    return picked.session ?? picked.weekly ?? picked.shown[0];
+    // Default to weekly quota; only escalate to 5h session when weekly still has quota
+    // and 5h is exhausted or critically low (<= 5%) so the user spots an imminent block.
+    if (picked.weekly) {
+      if (picked.weekly.remaining > 0 && picked.session && picked.session.remaining <= 5) {
+        return picked.session;
+      }
+      return picked.weekly;
+    }
+    return picked.session ?? picked.shown[0];
   };
 
   // Lock Screen (accessoryRectangular) — Crisp monochrome 2-row segmented scale
