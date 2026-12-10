@@ -11,6 +11,7 @@ import {
 
 const decodeAttachment = Schema.decodeUnknownEffect(ChatAttachment);
 const decodeSnapShotAccessibility = Schema.decodeUnknownEffect(SnapShotAccessibility);
+const encodeAttachment = Schema.encodeEffect(ChatAttachment);
 
 it.effect("tolerates attachment types from newer builds", () =>
   Effect.gen(function* () {
@@ -65,5 +66,26 @@ it.effect("rejects accessibility trees above the serialized payload limit", () =
     );
 
     assert.strictEqual(Exit.isFailure(result), true);
+  }),
+);
+
+it.effect("writes a file past the usual cap in a form older readers accept", () =>
+  Effect.gen(function* () {
+    const sizeBytes = 300 * 1024 * 1024;
+    const file = {
+      type: "file" as const,
+      id: "thread-1-00000000-0000-4000-8000-000000000004-mp4",
+      name: "recording.mp4",
+      mimeType: "video/mp4",
+      sizeBytes,
+    };
+    const wire = yield* encodeAttachment(file);
+    // Older readers reject the whole thread when `sizeBytes` is past the cap they know.
+    assert.deepStrictEqual(wire, {
+      ...file,
+      sizeBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+      fullSizeBytes: sizeBytes,
+    });
+    assert.deepStrictEqual(yield* decodeAttachment(wire), file);
   }),
 );

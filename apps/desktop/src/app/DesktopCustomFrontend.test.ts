@@ -53,6 +53,7 @@ describe("DesktopCustomFrontend", () => {
               pickFolder: () => unused,
               pickFiles: () => unused,
               showMessageBox: () => unused,
+              showMessageBoxSync: () => unused,
               showErrorBox: () => unused,
             }),
             Layer.succeed(DesktopWindow.DesktopWindow, {

@@ -1709,19 +1709,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     );
     const desiredBranch = blockedByParent ? segments.join("-") : requestedBranch;
     if (!blockedNames.has(desiredBranch.toLowerCase())) return desiredBranch;
-    for (let suffix = 1; suffix <= 100; suffix += 1) {
+    // Recurring tasks reuse one name on every run, so no fixed cap; a free suffix exists within
+    // `blockedNames.size + 1` tries.
+    for (let suffix = 1; ; suffix += 1) {
       const candidate = `${desiredBranch}-${suffix}`;
       if (!blockedNames.has(candidate.toLowerCase())) return candidate;
     }
-
-    return yield* new GitCommandError({
-      ...gitCommandContext({
-        operation: "GitVcsDriver.renameBranch",
-        cwd,
-        args: ["branch", "-m", "--", desiredBranch],
-      }),
-      detail: `Could not find an available branch name for '${desiredBranch}'.`,
-    });
   });
 
   // `--abbrev-ref` prints `remotes/origin/<name>` when a local `origin/<name>` branch exists.
@@ -9368,6 +9361,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     }).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, commandSpawner),
     );
     if (result.exitCode === 0) {
       // Git for Windows reports success without removing NTFS junctions or their parent directories.

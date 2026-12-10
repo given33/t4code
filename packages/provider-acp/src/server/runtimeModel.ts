@@ -44,6 +44,8 @@ export interface AcpToolCallState {
   readonly command?: string;
   readonly detail?: string;
   readonly data: Record<string, unknown>;
+  /** Full verbatim command kept in memory for ID-only approval cards while `data.rawInput` stays bounded. */
+  readonly approvalCommand?: string;
 }
 
 export interface AcpAgentTerminalState {
@@ -589,8 +591,7 @@ function filePathFromToolValue(value: unknown): string | undefined {
   if (typeof value !== "string") {
     return undefined;
   }
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
+  return value.trim().length > 0 ? value : undefined;
 }
 
 function locationsFromToolCallInput(input: {
@@ -966,6 +967,11 @@ export function mergeToolCallState(
   const status = next.data.status === null ? next.status : (next.status ?? previous?.status);
   const command = next.command ?? previous?.command;
   const detail = next.detail ?? previous?.detail;
+  const approvalCommand =
+    next.data.rawInput === null ||
+    (next.data.rawInput !== undefined && !isEmptyRecord(next.data.rawInput))
+      ? next.approvalCommand
+      : (next.approvalCommand ?? previous?.approvalCommand);
   const data = mergeToolActivityData(previous?.data, next.data) ?? next.data;
   return {
     toolCallId: next.toolCallId,
@@ -974,6 +980,7 @@ export function mergeToolCallState(
     ...(status ? { status } : {}),
     ...(command ? { command } : {}),
     ...(detail ? { detail } : {}),
+    ...(approvalCommand ? { approvalCommand } : {}),
     data,
   };
 }
@@ -1278,13 +1285,39 @@ export function embeddedTerminalIdsFromSessionUpdate(
   return terminalIds.length === 0 ? undefined : { toolCallId: update.toolCallId, terminalIds };
 }
 
+function isEmptyRecord(value: unknown): boolean {
+  return isRecord(value) && Object.keys(value).length === 0;
+}
+
 /** ACP lets a permission request name its tool call by ID only; omitted (not null) fields come from the tracked call. */
 export function withTrackedPermissionToolCall(
   params: EffectAcpSchema.RequestPermissionRequest,
   tracked: AcpToolCallState | undefined,
 ): EffectAcpSchema.RequestPermissionRequest {
   if (tracked === undefined) return params;
-  const { title, kind, rawInput } = params.toolCall;
+  const { title, kind, rawInput, locations, content } = params.toolCall;
+  const missingRawInput =
+    rawInput === undefined ||
+    (isEmptyRecord(rawInput) &&
+      tracked.data.rawInput !== null &&
+      !isEmptyRecord(tracked.data.rawInput));
+  const inheritKind =
+    kind === undefined &&
+    tracked.kind !== undefined &&
+    (params.subject?.type !== "command" || tracked.kind === "execute");
+  // Omit synthetic path-less diffs added by normalizers.
+  const inheritedContent =
+    content === undefined && Array.isArray(tracked.data.content)
+      ? tracked.data.content.filter(
+          (entry) =>
+            !(
+              isRecord(entry) &&
+              entry.type === "diff" &&
+              typeof entry.path !== "string" &&
+              !Array.isArray(entry.changes)
+            ),
+        )
+      : [];
   return {
     ...params,
     toolCall: {
@@ -1292,10 +1325,17 @@ export function withTrackedPermissionToolCall(
       ...(title === undefined && typeof tracked.data.title === "string"
         ? { title: tracked.data.title }
         : {}),
-      // Unrecognised kinds map to command approvals, so only a tracked execute kind may grant execution.
-      ...(kind === undefined && tracked.kind === "execute" ? { kind: "execute" as const } : {}),
-      ...(rawInput === undefined && tracked.data.rawInput !== undefined
+      ...(inheritKind ? { kind: tracked.kind } : {}),
+      ...(missingRawInput && tracked.data.rawInput !== undefined
         ? { rawInput: tracked.data.rawInput }
+        : {}),
+      ...(locations === undefined &&
+      Array.isArray(tracked.data.locations) &&
+      tracked.data.locations.length > 0
+        ? { locations: tracked.data.locations as ReadonlyArray<EffectAcpSchema.ToolCallLocation> }
+        : {}),
+      ...(inheritedContent.length > 0
+        ? { content: inheritedContent as ReadonlyArray<EffectAcpSchema.ToolCallContent> }
         : {}),
     },
   };
@@ -1315,6 +1355,131 @@ function nonGenericPermissionDetail(value: string | undefined): string | undefin
   return trimmed && !GENERIC_PERMISSION_DETAILS.has(trimmed) ? trimmed : undefined;
 }
 
+const PERMISSION_RAW_INPUT_PATH_KEYS = [
+  "path",
+  "filePath",
+  "file_path",
+  "relativePath",
+  "filename",
+  "fileName",
+  "newPath",
+  "oldPath",
+] as const;
+
+const GENERIC_TOOL_SUMMARIES = new Set([
+  "Ran command",
+  "Changed files",
+  "Read file",
+  "Searched files",
+  TOOL_FALLBACK_SUMMARY,
+]);
+
+function dedupPermissionPathKey(path: string): string {
+  return path.startsWith("file://") ? path.slice("file://".length) : path;
+}
+
+function isGenericReadTitle(title: string): boolean {
+  const normalized = title.trim().toLowerCase();
+  return normalized === "read file" || normalized === "read files";
+}
+
+function titleNamesReadPath(title: string, path: string): boolean {
+  if (isGenericReadTitle(title)) {
+    return false;
+  }
+  const key = dedupPermissionPathKey(path);
+  if (key.length === 0 || path !== path.trim() || key !== key.trim()) {
+    return false;
+  }
+  let fromIndex = 0;
+  while (fromIndex <= title.length - key.length) {
+    const index = title.indexOf(key, fromIndex);
+    if (index === -1) return false;
+    const before = index === 0 ? undefined : title[index - 1];
+    const after = title[index + key.length];
+    const nextAfter = title[index + key.length + 1];
+    const beforeOk = before === undefined || /[\s"'`([]/u.test(before);
+    const afterOk =
+      after === undefined ||
+      /[\s"'`)\]:,;?!]/u.test(after) ||
+      (after === "." && (nextAfter === undefined || /[\s"'`)\]]/u.test(nextAfter)));
+    if (beforeOk && afterOk) return true;
+    fromIndex = index + 1;
+  }
+  return false;
+}
+
+/**
+ * Every file path named by a permission request's tool call (locations, diff content, and standard
+ * rawInput keys), deduplicated in display order while preserving exact string edges.
+ */
+export function extractPermissionFilePaths(
+  toolCall: EffectAcpSchema.ToolCallUpdate,
+): ReadonlyArray<string> {
+  const entries: Array<string> = [];
+  const seen = new Set<string>();
+  const addPath = (value: unknown) => {
+    const path = filePathFromToolValue(value);
+    if (path === undefined) return;
+    const key = dedupPermissionPathKey(path);
+    if (seen.has(key)) return;
+    seen.add(key);
+    entries.push(path);
+  };
+  const addMove = (oldValue: unknown, newValue: unknown) => {
+    const oldPath = filePathFromToolValue(oldValue);
+    const newPath = filePathFromToolValue(newValue);
+    if (oldPath === undefined || newPath === undefined) return false;
+    const oldKey = dedupPermissionPathKey(oldPath);
+    const newKey = dedupPermissionPathKey(newPath);
+    if (seen.has(oldKey) || seen.has(newKey)) return false;
+    seen.add(oldKey);
+    seen.add(newKey);
+    entries.push(`${oldPath} -> ${newPath}`);
+    return true;
+  };
+
+  if (Array.isArray(toolCall.content)) {
+    for (const entry of toolCall.content) {
+      if (entry.type !== "diff" || !("changes" in entry) || !Array.isArray(entry.changes)) continue;
+      for (const change of entry.changes) {
+        if (change.operation === "move") {
+          addMove(change.oldPath, change.path);
+        }
+      }
+    }
+  }
+  if (toolCall.kind === "move" && isRecord(toolCall.rawInput)) {
+    addMove(toolCall.rawInput.oldPath, toolCall.rawInput.newPath);
+  }
+  if (Array.isArray(toolCall.locations)) {
+    for (const location of toolCall.locations) {
+      addPath(location.path);
+    }
+  }
+  if (Array.isArray(toolCall.content)) {
+    for (const entry of toolCall.content) {
+      if (entry.type !== "diff") continue;
+      if ("changes" in entry && Array.isArray(entry.changes)) {
+        for (const change of entry.changes) {
+          if (change.operation === "move") {
+            addPath(change.oldPath);
+          }
+          addPath(change.path);
+        }
+      } else if ("path" in entry) {
+        addPath(entry.path);
+      }
+    }
+  }
+  if (isRecord(toolCall.rawInput)) {
+    for (const key of PERMISSION_RAW_INPUT_PATH_KEYS) {
+      addPath(toolCall.rawInput[key]);
+    }
+  }
+  return entries;
+}
+
 export function parsePermissionRequest(
   params: EffectAcpSchema.RequestPermissionRequest,
   options?: {
@@ -1324,6 +1489,7 @@ export function parsePermissionRequest(
   const rawToolCall = makeToolCallState(
     {
       toolCallId: params.toolCall.toolCallId,
+      name: params.toolCall.name,
       title: params.toolCall.title,
       kind: params.toolCall.kind,
       status: params.toolCall.status,
@@ -1331,19 +1497,58 @@ export function parsePermissionRequest(
       rawOutput: params.toolCall.rawOutput,
       content: params.toolCall.content,
       locations: params.toolCall.locations,
+      _meta: params.toolCall._meta,
     },
     { fallbackStatus: "pending" },
   );
   const toolCall = rawToolCall
     ? (options?.normalizeToolCall?.(rawToolCall) ?? rawToolCall)
     : undefined;
-  const kind = normalizeToolKind(params.toolCall.kind) ?? "unknown";
+  const kind =
+    params.subject?.type === "command"
+      ? "execute"
+      : (normalizeToolKind(params.toolCall.kind) ?? "unknown");
+  // The person approves the command, path, or title as the agent sent it, so the card gets its
+  // edges too: a trailing carriage return is part of what would run.
+  const subjectCommand =
+    params.subject?.type === "command" &&
+    typeof params.subject.command === "string" &&
+    params.subject.command.trim().length > 0
+      ? params.subject.command
+      : undefined;
+  const rawTitle = params.toolCall.title ?? params.title ?? undefined;
+  const sentTitle =
+    typeof rawTitle === "string" && rawTitle.trim().length > 0 ? rawTitle : undefined;
+  const fileChangePaths =
+    kind === "edit" || kind === "delete" || kind === "move"
+      ? extractPermissionFilePaths(params.toolCall)
+      : [];
+  const readPaths = kind === "read" ? extractPermissionFilePaths(params.toolCall) : [];
+  const readDetail =
+    readPaths.length === 1 &&
+    sentTitle !== undefined &&
+    titleNamesReadPath(sentTitle, readPaths[0]!)
+      ? sentTitle
+      : readPaths.length > 0
+        ? readPaths.map((path) => `Read ${path}`).join("\n")
+        : undefined;
+  const specificPresentationTitle =
+    toolCall?.title !== undefined && !GENERIC_TOOL_SUMMARIES.has(toolCall.title)
+      ? toolCall.title === sentTitle?.trim()
+        ? sentTitle
+        : toolCall.title
+      : undefined;
   const detail =
-    (toolCall?.command?.trim() || undefined) ??
+    subjectCommand ??
+    (toolCall?.command === undefined
+      ? undefined
+      : (extractToolCallCommand(params.toolCall.rawInput, sentTitle, toolCall.kind) ??
+        toolCall.command)) ??
+    (fileChangePaths.length > 0 ? fileChangePaths.join("\n") : undefined) ??
+    readDetail ??
+    specificPresentationTitle ??
+    nonGenericPermissionDetail(sentTitle) ??
     nonGenericPermissionDetail(toolCall?.detail) ??
-    nonGenericPermissionDetail(
-      typeof params.toolCall.title === "string" ? params.toolCall.title : undefined,
-    ) ??
     nonGenericPermissionDetail(toolCall?.title);
   return {
     kind,

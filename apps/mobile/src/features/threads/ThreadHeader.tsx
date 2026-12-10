@@ -143,6 +143,8 @@ export function ThreadHeader(props: {
   readonly hasThreadCwd: boolean;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  readonly hasSubagents?: boolean;
+  readonly onOpenAgentsInspector?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -156,6 +158,7 @@ export function ThreadHeader(props: {
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
+  const agentsVisible = props.inspectorMode === "agents" && panes.auxiliaryPaneVisible;
   const compactToolsMenu = deviceType !== "pad";
   const renameAction: AppBarAction | null = props.onRenameThread
     ? {
@@ -166,6 +169,16 @@ export function ThreadHeader(props: {
         onPress: props.onRenameThread,
       }
     : null;
+  const agentsAction: AppBarAction | null =
+    props.hasSubagents && props.onOpenAgentsInspector
+      ? {
+          accessibilityLabel: gt`Agents`,
+          icon: "person.2",
+          selected: agentsVisible,
+          separateBackground: false,
+          onPress: agentsVisible ? toggleAuxiliaryPane : props.onOpenAgentsInspector,
+        }
+      : null;
   const filesAction: AppBarAction | null = props.hasThreadCwd
     ? {
         accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
@@ -189,6 +202,17 @@ export function ThreadHeader(props: {
               icon: "pencil",
               disabled: renameAction.disabled,
               onPress: renameAction.onPress,
+            },
+          ]
+        : []),
+      ...(agentsAction
+        ? [
+            {
+              id: "workspace-agents",
+              title: agentsAction.accessibilityLabel,
+              icon: "person.2",
+              selected: agentsAction.selected,
+              onPress: agentsAction.onPress,
             },
           ]
         : []),
@@ -240,7 +264,7 @@ export function ThreadHeader(props: {
           ]
         : [];
   } else {
-    actions = [renameAction, filesAction].filter(
+    actions = [renameAction, agentsAction, filesAction].filter(
       (action): action is AppBarAction => action !== null,
     );
     menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);

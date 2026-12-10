@@ -2661,6 +2661,11 @@
   "bc1e9f13486ec3a5": [["host"], " está aguardando alguém aprovar este dispositivo"],
   "e5a44e2c30672737": [["host"], " usa uma versão antiga do T4 Code"],
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
+  "4b3c32488aeb6888": ["A sessão deste dispositivo em ", ["host"], " expirou"],
+  "4f999b756625e3c9": ["O acesso deste dispositivo a ", ["host"], " foi revogado"],
+  "af7ad4328a5e20ed": ["O T4 Code em ", ["host"], " não recebeu o login deste dispositivo"],
+  "0dd382e818b6d0ca": "O T4 Connect rejeitou a prova de login deste dispositivo",
+  "e5f8d57128f04647": ["O T4 Code em ", ["host"], " rejeitou a prova de login deste dispositivo"],
   "a0a26ed3985ffc3f": [["host"], " não está vinculado à sua conta do T4 Connect"],
   "91bc64cc3286655d": "O T4 Connect retornou um erro",
   "9cb566bb725d2984": ["O túnel de ", ["host"], " ainda está sendo configurado"],
@@ -2677,6 +2682,7 @@
   "0eab91870de72ac0": "Este dispositivo não consegue acessar o T4 Connect",
   "8f820ec6dbabefd2": ["Este dispositivo não consegue acessar o túnel de ", ["host"]],
   "b76ac1621b5774d3": ["O T4 Connect não conseguiu acessar o túnel de ", ["host"]],
+  "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
   "896340aa49144554": ["O T4 Code em ", ["host"], " não aceitou este dispositivo"],
   "3eb4029d8d7eda4c": ["O T4 Code em ", ["host"], " não respondeu"],
   "bb54c41bcdcd711b": [
@@ -2715,6 +2721,45 @@
     ["host"],
     " e tente novamente."
   ],
+  "d3b9766fb1cb8f60": [
+    "A sessão deste dispositivo em ",
+    ["host"],
+    " expirou. Tente novamente ou saia do T4 Connect e faça login novamente."
+  ],
+  "296de0abdaad2844": [
+    "A sessão deste dispositivo em ",
+    ["host"],
+    " expirou. Pareie-o novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "055014fc8f5555d6": [
+    "O acesso deste dispositivo a ",
+    ["host"],
+    " foi revogado. Tente novamente ou aprove este dispositivo novamente em ",
+    ["host"],
+    "."
+  ],
+  "f74bda2f439dc17e": [
+    "O acesso deste dispositivo a ",
+    ["host"],
+    " foi revogado. Pareie-o novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "385534e239d99979": "Tente novamente. Se continuar falhando, saia do T4 Connect e faça login novamente.",
+  "16c7db717f07a9cc": [
+    "Verifique se um proxy reverso na frente de ",
+    ["host"],
+    " está removendo o cabeçalho Authorization ou pareie este dispositivo novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "f6b8265f592c9ff9": [
+    "Tente novamente. Se continuar falhando, verifique qualquer proxy entre este dispositivo e ",
+    ["host"],
+    " ou pareie este dispositivo novamente."
+  ],
   "aa23ee6a27572333": "Verifique se este dispositivo está conectado à mesma conta do T4 Connect que o host.",
   "0552d91cf5e799cc": [
     "Em ",
@@ -2743,6 +2788,23 @@
   "c8588d5edb24352a": "Uma VPN, um firewall ou um bloqueador de anúncios neste dispositivo pode bloquear o T4 Connect.",
   "78e71c35396e1200": "Uma VPN, um firewall ou um filtro de DNS neste dispositivo pode bloquear o túnel.",
   "1a91e028fcc66d25": "Tente outra rede ou adicione uma rota direta, como um endereço do Tailscale.",
+  "24e67850617b89f6": [
+    "O login deste dispositivo em ",
+    ["host"],
+    " não concede o acesso necessário. Tente novamente ou saia do T4 Connect e faça login novamente."
+  ],
+  "be9c037310085460": [
+    "O login deste dispositivo em ",
+    ["host"],
+    " não concede o acesso necessário. Pareie-o novamente com um link de pareamento de ",
+    ["host"],
+    " que conceda as permissões necessárias."
+  ],
+  "bf54fa20040ebeb4": [
+    "O T4 Code em ",
+    ["host"],
+    " não aceitou o login deste dispositivo. Tente novamente ou saia do T4 Connect e faça login novamente."
+  ],
   "a13e24621d73dee1": [
     "O login deste dispositivo em ",
     ["host"],
@@ -2803,6 +2865,9 @@
     ["expected"],
     "). Remova esta conexão e adicione-a novamente."
   ],
+  "57b997ea239b01eb": "O ambiente não recebeu credenciais para esta solicitação.",
+  "4e35f20768655e8d": "A sessão do ambiente expirou.",
+  "3db2fe8775c0c11c": "A sessão do ambiente foi revogada.",
   "6a7eefcdebd51956": "A credencial do ambiente é inválida.",
   "26544ec155f38f4d": ["The environment credential does not grant ", ["scope"], "."],
   "0a923bdf389555ac": "A credencial do ambiente não concede o acesso necessário.",
@@ -3517,6 +3582,8 @@
   "bebcd316dae945d9": "Isto remove apenas as entradas do projeto, não os arquivos no disco.",
   "35dbd4fa0d95b57e": "As outras entradas deste projeto agrupado não são afetadas.",
   "0e54bead1984a4c7": "Esta ação não pode ser desfeita.",
+  "dfed99393c514126": "Esta sessão do ambiente expirou. Atualize a página ou pareie este dispositivo novamente.",
+  "e86e515f1ecc08b7": "Esta sessão do ambiente foi revogada. Pareie este dispositivo novamente para restaurar o acesso.",
   "0493ba6cd4bdc4fb": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o T4 Code.",
   "f35ed412353e4761": "O ambiente não respondeu à solicitação do PR.",
   "fbd8f6c6e68baa18": "O ambiente foi removido.",
@@ -6718,6 +6785,7 @@
   "646a8bc95b317f8c": "Copiar thread",
   "a9d175e987c826db": "Vincular pull request à thread",
   "521642b9445bb6f1": "Mostrar itens vinculados",
+  "1157f537c401b4c1": "Mostrar subagentes",
   "ee6c5844f9bfa854": "Compartilhar com convidado",
   "2d3d7b18b952105e": "Reiniciar a sessão do agente",
   "9f8126ae246984b2": "A sessão do agente será reiniciada",
@@ -7740,12 +7808,14 @@
   "8bd90cda18ebade3": "O branch desta thread ainda não tem pull request.",
   "a6eca6c52b605d23": "Esta thread não tem itens vinculados.",
   "7c0ef22b4d86d3b2": "Os dispositivos só estão disponíveis a partir de uma thread.",
+  "812a2837be6f89a7": "Esta conversa ainda não tem subagentes.",
   "55c60f20f43cc38d": "Disponível só no app para desktop.",
   "867cd06c54968cc5": "Disponível com um projeto aberto.",
   "087a6522627d7159": "Disponível para repositórios Git.",
   "73b40c54f292b3df": "Ainda não há pull request neste branch.",
   "e5fd2e5bc474f6f6": "Nenhum item vinculado disponível.",
   "386a6a7a91f8971f": "Disponível a partir de uma thread.",
+  "af78759c2937cec5": "Ainda não há subagentes nesta conversa.",
   "a431afada3e32d25": "Disponível após a primeira mensagem.",
   "e16e8202786b7d0a": "Ativar som da aba",
   "b9a80f392159f169": "Silenciar aba",
@@ -7756,6 +7826,8 @@
   "3b14d39c5094189f": "Itens vinculados",
   "1764defd1d3b1deb": "Dispositivo",
   "c3117cc485d775d5": "Acompanhe um iOS Simulator ou Android Emulator.",
+  "9a471246c0b75e69": "Subagentes",
+  "87c43dba480dd8e0": "Acompanhe e abra os subagentes em execução nesta conversa.",
   "e00d3a5841d2ccdc": "Faça uma pergunta paralela enquanto esta thread continua trabalhando.",
   "39727ba5f67a4a40": ["Thread em ", ["label"]],
   "f95dc5670367329e": "precisa de aprovação",
@@ -7903,7 +7975,6 @@
   "feb74aaaa671c005": "Esse horário já passou. Escolha outro horário.",
   "9fc9c45ad6a9bd17": "Ação de thread indisponível",
   "c09ae2eda0c0bdb5": "This connection cannot change one or more selected threads.",
-  "b80b9f86f2172c46": "Todos os projetos",
   "144c36399c2bc6d0": "Filter by environment",
   "7f1ecb85ce32596b": "Falha ao copiar o branch",
   "373e4ba119612e4e": "Falha ao copiar o ID da thread",
@@ -7964,10 +8035,6 @@
   "5e26a7ec14a66804": ["Excluir a thread \"", ["title"], "\"?"],
   "58be89b53188dea6": "Isso apaga permanentemente o histórico de conversa desta thread.",
   "2713f967f437f01d": "Falha ao excluir a thread",
-  "2a75a0477e58f02c": ["Projects: ", ["projects"]],
-  "985e9f1dac7c604e": "Pesquisar projetos",
-  "c5411f9b4e5753a8": "Pesquisar projetos...",
-  "a39800db88f2d5c6": ["Project settings for ", ["project"]],
   "67869bdb794465ef": "Thread search results",
   "234faf7d865dd9e7": "Couldn't search thread messages",
   "783b07af89f80cc1": "No threads found",
@@ -7994,7 +8061,6 @@
     ]
   ],
   "a65ad03dda72be9a": "All",
-  "08ff4b5e32bc46b8": "Nenhum projeto correspondente.",
   "6392f9e0f61ae70c": "No projects yet",
   "19df05d390e2c3ae": "Mostrar todos os projetos",
   "84fa7d3765db7e84": "No threads yet",
@@ -9529,6 +9595,7 @@
   "4b5d6888307ff83e": ["Waiting ", ["age"]],
   "dc578ce2dd4f7f2c": ["Show more (", ["count"], ")"],
   "f72b8e00a6e0916e": ["Reorder ", ["column"], " column"],
+  "b80b9f86f2172c46": "Todos os projetos",
   "51bac5d7ec223674": "Todos os ambientes",
   "6aeb45bd7faf8aa5": "Task board breadcrumb",
   "eea200a1bede92b3": [["count"], " waiting"],
@@ -10009,9 +10076,11 @@
   "5c40f1cc9782862d": "Clique para revelar a conta",
   "e8077c880effb48e": "Clique para ocultar a conta",
   "6df4c22a9ae17336": "Gerenciar uso",
-  "4c363d865e9f082e": "Escolha um projeto",
   "348af08b0abfeedd": "Adicione um projeto",
+  "4c363d865e9f082e": "Escolha um projeto",
   "3054a3b9fe618eeb": ["No grupo ", ["name"]],
+  "985e9f1dac7c604e": "Pesquisar projetos",
+  "c5411f9b4e5753a8": "Pesquisar projetos...",
   "1bbfd30a652f7e0f": "ou comece sem projeto",
   "f003a9f95602d5f5": [
     {
@@ -10021,6 +10090,7 @@
     " para começar"
   ],
   "99c183d2407cd36d": "Adicione um projeto para começar",
+  "08ff4b5e32bc46b8": "Nenhum projeto correspondente.",
   "90f531e74be9f1ea": ["O que vamos construir em ", ["project"], "?"],
   "e89f7d6b263386e0": "O que vamos construir?",
   "2c283e575bd29741": "Mídia",
@@ -10209,6 +10279,13 @@
     "…"
   ],
   "c3e8cd9bf44e2f43": "Mostrando o que foi lido antes.",
+  "df5fdc7a4d8c2be3": [
+    "em ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "40feda290b02e463": ["Linguagem: ", ["language"]],
   "851e344cd1d660bb": "Desativar quebra de linha",
   "7680872380257a67": "Quebrar linhas",
@@ -10283,6 +10360,8 @@
     }
   ],
   "247271111f0b1553": ["Entrar em ", ["server"]],
+  "44217ed844aab32e": ["Não pedir novamente para entrar em ", ["server"]],
+  "7833bb766b06f6d4": "Não perguntar novamente",
   "03266c0790a8be16": ["Você entrou em ", ["server"]],
   "0c8b4ced15788f38": [["server"], " precisa de login no T4 Code"],
   "40444c5493b45927": "O agente precisa deste login para usar o servidor. Você vai concluí-lo no seu navegador.",
@@ -10607,13 +10686,20 @@
   "82a11eaa053d5000": "Aprovar com a senha salva",
   "a704c039b8de1d09": "Lembrar neste dispositivo para aprovar com um clique na próxima vez",
   "3d7bb338164c04e5": "Usar salvo",
+  "37369a29116b293b": "Voltar para subagentes",
   "c4e024a0269050de": ["Excluir o chat paralelo \"", ["title"], "\"?"],
   "a64b88f40d61fcbb": "Isso apaga permanentemente o histórico dele.",
   "a35ead4a249eb413": "Não foi possível excluir o chat paralelo",
+  "82da957e7e4f0b27": "Não foi possível parar o workflow",
+  "4366cec76d6e7174": "Não foi possível parar o subagente",
   "1c6364f171ad0ff0": "Adiciona este chat paralelo à próxima mensagem da thread principal.",
   "45c215da3febd92d": "Excluir chat paralelo",
   "62f78eb2a68beddf": "Fechar chat paralelo",
+  "8d085c9ed0273724": "Parar todo o fluxo de trabalho",
+  "e7f34f4a3a1ad8ad": "Parar subagente",
   "a5e57fdfde50aade": "Adicionar ao chat",
+  "70821a606b7a7b4f": "Parar todo o workflow",
+  "3237699bd13dd4bb": "Parar subagente",
   "492a438bf9dbd45d": "Este chat paralelo foi excluído.",
   "40e1974e273b1144": ["Skill ", ["label"]],
   "0b63f56d3b1ca80b": "Não há descrição disponível para esta skill.",
@@ -11025,12 +11111,15 @@
   "e5e8ba5c8b18773d": ["Reinicia em ", ["duration"]],
   "d75f06f5806c3bbd": "Limites",
   "0424f7ef1bbd30f8": "Limites",
+  "0f31682a17c49180": [["used"], "% usado"],
   "97e259062514b692": [["left"], "% restante"],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% usado"],
   "b2623d5adf5b4887": [["label"], ": ", ["left"], "% restante"],
   "95937b8d260b6a03": [["timeLeft"], "% da janela restante"],
   "faee49a94a7f52f7": ["Renova em ", ["duration"], " · ", ["time"]],
   "cc79e9adf707d227": ["De ", ["sources"]],
   "8e3bdf76bd97ef90": "Contas conectadas",
+  "ca834f7ebabb9f37": [["label"], ": ", ["used"], "% usado em ", ["accounts"], " contas"],
   "bdcef6cf8a531442": [["label"], ": ", ["left"], "% restante em ", ["accounts"], " contas"],
   "f6729ad1815600e9": ["+", ["percent"], "% em ", ["duration"], " · ", ["time"]],
   "3484ce88f43275a5": "A API da área de transferência não está disponível ao copiar o pedido para o administrador.",
@@ -11093,7 +11182,6 @@
       }
     ]
   ],
-  "70821a606b7a7b4f": "Parar todo o workflow",
   "14172f88d51d8511": "Com falha",
   "2a61b633ec5035a5": "Nenhum agente ainda",
   "46a1f59b084a6fbe": "Iniciando",
@@ -11131,8 +11219,6 @@
   "f3867dc4375508d8": "Chats paralelos",
   "a5e8accd9ab1ecdd": "Não foi possível mesclar de volta",
   "23d9cb78e50a71b5": "Não foi possível desconectar a sessão do agente",
-  "4366cec76d6e7174": "Não foi possível parar o subagente",
-  "82da957e7e4f0b27": "Não foi possível parar o workflow",
   "7816664d19416de2": ["Mesclar de volta em ", ["parentTitle"]],
   "4573882893fc6858": "Mesclar de volta na conversa de origem",
   "7de8abc5df9004cc": "Conclua uma execução neste fork antes de mesclá-lo de volta",
@@ -11142,6 +11228,7 @@
   "010274c4de338057": ["Linhagem · ", ["runningCount"], " em execução"],
   "205aebd39280171b": "Linhagem",
   "e570baebc968676c": ["Chats paralelos · ", ["runningSideChats"], " em execução"],
+  "06dea1c0b1c820eb": "Abrir subagentes no painel",
   "e9cc11706d0f04d4": "Mais ações da thread",
   "89dbdb4e59a009c0": [
     {
@@ -11150,14 +11237,6 @@
     },
     " falhou"
   ],
-  "df5fdc7a4d8c2be3": [
-    "em ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "3237699bd13dd4bb": "Parar subagente",
   "075398ac562d74b0": "Desconectar a sessão do agente",
   "dc702d4d869058ac": ["Não foi possível adicionar ", ["name"]],
   "e1aa7836151aae97": ["Repositório ", ["name"]],
@@ -11205,6 +11284,9 @@
   ],
   "92347683e33e9f02": "Encaminhar para esta máquina, para qualquer app aqui",
   "3c7763243445b28d": "Parar servidor",
+  "ab3eb29c2afd79f9": "Precisa de resposta",
+  "bb587c71ad619254": "Não foi possível carregar os subagentes",
+  "56a3cb02e961194c": "Nenhum subagente ainda",
   "98221e86b713e652": "Verificando…",
   "82bae19370780d87": "Verificar novamente",
   "16a8dea865f34121": "Projeto de destino",
@@ -11720,6 +11802,7 @@
   "0a58171324dc365f": "Não foi possível abrir a pré-visualização",
   "d20f79d41609a48e": "Bloco de código do chat",
   "31b60d3150b19482": "Esta pergunta não aceita anexos.",
+  "422734bb99eac85f": ["Você pode anexar até ", ["max"], " arquivos por mensagem."],
   "ae7c801438d57a3c": ["Não foi possível ler '", ["name"], "' como imagem."],
   "e6fe89c225496515": [
     "'",
@@ -11727,7 +11810,6 @@
     "' não é um tipo de imagem compatível. Anexe imagens GIF, HEIC, HEIF, JPEG, PNG ou WebP."
   ],
   "019717b4c58809c6": ["'", ["name"], "' é grande demais para anexar, mesmo após a compressão."],
-  "422734bb99eac85f": ["Você pode anexar até ", ["max"], " arquivos por mensagem."],
   "d4e09351930b6f94": ["'", ["name"], "' está vazio ou não pôde ser lido."],
   "c6ccb0295c76cfbb": ["Colagem grande anexada como ", ["name"]],
   "e21de5544877528d": [
@@ -16216,16 +16298,16 @@
   "e15dec65e9af7991": "Nenhuma thread arquivada",
   "d0091af66f464127": "Verificando os ambientes conectados.",
   "733f2678bd120c7e": "As threads arquivadas aparecerão aqui.",
-  "d0f1c09ce8cffc05": [
+  "5792186af998d39a": [
     "Arquivada ",
     {
       "i": 1,
-      "v": "rt"
+      "v": "v"
     },
     " · Criada ",
     {
       "i": 2,
-      "v": "rt"
+      "v": "v"
     }
   ],
   "71b051cc106b540c": [
@@ -19511,6 +19593,7 @@
   "7be755d463d8e89c": "Cores do diff",
   "8093a166374c3111": "Animações dos painéis",
   "4289aa2fe13992f5": "Idioma",
+  "c3a48b9bbe9004ae": "Mostrar uso consumido",
   "3ac964c639e5b2de": "Formato de horário",
   "6a994710fa6038b8": "Notificações no app",
   "34e6a30e96e3a25c": "Agrupamento de projetos",
@@ -19532,7 +19615,7 @@
   "5b0e2687bc15a535": "Linhas de thread da barra lateral",
   "7ab7e47220db2448": "Estado padrão dos arquivos no diff",
   "705185649eb930eb": "Alterações de espaço em branco no diff",
-  "462923364881e9ec": "Abrir os painéis de pull requests e alterações proativamente",
+  "1108860eb12b1a2c": "Abrir os painéis de subagentes, pull requests e alterações proativamente",
   "086390aaf8ac8864": "Mostrar skills no menu de barra",
   "5fd1464ec1c029ce": "@ mention menu",
   "a8b9148b7c375981": "Editor de texto formatado",
@@ -19588,6 +19671,7 @@
   "d270fb0473096c24": "Redefinir o comportamento do atalho de saída para o padrão",
   "3d5b9f9cfd475dd8": "Comportamento do atalho de saída",
   "5800d26cbadde60a": "Exibição",
+  "39b83a62239554fc": "Redefinir a direção das barras de limite de uso para o padrão",
   "62510e88066336b3": "Redefinir o idioma para o padrão",
   "3f671ca6449aa067": "Redefinir o formato de horário para o padrão",
   "f2450e56e5c042ec": "Formato de horário",
@@ -19670,7 +19754,7 @@
   "ff16061e72d7207b": "Redefinir o estado padrão dos arquivos no diff para o padrão",
   "2af9803f8d97f2e2": "Recolhido",
   "0f2f621b14cb9594": "Expandido",
-  "ac6e0ccffc526b89": "Abre primeiro os pull requests vinculados. Caso contrário, abre Alterações para edições em pelo menos 3 arquivos ou 50 linhas.",
+  "5343a6d5a58c9fee": "Abre primeiro os subagentes ativos e os pull requests vinculados. Caso contrário, abre Alterações para edições em pelo menos 3 arquivos ou 50 linhas.",
   "04f0afcb696860e0": "Redefinir os painéis proativos para o padrão",
   "d0f59e3bd18a620a": "Quando compactar uma thread do Claude ociosa com mais de 200.000 tokens: depois que você voltar, logo antes de o cache do prompt expirar ou nunca. Cada provedor Claude pode substituir isso.",
   "c4187917b1a58a7f": "Redefinir a compactação de threads ociosas para o padrão",
@@ -19747,6 +19831,7 @@
   "84f3d2cefc8d2a74": "Pergunta antes de excluir uma thread e o histórico dela.",
   "dd13ffe670a2606c": "Perguntar antes de fechar terminais com processos em execução.",
   "3fc130f1e8170073": "O modo \"Manter pressionado\" também sai ao pressionar duas vezes rapidamente.",
+  "3c6389b97a0c96f7": "Preencher as barras de limite de 0% a 100% usado em vez de esvaziar a cota restante.",
   "72c7fda6ae301e6d": "\"Padrão do sistema\" usa o idioma do navegador ou do sistema operacional.",
   "b9ebecdb8db71466": "\"Padrão do sistema\" usa o formato de horário do navegador ou do sistema operacional.",
   "62f8a7774dc1ffb7": "Enfileirar",
@@ -21797,12 +21882,13 @@
   "06fc34ffaa476b64": "notificação som alerta conclusão resposta aprovação desktop",
   "e53926e46882fb86": "notificação aviso pop-up conclusão resposta aprovação falha",
   "5ac8ffe5a0115823": "idioma localidade tradução inglês english deutsch alemão español espanhol français francês português portuguese brasil brasileiro chinês 中文 japonês 日本語 coreano 한국어 russo русский sueco swedish svenska sprache idioma langue 语言 言語 언어 язык",
+  "c63e9a5eafa16acb": "uso limites barras direção usado restante cota porcentagem",
   "c07429ef849c64c3": "horário relógio localidade sistema navegador so 12 horas 24 horas",
   "91e5a5c66217e7d0": "saída token parágrafo em buffer aguardar turno legado",
   "70b8c36ffa9244b8": "diff ignorar espaços edições padrão",
   "3d6868c98d7d9bc1": "recolhido expandido recolher expandir arquivos pull request pr aba código",
   "569646fa8c570d95": "empilhado dividido lado a lado unificado inline visualização",
-  "3e887183b5762f70": "proativo abrir automaticamente diff pull request pr painel direito agente conclusão",
+  "03f05e395eb0ecad": "proativo abrir automaticamente subagentes agentes diff pull request pr painel direito agente conclusão",
   "4a474a930795b92a": "menu de comandos cifrão $ barra /",
   "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
   "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
@@ -22062,6 +22148,8 @@
   "47b0ec14afc8d78e": ", falhou",
   "d65c42826207b5ea": ", pronto",
   "ed6d7d499e49f776": ", trabalhando",
+  "2a75a0477e58f02c": ["Projects: ", ["projects"]],
+  "a39800db88f2d5c6": ["Project settings for ", ["project"]],
   "e2d530b6975f1016": "Dispensar aviso de atualização do provedor",
   "3cef7762c22f5fb1": "Dispensar até o status do provedor mudar",
   "0d3c18666db35887": ["Ações do grupo ", ["name"]],
@@ -22697,6 +22785,24 @@
   "31f9b9adac633168": "Nenhum crédito de redefinição restante.",
   "24b652dda26e8062": "Esse crédito já foi resgatado.",
   "97041f24cb34b781": "Não foi possível usar o crédito de redefinição.",
+  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% usado, ", ["resetsIn"]],
+  "cdf3d054142d3cdc": [
+    ["label"],
+    ": ",
+    ["used"],
+    "% usado, ",
+    ["timeLeft"],
+    "% da janela restante, ",
+    ["resetsIn"]
+  ],
+  "10751469b037b920": [
+    ["label"],
+    ": ",
+    ["used"],
+    "% usado, ",
+    ["timeLeft"],
+    "% da janela restante"
+  ],
   "db30cb90467b0d08": [["label"], ": ", ["remaining"], "% restante, ", ["resetsIn"]],
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% restante"],
   "c87fc6747c147890": [
@@ -22716,6 +22822,7 @@
     ["timeLeft"],
     "% da janela restante"
   ],
+  "1ce8ed8a85af072d": [["used"], "% usado · ", ["timeLeft"], "% da janela restante"],
   "6977df3fb154ad9c": [["remaining"], "% restante · ", ["timeLeft"], "% da janela restante"],
   "b7d2b3e87fd73e81": [["remaining"], "% restante"],
   "8916271b7399914a": ["Redefine ", ["resetsAt"], " · ", ["resetsIn"]],
@@ -22728,6 +22835,8 @@
   "542b6cc324265cb6": "Via",
   "3b5317146e63e24a": "Cota",
   "e686e0ac1986b577": "Ritmo uniforme",
+  "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"],
+  "9915572f1f5d2fac": [["timeLeft"], "% restante até agora"],
   "070eb7485f679cb5": "Redefinição",
   "1a05b6499ea22f41": ["Acaba em ", ["duration"]],
   "c0fbdaca6390d0c5": "Dura até a redefinição",
@@ -22771,19 +22880,12 @@
     },
     "% restante"
   ],
-  "a7ff67aa35be7099": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% restante"
-  ],
   "d4b3e642e97cf473": "Todas as contas ocultas.",
   "9f90d63bcad3e2a7": "Gerenciar",
   "ed69629d0016513f": "All quota windows hidden.",
   "8bd6f07136317c8f": "Nenhum provedor nos ambientes selecionados informa limites de assinatura.",
   "0cf65f7be9a857ef": "Cartões ocultos:",
-  "87f5d0c61b335f38": "Veja o uso no ChatGPT com sua conta conectada.",
+  "435a669ccb12d87d": "O T4 Code não consegue mostrar os limites das conexões do ChatGPT. Veja seu uso no ChatGPT ou use um login de assinatura do Codex CLI para ver os limites aqui.",
   "d57eef71f53204b9": "Custo",
   "794c799ae95f95cd": "Sem preço",
   "f22f04439026c7a9": "Tokens",
@@ -23834,5 +23936,13 @@
   "8cd580f0e5bd5c8e": "Group by day",
   "f77f2efe3ef7b2d3": "Group by status",
   "25e5450dd59f93df": "All",
-  "7a4041f8a9b415ed": "No todos or memory notes recorded in this month."
+  "7a4041f8a9b415ed": "No todos or memory notes recorded in this month.",
+  "d5cf40334ad0833a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% usado"
+  ],
+  "f2c3b9cc64335370": [["account"], ", ", ["window"], ", ", ["used"], "% usado"]
 }

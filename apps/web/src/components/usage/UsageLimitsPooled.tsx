@@ -20,6 +20,7 @@ import {
   paceOf,
   paceRemainingPercent,
   remainingPercent,
+  usageLimitDisplayPercent,
   type ResetCreditChoice,
 } from "@t3tools/shared/usageLimits";
 import {
@@ -73,7 +74,7 @@ import {
 } from "react";
 
 import { ensureLocalApi } from "../../localApi";
-import { usePrimarySettings } from "../../hooks/useSettings";
+import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -201,10 +202,12 @@ function SegmentPopover({
   readonly redeem: ReturnType<typeof useResetCredit> | null;
   readonly onRedeem: (choice: ResetCreditChoice) => void;
 }) {
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const gt = useGT();
   const m = useMessages();
   const remaining = remainingPercent(window);
+  const displayed = usageLimitDisplayPercent(remaining, showUsed);
   const timeLeft = paceRemainingPercent(window, now);
   const resetsIn = formatResetsIn(window, now, m, "in");
   const where =
@@ -250,15 +253,21 @@ function SegmentPopover({
       </div>
       <div className="flex flex-col gap-1 border-t border-border/60 pt-2.5">
         <Row label={gt`Quota`}>
-          <T context="remaining usage percentage">
-            <Var>{remaining}</Var>% left
-          </T>
+          {showUsed ? (
+            <T context="consumed usage percentage">
+              <Var>{displayed}</Var>% used
+            </T>
+          ) : (
+            <T context="remaining usage percentage">
+              <Var>{remaining}</Var>% left
+            </T>
+          )}
         </Row>
         {timeLeft !== null ? (
           <Row label={gt`Even pace`}>
-            <T context="even pace remaining percentage">
-              <Var>{timeLeft}</Var>% left
-            </T>
+            {showUsed
+              ? gt`${{ elapsed: usageLimitDisplayPercent(timeLeft, true) }}% used by now`
+              : gt`${{ timeLeft }}% left by now`}
           </Row>
         ) : null}
         {resetsIn ? (
@@ -486,8 +495,19 @@ function MetricProgressBar({
   readonly fillColor?: string | undefined;
   readonly standard: boolean;
 }) {
-  const [trackRef, paceMark] = usePaceMark(timeLeft);
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const displayed = usageLimitDisplayPercent(remaining, showUsed);
+  const [trackRef, paceMark] = usePaceMark(
+    timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed),
+  );
   const barColorValue = fillColor ?? "var(--foreground)";
+  const showRefillHatch = remaining < 100 && refillPercent > 0;
+  const hatchWidth = Math.min(100 - remaining, refillPercent);
+  // A bare 45° gradient repeats every 5√2px, so some stripes rasterize thinner; a whole-pixel tile doesn't.
+  const hatchPattern = {
+    backgroundImage: `repeating-linear-gradient(135deg, transparent 0 1px, ${barColorValue} 1px 2px, transparent 2px 50%)`,
+    backgroundSize: "7px 7px",
+  };
 
   return (
     <div
@@ -503,20 +523,33 @@ function MetricProgressBar({
           <div
             aria-hidden
             className={cn(
-              "absolute inset-y-0 left-0",
-              standard ? "rounded-md opacity-35" : "rounded-full opacity-80",
+              "absolute inset-y-0 left-0 overflow-hidden",
+              standard ? "rounded-md" : "rounded-full",
             )}
-            style={{ width: `${remaining}%`, backgroundColor: barColorValue }}
-          />
-          {remaining < 100 && refillPercent > 0 ? (
+            style={{ width: `${displayed}%` }}
+          >
+            <div
+              className={cn("absolute inset-0", standard ? "opacity-35" : "opacity-80")}
+              style={{ backgroundColor: barColorValue }}
+            />
+            {showUsed && showRefillHatch && displayed > 0 ? (
+              <div
+                aria-hidden
+                className="absolute inset-y-0 right-0 opacity-25"
+                style={{
+                  width: `${(hatchWidth / displayed) * 100}%`,
+                  ...hatchPattern,
+                }}
+              />
+            ) : null}
+          </div>
+          {!showUsed && showRefillHatch ? (
             <div
               aria-hidden
               className="absolute inset-y-0 right-0 opacity-25"
               style={{
-                width: `${Math.min(100 - remaining, refillPercent)}%`,
-                // A bare 45° gradient repeats every 5√2px, so some stripes rasterize thinner; a whole-pixel tile doesn't.
-                backgroundImage: `repeating-linear-gradient(135deg, transparent 0 1px, ${barColorValue} 1px 2px, transparent 2px 50%)`,
-                backgroundSize: "7px 7px",
+                width: `${hatchWidth}%`,
+                ...hatchPattern,
               }}
             />
           ) : null}
@@ -662,8 +695,10 @@ function WindowMetricRowBody({
   readonly payload?: SegmentPayload | undefined;
   readonly m: ReturnType<typeof useMessages>;
 }) {
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
   const remaining = remainingPercent(window);
+  const displayed = usageLimitDisplayPercent(remaining, showUsed);
   const timeLeft = paceRemainingPercent(window, now);
   const pace = paceOf(window, now);
   const resetCompact = formatResetsIn(window, now, m, "in");
@@ -693,7 +728,7 @@ function WindowMetricRowBody({
           {resetCompact ? (
             <span className="text-2xs text-muted-foreground">↻ {resetCompact}</span>
           ) : null}
-          <span className="text-xs font-semibold text-foreground">{remaining}%</span>
+          <span className="text-xs font-semibold text-foreground">{displayed}%</span>
         </div>
       </div>
       {popover && payload ? (
@@ -704,7 +739,11 @@ function WindowMetricRowBody({
           render={
             <button
               type="button"
-              aria-label={gt`${{ account: payload.displayLabel }}, ${{ window: label }}, ${{ remaining }}% left`}
+              aria-label={
+                showUsed
+                  ? gt`${{ account: payload.displayLabel }}, ${{ window: label }}, ${{ used: displayed }}% used`
+                  : gt`${{ account: payload.displayLabel }}, ${{ window: label }}, ${{ remaining }}% left`
+              }
               className="block w-full cursor-pointer rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             />
           }
@@ -1256,6 +1295,7 @@ export function UsageLimitsPooled({
   readonly externalHistory?: ReadonlyArray<UsageLimitHistorySeries> | undefined;
   readonly now: number;
 }) {
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
   const m = useMessages();
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
@@ -1591,6 +1631,7 @@ export function UsageLimitsPooled({
             <div key={account.id} className="space-y-1">
               <h3 className="text-sm font-medium">{sanitizeUsageAccountLabel(account.label)}</h3>
               {sortAccountUsageWindows(account.windows).map((window) => {
+                const remaining = remainingPercent(window);
                 const reset = formatResetsIn(window, now, m);
                 return (
                   <div
@@ -1599,7 +1640,9 @@ export function UsageLimitsPooled({
                   >
                     <span>{window.label}</span>
                     <span>
-                      {gt`${{ remaining: remainingPercent(window) }}% left`}
+                      {showUsed
+                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
+                        : gt`${{ remaining }}% left`}
                       {reset ? ` · ${reset}` : ""}
                     </span>
                   </div>
@@ -1612,7 +1655,7 @@ export function UsageLimitsPooled({
 
       {externalLinks.map((link) => (
         <section
-          key={link.url}
+          key={`${link.driver}:${link.url}`}
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -1626,7 +1669,10 @@ export function UsageLimitsPooled({
               </p>
               {link.url === CHATGPT_USAGE_URL ? (
                 <p className="text-xs text-muted-foreground">
-                  <T>View usage in ChatGPT with your connected account.</T>
+                  <T>
+                    T4 Code cannot show limits for ChatGPT connections. View your usage in ChatGPT,
+                    or use a Codex CLI subscription login to see limits here.
+                  </T>
                 </p>
               ) : link.message ? (
                 <p className="max-w-xl text-xs text-muted-foreground">{link.message}</p>

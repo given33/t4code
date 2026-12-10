@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "08573b2f7b",
-  "lastSyncedAt": "2026-12-09",
+  "lastSyncedUpstreamCommit": "34bf3431f3",
+  "lastSyncedAt": "2026-12-10",
   "lockDecisions": [
     {
       "lock": 1,
@@ -506,6 +506,16 @@
       "sha": "161d82cbfc",
       "pr": 50551,
       "reason": "knip 6.53 bump + patch; lockfile held — dedicated dependency pass."
+    },
+    {
+      "sha": "04746d9da2",
+      "pr": 51762,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
+    },
+    {
+      "sha": "d96c89a827",
+      "pr": 51974,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud."
     }
   ],
   "history": [
@@ -586,6 +596,15 @@
       "handPorted": 131,
       "excludedNitro": 12,
       "notes": "Thread groups (beta) ported alongside T4 launch groups (user chose to keep both). Lock 1 model picker: upstream Add-provider button not added. Upstream pop-out windows kept next to Lock 19. --exclude-path now strips mobile-nitro files from mixed commits. Read Aloud still deferred."
+    },
+    {
+      "date": "2026-12-10",
+      "range": "08573b2f7b..34bf3431f3",
+      "commits": 222,
+      "autoApplied": 142,
+      "handPorted": 118,
+      "excludedReadAloud": 2,
+      "notes": "Full sync of remaining 118 commits across 3 disjoint workers (weights 82/82/82) on top of 105 pre-synced + 37 auto-applied clean commits: Subagents panel & inspector parity (#49751), usage limit bar fill direction (#49835 preserving Locks #6/#12/#24 and T4 collapsible 5H/7D ThreadDetails card), ACP approval path/command details (#49833 preserving Lock #11), 2 GiB attachments (#51627), environment access error diagnosis (#49759), Projects perf (#51877), scheduled task warm-cache compaction (#51064), Antigravity plugin manifests/MCP filtering/auth (#51783/#51840/#51858/#51757 preserving Locks #11/#16/#20/#34), DesktopUpdates grace (#52091 preserving Lock #10), voice/sidebar/composer fixes preserving Locks #1/#4/#7/#8/#18/#27/#28/#31/#32/#33/#36. Deferred Read Aloud follow-ups #51762 & #51974; stripped apps/mobile-nitro/ via --exclude-path."
     }
   ]
 }

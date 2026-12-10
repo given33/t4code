@@ -68,7 +68,12 @@ function failureMessage(result: Parameters<typeof squashAtomCommandFailure>[0]):
  * snapshot after reconnect). A failed or cancelled clone keeps waiting when `stopOnFailure`
  * is false, since the composer offers a retry.
  */
-function waitForClone(environmentId: EnvironmentId, projectId: ProjectId, stopOnFailure: boolean) {
+function waitForClone(
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+  stopOnFailure: boolean,
+  earlierStart: string | undefined,
+) {
   const atom = sourceControlEnvironment.projectClones({ environmentId, input: {} });
   return new Promise<ProjectCloneSnapshot | null>((resolve) => {
     let settled = false;
@@ -86,7 +91,9 @@ function waitForClone(environmentId: EnvironmentId, projectId: ProjectId, stopOn
         resolve(null);
         return;
       }
-      const clone = result.value.find((candidate) => candidate.projectId === projectId);
+      const clone = result.value.find(
+        (candidate) => candidate.projectId === projectId && candidate.startedAt !== earlierStart,
+      );
       const resolved =
         clone?.phase === "done" || (stopOnFailure && clone && clone.phase !== "running")
           ? clone
@@ -162,6 +169,10 @@ export async function addProjectToMachine(
   const requestedRef = { environmentId: input.target.environmentId, projectId: input.projectId };
   const requestedKey = scopedProjectKey(requestedRef);
   if (reads.length > 0) setFileCopy(requestedKey, { phase: "copying" });
+  // A reused project's earlier clone can still be listed when the start reply arrives.
+  const earlierClones = appAtomRegistry.get(
+    environmentProjectClonesAtom(input.target.environmentId),
+  );
   const started = await runAtomCommand(
     appAtomRegistry,
     sourceControlEnvironment.startProjectClone,
@@ -183,6 +194,7 @@ export async function addProjectToMachine(
   }
   // The server clones for the existing project when one already owns the empty destination.
   const { projectId } = started.value;
+  const earlierStart = earlierClones.find((clone) => clone.projectId === projectId)?.startedAt;
   const targetRef = { environmentId: input.target.environmentId, projectId };
   const copyKey = scopedProjectKey(targetRef);
   if (projectId !== input.projectId) {
@@ -195,7 +207,12 @@ export async function addProjectToMachine(
   if (reads.length === 0 && !options) return projectId;
 
   const finish = async () => {
-    const clone = await waitForClone(input.target.environmentId, projectId, options !== undefined);
+    const clone = await waitForClone(
+      input.target.environmentId,
+      projectId,
+      options !== undefined,
+      earlierStart,
+    );
     if (clone?.phase !== "done") {
       setFileCopy(copyKey, null);
       if (options) throw new Error(clone?.error ?? m(msg("Could not start the clone.")));

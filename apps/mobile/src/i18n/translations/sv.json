@@ -2668,6 +2668,11 @@
   "bc1e9f13486ec3a5": [["host"], " väntar på att någon ska godkänna den här enheten"],
   "e5a44e2c30672737": [["host"], " kör en äldre T4 Code"],
   "1264a8595d7f54c0": "Den här enhetens klocka går fel",
+  "4b3c32488aeb6888": ["Den här enhetens session på ", ["host"], " har gått ut"],
+  "4f999b756625e3c9": ["Den här enhetens åtkomst till ", ["host"], " har återkallats"],
+  "af7ad4328a5e20ed": ["T4 Code på ", ["host"], " tog inte emot den här enhetens inloggning"],
+  "0dd382e818b6d0ca": "T4 Connect avvisade den här enhetens inloggningsbevis",
+  "e5f8d57128f04647": ["T4 Code på ", ["host"], " avvisade den här enhetens inloggningsbevis"],
   "a0a26ed3985ffc3f": [["host"], " är inte länkad till ditt T4 Connect-konto"],
   "91bc64cc3286655d": "T4 Connect returnerade ett fel",
   "9cb566bb725d2984": ["Tunneln för ", ["host"], " håller fortfarande på att konfigureras"],
@@ -2684,6 +2689,7 @@
   "0eab91870de72ac0": "Den här enheten når inte T4 Connect",
   "8f820ec6dbabefd2": ["Den här enheten når inte tunneln för ", ["host"]],
   "b76ac1621b5774d3": ["T4 Connect kunde inte nå tunneln för ", ["host"]],
+  "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
   "896340aa49144554": ["T4 Code på ", ["host"], " godtog inte den här enheten"],
   "3eb4029d8d7eda4c": ["T4 Code på ", ["host"], " svarade inte"],
   "bb54c41bcdcd711b": [
@@ -2722,6 +2728,45 @@
     ["host"],
     " och försök sedan igen."
   ],
+  "d3b9766fb1cb8f60": [
+    "Den här enhetens session på ",
+    ["host"],
+    " har gått ut. Försök igen, eller logga ut från T4 Connect och logga in igen."
+  ],
+  "296de0abdaad2844": [
+    "Den här enhetens session på ",
+    ["host"],
+    " har gått ut. Parkoppla den igen med en ny parkopplingslänk från ",
+    ["host"],
+    "."
+  ],
+  "055014fc8f5555d6": [
+    "Den här enhetens åtkomst till ",
+    ["host"],
+    " har återkallats. Försök igen, eller godkänn den här enheten igen på ",
+    ["host"],
+    "."
+  ],
+  "f74bda2f439dc17e": [
+    "Den här enhetens åtkomst till ",
+    ["host"],
+    " har återkallats. Parkoppla den igen med en ny parkopplingslänk från ",
+    ["host"],
+    "."
+  ],
+  "385534e239d99979": "Försök igen. Om det fortsätter att misslyckas, logga ut från T4 Connect och logga in igen.",
+  "16c7db717f07a9cc": [
+    "Kontrollera om en omvänd proxy framför ",
+    ["host"],
+    " tar bort Authorization-huvudet, eller parkoppla den här enheten igen med en ny parkopplingslänk från ",
+    ["host"],
+    "."
+  ],
+  "f6b8265f592c9ff9": [
+    "Försök igen. Om det fortsätter att misslyckas, kontrollera eventuella proxys mellan den här enheten och ",
+    ["host"],
+    ", eller parkoppla den här enheten igen."
+  ],
   "aa23ee6a27572333": "Kontrollera att den här enheten är inloggad på samma T4 Connect-konto som värden.",
   "0552d91cf5e799cc": [
     "Öppna Inställningar > Delning och åtkomst på ",
@@ -2750,6 +2795,23 @@
   "c8588d5edb24352a": "Ett VPN, en brandvägg eller en annonsblockerare på den här enheten kan blockera T4 Connect.",
   "78e71c35396e1200": "Ett VPN, en brandvägg eller ett DNS-filter på den här enheten kan blockera tunneln.",
   "1a91e028fcc66d25": "Prova ett annat nätverk eller lägg till en direkt rutt, till exempel en Tailscale-adress.",
+  "24e67850617b89f6": [
+    "Den här enhetens inloggning till ",
+    ["host"],
+    " ger inte den åtkomst som krävs. Försök igen, eller logga ut från T4 Connect och logga in igen."
+  ],
+  "be9c037310085460": [
+    "Den här enhetens inloggning till ",
+    ["host"],
+    " ger inte den åtkomst som krävs. Parkoppla den igen med en parkopplingslänk från ",
+    ["host"],
+    " som ger de behörigheter som behövs."
+  ],
+  "bf54fa20040ebeb4": [
+    "T4 Code på ",
+    ["host"],
+    " godtog inte den här enhetens inloggning. Försök igen, eller logga ut från T4 Connect och logga in igen."
+  ],
   "a13e24621d73dee1": [
     "Den här enhetens inloggning till ",
     ["host"],
@@ -2814,6 +2876,9 @@
     ["expected"],
     "). Ta bort anslutningen och lägg till den igen."
   ],
+  "57b997ea239b01eb": "Miljön tog inte emot några autentiseringsuppgifter för den här begäran.",
+  "4e35f20768655e8d": "Miljösessionen har gått ut.",
+  "3db2fe8775c0c11c": "Miljösessionen har återkallats.",
   "6a7eefcdebd51956": "Miljöns autentiseringsuppgift är ogiltig.",
   "26544ec155f38f4d": ["The environment credential does not grant ", ["scope"], "."],
   "0a923bdf389555ac": "Miljöns autentiseringsuppgift ger inte den åtkomst som krävs.",
@@ -3486,6 +3551,8 @@
   "bebcd316dae945d9": "Det här tar bara bort projektposterna, inte filerna på disken.",
   "35dbd4fa0d95b57e": "Andra poster i det här grupperade projektet påverkas inte.",
   "0e54bead1984a4c7": "Den här åtgärden kan inte ångras.",
+  "dfed99393c514126": "Den här miljösessionen har gått ut. Uppdatera sidan eller parkoppla den här enheten igen.",
+  "e86e515f1ecc08b7": "Den här miljösessionen har återkallats. Parkoppla den här enheten igen för att återställa åtkomsten.",
   "0493ba6cd4bdc4fb": "Den här miljösessionen är inte längre giltig (invalid_credential). Uppdatera sidan eller avsluta och öppna T4 Code igen.",
   "f35ed412353e4761": "Miljön svarade inte på PR-begäran.",
   "fbd8f6c6e68baa18": "Miljön togs bort.",
@@ -8127,6 +8194,7 @@
   "c994fd04f92ed6ed": "På den här datorn",
   "abd95723403df0ca": ["Ny tråd i ", ["project"]],
   "8253bf01dd74b3f5": "Gå till fil",
+  "ee4d104c54e60bd3": "Agenter",
   "b0fa7077d63b1b71": "Öppna terminal",
   "e5303c69b96c06dc": "Granska ändringar",
   "d06b4f34bb41ab30": "Kopiera PR-länk eller tråd",
@@ -9781,6 +9849,8 @@
   "e0f68c2e11d6a0a1": "Startar om…",
   "2db0c95613f59c24": "App",
   "18040c4f55f3b533": "Version",
+  "c3a48b9bbe9004ae": "Visa förbrukad användning",
+  "9fb5b0ab2b41bf4d": "Fyll gränsstaplarna från 0 % till 100 % använt i stället för att tömma den återstående kvoten.",
   "0db5bd3cb06e284e": "T4 Connect-inloggningen lästes inte in. Kontrollera anslutningen och försök igen.",
   "89607fc089432360": ["Rensa cache för ", ["environment"], "?"],
   "439396cf73bd66d6": "Detta tar bort offlinetrådar, servermetadata och cachade grenar för den här miljön. Den sparade anslutningen och autentiseringsuppgifterna påverkas inte.",
@@ -10713,6 +10783,14 @@
   "7ad97e99a67c320a": "återställ",
   "371b33127cfcdc33": "sync",
   "6bca975d2c65b9ac": "keychain",
+  "1eeeba74738311e6": "visa förbrukad användning",
+  "c574c9ec59fa6145": "användningsgränser",
+  "772245fdd12318ab": "användningsstaplar",
+  "71c594e13438765f": "stapelriktning",
+  "24c14f913d529100": "använt",
+  "5850f79d2878dffd": "kvar",
+  "60c30249e2f08911": "kvot",
+  "d3763974939986f2": "procent",
   "188778c40233720d": "tema",
   "43d902dbe42420e5": "mörkt läge",
   "5f26aef235acd5f7": "ljust läge",
@@ -10795,7 +10873,6 @@
   "9ee8326c8132871d": "markera som klar automatiskt",
   "04999b7c7a17727c": "klar",
   "fdd539ba2fe4dd04": "snooza",
-  "c574c9ec59fa6145": "användningsgränser",
   "0fd8b9a4441ca901": "återuppta automatiskt",
   "4fa5f8de74277060": "trådbeteende",
   "4089d455429d86eb": "uppföljningar",
@@ -11224,6 +11301,7 @@
   "247271111f0b1553": ["Logga in på ", ["server"]],
   "22061afc7cad5f74": "Adressen till sidan som webbläsaren öppnade",
   "08ace06c89b1257e": "Slutför inloggningen",
+  "702686f194689cec": "Fråga inte igen",
   "8aecbd38f1facf71": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
   "84b2622c626d0b01": "Subagentarbete",
   "91d4bb5c268624f3": "Uppdatera",
@@ -11456,11 +11534,10 @@
   "70bba14fec24ad1c": ["Alla agenter som körs i ", ["label"], " stoppas."],
   "fac83bd7643624dd": ["Stoppa ", ["label"], "?"],
   "dbdf2bf688ab29ef": "Stoppa",
-  "ee4d104c54e60bd3": "Agenter",
   "721cb639ea5ceb9c": "Leverantörshanterad agent. Dess arbete visas i transkriptet.",
   "80c7d5ba3fa1bc47": "Öppnar agentens tråd",
   "1d6d80b2f96bbc4e": ["Öppnar en skrivskyddad vy av den här agentens tråd på ", ["label"]],
-  "4c0433f2ec281a32": "Inga agenter i den här omgången.",
+  "2a61b633ec5035a5": "Inga agenter än",
   "f633934087f0e639": "Fästa",
   "ea787f86d6102a07": "Aktiva",
   "0cf13c0cce4c25bc": "Snoozade",
@@ -11898,7 +11975,6 @@
     ]
   ],
   "ad759f5617a56aad": "Dess tråd är inte tillgänglig än",
-  "2a61b633ec5035a5": "Inga agenter än",
   "16b4c53c12aac779": "Välj mapp",
   "73ec94623d406aa9": "Fortsätt utan projekt",
   "82bae19370780d87": "Kontrollera igen",
@@ -12394,6 +12470,7 @@
       }
     ]
   ],
+  "0f31682a17c49180": [["used"], " % använt"],
   "d8bde6993c66581c": [
     [
       "count",
@@ -12420,6 +12497,21 @@
       "v": "v"
     },
     " kunde inte uppdatera gränserna. Visar de senast kända värdena."
+  ],
+  "5b846858b8f65524": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "använt"
   ],
   "15e5138588b1ae1d": [
     {
@@ -12476,6 +12568,13 @@
   "1e86b491d03fdeee": "Keep holding to confirm…",
   "995b5060a9e3fe53": "Press and hold to use a reset credit",
   "5994784ab1680709": "Använder…",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% använt"
+  ],
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -13327,5 +13426,12 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "74c350e6b5927f49": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " % använt vid det här laget"
+  ]
 }

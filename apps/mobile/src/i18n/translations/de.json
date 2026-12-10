@@ -2682,6 +2682,15 @@
   "bc1e9f13486ec3a5": [["host"], " wartet darauf, dass jemand dieses Gerät genehmigt"],
   "e5a44e2c30672737": [["host"], " verwendet eine ältere T4-Code-Version"],
   "1264a8595d7f54c0": "Die Uhr dieses Geräts geht falsch",
+  "4b3c32488aeb6888": ["Die Sitzung dieses Geräts auf ", ["host"], " ist abgelaufen"],
+  "4f999b756625e3c9": ["Der Zugriff dieses Geräts auf ", ["host"], " wurde widerrufen"],
+  "af7ad4328a5e20ed": ["T4 Code auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
+  "0dd382e818b6d0ca": "T4 Connect hat den Anmeldenachweis dieses Geräts abgelehnt",
+  "e5f8d57128f04647": [
+    "T4 Code auf ",
+    ["host"],
+    " hat den Anmeldenachweis dieses Geräts abgelehnt"
+  ],
   "a0a26ed3985ffc3f": [["host"], " ist nicht mit deinem T4-Connect-Konto verknüpft"],
   "91bc64cc3286655d": "T4 Connect hat einen Fehler zurückgegeben",
   "9cb566bb725d2984": ["Der Tunnel von ", ["host"], " wird noch eingerichtet"],
@@ -2702,6 +2711,7 @@
   "0eab91870de72ac0": "Dieses Gerät kann T4 Connect nicht erreichen",
   "8f820ec6dbabefd2": ["Dieses Gerät kann den Tunnel von ", ["host"], " nicht erreichen"],
   "b76ac1621b5774d3": ["T4 Connect konnte den Tunnel von ", ["host"], " nicht erreichen"],
+  "99764ff16fb386f2": ["Dieses Gerät hat keine Berechtigung für den Zugriff auf ", ["host"]],
   "896340aa49144554": ["T4 Code auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
   "3eb4029d8d7eda4c": ["T4 Code auf ", ["host"], " hat nicht geantwortet"],
   "bb54c41bcdcd711b": [
@@ -2740,6 +2750,45 @@
     ["host"],
     " und versuche es dann erneut."
   ],
+  "d3b9766fb1cb8f60": [
+    "Die Sitzung dieses Geräts auf ",
+    ["host"],
+    " ist abgelaufen. Versuche es erneut oder melde dich bei T4 Connect ab und wieder an."
+  ],
+  "296de0abdaad2844": [
+    "Die Sitzung dieses Geräts auf ",
+    ["host"],
+    " ist abgelaufen. Kopple es erneut mit einem neuen Kopplungslink von ",
+    ["host"],
+    "."
+  ],
+  "055014fc8f5555d6": [
+    "Der Zugriff dieses Geräts auf ",
+    ["host"],
+    " wurde widerrufen. Versuche es erneut oder genehmige dieses Gerät auf ",
+    ["host"],
+    " erneut."
+  ],
+  "f74bda2f439dc17e": [
+    "Der Zugriff dieses Geräts auf ",
+    ["host"],
+    " wurde widerrufen. Kopple es erneut mit einem neuen Kopplungslink von ",
+    ["host"],
+    "."
+  ],
+  "385534e239d99979": "Versuche es erneut. Wenn es weiterhin fehlschlägt, melde dich bei T4 Connect ab und wieder an.",
+  "16c7db717f07a9cc": [
+    "Prüfe, ob ein Reverse-Proxy vor ",
+    ["host"],
+    " den Authorization-Header entfernt, oder kopple dieses Gerät erneut mit einem neuen Kopplungslink von ",
+    ["host"],
+    "."
+  ],
+  "f6b8265f592c9ff9": [
+    "Versuche es erneut. Wenn es weiterhin fehlschlägt, prüfe eventuelle Proxys zwischen diesem Gerät und ",
+    ["host"],
+    " oder kopple dieses Gerät erneut."
+  ],
   "aa23ee6a27572333": "Prüfe, ob dieses Gerät beim selben T4-Connect-Konto angemeldet ist wie der Host.",
   "0552d91cf5e799cc": [
     "Öffne auf ",
@@ -2768,6 +2817,23 @@
   "c8588d5edb24352a": "Ein VPN, eine Firewall oder ein Werbeblocker auf diesem Gerät kann T4 Connect blockieren.",
   "78e71c35396e1200": "Ein VPN, eine Firewall oder ein DNS-Filter auf diesem Gerät kann den Tunnel blockieren.",
   "1a91e028fcc66d25": "Versuche ein anderes Netzwerk oder füge eine direkte Route hinzu, etwa eine Tailscale-Adresse.",
+  "24e67850617b89f6": [
+    "Die Anmeldung dieses Geräts bei ",
+    ["host"],
+    " gewährt nicht den erforderlichen Zugriff. Versuche es erneut oder melde dich bei T4 Connect ab und wieder an."
+  ],
+  "be9c037310085460": [
+    "Die Anmeldung dieses Geräts bei ",
+    ["host"],
+    " gewährt nicht den erforderlichen Zugriff. Kopple es erneut mit einem Kopplungslink von ",
+    ["host"],
+    ", der die benötigten Berechtigungen enthält."
+  ],
+  "bf54fa20040ebeb4": [
+    "T4 Code auf ",
+    ["host"],
+    " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei T4 Connect ab und wieder an."
+  ],
   "a13e24621d73dee1": [
     "Die Anmeldung dieses Geräts bei ",
     ["host"],
@@ -2828,6 +2894,9 @@
     ["expected"],
     "). Entferne diese Verbindung und füge sie erneut hinzu."
   ],
+  "57b997ea239b01eb": "Die Umgebung hat keine Zugangsdaten für diese Anfrage erhalten.",
+  "4e35f20768655e8d": "Die Umgebungssitzung ist abgelaufen.",
+  "3db2fe8775c0c11c": "Die Umgebungssitzung wurde widerrufen.",
   "6a7eefcdebd51956": "Die Zugangsdaten der Umgebung sind ungültig.",
   "26544ec155f38f4d": ["The environment credential does not grant ", ["scope"], "."],
   "0a923bdf389555ac": "Die Zugangsdaten der Umgebung gewähren nicht den erforderlichen Zugriff.",
@@ -3552,6 +3621,8 @@
   "bebcd316dae945d9": "Dadurch werden nur die Projekteinträge entfernt, nicht die Dateien auf der Festplatte.",
   "35dbd4fa0d95b57e": "Andere Einträge in diesem gruppierten Projekt sind nicht betroffen.",
   "0e54bead1984a4c7": "Diese Aktion kann nicht rückgängig gemacht werden.",
+  "dfed99393c514126": "Diese Umgebungssitzung ist abgelaufen. Lade die Seite neu oder kopple dieses Gerät erneut.",
+  "e86e515f1ecc08b7": "Diese Umgebungssitzung wurde widerrufen. Kopple dieses Gerät erneut, um den Zugriff wiederherzustellen.",
   "0493ba6cd4bdc4fb": "Diese Umgebungssitzung ist nicht mehr gültig (invalid_credential). Lade die Seite neu oder beende T4 Code und öffne es erneut.",
   "f35ed412353e4761": "Die Umgebung hat nicht auf die PR-Anfrage geantwortet.",
   "fbd8f6c6e68baa18": "Die Umgebung wurde entfernt.",
@@ -8258,6 +8329,7 @@
   "c994fd04f92ed6ed": "Auf diesem Rechner",
   "abd95723403df0ca": ["Neuer Thread in ", ["project"]],
   "8253bf01dd74b3f5": "Gehe zu Datei",
+  "ee4d104c54e60bd3": "Agenten",
   "b0fa7077d63b1b71": "Terminal öffnen",
   "e5303c69b96c06dc": "Änderungen prüfen",
   "d06b4f34bb41ab30": "PR-Link oder Thread kopieren",
@@ -9863,6 +9935,8 @@
   "e0f68c2e11d6a0a1": "Wird neu gestartet…",
   "2db0c95613f59c24": "App",
   "18040c4f55f3b533": "Version",
+  "c3a48b9bbe9004ae": "Verbrauchte Nutzung anzeigen",
+  "9fb5b0ab2b41bf4d": "Nutzungsbalken von 0 % bis 100 % Verbrauch füllen, statt die verbleibende Menge zu leeren.",
   "0db5bd3cb06e284e": "Die T4-Connect-Anmeldung wurde nicht geladen. Prüfe deine Verbindung und versuche es erneut.",
   "89607fc089432360": ["Cache für ", ["environment"], " leeren?"],
   "439396cf73bd66d6": "Dadurch werden Offline-Threads, Server-Metadaten und zwischengespeicherte Branches dieser Umgebung entfernt. Die gespeicherte Verbindung und die Anmeldedaten bleiben erhalten.",
@@ -10802,6 +10876,14 @@
   "7ad97e99a67c320a": "wiederherstellen",
   "371b33127cfcdc33": "sync",
   "6bca975d2c65b9ac": "keychain",
+  "1eeeba74738311e6": "verbrauchte nutzung anzeigen",
+  "c574c9ec59fa6145": "nutzungslimits",
+  "772245fdd12318ab": "nutzungsbalken",
+  "71c594e13438765f": "balkenrichtung",
+  "24c14f913d529100": "verbraucht",
+  "5850f79d2878dffd": "übrig",
+  "60c30249e2f08911": "kontingent",
+  "d3763974939986f2": "prozent",
   "188778c40233720d": "design",
   "43d902dbe42420e5": "dunkler modus",
   "5f26aef235acd5f7": "heller modus",
@@ -10884,7 +10966,6 @@
   "9ee8326c8132871d": "automatisch erledigen",
   "04999b7c7a17727c": "erledigen",
   "fdd539ba2fe4dd04": "zurückstellen",
-  "c574c9ec59fa6145": "nutzungslimits",
   "0fd8b9a4441ca901": "automatisch fortsetzen",
   "4fa5f8de74277060": "thread-verhalten",
   "4089d455429d86eb": "folgenachrichten",
@@ -11318,6 +11399,7 @@
   "247271111f0b1553": ["Bei ", ["server"], " anmelden"],
   "22061afc7cad5f74": "Adresse der Seite, die dein Browser geöffnet hat",
   "08ace06c89b1257e": "Anmeldung abschließen",
+  "702686f194689cec": "Nicht mehr fragen",
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
   "84b2622c626d0b01": "Arbeit der Subagenten",
   "91d4bb5c268624f3": "Aktualisieren",
@@ -11549,14 +11631,13 @@
   "70bba14fec24ad1c": ["Alle laufenden Agenten in ", ["label"], " werden gestoppt."],
   "fac83bd7643624dd": [["label"], " stoppen?"],
   "dbdf2bf688ab29ef": "Stoppen",
-  "ee4d104c54e60bd3": "Agenten",
   "721cb639ea5ceb9c": "Vom Anbieter verwalteter Agent. Seine Arbeit erscheint im Transkript.",
   "80c7d5ba3fa1bc47": "Öffnet den Thread dieses Agenten",
   "1d6d80b2f96bbc4e": [
     "Öffnet eine schreibgeschützte Ansicht des Threads dieses Agenten auf ",
     ["label"]
   ],
-  "4c0433f2ec281a32": "Keine Agenten in dieser Runde.",
+  "2a61b633ec5035a5": "Noch keine Agenten",
   "f633934087f0e639": "Angeheftet",
   "ea787f86d6102a07": "Aktiv",
   "0cf13c0cce4c25bc": "Zurückgestellt",
@@ -12010,7 +12091,6 @@
     ]
   ],
   "ad759f5617a56aad": "Sein Thread ist noch nicht verfügbar",
-  "2a61b633ec5035a5": "Noch keine Agenten",
   "16b4c53c12aac779": "Ordner auswählen",
   "73ec94623d406aa9": "Ohne Projekt fortfahren",
   "82bae19370780d87": "Erneut prüfen",
@@ -12514,6 +12594,7 @@
       }
     ]
   ],
+  "0f31682a17c49180": [["used"], " % verbraucht"],
   "d8bde6993c66581c": [
     [
       "count",
@@ -12540,6 +12621,21 @@
       "v": "v"
     },
     " konnte die Limits nicht aktualisieren. Die zuletzt bekannten Werte werden angezeigt."
+  ],
+  "5b846858b8f65524": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "verbraucht"
   ],
   "15e5138588b1ae1d": [
     "noch",
@@ -12596,6 +12692,13 @@
   "1e86b491d03fdeee": "Keep holding to confirm…",
   "995b5060a9e3fe53": "Press and hold to use a reset credit",
   "5994784ab1680709": "Wird verwendet…",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% verbraucht"
+  ],
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -13454,5 +13557,12 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "74c350e6b5927f49": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " % sollten jetzt verbraucht sein"
+  ]
 }

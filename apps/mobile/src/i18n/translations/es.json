@@ -2667,6 +2667,19 @@
   "bc1e9f13486ec3a5": [["host"], " está esperando a que alguien apruebe este dispositivo"],
   "e5a44e2c30672737": [["host"], " ejecuta una versión antigua de T4 Code"],
   "1264a8595d7f54c0": "El reloj de este dispositivo no está en hora",
+  "4b3c32488aeb6888": ["La sesión de este dispositivo en ", ["host"], " caducó"],
+  "4f999b756625e3c9": ["El acceso de este dispositivo a ", ["host"], " fue revocado"],
+  "af7ad4328a5e20ed": [
+    "T4 Code en ",
+    ["host"],
+    " no recibió el inicio de sesión de este dispositivo"
+  ],
+  "0dd382e818b6d0ca": "T4 Connect rechazó la prueba de inicio de sesión de este dispositivo",
+  "e5f8d57128f04647": [
+    "T4 Code en ",
+    ["host"],
+    " rechazó la prueba de inicio de sesión de este dispositivo"
+  ],
   "a0a26ed3985ffc3f": [["host"], " no está vinculado a tu cuenta de T4 Connect"],
   "91bc64cc3286655d": "T4 Connect devolvió un error",
   "9cb566bb725d2984": ["El túnel de ", ["host"], " aún se está configurando"],
@@ -2683,6 +2696,7 @@
   "0eab91870de72ac0": "Este dispositivo no puede acceder a T4 Connect",
   "8f820ec6dbabefd2": ["Este dispositivo no puede acceder al túnel de ", ["host"]],
   "b76ac1621b5774d3": ["T4 Connect no pudo acceder al túnel de ", ["host"]],
+  "99764ff16fb386f2": ["Este dispositivo no tiene permiso para acceder a ", ["host"]],
   "896340aa49144554": ["T4 Code en ", ["host"], " no aceptó este dispositivo"],
   "3eb4029d8d7eda4c": ["T4 Code en ", ["host"], " no respondió"],
   "bb54c41bcdcd711b": [
@@ -2721,6 +2735,45 @@
     ["host"],
     ", y vuelve a intentarlo."
   ],
+  "d3b9766fb1cb8f60": [
+    "La sesión de este dispositivo en ",
+    ["host"],
+    " caducó. Reintenta o cierra sesión en T4 Connect y vuelve a iniciar sesión."
+  ],
+  "296de0abdaad2844": [
+    "La sesión de este dispositivo en ",
+    ["host"],
+    " caducó. Emparéjalo de nuevo con un enlace de emparejamiento nuevo de ",
+    ["host"],
+    "."
+  ],
+  "055014fc8f5555d6": [
+    "El acceso de este dispositivo a ",
+    ["host"],
+    " fue revocado. Reintenta o aprueba este dispositivo de nuevo en ",
+    ["host"],
+    "."
+  ],
+  "f74bda2f439dc17e": [
+    "El acceso de este dispositivo a ",
+    ["host"],
+    " fue revocado. Emparéjalo de nuevo con un enlace de emparejamiento nuevo de ",
+    ["host"],
+    "."
+  ],
+  "385534e239d99979": "Reintenta. Si sigue fallando, cierra sesión en T4 Connect y vuelve a iniciar sesión.",
+  "16c7db717f07a9cc": [
+    "Comprueba si un proxy inverso delante de ",
+    ["host"],
+    " está eliminando la cabecera Authorization, o empareja este dispositivo de nuevo con un enlace de emparejamiento nuevo de ",
+    ["host"],
+    "."
+  ],
+  "f6b8265f592c9ff9": [
+    "Reintenta. Si sigue fallando, revisa cualquier proxy entre este dispositivo y ",
+    ["host"],
+    ", o empareja este dispositivo de nuevo."
+  ],
   "aa23ee6a27572333": "Comprueba que este dispositivo ha iniciado sesión en la misma cuenta de T4 Connect que el host.",
   "0552d91cf5e799cc": ["En ", ["host"], ", abre Ajustes > Compartir y acceso y activa T4 Connect."],
   "957efa3891724527": "Espera un minuto. T4 Code lo reintenta solo.",
@@ -2749,6 +2802,23 @@
   "c8588d5edb24352a": "Una VPN, un firewall o un bloqueador de anuncios en este dispositivo puede bloquear T4 Connect.",
   "78e71c35396e1200": "Una VPN, un firewall o un filtro DNS en este dispositivo puede bloquear el túnel.",
   "1a91e028fcc66d25": "Prueba otra red o añade una ruta directa, como una dirección de Tailscale.",
+  "24e67850617b89f6": [
+    "El inicio de sesión de este dispositivo en ",
+    ["host"],
+    " no concede el acceso necesario. Reintenta o cierra sesión en T4 Connect y vuelve a iniciar sesión."
+  ],
+  "be9c037310085460": [
+    "El inicio de sesión de este dispositivo en ",
+    ["host"],
+    " no concede el acceso necesario. Emparéjalo de nuevo con un enlace de emparejamiento de ",
+    ["host"],
+    " que incluya los permisos necesarios."
+  ],
+  "bf54fa20040ebeb4": [
+    "T4 Code en ",
+    ["host"],
+    " no aceptó el inicio de sesión de este dispositivo. Reintenta o cierra sesión en T4 Connect y vuelve a iniciar sesión."
+  ],
   "a13e24621d73dee1": [
     "El inicio de sesión de este dispositivo en ",
     ["host"],
@@ -2809,6 +2879,9 @@
     ["expected"],
     "). Elimina esta conexión y vuelve a añadirla."
   ],
+  "57b997ea239b01eb": "El entorno no recibió credenciales para esta solicitud.",
+  "4e35f20768655e8d": "La sesión del entorno ha caducado.",
+  "3db2fe8775c0c11c": "La sesión del entorno fue revocada.",
   "6a7eefcdebd51956": "La credencial del entorno no es válida.",
   "26544ec155f38f4d": ["The environment credential does not grant ", ["scope"], "."],
   "0a923bdf389555ac": "La credencial del entorno no concede el acceso necesario.",
@@ -3511,6 +3584,8 @@
   "bebcd316dae945d9": "Esto solo quita las entradas del proyecto, no los archivos del disco.",
   "35dbd4fa0d95b57e": "Las demás entradas de este proyecto agrupado no se ven afectadas.",
   "0e54bead1984a4c7": "Esta acción no se puede deshacer.",
+  "dfed99393c514126": "Esta sesión del entorno ha caducado. Actualiza la página o empareja este dispositivo de nuevo.",
+  "e86e515f1ecc08b7": "Esta sesión del entorno fue revocada. Empareja este dispositivo de nuevo para restaurar el acceso.",
   "0493ba6cd4bdc4fb": "Esta sesión del entorno ya no es válida (invalid_credential). Actualiza la página o cierra y vuelve a abrir T4 Code.",
   "f35ed412353e4761": "El entorno no respondió a la solicitud de la PR.",
   "fbd8f6c6e68baa18": "Se eliminó el entorno.",
@@ -8189,6 +8264,7 @@
   "c994fd04f92ed6ed": "En esta máquina",
   "abd95723403df0ca": ["Nuevo hilo en ", ["project"]],
   "8253bf01dd74b3f5": "Ir al archivo",
+  "ee4d104c54e60bd3": "Agentes",
   "b0fa7077d63b1b71": "Abrir terminal",
   "e5303c69b96c06dc": "Revisar cambios",
   "d06b4f34bb41ab30": "Copiar enlace de la PR o hilo",
@@ -9846,6 +9922,8 @@
   "e0f68c2e11d6a0a1": "Reiniciando…",
   "2db0c95613f59c24": "App",
   "18040c4f55f3b533": "Versión",
+  "c3a48b9bbe9004ae": "Mostrar uso consumido",
+  "9fb5b0ab2b41bf4d": "Llenar las barras de límites del 0 % al 100 % usado en lugar de vaciar la cuota restante.",
   "0db5bd3cb06e284e": "No se cargó el inicio de sesión de T4 Connect. Comprueba tu conexión y vuelve a intentarlo.",
   "89607fc089432360": ["¿Borrar la caché de ", ["environment"], "?"],
   "439396cf73bd66d6": "Esto quita los hilos sin conexión, los metadatos del servidor y las ramas en caché de este entorno. La conexión guardada y las credenciales se mantienen.",
@@ -10786,6 +10864,14 @@
   "7ad97e99a67c320a": "restaurar",
   "371b33127cfcdc33": "sync",
   "6bca975d2c65b9ac": "keychain",
+  "1eeeba74738311e6": "mostrar uso consumido",
+  "c574c9ec59fa6145": "límites de uso",
+  "772245fdd12318ab": "barras de uso",
+  "71c594e13438765f": "dirección de barra",
+  "24c14f913d529100": "usado",
+  "5850f79d2878dffd": "restante",
+  "60c30249e2f08911": "cuota",
+  "d3763974939986f2": "porcentaje",
   "188778c40233720d": "tema",
   "43d902dbe42420e5": "modo oscuro",
   "5f26aef235acd5f7": "modo claro",
@@ -10868,7 +10954,6 @@
   "9ee8326c8132871d": "resolver automáticamente",
   "04999b7c7a17727c": "resolver",
   "fdd539ba2fe4dd04": "posponer",
-  "c574c9ec59fa6145": "límites de uso",
   "0fd8b9a4441ca901": "reanudación automática",
   "4fa5f8de74277060": "comportamiento de los hilos",
   "4089d455429d86eb": "seguimientos",
@@ -11296,6 +11381,7 @@
   "247271111f0b1553": ["Iniciar sesión en ", ["server"]],
   "22061afc7cad5f74": "Dirección de la página que abrió tu navegador",
   "08ace06c89b1257e": "Terminar de iniciar sesión",
+  "702686f194689cec": "No volver a preguntar",
   "8aecbd38f1facf71": "Aprueba el acceso en tu navegador. Después abrirá una página que puede no cargar: copia la dirección de esa página y pégala aquí.",
   "84b2622c626d0b01": "Trabajo del subagente",
   "91d4bb5c268624f3": "Actualizar",
@@ -11528,11 +11614,10 @@
   "70bba14fec24ad1c": ["Se detienen todos los agentes en ejecución de ", ["label"], "."],
   "fac83bd7643624dd": ["¿Detener ", ["label"], "?"],
   "dbdf2bf688ab29ef": "Detener",
-  "ee4d104c54e60bd3": "Agentes",
   "721cb639ea5ceb9c": "Agente gestionado por el proveedor. Su trabajo aparece en la transcripción.",
   "80c7d5ba3fa1bc47": "Abre el hilo de este agente",
   "1d6d80b2f96bbc4e": ["Abre una vista de solo lectura del hilo de este agente en ", ["label"]],
-  "4c0433f2ec281a32": "No hay agentes en este turno.",
+  "2a61b633ec5035a5": "Aún no hay agentes",
   "f633934087f0e639": "Fijados",
   "ea787f86d6102a07": "Activos",
   "0cf13c0cce4c25bc": "Pospuestos",
@@ -11970,7 +12055,6 @@
     ]
   ],
   "ad759f5617a56aad": "Su hilo aún no está disponible",
-  "2a61b633ec5035a5": "Aún no hay agentes",
   "16b4c53c12aac779": "Elegir carpeta",
   "73ec94623d406aa9": "Continuar sin proyecto",
   "82bae19370780d87": "Volver a comprobar",
@@ -12470,6 +12554,7 @@
       }
     ]
   ],
+  "0f31682a17c49180": [["used"], "% usado"],
   "d8bde6993c66581c": [
     [
       "count",
@@ -12496,6 +12581,21 @@
       "v": "v"
     },
     " no pudo actualizar los límites. Se muestran los últimos valores conocidos."
+  ],
+  "5b846858b8f65524": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "usado"
   ],
   "15e5138588b1ae1d": [
     "Queda un",
@@ -12552,6 +12652,13 @@
   "1e86b491d03fdeee": "Keep holding to confirm…",
   "995b5060a9e3fe53": "Press and hold to use a reset credit",
   "5994784ab1680709": "Usando…",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% usado"
+  ],
   "3ef5c308620f2dd2": [
     "Queda un ",
     {
@@ -13408,5 +13515,13 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "74c350e6b5927f49": [
+    "Debería haberse usado un ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% a estas alturas"
+  ]
 }

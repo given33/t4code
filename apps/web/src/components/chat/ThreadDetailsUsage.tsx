@@ -14,13 +14,14 @@ import {
   paceOf,
   paceRemainingPercent,
   remainingPercent,
+  usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { msg, useGT, useMessages } from "gt-react";
 import { useSyncExternalStore, type ReactNode } from "react";
 
-import { usePrimarySettings } from "../../hooks/useSettings";
+import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { cn } from "../../lib/utils";
@@ -142,6 +143,7 @@ export function ThreadDetailsUsage({
 }: Omit<ThreadDetailsUsageInput, "contextWindow">) {
   const gt = useGT();
   const m = useMessages();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
   const expanded = useSyncExternalStore(
@@ -266,7 +268,7 @@ export function ThreadDetailsUsage({
                   </span>
                   <span
                     className={toneValueClass(usageLimitTone(item.left))}
-                  >{`${item.left}%`}</span>
+                  >{`${usageLimitDisplayPercent(item.left, showUsed)}%`}</span>
                 </span>
               ))}
             </span>
@@ -361,26 +363,30 @@ function LimitRow({
   readonly accountLabel?: string;
   readonly sourceLabel?: string;
 }) {
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = remainingPercent(window);
+  const displayed = usageLimitDisplayPercent(left, showUsed);
   const pace = paceOf(window, now);
   const timeLeft = paceRemainingPercent(window, now);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
   return (
     <UsageRow
       label={displayLabel}
-      fill={left}
+      fill={displayed}
       tone={usageLimitTone(left)}
-      tick={timeLeft}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      tick={timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed)}
+      value={`${displayed}%`}
+      ariaValue={showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {gt`${{ label: window.label }}: ${{ left }}% left`}
+            {showUsed
+              ? gt`${{ label: window.label }}: ${{ used: displayed }}% used`
+              : gt`${{ label: window.label }}: ${{ left }}% left`}
           </span>
           {accountLabel ? <span className="text-muted-foreground">{accountLabel}</span> : null}
           {pace && timeLeft !== null ? (
@@ -413,10 +419,12 @@ function PoolRow({
   readonly now: number;
   readonly environmentLabel?: string;
 }) {
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = window.remainingPercent;
+  const displayed = usageLimitDisplayPercent(left, showUsed);
   const accounts = window.members.length;
   const from = poolSources(window);
   const hubLabels = environmentLabel
@@ -438,17 +446,21 @@ function PoolRow({
   return (
     <UsageRow
       label={displayLabel}
-      fill={left}
+      fill={displayed}
       tone={usageLimitTone(left)}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      value={`${displayed}%`}
+      ariaValue={showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {accounts > 1
-              ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
-              : gt`${{ label: window.label }}: ${{ left }}% left`}
+            {showUsed
+              ? accounts > 1
+                ? gt`${{ label: window.label }}: ${{ used: displayed }}% used across ${{ accounts }} accounts`
+                : gt`${{ label: window.label }}: ${{ used: displayed }}% used`
+              : accounts > 1
+                ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
+                : gt`${{ label: window.label }}: ${{ left }}% left`}
           </span>
           {window.pace ? (
             <span className="text-muted-foreground">{m(PACE_LABEL[window.pace])}</span>

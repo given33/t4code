@@ -207,8 +207,9 @@ function xml(source: string, extension: string, partial = false): XmlNode {
       attrs: Object.fromEntries(
         Object.entries(tag.attributes).flatMap(([key, value]) => {
           const local = key.split(":").at(-1)!;
-          // XHTML table spans are unqualified; a prefixed colspan is a foreign attribute.
-          return extension === ".epub" && (local === "colspan" || local === "rowspan")
+          // XHTML table spans and PowerPoint slide start numbers are unqualified; a prefixed attribute is foreign.
+          return (extension === ".epub" && (local === "colspan" || local === "rowspan")) ||
+            (extension === ".pptx" && local === "firstSlideNum")
             ? [[key, String(value)]]
             : [
                 [key, String(value)],
@@ -352,6 +353,12 @@ function slideRelationshipId(slide: XmlNode, inheritedAttributes: XmlNode["attrs
       return value;
   }
   return slide.attrs["r:id"] ?? slide.attrs.id;
+}
+
+function pptxFirstSlideNumber(value: string | undefined) {
+  if (value === undefined || !/^[\t\n\r ]*[+-]?[0-9]+[\t\n\r ]*$/u.test(value)) return 1;
+  const number = Number(value);
+  return number >= -2_147_483_648 && number <= 2_147_483_647 ? number : 1;
 }
 
 function retainCompatibilityFallback(parent: XmlNode, fallback: XmlNode): boolean {
@@ -803,7 +810,8 @@ function rtfCodePageDecoder(value: number): RtfDecoder | undefined {
   const label =
     RTF_CODE_PAGES.get(value) ?? (value >= 1250 && value <= 1258 ? `windows-${value}` : undefined);
   if (!label) return undefined;
-  const decoder = new TextDecoder(label);
+  // Each decode reads a text fragment that can begin with a literal U+FEFF.
+  const decoder = new TextDecoder(label, { ignoreBOM: true });
   if (value !== 10007) return decoder;
   // Microsoft CP10007 uses these three characters where the WHATWG decoder uses Mac OS 9 mappings.
   return {
@@ -935,7 +943,7 @@ function* rtf(source: string): Generator<string, void> {
         } else if (control === "fcharset" && state.fontTable) {
           const codePage = FONT_CODE_PAGES.get(value);
           if (value === 1) fonts.delete(state.font);
-          else if (codePage) fonts.set(state.font, new TextDecoder(codePage));
+          else if (codePage) fonts.set(state.font, new TextDecoder(codePage, { ignoreBOM: true }));
         } else if (control === "cpg" && state.fontTable && !state.fontFile) {
           const fontDecoder = rtfCodePageDecoder(value);
           if (fontDecoder) fonts.set(state.font, fontDecoder);
@@ -1199,6 +1207,7 @@ async function* document(path: string, extension: string): AsyncGenerator<TextPa
       const [presentation] = children(read(presentationPath));
       const slideList = children(presentation).find((node) => node.name === "sldIdLst");
       const inheritedAttributes = { ...presentation?.attrs, ...slideList?.attrs };
+      const slideNumberOffset = pptxFirstSlideNumber(presentation?.attrs.firstSlideNum) - 1;
       let index = 0;
       for (const slide of children(slideList).filter((node) => node.name === "sldId")) {
         yield `\n\n## Slide ${++index}\n`;
@@ -1214,7 +1223,7 @@ async function* document(path: string, extension: string): AsyncGenerator<TextPa
           if (field.attrs.type === "slidenum")
             for (const run of children(field))
               if (run.name === "t" && run.children.join("") === "<number>")
-                run.children = [String(index)];
+                run.children = [String(index + slideNumberOffset)];
         yield* paragraphs(slidePart);
         endIfCut(slidePart);
         const slideRels = partRels(name);

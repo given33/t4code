@@ -1,3 +1,4 @@
+import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, type ServerProviderUsageWindow } from "@t3tools/contracts";
@@ -14,6 +15,7 @@ import {
   paceRemainingPercent,
   remainingPercent,
   resetCountdown,
+  usageLimitDisplayPercent,
   type LimitAccount,
   type LimitPool,
   type LimitPoolWindow,
@@ -164,6 +166,7 @@ function AccountSegment({
   readonly refillPercent: number;
   readonly fillOpacity?: number;
 }) {
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const patternId = useId().replace(/:/g, "");
   const [size, setSize] = useState({ width: 0, height: 0 });
   const hatchOpacity = fillOpacity > 0.5 ? 0.3 : 0.22;
@@ -191,15 +194,20 @@ function AccountSegment({
               />
             </Pattern>
           </Defs>
+          <Rect
+            width={`${usageLimitDisplayPercent(remaining, showUsed)}%`}
+            height="100%"
+            fill={color}
+            opacity={fillOpacity}
+          />
           {refillPercent > 0 ? (
             <Rect
-              x={`${100 - Math.min(100 - remaining, refillPercent)}%`}
+              x={`${showUsed ? Math.max(0, 100 - remaining - refillPercent) : 100 - Math.min(100 - remaining, refillPercent)}%`}
               width={`${Math.min(100 - remaining, refillPercent)}%`}
               height="100%"
               fill={`url(#${patternId})`}
             />
           ) : null}
-          <Rect width={`${remaining}%`} height="100%" fill={color} opacity={fillOpacity} />
         </Svg>
       ) : null}
     </View>
@@ -221,8 +229,10 @@ export function MobileMetricRow({
   readonly now: number;
   readonly dimmed?: boolean;
 }) {
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const m = useMessages();
   const remaining = remainingPercent(window);
+  const displayed = usageLimitDisplayPercent(remaining, showUsed);
   const timeLeft = paceRemainingPercent(window, now);
   const pace = paceOf(window, now);
   const reset = resetLabels(window, now, m)?.compact;
@@ -258,12 +268,15 @@ export function MobileMetricRow({
               dimmed ? "text-foreground-tertiary" : "text-foreground"
             }`}
           >
-            {remaining}%
+            {displayed}%
           </Text>
         </View>
       </View>
       <View className="h-3.5 w-full rounded-md">
-        <PaceGap timeLeft={timeLeft} dimmed={dimmed}>
+        <PaceGap
+          timeLeft={timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed)}
+          dimmed={dimmed}
+        >
           <View className="absolute inset-0 rounded-md bg-subtle" />
           <View className="absolute inset-0 overflow-hidden rounded-md">
             <AccountSegment
@@ -446,6 +459,7 @@ export function UsageLimitsSection({
   readonly viewMode?: UsageLimitsViewMode;
   readonly onDraggingChange?: (dragging: boolean) => void;
 }) {
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const compactGrid = wide && viewMode === "compact";
   const detailedWide = wide && viewMode === "standard";
   const cardGap = detailedWide ? 16 : 12;
@@ -461,7 +475,6 @@ export function UsageLimitsSection({
     ? (preferencesResult.value.dismissedUsageLimitNotices ?? [])
     : [];
   const dismissedNoticeSet = new Set(dismissedNoticeKeys);
-
   const selected =
     selectedEnvironmentIds === null
       ? presentations
@@ -1078,12 +1091,15 @@ export function UsageLimitsSection({
                 {sanitizeUsageAccountLabel(account.label)}
               </Text>
               {sortAccountUsageWindows(account.windows).map((window) => {
+                const remaining = remainingPercent(window);
                 const reset = resetLabels(window, now, m);
                 return (
                   <View key={window.id} className="flex-row justify-between gap-3">
                     <Text className="shrink text-xs text-foreground-muted">{window.label}</Text>
                     <Text className="text-xs tabular-nums text-foreground-muted">
-                      {gt`${{ remaining: remainingPercent(window) }}% left`}
+                      {showUsed
+                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
+                        : gt`${{ remaining }}% left`}
                       {reset ? ` · ${reset.compact}` : ""}
                     </Text>
                   </View>
@@ -1213,6 +1229,7 @@ function AccountQuotaWindowCard({
   readonly locale: string;
   readonly onRefresh: () => void;
 }) {
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const gt = useGT();
   const m = useMessages();
   const { window } = member;
@@ -1224,6 +1241,7 @@ function AccountQuotaWindowCard({
     poolWindow.members.length > 1 && reset && reset.restoresPercent > 0,
   );
   const remaining = remainingPercent(window);
+  const displayed = usageLimitDisplayPercent(remaining, showUsed);
   const resetInfo = resetLabels(window, now, m);
 
   return (
@@ -1264,12 +1282,21 @@ function AccountQuotaWindowCard({
 
       <View className="flex-row items-end justify-between gap-3">
         <Text className="text-sm leading-[42px] text-foreground-muted">
-          <T>
-            <Text className="text-[34px] leading-[42px] font-t3-bold tabular-nums text-foreground">
-              <Var>{remaining}</Var>%
-            </Text>{" "}
-            left
-          </T>
+          {showUsed ? (
+            <T>
+              <Text className="text-[34px] leading-[42px] font-t3-bold tabular-nums text-foreground">
+                <Var>{displayed}</Var>%
+              </Text>{" "}
+              used
+            </T>
+          ) : (
+            <T>
+              <Text className="text-[34px] leading-[42px] font-t3-bold tabular-nums text-foreground">
+                <Var>{remaining}</Var>%
+              </Text>{" "}
+              left
+            </T>
+          )}
         </Text>
         {resetInfo?.compact ? (
           <Pressable
@@ -1293,7 +1320,7 @@ function AccountQuotaWindowCard({
       </View>
 
       <View className="h-3.5 w-full rounded-full">
-        <PaceGap timeLeft={evenPace}>
+        <PaceGap timeLeft={evenPace === null ? null : usageLimitDisplayPercent(evenPace, showUsed)}>
           <View className="absolute inset-0 rounded-full bg-subtle" />
           <View className="absolute inset-0 overflow-hidden rounded-full">
             <AccountSegment
@@ -1330,9 +1357,15 @@ function AccountQuotaWindowCard({
                 <T>Even pace</T>
               </Text>
               <Text className="text-sm font-t3-medium tabular-nums text-foreground">
-                <T>
-                  <Var>{evenPace}</Var>% left by now
-                </T>
+                {showUsed ? (
+                  <T>
+                    <Var>{usageLimitDisplayPercent(evenPace, true)}</Var>% used by now
+                  </T>
+                ) : (
+                  <T>
+                    <Var>{evenPace}</Var>% left by now
+                  </T>
+                )}
               </Text>
             </View>
           ) : null}
@@ -1489,7 +1522,6 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                 ) : null}
               </View>
             </View>
-
             {providerAccounts.length > 1 ? (
               <View className="flex-row flex-wrap gap-2">
                 {providerAccounts.map((candidate) => {

@@ -647,6 +647,7 @@ export const AntigravityDriver: ProviderDriver<
       {
         readonly executable: AntigravityInstallation.AntigravityExecutable;
         readonly spawn: AcpSessionRuntime.AcpSpawnInput;
+        readonly profileMcpNames: ReadonlyArray<string>;
       },
       AcpErrors.AcpError | ProviderSetupError,
       Scope.Scope
@@ -698,23 +699,27 @@ export const AntigravityDriver: ProviderDriver<
           : baseProfile;
       const profileMcpLogFile =
         options?.isolateHelperProfile === true ? undefined : options?.profileMcpLogFile;
-      const logFile =
-        profileMcpLogFile === undefined
-          ? undefined
+      // Read after the profile is prepared: on Windows that copies the user's current mcp_config.json.
+      const profileMcpNames =
+        options?.isolateHelperProfile === true
+          ? []
           : yield* readAntigravityProfileMcpNames(profileDirectory).pipe(
               Effect.provideService(FileSystem.FileSystem, fileSystem),
               Effect.provideService(Path.Path, path),
-              Effect.flatMap((names) =>
-                names.length === 0
-                  ? Effect.undefined
-                  : fileSystem
-                      .makeDirectory(path.dirname(profileMcpLogFile), { recursive: true })
-                      .pipe(Effect.as(profileMcpLogFile)),
-              ),
-              Effect.orElseSucceed(() => undefined),
+              Effect.orElseSucceed((): ReadonlyArray<string> => []),
             );
+      const logFile =
+        profileMcpLogFile === undefined || profileMcpNames.length === 0
+          ? undefined
+          : yield* fileSystem
+              .makeDirectory(path.dirname(profileMcpLogFile), { recursive: true })
+              .pipe(
+                Effect.as(profileMcpLogFile),
+                Effect.orElseSucceed(() => undefined),
+              );
       return {
         executable,
+        profileMcpNames,
         spawn: buildAntigravityAcpSpawnInput({
           installation: executable,
           profile,
@@ -741,7 +746,7 @@ export const AntigravityDriver: ProviderDriver<
         profileMcpLogFile,
         ...runtimeInput
       } = input;
-      const { executable, spawn } = yield* prepareSpawn(
+      const { executable, spawn, profileMcpNames } = yield* prepareSpawn(
         runtimeInput.cwd,
         threadEnvironment === undefined
           ? agentEnvironment
@@ -756,6 +761,7 @@ export const AntigravityDriver: ProviderDriver<
         authMethod: auth.authMethod,
         childProcessSpawner: spawner,
         spawn,
+        profileMcpNames,
       }).pipe(Effect.provideService(SecureRandom.SecureRandom, random));
       // A custom or PATH executable has no version until it answers initialize.
       const startCompatible = Effect.fn("AntigravityDriver.startCompatible")(function* () {

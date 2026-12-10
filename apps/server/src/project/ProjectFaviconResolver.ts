@@ -46,6 +46,9 @@ const FAVICON_CANDIDATES = [
   "public/favicon.svg",
   "public/favicon.ico",
   "public/favicon.png",
+  "web/public/favicon.svg",
+  "web/public/favicon.ico",
+  "web/public/favicon.png",
   "app/favicon.ico",
   "app/favicon.png",
   "app/icon.svg",
@@ -76,6 +79,7 @@ const ICON_SOURCE_FILES = [
   "app/root.tsx",
   "src/root.tsx",
   "src/index.html",
+  "web/index.html",
 ] as const;
 
 const HTML_LINK_RE = /<link\b[^<>]*>/gi;
@@ -364,14 +368,23 @@ export const make = Effect.gen(function* () {
   const workspacePaths = yield* WorkspacePaths.WorkspacePaths;
   const projectFileLoader = yield* T3ProjectFileLoader.T3ProjectFileLoader;
 
-  const resolveIconHref = (href: string): ReadonlyArray<string> => {
+  const resolveIconHref = (href: string, sourceFile: string): ReadonlyArray<string> => {
     // `data:`, `https:` and `//host` icons name no project file, and a long data URL fails `stat`.
     if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href.trim())) return [];
     // Browsers strip surrounding whitespace from URL attributes; file paths keep theirs.
     const clean = safeDecodeURIComponent(href.trim().replace(/^\//, ""));
     // A decoded NUL fails `stat` instead of missing.
     if (clean.includes("\0")) return [];
-    return [path.join("public", clean), clean];
+    const candidates = [path.join("public", clean), clean];
+    // HTML in a subfolder is a Vite `root` (e.g. "src", "web"): a relative href resolves against
+    // that folder, and an absolute one is served from the folder's own `public/`.
+    const htmlDir = sourceFile.endsWith(".html") ? path.dirname(sourceFile) : ".";
+    if (htmlDir !== ".") {
+      candidates.push(
+        path.join(htmlDir, href.trim().startsWith("/") ? path.join("public", clean) : clean),
+      );
+    }
+    return candidates;
   };
 
   const findExistingFile = Effect.fn("ProjectFaviconResolver.findExistingFile", {
@@ -478,7 +491,11 @@ export const make = Effect.gen(function* () {
     const hrefs = Array.from(
       extractIconHrefs(new TextDecoder().decode(source.value.value), sourceFile.endsWith(".html")),
     );
-    return yield* findExistingFile(projectCwd, hrefs.flatMap(resolveIconHref), "workspace");
+    return yield* findExistingFile(
+      projectCwd,
+      hrefs.flatMap((href) => resolveIconHref(href, sourceFile)),
+      "workspace",
+    );
   });
 
   // Probe concurrently but join in list order so lower-ranked probes cannot delay a hit.

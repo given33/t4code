@@ -62,6 +62,8 @@ export interface ProviderInstance {
   readonly invalidateCaches?: Effect.Effect<void>;
   /** Explicit version-check cache invalidation invoked during `versionsOnly` refreshes. */
   readonly invalidateVersionCaches?: Effect.Effect<void>;
+  /** Stops idle processes T4 keeps running from the binary an update is about to replace. */
+  readonly beforeUpdate?: Effect.Effect<void>;
   /** Moves a long-lived service onto a newly updated binary before its version is read back. */
   readonly afterUpdate?: Effect.Effect<void, ProviderDriverError>;
   readonly consumeResetCredit?: (

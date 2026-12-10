@@ -355,6 +355,7 @@ describe("question answer paths", () => {
       "Café Crème",
     ],
     ["default ANSI code page", String.raw`{\rtf1\ansi\ansicpg0 Caf\'e9}`, "Café"],
+    ["UTF-8 U+FEFF in text", String.raw`{\rtf1\ansi\ansicpg65001 A\'ef\'bb\'bfB}`, "A\uFEFFB"],
     [
       "DOS Cyrillic code page",
       String.raw`{\rtf1\ansi\ansicpg866 \'8f\'e0\'a8\'a2\'a5\'e2}`,
@@ -1811,7 +1812,7 @@ describe("question answer paths", () => {
           ext: "pptx",
           parts: {
             "ppt/presentation.xml":
-              '<presentation><sldIdLst><sldId r:id="a"/><sldId r:id="b"/></sldIdLst></presentation>',
+              '<presentation firstSlideNum="0"><sldIdLst><sldId r:id="a"/><sldId r:id="b"/></sldIdLst></presentation>',
             "ppt/_rels/presentation.xml.rels":
               '<Relationships><Relationship Id="a" Target="slides/a.xml"/><Relationship Id="b" Target="slides/b.xml"/></Relationships>',
             "ppt/slides/a.xml":
@@ -1823,7 +1824,7 @@ describe("question answer paths", () => {
               '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Number"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:p><a:r><a:t>Slide </a:t></a:r><a:fld id="{1}" type="slidenum"><a:t>7</a:t></a:fld></a:p></p:txBody></p:sp>' +
               "</p:spTree></p:cSld></p:sld>",
           },
-          expected: ["## Slide 1\nSlide 1", "## Slide 2\nSlide 7"],
+          expected: ["## Slide 1\nSlide 0", "## Slide 2\nSlide 7"],
           absent: ["<number>"],
         },
         {

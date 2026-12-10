@@ -459,6 +459,12 @@ If SSH reconnecting fails after an app update, retry the launch once. Removing
 the connection stops a server that T4 Code launched; a server that was already
 running is left alone.
 
+If you open the T4 Code app on the host itself while a server started over SSH
+uses the host's default T4 home, the app stops that server and uses the home,
+and the SSH environment reconnects to the app's server. This interrupts work
+running on that server. A server from a newer T4 Code version is left running,
+and the app explains how to stop it.
+
 Each desktop app keeps one session on the host for its SSH connection and reuses
 it when it reconnects. Revoke sessions you no longer use in **Settings →
 Sharing & access** on the host, or on a headless host with `t3 auth session list` and
