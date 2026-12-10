@@ -38,7 +38,7 @@ const CHART_MODE_STORAGE_KEY = "t4code:machine-load-chart-mode";
 const EXPANDED_ENVS_STORAGE_KEY = "t4code:machine-load-expanded-envs";
 const HISTORY_SLOTS = 24;
 const GRAPH_WIDTH = 120;
-const GRAPH_HEIGHT = 16;
+const GRAPH_HEIGHT = 12;
 const GRAPH_SLOT_STEP = GRAPH_WIDTH / HISTORY_SLOTS;
 const GRAPH_BAR_WIDTH = Math.max(2, GRAPH_SLOT_STEP - 1.8);
 
@@ -360,7 +360,7 @@ function LoadHistoryGraph({
       <svg
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="none"
-        className="block h-4 w-full overflow-visible"
+        className="block h-3 w-full -translate-y-px overflow-visible"
         aria-hidden
       >
         <line
@@ -374,7 +374,7 @@ function LoadHistoryGraph({
         {mode === "bars" ? (
           usablePoints.map((raw, index) => {
             const pct = Math.min(100, Math.max(0, raw));
-            const barHeight = Math.max(1.8, (pct / 100) * (height - 2));
+            const barHeight = Math.max(1.6, (pct / 100) * (height - 1.5));
             const x = (startSlot + index) * slotStep;
             const y = baseline - barHeight;
             const isLatest = index === usablePoints.length - 1;
@@ -400,21 +400,21 @@ function LoadHistoryGraph({
                     usablePoints.length === 1
                       ? width - 2
                       : ((startSlot + index) / (HISTORY_SLOTS - 1)) * (width - 3) + 1;
-                  const y = baseline - Math.max(1, (pct / 100) * (height - 3));
+                  const y = baseline - Math.max(1, (pct / 100) * (height - 2.5));
                   return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
                 })
                 .join(" ")}
               fill="none"
               className={colors.stroke}
-              strokeWidth={2}
+              strokeWidth={1.75}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
             {(() => {
               const last = Math.min(100, Math.max(0, usablePoints[usablePoints.length - 1]!));
               const x = width - 2;
-              const y = baseline - Math.max(1, (last / 100) * (height - 3));
-              return <circle cx={x} cy={y} r={1.8} className={colors.latest} />;
+              const y = baseline - Math.max(1, (last / 100) * (height - 2.5));
+              return <circle cx={x} cy={y} r={1.5} className={colors.latest} />;
             })()}
           </>
         )}
@@ -458,7 +458,7 @@ function DiskCapacityGauge({
       : usedPercent >= 100
         ? HISTORY_SLOTS
         : Math.max(1, Math.min(HISTORY_SLOTS - 1, Math.round((usedPercent / 100) * HISTORY_SLOTS)));
-  const segmentHeight = 5.2;
+  const segmentHeight = 4.5;
   const segmentY = (GRAPH_HEIGHT - segmentHeight) / 2;
   const colors = toneChartColorClass(tone);
 
@@ -467,7 +467,7 @@ function DiskCapacityGauge({
       <svg
         viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}
         preserveAspectRatio="none"
-        className="block h-4 w-full overflow-visible"
+        className="block h-3 w-full overflow-visible"
         aria-hidden
       >
         {Array.from({ length: HISTORY_SLOTS }, (_, slot) => {
