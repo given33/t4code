@@ -2,7 +2,6 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
 
-import { isElectron } from "./env";
 import { readAppliedThemeCss, subscribeThemeCss } from "./themeCss";
 
 export interface ThreadPopout {
@@ -29,7 +28,9 @@ export const useThreadPopoutStore = create<{ readonly popouts: ReadonlyArray<Thr
   () => ({ popouts: [] }),
 );
 
-export const threadPopoutsSupported = isElectron;
+// T4 Code ships its own standalone popout window (`lib/popoutWindow.ts` / "Open in separate window"),
+// so hide upstream's experimental portal popout menu item and Labs toggle to avoid duplicate entries.
+export const threadPopoutsSupported = false;
 
 // `window.open` reuses a window that has the same name, and a closing window keeps its name for a
 // moment. A fresh name for each pop-out always makes a new window.
