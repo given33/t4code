@@ -758,6 +758,36 @@ it.live("a move offers every checkout there that has the thread's repository", (
   ).pipe(Effect.provide(layerTestHost)),
 );
 
+it.live("a move matches a checkout whose upstream remote differs from its shared origin", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { root, laptopRepo, boxRepo } = yield* makeRepos;
+      // Box has an upstream remote in addition to the shared fork origin.
+      yield* git(boxRepo, [
+        "remote",
+        "add",
+        "upstream",
+        "https://github.com/upstream/handoff-app.git",
+      ]);
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+      const a = yield* makeLaptop(laptopRepo, turns);
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedThread(a, laptopRepo);
+
+      const options = yield* a.handoff.options(threadId);
+      expect(options).toMatchObject([
+        {
+          environmentId: box.environmentId,
+          projectId: "project:box",
+        },
+      ]);
+      expect(options[0]?.projectSelectionRequired).toBeUndefined();
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
 it.live.each([20, 21])("checks at most 20 of %i pages before selecting a checkout", (pages) =>
   Effect.scoped(
     Effect.gen(function* () {

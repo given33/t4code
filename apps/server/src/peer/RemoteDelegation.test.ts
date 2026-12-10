@@ -788,6 +788,10 @@ const makeLaptop = (
   kept?: Context.Context<Layer.Success<ReturnType<typeof layerLinkingEnvironment>>>,
   /** Runs as each follow attempt here starts, on its follower's fiber. */
   beforeFollow: Effect.Effect<void, Orchestrator.OrchestratorV2Error> = Effect.void,
+  /** Repository identity reported for the laptop's checkout. */
+  laptopRepositoryIdentity: RepositoryIdentity = {
+    canonicalKey: "github.com/acme/app",
+  } as RepositoryIdentity,
 ) =>
   Effect.gen(function* () {
     const linking = kept ?? (yield* layerLinkingEnvironment(laptop).pipe(Layer.build));
@@ -843,11 +847,7 @@ const makeLaptop = (
           Layer.provide(
             Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
               resolve: (cwd) =>
-                Effect.succeed(
-                  cwd === "/home/me/app"
-                    ? ({ canonicalKey: "github.com/acme/app" } as RepositoryIdentity)
-                    : null,
-                ),
+                Effect.succeed(cwd === "/home/me/app" ? laptopRepositoryIdentity : null),
             }),
           ),
         ),
@@ -3414,6 +3414,32 @@ it.effect("cancelling a queued follow-up task there cancels only its own run", (
       });
       const resumed = yield* box_.orchestrator.getThreadProjection(remoteId);
       expect(resumed.runs.find((run) => run.id === queuedSent.runId)?.status).toBe("cancelled");
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("delegating matches a fork checkout by origin even when upstream sets canonicalKey", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers, undefined, Effect.void, {
+        canonicalKey: "github.com/upstream/app",
+        origin: { canonicalKey: "github.com/acme/app" },
+      } as RepositoryIdentity);
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedParent(a);
+
+      const delegated = yield* delegateToBox(a);
+      expect(delegated).toMatchObject({
+        status: "running",
+        remoteChild: { environmentId: box.environmentId, label: "Box" },
+      });
+      expect(yield* Ref.get(thread.launched)).toBe(delegated.remoteChild.threadId);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

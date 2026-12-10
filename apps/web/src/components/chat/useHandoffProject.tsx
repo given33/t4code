@@ -1,8 +1,9 @@
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-  ThreadHandoffProjectChoice,
+import {
+  type EnvironmentId,
+  type ProjectId,
+  repositoryGroupingKeyOf,
+  type ScopedThreadRef,
+  type ThreadHandoffProjectChoice,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useState } from "react";
@@ -42,13 +43,19 @@ export function useHandoffProject(
           ...synced.filter((project) => !projectChoices.some(({ id }) => id === project.id)),
         ]
       : synced;
-  const key = source?.repositoryIdentity?.canonicalKey;
+  const key = source?.repositoryIdentity
+    ? repositoryGroupingKeyOf(source.repositoryIdentity)
+    : undefined;
   // Never auto-pick a single local match when the server explicitly required manual selection
   // (for example, an older server that truncated project scanning without returning projectChoices).
   const requireExplicitSelection = options?.requireExplicitSelection === true;
   const matches =
     key && !projectChoices && !requireExplicitSelection
-      ? synced.filter((project) => project.repositoryIdentity?.canonicalKey === key)
+      ? synced.filter(
+          (project) =>
+            project.repositoryIdentity != null &&
+            repositoryGroupingKeyOf(project.repositoryIdentity) === key,
+        )
       : [];
   const defaultProject =
     options?.defaultProjectId === undefined

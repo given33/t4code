@@ -10,6 +10,8 @@ import {
   type OrchestrationV2ThreadHandoff,
   type OrchestratorMcpImportedMessage,
   type ProjectId,
+  type RepositoryIdentity,
+  repositoryGroupingKeyOf,
   type RuntimeMode,
   type ThreadGroup,
   type ThreadHandoffOption,
@@ -327,10 +329,9 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => undefined),
     );
     // The project's own identity reads blank while its cache is cold.
-    const key =
-      here === undefined
-        ? undefined
-        : (yield* repositoryIdentities.resolve(here.workspaceRoot))?.canonicalKey;
+    const identity =
+      here === undefined ? null : yield* repositoryIdentities.resolve(here.workspaceRoot);
+    const key = identity === null ? undefined : repositoryGroupingKeyOf(identity);
     if (key === undefined) {
       return {
         projectId: null,
@@ -344,7 +345,10 @@ const make = Effect.gen(function* () {
       const page: {
         readonly projects: ReadonlyArray<
           ThreadHandoffProjectChoice & {
-            readonly repositoryIdentity?: { readonly canonicalKey: string } | null | undefined;
+            readonly repositoryIdentity?:
+              | Pick<RepositoryIdentity, "canonicalKey" | "origin">
+              | null
+              | undefined;
           }
         >;
         readonly nextCursor: number | null;
@@ -352,7 +356,7 @@ const make = Effect.gen(function* () {
         .call(scope, ProjectToolkit.tools.t3_project_list, environmentId, { limit: 100, cursor })
         .pipe(Effect.mapError(fromRemote));
       for (const { id, title, workspaceRoot, repositoryIdentity } of page.projects) {
-        if (repositoryIdentity?.canonicalKey === key) {
+        if (repositoryIdentity != null && repositoryGroupingKeyOf(repositoryIdentity) === key) {
           matchesById.set(id, { id, title, workspaceRoot });
         }
       }

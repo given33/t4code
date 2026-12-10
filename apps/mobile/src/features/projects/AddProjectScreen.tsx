@@ -60,6 +60,7 @@ import {
   type EnvironmentId,
   type EnvironmentMachineKind,
   ProjectId,
+  repositoryGroupingKeyOf,
   type ScopedThreadRef,
   type TurnItemId,
   resolveEnvironmentMachineKind,
@@ -865,8 +866,9 @@ function useOpenExistingProject(environment: EnvironmentOption | null) {
     // A folder holding another repository is not this clone; let the clone report it occupied.
     if (
       clone &&
-      existing.repositoryIdentity?.canonicalKey !==
-        sourceControlClients.repositoryKeyFromRemote(clone.remoteUrl)
+      (existing.repositoryIdentity
+        ? repositoryGroupingKeyOf(existing.repositoryIdentity)
+        : undefined) !== sourceControlClients.repositoryKeyFromRemote(clone.remoteUrl)
     ) {
       return false;
     }
