@@ -18,7 +18,7 @@ import {
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { msg, useGT, useMessages } from "gt-react";
-import { Fragment, useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -256,21 +256,16 @@ export function ThreadDetailsUsage({
               </span>
             ) : null
           ) : visibleCompactItems.length > 0 ? (
-            <span className="inline-flex items-baseline text-xs font-medium tabular-nums">
-              {visibleCompactItems.map((item, index) => (
-                <Fragment key={item.key}>
-                  {index > 0 ? (
-                    <span aria-hidden className="mx-1.5 font-normal text-muted-foreground/45">
-                      ·
-                    </span>
-                  ) : null}
-                  <span className="mr-1 text-2xs font-normal text-muted-foreground/80">
+            <span className="inline-flex items-baseline gap-2.5 text-xs font-medium tabular-nums">
+              {visibleCompactItems.map((item) => (
+                <span key={item.key} className="inline-flex items-baseline gap-1">
+                  <span className="text-2xs font-normal text-muted-foreground/80">
                     {item.label}
                   </span>
                   <span
                     className={toneValueClass(usageLimitTone(item.left))}
                   >{`${item.left}%`}</span>
-                </Fragment>
+                </span>
               ))}
             </span>
           ) : instanceNotice ? (
