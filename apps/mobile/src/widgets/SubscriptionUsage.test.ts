@@ -558,10 +558,10 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(serialized).toContain('"cornerRadius":2.8');
     expect(serialized).toContain('{"$modifier":"frame","value":{"width":1.8,"height":13}}');
     expect(serialized).toContain('{"$modifier":"foregroundStyle","value":"#2f7fd4"}');
-    // Behind-bar layering: pace needle appears BEFORE the tiles in the ZStack.
+    // Overlay layering: pace needle appears AFTER the tiles in the ZStack.
     expect(
       serialized.indexOf('{"$modifier":"frame","value":{"width":1.8,"height":13}}'),
-    ).toBeLessThan(serialized.indexOf('"cornerRadius":2.8'));
+    ).toBeGreaterThan(serialized.indexOf('"cornerRadius":2.8'));
     // Antigravity 3P Claude window must not leak into Antigravity's Medium cell.
     expect(serialized).not.toContain('"Claude 12%"');
 

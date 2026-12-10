@@ -387,7 +387,7 @@ export function SubscriptionUsage(
     return win.paceTimeLeft;
   };
 
-  // Exact 1%-step brand-colored pace needle placed behind tiles/capsules so opaque fills mask its center.
+  // Exact 1%-step brand-colored pace needle placed over tiles/capsules without displacing layout.
   const renderExactPaceOverlay = (
     paceLeft: number,
     fillColor: string,
@@ -493,9 +493,6 @@ export function SubscriptionUsage(
         alignment="center"
         modifiers={[frame({ maxWidth: Infinity }), frame({ height: containerHeight })]}
       >
-        {showPaceTick && paceLeft !== undefined
-          ? renderExactPaceOverlay(paceLeft, fillColor, tickHeight, isMono)
-          : null}
         <HStack
           spacing={spacing}
           alignment="center"
@@ -524,11 +521,14 @@ export function SubscriptionUsage(
             );
           })}
         </HStack>
+        {showPaceTick && paceLeft !== undefined
+          ? renderExactPaceOverlay(paceLeft, fillColor, tickHeight, isMono)
+          : null}
       </ZStack>
     );
   };
 
-  // Pure uninterrupted 3.6pt opaque capsule line with exact 1%-step fill and behind-bar mini pace needle.
+  // Pure uninterrupted 3.6pt opaque capsule line with exact 1%-step fill and overlay mini pace needle.
   const renderSlimCapsuleLine = (
     remaining: number,
     capsuleColor: string,
@@ -552,9 +552,6 @@ export function SubscriptionUsage(
         alignment="center"
         modifiers={[frame({ maxWidth: Infinity }), frame({ height: miniTickHeight })]}
       >
-        {showPace && paceLeft !== undefined
-          ? renderExactPaceOverlay(paceLeft, paceColor, miniTickHeight, useMonochromeBars, 1.6)
-          : null}
         <ZStack
           alignment="leading"
           modifiers={[
@@ -632,6 +629,9 @@ export function SubscriptionUsage(
             </HStack>
           ) : null}
         </ZStack>
+        {showPace && paceLeft !== undefined
+          ? renderExactPaceOverlay(paceLeft, paceColor, miniTickHeight, useMonochromeBars, 1.6)
+          : null}
       </ZStack>
     );
   };
