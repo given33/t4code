@@ -1035,9 +1035,71 @@ describe("formatExpandedUsageWindowLabels", () => {
     const labels = formatExpandedUsageWindowLabels([
       { id: "all-weekly", kind: "weekly", label: "Weekly" },
       { id: "sonnet-weekly", kind: "weekly", label: "Sonnet · Weekly" },
+      { id: "seven_day_fable", kind: "weekly", label: "Weekly · Fable" },
     ]);
     expect(labels.get("all-weekly")).toBe("Weekly");
     expect(labels.get("sonnet-weekly")).toBe("Sonnet · Weekly");
+    expect(labels.get("seven_day_fable")).toBe("Weekly · Fable");
+
+    const compact = formatCompactUsageWindowLabels([
+      { id: "all-weekly", kind: "weekly", label: "Weekly" },
+      { id: "seven_day_fable", kind: "weekly", label: "Weekly · Fable" },
+    ]);
+    expect(compact.get("all-weekly")).toBe("7D");
+    expect(compact.get("seven_day_fable")).toBe("Fable 7D");
+  });
+});
+
+describe("Claude model-scoped weekly window filtering", () => {
+  it("hides seven_day_fable for Opus models and shows it for Fable models on both instance and pool limits", () => {
+    const claudeLimits: ServerProviderUsageLimits = {
+      checkedAt,
+      windows: [
+        { id: "five_hour", kind: "session", label: "Session", usedPercent: 2 },
+        { id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 45 },
+        { id: "seven_day_fable", kind: "weekly", label: "Weekly · Fable", usedPercent: 8 },
+      ],
+    };
+    const opusResolved = resolveThreadDetailsLimits(
+      instanceId,
+      "claude/claude-opus-5-5[1m]",
+      [claudeInstance(claudeLimits)],
+      [],
+      now,
+    );
+    expect(opusResolved?.kind).toBe("instance");
+    if (opusResolved?.kind === "instance") {
+      expect(opusResolved.limits.windows.map((w) => w.id)).toEqual(["five_hour", "seven_day"]);
+    }
+
+    const fableResolved = resolveThreadDetailsLimits(
+      instanceId,
+      "claude/claude-fable-5-2",
+      [claudeInstance(claudeLimits)],
+      [],
+      now,
+    );
+    expect(fableResolved?.kind).toBe("instance");
+    if (fableResolved?.kind === "instance") {
+      expect(fableResolved.limits.windows.map((w) => w.id)).toEqual([
+        "five_hour",
+        "seven_day",
+        "seven_day_fable",
+      ]);
+    }
+
+    const sources = [hub("Hub", [{ id: "a.json", limits: claudeLimits }])];
+    const pooledOpus = resolveThreadDetailsLimits(
+      instanceId,
+      "claude/claude-opus-5-5[1m]",
+      [claudeInstance(unsupported)],
+      sources,
+      now,
+    );
+    expect(pooledOpus?.kind).toBe("pool");
+    if (pooledOpus?.kind === "pool") {
+      expect(pooledOpus.windows.map((w) => w.id)).toEqual(["five_hour", "seven_day"]);
+    }
   });
 });
 

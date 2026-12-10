@@ -426,6 +426,7 @@ function PoolRow({
   const left = window.remainingPercent;
   const displayed = usageLimitDisplayPercent(left, showUsed);
   const accounts = window.members.length;
+  const timeLeft = accounts === 1 ? paceRemainingPercent(window.members[0]!.window, now) : null;
   const from = poolSources(window);
   const hubLabels = environmentLabel
     ? from.hubs.map((hubLabel) => `${environmentLabel} (${hubLabel})`)
@@ -448,6 +449,7 @@ function PoolRow({
       label={displayLabel}
       fill={displayed}
       tone={usageLimitTone(left)}
+      tick={timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed)}
       value={`${displayed}%`}
       ariaValue={showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`}
       opensUsage

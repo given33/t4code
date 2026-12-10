@@ -131,6 +131,30 @@ type InstanceFilterResult =
   | { readonly kind: "no-matching-model-windows" }
   | { readonly kind: "all-hidden" };
 
+const CLAUDE_SCOPED_WEEKLY_PREFIX = "seven_day_";
+
+function claudeScopeToken(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+}
+
+function windowLimitsModelForDriver(
+  driver: ProviderDriverKind,
+  window: Pick<ServerProviderUsageWindow, "id">,
+  model: string | null,
+): boolean {
+  if (driver === "antigravity") {
+    return antigravityWindowLimitsModel(window, model);
+  }
+  if (driver === "claudeAgent") {
+    if (!window.id.startsWith(CLAUDE_SCOPED_WEEKLY_PREFIX) || model === null) return true;
+    const scope = window.id.slice(CLAUDE_SCOPED_WEEKLY_PREFIX.length);
+    if (scope.length === 0 || scope === "scoped") return true;
+    const baseModel = model.slice(model.lastIndexOf("/") + 1);
+    return claudeScopeToken(baseModel).includes(scope);
+  }
+  return true;
+}
+
 function filterInstanceLimits(
   driver: ProviderDriverKind,
   limits: ServerProviderUsageLimits,
@@ -138,10 +162,9 @@ function filterInstanceLimits(
   hiddenSet: ReadonlySet<string>,
 ): InstanceFilterResult {
   if (limitsNotice(limits) !== null) return { kind: "ok", limits };
-  const modelFiltered =
-    driver === "antigravity"
-      ? limits.windows.filter((window) => antigravityWindowLimitsModel(window, model))
-      : limits.windows;
+  const modelFiltered = limits.windows.filter((window) =>
+    windowLimitsModelForDriver(driver, window, model),
+  );
   if (modelFiltered.length === 0) return { kind: "no-matching-model-windows" };
   const ordered = orderInstanceWindows(driver, modelFiltered);
   const visible = filterHiddenInstanceWindows(driver, ordered, hiddenSet);
@@ -166,7 +189,7 @@ function filterPoolWindows(
 ): PoolFilterResult {
   const modelFiltered = windows.filter((window) => {
     const driver = window.members[0]?.account.driver;
-    if (driver === "antigravity" && !antigravityWindowLimitsModel(window, model)) {
+    if (driver !== undefined && !windowLimitsModelForDriver(driver, window, model)) {
       return false;
     }
     return true;
@@ -593,17 +616,28 @@ export function usageLimitTone(leftPercent: number): UsageLimitTone {
   return null;
 }
 
+const PERIOD_LABEL_PATTERN = /^(5[\s-]?h(our)?s?|session|weekly|7[\s-]?d(ay)?s?|monthly)$/i;
+
 function splitWindowLabel(label: string): {
   readonly base: string;
   readonly qualifier: string | null;
+  readonly periodFirst: boolean;
 } {
   const parts = label
     .split(/\s*·\s*/)
     .map((part) => part.trim())
     .filter((part) => part.length > 0);
-  const base = parts.at(-1) ?? label.trim();
-  const qualifier = parts.length > 1 ? parts.slice(0, -1).join(" · ") : null;
-  return { base: base || label, qualifier };
+  if (parts.length > 1) {
+    const first = parts[0]!;
+    const last = parts.at(-1)!;
+    // Handle both "Gemini · Weekly" (model first) and "Weekly · Fable" (period first).
+    if (PERIOD_LABEL_PATTERN.test(first) && !PERIOD_LABEL_PATTERN.test(last)) {
+      return { base: first, qualifier: parts.slice(1).join(" · "), periodFirst: true };
+    }
+    return { base: last, qualifier: parts.slice(0, -1).join(" · "), periodFirst: false };
+  }
+  const base = parts[0] ?? label.trim();
+  return { base: base || label, qualifier: null, periodFirst: false };
 }
 
 function compactWindowParts(window: {
@@ -623,12 +657,13 @@ function compactWindowParts(window: {
 function expandedWindowParts(window: { readonly label: string }): {
   readonly text: string;
   readonly qualifier: string | null;
+  readonly periodFirst: boolean;
 } {
-  const { base, qualifier } = splitWindowLabel(window.label);
+  const { base, qualifier, periodFirst } = splitWindowLabel(window.label);
   if (/^5[\s-]?h(our)?s?$/i.test(base)) {
-    return { text: "5-hour", qualifier };
+    return { text: "5-hour", qualifier, periodFirst };
   }
-  return { text: base, qualifier };
+  return { text: base, qualifier, periodFirst };
 }
 
 /**
@@ -684,7 +719,9 @@ export function formatExpandedUsageWindowLabels<
     parsed.map((entry) => [
       entry.id,
       (counts.get(entry.text) ?? 0) > 1 && entry.qualifier
-        ? `${entry.qualifier} · ${entry.text}`
+        ? entry.periodFirst
+          ? `${entry.text} · ${entry.qualifier}`
+          : `${entry.qualifier} · ${entry.text}`
         : entry.text,
     ]),
   );
