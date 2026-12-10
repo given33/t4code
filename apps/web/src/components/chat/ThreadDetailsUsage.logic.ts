@@ -593,29 +593,48 @@ export function usageLimitTone(leftPercent: number): UsageLimitTone {
   return null;
 }
 
+function splitWindowLabel(label: string): {
+  readonly base: string;
+  readonly qualifier: string | null;
+} {
+  const parts = label
+    .split(/\s*·\s*/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  const base = parts.at(-1) ?? label.trim();
+  const qualifier = parts.length > 1 ? parts.slice(0, -1).join(" · ") : null;
+  return { base: base || label, qualifier };
+}
+
 function compactWindowParts(window: {
   readonly kind: ServerProviderUsageWindow["kind"];
   readonly label: string;
 }): { readonly short: string; readonly qualifier: string | null } {
-  const parts = window.label
-    .split(/\s*·\s*/)
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0);
-  const base = parts.at(-1) ?? window.label.trim();
-  const qualifier = parts.length > 1 ? parts.slice(0, -1).join(" · ") : null;
+  const { base, qualifier } = splitWindowLabel(window.label);
   if (window.kind === "session" || /^5[\s-]?h(our)?s?$/i.test(base)) {
     return { short: "5H", qualifier };
   }
   if (window.kind === "weekly" || /^(weekly|7[\s-]?d(ay)?s?)$/i.test(base)) {
     return { short: "7D", qualifier };
   }
-  return { short: base || window.label, qualifier };
+  return { short: base, qualifier };
+}
+
+function expandedWindowParts(window: { readonly label: string }): {
+  readonly text: string;
+  readonly qualifier: string | null;
+} {
+  const { base, qualifier } = splitWindowLabel(window.label);
+  if (/^5[\s-]?h(our)?s?$/i.test(base)) {
+    return { text: "5-hour", qualifier };
+  }
+  return { text: base, qualifier };
 }
 
 /**
  * Strips redundant model/provider prefixes from usage window labels and normalizes
- * standard 5-hour / weekly windows to uppercase `5H` / `7D`. Retains qualifiers only when
- * multiple rows in the same card would otherwise collide on the same short label.
+ * standard 5-hour / weekly windows to uppercase `5H` / `7D` for the collapsed header.
+ * Retains qualifiers only when multiple rows would otherwise collide.
  */
 export function formatCompactUsageWindowLabels<
   T extends {
@@ -638,6 +657,35 @@ export function formatCompactUsageWindowLabels<
       (counts.get(entry.short) ?? 0) > 1 && entry.qualifier
         ? `${entry.qualifier} ${entry.short}`
         : entry.short,
+    ]),
+  );
+}
+
+/**
+ * Formats expanded usage row labels as clean window names (`5-hour`, `Weekly`) without
+ * redundant model/provider prefixes, keeping qualifiers only to disambiguate collisions.
+ */
+export function formatExpandedUsageWindowLabels<
+  T extends {
+    readonly id: string;
+    readonly kind: ServerProviderUsageWindow["kind"];
+    readonly label: string;
+  },
+>(windows: readonly T[]): ReadonlyMap<string, string> {
+  const parsed = windows.map((window) => ({
+    id: window.id,
+    ...expandedWindowParts(window),
+  }));
+  const counts = new Map<string, number>();
+  for (const entry of parsed) {
+    counts.set(entry.text, (counts.get(entry.text) ?? 0) + 1);
+  }
+  return new Map(
+    parsed.map((entry) => [
+      entry.id,
+      (counts.get(entry.text) ?? 0) > 1 && entry.qualifier
+        ? `${entry.qualifier} · ${entry.text}`
+        : entry.text,
     ]),
   );
 }

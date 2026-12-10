@@ -257,7 +257,7 @@ export function ThreadDetailsContext({
             </span>
             {isExpanded ? null : (
               <span className="flex min-w-10 flex-1 items-center">
-                {renderProgressBar("h-1.5", false)}
+                {renderProgressBar("h-[5px]", false)}
               </span>
             )}
             {percentLabel}

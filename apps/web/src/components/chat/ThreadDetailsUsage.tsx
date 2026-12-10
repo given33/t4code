@@ -32,6 +32,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_LABEL_CLASS } from "./threadDetailsPanelStyles";
 import {
   formatCompactUsageWindowLabels,
+  formatExpandedUsageWindowLabels,
   nextPoolReset,
   poolSources,
   resolveThreadDetailsLimits,
@@ -129,7 +130,7 @@ interface CompactSummaryItem {
 }
 
 /**
- * Collapsible single-row usage limits section (`Limits` + compact `5H 92% · 7D 34%`).
+ * Collapsible single-row usage limits section (`Limits` + compact `5H 92%  7D 34%`).
  * Clicking the header toggles the expanded bar view without shifting the header row.
  */
 export function ThreadDetailsUsage({
@@ -197,6 +198,7 @@ export function ThreadDetailsUsage({
     });
   }
   const shortLabels = formatCompactUsageWindowLabels(labelInputs);
+  const expandedLabels = formatExpandedUsageWindowLabels(labelInputs);
 
   const compactItems: CompactSummaryItem[] = [];
   if (resolved?.kind === "pool") {
@@ -279,7 +281,7 @@ export function ThreadDetailsUsage({
               ? resolved.windows.map((window) => (
                   <PoolRow
                     key={window.id}
-                    displayLabel={shortLabels.get(`pool:${window.id}`) ?? window.label}
+                    displayLabel={expandedLabels.get(`pool:${window.id}`) ?? window.label}
                     window={window}
                     now={now}
                     {...(resolved.sourceLabel ? { environmentLabel: resolved.sourceLabel } : {})}
@@ -289,14 +291,14 @@ export function ThreadDetailsUsage({
                   <InstanceRows
                     limits={resolved.limits}
                     now={now}
-                    shortLabels={shortLabels}
+                    expandedLabels={expandedLabels}
                     {...(resolved.sourceLabel ? { sourceLabel: resolved.sourceLabel } : {})}
                   />
                 )}
             {quotas.map(({ key, accountLabel, window }) => (
               <LimitRow
                 key={key}
-                displayLabel={shortLabels.get(`quota:${key}`) ?? window.label}
+                displayLabel={expandedLabels.get(`quota:${key}`) ?? window.label}
                 window={window}
                 now={now}
                 accountLabel={accountLabel}
@@ -312,12 +314,12 @@ export function ThreadDetailsUsage({
 function InstanceRows({
   limits,
   now,
-  shortLabels,
+  expandedLabels,
   sourceLabel,
 }: {
   readonly limits: ServerProviderUsageLimits;
   readonly now: number;
-  readonly shortLabels: ReadonlyMap<string, string>;
+  readonly expandedLabels: ReadonlyMap<string, string>;
   readonly sourceLabel?: string;
 }) {
   const gt = useGT();
@@ -338,7 +340,7 @@ function InstanceRows({
   return limits.windows.map((window) => (
     <LimitRow
       key={window.id}
-      displayLabel={shortLabels.get(`inst:${window.id}`) ?? window.label}
+      displayLabel={expandedLabels.get(`inst:${window.id}`) ?? window.label}
       window={window}
       now={now}
       {...(sourceLabel ? { sourceLabel } : {})}
@@ -514,7 +516,7 @@ function UsageRow({
           {label}
         </span>
         {fill !== null ? (
-          <span className="relative h-[5px] rounded-full bg-muted-foreground/22 dark:bg-muted-foreground/20">
+          <span className="relative h-1 rounded-full bg-muted-foreground/22 dark:bg-muted-foreground/20">
             {fill > 0 ? (
               <span
                 className={cn(
@@ -527,13 +529,13 @@ function UsageRow({
                         ? "bg-muted-foreground"
                         : "bg-foreground/80",
                 )}
-                style={{ width: `max(${fill}%, 6px)` }}
+                style={{ width: `max(${fill}%, 4px)` }}
               />
             ) : null}
             {tick !== null ? (
               <span
                 aria-hidden
-                className="absolute -top-[1.5px] h-[8px] w-[2px] -translate-x-1/2 rounded-full bg-foreground/85 ring-1 ring-card"
+                className="absolute -top-[1.5px] h-[7px] w-[2px] -translate-x-1/2 rounded-full bg-foreground/85 ring-1 ring-card"
                 style={{ left: `clamp(1px, ${tick}%, calc(100% - 1px))` }}
               />
             ) : null}

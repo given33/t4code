@@ -11,6 +11,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   formatCompactUsageWindowLabels,
+  formatExpandedUsageWindowLabels,
   poolSources,
   resolveThreadDetailsLimits,
   resolveThreadHttpQuotas,
@@ -1006,6 +1007,37 @@ describe("formatCompactUsageWindowLabels", () => {
     ]);
     expect(labels.get("all-weekly")).toBe("7D");
     expect(labels.get("sonnet-weekly")).toBe("Sonnet 7D");
+  });
+});
+
+describe("formatExpandedUsageWindowLabels", () => {
+  it("strips model prefixes and normalizes standard windows to 5-hour / Weekly", () => {
+    const labels = formatExpandedUsageWindowLabels([
+      { id: "gemini-5h", kind: "session", label: "Gemini · 5-hour" },
+      { id: "gemini-weekly", kind: "weekly", label: "Gemini · Weekly" },
+      { id: "codex-5h", kind: "session", label: "5h" },
+      { id: "cursor-auto", kind: "monthly", label: "Auto" },
+    ]);
+    expect(labels.get("gemini-5h")).toBe("Gemini · 5-hour");
+    expect(labels.get("gemini-weekly")).toBe("Weekly");
+    expect(labels.get("codex-5h")).toBe("5-hour");
+    expect(labels.get("cursor-auto")).toBe("Auto");
+
+    const singleProvider = formatExpandedUsageWindowLabels([
+      { id: "gemini-5h", kind: "session", label: "Gemini · 5-hour" },
+      { id: "gemini-weekly", kind: "weekly", label: "Gemini · Weekly" },
+    ]);
+    expect(singleProvider.get("gemini-5h")).toBe("5-hour");
+    expect(singleProvider.get("gemini-weekly")).toBe("Weekly");
+  });
+
+  it("keeps qualifiers when multiple expanded windows collide", () => {
+    const labels = formatExpandedUsageWindowLabels([
+      { id: "all-weekly", kind: "weekly", label: "Weekly" },
+      { id: "sonnet-weekly", kind: "weekly", label: "Sonnet · Weekly" },
+    ]);
+    expect(labels.get("all-weekly")).toBe("Weekly");
+    expect(labels.get("sonnet-weekly")).toBe("Sonnet · Weekly");
   });
 });
 
