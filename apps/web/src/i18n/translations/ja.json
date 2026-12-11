@@ -6394,7 +6394,6 @@
       }
     ]
   ],
-  "3a9ec588a975d8c6": "メインウィンドウで開く",
   "e45dcf348dd8213e": "この接続ではスレッドを変更できません。",
   "4cf9f622f256004d": "作業フォルダーが見つかりません",
   "4a57287a5c4bd4c6": "マシンを準備しています",
@@ -6402,7 +6401,6 @@
   "5fe8a6634a3529f6": "フィードバックを送信しています",
   "67a503b54c93e830": "メッセージを読み込んでいます",
   "1d71de619ed453a1": "ワークツリーを準備しています",
-  "334bb50985544615": "メインウィンドウで開く",
   "14e47f82040ceff1": "コマンドをコピーする際にクリップボード API を利用できませんでした。",
   "fe23c9028563a843": "コマンドをクリップボードにコピーできませんでした。",
   "53aa3165c34a2082": "コマンドをコピー",
@@ -6449,7 +6447,6 @@
   "571ffaa4bc0b1432": "プロジェクトなしで新しいスレッド",
   "9a9813c9ac981d18": "問題をトリアージ",
   "9f0913dc699e769e": "エージェントが T4 Code の問題を調査し、Issue の作成を手伝います",
-  "a48942fac0defcfa": "現在のスレッドを別ウィンドウで開く",
   "cfbdf75fdb0c8102": "カスタムフロントエンド",
   "3fe91fa543770231": "設定…",
   "a348c948219c6dbf": "同梱のフロントエンドに戻す",
@@ -7630,11 +7627,6 @@
   "98fc8937fe327596": "スレッドのタイトルは空にできません",
   "44d341907571bd4f": "スレッドの名前を変更できませんでした",
   "19180f7cff28da58": "スレッドを対応済みにできませんでした",
-  "24c347b53e448fba": "Failed to undo the group change",
-  "1fd2438a61eba31f": "Failed to remove thread from group",
-  "16fc596b0c2473fa": "Failed to add thread to group",
-  "c88025058cc015bb": ["Settle group (", ["count"], ")"],
-  "f871bbe3acab5bf4": "Ungroup",
   "a2443e01cb5501bc": "スレッドの対応済みを解除できませんでした",
   "99b72aeecee88e20": "スレッドのスヌーズを解除できませんでした",
   "aaaf9d1c347e7d96": "スレッドをピン留めできませんでした",
@@ -7654,7 +7646,6 @@
     ]
   ],
   "a775ec2c21165f4b": "Failed to snooze threads",
-  "51042e455e35b2c3": ["Group (", ["count"], ")"],
   "4155b76a259950e4": ["Settle (", ["count"], ")"],
   "09c559484f1464e3": ["Snooze (", ["count"], ")"],
   "bc5ec5a92e253965": "カスタム…",
@@ -7801,9 +7792,8 @@
   "d1f5354a78226035": "このスレッドは別ウィンドウで開いています",
   "8f854df0cff4fba4": "ここに戻す",
   "42b160509203f90d": "ウィンドウを表示",
-  "70bdebaa3d291d3b": "スレッドを利用できません",
-  "255a537ab23ddd2d": "このスレッドは利用できなくなりました。",
   "f3de0e2fedbaace6": "このスレッドを読み込めませんでした",
+  "70bdebaa3d291d3b": "スレッドを利用できません",
   "a351ebbdcf1a3f7a": "このスレッドは、このアプリが接続していない環境にあります。",
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "あなた:",
@@ -8349,7 +8339,6 @@
   "f5abe37d221769d7": "新しいグループ…",
   "78b96e6088c4cb45": "Remove from group",
   "4764ea56fa675e1b": "スレッド内を検索",
-  "a71276406c845d28": "別ウィンドウで開く",
   "4e4aef4304d3d46b": "メインウィンドウに戻る",
   "fdce7a834dd0dc4e": "別ウィンドウで開く",
   "b0ee53f27b5d15c8": [["branch"], " で新しいスレッド"],
@@ -8519,28 +8508,6 @@
     ],
     "を破棄しました"
   ],
-  "49a28535163f1b64": [
-    "Grouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "b10d21aa869e5b6d": [
-    "Ungrouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "0571a101175a0207": [
     [
       "count",
@@ -8590,28 +8557,6 @@
       }
     ],
     "の破棄を元に戻しました"
-  ],
-  "e5b37e248e7f0610": [
-    "Undid grouping of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "eba72331f6ac44fd": [
-    "Undid ungroup of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
   ],
   "5c08b15651d839e7": [["shortcut"], " で元に戻す"],
   "c9d86f68f5e2e61f": "元に戻す",
@@ -9242,6 +9187,7 @@
   "57ab895e56c38737": "スレッドを全画面で開く",
   "5026fb60aa0a4680": "スレッドを全画面で開く",
   "333e17303347aa5c": "ボードに戻る",
+  "255a537ab23ddd2d": "このスレッドは利用できなくなりました。",
   "1665347e61eb913d": "開く",
   "4b7c261bed05981a": "Unwatch",
   "27d24e6f654b4353": "Unwatch all",
@@ -9295,6 +9241,7 @@
   "e6314752a98ebf43": "元の応答を表示しています。保存された引用は変更されていません。",
   "9fc6ab1a583811fc": ["引用 ", ["index"], " のコメントを編集: ", ["comment"]],
   "83a831232643eb14": ["引用 ", ["index"], " のコメントを編集"],
+  "a64fc1719e73c34e": "Read from here",
   "b4e94c16db1d9373": "サブエージェント",
   "a296bc3c238859b9": "コマンド",
   "b6ef047cb7b6c0dd": "モニター",
@@ -16308,6 +16255,7 @@
   ],
   "2b382086196fdd96": "デフォルトのディストリビューション",
   "dd2ebe5b11195240": "ネットワークの公開設定を変更するとバックエンドが再起動するため、サーバープロセスを起動する場所で制御する必要があります。",
+  "a7f525695195f5b3": "名前を変更…",
   "5efa21c55ba2ac54": "この接続ではアクセスリンクを作成できますが、承認済みクライアントは表示できません。",
   "40335d08877bc746": "適用しています…",
   "84fc63fcbcce915e": "Tailscale HTTPS を無効にしますか？",
@@ -16673,14 +16621,7 @@
   "3668294eefc55e68": "この環境でのあなたのセッションでは設定を変更できません。",
   "9296fad97c2a6585": "検出",
   "aa32886149a65e0e": "デフォルト",
-  "2e01f10077a08243": ["Leave empty to use the system name (", ["systemLabel"], ")."],
-  "d5e14726225bd001": "Set a custom display name for this computer.",
-  "91a3d2a095091f15": "Computer name",
-  "42e1eb02d155dd16": "Environment name",
   "9eb4c2de6252d332": "アイコン",
-  "a7f525695195f5b3": "名前を変更…",
-  "7a5b4572ef7aeae7": "環境の名前を変更",
-  "a2a53490d1f7d8d2": "Reset to system name",
   "d26940b4c84bc412": "直接ペアリングできませんでした",
   "95634e58e3d06733": ["ルート ", ["route"], " を削除しますか？"],
   "3403172ce10beda5": ["ルート ", ["route"], " を削除しますか？\n", ["address"]],
@@ -18199,6 +18140,10 @@
   "db1e3734340dd332": "プルリクエストのルーティング権限を保存できませんでした",
   "e91d7f236678f00d": [["environment"], " のプルリクエストのルーティング"],
   "ae4761ddc038b102": "ここで信頼したマシン同士は、互いのソース管理のアクセス権を通じて PR のデータを読み取れます。両方のマシンで有効にしてください。「読み取りと操作」では、所有するマシンより広い権限が使われる場合があります。この設定はこのデバイスにのみ適用されます。",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "e94a567bd9e27d6d": "Update T4 Code on this environment to rename it.",
+  "d9b307729a2ddeaf": "Machine name",
+  "7a5b4572ef7aeae7": "環境の名前を変更",
   "5316e9d9a5da0eb9": [["value"], "秒"],
   "0c53d0b57b217d4b": [["value"], "分"],
   "23fe7d8dce85d3f8": [["value"], "時間"],
@@ -21403,16 +21348,6 @@
   ],
   "5b43574dce682f85": "Error occurred",
   "f923e3ed6cf7fd31": "Snooze thread",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "9440a93941cd8f94": "Setting up",
   "9d97a7f9e1151ede": "Goal",
   "a64bf8a49e0b84ca": "Working",
@@ -21426,17 +21361,6 @@
   "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
   "5d951bbad16901a1": "ピン留め済み",
-  "366ade05db7181a3": [
-    "Fold ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " launched thread"],
-        "other": [["count"], " launched threads"]
-      }
-    ]
-  ],
   "c44f94c59e5d5430": [
     [
       "count",
@@ -21465,8 +21389,6 @@
   "8e800a9dfe7f9487": "Settle",
   "dd46b84dfd8849bd": "Un-settle",
   "5c3e33c17a1c7cf2": "Wake",
-  "9fa7af4b24334c54": "Group",
-  "fe00522a2431676b": "Ungroup",
   "f8fec76a8dea38d4": "Unsent draft",
   "b0b811c800c8af57": "Unpin thread",
   "4851fe12e61ec84b": "Dismiss Woke notification",
@@ -21521,26 +21443,6 @@
       {
         "=1": "破棄、",
         "other": ["破棄 ", ["count"], " 件、"]
-      }
-    ]
-  ],
-  "3c05b7b7dfbc6c34": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Grouped,",
-        "other": ["Grouped ", ["count"], ","]
-      }
-    ]
-  ],
-  "e463b8960cf16c23": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Ungrouped,",
-        "other": ["Ungrouped ", ["count"], ","]
       }
     ]
   ],
@@ -21661,7 +21563,6 @@
     "に更新"
   ],
   "3d9a2f6b9c114039": "プロバイダー",
-  "204167c06dc9fb6e": "状態",
   "f4baf8deafbb227d": "スキップ",
   "f938bb483eb3d189": "最後に再起動",
   "560e6548202808e5": "そのマシンで T4 Code を更新してください",

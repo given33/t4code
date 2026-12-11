@@ -19,6 +19,7 @@ import {
   AuthSettingsWriteScope,
   ENVIRONMENT_MACHINE_KINDS,
   isEnvironmentMachineKind,
+  ENVIRONMENT_NAME_MAX_LENGTH,
   resolveEnvironmentDefaultLabel,
   resolveEnvironmentMachineKind,
   type EnvironmentId,
@@ -194,7 +195,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const updatesDenial = managedUpdatesDenial(managedPolicy, messages);
 
   const systemLabel = resolveEnvironmentDefaultLabel(config);
-  const hasCustomLabel = Boolean(config?.settings?.environmentLabel?.trim());
+  const hasCustomLabel = Boolean(config?.settings?.environmentName?.trim());
   const detectedMachineKind = config?.environment.platform.machine ?? "server";
   const resolvedMachineKind = resolveEnvironmentMachineKind(config);
 
@@ -255,20 +256,21 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
       onConfirm: (nextRaw) => {
         const trimmed = nextRaw.trim();
         if (canEditServerIdentity) {
-          const nextLabel =
-            trimmed.length === 0 || (systemLabel !== "" && trimmed === systemLabel)
-              ? null
-              : trimmed;
+          // An empty name gives the environment its machine's name.
+          const nextName =
+            systemLabel !== "" && trimmed === systemLabel
+              ? ""
+              : trimmed.slice(0, ENVIRONMENT_NAME_MAX_LENGTH).trim();
           void run("rename", async () => {
             const result = await updateSettings({
               environmentId,
-              input: { patch: { environmentLabel: nextLabel } },
+              input: { patch: { environmentName: nextName } },
             });
             if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
             setNotice(
-              nextLabel === null
+              nextName === ""
                 ? gt`Restored system name.`
-                : gt`Device renamed to ${{ name: nextLabel }}.`,
+                : gt`Device renamed to ${{ name: nextName }}.`,
             );
           });
         }

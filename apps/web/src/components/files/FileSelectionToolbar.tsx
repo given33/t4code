@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
-import {
-  isSelectionRectVisible,
-  observeSelectionActions,
-  resolveSelectionActionPosition,
-  resolveSelectionLineForPointer,
-  type SelectionActionPoint,
-} from "~/lib/selectionActions";
+import { isSelectionRectVisible, observeSelectionActions } from "~/lib/selectionActions";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
-import { SelectionActionCapsule } from "../SelectionActionCapsule";
+import {
+  resolveSelectionActionPosition,
+  SelectionActionCapsule,
+  type SelectionActionPoint,
+} from "../SelectionActionCapsule";
 import {
   buildFileSelectionExcerpt,
   FILE_EXCERPT_MAX_TEXT_LENGTH,
@@ -136,7 +134,6 @@ function resolveAnchorPosition(
   viewportRect: DOMRect,
   rects: readonly DOMRect[],
   fallbackRect: DOMRect | null,
-  pointer: SelectionActionPoint | null,
 ): SelectionActionPoint | null {
   const visibleRects = rects.filter(
     (line) => (line.width > 0 || line.height > 0) && isSelectionRectVisible(line, [viewportRect]),
@@ -148,15 +145,11 @@ function resolveAnchorPosition(
     isSelectionRectVisible(fallbackRect, [viewportRect])
       ? fallbackRect
       : null);
-  if (!anchorRect && !pointer) return null;
-  const pointerAnchor = resolveSelectionLineForPointer(
-    visibleRects.length > 0 ? visibleRects : anchorRect ? [anchorRect] : [],
-    pointer,
-  );
+  if (!anchorRect) return null;
   return resolveSelectionActionPosition({
     bounds: viewportRect,
-    selectionRect: pointerAnchor?.line ?? anchorRect,
-    pointer: pointerAnchor?.pointer ?? null,
+    selectionRect: anchorRect,
+    pointer: null,
     viewport: { width: window.innerWidth, height: window.innerHeight },
   });
 }
@@ -166,7 +159,6 @@ function captureEditorSelection(input: {
   readonly viewportRect: DOMRect;
   readonly editor: FileSelectionEditorHandle;
   readonly filePath: string;
-  readonly pointer: SelectionActionPoint | null;
 }): CapturedFileSelection | null {
   let selections: ReturnType<FileSelectionEditorHandle["getViewState"]>["selections"];
   let text: string;
@@ -196,13 +188,15 @@ function captureEditorSelection(input: {
     );
     fallbackRect = startRow?.getBoundingClientRect() ?? null;
   }
-  const position = resolveAnchorPosition(
-    input.viewportRect,
-    overlayRects,
-    fallbackRect,
-    input.pointer,
-  );
-  if (!position) return null;
+  // The editor model holds the selection even when no overlay row is measurable.
+  const position =
+    resolveAnchorPosition(input.viewportRect, overlayRects, fallbackRect) ??
+    resolveSelectionActionPosition({
+      bounds: input.viewportRect,
+      selectionRect: null,
+      pointer: null,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    });
   const excerpt = buildFileSelectionExcerpt({
     filePath: input.filePath,
     selectedText: sliced.selectedText,
@@ -217,7 +211,6 @@ function captureShadowSourceSelection(input: {
   readonly viewportRect: DOMRect;
   readonly filePath: string;
   readonly fileContents?: string | null | undefined;
-  readonly pointer: SelectionActionPoint | null;
 }): CapturedFileSelection | null {
   const shadowRoot = input.viewport.querySelector("diffs-container")?.shadowRoot;
   if (!shadowRoot) return null;
@@ -253,7 +246,6 @@ function captureShadowSourceSelection(input: {
     input.viewportRect,
     Array.from(range.getClientRects()),
     range.getBoundingClientRect(),
-    input.pointer,
   );
   if (!position) return null;
   const excerpt = buildFileSelectionExcerpt({
@@ -271,7 +263,6 @@ function captureLightDomSelection(input: {
   readonly viewportRect: DOMRect;
   readonly filePath: string;
   readonly fileContents?: string | null | undefined;
-  readonly pointer: SelectionActionPoint | null;
 }): CapturedFileSelection | null {
   const nativeSelection = window.getSelection();
   if (!nativeSelection || nativeSelection.rangeCount === 0 || nativeSelection.isCollapsed) {
@@ -294,7 +285,6 @@ function captureLightDomSelection(input: {
     input.viewportRect,
     Array.from(range.getClientRects()),
     range.getBoundingClientRect(),
-    input.pointer,
   );
   if (!position) return null;
   const excerpt = buildFileSelectionExcerpt({
@@ -333,7 +323,7 @@ export function FileSelectionToolbar({
   useEffect(() => {
     if (!viewport || !filePath) return;
     const clear = () => setSelection(null);
-    const update = (pointer: SelectionActionPoint | null) => {
+    const update = () => {
       if (isEditableFormFocused(viewport)) {
         clear();
         return;
@@ -351,11 +341,10 @@ export function FileSelectionToolbar({
               viewportRect,
               editor: activeEditor,
               filePath,
-              pointer,
             })
           : null) ??
-        captureShadowSourceSelection({ viewport, viewportRect, filePath, fileContents, pointer }) ??
-        captureLightDomSelection({ viewport, viewportRect, filePath, fileContents, pointer });
+        captureShadowSourceSelection({ viewport, viewportRect, filePath, fileContents }) ??
+        captureLightDomSelection({ viewport, viewportRect, filePath, fileContents });
       setSelection(captured);
     };
     const actions = observeSelectionActions({

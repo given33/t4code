@@ -3,8 +3,79 @@ import { MessagesSquareIcon, QuoteIcon } from "lucide-react";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
-import { clampSelectionActionPosition, type SelectionActionPoint } from "~/lib/selectionActions";
 import { Button } from "./ui/button";
+
+export type SelectionActionPoint = {
+  x: number;
+  y: number;
+  /** Keep the floating action vertically clear of the click point (e.g. double/triple-click). */
+  avoidPointer?: boolean;
+  /** Optional y ceiling for the toolbar's bottom edge when placing below would overflow the viewport. */
+  flipAboveY?: number;
+};
+
+const POINTER_VERTICAL_CLEARANCE_PX = 8;
+
+export function resolveSelectionActionPosition(options: {
+  bounds: { left: number; top: number; width: number; height: number };
+  selectionRect: { top?: number; right: number; bottom: number } | null;
+  pointer: SelectionActionPoint | null;
+  viewport: { width: number; height: number };
+}): SelectionActionPoint {
+  const { bounds, selectionRect, pointer, viewport } = options;
+  const avoidPointer = pointer?.avoidPointer === true;
+  const preferred =
+    pointer === null
+      ? {
+          x: selectionRect?.right ?? bounds.left + bounds.width - 140,
+          y: selectionRect ? selectionRect.bottom + 4 : bounds.top + 12,
+        }
+      : avoidPointer
+        ? {
+            x: pointer.x,
+            y: Math.max(
+              selectionRect ? selectionRect.bottom + 4 : pointer.y + POINTER_VERTICAL_CLEARANCE_PX,
+              pointer.y + POINTER_VERTICAL_CLEARANCE_PX,
+            ),
+          }
+        : pointer;
+  let flipAboveY: number | undefined;
+  if (pointer === null || avoidPointer) {
+    const candidates: number[] = [];
+    if (selectionRect?.top !== undefined) candidates.push(selectionRect.top - 4);
+    if (avoidPointer) candidates.push(pointer.y - POINTER_VERTICAL_CLEARANCE_PX);
+    if (candidates.length > 0) {
+      flipAboveY = Math.max(8, Math.min(...candidates));
+    }
+  }
+  return {
+    x: Math.max(
+      8,
+      Math.min(Math.max(bounds.left, preferred.x), bounds.left + bounds.width, viewport.width - 8),
+    ),
+    y: Math.max(
+      8,
+      Math.min(Math.max(bounds.top, preferred.y), bounds.top + bounds.height, viewport.height - 8),
+    ),
+    ...(flipAboveY !== undefined ? { flipAboveY } : {}),
+  };
+}
+
+function clampSelectionActionPosition(
+  position: SelectionActionPoint,
+  size: { width: number; height: number },
+  viewport: { width: number; height: number },
+  margin = 8,
+): { left: number; top: number } {
+  const left = Math.max(margin, Math.min(position.x, viewport.width - size.width - margin));
+  const maxTop = viewport.height - size.height - margin;
+  const targetTop =
+    position.flipAboveY !== undefined && position.y > maxTop
+      ? position.flipAboveY - size.height
+      : position.y;
+  const top = Math.max(margin, Math.min(targetTop, maxTop));
+  return { left, top };
+}
 
 export interface SelectionActionCapsuleProps {
   readonly position: SelectionActionPoint;

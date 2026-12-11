@@ -871,11 +871,16 @@ const make = Effect.fn("makeHostResources")(function* () {
 
   // Single-flight background mount cache for macOS: RPC cancellation never aborts a slow
   // `mount` probe, and hot polls never stall waiting on subprocess startup.
-  const mountDiscoveryState = yield* Ref.make<{
+  type MountDiscoveryState = {
     readonly mounts: ReadonlyArray<DiscoveredMount>;
     readonly refreshedAt: number | null;
     readonly inFlight: Deferred.Deferred<ReadonlyArray<DiscoveredMount>> | null;
-  }>({ mounts: [], refreshedAt: null, inFlight: null });
+  };
+  const mountDiscoveryState = yield* Ref.make<MountDiscoveryState>({
+    mounts: [],
+    refreshedAt: null,
+    inFlight: null,
+  });
 
   const discoverSubprocessMountsNonBlocking = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
@@ -884,21 +889,34 @@ const make = Effect.fn("makeHostResources")(function* () {
       return current.mounts;
     }
 
-    let deferred = current.inFlight;
+    let deferred: Deferred.Deferred<ReadonlyArray<DiscoveredMount>>;
     let shouldFork = false;
-    if (deferred === null) {
+    if (current.inFlight === null) {
       const created = yield* Deferred.make<ReadonlyArray<DiscoveredMount>>();
-      const result = yield* Ref.modify(mountDiscoveryState, (state) => {
-        if (state.inFlight !== null) {
-          return [{ deferred: state.inFlight, started: false }, state] as const;
-        }
-        return [
-          { deferred: created, started: true },
-          { ...state, inFlight: created },
-        ] as const;
-      });
+      const result = yield* Ref.modify(
+        mountDiscoveryState,
+        (
+          state,
+        ): readonly [
+          {
+            readonly deferred: Deferred.Deferred<ReadonlyArray<DiscoveredMount>>;
+            readonly started: boolean;
+          },
+          MountDiscoveryState,
+        ] => {
+          if (state.inFlight !== null) {
+            return [{ deferred: state.inFlight, started: false }, state];
+          }
+          return [
+            { deferred: created, started: true },
+            { ...state, inFlight: created },
+          ];
+        },
+      );
       deferred = result.deferred;
       shouldFork = result.started;
+    } else {
+      deferred = current.inFlight;
     }
 
     if (shouldFork) {

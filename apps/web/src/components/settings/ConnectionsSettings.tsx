@@ -3,7 +3,7 @@ import { m as resolveMessage } from "~/i18n/messages";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { SessionPermissions } from "./SessionPermissions";
 import { useSearch } from "@tanstack/react-router";
-import { ChevronRightIcon, EllipsisIcon, PinIcon, PinOffIcon } from "lucide-react";
+import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { T, useGT, useMessages, Var, part, plural } from "gt-react";
@@ -50,11 +50,8 @@ import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
 import { CustomRelayUrlSetting } from "./CustomRelayUrlSetting";
 import { useSearchableSetting } from "./settingsSearch";
 import { ConnectDeviceApprovalSettings } from "./ConnectDeviceApprovalSettings";
-import {
-  EnvironmentIconMenu,
-  EnvironmentRenameDialog,
-  EnvironmentRenameMenuItem,
-} from "./EnvironmentIconPicker";
+import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
+import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { EnvironmentsMap } from "./EnvironmentsMap";
 import { LinkedEnvironmentsSettings } from "./LinkedEnvironmentsSettings";
@@ -1332,11 +1329,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                       <EllipsisIcon className="size-3.5" />
                     </MenuTrigger>
                     <MenuPopup align="end">
-                      <EnvironmentRenameMenuItem
-                        environmentId={accessEnvironmentId}
-                        serverConfig={accessServerConfig}
-                        onOpen={() => setRenameDialogOpen(true)}
-                      />
                       {accessEnvironment ? (
                         <MenuItem
                           onClick={() =>
@@ -1356,15 +1348,26 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                         environmentId={accessEnvironmentId}
                         serverConfig={accessServerConfig}
                       />
+                      <MenuItem onClick={() => setRenameDialogOpen(true)}>
+                        <PencilIcon />
+                        <T>Rename…</T>
+                      </MenuItem>
                     </MenuPopup>
                   </Menu>
-                  <EnvironmentRenameDialog
-                    open={renameDialogOpen}
-                    onOpenChange={setRenameDialogOpen}
-                    environmentId={accessEnvironmentId}
-                    serverConfig={accessServerConfig}
-                    fallbackLabel={accessEnvironment?.label}
-                  />
+                  {accessEnvironment ? (
+                    <RenameEnvironmentDialog
+                      open={renameDialogOpen}
+                      onOpenChange={setRenameDialogOpen}
+                      target={{
+                        environmentId: accessEnvironmentId,
+                        label: accessEnvironment.label,
+                        serverConfig:
+                          accessEnvironment.connection.phase === "connected"
+                            ? accessServerConfig
+                            : null,
+                      }}
+                    />
+                  ) : null}
                 </>
               ) : null
             }

@@ -204,12 +204,10 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Status**: `Locked` (`9d5c798776`, `52017e3524`, `b8bf51abbc`, `fa9b4b08e9`, `cab4e6760d`)
 - **Surfaces**: Web, Server
 - **Protected Paths**:
-  - `apps/server/src/environment/ServerEnvironment.ts`
   - `apps/web/src/components/Sidebar.tsx`
   - `apps/web/src/components/Sidebar.logic.ts`
   - `apps/web/src/components/sidebar/SidebarListMarkers.tsx`
 - **Non-Negotiable Invariants**:
-  - Runtime-readable custom `environmentLabel` from `settings.json` in `ServerEnvironment.ts`.
   - Pinned `All` tab, icon-labeled drag-to-reorder environment filter chips with horizontal scroll fade (clicking an environment chip always selects that environment without toggling back to `All`; click `All` to reset or Shift-click to multi-select), per-thread-group `Show full cards` / `Use compact rows` toggle (persisted per `group.id` in Web `SidebarThreadGroup` `...` menu and Mobile group header button + context menu, rendering full customized Appearance card rows inside the indented group tree while keeping other groups compact), and top `Working` sidebar shelf.
   - In project-grouped (`按项目分组` / `boringSidebarEnabled`) sidebar mode, sections order as `Pinned` → `Completed` (unseen completed / attention-needing threads plus promoted non-working drafted threads, hidden completely when empty and returning each thread to its project folder once visited and draft-free) → `Working` (when top shelf is enabled; working threads never move out of `Working`) → `Project folders` (without duplicating threads currently shown in `Completed`) → `Snoozed` / `Settled`. In flat inbox mode (`workingShelfEnabled`), promoted non-working drafted threads float to #1 of `Active` (directly below top `Working`) only after leaving the thread or syncing from another device.
 
@@ -318,9 +316,9 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Status**: `Locked`
 - **Surfaces**: Web, Desktop
 - **Protected Paths**:
-  - `apps/web/src/components/ui/scroll-area.tsx`
   - `apps/web/src/t4-overrides.css`
 - **Non-Negotiable Invariants**:
+  - Hiding is CSS-only in `t4-overrides.css` (`[data-slot="scroll-area-scrollbar"]`/`-corner` hidden); `components/ui/scroll-area.tsx` stays upstream.
   - Native scrollbars are hidden globally (`scrollbar-width: none`, `::-webkit-scrollbar { display: none; width: 0; height: 0 }`, `--app-scrollbar-width: 0px`) across all scrollable containers via `apps/web/src/t4-overrides.css` (imported by `apps/web/src/index.css`), and `ScrollArea`'s overlay `ScrollBar` stays invisible (`pointer-events-none opacity-0`) during idle, hover, and scroll while preserving full scrolling behavior and Base UI thumb geometry.
 
 ### 15. Mobile Environment Detail Redesign, Device Renaming & Responsive Connection Map
@@ -338,6 +336,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/features/connection/map/`
   - `apps/mobile/src/state/environmentOrder.ts`
 - **Non-Negotiable Invariants**:
+  - Renaming writes upstream's `environmentName` (#49799); there is no separate T4 label setting.
   - **Apple-HIG unified device-first `Settings → Environments`**: Direct and T4 Connect saved devices live in ONE unified `Devices` list (`UnifiedEnvironmentList`) — never fragmented into separate Pinned / Direct / T4 Connect / duplicated PR Routing cards — with each row showing live active route + PR routing summary, enable switch, tap-to-detail chevron, long-press context menu (Reconnect, Pin/Unpin, Pull Request Routing submenu, Remove), and unified `Edit / Done` drag-to-reorder persisted in `mobilePreferences.environmentOrder` (ordering pickers across Sessions, Archived Threads, PRs, Usage, Settings scope, and `@` mentions). Unadded T4 Connect devices appear in a secondary section only when discovered.
   - **Apple-HIG Environment Detail**: Centered floating device hero (tappable `64×64` squircle icon picker, tappable rename title, live status & active transport pill), unified `Connection` section integrating Enabled switch, Rename, Pin switch, inline native `Pull request routing` menu picker, direct URL editor, and Reconnect, followed by `Routes`, `Linked machines`, `Tailscale devices`, `Server` updates, `Providers`, and `Remove environment`.
   - **Apple-HIG Connection Map**: `List | Connection map` segmented control using native grouped surfaces and Apple system semantic colors (`systemBlue`, `systemGreen`, `systemIndigo`, `systemOrange`, `systemRed`); iPhone renders a calm centered client pill + curved hairline spine + full-width device cards with inline peer chips + Apple-grouped Device Inspector; iPad renders an auto-fit horizontal Bezier canvas + Apple-grouped Device Inspector (below in sheets `< 1040pt`, side-by-side in fullscreen `>= 1040pt`).
@@ -395,20 +394,20 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - On Mobile, thread rows use a two-line layout while machine and model rows stay compact single-line (left icon + label, right metadata + optional favorite star).
   - `@` thread mentions (`matchComposerThreadItems`) always rank current-machine threads ahead of linked remote machines (for both bare `@` and searched queries within real title matches) and sort matches by most recent activity (`updated_at`) rather than letting historical `opens` frequency or `USE_BOOST_LIMIT` ties bury newer threads.
 
-### 19. Standalone Thread Popout Window, Codex-Style Context Menus & Usage Filter Refinements (Desktop / Web)
+### 19. Upstream Pop-out (On by Default, T4 Icon), Codex-Style Context Menus & Usage Filter Refinements (Desktop / Web)
 
 <!-- t4-lock: thread-popout-window-and-usage-filters -->
 
 - **Status**: `Locked`
 - **Surfaces**: Contracts, Desktop, Web
 - **Protected Paths**:
-  - `apps/web/src/lib/popoutWindow.ts`
+  - `apps/web/src/hooks/useThreadActionMenu.ts`
   - `apps/web/src/localApi.ts`
   - `apps/web/src/contextMenuFallback.ts`
   - `apps/web/src/components/usage/usageFilterSelection.ts`
   - `apps/web/src/components/usage/UsagePage.tsx`
 - **Non-Negotiable Invariants**:
-  - Sidebar thread context menu, Chat header thread menu, and Command Palette offer `Open in separate window` (`在独立窗口打开`), launching a compact dedicated chat window (`?window=chat`) without the left sidebar, right panel, or terminal drawer while keeping the chat timeline, composer, and toggleable `ThreadDetailsPanel` (`会话详情`), leaving the main window's sidebar thread list completely untouched, and deduplicating one native Electron window per `(environmentId, threadId)`. Upstream's experimental portal popout (`threadPopoutsSupported` / `Pop out into window` / Labs toggle & settings search entry) is kept disabled (`false`) so menus never show duplicate popout entries.
+  - Pop-out uses upstream's `threadPopoutStore` (window shares the main page's connection/state); `threadPopoutWindowsEnabled` defaults to on. Sidebar menu, chat-header thread menu and Command Palette offer it with T4's pop-out icon (`window-plus` / `ExternalLinkIcon`).
   - Usage page environment dropdown omits the verbose shared-transcript-directory deduplication dump so the menu stays compact, and both environment & provider filter menus follow exclusive-from-All multi-select semantics: while `All` is checked, individual entries render unchecked; clicking an entry selects only that entry; clicking additional entries multi-selects them; unchecking the last entry (or selecting all) resets back to `All`.
   - Usage overview displays per-environment share (`Tokens by environment` / `Cost by environment` share bar with visible percentages when 2+ environments contribute, plus an `Environment` breakdown tab on both Web/Desktop and Mobile backed by deduplicated `MergedUsage.environments`).
   - Context menus across both Desktop and Web render the unified Codex-aligned frosted popover (`rounded-2xl` surface, `min-h-8` rows with concentric `10px` hover pills, `16px` `1.65`-stroke monochrome outline icons on every action including `window-plus` for `Open in separate window` and `eye` for `Mark unread`, and aligned leading spacers for any iconless sibling), rather than Electron's icon-stripping native `NSMenu` (while keeping native text-editing context menus in inputs/webviews intact).
@@ -563,22 +562,6 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - Inserting an assistant citation via `citeAssistantText` (`ensureLeadingNewline: true` on Web/Desktop; `buildStandaloneAssistantCitationInsertion` in Mobile's `handleCiteAssistantText`, covering text, block, and image citations) places each new citation on its own line (`\n`) whenever preceding non-empty content exists on the current line (trimming trailing horizontal spaces before the caret), and on Web/Desktop canceling a newly inserted citation (`removeOnCancel.beforeNewline` / `replacedBefore`) cleanly undoes the paragraph break and restores the previous trailing whitespace.
   - Inside the composer (`AssistantCitationChip` on Web/Desktop; native `T3ComposerEditorView.swift` / `T3ContextChip.kt` on Mobile), each citation stays a single cohesive atomic node (no heavy card border/box) rendered on its own visual line with a circled 1-based ordinal badge (`①`, `②`, `③`), accent-colored quoted excerpt (`assistantCitationLabel` without duplicating/replacing with the comment), and normal foreground comment text flowing inline right beside it whenever a comment exists (including synced drafts from another device).
 
-### 28. Narrow-Viewport Compact Single-Line Pill Composer
-
-<!-- t4-lock: compact-pill-composer -->
-
-- **Status**: `Locked`
-- **Surfaces**: Web, Desktop (standalone/popout `< 640px` windows), Mobile Web
-- **Protected Paths**:
-  - `apps/web/src/components/chat/ChatComposer.tsx`
-  - `apps/web/src/components/chat/ComposerSurface.tsx`
-  - `apps/web/src/components/chat/ComposerControlsBar.tsx`
-  - `apps/web/src/components/chat/ProviderModelPicker.tsx`
-  - `apps/web/src/components/chat/useComposerMultilinePrompt.ts`
-- **Non-Negotiable Invariants**:
-  - On narrow viewports (`max-sm`, `< 640px`) when empty or single-line (no attachments, pending questions/approvals, voice dictation, or validation errors), the composer renders a `48px` full-capsule single-line pill (`data-chat-composer-pill="true"`, `rounded-full`) with the live `<ComposerPromptEditor>` mounted in place (zero focus jump, zero IME/cursor loss): left attach button (`📎`), middle single-line input, right provider icon-only trigger (`ProviderModelPicker` `iconOnly`, clicking still opens the full model picker) + circular send/stop button.
-  - Wrapping past one line, inserting a newline, or adding attachments/voice/questions smoothly lifts the composer in place into the 2-row `rounded-2xl` card revealing the full model name, thinking level, and mic button, using compact-slot width hysteresis in `useComposerMultilinePrompt` to prevent expand/collapse oscillation when widening, and collapsing back to the single-line pill when shortened or cleared.
-
 ### 29. Remember Last Visited Settings Section
 
 <!-- t4-lock: remember-last-settings-section -->
@@ -613,25 +596,18 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - Sent user messages on mobile (`UserMessageMarkdownContent` + `UserMessageCitationCard`) render each assistant citation like Desktop's `AssistantCitationEmbed`—a compact tappable rounded quote card showing up to 2 lines of the quoted assistant passage (opening `AssistantCitationSheet` on tap) followed directly below by the user's full untruncated manual `comment` in normal selectable bubble typography—instead of collapsing citations into single-line truncated pills.
   - Live Activity (`AgentActivity` / `AgentActivityWidget`) and app link routing (`normalizeAppLinkPath` in `appLinking.ts`) guarantee canonical `t4code://threads/<environmentId>/<threadId>` URLs across all Dynamic Island / Lock Screen banner regions (including `bannerSmall` and `expandedLeading`), rewrite legacy `/<envUuid>/<threadId>` links to `/threads/<envUuid>/<threadId>`, and include the active `threadId` in initial local arming cards so tapping from Notification Center or Dynamic Island never lands on `NotFound`.
 
-### 31. Selection Toolbar Smart Side-Chat Quote (`Ask in side chat` / `Add to side chat`)
+### 31. Side-Chat Lineage Grouping in Thread Details
 
 <!-- t4-lock: selection-side-chat -->
 
 - **Status**: `Locked`
-- **Surfaces**: Web, Desktop, i18n
+- **Surfaces**: Web, Desktop
 - **Protected Paths**:
-  - `apps/web/src/components/chat/AssistantSelectionToolbar.tsx`
-  - `apps/web/src/components/chat/MessagesTimeline.tsx`
-  - `apps/web/src/components/chat/useSideChat.ts`
-  - `apps/web/src/components/ChatView.tsx`
-  - `apps/web/src/lib/sideChatPane.ts`
+  - `apps/web/src/components/chat/ThreadRelationshipsControl.tsx`
   - `apps/web/src/components/chat/t4/sideChatGrouping.ts`
 - **Non-Negotiable Invariants**:
-  - Selecting text in an assistant message on a main server thread with side chats available shows a unified frosted-glass capsule toolbar (`Cite` | smart side-chat action) separated by a hairline vertical divider.
-  - When a side chat is already open and active in the right panel (`rightPanelOpen && activeRightPanelSurface.kind === "thread"` with `sideThreadKindOf === "side-chat"`), the action reads **Add to side chat** (`添加到侧边聊天`) and appends the citation on its own line into that open side chat's draft without forking a new tab, focusing the side chat composer at the end.
-  - When no side chat is currently open/active, the action reads **Ask in side chat** (`在侧边聊天中提问`), forks a new side chat inheriting the parent thread's model and runtime mode, pre-fills the citation in the new side chat's composer, opens it in the right panel, and focuses its composer at the end.
-  - Inside a side chat, subagent, or unsent draft thread, the toolbar stays single-action (`Cite` only) so side chats never nest.
-  - In `ThreadDetailsPanel` (`ThreadRelationshipsControl.tsx` + `t4/sideChatGrouping.ts`), side chats share the unified `Lineage` (`会话关系`) section: active, pending-request, or unread finished/failed side chats surface directly at the top, while already-read side chats collapse cleanly beneath `Previous agents` into a single `MessagesSquareIcon` + `Side chats` (`侧聊`) count row.
+  - In `ThreadDetailsPanel`, side chats share the unified `Lineage` section, grouped by `t4/sideChatGrouping.ts`.
+  - The assistant-text selection toolbar is upstream's (`Ask in side chat` always forks a new side chat with the quote as an unsent draft); T4's `Add to side chat` variant was retired on 2026-12-11.
 
 ### 32. Remove Hosted `app.t3.codes` Prompt Link Copy Actions
 
@@ -665,6 +641,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/chat/RightPanelSurfaceContent.tsx`
   - `apps/web/src/components/ChatView.tsx`
 - **Non-Negotiable Invariants**:
+  - `SelectionActionCapsule.tsx` owns its positioning helpers; capsules anchor at the selection end using upstream's selection watcher.
   - Selecting text in the right-panel file preview (rendered Markdown, editable code editor, read-only source preview, and other text/document previews), right-panel Diff view (`DiffPanel`), or bottom/right-panel Terminal (`ThreadTerminalDrawer`) shows the unified frosted-glass dual-button capsule toolbar (`Cite` | smart side-chat action) via `SelectionActionCapsule` matching Lock #31 (`AssistantSelectionToolbar`).
   - Clicking **Cite** (`添加到对话`) inserts a compact `review-comment` chip (for files/diffs, with file path, line range, and selected excerpt) or `terminal` chip (for terminals, with terminal label, line range, and output) into the main chat composer draft and focuses the main composer—without changing wire contracts, stealing terminal focus while typing, or interfering with line-gutter inline review comments.
   - Clicking the side-chat action inserts the same chip into an already-open side-chat tab (`Add to side chat` / `添加到侧边聊天`, switching to that tab) or forks a new side chat (`Ask in side chat` / `在侧边聊天中提问`) when no side-chat tab is open, and focuses the side chat composer at the end.
@@ -682,21 +659,6 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Non-Negotiable Invariants**:
   - Antigravity's private `GEMINI_HOME` links (Unix/macOS) or copies (Windows) the user's global `~/.gemini/config/mcp_config.json` (falling back to `~/.gemini/antigravity/mcp_config.json`) into `<profileDirectory>/config/mcp_config.json`, smoothly replacing 0-byte or empty `{"mcpServers":{}}` placeholders created by the Agy CLI while preserving any non-empty profile-local override and keeping T4's injected `t3-code` ACP MCP server intact.
   - Lightweight Antigravity helpers (thread title generation and prompt suggestions) run inside a scoped isolated helper `GEMINI_HOME` (`prepareAntigravityHelperProfile`) that links only `antigravity-acp` credentials/sessions and writes an empty `{"mcpServers":{}}` `config/mcp_config.json`, so external user MCP servers never block or slow down helpers while `hooks.json` remains guarded.
-
-### 35. Update Everything Dialog Visual Redesign (Single-Line Pills & Stacked Provider Accordion)
-
-<!-- t4-lock: update-everything-dialog-redesign -->
-
-- **Status**: `Locked`
-- **Surfaces**: Web, Desktop
-- **Protected Paths**:
-  - `apps/web/src/components/sidebar/UpdateEverythingDialog.tsx`
-  - `apps/web/src/components/sidebar/useUpdateEverything.ts`
-  - `apps/web/src/components/sidebar/updateEverything.logic.ts`
-- **Non-Negotiable Invariants**:
-  - `UpdateEverythingDialog` uses a widened `sm:max-w-2xl` single-line table layout: machine cells show `EnvironmentMachineIcon` + name; the `T4 Code` column is always populated with matching `h-6.5 rounded-full` pills (blue `↑ vX.Y.Z` for updates, soft muted pill with emerald check `✓ vX.Y.Z` for up-to-date machines, soft `Skipped` pill for skipped machines) with full role/version transitions in hover tooltips instead of stacked multi-line text.
-  - Auxiliary status indicators (`restarts last`, running thread count pill) render in a dedicated right-aligned `Status` column shown only when at least one row has a status.
-  - Provider updates render as `rounded-full` brand-icon pills (`ProviderInstanceIcon`): 1–2 providers display side by side, while 3+ providers use a later-overlaps-earlier (`z-index: index + 1`) single-line accordion stack where only the last pill shows its full name by default and hovering/focusing any icon expands that pill in place while collapsing the others (without floating popovers).
 
 ### 36. Unified Assistant Image Citation (Numbered Badges, Inline Comment Popover & Mobile Chip Parity)
 
@@ -871,3 +833,11 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - Bundles 12 trimmed, 1200px 2x WebP official Apple Product Bezels (`~115 KB` total across iPhone 17/17 Pro/17 Pro Max/Air, iPhone 18 Pro/18 Pro Max, iPad Pro 11"/13", iPad Air 11"/13", iPad mini, and iPad A16; older Dynamic Island iPhones reuse matching iPhone 17 series bezels) with pixel-measured transparent screen opening coordinates and inner squircle clip ratios.
   - Android phones, Android tablets, and non-Dynamic-Island iOS devices render a zero-asset, aspect-ratio-adaptive studio vector hardware frame (`SyntheticDeviceBezel`: slim metallic titanium bezel, side buttons, subtle earpiece slit, and punch-hole / rim camera) instead of the chunky procedural 3D gray fallback.
   - In `DeviceStreamView` (when `allowPhoneView` is true; compact floating mini-player and raw flat tests remain bezel-free), all non-Duo / non-actively-folded devices default to this crisp 2D real-hardware bezel view (while keeping the 3D `<Box />` rail toggle available), rotating accurately across portrait, upside-down, `landscape_left`, and `landscape_right` orientations without breaking screen touch hit-testing, focus, or accessibility overlays.
+
+---
+
+## Retired Customizations
+
+Reverted to upstream because upstream now covers the need (keep these out of future ports):
+
+- 2026-12-11: T4 launch groups (`groupedUnderThreadId`, from unmerged upstream #15988) → upstream named Thread groups (Labs). Compact pill composer (former #28) → upstream collapsed mobile composer. Update Everything dialog redesign (former #35) → upstream dialog. T4 standalone popout window → upstream pop-out. Selection-toolbar `Add to side chat` → upstream `Ask in side chat`. Custom `environmentLabel` → upstream `environmentName` (one-time carry-over in `ServerEnvironment.ts`).

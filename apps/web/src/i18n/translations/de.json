@@ -6802,7 +6802,6 @@
       }
     ]
   ],
-  "3a9ec588a975d8c6": "Im Hauptfenster öffnen",
   "e45dcf348dd8213e": "Diese Verbindung kann keine Threads ändern.",
   "4cf9f622f256004d": "Arbeitsordner fehlt",
   "4a57287a5c4bd4c6": "Rechner wird vorbereitet",
@@ -6810,7 +6809,6 @@
   "5fe8a6634a3529f6": "Feedback wird gesendet",
   "67a503b54c93e830": "Nachrichten werden geladen",
   "1d71de619ed453a1": "Worktree wird vorbereitet",
-  "334bb50985544615": "Im Hauptfenster öffnen",
   "14e47f82040ceff1": "Die Zwischenablage-API ist beim Kopieren des Befehls nicht verfügbar.",
   "fe23c9028563a843": "Der Befehl konnte nicht in die Zwischenablage kopiert werden.",
   "53aa3165c34a2082": "Befehl kopieren",
@@ -6857,7 +6855,6 @@
   "571ffaa4bc0b1432": "Neuer Thread ohne Projekt",
   "9a9813c9ac981d18": "Ein Issue einordnen",
   "9f0913dc699e769e": "Ein Agent untersucht ein Problem mit T4 Code und hilft beim Erstellen eines Issues",
-  "a48942fac0defcfa": "Thread in separatem Fenster öffnen",
   "cfbdf75fdb0c8102": "Eigenes Frontend",
   "3fe91fa543770231": "Konfigurieren…",
   "a348c948219c6dbf": "Mitgeliefertes Frontend wiederherstellen",
@@ -8056,11 +8053,6 @@
   "98fc8937fe327596": "Der Thread-Titel darf nicht leer sein",
   "44d341907571bd4f": "Thread konnte nicht umbenannt werden",
   "19180f7cff28da58": "Thread konnte nicht erledigt werden",
-  "24c347b53e448fba": "Failed to undo the group change",
-  "1fd2438a61eba31f": "Failed to remove thread from group",
-  "16fc596b0c2473fa": "Failed to add thread to group",
-  "c88025058cc015bb": ["Settle group (", ["count"], ")"],
-  "f871bbe3acab5bf4": "Ungroup",
   "a2443e01cb5501bc": "Erledigt-Status konnte nicht aufgehoben werden",
   "99b72aeecee88e20": "Thread konnte nicht geweckt werden",
   "aaaf9d1c347e7d96": "Thread konnte nicht angeheftet werden",
@@ -8080,7 +8072,6 @@
     ]
   ],
   "a775ec2c21165f4b": "Failed to snooze threads",
-  "51042e455e35b2c3": ["Group (", ["count"], ")"],
   "4155b76a259950e4": ["Settle (", ["count"], ")"],
   "09c559484f1464e3": ["Snooze (", ["count"], ")"],
   "bc5ec5a92e253965": "Benutzerdefiniert…",
@@ -8231,9 +8222,8 @@
   "d1f5354a78226035": "Dieser Thread ist in einem eigenen Fenster",
   "8f854df0cff4fba4": "Hierher zurückholen",
   "42b160509203f90d": "Fenster anzeigen",
-  "70bdebaa3d291d3b": "Thread nicht verfügbar",
-  "255a537ab23ddd2d": "Dieser Thread ist nicht mehr verfügbar.",
   "f3de0e2fedbaace6": "Dieser Thread konnte nicht geladen werden",
+  "70bdebaa3d291d3b": "Thread nicht verfügbar",
   "a351ebbdcf1a3f7a": "Dieser Thread liegt in einer Umgebung, mit der diese App nicht verbunden ist.",
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "Du:",
@@ -8857,7 +8847,6 @@
   "f5abe37d221769d7": "Neue Gruppe…",
   "78b96e6088c4cb45": "Remove from group",
   "4764ea56fa675e1b": "Im Thread suchen",
-  "a71276406c845d28": "In separatem Fenster öffnen",
   "4e4aef4304d3d46b": "Zurück zum Hauptfenster",
   "fdce7a834dd0dc4e": "In eigenem Fenster öffnen",
   "b0ee53f27b5d15c8": ["Neuer Thread auf ", ["branch"]],
@@ -9044,28 +9033,6 @@
     ],
     " verworfen"
   ],
-  "49a28535163f1b64": [
-    "Grouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "b10d21aa869e5b6d": [
-    "Ungrouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "0571a101175a0207": [
     "Erledigen von ",
     [
@@ -9125,28 +9092,6 @@
       }
     ],
     " rückgängig gemacht"
-  ],
-  "e5b37e248e7f0610": [
-    "Undid grouping of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "eba72331f6ac44fd": [
-    "Undid ungroup of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
   ],
   "5c08b15651d839e7": [["shortcut"], " zum Rückgängigmachen"],
   "c9d86f68f5e2e61f": "Rückgängig",
@@ -9797,6 +9742,7 @@
   "57ab895e56c38737": "Vollständige Thread-Ansicht öffnen",
   "5026fb60aa0a4680": "Vollständige Thread-Ansicht öffnen",
   "333e17303347aa5c": "Zurück zum Board",
+  "255a537ab23ddd2d": "Dieser Thread ist nicht mehr verfügbar.",
   "1665347e61eb913d": "Öffnen",
   "4b7c261bed05981a": "Unwatch",
   "27d24e6f654b4353": "Unwatch all",
@@ -9850,6 +9796,7 @@
   "e6314752a98ebf43": "Die Quellantwort wird angezeigt. Das gespeicherte Zitat bleibt unverändert.",
   "9fc6ab1a583811fc": ["Kommentar zu Zitat ", ["index"], " bearbeiten: ", ["comment"]],
   "83a831232643eb14": ["Kommentar zu Zitat ", ["index"], " bearbeiten"],
+  "a64fc1719e73c34e": "Read from here",
   "b4e94c16db1d9373": "Subagent",
   "a296bc3c238859b9": "Befehl",
   "b6ef047cb7b6c0dd": "Monitor",
@@ -17202,6 +17149,7 @@
   ],
   "2b382086196fdd96": "Standard-Distribution",
   "dd2ebe5b11195240": "Änderungen an der Netzwerkfreigabe starten das Backend neu und müssen dort gesteuert werden, wo der Serverprozess gestartet wird.",
+  "a7f525695195f5b3": "Umbenennen…",
   "5efa21c55ba2ac54": "Diese Verbindung kann Zugriffslinks erstellen, aber keine autorisierten Clients anzeigen.",
   "40335d08877bc746": "Wird angewendet…",
   "84fc63fcbcce915e": "Tailscale HTTPS deaktivieren?",
@@ -17577,14 +17525,7 @@
   "3668294eefc55e68": "Deine Sitzung in dieser Umgebung kann ihre Einstellungen nicht ändern.",
   "9296fad97c2a6585": "erkannt",
   "aa32886149a65e0e": "Standard",
-  "2e01f10077a08243": ["Leave empty to use the system name (", ["systemLabel"], ")."],
-  "d5e14726225bd001": "Set a custom display name for this computer.",
-  "91a3d2a095091f15": "Computer name",
-  "42e1eb02d155dd16": "Environment name",
   "9eb4c2de6252d332": "Symbol",
-  "a7f525695195f5b3": "Umbenennen…",
-  "7a5b4572ef7aeae7": "Umgebung umbenennen",
-  "a2a53490d1f7d8d2": "Reset to system name",
   "d26940b4c84bc412": "Direkte Kopplung fehlgeschlagen",
   "95634e58e3d06733": ["Route ", ["route"], " entfernen?"],
   "3403172ce10beda5": ["Route ", ["route"], " entfernen?\n", ["address"]],
@@ -19131,6 +19072,10 @@
   "db1e3734340dd332": "Berechtigung für Pull-Request-Routing konnte nicht gespeichert werden",
   "e91d7f236678f00d": ["Pull-Request-Routing für ", ["environment"]],
   "ae4761ddc038b102": "Rechner, denen du hier vertraust, können PR-Daten über den Versionskontrollzugriff des jeweils anderen lesen. Aktiviere es auf beiden Rechnern. „Lesen und handeln“ kann weitergehende Berechtigungen nutzen als der Rechner, dem sie gehören. Gilt nur für dieses Gerät.",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "e94a567bd9e27d6d": "Update T4 Code on this environment to rename it.",
+  "d9b307729a2ddeaf": "Machine name",
+  "7a5b4572ef7aeae7": "Umgebung umbenennen",
   "5316e9d9a5da0eb9": [["value"], " s"],
   "0c53d0b57b217d4b": [["value"], " Min."],
   "23fe7d8dce85d3f8": [["value"], " Std."],
@@ -22394,16 +22339,6 @@
   ],
   "5b43574dce682f85": "Error occurred",
   "f923e3ed6cf7fd31": "Snooze thread",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "9440a93941cd8f94": "Setting up",
   "9d97a7f9e1151ede": "Goal",
   "a64bf8a49e0b84ca": "Working",
@@ -22417,17 +22352,6 @@
   "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
   "5d951bbad16901a1": "Angeheftet",
-  "366ade05db7181a3": [
-    "Fold ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " launched thread"],
-        "other": [["count"], " launched threads"]
-      }
-    ]
-  ],
   "c44f94c59e5d5430": [
     [
       "count",
@@ -22456,8 +22380,6 @@
   "8e800a9dfe7f9487": "Settle",
   "dd46b84dfd8849bd": "Un-settle",
   "5c3e33c17a1c7cf2": "Wake",
-  "9fa7af4b24334c54": "Group",
-  "fe00522a2431676b": "Ungroup",
   "f8fec76a8dea38d4": "Unsent draft",
   "b0b811c800c8af57": "Unpin thread",
   "4851fe12e61ec84b": "Dismiss Woke notification",
@@ -22512,26 +22434,6 @@
       {
         "=1": "Verworfen,",
         "other": [["count"], " verworfen,"]
-      }
-    ]
-  ],
-  "3c05b7b7dfbc6c34": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Grouped,",
-        "other": ["Grouped ", ["count"], ","]
-      }
-    ]
-  ],
-  "e463b8960cf16c23": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Ungrouped,",
-        "other": ["Ungrouped ", ["count"], ","]
       }
     ]
   ],
@@ -22664,7 +22566,6 @@
     }
   ],
   "3d9a2f6b9c114039": "Anbieter",
-  "204167c06dc9fb6e": "Status",
   "f4baf8deafbb227d": "Übersprungen",
   "f938bb483eb3d189": "startet zuletzt neu",
   "560e6548202808e5": "T4 Code auf diesem Rechner aktualisieren",

@@ -1,10 +1,6 @@
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { T, useGT, useMessages, part, plural } from "gt-react";
-import { ExternalLinkIcon } from "lucide-react";
-import { canFocusThreadInMainWindow, focusThreadInMainWindow } from "../lib/popoutWindow";
-import { Button } from "./ui/button";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { useGT, useMessages, part, plural } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import { draftSupportedRuntimeModes } from "./chat/runtimeModeConfig";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
@@ -199,7 +195,7 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
-import { composerRequiresModifier } from "../composer-logic";
+import { composerRequiresModifier, formatAssistantCitationForComposer } from "../composer-logic";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
   derivePhase,
@@ -265,7 +261,6 @@ import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId, randomUUID } from "~/lib/utils";
 import type { TerminalContextSelection } from "~/lib/terminalContext";
 import {
-  appendAssistantCitationToPrompt,
   focusSideChatComposerAtEnd,
   isInSideChatPane,
   registerSideChatComposer,
@@ -521,8 +516,8 @@ type ChatViewProps =
       onDiffPanelOpen?: () => void;
       reserveTitleBarControlInset?: boolean;
       forceExpandedMobileComposer?: boolean;
-      /** Embedded inside a side chat panel, the task board split view, or a standalone popout chat window. */
-      embedded?: SideChatParentPanel | "board" | "popout";
+      /** Embedded inside a side chat panel or the task board split view. */
+      embedded?: SideChatParentPanel | "board";
       /** Optional leading controls rendered inside the board pane chat header (e.g. mobile back button). */
       boardHeaderLeading?: ReactNode;
       /** Optional trailing controls rendered inside the board pane chat header (e.g. status badge, maximize, close). */
@@ -626,8 +621,7 @@ export default function ChatView(props: ChatViewProps) {
   const embedded = embeddedMode !== undefined;
   const embeddedInSidePane = parentPanel !== undefined;
   const embeddedInBoard = embeddedMode === "board";
-  const embeddedInPopout = embeddedMode === "popout";
-  const usesIsolatedThreadPanel = embeddedInBoard || embeddedInPopout;
+  const usesIsolatedThreadPanel = embeddedInBoard;
   const panelHostShell = useQuietThreadShell(parentPanel?.hostRef ?? null);
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
@@ -1438,9 +1432,7 @@ export default function ChatView(props: ChatViewProps) {
     (boardRightPanelBaseline === null ||
       boardRightPanelBaseline.threadKey !== activeThreadKey ||
       storeRightPanelUserActionRevision <= boardRightPanelBaseline.revision);
-  const rightPanelOpen = embeddedInPopout
-    ? false
-    : rightPanelState.isOpen && !boardRightPanelSuppressed;
+  const rightPanelOpen = rightPanelState.isOpen && !boardRightPanelSuppressed;
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
   const rightPanelPresenceValue = {
@@ -3412,8 +3404,8 @@ export default function ChatView(props: ChatViewProps) {
       focusComposerStable();
     },
     commands: {
-      ...(embeddedInPopout ? {} : terminalShortcuts),
-      ...(embeddedInPopout ? {} : rightPanelShortcuts),
+      ...terminalShortcuts,
+      ...rightPanelShortcuts,
       ...(usesIsolatedThreadPanel
         ? {
             "threadPanel.toggle": ({ event }) => {
@@ -3551,6 +3543,10 @@ export default function ChatView(props: ChatViewProps) {
                 ? gt`Available once the thread's worktree is set up.`
                 : null;
   const openSideChatStable = useStableCallback(() => void sideChat.open());
+  // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
+  const askInSideChatStable = useStableCallback((citation: AssistantCitation) =>
+    sideChat.openDraft(formatAssistantCitationForComposer(citation)),
+  );
   const openSurfaceInMainView = useOpenSurfaceInMainView(activeThreadRef);
   const sendSideChatStable = useStableCallback(sideChat.open);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers an embedded side chat's composer handle so citations from the parent thread can focus it
@@ -3582,24 +3578,6 @@ export default function ChatView(props: ChatViewProps) {
     return null;
   })();
   const canCiteToSideChat = sideChat.available && sideChatDisabledReason === null;
-  const citeAssistantTextToSideChatStable = useStableCallback(
-    async (citation: AssistantCitation): Promise<boolean> => {
-      if (openSideChatRef) {
-        const draftStore = useComposerDraftStore.getState();
-        const existingPrompt =
-          draftStore.draftsByThreadKey[scopedThreadKey(openSideChatRef)]?.prompt ?? "";
-        draftStore.setPrompt(
-          openSideChatRef,
-          appendAssistantCitationToPrompt(existingPrompt, citation),
-        );
-        focusSideChatComposerAtEnd(openSideChatRef);
-        return true;
-      }
-      return sideChat.open(undefined, {
-        initialPrompt: appendAssistantCitationToPrompt("", citation),
-      });
-    },
-  );
   const citeFileExcerptToChatStable = useStableCallback((excerpt: ReviewCommentContext) => {
     useComposerDraftStore.getState().addReviewComment(composerDraftTarget, excerpt);
     composerRef.current?.focusAtEnd();
@@ -3613,7 +3591,7 @@ export default function ChatView(props: ChatViewProps) {
         focusSideChatComposerAtEnd(openSideChatTabRef);
         return true;
       }
-      return sideChat.open(undefined, { initialReviewComment: excerpt });
+      return sideChat.openWithSelection({ reviewComment: excerpt });
     },
   );
   const citeTerminalSelectionToSideChatStable = useStableCallback(
@@ -3631,7 +3609,7 @@ export default function ChatView(props: ChatViewProps) {
         focusSideChatComposerAtEnd(openSideChatTabRef);
         return true;
       }
-      return sideChat.open(undefined, { initialTerminalContext: selection });
+      return sideChat.openWithSelection({ terminalContext: selection });
     },
   );
   const { onConfirmRevertStable, onForkFromRunStable, onRevertTimelineTurnStable } =
@@ -4218,7 +4196,6 @@ export default function ChatView(props: ChatViewProps) {
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
-      data-popout-thread-window={embeddedInPopout ? activeThread.id : undefined}
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
       {embedded ? null : (
@@ -4244,31 +4221,22 @@ export default function ChatView(props: ChatViewProps) {
           <header
             ref={threadPanelPopoverAnchorRef}
             data-chat-header
-            style={
-              embeddedInPopout && isElectron
-                ? { paddingLeft: "calc(var(--workspace-controls-left, 0px) + 0.75rem)" }
-                : undefined
-            }
             className={cn(
               "relative bg-background",
               embeddedInBoard
                 ? "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 border-b border-border/50 px-3 sm:px-4"
-                : embeddedInPopout
-                  ? isElectron
-                    ? "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 border-b border-border/50 pr-3 wco:pr-(--workspace-native-controls-inset)"
-                    : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 border-b border-border/50 px-3 sm:px-4"
-                  : cn(
-                      "[[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
-                      isElectron
-                        ? cn(
-                            "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5",
-                            reserveTitleBarControlInset &&
-                              !inlineRightPanelOwnsTitleBar &&
-                              "wco:pr-(--workspace-native-controls-inset)",
-                          )
-                        : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
-                      COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
-                    ),
+                : cn(
+                    "[[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
+                    isElectron
+                      ? cn(
+                          "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5",
+                          reserveTitleBarControlInset &&
+                            !inlineRightPanelOwnsTitleBar &&
+                            "wco:pr-(--workspace-native-controls-inset)",
+                        )
+                      : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
+                    COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+                  ),
             )}
           >
             {!usesIsolatedThreadPanel && isElectron && rightPanelControlsAtRoot ? (
@@ -4297,7 +4265,6 @@ export default function ChatView(props: ChatViewProps) {
               rightPanelOpen={!usesIsolatedThreadPanel && inlineRightPanelOwnsTitleBar}
               inlineControls={usesIsolatedThreadPanel}
               boardPaneTitleTarget={embeddedInBoard}
-              hideProjectTodos={embeddedInPopout}
               onNewThreadInProject={handleNewThreadInActiveProjectStable}
               {...(activeDraftLogicalProjectKey
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
@@ -4313,35 +4280,6 @@ export default function ChatView(props: ChatViewProps) {
                   showRightPanelControl
                 />
                 {boardHeaderActions}
-              </div>
-            ) : embeddedInPopout ? (
-              <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
-                <PanelLayoutControls
-                  {...panelToggleControlProps}
-                  showThreadPanelControl
-                  showTerminalControl={false}
-                  showRightPanelControl={false}
-                />
-                {activeThreadRef && canFocusThreadInMainWindow() ? (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={gt`Open in main window`}
-                          onClick={() => void focusThreadInMainWindow(activeThreadRef)}
-                        />
-                      }
-                    >
-                      <ExternalLinkIcon className="size-3.5" />
-                    </TooltipTrigger>
-                    <TooltipPopup side="bottom">
-                      <T>Open in main window</T>
-                    </TooltipPopup>
-                  </Tooltip>
-                ) : null}
               </div>
             ) : null}
           </header>
@@ -4417,10 +4355,7 @@ export default function ChatView(props: ChatViewProps) {
                   onCiteAssistantText={citeAssistantTextStable}
                   onCiteAssistantImage={canOperateThread ? citeAssistantImageStable : undefined}
                   {...(canCiteToSideChat
-                    ? {
-                        onCiteToSideChat: citeAssistantTextToSideChatStable,
-                        hasOpenSideChat: openSideChatRef !== null,
-                      }
+                    ? { onAskAssistantTextInSideChat: askInSideChatStable }
                     : {})}
                   onReplyToResponse={replyToResponseStable}
                   {...(activeProject &&
@@ -4973,7 +4908,7 @@ export default function ChatView(props: ChatViewProps) {
                     ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
                     : {})}
                   onComposerFocusRequest={scheduleComposerFocusStable}
-                  {...(isServerThread && isGitRepo && !embeddedInPopout
+                  {...(isServerThread && isGitRepo
                     ? { onOpenChanges: openChangesFromThreadPanelStable }
                     : {})}
                   onRunProjectScript={runProjectScriptStable}
@@ -5008,7 +4943,7 @@ export default function ChatView(props: ChatViewProps) {
           </ThreadFindCanvas>
         </div>
 
-        {embeddedInSidePane || embeddedInPopout ? null : (
+        {embeddedInSidePane ? null : (
           <ChatTerminalDrawers
             activeThreadKey={activeThreadKey}
             activeTerminalOpen={Boolean(terminalUiState.terminalOpen)}
@@ -5028,12 +4963,12 @@ export default function ChatView(props: ChatViewProps) {
               : {})}
           />
         )}
-        {activeThreadRef && !embeddedInSidePane && !embeddedInPopout ? (
+        {activeThreadRef && !embeddedInSidePane ? (
           <RightPanelTerminalReconciler threadRef={activeThreadRef} />
         ) : null}
       </div>
 
-      {rightPanelPresent && activeThreadRef && !embeddedInSidePane && !embeddedInPopout ? (
+      {rightPanelPresent && activeThreadRef && !embeddedInSidePane ? (
         <ChatRightPanel
           sheet={rightPanelUsesSheet}
           workspaceLayoutElement={workspaceLayoutElement}

@@ -162,8 +162,6 @@ import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib
 import { useClientSettings } from "../hooks/useSettings";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
-import { showThreadUndoNotice } from "../hooks/showThreadUndoNotice";
-import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { useNowMinute } from "../hooks/useNowMinute";
 import {
   useEnvironmentIdentities,
@@ -207,7 +205,6 @@ import type { SidebarThreadSummary } from "../types";
 import { selectSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { cn } from "~/lib/utils";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-import { canOpenThreadInSeparateWindow, openThreadInSeparateWindow } from "../lib/popoutWindow";
 import {
   buildDraftActionMenuItems,
   buildGroupMenuItems,
@@ -230,7 +227,6 @@ import {
   buildBulkUnpinContextMenuItem,
   deleteSelectedThreadEntries,
   firstValidTimestampMs,
-  isNestedSidebarListItem,
   isSidebarNestedLinkClick,
   isThreadInProjectGroupedCompletedShelf,
   isTrailingDoubleClick,
@@ -248,7 +244,6 @@ import {
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
   shouldNavigateAfterThreadPark,
-  sidebarDropOrders,
   sidebarListItemId,
   sidebarThreadKeyAtY,
   sortInboxThreadsByReturn,
@@ -258,18 +253,13 @@ import {
   useSnoozeWakeClock,
   threadShortcutContext,
   useThreadJumpHintsVisible,
-  type SidebarDropMembership,
   type SidebarListItem,
   type SidebarSection,
 } from "./Sidebar.logic";
 import {
   adjacentGroupMembers,
-  layoutThreadGroups,
   placePinnedGroups,
-  routeRowOnly,
   threadGroups,
-  type ThreadGroupBlock,
-  type ThreadGroupRow,
 } from "@t3tools/client-runtime/state/thread-groups";
 import {
   createSidebarCollisionDetection,
@@ -336,8 +326,6 @@ import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import {
   SidebarSearchResultRow,
   SortableThreadRow,
-  type LaunchGroupPlace,
-  type RenderedLaunchBlock,
   type SidebarProviderEntry,
   type SidebarSweepAction,
 } from "./sidebar/SidebarThreadRow";
@@ -454,7 +442,6 @@ const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
 const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 const EMPTY_LAST_VISITED_BY_ID: Readonly<Record<string, string>> = {};
 const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
-const EMPTY_FOLDED_LAUNCH_GROUPS: readonly string[] = [];
 
 const SETTLED_TAIL_INITIAL_COUNT = 10;
 const SETTLED_TAIL_PAGE_COUNT = 25;
@@ -462,19 +449,6 @@ const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 const COMPLETED_SHELF_EXPANDED_KEY = "t4code:sidebar:completed-expanded";
-const FOLDED_LAUNCH_GROUPS_KEY = "t3code:sidebar:folded-launch-groups";
-const FoldedLaunchGroupKeys = Schema.Array(Schema.String);
-const SIDEBAR_SECTION_ORDER = [
-  "pinned",
-  "active",
-  "working",
-  "snoozed",
-  "settled",
-] as const satisfies readonly SidebarSection[];
-// A group whose top thread is outside these sections moves to a member in
-// them. The Working shelf folds away like the parked shelves, so a group
-// there must not hide a member that needs you in Active.
-const LIVE_SIDEBAR_SECTIONS: ReadonlySet<SidebarSection> = new Set(["pinned", "active"]);
 
 const inboxReturns = createInboxReturnTracker();
 
@@ -518,24 +492,16 @@ function threadShellKey(thread: Pick<SidebarThreadSummary, "environmentId" | "id
   return scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 }
 
-function launchBlockThreads(blocks: readonly RenderedLaunchBlock[]) {
-  return blocks.flatMap(({ rows }) => rows.map((row) => row.thread));
-}
-
 const NO_DRAGGED_ORDER: readonly string[] = [];
 function resolveDraggedSettledOrder(
   drag: { readonly activeKey: string; readonly occurredAt: string },
   threadByKey: ReadonlyMap<string, EnvironmentThreadShell>,
   settledThreads: readonly EnvironmentThreadShell[],
-  settledLeads: ReadonlySet<string>,
 ) {
   const thread = threadByKey.get(drag.activeKey);
   if (thread === undefined) return NO_DRAGGED_ORDER;
   return sortSettledThreads([
-    ...settledThreads.filter(
-      (candidate) =>
-        threadShellKey(candidate) !== drag.activeKey && settledLeads.has(threadShellKey(candidate)),
-    ),
+    ...settledThreads.filter((candidate) => threadShellKey(candidate) !== drag.activeKey),
     applySidebarThreadDrop(thread, "settled", drag.occurredAt),
   ]).map(threadShellKey);
 }
@@ -557,7 +523,6 @@ function useSidebarThreads(input: {
   readonly serverConfigs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>;
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
   readonly optimisticDrop: SidebarOptimisticDrop | null;
-  readonly pendingLaunchers: ReadonlyMap<string, ThreadId | null>;
   readonly threads: readonly EnvironmentThreadShell[];
   readonly delegatedUnderParent: ReadonlySet<string>;
   readonly routeRowThreadKey: string | null;
@@ -574,7 +539,6 @@ function useSidebarThreads(input: {
     serverConfigs,
     connectedEnvironmentIds,
     optimisticDrop,
-    pendingLaunchers,
     threads,
     delegatedUnderParent,
     routeRowThreadKey,
@@ -615,18 +579,6 @@ function useSidebarThreads(input: {
     COMPLETED_SHELF_EXPANDED_KEY,
     true,
     Schema.Boolean,
-  );
-  // Launch groups start open. Folding one keeps its launcher, the open
-  // thread, and any launched thread that needs you.
-  const [foldedLaunchGroupKeys, setFoldedLaunchGroupKeys] = useLocalStorage(
-    FOLDED_LAUNCH_GROUPS_KEY,
-    EMPTY_FOLDED_LAUNCH_GROUPS,
-    FoldedLaunchGroupKeys,
-  );
-  const toggleLaunchGroup = useStableCallback((groupKey: string) =>
-    setFoldedLaunchGroupKeys((keys) =>
-      keys.includes(groupKey) ? keys.filter((key) => key !== groupKey) : [...keys, groupKey],
-    ),
   );
   // Shared with the old per-project sidebar, so folders keep their open state.
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
@@ -681,38 +633,6 @@ function useSidebarThreads(input: {
 
   const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
     partition;
-  // A launched thread nests under its launcher only inside the same thread group, so launch
-  // nesting renders within a thread group's block and never across two.
-  const threadGroupIdByKey = new Map(
-    [pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads].flatMap((list) =>
-      list.map((thread) => [threadShellKey(thread), thread.group?.id ?? null] as const),
-    ),
-  );
-  // Grouped threads render under the thread they are grouped under. Each
-  // thread keeps its own section; only placement changes.
-  const launchLayout = layoutThreadGroups({
-    sections: {
-      pinned: pinnedThreads,
-      active: activeThreads,
-      working: workingThreads,
-      snoozed: snoozedThreads,
-      settled: settledThreads,
-    },
-    order: SIDEBAR_SECTION_ORDER,
-    live: LIVE_SIDEBAR_SECTIONS,
-    keyOf: threadShellKey,
-    groupKeyOf: (thread) => {
-      if (folderGroups !== null) return null;
-      const pending = pendingLaunchers.get(threadShellKey(thread));
-      const launcherId = pending !== undefined ? pending : (thread.groupedUnderThreadId ?? null);
-      if (launcherId === null) return null;
-      const launcherKey = scopedThreadKey(scopeThreadRef(thread.environmentId, launcherId));
-      const launcherGroupId = threadGroupIdByKey.get(launcherKey);
-      return launcherGroupId === undefined || launcherGroupId === (thread.group?.id ?? null)
-        ? launcherKey
-        : null;
-    },
-  });
   const olderSettledEnvironmentIds =
     scopedEnvironmentIds === null
       ? [...serverConfigs.keys()]
@@ -725,117 +645,32 @@ function useSidebarThreads(input: {
     expanded: settledShelfExpanded,
     visibleCount: settledVisibleCount,
   });
-  const listedSettledBlocks = launchLayout.settled.filter((block) =>
-    block.rows.some((row) => olderSettledShelf.isListed(row.thread)),
-  );
-  useOlderSettledShelfGrowth(
-    olderSettledShelf,
-    listedSettledBlocks.flatMap((block) => block.rows.map((row) => row.thread)),
-  );
-  // Shelf headers count the threads that render in them. A thread nested
-  // under a live launcher does not count toward its own shelf.
-  const countBlockRows = (
-    blocks: readonly ThreadGroupBlock<EnvironmentThreadShell, SidebarSection>[],
-  ) => blocks.reduce((total, block) => total + block.rows.length, 0);
-  const shelfThreadCounts = {
-    working: countBlockRows(launchLayout.working),
-    snoozed: countBlockRows(launchLayout.snoozed),
-    settled: countBlockRows(launchLayout.settled),
-  };
-  const unloadedSettledCount = olderSettledShelf.unloadedCount(partition.visibleThreads);
-  const settledCount = shelfThreadCounts.settled + unloadedSettledCount;
-  const visibleSettledBlocks = (() => {
-    const visible = listedSettledBlocks.slice(0, settledVisibleCount);
+  const listedSettledThreads = settledThreads.filter(olderSettledShelf.isListed);
+  useOlderSettledShelfGrowth(olderSettledShelf, listedSettledThreads);
+  const settledCount =
+    settledThreads.length + olderSettledShelf.unloadedCount(partition.visibleThreads);
+  const visibleSettledThreads = (() => {
+    const visible = listedSettledThreads.slice(0, settledVisibleCount);
     if (
       shelfRouteThreadKey !== null &&
-      !visible.some((block) => block.rows.some((row) => row.key === shelfRouteThreadKey))
+      !visible.some((thread) => threadShellKey(thread) === shelfRouteThreadKey)
     ) {
-      const routeBlock = launchLayout.settled.find((block) =>
-        block.rows.some((row) => row.key === shelfRouteThreadKey),
+      const routeThread = settledThreads.find(
+        (thread) => threadShellKey(thread) === shelfRouteThreadKey,
       );
-      if (routeBlock !== undefined) visible.push(routeBlock);
+      if (routeThread !== undefined) visible.push(routeThread);
     }
-    return visible.length === launchLayout.settled.length ? launchLayout.settled : visible;
+    return visible.length === settledThreads.length ? settledThreads : visible;
   })();
-  const foldedSet = new Set(foldedLaunchGroupKeys);
-  const staysVisibleWhenFolded = (row: ThreadGroupRow<EnvironmentThreadShell, SidebarSection>) =>
-    row.key === routeRowThreadKey ||
-    row.thread.hasPendingApprovals ||
-    row.thread.hasPendingUserInput ||
-    threadWokeAt(row.thread, { now: partition.snoozeNow }) !== null;
-  const foldBlocks = (
-    blocks: readonly ThreadGroupBlock<EnvironmentThreadShell, SidebarSection>[],
-  ) =>
-    blocks.map((block): RenderedLaunchBlock => {
-      if (block.rows.length === 1 || !foldedSet.has(block.key)) {
-        return { block, rows: block.rows, folded: false };
-      }
-      // The lead row stays so the folded group keeps its place in the list.
-      return {
-        block,
-        rows: block.rows.filter(
-          (row, index) => index === 0 || row.key === block.leadKey || staysVisibleWhenFolded(row),
-        ),
-        folded: true,
-      };
-    });
-  const routeOnlyBlocks = (
-    blocks: readonly ThreadGroupBlock<EnvironmentThreadShell, SidebarSection>[],
-    routeKey: string | null,
-  ) => foldBlocks(routeRowOnly(blocks, routeKey));
-  const renderedLaunchBlocks = {
-    pinned: foldBlocks(launchLayout.pinned),
-    active: foldBlocks(launchLayout.active),
-    working: workingShelfExpanded
-      ? foldBlocks(launchLayout.working)
-      : routeOnlyBlocks(launchLayout.working, routeRowThreadKey),
-    snoozed: snoozedShelfExpanded
-      ? foldBlocks(launchLayout.snoozed)
-      : routeOnlyBlocks(launchLayout.snoozed, shelfRouteThreadKey),
-    settled: settledShelfExpanded
-      ? foldBlocks(visibleSettledBlocks)
-      : routeOnlyBlocks(visibleSettledBlocks, shelfRouteThreadKey),
-  } satisfies Record<SidebarSection, readonly RenderedLaunchBlock[]>;
-  const launchChildKeys = new Set(
-    Object.values(renderedLaunchBlocks).flatMap((blocks) =>
-      blocks.flatMap(({ rows }) => rows.flatMap((row) => (row.rootKey === null ? [] : [row.key]))),
-    ),
-  );
-  const launchGroupByKey = new Map(
-    Object.values(renderedLaunchBlocks).flatMap((blocks) =>
-      blocks.flatMap((rendered) =>
-        rendered.block.rows.length > 1 ? [[rendered.block.key, rendered] as const] : [],
-      ),
-    ),
-  );
-  const launchGroupPlaceByKey = new Map(
-    Object.values(renderedLaunchBlocks).flatMap((blocks) =>
-      blocks.flatMap(({ block, rows }) =>
-        block.rows.length === 1
-          ? []
-          : rows.map(
-              (row, index) =>
-                [
-                  row.key,
-                  rows.length === 1
-                    ? "only"
-                    : index === 0
-                      ? "top"
-                      : index === rows.length - 1
-                        ? "bottom"
-                        : "middle",
-                ] as const satisfies readonly [string, LaunchGroupPlace],
-            ),
-      ),
-    ),
-  );
-  const routeBlockLeadKey =
-    routeRowThreadKey === null
-      ? null
-      : (Object.values(launchLayout)
-          .flat()
-          .find((block) => block.rows.some((row) => row.key === routeRowThreadKey))?.leadKey ??
-        routeRowThreadKey);
+  const renderedSettledThreads = settledShelfExpanded
+    ? visibleSettledThreads
+    : routeThreadOnly(visibleSettledThreads, shelfRouteThreadKey);
+  const visibleSnoozedThreads = snoozedShelfExpanded
+    ? snoozedThreads
+    : routeThreadOnly(snoozedThreads, shelfRouteThreadKey);
+  const visibleWorkingThreads = workingShelfExpanded
+    ? workingThreads
+    : routeThreadOnly(workingThreads, routeRowThreadKey);
   const completedThreads =
     folderGroups === null
       ? EMPTY_THREADS
@@ -890,17 +725,16 @@ function useSidebarThreads(input: {
               : EMPTY_THREADS,
           };
         });
-  const blockThreads = launchBlockThreads;
   const orderedThreads = [
-    ...blockThreads(renderedLaunchBlocks.pinned),
+    ...pinnedThreads,
     ...visibleCompletedThreads,
-    ...(workingShelfPosition === "top" ? blockThreads(renderedLaunchBlocks.working) : []),
+    ...(workingShelfPosition === "top" ? visibleWorkingThreads : []),
     ...(projectFolders === null
-      ? blockThreads(renderedLaunchBlocks.active)
+      ? activeThreads
       : projectFolders.flatMap((folder) => folder.threads)),
-    ...(workingShelfPosition === "top" ? [] : blockThreads(renderedLaunchBlocks.working)),
-    ...blockThreads(renderedLaunchBlocks.snoozed),
-    ...blockThreads(renderedLaunchBlocks.settled),
+    ...(workingShelfPosition === "top" ? [] : visibleWorkingThreads),
+    ...visibleSnoozedThreads,
+    ...renderedSettledThreads,
   ];
   const sectionByThreadKey = new Map<string, SidebarSection>();
   for (const [list, section] of [
@@ -927,10 +761,7 @@ function useSidebarThreads(input: {
     settledVisibleCount,
     settledCount,
     olderSettledShelf,
-    hiddenSettledCount: Math.max(
-      0,
-      launchLayout.settled.length - visibleSettledBlocks.length + unloadedSettledCount,
-    ),
+    hiddenSettledCount: Math.max(0, settledCount - visibleSettledThreads.length),
     showMoreSettled: () =>
       setSettledTail((current) => ({
         scopeKey: current.scopeKey,
@@ -947,19 +778,14 @@ function useSidebarThreads(input: {
     completedThreadKeys,
     completedShelfExpanded,
     toggleCompletedShelf: () => setCompletedShelfExpanded((value) => !value),
-    launchLayout,
-    renderedLaunchBlocks,
-    launchChildKeys,
-    launchGroupByKey,
-    launchGroupPlaceByKey,
-    shelfThreadCounts,
-    routeBlockLeadKey,
-    toggleLaunchGroup,
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
       setProjectExpanded(keys, !resolveProjectExpanded(projectExpandedById, keys));
     },
+    renderedSettledThreads,
+    visibleSnoozedThreads,
+    visibleWorkingThreads,
     orderedThreadKeys: orderedThreads.map(threadShellKey),
     threadByKey: new Map(orderedThreads.map((thread) => [threadShellKey(thread), thread] as const)),
     settledThreadKeys: new Set(settledThreads.map(threadShellKey)),
@@ -1678,11 +1504,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const allProjectConfigsReady = useAtomValue(environmentProjects.projectConfigsReadyAtom);
   // Hold dropped rows until server placement is confirmed; block another pickup from replacing the hold.
   const [optimisticDrop, setOptimisticDrop] = useState<SidebarOptimisticDrop | null>(null);
-  // Group changes the server has not confirmed yet, by thread key. They show
-  // at once and clear when the shell catches up.
-  const [pendingLaunchers, setPendingLaunchers] = useState<ReadonlyMap<string, ThreadId | null>>(
-    () => new Map(),
-  );
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
   const [threadSearchQuery, setThreadSearchQuery] = useState("");
   const [searchHighlightKey, setSearchHighlightKey] = useState<string | null>(null);
@@ -1718,8 +1539,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     readonly occurredAt: string;
     readonly activationY: number | null;
     readonly targetSection: SidebarSection | null;
-    /** How the drop changes the lifted row's launch group. */
-    readonly targetMembership: SidebarDropMembership["kind"] | null;
     /** The group the dragged thread would join or stay in. */
     readonly targetGroup: string | null;
     readonly contextDrag: boolean;
@@ -2026,16 +1845,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     completedThreadKeys,
     completedShelfExpanded,
     toggleCompletedShelf,
-    launchLayout,
-    renderedLaunchBlocks,
-    launchChildKeys,
-    launchGroupByKey,
-    launchGroupPlaceByKey,
-    shelfThreadCounts,
-    routeBlockLeadKey,
-    toggleLaunchGroup,
     projectFolders,
     toggleProjectFolder,
+    renderedSettledThreads,
+    visibleSnoozedThreads,
+    visibleWorkingThreads,
     orderedThreadKeys: allOrderedThreadKeys,
     threadByKey,
     settledThreadKeys,
@@ -2052,7 +1866,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     serverConfigs,
     connectedEnvironmentIds,
     optimisticDrop,
-    pendingLaunchers,
     threads: listedThreads,
     delegatedUnderParent,
     routeRowThreadKey,
@@ -2083,13 +1896,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toggleGroupDetails,
     orderedThreadKeys,
   } = useSidebarOutlines({
-    // Rows as rendered, so a launched thread nested under its launcher counts where it shows.
     sections: [
-      ["pinned", launchBlockThreads(renderedLaunchBlocks.pinned)],
-      ["active", projectFolders === null ? launchBlockThreads(renderedLaunchBlocks.active) : []],
-      ["working", workingShelfExpanded ? launchBlockThreads(renderedLaunchBlocks.working) : []],
-      ["snoozed", snoozedShelfExpanded ? launchBlockThreads(renderedLaunchBlocks.snoozed) : []],
-      ["settled", settledShelfExpanded ? launchBlockThreads(renderedLaunchBlocks.settled) : []],
+      ["pinned", pinnedThreads],
+      ["active", projectFolders === null ? activeThreads : []],
+      ["working", workingShelfExpanded ? visibleWorkingThreads : []],
+      ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
+      ["settled", settledShelfExpanded ? renderedSettledThreads : []],
     ],
     routeKey: routeRowThreadKey,
     threadKeys: allOrderedThreadKeys,
@@ -2239,25 +2051,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const threadByKeyRef = useRef(threadByKey);
   const settledThreadKeysRef = useRef(settledThreadKeys);
   const snoozedThreadKeysRef = useRef(snoozedThreadKeys);
-  const launchChildKeysRef = useRef(launchChildKeys);
-  const launchGroupByKeyRef = useRef(launchGroupByKey);
-
-  if (pendingLaunchers.size > 0) {
-    const canonical = new Map(
-      listedThreads.map((thread) => [threadShellKey(thread), thread.groupedUnderThreadId ?? null]),
-    );
-    const landed = [...pendingLaunchers].filter(
-      ([threadKey, launcherId]) =>
-        !canonical.has(threadKey) || canonical.get(threadKey) === launcherId,
-    );
-    if (landed.length > 0) {
-      const next = new Map(pendingLaunchers);
-      for (const [threadKey, launcherId] of landed) {
-        if (next.get(threadKey) === launcherId) next.delete(threadKey);
-      }
-      setPendingLaunchers(next);
-    }
-  }
 
   const { draftIds, routeDraftComposer } = useSidebarDrafts(
     scopedProjectKeys,
@@ -2550,132 +2343,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       attemptSettle(scopeThreadRef(thread.environmentId, thread.id), { coSettlingKeys });
     }
   };
-  // Settles a launcher and every thread it launched, like a bulk settle.
-  // Navigation away from the open thread skips every thread settling with it.
-  const settleLaunchGroup = (
-    groupThreads: readonly EnvironmentThreadShell[],
-    coSettlingKeys?: ReadonlySet<string>,
-  ) => {
-    const resolvedCoSettlingKeys = coSettlingKeys ?? new Set(groupThreads.map(threadShellKey));
-    for (const thread of groupThreads) {
-      if (thread.settledOverride === "settled") continue;
-      attemptSettle(scopeThreadRef(thread.environmentId, thread.id), {
-        coSettlingKeys: resolvedCoSettlingKeys,
-      });
-    }
-  };
-  // Moves threads into a group (launcher id) or out of one (null). The
-  // sidebar shows the change at once and offers Undo for each thread.
-  const setThreadLaunchers = (
-    changes: ReadonlyArray<{
-      readonly thread: EnvironmentThreadShell;
-      readonly launcherId: ThreadId | null;
-    }>,
-    action: "Grouped" | "Ungrouped",
-  ) => {
-    const effective = changes.filter(
-      ({ thread, launcherId }) => (thread.groupedUnderThreadId ?? null) !== launcherId,
-    );
-    if (effective.length === 0) return;
-    if (!checkThreadOperations(effective.map(({ thread }) => thread))) return;
-    setPendingLaunchers((current) => {
-      const next = new Map(current);
-      for (const { thread, launcherId } of effective) next.set(threadShellKey(thread), launcherId);
-      return next;
-    });
-    void (async () => {
-      for (const { thread, launcherId } of effective) {
-        const threadKey = threadShellKey(thread);
-        const previous = thread.groupedUnderThreadId ?? null;
-        const claim = ThreadUndo.begin("launch-group", threadKey);
-        const result = await updateThreadMetadata({
-          environmentId: thread.environmentId,
-          input: { threadId: thread.id, groupedUnderThreadId: launcherId },
-        });
-        if (result._tag === "Success") {
-          showThreadUndoNotice({
-            action,
-            claim,
-            undo: () =>
-              updateThreadMetadata({
-                environmentId: thread.environmentId,
-                input: { threadId: thread.id, groupedUnderThreadId: previous },
-              }),
-            failureTitle: gt`Failed to undo the group change`,
-          });
-          continue;
-        }
-        claim.finish();
-        setPendingLaunchers((current) => {
-          if (current.get(threadKey) !== launcherId) return current;
-          const next = new Map(current);
-          next.delete(threadKey);
-          return next;
-        });
-        if (!isAtomCommandInterrupted(result)) {
-          const error = squashAtomCommandFailure(result);
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title:
-                launcherId === null
-                  ? gt`Failed to remove thread from group`
-                  : gt`Failed to add thread to group`,
-              description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
-            }),
-          );
-        }
-      }
-    })();
-  };
-  // Threads a group's "Settle group" settles: every unsettled thread, or
-  // none when a thread's server cannot settle.
-  const settleableLaunchGroupThreads = (group: RenderedLaunchBlock) =>
-    group.block.rows.every((row) => serverConfigs.has(row.thread.environmentId))
-      ? group.block.rows
-          .map((row) => row.thread)
-          .filter((thread) => thread.settledOverride !== "settled")
-      : [];
-  // Every launched thread leaves, so threads they launched do not regroup
-  // under them.
-  const ungroupLaunchGroup = (group: RenderedLaunchBlock) =>
-    setThreadLaunchers(
-      group.block.rows.slice(1).map((row) => ({ thread: row.thread, launcherId: null })),
-      "Ungrouped",
-    );
-  const handleLaunchGroupContextMenu = useStableCallback(
-    (groupKey: string, position: { x: number; y: number }, source: ContextMenuSource) => {
-      void (async () => {
-        const api = readLocalApi();
-        const group = launchGroupByKeyRef.current.get(groupKey);
-        if (!api || group === undefined) return;
-        const settleable = settleableLaunchGroupThreads(group);
-        const disabled = !canOperateThreads(group.block.rows.map((row) => row.thread));
-        const clicked = await settlePromise(() =>
-          api.contextMenu.show(
-            [
-              ...(settleable.length > 0
-                ? [
-                    {
-                      id: "settle-group" as const,
-                      label: gt`Settle group (${{ count: settleable.length }})`,
-                      icon: "circle-check",
-                      disabled,
-                    },
-                  ]
-                : []),
-              { id: "ungroup" as const, label: gt`Ungroup`, icon: "list-x", disabled },
-            ],
-            position,
-            source,
-          ),
-        );
-        if (clicked._tag === "Failure") return;
-        if (clicked.value === "settle-group") settleLaunchGroup(settleable);
-        if (clicked.value === "ungroup") ungroupLaunchGroup(group);
-      })();
-    },
-  );
   const attemptUnsettle = (threadRef: ScopedThreadRef) => {
     void (async () => {
       const result = await unsettleThread(threadRef);
@@ -2861,8 +2528,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledThreadKeysRef.current = settledThreadKeys;
     snoozedThreadKeysRef.current = snoozedThreadKeys;
     sectionByThreadKeyRef.current = sectionByThreadKey;
-    launchChildKeysRef.current = launchChildKeys;
-    launchGroupByKeyRef.current = launchGroupByKey;
   });
   const startActionSweep = useStableCallback(
     (threadRef: ScopedThreadRef, action: SidebarSweepAction, event: PointerEvent) => {
@@ -3047,7 +2712,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeKey,
       activeSection,
       targetSection: activeSection,
-      targetMembership: null,
       targetGroup: outlines.get(activeKey)?.group.id ?? null,
       contextDrag: false,
       occurredAt: new Date().toISOString(),
@@ -3076,41 +2740,29 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ),
   );
   const sidebarListItemsFresh = ((): readonly SidebarListItem[] => {
-    // Rows in a launch group move with the group's lead row; every other row takes its own
-    // slot. A thread group's heading goes before its first listed member.
-    const rowsOf = (blocks: readonly RenderedLaunchBlock[]): SidebarListItem[] =>
-      blocks.flatMap(({ block, rows }) =>
-        rows.flatMap((row): SidebarListItem[] => {
-          const outline = outlines.get(row.key);
-          const thread: SidebarListItem = {
+    const rowsOf = (
+      list: readonly EnvironmentThreadShell[],
+      section: SidebarSection,
+    ): SidebarListItem[] =>
+      list.flatMap((thread): SidebarListItem[] => {
+        const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+        const outline = outlines.get(key);
+        if (!outline) return [{ kind: "thread", key, section }];
+        const group = outline.group.id;
+        return [
+          ...(outline.members[0] === thread
+            ? [{ kind: "group" as const, key: outline.id, section, group }]
+            : []),
+          {
             kind: "thread",
-            key: row.key,
-            section: row.section,
-            ...(outline ? { group: outline.group.id } : {}),
+            key,
+            section,
+            group,
             // A collapsed group keeps the open thread's row, so the user can see where they are.
-            ...(outline?.collapsed && row.key !== routeRowThreadKey
-              ? { hidden: true as const }
-              : {}),
-            ...(block.rows.length === 1
-              ? {}
-              : {
-                  launchGroup: block.key,
-                  ...(row.key === block.leadKey ? {} : { nested: true }),
-                }),
-          };
-          return outline && outline.members[0] === row.thread
-            ? [
-                {
-                  kind: "group",
-                  key: outline.id,
-                  section: outline.section,
-                  group: outline.group.id,
-                },
-                thread,
-              ]
-            : [thread];
-        }),
-      );
+            ...(outline.collapsed && key !== routeRowThreadKey ? { hidden: true } : {}),
+          },
+        ];
+      });
     // Boring mode keeps a pinned open project or one the user filtered to, so it can start a thread.
     if (
       !hasProjectFolders &&
@@ -3124,7 +2776,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       return [];
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
-    items.push(...rowsOf(renderedLaunchBlocks.pinned));
+    items.push(...rowsOf(pinnedThreads, "pinned"));
     items.push({ kind: "marker", marker: "pinned-divider" });
     if (completedThreads.length > 0) {
       items.push({ kind: "marker", marker: "completed-header" });
@@ -3132,31 +2784,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         items.push({ kind: "thread", key: threadShellKey(thread), section: "active" });
       }
     }
-    if (workingShelfPosition === "top" && shelfThreadCounts.working > 0) {
+    if (workingShelfPosition === "top" && workingThreads.length > 0) {
       items.push({ kind: "marker", marker: "working-header" });
-      items.push(...rowsOf(renderedLaunchBlocks.working));
+      items.push(...rowsOf(visibleWorkingThreads, "working"));
     }
     items.push({ kind: "marker", marker: "active-placeholder" });
     if (projectFolders === null) {
-      items.push(...rowsOf(renderedLaunchBlocks.active));
+      items.push(...rowsOf(activeThreads, "active"));
     } else {
-      for (const row of rowsOf(renderedLaunchBlocks.active)) {
+      for (const row of rowsOf(activeThreads, "active")) {
         if (row.kind !== "thread" || !completedThreadKeys.has(row.key)) {
           items.push(row);
         }
       }
     }
-    if (workingShelfPosition !== "top" && shelfThreadCounts.working > 0) {
+    if (workingShelfPosition !== "top" && workingThreads.length > 0) {
       items.push({ kind: "marker", marker: "working-header" });
-      items.push(...rowsOf(renderedLaunchBlocks.working));
+      items.push(...rowsOf(visibleWorkingThreads, "working"));
     }
-    if (shelfThreadCounts.snoozed > 0) {
+    if (snoozedThreads.length > 0) {
       items.push({ kind: "marker", marker: "snoozed-header" });
-      items.push(...rowsOf(renderedLaunchBlocks.snoozed));
+      items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
     }
     items.push({ kind: "marker", marker: "settled-header" });
     items.push({ kind: "marker", marker: "settled-placeholder" });
-    items.push(...rowsOf(renderedLaunchBlocks.settled));
+    items.push(...rowsOf(renderedSettledThreads, "settled"));
     return items;
   })();
   // Preserve the list while streamed updates leave order unchanged to retain row memoization.
@@ -3164,9 +2816,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     .map((item) =>
       item.kind === "marker"
         ? item.marker
-        : item.kind === "group"
-          ? `group:${item.key}`
-          : `${item.section}:${item.key}:${item.group ?? ""}:${item.hidden ? "1" : "0"}:${item.launchGroup ?? ""}:${item.nested ? "1" : "0"}`,
+        : item.section +
+          ":" +
+          item.key +
+          (item.kind === "thread" && item.group
+            ? ":" + item.group + (item.hidden ? ":hidden" : "")
+            : ""),
     )
     .join("\n");
   const [sidebarListItemsState, setSidebarListItems] = useState(sidebarListItemsFresh);
@@ -3178,8 +2833,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     // Update the local list too; threadByKey already omits rows moved into collapsed shelves.
     sidebarListItems = sidebarListItemsFresh;
   }
-  // The drop orders as rendered, for recognizing a drop that changes nothing.
-  const currentDropOrders = sidebarDropOrders(sidebarListItems);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the dnd-kit drag sensor when the dragged row leaves the list
   useEffect(() => {
     if (
@@ -3227,28 +2880,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       current.activeKey !== String(event.active.id) ||
       (current.targetSection === targetSection && current.targetGroup === targetGroup)
         ? current
-        : {
-            ...current,
-            // A drop into a launch group changes no section.
-            targetSection:
-              target === null ||
-              target.membership?.kind === "stay" ||
-              target.membership?.kind === "join"
-                ? null
-                : target.section,
-            targetMembership: target?.membership?.kind ?? null,
-            targetGroup,
-          },
+        : { ...current, targetSection, targetGroup },
     );
   };
 
   // Keep non-drag orders constant to preserve sorting strategy and row identity during streaming.
-  const settledLeads = new Set(launchLayout.settled.map((block) => block.leadKey));
-  if (!settledShelfExpanded && routeRowThreadKey !== null) settledLeads.add(routeRowThreadKey);
   const draggedSettledOrder =
     dragState === null
       ? NO_DRAGGED_ORDER
-      : resolveDraggedSettledOrder(dragState, threadByKey, settledThreads, settledLeads);
+      : resolveDraggedSettledOrder(dragState, threadByKey, settledThreads);
   const operableEnvironments = useEnvironmentsWithScope(
     connectedEnvironmentIds.map((environmentId) => ({ environmentId })),
     AuthOrchestrationOperateScope,
@@ -3269,7 +2909,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (outline) {
       const pinned = target.section === "pinned";
       const order = pinned ? target.pinnedOrder : target.activeOrder;
-      const current = pinned ? currentDropOrders.pinnedOrder : currentDropOrders.activeOrder;
+      const current = pinned ? pinnedKeys : activeKeys;
       if (order.every((key, index) => key === current[index])) return null;
       // Unpinned members of a pinned group follow its pinned members and hold no place of their own.
       const members = outline.members.filter((member) => !pinned || member.pinnedAt != null);
@@ -3286,7 +2926,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         thread,
         source: outline.section,
         group: undefined,
-        launch: null,
         plan: pinned
           ? ({ kind: "reorder-pinned", order, assignments } as const)
           : ({
@@ -3302,24 +2941,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const thread = threadByKey.get(activeKey);
     const listed = sectionByThreadKey.get(activeKey);
     if (thread === undefined || listed === undefined) return null;
-    const launch = target.membership;
-    if (launch?.kind === "stay" || launch?.kind === "join") {
-      // Launch groups live on one server: a thread joins only a launch group from its own.
-      if (
-        launch.kind === "join" &&
-        (threadByKey.get(launch.group)?.environmentId !== thread.environmentId ||
-          serverConfigs.get(thread.environmentId)?.environment.capabilities.threadGrouping !== true)
-      )
-        return null;
-      return {
-        target,
-        thread,
-        source: listed,
-        group: undefined,
-        launch,
-        plan: { kind: "none" } as const,
-      };
-    }
     // An unpinned member of a pinned group lists under Pinned. A drop there pins it.
     const source = listed === "pinned" && thread.pinnedAt == null ? "active" : listed;
     const plan = planSidebarThreadDrop({
@@ -3329,10 +2950,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeSettled: thread.settledOverride === "settled",
       supportsSettlement: serverConfigs.has(thread.environmentId),
       target,
-      pinnedOrder: currentDropOrders.pinnedOrder,
+      pinnedOrder: pinnedKeys,
       pinnedKeysById,
       reorderableKeys,
-      activeOrder: currentDropOrders.activeOrder,
+      activeOrder: activeKeys,
       activeKeysById,
     });
     // A pin with no key goes to the top of Pinned, and the thread's group would go with it.
@@ -3353,13 +2974,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       !readEnvironmentThreadGroupsEnabled(thread.environmentId)
         ? undefined
         : { from, to };
-    // A launched row dropped outside its launch group leaves it even when no key moves.
-    if (plan.kind === "none" && launch?.kind !== "leave") {
+    if (plan.kind === "none") {
       // No plan also means the order could not be written. Only a drop that keeps the order and
       // leaves the group's first place alone can change the group with no key write.
       const order = target.section === "pinned" ? target.pinnedOrder : target.activeOrder;
-      const current =
-        target.section === "pinned" ? currentDropOrders.pinnedOrder : currentDropOrders.activeOrder;
+      const current = target.section === "pinned" ? pinnedKeys : activeKeys;
       if (
         group === undefined ||
         target.section !== source ||
@@ -3369,7 +2988,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       )
         return null;
     }
-    return { target, thread, source, group, launch, plan };
+    return { target, thread, source, group, plan };
   };
   const dndCollisionDetection =
     draggedKey === undefined
@@ -3384,21 +3003,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const overId = event.collisions?.[0]?.id ?? event.over?.id;
     const planned = overId === undefined ? null : planDrop(String(event.active.id), String(overId));
     if (planned === null) return;
-    const { plan, target, thread: activeThread, group, launch } = planned;
+    const { plan, target, thread: activeThread, group } = planned;
     const activeKey = threadShellKey(activeThread);
     const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
-    if (launch?.kind === "stay") return;
-    if (launch?.kind === "join") {
-      const launcher = threadByKey.get(launch.group);
-      if (launcher?.environmentId === activeThread.environmentId) {
-        setThreadLaunchers([{ thread: activeThread, launcherId: launcher.id }], "Grouped");
-      }
-      return;
-    }
-    if (launch?.kind === "leave") {
-      setThreadLaunchers([{ thread: activeThread, launcherId: null }], "Ungrouped");
-      if (plan.kind === "none" && group === undefined) return;
-    }
     if (plan.kind === "settle" && settlingThreadKeysRef.current.has(activeKey)) return;
     const assignments =
       plan.kind === "pin"
@@ -3444,15 +3051,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ...(group ? { group } : {}),
     };
     setOptimisticDrop(drop);
-    // The group this drop moves, when the lifted row leads one.
-    const droppedGroup = groupOutlines.has(String(event.active.id))
-      ? undefined
-      : launchGroupByKeyRef.current.get(
-          sidebarListItems.find(
-            (item): item is Extract<SidebarListItem, { kind: "thread" }> =>
-              item.kind === "thread" && item.key === activeKey && !isNestedSidebarListItem(item),
-          )?.launchGroup ?? "",
-        );
     void (async () => {
       const run = async (
         operation: Promise<AtomCommandResult<unknown, unknown>>,
@@ -3475,22 +3073,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       };
       switch (plan.kind) {
         case "settle": {
-          // A group dropped on Settled settles every thread in it; otherwise
-          // its live threads would keep the group in Active.
-          const groupKeys =
-            droppedGroup === undefined
-              ? undefined
-              : new Set(droppedGroup.block.rows.map((row) => row.key));
-          if (droppedGroup !== undefined) {
-            settleLaunchGroup(
-              droppedGroup.block.rows
-                .filter((row) => row.key !== activeKey)
-                .map((row) => row.thread),
-              groupKeys,
-            );
-          }
           settlingThreadKeysRef.current.add(activeKey);
-          const navigateAfterSettle = planForwardNavigation(activeKey, groupKeys);
+          const navigateAfterSettle = planForwardNavigation(activeKey);
           if (navigateAfterSettle) departRouteThread(activeKey);
           const settled = await run(settleThread(threadRef), gt`Failed to settle thread`).finally(
             () => settlingThreadKeysRef.current.delete(activeKey),
@@ -3512,15 +3096,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         case "move-active":
           if (plan.unpin && !(await run(unpinThread(threadRef), gt`Failed to unpin thread`)))
             return;
-          // A group whose top thread is parked sits at a pinned member while
-          // any member is pinned, so moving it to Active unpins them all.
-          if (plan.unpin && droppedGroup !== undefined) {
-            for (const row of droppedGroup.block.rows) {
-              if (row.key === activeKey || row.thread.pinnedAt == null) continue;
-              const ref = scopeThreadRef(row.thread.environmentId, row.thread.id);
-              if (!(await run(unpinThread(ref), gt`Failed to unpin thread`))) return;
-            }
-          }
           if (
             plan.unsettle &&
             !(await run(unsettleThread(threadRef), gt`Failed to un-settle thread`))
@@ -3563,58 +3138,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         )
           return;
       }
-      // A group whose top thread is parked sits at one of its live threads,
-      // and which one can change as members unpin. Give every live member
-      // the dropped key so the group lands where it was dropped either way.
-      if (
-        plan.kind === "move-active" &&
-        plan.order !== null &&
-        droppedGroup !== undefined &&
-        droppedGroup.block.key !== activeKey
-      ) {
-        const orderKey =
-          plan.assignments.find((assignment) => assignment.id === activeKey)?.orderKey ??
-          activeKeysById.get(activeKey);
-        if (orderKey == null) return;
-        for (const row of droppedGroup.block.rows) {
-          if (row.key === activeKey || row.section === "snoozed" || row.section === "settled")
-            continue;
-          if (
-            !(await run(
-              reorderActiveThread(
-                scopeThreadRef(row.thread.environmentId, row.thread.id),
-                orderKey,
-              ),
-              gt`Failed to reorder active threads`,
-            ))
-          )
-            return;
-        }
-      }
       if (group) {
-        // A launch group moves into or out of a thread group as one block.
-        const movedThreads =
-          droppedGroup === undefined
-            ? [activeThread]
-            : [
-                activeThread,
-                ...droppedGroup.block.rows
-                  .map((row) => row.thread)
-                  .filter((thread) => threadShellKey(thread) !== activeKey),
-              ];
-        for (const thread of movedThreads) {
-          await run(
-            setThreadGroup({
-              environmentId: thread.environmentId,
-              input: {
-                threadId: thread.id,
-                group: group.to,
-                expectedGroup: thread.group ?? null,
-              },
-            }),
-            gt`Failed to update the thread group`,
-          );
-        }
+        await run(
+          setThreadGroup({
+            environmentId: activeThread.environmentId,
+            input: {
+              threadId: activeThread.id,
+              group: group.to,
+              expectedGroup: activeThread.group ?? null,
+            },
+          }),
+          gt`Failed to update the thread group`,
+        );
       }
     })();
   };
@@ -3758,21 +3293,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const unpinMenuItem = buildBulkUnpinContextMenuItem({
         pinnedCount: pinnedSelectedThreads.length,
       });
-      // Group needs every thread on one server. The group keeps the top
-      // selected group's parent, or makes the top selected thread the parent.
-      const selectedKeySet = new Set(threadKeys);
-      const groupParentKey =
-        count > 1 &&
-        selectedThreads.every(
-          (thread) => thread.environmentId === selectedThreads[0]!.environmentId,
-        ) &&
-        serverConfigs.get(selectedThreads[0]!.environmentId)?.environment.capabilities
-          .threadGrouping === true
-          ? (orderedThreadKeysRef.current.find(
-              (threadKey) =>
-                selectedKeySet.has(threadKey) && launchGroupByKeyRef.current.has(threadKey),
-            ) ?? orderedThreadKeysRef.current.find((threadKey) => selectedKeySet.has(threadKey)))
-          : undefined;
       // Presets sync across environments, so the first selected thread's stand for all.
       const menuOpenedAt = new Date();
       const snoozePresets = resolveSnoozePresets(
@@ -3791,16 +3311,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   disabled: !canOperateThreads(selectedThreads),
                 })
               : []),
-            ...(groupParentKey === undefined
-              ? []
-              : [
-                  {
-                    id: "launch-group" as const,
-                    label: gt`Group (${{ count }})`,
-                    icon: "folder-tree",
-                    disabled: !canOperateThreads(selectedThreads),
-                  },
-                ]),
             ...(unpinMenuItem
               ? [
                   {
@@ -3911,27 +3421,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         if (preset) {
           await snoozeThreads(selectedThreads, preset);
         }
-        return;
-      }
-      if (clicked.value === "launch-group") {
-        if (groupParentKey === undefined) return;
-        const parent = threadByKeyRef.current.get(groupParentKey);
-        if (parent === undefined) return;
-        const parentLeadsGroup = launchGroupByKeyRef.current.has(groupParentKey);
-        setThreadLaunchers(
-          [
-            // A new parent leaves any group it was in, so the group stays flat.
-            ...(parentLeadsGroup ? [] : [{ thread: parent, launcherId: null }]),
-            ...selectedThreads
-              .filter(
-                (thread) =>
-                  thread.environmentId !== parent.environmentId || thread.id !== parent.id,
-              )
-              .map((thread) => ({ thread, launcherId: parent.id })),
-          ],
-          "Grouped",
-        );
-        clearSelection();
         return;
       }
       if (clicked.value === "unpin") {
@@ -4114,10 +3603,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const isSettled = settledThreadKeysRef.current.has(threadKey);
         const isSnoozed = snoozedThreadKeysRef.current.has(threadKey);
         const isPinned = thread.pinnedAt != null;
-        const supportsGrouping =
-          serverConfigs.get(thread.environmentId)?.environment.capabilities.threadGrouping === true;
-        const ledGroup = supportsGrouping ? launchGroupByKeyRef.current.get(threadKey) : undefined;
-        const groupSettleable = ledGroup ? settleableLaunchGroupThreads(ledGroup) : [];
         const snoozePresets = resolveSnoozePresets(
           new Date(),
           timestampFormat,
@@ -4142,7 +3627,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 AuthOrchestrationOperateScope,
               ),
               canTriage: threadTriagePermitted(threadRef.environmentId),
-              canOpenInSeparateWindow: canOpenThreadInSeparateWindow(),
               ...(groups ? { grouped: !!thread.group, groups } : {}),
               branch: thread.branch ?? null,
               // An archived project is not a filter choice.
@@ -4159,11 +3643,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               isSnoozed,
               canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
               isRegeneratingTitle,
-              // Also when the group's top thread is filtered out of the list.
-              inLaunchGroup:
-                supportsGrouping &&
-                (launchChildKeysRef.current.has(threadKey) || thread.groupedUnderThreadId != null),
-              ...(ledGroup ? { leadsLaunchGroup: { settleCount: groupSettleable.length } } : {}),
               isRunning: !threadRuntimeCanArchive(thread.runtime),
               hasCompletedRun: thread.latestRun?.completedAt != null,
               canShareWithGuest: appAtomRegistry.get(
@@ -4218,18 +3697,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         switch (clicked.value) {
-          case "open-in-separate-window":
-            void openThreadInSeparateWindow(threadRef, { title: thread.title });
-            return;
-          case "remove-from-group":
-            setThreadLaunchers([{ thread, launcherId: null }], "Ungrouped");
-            return;
-          case "settle-group":
-            settleLaunchGroup(groupSettleable);
-            return;
-          case "ungroup-launch-group":
-            if (ledGroup) ungroupLaunchGroup(ledGroup);
-            return;
           case "group":
             openThreadGroupDialog({ kind: "add", threads: [thread] });
             return;
@@ -4789,11 +4256,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   settledOrder={draggedSettledOrder}
                   settledExpanded={settledShelfExpanded}
                   settledVisibleCount={settledVisibleCount}
-                  // The expanded settled order lists block leads, so a grouped open
-                  // thread keeps its whole block by its lead. Collapsed, the open
-                  // thread shows on its own.
-                  routeThreadKey={settledShelfExpanded ? routeBlockLeadKey : routeRowThreadKey}
-                  snoozedThreadCount={shelfThreadCounts.snoozed}
+                  routeThreadKey={routeRowThreadKey}
+                  snoozedThreadCount={snoozedThreads.length}
                 >
                   <ul
                     ref={attachTreeRef}
@@ -4822,7 +4286,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         section: SidebarSection,
                         // The tree row of the project folder this row sits in.
                         folderRow?: string,
-                        item?: Extract<SidebarListItem, { kind: "thread" }>,
                       ) => {
                         const threadKey = scopedThreadKey(
                           scopeThreadRef(thread.environmentId, thread.id),
@@ -4848,8 +4311,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             sortableId={threadKey}
                             contextDrag={isContextDrag}
                             sortableDisabled={
-                              // A group's top row only drags when it leads the group.
-                              (item?.nested === true && item.launchGroup === item.key) ||
                               renamingThreadKey === threadKey ||
                               !draggableThreadKeys.has(threadKey) ||
                               optimisticDrop !== null
@@ -4877,14 +4338,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 : rowLayout
                             }
                             section={section}
-                            launchGroupPlace={
-                              folderRow ? null : (launchGroupPlaceByKey.get(threadKey) ?? null)
-                            }
-                            launchGroup={
-                              folderRow ? null : (launchGroupByKey.get(threadKey) ?? null)
-                            }
-                            onToggleLaunchGroup={toggleLaunchGroup}
-                            onLaunchGroupContextMenu={handleLaunchGroupContextMenu}
                             navigationParent={
                               outline?.id ??
                               folderRow ??
@@ -4910,11 +4363,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             isPinned={thread.pinnedAt != null}
                             dropVerb={
                               dragState?.activeKey === threadKey
-                                ? resolveSidebarDropVerb(
-                                    dragState.activeSection,
-                                    dragTargetSection,
-                                    dragState.targetMembership,
-                                  )
+                                ? resolveSidebarDropVerb(dragState.activeSection, dragTargetSection)
                                 : null
                             }
                             dragOverPinned={
@@ -5106,14 +4555,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           ) {
                             continue;
                           }
-                          items.push(
-                            renderThreadRow(
-                              threadByKey.get(item.key)!,
-                              item.section,
-                              undefined,
-                              item,
-                            ),
-                          );
+                          items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
                           continue;
                         }
                         if (projectFolders !== null && item.marker === "active-placeholder") {
@@ -5172,9 +4614,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 label={gt({ context: "sidebar section" })`Active`}
                                 showHint={
                                   from !== null &&
-                                  (renderedLaunchBlocks.active.length === 0 ||
+                                  (activeThreads.length === 0 ||
                                     (from === "active" &&
-                                      renderedLaunchBlocks.active.length === 1 &&
+                                      activeThreads.length === 1 &&
                                       dragTargetSection !== null &&
                                       dragTargetSection !== "active"))
                                 }
@@ -5203,7 +4645,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 marker="working-header"
                                 className={cn(workingShelfPosition !== "top" && "mt-auto")}
                                 label={gt({ context: "sidebar section" })`Working`}
-                                count={shelfThreadCounts.working}
+                                count={workingThreads.length}
                                 toggle={{
                                   expanded: workingShelfExpanded,
                                   onToggle: toggleWorkingShelf,
@@ -5217,12 +4659,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 key="snoozed-shelf-header"
                                 marker="snoozed-header"
                                 className={cn(
-                                  (workingShelfPosition === "top" ||
-                                    shelfThreadCounts.working === 0) &&
+                                  (workingShelfPosition === "top" || workingThreads.length === 0) &&
                                     "mt-auto",
                                 )}
                                 label={gt({ context: "sidebar section" })`Snoozed`}
-                                count={shelfThreadCounts.snoozed}
+                                count={snoozedThreads.length}
                                 toggle={{
                                   expanded: snoozedShelfExpanded,
                                   onToggle: toggleSnoozedShelf,
@@ -5236,8 +4677,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 key="settled-shelf-header"
                                 marker="settled-header"
                                 className={cn(
-                                  (workingShelfPosition === "top" ? 0 : shelfThreadCounts.working) +
-                                    shelfThreadCounts.snoozed ===
+                                  (workingShelfPosition === "top" ? 0 : workingThreads.length) +
+                                    snoozedThreads.length ===
                                     0 && "mt-auto",
                                 )}
                                 label={gt({ context: "sidebar section" })`Settled`}
@@ -5259,9 +4700,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 label={gt({ context: "sidebar section" })`Settled`}
                                 showHint={
                                   from !== null &&
-                                  (renderedLaunchBlocks.settled.length === 0 ||
+                                  (renderedSettledThreads.length === 0 ||
                                     (from === "settled" &&
-                                      renderedLaunchBlocks.settled.length === 1 &&
+                                      renderedSettledThreads.length === 1 &&
                                       dragTargetSection !== null &&
                                       dragTargetSection !== "settled"))
                                 }

@@ -6589,7 +6589,6 @@
       }
     ]
   ],
-  "3a9ec588a975d8c6": "Open in main window",
   "e45dcf348dd8213e": "This connection cannot change threads.",
   "4cf9f622f256004d": "Workspace folder missing",
   "4a57287a5c4bd4c6": "Preparing machine",
@@ -6597,7 +6596,6 @@
   "5fe8a6634a3529f6": "Sending feedback",
   "67a503b54c93e830": "Messages loading",
   "1d71de619ed453a1": "Preparing worktree",
-  "334bb50985544615": "Open in main window",
   "14e47f82040ceff1": "Clipboard API is unavailable while copying command.",
   "fe23c9028563a843": "Failed to copy command to the clipboard.",
   "53aa3165c34a2082": "Copy command",
@@ -6644,7 +6642,6 @@
   "571ffaa4bc0b1432": "New thread without a project",
   "9a9813c9ac981d18": "Triage an issue",
   "9f0913dc699e769e": "An agent investigates a T4 Code problem and helps file an issue",
-  "a48942fac0defcfa": "Open thread in separate window",
   "cfbdf75fdb0c8102": "Custom frontend",
   "3fe91fa543770231": "Configure…",
   "a348c948219c6dbf": "Restore bundled frontend",
@@ -7845,11 +7842,6 @@
   "98fc8937fe327596": "Thread title cannot be empty",
   "44d341907571bd4f": "Failed to rename thread",
   "19180f7cff28da58": "Failed to settle thread",
-  "24c347b53e448fba": "Failed to undo the group change",
-  "1fd2438a61eba31f": "Failed to remove thread from group",
-  "16fc596b0c2473fa": "Failed to add thread to group",
-  "c88025058cc015bb": ["Settle group (", ["count"], ")"],
-  "f871bbe3acab5bf4": "Ungroup",
   "a2443e01cb5501bc": "Failed to un-settle thread",
   "99b72aeecee88e20": "Failed to wake thread",
   "aaaf9d1c347e7d96": "Failed to pin thread",
@@ -7869,7 +7861,6 @@
     ]
   ],
   "a775ec2c21165f4b": "Failed to snooze threads",
-  "51042e455e35b2c3": ["Group (", ["count"], ")"],
   "4155b76a259950e4": ["Settle (", ["count"], ")"],
   "09c559484f1464e3": ["Snooze (", ["count"], ")"],
   "bc5ec5a92e253965": "Custom…",
@@ -8019,9 +8010,8 @@
   "d1f5354a78226035": "This thread is in its own window",
   "8f854df0cff4fba4": "Bring back here",
   "42b160509203f90d": "Show window",
-  "70bdebaa3d291d3b": "Thread unavailable",
-  "255a537ab23ddd2d": "This thread is no longer available.",
   "f3de0e2fedbaace6": "Could not load this thread",
+  "70bdebaa3d291d3b": "Thread unavailable",
   "a351ebbdcf1a3f7a": "This thread is on an environment this app is not connected to.",
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "You:",
@@ -8642,7 +8632,6 @@
   "f5abe37d221769d7": "New group…",
   "78b96e6088c4cb45": "Remove from group",
   "4764ea56fa675e1b": "Find in thread",
-  "a71276406c845d28": "Open in separate window",
   "4e4aef4304d3d46b": "Return to main window",
   "fdce7a834dd0dc4e": "Pop out into window",
   "b0ee53f27b5d15c8": ["New thread on ", ["branch"]],
@@ -8815,28 +8804,6 @@
       }
     ]
   ],
-  "49a28535163f1b64": [
-    "Grouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "b10d21aa869e5b6d": [
-    "Ungrouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "0571a101175a0207": [
     "Undid settle of ",
     [
@@ -8889,28 +8856,6 @@
       {
         "one": [["count"], " draft"],
         "other": [["count"], " drafts"]
-      }
-    ]
-  ],
-  "e5b37e248e7f0610": [
-    "Undid grouping of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "eba72331f6ac44fd": [
-    "Undid ungroup of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
       }
     ]
   ],
@@ -9561,6 +9506,7 @@
   "57ab895e56c38737": "Open full thread view",
   "5026fb60aa0a4680": "Open full thread view",
   "333e17303347aa5c": "Back to board",
+  "255a537ab23ddd2d": "This thread is no longer available.",
   "1665347e61eb913d": "Open",
   "4b7c261bed05981a": "Unwatch",
   "27d24e6f654b4353": "Unwatch all",
@@ -9614,6 +9560,7 @@
   "e6314752a98ebf43": "Showing the source response. The saved quote is unchanged.",
   "9fc6ab1a583811fc": ["Edit citation ", ["index"], " comment: ", ["comment"]],
   "83a831232643eb14": ["Edit citation ", ["index"], " comment"],
+  "a64fc1719e73c34e": "Read from here",
   "b4e94c16db1d9373": "subagent",
   "a296bc3c238859b9": "command",
   "b6ef047cb7b6c0dd": "monitor",
@@ -16919,6 +16866,7 @@
   ],
   "2b382086196fdd96": "Default distro",
   "dd2ebe5b11195240": "Network exposure changes restart the backend and must be controlled where the server process is launched.",
+  "a7f525695195f5b3": "Rename…",
   "5efa21c55ba2ac54": "This connection can create access links but cannot view authorized clients.",
   "40335d08877bc746": "Applying…",
   "84fc63fcbcce915e": "Disable Tailscale HTTPS?",
@@ -17286,14 +17234,7 @@
   "3668294eefc55e68": "Your session on this environment cannot change its settings.",
   "9296fad97c2a6585": "detected",
   "aa32886149a65e0e": "default",
-  "2e01f10077a08243": ["Leave empty to use the system name (", ["systemLabel"], ")."],
-  "d5e14726225bd001": "Set a custom display name for this computer.",
-  "91a3d2a095091f15": "Computer name",
-  "42e1eb02d155dd16": "Environment name",
   "9eb4c2de6252d332": "Icon",
-  "a7f525695195f5b3": "Rename…",
-  "7a5b4572ef7aeae7": "Rename environment",
-  "a2a53490d1f7d8d2": "Reset to system name",
   "d26940b4c84bc412": "Could not pair directly",
   "95634e58e3d06733": ["Remove ", ["route"], " route?"],
   "3403172ce10beda5": ["Remove ", ["route"], " route?\n", ["address"]],
@@ -18821,6 +18762,10 @@
   "db1e3734340dd332": "Could not save pull request routing permission",
   "e91d7f236678f00d": [["environment"], " pull request routing"],
   "ae4761ddc038b102": "Machines you trust here can read PR data through each other's source control access. Enable both machines. Read and act may use broader permissions than the machine that owns them. This applies only to this device.",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "e94a567bd9e27d6d": "Update T4 Code on this environment to rename it.",
+  "d9b307729a2ddeaf": "Machine name",
+  "7a5b4572ef7aeae7": "Rename environment",
   "5316e9d9a5da0eb9": [["value"], "s"],
   "0c53d0b57b217d4b": [["value"], "m"],
   "23fe7d8dce85d3f8": [["value"], "h"],
@@ -22014,16 +21959,6 @@
   ],
   "5b43574dce682f85": "Error occurred",
   "f923e3ed6cf7fd31": "Snooze thread",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "9440a93941cd8f94": "Setting up",
   "9d97a7f9e1151ede": "Goal",
   "a64bf8a49e0b84ca": "Working",
@@ -22037,17 +21972,6 @@
   "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
   "5d951bbad16901a1": "Pinned",
-  "366ade05db7181a3": [
-    "Fold ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " launched thread"],
-        "other": [["count"], " launched threads"]
-      }
-    ]
-  ],
   "c44f94c59e5d5430": [
     [
       "count",
@@ -22076,8 +22000,6 @@
   "8e800a9dfe7f9487": "Settle",
   "dd46b84dfd8849bd": "Un-settle",
   "5c3e33c17a1c7cf2": "Wake",
-  "9fa7af4b24334c54": "Group",
-  "fe00522a2431676b": "Ungroup",
   "f8fec76a8dea38d4": "Unsent draft",
   "b0b811c800c8af57": "Unpin thread",
   "4851fe12e61ec84b": "Dismiss Woke notification",
@@ -22132,26 +22054,6 @@
       {
         "=1": "Discarded,",
         "other": ["Discarded ", ["count"], ","]
-      }
-    ]
-  ],
-  "3c05b7b7dfbc6c34": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Grouped,",
-        "other": ["Grouped ", ["count"], ","]
-      }
-    ]
-  ],
-  "e463b8960cf16c23": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Ungrouped,",
-        "other": ["Ungrouped ", ["count"], ","]
       }
     ]
   ],
@@ -22281,7 +22183,6 @@
     }
   ],
   "3d9a2f6b9c114039": "Providers",
-  "204167c06dc9fb6e": "Status",
   "f4baf8deafbb227d": "Skipped",
   "f938bb483eb3d189": "restarts last",
   "560e6548202808e5": "update T4 Code on that machine",

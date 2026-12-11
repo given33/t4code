@@ -1,5 +1,6 @@
 import {
   NodeId,
+  ProviderDriverKind,
   ProviderThreadId,
   ProviderTurnId,
   RunId,
@@ -41,7 +42,7 @@ function makeCommandEvent(
   const now = DateTime.makeUnsafe("2026-11-30T08:00:00.000Z");
   return {
     type: "turn_item.updated",
-    driver: "antigravity",
+    driver: ProviderDriverKind.make("antigravity"),
     turnItem: {
       id: overrides.id ?? ITEM_ID,
       threadId: overrides.threadId ?? THREAD_ID,
@@ -53,7 +54,7 @@ function makeCommandEvent(
       parentItemId: null,
       ordinal: 1,
       type: "command_execution",
-      driver: "antigravity",
+      title: null,
       status: overrides.status ?? "running",
       input: overrides.input ?? "curl -H 'Authorization: Bearer secret-123' https://api.internal",
       ...(overrides.output === undefined ? {} : { output: overrides.output }),
@@ -84,7 +85,7 @@ describe("CommandStallWatchdog", () => {
         // Interactive prompt appears mid-command -> transitions to 15s Tier 1 window.
         yield* watchdog.observeEvent({
           type: "command_output.delta",
-          driver: "antigravity",
+          driver: ProviderDriverKind.make("antigravity"),
           threadId: THREAD_ID,
           itemId: ITEM_ID,
           chunk: "Password for 'https://private.corp': ",
@@ -132,7 +133,7 @@ describe("CommandStallWatchdog", () => {
       yield* watchdog.observeEvent(makeCommandEvent());
       yield* watchdog.observeEvent({
         type: "command_output.delta",
-        driver: "antigravity",
+        driver: ProviderDriverKind.make("antigravity"),
         threadId: THREAD_ID,
         itemId: ITEM_ID,
         chunk: "Password:",
@@ -140,7 +141,7 @@ describe("CommandStallWatchdog", () => {
       yield* TestClock.adjust("5 seconds");
       yield* watchdog.observeEvent({
         type: "command_output.delta",
-        driver: "antigravity",
+        driver: ProviderDriverKind.make("antigravity"),
         threadId: THREAD_ID,
         itemId: ITEM_ID,
         chunk: " cached\nCompiling crates...\n",
@@ -169,7 +170,7 @@ describe("CommandStallWatchdog", () => {
       yield* TestClock.adjust("10 seconds");
       yield* watchdog.observeEvent({
         type: "command_output.delta",
-        driver: "antigravity",
+        driver: ProviderDriverKind.make("antigravity"),
         threadId: THREAD_ID,
         itemId: siblingId,
         chunk: "tick 1\n",
@@ -199,7 +200,7 @@ describe("CommandStallWatchdog", () => {
         const earlyId = TurnItemId.make("item-early-delta");
         yield* watchdog.observeEvent({
           type: "command_output.delta",
-          driver: "antigravity",
+          driver: ProviderDriverKind.make("antigravity"),
           threadId: THREAD_ID,
           itemId: earlyId,
           chunk: "Password:",
@@ -258,7 +259,7 @@ describe("CommandStallWatchdog", () => {
         // Adapter emits pending request, but (like Codex) never emits a resolved adapter event.
         yield* watchdog.observeEvent({
           type: "runtime_request.updated",
-          driver: "codex",
+          driver: ProviderDriverKind.make("codex"),
           threadId: THREAD_ID,
           runtimeRequest: {
             id: RuntimeRequestId.make("codex-req-1"),
@@ -268,6 +269,8 @@ describe("CommandStallWatchdog", () => {
             kind: "command",
             status: "pending",
             responseCapability: { type: "message" },
+            createdAt: DateTime.makeUnsafe("2026-11-30T08:00:00.000Z"),
+            resolvedAt: null,
           },
         });
         yield* watchdog.observeEvent(makeCommandEvent({ output: "Password:" }));
@@ -312,7 +315,7 @@ describe("CommandStallWatchdog", () => {
           yield* TestClock.adjust("2 minutes");
           yield* watchdog.observeEvent({
             type: "command_output.delta",
-            driver: "antigravity",
+            driver: ProviderDriverKind.make("antigravity"),
             threadId: THREAD_ID,
             itemId: ITEM_ID,
             chunk: `Compiling module ${i}...\n`,
@@ -325,7 +328,7 @@ describe("CommandStallWatchdog", () => {
         yield* watchdog.observeEvent(makeCommandEvent({ output: "Running uninstall..." }));
         yield* watchdog.observeEvent({
           type: "command_output.delta",
-          driver: "antigravity",
+          driver: ProviderDriverKind.make("antigravity"),
           threadId: OTHER_THREAD_ID,
           itemId: TurnItemId.make("other-item"),
           chunk: "noise\n",
@@ -358,7 +361,7 @@ describe("CommandStallWatchdog", () => {
       yield* TestClock.adjust("10 seconds");
       yield* watchdog.observeEvent({
         type: "turn.terminal",
-        driver: "antigravity",
+        driver: ProviderDriverKind.make("antigravity"),
         providerThreadId: PROVIDER_THREAD_ID,
         providerTurnId: PROVIDER_TURN_ID,
         runOrdinal: 1 as never,

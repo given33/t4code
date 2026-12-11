@@ -1785,18 +1785,18 @@ Third}`;
         ),
       );
     const result = await openEpub(archive);
-    expect(result.type).toBe("document");
-    if (result.type !== "document") throw new Error("Expected document");
-    expect(result.pages.map((page) => page.title)).toEqual(["Second", "a".repeat(119)]);
-    expect(result.pages[0]!.html).toContain("A\u00a0B © — ≂̸ &amp;lt;");
-    expect(result.pages[0]!.html).toContain("<pre>Use &amp;amp; and &amp;lt; literally</pre>");
-    expect(result.pages[0]!.html).toContain(
+    const pages = [await result.page(0), await result.page(1)];
+    expect(pages.map((page) => page.title)).toEqual(["Second", "a".repeat(119)]);
+    expect(pages[0]!.html).toContain("A\u00a0B © — ≂̸ &amp;lt;");
+    expect(pages[0]!.html).toContain("<pre>Use &amp;amp; and &amp;lt; literally</pre>");
+    expect(pages[0]!.html).toContain(
       "<pre>&lt;!DOCTYPE html&gt;&lt;!ENTITY author &quot;Ada&quot;&gt;</pre>",
     );
-    expect(result.pages[0]!.html).toContain('alt="&lt; © ≂̸"');
-    expect(result.pages[1]!.html).toContain(reversedList);
-    expect(result.pages[1]!.html).toContain('src="data:image/png;base64,');
-    expect(result.pages[1]!.html).not.toMatch(/https:|script|alert/);
+    expect(pages[0]!.html).toContain('alt="&lt; © ≂̸"');
+    expect(pages[1]!.html).toContain(reversedList);
+    expect(pages[1]!.html).toContain('src="blob:');
+    expect(pages[1]!.html).not.toMatch(/https:|script|alert/);
+    for (const page of pages) for (const url of page.assets) URL.revokeObjectURL(url);
   });
 
   it.each([
@@ -1820,8 +1820,7 @@ Third}`;
           "<html><head><title>First</title></head><body><p>Hello</p></body></html>",
         );
       const result = await openEpub(archive);
-      if (result.type !== "document") throw new Error("Expected document");
-      expect(result.pages).toEqual([{ title: "First", html: "<p>Hello</p>" }]);
+      expect(await result.page(0)).toMatchObject({ title: "First", html: "<p>Hello</p>" });
     },
   );
 

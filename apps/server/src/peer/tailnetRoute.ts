@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import * as NodeHttps from "node:https";
 import type * as NodeNet from "node:net";
+import type * as NodeStream from "node:stream";
 import * as NodeOS from "node:os";
 import * as NodeTls from "node:tls";
 
@@ -325,19 +326,33 @@ export class PeerTailnetHttpClientFactory extends Context.Service<
       readonly certSha256: string;
     }) => Effect.Effect<HttpClient.HttpClient>;
   }
->()("t3/peer/PeerTailnetHttpClientFactory") {}
+>()("t3/peer/tailnetRoute/PeerTailnetHttpClientFactory") {}
+
+type AgentConnectionCallback = (err: Error | null, stream: NodeStream.Duplex) => void;
+
+// Node calls the callback with only an error on failure, which the declared signature does not allow.
+const settleConnection = (
+  callback: AgentConnectionCallback | undefined,
+  error: Error | null,
+  socket?: NodeTls.TLSSocket,
+): void => {
+  (callback as ((err: Error | null, stream?: NodeStream.Duplex) => void) | undefined)?.(
+    error,
+    socket,
+  );
+};
 
 class RefusingPlainHttpAgent extends NodeHttp.Agent {
   override createConnection(
     _options: NodeHttp.ClientRequestArgs,
-    callback?: (err: Error | null, socket?: NodeTls.TLSSocket) => void,
+    callback?: AgentConnectionCallback,
   ): NodeTls.TLSSocket | undefined {
     const error = Object.assign(
       new Error("Pinned Tailscale peer-link client refuses plain HTTP."),
       { code: "ERR_T4_TAILNET_HTTPS_REQUIRED" },
     );
     if (callback !== undefined) {
-      callback(error);
+      settleConnection(callback, error);
       return undefined;
     }
     throw error;
@@ -519,6 +534,7 @@ export class PinnedTailnetHttpsAgent extends NodeHttps.Agent {
     };
     const agent = this;
     const wrappedDestroy: NodeHttp.ClientRequest["destroy"] = function (
+      this: NodeHttp.ClientRequest,
       ...args: Parameters<NodeHttp.ClientRequest["destroy"]>
     ) {
       detach();
@@ -829,14 +845,14 @@ export class PinnedTailnetHttpsAgent extends NodeHttps.Agent {
 
   override createConnection(
     options: NodeHttps.RequestOptions,
-    callback?: (err: Error | null, socket?: NodeTls.TLSSocket) => void,
+    callback?: AgentConnectionCallback,
   ): NodeTls.TLSSocket | undefined {
     const pendingBinding = this.activeHandshakeBinding;
     this.activeHandshakeBinding = undefined;
     const failImmediate = (error: Error) => {
       pendingBinding?.clearAssignedListeners();
       if (callback !== undefined) {
-        callback(error);
+        settleConnection(callback, error);
         return undefined;
       }
       throw error;
@@ -865,13 +881,17 @@ export class PinnedTailnetHttpsAgent extends NodeHttps.Agent {
     }
 
     const expectedSha256 = this.expectedSha256;
-    const socket = NodeTls.connect({
+    const connectOptions: NodeTls.ConnectionOptions = {
       ...options,
+      host: options.host ?? undefined,
+      path: options.path ?? undefined,
+      port: options.port == null ? undefined : Number(options.port),
       // Certificate trust is enforced via exact SHA-256 leaf pinning below, never system CAs.
       rejectUnauthorized: false,
       checkServerIdentity: () => undefined,
       minVersion: "TLSv1.2",
-    });
+    };
+    const socket = NodeTls.connect(connectOptions);
     this.pendingSockets.add(socket);
 
     let settled = false;
@@ -896,6 +916,7 @@ export class PinnedTailnetHttpsAgent extends NodeHttps.Agent {
       socket.destroy(error);
       finish(error);
     };
+    // @effect-diagnostics-next-line globalTimers:off -- Node agent callback code, outside Effect
     const handshakeTimer = setTimeout(() => {
       if (settled) return;
       const error = Object.assign(new Error("Peer Tailscale TLS handshake timed out."), {
@@ -960,7 +981,7 @@ export class PinnedTailnetHttpsAgent extends NodeHttps.Agent {
       this.pendingSockets.delete(socket);
       detachRequest();
       pendingBinding?.clearAssignedListeners();
-      callback?.(error, verified);
+      settleConnection(callback, error, verified);
       this.checkDrained();
     };
 
@@ -1060,7 +1081,6 @@ export const makeLiveTailnetHttpClientFactory = Effect.gen(function* () {
       );
       liveAgents.add(httpsAgent);
       const agentService = {
-        [NodeHttpClient.HttpAgentTypeId]: NodeHttpClient.HttpAgentTypeId,
         http: refusingHttp,
         https: httpsAgent,
       } satisfies NodeHttpClient.HttpAgent["Service"];

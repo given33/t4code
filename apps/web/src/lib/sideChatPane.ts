@@ -4,13 +4,11 @@ import {
   type SideThreadOpenIntent,
 } from "@t3tools/client-runtime/side-thread";
 import type {
-  AssistantCitation,
   OrchestrationV2ThreadShell,
   ScopedThreadRef,
   SideThreadOpenTarget,
 } from "@t3tools/contracts";
 
-import { formatAssistantCitationForComposer } from "../composer-logic";
 import type { ToolCallDiffTarget } from "../diffPanelStore";
 import type { LinkedThreadTarget } from "@t3tools/client-runtime/linked-thread";
 import type { useNavigate } from "@tanstack/react-router";
@@ -66,18 +64,6 @@ export function focusSideChatComposerAtEnd(threadRef: ScopedThreadRef): void {
     return;
   }
   pendingSideChatFocusKey = key;
-}
-
-/** Appends a citation on its own line in a composer draft, matching standalone-line citation layout. */
-export function appendAssistantCitationToPrompt(
-  existingPrompt: string,
-  citation: AssistantCitation,
-): string {
-  const formatted = formatAssistantCitationForComposer(citation, "");
-  if (existingPrompt.trim().length === 0) return formatted;
-  const trimmedEnd = existingPrompt.replace(/[ \t]+$/, "");
-  if (trimmedEnd.length === 0) return formatted;
-  return trimmedEnd.endsWith("\n") ? `${trimmedEnd}${formatted}` : `${trimmedEnd}\n${formatted}`;
 }
 
 /**

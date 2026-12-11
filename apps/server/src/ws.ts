@@ -2,7 +2,6 @@ import {
   AgentToolsListError,
   GitCommandError,
   OrchestrationDispatchCommandError,
-  resolveEnvironmentLabel,
 } from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
@@ -588,20 +587,11 @@ export const withLateConfigDiscovery = <E, R>(
             return [{ ...current, providers: event.payload.providers }, [event]];
           case "settingsUpdatedWithLabel": {
             const updated = { ...current, settings: event.event.payload.settings };
-            const resolvedLabel =
-              event.label.length > 0
-                ? event.label
-                : resolveEnvironmentLabel({
-                    environment: current.environment,
-                    settings: event.event.payload.settings,
-                  });
-            if (resolvedLabel.length === 0 || resolvedLabel === current.environment.label) {
-              return [updated, [event.event]];
-            }
+            if (event.label === current.environment.label) return [updated, [event.event]];
             // Clients read the environment's label from snapshots, so a rename resends one.
             const next = {
               ...updated,
-              environment: { ...current.environment, label: resolvedLabel },
+              environment: { ...current.environment, label: event.label },
             };
             return [next, [{ version: 1, type: "snapshot", config: next }]];
           }

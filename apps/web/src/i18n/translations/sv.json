@@ -6668,7 +6668,6 @@
       }
     ]
   ],
-  "3a9ec588a975d8c6": "Öppna i huvudfönstret",
   "e45dcf348dd8213e": "Den här anslutningen kan inte ändra trådar.",
   "4cf9f622f256004d": "Arbetsmappen saknas",
   "4a57287a5c4bd4c6": "Förbereder dator",
@@ -6676,7 +6675,6 @@
   "5fe8a6634a3529f6": "Skickar feedback",
   "67a503b54c93e830": "Meddelanden läses in",
   "1d71de619ed453a1": "Förbereder worktree",
-  "334bb50985544615": "Öppna i huvudfönstret",
   "14e47f82040ceff1": "Urklipps-API:t är inte tillgängligt vid kopiering av kommandot.",
   "fe23c9028563a843": "Kunde inte kopiera kommandot till urklipp.",
   "53aa3165c34a2082": "Kopiera kommando",
@@ -6723,7 +6721,6 @@
   "571ffaa4bc0b1432": "Ny tråd utan projekt",
   "9a9813c9ac981d18": "Triagera ett ärende",
   "9f0913dc699e769e": "En agent undersöker ett problem i T4 Code och hjälper till att skapa ett ärende",
-  "a48942fac0defcfa": "Öppna tråd i ett separat fönster",
   "cfbdf75fdb0c8102": "Anpassat gränssnitt",
   "3fe91fa543770231": "Konfigurera…",
   "a348c948219c6dbf": "Återställ det medföljande gränssnittet",
@@ -7928,11 +7925,6 @@
   "98fc8937fe327596": "Trådens titel får inte vara tom",
   "44d341907571bd4f": "Det gick inte att byta namn på tråden",
   "19180f7cff28da58": "Det gick inte att markera tråden som klar",
-  "24c347b53e448fba": "Failed to undo the group change",
-  "1fd2438a61eba31f": "Failed to remove thread from group",
-  "16fc596b0c2473fa": "Failed to add thread to group",
-  "c88025058cc015bb": ["Settle group (", ["count"], ")"],
-  "f871bbe3acab5bf4": "Ungroup",
   "a2443e01cb5501bc": "Det gick inte att markera tråden som ej klar",
   "99b72aeecee88e20": "Det gick inte att väcka tråden",
   "aaaf9d1c347e7d96": "Det gick inte att fästa tråden",
@@ -7952,7 +7944,6 @@
     ]
   ],
   "a775ec2c21165f4b": "Failed to snooze threads",
-  "51042e455e35b2c3": ["Group (", ["count"], ")"],
   "4155b76a259950e4": ["Settle (", ["count"], ")"],
   "09c559484f1464e3": ["Snooze (", ["count"], ")"],
   "bc5ec5a92e253965": "Anpassat…",
@@ -8102,9 +8093,8 @@
   "d1f5354a78226035": "Den här tråden är i ett eget fönster",
   "8f854df0cff4fba4": "Hämta tillbaka hit",
   "42b160509203f90d": "Visa fönster",
-  "70bdebaa3d291d3b": "Tråden är inte tillgänglig",
-  "255a537ab23ddd2d": "Den här tråden är inte längre tillgänglig.",
   "f3de0e2fedbaace6": "Det gick inte att läsa in den här tråden",
+  "70bdebaa3d291d3b": "Tråden är inte tillgänglig",
   "a351ebbdcf1a3f7a": "Den här tråden finns i en miljö som den här appen inte är ansluten till.",
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "Du:",
@@ -8744,7 +8734,6 @@
   "f5abe37d221769d7": "Ny grupp…",
   "78b96e6088c4cb45": "Remove from group",
   "4764ea56fa675e1b": "Sök i tråden",
-  "a71276406c845d28": "Öppna i ett separat fönster",
   "4e4aef4304d3d46b": "Återgå till huvudfönstret",
   "fdce7a834dd0dc4e": "Öppna i eget fönster",
   "b0ee53f27b5d15c8": ["Ny tråd på ", ["branch"]],
@@ -8920,28 +8909,6 @@
       }
     ]
   ],
-  "49a28535163f1b64": [
-    "Grouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "b10d21aa869e5b6d": [
-    "Ungrouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "0571a101175a0207": [
     "Ångrade markering som klar för ",
     [
@@ -8994,28 +8961,6 @@
       {
         "one": [["count"], " utkast"],
         "other": [["count"], " utkast"]
-      }
-    ]
-  ],
-  "e5b37e248e7f0610": [
-    "Undid grouping of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "eba72331f6ac44fd": [
-    "Undid ungroup of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
       }
     ]
   ],
@@ -9665,6 +9610,7 @@
   "57ab895e56c38737": "Öppna fullständig trådvy",
   "5026fb60aa0a4680": "Öppna fullständig trådvy",
   "333e17303347aa5c": "Tillbaka till tavlan",
+  "255a537ab23ddd2d": "Den här tråden är inte längre tillgänglig.",
   "1665347e61eb913d": "Öppna",
   "4b7c261bed05981a": "Unwatch",
   "27d24e6f654b4353": "Unwatch all",
@@ -9718,6 +9664,7 @@
   "e6314752a98ebf43": "Visar källsvaret. Det sparade citatet är oförändrat.",
   "9fc6ab1a583811fc": ["Redigera kommentar för citat ", ["index"], ": ", ["comment"]],
   "83a831232643eb14": ["Redigera kommentar för citat ", ["index"]],
+  "a64fc1719e73c34e": "Read from here",
   "b4e94c16db1d9373": "subagent",
   "a296bc3c238859b9": "kommando",
   "b6ef047cb7b6c0dd": "övervakare",
@@ -17041,6 +16988,7 @@
   ],
   "2b382086196fdd96": "Standarddistribution",
   "dd2ebe5b11195240": "Ändringar av nätverksexponering startar om backenden och måste styras där serverprocessen startas.",
+  "a7f525695195f5b3": "Byt namn…",
   "5efa21c55ba2ac54": "Den här anslutningen kan skapa åtkomstlänkar men kan inte visa auktoriserade klienter.",
   "40335d08877bc746": "Tillämpar…",
   "84fc63fcbcce915e": "Inaktivera Tailscale HTTPS?",
@@ -17409,14 +17357,7 @@
   "3668294eefc55e68": "Din session i den här miljön kan inte ändra dess inställningar.",
   "9296fad97c2a6585": "identifierad",
   "aa32886149a65e0e": "standard",
-  "2e01f10077a08243": ["Leave empty to use the system name (", ["systemLabel"], ")."],
-  "d5e14726225bd001": "Set a custom display name for this computer.",
-  "91a3d2a095091f15": "Computer name",
-  "42e1eb02d155dd16": "Environment name",
   "9eb4c2de6252d332": "Ikon",
-  "a7f525695195f5b3": "Byt namn…",
-  "7a5b4572ef7aeae7": "Byt namn på miljö",
-  "a2a53490d1f7d8d2": "Reset to system name",
   "d26940b4c84bc412": "Det gick inte att parkoppla direkt",
   "95634e58e3d06733": ["Ta bort rutten ", ["route"], "?"],
   "3403172ce10beda5": ["Ta bort rutten ", ["route"], "?\n", ["address"]],
@@ -18944,6 +18885,10 @@
   "db1e3734340dd332": "Kunde inte spara behörigheten för routning av pull requests",
   "e91d7f236678f00d": ["Routning av pull requests för ", ["environment"]],
   "ae4761ddc038b102": "Datorer du litar på här kan läsa PR-data via varandras åtkomst till versionshantering. Aktivera på båda datorerna. Läs och agera kan använda bredare behörigheter än den dator som äger dem. Gäller bara den här enheten.",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "e94a567bd9e27d6d": "Update T4 Code on this environment to rename it.",
+  "d9b307729a2ddeaf": "Machine name",
+  "7a5b4572ef7aeae7": "Byt namn på miljö",
   "5316e9d9a5da0eb9": [["value"], " s"],
   "0c53d0b57b217d4b": [["value"], " min"],
   "23fe7d8dce85d3f8": [["value"], " h"],
@@ -22186,16 +22131,6 @@
   ],
   "5b43574dce682f85": "Error occurred",
   "f923e3ed6cf7fd31": "Snooze thread",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "9440a93941cd8f94": "Setting up",
   "9d97a7f9e1151ede": "Goal",
   "a64bf8a49e0b84ca": "Working",
@@ -22209,17 +22144,6 @@
   "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
   "5d951bbad16901a1": "Fäst",
-  "366ade05db7181a3": [
-    "Fold ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " launched thread"],
-        "other": [["count"], " launched threads"]
-      }
-    ]
-  ],
   "c44f94c59e5d5430": [
     [
       "count",
@@ -22248,8 +22172,6 @@
   "8e800a9dfe7f9487": "Settle",
   "dd46b84dfd8849bd": "Un-settle",
   "5c3e33c17a1c7cf2": "Wake",
-  "9fa7af4b24334c54": "Group",
-  "fe00522a2431676b": "Ungroup",
   "f8fec76a8dea38d4": "Unsent draft",
   "b0b811c800c8af57": "Unpin thread",
   "4851fe12e61ec84b": "Dismiss Woke notification",
@@ -22304,26 +22226,6 @@
       {
         "=1": "Kastad,",
         "other": ["Kastade ", ["count"], ","]
-      }
-    ]
-  ],
-  "3c05b7b7dfbc6c34": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Grouped,",
-        "other": ["Grouped ", ["count"], ","]
-      }
-    ]
-  ],
-  "e463b8960cf16c23": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Ungrouped,",
-        "other": ["Ungrouped ", ["count"], ","]
       }
     ]
   ],
@@ -22450,7 +22352,6 @@
     }
   ],
   "3d9a2f6b9c114039": "Leverantörer",
-  "204167c06dc9fb6e": "Status",
   "f4baf8deafbb227d": "Överhoppad",
   "f938bb483eb3d189": "startar om sist",
   "560e6548202808e5": "uppdatera T4 Code på den datorn",

@@ -176,12 +176,11 @@ export const resolveCloudCliOAuthConfig = Effect.fn("cloud.publicConfig.resolveC
         );
         if (Option.isSome(discoveryResponse) && discoveryResponse.value.status === 200) {
           const raw = yield* discoveryResponse.value.json.pipe(Effect.option);
-          const decoded = Option.isSome(raw) ? decodeT4RelayAuthDiscovery(raw.value) : Option.none();
-          if (
-            Option.isSome(decoded) &&
-            normalizeRelayOrigin(decoded.value.issuer) === origin
-          ) {
-            return {
+          const decoded = Option.isSome(raw)
+            ? decodeT4RelayAuthDiscovery(raw.value)
+            : Option.none();
+          if (Option.isSome(decoded) && normalizeRelayOrigin(decoded.value.issuer) === origin) {
+            const relayConfig: CloudCliOAuthConfig = {
               tokenEndpoint: decoded.value.token_endpoint,
               deviceAuthorizationEndpoint:
                 decoded.value.device_authorization_endpoint ??
@@ -192,12 +191,14 @@ export const resolveCloudCliOAuthConfig = Effect.fn("cloud.publicConfig.resolveC
               loopbackPort: CLOUD_CLI_OAUTH_LOOPBACK_PORT,
               redirectUri: connectLoopbackRedirectUri(CLOUD_CLI_OAUTH_LOOPBACK_PORT),
               scopes: CLOUD_CLI_OAUTH_SCOPES,
-            } satisfies CloudCliOAuthConfig;
+            };
+            return relayConfig;
           }
         }
       }
     }
-    return yield* cloudCliOAuthConfig;
+    const clerkConfig: CloudCliOAuthConfig = yield* cloudCliOAuthConfig;
+    return clerkConfig;
   },
 );
 

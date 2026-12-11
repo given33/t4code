@@ -348,15 +348,14 @@ describe("resolveLinkOriginLabel", () => {
       [
         workId,
         {
-          environment: { label: "Work" },
-          settings: { environmentLabel: "Work Studio" },
+          environment: { label: "Work Studio" },
         },
       ],
     ]);
     expect(
       resolveLinkOriginLabel({ label: "T3 Code · Old Name", environmentId: workId }, configs),
     ).toBe("Work Studio");
-    expect(resolveLinkOriginLabel({ label: "T3 Code · Work" }, configs)).toBe("Work Studio");
+    expect(resolveLinkOriginLabel({ label: "T3 Code · Work Studio" }, configs)).toBe("Work Studio");
     expect(resolveLinkOriginLabel({ label: "T3 Code · Unconnected Box" }, configs)).toBe(
       "Unconnected Box",
     );

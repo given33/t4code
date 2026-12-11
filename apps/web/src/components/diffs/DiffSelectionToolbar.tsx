@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 
-import {
-  isSelectionRectVisible,
-  observeSelectionActions,
-  resolveSelectionActionPosition,
-  resolveSelectionLineForPointer,
-  type SelectionActionPoint,
-} from "~/lib/selectionActions";
+import { isSelectionRectVisible, observeSelectionActions } from "~/lib/selectionActions";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import {
   buildFileSelectionExcerpt,
   FILE_EXCERPT_MAX_TEXT_LENGTH,
 } from "../files/fileSelectionQuote";
-import { SelectionActionCapsule } from "../SelectionActionCapsule";
+import {
+  resolveSelectionActionPosition,
+  SelectionActionCapsule,
+  type SelectionActionPoint,
+} from "../SelectionActionCapsule";
 
 interface CapturedDiffSelection {
   readonly excerpt: ReviewCommentContext;
@@ -86,7 +84,6 @@ function captureDiffSelection(input: {
   readonly viewport: HTMLElement;
   readonly viewportRect: DOMRect;
   readonly knownFilePaths: readonly string[];
-  readonly pointer: SelectionActionPoint | null;
 }): CapturedDiffSelection | null {
   const nativeSelection = window.getSelection();
   if (!nativeSelection || typeof nativeSelection.getComposedRanges !== "function") return null;
@@ -135,15 +132,11 @@ function captureDiffSelection(input: {
       isSelectionRectVisible(bounding, [input.viewportRect])
         ? bounding
         : null);
-    if (!anchorRect && !input.pointer) return null;
-    const pointerAnchor = resolveSelectionLineForPointer(
-      rects.length > 0 ? rects : anchorRect ? [anchorRect] : [],
-      input.pointer,
-    );
+    if (!anchorRect) return null;
     const position = resolveSelectionActionPosition({
       bounds: input.viewportRect,
-      selectionRect: pointerAnchor?.line ?? anchorRect,
-      pointer: pointerAnchor?.pointer ?? null,
+      selectionRect: anchorRect,
+      pointer: null,
       viewport: { width: window.innerWidth, height: window.innerHeight },
     });
     const excerpt = buildFileSelectionExcerpt({
@@ -183,7 +176,7 @@ export function DiffSelectionToolbar({
   useEffect(() => {
     if (!viewport || disabled) return;
     const clear = () => setSelection(null);
-    const update = (pointer: SelectionActionPoint | null) => {
+    const update = () => {
       if (isEditableFormFocused(viewport)) {
         clear();
         return;
@@ -193,7 +186,7 @@ export function DiffSelectionToolbar({
         clear();
         return;
       }
-      setSelection(captureDiffSelection({ viewport, viewportRect, knownFilePaths, pointer }));
+      setSelection(captureDiffSelection({ viewport, viewportRect, knownFilePaths }));
     };
     const actions = observeSelectionActions({
       element: viewport,

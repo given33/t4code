@@ -11,7 +11,7 @@ import {
   T4LifecycleError,
   type T4SafeKillInput,
   type T4SafeKillResult,
-  type ThreadId,
+  ThreadId,
   trimAsciiWhitespace,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -444,7 +444,11 @@ const make = Effect.gen(function* () {
         isFilesystemRoot(worktreeKey, path) ||
         (yield* containsProjectRoot(worktreeKey).pipe(Effect.orElseSucceed(() => true)));
       const linked = worktreeExists
-        ? yield* isLinkedWorktree(resolvedPath).pipe(Effect.orElseSucceed(() => false))
+        ? yield* isLinkedWorktree(resolvedPath).pipe(
+            Effect.provideService(FileSystem.FileSystem, fs),
+            Effect.provideService(Path.Path, path),
+            Effect.orElseSucceed(() => false),
+          )
         : false;
       canRemoveWorktree = worktreeExists && linked && !isRoot && !isSharedWorktree;
 

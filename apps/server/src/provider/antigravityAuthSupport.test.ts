@@ -698,8 +698,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         const spawner = ChildProcessSpawner.make(() =>
           Effect.sync(() => {
             const reply = replies[Math.min(calls++, replies.length - 1)]!;
-            return {
-              [ChildProcessSpawner.HandleTypeId]: ChildProcessSpawner.HandleTypeId,
+            return ChildProcessSpawner.makeHandle({
               pid: ChildProcessSpawner.ProcessId(1),
               stdin: Sink.drain,
               stdout: Stream.empty,
@@ -710,7 +709,8 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
               kill: () => Effect.void,
               getInputFd: () => Sink.drain,
               getOutputFd: () => Stream.empty,
-            } as unknown as ChildProcessSpawner.ChildProcessHandle;
+              unref: Effect.succeed(Effect.void),
+            });
           }),
         );
         const profile = yield* prepareAntigravityProfile({

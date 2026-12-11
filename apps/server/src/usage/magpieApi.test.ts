@@ -503,12 +503,4 @@ it("preserves stored usageLimitSource pins when older clients upsert or patch pr
     mutation: undefined,
   });
   expect(patchResult.patch.providerInstances?.[id]?.usageLimitSource).toBe("magpie");
-
-  // Null deletion in patch stays null.
-  const deleteResult = preserveLegacyUsageLimitSourceUpdates({
-    currentInstances: { [id]: storedInstance },
-    patch: { providerInstances: { [id]: null } },
-    mutation: undefined,
-  });
-  expect(deleteResult.patch.providerInstances?.[id]).toBeNull();
 });

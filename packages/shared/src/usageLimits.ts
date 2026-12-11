@@ -403,7 +403,6 @@ export type LimitPresentation = {
     readonly usageLimitSources?: UsageLimitSourceSnapshots | undefined;
     readonly settings?:
       | {
-          readonly environmentLabel?: string | null | undefined;
           readonly usageLimitsDisplay?: ServerSettings["usageLimitsDisplay"] | undefined;
         }
       | undefined;
@@ -413,8 +412,6 @@ export type LimitPresentation = {
 export type LimitPresentations = ReadonlyMap<EnvironmentId, LimitPresentation>;
 
 export function resolveLimitPresentationLabel(presentation: LimitPresentation): string {
-  const custom = presentation.serverConfig?.settings?.environmentLabel?.trim();
-  if (custom) return custom;
   const resolved = presentation.label?.trim();
   if (resolved) return resolved;
   return presentation.entry.target.label;

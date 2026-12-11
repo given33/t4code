@@ -20,6 +20,7 @@ export const SERVER_AUTO_UPDATE_INTERVAL_MINUTES_ENV = "T3CODE_SERVER_AUTO_UPDAT
 export const SERVER_AUTO_UPDATE_IDLE_MINUTES_ENV = "T3CODE_SERVER_AUTO_UPDATE_IDLE_MINUTES";
 export const SERVER_AUTO_UPDATE_DEFER_TERMINALS_ENV = "T3CODE_SERVER_AUTO_UPDATE_DEFER_TERMINALS";
 
+const decodeJsonText = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
 const decodeModeOption = Schema.decodeUnknownOption(ServerAutoUpdateMode);
 const decodeAutoUpdateSettings = Schema.decodeUnknownEffect(ServerAutoUpdateSettings);
 const decodeAutoUpdateSettingsOption = Schema.decodeUnknownOption(ServerAutoUpdateSettings);
@@ -142,16 +143,16 @@ const readSettingsJsonObject = Effect.fn("cloud.server_auto_update.read_json")(f
     ),
   );
   if (raw.trim().length === 0) return {} as Record<string, unknown>;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (cause) {
-    return yield* new ServerAutoUpdateConfigFileError({
-      settingsPath,
-      reason: `${settingsPath} is not valid JSON.`,
-      cause,
-    });
-  }
+  const parsed = yield* decodeJsonText(raw).pipe(
+    Effect.mapError(
+      (cause) =>
+        new ServerAutoUpdateConfigFileError({
+          settingsPath,
+          reason: `${settingsPath} is not valid JSON.`,
+          cause,
+        }),
+    ),
+  );
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
     return yield* new ServerAutoUpdateConfigFileError({
       settingsPath,
@@ -160,6 +161,8 @@ const readSettingsJsonObject = Effect.fn("cloud.server_auto_update.read_json")(f
   }
   return { ...(parsed as Record<string, unknown>) };
 });
+
+const stringifySettingsDocument = (document: unknown): string => JSON.stringify(document, null, 2);
 
 export const readServerAutoUpdateFromSettingsFile = Effect.fn(
   "cloud.server_auto_update.read_settings_file",
@@ -210,9 +213,18 @@ export const updateServerAutoUpdateInSettingsFile = Effect.fn(
         }),
     ),
   );
+  const serializedDocument = yield* Effect.try({
+    try: () => stringifySettingsDocument(nextDocument),
+    catch: (cause) =>
+      new ServerAutoUpdateConfigFileError({
+        settingsPath,
+        reason: "Could not serialize server auto-update settings.",
+        cause,
+      }),
+  });
   yield* writeFileStringAtomically({
     filePath: settingsPath,
-    contents: `${JSON.stringify(nextDocument, null, 2)}\n`,
+    contents: `${serializedDocument}\n`,
   }).pipe(
     Effect.mapError(
       (cause) =>

@@ -1,8 +1,4 @@
-import {
-  resolveEnvironmentLabel,
-  WS_METHODS,
-  type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts";
+import { resolveEnvironmentLabel, WS_METHODS } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
@@ -591,7 +587,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     lease: ConnectedLease,
     onDirectEndpoints?: (reported: ReadonlyArray<ReportedEndpoint>) => Effect.Effect<void>,
   ) => {
-    let lastEnvironment: Pick<ExecutionEnvironmentDescriptor, "label" | "defaultLabel"> | undefined;
     const applyLabel = Effect.fnUntraced(function* (label: string) {
       const trimmed = label.trim();
       if (trimmed.length === 0 || trimmed === target.label) return;
@@ -625,7 +620,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       Stream.runForEach((event) =>
         Effect.gen(function* () {
           if (event.type === "snapshot") {
-            lastEnvironment = event.config.environment;
             yield* applyLabel(resolveEnvironmentLabel(event.config));
             if (onDirectEndpoints !== undefined && event.config.directEndpoints !== undefined) {
               yield* onDirectEndpoints(event.config.directEndpoints);
@@ -637,14 +631,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
               yield* onDirectEndpoints(event.payload.directEndpoints);
             }
             return;
-          }
-          if (event.type === "settingsUpdated") {
-            yield* applyLabel(
-              resolveEnvironmentLabel({
-                ...(lastEnvironment === undefined ? {} : { environment: lastEnvironment }),
-                settings: event.payload.settings,
-              }),
-            );
           }
         }),
       ),

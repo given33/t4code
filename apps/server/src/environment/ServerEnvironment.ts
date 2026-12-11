@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  ENVIRONMENT_NAME_MAX_LENGTH,
   ORCHESTRATION_PROTOCOL_VERSION,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
@@ -34,6 +35,12 @@ import * as TailscaleHost from "../tailscale/TailscaleHost.ts";
 import { resolveServerEnvironmentLabel } from "./ServerEnvironmentLabel.ts";
 import { detectServerEnvironmentMachineKind } from "./ServerEnvironmentMachine.ts";
 import { signInIssues } from "./TailscaleHealth.ts";
+
+const decodeLegacyEnvironmentLabel = Schema.decodeEffect(
+  Schema.fromJsonString(
+    Schema.Struct({ environmentLabel: Schema.optional(Schema.NullOr(Schema.String)) }),
+  ),
+);
 
 export class ServerEnvironmentIdPersistenceError extends Schema.TaggedError<ServerEnvironmentIdPersistenceError>()(
   "ServerEnvironmentIdPersistenceError",
@@ -282,7 +289,6 @@ export const make = Effect.gen(function* () {
       threadPinning: true,
       threadPinReorder: true,
       threadActiveReorder: true,
-      threadGrouping: true,
       threadAutoSettleOptOut: true,
       threadProjectFromScratch: true,
       threadTitleRegeneration: true,
@@ -338,20 +344,18 @@ export const make = Effect.gen(function* () {
     },
   };
 
+  // One-time carry-over: T4's former `environmentLabel` setting becomes `environmentName` when that
+  // is empty. Settings writes keep only schema keys, so the copy also drops the legacy key.
   const fileSystem = yield* FileSystem.FileSystem;
-  const readCustomEnvironmentLabel = fileSystem.readFileString(serverConfig.settingsPath).pipe(
-    Effect.map((raw) => {
-      try {
-        const parsed = JSON.parse(raw) as { readonly environmentLabel?: unknown };
-        const value =
-          typeof parsed.environmentLabel === "string" ? parsed.environmentLabel.trim() : "";
-        return value.length > 0 ? value : null;
-      } catch {
-        return null;
-      }
-    }),
-    Effect.orElseSucceed(() => null),
-  );
+  yield* Effect.gen(function* () {
+    const raw = yield* fileSystem.readFileString(serverConfig.settingsPath);
+    const { environmentLabel } = yield* decodeLegacyEnvironmentLabel(raw);
+    const label = environmentLabel?.trim() ?? "";
+    if (label === "" || (yield* serverSettings.getSettings).environmentName.trim() !== "") return;
+    yield* serverSettings.updateSettings({
+      environmentName: label.slice(0, ENVIRONMENT_NAME_MAX_LENGTH).trim(),
+    });
+  }).pipe(Effect.ignoreCause);
 
   // Tailscale can stop or log out while the server runs; the status read is cached briefly.
   const tailnetSignIn = serverConfig.tailscaleSignInEnabled
@@ -421,21 +425,14 @@ export const make = Effect.gen(function* () {
         { label: machineLabel, machine },
         { agentActivityPublishing, alwaysOn },
         name,
-        customLabel,
         tailnetSignInAvailable,
       ] = yield* Effect.all(
-        [
-          Fiber.join(hostMetadataFiber),
-          runtimeFields,
-          environmentName,
-          readCustomEnvironmentLabel,
-          tailnetSignIn,
-        ],
+        [Fiber.join(hostMetadataFiber), runtimeFields, environmentName, tailnetSignIn],
         { concurrency: "unbounded" },
       );
       return {
         ...baseDescriptor,
-        label: name || customLabel || machineLabel,
+        label: name || machineLabel,
         defaultLabel: machineLabel,
         platform: {
           os: platformOs(hostPlatform),

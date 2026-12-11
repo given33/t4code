@@ -80,7 +80,7 @@ export interface DesktopIpcMethod<E, R> {
 
 export interface DesktopSyncIpcMethod<E, R> {
   readonly channel: string;
-  readonly handler: (event?: DesktopIpcSyncEvent) => Effect.Effect<unknown, E, R>;
+  readonly handler: () => Effect.Effect<unknown, E, R>;
 }
 
 export class DesktopIpc extends Context.Service<
@@ -158,7 +158,7 @@ export const make = (
                     yield* Effect.logWarning("Rejected sync IPC from an untrusted sender.");
                     return undefined;
                   }
-                  return yield* handler(event);
+                  return yield* handler();
                 }).pipe(
                   Effect.annotateLogs({ channel }),
                   Effect.withSpan("desktop.ipc.invokeSync"),
@@ -185,19 +185,13 @@ export const layer = (ipcMain: DesktopIpcMain) =>
     Effect.gen(function* () {
       const electronWindow = yield* ElectronWindow.ElectronWindow;
       return make(ipcMain, (event) =>
-        Effect.gen(function* () {
-          const main = yield* electronWindow.main;
-          if (
+        Effect.map(
+          electronWindow.main,
+          (main) =>
             Option.isSome(main) &&
             main.value.webContents.id === event.sender.id &&
-            main.value.webContents.mainFrame === event.senderFrame
-          ) {
-            return true;
-          }
-          return Option.isSome(
-            yield* electronWindow.findTrustedAppWindow(event.sender.id, event.senderFrame),
-          );
-        }),
+            main.value.webContents.mainFrame === event.senderFrame,
+        ),
       );
     }),
   );
@@ -293,7 +287,7 @@ export interface DesktopSyncIpcMethodRegistration<
     ResultDecodingServices,
     ResultEncodingServices
   >;
-  readonly handler: (event?: DesktopIpcSyncEvent) => Effect.Effect<Result, E, R>;
+  readonly handler: () => Effect.Effect<Result, E, R>;
 }
 
 export const makeSyncIpcMethod = <
@@ -317,9 +311,9 @@ export const makeSyncIpcMethod = <
 
   return {
     channel: method.channel,
-    handler: (event) =>
+    handler: () =>
       method
-        .handler(event)
+        .handler()
         .pipe(
           Effect.flatMap(encode),
           Effect.withSpan("desktop.ipc.method", { attributes: { channel: method.channel } }),

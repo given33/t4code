@@ -82,6 +82,7 @@ function touchPendingAttachments(
   attachments: ReadonlyArray<SyncedComposerDraftAttachment>,
 ): void {
   if (!attachmentsDir || attachments.length === 0) return;
+  // @effect-diagnostics-next-line globalDate:off -- Synchronous best-effort mtime refresh outside Effect.
   const now = new Date();
   for (const attachment of attachments) {
     const resolved = resolveAttachmentPathById({
@@ -330,7 +331,7 @@ const make = Effect.gen(function* () {
         const subscription = yield* PubSub.subscribe(eventsPubSub);
         const drafts = yield* listAll();
         return Stream.concat(
-          Stream.make<SyncedDraftEvent>({ type: "snapshot", drafts }),
+          Stream.succeed<SyncedDraftEvent>({ type: "snapshot", drafts }),
           Stream.fromSubscription(subscription),
         );
       }),

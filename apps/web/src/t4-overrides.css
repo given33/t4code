@@ -39,11 +39,9 @@ html .chat-markdown pre::-webkit-scrollbar {
   height: 0;
 }
 
-html
-  .chat-markdown
-  .chat-markdown-table-container
-  [data-slot="scroll-area-scrollbar"][data-orientation="horizontal"] {
-  opacity: 0;
+html [data-slot="scroll-area-scrollbar"],
+html [data-slot="scroll-area-corner"] {
+  display: none;
 }
 
 /* ==================== Lock #3: Draft Assistant Citation Highlight ==================== */

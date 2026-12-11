@@ -34,7 +34,6 @@ import {
 import { titleRegenerationToast } from "../components/threadTitleRegenerationToast";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
-import { canOpenThreadInSeparateWindow, openThreadInSeparateWindow } from "../lib/popoutWindow";
 import { m } from "../i18n/messages";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -63,6 +62,12 @@ import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { useCopyToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
+import {
+  closeThreadPopout,
+  isThreadPoppedOut,
+  openThreadPopout,
+  threadPopoutsSupported,
+} from "../threadPopoutStore";
 import { canTurnThreadIntoProject, useThreadActions } from "./useThreadActions";
 
 function failureToast(title: string, error: unknown) {
@@ -114,6 +119,7 @@ export function useThreadActionMenu(input: {
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
+  const threadPopoutWindowsEnabled = useClientSettings((s) => s.threadPopoutWindowsEnabled);
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
     onError: (error) => failureToast(m(msg("Failed to copy path")), error),
   });
@@ -150,7 +156,8 @@ export function useThreadActionMenu(input: {
       canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
       canTriage: threadTriagePermitted(threadRef.environmentId),
       canFind: onFind !== undefined,
-      canOpenInSeparateWindow: canOpenThreadInSeparateWindow(),
+      canPopout: threadPopoutWindowsEnabled && threadPopoutsSupported,
+      isPoppedOut: isThreadPoppedOut(threadRef),
       canRename: onStartRename !== undefined,
       ...(groups ? { grouped: !!thread.group, groups } : {}),
       branch: thread.branch ?? null,
@@ -231,8 +238,9 @@ export function useThreadActionMenu(input: {
         case "find":
           onFind?.(threadRef);
           return;
-        case "open-in-separate-window":
-          void openThreadInSeparateWindow(threadRef, { title: thread.title });
+        case "popout":
+          if (isThreadPoppedOut(threadRef)) closeThreadPopout(threadRef);
+          else void openThreadPopout(threadRef);
           return;
         case "project-settings": {
           const project = projects.find(

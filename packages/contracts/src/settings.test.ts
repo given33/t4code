@@ -594,14 +594,6 @@ describe("T4 Code custom settings", () => {
     });
   });
 
-  it("decodes optional custom environmentLabel on ServerSettings", () => {
-    expect(decodeServerSettings({}).environmentLabel).toBeNull();
-    expect(decodeServerSettings({ environmentLabel: "Mac Studio" }).environmentLabel).toBe(
-      "Mac Studio",
-    );
-    expect(decodeServerSettingsPatch({ environmentLabel: null }).environmentLabel).toBeNull();
-  });
-
   it("defaults agentMessageSenderNote to off and validates custom prefixes", () => {
     expect(decodeServerSettings({}).agentMessageSenderNote).toEqual({
       mode: "off",

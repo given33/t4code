@@ -158,8 +158,6 @@ export interface UpdateThreadMetadataInput extends ThreadCommandInput {
   readonly worktreePath?: string | null;
   readonly regenerateTitle?: boolean;
   readonly linkedPullRequest?: ThreadLinkedPullRequest | null;
-  /** Move the thread under a launcher's group (id) or out of its group (null). */
-  readonly groupedUnderThreadId?: ThreadId | null;
   readonly expectedEmpty?: boolean;
 }
 
@@ -756,8 +754,7 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
       input.worktreePath !== undefined ||
       input.regenerateTitle !== undefined ||
       input.linkedPullRequest !== undefined ||
-      input.limitRecovery !== undefined ||
-      input.groupedUnderThreadId !== undefined
+      input.limitRecovery !== undefined
     ) {
       result = yield* dispatch({
         type: "thread.metadata.update",
@@ -772,9 +769,6 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
         ...(input.linkedPullRequest === undefined
           ? {}
           : { linkedPullRequest: input.linkedPullRequest }),
-        ...(input.groupedUnderThreadId === undefined
-          ? {}
-          : { groupedUnderThreadId: input.groupedUnderThreadId }),
       });
     }
     if (input.modelSelection !== undefined) {

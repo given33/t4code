@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { msg, part, plural, useMessages, type Msg } from "gt-react";
+import { msg, useMessages, plural, part } from "gt-react";
 import { Undo2Icon } from "lucide-react";
 import { useState } from "react";
 
@@ -13,21 +13,47 @@ import { primaryServerKeybindingsAtom } from "../../state/server";
 import { InlineButton } from "../ui/button";
 import { SidebarMenuItem } from "../ui/sidebar";
 
-const SHORT_SUMMARY: Record<string, (values: { count: number }) => string | Msg> = {
-  Settled: ({ count }) =>
-    msg`${plural({ count }, { "=1": "Settled,", other: part`Settled ${{ count }},` })}`,
-  Snoozed: ({ count }) =>
-    msg`${plural({ count }, { "=1": "Snoozed,", other: part`Snoozed ${{ count }},` })}`,
-  Unpinned: ({ count }) =>
-    msg`${plural({ count }, { "=1": "Unpinned,", other: part`Unpinned ${{ count }},` })}`,
-  Archived: ({ count }) =>
-    msg`${plural({ count }, { "=1": "Archived,", other: part`Archived ${{ count }},` })}`,
-  Discarded: ({ count }) =>
-    msg`${plural({ count }, { "=1": "Discarded,", other: part`Discarded ${{ count }},` })}`,
-  Grouped: ({ count }) =>
-    msg`${plural({ count }, { "=1": "Grouped,", other: part`Grouped ${{ count }},` })}`,
-  Ungrouped: ({ count }) =>
-    msg`${plural({ count }, { "=1": "Ungrouped,", other: part`Ungrouped ${{ count }},` })}`,
+const SHORT_SUMMARY = {
+  Settled: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Settled,",
+        other: part`Settled ${{ count }},`,
+      },
+    )}`,
+  Snoozed: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Snoozed,",
+        other: part`Snoozed ${{ count }},`,
+      },
+    )}`,
+  Unpinned: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Unpinned,",
+        other: part`Unpinned ${{ count }},`,
+      },
+    )}`,
+  Archived: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Archived,",
+        other: part`Archived ${{ count }},`,
+      },
+    )}`,
+  Discarded: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Discarded,",
+        other: part`Discarded ${{ count }},`,
+      },
+    )}`,
 };
 
 /** Fills the free space in the sidebar footer's utility row, so it never moves or covers the list. */
@@ -36,7 +62,7 @@ export function SidebarThreadUndoNotice() {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const m = useMessages();
   // Short enough to fit beside the utility icons; screen readers hear the full summary.
-  const summary = notice ? m(SHORT_SUMMARY[notice.action]!({ count: notice.count })) : null;
+  const summary = notice ? m(SHORT_SUMMARY[notice.action]({ count: notice.count })) : null;
 
   // Keeps the last text on screen while it fades out, then unmounts on transitionend.
   const [shownSummary, setShownSummary] = useState(summary);

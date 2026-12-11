@@ -9,7 +9,7 @@ import Spreadsheet from "./Spreadsheet";
 import { paintHeaders, paintSelection, shiftGrid } from "./sheet-paint";
 import { createWorkerClient } from "./worker-rpc";
 import type { SheetMethods } from "./sheet-protocol";
-import { maximumTrackSize } from "./sheet-sizing";
+import { maximumColumnWidth } from "./sheet-sizing";
 
 it.each([false, true])(
   "reflows preview tracks through sheet switches, frozen and hidden tracks: %s",
@@ -60,7 +60,7 @@ it.each([false, true])(
     try {
       const opened = await client.call("open", {
         bytes,
-        view: { hiddenGridlines: [], themeFonts: { major: "Calibri Light", minor: "Calibri" } },
+        view: { digitWidth: 7, themeFonts: { major: "Calibri Light", minor: "Calibri" } },
       });
       expect(opened!.layout.chartWidth).toBeGreaterThan(0);
       expect(opened!.layout.chartHeight).toBeGreaterThan(0);
@@ -139,7 +139,7 @@ it.each([false, true])(
         offset: { x: 0, y: 0 },
         wider: undefined,
       });
-      expect(limited!.grid!.colOffsets[1]).toBeCloseTo(maximumTrackSize.column, 0);
+      expect(limited!.grid!.colOffsets[1]).toBeCloseTo(maximumColumnWidth * 7, 0);
       expect(limited!.grid!.rowOffsets[1]).toBeCloseTo(16, 0);
       limited!.bitmap.close();
     } finally {
@@ -197,7 +197,7 @@ it.each([false, true])(
     try {
       await client.call("open", {
         bytes,
-        view: { hiddenGridlines: [], themeFonts: { major: "Calibri Light", minor: "Calibri" } },
+        view: { digitWidth: 7, themeFonts: { major: "Calibri Light", minor: "Calibri" } },
       });
       // B2's text overflows to the right well past B, and the merge centres C4's text far below row 4.
       const panes = frozen ? { x: 64, y: 20 } : { x: 0, y: 0 };
@@ -232,7 +232,7 @@ it("requests current dimensions after resizing and scrolling away and back befor
   await using screen = await render(
     createElement(Spreadsheet, {
       bytes,
-      view: { hiddenGridlines: [], themeFonts: { major: "Calibri Light", minor: "Calibri" } },
+      view: { digitWidth: 7, themeFonts: { major: "Calibri Light", minor: "Calibri" } },
       onDetails: vi.fn(),
       onError,
     }),
@@ -332,7 +332,7 @@ it("Escape cancels a column resize without closing the panel sheet", async () =>
         { style: { display: "flex", width: "300px", height: "300px" } },
         createElement(Spreadsheet, {
           bytes,
-          view: { hiddenGridlines: [], themeFonts: { major: "Calibri Light", minor: "Calibri" } },
+          view: { digitWidth: 7, themeFonts: { major: "Calibri Light", minor: "Calibri" } },
           onDetails: vi.fn(),
           onError: vi.fn(),
         }),
@@ -391,7 +391,7 @@ it("leaves modified arrow keys on sheet tabs to the browser", async () => {
   await using screen = await render(
     createElement(Spreadsheet, {
       bytes: await archive.generateAsync({ type: "arraybuffer" }),
-      view: { hiddenGridlines: [], themeFonts: { major: "Calibri Light", minor: "Calibri" } },
+      view: { digitWidth: 7, themeFonts: { major: "Calibri Light", minor: "Calibri" } },
       onDetails: vi.fn(),
       onError: vi.fn(),
     }),

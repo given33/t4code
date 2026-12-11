@@ -3254,7 +3254,7 @@ describe("EnvironmentRegistry routes", () => {
   );
 
   it.effect(
-    "learns renamed environmentLabel from live config updates without restarting the supervisor",
+    "learns a renamed environment from live config snapshots without restarting the supervisor",
     () =>
       Effect.gen(function* () {
         const configQueue = yield* Queue.unbounded<ServerConfigStreamEvent>();
@@ -3283,7 +3283,6 @@ describe("EnvironmentRegistry routes", () => {
                 serverVersion: "1.0.0",
                 capabilities: {},
               },
-              settings: { environmentLabel: "Work Studio" },
             } as unknown as ServerConfig,
           });
           yield* SubscriptionRef.changes(registry.entries).pipe(
@@ -3314,11 +3313,18 @@ describe("EnvironmentRegistry routes", () => {
 
           yield* Queue.offer(configQueue, {
             version: 1,
-            type: "settingsUpdated",
-            payload: {
-              settings: { environmentLabel: null },
-            },
-          } as unknown as ServerConfigStreamEvent);
+            type: "snapshot",
+            config: {
+              environment: {
+                environmentId: RELAY_TARGET.environmentId,
+                label: "MacBook Pro",
+                defaultLabel: "MacBook Pro",
+                platform: { os: "darwin", arch: "arm64" },
+                serverVersion: "1.0.0",
+                capabilities: {},
+              },
+            } as unknown as ServerConfig,
+          });
           yield* SubscriptionRef.changes(registry.entries).pipe(
             Stream.filter(
               (entries) => entries.get(RELAY_TARGET.environmentId)?.target.label === "MacBook Pro",

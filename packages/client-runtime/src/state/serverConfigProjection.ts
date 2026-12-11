@@ -5,7 +5,6 @@ import {
   applyUsageLimitSourceCheckStamps,
   expandCompactServerConfig,
   expandProviderModelCapabilities,
-  resolveEnvironmentLabel,
   worstHostPressureLevel,
   type ServerConfig,
   type ServerConfigStreamEvent,
@@ -239,21 +238,11 @@ export function applyServerConfigProjection(
     case "settingsUpdated":
       return Option.map(current, (projection) => {
         const settings = reuseUnchanged(projection.config.settings, event.payload.settings);
-        const nextLabel = resolveEnvironmentLabel({
-          environment: projection.config.environment,
-          settings,
-        });
-        const environment =
-          projection.config.environment !== undefined &&
-          nextLabel.length > 0 &&
-          nextLabel !== projection.config.environment.label
-            ? { ...projection.config.environment, label: nextLabel }
-            : projection.config.environment;
         return {
           config:
-            settings === projection.config.settings && environment === projection.config.environment
+            settings === projection.config.settings
               ? projection.config
-              : { ...projection.config, environment, settings },
+              : { ...projection.config, settings },
           latestEvent: event,
           source: "live",
         };

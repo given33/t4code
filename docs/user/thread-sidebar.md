@@ -203,23 +203,6 @@ Pinned threads stay above the folders, and Snoozed and Settled stay below them. 
 can drag a thread onto the composer to mention it, but not within the sidebar, and the Working
 section is off. Each device keeps its own choice.
 
-## Group related threads
-
-When an agent starts new threads with T3 tools, they appear under the thread that
-started them, so related work stays together. The group sits where its top thread
-sits. If the top thread is settled or snoozed while another thread in the group is
-still active, the group moves to that thread's place.
-
-On web and desktop, click the thread count on the top thread to fold the group.
-A folded group still shows the open thread and any thread that needs you. To group
-threads yourself, select them and choose **Group**, or drag a thread between two
-threads of a group. To take a thread out, choose **Remove from group** from its
-menu or drag it out of the group. **Ungroup** on the top thread ends the whole
-group. On mobile, the same menu items take threads out of a group.
-
-Groups belong to one environment. A thread cannot join a group on another
-environment.
-
 ## Settle finished work
 
 Choose **Settle thread** from its menu to move finished work out of the active list
@@ -430,8 +413,7 @@ sidebar. Find one again under **Side chats** in thread details, where it opens
 
 To ask about a passage, select text in an assistant message and click **Ask in side
 chat**. A new side chat opens with the selection quoted in its composer, and nothing
-is sent until you send it. While a side chat is open in the right panel, the action
-reads **Add to side chat** and adds the quote to that side chat's draft instead.
+is sent until you send it.
 
 A side chat works in the same folder as the thread and starts with the permissions,
 model, and reasoning level shown in the thread's composer, including for its first

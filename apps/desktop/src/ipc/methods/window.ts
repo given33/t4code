@@ -9,13 +9,11 @@ import {
   DesktopThemeSchema,
   EDITORS,
   EditorId,
-  EnvironmentId,
   PickedThemeFileSchema,
   PickFolderOptionsSchema,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   REMOTE_CAPABLE_EDITOR_IDS,
   SystemSettingsPaneSchema,
-  ThreadId,
   type DesktopEnvironmentBootstrap,
   type PickedThemeFile,
 } from "@t3tools/contracts";
@@ -41,7 +39,6 @@ import * as DesktopPrimaryPaste from "../../app/DesktopPrimaryPaste.ts";
 import * as DesktopAppSettings from "../../settings/DesktopAppSettings.ts";
 import * as DesktopClientSettings from "../../settings/DesktopClientSettings.ts";
 import * as DesktopWslBackend from "../../wsl/DesktopWslBackend.ts";
-import * as DesktopWindow from "../../window/DesktopWindow.ts";
 import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
 import * as ElectronApp from "../../electron/ElectronApp.ts";
 import * as ElectronAudio from "../../electron/ElectronAudio.ts";
@@ -50,6 +47,7 @@ import * as ElectronMenu from "../../electron/ElectronMenu.ts";
 import * as ElectronShell from "../../electron/ElectronShell.ts";
 import * as ElectronTheme from "../../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
+import * as DesktopWindow from "../../window/DesktopWindow.ts";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 import * as MacPermissions from "../../permissions/MacPermissions.ts";
@@ -175,34 +173,10 @@ export const getPreferredSystemLanguages = DesktopIpc.makeSyncIpcMethod({
   }),
 });
 
-const resolveSenderTrustedWindow = Effect.fn("desktop.ipc.window.resolveSenderTrustedWindow")(
-  function* (event: DesktopIpc.DesktopIpcInvokeEvent | undefined) {
-    if (event === undefined) return Option.none<Electron.BrowserWindow>();
-    const electronWindow = yield* ElectronWindow.ElectronWindow;
-    const main = yield* electronWindow.main;
-    if (
-      Option.isSome(main) &&
-      !(main.value.isDestroyed?.() ?? false) &&
-      main.value.webContents.id === event.sender.id
-    ) {
-      return main;
-    }
-    const trusted = yield* electronWindow.findTrustedAppWindow(event.sender.id, event.senderFrame);
-    if (Option.isSome(trusted) && !(trusted.value.isDestroyed?.() ?? false)) {
-      return trusted;
-    }
-    return Option.none<Electron.BrowserWindow>();
-  },
-);
-
 export const getWindowFullscreenState = DesktopIpc.makeSyncIpcMethod({
   channel: IpcChannels.GET_WINDOW_FULLSCREEN_STATE_CHANNEL,
   result: Schema.Boolean,
-  handler: Effect.fn("desktop.ipc.window.getWindowFullscreenState")(function* (event) {
-    const senderWindow = yield* resolveSenderTrustedWindow(event);
-    if (Option.isSome(senderWindow)) {
-      return senderWindow.value.isFullScreen();
-    }
+  handler: Effect.fn("desktop.ipc.window.getWindowFullscreenState")(function* () {
     const electronWindow = yield* ElectronWindow.ElectronWindow;
     const window = yield* electronWindow.currentMainOrFirst;
     return Option.isSome(window) && window.value.isFullScreen();
@@ -471,8 +445,13 @@ export const readMedia = DesktopIpc.makeIpcMethod({
   payload: Schema.String,
   result: Schema.NullOr(DesktopMediaReadSchema),
   handler: Effect.fn("desktop.ipc.window.readMedia")(function* (url, event) {
-    const window = yield* resolveSenderTrustedWindow(event);
-    if (Option.isNone(window) || !/^https?:$/.test(URL.parse(url)?.protocol ?? "")) {
+    const window = yield* (yield* ElectronWindow.ElectronWindow).main;
+    if (
+      event === undefined ||
+      Option.isNone(window) ||
+      window.value.webContents.id !== event.sender.id ||
+      !/^https?:$/.test(URL.parse(url)?.protocol ?? "")
+    ) {
       return null;
     }
     const session = window.value.webContents.session;
@@ -563,8 +542,14 @@ export const pasteAsText = DesktopIpc.makeIpcMethod({
   payload: Schema.Undefined,
   result: Schema.Void,
   handler: Effect.fn("desktop.ipc.window.pasteAsText")(function* (_input, event) {
-    const window = yield* resolveSenderTrustedWindow(event);
-    if (Option.isNone(window)) {
+    const electronWindow = yield* ElectronWindow.ElectronWindow;
+    const window = yield* electronWindow.main;
+    if (
+      event === undefined ||
+      Option.isNone(window) ||
+      window.value.isDestroyed() ||
+      window.value.webContents.id !== event.sender.id
+    ) {
       return;
     }
     const focused = Electron.webContents.getFocusedWebContents();
@@ -584,36 +569,15 @@ export const revealWindow = DesktopIpc.makeIpcMethod({
   result: Schema.Void,
   handler: Effect.fn("desktop.ipc.window.revealWindow")(function* (_input, event) {
     const electronWindow = yield* ElectronWindow.ElectronWindow;
-    const window = yield* resolveSenderTrustedWindow(event);
-    if (Option.isNone(window)) {
+    const window = yield* electronWindow.main;
+    if (
+      event === undefined ||
+      Option.isNone(window) ||
+      window.value.webContents.id !== event.sender.id
+    ) {
       return;
     }
     yield* electronWindow.reveal(window.value);
-  }),
-});
-
-export const openThreadWindow = DesktopIpc.makeIpcMethod({
-  channel: IpcChannels.OPEN_THREAD_WINDOW_CHANNEL,
-  payload: Schema.Struct({
-    environmentId: EnvironmentId,
-    threadId: ThreadId,
-    title: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  }),
-  result: Schema.Void,
-  handler: Effect.fn("desktop.ipc.window.openThreadWindow")(function* (input) {
-    yield* (yield* DesktopWindow.DesktopWindow).openThreadWindow(input);
-  }),
-});
-
-export const focusMainThread = DesktopIpc.makeIpcMethod({
-  channel: IpcChannels.FOCUS_MAIN_THREAD_CHANNEL,
-  payload: Schema.Struct({
-    environmentId: EnvironmentId,
-    threadId: ThreadId,
-  }),
-  result: Schema.Void,
-  handler: Effect.fn("desktop.ipc.window.focusMainThread")(function* (input) {
-    yield* (yield* DesktopWindow.DesktopWindow).focusMainThread(input);
   }),
 });
 
@@ -646,8 +610,12 @@ export const wheelZoom = DesktopIpc.makeIpcMethod({
   payload: Schema.Literals(["in", "out"]),
   result: Schema.Void,
   handler: Effect.fn("desktop.ipc.window.wheelZoom")(function* (direction, event) {
-    const window = yield* resolveSenderTrustedWindow(event);
-    if (Option.isNone(window)) {
+    const main = yield* (yield* ElectronWindow.ElectronWindow).main;
+    if (
+      event === undefined ||
+      Option.isNone(main) ||
+      main.value.webContents.id !== event.sender.id
+    ) {
       return;
     }
     const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
@@ -661,13 +629,7 @@ export const wheelZoom = DesktopIpc.makeIpcMethod({
     if (!wheelZoomEnabled) {
       return;
     }
-    const electronWindow = yield* ElectronWindow.ElectronWindow;
-    const main = yield* electronWindow.main;
-    const isMain = Option.isSome(main) && main.value === window.value;
-    yield* (yield* DesktopWindow.DesktopWindow).zoomMain(
-      direction,
-      isMain ? undefined : window.value.webContents.id,
-    );
+    yield* (yield* DesktopWindow.DesktopWindow).zoomMain(direction);
   }),
 });
 
@@ -691,11 +653,17 @@ export const syncHtmlFullscreen = DesktopIpc.makeIpcMethod({
   payload: Schema.Boolean,
   result: Schema.Void,
   handler: Effect.fn("desktop.ipc.window.syncHtmlFullscreen")(function* (fullscreen, event) {
-    const resolved = yield* resolveSenderTrustedWindow(event);
-    if (Option.isNone(resolved)) {
+    const electronWindow = yield* ElectronWindow.ElectronWindow;
+    const main = yield* electronWindow.main;
+    if (
+      event === undefined ||
+      Option.isNone(main) ||
+      main.value.isDestroyed() ||
+      main.value.webContents.id !== event.sender.id
+    ) {
       return;
     }
-    const window = resolved.value;
+    const window = main.value;
     const state = htmlFullscreenState(window);
     if (fullscreen) {
       // macOS reports fullscreen until its exit animation ends, and Electron queues the re-entry.

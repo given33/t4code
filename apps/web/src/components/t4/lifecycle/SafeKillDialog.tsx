@@ -53,7 +53,7 @@ function SafeKillDialogBody({
 }: {
   readonly target: SafeKillDialogTarget;
   readonly onOpenChange: (open: boolean) => void;
-  readonly onKilled?: (ref: ScopedThreadRef, mode: T4LifecycleKillMode) => void;
+  readonly onKilled?: ((ref: ScopedThreadRef, mode: T4LifecycleKillMode) => void) | undefined;
 }) {
   const gt = useGT();
   const inspectKillMutation = useAtomCommand(threadLifecycleEnvironment.inspectKill, {

@@ -4,6 +4,7 @@ import {
   ChevronRightIcon,
   ChevronsLeftRightEllipsisIcon,
   EllipsisIcon,
+  PencilIcon,
   PinIcon,
   PinOffIcon,
   RouteIcon,
@@ -33,12 +34,9 @@ import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { cn } from "../../lib/utils";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import {
-  EnvironmentIconMenu,
-  EnvironmentRenameDialog,
-  EnvironmentRenameMenuItem,
-} from "./EnvironmentIconPicker";
+import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { EnvironmentRoutesList } from "./EnvironmentRoutesList";
+import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import {
   ConnectionDiagnosisPanel,
   ConnectionDiagnosisSummary,
@@ -143,7 +141,7 @@ export function SavedBackendListRow({
   const messages = useMessages();
   const gt = useGT();
   const [routesOpen, setRoutesOpen] = useState(initialRoutesOpen);
-  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [diagnosisOpen, setDiagnosisOpen] = useState(false);
   const environmentId = environment.environmentId;
@@ -488,11 +486,6 @@ export function SavedBackendListRow({
           <EllipsisIcon className="size-3.5" />
         </MenuTrigger>
         <MenuPopup align="end">
-          <EnvironmentRenameMenuItem
-            environmentId={environmentId}
-            serverConfig={environment.serverConfig}
-            onOpen={() => setRenameDialogOpen(true)}
-          />
           <MenuItem onClick={() => onSetPinned(environmentId, !environment.pinned)}>
             {environment.pinned ? <PinOffIcon /> : <PinIcon />}
             {environment.pinned
@@ -503,6 +496,10 @@ export function SavedBackendListRow({
             environmentId={environmentId}
             serverConfig={environment.serverConfig}
           />
+          <MenuItem onClick={() => setRenameOpen(true)}>
+            <PencilIcon />
+            <T>Rename…</T>
+          </MenuItem>
           <MenuItem onClick={() => setRoutesOpen((open) => !open)}>
             <RouteIcon />
             {routesOpen ? gt`Hide routes` : gt`Routes`}
@@ -523,12 +520,14 @@ export function SavedBackendListRow({
           </MenuItem>
         </MenuPopup>
       </Menu>
-      <EnvironmentRenameDialog
-        open={renameDialogOpen}
-        onOpenChange={setRenameDialogOpen}
-        environmentId={environmentId}
-        serverConfig={environment.serverConfig}
-        fallbackLabel={environment.label}
+      <RenameEnvironmentDialog
+        open={renameOpen}
+        onOpenChange={setRenameOpen}
+        target={{
+          environmentId,
+          label: environment.label,
+          serverConfig: isConnected ? environment.serverConfig : null,
+        }}
       />
     </EnvironmentRow>
   );

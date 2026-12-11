@@ -86,37 +86,8 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.map((item) => item.id)).not.toContain("mark-unread");
   });
 
-  it("offers group actions on a launcher, hiding Settle group when nothing can settle", () => {
-    const ids = (state: ThreadActionMenuState) =>
-      buildThreadActionMenuItems(state).map((item) => item.id);
-    expect(ids({ ...baseState, leadsLaunchGroup: { settleCount: 3 } })).toEqual(
-      expect.arrayContaining(["settle-group", "ungroup-launch-group"]),
-    );
-    const settled = ids({ ...baseState, leadsLaunchGroup: { settleCount: 0 } });
-    expect(settled).toContain("ungroup-launch-group");
-    expect(settled).not.toContain("settle-group");
-    expect(ids(baseState)).not.toContain("ungroup-launch-group");
-  });
-
   it("disables only rename where no inline title editor exists", () => {
     const items = buildThreadActionMenuItems({ ...baseState, canRename: false });
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
-  });
-
-  it("includes open-in-separate-window when enabled and keeps it available to read-only clients", () => {
-    const items = buildThreadActionMenuItems({
-      ...baseState,
-      canOperate: false,
-      canOpenInSeparateWindow: true,
-    });
-    const openItem = items.find((item) => item.id === "open-in-separate-window");
-    expect(openItem).toBeDefined();
-    expect(openItem?.disabled).not.toBe(true);
-
-    const hiddenItems = buildThreadActionMenuItems({
-      ...baseState,
-      canOpenInSeparateWindow: false,
-    });
-    expect(hiddenItems.map((item) => item.id)).not.toContain("open-in-separate-window");
   });
 });

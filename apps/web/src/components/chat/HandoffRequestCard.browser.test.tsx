@@ -34,7 +34,7 @@ vi.mock("~/state/server", async () => {
   const { Atom } = await import("effect/reactivity");
   return {
     environmentServerConfigsAtom: Atom.make(
-      new Map([["home", { settings: { environmentLabel: "Home Mac" } }]]),
+      new Map([["home", { environment: { label: "Home Mac" } }]]),
     ),
   };
 });

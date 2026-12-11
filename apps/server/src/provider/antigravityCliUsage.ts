@@ -467,6 +467,7 @@ export const makeAntigravityCliUsageProbe = Effect.fn("makeAntigravityCliUsagePr
 
       const run = Effect.gen(function* () {
         // Prepare isolated profile and temp workspace before starting the child-process timeout.
+        // @effect-diagnostics-next-line anyUnknownInErrorContext:off -- prepareSpawn errors are opaque; only setup errors are told apart below.
         const spawn = yield* input.prepareSpawn;
         const effectiveVersion = spawn.version ?? context.version;
         const latestQuarantine = (yield* Ref.get(stateRef)).quarantine;
@@ -565,14 +566,14 @@ export const makeAntigravityCliUsageProbe = Effect.fn("makeAntigravityCliUsagePr
           Effect.catch((error) =>
             // Sign-in / sign-out in progress: do not trip cooldown or overwrite published limits.
             isProviderSetupError(error)
-              ? Effect.succeed(undefined)
+              ? Effect.undefined
               : Effect.succeed(makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" })),
           ),
         );
       }).pipe(
         Effect.scoped,
-        Effect.catch(() =>
-          Effect.succeed(makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" })),
+        Effect.orElseSucceed(() =>
+          makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" }),
         ),
       );
 

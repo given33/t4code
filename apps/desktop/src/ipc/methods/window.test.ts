@@ -433,7 +433,6 @@ describe("readMedia", () => {
           Effect.provide(
             Layer.mock(ElectronWindow.ElectronWindow)({
               main: Effect.succeedSome(main),
-              findTrustedAppWindow: () => Effect.succeedNone,
             }),
           ),
         );
@@ -549,7 +548,6 @@ describe("wheelZoom", () => {
           webContents: { id: 1 },
           isDestroyed: () => false,
         } as unknown as Electron.BrowserWindow),
-        findTrustedAppWindow: () => Effect.succeedNone,
       }),
       Layer.mock(DesktopWindow.DesktopWindow)({
         zoomMain: (direction) =>

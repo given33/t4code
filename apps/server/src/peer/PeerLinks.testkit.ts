@@ -93,7 +93,8 @@ export const servePeer = <E, R, E2 = never, R2 = never, M = never, MR = never>(
   base?: Context.Context<
     ServerConfig.ServerConfig | ServerSecretStore.ServerSecretStore | AssetSigner.AssetSigner
   >,
-  machine: Layer.Layer<M, never, MR> = Layer.empty as Layer.Layer<M, never, MR>,
+  // The default only applies when callers add no machine services, so M and MR are never needed.
+  machine: Layer.Layer<M, never, MR> = Layer.empty as unknown as Layer.Layer<M, never, MR>,
 ) =>
   Effect.gen(function* () {
     const descriptor = yield* Ref.make(initial);

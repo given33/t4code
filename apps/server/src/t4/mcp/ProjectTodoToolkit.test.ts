@@ -118,7 +118,7 @@ const layerTest = McpToolAccess.HandlersLayer.layer(ProjectTodoToolkit.layer).pi
 const callerScope = (threadId: ThreadId, readOnlyClient = false) =>
   McpInvocationContext.McpInvocationContext.of({
     environmentId: EnvironmentId.make("env-test"),
-    issuedAt: DateTime.makeUnsafe("2026-11-27T00:00:00.000Z"),
+    issuedAt: DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-27T00:00:00.000Z")),
     requestNamespace: "test",
     capabilities: new Set(["orchestration"]),
     thread: {
@@ -126,15 +126,13 @@ const callerScope = (threadId: ThreadId, readOnlyClient = false) =>
       providerSessionId: "provider-session-1",
       providerInstanceId: ProviderInstanceId.make("codex"),
     },
-    ...(readOnlyClient
+    client: readOnlyClient
       ? {
-          client: {
-            sessionId: "ro-client",
-            label: "Read-only client",
-            access: "read-only",
-          },
+          sessionId: "ro-client",
+          label: "Read-only client",
+          access: "read-only",
         }
-      : {}),
+      : undefined,
   });
 
 type TodoTools = typeof ProjectTodoToolkit.ProjectTodoToolkit.tools;
@@ -151,7 +149,7 @@ it.effect(
       const invoke = <Name extends keyof TodoTools>(
         name: Name,
         params: Parameters<typeof toolkit.handle<Name>>[1],
-      ): Effect.Effect<ToolOutcome<Name>, unknown, unknown> =>
+      ) =>
         toolkit.handle(name, params).pipe(
           Stream.unwrap,
           Stream.runCollect,

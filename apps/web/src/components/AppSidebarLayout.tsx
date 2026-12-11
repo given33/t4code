@@ -384,13 +384,7 @@ function registerAppShellCommands(router: AnyRouter, shellElement: Element): () 
   };
 }
 
-function SidebarControl({
-  showSidebar,
-  popoutChatWindow,
-}: {
-  readonly showSidebar: boolean;
-  readonly popoutChatWindow: boolean;
-}) {
+function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   const gt = useGT();
   const router = useRouter();
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
@@ -453,10 +447,10 @@ function SidebarControl({
   }, [keybindings, router, showSidebar, toggleSidebar, usagePageOpen]);
 
   // The control lives as long as the shell, so it carries the shell's commands. Created
-  // once so re-renders never re-register them. Popout windows skip main-shell global commands.
+  // once so re-renders never re-register them.
   const [appShellCommandsRef] = useState(
     () => (node: HTMLDivElement | null) =>
-      popoutChatWindow || node === null ? undefined : registerAppShellCommands(router, node),
+      node === null ? undefined : registerAppShellCommands(router, node),
   );
 
   return (
@@ -509,11 +503,9 @@ function BrowserWheelZoomGuard() {
 export function AppSidebarLayout({
   children,
   showSidebar = true,
-  popoutChatWindow = false,
 }: {
   children: ReactNode;
   showSidebar?: boolean;
-  popoutChatWindow?: boolean;
 }) {
   const gt = useGT();
   const historySwipeNavigation = useClientSettings((settings) => settings.historySwipeNavigation);
@@ -601,9 +593,9 @@ export function AppSidebarLayout({
           </>
         ) : null}
         {children}
-        {!popoutChatWindow ? <BackgroundThreadAnnouncer /> : null}
-        <SidebarControl showSidebar={showSidebar} popoutChatWindow={popoutChatWindow} />
-        {!popoutChatWindow && isElectron && settingsHydrated && historySwipeNavigation ? (
+        <BackgroundThreadAnnouncer />
+        <SidebarControl showSidebar={showSidebar} />
+        {isElectron && settingsHydrated && historySwipeNavigation ? (
           <HistorySwipeNavigation />
         ) : null}
         {!isElectron && !wheelZoomEnabled ? <BrowserWheelZoomGuard /> : null}

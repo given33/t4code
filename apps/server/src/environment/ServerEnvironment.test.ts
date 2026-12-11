@@ -10,6 +10,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
@@ -230,46 +231,40 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
       expect(descriptor.platform.machine).toBe("laptop");
     }),
   );
-  it.effect("preserves defaultLabel when settings.json defines a custom environmentLabel", () =>
+  it.effect("carries a legacy environmentLabel over to environmentName", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
       const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-server-environment-custom-label-test-",
+        prefix: "t3-server-environment-legacy-label-test-",
       });
+      const { settingsPath } = yield* ServerConfig.ServerConfig.pipe(
+        Effect.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
+      );
+      yield* fileSystem.makeDirectory(path.dirname(settingsPath), { recursive: true });
+      yield* fileSystem.writeFileString(
+        settingsPath,
+        JSON.stringify({ environmentLabel: " Work Studio " }),
+      );
       const result = yield* Effect.gen(function* () {
-        const config = yield* ServerConfig.ServerConfig;
         const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
-        yield* fileSystem.writeFileString(
-          config.settingsPath,
-          JSON.stringify({ environmentLabel: "Work Studio" }),
-        );
-        const renamed = yield* serverEnvironment.getDescriptor;
-        yield* fileSystem.writeFileString(
-          config.settingsPath,
-          JSON.stringify({ environmentLabel: null }),
-        );
-        const restored = yield* serverEnvironment.getDescriptor;
-        return { renamed, restored };
+        const serverSettings = yield* ServerSettings.ServerSettingsService;
+        return {
+          descriptor: yield* serverEnvironment.getDescriptor,
+          settings: yield* serverSettings.getSettings,
+        };
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(
-            ServerConfig.layerTest(process.cwd(), baseDir),
-            layerServerEnvironment(baseDir),
-          ).pipe(
-            Layer.provide(
-              ConfigProvider.layer(
-                ConfigProvider.fromEnv({
-                  env: { T3CODE_ENVIRONMENT_LABEL: "MacBook Pro" },
-                }),
-              ),
-            ),
+          ServerEnvironment.layer.pipe(
+            Layer.provideMerge(ServerSettings.layerTest()),
+            Layer.provide(ServerSecretStore.layer),
+            Layer.provide(layerTailscaleHost(RUNNING_STATUS)),
+            Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
           ),
         ),
       );
-      expect(result.renamed.label).toBe("Work Studio");
-      expect(result.renamed.defaultLabel).toBe("MacBook Pro");
-      expect(result.restored.label).toBe("MacBook Pro");
-      expect(result.restored.defaultLabel).toBe("MacBook Pro");
+      expect(result.settings.environmentName).toBe("Work Studio");
+      expect(result.descriptor.label).toBe("Work Studio");
     }),
   );
   it.effect.each([
@@ -424,6 +419,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
           ServerEnvironment.layer.pipe(
             Layer.provideMerge(ServerSettings.layerTest()),
             Layer.provide(ServerSecretStore.layer),
+            Layer.provide(layerTailscaleHost(RUNNING_STATUS)),
             Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
           ),
         ),
@@ -519,6 +515,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
             Layer.provide(
               layerTailscaleHost(JSON.stringify({ ...JSON.parse(RUNNING_STATUS), ...status })),
             ),
+            Layer.provide(ServerSettings.layerTest()),
             Layer.provide(
               ServerConfig.layer({
                 ...config,
@@ -575,6 +572,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
           ServerEnvironment.layer.pipe(
             Layer.provide(layerStallableSecretStore),
             Layer.provide(layerTailscaleHost(RUNNING_STATUS)),
+            Layer.provide(ServerSettings.layerTest()),
             Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
           ),
         ),

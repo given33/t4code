@@ -6284,7 +6284,6 @@
       }
     ]
   ],
-  "3a9ec588a975d8c6": "기본 창에서 열기",
   "e45dcf348dd8213e": "이 연결로는 스레드를 변경할 수 없습니다.",
   "4cf9f622f256004d": "작업 폴더를 찾을 수 없음",
   "4a57287a5c4bd4c6": "머신 준비 중",
@@ -6292,7 +6291,6 @@
   "5fe8a6634a3529f6": "피드백 보내는 중",
   "67a503b54c93e830": "메시지 불러오는 중",
   "1d71de619ed453a1": "워크트리 준비 중",
-  "334bb50985544615": "기본 창에서 열기",
   "14e47f82040ceff1": "명령을 복사하는 중 클립보드 API를 사용할 수 없습니다.",
   "fe23c9028563a843": "명령을 클립보드에 복사하지 못했습니다.",
   "53aa3165c34a2082": "명령 복사",
@@ -6339,7 +6337,6 @@
   "571ffaa4bc0b1432": "프로젝트 없이 새 스레드",
   "9a9813c9ac981d18": "이슈 분류",
   "9f0913dc699e769e": "에이전트가 T4 Code 문제를 조사하고 이슈 작성을 돕습니다",
-  "a48942fac0defcfa": "현재 스레드를 별도 창에서 열기",
   "cfbdf75fdb0c8102": "사용자 지정 프런트엔드",
   "3fe91fa543770231": "구성…",
   "a348c948219c6dbf": "기본 제공 프런트엔드로 복원",
@@ -7524,11 +7521,6 @@
   "98fc8937fe327596": "스레드 제목은 비워 둘 수 없습니다",
   "44d341907571bd4f": "스레드 이름을 바꾸지 못했습니다",
   "19180f7cff28da58": "스레드를 정리하지 못했습니다",
-  "24c347b53e448fba": "Failed to undo the group change",
-  "1fd2438a61eba31f": "Failed to remove thread from group",
-  "16fc596b0c2473fa": "Failed to add thread to group",
-  "c88025058cc015bb": ["Settle group (", ["count"], ")"],
-  "f871bbe3acab5bf4": "Ungroup",
   "a2443e01cb5501bc": "스레드 정리를 취소하지 못했습니다",
   "99b72aeecee88e20": "스레드를 깨우지 못했습니다",
   "aaaf9d1c347e7d96": "스레드를 고정하지 못했습니다",
@@ -7548,7 +7540,6 @@
     ]
   ],
   "a775ec2c21165f4b": "Failed to snooze threads",
-  "51042e455e35b2c3": ["Group (", ["count"], ")"],
   "4155b76a259950e4": ["Settle (", ["count"], ")"],
   "09c559484f1464e3": ["Snooze (", ["count"], ")"],
   "bc5ec5a92e253965": "사용자 지정…",
@@ -7695,9 +7686,8 @@
   "d1f5354a78226035": "이 스레드는 별도 창에 열려 있습니다",
   "8f854df0cff4fba4": "여기로 가져오기",
   "42b160509203f90d": "창 표시",
-  "70bdebaa3d291d3b": "스레드를 사용할 수 없음",
-  "255a537ab23ddd2d": "이 스레드를 더 이상 사용할 수 없습니다.",
   "f3de0e2fedbaace6": "이 스레드를 불러올 수 없습니다",
+  "70bdebaa3d291d3b": "스레드를 사용할 수 없음",
   "a351ebbdcf1a3f7a": "이 스레드는 이 앱이 연결되어 있지 않은 환경에 있습니다.",
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "나:",
@@ -8253,7 +8243,6 @@
   "f5abe37d221769d7": "새 그룹…",
   "78b96e6088c4cb45": "Remove from group",
   "4764ea56fa675e1b": "스레드에서 찾기",
-  "a71276406c845d28": "별도 창에서 열기",
   "4e4aef4304d3d46b": "메인 창으로 돌아가기",
   "fdce7a834dd0dc4e": "별도 창으로 열기",
   "b0ee53f27b5d15c8": [["branch"], "에서 새 스레드"],
@@ -8419,28 +8408,6 @@
     ],
     " 삭제함"
   ],
-  "49a28535163f1b64": [
-    "Grouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "b10d21aa869e5b6d": [
-    "Ungrouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "0571a101175a0207": [
     [
       "count",
@@ -8490,28 +8457,6 @@
       }
     ],
     " 삭제 실행 취소함"
-  ],
-  "e5b37e248e7f0610": [
-    "Undid grouping of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "eba72331f6ac44fd": [
-    "Undid ungroup of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
   ],
   "5c08b15651d839e7": [["shortcut"], "(으)로 실행 취소"],
   "c9d86f68f5e2e61f": "실행 취소",
@@ -9140,6 +9085,7 @@
   "57ab895e56c38737": "전체 스레드 보기 열기",
   "5026fb60aa0a4680": "전체 스레드 보기 열기",
   "333e17303347aa5c": "보드로 돌아가기",
+  "255a537ab23ddd2d": "이 스레드를 더 이상 사용할 수 없습니다.",
   "1665347e61eb913d": "열기",
   "4b7c261bed05981a": "Unwatch",
   "27d24e6f654b4353": "Unwatch all",
@@ -9193,6 +9139,7 @@
   "e6314752a98ebf43": "원본 응답을 표시합니다. 저장된 인용은 변경되지 않습니다.",
   "9fc6ab1a583811fc": ["인용 ", ["index"], " 댓글 편집: ", ["comment"]],
   "83a831232643eb14": ["인용 ", ["index"], " 댓글 편집"],
+  "a64fc1719e73c34e": "Read from here",
   "b4e94c16db1d9373": "서브에이전트",
   "a296bc3c238859b9": "명령",
   "b6ef047cb7b6c0dd": "모니터",
@@ -16221,6 +16168,7 @@
   ],
   "2b382086196fdd96": "기본 배포판",
   "dd2ebe5b11195240": "네트워크 노출을 변경하면 백엔드가 다시 시작되므로 서버 프로세스를 실행하는 곳에서 제어해야 합니다.",
+  "a7f525695195f5b3": "이름 변경…",
   "5efa21c55ba2ac54": "이 연결로는 액세스 링크를 만들 수 있지만 승인된 클라이언트는 볼 수 없습니다.",
   "40335d08877bc746": "적용하는 중…",
   "84fc63fcbcce915e": "Tailscale HTTPS를 끌까요?",
@@ -16580,14 +16528,7 @@
   "3668294eefc55e68": "이 환경의 현재 세션으로는 설정을 변경할 수 없습니다.",
   "9296fad97c2a6585": "감지됨",
   "aa32886149a65e0e": "기본값",
-  "2e01f10077a08243": ["Leave empty to use the system name (", ["systemLabel"], ")."],
-  "d5e14726225bd001": "Set a custom display name for this computer.",
-  "91a3d2a095091f15": "Computer name",
-  "42e1eb02d155dd16": "Environment name",
   "9eb4c2de6252d332": "아이콘",
-  "a7f525695195f5b3": "이름 변경…",
-  "7a5b4572ef7aeae7": "환경 이름 변경",
-  "a2a53490d1f7d8d2": "Reset to system name",
   "d26940b4c84bc412": "직접 페어링하지 못했습니다",
   "95634e58e3d06733": [["route"], " 경로를 제거할까요?"],
   "3403172ce10beda5": [["route"], " 경로를 제거할까요?\n", ["address"]],
@@ -18090,6 +18031,10 @@
   "db1e3734340dd332": "풀 리퀘스트 라우팅 권한을 저장할 수 없습니다",
   "e91d7f236678f00d": [["environment"], " 풀 리퀘스트 라우팅"],
   "ae4761ddc038b102": "여기서 신뢰하는 머신은 서로의 소스 제어 액세스를 통해 PR 데이터를 읽을 수 있습니다. 두 머신 모두에서 사용하도록 설정하세요. 읽기 및 작업은 해당 권한을 소유한 머신보다 넓은 권한을 사용할 수 있습니다. 이 기기에만 적용됩니다.",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "e94a567bd9e27d6d": "Update T4 Code on this environment to rename it.",
+  "d9b307729a2ddeaf": "Machine name",
+  "7a5b4572ef7aeae7": "환경 이름 변경",
   "5316e9d9a5da0eb9": [["value"], "초"],
   "0c53d0b57b217d4b": [["value"], "분"],
   "23fe7d8dce85d3f8": [["value"], "시간"],
@@ -21253,16 +21198,6 @@
   ],
   "5b43574dce682f85": "Error occurred",
   "f923e3ed6cf7fd31": "Snooze thread",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "9440a93941cd8f94": "Setting up",
   "9d97a7f9e1151ede": "Goal",
   "a64bf8a49e0b84ca": "Working",
@@ -21276,17 +21211,6 @@
   "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
   "5d951bbad16901a1": "고정됨",
-  "366ade05db7181a3": [
-    "Fold ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " launched thread"],
-        "other": [["count"], " launched threads"]
-      }
-    ]
-  ],
   "c44f94c59e5d5430": [
     [
       "count",
@@ -21315,8 +21239,6 @@
   "8e800a9dfe7f9487": "Settle",
   "dd46b84dfd8849bd": "Un-settle",
   "5c3e33c17a1c7cf2": "Wake",
-  "9fa7af4b24334c54": "Group",
-  "fe00522a2431676b": "Ungroup",
   "f8fec76a8dea38d4": "Unsent draft",
   "b0b811c800c8af57": "Unpin thread",
   "4851fe12e61ec84b": "Dismiss Woke notification",
@@ -21371,26 +21293,6 @@
       {
         "=1": "삭제됨,",
         "other": [["count"], "개 삭제됨,"]
-      }
-    ]
-  ],
-  "3c05b7b7dfbc6c34": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Grouped,",
-        "other": ["Grouped ", ["count"], ","]
-      }
-    ]
-  ],
-  "e463b8960cf16c23": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Ungrouped,",
-        "other": ["Ungrouped ", ["count"], ","]
       }
     ]
   ],
@@ -21510,7 +21412,6 @@
     "(으)로 업데이트"
   ],
   "3d9a2f6b9c114039": "제공자",
-  "204167c06dc9fb6e": "상태",
   "f4baf8deafbb227d": "건너뜀",
   "f938bb483eb3d189": "마지막에 다시 시작",
   "560e6548202808e5": "해당 기기에서 T4 Code를 업데이트하세요",

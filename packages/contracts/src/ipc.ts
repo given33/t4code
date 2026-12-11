@@ -3,7 +3,7 @@ import type { DatabaseMigrationProgress } from "./server.ts";
 import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import { SnapShotSource } from "./chatAttachment.ts";
-import { EnvironmentId, PortSchema, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { BrowserProfileId } from "./browserProfile.ts";
 import type {
   BrowserImportResult,
@@ -1267,17 +1267,6 @@ export interface DesktopBridge {
    * only the main process can spend a notification click's activation token.
    */
   revealWindow: () => Promise<void>;
-  /** Opens (or focuses an existing) compact standalone chat window for a thread. */
-  openThreadWindow?: (input: {
-    readonly environmentId: EnvironmentId;
-    readonly threadId: ThreadId;
-    readonly title?: string | null;
-  }) => Promise<void>;
-  /** Reveals the main workspace window and navigates it to the specified thread. */
-  focusMainThread?: (input: {
-    readonly environmentId: EnvironmentId;
-    readonly threadId: ThreadId;
-  }) => Promise<void>;
   /**
    * A thread pop-out is an empty window this page draws into. The main process refuses
    * `window.open`, so this lets the next `window.open("about:blank", name)` through.

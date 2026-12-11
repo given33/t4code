@@ -6732,7 +6732,6 @@
       }
     ]
   ],
-  "3a9ec588a975d8c6": "Abrir en la ventana principal",
   "e45dcf348dd8213e": "Esta conexión no puede cambiar hilos.",
   "4cf9f622f256004d": "Falta la carpeta de trabajo",
   "4a57287a5c4bd4c6": "Preparando la máquina",
@@ -6740,7 +6739,6 @@
   "5fe8a6634a3529f6": "Enviando comentarios",
   "67a503b54c93e830": "Cargando mensajes",
   "1d71de619ed453a1": "Preparando el worktree",
-  "334bb50985544615": "Abrir en la ventana principal",
   "14e47f82040ceff1": "La API del portapapeles no está disponible al copiar el comando.",
   "fe23c9028563a843": "No se pudo copiar el comando al portapapeles.",
   "53aa3165c34a2082": "Copiar comando",
@@ -6787,7 +6785,6 @@
   "571ffaa4bc0b1432": "Nuevo hilo sin proyecto",
   "9a9813c9ac981d18": "Analizar un problema",
   "9f0913dc699e769e": "Un agente investiga un problema de T4 Code y te ayuda a abrir una issue",
-  "a48942fac0defcfa": "Abrir hilo en una ventana independiente",
   "cfbdf75fdb0c8102": "Frontend personalizado",
   "3fe91fa543770231": "Configurar…",
   "a348c948219c6dbf": "Restaurar el frontend incluido",
@@ -7998,11 +7995,6 @@
   "98fc8937fe327596": "El título del hilo no puede estar vacío",
   "44d341907571bd4f": "No se pudo cambiar el nombre del hilo",
   "19180f7cff28da58": "No se pudo resolver el hilo",
-  "24c347b53e448fba": "Failed to undo the group change",
-  "1fd2438a61eba31f": "Failed to remove thread from group",
-  "16fc596b0c2473fa": "Failed to add thread to group",
-  "c88025058cc015bb": ["Settle group (", ["count"], ")"],
-  "f871bbe3acab5bf4": "Ungroup",
   "a2443e01cb5501bc": "No se pudo quitar el hilo de resueltos",
   "99b72aeecee88e20": "No se pudo reactivar el hilo",
   "aaaf9d1c347e7d96": "No se pudo fijar el hilo",
@@ -8022,7 +8014,6 @@
     ]
   ],
   "a775ec2c21165f4b": "Failed to snooze threads",
-  "51042e455e35b2c3": ["Group (", ["count"], ")"],
   "4155b76a259950e4": ["Settle (", ["count"], ")"],
   "09c559484f1464e3": ["Snooze (", ["count"], ")"],
   "bc5ec5a92e253965": "Personalizado…",
@@ -8172,9 +8163,8 @@
   "d1f5354a78226035": "Este hilo está en su propia ventana",
   "8f854df0cff4fba4": "Traer de vuelta aquí",
   "42b160509203f90d": "Mostrar ventana",
-  "70bdebaa3d291d3b": "Hilo no disponible",
-  "255a537ab23ddd2d": "Este hilo ya no está disponible.",
   "f3de0e2fedbaace6": "No se pudo cargar este hilo",
+  "70bdebaa3d291d3b": "Hilo no disponible",
   "a351ebbdcf1a3f7a": "Este hilo está en un entorno al que esta app no está conectada.",
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "Tú:",
@@ -8806,7 +8796,6 @@
   "f5abe37d221769d7": "Nuevo grupo…",
   "78b96e6088c4cb45": "Remove from group",
   "4764ea56fa675e1b": "Buscar en el hilo",
-  "a71276406c845d28": "Abrir en una ventana independiente",
   "4e4aef4304d3d46b": "Volver a la ventana principal",
   "fdce7a834dd0dc4e": "Abrir en ventana independiente",
   "b0ee53f27b5d15c8": ["Nuevo hilo en ", ["branch"]],
@@ -8974,28 +8963,6 @@
       }
     ]
   ],
-  "49a28535163f1b64": [
-    "Grouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "b10d21aa869e5b6d": [
-    "Ungrouped ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "0571a101175a0207": [
     [
       "count",
@@ -9043,28 +9010,6 @@
       {
         "one": ["Se recuperó ", ["count"], " borrador"],
         "other": ["Se recuperaron ", ["count"], " borradores"]
-      }
-    ]
-  ],
-  "e5b37e248e7f0610": [
-    "Undid grouping of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "eba72331f6ac44fd": [
-    "Undid ungroup of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
       }
     ]
   ],
@@ -9717,6 +9662,7 @@
   "57ab895e56c38737": "Abrir vista completa del hilo",
   "5026fb60aa0a4680": "Abrir vista completa del hilo",
   "333e17303347aa5c": "Volver al tablero",
+  "255a537ab23ddd2d": "Este hilo ya no está disponible.",
   "1665347e61eb913d": "Abrir",
   "4b7c261bed05981a": "Unwatch",
   "27d24e6f654b4353": "Unwatch all",
@@ -9770,6 +9716,7 @@
   "e6314752a98ebf43": "Se muestra la respuesta original. La cita guardada no cambia.",
   "9fc6ab1a583811fc": ["Editar comentario de la cita ", ["index"], ": ", ["comment"]],
   "83a831232643eb14": ["Editar comentario de la cita ", ["index"]],
+  "a64fc1719e73c34e": "Read from here",
   "b4e94c16db1d9373": "subagente",
   "a296bc3c238859b9": "comando",
   "b6ef047cb7b6c0dd": "monitor",
@@ -17132,6 +17079,7 @@
   ],
   "2b382086196fdd96": "Distro predeterminada",
   "dd2ebe5b11195240": "Los cambios de exposición de red reinician el backend y deben controlarse donde se inicia el proceso del servidor.",
+  "a7f525695195f5b3": "Cambiar nombre…",
   "5efa21c55ba2ac54": "Esta conexión puede crear enlaces de acceso, pero no puede ver los clientes autorizados.",
   "40335d08877bc746": "Aplicando…",
   "84fc63fcbcce915e": "¿Desactivar HTTPS de Tailscale?",
@@ -17498,14 +17446,7 @@
   "3668294eefc55e68": "Tu sesión en este entorno no puede cambiar sus ajustes.",
   "9296fad97c2a6585": "detectado",
   "aa32886149a65e0e": "predeterminado",
-  "2e01f10077a08243": ["Leave empty to use the system name (", ["systemLabel"], ")."],
-  "d5e14726225bd001": "Set a custom display name for this computer.",
-  "91a3d2a095091f15": "Computer name",
-  "42e1eb02d155dd16": "Environment name",
   "9eb4c2de6252d332": "Icono",
-  "a7f525695195f5b3": "Cambiar nombre…",
-  "7a5b4572ef7aeae7": "Cambiar nombre del entorno",
-  "a2a53490d1f7d8d2": "Reset to system name",
   "d26940b4c84bc412": "No se pudo emparejar directamente",
   "95634e58e3d06733": ["¿Quitar la ruta ", ["route"], "?"],
   "3403172ce10beda5": ["¿Quitar la ruta ", ["route"], "?\n", ["address"]],
@@ -19060,6 +19001,10 @@
   "db1e3734340dd332": "No se pudo guardar el permiso de enrutamiento de pull requests",
   "e91d7f236678f00d": ["Enrutamiento de pull requests de ", ["environment"]],
   "ae4761ddc038b102": "Las máquinas en las que confías aquí pueden leer datos de PR a través del acceso al control de versiones de las otras. Activa ambas máquinas. Leer y actuar puede usar permisos más amplios que los de la máquina propietaria. Solo se aplica a este dispositivo.",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "e94a567bd9e27d6d": "Update T4 Code on this environment to rename it.",
+  "d9b307729a2ddeaf": "Machine name",
+  "7a5b4572ef7aeae7": "Cambiar nombre del entorno",
   "5316e9d9a5da0eb9": [["value"], " s"],
   "0c53d0b57b217d4b": [["value"], " min"],
   "23fe7d8dce85d3f8": [["value"], " h"],
@@ -22292,16 +22237,6 @@
   ],
   "5b43574dce682f85": "Error occurred",
   "f923e3ed6cf7fd31": "Snooze thread",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "9440a93941cd8f94": "Setting up",
   "9d97a7f9e1151ede": "Goal",
   "a64bf8a49e0b84ca": "Working",
@@ -22315,17 +22250,6 @@
   "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
   "5d951bbad16901a1": "Fijados",
-  "366ade05db7181a3": [
-    "Fold ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " launched thread"],
-        "other": [["count"], " launched threads"]
-      }
-    ]
-  ],
   "c44f94c59e5d5430": [
     [
       "count",
@@ -22354,8 +22278,6 @@
   "8e800a9dfe7f9487": "Settle",
   "dd46b84dfd8849bd": "Un-settle",
   "5c3e33c17a1c7cf2": "Wake",
-  "9fa7af4b24334c54": "Group",
-  "fe00522a2431676b": "Ungroup",
   "f8fec76a8dea38d4": "Unsent draft",
   "b0b811c800c8af57": "Unpin thread",
   "4851fe12e61ec84b": "Dismiss Woke notification",
@@ -22410,26 +22332,6 @@
       {
         "=1": "Descartado,",
         "other": ["Descartados ", ["count"], ","]
-      }
-    ]
-  ],
-  "3c05b7b7dfbc6c34": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Grouped,",
-        "other": ["Grouped ", ["count"], ","]
-      }
-    ]
-  ],
-  "e463b8960cf16c23": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Ungrouped,",
-        "other": ["Ungrouped ", ["count"], ","]
       }
     ]
   ],
@@ -22564,7 +22466,6 @@
     }
   ],
   "3d9a2f6b9c114039": "Proveedores",
-  "204167c06dc9fb6e": "Estado",
   "f4baf8deafbb227d": "Omitido",
   "f938bb483eb3d189": "se reinicia el último",
   "560e6548202808e5": "actualiza T4 Code en ese equipo",

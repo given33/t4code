@@ -1,5 +1,5 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
-import type { ThreadGroupOutline } from "@t3tools/client-runtime/state/thread-groups";
+import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
@@ -58,7 +58,6 @@ import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import {
-  ProviderIcon,
   ProviderInstanceIcon,
   providerInstanceNameLabel,
 } from "../../components/ProviderIcon";
@@ -103,7 +102,6 @@ import {
   resolveThreadListV2SwipeActions,
   layoutThreadListV2RowMenuActions,
   threadListV2RowAccessibilityLabel,
-  type ThreadListV2Group,
   type ThreadListV2Status,
 } from "./threadListV2";
 import { QueuedMessageIcon } from "./queued-message-icon";
@@ -1017,16 +1015,12 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
 });
 
 export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
-  readonly outline?: ThreadGroupOutline | undefined;
+  readonly outline?: ThreadGroupRow | undefined;
   readonly thread: EnvironmentThreadShell;
   readonly variant: "card" | "slim";
   readonly hasQueuedMessages?: boolean;
   readonly snoozed?: boolean;
   readonly pinned?: boolean;
-  /** The row's place in a thread group; null or absent outside one. */
-  readonly group?: ThreadListV2Group | null;
-  /** Takes the given threads out of their group. */
-  readonly onUngroupThreads?: (threads: readonly EnvironmentThreadShell[]) => void;
   readonly wokeAt: string | null;
   readonly snoozeWakeLabelText?: string;
   readonly timeLabel: string;
@@ -1109,15 +1103,13 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     onUnpinThread,
     onSetThreadAutoSettle,
     onMoveThread,
-    onUngroupThreads,
   } = props;
-  const group = props.group ?? null;
   const snoozedRow = props.snoozed === true;
   const pinnedRow = props.pinned === true;
   const dormant = useSwipeRowDormant(props.activationKey);
 
   const selectThread = () => onSelectThread(thread);
-  const { providerDrivers, providerIconUrl } = useMemo(() => {
+  const { providerIconUrl } = useMemo(() => {
     const provider = props.providers?.find(
       (candidate) =>
         candidate.instanceId ===
@@ -1402,8 +1394,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const groupDetailed = useDetailedThreadGroup(outlineGroupId);
   const toggleGroupDetails = useToggleDetailedThreadGroup();
   const groupMenuItems = useMemo<MenuAction[]>(
-    () => [
-      ...(outlineGroupId !== null
+    () =>
+      outlineGroupId !== null
         ? [
             {
               id: "toggle-group-details",
@@ -1411,20 +1403,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               image: groupDetailed ? "list.bullet" : "rectangle.grid.1x2",
             },
           ]
-        : []),
-      ...(onUngroupThreads === undefined || (group === null && thread.groupedUnderThreadId == null)
-        ? []
-        : [
-            group?.role === "parent"
-              ? { id: "ungroup", title: gt`Ungroup`, image: "rectangle.stack.badge.minus" }
-              : {
-                  id: "remove-from-group",
-                  title: gt`Remove from group`,
-                  image: "rectangle.stack.badge.minus",
-                },
-          ]),
-    ],
-    [group, groupDetailed, gt, onUngroupThreads, outlineGroupId, thread.groupedUnderThreadId],
+        : [],
+    [groupDetailed, gt, outlineGroupId],
   );
   const menuActions = useMemo<MenuAction[]>(() => {
     const nested = Platform.OS === "ios";
@@ -1585,10 +1565,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       if (nativeEvent.event === "toggle-group-details" && outlineGroupId !== null) {
         toggleGroupDetails(outlineGroupId);
       }
-      if (nativeEvent.event === "remove-from-group") onUngroupThreads?.([thread]);
-      if (nativeEvent.event === "ungroup" && group?.role === "parent") {
-        onUngroupThreads?.(group.members);
-      }
       if (nativeEvent.event === "rename") handleRename();
       if (nativeEvent.event === "regenerate-title") handleRegenerateTitle();
       if (nativeEvent.event === "turn-into-project") void turnThreadIntoProject(thread);
@@ -1655,10 +1631,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       gt,
       m,
       onNewThreadOnBranch,
-      onUngroupThreads,
       outlineGroupId,
       toggleGroupDetails,
-      group,
       thread,
       navigation,
       handleArchive,
@@ -1753,27 +1727,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       ? primaryAction.swipeHint
       : primaryAction.swipeSnoozeHint;
 
-  // A group's top row counts the threads under it; those rows hang off a rail.
-  const groupCount =
-    group?.role === "parent" ? (
-      <Text
-        className={cn(
-          "text-xs tabular-nums",
-          selected
-            ? selectedThreadRowColors.mutedForegroundClassName
-            : rowAppearance.tertiaryForegroundClassName,
-        )}
-      >
-        {gt`${plural({ count: group.members.length }, { one: part`${{ count: group.members.length }} thread`, other: part`${{ count: group.members.length }} threads` })}`}
-      </Text>
-    ) : null;
-  const onGroupRail = (content: ReactNode) =>
-    group?.role === "child" ? (
-      <View className="ml-2 border-l border-border pl-3">{content}</View>
-    ) : (
-      content
-    );
-
   const rowItemContent: ThreadRowItemContent = {
     environmentId: thread.environmentId,
     title: thread.title,
@@ -1840,7 +1793,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       topTrailing={
         <>
           {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
-          {groupCount}
           {pinnedRow ? (
             <SymbolView
               name="pin"
@@ -1998,12 +1950,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           <View pointerEvents="none" className="absolute inset-0 bg-warning/35" />
         ) : null}
         {sidebarPane ? (
-          onGroupRail(fadedCardContent)
+          fadedCardContent
         ) : (
           <View>
-            <View className={THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME}>
-              {onGroupRail(fadedCardContent)}
-            </View>
+            <View className={THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME}>{fadedCardContent}</View>
             {THREAD_LIST_V2_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
               <View className="ml-5 h-px bg-border-subtle" />
             ) : null}
@@ -2030,106 +1980,103 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           <View pointerEvents="none" className="absolute inset-0 bg-warning/35" />
         ) : null}
         <View className={cn(THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME, sidebarPane && "px-3")}>
-          {onGroupRail(
-            <View className="min-h-[44px] flex-row items-center gap-2 py-2">
-              {props.project ? (
-                <View className="opacity-40">
-                  <ProjectFavicon
-                    environmentId={thread.environmentId}
-                    faviconPath={props.project.faviconPath}
-                    projectIcon={props.project.projectIcon}
-                    size={metrics.projectIconSize}
-                    projectTitle={props.project.title}
-                    workspaceRoot={props.project.workspaceRoot}
-                    fallbackProjects={props.projectIconFallbacks ?? []}
-                  />
-                </View>
-              ) : null}
-              <View className="min-w-0 flex-1">
-                <Text
-                  className={cn(
-                    "text-base",
-                    selected
-                      ? selectedThreadRowColors.foregroundClassName
-                      : rowAppearance.mutedForegroundClassName,
-                    isRegeneratingTitle && "opacity-55",
-                  )}
-                  numberOfLines={1}
-                >
-                  {thread.title}
-                </Text>
-                {providerNameLabel ? (
-                  <Text
-                    className={cn(
-                      "text-xs",
-                      selected
-                        ? selectedThreadRowColors.mutedForegroundClassName
-                        : rowAppearance.tertiaryForegroundClassName,
-                    )}
-                    ellipsizeMode="middle"
-                    numberOfLines={1}
-                  >
-                    {providerNameLabel}
-                  </Text>
-                ) : null}
-                {props.searchMatch ? (
-                  <ThreadSearchMatchExcerpt
-                    sidebar={sidebarPane}
-                    match={props.searchMatch}
-                    query={props.searchQuery ?? ""}
-                    selected={selected}
-                  />
-                ) : null}
+          <View className="min-h-[44px] flex-row items-center gap-2 py-2">
+            {props.project ? (
+              <View className="opacity-40">
+                <ProjectFavicon
+                  environmentId={thread.environmentId}
+                  faviconPath={props.project.faviconPath}
+                  projectIcon={props.project.projectIcon}
+                  size={metrics.projectIconSize}
+                  projectTitle={props.project.title}
+                  workspaceRoot={props.project.workspaceRoot}
+                  fallbackProjects={props.projectIconFallbacks ?? []}
+                />
               </View>
-              {hasUnsentDraft ? (
-                <View className="flex-row items-center gap-1">
-                  <SymbolView
-                    name="square.and.pencil"
-                    size={12}
-                    tintColorClassName={
-                      selected
-                        ? selectedThreadRowColors.iconTintClassName
-                        : "accent-adaptive-amber-700-300"
-                    }
-                    type="monochrome"
-                    weight="semibold"
-                  />
-                  <Text
-                    className={cn(
-                      "text-xs font-t3-bold",
-                      selected
-                        ? selectedThreadRowColors.foregroundClassName
-                        : "text-adaptive-amber-700-300",
-                    )}
-                  >
-                    <T>Draft</T>
-                  </Text>
-                </View>
-              ) : null}
-              <ActiveWaitsRowPill
-                environmentId={thread.environmentId}
-                threadId={thread.id}
-                selected={selected}
-              />
-              {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
-              {groupCount}
+            ) : null}
+            <View className="min-w-0 flex-1">
               <Text
                 className={cn(
-                  "text-sm tabular-nums",
+                  "text-base",
                   selected
-                    ? selectedThreadRowColors.mutedForegroundClassName
-                    : snoozedRow
-                      ? rowAppearance.mutedForegroundClassName
-                      : rowAppearance.tertiaryForegroundClassName,
+                    ? selectedThreadRowColors.foregroundClassName
+                    : rowAppearance.mutedForegroundClassName,
+                  isRegeneratingTitle && "opacity-55",
                 )}
-                style={{ fontFamily: MONO_FONT }}
+                numberOfLines={1}
               >
-                {!pendingSync && snoozedRow && snoozeWakeLabelText !== undefined
-                  ? snoozeWakeLabelText
-                  : timeLabel}
+                {thread.title}
               </Text>
-            </View>,
-          )}
+              {providerNameLabel ? (
+                <Text
+                  className={cn(
+                    "text-xs",
+                    selected
+                      ? selectedThreadRowColors.mutedForegroundClassName
+                      : rowAppearance.tertiaryForegroundClassName,
+                  )}
+                  ellipsizeMode="middle"
+                  numberOfLines={1}
+                >
+                  {providerNameLabel}
+                </Text>
+              ) : null}
+              {props.searchMatch ? (
+                <ThreadSearchMatchExcerpt
+                  sidebar={sidebarPane}
+                  match={props.searchMatch}
+                  query={props.searchQuery ?? ""}
+                  selected={selected}
+                />
+              ) : null}
+            </View>
+            {hasUnsentDraft ? (
+              <View className="flex-row items-center gap-1">
+                <SymbolView
+                  name="square.and.pencil"
+                  size={12}
+                  tintColorClassName={
+                    selected
+                      ? selectedThreadRowColors.iconTintClassName
+                      : "accent-adaptive-amber-700-300"
+                  }
+                  type="monochrome"
+                  weight="semibold"
+                />
+                <Text
+                  className={cn(
+                    "text-xs font-t3-bold",
+                    selected
+                      ? selectedThreadRowColors.foregroundClassName
+                      : "text-adaptive-amber-700-300",
+                  )}
+                >
+                  <T>Draft</T>
+                </Text>
+              </View>
+            ) : null}
+            <ActiveWaitsRowPill
+              environmentId={thread.environmentId}
+              threadId={thread.id}
+              selected={selected}
+            />
+            {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
+            <Text
+              className={cn(
+                "text-sm tabular-nums",
+                selected
+                  ? selectedThreadRowColors.mutedForegroundClassName
+                  : snoozedRow
+                    ? rowAppearance.mutedForegroundClassName
+                    : rowAppearance.tertiaryForegroundClassName,
+              )}
+              style={{ fontFamily: MONO_FONT }}
+            >
+              {!pendingSync && snoozedRow && snoozeWakeLabelText !== undefined
+                ? snoozeWakeLabelText
+                : timeLabel}
+            </Text>
+          </View>
         </View>
       </RowPressable>
     );

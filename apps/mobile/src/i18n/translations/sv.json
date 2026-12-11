@@ -8022,8 +8022,6 @@
   "6ed54762d4e20404": "Kunde inte generera om titeln",
   "576d1af7592d38b6": "Miljöns server stöder inte omgenerering av titlar än. Uppdatera servern för att generera om trådtitlar.",
   "c5f3c59f030f5efb": "Trådtiteln kunde inte genereras om.",
-  "fe19d6dfb069c55e": "Could not ungroup",
-  "6448850389d45a38": "The threads could not be taken out of their group.",
   "7bbe0419bcc804fa": "Kunde inte byta namn på tråden",
   "b96257e741d2d341": "Trådtiteln får inte vara tom.",
   "b6131c15e4f95d82": "Tråden kunde inte byta namn.",
@@ -12196,8 +12194,6 @@
   "be9c6f9e4e9bd781": "Gör om till projekt",
   "8c93527f76b81526": "Använd kompakta rader",
   "c847079f92132ae3": "Visa fullständiga kort",
-  "f871bbe3acab5bf4": "Ungroup",
-  "78b96e6088c4cb45": "Remove from group",
   "646a8bc95b317f8c": "Kopiera tråd",
   "90b4f7b247511d54": "Kopiera tråd-id",
   "675a7f43fe2f3eea": "Byt namn",
@@ -12219,16 +12215,6 @@
   "b24786c2d168ef2b": "Öppnar tråden. Svep åt vänster för att markera som klar eller snooza.",
   "b457763e63509c34": ["Välj när ", ["title"], " ska snoozas"],
   "898d04352debc06e": "Öppnar tråden",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "79e1c2414afe8ab5": "Skickas vid återanslutning",
   "a94f4f487f873c7c": "Utkast",
   "b0ee53f27b5d15c8": ["Ny tråd på ", ["branch"]],

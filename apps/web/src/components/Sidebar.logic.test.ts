@@ -10,7 +10,6 @@ import { describe, expect, it } from "vite-plus/test";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import {
-  ADD_PROJECT_SCOPE_ITEM_VALUE,
   filterSidebarV2VisibleThreads,
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
@@ -1212,7 +1211,6 @@ describe("Working shelf (beta)", () => {
         section: "active",
         pinnedOrder: [],
         activeOrder: ["a1", "a2", "p1"],
-        membership: null,
       });
       expect(resolveSidebarDropVerb("active", "working")).toBeNull();
     });

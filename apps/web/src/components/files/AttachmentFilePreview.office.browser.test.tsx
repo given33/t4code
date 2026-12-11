@@ -234,8 +234,6 @@ it.each([
       });
       expect(result.type).toBe("xlsx");
       if (result.type !== "xlsx") throw new Error("Expected bounded workbook");
-      // The engine counts the chart sheet before it.
-      expect(result.view?.hiddenGridlines).toEqual([1]);
       const bounded = await JSZip.loadAsync(result.bytes);
       const sheet = new DOMParser().parseFromString(
         await bounded.file("xl/worksheets/sheet1.xml")!.async("string"),
@@ -1137,7 +1135,7 @@ it("keeps spreadsheet dates on their calendar day west of UTC", async () => {
       "open",
       {
         bytes,
-        view: { hiddenGridlines: [], themeFonts: { major: "Calibri Light", minor: "Calibri" } },
+        view: { digitWidth: 7, themeFonts: { major: "Calibri Light", minor: "Calibri" } },
       },
       { transfer: [bytes] },
     );

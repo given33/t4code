@@ -380,12 +380,12 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
     incoming.type === "message.dispatch"
       ? yield* withGuestAttachments(incoming).pipe(
           Effect.flatMap(withAvailableAccount),
-          Effect.flatMap((result) =>
-            result.fallback !== undefined
-              ? Effect.succeed(result)
-              : resolveMessageDispatchFallback(result.command).pipe(
-                  Effect.map((command) => ({ command, fallback: undefined })),
-                ),
+          Effect.filterOrElse(
+            (result) => result.fallback !== undefined,
+            (result) =>
+              resolveMessageDispatchFallback(result.command).pipe(
+                Effect.map((command) => ({ command, fallback: undefined })),
+              ),
           ),
         )
       : {

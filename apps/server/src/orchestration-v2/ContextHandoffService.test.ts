@@ -501,7 +501,8 @@ it.effect(
     Effect.gen(function* () {
       const sentFrom =
         "I'm messaging you from T4 Code desktop on macOS on this machine (Work), so localhost URLs work fine.";
-      const userWithSentFrom: OrchestrationV2TurnItem = {
+      // sentFrom is read structurally by withMessageSenderNote; turn items do not declare it.
+      const userWithSentFrom = {
         ...(importedItem({
           role: "user",
           id: "sent-from-user",
@@ -509,7 +510,7 @@ it.effect(
           ordinal: 1,
         }) as Extract<OrchestrationV2TurnItem, { type: "user_message" }>),
         sentFrom,
-      };
+      } as OrchestrationV2TurnItem;
       const prepareWithMode = (agentMessageSenderNote: {
         readonly mode: "off" | "default" | "custom";
         readonly customPrefix: string;

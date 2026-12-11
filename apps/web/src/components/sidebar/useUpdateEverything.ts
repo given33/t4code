@@ -1,7 +1,7 @@
 import { msg, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
-import { PROVIDER_DISPLAY_NAMES, resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Atom } from "effect/reactivity";
@@ -115,29 +115,15 @@ export function useUpdateEverything(
   const view = describeUpdateEverything(
     {
       localVersion: localUpdateVersion,
-      localCurrentVersion: APP_VERSION,
       localMachines: machines.filter((machine) => machine.hostedByThisApp),
       servers: moving,
       skipped,
-      machineDetails: machines.map((machine) => ({
-        environmentId: machine.environmentId,
-        machineKind: resolveEnvironmentMachineKind(machine.serverConfig),
-        serverVersion:
-          machine.serverConfig?.environment.serverVersion ??
-          (machine.hostedByThisApp ? APP_VERSION : null),
-      })),
       providerMachines: providers.machines.map((machine) => ({
         environmentId: machine.environmentId,
         label: machine.label,
         providers: machine.candidates.map(
           (candidate) => PROVIDER_DISPLAY_NAMES[candidate.driver] ?? candidate.driver,
         ),
-        providerItems: machine.candidates.map((candidate) => ({
-          driver: candidate.driver,
-          label: PROVIDER_DISPLAY_NAMES[candidate.driver] ?? candidate.driver,
-          currentVersion: candidate.installedVersion ?? candidate.version ?? null,
-          latestVersion: candidate.versionAdvisory.latestVersion,
-        })),
       })),
     },
     resolve,

@@ -102,14 +102,13 @@ const makeFakeSpawner = (
       if (command._tag === "StandardCommand") {
         yield* Ref.update(spawned, (all) => [
           ...all,
-          { command: command.command, args: [...command.args] },
+          { command: command.command, args: command.args.map(String) },
         ]);
       }
       const reply = yield* Ref.get(replies);
       const encode = (text: string) =>
         text.length === 0 ? Stream.empty : Stream.succeed(new TextEncoder().encode(text));
-      const handle = {
-        [ChildProcessSpawner.HandleTypeId]: ChildProcessSpawner.HandleTypeId,
+      return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(12345),
         stdin: Sink.drain,
         stdout: reply.hang ? Stream.never : encode(reply.stdout ?? ""),
@@ -122,8 +121,8 @@ const makeFakeSpawner = (
         kill: () => Effect.void,
         getInputFd: () => Sink.drain,
         getOutputFd: () => Stream.empty,
-      } as unknown as ChildProcessSpawner.ChildProcessHandle;
-      return handle;
+        unref: Effect.succeed(Effect.void),
+      });
     }),
   );
 
@@ -597,11 +596,10 @@ describe("makeAntigravityCliUsageProbe", () => {
             if (command._tag === "StandardCommand") {
               yield* Ref.update(spawned, (all) => [
                 ...all,
-                { command: command.command, args: [...command.args] },
+                { command: command.command, args: command.args.map(String) },
               ]);
             }
-            return {
-              [ChildProcessSpawner.HandleTypeId]: ChildProcessSpawner.HandleTypeId,
+            return ChildProcessSpawner.makeHandle({
               pid: ChildProcessSpawner.ProcessId(12345),
               stdin: Sink.drain,
               stdout: Stream.concat(
@@ -619,7 +617,8 @@ describe("makeAntigravityCliUsageProbe", () => {
               kill: () => Effect.void,
               getInputFd: () => Sink.drain,
               getOutputFd: () => Stream.empty,
-            } as unknown as ChildProcessSpawner.ChildProcessHandle;
+              unref: Effect.succeed(Effect.void),
+            });
           }),
         );
 

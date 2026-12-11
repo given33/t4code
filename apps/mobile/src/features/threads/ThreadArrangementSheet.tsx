@@ -43,7 +43,6 @@ import {
   type ThreadMoveDestination,
 } from "./threadOrder";
 import {
-  getThreadListV2LiveGroupThreads,
   getThreadListV2OrderedSection,
   THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
   THREAD_LIST_V2_SETTLED_PAGE_COUNT,
@@ -225,15 +224,8 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     const pinned = getThreadListV2OrderedSection({ ...shared, section: "pinned" });
     const active = getThreadListV2OrderedSection({ ...shared, section: "active" });
     const visible = new Set([...pinned, ...active].map(keyOf));
-    // Threads in a live group move with it, so only snoozed and settled
-    // threads outside such groups fill the parked lists.
-    const liveGrouped = getThreadListV2LiveGroupThreads(shared);
     const parked = threads.filter(
-      (thread) =>
-        thread.archivedAt === null &&
-        !visible.has(keyOf(thread)) &&
-        !liveGrouped.has(thread) &&
-        (thread.settledOverride === "settled" || effectiveSnoozed(thread, { now })),
+      (thread) => thread.archivedAt === null && !visible.has(keyOf(thread)),
     );
     return {
       pinned,

@@ -7928,8 +7928,6 @@
   "6ed54762d4e20404": "Could not regenerate title",
   "576d1af7592d38b6": "This environment's server does not support title regeneration yet. Update the server to regenerate thread titles.",
   "c5f3c59f030f5efb": "The thread title could not be regenerated.",
-  "fe19d6dfb069c55e": "Could not ungroup",
-  "6448850389d45a38": "The threads could not be taken out of their group.",
   "7bbe0419bcc804fa": "Could not rename thread",
   "b96257e741d2d341": "Thread title cannot be empty.",
   "b6131c15e4f95d82": "The thread could not be renamed.",
@@ -12074,8 +12072,6 @@
   "be9c6f9e4e9bd781": "Turn into project",
   "8c93527f76b81526": "Use compact rows",
   "c847079f92132ae3": "Show full cards",
-  "f871bbe3acab5bf4": "Ungroup",
-  "78b96e6088c4cb45": "Remove from group",
   "646a8bc95b317f8c": "Copy thread",
   "90b4f7b247511d54": "Copy thread ID",
   "675a7f43fe2f3eea": "Rename",
@@ -12097,16 +12093,6 @@
   "b24786c2d168ef2b": "Opens the thread. Swipe left for settle and snooze actions.",
   "b457763e63509c34": ["Choose when to snooze ", ["title"]],
   "898d04352debc06e": "Opens the thread",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "79e1c2414afe8ab5": "Sends on reconnect",
   "a94f4f487f873c7c": "Draft",
   "b0ee53f27b5d15c8": ["New thread on ", ["branch"]],

@@ -1,14 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { EnvironmentId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { ArrowUpIcon, CheckIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, Var } from "gt-react";
-import { Fragment, type ReactElement, type RefObject, useRef, useState } from "react";
+import { Fragment, type RefObject, useRef } from "react";
 
-import { cn } from "~/lib/utils";
 import { environmentThreadShells } from "~/state/threads";
-import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -22,12 +19,7 @@ import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ScrollArea } from "../ui/scroll-area";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import type {
-  RestartingMachine,
-  UpdateEverythingProviderItem,
-  UpdateEverythingRow,
-} from "./updateEverything.logic";
+import type { RestartingMachine, UpdateEverythingRow } from "./updateEverything.logic";
 
 const isRunning = (status: string) =>
   status === "preparing" || status === "starting" || status === "running";
@@ -87,7 +79,7 @@ export function UpdateEverythingDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       {/* Refocusing the trigger after a pointer close shows its focus ring and opens its tooltip. */}
       <AlertDialogPopup
-        className="sm:max-w-2xl"
+        className="sm:max-w-xl"
         initialFocus={cancelRef}
         finalFocus={(closeType) => closeType === "keyboard"}
       >
@@ -102,55 +94,6 @@ const APP_LABELS = {
   server: msg("Server"),
   "desktop-app": msg("Desktop app"),
 } as const;
-
-const PROVIDER_STACK_THRESHOLD = 3;
-
-function formatVersionBadge(version: string): string {
-  return version.startsWith("v") ? version : `v${version}`;
-}
-
-function formatProviderVersionTitle(item: UpdateEverythingProviderItem): string | undefined {
-  if (!item.latestVersion) return undefined;
-  return item.currentVersion && item.currentVersion !== item.latestVersion
-    ? `${item.label}: ${formatVersionBadge(item.currentVersion)} → ${formatVersionBadge(item.latestVersion)}`
-    : `${item.label}: ${formatVersionBadge(item.latestVersion)}`;
-}
-
-function formatAppVersionTitle(
-  label: string,
-  currentVersion: string | null | undefined,
-  targetVersion: string | null | undefined,
-): string {
-  if (currentVersion && targetVersion && currentVersion !== targetVersion) {
-    return `${label} · ${formatVersionBadge(currentVersion)} → ${formatVersionBadge(targetVersion)}`;
-  }
-  if (targetVersion) {
-    return `${label} · ${formatVersionBadge(targetVersion)}`;
-  }
-  return label;
-}
-
-function EmptyCellDash() {
-  return (
-    <span className="inline-block h-px w-2.5 rounded-full bg-muted-foreground/35" aria-hidden />
-  );
-}
-
-function OptionalPillTooltip({
-  label,
-  children,
-}: {
-  readonly label: string | undefined;
-  readonly children: ReactElement;
-}) {
-  if (!label) return children;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={children} />
-      <TooltipPopup side="top">{label}</TooltipPopup>
-    </Tooltip>
-  );
-}
 
 function UpdateEverythingDialogContent({
   version,
@@ -191,10 +134,6 @@ function UpdateEverythingDialogContent({
   const skipped = rows.filter((row) => row.skipped !== null);
   const hasNothingToUpdate = title === undefined && updating.length === 0;
   const hasBody = notes.length > 0 || updating.length > 0 || skipped.length > 0;
-  const hasStatusColumn = updating.some(
-    (row) =>
-      row.app === "this-app" || (row.environmentId !== null && restarting.has(row.environmentId)),
-  );
 
   return (
     <>
@@ -254,19 +193,15 @@ function UpdateEverythingDialogContent({
                 {note}
               </p>
             ))}
+            {/* Machine names truncate first. Provider lists wrap between names, never inside one. */}
             {updating.length > 0 ? (
               <div
                 role="table"
-                className={cn(
-                  "grid gap-x-4 text-sm",
-                  hasStatusColumn
-                    ? "grid-cols-[minmax(5.5rem,max-content)_max-content_minmax(min-content,1fr)_max-content]"
-                    : "grid-cols-[minmax(5.5rem,max-content)_max-content_minmax(min-content,1fr)]",
-                )}
+                className="grid grid-cols-[minmax(4rem,max-content)_max-content_minmax(min-content,1fr)_max-content] gap-x-4 text-sm"
               >
                 <div
                   role="row"
-                  className="col-span-full grid grid-cols-subgrid items-center border-b pb-2 text-muted-foreground text-xs"
+                  className="col-span-full grid grid-cols-subgrid border-b pb-1.5 text-muted-foreground text-xs"
                 >
                   <span role="columnheader">
                     <T>Machine</T>
@@ -275,98 +210,46 @@ function UpdateEverythingDialogContent({
                   <span role="columnheader">
                     <T>Providers</T>
                   </span>
-                  {hasStatusColumn ? (
-                    <span role="columnheader" className="text-right">
-                      <T>Status</T>
-                    </span>
-                  ) : null}
+                  <span role="columnheader" />
                 </div>
-                {updating.map((row) => {
-                  const isRestarting =
-                    row.environmentId !== null && restarting.has(row.environmentId);
-                  const providerItems: ReadonlyArray<UpdateEverythingProviderItem> =
-                    row.providerItems ?? row.providers.map((label) => ({ label }));
-                  return (
-                    <div
-                      key={row.environmentId ?? "this-app"}
-                      role="row"
-                      className="col-span-full grid min-h-11 grid-cols-subgrid items-center border-b border-border/50 py-2 last:border-b-0"
-                    >
-                      <span
-                        role="cell"
-                        className="inline-flex max-w-36 min-w-0 items-center gap-2 font-medium"
-                      >
-                        <EnvironmentMachineIcon
-                          kind={row.machineKind ?? "desktop"}
-                          className="size-3.5 shrink-0 text-muted-foreground"
-                          aria-hidden
-                        />
-                        <span className="sr-only">{row.label}</span>
-                        <MiddleTruncate value={row.label} aria-hidden />
-                      </span>
-                      <span role="cell" className="inline-flex items-center whitespace-nowrap">
-                        {row.app !== null ? (
-                          <OptionalPillTooltip
-                            label={formatAppVersionTitle(
-                              m(APP_LABELS[row.app]),
-                              row.currentVersion,
-                              row.targetVersion,
-                            )}
-                          >
-                            <span className="inline-flex h-6.5 items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2.5 pl-2 font-mono text-xs font-semibold text-primary tabular-nums">
-                              <ArrowUpIcon className="size-3 shrink-0" aria-hidden />
-                              {row.targetVersion
-                                ? formatVersionBadge(row.targetVersion)
-                                : m(APP_LABELS[row.app])}
-                            </span>
-                          </OptionalPillTooltip>
-                        ) : row.skipped !== null ? (
-                          <OptionalPillTooltip
-                            label={
-                              row.currentVersion
-                                ? `${formatVersionBadge(row.currentVersion)} · ${row.skipped}`
-                                : row.skipped
-                            }
-                          >
-                            <span className="inline-flex h-6.5 items-center rounded-full border border-border/70 bg-muted/50 px-2.5 text-xs text-muted-foreground">
-                              <T>Skipped</T>
-                            </span>
-                          </OptionalPillTooltip>
-                        ) : row.currentVersion ? (
-                          <span className="inline-flex h-6.5 items-center gap-1 rounded-full border border-border/70 bg-muted/50 px-2.5 pl-2 font-mono text-xs font-medium text-muted-foreground tabular-nums">
-                            <CheckIcon className="size-3 shrink-0 text-success" aria-hidden />
-                            {formatVersionBadge(row.currentVersion)}
-                          </span>
-                        ) : (
-                          <EmptyCellDash />
-                        )}
-                      </span>
-                      <span role="cell" className="flex min-w-0 items-center">
-                        <UpdateEverythingProvidersCell items={providerItems} />
-                      </span>
-                      {hasStatusColumn ? (
-                        <span
-                          role="cell"
-                          className="inline-flex items-center justify-end gap-2 text-right whitespace-nowrap text-xs"
-                        >
-                          {row.app === "this-app" ? (
-                            <span className="text-muted-foreground">
-                              <T>restarts last</T>
-                            </span>
-                          ) : null}
-                          {isRestarting && row.environmentId !== null ? (
-                            <RunningThreads
-                              environmentId={row.environmentId}
-                              showEmptyDash={row.app !== "this-app"}
-                            />
-                          ) : row.app !== "this-app" ? (
-                            <EmptyCellDash />
-                          ) : null}
+                {updating.map((row) => (
+                  <div
+                    key={row.environmentId ?? "this-app"}
+                    role="row"
+                    className="col-span-full grid grid-cols-subgrid border-b border-border/50 py-1.5 last:border-b-0"
+                  >
+                    <span role="cell" className="max-w-32 min-w-0">
+                      <span className="sr-only">{row.label}</span>
+                      <MiddleTruncate value={row.label} aria-hidden />
+                    </span>
+                    <span role="cell">
+                      {row.app !== null ? m(APP_LABELS[row.app]) : null}
+                      {row.app === null && row.skipped !== null ? (
+                        <span className="text-muted-foreground">
+                          <T>Skipped</T>
                         </span>
                       ) : null}
-                    </div>
-                  );
-                })}
+                      {row.app === "this-app" ? (
+                        <span className="block text-muted-foreground text-xs">
+                          <T>restarts last</T>
+                        </span>
+                      ) : null}
+                    </span>
+                    <span role="cell">
+                      {row.providers.map((provider, index) => (
+                        <Fragment key={provider}>
+                          <span className="whitespace-nowrap">{provider}</span>
+                          {index < row.providers.length - 1 ? ", " : null}
+                        </Fragment>
+                      ))}
+                    </span>
+                    <span role="cell" className="text-right">
+                      {row.environmentId !== null && restarting.has(row.environmentId) ? (
+                        <RunningThreads environmentId={row.environmentId} />
+                      ) : null}
+                    </span>
+                  </div>
+                ))}
               </div>
             ) : null}
             {skipped.length > 0 ? (
@@ -400,11 +283,11 @@ function UpdateEverythingDialogContent({
       ) : null}
       <AlertDialogFooter>
         {disabledReason !== null ? (
-          <p className="self-center text-sm max-sm:order-1 max-sm:text-center sm:mr-auto">
+          <p className="self-center text-sm max-sm:order-1 max-sm:text-center sm:flex-1">
             {disabledReason}
           </p>
         ) : running > 0 ? (
-          <p className="self-center text-muted-foreground text-sm max-sm:order-1 max-sm:text-center sm:mr-auto">
+          <p className="self-center text-muted-foreground text-sm max-sm:order-1 max-sm:text-center sm:flex-1">
             {stopped === 0
               ? gt`${plural(
                   { count: running },
@@ -450,123 +333,11 @@ function UpdateEverythingDialogContent({
   );
 }
 
-function UpdateEverythingProvidersCell({
-  items,
-}: {
-  readonly items: ReadonlyArray<UpdateEverythingProviderItem>;
-}) {
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-
-  if (items.length === 0) {
-    return <EmptyCellDash />;
-  }
-
-  if (items.length < PROVIDER_STACK_THRESHOLD) {
-    return (
-      <span className="inline-flex items-center gap-1.5">
-        {items.map((item) => (
-          <OptionalPillTooltip
-            key={item.driver ?? item.label}
-            label={formatProviderVersionTitle(item)}
-          >
-            <span className="inline-flex h-6.5 items-center gap-1.5 rounded-full border border-border/70 bg-muted/55 px-2.5 pl-2 text-xs font-medium text-foreground whitespace-nowrap">
-              {item.driver ? (
-                <span aria-hidden className="inline-flex shrink-0 items-center justify-center">
-                  <ProviderInstanceIcon
-                    driverKind={item.driver}
-                    displayName={item.label}
-                    size="compact"
-                    iconClassName="size-3.5"
-                  />
-                </span>
-              ) : null}
-              <span>{item.label}</span>
-            </span>
-          </OptionalPillTooltip>
-        ))}
-      </span>
-    );
-  }
-
-  const activeIndex =
-    hoveredIndex !== null && hoveredIndex < items.length ? hoveredIndex : items.length - 1;
-
-  return (
-    <span
-      className="inline-flex items-center"
-      onMouseLeave={() => setHoveredIndex(null)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          setHoveredIndex(null);
-        }
-      }}
-    >
-      {items.map((item, index) => {
-        const isExpanded = index === activeIndex;
-        const isAfterExpanded = index === activeIndex + 1;
-        return (
-          <OptionalPillTooltip
-            key={item.driver ?? item.label}
-            label={formatProviderVersionTitle(item)}
-          >
-            <span
-              tabIndex={0}
-              data-provider-expanded={isExpanded ? "true" : "false"}
-              style={{ zIndex: index + 1 }}
-              onMouseEnter={() => setHoveredIndex(index)}
-              onFocus={() => setHoveredIndex(index)}
-              className={cn(
-                "relative inline-flex h-6.5 shrink-0 items-center rounded-full border bg-muted/85 text-xs font-medium text-foreground ring-2 ring-popover whitespace-nowrap outline-hidden transition-[margin,padding,background-color,border-color,box-shadow] duration-150 ease-out focus-visible:ring-ring",
-                isExpanded
-                  ? cn(
-                      "gap-1.5 px-2.5 pl-2",
-                      hoveredIndex === index
-                        ? "border-border bg-card shadow-xs"
-                        : "border-border/75",
-                    )
-                  : "w-6.5 justify-center border-border/75 px-0",
-                index > 0 && !isAfterExpanded && "-ml-1.5",
-                isAfterExpanded && "ml-1.5",
-              )}
-            >
-              {item.driver ? (
-                <span aria-hidden className="inline-flex shrink-0 items-center justify-center">
-                  <ProviderInstanceIcon
-                    driverKind={item.driver}
-                    displayName={item.label}
-                    size="compact"
-                    iconClassName="size-3.5"
-                  />
-                </span>
-              ) : (
-                <span aria-hidden className="text-3xs font-semibold">
-                  {Array.from(item.label)[0]}
-                </span>
-              )}
-              <span className={isExpanded ? undefined : "sr-only"}>{item.label}</span>
-            </span>
-          </OptionalPillTooltip>
-        );
-      })}
-    </span>
-  );
-}
-
-function RunningThreads({
-  environmentId,
-  showEmptyDash = false,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly showEmptyDash?: boolean;
-}) {
+function RunningThreads({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const count = useAtomValue(runningThreadCountAtom(environmentId));
   const gt = useGT();
-  if (count === 0) {
-    return showEmptyDash ? <EmptyCellDash /> : null;
-  }
-  return (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-warning/25 bg-warning/10 px-2 whitespace-nowrap font-medium text-warning">
-      <span className="size-1.5 rounded-full bg-current" aria-hidden />
+  return count > 0 ? (
+    <span className="whitespace-nowrap text-warning">
       {gt`${plural(
         { count: count },
         {
@@ -575,5 +346,5 @@ function RunningThreads({
         },
       )}`}
     </span>
-  );
+  ) : null;
 }

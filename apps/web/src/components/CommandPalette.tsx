@@ -72,7 +72,6 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
-  ExternalLinkIcon,
   FileSearchIcon,
   FolderGit2Icon,
   FolderIcon,
@@ -119,7 +118,6 @@ import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstra
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
 import { copyActiveReference } from "../lib/copyThreadReference";
-import { canOpenThreadInSeparateWindow, openThreadInSeparateWindow } from "../lib/popoutWindow";
 import { moveDraftToProject } from "../lib/moveDraftToProject";
 import {
   queueWorkspaceFocusFromPalette,
@@ -1648,20 +1646,6 @@ function OpenCommandPaletteDialog(props: {
       description: gt`An agent investigates a T4 Code problem and helps file an issue`,
       icon: <BugIcon className={ITEM_ICON_CLASS} />,
       run: () => startTriage(triageEnvironmentId),
-    });
-  }
-
-  if (activeThread !== null && canOpenThreadInSeparateWindow()) {
-    const popoutTarget = scopeThreadRef(activeThread.environmentId, activeThread.id);
-    actionItems.push({
-      kind: "action",
-      value: "action:open-thread-in-separate-window",
-      title: gt`Open thread in separate window`,
-      searchTerms: ["popout", "window", "separate", "detach", "chat", "独立窗口"],
-      icon: <ExternalLinkIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        await openThreadInSeparateWindow(popoutTarget, { title: activeThread.title });
-      },
     });
   }
 

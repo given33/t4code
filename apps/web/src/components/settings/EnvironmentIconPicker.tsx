@@ -2,31 +2,16 @@ import {
   AuthSettingsWriteScope,
   ENVIRONMENT_MACHINE_KINDS,
   isEnvironmentMachineKind,
-  resolveEnvironmentDefaultLabel,
-  resolveEnvironmentLabel,
   resolveEnvironmentMachineKind,
   type EnvironmentId,
   type ServerConfig,
 } from "@t3tools/contracts";
-import { PencilIcon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { useEnvironmentScope } from "../../state/session";
 import { ENVIRONMENT_MACHINE_KIND_LABELS, EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { Button } from "../ui/button";
-import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogPanel,
-  DialogPopup,
-  DialogTitle,
-} from "../ui/dialog";
-import { Input } from "../ui/input";
 import {
   MenuItem,
   MenuRadioGroup,
@@ -37,7 +22,7 @@ import {
   MenuSubTrigger,
 } from "../ui/menu";
 
-export function resolveEnvironmentIconPickerLock(
+function resolveEnvironmentIconPickerLock(
   input: {
     readonly serverConfig: Pick<ServerConfig, "environment"> | null;
     readonly operateAccess: "granted" | "denied" | "pending";
@@ -112,121 +97,5 @@ export function EnvironmentIconMenu({
         </MenuRadioGroup>
       </MenuSubPopup>
     </MenuSub>
-  );
-}
-
-export function EnvironmentRenameMenuItem({
-  environmentId,
-  serverConfig,
-  onOpen,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly serverConfig: Pick<ServerConfig, "environment" | "settings"> | null;
-  readonly onOpen: () => void;
-}) {
-  const resolve = useMessages();
-  const operateAccess = useEnvironmentScope(environmentId, AuthSettingsWriteScope)
-    ? "granted"
-    : "denied";
-  const lock = resolveEnvironmentIconPickerLock({ serverConfig, operateAccess }, resolve);
-
-  return (
-    <MenuItem disabled={lock !== null} onClick={onOpen}>
-      <PencilIcon />
-      <T>Rename…</T>
-    </MenuItem>
-  );
-}
-
-export function EnvironmentRenameDialog({
-  open,
-  onOpenChange,
-  environmentId,
-  serverConfig,
-  fallbackLabel,
-}: {
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
-  readonly environmentId: EnvironmentId;
-  readonly serverConfig: Pick<ServerConfig, "environment" | "settings"> | null;
-  readonly fallbackLabel?: string | undefined;
-}) {
-  const gt = useGT();
-  const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  const currentLabel = resolveEnvironmentLabel(serverConfig, fallbackLabel);
-  const systemLabel = resolveEnvironmentDefaultLabel(serverConfig, fallbackLabel);
-  const hasCustomLabel = Boolean(serverConfig?.settings?.environmentLabel?.trim());
-  const [draft, setDraft] = useState(currentLabel);
-  const [lastOpen, setLastOpen] = useState(open);
-
-  if (open !== lastOpen) {
-    setLastOpen(open);
-    if (open) setDraft(currentLabel);
-  }
-
-  const commit = () => {
-    const trimmed = draft.trim();
-    updateSettings({
-      environmentLabel:
-        trimmed.length === 0 || (systemLabel.length > 0 && trimmed === systemLabel)
-          ? null
-          : trimmed,
-    });
-    onOpenChange(false);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPopup className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            <T>Rename environment</T>
-          </DialogTitle>
-          <DialogDescription>
-            {systemLabel
-              ? gt`Leave empty to use the system name (${{ systemLabel }}).`
-              : gt`Set a custom display name for this computer.`}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          <form
-            id={`rename-environment-${environmentId}`}
-            onSubmit={(event) => {
-              event.preventDefault();
-              commit();
-            }}
-          >
-            <Input
-              autoFocus
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder={systemLabel || gt`Computer name`}
-              aria-label={gt`Environment name`}
-            />
-          </form>
-        </DialogPanel>
-        <DialogFooter>
-          {hasCustomLabel ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="me-auto"
-              onClick={() => {
-                updateSettings({ environmentLabel: null });
-                onOpenChange(false);
-              }}
-            >
-              <T>Reset to system name</T>
-            </Button>
-          ) : null}
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            <T>Cancel</T>
-          </Button>
-          <Button type="submit" form={`rename-environment-${environmentId}`}>
-            <T>Save</T>
-          </Button>
-        </DialogFooter>
-      </DialogPopup>
-    </Dialog>
   );
 }

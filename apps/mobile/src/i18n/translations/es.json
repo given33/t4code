@@ -8096,8 +8096,6 @@
   "6ed54762d4e20404": "No se pudo regenerar el título",
   "576d1af7592d38b6": "El servidor de este entorno aún no admite regenerar títulos. Actualiza el servidor para regenerar los títulos de los hilos.",
   "c5f3c59f030f5efb": "No se pudo regenerar el título del hilo.",
-  "fe19d6dfb069c55e": "Could not ungroup",
-  "6448850389d45a38": "The threads could not be taken out of their group.",
   "7bbe0419bcc804fa": "No se pudo renombrar el hilo",
   "b96257e741d2d341": "El título del hilo no puede estar vacío.",
   "b6131c15e4f95d82": "No se pudo renombrar el hilo.",
@@ -12285,8 +12283,6 @@
   "be9c6f9e4e9bd781": "Convertir en proyecto",
   "8c93527f76b81526": "Usar filas compactas",
   "c847079f92132ae3": "Mostrar tarjetas completas",
-  "f871bbe3acab5bf4": "Ungroup",
-  "78b96e6088c4cb45": "Remove from group",
   "646a8bc95b317f8c": "Copiar hilo",
   "90b4f7b247511d54": "Copiar ID del hilo",
   "675a7f43fe2f3eea": "Renombrar",
@@ -12308,16 +12304,6 @@
   "b24786c2d168ef2b": "Abre el hilo. Desliza a la izquierda para resolver o posponer.",
   "b457763e63509c34": ["Elige hasta cuándo posponer ", ["title"]],
   "898d04352debc06e": "Abre el hilo",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
   "79e1c2414afe8ab5": "Se envía al reconectar",
   "a94f4f487f873c7c": "Borrador",
   "b0ee53f27b5d15c8": ["Nuevo hilo en ", ["branch"]],

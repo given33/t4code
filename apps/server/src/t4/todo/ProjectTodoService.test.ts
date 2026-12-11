@@ -325,8 +325,8 @@ it.effect("returns bounded dailyReview buckets for local day window", () =>
   Effect.gen(function* () {
     const todos = yield* ProjectTodoService.ProjectTodoService;
     const now = yield* Clock.currentTimeMillis;
-    const dayStartIso = IsoDateTime.make(new Date(now - 60_000).toISOString());
-    const dayEndIso = IsoDateTime.make(new Date(now + 60_000).toISOString());
+    const dayStartIso = IsoDateTime.make(DateTime.formatIso(DateTime.makeUnsafe(now - 60_000)));
+    const dayEndIso = IsoDateTime.make(DateTime.formatIso(DateTime.makeUnsafe(now + 60_000)));
 
     const created = yield* todos.create({
       id: ProjectTodoId.make("todo-today-1"),
@@ -358,8 +358,12 @@ it.effect("returns bounded dailyReview buckets for local day window", () =>
       projectId: PROJECT_A,
       dayStartIso,
       dayEndIso,
-      rangeStartIso: IsoDateTime.make(new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString()),
-      rangeEndIso: IsoDateTime.make(new Date(now + 24 * 60 * 60 * 1000).toISOString()),
+      rangeStartIso: IsoDateTime.make(
+        DateTime.formatIso(DateTime.makeUnsafe(now - 7 * 24 * 60 * 60 * 1000)),
+      ),
+      rangeEndIso: IsoDateTime.make(
+        DateTime.formatIso(DateTime.makeUnsafe(now + 24 * 60 * 60 * 1000)),
+      ),
     });
     expect(review.capturedToday.map((item) => item.id)).toContain(created.item.id);
     expect(review.completedToday.map((item) => item.id)).toEqual([toComplete.item.id]);

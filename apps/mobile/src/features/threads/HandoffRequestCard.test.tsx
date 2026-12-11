@@ -21,7 +21,7 @@ const defaultOptions = () => [
 ];
 
 const state = vi.hoisted(() => ({
-  configs: new Map([["home", { settings: { environmentLabel: "Home Mac" } }]]),
+  configs: new Map([["home", { environment: { label: "Home Mac" } }]]),
   outbox: new Set<string>(),
   start: vi.fn().mockResolvedValue({ _tag: "Success" }),
   cancel: vi.fn().mockResolvedValue({ _tag: "Success" }),

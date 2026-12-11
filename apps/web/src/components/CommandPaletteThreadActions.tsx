@@ -5,6 +5,7 @@ import {
   CircleCheckIcon,
   ClockIcon,
   CopyIcon,
+  ExternalLinkIcon,
   FolderIcon,
   FolderPlusIcon,
   GitBranchIcon,
@@ -52,6 +53,8 @@ const ICONS: Record<string, LucideIcon> = {
   "refresh-cw": RefreshCwIcon,
   timer: TimerIcon,
   trash: Trash2Icon,
+  // T4: keep our pop-out icon on the pop-out row.
+  "window-plus": ExternalLinkIcon,
 };
 
 // The palette has its own rows for these, and no inline title editor for rename.

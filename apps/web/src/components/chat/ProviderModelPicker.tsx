@@ -104,7 +104,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   instanceIndicatorBackground?: string;
   size?: ComposerControlSize;
   compact?: boolean;
-  iconOnly?: boolean;
   isComposerOwned?: boolean;
   disabled?: boolean;
   terminalOpen?: boolean;
@@ -393,11 +392,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             }}
             className={cn(
               "min-w-0 shrink justify-between whitespace-nowrap",
-              props.iconOnly
-                ? "size-8 shrink-0 justify-center rounded-full px-0"
-                : props.compact
-                  ? "max-w-42 shrink-0"
-                  : !props.isComposerOwned && "max-w-48 sm:max-w-56",
+              props.compact
+                ? "max-w-42 shrink-0"
+                : !props.isComposerOwned && "max-w-48 sm:max-w-56",
               props.triggerClassName,
             )}
             disabled={props.disabled}
@@ -405,10 +402,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         }
       >
         <span
-          className={cn(
-            "flex min-w-0 items-center",
-            props.iconOnly ? "justify-center" : cn("flex-1", size === "xs" ? "gap-1" : "gap-1.5"),
-          )}
+          className={cn("flex min-w-0 flex-1 items-center", size === "xs" ? "gap-1" : "gap-1.5")}
         >
           {selectedEntries && props.triggerLabel === undefined ? (
             <span
@@ -458,7 +452,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               />
             </span>
           ) : null}
-          {props.iconOnly ? null : props.isComposerOwned ? (
+          {props.isComposerOwned ? (
             <span {...triggerTextProps}>{triggerText}</span>
           ) : (
             <Tooltip>
@@ -466,11 +460,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               <TooltipPopup side="top">{triggerTooltipContent}</TooltipPopup>
             </Tooltip>
           )}
-          {props.iconOnly ? null : props.triggerSuffix}
-          {!props.iconOnly &&
-          selectedModel?.isUnavailable &&
-          !selectedEntries &&
-          props.triggerLabel === undefined ? (
+          {props.triggerSuffix}
+          {selectedModel?.isUnavailable && !selectedEntries && props.triggerLabel === undefined ? (
             <Badge variant="outline" size="sm">
               <T context="badge on a model that cannot be selected">Unavailable</T>
             </Badge>

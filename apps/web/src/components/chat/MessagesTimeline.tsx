@@ -267,8 +267,7 @@ interface MessagesTimelineProps {
     sourceAnchor: AssistantCitationSourceAnchor,
   ) => boolean;
   onCiteAssistantImage?: AssistantCitationImageHandler | undefined;
-  onCiteToSideChat?: (citation: AssistantCitation) => boolean | Promise<boolean>;
-  hasOpenSideChat?: boolean;
+  onAskAssistantTextInSideChat?: (citation: AssistantCitation) => boolean;
   onReplyToResponse?: TimelineRowSharedState["onReplyToResponse"];
   isWorking: boolean;
   /** The thread is catching up from a cached copy, whose working state may be stale. */
@@ -401,8 +400,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onOpenDraftCitationComment,
   onCiteAssistantText,
   onCiteAssistantImage,
-  onCiteToSideChat,
-  hasOpenSideChat = false,
+  onAskAssistantTextInSideChat,
   onReplyToResponse,
   isWorking,
   syncing = false,
@@ -1754,12 +1752,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
             // Scopes the find ::highlight rules in index.css to a timeline that is searching.
             data-thread-find-highlights={findActive ? "" : undefined}
           >
-            {onCiteAssistantText && citationThreadRef ? (
+            {(onCiteAssistantText || onAskAssistantTextInSideChat) && citationThreadRef ? (
               <AssistantSelectionToolbar
                 viewport={timelineViewportElement}
                 threadRef={citationThreadRef}
-                onCite={onCiteAssistantText}
-                {...(onCiteToSideChat ? { onCiteToSideChat, hasOpenSideChat } : {})}
+                {...(onCiteAssistantText ? { onCite: onCiteAssistantText } : {})}
+                {...(onAskAssistantTextInSideChat
+                  ? { onAskInSideChat: onAskAssistantTextInSideChat }
+                  : {})}
               />
             ) : null}
             <LegendList<MessagesTimelineRow>

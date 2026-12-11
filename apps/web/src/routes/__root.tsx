@@ -68,7 +68,6 @@ import { readProject } from "../state/entities";
 
 import { getDesktopSnapShotBridge } from "../lib/desktopSnapShot";
 import { isChunkLoadError } from "../lib/chunkReloadGuard";
-import { isPopoutChatWindow } from "../lib/popoutWindow";
 import { shouldResumeSnapShotSetupOnStartup } from "../lib/snapShotSetupResume";
 import { installWebSyncedDrafts } from "../state/syncedDrafts";
 
@@ -156,14 +155,13 @@ function RootRouteNotFoundView() {
 }
 
 function RootRouteView() {
-  const popoutChatWindow = isPopoutChatWindow();
   // Above every branch: app services raise toasts for the whole page, so the surface they write to
   // must not unmount when the root switches branches (for example /welcome to the app shell).
   return (
     <ToastProvider>
       <AnchoredToastProvider>
         {/* Runs through first-run setup too, so its machine list shows tailnet machines. */}
-        {isElectron && !popoutChatWindow ? <TailnetDiscoveryCoordinator /> : null}
+        {isElectron ? <TailnetDiscoveryCoordinator /> : null}
         <RootRouteBranch />
       </AnchoredToastProvider>
     </ToastProvider>
@@ -171,7 +169,6 @@ function RootRouteView() {
 }
 
 function RootRouteBranch() {
-  const popoutChatWindow = isPopoutChatWindow();
   const pathname = useLocation({ select: (location) => location.pathname });
   const { authGateState } = Route.useRouteContext();
   const primaryEnvironmentAuthenticated = authGateState.status === "authenticated";
@@ -201,10 +198,10 @@ function RootRouteBranch() {
   const appHosts = (
     <>
       {/* Pairing links confirm through ConfirmDialogHost, so this mounts alongside it. */}
-      {!popoutChatWindow && (primaryEnvironmentAuthenticated || localEnvironmentDisabled) ? (
+      {primaryEnvironmentAuthenticated || localEnvironmentDisabled ? (
         <DesktopWebLinkCoordinator />
       ) : null}
-      {!popoutChatWindow && isElectron ? (
+      {isElectron ? (
         <>
           <RunningThreadKeepAlive />
           <DesktopTrayCoordinator />
@@ -214,8 +211,8 @@ function RootRouteBranch() {
       <RelayClientInstallDialog />
       <ConnectOnboardingDialog />
       <SshPasswordPromptDialog />
-      {!popoutChatWindow ? <SnapShotCoordinator /> : null}
-      {!popoutChatWindow ? <ReopenClosedViewShortcut /> : null}
+      <SnapShotCoordinator />
+      <ReopenClosedViewShortcut />
       <ConfirmDialogHost />
       <WorktreeLayoutApprovalDialogHost />
       <CustomSnoozeDialogHost />
@@ -223,23 +220,18 @@ function RootRouteBranch() {
       <GuestShareDialogHost />
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />
-      {!popoutChatWindow ? <ProjectCloneToastCoordinator /> : null}
-      {!popoutChatWindow ? <ConnectDeviceApprovalCoordinator /> : null}
+      <ProjectCloneToastCoordinator />
+      <ConnectDeviceApprovalCoordinator />
       <AddProjectToMachineDialogHost />
       <UseInAnotherAppDialogHost />
       <SyncedDraftsCoordinator />
-      {!popoutChatWindow && import.meta.env.DEV && primaryEnvironmentAuthenticated ? (
-        <DevReplayHost />
-      ) : null}
+      {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
     </>
   );
   const appShell = (
     <CommandPalette>
-      {/* Setup and popout chat windows omit the left thread sidebar. */}
-      <AppSidebarLayout
-        showSidebar={!isWelcome && !popoutChatWindow}
-        popoutChatWindow={popoutChatWindow}
-      >
+      {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
+      <AppSidebarLayout showSidebar={!isWelcome}>
         <Outlet />
         <ThreadPopoutHost />
       </AppSidebarLayout>
@@ -248,13 +240,13 @@ function RootRouteBranch() {
 
   return (
     <>
-      {!popoutChatWindow ? <ChatGptWelcomeCoordinator /> : null}
+      <ChatGptWelcomeCoordinator />
       {/* Outside the Welcome/app branch: leaving Welcome remounts that subtree, which would drop
           an activation in flight, such as the one that opens a project from Welcome. */}
-      {!popoutChatWindow && (primaryEnvironmentAuthenticated || localEnvironmentDisabled) ? (
+      {primaryEnvironmentAuthenticated || localEnvironmentDisabled ? (
         <DesktopAppActivationCoordinator />
       ) : null}
-      {isWelcome || popoutChatWindow ? (
+      {isWelcome ? (
         <>
           {appHosts}
           {appShell}

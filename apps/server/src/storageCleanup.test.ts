@@ -1256,7 +1256,6 @@ it.live("removes a task folder's clean checkout whose branch was renamed", () =>
           thread: null,
         }).pipe(Layer.provide(NodeCrypto.layer)),
       );
-      if (withTeardown) yield* Effect.provideContext(approveLayoutCommands, context);
       const taskFolders = Context.get(context, TaskFolders.TaskFolders);
       const plan = yield* taskFolders.plan({ projectId: ProjectId.make("project-1") });
       const { taskFolder } = yield* taskFolders.create({
@@ -1517,6 +1516,7 @@ if (operation === "create") {
           thread: null,
         }).pipe(Layer.provide(NodeCrypto.layer)),
       );
+      if (withTeardown) yield* Effect.provideContext(approveLayoutCommands, context);
       const taskFolders = Context.get(context, TaskFolders.TaskFolders);
       const plan = yield* taskFolders.plan({ projectId: ProjectId.make("project-1") });
       const { taskFolder } = yield* taskFolders.create({
@@ -5284,10 +5284,13 @@ describe("settled worktree rechecks", () => {
             }),
           remove: (input) =>
             Effect.gen(function* () {
-              const verdict = yield* input.inspect!({
-                worktreePath: fixture.worktree,
-                repositoryPath: fixture.repo,
-              });
+              const verdict = yield* input.inspect!(
+                {
+                  worktreePath: fixture.worktree,
+                  repositoryPath: fixture.repo,
+                },
+                "remove",
+              );
               return {
                 removed: [],
                 kept:

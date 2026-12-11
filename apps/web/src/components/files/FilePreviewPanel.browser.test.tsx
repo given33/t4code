@@ -1505,7 +1505,15 @@ describe("Word document preview select all", () => {
     await using screen = await render(
       <>
         <p>Transcript text from the chat thread.</p>
-        {sized(<OpenXmlOfficeViewer src="/assets/report.docx" name="report.docx" kind="docx" />)}
+        {sized(
+          <OpenXmlOfficeViewer
+            src="/assets/report.docx"
+            name="report.docx"
+            kind="docx"
+            allowLargeFile={false}
+            onLoadAnyway={() => {}}
+          />,
+        )}
       </>,
     );
     await expect.element(screen.getByText("1 page · Fit to width")).toBeVisible();

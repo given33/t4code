@@ -3,12 +3,13 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import type * as NodeHttp from "node:http";
 import * as NodeHttps from "node:https";
-import type * as NodeNet from "node:net";
+import * as NodeNet from "node:net";
 import * as NodePath from "node:path";
 
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "../assets/AttachmentUpload.ts";
 
@@ -84,7 +85,9 @@ export function generateEphemeralTailnetTlsIdentity(nowMs?: number): EphemeralTa
   );
   // @effect-diagnostics-next-line globalDate:off -- Synchronous fallback for direct unit calls.
   const now = nowMs ?? Date.now();
+  // @effect-diagnostics-next-line globalDate:off -- Synchronous DER encoding helper.
   const notBefore = new Date(now - 60_000);
+  // @effect-diagnostics-next-line globalDate:off -- Synchronous DER encoding helper.
   const notAfter = new Date(now + 365 * 24 * 60 * 60 * 1_000);
   const tbsCertificate = derSequence(
     derContextTag(0, derInteger(Buffer.from([2]))),
@@ -158,7 +161,15 @@ export class PeerTailnetTlsEndpoint extends Context.Service<
     /** Advances monotonically whenever this server's advertised tailnet route changes, or null if persistence failed. */
     readonly epochForRouteKey: (routeKey: string | null) => number | null;
   }
->()("t3/peer/PeerTailnetTlsEndpoint") {}
+>()("t3/peer/PeerTailnetTlsServer/PeerTailnetTlsEndpoint") {}
+
+export class PeerTailnetTlsServerError extends Schema.TaggedError<PeerTailnetTlsServerError>()(
+  "PeerTailnetTlsServerError",
+  {
+    message: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {}
 
 const monotonicRouteEpochByDir = new Map<string, number>();
 
@@ -290,6 +301,7 @@ export const nextPeerTailnetRouteEpoch = (
     }
     persisted = read.kind === "ok" ? read.epoch : 0;
   }
+  // @effect-diagnostics-next-line globalDate:off -- Synchronous persistence helper outside Effect.
   const next = Math.max(inMemoryFloor + 1, persisted + 1, Date.now());
   if (stateDir !== undefined) {
     writePersistedEpochAtomic(stateDir, next, ops);
@@ -364,7 +376,10 @@ export const startPeerTailnetTlsServer = Effect.fn("peer.startPeerTailnetTlsServ
     const initialEpoch = yield* Effect.try({
       try: () => nextPeerTailnetRouteEpoch(input.stateDir),
       catch: (cause) =>
-        cause instanceof Error ? cause : new Error("Could not persist tailnet route epoch."),
+        new PeerTailnetTlsServerError({
+          message: "Could not persist tailnet route epoch.",
+          cause,
+        }),
     });
     const nowMs = yield* Clock.currentTimeMillis;
     const identity = generateEphemeralTailnetTlsIdentity(nowMs);
@@ -387,7 +402,7 @@ export const startPeerTailnetTlsServer = Effect.fn("peer.startPeerTailnetTlsServ
       },
     );
     server.on("connection", (socket) => {
-      if (!input.acceptsConnection(socket)) {
+      if (!(socket instanceof NodeNet.Socket) || !input.acceptsConnection(socket)) {
         socket.destroy();
         return;
       }
@@ -398,17 +413,28 @@ export const startPeerTailnetTlsServer = Effect.fn("peer.startPeerTailnetTlsServ
     });
 
     const listenPort = yield* Effect.acquireRelease(
-      Effect.callback<number, Error>((resume) => {
+      Effect.callback<number, PeerTailnetTlsServerError>((resume) => {
         const onError = (error: Error) => {
           server.off("listening", onListening);
-          resume(Effect.fail(error));
+          resume(
+            Effect.fail(
+              new PeerTailnetTlsServerError({
+                message: "Peer tailnet TLS server failed to listen.",
+                cause: error,
+              }),
+            ),
+          );
         };
         const onListening = () => {
           server.off("error", onError);
           const address = server.address();
           if (address === null || typeof address === "string") {
             resume(
-              Effect.fail(new Error("Expected TCP listening address for peer tailnet TLS server.")),
+              Effect.fail(
+                new PeerTailnetTlsServerError({
+                  message: "Expected TCP listening address for peer tailnet TLS server.",
+                }),
+              ),
             );
             return;
           }

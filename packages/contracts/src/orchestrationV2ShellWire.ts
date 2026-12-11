@@ -69,7 +69,6 @@ export const THREAD_SHELL_WIRE_POLICY = {
   issues: "keep",
   lineage: "derived",
   forkedFrom: "null",
-  groupedUnderThreadId: "keep",
   activeProviderThreadId: "null",
   historyOrigin: "keep",
   fallbackOrigin: "keep",

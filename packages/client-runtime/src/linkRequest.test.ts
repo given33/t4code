@@ -286,9 +286,8 @@ describe("linkableMachines", () => {
         ...savedBase.serverConfig!,
         environment: {
           ...savedBase.serverConfig!.environment,
-          label: "Ethans-MacBook",
+          label: "Work",
         },
-        settings: { environmentLabel: "Work" },
       } as unknown as ServerConfig,
     };
     const connectId = EnvironmentId.make("environment-home");

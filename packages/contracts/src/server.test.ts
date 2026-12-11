@@ -509,58 +509,19 @@ describe("resolveEnvironmentLabel", () => {
       capabilities: {},
     });
 
-  it("prefers custom environmentLabel over descriptor and fallback", () => {
-    expect(
-      resolveEnvironmentLabel(
-        {
-          environment: descriptor("MacBook Pro"),
-          settings: decodeSettings({ environmentLabel: "  Work Studio  " }),
-        },
-        "Fallback",
-      ),
-    ).toBe("Work Studio");
-  });
-
-  it("falls back to descriptor label when custom label is empty or unset", () => {
-    expect(
-      resolveEnvironmentLabel(
-        {
-          environment: descriptor("MacBook Pro"),
-          settings: decodeSettings({ environmentLabel: null }),
-        },
-        "Fallback",
-      ),
-    ).toBe("MacBook Pro");
-    expect(
-      resolveEnvironmentLabel(
-        {
-          environment: descriptor("MacBook Pro"),
-          settings: { ...decodeSettings({}), environmentLabel: "   " },
-        },
-        "Fallback",
-      ),
-    ).toBe("MacBook Pro");
+  it("uses the advertised label, then the fallback", () => {
+    expect(resolveEnvironmentLabel({ environment: descriptor("MacBook Pro") }, "Fallback")).toBe(
+      "MacBook Pro",
+    );
     expect(resolveEnvironmentLabel(null, "Fallback")).toBe("Fallback");
   });
 
-  it("restores defaultLabel when custom environmentLabel is cleared to null", () => {
-    expect(
-      resolveEnvironmentLabel(
-        {
-          environment: descriptor("Work Studio", "MacBook Pro"),
-          settings: decodeSettings({ environmentLabel: null }),
-        },
-        "Fallback",
-      ),
-    ).toBe("MacBook Pro");
-  });
-
-  it("resolves defaultLabel without leaking custom labels as the system name", () => {
+  it("resolves defaultLabel without leaking a custom environmentName as the system name", () => {
     expect(
       resolveEnvironmentDefaultLabel(
         {
           environment: descriptor("Work Studio", "MacBook Pro"),
-          settings: decodeSettings({ environmentLabel: "Work Studio" }),
+          settings: decodeSettings({ environmentName: "Work Studio" }),
         },
         "Fallback",
       ),
@@ -569,17 +530,14 @@ describe("resolveEnvironmentLabel", () => {
       resolveEnvironmentDefaultLabel(
         {
           environment: descriptor("Work Studio"),
-          settings: decodeSettings({ environmentLabel: "Work Studio" }),
+          settings: decodeSettings({ environmentName: "Work Studio" }),
         },
         "Fallback",
       ),
     ).toBe("");
     expect(
       resolveEnvironmentDefaultLabel(
-        {
-          environment: descriptor("MacBook Pro"),
-          settings: decodeSettings({ environmentLabel: null }),
-        },
+        { environment: descriptor("MacBook Pro"), settings: decodeSettings({}) },
         "Fallback",
       ),
     ).toBe("MacBook Pro");

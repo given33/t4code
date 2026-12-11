@@ -226,7 +226,7 @@ export function makeCommandStallWatchdog(options: CommandStallWatchdogOptions) {
     return fiber === undefined ? Effect.void : Fiber.interrupt(fiber);
   };
 
-  const removeCommand = (itemId: TurnItemId) => {
+  const removeCommand = Effect.fn("CommandStallWatchdog.removeCommand")((itemId: TurnItemId) => {
     const existing = activeCommands.get(itemId);
     activeCommands.delete(itemId);
     outputTails.delete(itemId);
@@ -239,7 +239,7 @@ export function makeCommandStallWatchdog(options: CommandStallWatchdogOptions) {
       activeCountByThread.set(existing.threadId, remaining);
     }
     return stopCommandFiber(existing);
-  };
+  });
 
   const checkPendingUserInteraction = Effect.fnUntraced(function* (
     threadId: ThreadId,

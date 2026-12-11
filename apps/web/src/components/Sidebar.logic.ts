@@ -242,11 +242,6 @@ export type SidebarListItem =
       readonly group?: string;
       /** A member of a collapsed group. It keeps its place in the order and draws no row. */
       readonly hidden?: true;
-      /** Key of the launch group's top thread when the row renders in one. */
-      readonly launchGroup?: string;
-      /** Moves with its launch group's lead row and stays out of drop orders. A
-          nested row other than the launch group's top can be dragged out of it. */
-      readonly nested?: boolean;
     }
   | {
       /** A thread group's heading. Its members follow it. */
@@ -256,11 +251,6 @@ export type SidebarListItem =
       readonly group: string;
     }
   | { readonly kind: "marker"; readonly marker: SidebarListMarker };
-
-/** Rows that move with their group's lead row instead of taking a drop slot. */
-export function isNestedSidebarListItem(item: SidebarListItem): boolean {
-  return item.kind === "thread" && item.nested === true;
-}
 
 export function sidebarListItemId(item: SidebarListItem): string {
   return item.kind === "marker" ? sidebarMarkerId(item.marker) : item.key;
@@ -318,23 +308,10 @@ function adjustInsertionSlotForTopWorkingShelf(
   return at;
 }
 
-/** How a drop changes the lifted row's launch group. */
-export type SidebarDropMembership =
-  /** Dropped back inside its own group: nothing changes. */
-  | { readonly kind: "stay" }
-  /** A launched row dropped outside its group leaves it. */
-  | { readonly kind: "leave" }
-  /** Dropped between two rows of another group: it joins that group. */
-  | { readonly kind: "join"; readonly group: string };
-
-/** Resolve the destination section and manual order from an arrayMove across
- * the separators. The working and snoozed shelves are never destinations. */
-export type SidebarDropTarget = {
+type SidebarDropTarget = {
   readonly section: "pinned" | "active" | "settled";
   readonly pinnedOrder: readonly string[];
   readonly activeOrder: readonly string[];
-  /** How the drop changes the lifted row's launch group. */
-  readonly membership: SidebarDropMembership | null;
   /** The headings and threads of the target section, in the order the drop gives them. */
   readonly rows: readonly string[];
   /** The group the dropped thread ends in. */
@@ -353,181 +330,32 @@ export type SidebarDropTarget = {
   readonly stays?: true;
 };
 
-/** The pinned and active keys in list order, without nested rows (except
-    `includeKey`, the lifted row once it leaves its group). */
-export function sidebarDropOrders(
-  items: readonly SidebarListItem[],
-  includeKey?: string,
-): { readonly pinnedOrder: string[]; readonly activeOrder: string[] } {
-  const pinnedOrder: string[] = [];
-  const activeOrder: string[] = [];
-  let currentSection: SidebarSection = "pinned";
-  for (const item of items) {
-    if (item.kind === "marker") {
-      if (item.marker === "pinned-divider" || item.marker === "active-placeholder") {
-        currentSection = "active";
-      } else if (item.marker === "working-header") currentSection = "working";
-      else if (item.marker === "snoozed-header" || item.marker === "settled-header") break;
-    } else if (item.kind === "group") continue;
-    else if (currentSection !== "pinned" && currentSection !== "active") continue;
-    else if (isNestedSidebarListItem(item) && item.key !== includeKey) continue;
-    else if (currentSection === "pinned") pinnedOrder.push(item.key);
-    else activeOrder.push(item.key);
-  }
-  return { pinnedOrder, activeOrder };
-}
-
-function resolveSidebarLaunchDropTarget(
-  items: readonly SidebarListItem[],
-  activeKey: string,
-  overId: string,
-): SidebarDropTarget | null {
-  const activeIndex = items.findIndex((item) => sidebarListItemId(item) === activeKey);
-  const overIndex = items.findIndex((item) => sidebarListItemId(item) === overId);
-  const active = items[activeIndex];
-  if (activeIndex === -1 || overIndex === -1 || active?.kind !== "thread") return null;
-  if (active.launchGroup !== undefined && !isNestedSidebarListItem(active)) {
-    return resolveSidebarGroupDropTarget(items, active, items[overIndex]!, overIndex > activeIndex);
-  }
-  const over = items[overIndex]!;
-  const moved = items.filter((_, index) => index !== activeIndex);
-  const insertAt = adjustInsertionSlotForTopWorkingShelf(
-    moved,
-    over,
-    overIndex,
-    overIndex > activeIndex,
-  );
-  if (insertAt === null) return null;
-  moved.splice(insertAt, 0, active);
-  const groupAt = (index: number) => {
-    const item = moved[index];
-    return item?.kind === "thread" ? item.launchGroup : undefined;
-  };
-  const above = groupAt(insertAt - 1);
-  const below = groupAt(insertAt + 1);
-  const section = sectionAtSidebarSlot(moved, insertAt);
-  // Group drops change membership only, so they keep the current orders.
-  if (above !== undefined && (above === active.launchGroup || above === below)) {
-    const orders = sidebarDropOrders(items);
-    const dropSection = section === "pinned" || section === "settled" ? section : "active";
-    return {
-      section: dropSection,
-      ...orders,
-      rows: sidebarDropRows(dropSection, orders),
-      group: null,
-      // A row stays in its group while the row above its slot is in it, and
-      // joins another group only between two of that group's rows.
-      membership: above === active.launchGroup ? { kind: "stay" } : { kind: "join", group: above },
-    };
-  }
-  if (section === "working" || section === "snoozed") return null;
-  const orders = sidebarDropOrders(moved, active.key);
-  return {
-    section,
-    ...orders,
-    rows: sidebarDropRows(section, orders),
-    group: null,
-    membership:
-      isNestedSidebarListItem(active) && active.launchGroup !== undefined
-        ? { kind: "leave" }
-        : null,
-  };
-}
-
-// A group's lead row moves the whole group. Its own rows are not targets, and
-// another group's rows stand for that group: the lifted group lands before
-// it when moving up and after it when moving down. Groups never join groups.
-function resolveSidebarGroupDropTarget(
-  items: readonly SidebarListItem[],
-  active: Extract<SidebarListItem, { kind: "thread" }>,
-  over: SidebarListItem,
-  movingDown: boolean,
-): SidebarDropTarget | null {
-  if (over.kind === "thread" && over.launchGroup === active.launchGroup) return null;
-  const overLead =
-    over.kind === "thread" && over.launchGroup !== undefined
-      ? items.find(
-          (item) =>
-            item.kind === "thread" &&
-            item.launchGroup === over.launchGroup &&
-            !isNestedSidebarListItem(item),
-        )
-      : over;
-  const leads = items.filter((item) => item !== active && !isNestedSidebarListItem(item));
-  const overAt = overLead === undefined ? -1 : leads.indexOf(overLead);
-  if (overAt === -1) return null;
-  const at = adjustInsertionSlotForTopWorkingShelf(
-    leads,
-    over,
-    overAt + (movingDown ? 1 : 0),
-    movingDown,
-  );
-  if (at === null) return null;
-  const moved = [...leads.slice(0, at), active, ...leads.slice(at)];
-  const section = sectionAtSidebarSlot(moved, at);
-  if (section === "working" || section === "snoozed") return null;
-  const orders = sidebarDropOrders(moved);
-  return {
-    section,
-    ...orders,
-    rows: sidebarDropRows(section, orders),
-    group: null,
-    membership: null,
-  };
-}
-
-/** The keys a section's rows list, for a target computed without named groups. */
-function sidebarDropRows(
-  section: SidebarDropTarget["section"],
-  orders: { readonly pinnedOrder: readonly string[]; readonly activeOrder: readonly string[] },
-): readonly string[] {
-  return section === "pinned" ? orders.pinnedOrder : section === "active" ? orders.activeOrder : [];
-}
-
 const inGroup = (item: SidebarListItem | undefined, group: string) =>
   item?.kind === "thread" && item.group === group;
 const hiddenIn = (item: SidebarListItem | undefined, group: string) =>
   item?.kind === "thread" && item.group === group && item.hidden === true;
 
-const inLaunchGroup = (item: SidebarListItem | undefined, launchGroup: string) =>
-  item?.kind === "thread" && item.launchGroup === launchGroup;
-
 /**
  * Where a drag over `overId` puts the dragged row. A thread dropped under a group's heading or
- * between its members joins the group; elsewhere in Pinned or Active it leaves it. Launch groups
- * keep T4's rules wherever no thread-group change applies, and alone when no group is listed.
+ * between its members joins the group; dropped anywhere else in Pinned or Active, it leaves its
+ * group. A heading moves with its members, within its section and never into another group.
  */
 export function resolveSidebarDropTarget(
   items: readonly SidebarListItem[],
   activeKey: string,
   overId: string,
 ): SidebarDropTarget | null {
-  if (!items.some((item) => item.kind === "group")) {
-    return resolveSidebarLaunchDropTarget(items, activeKey, overId);
-  }
   const activeIndex = items.findIndex((item) => sidebarListItemId(item) === activeKey);
   const overIndex = items.findIndex((item) => sidebarListItemId(item) === overId);
   const active = items[activeIndex];
   const over = items[overIndex];
   if (!active || !over || active.kind === "marker") return null;
-  // A launch group's lead row moves the launch group's rows with it.
-  const launchBlockKey =
-    active.kind === "thread" && active.launchGroup !== undefined && !isNestedSidebarListItem(active)
-      ? active.launchGroup
-      : undefined;
-  let start = activeIndex;
   let end = activeIndex + 1;
   if (active.kind === "group") while (inGroup(items[end], active.group)) end += 1;
-  else if (launchBlockKey !== undefined) {
-    while (inLaunchGroup(items[start - 1], launchBlockKey)) start -= 1;
-    while (inLaunchGroup(items[end], launchBlockKey)) end += 1;
-  }
-  const launchBlock = launchBlockKey !== undefined && end - start > 1;
-  if (launchBlock && overIndex >= start && overIndex < end) return null;
-  const block = items.slice(start, end);
-  const rest = [...items.slice(0, start), ...items.slice(end)];
+  const block = items.slice(activeIndex, end);
+  const rest = [...items.slice(0, activeIndex), ...items.slice(end)];
   const down = overIndex > activeIndex;
-  const rawAt = down ? Math.max(start, overIndex - block.length + 1) : Math.min(overIndex, start);
+  const rawAt = down ? Math.max(activeIndex, overIndex - block.length + 1) : overIndex;
   const adjustedAt = adjustInsertionSlotForTopWorkingShelf(rest, over, rawAt, down);
   if (adjustedAt === null) return null;
   let at = adjustedAt;
@@ -550,15 +378,6 @@ export function resolveSidebarDropTarget(
     // Below a collapsed group's visible row, the drop lands past the rows it hides.
     while (hiddenIn(rest[at], over.group)) at += 1;
   }
-  if (active.kind === "group" || launchBlock) {
-    // A moved block never splits a launch group.
-    const left = rest[at - 1];
-    const host = left?.kind === "thread" ? left.launchGroup : undefined;
-    if (host !== undefined && inLaunchGroup(rest[at], host)) {
-      if (down) while (inLaunchGroup(rest[at], host)) at += 1;
-      else while (inLaunchGroup(rest[at - 1], host)) at -= 1;
-    }
-  }
   const moved = [...rest.slice(0, at), ...block, ...rest.slice(at)];
   const section = sectionAtSidebarSlot(moved, at);
   if (section === "working" || section === "snoozed") return null;
@@ -579,11 +398,9 @@ export function resolveSidebarDropTarget(
     }
     if (currentSection !== "pinned" && currentSection !== "active") continue;
     (currentSection === "pinned" ? pinnedRows : activeRows).push(item.key);
-    if (item.kind === "group") {
-      if (currentSection === section) listsGroup = true;
-    } else if (!isNestedSidebarListItem(item) || item.key === active.key) {
+    if (item.kind === "thread")
       (currentSection === "pinned" ? pinnedOrder : activeOrder).push(item.key);
-    }
+    else if (currentSection === section) listsGroup = true;
   }
   const before = moved[at - 1];
   const after = moved[at + block.length];
@@ -598,29 +415,6 @@ export function resolveSidebarDropTarget(
             (inGroup(after, before.group) || before.group === own)
           ? before.group
           : null;
-  // A launched row's launch group: upstream's named-group change wins, then T4 keeps "drop between
-  // two rows of a launch group joins it" and "a launched row dropped outside leaves it".
-  let membership: SidebarDropMembership | null = null;
-  if (active.kind === "thread" && group === own && !launchBlock) {
-    const above = before?.kind === "thread" ? before.launchGroup : undefined;
-    const below = after?.kind === "thread" ? after.launchGroup : undefined;
-    if (above !== undefined && (above === active.launchGroup || above === below)) {
-      membership = above === active.launchGroup ? { kind: "stay" } : { kind: "join", group: above };
-    } else if (isNestedSidebarListItem(active) && active.launchGroup !== undefined) {
-      membership = { kind: "leave" };
-    }
-  }
-  if (membership?.kind === "stay" || membership?.kind === "join") {
-    // Launch-group drops change membership only, so they keep the current orders.
-    return {
-      section:
-        active.section === "pinned" || active.section === "settled" ? active.section : "active",
-      ...sidebarDropOrders(items),
-      rows: [],
-      group: own,
-      membership,
-    };
-  }
   // The first member of a row's unit: the row itself, or the first member of its group.
   const lead = (index: number, step: 1 | -1): string | null => {
     const item = moved[index];
@@ -632,14 +426,10 @@ export function resolveSidebarDropTarget(
         ? lead(index + step, step)
         : null;
     }
-    // A nested launch row has no place of its own; its lead row orders it.
-    if (isNestedSidebarListItem(item) && !block.includes(item)) return lead(index + step, step);
     if (item.kind === "thread" && item.group === undefined) return item.key;
     let first = index;
     while (inGroup(moved[first - 1], item.group!)) first -= 1;
     if (item.kind === "group") first += 1;
-    while (isNestedSidebarListItem(moved[first]!) && inGroup(moved[first + 1], item.group!))
-      first += 1;
     const member = moved[first];
     // A heading that lost its only member to this drag has no unit.
     return inGroup(member, item.group!) ? sidebarListItemId(member!) : lead(index + step, step);
@@ -665,7 +455,6 @@ export function resolveSidebarDropTarget(
     activeOrder,
     rows: section === "pinned" ? pinnedRows : section === "active" ? activeRows : [],
     group,
-    membership,
     ...(listsGroup && section !== "settled"
       ? {
           bounds: {
@@ -705,24 +494,13 @@ type SidebarThreadDropPlan =
     }
   | { readonly kind: "settle" };
 
-export type SidebarDropVerb =
-  | "pin"
-  | "unpin"
-  | "settle"
-  | "unsettle"
-  | "wake"
-  | "group"
-  | "ungroup";
+export type SidebarDropVerb = "pin" | "unpin" | "settle" | "unsettle" | "wake";
 
 export function resolveSidebarDropVerb(
   from: SidebarSection,
   to: SidebarSection | null,
-  membership: SidebarDropMembership["kind"] | null = null,
 ): SidebarDropVerb | null {
-  if (membership === "stay") return null;
-  if (membership === "join") return "group";
-  if (to === null || to === "working" || to === "snoozed") return null;
-  if (to === from) return membership === "leave" ? "ungroup" : null;
+  if (to === null || to === from || to === "working" || to === "snoozed") return null;
   if (to === "pinned") return "pin";
   if (to === "settled") return "settle";
   if (from === "pinned") return "unpin";

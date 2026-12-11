@@ -6,7 +6,6 @@ import { m, type MessageResolver } from "../i18n/messages";
 
 export type ThreadActionMenuId =
   | "find"
-  | "open-in-separate-window"
   | "popout"
   | "new-thread-on-branch"
   | "filter-by-project"
@@ -23,9 +22,6 @@ export type ThreadActionMenuId =
   | `snooze:${string}`
   | "unsnooze"
   | GroupMenuId
-  | "remove-from-group"
-  | "settle-group"
-  | "ungroup-launch-group"
   | "rename"
   | "regenerate-title"
   | "mark-unread"
@@ -109,8 +105,6 @@ export interface ThreadActionMenuState {
   /** Settle, snooze and their undo stay available until the host denies the operate scope. */
   readonly canTriage?: boolean;
   readonly canFind?: boolean;
-  /** True outside standalone popout windows so the user can pop out the thread into a compact window. */
-  readonly canOpenInSeparateWindow?: boolean;
   /** Labs pop-out windows are on and this surface can open one. */
   readonly canPopout?: boolean;
   readonly isPoppedOut?: boolean;
@@ -130,11 +124,6 @@ export interface ThreadActionMenuState {
   readonly isSnoozed: boolean;
   readonly canSnoozeNow: boolean;
   readonly isRegeneratingTitle: boolean;
-  /** The thread renders inside the launch group of the thread that launched it. */
-  readonly inLaunchGroup?: boolean;
-  /** The thread launched a group. `settleCount` is how many of its threads
-      can settle now; zero hides Settle group. */
-  readonly leadsLaunchGroup?: { readonly settleCount: number };
   /** Archive rejects attached providers, so disable it while running. */
   readonly isRunning: boolean;
   /** The server marks unread against the latest run's completion, so in-flight runs cannot be. */
@@ -160,7 +149,6 @@ export interface ThreadActionMenuState {
 export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
   return ![
     "find",
-    "open-in-separate-window",
     "popout",
     "new-thread-on-branch",
     "project-settings",
@@ -238,15 +226,6 @@ export function buildThreadActionMenuItems(
     ...(state.canFind
       ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
       : []),
-    ...(state.canOpenInSeparateWindow
-      ? [
-          {
-            id: "open-in-separate-window" as const,
-            label: resolve(msg("Open in separate window")),
-            icon: "window-plus",
-          },
-        ]
-      : []),
     ...(state.canPopout
       ? [
           state.isPoppedOut
@@ -258,7 +237,7 @@ export function buildThreadActionMenuItems(
             : {
                 id: "popout" as const,
                 label: resolve(msg("Pop out into window")),
-                icon: "square-arrow-out-up-right",
+                icon: "window-plus",
               },
         ]
       : []),
@@ -315,27 +294,6 @@ export function buildThreadActionMenuItems(
       : []),
     ...(state.grouped !== undefined
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
-      : []),
-    ...(state.inLaunchGroup
-      ? [
-          {
-            id: "remove-from-group" as const,
-            label: resolve(msg("Remove from group")),
-            icon: "list-x",
-          },
-        ]
-      : []),
-    ...(state.leadsLaunchGroup && state.leadsLaunchGroup.settleCount > 0
-      ? [
-          {
-            id: "settle-group" as const,
-            label: resolve(msg`Settle group (${{ count: state.leadsLaunchGroup.settleCount }})`),
-            icon: "circle-check",
-          },
-        ]
-      : []),
-    ...(state.leadsLaunchGroup
-      ? [{ id: "ungroup-launch-group" as const, label: resolve(msg("Ungroup")), icon: "list-x" }]
       : []),
     {
       id: "rename",

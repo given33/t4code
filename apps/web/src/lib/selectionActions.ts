@@ -1,127 +1,46 @@
-export type SelectionActionPoint = {
-  x: number;
-  y: number;
-  /** Keep the floating action vertically clear of the click point (e.g. double/triple-click). */
-  avoidPointer?: boolean;
-  /** Optional y ceiling for the toolbar's bottom edge when placing below would overflow the viewport. */
-  flipAboveY?: number;
-};
-
 export const SELECTION_MULTI_CLICK_INTERVAL_MS = 500;
 const SELECTION_SCROLL_SETTLE_MS = 150;
-const POINTER_VERTICAL_CLEARANCE_PX = 8;
+const SELECTION_TOOLBAR_GAP = 6;
+const SELECTION_TOOLBAR_MARGIN = 8;
 
-export function resolveSelectionActionPosition(options: {
-  bounds: { left: number; top: number; width: number; height: number };
-  selectionRect: { top?: number; right: number; bottom: number } | null;
-  pointer: SelectionActionPoint | null;
+type SelectionToolbarSpace = {
+  bounds: SelectionRect;
   viewport: { width: number; height: number };
-}): SelectionActionPoint {
-  const { bounds, selectionRect, pointer, viewport } = options;
-  const avoidPointer = pointer?.avoidPointer === true;
-  const preferred =
-    pointer === null
-      ? {
-          x: selectionRect?.right ?? bounds.left + bounds.width - 140,
-          y: selectionRect ? selectionRect.bottom + 4 : bounds.top + 12,
-        }
-      : avoidPointer
-        ? {
-            x: pointer.x,
-            y: Math.max(
-              selectionRect ? selectionRect.bottom + 4 : pointer.y + POINTER_VERTICAL_CLEARANCE_PX,
-              pointer.y + POINTER_VERTICAL_CLEARANCE_PX,
-            ),
-          }
-        : pointer;
-  let flipAboveY: number | undefined;
-  if (pointer === null || avoidPointer) {
-    const candidates: number[] = [];
-    if (selectionRect?.top !== undefined) candidates.push(selectionRect.top - 4);
-    if (avoidPointer) candidates.push(pointer.y - POINTER_VERTICAL_CLEARANCE_PX);
-    if (candidates.length > 0) {
-      flipAboveY = Math.max(8, Math.min(...candidates));
-    }
-  }
+};
+
+/** The widest a selection toolbar can be inside the visible part of `bounds`. */
+export function resolveSelectionToolbarMaxWidth({ bounds, viewport }: SelectionToolbarSpace) {
+  const width = Math.min(bounds.right, viewport.width) - Math.max(bounds.left, 0);
+  return Math.max(0, width - 2 * SELECTION_TOOLBAR_MARGIN);
+}
+
+/**
+ * Places a selection toolbar above the selection at `anchorLeft`, an edge that stays put
+ * whichever way the selection was dragged and wherever its lines end. The toolbar goes below
+ * the selection when there is no room above, and stays inside `bounds` and the window.
+ */
+export function resolveSelectionToolbarPosition(
+  options: SelectionToolbarSpace & {
+    selection: { top: number; bottom: number };
+    anchorLeft: number;
+    size: { width: number; height: number };
+  },
+) {
+  const { bounds, selection, anchorLeft, size, viewport } = options;
+  const minLeft = Math.max(bounds.left, 0) + SELECTION_TOOLBAR_MARGIN;
+  const maxLeft = Math.min(bounds.right, viewport.width) - SELECTION_TOOLBAR_MARGIN - size.width;
+  const minTop = Math.max(bounds.top, 0) + SELECTION_TOOLBAR_MARGIN;
+  const maxTop = Math.min(bounds.bottom, viewport.height) - SELECTION_TOOLBAR_MARGIN - size.height;
+  const above = Math.max(selection.top, bounds.top) - SELECTION_TOOLBAR_GAP - size.height;
+  const below = Math.min(selection.bottom, bounds.bottom) + SELECTION_TOOLBAR_GAP;
   return {
-    x: Math.max(
-      8,
-      Math.min(Math.max(bounds.left, preferred.x), bounds.left + bounds.width, viewport.width - 8),
-    ),
-    y: Math.max(
-      8,
-      Math.min(Math.max(bounds.top, preferred.y), bounds.top + bounds.height, viewport.height - 8),
-    ),
-    ...(flipAboveY !== undefined ? { flipAboveY } : {}),
+    x: Math.max(minLeft, Math.min(anchorLeft, maxLeft)),
+    // A selection that fills the viewport leaves room on neither side, so the toolbar pins to its top.
+    y: above >= minTop ? above : below <= maxTop ? below : minTop,
   };
 }
 
-export function clampSelectionActionPosition(
-  position: SelectionActionPoint,
-  size: { width: number; height: number },
-  viewport: { width: number; height: number },
-  margin = 8,
-): { left: number; top: number } {
-  const left = Math.max(margin, Math.min(position.x, viewport.width - size.width - margin));
-  const maxTop = viewport.height - size.height - margin;
-  const targetTop =
-    position.flipAboveY !== undefined && position.y > maxTop
-      ? position.flipAboveY - size.height
-      : position.y;
-  const top = Math.max(margin, Math.min(targetTop, maxTop));
-  return { left, top };
-}
-
-export type SelectionRect = { left: number; top: number; right: number; bottom: number };
-
-export function resolveSelectionLineForPointer(
-  rects: readonly SelectionRect[],
-  pointer: SelectionActionPoint | null,
-): { line: SelectionRect; pointer: SelectionActionPoint } | null {
-  if (pointer === null) return null;
-  const nonEmpty = rects.filter((line) => line.right > line.left || line.bottom > line.top);
-  let matched = nonEmpty.find(
-    (line) =>
-      pointer.x >= line.left - 8 &&
-      pointer.x <= line.right + 8 &&
-      pointer.y >= line.top - 8 &&
-      pointer.y <= line.bottom + 8,
-  );
-  if (!matched && pointer.avoidPointer) {
-    let bestDistance = Infinity;
-    for (const line of nonEmpty) {
-      if (pointer.y < line.top - 8 || pointer.y > line.bottom + 8) continue;
-      const dx =
-        pointer.x < line.left
-          ? line.left - pointer.x
-          : pointer.x > line.right
-            ? pointer.x - line.right
-            : 0;
-      if (dx < bestDistance) {
-        bestDistance = dx;
-        matched = line;
-      }
-    }
-  }
-  if (!matched) return null;
-  let left = matched.left;
-  let right = matched.right;
-  let top = matched.top;
-  let bottom = matched.bottom;
-  for (const line of nonEmpty) {
-    if (line.bottom > matched.top + 1 && line.top < matched.bottom - 1) {
-      left = Math.min(left, line.left);
-      right = Math.max(right, line.right);
-      top = Math.min(top, line.top);
-      bottom = Math.max(bottom, line.bottom);
-    }
-  }
-  const clampedX = Math.max(left, Math.min(pointer.x, right));
-  return {
-    line: { left, top, right, bottom },
-    pointer: clampedX === pointer.x ? pointer : { ...pointer, x: clampedX },
-  };
-}
+type SelectionRect = { left: number; top: number; right: number; bottom: number };
 
 export function isSelectionRectVisible(rect: SelectionRect, clips: readonly SelectionRect[]) {
   let { left, top, right, bottom } = rect;
@@ -151,11 +70,10 @@ export function observeSelectionActions({
   restoreAfterScroll?: boolean;
   /**
    * Show double- and triple-click selections at once instead of waiting out the multi-click
-   * interval. Their pointer carries `avoidPointer: true` so the action stays horizontally near
-   * the cursor while anchoring below the line, clear of the spot where a following click lands.
+   * interval. The action must then sit clear of the spot where a following click lands.
    */
   immediateMultiClick?: boolean;
-  onSelection: (pointer: SelectionActionPoint | null) => void;
+  onSelection: () => void;
   onDismiss: (reason: "interaction" | "cancel") => void;
 }) {
   const document = element.ownerDocument;
@@ -164,7 +82,6 @@ export function observeSelectionActions({
   let gestureActive = false;
   let dismissed = false;
   let restorable = false;
-  let pointer: SelectionActionPoint | null = null;
   let timer: number | null = null;
   let frame: number | null = null;
 
@@ -179,7 +96,6 @@ export function observeSelectionActions({
   const cancel = () => {
     cancelPending();
     pointerDown = gestureActive = false;
-    pointer = null;
     dismissed = true;
     restorable = false;
   };
@@ -198,7 +114,7 @@ export function observeSelectionActions({
       timer = null;
       frame = view.requestAnimationFrame(() => {
         frame = null;
-        onSelection(pointer);
+        onSelection();
       });
     }, delay);
   };
@@ -214,7 +130,6 @@ export function observeSelectionActions({
     gestureActive = false;
     dismissed = true;
     restorable = false;
-    pointer = null;
     if (inside) onDismiss("interaction");
     else if (getActionElement?.()) onDismiss("cancel");
   };
@@ -234,12 +149,7 @@ export function observeSelectionActions({
     pointerDown = false;
     if (!gestureActive) return;
     gestureActive = false;
-    const multiClick = event.detail >= 2;
-    pointer =
-      multiClick && immediateMultiClick
-        ? { x: event.clientX, y: event.clientY, avoidPointer: true }
-        : { x: event.clientX, y: event.clientY };
-    schedule(multiClick && !immediateMultiClick ? SELECTION_MULTI_CLICK_INTERVAL_MS : 0);
+    schedule(event.detail >= 2 && !immediateMultiClick ? SELECTION_MULTI_CLICK_INTERVAL_MS : 0);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.currentTarget === document && event.composedPath().includes(element)) return;
@@ -254,7 +164,6 @@ export function observeSelectionActions({
     } else if (!pointerDown) {
       cancelPending();
       gestureActive = false;
-      pointer = null;
       dismissed = false;
     }
   };
@@ -266,7 +175,6 @@ export function observeSelectionActions({
     cancelPending();
     // Autoscroll during a drag must not cancel that gesture's eventual release.
     if (!pointerDown) {
-      pointer = null;
       if (restoreAfterScroll && !dismissed && restorable) schedule(SELECTION_SCROLL_SETTLE_MS);
       else dismissed = true;
     }

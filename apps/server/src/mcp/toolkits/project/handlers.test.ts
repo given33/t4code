@@ -274,7 +274,6 @@ it.effect(
       });
       expect(belowCeiling.launched[0]?.runtimeMode).toBe("approval-required");
       expect(belowCeiling.launched[0]?.initialMessage?.senderThreadId).toBeUndefined();
-      expect(belowCeiling.launched[0]?.groupedUnderThreadId).toBeUndefined();
       expect(belowCeiling.launched[0]?.generateTitle).toBeUndefined();
       expect(belowCeiling.launched[0]?.titleRenamed).toBe(true);
 
@@ -1399,7 +1398,7 @@ it.effect("an agent's clone is not cut off while git is still transferring", () 
     const repositories = Repositories.layer.pipe(
       Layer.provide(
         Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-          resolveLink: () => undefined,
+          resolveLink: () => Effect.undefined,
         }),
       ),
       Layer.provide(

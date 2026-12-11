@@ -7301,6 +7301,7 @@ describe("AcpAdapterV2", () => {
       const broken = {
         class: "provider_error",
         message: "Conversation state corrupted",
+        code: null,
         retryable: false,
       } as const;
       const harness = yield* makePromptInactivityHarness({
