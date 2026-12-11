@@ -142,7 +142,29 @@ function noStoreJson(body: unknown, status = 200): HttpServerResponse.HttpServer
   });
 }
 
-function noStoreHtml(html: string, status = 200): HttpServerResponse.HttpServerResponse {
+const GOOGLE_OAUTH_FORM_ACTION_ORIGIN = "https://accounts.google.com";
+
+function formatCspFormAction(extraOrigins: ReadonlyArray<string> = []): string {
+  const sources = new Set<string>(["'self'"]);
+  for (const raw of extraOrigins) {
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        sources.add(parsed.origin);
+      }
+    } catch {
+      // Ignore malformed origin values.
+    }
+  }
+  return [...sources].join(" ");
+}
+
+function noStoreHtml(
+  html: string,
+  status = 200,
+  options?: { readonly formActionOrigins?: ReadonlyArray<string> },
+): HttpServerResponse.HttpServerResponse {
+  const formAction = formatCspFormAction(options?.formActionOrigins);
   return HttpServerResponse.text(html, {
     status,
     contentType: "text/html; charset=utf-8",
@@ -151,8 +173,7 @@ function noStoreHtml(html: string, status = 200): HttpServerResponse.HttpServerR
       pragma: "no-cache",
       "referrer-policy": "no-referrer",
       "x-frame-options": "DENY",
-      "content-security-policy":
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}; frame-ancestors 'none'`,
     },
   });
 }
@@ -325,6 +346,8 @@ const routeGoogleCallback = HttpRouter.add(
             targetOrigin: outcome.targetOrigin,
             email: outcome.email,
           }),
+          200,
+          { formActionOrigins: [outcome.targetOrigin] },
         );
       }
       return noStoreHtml(
@@ -479,6 +502,8 @@ const routeDeviceVerifyGet = HttpRouter.add(
           actionPath: T4_RELAY_AUTH_DEVICE_VERIFY_PATH,
           prefilledCode: userCode,
         }),
+        200,
+        { formActionOrigins: [GOOGLE_OAUTH_FORM_ACTION_ORIGIN] },
       );
     }
 
@@ -504,6 +529,7 @@ const routeDeviceVerifyGet = HttpRouter.add(
               errorMessage: error.description,
             }),
             error.httpStatus,
+            { formActionOrigins: [GOOGLE_OAUTH_FORM_ACTION_ORIGIN] },
           ),
         ),
       ),

@@ -11,7 +11,9 @@ import {
 import { readUnverifiedJwtTyp, RELAY_T4_SESSION_TYP } from "@t3tools/shared/relayJwt";
 import {
   T4_RELAY_AUTH_AUTHORIZE_PATH,
+  T4_RELAY_AUTH_DEVICE_VERIFY_PATH,
   T4_RELAY_AUTH_DISCOVERY_PATH,
+  T4_RELAY_AUTH_GOOGLE_CALLBACK_PATH,
   T4_RELAY_AUTH_SESSIONS_PATH,
   T4_RELAY_AUTH_TOKEN_PATH,
   T4_RELAY_AUTH_USERINFO_PATH,
@@ -32,16 +34,8 @@ import * as DpopProofs from "../../auth/DpopProofs.ts";
 import * as RelayTokens from "../../auth/RelayTokens.ts";
 import * as RelayConfiguration from "../../Config.ts";
 import * as RelayHttpApi from "../../http/Api.ts";
-import {
-  parseAllowedOriginsSet,
-  parseLowercaseCsvSet,
-  parseT4IdentityMap,
-} from "./config.ts";
-import {
-  layerMemoryT4AuthRateLimiter,
-  layerT4AuthRoutes,
-  redactT4AuthUrl,
-} from "./router.ts";
+import { parseAllowedOriginsSet, parseLowercaseCsvSet, parseT4IdentityMap } from "./config.ts";
+import { layerMemoryT4AuthRateLimiter, layerT4AuthRoutes, redactT4AuthUrl } from "./router.ts";
 import { T4RelayAuthError, T4RelayAuthService } from "./service.ts";
 import * as T4RelayAuthTokens from "./tokens.ts";
 
@@ -82,7 +76,9 @@ describe("T4 Relay Auth config parsers and URL redaction", () => {
     expect(emails.has("alice@example.com")).toBe(true);
     expect(emails.has("bob@example.com")).toBe(true);
 
-    const origins = parseAllowedOriginsSet("https://app.example.com/foo, invalid, http://100.81.0.1:5733/");
+    const origins = parseAllowedOriginsSet(
+      "https://app.example.com/foo, invalid, http://100.81.0.1:5733/",
+    );
     expect(origins.has("https://app.example.com")).toBe(true);
     expect(origins.has("http://100.81.0.1:5733")).toBe(true);
     expect(origins.size).toBe(2);
@@ -174,16 +170,28 @@ describe("Relay Api auth routing for T4 session JWTs", () => {
           }),
         ),
         startDeviceVerifyGoogleFlow: Effect.fn("mock.startDeviceVerify")(() =>
-          Effect.fail(new T4RelayAuthError({ code: "disabled", description: "unused", httpStatus: 404 })),
+          Effect.fail(
+            new T4RelayAuthError({ code: "disabled", description: "unused", httpStatus: 404 }),
+          ),
         ),
         handleGoogleCallback: Effect.fn("mock.callback")(() =>
-          Effect.fail(new T4RelayAuthError({ code: "disabled", description: "unused", httpStatus: 404 })),
+          Effect.succeed({
+            _tag: "WebConsent" as const,
+            flowId: "flow-consent-1",
+            consentToken: "consent-token-1",
+            targetOrigin: "https://app.example.com",
+            email: "alice@example.com",
+          }),
         ),
         completeWebConsent: Effect.fn("mock.webConsent")(() =>
-          Effect.fail(new T4RelayAuthError({ code: "disabled", description: "unused", httpStatus: 404 })),
+          Effect.fail(
+            new T4RelayAuthError({ code: "disabled", description: "unused", httpStatus: 404 }),
+          ),
         ),
         completeDeviceConsent: Effect.fn("mock.deviceConsent")(() =>
-          Effect.fail(new T4RelayAuthError({ code: "disabled", description: "unused", httpStatus: 404 })),
+          Effect.fail(
+            new T4RelayAuthError({ code: "disabled", description: "unused", httpStatus: 404 }),
+          ),
         ),
         exchangeAuthorizationCode: Effect.fn("mock.exchangeCode")(() =>
           Effect.succeed({
@@ -211,7 +219,9 @@ describe("Relay Api auth routing for T4 session JWTs", () => {
           }),
         ),
         startDeviceAuthorization: Effect.fn("mock.startDevice")(() =>
-          Effect.fail(new T4RelayAuthError({ code: "disabled", description: "unused", httpStatus: 404 })),
+          Effect.fail(
+            new T4RelayAuthError({ code: "disabled", description: "unused", httpStatus: 404 }),
+          ),
         ),
         pollDeviceToken: Effect.fn("mock.pollDevice")(() =>
           Effect.fail(
@@ -291,9 +301,7 @@ describe("Relay Api auth routing for T4 session JWTs", () => {
         }),
       ).pipe(
         HttpRouter.provideRequest(
-          RelayHttpApi.layerClientAuth.pipe(
-            Layer.provide(Layer.mergeAll(baseLayers, mockT4Auth)),
-          ),
+          RelayHttpApi.layerClientAuth.pipe(Layer.provide(Layer.mergeAll(baseLayers, mockT4Auth))),
         ),
       );
       const routesLayer = Layer.mergeAll(
@@ -341,6 +349,31 @@ describe("Relay Api auth routing for T4 session JWTs", () => {
       expect(authRes.status).toBe(302);
       expect(authRes.headers.get("location")).toContain("accounts.google.com");
       expect(authRes.headers.get("set-cookie")).toContain("__Host-t4_auth_flow=");
+
+      // 2b2. Device verify & Web consent HTML allow their cross-origin 302 form redirect targets in CSP
+      const deviceVerifyPageRes = yield* Effect.promise(() =>
+        app.handler(
+          new Request(
+            `https://relay.t4.example${T4_RELAY_AUTH_DEVICE_VERIFY_PATH}?user_code=ABCD-EFGH`,
+          ),
+        ),
+      );
+      expect(deviceVerifyPageRes.status).toBe(200);
+      expect(deviceVerifyPageRes.headers.get("content-security-policy")).toContain(
+        "form-action 'self' https://accounts.google.com;",
+      );
+
+      const webConsentPageRes = yield* Effect.promise(() =>
+        app.handler(
+          new Request(
+            `https://relay.t4.example${T4_RELAY_AUTH_GOOGLE_CALLBACK_PATH}?state=flow-consent-1&code=google-code`,
+          ),
+        ),
+      );
+      expect(webConsentPageRes.status).toBe(200);
+      expect(webConsentPageRes.headers.get("content-security-policy")).toContain(
+        "form-action 'self' https://app.example.com;",
+      );
 
       // 2c. Token endpoint (authorization_code & device_code pending)
       const tokenRes = yield* Effect.promise(() =>
