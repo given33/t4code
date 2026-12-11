@@ -72,7 +72,9 @@ export const makeBrowserTraceExporter = Effect.fnUntraced(function* (options: {
     url: options.url,
     resource: options.resource,
     exportInterval: Duration.infinity,
+    concurrency: MAX_PENDING / BATCH_SIZE,
     maxBatchSize: BATCH_SIZE,
+    maxQueueSize: MAX_PENDING,
     // The wrapper owns the shutdown deadline for both queued and in-flight spans.
     shutdownTimeout: Duration.zero,
   }).pipe(Effect.provideService(HttpClient.HttpClient, client));

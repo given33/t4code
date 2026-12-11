@@ -108,15 +108,17 @@ const makeFakeSpawner = (
       const reply = yield* Ref.get(replies);
       const encode = (text: string) =>
         text.length === 0 ? Stream.empty : Stream.succeed(new TextEncoder().encode(text));
+      const exitCode = reply.hang
+        ? Effect.never
+        : Effect.succeed(ChildProcessSpawner.ExitCode(reply.exitCode ?? 0));
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(12345),
         stdin: Sink.drain,
         stdout: reply.hang ? Stream.never : encode(reply.stdout ?? ""),
         stderr: reply.hang ? Stream.never : encode(reply.stderr ?? ""),
         all: Stream.empty,
-        exitCode: reply.hang
-          ? Effect.never
-          : Effect.succeed(ChildProcessSpawner.ExitCode(reply.exitCode ?? 0)),
+        exitCode,
+        exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
         isRunning: Effect.succeed(Boolean(reply.hang)),
         kill: () => Effect.void,
         getInputFd: () => Sink.drain,
@@ -613,6 +615,7 @@ describe("makeAntigravityCliUsageProbe", () => {
               stderr: Stream.never,
               all: Stream.empty,
               exitCode: Effect.never,
+              exitStatus: Effect.never,
               isRunning: Effect.succeed(true),
               kill: () => Effect.void,
               getInputFd: () => Sink.drain,

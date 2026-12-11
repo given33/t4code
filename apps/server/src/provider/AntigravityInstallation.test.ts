@@ -1284,6 +1284,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
             if (shouldHang) {
               yield* Deferred.succeed(hungSpawned, undefined);
             }
+            const exitCode = shouldHang
+              ? Effect.never
+              : Effect.succeed(ChildProcessSpawner.ExitCode(0));
             return ChildProcessSpawner.makeHandle({
               pid: ChildProcessSpawner.ProcessId(999),
               stdin: Sink.drain,
@@ -1292,7 +1295,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
                 : Stream.fromIterable([new TextEncoder().encode(isVersion ? "1.5.18\n" : "acp\n")]),
               stderr: Stream.empty,
               all: Stream.empty,
-              exitCode: shouldHang ? Effect.never : Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+              exitCode,
+              exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
               isRunning: Effect.succeed(shouldHang),
               kill: () => Effect.void,
               unref: Effect.succeed(Effect.void),
@@ -1349,6 +1353,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
               stderr: Stream.empty,
               all: Stream.empty,
               exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+              exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
               isRunning: Effect.succeed(false),
               kill: () => Effect.void,
               unref: Effect.succeed(Effect.void),

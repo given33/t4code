@@ -115,19 +115,9 @@
   ],
   "deferredPrs": [
     {
-      "sha": "b8fa4b2fbf",
-      "pr": 45408,
-      "reason": "Android PDF tile patch (patches/react-native-pdf-jsi@6.1.0.patch + pnpm-lock.yaml); defer to a dedicated mobile dependency/patch pass."
-    },
-    {
       "sha": "bba81027ff",
       "pr": 47067,
-      "reason": "Requires patches/@effect__platform-node-shared@4.1.6.patch; defer until Effect upgrade alongside #47767."
-    },
-    {
-      "sha": "7c34669e94",
-      "pr": 47252,
-      "reason": "Android background-kill share patch (patches/expo-sharing@58.0.23.patch + pnpm-lock.yaml); defer to a dedicated dependency/patch pass."
+      "reason": "The dependency patch is synced. T4 still uses its own ProcessLauncher; native speech and launcher integration remain deferred."
     },
     {
       "sha": "a19b9187b3",
@@ -140,34 +130,19 @@
       "reason": "Test-only tweak for an unported citation comment browser test case in ComposerPromptEditorTiptap.citationDraft.browser.test.tsx."
     },
     {
-      "sha": "42dbf4debc",
-      "pr": 47767,
-      "reason": "Effect 4.2.0 dependency upgrade (75 files + 3 Effect patches + lockfile); defer to a dedicated dependency upgrade PR."
-    },
-    {
       "sha": "63130cf701",
       "pr": 47858,
-      "reason": "Requires patches/@effect__platform-node-shared@4.2.0.patch; defer until Effect 4.2.0 upgrade alongside #47767 and #47067."
-    },
-    {
-      "sha": "2b348c0a18",
-      "pr": 48057,
-      "reason": "Expanded diff scroll rewrite fix (patches/@pierre__diffs@1.7.0-beta.4.patch + pnpm-lock.yaml); defer to a dedicated dependency/patch pass."
+      "reason": "The dependency patch is synced. T4 still uses its own ProcessLauncher; proxy socket recovery integration remains deferred."
     },
     {
       "sha": "e3cfabeaf9",
       "pr": 48240,
-      "reason": "Requires patches/@effect__platform-node-shared@4.2.0.patch + pnpm-lock.yaml; defer until Effect 4.2.0 upgrade alongside #47767, #47858, and #47067."
+      "reason": "The dependency patch is synced. T4 still uses its own ProcessLauncher; late-reply integration remains deferred."
     },
     {
       "sha": "49cf444a1b",
       "pr": 48495,
       "reason": "Touches scripts/metrics/web/* client metrics harness which is absent in T4."
-    },
-    {
-      "sha": "7efcb353ca",
-      "pr": 48531,
-      "reason": "Cursor SDK 1.5.4 upgrade with patches/@t3tools__cursor-sdk-compat + pnpm-lock.yaml; defer to a dedicated dependency/patch pass."
     },
     {
       "sha": "8f69a9a46d",
@@ -225,11 +200,6 @@
       "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
     },
     {
-      "sha": "da7084a0c3",
-      "pr": 48714,
-      "reason": "Clerk stable Expo native components 1.0.0 upgrade + patch + lockfile; defer to a dedicated mobile dependency/patch pass."
-    },
-    {
       "sha": "14d682fb2a",
       "pr": 49296,
       "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
@@ -252,7 +222,7 @@
     {
       "sha": "e381aa7c07",
       "pr": 35704,
-      "reason": "Cursor SDK 1.5.5 upgrade + patch + lockfile; depends on deferred #48531."
+      "reason": "Cursor SDK 1.5.5 and its patch are synced; the upstream adapter regression test remains deferred."
     },
     {
       "sha": "70ec4c2d73",
@@ -480,26 +450,6 @@
       "reason": "Jira assignee-by-email filter depends on unported upstream Jira issue tracker."
     },
     {
-      "sha": "9f2673ff58",
-      "pr": 50493,
-      "reason": "vite-plus 1.9.0 bump; lockfile held — dedicated dependency pass."
-    },
-    {
-      "sha": "119cf27dff",
-      "pr": 50495,
-      "reason": "pnpm 12.26.0 bump; lockfile held — dedicated dependency pass."
-    },
-    {
-      "sha": "e0663ac04f",
-      "pr": 50522,
-      "reason": "oxc dedupe; lockfile held — dedicated dependency pass."
-    },
-    {
-      "sha": "161d82cbfc",
-      "pr": 50551,
-      "reason": "knip 6.53 bump + patch; lockfile held — dedicated dependency pass."
-    },
-    {
       "sha": "04746d9da2",
       "pr": 51762,
       "reason": "Follow-up fix for deferred #35910 Read Aloud."
@@ -520,14 +470,9 @@
       "reason": "Follow-up fix for deferred #35910 Read Aloud."
     },
     {
-      "sha": "5ded2b0570",
-      "pr": 52560,
-      "reason": "Requires patches/electron-updater@6.8.9.patch + pnpm-lock.yaml; defer to a dedicated dependency/patch pass."
-    },
-    {
       "sha": "2180ccbbb1",
       "pr": 52442,
-      "reason": "Requires Effect 4.2 OtlpTracer.make({ concurrency }) option; defer until Effect 4.2.0 upgrade alongside #47767."
+      "reason": "Effect 4.2 exporter limits are restored. Persisting traces on pagehide is a separate observability change."
     }
   ],
   "history": [

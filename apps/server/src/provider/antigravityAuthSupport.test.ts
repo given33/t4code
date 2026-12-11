@@ -705,6 +705,10 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
               stderr: reply.stderr ? Stream.succeed(encode(reply.stderr)) : Stream.empty,
               all: Stream.empty,
               exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(reply.exitCode)),
+              exitStatus: Effect.succeed({
+                _tag: "Exited",
+                code: ChildProcessSpawner.ExitCode(reply.exitCode),
+              }),
               isRunning: Effect.succeed(false),
               kill: () => Effect.void,
               getInputFd: () => Sink.drain,
@@ -1088,12 +1092,14 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
     const spawner = ChildProcessSpawner.make(() =>
       Effect.sync(() => {
         spawns.count += 1;
+        const exitCode = Deferred.succeed(started, undefined).pipe(
+          Effect.andThen(exitDelay),
+          Effect.as(ChildProcessSpawner.ExitCode(0)),
+        );
         return ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(1),
-          exitCode: Deferred.succeed(started, undefined).pipe(
-            Effect.andThen(exitDelay),
-            Effect.as(ChildProcessSpawner.ExitCode(0)),
-          ),
+          exitCode,
+          exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
           isRunning: Effect.succeed(false),
           kill: () => Effect.void,
           unref: Effect.succeed(Effect.void),

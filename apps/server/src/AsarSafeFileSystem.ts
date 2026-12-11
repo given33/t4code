@@ -15,16 +15,13 @@ const errorTag = (code: unknown): PlatformError.SystemErrorTag => {
     case "EEXIST":
       return "AlreadyExists";
     case "EISDIR":
-      return "BadResource";
     case "ENOTDIR":
-      return "BadResource";
     case "ELOOP":
       return "BadResource";
     case "EBUSY":
       return "Busy";
     case "ENOTEMPTY":
-      // Effect 4.1.5 SystemErrorTag omits "DirectoryNotEmpty" (introduced in Effect 4.2.0).
-      return "Unknown";
+      return "DirectoryNotEmpty";
     default:
       return "Unknown";
   }

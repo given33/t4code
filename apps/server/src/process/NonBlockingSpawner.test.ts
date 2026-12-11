@@ -59,10 +59,27 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("NonBlockingSpa
       yield* fileSystem.writeFileString(`${root}/orphan`, `#!${root}/missing-interpreter\n`);
       yield* fileSystem.chmod(`${root}/orphan`, 0o755);
       yield* fileSystem.makeDirectory(`${root}/target/subdir`);
+      yield* fileSystem.makeDirectory(`${root}/dironly/tool`, { recursive: true });
       yield* fileSystem.makeDirectory(`${root}/no-exec`);
       yield* fileSystem.chmod(`${root}/no-exec`, 0o600);
       yield* fileSystem.symlink(`${root}/target/subdir`, `${root}/link`);
       const PATH = `${root}/stale:${root}/fresh`;
+      const directory = ChildProcess.make(`${root}/dironly/tool`, []);
+      // Kernels refuse to exec a directory with EACCES, which the spawner mirrors, or with
+      // EISDIR, which no access check can predict.
+      const directoryOutcome = yield* outcome(directory).pipe(Effect.provide(NodeServices.layer));
+      const directoryCases =
+        "reason" in directoryOutcome && directoryOutcome.reason === "PermissionDenied"
+          ? {
+              "a directory in PATH": ChildProcess.make("tool", [], {
+                env: { PATH: `${root}/dironly` },
+              }),
+              "a directory before an executable in PATH": ChildProcess.make("tool", [], {
+                env: { PATH: `${root}/dironly:${root}/fresh` },
+              }),
+              "an explicit path to a directory": directory,
+            }
+          : {};
 
       const commands = {
         "enters the cwd": ChildProcess.make("pwd", ["-P"], { cwd: root }),
@@ -121,6 +138,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("NonBlockingSpa
         }),
         "a regular file cwd": ChildProcess.make("true", [], { cwd: `${root}/fresh/tool` }),
         "an unsearchable cwd": ChildProcess.make("true", [], { cwd: `${root}/no-exec` }),
+        ...directoryCases,
       };
       for (const [name, command] of Object.entries(commands)) {
         const native = yield* outcome(command).pipe(Effect.provide(NodeServices.layer));

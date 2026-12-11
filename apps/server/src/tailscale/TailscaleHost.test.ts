@@ -48,16 +48,18 @@ const layerTest = (whoisSpawns: Spawns) =>
                   Self: { ID: `n${read}`, TailscaleIPs: ["100.64.0.10"] },
                 })
               : WHOIS_JSON;
+            const exitCode =
+              gate === undefined
+                ? Effect.succeed(ChildProcessSpawner.ExitCode(0))
+                : Deferred.succeed(gate.started, undefined).pipe(
+                    Effect.andThen(Deferred.await(gate.release)),
+                    Effect.as(ChildProcessSpawner.ExitCode(0)),
+                  );
             return Effect.succeed(
               ChildProcessSpawner.makeHandle({
                 pid: ChildProcessSpawner.ProcessId(1),
-                exitCode:
-                  gate === undefined
-                    ? Effect.succeed(ChildProcessSpawner.ExitCode(0))
-                    : Deferred.succeed(gate.started, undefined).pipe(
-                        Effect.andThen(Deferred.await(gate.release)),
-                        Effect.as(ChildProcessSpawner.ExitCode(0)),
-                      ),
+                exitCode,
+                exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
                 isRunning: Effect.succeed(false),
                 kill: () => Effect.void,
                 unref: Effect.succeed(Effect.void),
