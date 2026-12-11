@@ -12,9 +12,10 @@ import * as NodeChildProcess from "node:child_process";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { it } from "@effect/vitest";
+import { describe, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -95,6 +96,8 @@ interface FakeProviderScenario {
   createsDraftChangeRequests?: boolean;
   /** The companion repository of a host with private change requests. */
   privateRemote?: { readonly url: string; readonly repository: string };
+  /** Runs as the host names its companion: after the early look at the hooks, before the push. */
+  onPrivateRemote?: () => void;
   /** Answers to successive change request listings, whatever their head selector. */
   prListSequence?: ReadonlyArray<ReadonlyArray<FakeChangeRequest>>;
   prListByHeadSelector?: Record<string, ReadonlyArray<FakeChangeRequest>>;
@@ -495,7 +498,13 @@ function createFakeSourceControlProvider(scenario: FakeProviderScenario = {}): {
       createsDraftChangeRequests: scenario.createsDraftChangeRequests ?? true,
       ...(scenario.privateRemote === undefined
         ? {}
-        : { privateChangeRequestRemote: () => Effect.succeed(scenario.privateRemote!) }),
+        : {
+            privateChangeRequestRemote: () =>
+              Effect.sync(() => {
+                scenario.onPrivateRemote?.();
+                return scenario.privateRemote!;
+              }),
+          }),
       ...headBranchProbe,
       listChangeRequests: (input) =>
         record(input.cwd, {
@@ -5833,6 +5842,186 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         ).toBe(true);
       }),
   );
+
+  it.effect(
+    "createPullRequest opens a named head branch from the worktree it is checked out in",
+    () =>
+      Effect.gen(function* () {
+        const repoDir = yield* makeTempDir("t3code-git-manager-");
+        yield* initRepo(repoDir);
+        const remoteDir = yield* createBareRemote();
+        yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+        yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
+        const siblingDir = NodePath.join(yield* makeTempDir("t3code-git-manager-sibling-"), "wt");
+        yield* runGit(repoDir, ["worktree", "add", "-b", "feature/sibling", siblingDir]);
+        NodeFS.writeFileSync(NodePath.join(siblingDir, "first.txt"), "first\n");
+        yield* runGit(siblingDir, ["add", "first.txt"]);
+        yield* runGit(siblingDir, ["commit", "-m", "First commit"]);
+        yield* runGit(repoDir, ["branch", "feature/idle", "feature/sibling"]);
+        yield* runGit(repoDir, ["checkout", "-b", "feature/thread"]);
+        const remoteHead = (branch: string) =>
+          runGit(repoDir, ["ls-remote", "origin", `refs/heads/${branch}`]).pipe(
+            Effect.map((result) => result.stdout.split("\t")[0]),
+          );
+        const open = (
+          { manager }: { readonly manager: GitManager.GitManager["Service"] },
+          headBranch: string,
+          cwd = repoDir,
+        ) =>
+          manager.createPullRequest({
+            cwd,
+            headBranch,
+            projectId: ProjectId.make("project-1"),
+            title: "Feature",
+            body: "Body",
+          });
+
+        // A project opened through a symlink to a subdirectory is still this repository.
+        NodeFS.mkdirSync(NodePath.join(repoDir, "packages", "app"), { recursive: true });
+        const linkedDir = NodePath.join(yield* makeTempDir("t3code-git-manager-link-"), "app");
+        NodeFS.symlinkSync(NodePath.join(repoDir, "packages", "app"), linkedDir);
+        const sibling = yield* makeManager({ providerScenario: { prListSequence: [[], []] } });
+        yield* open(sibling, "feature/sibling", linkedDir);
+        expect(yield* remoteHead("feature/sibling")).toBe(
+          (yield* runGit(siblingDir, ["rev-parse", "HEAD"])).stdout.trim(),
+        );
+        expect(created(sibling.providerCalls)).toMatchObject([{ headSelector: "feature/sibling" }]);
+
+        // A branch no worktree has checked out is refused, never swapped for the caller's own.
+        const refused = yield* makeManager();
+        expect((yield* open(refused, "feature/idle").pipe(Effect.flip)).message).toContain(
+          "feature/idle is not checked out in any worktree",
+        );
+        // A branch name that only prefixes another is not that branch.
+        expect((yield* open(refused, "feature").pipe(Effect.flip)).message).toContain(
+          "no local branch feature.",
+        );
+        // A worktree moved by hand leaves its old path listed; another repository there is not it.
+        NodeFS.renameSync(siblingDir, `${siblingDir}-moved`);
+        yield* initRepo(siblingDir);
+        yield* runGit(siblingDir, ["checkout", "-b", "feature/sibling"]);
+        expect((yield* open(refused, "feature/sibling").pipe(Effect.flip)).message).toContain(
+          "is not a worktree of this repository now",
+        );
+        expect(created(refused.providerCalls)).toEqual([]);
+        expect(yield* remoteHead("feature/idle")).toBe("");
+        expect(yield* remoteHead("feature/thread")).toBe("");
+      }),
+  );
+
+  describe("createPullRequest and the repository's push hooks", () => {
+    /** A feature branch with one unpushed commit, and hooks kept in the checkout as husky does. */
+    const hookedRepo = Effect.fn(function* (
+      host: Pick<FakeProviderScenario, "privateRemote" | "onPrivateRemote"> = {},
+    ) {
+      const repoDir = yield* makeTempDir("t3code-git-manager-");
+      yield* initRepo(repoDir);
+      const remoteDir = yield* createBareRemote();
+      yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+      yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
+      yield* runGit(repoDir, ["config", "core.hooksPath", ".husky"]);
+      yield* runGit(repoDir, ["checkout", "-b", "feature/hooked"]);
+      NodeFS.writeFileSync(NodePath.join(repoDir, "first.txt"), "first\n");
+      yield* runGit(repoDir, ["add", "first.txt"]);
+      yield* runGit(repoDir, ["commit", "-m", "First commit"]);
+      NodeFS.mkdirSync(NodePath.join(repoDir, ".husky"));
+      const ran = NodePath.join(yield* makeTempDir("t3code-hook-ran-"), "ran");
+      const writeHook = (name: string, label = name) =>
+        NodeFS.writeFileSync(
+          NodePath.join(repoDir, ".husky", name),
+          `#!/bin/sh\necho ${label} >> '${ran}'\n`,
+          { mode: 0o755 },
+        );
+      const hooksRun = () =>
+        NodeFS.existsSync(ran) ? [...new Set(NodeFS.readFileSync(ran, "utf8").split("\n"))] : [];
+      const pushed = runGit(repoDir, ["ls-remote", "origin", "refs/heads/feature/hooked"]).pipe(
+        Effect.map((result) => result.stdout.trim() !== ""),
+      );
+      const { manager } = yield* makeManager({
+        providerScenario: { ...host, prListSequence: [[], [], [], []] },
+      });
+      const create = (pushHooks?: { readonly approvedDigest: string | null } | "off") =>
+        manager.createPullRequest({
+          cwd: repoDir,
+          projectId: ProjectId.make("project-1"),
+          title: "Feature",
+          body: "Body",
+          pushHooks,
+          ...(host.privateRemote === undefined ? {} : { private: true }),
+        });
+      const isRefusedForHooks = Schema.is(GitManager.GitPushHooksUnapprovedError);
+      /** The create that was refused for its hooks, as the caller that asks would read it. */
+      const refused = (pushHooks: { readonly approvedDigest: string | null }) =>
+        create(pushHooks).pipe(
+          Effect.flip,
+          Effect.filterOrElse(isRefusedForHooks, (error) =>
+            Effect.die(new Error(`Expected a refusal for the hooks, got ${error.message}`)),
+          ),
+        );
+      return { repoDir, remoteDir, writeHook, hooksRun, pushed, create, refused };
+    });
+
+    it.effect("runs them for a caller that needs no approval", () =>
+      Effect.gen(function* () {
+        const repo = yield* hookedRepo();
+        repo.writeHook("pre-push");
+        yield* repo.create();
+        expect(repo.hooksRun()).toContain("pre-push");
+        expect(yield* repo.pushed).toBe(true);
+      }),
+    );
+
+    it.effect("pushes nothing and runs none until they are approved", () =>
+      Effect.gen(function* () {
+        const repo = yield* hookedRepo();
+        repo.writeHook("pre-push");
+        repo.writeHook("reference-transaction");
+        const unapproved = yield* repo.refused({ approvedDigest: null });
+        expect(unapproved).toMatchObject({
+          _tag: "GitPushHooksUnapprovedError",
+          branch: "feature/hooked",
+          commands: [],
+        });
+        expect(unapproved.files.map((file) => NodeFS.realpathSync(file))).toEqual([
+          NodePath.join(NodeFS.realpathSync(repo.repoDir), ".husky", "pre-push"),
+          NodePath.join(NodeFS.realpathSync(repo.repoDir), ".husky", "reference-transaction"),
+        ]);
+        expect(repo.hooksRun()).toEqual([]);
+        expect(yield* repo.pushed).toBe(false);
+
+        // Approved as they are: both run, and the branch is pushed.
+        yield* repo.create({ approvedDigest: unapproved.digest });
+        expect(repo.hooksRun()).toEqual(
+          expect.arrayContaining(["pre-push", "reference-transaction"]),
+        );
+        expect(yield* repo.pushed).toBe(true);
+      }),
+    );
+
+    it.effect("an approval does not carry to hooks edited afterwards", () =>
+      Effect.gen(function* () {
+        const repo = yield* hookedRepo();
+        repo.writeHook("pre-push");
+        const first = yield* repo.refused({ approvedDigest: null });
+        repo.writeHook("pre-push", "edited");
+        const second = yield* repo.refused({ approvedDigest: first.digest });
+        expect(second.digest).not.toBe(first.digest);
+        expect(repo.hooksRun()).toEqual([]);
+        expect(yield* repo.pushed).toBe(false);
+      }),
+    );
+
+    it.effect("pushes with hooks off when asked to", () =>
+      Effect.gen(function* () {
+        const repo = yield* hookedRepo();
+        repo.writeHook("pre-push");
+        repo.writeHook("reference-transaction");
+        yield* repo.create("off");
+        expect(repo.hooksRun()).toEqual([]);
+        expect(yield* repo.pushed).toBe(true);
+      }),
+    );
+  });
 
   it.effect(
     "createPullRequest opens a named head branch from the worktree it is checked out in",

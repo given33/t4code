@@ -10,6 +10,7 @@ import {
   fullAccessOverrideExplanation,
   normalizeApprovalDetail,
   type ChildThreadApproval,
+  PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
 import {
   isAtomCommandInterrupted,
@@ -23,6 +24,7 @@ import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
+import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 
 type OpenChildThreadHandler = (threadId: ThreadId, environmentId?: EnvironmentId) => void;
 
@@ -71,7 +73,12 @@ function ChildApproval({
           </Button>
         ) : null}
       </div>
-      {detail ? (
+      {approval.pushHooks ? (
+        <>
+          <p className="mb-1">{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</p>
+          <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
+        </>
+      ) : detail ? (
         <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border/60 bg-muted/45 px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground select-text">
           {detail}
         </pre>
