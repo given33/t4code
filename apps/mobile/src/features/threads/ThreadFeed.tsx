@@ -1,11 +1,6 @@
 import { AssistantForkButton } from "./AssistantForkButton";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
-import { UserMessageCitationCard } from "./UserMessageCitationCard";
-import {
-  hasUserMessageCitations,
-  splitUserMessageCitationSegments,
-} from "./userMessageCitationSegments";
-import { AssistantCitationSheet } from "../../components/AssistantCitationSheet";
+import { hasUserMessageCitations } from "./userMessageCitationSegments";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -286,7 +281,7 @@ import {
   createWorkRowCopyCoordinator,
   type WorkRowCopyCoordinator,
   type WorkRowCopyRequest,
-} from "./thread-work-log";
+} from "./t4/workRowCopyCoordinator";
 import {
   historyGapSeamsByRow,
   INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE,
@@ -383,12 +378,13 @@ import {
 } from "./ThreadMarkdownImage";
 import { INLINE_SVG_DATA_URL } from "../../lib/svgDataUrl";
 import { MediaActionsMenu } from "../../components/MediaActionsMenu";
+import { AssistantImageCitationSourceContext, useMediaActions } from "../../state/mediaActions";
+import { UserMessagePhotoDeck } from "./t4/UserMessagePhotoDeck";
+import { useAssistantImageCitationSource } from "./t4/assistantImageCitationSource";
 import {
-  AssistantImageCitationSourceContext,
-  type AssistantImageCitationSourceContextValue,
-  useMediaActions,
-} from "../../state/mediaActions";
-import { StackedPhotoDeck } from "./StackedPhotoDeck";
+  UserMessageCitationSegments,
+  userMessageHasCitations,
+} from "./t4/UserMessageCitationSegments";
 import { ZoomableImagePressable } from "./ZoomableImagePressable";
 import { openSettings } from "../settings/settings-navigation";
 import { loopbackUrlForDevice } from "../browser/browserTabs";
@@ -920,8 +916,6 @@ function MessageAttachmentFile(props: {
   );
 }
 
-const attachmentAspectRatioCache = new Map<string, number>();
-
 const handoffProps = (handoff: SentImageHandoff | undefined) => (handoff ? { handoff } : {});
 
 function UserMessageMedia(props: {
@@ -935,116 +929,26 @@ function UserMessageMedia(props: {
 }) {
   const attachments = [...props.pendingAttachments, ...props.attachments];
   const collage = attachments.length > 1 && attachments.every(isImageAttachment);
-  const [measuredRatios, setMeasuredRatios] = useState<{
-    readonly messageId: string;
-    readonly ratios: Readonly<Record<number, number>>;
-  }>({ messageId: props.messageId, ratios: {} });
-
   if (collage) {
-    const pendingCount = props.pendingAttachments.length;
-    const recordRatio = (index: number, cacheKey: string, width: number, height: number) => {
-      if (!(width > 0 && height > 0)) return;
-      const ratio = width / height;
-      attachmentAspectRatioCache.set(cacheKey, ratio);
-      setMeasuredRatios((current) => {
-        const base = current.messageId === props.messageId ? current.ratios : {};
-        if (base[index] !== undefined && Math.abs(base[index]! - ratio) < 0.01) {
-          return current;
-        }
-        return { messageId: props.messageId, ratios: { ...base, [index]: ratio } };
-      });
-    };
-
-    const resolvedRatios: Record<number, number> = {
-      ...(measuredRatios.messageId === props.messageId ? measuredRatios.ratios : {}),
-    };
-    for (let index = 0; index < attachments.length; index += 1) {
-      if (resolvedRatios[index] !== undefined) continue;
-      const key =
-        index < pendingCount
-          ? (props.pendingAttachments[index]!.uploadedAttachmentId ??
-            props.pendingAttachments[index]!.id)
-          : props.attachments[index - pendingCount]!.id;
-      const cached = attachmentAspectRatioCache.get(key);
-      if (cached !== undefined) {
-        resolvedRatios[index] = cached;
-        continue;
-      }
-      const handoff =
-        index < pendingCount
-          ? sentImageHandoff(props.messageId, index, props.pendingAttachments[index]!.id)
-          : sentImageHandoff(props.messageId, index - pendingCount);
-      if (handoff?.aspectRatio) {
-        resolvedRatios[index] = handoff.aspectRatio;
-      }
-    }
-
-    const renderPhotoCard = (index: number, height: number) => {
-      if (index < pendingCount) {
-        const attachment = props.pendingAttachments[index]!;
-        if (attachment.uploadedAttachmentId) {
-          const cacheKey = attachment.uploadedAttachmentId;
-          return (
-            <MessageAttachmentImage
-              environmentId={props.environmentId}
-              attachmentId={attachment.uploadedAttachmentId}
-              name={attachment.name}
-              mimeType={attachment.mimeType}
-              className="w-full bg-user-bubble-foreground/15"
-              height={height}
-              {...handoffProps(sentImageHandoff(props.messageId, index, attachment.id))}
-              onMeasureSize={(size) => recordRatio(index, cacheKey, size.width, size.height)}
-              onImageLoad={(loaded) => rememberSentImage(props.messageId, index, loaded)}
-              onPressPreview={props.onPressPreview}
-            />
-          );
-        }
-        return (
-          <PendingMessageImage
-            attachment={attachment}
-            className="w-full bg-user-bubble-foreground/15"
-            height={height}
-            {...handoffProps(sentImageHandoff(props.messageId, index, attachment.id))}
-            onImageLoad={(image) => {
-              rememberSentImage(props.messageId, index, image);
-              recordRatio(index, attachment.id, image.aspectRatio, 1);
-            }}
-            onPressPreview={props.onPressPreview}
-          />
-        );
-      }
-      const settledIndex = index - pendingCount;
-      const attachment = props.attachments[settledIndex]!;
-      return (
-        <MessageAttachmentImage
-          environmentId={props.environmentId}
-          attachmentId={attachment.id}
-          name={attachment.name}
-          mimeType={attachment.mimeType}
-          className="w-full bg-user-bubble-foreground/15"
-          height={height}
-          {...handoffProps(sentImageHandoff(props.messageId, settledIndex))}
-          onMeasureSize={(size) => recordRatio(index, attachment.id, size.width, size.height)}
-          onPressPreview={props.onPressPreview}
-        />
-      );
-    };
     return (
-      <StackedPhotoDeck
-        messageId={props.messageId}
-        count={attachments.length}
-        maxWidth={props.maxWidth}
-        aspectRatios={resolvedRatios}
-        renderCard={renderPhotoCard}
+      <UserMessagePhotoDeck
+        {...props}
+        AttachmentImage={MessageAttachmentImage}
+        PendingImage={PendingMessageImage}
       />
     );
   }
-
-  const imageProps = {
+  const imageProps = (index: number) => ({
     className: "w-full bg-user-bubble-foreground/15",
-    maxWidth: props.maxWidth,
-    height: undefined,
-  };
+    maxWidth: collage ? undefined : props.maxWidth,
+    height: !collage
+      ? undefined
+      : attachments.length === 2 || (attachments.length === 3 && index === 0)
+        ? 192
+        : attachments.length === 3
+          ? (192 - StyleSheet.hairlineWidth) / 2
+          : 96,
+  });
   const media = [
     ...props.pendingAttachments.map((attachment, index) => {
       const image = isImageAttachment(attachment);
@@ -1057,7 +961,7 @@ function UserMessageMedia(props: {
               attachmentId={attachment.uploadedAttachmentId}
               name={attachment.name}
               mimeType={attachment.mimeType}
-              {...imageProps}
+              {...imageProps(index)}
               {...handoffProps(sentImageHandoff(props.messageId, index, attachment.id))}
               onImageLoad={(loaded) => rememberSentImage(props.messageId, index, loaded)}
               onPressPreview={props.onPressPreview}
@@ -1078,7 +982,7 @@ function UserMessageMedia(props: {
           ) : (
             <PendingMessageImage
               attachment={attachment}
-              {...imageProps}
+              {...imageProps(index)}
               {...handoffProps(sentImageHandoff(props.messageId, index, attachment.id))}
               onImageLoad={(image) => rememberSentImage(props.messageId, index, image)}
               onPressPreview={props.onPressPreview}
@@ -1094,7 +998,7 @@ function UserMessageMedia(props: {
           attachmentId={attachment.id}
           name={attachment.name}
           mimeType={attachment.mimeType}
-          {...imageProps}
+          {...imageProps(props.pendingAttachments.length + index)}
           {...handoffProps(sentImageHandoff(props.messageId, index))}
           onPressPreview={props.onPressPreview}
         />
@@ -1110,7 +1014,37 @@ function UserMessageMedia(props: {
       ) : null,
     })),
   ];
-  return (
+  return collage ? (
+    <View
+      className="overflow-hidden rounded-[20px] bg-border"
+      style={{ width: 320, maxWidth: "100%", alignSelf: "flex-end", gap: StyleSheet.hairlineWidth }}
+    >
+      {media.length === 3 ? (
+        <View className="flex-row" style={{ gap: StyleSheet.hairlineWidth }}>
+          <View className="min-w-0" style={{ flex: 3 }}>
+            {media[0]!.content}
+          </View>
+          <View className="min-w-0" style={{ flex: 2, gap: StyleSheet.hairlineWidth }}>
+            {media[1]!.content}
+            {media[2]!.content}
+          </View>
+        </View>
+      ) : (
+        media
+          .filter((_, index) => index % 2 === 0)
+          .map((item, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- delivery re-ids attachments; position is the stable identity
+            <View key={index} className="flex-row" style={{ gap: StyleSheet.hairlineWidth }}>
+              <View className="min-w-0 flex-1">{item.content}</View>
+              {media[index * 2 + 1] ? (
+                <View className="min-w-0 flex-1">{media[index * 2 + 1]!.content}</View>
+              ) : null}
+            </View>
+          ))
+      )}
+      <View pointerEvents="none" className="absolute inset-0 rounded-[20px] border border-border" />
+    </View>
+  ) : (
     <View className="items-end gap-2">
       {media.map((item, index) => (
         <View
@@ -1328,6 +1262,13 @@ function feedRowNeedsMediaVisibility(entry: GroupedThreadFeedRow): boolean {
   return message.text.includes("![") || /<(?:img|video)\b/i.test(message.text);
 }
 
+function T4ThreadMediaVisibility(
+  props: ComponentProps<typeof ThreadMediaVisibility> & { readonly entry: GroupedThreadFeedRow },
+) {
+  const { entry, ...rest } = props;
+  return feedRowNeedsMediaVisibility(entry) ? <ThreadMediaVisibility {...rest} /> : props.children;
+}
+
 function ThreadMediaVisibility(props: {
   readonly rowId: string;
   readonly setRetainedRowId: Dispatch<SetStateAction<string | null>>;
@@ -1453,17 +1394,6 @@ function StreamingAssistantMarkdownContent(
   return <AssistantMarkdownContent {...rest} markdown={markdown} />;
 }
 
-function extractMarkdownImageRefs(markdown: string): ReadonlyArray<string> {
-  const refs: string[] = [];
-  for (const match of markdown.matchAll(
-    /!\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))|<img\b[^>]*\bsrc=["']([^"']+)["']/gi,
-  )) {
-    const raw = (match[1] ?? match[2] ?? match[3] ?? "").trim();
-    if (raw) refs.push(raw);
-  }
-  return refs;
-}
-
 const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   readonly markdown: string;
   readonly streaming?: boolean;
@@ -1516,75 +1446,50 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
       withChipIcon(props.linkHandlers.linkCustomization?.(href), threadIcons.get(href)),
   };
 
-  const markdownImageRefs = useMemo(
-    () =>
-      props.citationSource && props.onCiteAssistantText
-        ? extractMarkdownImageRefs(liveMarkdown)
-        : [],
-    [liveMarkdown, props.citationSource, props.onCiteAssistantText],
-  );
-  const imageCitationSource = useMemo<AssistantImageCitationSourceContextValue | null>(
-    () =>
-      props.citationSource && props.onCiteAssistantText
-        ? {
-            environmentId: props.environmentId,
-            threadId: props.citationSource.threadId,
-            messageId: props.citationSource.messageId,
-            resolveImageIndex: (ref) => {
-              if (!ref || markdownImageRefs.length === 0) return 0;
-              const normalized = ref.trim();
-              const exact = markdownImageRefs.findIndex(
-                (candidate) =>
-                  candidate === normalized ||
-                  candidate.endsWith(`/${normalized}`) ||
-                  normalized.endsWith(`/${candidate}`),
-              );
-              return exact >= 0 ? exact : 0;
-            },
-          }
-        : null,
-    [markdownImageRefs, props.citationSource, props.environmentId, props.onCiteAssistantText],
-  );
+  const imageCitationSource = useAssistantImageCitationSource({
+    environmentId: props.environmentId,
+    markdown: liveMarkdown,
+    citationSource: props.citationSource,
+    enabled: props.onCiteAssistantText !== undefined,
+  });
 
   return (
-    <>
-      <AssistantImageCitationSourceContext value={imageCitationSource}>
-        <AssistantMarkdownBlocks
-          environmentId={props.environmentId}
-          markdown={liveMarkdown}
-          streaming={props.streaming}
-          onCiteText={
-            props.onCiteAssistantText && props.citationSource
-              ? (text, path) => {
-                  if (!text.trim()) return;
-                  if (text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH) {
-                    Dialog.alert(
-                      gt`Quote is too long`,
-                      gt`Select up to ${{ max: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString() }} characters to cite.`,
-                    );
-                    return;
-                  }
-                  const selectors = collectMobileAssistantTextSelectors(liveMarkdown, path, text);
-                  if (selectors.length === 0) {
-                    Dialog.alert(
-                      gt`Unable to locate quote`,
-                      gt`Select more surrounding text to cite its source accurately.`,
-                    );
-                    return;
-                  }
-                  if (selectors.length === 1) cite(selectors[0]!);
-                  else setQuoteSelection({ markdown: liveMarkdown, selectors });
+    <AssistantImageCitationSourceContext value={imageCitationSource}>
+      <AssistantMarkdownBlocks
+        environmentId={props.environmentId}
+        markdown={liveMarkdown}
+        streaming={props.streaming}
+        onCiteText={
+          props.onCiteAssistantText && props.citationSource
+            ? (text, path) => {
+                if (!text.trim()) return;
+                if (text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH) {
+                  Dialog.alert(
+                    gt`Quote is too long`,
+                    gt`Select up to ${{ max: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString() }} characters to cite.`,
+                  );
+                  return;
                 }
-              : undefined
-          }
-          markdownStyles={props.markdownStyles}
-          linkHandlers={linkHandlers}
-          onUseArtifactTemplate={props.onUseArtifactTemplate}
-          renderImage={props.renderImage}
-          skills={props.skills}
-          models={models}
-        />
-      </AssistantImageCitationSourceContext>
+                const selectors = collectMobileAssistantTextSelectors(liveMarkdown, path, text);
+                if (selectors.length === 0) {
+                  Dialog.alert(
+                    gt`Unable to locate quote`,
+                    gt`Select more surrounding text to cite its source accurately.`,
+                  );
+                  return;
+                }
+                if (selectors.length === 1) cite(selectors[0]!);
+                else setQuoteSelection({ markdown: liveMarkdown, selectors });
+              }
+            : undefined
+        }
+        markdownStyles={props.markdownStyles}
+        linkHandlers={linkHandlers}
+        onUseArtifactTemplate={props.onUseArtifactTemplate}
+        renderImage={props.renderImage}
+        skills={props.skills}
+        models={models}
+      />
       {quoteChoices.length > 0 && props.onCiteAssistantText ? (
         <Sheet title={gt`Choose quote source`} onClose={() => setQuoteSelection(null)}>
           <ScrollView
@@ -1606,7 +1511,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
           </ScrollView>
         </Sheet>
       ) : null}
-    </>
+    </AssistantImageCitationSourceContext>
   );
 });
 
@@ -3121,15 +3026,11 @@ function UserMessageContent(props: UserMessageContentProps) {
 }
 
 function UserMessageMarkdownContent(props: UserMessageContentProps) {
-  const [selectedCitation, setSelectedCitation] = useState<AssistantCitation | null>(null);
   const text = props.text;
   const models = useModelMentions(props.environmentId, text);
   const messages = useMessages();
   const segments = parseReviewCommentMessageSegments(text, messages);
   const hasReviewComment = segments.some((segment) => segment.kind === "review-comment");
-  const hasCitations = segments.some(
-    (segment) => segment.kind === "text" && hasUserMessageCitations(segment.text),
-  );
   const contextClipboardFragment = props.context
     ? (encodeComposerContextFragment({
         version: 1,
@@ -3137,7 +3038,37 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
         records: props.context.records,
       }) ?? undefined)
     : undefined;
-  if (!hasReviewComment && !hasCitations) {
+  if (userMessageHasCitations(segments)) {
+    return (
+      <UserMessageCitationSegments
+        segments={segments}
+        textStyle={props.markdownStyles.nativeTextStyle}
+        renderReviewComment={(comment) => (
+          <ReviewCommentCard
+            key={comment.id}
+            comment={comment}
+            colors={props.reviewCommentColors}
+          />
+        )}
+        renderText={(id, text) => (
+          <SelectableMarkdownText
+            key={id}
+            environmentId={props.environmentId}
+            markdown={text}
+            userMessage
+            contextClipboardFragment={contextClipboardFragment}
+            skills={props.skills}
+            models={models}
+            textStyle={props.markdownStyles.nativeTextStyle}
+            preserveSoftBreaks
+            {...props.linkHandlers}
+            renderImage={props.renderImage}
+          />
+        )}
+      />
+    );
+  }
+  if (!hasReviewComment) {
     return (
       <SelectableMarkdownText
         environmentId={props.environmentId}
@@ -3155,56 +3086,40 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
   }
 
   return (
-    <>
-      <View className="w-full gap-2.5">
-        {segments.flatMap((segment) => {
-          if (segment.kind === "review-comment") {
-            return [
-              <ReviewCommentCard
-                key={segment.comment.id}
-                comment={segment.comment}
-                colors={props.reviewCommentColors}
-              />,
-            ];
-          }
+    <View className="w-full gap-2">
+      {segments.map((segment) => {
+        if (segment.kind === "review-comment") {
+          return (
+            <ReviewCommentCard
+              key={segment.comment.id}
+              comment={segment.comment}
+              colors={props.reviewCommentColors}
+            />
+          );
+        }
 
-          return splitUserMessageCitationSegments(segment.text, segment.id).map((part) => {
-            if (part.kind === "citation") {
-              return (
-                <UserMessageCitationCard
-                  key={part.id}
-                  citation={part.citation}
-                  textStyle={props.markdownStyles.nativeTextStyle}
-                  onPress={setSelectedCitation}
-                />
-              );
-            }
+        const text = segment.text.trim();
+        if (text.length === 0) {
+          return null;
+        }
 
-            return (
-              <SelectableMarkdownText
-                key={part.id}
-                environmentId={props.environmentId}
-                markdown={part.text}
-                userMessage
-                contextClipboardFragment={contextClipboardFragment}
-                skills={props.skills}
-                models={models}
-                textStyle={props.markdownStyles.nativeTextStyle}
-                preserveSoftBreaks
-                {...props.linkHandlers}
-                renderImage={props.renderImage}
-              />
-            );
-          });
-        })}
-      </View>
-      {selectedCitation ? (
-        <AssistantCitationSheet
-          citation={selectedCitation}
-          onClose={() => setSelectedCitation(null)}
-        />
-      ) : null}
-    </>
+        return (
+          <SelectableMarkdownText
+            key={segment.id}
+            environmentId={props.environmentId}
+            markdown={text}
+            userMessage
+            contextClipboardFragment={contextClipboardFragment}
+            skills={props.skills}
+            models={models}
+            textStyle={props.markdownStyles.nativeTextStyle}
+            preserveSoftBreaks
+            {...props.linkHandlers}
+            renderImage={props.renderImage}
+          />
+        );
+      })}
+    </View>
   );
 }
 
@@ -4891,126 +4806,118 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reflowAnchorRef,
   ]);
 
-  const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => {
-    const content = (
-      <>
-        {gapControls(info.item.id)}
-        {info.item.type === "message" &&
-        info.item.message.projectedItem?.item.type === "user_message" &&
-        info.item.message.projectedItem.item.freshContext ? (
-          <ThreadContextDivider
-            label={gt`New session`}
-            icon="arrow.clockwise"
-            iconColor={iconSubtleColor}
-          />
-        ) : null}
-        {info.item.type === "message" &&
-        !isCompactionCommandFeedEntry(info.item) &&
-        info.item.message.projectedItem?.item.type === "user_message" &&
-        info.item.message.projectedItem.item.modelSwitch ? (
-          <ThreadModelSwitchDivider
-            environmentId={props.environmentId}
-            modelSwitch={info.item.message.projectedItem.item.modelSwitch}
-            iconColor={iconSubtleColor}
-          />
-        ) : null}
-        {renderFeedEntry(info, {
-          m,
-          userMessageGrouping: info.item.userMessageGrouping,
-          formatMessageTime,
-          environmentId: props.environmentId,
-          dispatchingMessageId: props.dispatchingMessageId,
-          pendingFoldMessageId,
-          setupFoldRowId,
-          worktreeSetup: props.worktreeSetup,
-          setupDetailsOpen,
-          onOpenSetupDetails: openSetupDetails,
-          onEditPendingMessage: props.onEditPendingMessage,
-          onUseArtifactTemplate: props.onUseArtifactTemplate,
-          onCiteAssistantText: props.onCiteAssistantText,
-          threadId: props.threadId,
-          copiedRowId,
-          expandedWorkRows,
-          workRowSizing,
-          workGroupScrollPositions,
-          terminalAssistantMessageIds,
-          unsettledTurnId,
-          compactionLabelsByEntryId,
-          failedRunIds,
-          onCancelPendingWorkRowCopy: cancelPendingWorkRowCopy,
-          onCopyWorkRow,
-          onToggleWorkGroup,
-          onToggleWorkRow,
-          onToggleUserMessage,
-          onToggleTurnFold,
-          onPressPreview,
-          onPlaybackStart: onInlinePlaybackStart,
-          markdownLinkHandlers,
-          renderMarkdownImage,
-          renderViewedImage,
-          renderReasoning,
-          iconSubtleColor,
-          replyActionSize,
-          screenColor,
-          userBubbleColor,
-          markdownStyles,
-          reviewCommentColors,
-          reviewCommentBubbleWidth,
-          themeAppearance,
-          duoColumns,
-          userBubbleMaxWidth,
-          markdownContentWidth,
-          contentWidth,
-          threadTitle: props.threadTitle,
-          skills: props.skills,
-          workspaceRoot: props.workspaceRoot,
-          workflowOpening,
-        })}
-        {props.worktreeSetup && info.index === setupAnchorIndex ? (
-          <WorktreeSetupCard
-            key={props.threadId}
-            {...props.worktreeSetup}
-            chipCarried={setupFoldRowId !== null}
-            detailsOpen={setupDetailsOpen}
-            onOpenDetails={openSetupDetails}
-          />
-        ) : props.preparingWorktree && info.index === setupAnchorIndex ? (
-          <WorktreePreparingHeader />
-        ) : null}
-      </>
-    );
-
-    return (
-      <DisclosureRow
-        key={info.item.id}
-        itemKey={info.item.id}
-        index={info.index}
-        layout={disclosureLayout}
-        // Messages waiting to send are this device's own, so they stay clear.
-        dimmed={
-          props.syncing === true &&
-          info.item.type !== "guest-pending" &&
-          info.item.type !== "pending-fold" &&
-          info.item.pendingMessage === undefined
-        }
+  const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
+    <DisclosureRow
+      key={info.item.id}
+      itemKey={info.item.id}
+      index={info.index}
+      layout={disclosureLayout}
+      // Messages waiting to send are this device's own, so they stay clear.
+      dimmed={
+        props.syncing === true &&
+        info.item.type !== "guest-pending" &&
+        info.item.type !== "pending-fold" &&
+        info.item.pendingMessage === undefined
+      }
+    >
+      <MessageImageGalleryScope
+        entry={info.item}
+        environmentId={props.environmentId}
+        threadId={props.threadId}
+        workspaceRoot={props.workspaceRoot}
       >
-        <MessageImageGalleryScope
+        <T4ThreadMediaVisibility
           entry={info.item}
-          environmentId={props.environmentId}
-          threadId={props.threadId}
-          workspaceRoot={props.workspaceRoot}
+          rowId={info.item.id}
+          setRetainedRowId={setRetainedMediaRowId}
         >
-          {feedRowNeedsMediaVisibility(info.item) ? (
-            <ThreadMediaVisibility rowId={info.item.id} setRetainedRowId={setRetainedMediaRowId}>
-              {content}
-            </ThreadMediaVisibility>
-          ) : (
-            content
-          )}
-        </MessageImageGalleryScope>
-      </DisclosureRow>
-    );
-  };
+          {gapControls(info.item.id)}
+          {info.item.type === "message" &&
+          info.item.message.projectedItem?.item.type === "user_message" &&
+          info.item.message.projectedItem.item.freshContext ? (
+            <ThreadContextDivider
+              label={gt`New session`}
+              icon="arrow.clockwise"
+              iconColor={iconSubtleColor}
+            />
+          ) : null}
+          {info.item.type === "message" &&
+          !isCompactionCommandFeedEntry(info.item) &&
+          info.item.message.projectedItem?.item.type === "user_message" &&
+          info.item.message.projectedItem.item.modelSwitch ? (
+            <ThreadModelSwitchDivider
+              environmentId={props.environmentId}
+              modelSwitch={info.item.message.projectedItem.item.modelSwitch}
+              iconColor={iconSubtleColor}
+            />
+          ) : null}
+          {renderFeedEntry(info, {
+            m,
+            userMessageGrouping: info.item.userMessageGrouping,
+            formatMessageTime,
+            environmentId: props.environmentId,
+            dispatchingMessageId: props.dispatchingMessageId,
+            pendingFoldMessageId,
+            setupFoldRowId,
+            worktreeSetup: props.worktreeSetup,
+            setupDetailsOpen,
+            onOpenSetupDetails: openSetupDetails,
+            onEditPendingMessage: props.onEditPendingMessage,
+            onUseArtifactTemplate: props.onUseArtifactTemplate,
+            onCiteAssistantText: props.onCiteAssistantText,
+            threadId: props.threadId,
+            copiedRowId,
+            expandedWorkRows,
+            workRowSizing,
+            workGroupScrollPositions,
+            terminalAssistantMessageIds,
+            unsettledTurnId,
+            compactionLabelsByEntryId,
+            failedRunIds,
+            onCancelPendingWorkRowCopy: cancelPendingWorkRowCopy,
+            onCopyWorkRow,
+            onToggleWorkGroup,
+            onToggleWorkRow,
+            onToggleUserMessage,
+            onToggleTurnFold,
+            onPressPreview,
+            onPlaybackStart: onInlinePlaybackStart,
+            markdownLinkHandlers,
+            renderMarkdownImage,
+            renderViewedImage,
+            renderReasoning,
+            iconSubtleColor,
+            replyActionSize,
+            screenColor,
+            userBubbleColor,
+            markdownStyles,
+            reviewCommentColors,
+            reviewCommentBubbleWidth,
+            themeAppearance,
+            duoColumns,
+            userBubbleMaxWidth,
+            markdownContentWidth,
+            contentWidth,
+            threadTitle: props.threadTitle,
+            skills: props.skills,
+            workspaceRoot: props.workspaceRoot,
+            workflowOpening,
+          })}
+          {props.worktreeSetup && info.index === setupAnchorIndex ? (
+            <WorktreeSetupCard
+              key={props.threadId}
+              {...props.worktreeSetup}
+              chipCarried={setupFoldRowId !== null}
+              detailsOpen={setupDetailsOpen}
+              onOpenDetails={openSetupDetails}
+            />
+          ) : props.preparingWorktree && info.index === setupAnchorIndex ? (
+            <WorktreePreparingHeader />
+          ) : null}
+        </T4ThreadMediaVisibility>
+      </MessageImageGalleryScope>
+    </DisclosureRow>
+  );
 
   if (props.contentPresentation.kind === "unavailable" && props.queuedMessages.length === 0) {
     return (
@@ -5118,6 +5025,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               }
             }}
             onItemSizeChanged={handleItemSizeChanged}
+            onScroll={handleScroll}
             onScrollBeginDrag={(event) => {
               isDraggingRef.current = true;
               keyboardDismissDragOriginRef.current =
@@ -5135,7 +5043,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               isDraggingRef.current = false;
               keyboardDismissDragOriginRef.current = null;
             }}
-            onScroll={handleScroll}
             scrollEventThrottle={32}
             ListHeaderComponent={
               <>

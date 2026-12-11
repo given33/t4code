@@ -1160,7 +1160,7 @@ export const make = Effect.gen(function* () {
     ),
   );
 
-  const installWithExpectedVersion = Effect.fn("desktop.updates.install")(function* (
+  const installWithExpectedVersionUnguarded = Effect.fn("desktop.updates.install")(function* (
     expectedVersion?: string,
   ) {
     if (yield* Ref.get(desktopState.quitting)) {
@@ -1171,80 +1171,81 @@ export const make = Effect.gen(function* () {
         state: yield* Ref.get(updateStateRef),
       };
     }
-    yield* disarmAutoInstall;
-    return yield* Effect.acquireUseRelease(
-      Ref.set(installFlowActiveRef, true),
-      () =>
-        Effect.gen(function* () {
-          let installVersion = expectedVersion;
-          const retained = yield* Ref.get(updateStateRef);
-          const retainedVersion = retained.downloadedVersion;
-          const retainsExpectedDownload =
-            retainedVersion !== null &&
-            (expectedVersion === undefined || retainedVersion === expectedVersion);
-          // A cache cleaner can delete the archive; Squirrel.Mac would then fail every install attempt.
-          if (retainsExpectedDownload && (yield* downloadedFileMissing)) {
-            yield* logUpdaterWarning("the downloaded update file is gone; downloading it again", {
-              version: retainedVersion,
-            });
-            yield* updateState(reduceDesktopUpdateStateOnDownloadLost);
-            const download = yield* downloadAvailableUpdate(true, retainedVersion);
-            if (!download.completed) {
-              return {
-                accepted: download.accepted,
-                completed: false,
-                failed: download.accepted,
-                state: yield* Ref.get(updateStateRef),
-              };
-            }
-            if (expectedVersion !== undefined) {
-              installVersion =
-                (yield* Ref.get(updateStateRef)).downloadedVersion ?? expectedVersion;
-            }
-          } else if (
-            // A download can be hours old: a release published since replaces it before restarting.
-            retainsExpectedDownload &&
-            (yield* checkForUpdates(
-              "install",
-              "acquire",
-              retained.channel !== desktopUpdateChannelOf(environment.appVersion),
-            )) &&
-            (yield* Ref.get(updateStateRef)).status === "available"
-          ) {
-            const refreshed = yield* Ref.get(updateStateRef);
-            // electron-updater compares a stale feed with the running build, not the retained download.
-            if (
-              refreshed.availableVersion === null ||
-              compareSemverVersions(refreshed.availableVersion, retainedVersion) <= 0
-            ) {
-              yield* setState(retained);
-            } else {
-              const download = yield* downloadAvailableUpdate(false);
-              if (!download.completed) {
-                return {
-                  accepted: download.accepted,
-                  completed: false,
-                  failed: download.accepted,
-                  state: yield* Ref.get(updateStateRef),
-                };
-              }
-              if (expectedVersion !== undefined) {
-                installVersion =
-                  (yield* Ref.get(updateStateRef)).downloadedVersion ?? expectedVersion;
-              }
-            }
-          }
-          const result = yield* installDownloadedUpdate(installVersion);
+    let installVersion = expectedVersion;
+    const retained = yield* Ref.get(updateStateRef);
+    const retainedVersion = retained.downloadedVersion;
+    const retainsExpectedDownload =
+      retainedVersion !== null &&
+      (expectedVersion === undefined || retainedVersion === expectedVersion);
+    // A cache cleaner can delete the archive; Squirrel.Mac would then fail every install attempt.
+    if (retainsExpectedDownload && (yield* downloadedFileMissing)) {
+      yield* logUpdaterWarning("the downloaded update file is gone; downloading it again", {
+        version: retainedVersion,
+      });
+      yield* updateState(reduceDesktopUpdateStateOnDownloadLost);
+      const download = yield* downloadAvailableUpdate(true, retainedVersion);
+      if (!download.completed) {
+        return {
+          accepted: download.accepted,
+          completed: false,
+          failed: download.accepted,
+          state: yield* Ref.get(updateStateRef),
+        };
+      }
+      if (expectedVersion !== undefined) {
+        installVersion = (yield* Ref.get(updateStateRef)).downloadedVersion ?? expectedVersion;
+      }
+    } else if (
+      // A download can be hours old: a release published since replaces it before restarting.
+      retainsExpectedDownload &&
+      (yield* checkForUpdates(
+        "install",
+        "acquire",
+        retained.channel !== desktopUpdateChannelOf(environment.appVersion),
+      )) &&
+      (yield* Ref.get(updateStateRef)).status === "available"
+    ) {
+      const refreshed = yield* Ref.get(updateStateRef);
+      // electron-updater compares a stale feed with the running build, not the retained download.
+      if (
+        refreshed.availableVersion === null ||
+        compareSemverVersions(refreshed.availableVersion, retainedVersion) <= 0
+      ) {
+        yield* setState(retained);
+      } else {
+        const download = yield* downloadAvailableUpdate(false);
+        if (!download.completed) {
           return {
-            accepted: result.accepted,
-            completed: result.completed,
-            failed: result.failed,
+            accepted: download.accepted,
+            completed: false,
+            failed: download.accepted,
             state: yield* Ref.get(updateStateRef),
           };
-        }),
-      () => Ref.set(installFlowActiveRef, false),
-    );
+        }
+        if (expectedVersion !== undefined) {
+          installVersion = (yield* Ref.get(updateStateRef)).downloadedVersion ?? expectedVersion;
+        }
+      }
+    }
+    const result = yield* installDownloadedUpdate(installVersion);
+    return {
+      accepted: result.accepted,
+      completed: result.completed,
+      failed: result.failed,
+      state: yield* Ref.get(updateStateRef),
+    };
   });
+
+  const installWithExpectedVersion = (expectedVersion?: string) =>
+    disarmAutoInstall.pipe(
+      Effect.andThen(
+        Effect.acquireUseRelease(
+          Ref.set(installFlowActiveRef, true),
+          () => installWithExpectedVersionUnguarded(expectedVersion),
+          () => Ref.set(installFlowActiveRef, false),
+        ),
+      ),
+    );
 
   const canAutoManageVersion = Effect.fn("desktop.updates.canAutoManageVersion")(function* (
     version: string,

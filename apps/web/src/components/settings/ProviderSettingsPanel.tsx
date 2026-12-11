@@ -1,24 +1,10 @@
-import {
-  DndContext,
-  type DragEndEvent,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { SettingsGroup } from "./SettingsGroup";
 import { FavoriteModelsSection } from "./FavoriteModelsSection";
 import {
-  moveProviderInstance,
-  orderProviderInstances,
-  ProviderInstanceOrder,
-  providerInstanceOrderStorageKey,
-  resolveEffectiveProviderInstanceOrder,
-} from "./providerInstanceOrder.logic";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
+  SortableProviderInstanceList,
+  useOrderedProviderRows,
+} from "./t4/ProviderInstanceOrdering";
+import { useManagedInstallUpdate, usesManagedInstallUpdate } from "./t4/managedInstallUpdate";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   AuthSettingsWriteScope,
@@ -117,7 +103,6 @@ import {
 } from "../ui/empty";
 import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 import { useManagedPolicy } from "~/state/managedPolicy";
@@ -131,6 +116,7 @@ import { ProviderSetupSection, readAntigravityAuthMethod } from "./ProviderSetup
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
 import { CodexSetupSection, CodexManagedRuntimeFields } from "./CodexSetupSection";
 import { readCodexSetupMode } from "./CodexSetupSection.logic";
+import { getProviderReinstallCommand } from "./providerStatus";
 import { providerClients } from "./providerDriverMeta";
 import { useSearchableSetting } from "./settingsSearch";
 import { CompactIdleThreadsRow } from "./SettingsPanels";
@@ -160,6 +146,7 @@ import {
   resolveRemoteOperateAccess,
   resolveSelectedProviderEnvironmentId,
 } from "./ProviderSettingsPanel.logic";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 function providerInstanceName(instance: ProviderInstanceConfig): string {
   return (
@@ -437,32 +424,33 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
             const detail = providerEnvironmentDetail(environment, m);
             const statusText = connectionStatusTitle(environment.connection, m);
             return (
-              <Tooltip key={environment.environmentId}>
-                <TooltipTrigger
-                  render={
-                    <Toggle value={environment.environmentId}>
-                      <EnvironmentMachineIcon
-                        kind={machine}
-                        className="size-3.5 shrink-0"
-                        aria-hidden
+              <SharedTooltipTrigger
+                key={environment.environmentId}
+                render={
+                  <Toggle value={environment.environmentId}>
+                    <EnvironmentMachineIcon
+                      kind={machine}
+                      className="size-3.5 shrink-0"
+                      aria-hidden
+                    />
+                    <span className="max-w-40 truncate">{environment.label}</span>
+                    {environment.connection.phase !== "connected" ? (
+                      <ConnectionStatusDot
+                        dotClassName={connectionPhaseDotClassName(environment.connection.phase)}
+                        pingClassName={connectionPhasePingClassName(environment.connection.phase)}
                       />
-                      <span className="max-w-40 truncate">{environment.label}</span>
-                      {environment.connection.phase !== "connected" ? (
-                        <ConnectionStatusDot
-                          dotClassName={connectionPhaseDotClassName(environment.connection.phase)}
-                          pingClassName={connectionPhasePingClassName(environment.connection.phase)}
-                        />
-                      ) : null}
-                      <span className="sr-only">
-                        {detail}, {statusText}
-                      </span>
-                    </Toggle>
-                  }
-                />
-                <TooltipPopup side="top">
-                  {detail} · {statusText}
-                </TooltipPopup>
-              </Tooltip>
+                    ) : null}
+                    <span className="sr-only">
+                      {detail}, {statusText}
+                    </span>
+                  </Toggle>
+                }
+                label={
+                  <>
+                    {detail} · {statusText}
+                  </>
+                }
+              />
             );
           })}
         </ToggleGroup>
@@ -624,9 +612,6 @@ export function EnvironmentProviderSettings({
   const updateProvider = useAtomCommand(serverEnvironment.updateProvider, {
     reportFailure: false,
   });
-  const startProviderInstall = useAtomCommand(serverEnvironment.startProviderInstall, {
-    reportFailure: false,
-  });
   const uninstallAcpRegistryManagedBinary = useAtomCommand(
     serverEnvironment.uninstallAcpRegistryManagedBinary,
     { reportFailure: false },
@@ -642,12 +627,13 @@ export function EnvironmentProviderSettings({
   const [updatingProviderInstanceIds, setUpdatingProviderInstanceIds] = useState<
     ReadonlySet<ProviderInstanceId>
   >(() => new Set());
-  const [checkingVersionInstanceIds, setCheckingVersionInstanceIds] = useState<
-    ReadonlySet<ProviderInstanceId>
-  >(() => new Set());
   const refreshingRef = useRef(false);
   const updatingInstanceIdsRef = useRef<Set<ProviderInstanceId>>(new Set());
-  const checkingVersionIdsRef = useRef<Set<ProviderInstanceId>>(new Set());
+  const runManagedInstallUpdate = useManagedInstallUpdate(
+    environmentId,
+    updatingInstanceIdsRef,
+    setUpdatingProviderInstanceIds,
+  );
 
   const acceptUrlAuthentication = useStableCallback(
     (instanceId: ProviderInstanceId, action: AcpRegistryUrlAuthAction) => {
@@ -773,60 +759,6 @@ export function EnvironmentProviderSettings({
     },
   );
 
-  const runManagedInstallUpdate = useStableCallback(
-    async (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => {
-      if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
-      if (updatingInstanceIdsRef.current.has(instanceId)) return;
-      updatingInstanceIdsRef.current.add(instanceId);
-      setUpdatingProviderInstanceIds((previous) => new Set(previous).add(instanceId));
-
-      const result = await startProviderInstall({
-        environmentId,
-        input: { instanceId },
-      });
-      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not update ${{ provider: PROVIDER_DISPLAY_NAMES[driver] ?? driver }}`,
-            description:
-              error instanceof Error
-                ? (errorDisplayMessage(error, resolveNow) ?? error.message)
-                : gt`The provider update could not be started.`,
-          }),
-        );
-      }
-      updatingInstanceIdsRef.current.delete(instanceId);
-      setUpdatingProviderInstanceIds((previous) => {
-        if (!previous.has(instanceId)) return previous;
-        const next = new Set(previous);
-        next.delete(instanceId);
-        return next;
-      });
-    },
-  );
-
-  const checkProviderVersionUpdates = useStableCallback(async (instanceId: ProviderInstanceId) => {
-    if (!readEnvironmentScope(environmentId, AuthOrchestrationReadScope)) return;
-    if (checkingVersionIdsRef.current.has(instanceId)) return;
-    checkingVersionIdsRef.current.add(instanceId);
-    setCheckingVersionInstanceIds((previous) => new Set(previous).add(instanceId));
-    await settlePromise(() =>
-      refreshServerProviders({
-        environmentId,
-        input: { instanceId, refreshVersionChecks: true },
-      }),
-    );
-    checkingVersionIdsRef.current.delete(instanceId);
-    setCheckingVersionInstanceIds((previous) => {
-      if (!previous.has(instanceId)) return previous;
-      const next = new Set(previous);
-      next.delete(instanceId);
-      return next;
-    });
-  });
-
   interface InstanceRow {
     readonly instanceId: ProviderInstanceId;
     /** Undefined for a default slot the user never configured. */
@@ -834,7 +766,6 @@ export function EnvironmentProviderSettings({
     readonly driver: ProviderDriverKind;
     readonly isDefault: boolean;
     readonly isDirty?: boolean;
-    readonly enabled: boolean;
   }
 
   const instancesByDriver = new Map<
@@ -848,7 +779,7 @@ export function EnvironmentProviderSettings({
     instancesByDriver.set(driver, list);
   }
 
-  const unorderedRows: Omit<InstanceRow, "enabled">[] = [];
+  const unorderedRows: InstanceRow[] = [];
   const visibleDriverKinds = new Set<ProviderDriverKind>(
     visibleProviderSettings.map((providerSettings) => providerSettings.provider),
   );
@@ -901,43 +832,7 @@ export function EnvironmentProviderSettings({
     }
   }
 
-  const [savedOrder, setSavedOrder] = useLocalStorage(
-    providerInstanceOrderStorageKey(environmentId),
-    [],
-    ProviderInstanceOrder,
-  );
-  const effectiveOrder = resolveEffectiveProviderInstanceOrder(
-    settings.providerInstanceOrder,
-    savedOrder,
-  );
-  const rows = orderProviderInstances(
-    unorderedRows.map((row) => ({
-      ...row,
-      enabled: resolveProviderInstanceEnabled(row.explicitInstance ?? { driver: row.driver }),
-    })),
-    effectiveOrder,
-  );
-  const reorderable = !readOnly && rows.length > 1;
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
-  const moveRow = (from: ProviderInstanceId, to: ProviderInstanceId) => {
-    const next = moveProviderInstance(rows, from, to);
-    if (next === undefined) return;
-    setSavedOrder(next);
-    if (canWriteSettings) {
-      updateSettings({ providerInstanceOrder: next });
-    }
-  };
-  const [draggingEnabled, setDraggingEnabled] = useState<boolean>();
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    setDraggingEnabled(undefined);
-    if (over) moveRow(active.id as ProviderInstanceId, over.id as ProviderInstanceId);
-  };
-  const announcePosition = (instanceId: unknown, overId: unknown) => {
-    const row = rows.find((candidate) => candidate.instanceId === instanceId);
-    const index = rows.findIndex((candidate) => candidate.instanceId === overId);
-    if (!row || index === -1) return undefined;
-    return gt`${{ title: providerInstanceName(row.explicitInstance ?? { driver: row.driver }) }}, position ${{ position: index + 1 }} of ${{ count: rows.length }}.`;
-  };
+  const { rows, moveRow } = useOrderedProviderRows(environmentId, unorderedRows, canWriteSettings);
 
   const targetInstanceMissing =
     targetInstanceId !== undefined &&
@@ -1105,7 +1000,6 @@ export function EnvironmentProviderSettings({
     acceptUrlAuthentication,
     runProviderUpdate,
     runManagedInstallUpdate,
-    checkProviderVersionUpdates,
     updateInstance,
     enableInstance,
     deleteInstance,
@@ -1118,9 +1012,6 @@ export function EnvironmentProviderSettings({
   // resolveModelPreferences falls back to a fresh `[]`; keep it stable for the rows.
   const favorites = settings.favorites.length > 0 ? settings.favorites : NO_FAVORITES;
 
-  const hasMagpieUsageSource = Object.values(settings.usageLimitSources).some(
-    (source) => source.enabled && source.kind === "magpie",
-  );
   const representativeProjectId = projectIds[0];
   const renderProviderInstance = (row: InstanceRow, mode: "list" | "editor") => {
     const showProjectOverride =
@@ -1139,11 +1030,8 @@ export function EnvironmentProviderSettings({
         selected={mode === "list" && selectedRow?.instanceId === row.instanceId}
         readOnly={readOnly}
         canWriteSettings={canWriteSettings}
-        hasMagpieUsageSource={hasMagpieUsageSource}
         liveProvider={serverProviders.find((candidate) => candidate.instanceId === row.instanceId)}
         isUpdateDispatching={updatingProviderInstanceIds.has(row.instanceId)}
-        isCheckingUpdates={checkingVersionInstanceIds.has(row.instanceId)}
-        canRefreshProviders={canRefreshProviders}
         showProjectOverride={showProjectOverride}
         projectOverrideValue={
           showProjectOverride
@@ -1175,57 +1063,57 @@ export function EnvironmentProviderSettings({
         variant="plain"
         titleAction={
           canAddProvider ? (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    size="icon-xs"
-                    variant="ghost-muted"
-                    onClick={() => setIsAddInstanceDialogOpen(true)}
-                    aria-label={gt`Add provider`}
-                  >
-                    <PlusIcon />
-                  </Button>
-                }
-              />
-              <TooltipPopup side="top">
-                <T>Add provider</T>
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  onClick={() => setIsAddInstanceDialogOpen(true)}
+                  aria-label={gt`Add provider`}
+                >
+                  <PlusIcon />
+                </Button>
+              }
+              label={
+                <>
+                  <T>Add provider</T>
+                </>
+              }
+            />
           ) : null
         }
         headerAction={
           // The ghost button's padding would inset its label, so pull the text to the card edge.
           <div className="-me-2 flex min-w-0 items-center gap-2">
             <ProviderUpdatesAction />
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    size="xs"
-                    variant="ghost-muted"
-                    disabled={isRefreshingProviders || !canRefreshProviders}
-                    aria-busy={isRefreshingProviders}
-                    onClick={() => void refreshProviders()}
-                  >
-                    <RefreshIcon refreshing={isRefreshingProviders} />
-                    <span className="sr-only">
-                      <T>Refresh provider status</T>
-                    </span>
-                    <span className="hidden min-w-0 truncate sm:inline">
-                      {isRefreshingProviders ? (
-                        gt`Refreshing providers`
-                      ) : (
-                        <ProviderLastChecked environmentId={environmentId} />
-                      )}
-                    </span>
-                  </Button>
-                }
-              />
-              <TooltipPopup side="top">
-                <T>Refresh provider status</T>
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="xs"
+                  variant="ghost-muted"
+                  disabled={isRefreshingProviders || !canRefreshProviders}
+                  aria-busy={isRefreshingProviders}
+                  onClick={() => void refreshProviders()}
+                >
+                  <RefreshIcon refreshing={isRefreshingProviders} />
+                  <span className="sr-only">
+                    <T>Refresh provider status</T>
+                  </span>
+                  <span className="hidden min-w-0 truncate sm:inline">
+                    {isRefreshingProviders ? (
+                      gt`Refreshing providers`
+                    ) : (
+                      <ProviderLastChecked environmentId={environmentId} />
+                    )}
+                  </span>
+                </Button>
+              }
+              label={
+                <>
+                  <T>Refresh provider status</T>
+                </>
+              }
+            />
           </div>
         }
       >
@@ -1254,44 +1142,12 @@ export function EnvironmentProviderSettings({
               className="@min-[48rem]/providers:min-h-0 @min-[48rem]/providers:flex-1"
             >
               <div className="divide-y divide-border/50">
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  modifiers={[restrictToVerticalAxis, restrictToParentElement]}
-                  onDragStart={({ active }) =>
-                    setDraggingEnabled(rows.find((row) => row.instanceId === active.id)?.enabled)
-                  }
-                  onDragEnd={onDragEnd}
-                  onDragCancel={() => setDraggingEnabled(undefined)}
-                  accessibility={{
-                    announcements: {
-                      onDragStart: ({ active }) => announcePosition(active.id, active.id),
-                      onDragOver: ({ active, over }) => announcePosition(active.id, over?.id),
-                      onDragEnd: ({ active, over }) => announcePosition(active.id, over?.id),
-                      onDragCancel: () => gt`Reorder canceled.`,
-                    },
-                  }}
-                >
-                  <SortableContext
-                    items={rows.map((row) => row.instanceId)}
-                    strategy={verticalListSortingStrategy}
-                  >
-                    {rows.map((row, index) => (
-                      <SortableProviderRow
-                        key={row.instanceId}
-                        instanceId={row.instanceId}
-                        disabled={!reorderable}
-                        droppable={draggingEnabled === undefined || draggingEnabled === row.enabled}
-                        onStep={(step) => {
-                          const target = rows[index + step];
-                          if (target) moveRow(row.instanceId, target.instanceId);
-                        }}
-                      >
-                        {renderProviderInstance(row, "list")}
-                      </SortableProviderRow>
-                    ))}
-                  </SortableContext>
-                </DndContext>
+                <SortableProviderInstanceList
+                  rows={rows}
+                  readOnly={readOnly}
+                  moveRow={moveRow}
+                  renderRow={(row) => renderProviderInstance(row, "list")}
+                />
                 {canAddProvider ? (
                   <button
                     type="button"
@@ -1444,43 +1300,6 @@ export function EnvironmentProviderSettings({
   );
 }
 
-/** Pointer drags anywhere on the row; Alt+Arrow moves it from the keyboard. */
-function SortableProviderRow({
-  instanceId,
-  disabled,
-  droppable,
-  onStep,
-  children,
-}: {
-  readonly instanceId: ProviderInstanceId;
-  readonly disabled: boolean;
-  readonly droppable: boolean;
-  readonly onStep: (step: -1 | 1) => void;
-  readonly children: ReactNode;
-}) {
-  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
-    id: instanceId,
-    disabled: { draggable: disabled, droppable: disabled || !droppable },
-  });
-  return (
-    <div
-      ref={setNodeRef}
-      {...listeners}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      // The drop animation runs after isDragging clears, so every row keeps an opaque background.
-      className={isDragging ? "relative z-10 bg-card shadow-md" : "relative bg-card"}
-      onKeyDown={(event) => {
-        if (disabled || !event.altKey) return;
-        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-        event.preventDefault();
-        onStep(event.key === "ArrowUp" ? -1 : 1);
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
 interface ProviderInstanceRowActions {
   readonly acceptUrlAuthentication: (
     instanceId: ProviderInstanceId,
@@ -1494,7 +1313,6 @@ interface ProviderInstanceRowActions {
     instanceId: ProviderInstanceId,
     driver: ProviderDriverKind,
   ) => Promise<void>;
-  readonly checkProviderVersionUpdates: (instanceId: ProviderInstanceId) => Promise<void>;
   readonly updateInstance: (
     instanceId: ProviderInstanceId,
     previous: ProviderInstanceConfig,
@@ -1533,11 +1351,8 @@ function ProviderInstanceRow({
   selected,
   readOnly,
   canWriteSettings,
-  hasMagpieUsageSource,
   liveProvider,
   isUpdateDispatching,
-  isCheckingUpdates,
-  canRefreshProviders,
   showProjectOverride,
   projectOverrideValue,
   projectOverrideEffectiveEnabled,
@@ -1556,11 +1371,8 @@ function ProviderInstanceRow({
   readonly selected: boolean;
   readonly readOnly: boolean;
   readonly canWriteSettings: boolean;
-  readonly hasMagpieUsageSource: boolean;
   readonly liveProvider: ServerProvider | undefined;
   readonly isUpdateDispatching: boolean;
-  readonly isCheckingUpdates: boolean;
-  readonly canRefreshProviders: boolean;
   readonly showProjectOverride: boolean;
   readonly projectOverrideValue: boolean | undefined;
   readonly projectOverrideEffectiveEnabled: boolean;
@@ -1580,7 +1392,9 @@ function ProviderInstanceRow({
   const instance = explicitInstance ?? { driver };
   const driverOption = providerClients.get(driver);
   const updateCandidate =
-    liveProvider !== undefined && isProviderSettingsUpdateCandidate(liveProvider)
+    liveProvider !== undefined &&
+    (isProviderSettingsUpdateCandidate(liveProvider) ||
+      getProviderReinstallCommand(liveProvider) !== null)
       ? liveProvider
       : undefined;
   const isInstanceUpdateRunning =
@@ -1600,13 +1414,7 @@ function ProviderInstanceRow({
       }
     : undefined;
   const codexSetupMode = driver === "codex" ? readCodexSetupMode(instance.config) : null;
-  const usesManagedInstallUpdate =
-    !readOnly &&
-    liveProvider?.enabled === true &&
-    liveProvider.setup?.canInstall === true &&
-    liveProvider.versionAdvisory?.status === "behind_latest" &&
-    ((driver === "antigravity" && !configuredBinaryPath(instance.config)) ||
-      codexSetupMode === "managed");
+  const managedInstallUpdate = usesManagedInstallUpdate(liveProvider, instance, readOnly);
   const recommendedVersion = liveProvider?.compatibilityAdvisory?.recommendedVersion;
   const canInstallRecommended =
     !readOnly &&
@@ -1632,7 +1440,6 @@ function ProviderInstanceRow({
       selected={selected}
       onSelect={mode === "list" ? () => actions.selectInstance(instanceId) : undefined}
       readOnly={readOnly}
-      hasMagpieUsageSource={hasMagpieUsageSource}
       runtime={
         mode === "editor" && codexSetupMode === "managed" ? (
           <CodexManagedRuntimeFields
@@ -1771,22 +1578,14 @@ function ProviderInstanceRow({
           ? () => {
               if (!isInstanceUpdateRunning) void actions.runProviderUpdate(updateCandidate);
             }
-          : usesManagedInstallUpdate
+          : managedInstallUpdate
             ? () => {
                 if (!isInstanceUpdateRunning)
                   void actions.runManagedInstallUpdate(instanceId, driver);
               }
             : undefined
       }
-      showStatusUpdateAction={!usesManagedInstallUpdate}
-      onCheckForUpdates={
-        canRefreshProviders
-          ? () => {
-              void actions.checkProviderVersionUpdates(instanceId);
-            }
-          : undefined
-      }
-      isCheckingUpdates={isCheckingUpdates}
+      showStatusUpdateAction={!managedInstallUpdate}
       isUpdating={isInstanceUpdateRunning}
     />
   );

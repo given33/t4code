@@ -4,6 +4,7 @@ import { brokenRuntimeError } from "../../provider/providerCompatibility.ts";
 import { revertCodexThread } from "../../provider/CodexThreadRevert.ts";
 import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudget";
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
+import * as T4CodexThreadInspector from "./t4/CodexThreadInspector.ts";
 import { repeatsAttachmentPrompt } from "./promptSuggestion.ts";
 import {
   mcpToolPresentation,
@@ -41,12 +42,7 @@ import {
   mcpServerVariableRecord,
   OrchestrationV2ProviderGoal,
   parseGoalCommand,
-  type ProviderContextBreakdown,
-  type ProviderContextMcpTool,
-  type ProviderContextMemoryFile,
   ProviderDriverKind,
-  type ProviderMcpServerConnectionStatus,
-  type ProviderMcpServerEntry,
   ProviderMcpSignInError,
   ProviderSetupError,
   type ServerProviderCompatibilityAdvisory,
@@ -1950,24 +1946,6 @@ const decodeCodexResumeMetadata = Schema.decodeUnknownEffect(
     instructionSources: Schema.optional(Schema.Array(Schema.String)),
   }),
 );
-
-function mapCodexMcpServerStatus(
-  runtimeStatus: string | null | undefined,
-): ProviderMcpServerConnectionStatus {
-  switch (runtimeStatus) {
-    case "connected":
-      return "connected";
-    case "authenticationRequired":
-      return "needs-auth";
-    case "disabled":
-      return "disabled";
-    case "starting":
-    case "notStarted":
-      return "pending";
-    default:
-      return "failed";
-  }
-}
 
 const CodexChildSelection = Schema.Struct({
   thread: Schema.Struct({ id: Schema.String }),
@@ -10378,74 +10356,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 }),
                 Effect.orElseSucceed(() => ({ data: [] })),
               );
-              const mcpServers: ProviderMcpServerEntry[] = [];
-              const mcpTools: ProviderContextMcpTool[] = [];
-              for (const entry of mcpResponse.data) {
-                const name = entry.name.trim();
-                if (name.length === 0) continue;
-                const status = mapCodexMcpServerStatus(entry.runtimeStatus);
-                const toolEntries = Object.values(entry.tools ?? {});
-                const tools = toolEntries
-                  .map((tool) => {
-                    const toolName = tool.name.trim();
-                    if (toolName.length === 0) return null;
-                    return {
-                      name: toolName,
-                      ...(typeof tool.description === "string" && tool.description.trim().length > 0
-                        ? { description: tool.description.trim().slice(0, 200) }
-                        : {}),
-                    };
-                  })
-                  .filter((tool): tool is NonNullable<typeof tool> => tool !== null);
-                for (const tool of tools) {
-                  mcpTools.push({
-                    name: tool.name,
-                    serverName: name,
-                    isLoaded: status === "connected",
-                  });
-                }
-                mcpServers.push({
-                  name,
-                  status,
-                  toolCount: tools.length,
-                  ...(tools.length > 0 ? { tools } : {}),
-                  canReconnect: false,
-                  canToggle: false,
-                  canSignIn: status === "needs-auth",
-                });
-              }
-              const cwd = cwdByNativeThread.get(nativeThreadId);
-              const memoryFiles: ProviderContextMemoryFile[] = (
-                instructionSourcesByNativeThread.get(nativeThreadId) ?? []
-              )
-                .map((filePath) => filePath.trim())
-                .filter((filePath) => filePath.length > 0)
-                .map((filePath) => ({
-                  path: filePath,
-                  type: cwd && filePath.startsWith(cwd) ? "Project" : "User",
-                }));
-              const usage = providerThread.contextUsage;
-              const context: ProviderContextBreakdown | null =
-                mcpTools.length > 0 || memoryFiles.length > 0 || usage !== null
-                  ? {
-                      source: "estimated",
-                      totalTokens: usage?.usedTokens ?? 0,
-                      maxTokens: usage?.maxTokens ?? null,
-                      percentage:
-                        usage?.maxTokens && usage.maxTokens > 0
-                          ? Math.round((usage.usedTokens / usage.maxTokens) * 1000) / 10
-                          : null,
-                      autoCompactThreshold: usage?.autoCompactThreshold ?? null,
-                      ...(usage?.compactsAutomatically !== undefined
-                        ? { isAutoCompactEnabled: usage.compactsAutomatically }
-                        : {}),
-                      categories: [],
-                      mcpTools,
-                      memoryFiles,
-                      skills: [],
-                    }
-                  : null;
-              return { context, mcpServers };
+              return T4CodexThreadInspector.codexThreadInspection({
+                servers: mcpResponse.data,
+                cwd: cwdByNativeThread.get(nativeThreadId),
+                instructionSources: instructionSourcesByNativeThread.get(nativeThreadId) ?? [],
+                usage: providerThread.contextUsage,
+              });
             }),
           },
           readThreadSnapshot: Effect.fn("CodexAdapterV2.readThreadSnapshot")(

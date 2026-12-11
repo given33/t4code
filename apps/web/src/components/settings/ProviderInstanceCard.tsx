@@ -9,7 +9,6 @@ import {
   ExternalLinkIcon,
   LayersIcon,
   PlusIcon,
-  RefreshCwIcon,
   Trash2Icon,
   XIcon,
   LockIcon,
@@ -25,7 +24,6 @@ import {
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   type ProviderInstanceId,
-  type ProviderUsageLimitSourcePreference,
   type AcpRegistryUrlAuthAction,
   type EnvironmentId,
   type ProjectId,
@@ -49,13 +47,11 @@ import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { SecretSourceInput, type SecretSource } from "./SecretSourceInput";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ManagedControl, ManagedNotice } from "../ManagedPolicy";
 import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
 import { disallowedProviderMessage, isManagedDriverAllowed } from "@t3tools/contracts";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import type {
   ProviderClientDefinition,
   ProviderEnvironmentField,
@@ -70,6 +66,7 @@ import { ProviderModelsSection } from "./ProviderModelsSection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
+import { ProviderUsageLimitSourceRow } from "./t4/ProviderUsageLimitSourceRow";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
@@ -82,6 +79,7 @@ import {
 } from "./customModelSaves.logic";
 import { getProviderRestartNotice } from "../ProviderUpdateLaunchNotification.logic";
 import {
+  getProviderReinstallCommand,
   getProviderVersionAdvisoryPresentation,
   PROVIDER_STATUS_STYLES,
   getProviderStatusKey,
@@ -89,6 +87,7 @@ import {
   getProviderVersionLabel,
   providerAuthLabel,
 } from "./providerStatus";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const ENVIRONMENT_VARIABLE_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
@@ -100,12 +99,7 @@ function ProviderStatusDiagnostic({
   children: ReactElement;
 }) {
   if (!detail) return children;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={children} />
-      <TooltipPopup side="top">{detail}</TooltipPopup>
-    </Tooltip>
-  );
+  return <SharedTooltipTrigger render={children} label={detail} />;
 }
 
 const ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER = "VARIABLE_NAME";
@@ -136,6 +130,15 @@ function makeEnvironmentDraftRow(
     sensitive: variable.sensitive,
     ...(variable.valueRedacted !== undefined ? { valueRedacted: variable.valueRedacted } : {}),
   };
+}
+
+// A blank row is skipped; any other row with a bad name, or a saved secret with no name, holds back every edit.
+function environmentRowBlocksPublish(row: EnvironmentDraftRow): boolean {
+  const name = row.name.trim();
+  if (ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) return false;
+  return (
+    name.length > 0 || row.value !== "" || row.sensitive !== true || row.valueRedacted === true
+  );
 }
 
 // A reseed gives each variable the id of the next unclaimed row with its current name, so another
@@ -251,13 +254,14 @@ type ProviderVersionAdvisory = NonNullable<
 // label, busy state and progress line live in one place.
 function ProviderVersionUpdateAction(props: {
   readonly advisory: ProviderVersionAdvisory;
+  readonly isReinstall: boolean;
   readonly isUpdating: boolean;
   readonly progress: string | null;
   readonly problem: string | null;
   readonly stretch: boolean;
   readonly onRun: () => void;
 }) {
-  const { advisory, isUpdating, progress, problem, stretch, onRun } = props;
+  const { advisory, isReinstall, isUpdating, progress, problem, stretch, onRun } = props;
   const gt = useGT();
   return (
     <>
@@ -274,7 +278,9 @@ function ProviderVersionUpdateAction(props: {
           ? gt`Updating`
           : advisory.targetVersion
             ? gt`Install ${{ version: getProviderVersionLabel(advisory.targetVersion) }}`
-            : gt`Update now`}
+            : isReinstall
+              ? gt`Reinstall`
+              : gt`Update now`}
       </Button>
       {progress || problem ? (
         <p
@@ -457,18 +463,9 @@ export function ProviderEnvironmentSection(props: {
   const publishRows = (nextRows: ReadonlyArray<EnvironmentDraftRow>) => {
     const published: ProviderInstanceEnvironmentVariable[] = [];
     for (const row of nextRows) {
+      if (environmentRowBlocksPublish(row)) return;
       const name = row.name.trim();
-      if (!ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) {
-        if (
-          name.length > 0 ||
-          row.value !== "" ||
-          row.sensitive !== true ||
-          row.valueRedacted === true
-        ) {
-          return;
-        }
-        continue;
-      }
+      if (!ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) continue;
       const { id: _id, ...rest } = row;
       published.push({ ...rest, name });
     }
@@ -554,6 +551,10 @@ export function ProviderEnvironmentSection(props: {
                 placeholder={ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER}
                 spellCheck={false}
                 aria-label={gt`Environment variable name ${{ number: index + 1 }}`}
+                aria-invalid={
+                  (variable.valueRedacted !== true && environmentRowBlocksPublish(variable)) ||
+                  undefined
+                }
               />
             );
             const removeButton = (
@@ -569,38 +570,34 @@ export function ProviderEnvironmentSection(props: {
             );
             const sensitiveToggle =
               typeof variable.value === "string" ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        type="button"
-                        size="icon-micro"
-                        variant="ghost-muted"
-                        disabled={variable.valueRedacted === true}
-                        onClick={() => {
-                          const sensitive = !variable.sensitive;
-                          updateVariable(variable.id, {
-                            sensitive,
-                            ...(sensitive && variable.valueRedacted === undefined
-                              ? {}
-                              : { valueRedacted: sensitive ? variable.valueRedacted : false }),
-                          });
-                        }}
-                        aria-pressed={variable.sensitive}
-                        aria-label={gt`Mark environment variable ${{ name: variable.name || index + 1 }} as sensitive`}
-                      >
-                        {variable.sensitive ? (
-                          <LockIcon className="size-3" />
-                        ) : (
-                          <LockOpenIcon className="size-3" />
-                        )}
-                      </Button>
-                    }
-                  />
-                  <TooltipPopup side="top">
-                    {variable.sensitive ? gt`Sensitive, stored separately` : gt`Plain text`}
-                  </TooltipPopup>
-                </Tooltip>
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon-micro"
+                      variant="ghost-muted"
+                      disabled={variable.valueRedacted === true}
+                      onClick={() => {
+                        const sensitive = !variable.sensitive;
+                        updateVariable(variable.id, {
+                          sensitive,
+                          ...(sensitive && variable.valueRedacted === undefined
+                            ? {}
+                            : { valueRedacted: sensitive ? variable.valueRedacted : false }),
+                        });
+                      }}
+                      aria-pressed={variable.sensitive}
+                      aria-label={gt`Mark environment variable ${{ name: variable.name || index + 1 }} as sensitive`}
+                    >
+                      {variable.sensitive ? (
+                        <LockIcon className="size-3" />
+                      ) : (
+                        <LockOpenIcon className="size-3" />
+                      )}
+                    </Button>
+                  }
+                  label={variable.sensitive ? gt`Sensitive, stored separately` : gt`Plain text`}
+                />
               ) : null;
             const layout = (source: ReactNode, value: ReactNode) => (
               <div className="flex min-w-0 flex-col gap-1.5 rounded-lg border p-2">
@@ -696,26 +693,26 @@ function ProjectOverrideInheritance({
   ];
   return (
     <Popover>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <PopoverTrigger
-              render={
-                <Button
-                  size="icon-micro"
-                  variant="ghost-muted"
-                  aria-label={gt`Overridden for this project. Show where this value comes from`}
-                />
-              }
-            />
-          }
-        >
-          <LayersIcon className="size-3 text-primary" />
-        </TooltipTrigger>
-        <TooltipPopup side="top">
-          <T>Overridden for this project</T>
-        </TooltipPopup>
-      </Tooltip>
+      <SharedTooltipTrigger
+        render={
+          <PopoverTrigger
+            render={
+              <Button
+                size="icon-micro"
+                variant="ghost-muted"
+                aria-label={gt`Overridden for this project. Show where this value comes from`}
+              />
+            }
+          />
+        }
+        label={
+          <>
+            <T>Overridden for this project</T>
+          </>
+        }
+      >
+        <LayersIcon className="size-3 text-primary" />
+      </SharedTooltipTrigger>
       <PopoverPopup align="end" width="md" padding="none">
         <ol role="list" className="px-3 py-2.5 text-sm">
           {layers.map((layer) => (
@@ -791,8 +788,6 @@ interface ProviderInstanceCardProps {
   readonly onModelOrderChange: (next: ReadonlyArray<string>) => void;
   readonly onRunUpdate?: (() => void) | undefined;
   readonly onInstallRecommended?: (() => void) | undefined;
-  readonly onCheckForUpdates?: (() => void) | undefined;
-  readonly isCheckingUpdates?: boolean | undefined;
   readonly isUpdating?: boolean | undefined;
   readonly showStatusUpdateAction?: boolean | undefined;
   readonly onAcceptUrlAuth?: ((action: AcpRegistryUrlAuthAction) => void) | undefined;
@@ -806,19 +801,7 @@ interface ProviderInstanceCardProps {
         readonly workspaceRoot: string;
       }>
     | undefined;
-  readonly hasMagpieUsageSource?: boolean | undefined;
 }
-
-const MAGPIE_QUOTA_DRIVERS = new Set<string>([
-  "claudeAgent",
-  "codex",
-  "grok",
-  "cursor",
-  "opencode",
-  "pi",
-  "muse",
-  "antigravity",
-]);
 
 const EMPTY_ACP_PROJECTS: NonNullable<ProviderInstanceCardProps["acpProjects"]> = [];
 const NO_SECRET_SOURCES: ReadonlyArray<SecretSource> = [];
@@ -877,8 +860,6 @@ export function ProviderInstanceCard({
   onModelOrderChange,
   onRunUpdate,
   onInstallRecommended,
-  onCheckForUpdates,
-  isCheckingUpdates = false,
   isUpdating = false,
   showStatusUpdateAction = true,
   onAcceptUrlAuth,
@@ -886,7 +867,6 @@ export function ProviderInstanceCard({
   acpProjects = EMPTY_ACP_PROJECTS,
   secretSources = NO_SECRET_SOURCES,
   projectOverride,
-  hasMagpieUsageSource = false,
 }: ProviderInstanceCardProps) {
   const gt = useGT();
   const m = useMessages();
@@ -905,25 +885,26 @@ export function ProviderInstanceCard({
       ? (providerAuthLabel(liveProvider.auth, m) ?? null)
       : null;
   const versionLabel = getProviderVersionLabel(liveProvider?.version);
-  const versionAdvisory = getProviderVersionAdvisoryPresentation(
+  const updateAdvisory = getProviderVersionAdvisoryPresentation(
     liveProvider?.versionAdvisory,
     liveProvider?.compatibilityAdvisory,
     enabled,
     m,
   );
-  const versionAdvisoryLatestLabel = getProviderVersionLabel(
-    liveProvider?.versionAdvisory?.latestVersion,
-  );
-  const isVersionUpToDate =
-    enabled &&
-    liveProvider?.installed === true &&
-    !versionAdvisory &&
-    liveProvider.versionAdvisory?.status === "current";
-  const canCheckForUpdates =
-    enabled &&
-    liveProvider?.installed === true &&
-    onCheckForUpdates !== undefined &&
-    (liveProvider.version !== null || liveProvider.versionAdvisory !== undefined);
+  const reinstallCommand =
+    enabled && !updateAdvisory ? getProviderReinstallCommand(liveProvider) : null;
+  const isReinstall = reinstallCommand !== null;
+  const versionAdvisory =
+    updateAdvisory ??
+    (isReinstall
+      ? {
+          title: gt`Reinstall needed`,
+          detail: gt`This installation is missing files it needs to start. Reinstall it to fix it.`,
+          updateCommand: reinstallCommand,
+          emphasis: "strong" as const,
+          targetVersion: null,
+        }
+      : null);
   const updateCommand = versionAdvisory?.updateCommand ?? null;
   const updateState = liveProvider?.updateState;
   const updateProgress = isUpdating
@@ -941,7 +922,8 @@ export function ProviderInstanceCard({
     compatibility !== undefined &&
     compatibility.status !== "supported" &&
     compatibility.status !== "unknown";
-  const VersionAdvisoryIcon = hasCompatibilityWarning ? AlertTriangleIcon : ArrowUpCircleIcon;
+  const VersionAdvisoryIcon =
+    hasCompatibilityWarning || isReinstall ? AlertTriangleIcon : ArrowUpCircleIcon;
   const onRunVersionAction = readOnly
     ? undefined
     : versionAdvisory?.targetVersion
@@ -1029,11 +1011,6 @@ export function ProviderInstanceCard({
         ? ({ ...rest, accentColor: normalized } as ProviderInstanceConfig)
         : (rest as ProviderInstanceConfig),
     );
-  };
-
-  const updateUsageLimitSource = (value: ProviderUsageLimitSourcePreference) => {
-    const { usageLimitSource: _omit, ...rest } = instance;
-    onUpdate(value === "auto" ? rest : { ...rest, usageLimitSource: value });
   };
 
   const updateConfig = (nextConfig: Record<string, unknown> | undefined) => {
@@ -1152,60 +1129,33 @@ export function ProviderInstanceCard({
     );
   const versionAdvisoryNode = versionAdvisory ? (
     <Popover>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <PopoverTrigger
-              render={
-                mode === "editor" && !hasCompatibilityWarning ? (
-                  <Badge
-                    variant="info"
-                    render={
-                      <button
-                        type="button"
-                        aria-label={gt`${{ status: updateProgress ? gt`Updating` : versionAdvisory.title }}, view details`}
-                      />
-                    }
-                  >
-                    {updateProgress ? <Spinner tone="muted" size="sm" /> : <ArrowUpCircleIcon />}
-                    {updateProgress ? (
-                      <T>Updating</T>
-                    ) : versionAdvisoryLatestLabel ? (
-                      <span className="tabular-nums">{versionAdvisoryLatestLabel}</span>
-                    ) : (
-                      <T>Update</T>
-                    )}
-                  </Badge>
+      <SharedTooltipTrigger
+        render={
+          <PopoverTrigger
+            render={
+              <Button
+                type="button"
+                size={mode === "list" ? "icon-micro" : "icon-xs"}
+                variant="ghost-muted"
+                className={mode === "list" ? "pointer-events-auto relative shrink-0" : undefined}
+                aria-label={gt`${{ status: updateProgress ? gt`Updating` : versionAdvisory.title }}, view details`}
+              >
+                {updateProgress ? (
+                  <Spinner tone="muted" {...(mode === "list" ? { size: "sm" as const } : {})} />
                 ) : (
-                  <Button
-                    type="button"
-                    size={mode === "list" ? "icon-micro" : "icon-xs"}
-                    variant="ghost-muted"
-                    className={
-                      mode === "list" ? "pointer-events-auto relative shrink-0" : undefined
-                    }
-                    aria-label={gt`${{ status: updateProgress ? gt`Updating` : versionAdvisory.title }}, view details`}
-                  >
-                    {updateProgress ? (
-                      <Spinner tone="muted" {...(mode === "list" ? { size: "sm" as const } : {})} />
-                    ) : (
-                      <VersionAdvisoryIcon
-                        className={cn(
-                          mode === "list" && "size-3.5",
-                          hasCompatibilityWarning && "text-warning",
-                        )}
-                      />
+                  <VersionAdvisoryIcon
+                    className={cn(
+                      mode === "list" && "size-3.5",
+                      (hasCompatibilityWarning || isReinstall) && "text-warning",
                     )}
-                  </Button>
-                )
-              }
-            />
-          }
-        />
-        <TooltipPopup side="top">
-          {updateProgress ? gt`Updating` : versionAdvisory.title}
-        </TooltipPopup>
-      </Tooltip>
+                  />
+                )}
+              </Button>
+            }
+          />
+        }
+        label={updateProgress ? gt`Updating` : versionAdvisory.title}
+      />
       <PopoverPopup side="bottom" align="end" width="md" aria-label={versionAdvisory.title}>
         <div className="grid min-w-0 gap-3">
           <div className="grid gap-0.5">
@@ -1224,6 +1174,7 @@ export function ProviderInstanceCard({
           {onRunVersionAction ? (
             <ProviderVersionUpdateAction
               advisory={versionAdvisory}
+              isReinstall={isReinstall}
               isUpdating={isUpdating}
               progress={updateProgress}
               problem={updateProblem}
@@ -1243,25 +1194,25 @@ export function ProviderInstanceCard({
               <code className="min-w-0 flex-1 truncate font-mono text-2xs text-foreground">
                 {updateCommand}
               </code>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      size="icon-xs"
-                      variant="ghost-muted"
-                      className="shrink-0"
-                      onClick={() => copyToClipboard(updateCommand, { providerName: displayName })}
-                      aria-label={gt`Copy update command`}
-                    >
-                      <CopyIcon className="size-3" />
-                    </Button>
-                  }
-                />
-                <TooltipPopup side="top">
-                  <T>Copy command</T>
-                </TooltipPopup>
-              </Tooltip>
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost-muted"
+                    className="shrink-0"
+                    onClick={() => copyToClipboard(updateCommand, { providerName: displayName })}
+                    aria-label={gt`Copy update command`}
+                  >
+                    <CopyIcon className="size-3" />
+                  </Button>
+                }
+                label={
+                  <>
+                    <T>Copy command</T>
+                  </>
+                }
+              />
             </div>
           ) : null}
         </div>
@@ -1344,7 +1295,11 @@ export function ProviderInstanceCard({
           <ManagedControl reason={enabled ? undefined : managedDriverReason}>
             <Switch
               checked={enabled}
-              disabled={readOnly || (projectOverride !== undefined && !canWriteSettings)}
+              disabled={
+                instance.driver === "grok" ||
+                readOnly ||
+                (projectOverride !== undefined && !canWriteSettings)
+              }
               onCheckedChange={(checked) => updateEnabled(Boolean(checked))}
               aria-label={gt`Enable ${{ provider: displayName }}`}
             />
@@ -1362,36 +1317,7 @@ export function ProviderInstanceCard({
         </Badge>
       ) : null}
       {versionCodeNode}
-      {isVersionUpToDate ? (
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground/75">
-          {versionCodeNode ? <span aria-hidden>·</span> : null}
-          <span>
-            <T>Up to date</T>
-          </span>
-        </span>
-      ) : null}
       {versionAdvisoryNode}
-      {canCheckForUpdates ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost-muted"
-                disabled={isCheckingUpdates || isUpdating}
-                onClick={onCheckForUpdates}
-                aria-label={gt`Check for CLI updates`}
-              >
-                <RefreshCwIcon className={cn("size-3", isCheckingUpdates && "animate-spin")} />
-              </Button>
-            }
-          />
-          <TooltipPopup side="top">
-            <T>Check for CLI updates</T>
-          </TooltipPopup>
-        </Tooltip>
-      ) : null}
       <span
         inert={readOnly}
         aria-disabled={readOnly || undefined}
@@ -1435,6 +1361,7 @@ export function ProviderInstanceCard({
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <ProviderVersionUpdateAction
             advisory={versionAdvisory}
+            isReinstall={isReinstall}
             isUpdating={isUpdating}
             progress={updateProgress}
             problem={updateProblem}
@@ -1483,15 +1410,17 @@ export function ProviderInstanceCard({
     <SettingsRow
       title={gt`Driver`}
       description={
-        <span>
-          <T>
-            This instance uses{" "}
-            <code className="text-foreground">
-              <Var>{String(instance.driver)}</Var>
-            </code>
-            , which is not available in this build. Its configuration is preserved.
-          </T>
-        </span>
+        (instance.driver === "grok" ? liveProvider?.unavailableReason : undefined) ?? (
+          <span>
+            <T>
+              This instance uses{" "}
+              <code className="text-foreground">
+                <Var>{String(instance.driver)}</Var>
+              </code>
+              , which is not available in this build. Its configuration is preserved.
+            </T>
+          </span>
+        )
       }
     />
   );
@@ -1529,40 +1458,12 @@ export function ProviderInstanceCard({
             </div>
           }
         />
-        {(hasMagpieUsageSource ||
-          (instance.usageLimitSource !== undefined && instance.usageLimitSource !== "auto")) &&
-        MAGPIE_QUOTA_DRIVERS.has(String(instance.driver)) ? (
-          <SettingsRow
-            title={gt`Usage limits source`}
-            description={gt`Auto prefers Magpie when available. Magpie only skips native quota checks for this provider.`}
-            control={
-              <Select
-                value={instance.usageLimitSource ?? "auto"}
-                disabled={readOnly}
-                onValueChange={(value) => {
-                  if (value === "auto" || value === "magpie" || value === "native") {
-                    updateUsageLimitSource(value);
-                  }
-                }}
-              >
-                <SelectTrigger size="sm" className="w-44">
-                  <SelectValue>
-                    {instance.usageLimitSource === "magpie"
-                      ? gt`Magpie only`
-                      : instance.usageLimitSource === "native"
-                        ? gt`Native only`
-                        : gt`Auto (Magpie)`}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end">
-                  <SelectItem value="auto">{gt`Auto (Magpie)`}</SelectItem>
-                  <SelectItem value="magpie">{gt`Magpie only`}</SelectItem>
-                  <SelectItem value="native">{gt`Native only`}</SelectItem>
-                </SelectPopup>
-              </Select>
-            }
-          />
-        ) : null}
+        <ProviderUsageLimitSourceRow
+          instance={instance}
+          environmentId={environmentId}
+          readOnly={readOnly}
+          onUpdate={onUpdate}
+        />
       </SettingsSection>
 
       {setup || environmentFields.length > 0 ? (
