@@ -13,6 +13,8 @@ description: Port upstream/main into T4 Code using isolated worktrees, lock-awar
 | 4. Land                                   | 1–2 min   |
 | Total                                     | 15–20 min |
 
+A large range (100+ remaining commits) takes about an hour; most of it is workers adapting upstream code to T4. Do not let anything else (waiting on shared files, serial fix passes, duplicate builds) add to that.
+
 Never wait more than 2 minutes on a silent script. Check its PID, children and elapsed time with `ps`; stop your own stalled invocation and diagnose before retrying.
 
 ## 1. Prepare
@@ -37,17 +39,20 @@ Never wait more than 2 minutes on a silent script. Check its PID, children and e
 
    This processes each whole bucket once, including oversized buckets. Do not replay relay segments. Each pre-expand report identifies clean locked files, held paths, branding alerts and auto-resolutions. Recorded lock decisions keep T4 hunks. Dependency bumps stay held by default. Pass `--deps=take-theirs` only for a dedicated dependency pass; it leaves dependency conflicts for manual resolution.
 
-2. Read the summary weights and worker manifests. For small plans (roughly ≤15 remaining commits), resolving inline avoids coordinator overhead; otherwise assign one nonempty manifest per worker (defaulting to up to 3 workers) so shared-commit files stay together while independent manifests run concurrently.
-3. Workers edit assigned conflict and missing files only. Inspect the first conflict, resolve remaining markers, then replay each deferred change for that file in order. Adapt or explicitly account for missing files. Apply lockDecisions without re-deriving them. Report new lock decisions with path, lock number and rationale for the coordinator to append.
-4. Workers must not mutate Git, install packages, edit translations, lockfiles, patches, mobile deps, marketing/docs, mobile-nitro or sync metadata. Preserve T4 branding.
-5. Lint touched files only. Keep worker test runs fast and targeted (a handful of the most complex hand-merged files rather than large suites), and let the coordinator handle any baseline comparisons against `main`.
-6. Coordinator reviews held files, clean locked changes and branding alerts from every report. Verify worker handoffs, record newly decided lock conflicts and deferred/excluded commits in .t4-upstream-sync.json. Scan for remaining markers.
+2. Before dispatching anyone:
+   - Resolve every file in `coordinator.json` yourself (root files, `package.json`, tsconfig and vite configs). While those hold markers, no worker can lint or test.
+   - List the upstream `feat` commits whose files carry locks and decide forks that change direction with the user now. A worker that stops halfway to ask has to re-read its whole context to continue.
+3. Read the summary weights and worker manifests. For small plans (roughly ≤15 remaining commits), resolving inline avoids coordinator overhead; otherwise assign one nonempty manifest per worker (defaulting to up to 3 workers) so shared-commit files stay together while independent manifests run concurrently.
+4. Workers edit assigned conflict and missing files only. Inspect the first conflict and resolve the markers. Then run `node scripts/t4-upstream-sync-prep.ts --apply-deferred <manifest>`: it replays each file's deferred commits in order on the working tree and prints `applied`, `already-applied`, `manual` or `unresolved-markers` per commit. Hand-port only the `manual` ones (and every later deferred commit for that file). Adapt or explicitly account for missing files. Apply lockDecisions without re-deriving them. Report new lock decisions with path, lock number and rationale for the coordinator to append.
+5. Workers must not mutate Git, install packages, edit translations, lockfiles, patches, mobile deps, marketing/docs, mobile-nitro or sync metadata. Preserve T4 branding.
+6. Lint touched files only. Keep worker test runs fast and targeted (a handful of the most complex hand-merged files rather than large suites), and let the coordinator handle any baseline comparisons against `main`.
+7. Coordinator reviews held files, clean locked changes and branding alerts from every report. Verify worker handoffs, record newly decided lock conflicts and deferred/excluded commits in .t4-upstream-sync.json. Scan for remaining markers.
 
 ## 3. Verify
 
 1. Run `node scripts/sync-t4-i18n.ts --ref "$end" --base "$start"`. Format changed files, stage and commit. Run i18n:check, check:t4-branding, check:t4-locks main..HEAD and check:t4-upstream-audit "$end..upstream/main". Lint changed TypeScript files.
-2. Typecheck affected packages. Collect full diagnostics, then filter to files changed in `main..HEAD` (normalize workspace-relative paths first). If a diagnostic on a touched file looks pre-existing, verify against `main` before discounting it.
-3. Run only `vp run --filter @t3tools/desktop build` (it builds web and server together). Run it sequentially rather than alongside another build to avoid shared `dist/` write races.
+2. Run `node scripts/t4-typecheck-diff.ts` right after the workers report. It typechecks every workspace changed vs main and prints only errors main lacks (main's baseline is cached per SHA). Group the new errors by the worker manifest that owns each file and send each group back to that worker (resume it) so they fix in parallel; fix the few in coordinator files yourself. Re-run until it reports 0 new.
+3. Run only `vp run --filter @t3tools/desktop build` (it builds web and server together; never also run the `t3` build). Run it sequentially rather than alongside another build to avoid shared `dist/` write races.
 4. Verify the built locale chunks against `apps/web/gt.config.json` and Vite's manifest so missing or stale locale chunks (e.g. an old removed locale) are caught:
 
    ```bash

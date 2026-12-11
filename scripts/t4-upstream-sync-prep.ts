@@ -193,7 +193,8 @@ export interface BucketPreExpandResult {
 }
 
 export interface ParsedSyncPrepArgs {
-  readonly mode: "prep" | "pre-expand" | "pre-expand-all";
+  readonly mode: "prep" | "pre-expand" | "pre-expand-all" | "apply-deferred";
+  readonly applyDeferredPath?: string;
   readonly workers?: number;
   readonly takeTheirsDeps?: boolean;
   readonly rangeArg?: string;
@@ -1605,6 +1606,7 @@ export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
   let takeTheirsDeps = false;
   let workers = 3;
   let preExpandPath: string | undefined;
+  let applyDeferredPath: string | undefined;
   let reportPath: string | undefined;
   let writeConflicts = true;
   let force = false;
@@ -1668,6 +1670,10 @@ export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
       const [val, nextI] = readValue("--pre-expand", arg, i);
       i = nextI;
       preExpandPath = val;
+    } else if (arg === "--apply-deferred" || arg.startsWith("--apply-deferred=")) {
+      const [val, nextI] = readValue("--apply-deferred", arg, i);
+      i = nextI;
+      applyDeferredPath = val;
     } else if (arg === "--report" || arg.startsWith("--report=")) {
       const [val, nextI] = readValue("--report", arg, i);
       i = nextI;
@@ -1679,6 +1685,19 @@ export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
     }
   }
 
+  if (applyDeferredPath !== undefined) {
+    return {
+      mode: "apply-deferred",
+      applyDeferredPath,
+      apply: false,
+      includeCleanLocked: false,
+      commit: false,
+      asJson,
+      exclude: {},
+      writeConflicts,
+      force,
+    };
+  }
   if (preExpandAll && (!outDir || preExpandPath))
     throw new Error("--pre-expand-all requires --out and no --pre-expand");
   if (preExpandPath !== undefined || preExpandAll) {
@@ -1731,6 +1750,15 @@ export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
   };
 }
 
+// Root-level files and package manifests break every worker's lint/test runs while they hold
+// markers, so the coordinator resolves them before dispatching workers.
+const COORDINATOR_FIRST_PATTERN =
+  /^[^/]+$|(?:^|\/)(?:package\.json|tsconfig[^/]*\.json|vite(?:st)?\.config\.[^/]+)$/u;
+
+export function isCoordinatorFirstFile(file: string): boolean {
+  return COORDINATOR_FIRST_PATTERN.test(file);
+}
+
 export function preExpandAll(
   outDir: string,
   workers: number,
@@ -1760,7 +1788,24 @@ export function preExpandAll(
       if (files.length) relevant.push({ ...commit, files });
     }
   }
-  const bins = partitionCommitsIntoDisjointBuckets(relevant, {
+  const coordinatorFiles = [...weights.keys()].filter(isCoordinatorFirstFile).sort();
+  for (const file of coordinatorFiles) weights.delete(file);
+  NodeFS.writeFileSync(
+    NodePath.join(outDir, "coordinator.json"),
+    JSON.stringify(
+      {
+        conflicts: coordinatorFiles.flatMap((f) => conflicts.get(f) ?? []),
+        missingFiles: coordinatorFiles.flatMap((f) => missing.get(f) ?? []),
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+  const workerCommits = relevant.flatMap((commit) => {
+    const files = commit.files.filter((file) => weights.has(file));
+    return files.length ? [{ ...commit, files }] : [];
+  });
+  const bins = partitionCommitsIntoDisjointBuckets(workerCommits, {
     maxBuckets: workers,
     targetCommitsPerBucket: 1,
     fileWeights: weights,
@@ -1783,8 +1828,70 @@ export function preExpandAll(
   });
 }
 
+export type DeferredApplyOutcome = "applied" | "already-applied" | "manual" | "unresolved-markers";
+
+/**
+ * After a file's markers are resolved, replays its deferred upstream commits in order on the
+ * working tree only. Stops at the first one that does not apply cleanly; later ones usually
+ * build on it.
+ */
+export function applyDeferredCommits(
+  repoRoot: string,
+  conflicts: readonly Pick<PreExpandConflictEntry, "file" | "deferredSubsequentCommits">[],
+): { readonly file: string; readonly sha: string; readonly outcome: DeferredApplyOutcome }[] {
+  const results: { file: string; sha: string; outcome: DeferredApplyOutcome }[] = [];
+  const applies = (patch: string, extra: readonly string[]) =>
+    NodeChildProcess.spawnSync("git", ["apply", ...extra, "-"], {
+      cwd: repoRoot,
+      input: patch,
+      encoding: "utf8",
+      timeout: 60000,
+    }).status === 0;
+  for (const { file, deferredSubsequentCommits } of conflicts) {
+    if (deferredSubsequentCommits.length === 0) continue;
+    const absPath = NodePath.join(repoRoot, file);
+    if (
+      NodeFS.existsSync(absPath) &&
+      /^(?:<{7}|>{7})(?: |$)/mu.test(NodeFS.readFileSync(absPath, "utf8"))
+    ) {
+      results.push({ file, sha: deferredSubsequentCommits[0]!.sha, outcome: "unresolved-markers" });
+      continue;
+    }
+    for (const { sha } of deferredSubsequentCommits) {
+      const patch = gitExec(repoRoot, [
+        "diff",
+        "--binary",
+        "--full-index",
+        `${sha}^`,
+        sha,
+        "--",
+        file,
+      ]);
+      if (!patch.trim() || applies(patch, ["--check", "--reverse"])) {
+        results.push({ file, sha, outcome: "already-applied" });
+      } else if (applies(patch, ["--check"]) && applies(patch, [])) {
+        results.push({ file, sha, outcome: "applied" });
+      } else {
+        results.push({ file, sha, outcome: "manual" });
+        break;
+      }
+    }
+  }
+  return results;
+}
+
 function main(): void {
   const parsed = parseSyncPrepArgs(process.argv.slice(2));
+
+  if (parsed.mode === "apply-deferred" && parsed.applyDeferredPath) {
+    const manifest = JSON.parse(NodeFS.readFileSync(parsed.applyDeferredPath, "utf8")) as {
+      readonly conflicts: readonly PreExpandConflictEntry[];
+    };
+    const results = applyDeferredCommits(defaultRepoRoot, manifest.conflicts);
+    for (const r of results) console.log(`${r.outcome}\t${r.sha.slice(0, 10)}\t${r.file}`);
+    if (results.length === 0) console.log("no deferred commits in this manifest");
+    return;
+  }
 
   if (parsed.mode === "pre-expand-all" && parsed.outDir) {
     const weights = preExpandAll(parsed.outDir, parsed.workers ?? 3, parsed);

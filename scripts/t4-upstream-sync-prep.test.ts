@@ -5,11 +5,13 @@ import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  applyDeferredCommits,
   assertSafeSyncWorktree,
   buildBucketRelaySegments,
   compileExcludeFilters,
   computeCommitComplexityWeight,
   filterSyncCommitFiles,
+  isCoordinatorFirstFile,
   matchExcludeFilters,
   parseSyncPrepArgs,
   partitionCommitsIntoDisjointBuckets,
@@ -795,4 +797,47 @@ it("packs linked files by unique remaining hunk weight", () => {
     [["a", "b"], 7],
     [["c", "d"], 7],
   ]);
+});
+
+it("routes root files and package manifests to the coordinator", () => {
+  expect(
+    ["package.json", "apps/web/package.json", "apps/web/vite.config.ts", "apps/web/src/a.ts"].map(
+      isCoordinatorFirstFile,
+    ),
+  ).toEqual([true, true, true, false]);
+});
+
+it("replays deferred commits once markers are resolved, stopping at the first that does not apply", () => {
+  const repo = createTempSyncRepo();
+  try {
+    repo.write("src/deferred.ts", "a\nb\nc\n");
+    repo.commitAll("base");
+    repo.write("src/deferred.ts", "a\nB\nc\n");
+    const first = repo.commitAll("one");
+    repo.write("src/deferred.ts", "a\nB\nC\n");
+    const second = repo.commitAll("two");
+    repo.write("src/deferred.ts", "x\nB\nC\n");
+    const third = repo.commitAll("three");
+    repo.git(["checkout", "-q", `${first}^`]);
+    repo.write("src/blocked.ts", "<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs\n");
+    const ref = (sha: string) => ({ sha, shortSha: sha.slice(0, 10), pr: null, subject: "" });
+    const results = applyDeferredCommits(repo.tmpDir, [
+      {
+        file: "src/deferred.ts",
+        deferredSubsequentCommits: [ref(first), ref(first), ref(third), ref(second)],
+      },
+      { file: "src/blocked.ts", deferredSubsequentCommits: [ref(second)] },
+    ]);
+    expect(results.map((r) => r.outcome)).toEqual([
+      "applied",
+      "already-applied",
+      "manual",
+      "unresolved-markers",
+    ]);
+    expect(NodeFS.readFileSync(NodePath.join(repo.tmpDir, "src/deferred.ts"), "utf8")).toBe(
+      "a\nB\nc\n",
+    );
+  } finally {
+    repo.cleanup();
+  }
 });
