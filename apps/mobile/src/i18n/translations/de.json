@@ -28,6 +28,10 @@
   ],
   "82c17aed007413e9": [["organization"], " beschränkt Threads auf „Auto“."],
   "aa7a3de97e94ec43": [["organization"], " beschränkt Threads auf „Vollzugriff“."],
+  "c1e039b61ec84041": "Die Claude-Einstellungen deiner Organisation schalten den Auto-Modus ab.",
+  "d9d985895fec59a3": "Deine Claude-Einstellungen schalten den Auto-Modus ab.",
+  "ee9ff58cbf4e181d": "Die Claude-Einstellungen dieses Projekts schalten den Auto-Modus ab.",
+  "4066a6fa46581d96": "Die Claude-Einstellungen schalten den Auto-Modus ab.",
   "38a44e5419e8155a": [
     "Die Richtlinie von ",
     ["organization"],

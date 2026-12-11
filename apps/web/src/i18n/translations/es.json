@@ -25,6 +25,10 @@
   "3d01047596ba4f86": [["organization"], " limita los hilos a Aceptar ediciones automáticamente."],
   "82c17aed007413e9": [["organization"], " limita los hilos a Automático."],
   "aa7a3de97e94ec43": [["organization"], " limita los hilos a Acceso total."],
+  "c1e039b61ec84041": "La configuración de Claude de tu organización desactiva el modo automático.",
+  "d9d985895fec59a3": "Tu configuración de Claude desactiva el modo automático.",
+  "ee9ff58cbf4e181d": "La configuración de Claude de este proyecto desactiva el modo automático.",
+  "4066a6fa46581d96": "La configuración de Claude desactiva el modo automático.",
   "38a44e5419e8155a": [
     "La política de ",
     ["organization"],

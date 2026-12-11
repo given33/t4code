@@ -25,6 +25,10 @@
   "3d01047596ba4f86": [["organization"], " limita as threads a Aceitar edições automaticamente."],
   "82c17aed007413e9": [["organization"], " limita as threads a Auto."],
   "aa7a3de97e94ec43": [["organization"], " limita as threads a Acesso total."],
+  "c1e039b61ec84041": "As configurações do Claude da sua organização desativam o modo automático.",
+  "d9d985895fec59a3": "Suas configurações do Claude desativam o modo automático.",
+  "ee9ff58cbf4e181d": "As configurações do Claude deste projeto desativam o modo automático.",
+  "4066a6fa46581d96": "As configurações do Claude desativam o modo automático.",
   "38a44e5419e8155a": [
     "A política de ",
     ["organization"],

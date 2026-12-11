@@ -28,6 +28,10 @@
   ],
   "82c17aed007413e9": [["organization"], " limite les fils au mode Auto."],
   "aa7a3de97e94ec43": [["organization"], " limite les fils au mode Accès complet."],
+  "c1e039b61ec84041": "Les paramètres Claude de votre organisation désactivent le mode Auto.",
+  "d9d985895fec59a3": "Vos paramètres Claude désactivent le mode Auto.",
+  "ee9ff58cbf4e181d": "Les paramètres Claude de ce projet désactivent le mode Auto.",
+  "4066a6fa46581d96": "Les paramètres de Claude désactivent le mode Auto.",
   "38a44e5419e8155a": [
     "La politique de ",
     ["organization"],

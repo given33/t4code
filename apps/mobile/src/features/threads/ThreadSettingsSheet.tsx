@@ -114,8 +114,10 @@ import type { AppBarSearch } from "../../components/ui/AppBar";
 import { ModelRow, ChoiceRow } from "./ThreadSettingsRows";
 import {
   compatibleRuntimeModeForChoices,
+  runtimeModeChoicesForBoth,
   runtimeModeChoicesForSupportedModes,
   withManagedRuntimeModeLimits,
+  withProviderRuntimeModeLimits,
   type RuntimeModeChoice,
   selectableChoices,
 } from "./thread-settings-options";
@@ -545,11 +547,38 @@ function ThreadSettingsSessionProvider(
   const appliedModel =
     props.providerGroups.flatMap((group) => group.models).find((option) => isApplied(option)) ??
     null;
-  const runtimeModeChoices = withManagedRuntimeModeLimits(
-    runtimeModeChoicesForSupportedModes((pendingModel ?? appliedModel)?.supportedRuntimeModes),
-    [config?.managedPolicy],
-    messages,
-  );
+  // The sheet mounts when it opens, which asks again once the last answer is a few seconds old.
+  const runtimeModeLimitsFor = (model: ModelOption | null) =>
+    props.environmentId && props.cwd && model
+      ? serverEnvironment.providerRuntimeModeLimits({
+          environmentId: props.environmentId,
+          input: { instanceId: model.selection.instanceId, cwd: props.cwd },
+        })
+      : null;
+  const appliedRuntimeModeLimits = useEnvironmentQuery(runtimeModeLimitsFor(appliedModel)).data
+    ?.limits;
+  const pendingRuntimeModeLimits = useEnvironmentQuery(runtimeModeLimitsFor(pendingModel)).data
+    ?.limits;
+  const runtimeModeChoicesFor = (
+    model: ModelOption | null,
+    limits: typeof appliedRuntimeModeLimits,
+  ) =>
+    withProviderRuntimeModeLimits(
+      withManagedRuntimeModeLimits(
+        runtimeModeChoicesForSupportedModes(model?.supportedRuntimeModes),
+        [config?.managedPolicy],
+        messages,
+      ),
+      limits,
+      messages,
+    );
+  const appliedRuntimeModeChoices = runtimeModeChoicesFor(appliedModel, appliedRuntimeModeLimits);
+  const runtimeModeChoices = pendingModel
+    ? runtimeModeChoicesForBoth(
+        runtimeModeChoicesFor(pendingModel, pendingRuntimeModeLimits),
+        appliedRuntimeModeChoices,
+      )
+    : appliedRuntimeModeChoices;
   const compatibleRuntimeMode = compatibleRuntimeModeForChoices(
     props.runtimeMode,
     runtimeModeChoices,
