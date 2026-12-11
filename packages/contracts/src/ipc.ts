@@ -1245,6 +1245,7 @@ export type DesktopRelayProbeResult = typeof DesktopRelayProbeResultSchema.Type;
 export interface DesktopBridge {
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
+  chooseCustomFrontend?: () => Promise<void>;
   readonly connectConfig?: {
     readonly clerkPublishableKey: string;
     readonly clerkJwtTemplate: string;
