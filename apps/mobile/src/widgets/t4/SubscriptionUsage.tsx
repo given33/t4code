@@ -32,7 +32,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
-import type { SubscriptionUsageSnapshot as SubscriptionUsageProps } from "../subscriptionUsageSnapshot";
+import type { SubscriptionUsageSnapshot as SubscriptionUsageProps } from "./subscriptionUsageSnapshot";
 
 type UsageAppearance = "glass" | "monoGlass" | "auto" | "light" | "dark";
 

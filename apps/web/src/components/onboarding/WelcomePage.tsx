@@ -38,7 +38,7 @@ import {
   SmartphoneIcon,
   TerminalIcon,
 } from "lucide-react";
-import { msg, T, useGT, useLocale, useMessages, Var, part, plural } from "gt-react";
+import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
@@ -115,13 +115,13 @@ import { Button, InlineButton } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { QRCodeSvg } from "../ui/qr-code";
-import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { ScrollArea } from "../ui/scroll-area";
 import { SidebarInset } from "../ui/sidebar";
 import { toastManager } from "../ui/toast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { cn } from "../../lib/utils";
 import { formatRelativeTime } from "../../timestampFormat";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const AGENT_ONBOARDING_THREAD_ID = ThreadId.make("onboarding-agent-setup");
 const SCAN_LIMIT_MESSAGE = msg(
@@ -230,7 +230,13 @@ export function WelcomePage({
         } else if (importedThreadCount > 0) {
           toastManager.add({
             type: "success",
-            title: gt`${plural({ count: importedThreadCount }, { one: part`Imported ${{ count: importedThreadCount }} thread`, other: part`Imported ${{ count: importedThreadCount }} threads` })}`,
+            title: gt`${plural(
+              { count: importedThreadCount },
+              {
+                one: part`Imported ${{ count: importedThreadCount }} thread`,
+                other: part`Imported ${{ count: importedThreadCount }} threads`,
+              },
+            )}`,
           });
         }
         return true;
@@ -303,6 +309,7 @@ export function WelcomePage({
             {projectsOpen ? (
               <div id={`projects:${environmentId}`}>
                 <ProjectsSection
+                  environmentId={environmentId}
                   scan={scans[0]}
                   projectImport={projectImport}
                   isImporting={isImporting}
@@ -331,7 +338,13 @@ export function WelcomePage({
                       ? gt`Importing…`
                       : gt`Starting…`
                     : newCount > 0
-                      ? gt`${plural({ count: newCount }, { one: part`Import ${{ count: newCount }} project and start`, other: part`Import ${{ count: newCount }} projects and start` })}`
+                      ? gt`${plural(
+                          { count: newCount },
+                          {
+                            one: part`Import ${{ count: newCount }} project and start`,
+                            other: part`Import ${{ count: newCount }} projects and start`,
+                          },
+                        )}`
                       : selected.length > 0
                         ? gt`Import threads and start`
                         : gt({ context: "verb, finishes setup" })`Start`}
@@ -842,19 +855,21 @@ function AgentLogoStack({
 }
 
 function ProjectsSection({
+  environmentId,
   scan,
   projectImport,
   isImporting,
-  initiallyReviewing = false,
+  initiallyReviewing,
 }: {
+  readonly environmentId: EnvironmentId;
   readonly scan: ReturnType<typeof useProjectScans>[number] | undefined;
   readonly projectImport: ReturnType<typeof useProjectImport>;
   readonly isImporting: boolean;
-  readonly initiallyReviewing?: boolean;
+  readonly initiallyReviewing: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const importSourcesLabel = useImportSourcesLabel();
+  const { label: importSourcesLabel } = useImportSourcesLabel(environmentId);
   const [reviewing, setReviewing] = useState(initiallyReviewing);
   const {
     canWrite,
@@ -933,7 +948,13 @@ function ProjectsSection({
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium text-foreground">
               {canWrite && selected.length > 0
-                ? gt`${plural({ count: selected.length }, { one: part`Import ${{ count: selected.length }} project and its threads`, other: part`Import ${{ count: selected.length }} projects and their threads` })}`
+                ? gt`${plural(
+                    { count: selected.length },
+                    {
+                      one: part`Import ${{ count: selected.length }} project and its threads`,
+                      other: part`Import ${{ count: selected.length }} projects and their threads`,
+                    },
+                  )}`
                 : gt`Import projects and their threads`}
             </span>
             <span className="block text-xs text-muted-foreground">
@@ -952,7 +973,13 @@ function ProjectsSection({
           >
             {reviewing
               ? gt`Hide`
-              : gt`${plural({ count: candidates.length }, { one: part`Review all ${{ count: candidates.length }}`, other: part`Review all ${{ count: candidates.length }}` })}`}
+              : gt`${plural(
+                  { count: candidates.length },
+                  {
+                    one: part`Review all ${{ count: candidates.length }}`,
+                    other: part`Review all ${{ count: candidates.length }}`,
+                  },
+                )}`}
             <ChevronDownIcon className={cn("size-3.5", reviewing && "rotate-180")} />
           </Button>
         ) : null}
@@ -962,7 +989,13 @@ function ProjectsSection({
         <fieldset className="-mx-1.5 mt-1 min-w-0" disabled={isImporting}>
           <div className="flex items-center justify-between gap-3 px-2 text-xs text-muted-foreground">
             <span role="status">
-              {gt`${plural({ selected: selected.length }, { one: part`${{ selected: selected.length }} of ${{ total: candidates.length }} selected`, other: part`${{ selected: selected.length }} of ${{ total: candidates.length }} selected` })}`}
+              {gt`${plural(
+                { selected: selected.length },
+                {
+                  one: part`${{ selected: selected.length }} of ${{ total: candidates.length }} selected`,
+                  other: part`${{ selected: selected.length }} of ${{ total: candidates.length }} selected`,
+                },
+              )}`}
             </span>
             <div className="flex items-center gap-1">
               <Button
@@ -1656,11 +1689,35 @@ function useProjectImport({
     const importedThreadCount = importedThreadTotal();
     if (importedProjectsCount < selection.length) {
       if (importedThreadCount > 0 && skippedThreadCount > 0) {
-        importWarningRef.current = `${gt`${plural({ count: importedThreadCount }, { one: part`Imported ${{ count: importedThreadCount }} thread.`, other: part`Imported ${{ count: importedThreadCount }} threads.` })}`} ${gt`${plural({ count: skippedThreadCount }, { one: part`${{ count: skippedThreadCount }} thread could not be imported.`, other: part`${{ count: skippedThreadCount }} threads could not be imported.` })}`}`;
+        importWarningRef.current = `${gt`${plural(
+          { count: importedThreadCount },
+          {
+            one: part`Imported ${{ count: importedThreadCount }} thread.`,
+            other: part`Imported ${{ count: importedThreadCount }} threads.`,
+          },
+        )}`} ${gt`${plural(
+          { count: skippedThreadCount },
+          {
+            one: part`${{ count: skippedThreadCount }} thread could not be imported.`,
+            other: part`${{ count: skippedThreadCount }} threads could not be imported.`,
+          },
+        )}`}`;
       } else if (skippedThreadCount > 0) {
-        importWarningRef.current = gt`${plural({ count: skippedThreadCount }, { one: part`${{ count: skippedThreadCount }} thread could not be imported.`, other: part`${{ count: skippedThreadCount }} threads could not be imported.` })}`;
+        importWarningRef.current = gt`${plural(
+          { count: skippedThreadCount },
+          {
+            one: part`${{ count: skippedThreadCount }} thread could not be imported.`,
+            other: part`${{ count: skippedThreadCount }} threads could not be imported.`,
+          },
+        )}`;
       } else if (importedThreadCount > 0) {
-        importWarningRef.current = gt`${plural({ count: importedThreadCount }, { one: part`Imported ${{ count: importedThreadCount }} thread. Some thread history could not be imported.`, other: part`Imported ${{ count: importedThreadCount }} threads. Some thread history could not be imported.` })}`;
+        importWarningRef.current = gt`${plural(
+          { count: importedThreadCount },
+          {
+            one: part`Imported ${{ count: importedThreadCount }} thread. Some thread history could not be imported.`,
+            other: part`Imported ${{ count: importedThreadCount }} threads. Some thread history could not be imported.`,
+          },
+        )}`;
       } else {
         importWarningRef.current = gt`Could not import thread history.`;
       }
@@ -1737,7 +1794,13 @@ function ImportCandidateList({
                 <T>Other folders</T>
               </span>
               <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-                {gt`${plural({ count: other.length }, { one: part`${{ count: other.length }} folder`, other: part`${{ count: other.length }} folders` })}`}
+                {gt`${plural(
+                  { count: other.length },
+                  {
+                    one: part`${{ count: other.length }} folder`,
+                    other: part`${{ count: other.length }} folders`,
+                  },
+                )}`}
               </span>
             </CollapsibleTrigger>
           </div>
@@ -1856,22 +1919,19 @@ function ImportCandidateRow({
       )}
     >
       <Checkbox checked={checked} onCheckedChange={(value) => onCheckedChange(value === true)} />
-      <Tooltip>
-        <TooltipTrigger
-          render={<span className="flex min-w-0 flex-1 items-baseline gap-2 truncate" />}
-        >
-          {label !== undefined ? (
-            <span className="truncate text-sm font-medium">{label}</span>
-          ) : null}
-          {path !== undefined ? (
-            <ProjectPathText
-              path={path}
-              className={label === undefined ? "text-xs" : "text-2xs text-muted-foreground"}
-            />
-          ) : null}
-        </TooltipTrigger>
-        <TooltipPopup variant="path">{candidate.path}</TooltipPopup>
-      </Tooltip>
+      <SharedTooltipTrigger
+        render={<span className="flex min-w-0 flex-1 items-baseline gap-2 truncate" />}
+        label={candidate.path}
+        variant="path"
+      >
+        {label !== undefined ? <span className="truncate text-sm font-medium">{label}</span> : null}
+        {path !== undefined ? (
+          <ProjectPathText
+            path={path}
+            className={label === undefined ? "text-xs" : "text-2xs text-muted-foreground"}
+          />
+        ) : null}
+      </SharedTooltipTrigger>
       <ImportRowMeta
         sources={nested ? null : candidate.sources}
         threadCount={candidate.threadCount}
@@ -1886,10 +1946,18 @@ const IMPORT_SOURCE_NAMES: Record<AgentSessionSource, string> = {
   codex: "Codex",
   pi: "Pi",
 };
-function useImportSourcesLabel() {
-  return new Intl.ListFormat(useLocale(), { type: "conjunction" }).format(
-    AgentSessionSource.literals.map((source) => IMPORT_SOURCE_NAMES[source]),
+// The scan reads only agents that are turned on, so name only those.
+function useImportSourcesLabel(environmentId: EnvironmentId) {
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
+  const sources = AgentSessionSource.literals.filter((source) =>
+    providers?.some((provider) => provider.enabled && provider.driver === source),
   );
+  return {
+    count: sources.length,
+    label: new Intl.ListFormat(useLocale(), { type: "conjunction" }).format(
+      sources.map((source) => IMPORT_SOURCE_NAMES[source]),
+    ),
+  };
 }
 
 function ImportRowMeta({

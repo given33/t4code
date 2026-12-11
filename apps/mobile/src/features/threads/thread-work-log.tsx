@@ -11,6 +11,7 @@ import {
 } from "./work-log-layout";
 import { QuestionAnswerHistory } from "./QuestionAnswerHistory";
 import { McpSignInSheet, type McpSignInTarget } from "./McpSignInSheet";
+import { McpSignInNoticeRow } from "./t4/McpSignInNoticeRow";
 import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command-output";
 import {
   getQuestionAnswerPreview,
@@ -1247,192 +1248,185 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const itemStatus = row.projectedItem.item.status;
   const isLiveRow = itemStatus === "running" || itemStatus === "pending" || streamsOutput;
 
+  if (opensMcpSignIn && mcpSignInTarget !== null) {
+    return (
+      <McpSignInNoticeRow
+        server={mcpSignInTarget.server}
+        label={displayText}
+        accessibilityLabel={accessiblePreview}
+        copied={props.copied}
+        iconColor={props.iconSubtleColor}
+        onDismiss={props.onDismissMcpNotice}
+        onOpen={() => setMcpSignInOpen(true)}
+        onCopy={() => props.onCopyRow({ row, fetchedItem: null, isRead: false })}
+      >
+        {mcpSignInOpen ? (
+          <McpSignInSheet
+            environmentId={props.environmentId}
+            target={mcpSignInTarget}
+            onClose={() => setMcpSignInOpen(false)}
+          />
+        ) : null}
+      </McpSignInNoticeRow>
+    );
+  }
+
   return (
     <Animated.View
       layout={isLiveRow || lowPowerMode ? undefined : WORK_LOG_LAYOUT_TRANSITION}
       className="overflow-hidden"
       {...(!lowPowerMode && isFreshRow(row.createdAt) ? { entering: FadeIn.duration(200) } : {})}
     >
-      {opensMcpSignIn && mcpSignInTarget !== null ? (
-        <View
-          className="flex-row items-center gap-1.5"
-          style={{ minHeight: THREAD_WORK_ROW_MIN_HEIGHT }}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Dismiss ${{ server: mcpSignInTarget.server }} sign-in notice`}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }}
-            onPress={() => {
-              void Haptics.selectionAsync();
-              props.onDismissMcpNotice?.();
-            }}
-            className="h-6 w-6 shrink-0 items-center justify-center rounded-full active:bg-subtle active:opacity-70"
-          >
-            <WorkLogIcon icon={{ ios: "xmark", android: "close" }} color={props.iconSubtleColor} />
-          </Pressable>
-          <WorkLogPressable
-            className="min-w-0 flex-1"
-            accessibilityRole="button"
-            accessibilityLabel={accessiblePreview}
-            accessibilityHint={gt`Opens the sign-in. Long press to copy.`}
-            onPress={() => {
-              void Haptics.selectionAsync();
-              setMcpSignInOpen(true);
-            }}
-            onLongPress={() => props.onCopyRow({ row, fetchedItem: null, isRead: false })}
-          >
-            <WorkLogLabel tone="default">{displayText}</WorkLogLabel>
-            <View className="shrink-0 flex-row items-center gap-px">
-              {props.copied ? (
-                <Text className="pr-1 font-t3-medium text-3xs text-adaptive-emerald-600-400">
-                  <T>Copied</T>
-                </Text>
-              ) : (
-                <Text className="pr-1 font-t3-medium text-sm text-primary-text">
-                  <T>Sign in</T>
-                </Text>
-              )}
-              <View className="h-4 w-4 items-center justify-center" />
-            </View>
-          </WorkLogPressable>
-        </View>
-      ) : (
-        <WorkLogPressable
-          accessibilityRole={
-            notifiedSubagentThreadId !== undefined ? "link" : canExpand ? "button" : undefined
-          }
-          accessibilityLabel={
-            failed
-              ? gt`${{ preview: accessiblePreview }}, tool call failed`
-              : mcpSignInTarget !== null && mcpSignedIn
-                ? gt`${{ preview: accessiblePreview }}, signed in`
-                : mcpSignInTarget !== null && mcpTurnedOff
-                  ? gt`${{ preview: accessiblePreview }}, turned off`
-                  : accessiblePreview
-          }
-          accessibilityHint={
-            notifiedSubagentThreadId !== undefined
-              ? gt`Opens this agent's thread. Long press to copy.`
+      <WorkLogPressable
+        accessibilityRole={
+          notifiedSubagentThreadId !== undefined
+            ? "link"
+            : canExpand || opensMcpSignIn
+              ? "button"
+              : undefined
+        }
+        accessibilityLabel={
+          failed
+            ? gt`${{ preview: accessiblePreview }}, tool call failed`
+            : mcpSignInTarget !== null && mcpSignedIn
+              ? gt`${{ preview: accessiblePreview }}, signed in`
+              : mcpSignInTarget !== null && mcpTurnedOff
+                ? gt`${{ preview: accessiblePreview }}, turned off`
+                : accessiblePreview
+        }
+        accessibilityHint={
+          notifiedSubagentThreadId !== undefined
+            ? gt`Opens this agent's thread. Long press to copy.`
+            : opensMcpSignIn
+              ? gt`Opens the sign-in. Long press to copy.`
               : canExpand
                 ? expanded
                   ? gt`Double tap to hide full details. Long press to copy.`
                   : gt`Double tap to show full details. Long press to copy.`
                 : gt`Long press to copy.`
+        }
+        accessibilityState={canExpand ? { expanded } : undefined}
+        onPress={() => {
+          if (notifiedSubagentThreadId !== undefined) {
+            openLinkedThread({
+              environmentId: String(props.environmentId),
+              threadId: String(notifiedSubagentThreadId),
+            });
+            return;
           }
-          accessibilityState={canExpand ? { expanded } : undefined}
-          onPress={() => {
-            if (notifiedSubagentThreadId !== undefined) {
-              openLinkedThread({
-                environmentId: String(props.environmentId),
-                threadId: String(notifiedSubagentThreadId),
-              });
-              return;
-            }
-            if (canExpand) {
-              void Haptics.selectionAsync();
-              props.onToggleRow(row.id, props.anchorKey, row.groupStandIn?.groupId);
-            }
-          }}
-          onLongPress={() => props.onCopyRow({ row, fetchedItem, isRead })}
-        >
-          {row.live && !expanded ? (
-            <ShimmeringWorkContent
-              environmentId={props.environmentId}
-              icon={icon}
-              iconSubtleColor={props.iconSubtleColor}
-              label={displayText}
-              showIcon
-              themeAppearance={props.themeAppearance}
-              toolIcon={toolIcon}
-            />
-          ) : (
-            <>
-              <WorkLogIconSlot>
-                {toolIcon ? (
-                  <ToolActivityIconView
-                    environmentId={props.environmentId}
-                    icon={toolIcon}
-                    fallback={icon}
-                    fallbackColor={props.iconSubtleColor}
-                    themeAppearance={props.themeAppearance}
-                  />
-                ) : (
-                  <WorkLogIcon
-                    icon={icon}
-                    color={props.iconSubtleColor}
-                    colorClassName={
-                      isUsageLimit
-                        ? "accent-warning-foreground"
-                        : iconIsDestructive
-                          ? "accent-adaptive-rose-600-400"
-                          : failed
-                            ? "accent-danger-foreground/40"
-                            : undefined
-                    }
-                  />
-                )}
-              </WorkLogIconSlot>
-              <WorkLogLabel
-                tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
-              >
-                {displayText}
-                {answerPreview ? (
-                  <Text
-                    className={
-                      !expanded &&
-                      row.workEntry.questionAnswer &&
-                      hasQuestionAnswer(row.workEntry.questionAnswer)
-                        ? "text-foreground"
-                        : "text-foreground-muted"
-                    }
-                  >{`  ${answerPreview}`}</Text>
-                ) : null}
-              </WorkLogLabel>
-            </>
-          )}
-
-          <View className="shrink-0 flex-row items-center gap-px">
-            {props.copied ? (
-              <Text className="pr-1 font-t3-medium text-3xs text-adaptive-emerald-600-400">
-                <T>Copied</T>
-              </Text>
-            ) : mcpSignInTarget !== null ? (
-              <Text
-                className={cn(
-                  "pr-1 font-t3-medium text-sm",
-                  mcpSignedIn ? "text-adaptive-emerald-600-400" : "text-foreground-muted",
-                )}
-              >
-                {mcpSignedIn ? <T>Signed in</T> : <T>Turned off</T>}
-              </Text>
-            ) : null}
-            {failed && toolIcon !== undefined ? (
-              <View
-                className="h-4 w-4 items-center justify-center"
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                <SymbolView
-                  name="xmark"
-                  size={11}
-                  tintColorClassName="accent-danger-foreground/40"
-                  type="monochrome"
+          if (opensMcpSignIn) {
+            void Haptics.selectionAsync();
+            setMcpSignInOpen(true);
+            return;
+          }
+          if (canExpand) {
+            void Haptics.selectionAsync();
+            props.onToggleRow(row.id, props.anchorKey, row.groupStandIn?.groupId);
+          }
+        }}
+        onLongPress={() => props.onCopyRow({ row, fetchedItem, isRead })}
+      >
+        {row.live && !expanded ? (
+          <ShimmeringWorkContent
+            environmentId={props.environmentId}
+            icon={icon}
+            iconSubtleColor={props.iconSubtleColor}
+            label={displayText}
+            showIcon
+            themeAppearance={props.themeAppearance}
+            toolIcon={toolIcon}
+          />
+        ) : (
+          <>
+            <WorkLogIconSlot>
+              {toolIcon ? (
+                <ToolActivityIconView
+                  environmentId={props.environmentId}
+                  icon={toolIcon}
+                  fallback={icon}
+                  fallbackColor={props.iconSubtleColor}
+                  themeAppearance={props.themeAppearance}
                 />
-              </View>
-            ) : null}
-            <View className="h-4 w-4 items-center justify-center">
-              {canExpand ? (
-                <ThreadDisclosureChevron
-                  expanded={expanded}
-                  collapsedDirection="down"
-                  size={11}
-                  tintColor={props.iconSubtleColor}
+              ) : (
+                <WorkLogIcon
+                  icon={icon}
+                  color={props.iconSubtleColor}
+                  colorClassName={
+                    isUsageLimit
+                      ? "accent-warning-foreground"
+                      : iconIsDestructive
+                        ? "accent-adaptive-rose-600-400"
+                        : failed
+                          ? "accent-danger-foreground/40"
+                          : undefined
+                  }
                 />
+              )}
+            </WorkLogIconSlot>
+            <WorkLogLabel
+              tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
+            >
+              {displayText}
+              {answerPreview ? (
+                <Text
+                  className={
+                    !expanded &&
+                    row.workEntry.questionAnswer &&
+                    hasQuestionAnswer(row.workEntry.questionAnswer)
+                      ? "text-foreground"
+                      : "text-foreground-muted"
+                  }
+                >{`  ${answerPreview}`}</Text>
               ) : null}
+            </WorkLogLabel>
+          </>
+        )}
+
+        <View className="shrink-0 flex-row items-center gap-px">
+          {props.copied ? (
+            <Text className="pr-1 font-t3-medium text-3xs text-adaptive-emerald-600-400">
+              <T>Copied</T>
+            </Text>
+          ) : mcpSignInTarget !== null ? (
+            <Text
+              className={cn(
+                "pr-1 font-t3-medium text-sm",
+                mcpSignedIn
+                  ? "text-adaptive-emerald-600-400"
+                  : mcpTurnedOff
+                    ? "text-foreground-muted"
+                    : "text-primary",
+              )}
+            >
+              {mcpSignedIn ? <T>Signed in</T> : mcpTurnedOff ? <T>Turned off</T> : <T>Sign in</T>}
+            </Text>
+          ) : null}
+          {failed && toolIcon !== undefined ? (
+            <View
+              className="h-4 w-4 items-center justify-center"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <SymbolView
+                name="xmark"
+                size={11}
+                tintColorClassName="accent-danger-foreground/40"
+                type="monochrome"
+              />
             </View>
+          ) : null}
+          <View className="h-4 w-4 items-center justify-center">
+            {canExpand ? (
+              <ThreadDisclosureChevron
+                expanded={expanded}
+                collapsedDirection="down"
+                size={11}
+                tintColor={props.iconSubtleColor}
+              />
+            ) : null}
           </View>
-        </WorkLogPressable>
-      )}
+        </View>
+      </WorkLogPressable>
       {mcpSignInOpen && mcpSignInTarget !== null ? (
         <McpSignInSheet
           environmentId={props.environmentId}

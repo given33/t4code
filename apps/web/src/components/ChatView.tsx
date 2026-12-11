@@ -212,8 +212,6 @@ import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
 import { useRightPanelSheetLayout } from "../hooks/useRightPanelSheetLayout";
-import type { ThreadPanelPresentation } from "../rightPanelLayout";
-import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../lib/workspaceFocus";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
   selectActiveRightPanel,
@@ -364,10 +362,6 @@ import {
   RevertConfirmHost,
 } from "./chat/ChatOverlayHosts";
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
-import {
-  draftAssistantCitationsSignature,
-  parseDraftAssistantCitationsSignature,
-} from "./chat/draftAssistantCitations";
 import { useCitedHistory } from "./chat/citationProcedure";
 import type { MessagesTimelineHistoryControls } from "./chat/MessagesTimeline";
 import { ThreadTimeline } from "./chat/ThreadTimeline";
@@ -378,6 +372,9 @@ import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
 import { useSideChatCitations } from "./chat/t4/useSideChatCitations";
+import { useComposerMediaCitations } from "./chat/t4/useComposerMediaCitations";
+import { useBoardChatPanels } from "./chat/t4/useBoardChatPanels";
+import { isPromptCacheExpired } from "./chat/t4/promptCache";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
 import { useRemoteOpenState } from "~/remoteOpen";
@@ -617,7 +614,6 @@ export default function ChatView(props: ChatViewProps) {
   const embedded = embeddedMode !== undefined;
   const embeddedInSidePane = parentPanel !== undefined;
   const embeddedInBoard = embeddedMode === "board";
-  const usesIsolatedThreadPanel = embeddedInBoard;
   const panelHostShell = useQuietThreadShell(parentPanel?.hostRef ?? null);
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
@@ -835,10 +831,6 @@ export default function ChatView(props: ChatViewProps) {
     const draft = store.getComposerDraft(composerDraftTarget);
     return draft ? composerDraftHasUserContent({ ...draft, prompt: "" }) : false;
   });
-  const draftCitationsSignature = useComposerDraftStore((store) =>
-    draftAssistantCitationsSignature(store.getComposerDraft(composerDraftTarget)?.prompt ?? ""),
-  );
-  const draftCitations = parseDraftAssistantCitationsSignature(draftCitationsSignature);
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const composerImagesRef = useRef<ComposerImageAttachment[]>([]);
@@ -860,38 +852,7 @@ export default function ChatView(props: ChatViewProps) {
     return inserted;
   };
   const citeAssistantTextStable = useStableCallback(citeAssistantText);
-  const citeAssistantImageStable = useStableCallback(
-    async (input: {
-      readonly file: File;
-      readonly citation: AssistantCitation;
-      readonly sourceAnchor: AssistantCitationSourceAnchor;
-    }) => {
-      const inserted = (await composerRef.current?.citeAssistantImage(input)) ?? false;
-      if (!inserted) {
-        toastManager.add({
-          type: "warning",
-          title: gt`The composer is not ready`,
-          description: gt`Try citing the image after the connection or pending input is resolved.`,
-        });
-      }
-      return inserted;
-    },
-  );
-  const openDraftCitationCommentStable = useStableCallback(
-    (ordinal: number, sourceAnchor: AssistantCitationSourceAnchor) =>
-      composerRef.current?.openCitationCommentByIndex(ordinal, sourceAnchor) ?? false,
-  );
-  const quoteImageToComposerStable = useStableCallback(async (file: File) => {
-    const accepted = (await composerRef.current?.quoteImage(file)) ?? false;
-    if (!accepted) {
-      toastManager.add({
-        type: "warning",
-        title: gt`The composer is not ready`,
-        description: gt`Try quoting the image after the connection or pending input is resolved.`,
-      });
-    }
-    return accepted;
-  });
+  const mediaCitations = useComposerMediaCitations(composerRef, composerDraftTarget);
   const replyToResponseStable = useStableCallback((response: ResponseContextRecord) => {
     const accepted = composerRef.current?.replyToResponse(response) ?? false;
     if (!accepted) {
@@ -1109,17 +1070,7 @@ export default function ChatView(props: ChatViewProps) {
   const activeLatestRun = isServerThread ? serverLatestRun : (activeThread?.latestRun ?? null);
   const lastTurnModelSelection =
     serverProjection === null ? null : deriveLastProviderTurnModelSelection(serverProjection);
-  // Only a provider-reported expiry or TTL can say the cache is gone; without one it may hold.
-  const promptCacheExpiresAt = (() => {
-    const usage = activeThreadLiveTokenUsage;
-    if (!usage) return null;
-    if (usage.promptCacheExpiresAt) return Date.parse(usage.promptCacheExpiresAt);
-    return usage.promptCacheTtlMs ? Date.parse(usage.updatedAt) + usage.promptCacheTtlMs : null;
-  })();
-  const promptCacheExpired =
-    promptCacheExpiresAt !== null &&
-    Number.isFinite(promptCacheExpiresAt) &&
-    Date.parse(`${nowMinute}:00.000Z`) >= promptCacheExpiresAt;
+  const promptCacheExpired = isPromptCacheExpired(activeThreadLiveTokenUsage, nowMinute);
   const activeActivityRun = isServerThread ? serverActivityRun : (activeThread?.latestRun ?? null);
   const activeRuntime = isServerThread ? serverRuntime : (activeThread?.runtime ?? null);
   const hasHeldQueuedRuns =
@@ -1391,7 +1342,8 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, activeThreadRef),
   );
-  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
+  const shouldUsePlanSidebarSheet =
+    (prefersPlanSidebarSheet && rightPanelState.maximized !== true) || embeddedInBoard;
   const activeRightPanelSurface = useRightPanelStore((state) =>
     selectActiveRightPanelSurface(state.byThreadKey, activeThreadRef),
   );
@@ -1410,25 +1362,12 @@ export default function ChatView(props: ChatViewProps) {
   );
   const canReuseTerminal = activeThreadKnownSessionsRaw !== null;
   const previewPanelOpen = activeRightPanelKind === "preview" && browserAvailable;
-  const storeRightPanelUserActionRevision = useRightPanelStore((state) =>
-    activeThreadRef
-      ? (state.userActionRevisionByThreadKey[scopedThreadKey(activeThreadRef)] ?? 0)
-      : 0,
-  );
-  const [boardRightPanelBaseline] = useState<{
-    readonly threadKey: string | null;
-    readonly revision: number;
-  } | null>(() =>
-    embeddedInBoard
-      ? { threadKey: activeThreadKey, revision: storeRightPanelUserActionRevision }
-      : null,
-  );
-  const boardRightPanelSuppressed =
-    embeddedInBoard &&
-    (boardRightPanelBaseline === null ||
-      boardRightPanelBaseline.threadKey !== activeThreadKey ||
-      storeRightPanelUserActionRevision <= boardRightPanelBaseline.revision);
-  const rightPanelOpen = rightPanelState.isOpen && !boardRightPanelSuppressed;
+  const boardPanels = useBoardChatPanels({
+    enabled: embeddedInBoard,
+    activeThreadRef,
+    activeThreadKey,
+  });
+  const rightPanelOpen = rightPanelState.isOpen && !boardPanels.rightPanelSuppressed;
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
   const rightPanelPresenceValue = {
@@ -1452,12 +1391,11 @@ export default function ChatView(props: ChatViewProps) {
     activePreviewMiniPlayer?.source ?? null,
     renderedRightPanelSurface,
   );
-  const rightPanelUsesSheet = embeddedInBoard || shouldUsePlanSidebarSheet;
   const canMaximizeRightPanel = rightPanelOpen && !embeddedInBoard;
   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
   const rightPanelMaximized =
     !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
-  const inlineRightPanelOwnsTitleBar = rightPanelOpen && !rightPanelUsesSheet;
+  const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
   const [chatCanvasStore] = useState(createChatCanvasStore);
 
@@ -2415,35 +2353,12 @@ export default function ChatView(props: ChatViewProps) {
       ? activePreviewMiniPlayer
       : null;
   const canvasPreview = useThreadPreviewCanvasSource(activeThreadRef, shownPreviewMiniPlayer);
-  const [boardThreadPanelState, setBoardThreadPanelState] = useState<{
-    readonly threadKey: string | null;
-    readonly inlineOpen: boolean;
-    readonly popoverOpen: boolean;
-  } | null>(null);
-  const boardThreadPanelInlineOpen =
-    boardThreadPanelState?.threadKey === activeThreadKey ? boardThreadPanelState.inlineOpen : false;
-  const boardThreadPanelPopoverOpen =
-    boardThreadPanelState?.threadKey === activeThreadKey
-      ? boardThreadPanelState.popoverOpen
-      : false;
-  const setBoardThreadPanelOpen = (presentation: ThreadPanelPresentation, open: boolean) => {
-    setBoardThreadPanelState((current) => {
-      const base =
-        current?.threadKey === activeThreadKey
-          ? current
-          : { threadKey: activeThreadKey, inlineOpen: false, popoverOpen: false };
-      return presentation === "inline"
-        ? { ...base, inlineOpen: open }
-        : { ...base, popoverOpen: open };
-    });
-  };
   const detailsCardThread = embedded ? null : activeThreadRef;
   const storeThreadPanelInlineOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, detailsCardThread, "inline"),
   );
-  const threadPanelInlineOpen = usesIsolatedThreadPanel
-    ? boardThreadPanelInlineOpen
-    : storeThreadPanelInlineOpen;
+  const threadPanelInlineOpen =
+    boardPanels.threadPanelOverride?.inlineOpen ?? storeThreadPanelInlineOpen;
   // Selects only the mode, so canvas resizes rerender the chat view only when the
   // card switches presentation.
   const threadPanelPresentation = useStore(
@@ -2464,11 +2379,8 @@ export default function ChatView(props: ChatViewProps) {
       threadPanelPresentation,
     ),
   );
-  const threadPanelOpen = usesIsolatedThreadPanel
-    ? threadPanelPresentation === "inline"
-      ? boardThreadPanelInlineOpen
-      : boardThreadPanelPopoverOpen
-    : storeThreadPanelOpen;
+  const threadPanelOpen =
+    boardPanels.threadPanelOpen(threadPanelPresentation) ?? storeThreadPanelOpen;
   const supportsThreadPullRequests = serverConfig !== null;
   const visiblePullRequests = visibleThreadPullRequests(
     (activeThreadShell ?? activeThread)?.pullRequests ?? [],
@@ -2983,28 +2895,12 @@ export default function ChatView(props: ChatViewProps) {
     onDiffPanelOpen,
     closeRightPanelSurface,
   });
-  const effectiveToggleThreadPanel = useStableCallback(() => {
-    if (!usesIsolatedThreadPanel) {
-      toggleThreadPanelStable();
-      return;
-    }
-    if (threadPanelPresentation === "inline") {
-      const next = !boardThreadPanelInlineOpen;
-      if (next) requestWorkspaceFocus({ area: "details" });
-      else if (document.activeElement?.closest('[data-workspace-area="details"]'))
-        requestWorkspaceContentFocus();
-      setBoardThreadPanelOpen("inline", next);
-      return;
-    }
-    setBoardThreadPanelOpen("popover", !boardThreadPanelPopoverOpen);
-  });
-  const effectiveToggleRightPanel = useStableCallback(() => {
-    if (embeddedInBoard && boardRightPanelSuppressed && rightPanelState.isOpen && activeThreadRef) {
-      useRightPanelStore.getState().markUserAction(activeThreadRef);
-      return;
-    }
-    toggleRightPanelStable();
-  });
+  const effectiveToggleThreadPanel = useStableCallback(() =>
+    boardPanels.toggleThreadPanel(threadPanelPresentation, toggleThreadPanelStable),
+  );
+  const effectiveToggleRightPanel = useStableCallback(() =>
+    boardPanels.toggleRightPanel(rightPanelState.isOpen, toggleRightPanelStable),
+  );
   const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
   const {
     acknowledgeActiveThreadWoke,
@@ -3206,6 +3102,7 @@ export default function ChatView(props: ChatViewProps) {
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
   const activeWaitsBannerItem = useActiveWaitsBannerItem(activeThreadShell);
   const composerBannerItems = (() => {
+    const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const fallbackSelection = draftFallback?.selection;
     const defaultSelection =
       draftDefaultModelSelection ??
@@ -3257,7 +3154,6 @@ export default function ChatView(props: ChatViewProps) {
           ]
         : [];
     const limitRecoveryItems = limitRecoveryBanner === null ? [] : [limitRecoveryBanner];
-    const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const activeWaitsItems = activeWaitsBannerItem === null ? [] : [activeWaitsBannerItem];
     const extensionStatusBanner = extensionStatusBannerItem(
       deriveProviderExtensionStatuses(serverProjection),
@@ -3403,7 +3299,7 @@ export default function ChatView(props: ChatViewProps) {
     commands: {
       ...terminalShortcuts,
       ...rightPanelShortcuts,
-      ...(usesIsolatedThreadPanel
+      ...(embeddedInBoard
         ? {
             "threadPanel.toggle": ({ event }) => {
               if (!event.repeat) effectiveToggleThreadPanel();
@@ -4163,35 +4059,28 @@ export default function ChatView(props: ChatViewProps) {
             ref={threadPanelPopoverAnchorRef}
             data-chat-header
             className={cn(
-              "relative bg-background",
-              embeddedInBoard
-                ? "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 border-b border-border/50 px-3 sm:px-4"
-                : cn(
-                    "[[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
-                    isElectron
-                      ? cn(
-                          "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5",
-                          reserveTitleBarControlInset &&
-                            !inlineRightPanelOwnsTitleBar &&
-                            "wco:pr-(--workspace-native-controls-inset)",
-                        )
-                      : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
-                    COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
-                  ),
+              "relative bg-background [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
+              isElectron
+                ? cn(
+                    "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5",
+                    reserveTitleBarControlInset &&
+                      !inlineRightPanelOwnsTitleBar &&
+                      "wco:pr-(--workspace-native-controls-inset)",
+                  )
+                : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
+              COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
             )}
           >
-            {!usesIsolatedThreadPanel && isElectron && rightPanelControlsAtRoot ? (
+            {isElectron && rightPanelControlsAtRoot ? (
               <span
                 aria-hidden
                 className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
               />
             ) : null}
-            {!usesIsolatedThreadPanel && !rightPanelControlsAtRoot && !rightPanelControlsInPanel
+            {!embeddedInBoard && !rightPanelControlsAtRoot && !rightPanelControlsInPanel
               ? panelLayoutControls
               : null}
-            {!usesIsolatedThreadPanel && inlineRightPanelOwnsTitleBar
-              ? threadPanelHeaderControl
-              : null}
+            {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
             {embeddedInBoard ? boardHeaderLeading : null}
             <ChatHeader
               activeThreadEnvironmentId={activeThread.environmentId}
@@ -4203,8 +4092,8 @@ export default function ChatView(props: ChatViewProps) {
               activeProject={activeProject ?? null}
               parentThreadLink={headerParentThreadLink}
               onOpenThread={onOpenRelatedThreadStable}
-              rightPanelOpen={!usesIsolatedThreadPanel && inlineRightPanelOwnsTitleBar}
-              inlineControls={usesIsolatedThreadPanel}
+              rightPanelOpen={inlineRightPanelOwnsTitleBar}
+              inlineControls={embeddedInBoard}
               boardPaneTitleTarget={embeddedInBoard}
               onNewThreadInProject={handleNewThreadInActiveProjectStable}
               {...(activeDraftLogicalProjectKey
@@ -4241,8 +4130,8 @@ export default function ChatView(props: ChatViewProps) {
             threadRef={detailsCardThread}
             preview={canvasPreview}
             detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
-            {...(usesIsolatedThreadPanel
-              ? { detailsCardInlineOpenOverride: boardThreadPanelInlineOpen }
+            {...(boardPanels.threadPanelOverride
+              ? { detailsCardInlineOpenOverride: boardPanels.threadPanelOverride.inlineOpen }
               : {})}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
             data-chat-workspace-drop-target="true"
@@ -4291,10 +4180,12 @@ export default function ChatView(props: ChatViewProps) {
                   detailLoading={threadDetailLoading}
                   citationRequest={citationRequest}
                   citationHistory={citationHistory}
-                  draftCitations={draftCitations}
-                  onOpenDraftCitationComment={openDraftCitationCommentStable}
+                  draftCitations={mediaCitations.draftCitations}
+                  onOpenDraftCitationComment={mediaCitations.openDraftCitationComment}
                   onCiteAssistantText={citeAssistantTextStable}
-                  onCiteAssistantImage={canOperateThread ? citeAssistantImageStable : undefined}
+                  onCiteAssistantImage={
+                    canOperateThread ? mediaCitations.citeAssistantImage : undefined
+                  }
                   {...(sideChat.available && sideChatDisabledReason === null
                     ? { onAskAssistantTextInSideChat: askInSideChatStable }
                     : {})}
@@ -4422,7 +4313,7 @@ export default function ChatView(props: ChatViewProps) {
               data-chat-composer-overlay="true"
               className={
                 isDraftHeroState
-                  ? "pointer-events-none absolute inset-0 z-20 flex items-center [@media(max-height:34rem)]:items-end"
+                  ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
                   : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
               }
             >
@@ -4746,8 +4637,7 @@ export default function ChatView(props: ChatViewProps) {
                       </ComposerSurface.Shell>
                       {isDraftHeroState && composerBannerItems.length > 0 ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
-                        // Short windows pin the composer to the bottom, where an out-of-flow notice
-                        // would fall off-screen, so there it takes space and lifts the composer.
+                        // Short windows keep the notice in flow so it can use the space above.
                         <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
                           <ComposerBannerStack items={composerBannerItems} detached />
                         </div>
@@ -4785,14 +4675,8 @@ export default function ChatView(props: ChatViewProps) {
                 <ThreadDetailsPanel
                   anchor={threadPanelPopoverAnchorRef}
                   handle={threadPanelPopoverHandle}
-                  {...(usesIsolatedThreadPanel
-                    ? {
-                        threadPanelOverride: {
-                          inlineOpen: boardThreadPanelInlineOpen,
-                          popoverOpen: boardThreadPanelPopoverOpen,
-                          onSetOpen: setBoardThreadPanelOpen,
-                        },
-                      }
+                  {...(boardPanels.threadPanelOverride
+                    ? { threadPanelOverride: boardPanels.threadPanelOverride }
                     : {})}
                   forceNewWorktree={multipleModelSelections !== null}
                   environmentId={detailsEnvironmentId}
@@ -4906,7 +4790,7 @@ export default function ChatView(props: ChatViewProps) {
 
       {rightPanelPresent && activeThreadRef && !embeddedInSidePane ? (
         <ChatRightPanel
-          sheet={rightPanelUsesSheet}
+          sheet={shouldUsePlanSidebarSheet}
           workspaceLayoutElement={workspaceLayoutElement}
           widthStorageKey={`t3code:preview-panel-width:${activeThreadKey}`}
           sheetAnimationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
@@ -5002,7 +4886,7 @@ export default function ChatView(props: ChatViewProps) {
         checkpoints={serverProjection?.checkpoints}
         checkpointScopes={serverProjection?.checkpointScopes}
       >
-        <QuoteMediaContext value={canOperateThread ? quoteImageToComposerStable : null}>
+        <QuoteMediaContext value={canOperateThread ? mediaCitations.quoteImage : null}>
           {content}
         </QuoteMediaContext>
       </FileMetadataThreadProvider>

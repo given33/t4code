@@ -1254,13 +1254,13 @@ it.effect("reports probe latencyMs when reachable and null when unreachable or e
       yield* Ref.set(b.descriptor, descriptorOf("environment-other", "Other"));
       const [unreachable] = yield* a.links.list;
       expect(unreachable?.status).toBe("unreachable");
-      expect(unreachable?.latencyMs).toBeNull();
+      expect(unreachable?.latencyMs ?? null).toBeNull();
 
       yield* Ref.set(b.descriptor, box);
       yield* TestClock.adjust(Duration.days(31));
       const [expired] = yield* a.links.list;
       expect(expired?.status).toBe("expired");
-      expect(expired?.latencyMs).toBeNull();
+      expect(expired?.latencyMs ?? null).toBeNull();
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

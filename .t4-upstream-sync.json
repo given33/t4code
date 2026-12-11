@@ -5,14 +5,6 @@
   "lastSyncedAt": "2026-12-11",
   "lockDecisions": [
     {
-      "lock": 1,
-      "pathPatterns": [
-        "^apps/mobile/src/features/threads/ThreadSettings(Sheet\\.tsx|Rows\\.[^/]+)$"
-      ],
-      "resolution": "ours",
-      "note": "T4 tap-to-apply model sheet; upstream staged-pick and grouped rows are rejected."
-    },
-    {
       "lock": 31,
       "pathPatterns": [
         "^apps/web/src/components/chat/(AssistantSelectionToolbar\\.tsx|useSideChat\\.ts)$",

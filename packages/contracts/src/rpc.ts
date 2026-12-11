@@ -42,12 +42,6 @@ import {
   PeerLinkThreadReadError,
 } from "./peerLink.ts";
 import {
-  TailnetAccessError,
-  TailnetDeviceInput,
-  TailnetDeviceList,
-  TailnetPeerList,
-} from "./tailnet.ts";
-import {
   ChatGptReconnectProfileInput,
   ChatGptReconnectProfile,
   ChatGptImportProfileInput,
@@ -176,7 +170,6 @@ import {
   GitCommandError,
   VcsCreateRefInput,
   VcsCreateRefResult,
-  VcsDeleteLocalBranchInput,
   VcsCreateWorktreeInput,
   VcsCreateWorktreeResult,
   VcsInitInput,
@@ -209,9 +202,6 @@ import {
 import { KeybindingsConfigError } from "./keybindings.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
-  ProviderMcpControlError,
-  ProviderMcpReconnectInput,
-  ProviderMcpReconnectResult,
   ProviderMcpSignInCompleteInput,
   ProviderMcpSignInCompleteResult,
   ProviderMcpSignInError,
@@ -222,11 +212,6 @@ import {
   McpServerIcons,
   McpGatewaySignInCompleteInput,
   McpGatewaySignInStartResult,
-  ProviderMcpToggleInput,
-  ProviderMcpToggleResult,
-  ProviderThreadInspectError,
-  ProviderThreadInspectInput,
-  ProviderThreadInspectResult,
   ProviderUploadFeedbackError,
   ProviderUploadFeedbackInput,
   ProviderUploadFeedbackResult,
@@ -445,9 +430,6 @@ import {
   ResourceTelemetrySnapshot,
 } from "./resourceTelemetry.ts";
 import {
-  DetectMagpieGatewayResult,
-  UsageLimitHistoryInput,
-  UsageLimitHistoryResult,
   UsageLimitSourceError,
   ProviderConsumeResetCreditInput,
   ProviderConsumeResetCreditResult,
@@ -501,12 +483,6 @@ import {
   ScheduledTaskMutationResult,
 } from "./scheduledTask.ts";
 import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts";
-import {
-  ForgetRememberedSecretInput,
-  ForgetRememberedSecretResult,
-  ListRememberedSecretsInput,
-  ListRememberedSecretsResult,
-} from "./t4/rememberedSecret.ts";
 import { AgentFeedbackAnswerInput, AgentFeedbackRequestError } from "./agentFeedback.ts";
 import {
   ProjectCloneActionInput,
@@ -535,50 +511,7 @@ import {
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
-import {
-  ProjectTodoCreateInput,
-  ProjectTodoCreateResult,
-  ProjectTodoDailyReviewInput,
-  ProjectTodoDailyReviewResult,
-  ProjectTodoDeleteInput,
-  ProjectTodoDeleteResult,
-  ProjectTodoError,
-  ProjectTodoGetInput,
-  ProjectTodoGetResult,
-  ProjectTodoListInput,
-  ProjectTodoListResult,
-  ProjectTodoUpdateInput,
-  ProjectTodoUpdateResult,
-} from "./t4/projectTodo.ts";
-import {
-  SyncedDraftClearInput,
-  SyncedDraftClearResult,
-  SyncedDraftError,
-  SyncedDraftEvent,
-  SyncedDraftUpsertInput,
-  SyncedDraftUpsertResult,
-} from "./t4/syncedDraft.ts";
-import {
-  T4ActiveWaitError,
-  T4ActiveWaitEvent,
-  T4ActiveWaitUnwatchInput,
-  T4ActiveWaitUnwatchResult,
-} from "./t4/activeWait.ts";
-import {
-  T4InspectKillInput,
-  T4InspectKillResult,
-  T4LifecycleError,
-  T4SafeKillInput,
-  T4SafeKillResult,
-} from "./t4/threadLifecycle.ts";
-import {
-  T4PluginCommandInput,
-  T4PluginCommandResult,
-  T4PluginError,
-  T4PluginRegistrySnapshot,
-  T4PluginResolveLinksInput,
-  T4PluginResolveLinksResult,
-} from "./t4/plugin.ts";
+import { T4_WS_METHODS, T4WsRpcs } from "./t4/rpc.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -623,9 +556,6 @@ export const WS_METHODS = {
   mcpGatewaySignInComplete: "mcpGateway.signIn.complete",
   mcpGatewaySignOut: "mcpGateway.signOut",
   providerMcpSignInComplete: "provider.mcpSignIn.complete",
-  providerThreadInspect: "provider.thread.inspect",
-  providerMcpReconnect: "provider.mcp.reconnect",
-  providerMcpToggle: "provider.mcp.toggle",
   providerAuthStart: "provider.auth.start",
   providerConsumeResetCredit: "provider.consumeResetCredit",
   providerAuthComplete: "provider.auth.complete",
@@ -649,7 +579,6 @@ export const WS_METHODS = {
   vcsRemoveWorktree: "vcs.removeWorktree",
   vcsCreateRef: "vcs.createRef",
   vcsSwitchRef: "vcs.switchRef",
-  vcsDeleteLocalBranch: "vcs.deleteLocalBranch",
   vcsInit: "vcs.init",
 
   gitRunStackedAction: "git.runStackedAction",
@@ -719,10 +648,6 @@ export const WS_METHODS = {
   peerLinksThreadItem: "peerLinks.threadItem",
   peerLinksPairClient: "peerLinks.pairClient",
   peerLinksPairLink: "peerLinks.pairLink",
-  tailnetDevicesList: "tailnetDevices.list",
-  tailnetDevicesBlock: "tailnetDevices.block",
-  tailnetDevicesUnblock: "tailnetDevices.unblock",
-  tailnetPeersList: "tailnetPeers.list",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",
   serverDiscoverSourceControl: "server.discoverSourceControl",
@@ -770,8 +695,6 @@ export const WS_METHODS = {
   scheduledTasksRunNow: "scheduledTasks.runNow",
   scheduledTasksRotateWebhookToken: "scheduledTasks.rotateWebhookToken",
   secretsAnswerRequest: "secrets.answerRequest",
-  secretsListRemembered: "secrets.listRemembered",
-  secretsForgetRemembered: "secrets.forgetRemembered",
   agentFeedbackAnswerRequest: "agentFeedback.answerRequest",
   guestShareCreate: "guestShare.create",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
@@ -832,28 +755,6 @@ export const WS_METHODS = {
   issueTrackersConnect: "issueTrackers.connect",
   issueTrackersBindProject: "issueTrackers.bindProject",
 
-  // T4 Code project todos & mini-memory methods
-  projectTodosList: "t4.projectTodos.list",
-  projectTodosGet: "t4.projectTodos.get",
-  projectTodosDailyReview: "t4.projectTodos.dailyReview",
-  projectTodosCreate: "t4.projectTodos.create",
-  projectTodosUpdate: "t4.projectTodos.update",
-  projectTodosDelete: "t4.projectTodos.delete",
-
-  // T4 Code cross-device synced composer draft methods
-  syncedDraftsSubscribe: "t4.syncedDrafts.subscribe",
-  syncedDraftsUpsert: "t4.syncedDrafts.upsert",
-  syncedDraftsClear: "t4.syncedDrafts.clear",
-  activeWaitsSubscribe: "t4.activeWaits.subscribe",
-  activeWaitsUnwatch: "t4.activeWaits.unwatch",
-  t4LifecycleInspectKill: "t4.lifecycle.inspectKill",
-  t4LifecycleSafeKill: "t4.lifecycle.safeKill",
-  usageLimitsHistory: "t4.usageLimits.history",
-  magpieDetect: "t4.magpie.detect",
-  pluginsSubscribe: "t4.plugins.subscribe",
-  pluginsResolveLinks: "t4.plugins.resolveLinks",
-  pluginsCommand: "t4.plugins.command",
-
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
   sourceControlPublishRepository: "sourceControl.publishRepository",
@@ -881,6 +782,7 @@ export const WS_METHODS = {
   subscribeServerLifecycle: "subscribeServerLifecycle",
   subscribeAuthAccess: "subscribeAuthAccess",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
+  ...T4_WS_METHODS,
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -1236,32 +1138,6 @@ const WsPeerLinksPairLinkRpc = Rpc.make(WS_METHODS.peerLinksPairLink, {
 const WsPeerLinksAnswerRequestRpc = Rpc.make(WS_METHODS.peerLinksAnswerRequest, {
   payload: PeerLinkRequestAnswerInput,
   error: Schema.Union([PeerLinkRequestError, EnvironmentAuthorizationError]),
-});
-
-const WsTailnetDevicesListRpc = Rpc.make(WS_METHODS.tailnetDevicesList, {
-  payload: Schema.Struct({}),
-  success: TailnetDeviceList,
-  error: Schema.Union([TailnetAccessError, EnvironmentAuthorizationError]),
-});
-
-/** Ends the device's sessions here and refuses its Tailscale sign-in until unblocked. */
-const WsTailnetDevicesBlockRpc = Rpc.make(WS_METHODS.tailnetDevicesBlock, {
-  payload: TailnetDeviceInput,
-  success: Schema.Struct({ revokedSessionCount: NonNegativeInt }),
-  error: Schema.Union([TailnetAccessError, EnvironmentAuthorizationError]),
-});
-
-const WsTailnetDevicesUnblockRpc = Rpc.make(WS_METHODS.tailnetDevicesUnblock, {
-  payload: TailnetDeviceInput,
-  success: Schema.Struct({ unblocked: Schema.Boolean }),
-  error: Schema.Union([TailnetAccessError, EnvironmentAuthorizationError]),
-});
-
-/** T3 Code environments on this host's tailnet, so a phone finds boxes it has not seen. */
-const WsTailnetPeersListRpc = Rpc.make(WS_METHODS.tailnetPeersList, {
-  payload: Schema.Struct({}),
-  success: TailnetPeerList,
-  error: EnvironmentAuthorizationError,
 });
 
 // No in-tree caller; installed Swift TestFlight builds still request it.
@@ -1760,124 +1636,6 @@ const WsIssuesReactRpc = Rpc.make(WS_METHODS.issuesReact, {
   error: IssueRpcError,
 });
 
-const ProjectTodoRpcError = Schema.Union([ProjectTodoError, EnvironmentAuthorizationError]);
-
-const WsProjectTodosListRpc = Rpc.make(WS_METHODS.projectTodosList, {
-  payload: ProjectTodoListInput,
-  success: ProjectTodoListResult,
-  error: ProjectTodoRpcError,
-});
-
-const WsProjectTodosGetRpc = Rpc.make(WS_METHODS.projectTodosGet, {
-  payload: ProjectTodoGetInput,
-  success: ProjectTodoGetResult,
-  error: ProjectTodoRpcError,
-});
-
-const WsProjectTodosDailyReviewRpc = Rpc.make(WS_METHODS.projectTodosDailyReview, {
-  payload: ProjectTodoDailyReviewInput,
-  success: ProjectTodoDailyReviewResult,
-  error: ProjectTodoRpcError,
-});
-
-const WsProjectTodosCreateRpc = Rpc.make(WS_METHODS.projectTodosCreate, {
-  payload: ProjectTodoCreateInput,
-  success: ProjectTodoCreateResult,
-  error: ProjectTodoRpcError,
-});
-
-const WsProjectTodosUpdateRpc = Rpc.make(WS_METHODS.projectTodosUpdate, {
-  payload: ProjectTodoUpdateInput,
-  success: ProjectTodoUpdateResult,
-  error: ProjectTodoRpcError,
-});
-
-const WsProjectTodosDeleteRpc = Rpc.make(WS_METHODS.projectTodosDelete, {
-  payload: ProjectTodoDeleteInput,
-  success: ProjectTodoDeleteResult,
-  error: ProjectTodoRpcError,
-});
-
-const SyncedDraftRpcError = Schema.Union([SyncedDraftError, EnvironmentAuthorizationError]);
-
-const WsSyncedDraftsSubscribeRpc = Rpc.make(WS_METHODS.syncedDraftsSubscribe, {
-  success: SyncedDraftEvent,
-  error: SyncedDraftRpcError,
-  stream: true,
-});
-
-const WsSyncedDraftsUpsertRpc = Rpc.make(WS_METHODS.syncedDraftsUpsert, {
-  payload: SyncedDraftUpsertInput,
-  success: SyncedDraftUpsertResult,
-  error: SyncedDraftRpcError,
-});
-
-const WsSyncedDraftsClearRpc = Rpc.make(WS_METHODS.syncedDraftsClear, {
-  payload: SyncedDraftClearInput,
-  success: SyncedDraftClearResult,
-  error: SyncedDraftRpcError,
-});
-
-const ActiveWaitRpcError = Schema.Union([T4ActiveWaitError, EnvironmentAuthorizationError]);
-
-const WsActiveWaitsSubscribeRpc = Rpc.make(WS_METHODS.activeWaitsSubscribe, {
-  success: T4ActiveWaitEvent,
-  error: ActiveWaitRpcError,
-  stream: true,
-});
-
-const WsActiveWaitsUnwatchRpc = Rpc.make(WS_METHODS.activeWaitsUnwatch, {
-  payload: T4ActiveWaitUnwatchInput,
-  success: T4ActiveWaitUnwatchResult,
-  error: ActiveWaitRpcError,
-});
-
-const PluginRpcError = Schema.Union([T4PluginError, EnvironmentAuthorizationError]);
-
-const WsPluginsSubscribeRpc = Rpc.make(WS_METHODS.pluginsSubscribe, {
-  success: T4PluginRegistrySnapshot,
-  error: PluginRpcError,
-  stream: true,
-});
-
-const WsPluginsResolveLinksRpc = Rpc.make(WS_METHODS.pluginsResolveLinks, {
-  payload: T4PluginResolveLinksInput,
-  success: T4PluginResolveLinksResult,
-  error: PluginRpcError,
-});
-
-const WsPluginsCommandRpc = Rpc.make(WS_METHODS.pluginsCommand, {
-  payload: T4PluginCommandInput,
-  success: T4PluginCommandResult,
-  error: PluginRpcError,
-});
-
-const T4LifecycleRpcError = Schema.Union([T4LifecycleError, EnvironmentAuthorizationError]);
-
-const WsT4LifecycleInspectKillRpc = Rpc.make(WS_METHODS.t4LifecycleInspectKill, {
-  payload: T4InspectKillInput,
-  success: T4InspectKillResult,
-  error: T4LifecycleRpcError,
-});
-
-const WsT4LifecycleSafeKillRpc = Rpc.make(WS_METHODS.t4LifecycleSafeKill, {
-  payload: T4SafeKillInput,
-  success: T4SafeKillResult,
-  error: T4LifecycleRpcError,
-});
-
-const WsUsageLimitsHistoryRpc = Rpc.make(WS_METHODS.usageLimitsHistory, {
-  payload: UsageLimitHistoryInput,
-  success: UsageLimitHistoryResult,
-  error: Schema.Union([UsageLimitSourceError, EnvironmentAuthorizationError]),
-});
-
-const WsMagpieDetectRpc = Rpc.make(WS_METHODS.magpieDetect, {
-  payload: Schema.Struct({}),
-  success: DetectMagpieGatewayResult,
-  error: EnvironmentAuthorizationError,
-});
-
 const IssueTrackerRpcError = Schema.Union([
   IssueTrackerConnectionError,
   EnvironmentAuthorizationError,
@@ -2239,24 +1997,6 @@ const WsMcpGatewaySignOutRpc = Rpc.make(WS_METHODS.mcpGatewaySignOut, {
   error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
 });
 
-const WsProviderThreadInspectRpc = Rpc.make(WS_METHODS.providerThreadInspect, {
-  payload: ProviderThreadInspectInput,
-  success: ProviderThreadInspectResult,
-  error: Schema.Union([ProviderThreadInspectError, EnvironmentAuthorizationError]),
-});
-
-const WsProviderMcpReconnectRpc = Rpc.make(WS_METHODS.providerMcpReconnect, {
-  payload: ProviderMcpReconnectInput,
-  success: ProviderMcpReconnectResult,
-  error: Schema.Union([ProviderMcpControlError, EnvironmentAuthorizationError]),
-});
-
-const WsProviderMcpToggleRpc = Rpc.make(WS_METHODS.providerMcpToggle, {
-  payload: ProviderMcpToggleInput,
-  success: ProviderMcpToggleResult,
-  error: Schema.Union([ProviderMcpControlError, EnvironmentAuthorizationError]),
-});
-
 const WsSubscribeVcsBranchRpc = Rpc.make(WS_METHODS.subscribeVcsBranch, {
   payload: VcsStatusInput,
   success: VcsBranchStatus,
@@ -2353,11 +2093,6 @@ const WsVcsCreateRefRpc = Rpc.make(WS_METHODS.vcsCreateRef, {
 const WsVcsSwitchRefRpc = Rpc.make(WS_METHODS.vcsSwitchRef, {
   payload: VcsSwitchRefInput,
   success: VcsSwitchRefResult,
-  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
-});
-
-const WsVcsDeleteLocalBranchRpc = Rpc.make(WS_METHODS.vcsDeleteLocalBranch, {
-  payload: VcsDeleteLocalBranchInput,
   error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
 });
 
@@ -2901,18 +2636,6 @@ const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
 });
 
-const WsSecretsListRememberedRpc = Rpc.make(WS_METHODS.secretsListRemembered, {
-  payload: ListRememberedSecretsInput,
-  success: ListRememberedSecretsResult,
-  error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
-});
-
-const WsSecretsForgetRememberedRpc = Rpc.make(WS_METHODS.secretsForgetRemembered, {
-  payload: ForgetRememberedSecretInput,
-  success: ForgetRememberedSecretResult,
-  error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
-});
-
 const WsAgentFeedbackAnswerRequestRpc = Rpc.make(WS_METHODS.agentFeedbackAnswerRequest, {
   payload: AgentFeedbackAnswerInput,
   error: Schema.Union([AgentFeedbackRequestError, EnvironmentAuthorizationError]),
@@ -2956,6 +2679,7 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
 ) {}
 
 export const WsRpcGroup = RpcGroup.make(
+  ...T4WsRpcs,
   WsIssuesListRpc,
   WsIssuesDetailRpc,
   WsIssuesCommentsRpc,
@@ -2970,24 +2694,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersListRpc,
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
-  WsProjectTodosListRpc,
-  WsProjectTodosGetRpc,
-  WsProjectTodosDailyReviewRpc,
-  WsProjectTodosCreateRpc,
-  WsProjectTodosUpdateRpc,
-  WsProjectTodosDeleteRpc,
-  WsSyncedDraftsSubscribeRpc,
-  WsSyncedDraftsUpsertRpc,
-  WsSyncedDraftsClearRpc,
-  WsActiveWaitsSubscribeRpc,
-  WsActiveWaitsUnwatchRpc,
-  WsT4LifecycleInspectKillRpc,
-  WsT4LifecycleSafeKillRpc,
-  WsUsageLimitsHistoryRpc,
-  WsMagpieDetectRpc,
-  WsPluginsSubscribeRpc,
-  WsPluginsResolveLinksRpc,
-  WsPluginsCommandRpc,
   WsGuestShareCreateRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
@@ -3036,10 +2742,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksThreadItemRpc,
   WsPeerLinksPairClientRpc,
   WsPeerLinksPairLinkRpc,
-  WsTailnetDevicesListRpc,
-  WsTailnetDevicesBlockRpc,
-  WsTailnetDevicesUnblockRpc,
-  WsTailnetPeersListRpc,
   WsServerDiscoverSourceControlRpc,
   WsServerCheckSecretSourceRpc,
   WsServerSearchAcpRegistryRpc,
@@ -3082,8 +2784,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsScheduledTasksRunNowRpc,
   WsScheduledTasksRotateWebhookTokenRpc,
   WsSecretsAnswerRequestRpc,
-  WsSecretsListRememberedRpc,
-  WsSecretsForgetRememberedRpc,
   WsAgentFeedbackAnswerRequestRpc,
   WsScheduledTasksListWebhookDeliveriesRpc,
   WsScheduledTasksGetWebhookDeliveryRpc,
@@ -3176,9 +2876,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsMcpGatewaySignInStartRpc,
   WsMcpGatewaySignInCompleteRpc,
   WsMcpGatewaySignOutRpc,
-  WsProviderThreadInspectRpc,
-  WsProviderMcpReconnectRpc,
-  WsProviderMcpToggleRpc,
   WsSubscribeVcsStatusRpc,
   WsSubscribeVcsBranchRpc,
   WsVcsRefreshBranchRpc,
@@ -3194,7 +2891,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsVcsRemoveWorktreeRpc,
   WsVcsCreateRefRpc,
   WsVcsSwitchRefRpc,
-  WsVcsDeleteLocalBranchRpc,
   WsVcsInitRpc,
   WsReviewGetBranchCommitsRpc,
   WsReviewGetDiffPreviewRpc,

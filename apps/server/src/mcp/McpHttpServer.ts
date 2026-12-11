@@ -37,13 +37,7 @@ import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as TailscaleHost from "../tailscale/TailscaleHost.ts";
-import * as PeerTailnetTlsServer from "../peer/PeerTailnetTlsServer.ts";
-import {
-  formatTailnetRouteHeader,
-  PeerNetworkInterfaces,
-  resolveSelfPeerTailnetRoute,
-} from "../peer/tailnetRoute.ts";
+import { makePeerTailnetMcpAuth } from "../peer/t4/PeerTailnetMcpAuth.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
@@ -132,6 +126,7 @@ import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
+import { routineSpan } from "@t3tools/shared/observability";
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
   requestUrl(request).pipe(
@@ -319,15 +314,6 @@ const withLinkLabel = (
     : { ...invocation, client: { ...invocation.client, label } };
 };
 
-// Only linked environment sessions may use the dedicated Tailscale direct port.
-const peerLinkOnlyOnTailnetTlsPort = HttpServerResponse.jsonUnsafe(
-  {
-    error: "peer_link_required",
-    message: "Only linked environment sessions are accepted on the Tailscale direct port.",
-  },
-  { status: 403, headers: { "cache-control": "no-store" } },
-);
-
 // Unanswered by then, the request goes on with forge tools listed, as when the lookup fails.
 const FORGE_LOOKUP_WAIT = Duration.seconds(1);
 
@@ -357,14 +343,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   const pullRequests = yield* Effect.serviceOption(PullRequestService.PullRequestService);
   const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
-  const tlsEndpoint = yield* Effect.serviceOption(PeerTailnetTlsServer.PeerTailnetTlsEndpoint);
-  const tailscaleHost = yield* Effect.serviceOption(TailscaleHost.TailscaleHost);
-  const serverConfig = yield* Effect.serviceOption(ServerConfig.ServerConfig);
-  const stateDir = Option.isSome(serverConfig) ? serverConfig.value.stateDir : undefined;
-  const readInterfaces = yield* PeerNetworkInterfaces;
-  const disabledEpoch = Option.isNone(tlsEndpoint)
-    ? PeerTailnetTlsServer.tryNextPeerTailnetRouteEpoch(stateDir)
-    : undefined;
+  const peerTailnet = yield* makePeerTailnetMcpAuth;
   // Auth runs once per request, so a response that streams on ends when the outside client's
   // session is revoked or expires. `events/stream` ends itself first with
   // `notifications/events/terminated`, which cutting the body here would lose.
@@ -408,7 +387,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   const authenticateRequest = Effect.fn("McpHttpServer.authenticateRequest")(function* (
     request: HttpServerRequest.HttpServerRequest,
   ) {
-    const onPeerTailnetTlsPort = PeerTailnetTlsServer.isPeerTailnetTlsRequest(request);
+    const onPeerTailnetTlsPort = peerTailnet.onTlsPort(request);
     const authorization = request.headers.authorization;
     const token = parseBearerToken(request) ?? "";
     // The dedicated Tailscale direct TLS port only serves linked-environment sessions, never
@@ -436,9 +415,8 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
           !onPeerTailnetTlsPort && Option.isSome(clients) && !looksLikeProviderToken(token),
       });
     }
-    if (onPeerTailnetTlsPort && invocation.client?.linked !== true) {
-      return peerLinkOnlyOnTailnetTlsPort;
-    }
+    const tailnetRefusal = peerTailnet.refusal(request, invocation.client);
+    if (tailnetRefusal !== undefined) return tailnetRefusal;
     const asked = withModeLimit(
       withLinkLabel(withSenderThread(invocation, request), request),
       request,
@@ -480,37 +458,21 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     if (HttpServerResponse.isHttpServerResponse(admitted)) return admitted;
     if (yield* isUndefinedNotification(request)) return HttpServerResponse.empty({ status: 202 });
     const linkExpiresAt = admitted.client?.linkExpiresAt;
-    const response = yield* httpEffect.pipe(
+    return yield* httpEffect.pipe(
       Effect.provideService(McpInvocationContext.McpInvocationContext, admitted),
       Effect.map(normalizeMcpHttpResponse),
-      Effect.map((res) => endWithSession(res, request, admitted.client)),
+      Effect.map((response) => endWithSession(response, request, admitted.client)),
+      Effect.map((response) =>
+        linkExpiresAt === undefined
+          ? response
+          : HttpServerResponse.setHeader(
+              response,
+              McpInvocationContext.LINK_EXPIRES_AT_HEADER,
+              DateTime.formatIso(linkExpiresAt),
+            ),
+      ),
+      Effect.flatMap((response) => peerTailnet.withRouteHeader(response, admitted.client)),
     );
-    // Compute the route header after tool execution so slow calls emit the current epoch/route.
-    const tailnetRoute =
-      admitted.client?.linked === true
-        ? yield* resolveSelfPeerTailnetRoute({
-            tlsEndpoint,
-            tailscaleHost,
-            readInterfaces,
-            ...(disabledEpoch === undefined ? {} : { disabledEpoch }),
-          })
-        : Option.none();
-    let next =
-      linkExpiresAt === undefined
-        ? response
-        : HttpServerResponse.setHeader(
-            response,
-            McpInvocationContext.LINK_EXPIRES_AT_HEADER,
-            DateTime.formatIso(linkExpiresAt),
-          );
-    if (Option.isSome(tailnetRoute)) {
-      next = HttpServerResponse.setHeader(
-        next,
-        McpInvocationContext.LINK_TAILNET_ROUTE_HEADER,
-        formatTailnetRouteHeader(tailnetRoute.value),
-      );
-    }
-    return next;
   }) satisfies McpAuthMiddleware;
 }).pipe(Effect.withSpan("McpHttpServer.makeAuthMiddleware"));
 
@@ -1290,7 +1252,7 @@ const withToolAnalytics =
       );
     const recordingServer = McpServer.McpServer.of({
       ...server,
-      addTool: Effect.fn("McpServer.addTool")(function (options) {
+      addTool: Effect.fn("McpServer.addTool", { attributes: routineSpan })(function (options) {
         return server.addTool({
           ...options,
           handle:
@@ -1362,7 +1324,7 @@ const withToolResultCapture = Effect.fn("McpHttpServer.withToolResultCapture")(f
   }
   const capturingServer = McpServer.McpServer.of({
     ...server,
-    addTool: Effect.fn("McpServer.addTool")(function (options) {
+    addTool: Effect.fn("McpServer.addTool", { attributes: routineSpan })(function (options) {
       const toolName = options.tool.name;
       // html_render tracks its own path/hash recovery with publish cleanup in HtmlRender.
       if (toolName === HTML_RENDER_TOOL_NAME) {
@@ -1425,7 +1387,7 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E, 
   const server = yield* McpServer.McpServer;
   const tracingServer = McpServer.McpServer.of({
     ...server,
-    addTool: Effect.fn("McpServer.addTool")(function (options) {
+    addTool: Effect.fn("McpServer.addTool", { attributes: routineSpan })(function (options) {
       const name = options.tool.name;
       return server.addTool({
         ...options,
@@ -1459,7 +1421,7 @@ const withAdvertisedSchemas = Effect.fn("McpHttpServer.withAdvertisedSchemas")(f
   const tools: Record<string, Tool.Any> = toolkit.tools;
   const advertisingServer = McpServer.McpServer.of({
     ...server,
-    addTool: Effect.fn("McpServer.addTool")(function (options) {
+    addTool: Effect.fn("McpServer.addTool", { attributes: routineSpan })(function (options) {
       const tool = tools[options.tool.name];
       return server.addTool(
         tool === undefined
@@ -1597,10 +1559,6 @@ export const layerPullRequestsToolkit = toolkitRegistration(
 ).pipe(Layer.provide(PullRequestWatchService.layer));
 
 const layerIssuesToolkit = toolkitRegistration(IssuesToolkit, IssuesHandlers.layer);
-const layerProjectTodoToolkit = toolkitRegistration(
-  ProjectTodoToolkit.ProjectTodoToolkit,
-  ProjectTodoToolkit.layer,
-);
 
 const layerDeviceStandardToolkitRegistration = toolkitRegistration(
   DeviceStandardToolkit,
@@ -1661,7 +1619,7 @@ export const layerTools = Layer.mergeAll(
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,
   layerIssuesToolkit,
-  layerProjectTodoToolkit,
+  toolkitRegistration(ProjectTodoToolkit.ProjectTodoToolkit, ProjectTodoToolkit.layer),
   toolkitRegistration(ThreadTaskToolkit.ThreadTaskToolkit, ThreadTaskToolkit.layer),
   toolkitRegistration(ExternalWatchToolkit.ExternalWatchToolkit, ExternalWatchToolkit.layer),
   layerDeviceToolkit,

@@ -16,7 +16,6 @@ import {
 } from "@t3tools/client-runtime/state/shell";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
-import { isThreadNeedsDecision } from "@t3tools/client-runtime/t4/thread-lifecycle";
 import { type EnvironmentId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -115,6 +114,7 @@ import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
 import { projectFilterMenuIconsAtom } from "./project-menu-icons";
 import { deriveHomeEmptyState } from "./home-empty-state";
+import { useNeedsDecisionFilter } from "./t4/useNeedsDecisionFilter";
 
 interface HomeScreenProps {
   /** Whether this list is the one on screen; see `useHomeRouteVisible`. */
@@ -218,7 +218,10 @@ function HomeScrollView(props: ComponentProps<typeof ScrollView>) {
   return (
     <ScrollViewMarker
       style={{ flex: 1 }}
-      scrollEdgeEffects={nativeHeaderScrollEdgeEffects(Platform.OS, Platform.Version)}
+      scrollEdgeEffects={{
+        ...nativeHeaderScrollEdgeEffects(Platform.OS, Platform.Version),
+        top: Number.parseInt(String(Platform.Version), 10) >= 27 ? "automatic" : "soft",
+      }}
     >
       <ScrollView
         {...props}
@@ -455,7 +458,12 @@ export function HomeScreen(props: HomeScreenProps) {
   const handleRenameThread = props.onRenameThread;
   const handleDeleteThread = props.onDeleteThread;
   const handleUnsettleThread = props.onUnsettleThread;
-  const [needsDecisionOnly, setNeedsDecisionOnly] = useState(false);
+  const { needsDecisionOnly, setNeedsDecisionOnly, needsDecisionCount, ...needsDecision } =
+    useNeedsDecisionFilter({
+      threads: props.threads,
+      environmentIds: selectedEnvironmentIdSet,
+      projectRefs: v2ScopedProjectRefs,
+    });
   const [settledVisibleCount, setSettledVisibleCount] = useState(
     THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
   );
@@ -489,6 +497,7 @@ export function HomeScreen(props: HomeScreenProps) {
     setSectionOrder,
   } = useThreadListV2ShelfPreferences();
   const now = useThreadListNow(props.threads);
+  const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const {
     providersByEnvironmentId,
     machineByEnvironmentId,
@@ -500,41 +509,19 @@ export function HomeScreen(props: HomeScreenProps) {
     pinReorderEnvironmentIds,
     activeReorderEnvironmentIds,
     titleRegenerationEnvironmentIds,
-  } = useAtomValue(threadListEnvironmentsAtom);
+  } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
   const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
     useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
-  const scopedProjectRefKeys =
-    v2ScopedProjectRefs === null
-      ? null
-      : new Set(
-          v2ScopedProjectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)),
-        );
-  let needsDecisionCount = 0;
-  for (const thread of props.threads) {
-    if (selectedEnvironmentIdSet !== null && !selectedEnvironmentIdSet.has(thread.environmentId)) {
-      continue;
-    }
-    if (
-      scopedProjectRefKeys !== null &&
-      !scopedProjectRefKeys.has(scopedProjectKey(thread.environmentId, thread.projectId))
-    ) {
-      continue;
-    }
-    if (isThreadNeedsDecision(thread)) needsDecisionCount += 1;
-  }
-  const visibleThreadsForList = needsDecisionOnly
-    ? props.threads.filter((thread) => isThreadNeedsDecision(thread))
-    : props.threads;
   const {
     layout: threadListV2Layout,
     items: threadListV2Items,
     contentOnlyThreadKeys,
     olderSettledShelf,
   } = useThreadListV2({
-    threads: visibleThreadsForList,
+    threads: needsDecision.threads,
     pendingTasks: needsDecisionOnly ? [] : props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     environmentIds: selectedEnvironmentIdSet,

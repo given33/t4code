@@ -65,6 +65,7 @@ import {
   OrchestrationGetTurnDiffResult,
 } from "./checkpointDiff.ts";
 import { ModelSelection } from "./modelSelection.ts";
+import { OrchestrationV2FallbackOrigin } from "./t4/fallbackOrigin.ts";
 import { ThreadIssueKey, ThreadIssueLink, ThreadIssueLinkSource } from "./issue.ts";
 import {
   ThreadLinkedPullRequest,
@@ -528,15 +529,6 @@ export const OrchestrationV2LimitRecoveryUpdate = Schema.Struct({
 );
 export type OrchestrationV2LimitRecoveryUpdate = typeof OrchestrationV2LimitRecoveryUpdate.Type;
 
-export const OrchestrationV2FallbackOrigin = Schema.Struct({
-  originSelection: ModelSelection,
-  fallbackSelection: ModelSelection,
-  switchedFromRunId: Schema.NullOr(RunId),
-  switchedAt: IsoDateTime,
-  resetAt: Schema.NullOr(IsoDateTime),
-});
-export type OrchestrationV2FallbackOrigin = typeof OrchestrationV2FallbackOrigin.Type;
-
 /**
  * `openedAt` is the latest open time for recency sorting.
  * `score` is an open count that halves every two weeks, as of `scoredAt ?? openedAt`.
@@ -748,58 +740,8 @@ export function isCompactionCommandMessage(message: CompactionMessageFields): bo
   );
 }
 
-const LEADING_COMMAND = /^\s*(?:\/|\p{Sc}[a-zA-Z0-9:_-]*[a-zA-Z])/u;
-
-export interface MessageSenderNoteOptions {
-  readonly mode?: "off" | "default" | "custom" | undefined;
-  readonly customPrefix?: string | undefined;
-}
-
-/**
- * Who sent a message, in a line the model reads before its text, or the text unchanged when a
- * person typed it without connection context (or when agent/tool sender notes are disabled).
- * Providers parse slash commands and skill mentions such as `$deploy` from the start of a prompt.
- */
-export function withMessageSenderNote(
-  message: {
-    readonly createdBy: OrchestrationV2Actor;
-    readonly creationSource: OrchestrationV2CreationSource;
-    readonly scheduledTaskId?: ScheduledTaskId | undefined;
-    readonly senderThreadId?: ThreadId | undefined;
-    readonly linkedSender?: OrchestrationV2LinkedSender | undefined;
-    readonly sentFrom?: string | undefined;
-  },
-  text: string,
-  options?: MessageSenderNoteOptions,
-): string {
-  const mode = options?.mode ?? "off";
-  const agent = message.createdBy === "agent";
-  const isNonUserSource =
-    (agent && message.linkedSender !== undefined) ||
-    (agent && message.senderThreadId !== undefined) ||
-    message.scheduledTaskId !== undefined ||
-    (agent && message.creationSource === "mcp");
-  const customPrefix = options?.customPrefix?.trim() ?? "";
-  const note = isNonUserSource
-    ? mode === "off"
-      ? undefined
-      : mode === "custom"
-        ? customPrefix.length > 0
-          ? customPrefix
-          : undefined
-        : agent && message.linkedSender !== undefined
-          ? `[T4 Code: the agent in T3 thread ${JSON.stringify(message.linkedSender.threadId)} on linked environment ${JSON.stringify(message.linkedSender.environmentId)} sent this message, not the user.]`
-          : agent && message.senderThreadId !== undefined
-            ? `[T4 Code: the agent in T3 thread ${JSON.stringify(message.senderThreadId)} sent this message, not the user.]`
-            : message.scheduledTaskId !== undefined
-              ? `[T4 Code: scheduled task ${JSON.stringify(message.scheduledTaskId)} sent this prompt, not the user typing in this chat.]`
-              : "[T4 Code: this message came through T4 Code's tools, not from the user typing in this chat.]"
-    : message.createdBy === "user" && message.sentFrom !== undefined
-      ? `[${message.sentFrom}]`
-      : undefined;
-  if (note === undefined || LEADING_COMMAND.test(text)) return text;
-  return text === "" ? note : `${note}\n\n${text}`;
-}
+export { type MessageSenderNoteOptions, withMessageSenderNote } from "./t4/messageSenderNote.ts";
+export { OrchestrationV2FallbackOrigin } from "./t4/fallbackOrigin.ts";
 
 export type OrchestrationV2GoalCommand =
   | { readonly type: "show" }
@@ -1370,6 +1312,8 @@ export const OrchestrationV2ProviderThreadNativeMetadata = Schema.Struct({
   claudeAttachmentBudget: Schema.optional(
     Schema.Struct({ bytesUsed: NonNegativeInt, pagesUsed: NonNegativeInt }),
   ),
+  /** MCP app notes already in the Claude session's history: note key to a digest of its text. */
+  claudeDeliveredAppContext: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
 export type OrchestrationV2ProviderThreadNativeMetadata =
   typeof OrchestrationV2ProviderThreadNativeMetadata.Type;
@@ -2022,7 +1966,7 @@ const OrchestrationV2TurnItemBaseFields = {
 } as const;
 
 export const OrchestrationV2FileSearchResult = Schema.Struct({
-  fileName: TrimmedNonEmptyString,
+  fileName: Schema.NonEmptyString,
   line: Schema.optional(PositiveInt),
   column: Schema.optional(PositiveInt),
   preview: Schema.optional(Schema.String),
@@ -2154,6 +2098,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     ...OrchestrationV2TurnItemBaseFields,
     type: Schema.Literal("notification"),
     ...OrchestrationV2Notification.fields,
+    detailTruncated: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -3219,6 +3164,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     ...OrchestrationV2TurnItemJsonBaseFields,
     type: Schema.Literal("notification"),
     ...OrchestrationV2Notification.fields,
+    detailTruncated: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,

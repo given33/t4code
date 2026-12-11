@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from "expo";
 import {
   subscriptionUsageTimeline,
   type SubscriptionUsageSnapshot,
-} from "./subscriptionUsageSnapshot";
+} from "./t4/subscriptionUsageSnapshot";
 
 export async function publishSubscriptionUsage(snapshot: SubscriptionUsageSnapshot) {
   if (!requireOptionalNativeModule("ExpoWidgets")) return;

@@ -6,7 +6,7 @@ import { useSearch } from "@tanstack/react-router";
 import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { Fragment, type ReactNode, useState } from "react";
-import { T, useGT, useMessages, Var, part, plural } from "gt-react";
+import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
@@ -88,6 +88,7 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { type ServerClientSessionRecord } from "~/environments/primary";
@@ -290,6 +291,9 @@ function ConnectionsSettingsContent({
   const handleSetEnvironmentPinned = useSetEnvironmentPinned();
   const primaryEnvironmentId = primaryEnvironment?.environmentId ?? null;
   const accessEnvironment = useEnvironment(accessEnvironmentId);
+  // Pinned when the dialog opens, so a change of selection never renames another server.
+  const [renameEnvironmentId, setRenameEnvironmentId] = useState<EnvironmentId | null>(null);
+  const renameEnvironment = useEnvironment(renameEnvironmentId);
   // Desktop network, Tailscale, and WSL controls change the backend this app spawned.
   const isPrimaryAccess =
     accessEnvironmentId !== null && accessEnvironmentId === primaryEnvironmentId;
@@ -435,7 +439,6 @@ function ConnectionsSettingsContent({
     serverEnvironment.updateStateAtom(primaryEnvironmentId),
   );
   const [isAdvertisedEndpointListExpanded, setIsAdvertisedEndpointListExpanded] = useState(false);
-  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const defaultAdvertisedEndpointKey = useUiStateStore(
     (state) => state.defaultAdvertisedEndpointKey,
   );
@@ -715,7 +718,12 @@ function ConnectionsSettingsContent({
         title:
           result.value === 1
             ? gt`Revoked 1 other client`
-            : gt`${plural({ count: result.value }, { other: part`Revoked ${{ count: result.value }} clients` })}`,
+            : gt`${plural(
+                { count: result.value },
+                {
+                  other: part`Revoked ${{ count: result.value }} clients`,
+                },
+              )}`,
         description: gt`Other paired clients will need a new pairing link before reconnecting.`,
       });
     } else if (!isAtomCommandInterrupted(result)) {
@@ -1261,31 +1269,47 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       control={
         !desktopBridge &&
         (currentAuthPolicy === "remote-reachable" || currentAuthPolicy === "loopback-browser") ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <span className="inline-flex">
-                  <Switch
-                    checked={isLocalBackendNetworkAccessible}
-                    disabled
-                    aria-label={gt`Enable network access`}
-                  />
-                </span>
-              }
-            />
-            <TooltipPopup side="top">
-              <T>
-                Network exposure changes restart the backend and must be controlled where the server
-                process is launched.
-              </T>
-            </TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            render={
+              <span className="inline-flex">
+                <Switch
+                  checked={isLocalBackendNetworkAccessible}
+                  disabled
+                  aria-label={gt`Enable network access`}
+                />
+              </span>
+            }
+            label={
+              <>
+                <T>
+                  Network exposure changes restart the backend and must be controlled where the
+                  server process is launched.
+                </T>
+              </>
+            }
+          />
         ) : undefined
       }
     />
   );
 
   const accessServerConfig = accessEnvironment?.serverConfig ?? null;
+  const renameDialog = renameEnvironment ? (
+    <RenameEnvironmentDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) setRenameEnvironmentId(null);
+      }}
+      target={{
+        environmentId: renameEnvironment.environmentId,
+        label: renameEnvironment.label,
+        serverConfig:
+          renameEnvironment.connection.phase === "connected"
+            ? renameEnvironment.serverConfig
+            : null,
+      }}
+    />
+  ) : null;
   const accessPolicy = accessServerConfig?.managedPolicy;
   const previewTunnelDenial =
     managedCapabilityDenial(accessPolicy, "previewTunnel", m) ??
@@ -1295,6 +1319,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   const primarySettings = (
     <>
       {accessEnvironmentPicker}
+      {renameDialog}
       {accessEnvironmentId !== null ? (
         <>
           <SettingsSection
@@ -1314,61 +1339,45 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             }
             headerAction={
               accessEnvironmentId !== null ? (
-                <>
-                  <Menu>
-                    <MenuTrigger
-                      render={
-                        <Button
-                          type="button"
-                          variant="ghost-muted"
-                          size="icon-xs"
-                          aria-label={gt`More actions for this machine`}
-                        />
-                      }
-                    >
-                      <EllipsisIcon className="size-3.5" />
-                    </MenuTrigger>
-                    <MenuPopup align="end">
-                      {accessEnvironment ? (
-                        <MenuItem
-                          onClick={() =>
-                            handleSetEnvironmentPinned(
-                              accessEnvironment.environmentId,
-                              !accessEnvironment.pinned,
-                            )
-                          }
-                        >
-                          {accessEnvironment.pinned ? <PinOffIcon /> : <PinIcon />}
-                          {accessEnvironment.pinned
-                            ? gt({ context: "verb, unpin an environment" })`Unpin`
-                            : gt({ context: "verb, pin an environment" })`Pin`}
-                        </MenuItem>
-                      ) : null}
-                      <EnvironmentIconMenu
-                        environmentId={accessEnvironmentId}
-                        serverConfig={accessServerConfig}
+                <Menu>
+                  <MenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost-muted"
+                        size="icon-xs"
+                        aria-label={gt`More actions for this machine`}
                       />
-                      <MenuItem onClick={() => setRenameDialogOpen(true)}>
-                        <PencilIcon />
-                        <T>Rename…</T>
+                    }
+                  >
+                    <EllipsisIcon className="size-3.5" />
+                  </MenuTrigger>
+                  <MenuPopup align="end">
+                    {accessEnvironment ? (
+                      <MenuItem
+                        onClick={() =>
+                          handleSetEnvironmentPinned(
+                            accessEnvironment.environmentId,
+                            !accessEnvironment.pinned,
+                          )
+                        }
+                      >
+                        {accessEnvironment.pinned ? <PinOffIcon /> : <PinIcon />}
+                        {accessEnvironment.pinned
+                          ? gt({ context: "verb, unpin an environment" })`Unpin`
+                          : gt({ context: "verb, pin an environment" })`Pin`}
                       </MenuItem>
-                    </MenuPopup>
-                  </Menu>
-                  {accessEnvironment ? (
-                    <RenameEnvironmentDialog
-                      open={renameDialogOpen}
-                      onOpenChange={setRenameDialogOpen}
-                      target={{
-                        environmentId: accessEnvironmentId,
-                        label: accessEnvironment.label,
-                        serverConfig:
-                          accessEnvironment.connection.phase === "connected"
-                            ? accessServerConfig
-                            : null,
-                      }}
+                    ) : null}
+                    <EnvironmentIconMenu
+                      environmentId={accessEnvironmentId}
+                      serverConfig={accessServerConfig}
                     />
-                  ) : null}
-                </>
+                    <MenuItem onClick={() => setRenameEnvironmentId(accessEnvironmentId)}>
+                      <PencilIcon />
+                      <T>Rename…</T>
+                    </MenuItem>
+                  </MenuPopup>
+                </Menu>
               ) : null
             }
           >

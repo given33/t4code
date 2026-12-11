@@ -1,5 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EnvironmentId, USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@t3tools/contracts";
@@ -11,11 +9,8 @@ import {
 } from "@t3tools/client-runtime/state/usage-progress";
 import {
   isCompatibleUsageContractVersion,
-  isModelCostUnknown,
   type DailyTotals,
-  type EnvironmentTotals,
   type MergedUsage,
-  type ProjectTotals,
 } from "@t3tools/shared/usageMerge";
 import {
   enumerateDays,
@@ -28,7 +23,6 @@ import {
   type UsageWindowId,
 } from "@t3tools/shared/usageFormat";
 import { formatUsageContractMismatch, usageSourceMessages } from "@t3tools/shared/usageFormatCopy";
-import { parseUsageModelDisplay } from "@t3tools/shared/usageModelPresentation";
 import {
   msg,
   T,
@@ -36,8 +30,8 @@ import {
   useLocale,
   useMessages,
   Var,
-  part,
   plural,
+  part,
   type Msg,
 } from "gt-react-native";
 import { use, useRef, useState, type ReactNode } from "react";
@@ -55,128 +49,60 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { MessageResolver } from "../../i18n/messages";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
-import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
-import { useAtomCommand } from "../../state/use-atom-command";
 import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { usageAxisDayLabel, usageAxisHourLabel } from "./usageAxisLabels";
-import { UsageModelVendorIcon } from "./UsageBrandIcon";
 import { UsageDailyChart } from "./UsageDailyChart";
 import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
 import { useRefreshLimits } from "./UsageLimitsSection";
-import { UsageLimitsSection, type UsageLimitsViewMode } from "./t4/UsageLimitsPooled";
+import { UsageLimitsSection } from "./t4/UsageLimitsPooled";
+import {
+  EnvironmentsShareSection,
+  UsageBreakdownSection,
+  UsageLimitsViewModeControl,
+  useUsageLimitsViewMode,
+  WINDOW_OPTIONS,
+  type UsageBreakdown,
+} from "./t4/UsageBreakdown";
 import type { UsageChartMetric } from "./usageChartData";
 import { PROVIDER_LABEL, useProviderColors, useUsageMixColors } from "./usageProviders";
 
 type UsageView = UsageChartMetric | "limits";
-type UsageBreakdown = "model" | "project" | "environment";
-const BREAKDOWN_OPTIONS = [
-  { value: "model", label: msg("Model") },
-  { value: "project", label: msg("Project") },
-  { value: "environment", label: msg("Environment") },
-] as const satisfies readonly { value: UsageBreakdown; label: string }[];
-
 const VIEW_OPTIONS = [
   { value: "cost", label: msg({ context: "usage view tab" })`Cost` },
   { value: "tokens", label: msg({ context: "usage view tab" })`Tokens` },
   { value: "limits", label: msg({ context: "usage view tab, subscription limits" })`Limits` },
 ] as const satisfies readonly { value: UsageView; label: string | Msg }[];
 
-const LIMITS_VIEW_MODE_OPTIONS = [
-  { value: "compact", label: msg({ context: "compact limits grid view" })`Compact` },
-  { value: "standard", label: msg({ context: "standard detailed limits view" })`Standard` },
-] as const satisfies readonly { value: UsageLimitsViewMode; label: string | Msg }[];
-
-const WINDOW_OPTIONS = [
-  {
-    value: "5h",
-    label: msg({ context: "short label for the past 5 hours" })`5h`,
-    accessibilityLabel: msg("Past 5 hours"),
-  },
-  {
-    value: "12h",
-    label: msg({ context: "short label for the past 12 hours" })`12h`,
-    accessibilityLabel: msg("Past 12 hours"),
-  },
-  {
-    value: "24h",
-    label: msg({ context: "short label for the past 24 hours" })`24h`,
-    accessibilityLabel: msg("Past 24 hours"),
-  },
-  {
-    value: "7d",
-    label: msg({ context: "short label for the past 7 days" })`7d`,
-    accessibilityLabel: msg("Past 7 days"),
-  },
-  {
-    value: "30d",
-    label: msg({ context: "short label for the past 30 days" })`30d`,
-    accessibilityLabel: msg("Past 30 days"),
-  },
-  {
-    value: "90d",
-    label: msg({ context: "short label for the past 90 days" })`90d`,
-    accessibilityLabel: msg("Past 90 days"),
-  },
-  {
-    value: "180d",
-    label: msg({ context: "short label for the past 180 days" })`180d`,
-    accessibilityLabel: msg("Past 180 days"),
-  },
-] as const satisfies readonly {
-  readonly value: UsageWindowId;
-  readonly label: string | Msg;
-  readonly accessibilityLabel: string;
-}[];
-
 const CHART_HEIGHT = 180;
 const WIDE_CHART_HEIGHT = 260;
 // Below this the page keeps the phone's single column.
 const WIDE_WIDTH = 600;
-const WIDE_TOOLBAR_WIDTH = 740;
 const MAX_CONTENT_WIDTH = 1080;
 const providerLabel = (provider: UsageProviderKind) => PROVIDER_LABEL[provider];
 
-function formatDuplicateSourceSummary(sources: readonly string[]): string {
-  const environments = [
-    ...new Set(
-      sources
-        .map((entry) => {
-          const separator = entry.indexOf(":");
-          return (separator > 0 ? entry.slice(0, separator) : entry).trim();
-        })
-        .filter((label) => label.length > 0),
-    ),
-  ];
-  return environments.join(", ");
-}
-
-export function UsageRouteScreen(props: { readonly workspace?: boolean }) {
+export function UsageRouteScreen(props: {
+  readonly workspace?: boolean;
+  readonly headerTrailing?: ReactNode;
+}) {
   const route = useRoute<RouteProp<{ Usage: { tab?: string } | undefined }, "Usage">>();
-  return <UsageScreen workspace={props.workspace} tabParam={route.params?.tab} />;
+  return (
+    <UsageScreen
+      workspace={props.workspace}
+      headerTrailing={props.headerTrailing}
+      tabParam={route.params?.tab}
+    />
+  );
 }
 
 function UsageScreen(props: {
   readonly workspace?: boolean;
+  readonly headerTrailing?: ReactNode;
   readonly tabParam: string | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
   const viewOptions = VIEW_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
-  const limitsViewModeOptions = LIMITS_VIEW_MODE_OPTIONS.map((option) => ({
-    ...option,
-    label: m(option.label),
-  }));
-  const preferencesResult = useAtomValue(mobilePreferencesAtom);
-  const savePreferences = useAtomCommand(saveMobilePreferences, "usage limits view mode");
-  const limitsViewMode: UsageLimitsViewMode =
-    AsyncResult.isSuccess(preferencesResult) &&
-    preferencesResult.value.usageLimitsViewMode === "standard"
-      ? "standard"
-      : "compact";
-  const setLimitsViewMode = (next: UsageLimitsViewMode) => {
-    void savePreferences({ usageLimitsViewMode: next });
-  };
   const windowOptions = WINDOW_OPTIONS.map((option) => ({
     ...option,
     label: m(option.label),
@@ -196,21 +122,19 @@ function UsageScreen(props: {
   }
   const { view } = selection;
   const setView = (view: UsageView) => setSelection({ params: props.tabParam, view });
-  const [breakdown, setBreakdown] = useState<UsageBreakdown>("model");
   const [measuredWidth, setWidth] = useState(0);
   // A workspace pane knows its width in the render that resizes it; measuring lags a frame.
   const width = useWorkspaceSettledContentWidth() ?? measuredWidth;
   const wide = width >= WIDE_WIDTH;
-  const wideUsageToolbar = width >= WIDE_TOOLBAR_WIDTH;
-  const [windowSelection, setWindowSelection] = useState<{
-    readonly id: UsageWindowId;
-    readonly window: ReturnType<typeof makeUsageWindow>;
-  }>(() => ({
-    id: "30d",
+  const [windowSelection, setWindowSelection] = useState(() => ({
+    days: "30d" as UsageWindowId,
     window: makeUsageWindow("30d"),
   }));
-  const { id: windowId, window } = windowSelection;
-  const isHourly = window.resolution === "hour";
+  const { days: windowDays, window } = windowSelection;
+  const isPast24Hours = window.resolution === "hour";
+  const [breakdown, setBreakdown] = useState<UsageBreakdown>("model");
+  const [limitsViewMode] = useUsageLimitsViewMode();
+  const [limitsDragging, setLimitsDragging] = useState(false);
   const [selectedEnvironmentIds, setSelectedEnvironmentIds] =
     useState<ReadonlySet<EnvironmentId> | null>(null);
   const { merged, environments, selectedEnvironments, isPending, refresh } = useUsage(
@@ -233,10 +157,10 @@ function UsageScreen(props: {
 
   const days = enumerateDays(window.sinceDay, window.untilDay);
   const chartDays =
-    isHourly && window.sinceTime !== undefined && window.untilTime !== undefined
+    isPast24Hours && window.sinceTime !== undefined && window.untilTime !== undefined
       ? enumerateHourStarts(window.sinceTime, window.untilTime)
       : days;
-  const chartTotals: readonly DailyTotals[] = isHourly
+  const chartTotals: readonly DailyTotals[] = isPast24Hours
     ? merged.hourly.map((hour) => ({
         day: hour.hourStart,
         costUsd: hour.costUsd,
@@ -246,7 +170,6 @@ function UsageScreen(props: {
     : merged.daily;
 
   const [refreshingUsage, setRefreshingUsage] = useState(false);
-  const [limitsDragging, setLimitsDragging] = useState(false);
   const refreshingRef = useRef(false);
   const showingLimits = view === "limits";
   const metric: UsageChartMetric = view === "tokens" ? "tokens" : "cost";
@@ -258,22 +181,22 @@ function UsageScreen(props: {
     },
     m,
   );
-  const selectWindow = (id: UsageWindowId) => {
+  const selectWindow = (days: UsageWindowId) => {
     setWindowSelection({
-      id,
-      window: makeUsageWindow(id),
+      days,
+      window: makeUsageWindow(days),
     });
   };
   const refreshWindow = () => {
     if (refreshingRef.current) return;
-    const nextWindow = makeUsageWindow(windowId);
+    const nextWindow = makeUsageWindow(windowDays);
     if (
       nextWindow.sinceDay !== window.sinceDay ||
       nextWindow.untilDay !== window.untilDay ||
       nextWindow.sinceTime !== window.sinceTime ||
       nextWindow.untilTime !== window.untilTime
     ) {
-      setWindowSelection({ id: windowId, window: nextWindow });
+      setWindowSelection({ days: windowDays, window: nextWindow });
     }
     refreshingRef.current = true;
     setRefreshingUsage(true);
@@ -290,7 +213,7 @@ function UsageScreen(props: {
     metric,
     sinceDay: window.sinceDay,
     untilDay: window.untilDay,
-    isHourly,
+    isPast24Hours,
     timeZone: window.timeZone,
   };
   const providers = <ProviderSection merged={merged} metric={metric} compact={wide} />;
@@ -306,14 +229,12 @@ function UsageScreen(props: {
       {
         id: "all",
         title: gt`All environments`,
-        icon: "square.stack",
         selected: selectedEnvironmentIds === null,
         onPress: () => setSelectedEnvironmentIds(null),
       },
       ...environments.map((environment) => ({
         id: `environment:${environment.environmentId}`,
         title: environment.label,
-        icon: "desktopcomputer",
         subtitle: usageEnvironmentStatus(environment, refreshingUsage, m),
         selected:
           selectedEnvironmentIds === null || selectedEnvironmentIds.has(environment.environmentId),
@@ -329,6 +250,7 @@ function UsageScreen(props: {
     <SettingsScreen
       title={gt({ context: "screen title" })`Usage`}
       menus={showEnvironmentFilter ? [environmentMenu] : undefined}
+      trailing={props.headerTrailing}
       workspaceRoot={props.workspace}
     >
       {headerOnly ? null : (
@@ -338,8 +260,8 @@ function UsageScreen(props: {
           contentInsetAdjustmentBehavior="automatic"
           showsVerticalScrollIndicator={false}
           className="flex-1"
-          contentContainerClassName={wide ? "px-5 pt-4" : "px-4 pt-2.5"}
-          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 16 }}
+          contentContainerClassName="px-5 pt-4"
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
           onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
           refreshControl={
             showingLimits || canReadDiagnostics ? (
@@ -350,74 +272,41 @@ function UsageScreen(props: {
             ) : undefined
           }
         >
-          <View
-            className={wide ? "w-full gap-6 self-center" : "w-full gap-3.5 self-center"}
-            style={{ maxWidth: MAX_CONTENT_WIDTH }}
-          >
+          <View className="w-full gap-6 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
             {wide ? (
-              showingLimits || wideUsageToolbar ? (
-                <View className="flex-row items-center justify-between gap-3">
-                  {showingLimits ? (
-                    <SegmentedControl
-                      key="limits-view-mode"
-                      options={limitsViewModeOptions}
-                      selected={limitsViewMode}
-                      onSelect={setLimitsViewMode}
-                      size="compact"
-                      className="w-48 shrink-0"
-                    />
-                  ) : (
-                    <SegmentedControl
-                      key="usage-window"
-                      options={windowOptions}
-                      selected={windowId}
-                      onSelect={selectWindow}
-                      size="compact"
-                      className="max-w-[420px] flex-1"
-                    />
-                  )}
+              <View className="flex-row items-center gap-3">
+                {showingLimits ? (
+                  <UsageLimitsViewModeControl />
+                ) : (
                   <SegmentedControl
-                    options={viewOptions}
-                    selected={view}
-                    onSelect={setView}
-                    size="compact"
-                    role="tab"
-                    className="w-72 shrink-0"
-                  />
-                </View>
-              ) : (
-                <View className="gap-3">
-                  <SegmentedControl
-                    options={viewOptions}
-                    selected={view}
-                    onSelect={setView}
-                    size="compact"
-                    role="tab"
-                    className="w-72 self-end"
-                  />
-                  <SegmentedControl
-                    key="usage-window"
                     options={windowOptions}
-                    selected={windowId}
+                    selected={windowDays}
                     onSelect={selectWindow}
                     size="compact"
-                    className="w-full max-w-[420px]"
+                    className="flex-1"
                   />
-                </View>
-              )
+                )}
+                <SegmentedControl
+                  options={viewOptions}
+                  selected={view}
+                  onSelect={setView}
+                  size="compact"
+                  role="tab"
+                  className="flex-1"
+                />
+              </View>
             ) : (
               <SegmentedControl
                 options={viewOptions}
                 selected={view}
                 onSelect={setView}
-                size="compact"
                 role="tab"
               />
             )}
             <Animated.View
-              key={showingLimits ? `limits:${limitsViewMode}` : "usage"}
+              key={showingLimits ? "limits" : "usage"}
               entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
-              className={wide ? "gap-6" : "gap-3.5"}
+              className="gap-6"
             >
               {showingLimits ? (
                 <UsageLimitsSection
@@ -433,11 +322,19 @@ function UsageScreen(props: {
                   {wide ? null : (
                     <SegmentedControl
                       options={windowOptions}
-                      selected={windowId}
+                      selected={windowDays}
                       onSelect={selectWindow}
                       size="compact"
                     />
                   )}
+                  {merged.duplicateSources.length > 0 ? (
+                    <Text className="text-sm text-foreground-muted">
+                      <T>
+                        Counted once across environments sharing a transcript directory:{" "}
+                        <Var>{merged.duplicateSources.join(", ")}</Var>
+                      </T>
+                    </Text>
+                  ) : null}
                   {isPending ? (
                     <Text className="py-16 text-center text-base text-foreground-muted">
                       <T>Scanning provider transcripts…</T>
@@ -482,7 +379,7 @@ function UsageScreen(props: {
                                 height={WIDE_CHART_HEIGHT}
                                 fill
                                 title={
-                                  isHourly
+                                  isPast24Hours
                                     ? metric === "cost"
                                       ? gt`Hourly cost`
                                       : gt`Hourly processed tokens`
@@ -501,12 +398,12 @@ function UsageScreen(props: {
                         )}
                         <TotalsSection
                           merged={merged}
-                          isHourly={isHourly}
+                          isPast24Hours={isPast24Hours}
                           columns={width >= 900 ? 6 : wide ? 3 : 2}
                         />
                         <CostSection merged={merged} wide={wide} />
                         <EnvironmentsShareSection merged={merged} metric={metric} />
-                        <ModelsSection
+                        <UsageBreakdownSection
                           merged={merged}
                           metric={metric}
                           columns={wide ? 2 : 1}
@@ -514,14 +411,6 @@ function UsageScreen(props: {
                           onBreakdownChange={setBreakdown}
                           showEnvironment={selectedEnvironments.length > 1}
                         />
-                        {merged.duplicateSources.length > 0 ? (
-                          <Text className="px-1 text-xs text-foreground-muted">
-                            <T>
-                              Shared usage across environments is counted once:{" "}
-                              <Var>{formatDuplicateSourceSummary(merged.duplicateSources)}</Var>
-                            </T>
-                          </Text>
-                        ) : null}
                       </UsageUpdating>
                     </>
                   )}
@@ -582,7 +471,7 @@ function ChartCard(props: {
   readonly metric: UsageChartMetric;
   readonly sinceDay: string;
   readonly untilDay: string;
-  readonly isHourly: boolean;
+  readonly isPast24Hours: boolean;
   readonly timeZone: string;
   readonly height: number;
   /** Replaces the summary when it sits beside the chart. */
@@ -632,12 +521,12 @@ function ChartCard(props: {
       <View className="gap-2">
         <View className="flex-row items-center justify-between">
           <Text className="text-xs text-foreground-tertiary">
-            {props.isHourly
+            {props.isPast24Hours
               ? usageAxisHourLabel(props.days[0] ?? "", locale, props.timeZone)
               : usageAxisDayLabel(props.sinceDay, locale)}
           </Text>
           <Text className="text-xs text-foreground-tertiary">
-            {props.isHourly
+            {props.isPast24Hours
               ? usageAxisHourLabel(props.days[props.days.length - 1] ?? "", locale, props.timeZone)
               : usageAxisDayLabel(props.untilDay, locale)}
           </Text>
@@ -677,7 +566,13 @@ function UsageSummary(props: { readonly merged: MergedUsage; readonly metric: Us
       <Text className="text-sm text-foreground-muted">
         {metric === "cost"
           ? gt`* if billed at full API rate`
-          : gt`${plural({ count: merged.sessions }, { one: part`Across ${{ sessions: formatCount(merged.sessions, locale) }} session`, other: part`Across ${{ sessions: formatCount(merged.sessions, locale) }} sessions` })}`}
+          : gt`${plural(
+              { count: merged.sessions },
+              {
+                one: part`Across ${{ sessions: formatCount(merged.sessions, locale) }} session`,
+                other: part`Across ${{ sessions: formatCount(merged.sessions, locale) }} sessions`,
+              },
+            )}`}
       </Text>
     </View>
   );
@@ -749,7 +644,13 @@ function ProviderSection(props: {
             )}
             <Text className="text-sm text-foreground-muted">
               {metric === "cost"
-                ? gt`${{ share: formatPercent(share, undefined, locale) }} of cost · ${{ tokens: formatTokens(provider.totalTokens, locale) }} tokens`
+                ? gt`${{ share: formatPercent(share, undefined, locale) }} of cost · ${{ tokens: formatTokens(provider.totalTokens, locale) }} ${plural(
+                    { n: Math.round(provider.totalTokens) },
+                    {
+                      one: "token",
+                      other: "tokens",
+                    },
+                  )}`
                 : gt`${{ share: formatPercent(share, undefined, locale) }} of tokens · ${{ cost: formatUsd(provider.costUsd, locale) }}`}
             </Text>
           </View>
@@ -761,13 +662,13 @@ function ProviderSection(props: {
 
 function TotalsSection(props: {
   readonly merged: MergedUsage;
-  readonly isHourly: boolean;
+  readonly isPast24Hours: boolean;
   readonly columns: number;
 }) {
   const { merged } = props;
   const gt = useGT();
   const locale = useFormattingLocale();
-  const activePeriods = (props.isHourly ? merged.hourly : merged.daily).filter(
+  const activePeriods = (props.isPast24Hours ? merged.hourly : merged.daily).filter(
     (period) => period.totalTokens > 0,
   ).length;
   const periodAverage = activePeriods === 0 ? 0 : merged.totalTokens / activePeriods;
@@ -782,7 +683,7 @@ function TotalsSection(props: {
           label={gt`Processed tokens`}
           value={formatTokens(merged.totalTokens, locale)}
           detail={
-            props.isHourly
+            props.isPast24Hours
               ? gt`${{ tokens: formatTokens(periodAverage, locale) }} per active hour`
               : gt`${{ tokens: formatTokens(periodAverage, locale) }} per active day`
           }
@@ -814,7 +715,13 @@ function TotalsSection(props: {
           columns={props.columns}
           label={gt`Uncached input`}
           value={formatTokens(merged.uncachedInputTokens, locale)}
-          detail={gt`${plural({ n: merged.cacheCreationTokens }, { one: part`${{ tokens: formatTokens(merged.cacheCreationTokens, locale) }} token written to cache`, other: part`${{ tokens: formatTokens(merged.cacheCreationTokens, locale) }} tokens written to cache` })}`}
+          detail={gt`${plural(
+            { n: merged.cacheCreationTokens },
+            {
+              one: part`${{ tokens: formatTokens(merged.cacheCreationTokens, locale) }} token written to cache`,
+              other: part`${{ tokens: formatTokens(merged.cacheCreationTokens, locale) }} tokens written to cache`,
+            },
+          )}`}
         />
         <MetricCell
           columns={props.columns}
@@ -906,66 +813,15 @@ function CostSection(props: { readonly merged: MergedUsage; readonly wide: boole
   );
 }
 
-function EnvironmentsShareSection(props: {
-  readonly merged: MergedUsage;
-  readonly metric: UsageChartMetric;
-}) {
-  const { merged, metric } = props;
-  const colors = useUsageMixColors();
-  const gt = useGT();
-  const locale = useFormattingLocale();
-  if (merged.environments.length <= 1) return null;
-  const palette = [
-    colors.output,
-    colors.cacheWrite,
-    colors.input,
-    colors.other,
-    colors.cacheRead,
-  ] as const;
-  // Hermes lacks toSorted.
-  const ordered = [...merged.environments].sort((a, b) =>
-    metric === "tokens"
-      ? b.totalTokens - a.totalTokens || b.costUsd - a.costUsd
-      : b.costUsd - a.costUsd || b.totalTokens - a.totalTokens,
-  );
-  const segments = ordered.map((environment, index) => ({
-    key: environment.environmentId,
-    label: environment.label,
-    value: metric === "tokens" ? environment.totalTokens : environment.costUsd,
-    color: palette[index % palette.length]!,
-  }));
-  const total = segments.reduce((sum, segment) => sum + segment.value, 0);
-  if (total <= 0) return null;
-  return (
-    <SettingsSection
-      title={metric === "tokens" ? gt`Tokens by environment` : gt`Cost by environment`}
-    >
-      <ShareBar
-        label={gt`By environment`}
-        segments={segments}
-        format={
-          metric === "tokens"
-            ? (value) => formatTokens(value, locale)
-            : (value) => formatUsd(value, locale)
-        }
-        showPercent
-      />
-    </SettingsSection>
-  );
-}
-
 function ShareBar(props: {
   readonly label: string;
-  readonly segments: readonly { key?: string; label: string; value: number; color: string }[];
+  readonly segments: readonly { label: string; value: number; color: string }[];
   readonly aside?: string;
-  readonly format?: (value: number) => string;
-  readonly showPercent?: boolean;
 }) {
   const locale = useFormattingLocale();
   const visible = props.segments.filter((segment) => segment.value > 0);
   const total = visible.reduce((sum, segment) => sum + segment.value, 0);
-  if (visible.length === 0 || total <= 0) return null;
-  const formatValue = props.format ?? ((value: number) => formatUsd(value, locale));
+  if (total <= 0) return null;
 
   return (
     <View className="gap-3 p-4">
@@ -978,7 +834,7 @@ function ShareBar(props: {
       <View className="h-2 flex-row gap-0.5">
         {visible.map((segment) => (
           <View
-            key={segment.key ?? segment.label}
+            key={segment.label}
             className="h-full rounded-sm"
             // Grow by percent share: flex-grow values summing under 1 leave part of the track empty.
             style={{ flex: (segment.value / total) * 100, backgroundColor: segment.color }}
@@ -987,17 +843,12 @@ function ShareBar(props: {
       </View>
       <View className="flex-row flex-wrap gap-x-4 gap-y-1.5">
         {visible.map((segment) => (
-          <View key={segment.key ?? segment.label} className="flex-row items-center gap-1.5">
+          <View key={segment.label} className="flex-row items-center gap-1.5">
             <View className="size-2 rounded-sm" style={{ backgroundColor: segment.color }} />
             <Text className="text-sm text-foreground-muted">{segment.label}</Text>
             <Text className="text-sm tabular-nums text-foreground">
-              {formatValue(segment.value)}
+              {formatUsd(segment.value, locale)}
             </Text>
-            {props.showPercent ? (
-              <Text className="text-sm tabular-nums text-foreground-muted">
-                {formatPercent(segment.value / total, undefined, locale)}
-              </Text>
-            ) : null}
           </View>
         ))}
       </View>
@@ -1016,363 +867,6 @@ function MetricCell(props: {
       <Text className="text-sm text-foreground-muted">{props.label}</Text>
       <Text className="text-xl font-t3-medium tabular-nums text-foreground">{props.value}</Text>
       <Text className="text-xs text-foreground-tertiary">{props.detail}</Text>
-    </View>
-  );
-}
-
-function ModelsSection(props: {
-  readonly merged: MergedUsage;
-  readonly metric: UsageChartMetric;
-  readonly columns: 1 | 2;
-  readonly breakdown: UsageBreakdown;
-  readonly onBreakdownChange: (value: UsageBreakdown) => void;
-  readonly showEnvironment: boolean;
-}) {
-  const { merged, metric } = props;
-  const colors = useProviderColors();
-  const gt = useGT();
-  const locale = useFormattingLocale();
-  const m = useMessages();
-  if (
-    merged.models.length === 0 &&
-    merged.projects.length === 0 &&
-    merged.environments.length === 0
-  )
-    return null;
-
-  const breakdownOptions = BREAKDOWN_OPTIONS.map((option) => ({
-    ...option,
-    label: m(option.label),
-  }));
-
-  // Hermes lacks toSorted.
-  const ordered = [...merged.models].sort((a, b) =>
-    metric === "cost"
-      ? b.costUsd - a.costUsd || b.totalTokens - a.totalTokens
-      : b.totalTokens - a.totalTokens || b.costUsd - a.costUsd,
-  );
-  const peak =
-    ordered[0] === undefined
-      ? 0
-      : metric === "tokens"
-        ? ordered[0].totalTokens
-        : ordered[0].costUsd;
-  const unpricedLabel = gt({ context: "model with no known price" })`Unpriced`;
-
-  return (
-    <SettingsSection
-      title={gt`Breakdown`}
-      trailing={
-        <SegmentedControl
-          options={breakdownOptions}
-          selected={props.breakdown}
-          onSelect={props.onBreakdownChange}
-          size="compact"
-          role="tab"
-          className="w-60 shrink-0"
-        />
-      }
-    >
-      {props.breakdown === "project" ? (
-        <ProjectRows
-          projects={merged.projects}
-          metric={metric}
-          columns={props.columns}
-          showEnvironment={props.showEnvironment}
-        />
-      ) : props.breakdown === "environment" ? (
-        <EnvironmentRows
-          environments={merged.environments}
-          metric={metric}
-          columns={props.columns}
-        />
-      ) : (
-        <View className="flex-row flex-wrap">
-          {ordered.map((model, index) => {
-            const presentation = parseUsageModelDisplay(model.model, model.provider);
-            const unknown = isModelCostUnknown(model);
-            const harnessLabel = PROVIDER_LABEL[model.provider];
-            const harnessColor = colors[model.provider];
-            const share = metric === "tokens" ? model.tokenShare : unknown ? null : model.costShare;
-            const magnitude = metric === "tokens" ? model.totalTokens : unknown ? 0 : model.costUsd;
-            const barPercent =
-              magnitude > 0 && peak > 0 ? Math.max(2, (magnitude / peak) * 100) : 0;
-            const primaryValue =
-              metric === "tokens"
-                ? formatTokens(model.totalTokens, locale)
-                : unknown
-                  ? unpricedLabel
-                  : formatUsd(model.costUsd, locale);
-            const secondaryValue =
-              metric === "tokens"
-                ? unknown
-                  ? unpricedLabel
-                  : formatUsd(model.costUsd, locale)
-                : formatTokens(model.totalTokens, locale);
-            const subtitle =
-              share !== null
-                ? `${harnessLabel} · ${formatPercent(share, undefined, locale)}`
-                : harnessLabel;
-            const accessibilityLabel = [
-              presentation.displayName,
-              presentation.routePrefix,
-              subtitle,
-              primaryValue,
-              secondaryValue,
-            ]
-              .filter((part): part is string => part !== null && part.length > 0)
-              .join(", ");
-
-            return (
-              <View
-                key={`${model.provider}:${model.model}`}
-                accessible
-                accessibilityLabel={accessibilityLabel}
-                className={cn(
-                  "flex-row items-center gap-3 px-4 py-3.5",
-                  index >= props.columns && "border-t border-border-subtle",
-                  props.columns === 2 && index % 2 === 1 && "border-l border-border-subtle",
-                )}
-                style={{ width: `${100 / props.columns}%` }}
-              >
-                <View className="shrink-0 items-center justify-center">
-                  <UsageModelVendorIcon
-                    brandIconId={presentation.brandIconId}
-                    provider={model.provider}
-                    size={props.columns === 2 ? 20 : 19}
-                  />
-                </View>
-                <View className="min-w-0 flex-1 gap-1">
-                  <View className="min-w-0 flex-row items-baseline gap-1.5">
-                    <Text
-                      className="shrink text-[15px] font-t3-medium text-foreground"
-                      numberOfLines={1}
-                    >
-                      {presentation.displayName}
-                    </Text>
-                    {presentation.routePrefix !== null ? (
-                      <Text
-                        className="max-w-[42%] shrink-0 font-mono text-[11px] text-foreground-tertiary"
-                        numberOfLines={1}
-                      >
-                        {presentation.routePrefix}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <View className="flex-row items-center gap-1.5">
-                    <View
-                      className="size-1.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: harnessColor }}
-                    />
-                    <Text
-                      className="min-w-0 flex-1 text-xs tabular-nums text-foreground-muted"
-                      numberOfLines={1}
-                    >
-                      {subtitle}
-                    </Text>
-                  </View>
-                  <View className="mt-0.5 h-[3.5px] overflow-hidden rounded-full bg-border-subtle">
-                    {barPercent > 0 ? (
-                      <View
-                        className="h-full rounded-full"
-                        style={{ width: `${barPercent}%`, backgroundColor: harnessColor }}
-                      />
-                    ) : null}
-                  </View>
-                </View>
-                <View className="shrink-0 items-end justify-center gap-0.5 pl-1">
-                  <Text
-                    className={cn(
-                      "text-[15px] font-t3-semibold tabular-nums",
-                      metric === "cost" && unknown ? "text-foreground-muted" : "text-foreground",
-                    )}
-                    numberOfLines={1}
-                  >
-                    {primaryValue}
-                  </Text>
-                  <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
-                    {secondaryValue}
-                  </Text>
-                </View>
-              </View>
-            );
-          })}
-          {props.columns === 2 && ordered.length > 2 && ordered.length % 2 === 1 ? (
-            <View aria-hidden className="border-t border-border-subtle" style={{ width: "50%" }} />
-          ) : null}
-        </View>
-      )}
-    </SettingsSection>
-  );
-}
-
-function ProjectRows(props: {
-  readonly projects: readonly ProjectTotals[];
-  readonly metric: UsageChartMetric;
-  readonly columns: 1 | 2;
-  readonly showEnvironment: boolean;
-}) {
-  const { metric } = props;
-  const gt = useGT();
-  const locale = useFormattingLocale();
-  // Hermes lacks toSorted.
-  const ordered = [...props.projects].sort((a, b) =>
-    metric === "cost"
-      ? b.costUsd - a.costUsd || b.totalTokens - a.totalTokens
-      : b.totalTokens - a.totalTokens || b.costUsd - a.costUsd,
-  );
-  const peak =
-    ordered[0] === undefined
-      ? 0
-      : metric === "tokens"
-        ? ordered[0].totalTokens
-        : ordered[0].costUsd;
-
-  return (
-    <View className="flex-row flex-wrap">
-      {ordered.map((project, index) => {
-        const unknown = isModelCostUnknown(project);
-        const magnitude = metric === "tokens" ? project.totalTokens : project.costUsd;
-        const label = project.kind === "project" ? project.title : gt`No project`;
-        const value =
-          metric === "tokens"
-            ? formatTokens(project.totalTokens, locale)
-            : unknown
-              ? gt({ context: "model with no known price" })`Unpriced`
-              : formatUsd(project.costUsd, locale);
-        const detail = [
-          project.kind === "project" && props.showEnvironment ? project.environmentLabel : null,
-          project.duplicateTitleId !== null ? gt`ID ${{ id: project.duplicateTitleId }}` : null,
-          metric === "tokens"
-            ? unknown
-              ? gt`${{ share: formatPercent(project.tokenShare, undefined, locale) }} of tokens · no known rates`
-              : gt`${{ share: formatPercent(project.tokenShare, undefined, locale) }} of tokens · ${{ cost: formatUsd(project.costUsd, locale) }}`
-            : unknown
-              ? gt`no known rates · ${{ tokens: formatTokens(project.totalTokens, locale) }} tokens`
-              : gt`${{ share: formatPercent(project.costShare, undefined, locale) }} of cost · ${{ tokens: formatTokens(project.totalTokens, locale) }} tokens`,
-          !unknown && project.unpricedRecords > 0 ? gt`Some unpriced` : null,
-        ]
-          .filter((part) => part !== null)
-          .join(" · ");
-
-        return (
-          <View
-            key={project.key}
-            accessible
-            accessibilityLabel={`${label}, ${value}, ${detail}`}
-            className={cn(
-              "flex-row items-center gap-3 p-4",
-              index >= props.columns && "border-t border-border-subtle",
-              index % props.columns === 1 && "border-l border-border-subtle",
-            )}
-            style={{ width: `${100 / props.columns}%` }}
-          >
-            <View className="min-w-0 flex-1 gap-0.5">
-              <Text
-                className={
-                  project.kind === "project"
-                    ? "text-base text-foreground"
-                    : "text-base text-foreground-muted"
-                }
-                numberOfLines={2}
-              >
-                {label}
-              </Text>
-              <Text className="text-sm text-foreground-muted">{detail}</Text>
-              {magnitude > 0 && peak > 0 ? (
-                <View className="mt-1 h-1 overflow-hidden rounded-full bg-border-subtle">
-                  <View
-                    className="h-full rounded-full bg-foreground-muted"
-                    style={{ width: `${(magnitude / peak) * 100}%` }}
-                  />
-                </View>
-              ) : null}
-            </View>
-            <Text className="text-base tabular-nums text-foreground">{value}</Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-function EnvironmentRows(props: {
-  readonly environments: readonly EnvironmentTotals[];
-  readonly metric: UsageChartMetric;
-  readonly columns: 1 | 2;
-}) {
-  const { metric } = props;
-  const gt = useGT();
-  const locale = useFormattingLocale();
-  // Hermes lacks toSorted.
-  const ordered = [...props.environments].sort((a, b) =>
-    metric === "cost"
-      ? b.costUsd - a.costUsd || b.totalTokens - a.totalTokens
-      : b.totalTokens - a.totalTokens || b.costUsd - a.costUsd,
-  );
-  const peak =
-    ordered[0] === undefined
-      ? 0
-      : metric === "tokens"
-        ? ordered[0].totalTokens
-        : ordered[0].costUsd;
-
-  return (
-    <View className="flex-row flex-wrap">
-      {ordered.map((environment, index) => {
-        const unknown = isModelCostUnknown(environment);
-        const magnitude = metric === "tokens" ? environment.totalTokens : environment.costUsd;
-        const value =
-          metric === "tokens"
-            ? formatTokens(environment.totalTokens, locale)
-            : unknown
-              ? gt({ context: "model with no known price" })`Unpriced`
-              : formatUsd(environment.costUsd, locale);
-        const sessionLabel = gt`${plural({ count: environment.sessions }, { one: part`${{ formatted: formatCount(environment.sessions, locale) }} session`, other: part`${{ formatted: formatCount(environment.sessions, locale) }} sessions` })}`;
-        const detail = [
-          sessionLabel,
-          metric === "tokens"
-            ? unknown
-              ? gt`${{ share: formatPercent(environment.tokenShare, undefined, locale) }} of tokens · no known rates`
-              : gt`${{ share: formatPercent(environment.tokenShare, undefined, locale) }} of tokens · ${{ cost: formatUsd(environment.costUsd, locale) }}`
-            : unknown
-              ? gt`no known rates · ${{ tokens: formatTokens(environment.totalTokens, locale) }} tokens`
-              : gt`${{ share: formatPercent(environment.costShare, undefined, locale) }} of cost · ${{ tokens: formatTokens(environment.totalTokens, locale) }} tokens`,
-          !unknown && environment.unpricedRecords > 0 ? gt`Some unpriced` : null,
-        ]
-          .filter((part) => part !== null)
-          .join(" · ");
-
-        return (
-          <View
-            key={environment.environmentId}
-            accessible
-            accessibilityLabel={`${environment.label}, ${value}, ${detail}`}
-            className={cn(
-              "flex-row items-center gap-3 p-4",
-              index >= props.columns && "border-t border-border-subtle",
-              index % props.columns === 1 && "border-l border-border-subtle",
-            )}
-            style={{ width: `${100 / props.columns}%` }}
-          >
-            <View className="min-w-0 flex-1 gap-0.5">
-              <Text className="text-base text-foreground" numberOfLines={1}>
-                {environment.label}
-              </Text>
-              <Text className="text-sm text-foreground-muted">{detail}</Text>
-              {magnitude > 0 && peak > 0 ? (
-                <View className="mt-1 h-1 overflow-hidden rounded-full bg-border-subtle">
-                  <View
-                    className="h-full rounded-full bg-foreground-muted"
-                    style={{ width: `${(magnitude / peak) * 100}%` }}
-                  />
-                </View>
-              ) : null}
-            </View>
-            <Text className="text-base tabular-nums text-foreground">{value}</Text>
-          </View>
-        );
-      })}
     </View>
   );
 }

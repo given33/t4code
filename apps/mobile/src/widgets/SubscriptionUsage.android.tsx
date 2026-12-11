@@ -24,7 +24,7 @@ import { createWidget, type WidgetEnvironment } from "expo-widgets";
 import type {
   SubscriptionUsageSnapshot as SubscriptionUsageProps,
   WidgetLimitAccount,
-} from "./subscriptionUsageSnapshot";
+} from "./t4/subscriptionUsageSnapshot";
 
 export function SubscriptionUsage(props: SubscriptionUsageProps, environment: WidgetEnvironment) {
   "widget";

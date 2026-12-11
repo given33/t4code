@@ -3,7 +3,7 @@ import { tryOpenExternalUrl } from "../lib/openExternalUrl";
 import {
   subscriptionUsageDeadlines,
   type SubscriptionUsageSnapshot,
-} from "./subscriptionUsageSnapshot";
+} from "./t4/subscriptionUsageSnapshot";
 
 let tapUrl: string | undefined;
 let listening = false;

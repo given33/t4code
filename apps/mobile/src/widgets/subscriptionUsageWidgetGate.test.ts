@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { WIDGET_REFRESH_INTERVAL } from "./subscriptionUsageSnapshot";
+import { WIDGET_REFRESH_INTERVAL } from "./t4/subscriptionUsageSnapshot";
 import {
   createWidgetPresenceTracker,
   installGatedSubscriptionUsageRefresh,

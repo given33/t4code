@@ -1,4 +1,4 @@
-import { createWidgetRefresher, WIDGET_REFRESH_INTERVAL } from "./subscriptionUsageSnapshot";
+import { createWidgetRefresher, WIDGET_REFRESH_INTERVAL } from "./t4/subscriptionUsageSnapshot";
 
 export interface WidgetPresenceTracker {
   readonly getSnapshot: () => boolean;

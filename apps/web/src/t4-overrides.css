@@ -563,3 +563,18 @@ html
   overflow-x: clip;
   overflow-y: visible;
 }
+
+/* ==================== Task Board: thread pane chat header ==================== */
+html [data-board-thread-pane] header[data-chat-header] {
+  -webkit-app-region: no-drag;
+  gap: calc(var(--spacing) * 2);
+  padding-inline: calc(var(--spacing) * 3);
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 50%, transparent);
+  transition: none;
+}
+
+@media (min-width: 40rem) {
+  html [data-board-thread-pane] header[data-chat-header] {
+    padding-inline: calc(var(--spacing) * 4);
+  }
+}

@@ -11,7 +11,7 @@ import { mobilePreferencesAtom } from "../state/preferences";
 import { environmentPresentations } from "../state/presentation";
 import { republishAgentActivityWidget } from "./publishAgentActivityWidget";
 import { publishSubscriptionUsage } from "./publishSubscriptionUsage";
-import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
+import { buildSubscriptionUsageSnapshot } from "./t4/subscriptionUsageSnapshot";
 import { useSubscriptionUsageWidgetInstalled } from "./subscriptionUsageWidgetPresence";
 import { createWidgetTheme } from "./widgetTheme";
 import type { MessageResolver } from "../i18n/messages";

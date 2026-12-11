@@ -27,22 +27,24 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 
 <!-- t4-lock: model-selector -->
 
-- **Status**: `Locked` (finalized in `4ee8ae85e6`, toolbar refinement in `521aa66f91`)
+- **Status**: `Locked` (finalized in `4ee8ae85e6`, toolbar refinement in `521aa66f91`; mobile sheet retired 2026-12-11, web picker now lives in `apps/web/src/components/chat/t4/`)
 - **Surfaces**: Web, Desktop, Mobile (iOS & Android)
 - **Protected Paths**:
-  - `apps/web/src/components/chat/ComposerModelEffort.tsx`
-  - `apps/web/src/components/chat/ModelPickerContent.tsx`
-  - `apps/web/src/components/chat/ModelPickerSidebar.tsx`
-  - `apps/web/src/components/chat/ModelListRow.tsx`
   - `apps/web/src/components/chat/ProviderModelPicker.tsx`
   - `apps/web/src/components/settings/FavoriteModelsSection.tsx`
   - `apps/web/src/t4-overrides.css`
   - `apps/mobile/src/features/threads/MobileReasoningPowerSlider.tsx`
   - `apps/mobile/src/features/threads/ThreadSettingsSheet.tsx`
-  - `apps/mobile/src/features/threads/ThreadSettingsRows.shared.tsx`
   - `apps/mobile/src/features/settings/FavoriteModelsSection.tsx`
   - `apps/mobile/src/components/ComposerModelControl.tsx`
   - `apps/mobile/src/components/ComposerToolbar.tsx`
+  - `apps/web/src/components/chat/t4/ComposerModelEffort.tsx`
+  - `apps/web/src/components/chat/t4/ModelPickerContent.tsx`
+  - `apps/web/src/components/chat/t4/ModelPickerSidebar.tsx`
+  - `apps/web/src/components/chat/t4/ModelListRow.tsx`
+  - `apps/mobile/src/features/threads/t4/ThreadSettingsReasoningSlider.tsx`
+  - `apps/mobile/src/features/threads/t4/favoriteCatalogOrder.ts`
+  - `apps/web/src/components/chat/t4/promptCache.ts`
 - **Non-Negotiable Invariants**:
   - **Web / Desktop**:
     - Grounded `h-12` top horizontal provider & favorites header (`bg-accent/55 dark:bg-foreground/4`) with a recessed segmented pill rail (`bg-foreground/6`), elevated active pill (`bg-popover shadow-xs`, `text-xs font-semibold`), and grounded circular search button visually bookending the matching bottom deck; provider tab order follows the user's custom order from **Settings → Agent Providers** (`ServerSettings.providerInstanceOrder`, falling back to `t3code:provider-instance-order:<envId>` on Web/Desktop and synced across devices including Mobile `buildModelOptions`).
@@ -51,12 +53,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
     - Unified quiet bottom control deck (`bg-accent/45 dark:bg-foreground/4`) housing the slim `24px` **Capsule Reasoning Power Slider** with `18px` circular dot thumb (NOT vertical bar), airy luminous cobalt gradient, pure circular drifting white starfield dots whose density & speed scale with reasoning level (no sparkle icon or scratch lines), and **NO sparkle/star AI-slop icon** in front of the Reasoning label (even on Ultra/Max).
     - No redundant text badge next to `Reasoning` when level labels are already shown beneath the slider.
     - Compact **Standard / Fast** mode toggle positioned inline with the Reasoning header (replacing depth text labels), and extra model options (such as `Cyber Access · Standard`) share the single bottom footer row alongside the right-aligned Permissions menu (`ComposerPickerFooter`).
-  - **Mobile (iOS & Android)**:
-    - Compact half-sheet (`ThreadSettingsSheet`, `detent: 0.58`, `maxDetent: 0.9`) with **zero nested boxes / zero capsule-inside-capsule nesting** on pure native iOS 26 Liquid Glass (`canvas: "transparent"` so `UISheetPresentationController` owns the sheet glass, with interactive `GlassView` capsules on active provider tab / Speed / extra options / Runtime pills), generous `22pt` horizontal insets, and inset `22pt`-margined `0.5pt` hairline dividers (never edge-to-edge).
-    - Aligned `34pt` top header row (`Choose model` title on left + bare ghost `magnifyingglass` and `ellipsis` icon buttons on right at the same line height, no redundant active-model subtitle), followed by a flat single-layer horizontal provider & favorites tab strip (`18pt` icons, subtle vertical divider after Favorites matching Desktop, elevated active pill with `13px` semibold label, Reanimated `LinearTransition` pill glide, and live midpoint/`targetContentOffset` swipe tracking with zero momentum lag).
-    - Direct checkmark-only model list (`38pt` rows, `14.5px` typography, high-contrast `text-foreground/90` unselected labels) with **NO selected-row background box or shadow** (only bold foreground text + right-side `✓` checkmark, legible `0.72` favorite star opacity on unselected rows).
-    - PC-aligned bottom controls: `Reasoning` header row showing level count (`X / Y`) + inline `Std / Fast` switcher, standalone full-width `28pt` Capsule Reasoning Power Slider (`22pt` circular thumb, detent dots hidden behind fill, pure circular drifting starfield dots without sparkle/scratch artifacts), and a single unified bottom footer row carrying provider-specific extra options (such as GPT `Cyber Access`) on the left and the `Runtime` (`完全访问 ⌄`) menu pill on the right.
-    - Cross-provider Favorites tab follows `ServerSettings.favorites` order cleanly without reorder mode inside the model picker sheet; cross-provider favorite reordering lives in **Settings → Providers** (`apps/mobile/src/features/settings/FavoriteModelsSection.tsx`, using `SettingsDragHandle` + Reanimated smooth shift + haptics) synced live with Desktop/Web.
+  - **Mobile (iOS & Android)**: follows upstream's model sheet (stage a model, then `✓ Done`); the former T4 half-sheet (tab strip, `34pt` header, inline Std/Fast switcher, glass footer, `38pt` rows, tap-to-apply) is retired. T4 keeps only the Capsule Reasoning Power Slider (`features/threads/t4/ThreadSettingsReasoningSlider.tsx`, hooked into `ThreadSettingsSheet`) and the cross-provider favorites order (`features/threads/t4/favoriteCatalogOrder.ts`, `ServerSettings.favorites`; reordering lives in **Settings → Providers**, `apps/mobile/src/features/settings/FavoriteModelsSection.tsx`).
     - Composer model pill (`ThreadComposer` + `ComposerModelControl`) displays only the provider icon (`iconOnly={!compactEditor.isExpanded}`) while the composer is empty or fits on a single compact line so the input field maximizes horizontal writing width, and automatically reveals the full active model name and reasoning effort (matching the model label's `text-foreground` color) once expanded to multi-line mode (`compactEditor.isExpanded`), while preserving the simplified mobile composer toolbar (`521aa66f91`).
 
 ### 2. Project Todos Center (`/todos`), MCP Tools & Full-Screen Calendar / Timeline
@@ -74,6 +71,9 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/t4/todo/`
   - `apps/web/src/state/projectTodos.ts`
   - `apps/web/src/routes/_chat.todos.tsx`
+  - `apps/server/src/t4/ws/T4WsRpc.ts`
+  - `apps/web/src/components/t4/commandPalette.tsx`
+  - `packages/contracts/src/t4/rpc.ts`
 - **Non-Negotiable Invariants**:
   - Isolated per-project todos & pinned notes with dedicated MCP tools (`project_todo_list`, `project_todo_read`, `project_todo_add`, `project_todo_update`), full-screen month calendar view, timeline view, and native header integration.
 
@@ -90,6 +90,8 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/chat/draftAssistantCitations.ts`
   - `apps/web/src/components/sidebar/SidebarChrome.tsx`
   - `apps/web/src/t4-overrides.css`
+  - `apps/web/src/components/sidebar/t4/sidebarUtilityItems.tsx`
+  - `apps/web/src/components/chat/t4/useBoardChatPanels.ts`
 - **Non-Negotiable Invariants**:
   - Left main sidebar stays untouched (never auto-collapsed) when opening a Task Board card.
   - Whole columns on the full Task Board can be dragged horizontally by their header handle (`@dnd-kit`) to reorder them, persisted in `localStorage` (`t4code:task-board-column-order`) and mirrored in the split-view docked column tabs while preserving card drag-and-drop between Active and Settled.
@@ -141,16 +143,20 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/modules/t3-review-diff/ios/T3ReviewDiffView.swift`
   - `apps/mobile/modules/t3-source-text/ios/T3SourceText.mm`
   - `apps/mobile/modules/t3-terminal/ios/T3TerminalView.swift`
-  - `apps/mobile/src/widgets/SubscriptionUsage.tsx`
   - `apps/mobile/src/widgets/subscriptionUsageSnapshot.ts`
   - `apps/mobile/plugins/withWidgetLogoAsset.cjs`
   - `apps/mobile/plugins/withWidgetMultiProviderIntent.cjs`
   - `apps/mobile/global.css`
   - `apps/mobile/src/lib/fontFamilies.ts`
+  - `apps/mobile/src/features/settings/t4/ChatListSortSettings.tsx`
+  - `apps/mobile/src/features/settings/t4/ScheduledTaskReorder.tsx`
+  - `apps/mobile/src/widgets/t4/SubscriptionUsage.tsx`
+  - `apps/web/src/components/settings/t4/useT4SettingsRestore.ts`
+  - `apps/mobile/src/widgets/t4/subscriptionUsageSnapshot.ts`
 - **Non-Negotiable Invariants**:
   - **iOS CJK localization & native system typography**: `apps/mobile/app.config.ts` declares all 10 shipped languages in `ios.infoPlist.CFBundleLocalizations` (including `"zh-Hans"`) so CoreText never falls back to Japanese Hiragino Sans under an English-only bundle, and iOS resolves UI/markdown/composer sans typography (`global.css`, `fontFamilies.ts`, `EnrichedMarkdownText.tsx`, `T3ComposerEditorView.swift`) to native `"System"` (SF Pro + PingFang SC) with explicit bold weights in native markdown headings/strong runs.
-  - Custom mobile chat list sort/grouping options (`Group by status`, collapsible `Group by project` folders with per-project quick `+` button and persisted collapse state, and `No grouping`), collapsible headers for every status group (`Completed`, `Working`, `Other`, `Snoozed`, `Settled`) with persisted state, **consistent `Device · Project` ordering across both non-project-grouped chat list rows (`💻 Home · Project`) and the thread detail header subtitle (`Home · Project`)**, a **perfect circular (`size-8 rounded-full`) Liquid Glass `×` filter reset button**, **multi-select environment and project filters** (`All environments` / `All projects` checked exclusively when empty with all items below unchecked; checking all available items collapses cleanly back to All; iOS keeps the menu presented while toggling multiple environments or projects; multi-selected pill labels collapse to `${count} environments` / `${count} projects` when >2 items are selected or the combined label exceeds 14 visual columns), and **context-aware `Needs decision` chip** (hidden when 0 and inactive; trailing `hand.raised` icon at 1; trailing numeric count without parentheses at ≥ 2, mutually exclusive with the hand icon) in `ThreadListFilters.tsx`, toggleable PR tab, permanently centered iOS bottom tab dock (`WorkspaceTabDock.ios.tsx` / `T3SidebarTabBarView.swift`) with **no dynamic compose circle on the bottom bar**, and top-right Chats header (`WorkspaceToolbar.tsx`) placing **Search (`magnifyingglass`) to the left of New Session (`square.and.pencil`, pinned in the far top-right corner)**.
-  - Borderless Liquid Glass multi-provider pace-aware iOS widgets (`SubscriptionUsage.tsx`): Medium 2×2 flagship uses symmetrical `15pt × 15pt` borderless spacing, crisp `11.5pt semibold` provider headers with authentic brand logos (`ProviderClaude` in lifted luminous terracotta `#e07855`/`#ee8e6b`, `ProviderAntigravity` color PNG in color modes and official LobeHub `ProviderAntigravityMono` template SVG in monochrome/Clear modes) and `hourglass` reset countdown chips (showing weekly reset by default, switching to 5h refill countdown only when 5h is exhausted while weekly > 0%, and hiding non-exhausted 5h countdowns), Swiss baseline-aligned `13pt semibold` Weekly hero percentage (`monospacedDigit`) + matching `8.5pt` `%` & calm right-side secondary labels (stripping `Weekly · ` prefixes cleanly, never warning-colored), 12 rounded square tiles (`cornerRadius: 2.5` at `8.6pt` for 2/3-line providers; `cornerRadius: 2.8` at `10.6pt` optically balanced for 1-line providers) overlaid by an exact 1%-precision `ZStack` continuous pace indicator needle (`10×10` decimal positioning with zero tile displacement) paired with pure uninterrupted `3.6pt` single-hue rounded capsule secondary lines (uniform `0.78` opacity in color mode / `0.54` in monoGlass across 2-line 5h and 3-line split extra weekly + 5h with exact 1% fill and opaque mini `1.4pt × 5.8pt` overlay pace needles), Antigravity own Gemini quota lock (no 3P leakage), and native iOS 17+ `AppIntent` configuration (`withWidgetMultiProviderIntent.cjs`) for ordered multi-select `Providers`, `Limit period`, and 5 `Appearance` modes (`Liquid Glass` default via `.thickMaterial`, softened `Monochrome Glass` at `0.84`/`0.68`/`0.54`/`0.38` opacities, `System (Light / Dark)`, `Soft Light` Soft Fog `#f2f2f6 → #ebebf0`, and `Graphite Dark` `#26282e → #1c1e23`).
+  - Custom mobile chat list sort/grouping options (settings UI in `features/settings/t4/ChatListSortSettings.tsx`; `Group by status`, collapsible `Group by project` folders with per-project quick `+` button and persisted collapse state, and `No grouping`), collapsible headers for every status group (`Completed`, `Working`, `Other`, `Snoozed`, `Settled`) with persisted state, **consistent `Device · Project` ordering across both non-project-grouped chat list rows (`💻 Home · Project`) and the thread detail header subtitle (`Home · Project`)**, a **perfect circular (`size-8 rounded-full`) Liquid Glass `×` filter reset button**, **multi-select environment and project filters** (`All environments` / `All projects` checked exclusively when empty with all items below unchecked; checking all available items collapses cleanly back to All; iOS keeps the menu presented while toggling multiple environments or projects; multi-selected pill labels collapse to `${count} environments` / `${count} projects` when >2 items are selected or the combined label exceeds 14 visual columns), and **context-aware `Needs decision` chip** (hidden when 0 and inactive; trailing `hand.raised` icon at 1; trailing numeric count without parentheses at ≥ 2, mutually exclusive with the hand icon) in `ThreadListFilters.tsx`, toggleable PR tab, permanently centered iOS bottom tab dock (`WorkspaceTabDock.ios.tsx` / `T3SidebarTabBarView.swift`) with **no dynamic compose circle on the bottom bar**, and top-right Chats header (`WorkspaceToolbar.tsx`) placing **Search (`magnifyingglass`) to the left of New Session (`square.and.pencil`, pinned in the far top-right corner)**.
+  - Borderless Liquid Glass multi-provider pace-aware iOS widgets (`widgets/t4/SubscriptionUsage.tsx`): Medium 2×2 flagship uses symmetrical `15pt × 15pt` borderless spacing, crisp `11.5pt semibold` provider headers with authentic brand logos (`ProviderClaude` in lifted luminous terracotta `#e07855`/`#ee8e6b`, `ProviderAntigravity` color PNG in color modes and official LobeHub `ProviderAntigravityMono` template SVG in monochrome/Clear modes) and `hourglass` reset countdown chips (showing weekly reset by default, switching to 5h refill countdown only when 5h is exhausted while weekly > 0%, and hiding non-exhausted 5h countdowns), Swiss baseline-aligned `13pt semibold` Weekly hero percentage (`monospacedDigit`) + matching `8.5pt` `%` & calm right-side secondary labels (stripping `Weekly · ` prefixes cleanly, never warning-colored), 12 rounded square tiles (`cornerRadius: 2.5` at `8.6pt` for 2/3-line providers; `cornerRadius: 2.8` at `10.6pt` optically balanced for 1-line providers) overlaid by an exact 1%-precision `ZStack` continuous pace indicator needle (`10×10` decimal positioning with zero tile displacement) paired with pure uninterrupted `3.6pt` single-hue rounded capsule secondary lines (uniform `0.78` opacity in color mode / `0.54` in monoGlass across 2-line 5h and 3-line split extra weekly + 5h with exact 1% fill and opaque mini `1.4pt × 5.8pt` overlay pace needles), Antigravity own Gemini quota lock (no 3P leakage), and native iOS 17+ `AppIntent` configuration (`withWidgetMultiProviderIntent.cjs`) for ordered multi-select `Providers`, `Limit period`, and 5 `Appearance` modes (`Liquid Glass` default via `.thickMaterial`, softened `Monochrome Glass` at `0.84`/`0.68`/`0.54`/`0.38` opacities, `System (Light / Dark)`, `Soft Light` Soft Fog `#f2f2f6 → #ebebf0`, and `Graphite Dark` `#26282e → #1c1e23`).
 
 ### 6. Compact 2-Column Usage Limits, Pace Curve, Provider Order & Apple HIG T4 Tray
 
@@ -159,7 +165,6 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Status**: `Locked` (`356d25280e`, `e66c166e8f`, `bcb0a0ea21`, `dd28dfa4c7`, `6e52b043cb`)
 - **Surfaces**: Web, Desktop, Mobile
 - **Protected Paths**:
-  - `apps/web/src/components/usage/UsageLimitsPooled.tsx`
   - `apps/web/src/components/usage/UsageLimitCardDetailDialog.tsx`
   - `apps/web/src/components/usage/UsageBrandIcon.tsx`
   - `apps/web/src/components/usage/useSyncedUsageLimitsDisplay.ts`
@@ -167,15 +172,21 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/usage/usagePagePreferences.ts`
   - `apps/web/src/components/settings/ProviderSettingsPanel.tsx`
   - `apps/web/src/components/settings/providerInstanceOrder.logic.ts`
-  - `apps/mobile/src/features/usage/UsageLimitsPooled.tsx`
   - `apps/mobile/src/features/usage/UsageLimitCardDetailScreen.tsx`
   - `apps/mobile/src/features/usage/UsageBrandIcon.tsx`
   - `apps/mobile/src/features/usage/useSyncedUsageLimitsDisplay.ts`
   - `packages/shared/src/usageLimitsDisplay.ts`
   - `packages/shared/src/providerBrandIcons.ts`
   - `apps/desktop/src/window/DesktopTray.ts`
+  - `apps/web/src/components/usage/t4/UsageLimitsPooled.tsx`
+  - `apps/web/src/components/usage/t4/UsageLimitsViewMode.tsx`
+  - `apps/web/src/components/settings/t4/ProviderInstanceOrdering.tsx`
+  - `apps/web/src/components/settings/t4/ProviderUsageLimitSourceRow.tsx`
+  - `apps/mobile/src/features/usage/t4/UsageLimitsPooled.tsx`
+  - `packages/shared/src/t4/usageLimits.ts`
+  - `packages/contracts/src/t4/fallbackOrigin.ts`
 - **Non-Negotiable Invariants**:
-  - Unified Account-First Usage Limits grid combining native provider pools, Magpie extra quota groups, and balance cards into a single orderable grid across Web/Desktop (2-column Compact with pace curve + Standard) and Mobile (iPhone single-column + iPadOS 2-column Compact / Standard): multi-account cards group by **account** with **one full-width progress bar per metric row** (never side-by-side multi-account segments in one row), strict shortest-period-first (`5h / session → weekly → monthly → other`) window ordering, zero-network bundled LobeHub brand icons (`providerBrandIcons.ts`), custom device alias (`environmentLabel`) resolution, cross-machine Magpie account/balance deduplication, and `sanitizeUsageAccountLabel` cleanup.
+  - Unified Account-First Usage Limits grid (`UsageLimitsPooled` lives in `components/usage/t4/` on Web/Desktop and `features/usage/t4/` on Mobile; shared math in `packages/shared/src/t4/usageLimits.ts`) combining native provider pools, Magpie extra quota groups, and balance cards into a single orderable grid across Web/Desktop (2-column Compact with pace curve + Standard) and Mobile (iPhone single-column + iPadOS 2-column Compact / Standard): multi-account cards group by **account** with **one full-width progress bar per metric row** (never side-by-side multi-account segments in one row), strict shortest-period-first (`5h / session → weekly → monthly → other`) window ordering, zero-network bundled LobeHub brand icons (`providerBrandIcons.ts`), custom device alias (`environmentLabel`) resolution, cross-machine Magpie account/balance deduplication, and `sanitizeUsageAccountLabel` cleanup.
   - **Upstream progress bar style (Locked across Web/Desktop & Mobile)**: Every quota bar (native & Magpie) keeps the upstream visual language with diagonal hatch refill indicator and cutout `PaceGap` vertical tick — Web/Desktop Compact (`h-2 rounded-full`, `opacity-80` fill + `opacity-25` hatch), Web/Desktop Standard (`h-5 rounded-md`, `opacity-35` fill + `opacity-25` hatch), and Mobile (`h-3.5 rounded-md`, `AccountSegment` `opacity: 0.35` fill + hatch) — never unhatched thin `h-1.5` flat bars. Balance split bars (e.g. DeepSeek) match each surface's bar geometry and always place **paid / topped-up balance on the left** (primary fill) and **granted / bonus balance on the right** (lighter fill) because granted credit is consumed first (draining right-to-left).
   - Clicking any card (or its `⋯` button on Web/Desktop) opens the Card Detail & Account Management dialog/screen (`UsageLimitCardDetailDialog` / `UsageLimitCardDetailScreen`) supporting card hide/restore, visible account count cap (`maxVisibleAccounts`), per-account `↑`/`↓` reordering, per-account visibility toggle, custom account remarks/aliases, and per-account individual quota-line toggles — synced across devices via `ServerSettings.usageLimitsDisplay` (with local fallback).
   - **Mobile Limits page minimalist card & interaction model**: Top-right of every Mobile Limits card shows **only the account remark/alias when present** (never `↑`, `↓`, `⋯`, or `All models`/`Gemini only` pill buttons); cards reorder via **long-press and vertical drag** (`DraggableUsageLimitCard` + `reorderUsageLimitCard`); inside `UsageLimitCardDetailScreen`, all provider quota windows (including Antigravity 3P windows by default) render as full-width tappable progress bars where **colored = shown** and **tapped dimmed light gray = hidden**.
@@ -192,6 +203,8 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/settings/AgentMessageSenderNoteSettings.tsx`
   - `packages/contracts/src/orchestrationV2.ts`
   - `packages/contracts/src/settings.ts`
+  - `apps/server/src/t4/ws/clientSentFrom.ts`
+  - `packages/contracts/src/t4/messageSenderNote.ts`
 - **Non-Negotiable Invariants**:
   - `agentMessageSenderNote` defaults to `{ mode: "off" }` so **neither** user client/device `sentFrom` notices (`[T4 Code: User sent this message from ...]`) **nor** cross-thread / MCP / scheduled-task agent notices are prepended to prompts sent to any provider unless explicitly configured.
   - `mode: "default"` explicitly enables the built-in `[T4 Code: ...]` source notices for both user client/device `sentFrom` messages and cross-thread / MCP / scheduled-task messages.
@@ -207,6 +220,8 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/Sidebar.tsx`
   - `apps/web/src/components/Sidebar.logic.ts`
   - `apps/web/src/components/sidebar/SidebarListMarkers.tsx`
+  - `apps/web/src/components/sidebar/t4/SidebarEnvironmentFilter.tsx`
+  - `apps/web/src/components/sidebar/t4/SidebarOutlineCardConnector.tsx`
 - **Non-Negotiable Invariants**:
   - Pinned `All` tab, icon-labeled drag-to-reorder environment filter chips with horizontal scroll fade (clicking an environment chip always selects that environment without toggling back to `All`; click `All` to reset or Shift-click to multi-select), per-thread-group `Show full cards` / `Use compact rows` toggle (persisted per `group.id` in Web `SidebarThreadGroup` `...` menu and Mobile group header button + context menu, rendering full customized Appearance card rows inside the indented group tree while keeping other groups compact), and top `Working` sidebar shelf.
   - In project-grouped (`按项目分组` / `boringSidebarEnabled`) sidebar mode, sections order as `Pinned` → `Completed` (unseen completed / attention-needing threads plus promoted non-working drafted threads, hidden completely when empty and returning each thread to its project folder once visited and draft-free) → `Working` (when top shelf is enabled; working threads never move out of `Working`) → `Project folders` (without duplicating threads currently shown in `Completed`) → `Snoozed` / `Settled`. In flat inbox mode (`workingShelfEnabled`), promoted non-working drafted threads float to #1 of `Active` (directly below top `Working`) only after leaving the thread or syncing from another device.
@@ -251,6 +266,14 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/desktop/src/t4/t4RelayAuth.ts`
   - `apps/web/src/t4/auth/`
   - `apps/mobile/src/t4/auth/`
+  - `apps/web/src/components/settings/t4/T4AboutVersionSection.tsx`
+  - `apps/mobile/src/features/settings/t4/settingsListRows.ts`
+  - `apps/mobile/src/features/settings/t4/RouteTailnetStatus.tsx`
+  - `apps/server/src/cli/t4/upTailscale.ts`
+  - `packages/client-runtime/src/connection/t4/tailnetDiagnosis.ts`
+  - `apps/server/src/peer/t4/PeerTailnetRoutes.ts`
+  - `apps/server/src/peer/t4/PeerTailnetMcpAuth.ts`
+  - `packages/contracts/src/t4/settings.ts`
 - **Non-Negotiable Invariants**:
   - **T4 Code / T4 Connect branding** (`com.frameflowtech.t4code`, `imetn/t4code` GitHub Releases auto-update feed, sticky update floor fix, unified `T4 Code` / `T4 Connect` copy across Web/Mobile/Desktop UI, i18n catalogs, and agent instructions guarded by `vp run check:t4-branding`, and default `t4` worktree branch/folder prefix in `packages/shared/src/git.ts` & `packages/contracts/src/settings.ts` with full backward compatibility for legacy `t3/` & `t3-` worktrees and `~/.t3` data dir).
   - **Automatic Desktop Updates (`autoUpdateMode`, default `"auto"`)**: 30-minute poll + wake-from-sleep check, immediate background auto-download, fine-grained 1%/500ms download progress with live speed & byte totals, immediate connecting/restarting states (`installing: true`), idle direct restart + inline progress bar in Settings → About, active in-app & OS notifications with 1-minute countdown warning, seamless silent install on screen-lock or 10-minute idle, and 2-hour forced deadline fallback (guarded by `notAppliedVersion` loop prevention), configurable in Settings → About (`Automatic` / `Download & notify` / `Manual`). Auto-install waits while agents are working on this desktop.
@@ -291,6 +314,11 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/chat/ThreadDetailsUsage.logic.ts`
   - `apps/web/src/components/chat/useThreadInspector.ts`
   - `apps/web/src/components/chat/ThreadDetailsPanel.tsx`
+  - `apps/web/src/components/chat/t4/ThreadDetailsUsage.tsx`
+  - `apps/web/src/components/chat/t4/ThreadDetailsUsage.logic.ts`
+  - `apps/server/src/orchestration-v2/Adapters/t4/ClaudeThreadInspector.ts`
+  - `apps/server/src/orchestration-v2/Adapters/t4/CodexThreadInspector.ts`
+  - `apps/mobile/src/features/threads/t4/McpSignInNoticeRow.tsx`
 - **Non-Negotiable Invariants**:
   - Right-sidebar `ThreadDetailsPanel` uses a strict 3-tier typography scale (`13px` primary rows across workspace/git/lineage/side-chats/servers/automations, `12px` meter labels & trailing status/counts/percentages across Usage limits, `Context`, diff totals, and side-chat statuses, and `11px` section eyebrow headings). The `Context` row aligns with official `ThreadDetailsControl` (`h-8`, `16px` rotating `>` → `v` disclosure chevron): providers with native breakdowns (`source === "provider"`, e.g. Claude / Kiro) show a multi-segment color-coded context bar even while collapsed (event-driven with server-side idle snapshot caching in `ThreadInspector`), and expand inline without duplicating the progress bar to display grouped active / space / deferred rows, expandable MCP tools / Memory files / Skills inventories, and `{tokens} until auto-compact` + `Compact session` actions; providers without native classification stay a clean non-expandable single row without fabricated categories or an expand chevron.
   - Right-sidebar `Connectors` row shares the identical `h-8` / `16px` `>` → `v` disclosure control and opens per-server status, reconnect (`provider.mcp.reconnect`), enable/disable toggle (`provider.mcp.toggle`), and OAuth sign-in actions.
@@ -306,6 +334,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/features/threads/StackedPhotoDeck.tsx`
   - `apps/mobile/src/features/threads/stacked-photo-deck.ts`
   - `apps/mobile/src/features/threads/ThreadFeed.tsx`
+  - `apps/mobile/src/features/threads/t4/UserMessagePhotoDeck.tsx`
 - **Non-Negotiable Invariants**:
   - Multi-image user messages (`>= 2` images) render by default as an interactive stacked photo deck with up to 3 layered cards, horizontal swipe cycling with haptic feedback, single-tap full-screen gallery preview, and a left-side `Expand N` (`展开 N`) pill that toggles into an expanded 2/3-column photo grid with a `Collapse` (`收起`) button.
 
@@ -328,17 +357,18 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Status**: `Locked` (`5932010554`, `db8b283a56`, `2521f5a05d`, `76f7750877`)
 - **Surfaces**: Mobile (iPhone & iPad), Web (price overrides label consistency)
 - **Protected Paths**:
-  - `apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx`
   - `apps/mobile/src/features/settings/SettingsEnvironmentsRouteScreen.tsx`
   - `apps/mobile/src/features/connection/UnifiedEnvironmentList.tsx`
   - `apps/mobile/src/features/connection/PullRequestRoutingSettings.tsx`
   - `apps/mobile/src/features/connection/ReorderableEnvironmentRows.tsx`
   - `apps/mobile/src/features/connection/map/`
   - `apps/mobile/src/state/environmentOrder.ts`
+  - `apps/mobile/src/features/settings/t4/SettingsEnvironmentDetailRouteScreen.tsx`
+  - `apps/mobile/src/features/cloud/t4/relayEnvironmentDisplayLabel.ts`
 - **Non-Negotiable Invariants**:
   - Renaming writes upstream's `environmentName` (#49799); there is no separate T4 label setting.
-  - **Apple-HIG unified device-first `Settings → Environments`**: Direct and T4 Connect saved devices live in ONE unified `Devices` list (`UnifiedEnvironmentList`) — never fragmented into separate Pinned / Direct / T4 Connect / duplicated PR Routing cards — with each row showing live active route + PR routing summary, enable switch, tap-to-detail chevron, long-press context menu (Reconnect, Pin/Unpin, Pull Request Routing submenu, Remove), and unified `Edit / Done` drag-to-reorder persisted in `mobilePreferences.environmentOrder` (ordering pickers across Sessions, Archived Threads, PRs, Usage, Settings scope, and `@` mentions). Unadded T4 Connect devices appear in a secondary section only when discovered.
-  - **Apple-HIG Environment Detail**: Centered floating device hero (tappable `64×64` squircle icon picker, tappable rename title, live status & active transport pill), unified `Connection` section integrating Enabled switch, Rename, Pin switch, inline native `Pull request routing` menu picker, direct URL editor, and Reconnect, followed by `Routes`, `Linked machines`, `Tailscale devices`, `Server` updates, `Providers`, and `Remove environment`.
+  - **Unified device-first `Settings → Environments`**: Direct and T4 Connect saved devices live in ONE unified `Devices` list (`UnifiedEnvironmentList`) — never fragmented into separate Pinned / Direct / T4 Connect / duplicated PR Routing cards — with each row showing live active route + PR routing summary, enable switch, tap-to-detail chevron, long-press context menu (Reconnect, Pin/Unpin, Pull Request Routing submenu, Remove), and unified `Edit / Done` drag-to-reorder persisted in `mobilePreferences.environmentOrder` (ordering pickers across Sessions, Archived Threads, PRs, Usage, Settings scope, and `@` mentions). Unadded T4 Connect devices appear in a secondary section only when discovered.
+  - **Environment Detail** (`features/settings/t4/SettingsEnvironmentDetailRouteScreen.tsx`): centered device hero (tappable icon picker, tappable rename title, live status & active transport pill), unified `Connection` section integrating Enabled switch, Rename, Pin switch, inline native `Pull request routing` menu picker, direct URL editor, and Reconnect, followed by `Routes`, `Linked machines`, `Tailscale devices`, `Server` updates, `Providers`, and `Remove environment`. Environment rows (`ConnectionEnvironmentRow`, `CloudEnvironmentRows`, `LocalEnvironmentList`) and the Settings home use upstream's styling; the Apple-style row tiles/status ring and colored settings tiles are retired.
   - **Apple-HIG Connection Map**: `List | Connection map` segmented control using native grouped surfaces and Apple system semantic colors (`systemBlue`, `systemGreen`, `systemIndigo`, `systemOrange`, `systemRed`); iPhone renders a calm centered client pill + curved hairline spine + full-width device cards with inline peer chips + Apple-grouped Device Inspector; iPad renders an auto-fit horizontal Bezier canvas + Apple-grouped Device Inspector (below in sheets `< 1040pt`, side-by-side in fullscreen `>= 1040pt`).
 
 ### 16. Unified Agent CLI Version Status & Update Checks (Web / Desktop & Mobile)
@@ -356,9 +386,10 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/settings/ProviderSetupSection.tsx`
   - `apps/web/src/components/settings/ProviderInstanceCard.tsx`
   - `apps/mobile/src/features/settings/environment-maintenance.ts`
+  - `apps/web/src/components/settings/t4/managedInstallUpdate.ts`
 - **Non-Negotiable Invariants**:
   - Antigravity (managed and custom/PATH), Managed Codex, and Kiro CLI (via `https://prod.download.cli.kiro.dev/stable/latest/manifest.json` with copyable `kiro-cli update`) populate unified `ServerProvider.versionAdvisory`, and `server.refreshProviders` supports lightweight `refreshVersionChecks: true` to invalidate only latest-version caches without triggering model rediscovery or spawning `agy`.
-  - Non-intrusive CLI version status UI across Web/Desktop and Mobile: provider card headers display quiet `vX.Y.Z · Up to date` (`已是最新`) when current, a soft info `Badge` (`↑ vA.B.C`) opening the update popover when behind latest, and a subtle `RefreshCwIcon` button for on-demand CLI update checks; Antigravity's Runtime row displays inline `vX.Y.Z · Up to date` or `vX.Y.Z → vA.B.C` with `Update to vA.B.C` without duplicating an extra update button in the Status row, and Mobile supports triggering managed provider updates directly from Environment Detail.
+  - Web/Desktop provider cards use upstream's update action; the former T4 card header (`vX.Y.Z · Up to date`, refresh button, `↑ vA.B.C` badge) is retired. Antigravity's Runtime row keeps inline `vX.Y.Z · Up to date` or `vX.Y.Z → vA.B.C` with `Update to vA.B.C` without duplicating an extra update button in the Status row, and Mobile supports triggering managed provider updates directly from Environment Detail (`environment-maintenance.ts`).
 
 ### 17. Agent Non-Interactive Runtime & Command Stall Watchdog
 
@@ -370,6 +401,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `packages/provider-core/src/server/nonInteractiveEnvironment.ts`
   - `apps/server/src/orchestration-v2/interactivePromptDetection.ts`
   - `apps/server/src/orchestration-v2/CommandStallWatchdog.ts`
+  - `apps/server/src/orchestration-v2/t4/CommandStallSessionWatch.ts`
 - **Non-Negotiable Invariants**:
   - Agent provider spawns (never interactive user terminals in `apps/server/src/terminal/Manager.ts`) receive fail-fast non-interactive environment defaults (overriding host pagers, setting `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`, `NONINTERACTIVE=1`, `HOMEBREW_NO_AUTO_UPDATE=1`, `DEBIAN_FRONTEND=noninteractive`, `GH_PROMPT_DISABLED=1`, `PIP_NO_INPUT=1`, plus POSIX `SUDO_ASKPASS` / `SSH_ASKPASS` + `SSH_ASKPASS_REQUIRE=force` when unset) and an opt-outable POSIX fail-fast `sudo` PATH shim (only when real `sudo` exists in `PATH`) that preserves `request_secret`'s `sudo -S -p ''` flow while injecting `-n` on bare `sudo` invocations.
   - `ProviderSessionManager` runs a universal two-tier monotonic `CommandStallWatchdog` (15s per-command silence on detected interactive prompt morphology, 3m total command + thread silence; paused whenever approvals, user questions, or `secret_request` cards are pending in `ProjectionStore`, and skipped for `monitor` commands) that deduplicates per active turn, gently steers only non-interrupting steer-capable providers without echoing raw argv/stdout or persisting fake user bubbles, and falls back to a user-visible warning `system_notice` when steering is unsafe, unsupported, or declined.
@@ -388,6 +420,9 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/features/threads/ComposerCommandPopover.tsx`
   - `apps/mobile/src/features/threads/use-composer-command-menu.ts`
   - `apps/mobile/src/features/settings/SettingsFollowUpRouteScreen.tsx`
+  - `apps/web/src/components/chat/t4/composerMentionSections.ts`
+  - `apps/web/src/components/settings/t4/T4SettingsRows.tsx`
+  - `apps/mobile/src/features/threads/t4/useComposerMentionPreferences.ts`
 - **Non-Negotiable Invariants**:
   - Per-device `mentionMenu` preferences (`threads`, `machines`, `files` in `always | search-only | off`; `models` in `all | favorites | search-only | off`, ordered monotonically left-to-right) with Desktop/Web defaults (`threads: "always"`, `machines: "always"`, `models: "favorites"`, `files: "off"`) and Mobile defaults (`threads: "always"`, `machines: "always"`, `models: "search-only"`, `files: "off"`).
   - Bare `@` immediately renders categorized sections (`Recent threads`, `Machines`, `Favorite models` / `Models`, `Files`) skipping empty categories; typing a query searches the full model catalog (unless `off`) with favorited models ranked first and marked with a star; disabling `files` (or `search-only` on bare `@`) skips workspace file search RPCs entirely.
@@ -482,6 +517,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/state/activeWaits.ts`
   - `apps/mobile/src/features/threads/ActiveWaitsCard.tsx`
   - `apps/mobile/src/features/threads/ActiveWaitsRowPill.tsx`
+  - `apps/web/src/components/sidebar/t4/SidebarThreadActiveWaitBadge.tsx`
 - **Non-Negotiable Invariants**:
   - One read-only projection of Phase 1 peer-thread tasks (Locked #21) and Phase 2 CI watches (Locked #22) streamed over `t4.activeWaits.subscribe` (snapshot, then per-subscriber-thread `thread_updated` deltas) and gated by the optional `capabilities.activeWaits` flag, so older servers show nothing instead of erroring. `t4.activeWaits.unwatch` (single wait or `all`) requires `AuthOrchestrationOperateScope` in `CLIENT_GUARDED_RPC_SCOPES`, and clients hide Unwatch without it.
   - The locked Phase 1/2 services and reactors gain only additive `ActiveWaitBus.notify` calls after each committed state change, with no behavior change. Unwatch reuses their existing cancel paths, so stop fencing, wake outboxes and causal budgets stay untouched.
@@ -500,10 +536,11 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/settings/UsageProviderSettings.tsx`
   - `apps/web/src/components/settings/AddUsageLimitSourceDialog.tsx`
   - `apps/web/src/components/usage/usageLimitHistory.ts`
-  - `apps/web/src/components/usage/UsageLimitsPooled.tsx`
-  - `apps/mobile/src/features/usage/UsageLimitsPooled.tsx`
+  - `apps/web/src/components/usage/t4/UsageLimitsPooled.tsx`
+  - `apps/web/src/components/settings/t4/ProviderUsageLimitSourceRow.tsx`
+  - `apps/mobile/src/features/usage/t4/UsageLimitsPooled.tsx`
 - **Non-Negotiable Invariants**:
-  - Opt-in external `kind: "magpie"` usage limit source in `UsageLimitSources` (supporting `"auto"` local gateway discovery via `~/.config/magpie/gateway.json` + `/api/hello` with fallback to `127.0.0.1:3425`, or explicit remote URL + optional read-only Bearer key): periodic background polls strictly call `GET /v1/magpie/quotas?kept=1` (zero upstream vendor traffic), explicit manual refreshes call `GET /v1/magpie/quotas`, and Codex reset credits stay strictly read-only (`redeem: null`).
+  - Opt-in external (Web/Desktop and Mobile `UsageLimitsPooled` live in `usage/t4/`; the per-provider source selector is `settings/t4/ProviderUsageLimitSourceRow.tsx`) `kind: "magpie"` usage limit source in `UsageLimitSources` (supporting `"auto"` local gateway discovery via `~/.config/magpie/gateway.json` + `/api/hello` with fallback to `127.0.0.1:3425`, or explicit remote URL + optional read-only Bearer key): periodic background polls strictly call `GET /v1/magpie/quotas?kept=1` (zero upstream vendor traffic), explicit manual refreshes call `GET /v1/magpie/quotas`, and Codex reset credits stay strictly read-only (`redeem: null`).
   - Per-provider `ProviderInstanceConfig.usageLimitSource` (`"auto" | "native" | "magpie"`, surfaced in `ProviderInstanceCard` only when a Magpie source is enabled): `"auto"` prefers Magpie as SSOT when readable and seamlessly falls back to native probes (preserving Antigravity's safe low-frequency probe); `"magpie"` skips native upstream usage probing in `ProviderRegistry` and omits native `usageLimits` on the wire; `"native"` ignores Magpie for that provider.
   - On-demand `t4.usageLimits.history` RPC (`capabilities.usageLimitHistory`) fetches `/v1/magpie/quotas/history` only when compact pace curves are rendered on `/usage`, filtering to each active reset cycle and downsampling to `<= 80` points per window (zero main WebSocket overhead), dual-keying Codex series by window kind and falling back to local samples for non-Magpie windows.
   - Backward compatibility via `magpieUsageLimitSources` client capability: `redactServerSettingsForClient` strips `kind: "magpie"` from `ServerSettings` for older clients, `serverUpdateSettings` preserves stored `usageLimitSource` pins when older clients edit provider instances, and `ws.ts` projects `kind: "magpie"` snapshots to `kind: "http"` when extra `quotaAccounts` are present (for `httpUsageLimitSources`-capable clients) or `kind: "cliproxy"` otherwise (never attaching `nextCreditId`) so un-updated Mobile clients and iOS Nowdex widgets immediately receive synced Magpie quotas without breaking schema decoding or showing broken redeem buttons.
@@ -517,13 +554,14 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Protected Paths**:
   - `apps/server/src/cloud/ServerAutoUpdater.ts`
   - `apps/server/src/cloud/serverAutoUpdateConfig.ts`
+  - `apps/web/src/components/t4/desktopUpdate.logic.ts`
 - **Non-Negotiable Invariants**:
   - Runs exclusively when `capability === "boot-service"` (never on `desktop-managed` Electron servers or foreground `t3 serve`) and parks behind `ServerActivation` so trial startup and commit boundaries are never delayed.
   - Two-phase update flow: checks only the current release track (`cliReleaseChannelOf(currentVersion)`), stages via `ServerSelfUpdate.update({ stageOnly: true })` (SHA256 + preflight), and applies only after a continuous idle quiet window with zero active runs/tools/subagents, zero pending user-blocking requests (approvals, questions, link/secret requests), and (when `deferWhileTerminalsActive` is true) zero running terminal subprocesses. In `"auto"` mode, a 6-hour busy grace fallback applies only when `continueThreadsAfterServerUpdate` is enabled and neither blocking user requests nor active terminal subprocesses are present.
   - Rollback circuit-breaker persists failed `ServerSelfUpdateOutcome.targetVersion` in `runtime/auto-update-state.json` so a rolled-back version is never automatically retried until a strictly newer release is published.
   - Configurable live (zero-restart via `settings.json` watcher) from Web/Mobile Settings (`ServerSettings.serverAutoUpdate`), `t3 service auto-update [--mode|--interval|--idle-delay|--terminals|--reset]`, and environment overrides (`T3CODE_SERVER_AUTO_UPDATE_*`), while honoring `ManagedPolicy` update restrictions and mirrors.
 
-### 26. Smart CJK Markdown Table Layout, Auto-Wide PNG Export, Expand Modal & Dimension Card View
+### 26. Smart CJK Markdown Table Layout, Auto-Wide PNG Export & Expand Modal
 
 <!-- t4-lock: smart-markdown-tables -->
 
@@ -531,15 +569,14 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Surfaces**: Web, Desktop, i18n
 - **Protected Paths**:
   - `apps/web/src/components/chat/markdownTableLayout.ts`
-  - `apps/web/src/components/chat/MarkdownTableCards.tsx`
   - `apps/web/src/components/chat/MarkdownTable.tsx`
-  - `apps/web/src/components/chat/tablePng.ts`
   - `apps/web/src/t4-overrides.css`
+  - `apps/web/src/components/chat/t4/smartMarkdownTable.tsx`
 - **Non-Negotiable Invariants**:
   - Pure render-time table analysis (`analyzeMarkdownTable`) computes East Asian visual widths (`CJK = 2`, `Latin = 1`) and allocates `<colgroup>` widths using P75 + square-root density weights with CJK-safe minimum floors (`table-layout: fixed` for non-math smart tables) so short Chinese label columns never shatter into 2-character vertical strips.
   - Compact 1–2 column tables fit cleanly at 100% width with no extra toolbar clutter and keep their natural compact PNG export dimensions; wide/multi-column tables (`>= 3` columns or exceeding lane comfort width) expand to a balanced scrollable width, pin column 0 (`position: sticky`) on wide horizontal scroll, softly wrap inline `code`, and add a subtle header tint + row hover highlight.
-  - Multi-column tables expose **Card view / Table view** switching (`MarkdownTableCards`, 2-column adaptive grid that pairs short fields and promotes dense or trailing odd fields to full width with lossless Markdown/CSV/HTML/Chat/PNG export) and a wide **Expand table** dialog (`max-w-[min(94vw,80rem)]`).
-  - `Copy as PNG` on multi-column/wide tables reflows offscreen (`renderMarkdownTableExportPng`) to a comfortable standalone width (up to 1200px) with sticky disabled and alternating row tinting so exported PNGs never inherit narrow chat-lane cramping or scrolled sticky overlays.
+  - Multi-column tables expose a wide **Expand table** dialog (`max-w-[min(94vw,80rem)]`); the Card view / Table view switch (`MarkdownTableCards`) is retired. Table layout, sticky column, Expand dialog and PNG export live in `chat/t4/smartMarkdownTable.tsx`.
+  - `Copy as PNG` on multi-column/wide tables reflows offscreen (`smartMarkdownTable.tsx` wide PNG export) to a comfortable standalone width (up to 1200px) with sticky disabled and alternating row tinting so exported PNGs never inherit narrow chat-lane cramping or scrolled sticky overlays.
 
 ### 27. Composer Standalone-Line Citations with Inline Comment Preview
 
@@ -558,6 +595,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/native/T3ComposerEditor.native.tsx`
   - `apps/mobile/modules/t3-composer-editor/ios/T3ComposerEditorView.swift`
   - `apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ContextChip.kt`
+  - `apps/web/src/components/chat/t4/composerCitationInsertion.ts`
 - **Non-Negotiable Invariants**:
   - Inserting an assistant citation via `citeAssistantText` (`ensureLeadingNewline: true` on Web/Desktop; `buildStandaloneAssistantCitationInsertion` in Mobile's `handleCiteAssistantText`, covering text, block, and image citations) places each new citation on its own line (`\n`) whenever preceding non-empty content exists on the current line (trimming trailing horizontal spaces before the caret), and on Web/Desktop canceling a newly inserted citation (`removeOnCancel.beforeNewline` / `replacedBefore`) cleanly undoes the paragraph break and restores the previous trailing whitespace.
   - Inside the composer (`AssistantCitationChip` on Web/Desktop; native `T3ComposerEditorView.swift` / `T3ContextChip.kt` on Mobile), each citation stays a single cohesive atomic node (no heavy card border/box) rendered on its own visual line with a circled 1-based ordinal badge (`①`, `②`, `③`), accent-colored quoted excerpt (`assistantCitationLabel` without duplicating/replacing with the comment), and normal foreground comment text flowing inline right beside it whenever a comment exists (including synced drafts from another device).
@@ -591,6 +629,8 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/lib/appLinking.ts`
   - `apps/mobile/src/widgets/AgentActivity.tsx`
   - `apps/mobile/src/widgets/AgentActivityWidget.tsx`
+  - `apps/mobile/src/features/threads/t4/UserMessageCitationSegments.tsx`
+  - `apps/mobile/src/features/threads/t4/workRowCopyCoordinator.ts`
 - **Non-Negotiable Invariants**:
   - Long-pressing any assistant Markdown block on mobile—blockquotes & admonitions, native code blocks, fallback `HighlightedCodeBlock` fences, tables, display math (`$$`), and fenced `math` blocks—shows **Cite / 引用** (`quote.bubble`) as the **first** context-menu item ahead of `Copy` and `Copy as Markdown` whenever `onCiteText` is provided, cleanly mapping the whole block back into the composer citation selector without adding `Cite` to non-citable surfaces (user messages or file previews).
   - Sent user messages on mobile (`UserMessageMarkdownContent` + `UserMessageCitationCard`) render each assistant citation like Desktop's `AssistantCitationEmbed`—a compact tappable rounded quote card showing up to 2 lines of the quoted assistant passage (opening `AssistantCitationSheet` on tap) followed directly below by the user's full untruncated manual `comment` in normal selectable bubble typography—instead of collapsing citations into single-line truncated pills.
@@ -640,8 +680,12 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/PersistentThreadTerminals.tsx`
   - `apps/web/src/components/chat/RightPanelSurfaceContent.tsx`
   - `apps/web/src/components/ChatView.tsx`
+  - `apps/web/src/components/diffs/T4DiffSelectionQuote.tsx`
+  - `apps/web/src/components/files/T4FileSelectionQuote.tsx`
+  - `apps/web/src/components/chat/t4/sideChatSelection.ts`
+  - `apps/web/src/components/chat/t4/useSideChatCitations.ts`
 - **Non-Negotiable Invariants**:
-  - `SelectionActionCapsule.tsx` owns its positioning helpers; capsules anchor at the selection end using upstream's selection watcher.
+  - `SelectionActionCapsule.tsx` owns its positioning helpers; capsules anchor at the selection end using upstream's selection watcher. Diff and file cite toolbars mount through `diffs/T4DiffSelectionQuote.tsx` and `files/T4FileSelectionQuote.tsx`; side-chat seeding lives in `chat/t4/sideChatSelection.ts` and `useSideChatCitations.ts`.
   - Selecting text in the right-panel file preview (rendered Markdown, editable code editor, read-only source preview, and other text/document previews), right-panel Diff view (`DiffPanel`), or bottom/right-panel Terminal (`ThreadTerminalDrawer`) shows the unified frosted-glass dual-button capsule toolbar (`Cite` | smart side-chat action) via `SelectionActionCapsule` matching Lock #31 (`AssistantSelectionToolbar`).
   - Clicking **Cite** (`添加到对话`) inserts a compact `review-comment` chip (for files/diffs, with file path, line range, and selected excerpt) or `terminal` chip (for terminals, with terminal label, line range, and output) into the main chat composer draft and focuses the main composer—without changing wire contracts, stealing terminal focus while typing, or interfering with line-gutter inline review comments.
   - Clicking the side-chat action inserts the same chip into an already-open side-chat tab (`Add to side chat` / `添加到侧边聊天`, switching to that tab) or forks a new side chat (`Ask in side chat` / `在侧边聊天中提问`) when no side-chat tab is open, and focuses the side chat composer at the end.
@@ -681,6 +725,11 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/features/threads/ThreadDetailScreen.tsx`
   - `apps/mobile/src/features/threads/UserMessageCitationCard.tsx`
   - `apps/mobile/src/components/AssistantCitationSheet.tsx`
+  - `apps/web/src/components/chat/t4/assistantCitationChipParts.tsx`
+  - `apps/web/src/components/chat/t4/assistantCitationImage.tsx`
+  - `apps/web/src/components/chat/t4/assistantImageQuote.tsx`
+  - `apps/mobile/src/features/threads/t4/assistantImageCitationSource.ts`
+  - `apps/web/src/components/chat/t4/useComposerMediaCitations.ts`
 - **Non-Negotiable Invariants**:
   - `AssistantCitation` (`t3-citation://v1/...`) carries optional `image: { name, index, ref? }` metadata so quoted assistant images share the exact same sequential numbering (`1, 2, 3...`), comment binding, provider expansion (`<assistant_citations>`), and cross-device synced drafts as text citations.
   - On **Web/Desktop**, quoting an image inside an assistant message (via the hover bottom-right quick-cite button or right-click **Quote image** / `引用图片`) attaches the image file for the multimodal model (`skipImageInlineChip: true`), inserts the unified citation chip, shows a sequential blue numbered badge + blue outline on the image, and immediately opens the inline comment popover anchored to the image; clicking the badge reopens the comment editor, and clicking a sent image citation card jumps back to and pulses the cited image.
@@ -699,10 +748,12 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/usage/UsageBrandIcon.tsx`
   - `apps/web/src/components/usage/UsagePage.tsx`
   - `apps/web/src/components/usage/UsageModelDialog.tsx`
+  - `apps/web/src/components/usage/t4/UsageBreakdownT4.tsx`
+  - `apps/mobile/src/features/usage/t4/UsageBreakdown.tsx`
 - **Non-Negotiable Invariants**:
   - `parseUsageModelDisplay` formats raw model IDs into human-friendly display names (`gemini-4-neon` → `Gemini 4 Neon`, `claude-opus-5-5` → `Claude Opus 5.5`, `gpt-6.2-sol` → `GPT-6.2-Sol`, `group/auto-claude-haiku-5-5` → `Claude Haiku 5.5` with muted monospace `routePrefix: "group/auto"`) and matches the vendor brand icon against the **model family** first (so e.g. `gemini-4-neon` invoked via Claude Code still displays the Gemini logo).
   - Model vendor icons (`UsageModelVendorIcon`) render **bare** (no gray background tile/box), matching `ProviderIcon` across the rest of T4 Code, with monochrome icons inheriting `text-foreground` / `dark:invert` and falling back to the harness provider icon when unrecognized.
-  - Usage → Breakdown → Model rows clearly separate the two concepts—**Model** (left bare vendor icon + top-line friendly name + optional monospace route prefix) vs **Harness** (second line `● <Harness Name> · <Share>` + slim relative progress bar tinted with the harness provider color)—with clean right-aligned stacked `tabular-nums` primary/secondary metrics on Mobile (1-col & 2-col with clean odd-row divider handling) and aligned model cell + dialog title presentation on Web/Desktop.
+  - Usage → Breakdown → Model rows clearly separate the two concepts—**Model** (left bare vendor icon + top-line friendly name + optional monospace route prefix) vs **Harness** (second line `● <Harness Name> · <Share>` + slim relative progress bar tinted with the harness provider color)—with aligned model cell + dialog title presentation on Web/Desktop (`usage/t4/UsageBreakdownT4.tsx`). Mobile's Usage route screen is upstream's again; only bare vendor icons (`UsageBrandIcon`) remain.
 
 ### 38. Server-Atomic Safe Kill, ActiveWait Protection & Cross-Surface Needs Decision (`T4 Thread Lifecycle`)
 
@@ -717,6 +768,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/state/threadLifecycle.ts`
   - `apps/web/src/components/t4/lifecycle/SafeKillDialog.tsx`
   - `apps/mobile/src/state/threadLifecycle.ts`
+  - `apps/mobile/src/features/home/t4/useNeedsDecisionFilter.ts`
 - **Non-Negotiable Invariants**:
   - `ThreadSettlementService` and `StorageCleanup` both query `ActiveWaitService.hasActiveWait` (fail-closed) so threads with active T4 peer-thread or CI waits are never auto-settled or stripped of their worktrees while waiting.
   - `t4.lifecycle.inspectKill` (`AuthOrchestrationReadScope`) and `t4.lifecycle.safeKill` (`AuthOrchestrationOperateScope`, plus server-enforced `AuthSourceControlWriteScope` when removing worktrees), gated by `capabilities.threadSafeKill`, inspect dirty files, unmerged commits (`merge-base --is-ancestor`), detached HEAD, paused git operations, unpushed submodules, shared worktrees, project root checkouts, open terminals, live provider sessions, and active waits/dispatched peer targets, then execute atomic `Stop → drain active waits (+ optional interruptDispatchedTargets) → archive/delete → linked worktree removal` under `withWorkspaceLease` with server-side `confirmation_required` enforcement.
@@ -811,10 +863,10 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Status**: `Locked`
 - **Surfaces**: Contracts, Server (`HostResources`), Web, Desktop, i18n
 - **Protected Paths**:
-  - `apps/web/src/components/chat/ThreadDetailsMachineLoad.tsx`
-  - `apps/web/src/components/chat/ThreadDetailsMachineLoad.logic.ts`
+  - `apps/web/src/components/chat/t4/ThreadDetailsMachineLoad.tsx`
+  - `apps/web/src/components/chat/t4/ThreadDetailsMachineLoad.logic.ts`
 - **Non-Negotiable Invariants**:
-  - `ThreadDetailsMachineLoad` renders as an independent `ThreadDetailsBlocks` section positioned **above** `Context` (default order: `... → Changes → divider → Machine load → divider → Connectors → Context`, with `Context` always anchored at the very bottom, and reorderable via drag) that starts collapsed as a single `h-8` clickable row with a flush-left `12px` `Load` (`负载`) label (no leading icon, matching `Usage` and `Context`) and right-aligned compact telemetry (`24% · 18/32G · 412G/1T`, muted denominators, single-metric warning/error tint under pressure) with no right disclosure chevron and zero vertical shift (`pt-2`) when toggled.
+  - `ThreadDetailsMachineLoad` (`chat/t4/ThreadDetailsMachineLoad*`) renders as an independent `ThreadDetailsBlocks` section positioned **above** `Context` (default order: `... → Changes → divider → Machine load → divider → Connectors → Context`, with `Context` always anchored at the very bottom, and reorderable via drag) that starts collapsed as a single `h-8` clickable row with a flush-left `12px` `Load` (`负载`) label (no leading icon, matching `Usage` and `Context`) and right-aligned compact telemetry (`24% · 18/32G · 412G/1T`, muted denominators, single-metric warning/error tint under pressure) with no right disclosure chevron and zero vertical shift (`pt-2`) when toggled.
   - Clicking the header row switches the right subtitle to `Last 5m` (`近 5 分钟`) and expands 3 aligned detail rows (`CPU`, `Memory`, `Disk`): `CPU` shows `<1m load> / <cpu%>` (omitting load when unavailable, e.g. Windows/older servers) and `Memory` shows `used / total`; both rows render bare 24-slot inline SVG history graphs (**no box background, no shaded gradient fill**) backed by `HostResources`'s zero-subprocess in-memory 24-point ring buffer (`loadAverage`, `cpuHistory`, `memoryHistory` on `HostResourcesSnapshot`).
   - Clicking either the CPU or Memory history graph toggles **both graphs together** between 24-bar histogram (`"bars"`, default) and 1.35px stroke sparkline (`"line"`), persisted in `localStorage` (`t4code:machine-load-chart-mode`), while `Disk` keeps the 3px hairline progress bar and multi-disk `DiskTooltip` with `T4` storage badge.
 
@@ -841,3 +893,4 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 Reverted to upstream because upstream now covers the need (keep these out of future ports):
 
 - 2026-12-11: T4 launch groups (`groupedUnderThreadId`, from unmerged upstream #15988) → upstream named Thread groups (Labs). Compact pill composer (former #28) → upstream collapsed mobile composer. Update Everything dialog redesign (former #35) → upstream dialog. T4 standalone popout window → upstream pop-out. Selection-toolbar `Add to side chat` → upstream `Ask in side chat`. Custom `environmentLabel` → upstream `environmentName` (one-time carry-over in `ServerEnvironment.ts`).
+- 2026-12-11: Mobile model sheet redesign (half-sheet with tab strip, Std/Fast switcher, glass footer, 38pt rows) → upstream sheet; only the reasoning capsule slider and favorites order stay (#1). Mobile settings home colored tiles → upstream. Environment row tiles / status ring (`ConnectionEnvironmentRow`, `CloudEnvironmentRows`, `LocalEnvironmentList`) → upstream rows (#15). Mobile queued-messages Liquid Glass sheet (`ThreadQueueControl`) → upstream look. Web/desktop provider-card version header (`vX · Up to date`, refresh button, `↑` badge) → upstream update action (#16). Markdown table card view (`MarkdownTableCards`) → table view only (#26).

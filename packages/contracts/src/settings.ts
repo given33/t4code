@@ -14,9 +14,9 @@ import * as SchemaGetter from "effect/SchemaGetter";
 import * as Struct from "effect/Struct";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import {
-  CliArgsString,
   EnvironmentId,
   ForwardCompatibleNullable,
+  CliArgsString,
   ForwardCompatibleOptional,
   OmittedWhenNull,
   ProjectId,
@@ -25,6 +25,14 @@ import {
   TrimmedString,
 } from "./baseSchemas.ts";
 import { canonicalJsonDigest } from "./canonicalDigest.ts";
+import {
+  ANTIGRAVITY_USAGE_PROBE_FIELD_ORDER,
+  AntigravityUsageProbeFields,
+  T4ClientSettingsFields,
+  T4ClientSettingsPatchFields,
+  T4ServerSettingsFields,
+  T4ServerSettingsPatchFields,
+} from "./t4/settings.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { UsageModelFilter } from "./usage.ts";
 import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
@@ -96,10 +104,6 @@ export const DEFAULT_SIDEBAR_PROJECT_SORT_ORDER: SidebarProjectSortOrder = "upda
 export const SidebarThreadSortOrder = Schema.Literals(["updated_at", "created_at"]);
 export type SidebarThreadSortOrder = typeof SidebarThreadSortOrder.Type;
 const DEFAULT_SIDEBAR_THREAD_SORT_ORDER: SidebarThreadSortOrder = "updated_at";
-
-export const SidebarWorkingShelfPosition = Schema.Literals(["top", "bottom"]);
-export type SidebarWorkingShelfPosition = typeof SidebarWorkingShelfPosition.Type;
-const DEFAULT_SIDEBAR_WORKING_SHELF_POSITION: SidebarWorkingShelfPosition = "top";
 
 export const SidebarProjectGroupingMode = Schema.Literals([
   "repository",
@@ -443,34 +447,6 @@ export const VoiceTranscriptionDestination = Schema.Union([
 ]);
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
-export const MentionCategoryMode = Schema.Literals(["always", "search-only", "off"]);
-export type MentionCategoryMode = typeof MentionCategoryMode.Type;
-
-export const MentionModelMode = Schema.Literals(["all", "favorites", "search-only", "off"]);
-export type MentionModelMode = typeof MentionModelMode.Type;
-
-export const MentionMenuSettings = Schema.Struct({
-  threads: MentionCategoryMode.pipe(Schema.withDecodingDefault(Effect.succeed("always" as const))),
-  machines: MentionCategoryMode.pipe(Schema.withDecodingDefault(Effect.succeed("always" as const))),
-  models: MentionModelMode.pipe(Schema.withDecodingDefault(Effect.succeed("favorites" as const))),
-  files: MentionCategoryMode.pipe(Schema.withDecodingDefault(Effect.succeed("off" as const))),
-});
-export type MentionMenuSettings = typeof MentionMenuSettings.Type;
-
-export const DEFAULT_MENTION_MENU_SETTINGS: MentionMenuSettings = {
-  threads: "always",
-  machines: "always",
-  models: "favorites",
-  files: "off",
-};
-
-export const DEFAULT_MOBILE_MENTION_MENU_SETTINGS: MentionMenuSettings = {
-  threads: "always",
-  machines: "always",
-  models: "search-only",
-  files: "off",
-};
-
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
@@ -541,7 +517,6 @@ export const ClientSettingsSchema = Schema.Struct({
   confirmQuit: QuitConfirmationModeSetting.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_QUIT_CONFIRMATION_MODE)),
   ),
-  keepRunningInTray: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   confirmThreadArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   confirmTerminalClose: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   confirmThreadDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
@@ -573,8 +548,6 @@ export const ClientSettingsSchema = Schema.Struct({
   fontFamilyTerminal: FontFamilyPreference.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
 
   fontSmoothing: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  historySwipeNavigation: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  wheelZoomEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // Older installs also decode to null; onboarding must additionally require an empty workspace.
   onboardingCompletedAt: Schema.NullOr(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -608,9 +581,6 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   proactivePanelsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   showSkillsInSlashMenu: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  mentionMenu: MentionMenuSettings.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_MENTION_MENU_SETTINGS)),
-  ),
   boringSidebarEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   boringSidebarMultilineRows: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
@@ -636,18 +606,12 @@ export const ClientSettingsSchema = Schema.Struct({
   threadDetailsOrder: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
-  // Each Web sidebar line stores its ordered item ids. Empty uses the default layout.
+  // Sidebar thread row item ids per line ("top", "title", "bottom", "hidden"). Ids missing from
+  // every line use the client's default line, so new items appear and unknown ids survive a downgrade.
   sidebarRowLayout: Schema.Record(Schema.String, Schema.Array(Schema.String)).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   sidebarWorkingShelfEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  sidebarWorkingShelfPosition: SidebarWorkingShelfPosition.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_WORKING_SHELF_POSITION)),
-  ),
-  rememberProjectModelAndMode: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(true)),
-  ),
-  menuBarIconEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),
   ),
@@ -702,6 +666,7 @@ export const ClientSettingsSchema = Schema.Struct({
   // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
   // KaTeX out of the render path entirely.
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  ...T4ClientSettingsFields,
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
@@ -969,32 +934,6 @@ export const AntigravityAuthMethod = Schema.Literals(
 );
 export type AntigravityAuthMethod = typeof AntigravityAuthMethod.Type;
 
-export const ANTIGRAVITY_USAGE_PROBE_MODES = [
-  { value: "off", label: "Off (ACP only, recommended)" },
-  { value: "manual", label: "Manual refresh via agy CLI" },
-  { value: "auto", label: "Automatic via agy CLI" },
-] as const satisfies ReadonlyArray<ProviderSettingsFormOption>;
-export const AntigravityUsageProbeMode = Schema.Literals(
-  ANTIGRAVITY_USAGE_PROBE_MODES.map((mode) => mode.value),
-);
-export type AntigravityUsageProbeMode = typeof AntigravityUsageProbeMode.Type;
-
-export const DEFAULT_ANTIGRAVITY_USAGE_PROBE_INTERVAL_MINUTES = "60" as const;
-export const ANTIGRAVITY_USAGE_PROBE_INTERVAL_OPTIONS = [
-  { value: "15", label: "Every 15 minutes" },
-  { value: "30", label: "Every 30 minutes" },
-  { value: "60", label: "Every 1 hour (recommended)" },
-  { value: "120", label: "Every 2 hours" },
-  { value: "240", label: "Every 4 hours" },
-  { value: "360", label: "Every 6 hours" },
-  { value: "720", label: "Every 12 hours" },
-  { value: "1440", label: "Every 24 hours" },
-] as const satisfies ReadonlyArray<ProviderSettingsFormOption>;
-export const AntigravityUsageProbeIntervalMinutes = Schema.Literals(
-  ANTIGRAVITY_USAGE_PROBE_INTERVAL_OPTIONS.map((option) => option.value),
-);
-export type AntigravityUsageProbeIntervalMinutes = typeof AntigravityUsageProbeIntervalMinutes.Type;
-
 export const AntigravitySettings = makeProviderSettingsSchema(
   {
     enabled: Schema.Boolean.pipe(
@@ -1006,7 +945,7 @@ export const AntigravitySettings = makeProviderSettingsSchema(
       Schema.annotateKey({
         title: "Sign-in method",
         description:
-          "Google accounts use your subscription; API keys and Agent Platform bill usage.",
+          "Google account and Gemini Enterprise use your existing plan. Gemini API key and Agent Platform charge per use to your key or Google Cloud project.",
         providerSettingsForm: {
           control: "select",
           options: ANTIGRAVITY_AUTH_METHODS,
@@ -1052,34 +991,7 @@ export const AntigravitySettings = makeProviderSettingsSchema(
         providerSettingsForm: { placeholder: "Automatic", clearWhenEmpty: "persist" },
       }),
     ),
-    usageProbeMode: AntigravityUsageProbeMode.pipe(
-      Schema.withDecodingDefault(Effect.succeed("off" as const)),
-      Schema.annotateKey({
-        title: "Quota checks",
-        description:
-          "Off uses ACP only with zero extra CLI calls. Manual runs the official agy CLI `/usage` command only when you click Refresh. Automatic also runs it on your chosen interval, backing off after failures.",
-        providerSettingsForm: {
-          control: "select",
-          options: ANTIGRAVITY_USAGE_PROBE_MODES,
-          clearWhenEmpty: "omit",
-        },
-      }),
-    ),
-    usageProbeIntervalMinutes: AntigravityUsageProbeIntervalMinutes.pipe(
-      Schema.withDecodingDefault(Effect.succeed(DEFAULT_ANTIGRAVITY_USAGE_PROBE_INTERVAL_MINUTES)),
-      Schema.annotateKey({
-        title: "Auto-refresh interval",
-        description:
-          "How often automatic quota checks run. Longer intervals (1–2 hours or more) reduce Google account risk.",
-        providerSettingsForm: {
-          control: "select",
-          options: ANTIGRAVITY_USAGE_PROBE_INTERVAL_OPTIONS,
-          defaultValue: DEFAULT_ANTIGRAVITY_USAGE_PROBE_INTERVAL_MINUTES,
-          clearWhenEmpty: "omit",
-          visibleWhen: { field: "usageProbeMode", equals: "auto" },
-        },
-      }),
-    ),
+    ...AntigravityUsageProbeFields,
     customModels: Schema.Array(CustomModelSetting).pipe(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
@@ -1092,8 +1004,7 @@ export const AntigravitySettings = makeProviderSettingsSchema(
       "gcpProject",
       "gcpLocation",
       "binaryPath",
-      "usageProbeMode",
-      "usageProbeIntervalMinutes",
+      ...ANTIGRAVITY_USAGE_PROBE_FIELD_ORDER,
     ],
   },
 );
@@ -1256,20 +1167,6 @@ const SourceControlWritingStyleSetting = Schema.Union([
 export const BranchNamingMode = Schema.Literals(["static", "semantic", "custom"]);
 export type BranchNamingMode = typeof BranchNamingMode.Type;
 
-export const AgentMessageSenderNoteMode = Schema.Literals(["off", "default", "custom"]);
-export type AgentMessageSenderNoteMode = typeof AgentMessageSenderNoteMode.Type;
-
-export const AGENT_MESSAGE_SENDER_NOTE_MAX_CHARS = 500;
-
-export const AgentMessageSenderNoteSettings = Schema.Struct({
-  mode: AgentMessageSenderNoteMode.pipe(Schema.withDecodingDefault(Effect.succeed("off" as const))),
-  customPrefix: TrimmedString.pipe(
-    Schema.check(Schema.isMaxLength(AGENT_MESSAGE_SENDER_NOTE_MAX_CHARS)),
-    Schema.withDecodingDefault(Effect.succeed("")),
-  ),
-});
-export type AgentMessageSenderNoteSettings = typeof AgentMessageSenderNoteSettings.Type;
-
 export interface BranchNamingOptions {
   mode: BranchNamingMode;
   prefix: string;
@@ -1319,62 +1216,6 @@ export type BackgroundActivitySettings = typeof BackgroundActivitySettings.Type;
 
 export const ResponseStreamingMode = Schema.Literals(["turn", "paragraph"]);
 export type ResponseStreamingMode = typeof ResponseStreamingMode.Type;
-
-export const ServerAutoUpdateMode = Schema.Literals(["off", "idle", "auto"]);
-export type ServerAutoUpdateMode = typeof ServerAutoUpdateMode.Type;
-
-export const DEFAULT_SERVER_AUTO_UPDATE_MODE: ServerAutoUpdateMode = "idle";
-export const MIN_SERVER_AUTO_UPDATE_INTERVAL_MINUTES = 5;
-export const MAX_SERVER_AUTO_UPDATE_INTERVAL_MINUTES = 1440;
-export const DEFAULT_SERVER_AUTO_UPDATE_INTERVAL_MINUTES = 60;
-export const MIN_SERVER_AUTO_UPDATE_IDLE_MINUTES = 1;
-export const MAX_SERVER_AUTO_UPDATE_IDLE_MINUTES = 240;
-export const DEFAULT_SERVER_AUTO_UPDATE_IDLE_MINUTES = 5;
-export const DEFAULT_SERVER_AUTO_UPDATE_DEFER_TERMINALS = true;
-
-export const ServerAutoUpdateIntervalMinutes = Schema.Int.check(
-  Schema.isBetween({
-    minimum: MIN_SERVER_AUTO_UPDATE_INTERVAL_MINUTES,
-    maximum: MAX_SERVER_AUTO_UPDATE_INTERVAL_MINUTES,
-  }),
-);
-export const ServerAutoUpdateIdleMinutes = Schema.Int.check(
-  Schema.isBetween({
-    minimum: MIN_SERVER_AUTO_UPDATE_IDLE_MINUTES,
-    maximum: MAX_SERVER_AUTO_UPDATE_IDLE_MINUTES,
-  }),
-);
-
-export const DEFAULT_SERVER_AUTO_UPDATE_SETTINGS = {
-  mode: DEFAULT_SERVER_AUTO_UPDATE_MODE,
-  checkIntervalMinutes: DEFAULT_SERVER_AUTO_UPDATE_INTERVAL_MINUTES,
-  idleDelayMinutes: DEFAULT_SERVER_AUTO_UPDATE_IDLE_MINUTES,
-  deferWhileTerminalsActive: DEFAULT_SERVER_AUTO_UPDATE_DEFER_TERMINALS,
-} as const;
-
-export const ServerAutoUpdateSettings = Schema.Struct({
-  mode: ServerAutoUpdateMode.pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SERVER_AUTO_UPDATE_MODE)),
-  ),
-  checkIntervalMinutes: ServerAutoUpdateIntervalMinutes.pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SERVER_AUTO_UPDATE_INTERVAL_MINUTES)),
-  ),
-  idleDelayMinutes: ServerAutoUpdateIdleMinutes.pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SERVER_AUTO_UPDATE_IDLE_MINUTES)),
-  ),
-  deferWhileTerminalsActive: Schema.Boolean.pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SERVER_AUTO_UPDATE_DEFER_TERMINALS)),
-  ),
-}).pipe(Schema.withDecodingDefault(Effect.succeed({ ...DEFAULT_SERVER_AUTO_UPDATE_SETTINGS })));
-export type ServerAutoUpdateSettings = typeof ServerAutoUpdateSettings.Type;
-
-export const ServerAutoUpdateSettingsPatch = Schema.Struct({
-  mode: Schema.optionalKey(ServerAutoUpdateMode),
-  checkIntervalMinutes: Schema.optionalKey(ServerAutoUpdateIntervalMinutes),
-  idleDelayMinutes: Schema.optionalKey(ServerAutoUpdateIdleMinutes),
-  deferWhileTerminalsActive: Schema.optionalKey(Schema.Boolean),
-});
-export type ServerAutoUpdateSettingsPatch = typeof ServerAutoUpdateSettingsPatch.Type;
 
 /** `on-request`: agents report only when the user asks. `auto`: they also report on their own. */
 export const AgentFeedbackMode = Schema.Literals(["off", "on-request", "auto"]);
@@ -1623,45 +1464,6 @@ export const CloudSpeechCredentials = Schema.Struct({
   custom: CloudSpeechCredential,
 });
 
-export const UsageLimitsAccountDisplayPreference = Schema.Struct({
-  hidden: Schema.optionalKey(Schema.Boolean),
-  alias: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(80))),
-  hiddenMetrics: Schema.optionalKey(
-    Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(32)),
-  ),
-});
-export type UsageLimitsAccountDisplayPreference = typeof UsageLimitsAccountDisplayPreference.Type;
-
-export const UsageLimitsCardDisplayPreference = Schema.Struct({
-  hidden: Schema.optionalKey(Schema.Boolean),
-  maxVisibleAccounts: Schema.optionalKey(
-    Schema.NullOr(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))),
-  ),
-  accountOrder: Schema.optionalKey(
-    Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(40)),
-  ),
-  accounts: Schema.optionalKey(
-    Schema.Record(TrimmedNonEmptyString, UsageLimitsAccountDisplayPreference),
-  ),
-});
-export type UsageLimitsCardDisplayPreference = typeof UsageLimitsCardDisplayPreference.Type;
-
-export const UsageLimitsDisplayPreferences = Schema.Struct({
-  updatedAt: Schema.optionalKey(Schema.Number),
-  cardOrder: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(80))),
-  cards: Schema.optionalKey(Schema.Record(TrimmedNonEmptyString, UsageLimitsCardDisplayPreference)),
-});
-export type UsageLimitsDisplayPreferences = typeof UsageLimitsDisplayPreferences.Type;
-
-export const UsageLimitsDisplayPreferencesPatch = Schema.Struct({
-  updatedAt: Schema.optionalKey(Schema.Number),
-  cardOrder: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(80))),
-  cards: Schema.optionalKey(
-    Schema.Record(TrimmedNonEmptyString, Schema.NullOr(UsageLimitsCardDisplayPreference)),
-  ),
-});
-export type UsageLimitsDisplayPreferencesPatch = typeof UsageLimitsDisplayPreferencesPatch.Type;
-
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1690,8 +1492,6 @@ export const ServerSettings = Schema.Struct({
   continueThreadsAfterServerUpdate: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
   ),
-  /** Background self-update policy for headless `boot-service` servers (ignored on desktop). */
-  serverAutoUpdate: ServerAutoUpdateSettings,
   /** Holds an OS sleep inhibitor while any run is active; closing a laptop lid still sleeps it. */
   keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** New T3 Connect device keys wait for approval from someone already trusted here. */
@@ -1705,8 +1505,6 @@ export const ServerSettings = Schema.Struct({
   cloudSpeechCredentials: CloudSpeechCredentials.pipe(
     Schema.withDecodingDefault(Effect.succeed({ openai: "", xai: "", openrouter: "", custom: "" })),
   ),
-  /** Base URL of the OpenAI-compatible transcription endpoint, including the version path (e.g. `https://host/v1`). */
-  cloudSpeechCustomBaseUrl: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   speechModelId: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
   ),
@@ -1739,9 +1537,6 @@ export const ServerSettings = Schema.Struct({
   fallbackModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
-  fallbackToAvailableAccounts: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
-  ),
   defaultRuntimeMode: RuntimeMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_RUNTIME_MODE)),
   ),
@@ -1752,6 +1547,10 @@ export const ServerSettings = Schema.Struct({
   ).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /** Fold once so restarts cannot undo later UI resets. */
   projectSettingsFolded: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Rename old default provider names once so users can choose them again. */
+  providerDisplayNamesMigrated: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
 
   enableAgentDeviceAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Enabling the Device panel must not grant providers device control. */
@@ -1772,9 +1571,6 @@ export const ServerSettings = Schema.Struct({
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** Off keeps provider usage out of agent context. */
-  agentUsageLimitsVisible: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  fallbackOnUsageLimit: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   snoozePresets: SnoozePresetSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SNOOZE_PRESETS)),
   ),
@@ -1877,9 +1673,6 @@ export const ServerSettings = Schema.Struct({
     ),
   ),
   threadTitleInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  agentMessageSenderNote: AgentMessageSenderNoteSettings.pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-  ),
   branchNamingMode: BranchNamingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("static" as const)),
   ),
@@ -1937,22 +1730,13 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
 
-  /** Cross-device Usage Limits card order, visibility, account aliases/order, and per-account metric filters. */
-  usageLimitsDisplay: UsageLimitsDisplayPreferences.pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-  ),
-
-  /** Cross-device user-defined ordering of agent provider instances in Settings and Model Pickers. */
-  providerInstanceOrder: Schema.Array(ProviderInstanceId).pipe(
-    Schema.withDecodingDefault(Effect.succeed([])),
-  ),
-
   /** Sent by the Usage tab with each summary request to this environment; edit in settings.json. Invalid values are ignored. */
   usageModelFilter: ForwardCompatibleOptional(UsageModelFilter),
   /** MCP servers T3 adds to every provider session, keyed by server name. */
   mcpServers: McpServers.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /** Skill names hidden from every agent on this environment. */
   disabledSkills: DisabledSkills.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  ...T4ServerSettingsFields,
 });
 export type ServerSettings = typeof ServerSettings.Type;
 
@@ -2457,7 +2241,6 @@ export const ServerSettingsPatch = Schema.Struct({
   agentFeedback: Schema.optionalKey(Schema.Struct({ mode: AgentFeedbackMode })),
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
-  serverAutoUpdate: Schema.optionalKey(ServerAutoUpdateSettingsPatch),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
   requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
@@ -2470,7 +2253,6 @@ export const ServerSettingsPatch = Schema.Struct({
       custom: Schema.optionalKey(SettingsSecretValue),
     }),
   ),
-  cloudSpeechCustomBaseUrl: Schema.optionalKey(Schema.String),
   speechModelId: Schema.optionalKey(Schema.String),
   speechAcceleration: Schema.optionalKey(SpeechAcceleration),
   speechModelUnloadTimeout: Schema.optionalKey(SpeechModelUnloadTimeout),
@@ -2490,7 +2272,6 @@ export const ServerSettingsPatch = Schema.Struct({
   defaultModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   defaultRuntimeMode: Schema.optionalKey(RuntimeMode),
   fallbackModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
-  fallbackToAvailableAccounts: Schema.optionalKey(Schema.Boolean),
   /** Replaces each project's override set; null removes it. Omitted providerInstances retains its stored value. */
   projectSettingsOverrides: Schema.optionalKey(
     Schema.Record(
@@ -2520,8 +2301,6 @@ export const ServerSettingsPatch = Schema.Struct({
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
-  agentUsageLimitsVisible: Schema.optionalKey(Schema.Boolean),
-  fallbackOnUsageLimit: Schema.optionalKey(Schema.Boolean),
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),
   hideTaggedThreads: Schema.optionalKey(Schema.Boolean),
@@ -2557,14 +2336,6 @@ export const ServerSettingsPatch = Schema.Struct({
   ghqCloneLayout: Schema.optionalKey(Schema.Boolean),
   textGenerationModelSelection: Schema.optionalKey(ModelSelectionPatch),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
-  agentMessageSenderNote: Schema.optionalKey(
-    Schema.Struct({
-      mode: Schema.optionalKey(AgentMessageSenderNoteMode),
-      customPrefix: Schema.optionalKey(
-        TrimmedString.pipe(Schema.check(Schema.isMaxLength(AGENT_MESSAGE_SENDER_NOTE_MAX_CHARS))),
-      ),
-    }),
-  ),
   branchNamingMode: Schema.optionalKey(BranchNamingMode),
   branchNamePrefix: Schema.optionalKey(TrimmedString),
   branchNameInstructions: Schema.optionalKey(TrimmedString),
@@ -2617,17 +2388,13 @@ export const ServerSettingsPatch = Schema.Struct({
   usageModelAliases: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(TrimmedNonEmptyString)),
   ),
-
-  usageLimitsDisplay: Schema.optionalKey(UsageLimitsDisplayPreferencesPatch),
-
-  providerInstanceOrder: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
-
   /**
    * Each entry replaces one server; `null` removes it. A sensitive variable
    * sent back with `valueRedacted` and no value keeps its stored secret.
    */
   mcpServers: Schema.optionalKey(Schema.Record(McpServerName, Schema.NullOr(McpServerConfig))),
   disabledSkills: Schema.optionalKey(DisabledSkills),
+  ...T4ServerSettingsPatchFields,
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 
@@ -2734,7 +2501,6 @@ export const ClientSettingsPatch = Schema.Struct({
   browserProfiles: Schema.optionalKey(Schema.Array(BrowserProfile)),
   browserDefaultProfileId: Schema.optionalKey(BrowserProfileId),
   confirmQuit: Schema.optionalKey(QuitConfirmationMode),
-  keepRunningInTray: Schema.optionalKey(Schema.Boolean),
   confirmThreadArchive: Schema.optionalKey(Schema.Boolean),
   confirmTerminalClose: Schema.optionalKey(Schema.Boolean),
   confirmThreadDelete: Schema.optionalKey(Schema.Boolean),
@@ -2755,8 +2521,6 @@ export const ClientSettingsPatch = Schema.Struct({
   fontFamilySans: Schema.optionalKey(FontFamilyPreference),
   fontFamilyTerminal: Schema.optionalKey(FontFamilyPreference),
   fontSmoothing: Schema.optionalKey(Schema.Boolean),
-  historySwipeNavigation: Schema.optionalKey(Schema.Boolean),
-  wheelZoomEnabled: Schema.optionalKey(Schema.Boolean),
   persistComposerContextStrip: Schema.optionalKey(Schema.Boolean),
   favorites: Schema.optionalKey(ModelFavorites),
   providerModelPreferences: Schema.optionalKey(ProviderModelPreferences),
@@ -2770,7 +2534,6 @@ export const ClientSettingsPatch = Schema.Struct({
   sideThreadOpenTarget: Schema.optionalKey(SideThreadOpenTarget),
   proactivePanelsEnabled: Schema.optionalKey(Schema.Boolean),
   showSkillsInSlashMenu: Schema.optionalKey(Schema.Boolean),
-  mentionMenu: Schema.optionalKey(MentionMenuSettings),
   boringSidebarEnabled: Schema.optionalKey(Schema.Boolean),
   boringSidebarMultilineRows: Schema.optionalKey(Schema.Boolean),
   threadPopoutWindowsEnabled: Schema.optionalKey(Schema.Boolean),
@@ -2782,9 +2545,6 @@ export const ClientSettingsPatch = Schema.Struct({
   threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
   sidebarRowLayout: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
   sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),
-  sidebarWorkingShelfPosition: Schema.optionalKey(SidebarWorkingShelfPosition),
-  rememberProjectModelAndMode: Schema.optionalKey(Schema.Boolean),
-  menuBarIconEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarProjectGroupingMode: Schema.optionalKey(SidebarProjectGroupingMode),
   sidebarProjectGroupingOverrides: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, SidebarProjectGroupingMode),
@@ -2813,5 +2573,8 @@ export const ClientSettingsPatch = Schema.Struct({
   snapShotAnimations: Schema.optionalKey(Schema.Boolean),
   wordWrap: Schema.optionalKey(Schema.Boolean),
   mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
+  ...T4ClientSettingsPatchFields,
 });
 export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;
+
+export * from "./t4/settings.ts";
