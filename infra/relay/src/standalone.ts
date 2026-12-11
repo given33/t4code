@@ -18,7 +18,6 @@ import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Signature from "effect/crypto/Signature";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
@@ -534,9 +533,7 @@ const program = Effect.scoped(
       MobileRegistrations.layer,
       layerMemoryT4AuthRateLimiter,
       HostRequests.layer.pipe(
-        Layer.provideMerge(
-          Layer.mergeAll(HostRequests.layerStore, layerT4AccountAddresses),
-        ),
+        Layer.provideMerge(Layer.mergeAll(HostRequests.layerStore, layerT4AccountAddresses)),
       ),
     ).pipe(Layer.provideMerge(layerRuntimeTier5));
 
@@ -563,6 +560,33 @@ const program = Effect.scoped(
       }),
     });
 
+    const agentActivityPublishBuckets = new Map<string, { count: number; resetAtMs: number }>();
+    const layerAgentActivityPublishRateLimiter = Layer.succeed(
+      AgentActivityPublisher.AgentActivityPublishRateLimiter,
+      {
+        allow: Effect.fn("AgentActivityPublishRateLimiter.allow")(function* (key: string) {
+          const nowMs = yield* Clock.currentTimeMillis;
+          if (agentActivityPublishBuckets.size > 4_096) {
+            for (const [entryKey, bucket] of agentActivityPublishBuckets) {
+              if (bucket.resetAtMs <= nowMs) agentActivityPublishBuckets.delete(entryKey);
+            }
+          }
+          const periodMs =
+            AgentActivityPublisher.AGENT_ACTIVITY_PUBLISH_RATE_LIMIT.periodSeconds * 1_000;
+          const current = agentActivityPublishBuckets.get(key);
+          if (!current || current.resetAtMs <= nowMs) {
+            agentActivityPublishBuckets.set(key, { count: 1, resetAtMs: nowMs + periodMs });
+            return true;
+          }
+          if (current.count >= AgentActivityPublisher.AGENT_ACTIVITY_PUBLISH_RATE_LIMIT.limit) {
+            return false;
+          }
+          current.count += 1;
+          return true;
+        }),
+      },
+    );
+
     const layerHookRateLimiter = Layer.succeed(HookForwarder.HookRateLimiter, {
       allowHook: Effect.fn("HookRateLimiter.allowHook")(function () {
         return Effect.succeed(true);
@@ -579,7 +603,10 @@ const program = Effect.scoped(
     });
 
     const layerApp = Layer.mergeAll(
-      layerRelayApi.pipe(Layer.provide(layerHostRequestRateLimiter)),
+      layerRelayApi.pipe(
+        Layer.provide(layerHostRequestRateLimiter),
+        Layer.provide(layerAgentActivityPublishRateLimiter),
+      ),
       HookForwarder.layerApi.pipe(
         Layer.provide(HookForwarder.layer),
         Layer.provide(layerHookRateLimiter),
@@ -624,14 +651,7 @@ const program = Effect.scoped(
 
     const maintenanceSweep = Effect.gen(function* () {
       yield* DpopProofs.DpopProofReplay.pipe(Effect.flatMap((d) => d.pruneExpired));
-      const now = yield* DateTime.now;
-      yield* AgentActivityRows.AgentActivityRows.pipe(
-        Effect.flatMap((rows) =>
-          rows.pruneTerminal({
-            updatedBefore: DateTime.formatIso(DateTime.subtract(now, { minutes: 30 })),
-          }),
-        ),
-      );
+      yield* AgentActivityRows.AgentActivityRows.pipe(Effect.flatMap((rows) => rows.prune));
       yield* DeliveryAttempts.DeliveryAttempts.pipe(Effect.flatMap((a) => a.pruneExpired));
       yield* HostRequests.HostRequests.pipe(Effect.flatMap((h) => h.pruneExpired));
       yield* T4RelayAuthService.T4RelayAuthService.pipe(Effect.flatMap((a) => a.pruneExpired));
