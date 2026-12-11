@@ -112,7 +112,7 @@ import { SettingsICloudBackupRouteScreen } from "./features/settings/SettingsICl
 import { SettingsDiagnosticsRouteScreen } from "./features/diagnostics/SettingsDiagnosticsRouteScreen";
 import { SettingsProviderAccountsRouteScreen } from "./features/settings/SettingsProviderAccountsRouteScreen";
 import { SettingsAuthRouteScreen } from "./features/settings/SettingsAuthRouteScreen";
-import { SettingsEnvironmentDetailRouteScreen } from "./features/settings/SettingsEnvironmentDetailRouteScreen";
+import { SettingsEnvironmentDetailRouteScreen } from "./features/settings/t4/SettingsEnvironmentDetailRouteScreen";
 import {
   SettingsIssueTrackerRouteScreen,
   SettingsSourceControlProviderRouteScreen,
@@ -150,7 +150,7 @@ import {
 import { SettingsProjectGroupingRouteScreen } from "./features/settings/SettingsProjectGroupingRouteScreen";
 import { SettingsProjectOverviewRouteScreen } from "./features/settings/SettingsProjectOverviewRouteScreen";
 import { UsageLimitCardDetailScreen } from "./features/usage/UsageLimitCardDetailScreen";
-import { UsageLimitAccountScreen } from "./features/usage/UsageLimitsPooled";
+import { UsageLimitAccountScreen } from "./features/usage/t4/UsageLimitsPooled";
 import { UsageRouteScreen } from "./features/usage/UsageRouteScreen";
 import { WorkflowRunRouteScreen } from "./features/workflows/WorkflowRunRouteScreen";
 import { WorkflowStepSheet } from "./features/workflows/WorkflowStepSheet";

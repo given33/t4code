@@ -31,7 +31,7 @@ import { ThreadServersPanel } from "./ThreadServersPanel";
 import { ThreadDetailsConnectors } from "./ThreadDetailsConnectors";
 import { ThreadDetailsContext, type ThreadDetailsCompactionInput } from "./ThreadDetailsContext";
 import { formatCompactFilePath } from "./ThreadDetailsContext.logic";
-import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
+import { ThreadDetailsMachineLoad } from "./t4/ThreadDetailsMachineLoad";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import { ThreadDetailsUsage, type ThreadDetailsUsageInput } from "./ThreadDetailsUsage";
 import { useThreadInspector } from "./useThreadInspector";

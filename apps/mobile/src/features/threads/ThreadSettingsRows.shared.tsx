@@ -1,23 +1,22 @@
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
+import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { ProviderIcon } from "../../components/ProviderIcon";
 import { cn } from "../../lib/cn";
 import type { ModelOption } from "../../lib/modelOptions";
 
 export type ModelRowProps = {
   readonly option: ModelOption;
   readonly selected: boolean;
-  readonly selectedBackgroundColor?: string;
   readonly onPress: () => void;
   readonly isFavorite: boolean;
   readonly favoritesLoaded: boolean;
   readonly onToggleFavorite: () => void;
   readonly onToggleHidden?: () => void;
   readonly hiddenUpdatePending?: boolean;
-  readonly showProviderIcon?: boolean;
+  readonly showProvider?: boolean;
   readonly isFirst: boolean;
   readonly isLast: boolean;
 };
@@ -41,62 +40,77 @@ export function ModelRowContent(
   props: ModelRowProps &
     RowSelectionProps & {
       readonly labelNumberOfLines: number;
-      readonly selectedClassName?: string;
     },
 ) {
   const gt = useGT();
+  const badge = props.option.providerBadge;
+  const providerNameLabel = props.showProvider && badge?.showBadge ? badge.displayName : null;
+  const subtitle = [providerNameLabel, props.option.subtitle].filter(Boolean).join(" · ");
   return (
     <View
-      style={[
-        props.minimumHeight === undefined ? undefined : { minHeight: props.minimumHeight },
-        props.selected && props.selectedBackgroundColor
-          ? {
-              backgroundColor: props.selectedBackgroundColor,
-              borderRadius: 12,
-              borderCurve: "continuous",
-            }
-          : undefined,
-      ]}
+      style={props.minimumHeight === undefined ? undefined : { minHeight: props.minimumHeight }}
       className={cn(
-        "min-h-[38px] flex-row items-center gap-2 px-1 android:min-h-[44px]",
-        props.selected && props.selectedClassName ? props.selectedClassName : "bg-transparent",
+        "mx-4 min-h-[44px] flex-row items-center bg-grouped-card pl-4 pr-1 android:min-h-[48px] android:pr-0.5",
+        props.isFirst && "rounded-t-2xl pt-1",
+        props.isLast ? "rounded-b-2xl pb-1" : "border-b border-border-subtle",
       )}
     >
       <Pressable
-        accessibilityLabel={[props.option.label, props.option.subtitle].filter(Boolean).join(", ")}
+        accessibilityLabel={[
+          props.option.label,
+          props.showProvider ? props.option.providerLabel : null,
+          props.option.subtitle,
+        ]
+          .filter(Boolean)
+          .join(", ")}
         accessibilityRole="radio"
         accessibilityState={{
           checked: props.selected,
           disabled: props.option.isUnavailable === true || props.option.isHidden === true,
         }}
-        className="min-h-[38px] min-w-0 flex-1 flex-row items-center gap-2.5 active:opacity-60 android:min-h-[44px]"
+        className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2.5 active:opacity-70 android:min-h-[48px]"
         disabled={props.option.isUnavailable || props.option.isHidden}
         onPress={props.onPress}
       >
         {props.leadingSelection}
-        {props.showProviderIcon ? (
-          <ProviderIcon
-            iconUrl={props.option.providerIconUrl}
-            provider={props.option.providerDriver}
-            size={16}
-          />
+        {props.showProvider ? (
+          <View className="w-5 shrink-0 items-center justify-center">
+            {badge?.showBadge ? (
+              <ProviderInstanceIcon
+                iconUrl={props.option.providerIconUrl}
+                provider={props.option.providerDriver}
+                displayName={badge.displayName}
+                accentColor={badge.accentColor}
+                showBadge
+                size={16}
+              />
+            ) : (
+              <ProviderIcon
+                iconUrl={props.option.providerIconUrl}
+                provider={props.option.providerDriver}
+                size={16}
+              />
+            )}
+          </View>
         ) : null}
-        <View className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1 py-1.5">
           <View className="flex-row items-center gap-2">
             <Text
-              className={cn(
-                "min-w-0 shrink text-[14.5px] leading-[19px]",
-                props.selected
-                  ? "font-t3-semibold text-foreground"
-                  : "font-t3-normal text-foreground/95",
-              )}
+              className="min-w-0 shrink text-base font-t3-medium text-foreground"
               numberOfLines={props.labelNumberOfLines}
             >
               {props.option.label}
             </Text>
+            {props.option.isDefault ? (
+              <View className="rounded-md bg-subtle-strong px-1.5 py-0.5">
+                <Text className="text-3xs font-t3-bold text-foreground-muted">
+                  {gt({ context: "badge on the default model" })`Default`}
+                </Text>
+              </View>
+            ) : null}
             {props.option.isLegacy ? (
-              <View className="rounded-full bg-subtle px-1.5 py-0.5">
-                <Text className="text-3xs font-t3-medium text-foreground-muted">
+              <View className="rounded-md bg-subtle px-1.5 py-0.5">
+                <Text className="text-3xs font-t3-bold text-foreground-muted">
                   {gt({ context: "badge on an older model" })`Legacy`}
                 </Text>
               </View>
@@ -112,12 +126,12 @@ export function ModelRowContent(
               </Text>
             ) : null}
           </View>
-          {props.option.subtitle ? (
+          {subtitle ? (
             <Text
               className="text-xs text-foreground-muted"
               numberOfLines={props.labelNumberOfLines}
             >
-              {props.option.subtitle}
+              {subtitle}
             </Text>
           ) : null}
         </View>
@@ -132,14 +146,13 @@ export function ModelRowContent(
           }
           accessibilityRole="button"
           accessibilityState={{ disabled: props.hiddenUpdatePending === true }}
-          className="min-h-[36px] min-w-[34px] items-center justify-center"
-          hitSlop={4}
+          className="min-h-[44px] min-w-[44px] items-center justify-center android:min-h-[48px] android:min-w-[48px]"
           disabled={props.hiddenUpdatePending}
           onPress={props.onToggleHidden}
         >
           <SymbolView
             name={props.option.isHidden ? "eye.slash" : "eye"}
-            size={15}
+            size={18}
             tintColorClassName={props.option.isHidden ? "accent-icon-subtle" : "accent-icon"}
             type="monochrome"
           />
@@ -153,19 +166,14 @@ export function ModelRowContent(
         }
         accessibilityRole="button"
         accessibilityState={{ disabled: !props.favoritesLoaded, selected: props.isFavorite }}
-        className="min-h-[36px] min-w-[34px] items-center justify-center"
-        hitSlop={4}
+        className="min-h-[44px] min-w-[44px] items-center justify-center android:min-h-[48px] android:min-w-[48px]"
         disabled={!props.favoritesLoaded}
         onPress={props.onToggleFavorite}
       >
         <SymbolView
           name={props.isFavorite ? "star.fill" : "star"}
-          size={14}
-          tintColor={props.isFavorite ? "#f59e0b" : undefined}
-          tintColorClassName={props.isFavorite ? undefined : "accent-icon-subtle"}
-          style={
-            props.isFavorite ? (props.selected ? undefined : { opacity: 0.84 }) : { opacity: 0.55 }
-          }
+          size={18}
+          tintColorClassName={props.isFavorite ? "accent-icon" : "accent-icon-subtle"}
           type="monochrome"
         />
       </Pressable>

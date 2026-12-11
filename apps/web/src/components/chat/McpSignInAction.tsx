@@ -22,7 +22,7 @@ const stopRowToggle = (event: KeyboardEvent<HTMLElement>) => event.stopPropagati
 
 /**
  * Signs an MCP server in from the notice that says it needs one. "Turn off" keeps the agent's
- * own server out of T4's sessions on this environment without editing its config; a server T4
+ * own server out of T3's sessions on this environment without editing its config; a server T3
  * gives agents offers "Don't ask again", which stops the notice until it is signed in.
  */
 export function McpSignInAction({
@@ -49,7 +49,7 @@ export function McpSignInAction({
   const canDismiss = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const dismissedServers = settings?.dismissedMcpSignIns;
-  // A server T4 gives agents is switched in Settings → Tools; the agent's own one is turned off.
+  // A server T3 gives agents is switched in Settings → Tools; the agent's own one is turned off.
   // Codex config overrides split keys on every dot, so a dotted name cannot be turned off there.
   const ownServer = settings != null && !isT3McpServer(settings, server) && !server.includes(".");
   const turnedOff = settings != null && isAgentMcpServerOff(settings, server);

@@ -55,6 +55,7 @@ import * as Schema from "effect/Schema";
 import {
   lazy,
   Suspense,
+  useContext,
   useEffect,
   useEffectEvent,
   useRef,
@@ -100,7 +101,7 @@ import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
-import { AudioPreview } from "./AudioPreview";
+import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame, isPdfPreviewFile } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
@@ -109,6 +110,7 @@ import { FileExplorerPane } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
+import { createPositionMemory, PreviewPositionKey, previewPositionKey } from "./previewPosition";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
 import {
   type FileCommentAnnotationEntry,
@@ -131,7 +133,8 @@ import {
 } from "./fileSurfaceChrome";
 import SourceFilePreview from "./ReadOnlySourcePreview";
 import LargeFilePreview from "./LargeFilePreview";
-import { FileSelectionToolbar } from "./FileSelectionToolbar";
+import { T4FileSelectionQuote } from "./T4FileSelectionQuote";
+import type { T4DiffCiteProps } from "../diffs/T4DiffSelectionQuote";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
 import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
 import { DiffCommentAnnotation } from "../diffs/DiffCommentAnnotation";
@@ -156,7 +159,7 @@ import {
 
 const NO_FILE_REVISION_ATOM = Atom.make(null);
 
-interface FilePreviewPanelProps {
+interface FilePreviewPanelProps extends T4DiffCiteProps {
   environmentId: EnvironmentId;
   cwd: string;
   projectName: string;
@@ -178,11 +181,6 @@ interface FilePreviewPanelProps {
   onPendingChange: (relativePath: string, pending: boolean) => void;
   selectedFilePending: boolean;
   workspaceMutationId: string | null;
-  onCiteExcerpt?: ((excerpt: ReviewCommentContext) => boolean | void) | undefined;
-  onCiteExcerptToSideChat?:
-    | ((excerpt: ReviewCommentContext) => boolean | Promise<boolean>)
-    | undefined;
-  hasOpenSideChat?: boolean | undefined;
 }
 
 const MermaidFilePreview = lazy(() =>
@@ -219,11 +217,8 @@ function WorkspaceImagePreview(props: {
     workspaceRoot: props.workspaceRoot,
     absolutePath: props.absolutePath,
   });
-  const assetUrl = useAssetUrlState(
-    props.environmentId,
-    resource,
-    props.workspaceMutationId ?? undefined,
-  );
+  // A linked image outside the root gets a grant pinned to its inode, so a replacement needs a new one.
+  const assetUrl = useAssetUrlState(props.environmentId, resource, props.workspaceMutationId);
   const revisionSuffix =
     props.workspaceMutationId === null
       ? ""
@@ -667,8 +662,11 @@ interface FileRevealState {
   revealedScrollTop: number | null;
 }
 
+const codeScrollPositions = createPositionMemory<number>();
+
 function useFileLineReveal(
   relativePath: string | null,
+  positionKey: string | null,
   revealLine: number | null,
   revealRequestId: number,
 ): (scroller: "virtualizer" | "codeView", complete?: boolean) => FilePostRender {
@@ -677,18 +675,19 @@ function useFileLineReveal(
   return (scroller, complete) => (fileContainer, instance, phase) => {
     if (relativePath === null) return;
 
-    const existingState = revealStatesByPath.get(relativePath);
+    const stateKey = positionKey ?? relativePath;
+    const existingState = revealStatesByPath.get(stateKey);
     const state: FileRevealState = existingState ?? {
       frameId: null,
       cancelGuard: null,
       handledRequestId: null,
       latestRequestId: null,
-      scrollTop: 0,
+      scrollTop: codeScrollPositions.get(positionKey) ?? 0,
       scrollContainer: null,
       restoreFrameId: null,
       revealedScrollTop: null,
     };
-    if (!existingState) revealStatesByPath.set(relativePath, state);
+    if (!existingState) revealStatesByPath.set(stateKey, state);
 
     const cancelPendingReveal = () => {
       if (state.frameId !== null) {
@@ -709,6 +708,7 @@ function useFileLineReveal(
       const restorePending = state.restoreFrameId !== null;
       cancelPendingReveal();
       if (scrollContainer && !restorePending) state.scrollTop = scrollContainer.scrollTop;
+      codeScrollPositions.set(positionKey, state.scrollTop);
       // A rebuilt CodeView estimates its line heights again, so a saved offset no longer points at
       // the line. Starting the worker pool rebuilds the viewer right after its first render.
       if (state.revealedScrollTop !== null && state.revealedScrollTop === state.scrollTop) {
@@ -1318,7 +1318,23 @@ function initialExplorerOpen(): boolean {
   }
 }
 
-export default function FilePreviewPanel({
+export default function FilePreviewPanel(props: FilePreviewPanelProps) {
+  const relativePath =
+    props.attachment === undefined
+      ? resolveFilePreviewPath(props.relativePath, props.cwd)
+      : props.relativePath;
+  const positionKey =
+    props.attachment === undefined && relativePath !== null
+      ? previewPositionKey(props.environmentId, props.threadRef.threadId, props.cwd, relativePath)
+      : null;
+  return (
+    <PreviewPositionKey value={positionKey}>
+      <FilePreviewPanelContent {...props} />
+    </PreviewPositionKey>
+  );
+}
+
+function FilePreviewPanelContent({
   environmentId,
   cwd,
   projectName,
@@ -1339,9 +1355,7 @@ export default function FilePreviewPanel({
   onPendingChange,
   selectedFilePending,
   workspaceMutationId,
-  onCiteExcerpt,
-  onCiteExcerptToSideChat,
-  hasOpenSideChat = false,
+  ...t4Cite
 }: FilePreviewPanelProps) {
   const handlePendingChange = useStableCallback((path: string, pending: boolean) => {
     if (pending) useRightPanelStore.getState().keepFile(threadRef, path);
@@ -1372,13 +1386,16 @@ export default function FilePreviewPanel({
     reportFailure: false,
   });
   const isVideo = relativePath !== null && isWorkspaceVideoPreviewPath(relativePath);
-  const isAudio = relativePath !== null && !isVideo && isWorkspaceAudioPreviewPath(relativePath);
+  const isAudioPath =
+    relativePath !== null && !isVideo && isWorkspaceAudioPreviewPath(relativePath);
+  const isAudio = isAudioPath && browserCanPlayAudio({ name: relativePath });
   const isImage = relativePath !== null && !isVideo && isWorkspaceImagePreviewPath(relativePath);
   const isMedia = isImage || isVideo || isAudio;
   const isPdf = relativePath !== null && isPdfPreviewFile(relativePath);
   const isDocument =
     relativePath !== null &&
-    (binaryPreviewKind({ name: relativePath }) !== null ||
+    ((isAudioPath && !isAudio) ||
+      binaryPreviewKind({ name: relativePath }) !== null ||
       officePreviewKind({ name: relativePath }) !== null ||
       isWorkspaceFontPreviewPath(relativePath));
   const isHtml = relativePath !== null && !isPdf && isBrowserPreviewFile(relativePath);
@@ -1442,12 +1459,6 @@ export default function FilePreviewPanel({
   const [handledReveal, setHandledReveal] = useState<{ path: string; requestId: number } | null>(
     null,
   );
-  const [previewViewport, setPreviewViewport] = useState<HTMLDivElement | null>(null);
-  const handleCiteFileExcerpt = useStableCallback((excerpt: ReviewCommentContext) => {
-    if (onCiteExcerpt) return onCiteExcerpt(excerpt);
-    useComposerDraftStore.getState().addReviewComment(composerDraftTarget, excerpt);
-    return true;
-  });
   const breadcrumbRef = useRef<HTMLDivElement>(null);
   const isMarkdown = previewPath ? isMarkdownPreviewFile(previewPath) : false;
   const isMermaid = previewPath !== null && /\.(mmd|mermaid)$/i.test(previewPath);
@@ -1487,6 +1498,7 @@ export default function FilePreviewPanel({
     (!isMarkdown || markdownRenderable);
   const showsRawText =
     previewPath !== null &&
+    !isMedia &&
     file.data !== null &&
     !(isMarkdown && renderMarkdown) &&
     !renderMermaid &&
@@ -1615,7 +1627,8 @@ export default function FilePreviewPanel({
     downloadFile && previewPath !== null && absolutePath !== null && !rendersOwnSave
       ? () => downloadFile(cwd, absolutePath)
       : null;
-  const fileLineReveal = useFileLineReveal(relativePath, revealLine, revealRequestId);
+  const positionKey = useContext(PreviewPositionKey);
+  const fileLineReveal = useFileLineReveal(relativePath, positionKey, revealLine, revealRequestId);
   // Mounting the file read under the workspace mutation id refetches it after each mutation.
   useAtomMount(
     canReadFiles &&
@@ -1855,7 +1868,6 @@ export default function FilePreviewPanel({
       ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
-          ref={setPreviewViewport}
           className={cn("min-w-0 flex-1 flex-col overflow-hidden", previewPath ? "flex" : "hidden")}
         >
           {mayOpenEditor ? (
@@ -1930,7 +1942,7 @@ export default function FilePreviewPanel({
             />
           ) : relativePath && absolutePath && showsLargeText ? (
             <WorkspaceLargeTextPreview
-              key={`${absolutePath}:${renderTable}:${renderMarkdown}:${fileRefreshRevision}`}
+              key={`${threadRef.threadId}:${absolutePath}:${renderTable}:${renderMarkdown}:${fileRefreshRevision}`}
               environmentId={environmentId}
               threadRef={threadRef}
               absolutePath={absolutePath}
@@ -1952,7 +1964,7 @@ export default function FilePreviewPanel({
             absolutePath &&
             (isDocument || file.readError?.failure === "binary_file") ? (
             <WorkspaceDocumentPreview
-              key={`${environmentId}:${absolutePath}`}
+              key={`${environmentId}:${threadRef.threadId}:${absolutePath}`}
               environmentId={environmentId}
               threadRef={threadRef}
               draft={draft}
@@ -2022,7 +2034,7 @@ export default function FilePreviewPanel({
               />
             ) : tableDelimiter && renderTable ? (
               <DelimitedTablePreview
-                key={relativePath}
+                key={`${threadRef.threadId}:${relativePath}`}
                 name={relativePath}
                 text={file.data.contents}
                 truncated={file.data.truncated}
@@ -2040,7 +2052,7 @@ export default function FilePreviewPanel({
             ) : (
               <DiffWorkerPoolProvider>
                 <EditableFileSurface
-                  key={`${relativePath}:${resolvedTheme}`}
+                  key={`${threadRef.threadId}:${relativePath}:${resolvedTheme}`}
                   environmentId={environmentId}
                   projectId={projectId}
                   cwd={cwd}
@@ -2058,18 +2070,12 @@ export default function FilePreviewPanel({
             )
           ) : null}
           {previewPath && !isMedia && !renderMermaid && !renderBrowserFile ? (
-            <FileSelectionToolbar
-              viewport={previewViewport}
+            <T4FileSelectionQuote
+              composerDraftTarget={composerDraftTarget}
               filePath={attachment ? attachment.name : previewPath}
               fileContents={file.data?.contents ?? null}
               editorRef={fileEditorRef}
-              onCite={handleCiteFileExcerpt}
-              {...(onCiteExcerptToSideChat
-                ? {
-                    onCiteToSideChat: onCiteExcerptToSideChat,
-                    hasOpenSideChat,
-                  }
-                : {})}
+              {...t4Cite}
             />
           ) : null}
         </div>

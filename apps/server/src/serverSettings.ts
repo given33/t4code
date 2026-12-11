@@ -159,7 +159,6 @@ const normalizeServerSettings = (
 export interface SettingsClient {
   readonly secretReferences: boolean;
   readonly httpUsageLimitSources?: boolean;
-  readonly magpieUsageLimitSources?: boolean;
 }
 
 export function redactServerSettingsForClient(
@@ -184,7 +183,6 @@ export function redactServerSettingsForClient(
     // Older clients decode only the usage limit source kinds they advertise; filter newer kinds out.
     usageLimitSources: Object.fromEntries(
       Object.entries(shaped.usageLimitSources).filter(([, source]) => {
-        if (source.kind === "magpie") return client.magpieUsageLimitSources === true;
         if (source.kind === "http") return client.httpUsageLimitSources === true;
         return true;
       }),

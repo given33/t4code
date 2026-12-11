@@ -64,7 +64,7 @@ import { UsageModelVendorIcon } from "./UsageBrandIcon";
 import { UsageDailyChart } from "./UsageDailyChart";
 import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
 import { useRefreshLimits } from "./UsageLimitsSection";
-import { UsageLimitsSection, type UsageLimitsViewMode } from "./UsageLimitsPooled";
+import { UsageLimitsSection, type UsageLimitsViewMode } from "./t4/UsageLimitsPooled";
 import type { UsageChartMetric } from "./usageChartData";
 import { PROVIDER_LABEL, useProviderColors, useUsageMixColors } from "./usageProviders";
 

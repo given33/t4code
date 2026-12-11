@@ -252,9 +252,7 @@ import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import {
-  formatClientSentFrom,
   layerWsRpc,
-  readClientSentFrom,
   resolveOpenDiscoveryForConfig,
   sameProvidersIgnoringCheckedAt,
   subscribeOrchestrationV2Shell,
@@ -262,6 +260,7 @@ import {
   WS_RPC_SERVER_OPTIONS,
   withLateConfigDiscovery,
 } from "./ws.ts";
+import { formatClientSentFrom, readClientSentFrom } from "./t4/ws/clientSentFrom.ts";
 
 const TAILSCALE_RUNNING = {
   state: "running",

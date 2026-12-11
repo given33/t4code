@@ -24,8 +24,6 @@ import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerTailnetTlsServer from "./peer/PeerTailnetTlsServer.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
-import * as TailnetSignIn from "./auth/TailnetSignIn.ts";
-import * as TailnetPeers from "./environment/TailnetPeers.ts";
 
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -49,7 +47,6 @@ import {
   AuthAccessStreamError,
   type AuthAccessStreamEvent,
   AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
   type AuthEnvironmentScope,
@@ -85,7 +82,6 @@ import {
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   CLIENT_CAPABILITIES_QUERY_PARAM,
   HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
-  MAGPIE_USAGE_LIMIT_SOURCES_CAPABILITY,
   SETTINGS_SECRET_REFERENCES_CAPABILITY,
   ORCHESTRATION_PROTOCOL_VERSION,
   PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
@@ -165,7 +161,6 @@ import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
-import * as ThreadInspector from "./mcpApps/ThreadInspector.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
@@ -313,23 +308,18 @@ import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
 import type { TelemetryOwner } from "./telemetry/Identify.ts";
 import * as UsageService from "./usage/UsageService.ts";
-import {
-  preserveLegacyUsageLimitSourceUpdates,
-  projectUsageLimitSourcesForClient,
-  suppressMagpieManagedNativeLimits,
-} from "./usage/magpieApi.ts";
+import { suppressMagpieManagedNativeLimits } from "./usage/magpieApi.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
-import * as ExternalWatchService from "./t4/externalWatches/ExternalWatchService.ts";
-import * as ThreadTaskService from "./t4/threadTasks/ThreadTaskService.ts";
-import * as ProjectTodoService from "./t4/todo/ProjectTodoService.ts";
-import * as ActiveWaitService from "./t4/activeWaits/ActiveWaitService.ts";
-import * as ThreadLifecycleService from "./t4/lifecycle/ThreadLifecycleService.ts";
-import * as SyncedDraftService from "./t4/drafts/SyncedDraftService.ts";
-import * as T4PluginService from "./t4/plugins/T4PluginService.ts";
+import * as T4WsRpc from "./t4/ws/T4WsRpc.ts";
+import {
+  type ClientSentFrom,
+  formatClientSentFrom,
+  readClientSentFrom,
+} from "./t4/ws/clientSentFrom.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
 import { listLinkedPullRequestThreads } from "./pullRequest/linkedThreads.ts";
@@ -1256,7 +1246,7 @@ const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation);
 // the group, so its type cost grows with handlers × RPCs. Near 200 methods that
 // crosses TypeScript's instantiation limit and the layer's requirements degrade to
 // `any`, so the handlers are registered as two disjoint, smaller groups.
-type ServerWsRpc = RpcGroup.Rpcs<typeof ServerWsRpcGroup>;
+export type ServerWsRpc = RpcGroup.Rpcs<typeof ServerWsRpcGroup>;
 const SPLIT_WS_RPC_PREFIXES = [
   "server",
   "pullRequests",
@@ -1328,112 +1318,6 @@ const isClientWebDeployment = Schema.is(ClientWebDeployment);
 const MAX_CLIENT_APP_VERSION_LENGTH = 64;
 const MAX_CLIENT_BROWSER_LENGTH = 64;
 const MAX_CLIENT_DEVICE_MODEL_LENGTH = 80;
-const MAX_HOST_HEADER_LENGTH = 255;
-const MAX_SERVER_LABEL_LENGTH = 64;
-const SAFE_HOST_HEADER = /^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9._-]+)(?::\d{1,5})?$/;
-const LOOPBACK_HOSTNAME = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i;
-const DIRECT_REMOTE_HOSTNAME =
-  /^(?:10(?:\.\d{1,3}){3}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|192\.168(?:\.\d{1,3}){2}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2}|\[(?:fd[0-9a-f]{2}|fe80):[^\]]+\]|(?:[a-zA-Z0-9-]+\.)+(?:ts\.net|local))$/i;
-const CLIENT_SURFACE_LABELS = {
-  desktop: "T4 Code desktop",
-  web: "a web browser",
-  mobile: "T4 Code mobile",
-  cli: "T4 Code CLI",
-} as const;
-
-export interface ClientSentFrom {
-  readonly surface?: ClientSurface;
-  readonly os?: Exclude<ClientOs, "unknown">;
-  readonly deviceType?: Exclude<ClientDeviceType, "unknown">;
-  readonly connectionMethod?: Exclude<ClientConnectionMethod, "unknown">;
-  readonly host?: string;
-}
-
-/**
- * Extracts connection metadata from a WebSocket upgrade request. Uses `Host`
- * rather than peer IP because Tailscale Serve and the Vite dev proxy keep
- * `Host` while connecting on loopback.
- */
-export function readClientSentFrom(
-  request: HttpServerRequest.HttpServerRequest,
-): ClientSentFrom | undefined {
-  const url = requestUrl(request);
-  const params = Option.isSome(url) ? url.value.searchParams : new URLSearchParams();
-  const surface = params.get("clientSurface");
-  const os = params.get("clientOs");
-  const deviceType = params.get("clientDeviceType");
-  const connectionMethod = params.get("connectionMethod");
-  const rawHost = request.headers["host"]?.trim() ?? "";
-  const host =
-    rawHost !== "" && rawHost.length <= MAX_HOST_HEADER_LENGTH && SAFE_HOST_HEADER.test(rawHost)
-      ? rawHost
-      : undefined;
-  const info: ClientSentFrom = {
-    ...(isClientSurface(surface) ? { surface } : {}),
-    ...(isClientOs(os) && os !== "unknown" ? { os } : {}),
-    ...(isClientDeviceType(deviceType) && deviceType !== "unknown" ? { deviceType } : {}),
-    ...(isClientConnectionMethod(connectionMethod) && connectionMethod !== "unknown"
-      ? { connectionMethod }
-      : {}),
-    ...(host === undefined ? {} : { host }),
-  };
-  return Object.keys(info).length === 0 ? undefined : info;
-}
-
-function sanitizeServerLabel(label: string | undefined): string {
-  if (label === undefined) return "";
-  const cleaned = label
-    .replaceAll(/[\p{Cc}\p{Zl}\p{Zp}[\]]/gu, " ")
-    .replaceAll(/\s+/g, " ")
-    .trim();
-  return cleaned.length > MAX_SERVER_LABEL_LENGTH
-    ? `${cleaned.slice(0, MAX_SERVER_LABEL_LENGTH - 1).trimEnd()}…`
-    : cleaned;
-}
-
-export function formatClientSentFrom(
-  client: ClientSentFrom,
-  serverLabel?: string,
-): string | undefined {
-  const label = sanitizeServerLabel(serverLabel);
-  if (
-    client.surface === undefined &&
-    client.connectionMethod === undefined &&
-    client.host === undefined &&
-    label === ""
-  ) {
-    return undefined;
-  }
-  const surface =
-    client.surface === undefined ? "a T4 Code client" : CLIENT_SURFACE_LABELS[client.surface];
-  const os = client.os === undefined || client.os === "other" ? "" : ` on ${client.os}`;
-  const device =
-    client.deviceType === "phone" || client.deviceType === "tablet"
-      ? ` (${client.deviceType})`
-      : "";
-  const machine = label === "" ? "this machine" : `this machine (${label})`;
-  const origin = `${surface}${os}${device}`;
-  // Relay and SSH tunnels reach the server on loopback, so their route outranks `Host`.
-  if (client.connectionMethod === "relay") {
-    return `I'm messaging you remotely from ${origin} to ${machine} via T4 Connect, so localhost URLs won't work for me.`;
-  }
-  if (client.connectionMethod === "ssh") {
-    return `I'm messaging you remotely from ${origin} to ${machine} via an SSH tunnel, so localhost URLs won't work for me.`;
-  }
-  if (client.host !== undefined) {
-    const hostname = client.host.startsWith("[")
-      ? client.host.slice(0, client.host.indexOf("]") + 1)
-      : client.host.replace(/:\d+$/, "");
-    if (LOOPBACK_HOSTNAME.test(hostname)) {
-      return `I'm messaging you from ${origin} on ${machine}, so localhost URLs work fine.`;
-    }
-    if (DIRECT_REMOTE_HOSTNAME.test(hostname)) {
-      return `I'm messaging you remotely from ${origin} to ${machine} at ${client.host}; please use ${hostname} instead of localhost in URLs for me.`;
-    }
-    return `I'm messaging you remotely from ${origin} to ${machine} via ${client.host}, so localhost URLs won't work for me.`;
-  }
-  return `I'm messaging you from ${origin} to ${machine}.`;
-}
 
 function hasCompatibleOrchestrationProtocol(url: URL): boolean {
   return (
@@ -1447,7 +1331,6 @@ function readSettingsClient(url: URL) {
   return {
     secretReferences: capabilities.includes(SETTINGS_SECRET_REFERENCES_CAPABILITY),
     httpUsageLimitSources: capabilities.includes(HTTP_USAGE_LIMIT_SOURCES_CAPABILITY),
-    magpieUsageLimitSources: capabilities.includes(MAGPIE_USAGE_LIMIT_SOURCES_CAPABILITY),
   };
 }
 
@@ -2213,7 +2096,6 @@ export const layerWsRpc = (
       const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
       const mcpSignIn = yield* McpSignIn.McpSignIn;
       const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
-      const threadInspector = yield* ThreadInspector.ThreadInspector;
       const analytics = yield* AnalyticsService.AnalyticsService;
       const originProps = clientAnalyticsProps;
       const recordClientCommandAnalytics = (command: OrchestrationV2Command) => {
@@ -2250,11 +2132,7 @@ export const layerWsRpc = (
       const issues = yield* IssueService.IssueService;
       const threadIssues = yield* ThreadIssueService.ThreadIssueService;
       const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
-      const projectTodos = yield* ProjectTodoService.ProjectTodoService;
-      const syncedDrafts = yield* SyncedDraftService.SyncedDraftService;
-      const activeWaits = yield* ActiveWaitService.ActiveWaitService;
-      const threadLifecycle = yield* ThreadLifecycleService.ThreadLifecycleService;
-      const t4Plugins = yield* T4PluginService.T4PluginService;
+      const t4 = yield* T4WsRpc.makeHandlers(currentSession);
       const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
       const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
       const deviceService = yield* DeviceService.DeviceService;
@@ -2333,8 +2211,6 @@ export const layerWsRpc = (
       const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
       const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
       const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
-      const tailnetSignIn = yield* TailnetSignIn.TailnetSignIn;
-      const tailnetPeers = yield* TailnetPeers.TailnetPeers;
       const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
       const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
       const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
@@ -2898,27 +2774,7 @@ export const layerWsRpc = (
         [WS_METHODS.issueTrackersList]: () => issueTrackers.list,
         [WS_METHODS.issueTrackersConnect]: (input) => issueTrackers.connect(input),
         [WS_METHODS.issueTrackersBindProject]: (input) => issueTrackers.bindProject(input),
-        [WS_METHODS.projectTodosList]: (input) => projectTodos.list(input),
-        [WS_METHODS.projectTodosGet]: (input) => projectTodos.get(input),
-        [WS_METHODS.projectTodosDailyReview]: (input) => projectTodos.dailyReview(input),
-        [WS_METHODS.projectTodosCreate]: (input) => projectTodos.create(input),
-        [WS_METHODS.projectTodosUpdate]: (input) => projectTodos.update(input),
-        [WS_METHODS.projectTodosDelete]: (input) => projectTodos.remove(input),
-        [WS_METHODS.syncedDraftsSubscribe]: () => syncedDrafts.subscribe(),
-        [WS_METHODS.syncedDraftsUpsert]: (input) => syncedDrafts.upsert(input),
-        [WS_METHODS.syncedDraftsClear]: (input) => syncedDrafts.clear(input),
-        [WS_METHODS.activeWaitsSubscribe]: () => activeWaits.subscribe(),
-        [WS_METHODS.activeWaitsUnwatch]: (input) => activeWaits.unwatch(input),
-        [WS_METHODS.t4LifecycleInspectKill]: (input) => threadLifecycle.inspectKill(input.threadId),
-        [WS_METHODS.t4LifecycleSafeKill]: (input) =>
-          threadLifecycle.safeKill(input, {
-            canWriteSourceControl: currentSession.scopes.includes(AuthSourceControlWriteScope),
-          }),
-        [WS_METHODS.usageLimitsHistory]: (input) => usageLimitSources.readHistory(input.days),
-        [WS_METHODS.magpieDetect]: () => usageLimitSources.detectLocalMagpie,
-        [WS_METHODS.pluginsSubscribe]: () => t4Plugins.subscribe(),
-        [WS_METHODS.pluginsResolveLinks]: (input) => t4Plugins.resolveLinks(input),
-        [WS_METHODS.pluginsCommand]: (input) => t4Plugins.runCommand(input),
+        ...t4.handlers,
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": command.commandId,
@@ -2968,14 +2824,7 @@ export const layerWsRpc = (
                     result.replayed ? Effect.void : recordClientCommandAnalytics(command),
                   ),
                   Effect.tap((result) =>
-                    !result.replayed && command.type === "message.dispatch"
-                      ? syncedDrafts
-                          .clearOnMessageDispatch({
-                            threadId: command.threadId,
-                            dispatchedText: command.text,
-                          })
-                          .pipe(Effect.ignore)
-                      : Effect.void,
+                    result.replayed ? Effect.void : t4.afterCommandDispatched(command),
                   ),
                   Effect.map((result) => ({ sequence: result.sequence })),
                   Effect.mapError((cause) => {
@@ -3475,8 +3324,6 @@ export const layerWsRpc = (
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(secretRequests.answer(input)),
           ),
-        [WS_METHODS.secretsListRemembered]: (_input) => secretRequests.listRemembered(),
-        [WS_METHODS.secretsForgetRemembered]: (input) => secretRequests.forgetRemembered(input),
         [WS_METHODS.agentFeedbackAnswerRequest]: (input) => feedbackStore.answer(input),
         [WS_METHODS.scheduledTasksListWebhookDeliveries]: (input) =>
           Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
@@ -3794,9 +3641,6 @@ export const layerWsRpc = (
         [WS_METHODS.mcpGatewaySignInStart]: (input) => mcpSignIn.gatewaySignInStart(input),
         [WS_METHODS.mcpGatewaySignInComplete]: (input) => mcpSignIn.gatewaySignInComplete(input),
         [WS_METHODS.mcpGatewaySignOut]: (input) => mcpSignIn.gatewaySignOut(input),
-        [WS_METHODS.providerThreadInspect]: (input) => threadInspector.inspect(input),
-        [WS_METHODS.providerMcpReconnect]: (input) => threadInspector.reconnectMcpServer(input),
-        [WS_METHODS.providerMcpToggle]: (input) => threadInspector.toggleMcpServer(input),
         [WS_METHODS.providerUploadFeedback]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(
@@ -3942,39 +3786,6 @@ export const layerWsRpc = (
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(peerLinkRequests.answer(input)),
           ),
-        [WS_METHODS.threadHandoffOptions]: ({ threadId }) =>
-          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(
-            Effect.andThen(threadHandoff.options(threadId)),
-            Effect.map((options) => ({ options })),
-          ),
-        [WS_METHODS.threadHandoffStart]: (input) =>
-          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
-            Effect.andThen(threadHandoff.start(input)),
-          ),
-        [WS_METHODS.threadHandoffAdopt]: ({ threadId }) =>
-          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(
-            Effect.andThen(threadHandoff.adopt(threadId)),
-            Effect.as({}),
-          ),
-        [WS_METHODS.threadHandoffCancel]: (input) =>
-          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
-            Effect.andThen(threadHandoff.cancel(input)),
-            Effect.as({}),
-          ),
-        [WS_METHODS.tailnetDevicesList]: (_input) =>
-          tailnetSignIn
-            .listDevices(currentSession.subject)
-            .pipe(Effect.map((devices) => ({ devices }))),
-        [WS_METHODS.tailnetDevicesBlock]: ({ stableNodeId }) =>
-          tailnetSignIn
-            .blockDevice(stableNodeId)
-            .pipe(Effect.map((revokedSessionCount) => ({ revokedSessionCount }))),
-        [WS_METHODS.tailnetDevicesUnblock]: ({ stableNodeId }) =>
-          tailnetSignIn
-            .unblockDevice(stableNodeId)
-            .pipe(Effect.map((unblocked) => ({ unblocked }))),
-        [WS_METHODS.tailnetPeersList]: (_input) =>
-          tailnetPeers.list.pipe(Effect.map((peers) => ({ peers }))),
         [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
         [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
           const thread =
@@ -4024,6 +3835,25 @@ export const layerWsRpc = (
             cwd,
           });
         }),
+        [WS_METHODS.threadHandoffOptions]: ({ threadId }) =>
+          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(
+            Effect.andThen(threadHandoff.options(threadId)),
+            Effect.map((options) => ({ options })),
+          ),
+        [WS_METHODS.threadHandoffStart]: (input) =>
+          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+            Effect.andThen(threadHandoff.start(input)),
+          ),
+        [WS_METHODS.threadHandoffAdopt]: ({ threadId }) =>
+          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(
+            Effect.andThen(threadHandoff.adopt(threadId)),
+            Effect.as({}),
+          ),
+        [WS_METHODS.threadHandoffCancel]: (input) =>
+          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+            Effect.andThen(threadHandoff.cancel(input)),
+            Effect.as({}),
+          ),
         [WS_METHODS.serverGetSettings]: (_input) =>
           Effect.map(serverSettings.getSettings, (settings) =>
             ServerSettings.redactServerSettingsForClient(settings, settingsClient),
@@ -4041,26 +3871,10 @@ export const layerWsRpc = (
                   Effect.provide(deviceHostContext),
                 )
               : undefined;
-            let nextPatch = { ...patch, ...(deviceHosts ? { deviceHosts } : {}) };
-            let nextMutation = providerInstanceMutation;
-            if (
-              settingsClient.magpieUsageLimitSources !== true &&
-              ((nextMutation?.operation === "upsert" &&
-                nextMutation.instance.usageLimitSource === undefined) ||
-                nextPatch.providerInstances !== undefined)
-            ) {
-              const current = yield* serverSettings.getSettings;
-              const preserved = preserveLegacyUsageLimitSourceUpdates({
-                currentInstances: current.providerInstances,
-                patch: nextPatch,
-                mutation: nextMutation,
-              });
-              nextPatch = preserved.patch;
-              nextMutation = preserved.mutation;
-            }
-            const settings = yield* nextMutation === undefined
+            const nextPatch = { ...patch, ...(deviceHosts ? { deviceHosts } : {}) };
+            const settings = yield* providerInstanceMutation === undefined
               ? serverSettings.updateSettings(nextPatch)
-              : serverSettings.updateProviderInstance(nextMutation, nextPatch);
+              : serverSettings.updateProviderInstance(providerInstanceMutation, nextPatch);
             const redacted = ServerSettings.redactServerSettingsForClient(settings, settingsClient);
             return sparseResult === true &&
               settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST
@@ -4662,8 +4476,6 @@ export const layerWsRpc = (
             Effect.andThen(gitWorkflow.switchRef(input)),
             Effect.tap(() => vcsStatusBroadcaster.refreshAfterCheckout(input.cwd)),
           ),
-        [WS_METHODS.vcsDeleteLocalBranch]: ({ cwd, refName }) =>
-          gitWorkflow.deleteLocalBranch({ cwd, refName }),
         [WS_METHODS.vcsInit]: (input) =>
           vcsProvisioning.initRepository(input).pipe(Effect.tap(() => refreshGitStatus(input.cwd))),
         [WS_METHODS.reviewGetBranchCommits]: (input) => review.getBranchCommits(input),
@@ -4894,9 +4706,7 @@ export const layerWsRpc = (
                       Stream.map((sources) => ({
                         version: 1 as const,
                         type: "usageLimitSourcesUpdated" as const,
-                        payload: {
-                          sources: projectUsageLimitSourcesForClient(sources, settingsClient),
-                        },
+                        payload: { sources },
                       })),
                     )
                   : Stream.empty;
@@ -5094,13 +4904,7 @@ export const layer = Layer.unwrap(
     const pullRequests = yield* PullRequestService.PullRequestService;
     const issues = yield* IssueService.IssueService;
     const threadIssues = yield* ThreadIssueService.ThreadIssueService;
-    const threadTasks = yield* ThreadTaskService.ThreadTaskService;
-    const externalWatches = yield* ExternalWatchService.ExternalWatchService;
-    const projectTodos = yield* ProjectTodoService.ProjectTodoService;
-    const syncedDrafts = yield* SyncedDraftService.SyncedDraftService;
-    const activeWaits = yield* ActiveWaitService.ActiveWaitService;
-    const threadLifecycle = yield* ThreadLifecycleService.ThreadLifecycleService;
-    const t4Plugins = yield* T4PluginService.T4PluginService;
+    const t4Services = yield* T4WsRpc.captureServices;
     const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
     const peerLinks = yield* PeerLinks.PeerLinks;
@@ -5108,9 +4912,6 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
-    // Shared across connections, so the peer probe cache is too.
-    const tailnetSignIn = yield* TailnetSignIn.TailnetSignIn;
-    const tailnetPeers = yield* TailnetPeers.TailnetPeers;
     const sql = yield* SqlClient.SqlClient;
     return HttpRouter.add(
       "GET",
@@ -5218,19 +5019,9 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(ServerSelfUpdate.ServerSelfUpdate, serverSelfUpdate)),
               // Share server-lifetime PR caches so WS mutations invalidate every client's HTTP diffs.
               Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),
-              Layer.provide(
-                Layer.mergeAll(
-                  Layer.succeed(IssueService.IssueService, issues),
-                  Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues),
-                  Layer.succeed(ThreadTaskService.ThreadTaskService, threadTasks),
-                  Layer.succeed(ExternalWatchService.ExternalWatchService, externalWatches),
-                  Layer.succeed(ProjectTodoService.ProjectTodoService, projectTodos),
-                  Layer.succeed(SyncedDraftService.SyncedDraftService, syncedDrafts),
-                  Layer.succeed(ActiveWaitService.ActiveWaitService, activeWaits),
-                  Layer.succeed(ThreadLifecycleService.ThreadLifecycleService, threadLifecycle),
-                  Layer.succeed(T4PluginService.T4PluginService, t4Plugins),
-                ),
-              ),
+              Layer.provide(Layer.succeed(IssueService.IssueService, issues)),
+              Layer.provide(Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues)),
+              Layer.provide(t4Services),
               Layer.provide(
                 Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
               ),
@@ -5246,12 +5037,6 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
-              Layer.provide(
-                Layer.mergeAll(
-                  Layer.succeed(TailnetSignIn.TailnetSignIn, tailnetSignIn),
-                  Layer.succeed(TailnetPeers.TailnetPeers, tailnetPeers),
-                ),
-              ),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

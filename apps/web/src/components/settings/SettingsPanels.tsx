@@ -3,14 +3,12 @@ import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
-import { CheckCircle2Icon, CheckIcon, DownloadIcon, RotateCwIcon } from "lucide-react";
-import { msg, T, useGT, useMessages, part, plural, type Msg } from "gt-react";
+import { CheckIcon } from "lucide-react";
+import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import {
-  type DesktopAutoUpdateMode,
   type DesktopUpdateChannel,
-  EnvironmentId,
   IDLE_COMPACTION_MODES,
   type IdleCompactionMode,
   globalIdleCompaction,
@@ -24,7 +22,6 @@ import {
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   type ResponseStreamingMode,
-  type ServerAutoUpdateMode,
   type QuitConfirmationMode,
   SidebarProjectSortOrder,
   ScreenReaderAnnouncements,
@@ -38,7 +35,6 @@ import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Equal from "effect/Equal";
-import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
@@ -46,13 +42,8 @@ import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
 import {
   canCheckForUpdate,
-  getDesktopAutoUpdateModeDescription,
-  getDesktopAutoUpdateModeLabel,
-  getDesktopUpdateAboutDescription,
   getDesktopUpdateActionError,
   getDesktopUpdateButtonTooltip,
-  getDesktopUpdateDownloadProgressMeta,
-  getDesktopUpdateDownloadedVersion,
   getDesktopUpdateDisabledReason,
   getDesktopUpdateInstallConfirmationMessage,
   installDesktopUpdate,
@@ -78,6 +69,16 @@ import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { scopedIdleCompaction } from "./scopedSettings";
 import { AgentMessageSenderNoteSettings } from "./AgentMessageSenderNoteSettings";
+import {
+  T4AgentUsageLimitsRow,
+  T4FallbackOnUsageLimitRow,
+  T4MentionMenuSettingsSection,
+  T4NavigationSettingsSection,
+  T4ServerAutoUpdateRows,
+  T4SidebarSettingsRows,
+} from "./t4/T4SettingsRows";
+import { T4AboutVersionSection } from "./t4/T4AboutVersionSection";
+import { T4_SETTINGS_RESTORE_DEFAULTS, useT4ChangedSettingLabels } from "./t4/useT4SettingsRestore";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
@@ -92,7 +93,9 @@ import { useTextGenerationTargets } from "../../textGenerators";
 import { ensureLocalApi, readLocalApi } from "../../localApi";
 import { isDefaultSidebarRowLayout, resolveSidebarRowLayout } from "../sidebar/sidebarRowLayout";
 import {
+  isDefaultThreadDetailsOrder,
   isDefaultThreadDetailsVisibility,
+  resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   RESET_THREAD_DETAILS_ITEMS,
 } from "../chat/threadDetailsItems";
@@ -107,9 +110,7 @@ import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -145,7 +146,6 @@ import { StorageCleanupSections } from "./StorageSettings";
 import { UpdateTrackSwitchDialog } from "./UpdateTrackSwitchDialog";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentSessionStatesAtom } from "~/state/session";
-import { environmentThreadShells } from "~/state/threads";
 import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
 import { canUpdateServer } from "../ServerUpdateAction";
 import { downloadLocalUpdate } from "../sidebar/SidebarUpdatePill";
@@ -188,47 +188,26 @@ const QUIT_CONFIRMATION_MODE_LABELS: Record<QuitConfirmationMode, string> = {
 };
 
 const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
-
-const isAboutThreadRunning = (status: string) =>
-  status === "preparing" || status === "starting" || status === "running";
-
-const aboutRunningThreadCountAtom = Atom.family((environmentIds: string) =>
-  Atom.make((get) =>
-    environmentIds
-      .split("\n")
-      .filter((id) => id !== "")
-      .reduce(
-        (count, id) =>
-          count +
-          get(environmentThreadShells.environmentThreadsAtom(EnvironmentId.make(id))).filter(
-            (thread) => isAboutThreadRunning(thread.status),
-          ).length,
-        0,
-      ),
-  ).pipe(Atom.withLabel(`about-update-running-threads:${environmentIds}`)),
-);
-
-type PendingAboutUpdateAction = "check" | "download" | "confirm-install" | "install" | null;
-
-function AboutVersionSection() {
+// T4 renders T4AboutVersionSection; this stays verbatim so upstream edits merge cleanly.
+export function AboutVersionSection() {
   const setting = useSearchableSetting();
   const gt = useGT();
   const messages = useMessages();
   const updateState = useDesktopUpdateState();
   const [switchChannel, setSwitchChannel] = useState<DesktopUpdateChannel | null>(null);
-  const [pendingAction, setPendingAction] = useState<PendingAboutUpdateAction>(null);
+  const [isUpdateActionPending, setIsUpdateActionPending] = useState(false);
   const { environments } = useEnvironments();
-  const environmentIds = environmentIdsKey(environments.map(({ environmentId }) => environmentId));
-  const sessionStates = useAtomValue(environmentSessionStatesAtom(environmentIds));
-  const runningThreadCount = useAtomValue(aboutRunningThreadCountAtom(environmentIds));
+  const sessionStates = useAtomValue(
+    environmentSessionStatesAtom(
+      environmentIdsKey(environments.map(({ environmentId }) => environmentId)),
+    ),
+  );
   // A second run would replace the first run's progress and local download.
   const updateRun = useUpdateEverythingRun();
   const checkProviderUpdates = useCheckProviderUpdates();
 
   const hasDesktopBridge = typeof window !== "undefined" && Boolean(window.desktopBridge);
   const selectedUpdateChannel = updateState?.channel ?? "latest";
-  const selectedAutoUpdateMode: DesktopAutoUpdateMode = updateState?.autoUpdateMode ?? "auto";
-  const [isUpdatingAutoMode, setIsUpdatingAutoMode] = useState(false);
   // The desktop updates this machine, whose policy the primary environment reports.
   const primaryPolicy = usePrimaryManagedPolicy();
   const updatesDenial = hasDesktopBridge
@@ -260,49 +239,44 @@ function AboutVersionSection() {
 
   const handleButtonClick = async () => {
     const bridge = window.desktopBridge;
-    if (!bridge || pendingAction !== null) return;
+    if (!bridge) return;
 
     const action = updateState ? resolveDesktopUpdateButtonAction(updateState) : "none";
 
     if (action === "download") {
-      setPendingAction("download");
-      void downloadLocalUpdate(bridge, { notifyDownloaded: false }).finally(() =>
-        setPendingAction(null),
-      );
+      void downloadLocalUpdate(bridge, { notifyDownloaded: false });
       return;
     }
 
     if (action === "install") {
-      if (runningThreadCount > 0) {
-        setPendingAction("confirm-install");
-        let confirmed = false;
-        try {
-          confirmed = await ensureLocalApi().dialogs.confirm(
-            getDesktopUpdateInstallConfirmationMessage(
-              updateState ?? { availableVersion: null, downloadedVersion: null },
-            ),
-            { initialFocus: "confirm" },
-          );
-        } catch (error) {
-          setPendingAction(null);
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: gt`Could not confirm update`,
-              description:
-                error instanceof Error
-                  ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-                  : gt`Update confirmation failed.`,
-            }),
-          );
-          return;
-        }
-        if (!confirmed) {
-          setPendingAction(null);
-          return;
-        }
+      if (isUpdateActionPending) return;
+      setIsUpdateActionPending(true);
+      let confirmed = false;
+      try {
+        confirmed = await ensureLocalApi().dialogs.confirm(
+          getDesktopUpdateInstallConfirmationMessage(
+            updateState ?? { availableVersion: null, downloadedVersion: null },
+          ),
+          { initialFocus: "confirm" },
+        );
+      } catch (error) {
+        setIsUpdateActionPending(false);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Could not confirm update`,
+            description:
+              error instanceof Error
+                ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                : gt`Update confirmation failed.`,
+          }),
+        );
+        return;
       }
-      setPendingAction("install");
+      if (!confirmed) {
+        setIsUpdateActionPending(false);
+        return;
+      }
       void installDesktopUpdate(bridge)
         .then((result) => {
           const actionError = getDesktopUpdateActionError(result);
@@ -327,14 +301,13 @@ function AboutVersionSection() {
             }),
           );
         })
-        .finally(() => setPendingAction(null));
+        .finally(() => setIsUpdateActionPending(false));
       return;
     }
 
     if (typeof bridge.checkForUpdate !== "function") return;
-    setPendingAction("check");
-    const providersChecked = checkProviderUpdates();
-    const appCheck = bridge
+    void checkProviderUpdates();
+    void bridge
       .checkForUpdate()
       .then((result) => {
         if (!result.checked) {
@@ -362,46 +335,9 @@ function AboutVersionSection() {
           }),
         );
       });
-    void Promise.allSettled([appCheck, providersChecked]).finally(() => setPendingAction(null));
-  };
-
-  const handleAutoUpdateModeChange = (nextMode: DesktopAutoUpdateMode) => {
-    const setMode = window.desktopBridge?.setAutoUpdateMode;
-    if (!setMode || nextMode === selectedAutoUpdateMode || isUpdatingAutoMode) return;
-    setIsUpdatingAutoMode(true);
-    void setMode(nextMode)
-      .catch((error: unknown) => {
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not update automatic update mode`,
-            description:
-              error instanceof Error
-                ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-                : gt`Failed to save automatic update preference.`,
-          }),
-        );
-      })
-      .finally(() => setIsUpdatingAutoMode(false));
   };
 
   const action = updateState ? resolveDesktopUpdateButtonAction(updateState) : "none";
-  const isRestarting = updateState?.installing === true || pendingAction === "install";
-  const isStartingDownload =
-    pendingAction === "download" &&
-    updateState?.status !== "downloading" &&
-    updateState?.status !== "downloaded";
-  const isDownloading = updateState?.status === "downloading" || isStartingDownload;
-  const isChecking = updateState?.status === "checking" || pendingAction === "check";
-  const isConfirmingInstall = pendingAction === "confirm-install";
-  const downloadProgress = isDownloading
-    ? (getDesktopUpdateDownloadProgressMeta(updateState) ?? {
-        percent: null,
-        transferredLabel: null,
-        totalLabel: null,
-        speedLabel: null,
-      })
-    : null;
   const disabledReason = getDesktopUpdateDisabledReason(updateState, updatesDenial, messages);
   const buttonTooltip =
     action === "none" && disabledReason !== null
@@ -410,124 +346,23 @@ function AboutVersionSection() {
         ? getDesktopUpdateButtonTooltip(updateState, messages)
         : null;
   const buttonDisabled =
-    isRestarting ||
-    isDownloading ||
-    isChecking ||
-    isConfirmingInstall ||
-    (action === "none"
+    action === "none"
       ? !canCheckForUpdate(updateState)
-      : isDesktopUpdateButtonDisabled(updateState));
+      : isDesktopUpdateButtonDisabled(updateState);
 
-  const isDownloadRetry =
-    action === "download" &&
-    (updateState?.errorContext === "download" ||
-      (updateState?.notAppliedVersion !== undefined &&
-        updateState.availableVersion === updateState.notAppliedVersion));
-  const isInstallRetry =
-    action === "install" &&
-    (updateState?.errorContext === "install" ||
-      (updateState?.notAppliedVersion !== undefined &&
-        getDesktopUpdateDownloadedVersion(updateState) === updateState.notAppliedVersion));
-
-  const buttonVariant =
-    isRestarting ||
-    (!isDownloading && !isChecking && (action === "download" || action === "install"))
-      ? "default"
-      : "outline";
-
-  const buttonLabel = isRestarting
-    ? gt`Restarting…`
-    : isDownloading
-      ? downloadProgress?.percent !== null && downloadProgress?.percent !== undefined
-        ? gt`Downloading ${{ percent: downloadProgress.percent }}%`
-        : gt`Starting…`
-      : isChecking
-        ? gt`Checking…`
-        : action === "install"
-          ? isInstallRetry
-            ? gt`Retry Restart`
-            : gt`Restart to Update`
-          : action === "download"
-            ? isDownloadRetry
-              ? gt`Retry Download`
-              : gt`Download`
-            : !appOffTrack && updateState?.status === "up-to-date"
-              ? gt`Up to Date`
-              : gt`Check for Updates`;
-
-  const buttonIcon =
-    isRestarting || isDownloading || isChecking ? (
-      <Spinner aria-hidden />
-    ) : action === "install" || isDownloadRetry ? (
-      <RotateCwIcon aria-hidden />
-    ) : action === "download" ? (
-      <DownloadIcon aria-hidden />
-    ) : null;
-
-  const description = isRestarting
-    ? getDesktopUpdateAboutDescription(
-        updateState ? { ...updateState, installing: true } : null,
-        updatesDenial,
-        messages,
-      )
-    : isStartingDownload
-      ? updateState?.availableVersion
-        ? gt`Starting download for ${{ version: updateState.availableVersion }}…`
-        : gt`Starting download…`
-      : getDesktopUpdateAboutDescription(updateState, updatesDenial, messages);
-
-  const versionStatus =
-    isDownloading && downloadProgress !== null ? (
-      <div className="mt-1 flex max-w-md flex-col gap-1.5" data-slot="update-download-progress">
-        <div
-          role="progressbar"
-          aria-label={gt`Update download progress`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={downloadProgress.percent ?? undefined}
-          className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted"
-        >
-          {downloadProgress.percent !== null ? (
-            <div
-              className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out motion-reduce:transition-none"
-              style={{ width: `${Math.max(2, downloadProgress.percent)}%` }}
-            />
-          ) : (
-            <div className="h-full w-1/4 rounded-full bg-primary/45" />
-          )}
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-2xs tabular-nums text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            {downloadProgress.percent === null ? (
-              <>
-                <Spinner size="xs" aria-hidden />
-                <span>{gt`Connecting to release server…`}</span>
-              </>
-            ) : downloadProgress.transferredLabel && downloadProgress.totalLabel ? (
-              <span>{`${downloadProgress.transferredLabel} / ${downloadProgress.totalLabel}`}</span>
-            ) : (
-              <span>{gt`Downloading…`}</span>
-            )}
-          </span>
-          <span className="inline-flex items-center gap-2">
-            {downloadProgress.speedLabel ? <span>{downloadProgress.speedLabel}</span> : null}
-            {downloadProgress.percent !== null ? (
-              <span className="font-medium text-foreground">{`${downloadProgress.percent}%`}</span>
-            ) : null}
-          </span>
-        </div>
-      </div>
-    ) : isRestarting ? (
-      <div className="inline-flex items-center gap-1.5 text-foreground">
-        <Spinner size="xs" aria-hidden />
-        <span>{gt`Stopping services and restarting T4 Code…`}</span>
-      </div>
-    ) : action === "install" && !isInstallRetry ? (
-      <div className="inline-flex items-center gap-1.5 text-success-foreground">
-        <CheckCircle2Icon className="size-3.5 shrink-0" aria-hidden />
-        <span>{gt`Downloaded and ready to restart`}</span>
-      </div>
-    ) : undefined;
+  const actionLabel: Record<string, string> = { download: gt`Download`, install: gt`Install` };
+  const statusLabel: Record<string, string> = {
+    checking: gt`Checking…`,
+    downloading: gt`Downloading…`,
+    // Off its track, "up to date" only means no switch is pending; Review moves it.
+    ...(appOffTrack ? {} : { "up-to-date": gt`Up to Date` }),
+  };
+  const buttonLabel =
+    actionLabel[action] ?? statusLabel[updateState?.status ?? ""] ?? gt`Check for Updates`;
+  const description =
+    action === "download" || action === "install"
+      ? gt`Update available.`
+      : (disabledReason ?? gt`Current version of the application.`);
 
   return (
     <>
@@ -535,7 +370,6 @@ function AboutVersionSection() {
         id={setting("app-version").id}
         title={<AboutVersionTitle />}
         description={description}
-        status={versionStatus}
         managed={updatesDenial}
         control={
           <Tooltip>
@@ -543,11 +377,10 @@ function AboutVersionSection() {
               render={
                 <Button
                   size="sm"
-                  variant={buttonVariant}
-                  disabled={buttonDisabled}
+                  variant="outline"
+                  disabled={buttonDisabled || isUpdateActionPending}
                   onClick={handleButtonClick}
                 >
-                  {buttonIcon}
                   {buttonLabel}
                 </Button>
               }
@@ -661,49 +494,6 @@ function AboutVersionSection() {
           }
         />
       ) : null}
-      {hasDesktopBridge && window.desktopBridge?.setAutoUpdateMode ? (
-        <SettingsRow
-          {...setting("auto-update-mode")}
-          description={getDesktopAutoUpdateModeDescription(selectedAutoUpdateMode, messages)}
-          managed={updatesDenial}
-          control={
-            <Select
-              value={selectedAutoUpdateMode}
-              onValueChange={(value) => {
-                if (value === "auto" || value === "notify" || value === "manual") {
-                  handleAutoUpdateModeChange(value);
-                }
-              }}
-            >
-              <SelectTrigger
-                size="sm"
-                className="w-full sm:w-44"
-                aria-label={gt`Automatic updates`}
-                disabled={
-                  updatesDenial !== undefined ||
-                  updateState?.enabled === false ||
-                  isUpdatingAutoMode
-                }
-              >
-                <SelectValue>
-                  {getDesktopAutoUpdateModeLabel(selectedAutoUpdateMode, messages)}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="auto">
-                  <T>Automatic</T>
-                </SelectItem>
-                <SelectItem hideIndicator value="notify">
-                  <T>Download &amp; notify</T>
-                </SelectItem>
-                <SelectItem hideIndicator value="manual">
-                  <T>Manual</T>
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
-      ) : null}
       {hasDesktopBridge ? <CliCommandSettingsRow /> : null}
       {switchChannel === null ? null : (
         <UpdateTrackSwitchDialog channel={switchChannel} onClose={() => setSwitchChannel(null)} />
@@ -733,6 +523,7 @@ export function useSettingsRestore(onRestored?: () => void) {
   );
   const isBackgroundActivityDirty = hasChangedBackgroundActivitySettings(settings);
 
+  const t4ChangedSettingLabels = useT4ChangedSettingLabels(settings);
   const changedSettingLabels = [
     ...(theme !== "system" ? [gt`Theme`] : []),
     ...(!followSystem ? [gt`Follow system`] : []),
@@ -781,17 +572,6 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarWorkingShelfEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
       ? [gt`Working section`]
       : []),
-    ...(settings.sidebarWorkingShelfPosition !==
-    DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfPosition
-      ? [gt`Working section position`]
-      : []),
-    ...(settings.rememberProjectModelAndMode !==
-    DEFAULT_UNIFIED_SETTINGS.rememberProjectModelAndMode
-      ? [gt`Remember model & mode per project`]
-      : []),
-    ...(settings.menuBarIconEnabled !== DEFAULT_UNIFIED_SETTINGS.menuBarIconEnabled
-      ? [gt`Menu bar icon`]
-      : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? [gt`Auto-settle inactive threads`]
       : []),
@@ -805,14 +585,8 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.autoResumeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads
       ? [gt`Resume after usage limits`]
       : []),
-    ...(settings.fallbackOnUsageLimit !== DEFAULT_UNIFIED_SETTINGS.fallbackOnUsageLimit
-      ? [gt`Switch to fallback model on usage limits`]
-      : []),
     ...(settings.snoozeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads
       ? [gt`Snooze until limits reset`]
-      : []),
-    ...(settings.agentUsageLimitsVisible !== DEFAULT_UNIFIED_SETTINGS.agentUsageLimitsVisible
-      ? [gt`Agents see usage limits`]
       : []),
     ...(!sameSnoozePresets(settings.snoozePresets, DEFAULT_UNIFIED_SETTINGS.snoozePresets)
       ? [gt`Snooze options`]
@@ -826,7 +600,8 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout))
       ? [gt`Sidebar thread rows`]
       : []),
-    ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings))
+    ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
+    !isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings))
       ? [gt`Thread details`]
       : []),
     ...(settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed
@@ -841,12 +616,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu
       ? [gt`Show skills in slash menu`]
-      : []),
-    ...(settings.mentionMenu.threads !== DEFAULT_UNIFIED_SETTINGS.mentionMenu.threads ||
-    settings.mentionMenu.machines !== DEFAULT_UNIFIED_SETTINGS.mentionMenu.machines ||
-    settings.mentionMenu.models !== DEFAULT_UNIFIED_SETTINGS.mentionMenu.models ||
-    settings.mentionMenu.files !== DEFAULT_UNIFIED_SETTINGS.mentionMenu.files
-      ? [gt`@ mention menu`]
       : []),
     ...(settings.composerRichTextEnabled !== DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled
       ? [gt`Rich text composer`]
@@ -876,9 +645,6 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.continueThreadsAfterServerUpdate !==
     DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate
       ? [gt`Continue threads after restarts`]
-      : []),
-    ...(!Equal.equals(settings.serverAutoUpdate, DEFAULT_UNIFIED_SETTINGS.serverAutoUpdate)
-      ? [gt`Background server auto-update`]
       : []),
     ...(isBackgroundActivityDirty ? [gt`Background activity`] : []),
     ...(settings.keepAwakeWhileAgentsWork !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork
@@ -910,23 +676,12 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Delete confirmation`]
       : []),
     ...(settings.confirmQuit !== DEFAULT_UNIFIED_SETTINGS.confirmQuit ? [gt`Quit shortcut`] : []),
-    ...(settings.historySwipeNavigation !== DEFAULT_UNIFIED_SETTINGS.historySwipeNavigation
-      ? [gt`Swipe to navigate`]
-      : []),
-    ...(settings.wheelZoomEnabled !== DEFAULT_UNIFIED_SETTINGS.wheelZoomEnabled
-      ? [gt`Scroll-wheel zoom`]
-      : []),
     ...(isTextGenerationModelDirty ? [gt`Text generation model`] : []),
     ...(settings.threadTitleInstructions !== DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions
       ? [gt`Thread title instructions`]
       : []),
-    ...(!Equal.equals(
-      settings.agentMessageSenderNote,
-      DEFAULT_UNIFIED_SETTINGS.agentMessageSenderNote,
-    )
-      ? [gt`Agent message sender note`]
-      : []),
     ...getChangedBrowserSettingLabels(settings, messages),
+    ...t4ChangedSettingLabels,
     ...(settings.enableAgentBrowserAccess !== DEFAULT_UNIFIED_SETTINGS.enableAgentBrowserAccess
       ? [gt`Agent browser access`]
       : []),
@@ -1003,7 +758,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       diffLayout: DEFAULT_UNIFIED_SETTINGS.diffLayout,
       proactivePanelsEnabled: DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled,
       showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
-      mentionMenu: DEFAULT_UNIFIED_SETTINGS.mentionMenu,
       composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
       sendShortcut: DEFAULT_UNIFIED_SETTINGS.sendShortcut,
       followUpBehavior: DEFAULT_UNIFIED_SETTINGS.followUpBehavior,
@@ -1017,21 +771,15 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
-      sidebarWorkingShelfPosition: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfPosition,
-      rememberProjectModelAndMode: DEFAULT_UNIFIED_SETTINGS.rememberProjectModelAndMode,
-      menuBarIconEnabled: DEFAULT_UNIFIED_SETTINGS.menuBarIconEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
       autoResumeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads,
-      fallbackOnUsageLimit: DEFAULT_UNIFIED_SETTINGS.fallbackOnUsageLimit,
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
-      agentUsageLimitsVisible: DEFAULT_UNIFIED_SETTINGS.agentUsageLimitsVisible,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
       continueThreadsAfterServerUpdate: DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate,
-      serverAutoUpdate: DEFAULT_UNIFIED_SETTINGS.serverAutoUpdate,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
       keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
       backgroundActivityProfile: DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile,
@@ -1046,13 +794,11 @@ export function useSettingsRestore(onRestored?: () => void) {
       confirmThreadDelete: DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete,
       confirmThreadUnpin: DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin,
       confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit,
-      historySwipeNavigation: DEFAULT_UNIFIED_SETTINGS.historySwipeNavigation,
-      wheelZoomEnabled: DEFAULT_UNIFIED_SETTINGS.wheelZoomEnabled,
       textGenerationModelSelection: DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
       threadTitleInstructions: DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions,
-      agentMessageSenderNote: DEFAULT_UNIFIED_SETTINGS.agentMessageSenderNote,
       sidebarRowLayout: DEFAULT_UNIFIED_SETTINGS.sidebarRowLayout,
       ...RESET_THREAD_DETAILS_ITEMS,
+      ...T4_SETTINGS_RESTORE_DEFAULTS,
       fontFamilySans: DEFAULT_UNIFIED_SETTINGS.fontFamilySans,
       fontFamilyComposer: DEFAULT_UNIFIED_SETTINGS.fontFamilyComposer,
       fontFamilyCode: DEFAULT_UNIFIED_SETTINGS.fontFamilyCode,
@@ -1252,8 +998,8 @@ export function GeneralSettingsPanel() {
           {...setting("working-shelf")}
           description={
             <T>
-              Group working and monitoring threads into a Working section. They return to the inbox
-              when they need you.
+              Fold working and monitoring threads into a Working section. They return to the top of
+              the inbox when they need you. The boring sidebar in Labs has no Working section.
             </T>
           }
           resetAction={
@@ -1279,183 +1025,10 @@ export function GeneralSettingsPanel() {
             />
           }
         />
-        <SettingsRow
-          {...setting("working-shelf-position")}
-          description={
-            <T>
-              Place the Working section at the top of the sidebar above active threads and project
-              folders, or fold it at the bottom.
-            </T>
-          }
-          resetAction={
-            settings.sidebarWorkingShelfPosition !==
-            DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfPosition ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset working section position to default`}
-                onClick={() =>
-                  updateSettings({
-                    sidebarWorkingShelfPosition:
-                      DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfPosition,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Select
-              value={settings.sidebarWorkingShelfPosition}
-              disabled={!settings.sidebarWorkingShelfEnabled}
-              onValueChange={(value) => {
-                if (value === "top" || value === "bottom") {
-                  updateSettings({ sidebarWorkingShelfPosition: value });
-                }
-              }}
-            >
-              <SelectTrigger className="w-32" aria-label={gt`Working section position`}>
-                <SelectValue>
-                  {settings.sidebarWorkingShelfPosition === "top" ? gt`Top` : gt`Bottom`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end">
-                <SelectItem value="top">{gt`Top`}</SelectItem>
-                <SelectItem value="bottom">{gt`Bottom`}</SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
-        <SettingsRow
-          {...setting("remember-project-model-and-mode")}
-          description={
-            <T>
-              Automatically restore the last used model, interaction mode, and access mode when
-              starting a new thread in a project.
-            </T>
-          }
-          resetAction={
-            settings.rememberProjectModelAndMode !==
-            DEFAULT_UNIFIED_SETTINGS.rememberProjectModelAndMode ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset remember model and mode per project to default`}
-                onClick={() =>
-                  updateSettings({
-                    rememberProjectModelAndMode:
-                      DEFAULT_UNIFIED_SETTINGS.rememberProjectModelAndMode,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.rememberProjectModelAndMode}
-              onCheckedChange={(checked) =>
-                updateSettings({ rememberProjectModelAndMode: Boolean(checked) })
-              }
-              aria-label={gt`Remember model & mode per project`}
-            />
-          }
-        />
-        {isElectron && isMacPlatform(navigator.platform) ? (
-          <SettingsRow
-            {...setting("menu-bar-icon")}
-            description={
-              <T>
-                Show a T4 Code icon in the macOS menu bar with live working counts and quick thread
-                switching.
-              </T>
-            }
-            resetAction={
-              settings.menuBarIconEnabled !== DEFAULT_UNIFIED_SETTINGS.menuBarIconEnabled ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset menu bar icon to default`}
-                  onClick={() =>
-                    updateSettings({
-                      menuBarIconEnabled: DEFAULT_UNIFIED_SETTINGS.menuBarIconEnabled,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Switch
-                checked={settings.menuBarIconEnabled}
-                onCheckedChange={(checked) =>
-                  updateSettings({ menuBarIconEnabled: Boolean(checked) })
-                }
-                aria-label={gt`Menu bar icon`}
-              />
-            }
-          />
-        ) : null}
+        <T4SidebarSettingsRows />
       </SettingsSection>
 
-      <SettingsSection id="navigation" title={gt`Navigation`}>
-        {isElectron && isMacPlatform(navigator.platform) ? (
-          <SettingsRow
-            {...setting("history-swipe-navigation")}
-            description={
-              <T>Swipe horizontally with two fingers on a trackpad to go back or forward.</T>
-            }
-            resetAction={
-              settings.historySwipeNavigation !==
-              DEFAULT_UNIFIED_SETTINGS.historySwipeNavigation ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset swipe navigation to default`}
-                  onClick={() =>
-                    updateSettings({
-                      historySwipeNavigation: DEFAULT_UNIFIED_SETTINGS.historySwipeNavigation,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Switch
-                checked={settings.historySwipeNavigation}
-                onCheckedChange={(checked) =>
-                  updateSettings({ historySwipeNavigation: Boolean(checked) })
-                }
-                aria-label={gt`Swipe to navigate`}
-              />
-            }
-          />
-        ) : null}
-        <SettingsRow
-          {...setting("wheel-zoom")}
-          description={
-            isMacPlatform(navigator.platform) ? (
-              <T>
-                Hold Command or Control while scrolling to zoom the window. Keyboard shortcuts (⌘+,
-                ⌘−, ⌘0) stay available.
-              </T>
-            ) : (
-              <T>
-                Hold Control while scrolling to zoom the window. Keyboard shortcuts (Ctrl+, Ctrl−,
-                Ctrl0) stay available.
-              </T>
-            )
-          }
-          resetAction={
-            settings.wheelZoomEnabled !== DEFAULT_UNIFIED_SETTINGS.wheelZoomEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset scroll-wheel zoom to default`}
-                onClick={() =>
-                  updateSettings({
-                    wheelZoomEnabled: DEFAULT_UNIFIED_SETTINGS.wheelZoomEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.wheelZoomEnabled}
-              onCheckedChange={(checked) => updateSettings({ wheelZoomEnabled: Boolean(checked) })}
-              aria-label={gt`Scroll-wheel zoom`}
-            />
-          }
-        />
-      </SettingsSection>
+      <T4NavigationSettingsSection />
 
       <SettingsSection id="confirmations" title={gt`Confirmations`}>
         <SettingsRow
@@ -1537,7 +1110,7 @@ export function GeneralSettingsPanel() {
         />
         <SettingsRow
           {...setting("terminal-close-confirmation")}
-          description={<T>Ask before closing terminals with running processes.</T>}
+          description={<T>Ask before closing terminals and stopping their running processes.</T>}
           resetAction={
             settings.confirmTerminalClose !== DEFAULT_UNIFIED_SETTINGS.confirmTerminalClose ? (
               <SettingResetButton
@@ -1845,166 +1418,7 @@ export function ChatSettingsPanel() {
         </AdvancedSettings>
       </SettingsSection>
 
-      <SettingsSection id="mention-menu" title={gt`@ mention menu`}>
-        <SettingsRow
-          {...setting("mention-menu-threads")}
-          title={gt`Threads`}
-          description={gt`Always lists recent active threads as soon as you type @. Search only waits until you type a query.`}
-          resetAction={
-            settings.mentionMenu.threads !== DEFAULT_UNIFIED_SETTINGS.mentionMenu.threads ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset @ mention threads to default`}
-                onClick={() =>
-                  updateSettings({
-                    mentionMenu: {
-                      ...settings.mentionMenu,
-                      threads: DEFAULT_UNIFIED_SETTINGS.mentionMenu.threads,
-                    },
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <ToggleGroup
-              aria-label={gt`@ mention threads`}
-              value={[settings.mentionMenu.threads]}
-              onValueChange={(next) => {
-                const value = next[0];
-                if (value === "always" || value === "search-only" || value === "off") {
-                  updateSettings({
-                    mentionMenu: { ...settings.mentionMenu, threads: value },
-                  });
-                }
-              }}
-            >
-              <Toggle value="always">{gt`Always`}</Toggle>
-              <Toggle value="search-only">{gt`Search only`}</Toggle>
-              <Toggle value="off">{gt`Off`}</Toggle>
-            </ToggleGroup>
-          }
-        />
-        <SettingsRow
-          {...setting("mention-menu-machines")}
-          title={gt`Machines`}
-          description={gt`Show paired and linked machines when mentioning with @. Empty when no other machines are available.`}
-          resetAction={
-            settings.mentionMenu.machines !== DEFAULT_UNIFIED_SETTINGS.mentionMenu.machines ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset @ mention machines to default`}
-                onClick={() =>
-                  updateSettings({
-                    mentionMenu: {
-                      ...settings.mentionMenu,
-                      machines: DEFAULT_UNIFIED_SETTINGS.mentionMenu.machines,
-                    },
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <ToggleGroup
-              aria-label={gt`@ mention machines`}
-              value={[settings.mentionMenu.machines]}
-              onValueChange={(next) => {
-                const value = next[0];
-                if (value === "always" || value === "search-only" || value === "off") {
-                  updateSettings({
-                    mentionMenu: { ...settings.mentionMenu, machines: value },
-                  });
-                }
-              }}
-            >
-              <Toggle value="always">{gt`Always`}</Toggle>
-              <Toggle value="search-only">{gt`Search only`}</Toggle>
-              <Toggle value="off">{gt`Off`}</Toggle>
-            </ToggleGroup>
-          }
-        />
-        <SettingsRow
-          {...setting("mention-menu-models")}
-          title={gt`Models`}
-          description={gt`Controls bare @ browsing. Typing a query always searches all available models with favorites first, unless set to Off.`}
-          resetAction={
-            settings.mentionMenu.models !== DEFAULT_UNIFIED_SETTINGS.mentionMenu.models ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset @ mention models to default`}
-                onClick={() =>
-                  updateSettings({
-                    mentionMenu: {
-                      ...settings.mentionMenu,
-                      models: DEFAULT_UNIFIED_SETTINGS.mentionMenu.models,
-                    },
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <ToggleGroup
-              aria-label={gt`@ mention models`}
-              value={[settings.mentionMenu.models]}
-              onValueChange={(next) => {
-                const value = next[0];
-                if (
-                  value === "all" ||
-                  value === "favorites" ||
-                  value === "search-only" ||
-                  value === "off"
-                ) {
-                  updateSettings({
-                    mentionMenu: { ...settings.mentionMenu, models: value },
-                  });
-                }
-              }}
-            >
-              <Toggle value="all">{gt`All`}</Toggle>
-              <Toggle value="favorites">{gt`Favorites`}</Toggle>
-              <Toggle value="search-only">{gt`Search only`}</Toggle>
-              <Toggle value="off">{gt`Off`}</Toggle>
-            </ToggleGroup>
-          }
-        />
-        <SettingsRow
-          {...setting("mention-menu-files")}
-          title={gt`Workspace files`}
-          description={gt`Search only keeps bare @ clean and searches files when you type. Off hides files completely and skips workspace file scans.`}
-          resetAction={
-            settings.mentionMenu.files !== DEFAULT_UNIFIED_SETTINGS.mentionMenu.files ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset @ mention workspace files to default`}
-                onClick={() =>
-                  updateSettings({
-                    mentionMenu: {
-                      ...settings.mentionMenu,
-                      files: DEFAULT_UNIFIED_SETTINGS.mentionMenu.files,
-                    },
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <ToggleGroup
-              aria-label={gt`@ mention workspace files`}
-              value={[settings.mentionMenu.files]}
-              onValueChange={(next) => {
-                const value = next[0];
-                if (value === "always" || value === "search-only" || value === "off") {
-                  updateSettings({
-                    mentionMenu: { ...settings.mentionMenu, files: value },
-                  });
-                }
-              }}
-            >
-              <Toggle value="always">{gt`Always`}</Toggle>
-              <Toggle value="search-only">{gt`Search only`}</Toggle>
-              <Toggle value="off">{gt`Off`}</Toggle>
-            </ToggleGroup>
-          }
-        />
-      </SettingsSection>
+      <T4MentionMenuSettingsSection />
 
       <SettingsSection id="follow-ups" title={gt`Follow-ups`}>
         <SettingsRow
@@ -2724,27 +2138,7 @@ export function ThreadsSettingsPanel() {
       ) : null}
 
       <SettingsSection id="usage-limits" title={gt`Usage limits`}>
-        <SettingsRow
-          serverScoped
-          {...setting("switch-to-fallback-on-usage-limits")}
-          description={gt`Automatically continue limited threads on your fallback model, and switch back once usage resets.`}
-          status={
-            settings.fallbackOnUsageLimit && settings.fallbackModelSelection === null
-              ? gt`Select a Fallback model above for automatic switching to take effect.`
-              : undefined
-          }
-          settingKeys={["fallbackOnUsageLimit"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["fallbackOnUsageLimit"]}
-              checked={settings.fallbackOnUsageLimit}
-              onCheckedChange={(checked) =>
-                updateSettings({ fallbackOnUsageLimit: Boolean(checked) })
-              }
-              aria-label={gt`Switch to fallback model on usage limits`}
-            />
-          }
-        />
+        <T4FallbackOnUsageLimitRow />
         <SettingsRow
           serverScoped
           {...setting("auto-resume-limited-threads")}
@@ -2777,22 +2171,7 @@ export function ThreadsSettingsPanel() {
             />
           }
         />
-        <SettingsRow
-          serverScoped
-          {...setting("agent-usage-limits")}
-          description={gt`Agents can read usage left and are warned when they delegate to a used-up account.`}
-          settingKeys={["agentUsageLimitsVisible"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["agentUsageLimitsVisible"]}
-              checked={settings.agentUsageLimitsVisible}
-              onCheckedChange={(checked) =>
-                updateSettings({ agentUsageLimitsVisible: Boolean(checked) })
-              }
-              aria-label={gt`Agents see usage limits`}
-            />
-          }
-        />
+        <T4AgentUsageLimitsRow />
       </SettingsSection>
 
       {hasServerTargets ? (
@@ -3071,43 +2450,15 @@ export function ThreadsSettingsPanel() {
   );
 }
 
-const SERVER_AUTO_UPDATE_MODE_LABELS: Record<ServerAutoUpdateMode, string> = {
-  idle: msg("When idle"),
-  auto: msg("Auto (idle, then continue)"),
-  off: msg("Manual only"),
-};
-
-const SERVER_AUTO_UPDATE_INTERVAL_OPTIONS: ReadonlyArray<{
-  readonly minutes: number;
-  readonly label: string;
-}> = [
-  { minutes: 15, label: msg("Every 15 min") },
-  { minutes: 30, label: msg("Every 30 min") },
-  { minutes: 60, label: msg("Every hour") },
-  { minutes: 120, label: msg("Every 2 hours") },
-  { minutes: 360, label: msg("Every 6 hours") },
-  { minutes: 1440, label: msg("Daily") },
-];
-
 export function MaintenanceSettingsPanel() {
   const setting = useSearchableSetting();
   const gt = useGT();
-  const messages = useMessages();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const { scope, environment, connectedEnvironments } = useSettingsScope();
   const environmentId = environment?.environmentId ?? null;
   const isEnvironmentScope = scope.environmentIds.length === 1 && environmentId !== null;
   const hasServerTargets = connectedEnvironments.length > 0;
-  const serverAutoUpdate = settings.serverAutoUpdate;
-  const isServerAutoUpdateDirty = !Equal.equals(
-    serverAutoUpdate,
-    DEFAULT_UNIFIED_SETTINGS.serverAutoUpdate,
-  );
-  const intervalValue = String(serverAutoUpdate.checkIntervalMinutes);
-  const hasPresetInterval = SERVER_AUTO_UPDATE_INTERVAL_OPTIONS.some(
-    (option) => option.minutes === serverAutoUpdate.checkIntervalMinutes,
-  );
 
   return (
     <SettingsPageContainer>
@@ -3178,125 +2529,7 @@ export function MaintenanceSettingsPanel() {
             />
           }
         />
-        <SettingsRow
-          {...setting("server-auto-update")}
-          serverScoped
-          settingKeys={["serverAutoUpdate"]}
-          description={gt`Automatically stage and apply updates on headless background services (\`t3 service\`). Desktop apps continue to use desktop auto-update settings.`}
-          resetAction={
-            hasServerTargets && isServerAutoUpdateDirty ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset background server auto-update to default`}
-                onClick={() =>
-                  updateSettings({
-                    serverAutoUpdate: DEFAULT_UNIFIED_SETTINGS.serverAutoUpdate,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <Select
-                value={serverAutoUpdate.mode}
-                disabled={!hasServerTargets}
-                onValueChange={(value) => {
-                  if (value === "off" || value === "idle" || value === "auto") {
-                    updateSettings({ serverAutoUpdate: { mode: value } });
-                  }
-                }}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="w-48"
-                  aria-label={gt`Background server auto-update mode`}
-                >
-                  <SelectValue>
-                    {(value: ServerAutoUpdateMode | null) =>
-                      value === null ? gt`Mixed` : messages(SERVER_AUTO_UPDATE_MODE_LABELS[value])
-                    }
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end">
-                  <SelectItem hideIndicator value="idle">
-                    {messages(SERVER_AUTO_UPDATE_MODE_LABELS.idle)}
-                  </SelectItem>
-                  <SelectItem hideIndicator value="auto">
-                    {messages(SERVER_AUTO_UPDATE_MODE_LABELS.auto)}
-                  </SelectItem>
-                  <SelectItem hideIndicator value="off">
-                    {messages(SERVER_AUTO_UPDATE_MODE_LABELS.off)}
-                  </SelectItem>
-                </SelectPopup>
-              </Select>
-              {serverAutoUpdate.mode !== "off" ? (
-                <Select
-                  value={intervalValue}
-                  disabled={!hasServerTargets}
-                  onValueChange={(value) => {
-                    if (value === null) return;
-                    const parsed = Number.parseInt(value, 10);
-                    if (Number.isSafeInteger(parsed) && parsed >= 5 && parsed <= 1440) {
-                      updateSettings({ serverAutoUpdate: { checkIntervalMinutes: parsed } });
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-36"
-                    aria-label={gt`Server update check frequency`}
-                  >
-                    <SelectValue>
-                      {(value: string | null) => {
-                        if (value === null) return gt`Mixed`;
-                        const preset = SERVER_AUTO_UPDATE_INTERVAL_OPTIONS.find(
-                          (option) => String(option.minutes) === value,
-                        );
-                        return preset
-                          ? messages(preset.label)
-                          : gt`Every ${{ minutes: value }} min`;
-                      }}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup align="end">
-                    {!hasPresetInterval ? (
-                      <SelectItem hideIndicator value={intervalValue}>
-                        {gt`Every ${{ minutes: intervalValue }} min`}
-                      </SelectItem>
-                    ) : null}
-                    {SERVER_AUTO_UPDATE_INTERVAL_OPTIONS.map((option) => (
-                      <SelectItem hideIndicator key={option.minutes} value={String(option.minutes)}>
-                        {messages(option.label)}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-              ) : null}
-            </div>
-          }
-        />
-        {serverAutoUpdate.mode !== "off" ? (
-          <SettingsRow
-            id="server-auto-update-terminals"
-            title={gt`Wait for active terminals`}
-            serverScoped
-            settingKeys={["serverAutoUpdate"]}
-            description={gt`Postpone automatic background server restarts while any terminal session is running a command.`}
-            control={
-              <ScopedSwitch
-                settingKeys={["serverAutoUpdate"]}
-                checked={serverAutoUpdate.deferWhileTerminalsActive}
-                disabled={!hasServerTargets}
-                onCheckedChange={(checked) =>
-                  updateSettings({
-                    serverAutoUpdate: { deferWhileTerminalsActive: Boolean(checked) },
-                  })
-                }
-                aria-label={gt`Wait for active terminals`}
-              />
-            }
-          />
-        ) : null}
+        <T4ServerAutoUpdateRows hasServerTargets={hasServerTargets} />
       </SettingsSection>
 
       <SettingsSection id="background" title={gt`Background activity`}>
@@ -3388,7 +2621,7 @@ export function AboutSettingsPanel() {
           />
         ) : null}
         {isElectron || HOSTED_APP_CHANNEL ? (
-          <AboutVersionSection />
+          <T4AboutVersionSection />
         ) : (
           <>
             <SettingsRow

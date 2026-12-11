@@ -42,7 +42,7 @@ vi.mock("expo-widgets", () => ({
 }));
 
 import { SubscriptionUsage } from "./SubscriptionUsage";
-import type { SubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
+import type { SubscriptionUsageSnapshot } from "../subscriptionUsageSnapshot";
 
 const now = Date.parse("2026-11-27T02:24:00.000Z");
 

@@ -1,15 +1,11 @@
 import {
   ProviderDriverKind,
-  ProviderInstanceId,
   UsageLimitSourceError,
   type DetectMagpieGatewayResult,
   type HttpQuotaAccount,
-  type ProviderInstanceMutation,
   type ServerProvider,
   type ServerProviderResetCredits,
   type ServerProviderUsageWindow,
-  type ServerSettings,
-  type ServerSettingsPatch,
   type UsageLimitHistoryPoint,
   type UsageLimitHistorySeries,
   type UsageLimitSourceAccount,
@@ -981,33 +977,6 @@ export const makeMagpieApi = Effect.gen(function* () {
   return { detectLocalGateway, readQuotas, readHistory };
 });
 
-export function projectUsageLimitSourcesForClient(
-  sources: ReadonlyArray<UsageLimitSourceSnapshot>,
-  client: {
-    readonly httpUsageLimitSources?: boolean;
-    readonly magpieUsageLimitSources?: boolean;
-  },
-): ReadonlyArray<UsageLimitSourceSnapshot> {
-  if (client.magpieUsageLimitSources === true) return sources;
-  return sources.map((source) => {
-    if (source.kind !== "magpie") return source;
-    const { balances: _balances, quotaAccounts, ...base } = source;
-    // Older http-aware clients check quotaAccounts.length for empty-source notices, so project as
-    // http only when extra quota accounts exist; otherwise cliproxy avoids spurious notices.
-    if (client.httpUsageLimitSources === true && quotaAccounts && quotaAccounts.length > 0) {
-      return {
-        ...base,
-        kind: "http" as const,
-        quotaAccounts,
-      };
-    }
-    return {
-      ...base,
-      kind: "cliproxy" as const,
-    };
-  });
-}
-
 export function suppressMagpieManagedNativeLimits(
   providers: ReadonlyArray<ServerProvider>,
   sources: ReadonlyArray<UsageLimitSourceSnapshot>,
@@ -1020,50 +989,4 @@ export function suppressMagpieManagedNativeLimits(
     const { usageLimits: _usageLimits, ...rest } = provider;
     return rest;
   });
-}
-
-/**
- * Older clients strip unknown ProviderInstanceConfig keys such as usageLimitSource.
- * Preserve stored pins on upsert/patch so editing a provider on an older client never wipes them.
- */
-export function preserveLegacyUsageLimitSourceUpdates(input: {
-  readonly currentInstances: ServerSettings["providerInstances"];
-  readonly patch: ServerSettingsPatch;
-  readonly mutation: ProviderInstanceMutation | undefined;
-}): {
-  readonly patch: ServerSettingsPatch;
-  readonly mutation: ProviderInstanceMutation | undefined;
-} {
-  let nextPatch = input.patch;
-  let nextMutation = input.mutation;
-  if (
-    nextMutation?.operation === "upsert" &&
-    nextMutation.instance.usageLimitSource === undefined
-  ) {
-    const storedSource = input.currentInstances[nextMutation.instanceId]?.usageLimitSource;
-    if (storedSource !== undefined) {
-      nextMutation = {
-        ...nextMutation,
-        instance: { ...nextMutation.instance, usageLimitSource: storedSource },
-      };
-    }
-  }
-  if (nextPatch.providerInstances !== undefined) {
-    const preservedEntries = Object.fromEntries(
-      Object.entries(nextPatch.providerInstances).map(([id, entry]) => {
-        if (entry === null || entry.usageLimitSource !== undefined) {
-          return [id, entry];
-        }
-        const storedSource = Object.hasOwn(input.currentInstances, id)
-          ? input.currentInstances[ProviderInstanceId.make(id)]?.usageLimitSource
-          : undefined;
-        return [
-          id,
-          storedSource !== undefined ? { ...entry, usageLimitSource: storedSource } : entry,
-        ];
-      }),
-    );
-    nextPatch = { ...nextPatch, providerInstances: preservedEntries };
-  }
-  return { patch: nextPatch, mutation: nextMutation };
 }

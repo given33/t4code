@@ -30,7 +30,6 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { waitForQuerySettled } from "../../state/waitForQuerySettled";
 import { Button } from "../ui/button";
 import { ChatGptConnectionButton } from "./ChatGptConnectionButton";
-import { getProviderVersionLabel } from "./providerStatus";
 import { ChatGptUsageButton } from "./ChatGptUsageButton";
 import { ChatGptAccountPicker } from "./ChatGptAccountPicker";
 import { Input } from "../ui/input";
@@ -735,9 +734,7 @@ function ManagedCodexSetup({
                       void run(() => startInstall({ environmentId, input: { instanceId } }))
                     }
                   >
-                    {installation?.version
-                      ? gt`Update to ${{ version: getProviderVersionLabel(installation.version) }}`
-                      : gt`Update Codex`}
+                    <T>Update Codex</T>
                   </Button>
                 ) : null}
                 <Button

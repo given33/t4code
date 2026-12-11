@@ -11,7 +11,7 @@ export function ModelRow(props: ModelRowProps) {
     <ModelRowContent
       {...props}
       labelNumberOfLines={2}
-      minimumHeight={48}
+      minimumHeight={56}
       leadingSelection={<RadioIndicator selected={props.selected} />}
     />
   );

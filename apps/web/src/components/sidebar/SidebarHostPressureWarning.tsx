@@ -26,7 +26,7 @@ import {
   type ByteUnitBase,
   diskByteUnitBaseForOs,
   formatDiskBytes,
-} from "../chat/ThreadDetailsMachineLoad.logic";
+} from "../chat/t4/ThreadDetailsMachineLoad.logic";
 import { formatBytes } from "../../lib/formatBytes";
 import { useServerConfigs, useThreadShell } from "../../state/entities";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";

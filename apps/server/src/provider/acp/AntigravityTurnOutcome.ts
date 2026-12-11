@@ -13,12 +13,20 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 
 import { antigravityPlannerStepHasToolCalls } from "./AntigravityChildWork.ts";
 import { antigravityManagedPath, antigravityProfileRoot } from "./AntigravityProfilePaths.ts";
+import {
+  antigravityAccountSuspension,
+  isLocationUnsupported,
+  makeLocationRetryGate,
+  normalizeGrpcStatus,
+  RECENT_SESSION_ACTIVITY_WINDOW_MS,
+  transientLocationResume,
+} from "./t4AntigravityOutcomeGuards.ts";
 
 // CORTEX_STEP_TYPE_ERROR_MESSAGE in the native trajectory.
 const ERROR_STEP_TYPE = 17;
 // CORTEX_STEP_TYPE_PLANNER_RESPONSE: the model answered within this turn.
 const PLANNER_RESPONSE_STEP_TYPE = 15;
-// CORTEX_STEP_STATUS_DONE: the step finished.
+// CORTEX_STEP_STATUS_DONE.
 const DONE_STEP_STATUS = 3;
 // The harness error text leads the payload; a Go stack trace follows it.
 const MAX_ERROR_PAYLOAD_BYTES = 16_384;
@@ -44,17 +52,6 @@ const decodeVerificationError = Schema.decodeUnknownOption(
     }),
   ),
 );
-const decodeForbiddenError = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Struct({
-      error: Schema.Struct({
-        code: Schema.Literal(403),
-        status: Schema.optional(Schema.String),
-        message: Schema.optional(Schema.String),
-      }),
-    }),
-  ),
-);
 const decodeVerificationErrorInfo = Schema.decodeUnknownOption(
   Schema.Struct({
     "@type": Schema.Literal("type.googleapis.com/google.rpc.ErrorInfo"),
@@ -67,28 +64,6 @@ const decodeVerificationErrorInfo = Schema.decodeUnknownOption(
 );
 // Details arrive as a Go map (`reason:QUOTA_EXHAUSTED`) or as the HTTP JSON body (`"reason": "QUOTA_EXHAUSTED"`).
 const QUOTA_EXHAUSTED = /\breason"?\s*:\s*"?QUOTA_EXHAUSTED\b/;
-const UNSUPPORTED_LOCATION = /\bUser location is not supported for the API use\b/i;
-const KNOWN_GRPC_STATUS_CODES = [
-  "FAILED_PRECONDITION",
-  "RESOURCE_EXHAUSTED",
-  "PERMISSION_DENIED",
-  "DEADLINE_EXCEEDED",
-  "INVALID_ARGUMENT",
-  "UNAUTHENTICATED",
-  "UNAVAILABLE",
-  "NOT_FOUND",
-  "INTERNAL",
-  "ABORTED",
-] as const;
-// A profile that recently reached Google's API is in a supported region; a fresh
-// "User location is not supported" 400 is then likely a transient edge GeoIP miss.
-const RECENT_PROFILE_SUCCESS_WINDOW_MS = 24 * 60 * 60 * 1_000;
-const TRANSIENT_LOCATION_RETRY_DELAY_MS = 8_000;
-const TRANSIENT_LOCATION_ATTEMPT_KEY = "antigravity_location_400";
-const profileLastReachedModelAtMs = new Map<string, number>();
-const profileLocationBlockedAtMs = new Map<string, number>();
-const TOS_SUSPENSION =
-  /(?:violation of (?:google'?s )?terms of service|terms of service[\s\S]{0,160}(?:disabled|suspended|violation)|antigravity(?: access)? (?:is|has been) disabled in this account|account has been (?:suspended|disabled))/i;
 // Claude rejects a saved thinking block without a valid signature. It sits in the native
 // history, so every later prompt to that session fails the same way.
 const INVALID_THINKING_SIGNATURE =
@@ -297,50 +272,6 @@ function verificationErrorInfo(text: string) {
   return undefined;
 }
 
-function forbiddenJsonError(text: string) {
-  for (const match of text.matchAll(ERROR_JSON_START)) {
-    const json = balancedJsonObject(text, match.index);
-    if (json === undefined) continue;
-    const response = Option.getOrUndefined(decodeForbiddenError(json));
-    if (response !== undefined) return response.error;
-  }
-  return undefined;
-}
-
-// Protobuf length varints for 65-90 byte strings (e.g. 72 = 0x48 = 'H', 79 = 0x4f = 'O')
-// are uppercase ASCII and can immediately precede gRPC status names in raw step payloads.
-function normalizeGrpcStatus(raw: string | undefined): string | undefined {
-  if (raw === undefined) return undefined;
-  for (const code of KNOWN_GRPC_STATUS_CODES) {
-    if (raw === code || (raw.length === code.length + 1 && raw.endsWith(code))) {
-      return code;
-    }
-  }
-  return raw;
-}
-
-function hasRecentProfileSuccess(profileRoot: string, now: DateTime.Utc | undefined): boolean {
-  if (now === undefined || profileLocationBlockedAtMs.has(profileRoot)) return false;
-  const lastSuccessMs = profileLastReachedModelAtMs.get(profileRoot);
-  if (lastSuccessMs === undefined) return false;
-  const elapsedMs = DateTime.toEpochMillis(now) - lastSuccessMs;
-  if (elapsedMs < 0 || elapsedMs > RECENT_PROFILE_SUCCESS_WINDOW_MS) {
-    profileLastReachedModelAtMs.delete(profileRoot);
-    return false;
-  }
-  return true;
-}
-
-function isLocationUnsupportedFailure(
-  failure: { readonly code: string | null; readonly message: string } | undefined,
-): boolean {
-  return (
-    failure !== undefined &&
-    (failure.code === "FAILED_PRECONDITION" || failure.code === null) &&
-    UNSUPPORTED_LOCATION.test(failure.message)
-  );
-}
-
 function turnFailure(
   stopReason: EffectAcpSchema.StopReason,
   step: LastStep | undefined,
@@ -403,28 +334,15 @@ function turnFailure(
       }),
     );
   }
-  const forbiddenJson = forbiddenJsonError(text);
-  const isForbidden =
-    apiError?.[1] === "403" ||
-    normalizedApiStatus === "PERMISSION_DENIED" ||
-    forbiddenJson !== undefined;
-  const suspensionText = forbiddenJson?.message ? `${text}\n${forbiddenJson.message}` : text;
-  if (
-    (isForbidden && TOS_SUSPENSION.test(suspensionText)) ||
-    /violation of (?:google'?s )?terms of service|antigravity(?: access)? (?:is|has been) disabled in this account/i.test(
-      suspensionText,
-    )
-  ) {
-    return reusable(
-      makeProviderFailure({
-        class: "permission_error",
-        message:
-          "Google has restricted Antigravity access on this account (Terms of Service). Automatic retries are disabled; review Google's Antigravity account status or submit an appeal before retrying.",
-        code: "TOS_VIOLATION",
-        retryable: false,
-      }),
-    );
-  }
+  const suspension = antigravityAccountSuspension({
+    text,
+    httpStatus: apiError?.[1],
+    status: normalizedApiStatus,
+    errorJsonObjects: [...text.matchAll(ERROR_JSON_START)].flatMap(
+      (match) => balancedJsonObject(text, match.index) ?? [],
+    ),
+  });
+  if (suspension !== undefined) return reusable(suspension);
   if (apiError === null) {
     const streamIdleTimeout = STREAM_IDLE_TIMEOUT.test(text);
     if (streamIdleTimeout || NETWORK_ISSUE_BANNER.test(text) || TRANSPORT_ERROR_LINE.test(text)) {
@@ -458,10 +376,7 @@ function turnFailure(
     (step?.reachedModel === true ||
       (allowSessionHistoryForNotFound && step?.sessionReachedModel === true));
   const transientServerError = Number(httpStatus) >= 500;
-  const locationUnsupported =
-    httpStatus === "400" &&
-    (status === undefined || status === "FAILED_PRECONDITION") &&
-    UNSUPPORTED_LOCATION.test(message ?? "");
+  const locationUnsupported = isLocationUnsupported(httpStatus, status, message ?? "");
   const transientLocationError = allowTransientLocationRetry && locationUnsupported;
   const failure = makeProviderFailure({
     class: rateLimited ? "usage_limit" : "provider_error",
@@ -470,16 +385,7 @@ function turnFailure(
     retryable: rateLimited || transientNotFound || transientServerError || transientLocationError,
     resetAt: resetAtFrom(text, now) ?? null,
   });
-  if (transientLocationError) {
-    return {
-      failure,
-      threadDisposition: "reusable",
-      resumeWith: "continue",
-      maxResumeAttempts: 1,
-      resumeDelayMs: TRANSIENT_LOCATION_RETRY_DELAY_MS,
-      resumeAttemptKey: TRANSIENT_LOCATION_ATTEMPT_KEY,
-    };
-  }
+  if (transientLocationError) return transientLocationResume(failure);
   return transientNotFound || transientServerError
     ? { failure, threadDisposition: "reusable", resumeWith: "continue" }
     : reusable(failure);
@@ -553,7 +459,12 @@ export const watchAntigravityPromptOutcome = Effect.fn("AntigravityTurnOutcome.w
     yield* Effect.logWarning("The Antigravity session log is not this session's own file.");
     return typedOnly;
   }
-  const watchStartedAtMs = DateTime.toEpochMillis(yield* DateTime.now);
+  const locationRetry = makeLocationRetryGate({
+    profileRoot: before.root,
+    watchStartedAtMs: DateTime.toEpochMillis(yield* DateTime.now),
+    isOutcomeResume: watchOptions?.isOutcomeResume === true,
+    previousOutcomeFailure: watchOptions?.previousOutcomeFailure,
+  });
   const startIndex =
     before.startIndex ??
     (yield* readSteps(NodePath.join(before.root, ...segments), lastStepIndex).pipe(
@@ -600,67 +511,34 @@ export const watchAntigravityPromptOutcome = Effect.fn("AntigravityTurnOutcome.w
         )
       : undefined;
     // A retired prompt's check runs long after the error, so a relative delay has no anchor.
-    const now = options?.retired === true ? undefined : yield* DateTime.now;
-    const nowMs = now === undefined ? undefined : DateTime.toEpochMillis(now);
-    const isLocationRetryCheck =
-      watchOptions?.isOutcomeResume === true &&
-      isLocationUnsupportedFailure(watchOptions.previousOutcomeFailure);
+    const retired = options?.retired === true;
+    const now = retired ? undefined : yield* DateTime.now;
     const sessionRecentlyActive =
       after !== undefined &&
       before.mtimeMs !== undefined &&
       after.info.mtimeMs - before.mtimeMs >= 0 &&
-      after.info.mtimeMs - before.mtimeMs <= RECENT_PROFILE_SUCCESS_WINDOW_MS;
-    const allowTransientLocationRetry =
-      nowMs !== undefined &&
-      !isLocationRetryCheck &&
-      !profileLocationBlockedAtMs.has(before.root) &&
-      (step?.reachedModel === true ||
-        (step?.sessionReachedModel === true && sessionRecentlyActive) ||
-        hasRecentProfileSuccess(before.root, now));
-    const outcome = turnFailure(
+      after.info.mtimeMs - before.mtimeMs <= RECENT_SESSION_ACTIVITY_WINDOW_MS;
+    const allowTransientLocationRetry = locationRetry.allows(now, {
+      reachedModel: step?.reachedModel === true,
+      sessionRecentlyActive: step?.sessionReachedModel === true && sessionRecentlyActive,
+    });
+    const failure = turnFailure(
       result.stopReason,
       step,
       now,
       allowSessionHistoryForNotFound,
       allowTransientLocationRetry,
     );
+    locationRetry.record(now, step?.reachedModel === true, failure?.failure);
     if (
-      nowMs !== undefined &&
-      step?.reachedModel === true &&
-      !isLocationUnsupportedFailure(outcome?.failure)
-    ) {
-      const prevSuccess = profileLastReachedModelAtMs.get(before.root);
-      if (prevSuccess === undefined || nowMs > prevSuccess) {
-        profileLastReachedModelAtMs.set(before.root, nowMs);
-      }
-      const blockedAt = profileLocationBlockedAtMs.get(before.root);
-      if (blockedAt !== undefined && watchStartedAtMs >= blockedAt) {
-        profileLocationBlockedAtMs.delete(before.root);
-      }
-    } else if (
-      nowMs !== undefined &&
-      isLocationRetryCheck &&
-      isLocationUnsupportedFailure(outcome?.failure)
-    ) {
-      const prevSuccess = profileLastReachedModelAtMs.get(before.root);
-      if (prevSuccess !== undefined && prevSuccess <= nowMs) {
-        profileLastReachedModelAtMs.delete(before.root);
-      }
-      const prevBlock = profileLocationBlockedAtMs.get(before.root);
-      if (prevBlock === undefined || nowMs > prevBlock) {
-        profileLocationBlockedAtMs.set(before.root, nowMs);
-      }
-    }
-    if (
-      outcome?.failure.code === "TOS_VIOLATION" &&
+      failure?.failure.code === "TOS_VIOLATION" &&
       watchOptions?.onAccountRestricted !== undefined
     ) {
       yield* watchOptions.onAccountRestricted();
     }
     // The reply finished but session/prompt never answered.
-    const finished =
-      options?.retired === true && outcome === undefined && step?.plannerFinal === true;
-    return finished ? ("completed" as const) : outcome;
+    const finished = retired && failure === undefined && step?.plannerFinal === true;
+    return finished ? ("completed" as const) : failure;
   });
   promptBaselines.set(check, {
     root: before.root,

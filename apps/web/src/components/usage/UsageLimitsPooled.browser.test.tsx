@@ -10,7 +10,7 @@ import { describe, expect, it } from "vite-plus/test";
 import "~/index.css";
 
 import { render } from "../../../test/render";
-import { UsageLimitsPooled } from "./UsageLimitsPooled";
+import { UsageLimitsPooled } from "./t4/UsageLimitsPooled";
 
 const checkedAt = "2026-10-25T16:00:00.000Z";
 

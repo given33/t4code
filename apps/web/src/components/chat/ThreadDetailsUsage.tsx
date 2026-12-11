@@ -43,6 +43,8 @@ import {
   type UsageLimitTone,
 } from "./ThreadDetailsUsage.logic";
 
+export type UsageTone = UsageLimitTone;
+
 const PACE_LABEL: Record<LimitPace, string> = {
   ahead: msg("Ahead of pace"),
   on: msg("On pace"),
@@ -486,7 +488,7 @@ function PoolRow({
 }
 
 /** One label, bar, and value row; hovering opens the details tooltip and clicking opens `/usage`. */
-function UsageRow({
+export function UsageRow({
   label,
   fill,
   tone,

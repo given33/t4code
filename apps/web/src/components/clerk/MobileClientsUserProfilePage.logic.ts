@@ -21,7 +21,7 @@ export function mobileClientPlatformLabel(device: RelayClientDeviceRecord): stri
       : device.iosMajorVersion === null
         ? "iOS"
         : `iOS ${device.iosMajorVersion}`;
-  return `${platform}${device.appVersion ? ` · T4 Code ${device.appVersion}` : ""}`;
+  return `${platform}${device.appVersion ? ` · T3 Code ${device.appVersion}` : ""}`;
 }
 
 /** Components pass `useMessages()` so the detail follows a language switch. */
@@ -44,8 +44,8 @@ export function mobileClientNotificationDetail(
 export function mobileClientUpdatedAtLabel(
   updatedAt: string,
   locale: string | undefined,
+  timestampFormat: TimestampFormat,
   resolve: MessageResolver = m,
-  timestampFormat?: TimestampFormat,
 ): string {
   const date = new Date(updatedAt);
   return Number.isNaN(date.getTime())
@@ -55,7 +55,7 @@ export function mobileClientUpdatedAtLabel(
           date: new Intl.DateTimeFormat(locale, {
             dateStyle: "medium",
             timeStyle: "short",
-            ...(timestampFormat === undefined ? {} : { hour12: resolveHour12(timestampFormat) }),
+            hour12: resolveHour12(timestampFormat),
           }).format(date),
         }}`,
       );

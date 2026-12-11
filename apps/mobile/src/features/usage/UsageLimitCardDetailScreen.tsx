@@ -40,7 +40,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { UsageBrandIcon } from "./UsageBrandIcon";
-import { MobileMetricRow } from "./UsageLimitsPooled";
+import { MobileMetricRow } from "./t4/UsageLimitsPooled";
 import { ResetCredits } from "./UsageLimitsSection";
 import { usageProviderKind, useProviderColors } from "./usageProviders";
 import { useSyncedUsageLimitsDisplay } from "./useSyncedUsageLimitsDisplay";

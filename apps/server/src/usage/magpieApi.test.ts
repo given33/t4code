@@ -3,7 +3,6 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   UsageLimitSourceId,
-  type ProviderInstanceConfig,
   type ServerProvider,
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
@@ -19,8 +18,6 @@ import {
   makeMagpieApi,
   mapMagpieHistoryEntries,
   mapMagpieQuotaEntries,
-  preserveLegacyUsageLimitSourceUpdates,
-  projectUsageLimitSourcesForClient,
   suppressMagpieManagedNativeLimits,
 } from "./magpieApi.ts";
 
@@ -376,7 +373,7 @@ it.effect("falls back to default port when gateway.json points to a dead port", 
   }),
 );
 
-it("projects Magpie snapshots cleanly for older clients and suppresses native limits only when pinned", () => {
+it("suppresses native limits only when pinned to Magpie", () => {
   const checkedAt = "2026-12-01T00:00:00.000Z";
   const baseSnapshot: UsageLimitSourceSnapshot = {
     id: UsageLimitSourceId.make("magpie"),
@@ -405,49 +402,6 @@ it("projects Magpie snapshots cleanly for older clients and suppresses native li
     ],
   };
 
-  // Magpie-capable client gets full snapshot unchanged.
-  expect(
-    projectUsageLimitSourcesForClient([baseSnapshot], {
-      httpUsageLimitSources: true,
-      magpieUsageLimitSources: true,
-    })[0]?.kind,
-  ).toBe("magpie");
-
-  // Older http-capable client without extra quotaAccounts gets cliproxy to avoid empty-source notices.
-  const projectedWithoutQuota = projectUsageLimitSourcesForClient([baseSnapshot], {
-    httpUsageLimitSources: true,
-    magpieUsageLimitSources: false,
-  })[0];
-  expect(projectedWithoutQuota?.kind).toBe("cliproxy");
-  expect(projectedWithoutQuota?.balances).toBeUndefined();
-
-  // Older http-capable client WITH extra quotaAccounts gets http with quotaAccounts preserved.
-  const withQuota: UsageLimitSourceSnapshot = {
-    ...baseSnapshot,
-    quotaAccounts: [
-      {
-        id: "factory:hi@example.com",
-        label: "Factory · hi@example.com",
-        windows: [{ id: "7_days", kind: "weekly", label: "7 days", usedPercent: 34 }],
-      },
-    ],
-  };
-  const projectedWithQuota = projectUsageLimitSourcesForClient([withQuota], {
-    httpUsageLimitSources: true,
-    magpieUsageLimitSources: false,
-  })[0];
-  expect(projectedWithQuota?.kind).toBe("http");
-  expect(projectedWithQuota?.quotaAccounts).toHaveLength(1);
-  expect(projectedWithQuota?.balances).toBeUndefined();
-
-  // Pre-http client always gets cliproxy without quotaAccounts or balances.
-  const projectedPreHttp = projectUsageLimitSourcesForClient([withQuota], {
-    httpUsageLimitSources: false,
-    magpieUsageLimitSources: false,
-  })[0];
-  expect(projectedPreHttp?.kind).toBe("cliproxy");
-  expect(projectedPreHttp?.quotaAccounts).toBeUndefined();
-
   // Native limits suppression applies only to providers pinned to "magpie" while a Magpie source exists.
   const pinnedProvider = {
     instanceId: ProviderInstanceId.make("claude-1"),
@@ -470,37 +424,4 @@ it("projects Magpie snapshots cleanly for older clients and suppresses native li
   expect(suppressed[0]?.usageLimits).toBeUndefined();
   expect(suppressed[1]?.usageLimits?.windows[0]?.usedPercent).toBe(50);
   expect(suppressMagpieManagedNativeLimits([pinnedProvider], [])[0]?.usageLimits).toBeDefined();
-});
-
-it("preserves stored usageLimitSource pins when older clients upsert or patch provider instances", () => {
-  const id = ProviderInstanceId.make("claude-1");
-  const storedInstance = {
-    driver: ProviderDriverKind.make("claudeAgent"),
-    enabled: true,
-    displayName: "Work Claude",
-    usageLimitSource: "magpie" as const,
-  } as unknown as ProviderInstanceConfig;
-  const legacyIncoming = {
-    driver: ProviderDriverKind.make("claudeAgent"),
-    enabled: true,
-    displayName: "Renamed on old iPhone",
-  } as unknown as ProviderInstanceConfig;
-
-  const upsertResult = preserveLegacyUsageLimitSourceUpdates({
-    currentInstances: { [id]: storedInstance },
-    patch: {},
-    mutation: { operation: "upsert", instanceId: id, instance: legacyIncoming },
-  });
-  expect(
-    upsertResult.mutation?.operation === "upsert"
-      ? upsertResult.mutation.instance.usageLimitSource
-      : undefined,
-  ).toBe("magpie");
-
-  const patchResult = preserveLegacyUsageLimitSourceUpdates({
-    currentInstances: { [id]: storedInstance },
-    patch: { providerInstances: { [id]: legacyIncoming } },
-    mutation: undefined,
-  });
-  expect(patchResult.patch.providerInstances?.[id]?.usageLimitSource).toBe("magpie");
 });
