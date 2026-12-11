@@ -2341,10 +2341,6 @@
     ["host"],
     "의 T4 Code를 업데이트하세요."
   ],
-  "b841d0d5ca806522": "Check that Tailscale is on for this device.",
-  "eaa12b5b958822be": "Answered",
-  "6d56de2d20b7e38d": "Did not answer",
-  "8b32e0d6b89be2df": "실패",
   "061db4286660c980": "이 기기는 오프라인입니다",
   "b6c7ccf93eaa996c": "이 기기에서 아직 T4 Connect 로그인을 불러오는 중입니다",
   "a643e762a54a7aa6": "이 기기에서 T4 Connect 로그인을 불러오지 못했습니다",
@@ -2494,30 +2490,6 @@
   "d794ec1b0592d85a": "이 기기",
   "febd60fc49e52e52": [["host"], " 터널"],
   "6ff8fea2a918ebed": [["host"], "의 T4 Code"],
-  "a45a7237ce89b8d3": [" (as of ", ["duration"], " ago)"],
-  "45db331bb3f4cde0": ["On ", ["hostLabel"], ": ", ["fix"]],
-  "04ed6953c0d46878": ["last seen ", ["duration"], " ago"],
-  "0d3f0f4a06243080": "not on this device's tailnet",
-  "83b10211094416f4": "online",
-  "f1a98f131e72cfba": "offline",
-  "80b88739c8ff6194": "Approve this device at https://login.tailscale.com/admin/machines. T4 Code reconnects on its own.",
-  "29db096dfa9a89d3": "Turn on Tailscale on this device and sign in. T4 Code reconnects on its own.",
-  "5a82b4e0c7ac7787": [
-    ["host"],
-    " is online on T4 Connect, but its Tailscale address did not answer"
-  ],
-  "4cd7d14b2fa8565b": [["host"], " did not answer over Tailscale"],
-  "4739b5afb1fa1ede": [
-    "Check that Tailscale is on and signed in on this device and on ",
-    ["host"],
-    "."
-  ],
-  "c4961a7139f2530c": [["host"], " is not on this device's tailnet"],
-  "ad28f49253f5d313": ["Sign in to the same tailnet on this device and on ", ["host"], "."],
-  "9215d422307e2594": [["host"], " is offline on your tailnet"],
-  "cf3575fc103a2995": [["host"], " is offline on your tailnet (", ["seen"], ")"],
-  "cfa50e6e6b9708a7": ["Make sure ", ["host"], " is awake and Tailscale is on."],
-  "b03927d020cb3632": ["Check that no firewall on ", ["host"], " blocks its port."],
   "19525502f7f9d83d": "원인",
   "142615b813f083e3": "HTTP 상태",
   "5097e97ca9105f0b": "시도 횟수",
@@ -5368,6 +5340,34 @@
   "baeb1c0595509188": "지원되지 않는 ZIP64 디렉터리입니다.",
   "fd84b9005becf313": "이 ZIP64 디렉터리가 너무 크거나 손상되었습니다.",
   "cc563f6e2a0129a4": "이 ZIP 디렉터리가 손상되었습니다.",
+  "b841d0d5ca806522": "Check that Tailscale is on for this device.",
+  "eaa12b5b958822be": "Answered",
+  "6d56de2d20b7e38d": "Did not answer",
+  "8b32e0d6b89be2df": "실패",
+  "a45a7237ce89b8d3": [" (as of ", ["duration"], " ago)"],
+  "45db331bb3f4cde0": ["On ", ["hostLabel"], ": ", ["fix"]],
+  "04ed6953c0d46878": ["last seen ", ["duration"], " ago"],
+  "0d3f0f4a06243080": "not on this device's tailnet",
+  "83b10211094416f4": "online",
+  "f1a98f131e72cfba": "offline",
+  "80b88739c8ff6194": "Approve this device at https://login.tailscale.com/admin/machines. T4 Code reconnects on its own.",
+  "29db096dfa9a89d3": "Turn on Tailscale on this device and sign in. T4 Code reconnects on its own.",
+  "5a82b4e0c7ac7787": [
+    ["host"],
+    " is online on T4 Connect, but its Tailscale address did not answer"
+  ],
+  "4cd7d14b2fa8565b": [["host"], " did not answer over Tailscale"],
+  "4739b5afb1fa1ede": [
+    "Check that Tailscale is on and signed in on this device and on ",
+    ["host"],
+    "."
+  ],
+  "c4961a7139f2530c": [["host"], " is not on this device's tailnet"],
+  "ad28f49253f5d313": ["Sign in to the same tailnet on this device and on ", ["host"], "."],
+  "9215d422307e2594": [["host"], " is offline on your tailnet"],
+  "cf3575fc103a2995": [["host"], " is offline on your tailnet (", ["seen"], ")"],
+  "cfa50e6e6b9708a7": ["Make sure ", ["host"], " is awake and Tailscale is on."],
+  "b03927d020cb3632": ["Check that no firewall on ", ["host"], " blocks its port."],
   "0bb31efa69b62247": "환경 보기",
   "f79fceddc0490be3": "스레드, 상태, 체크포인트, 구성을 읽습니다.",
   "d4d523fadb7d9297": "작업 운영",
@@ -6493,17 +6493,6 @@
   "f26da703ea1d3843": "사용 가능한 구독 한도가 없습니다.",
   "37666f923f5c0a7b": [["time"], " 기준"],
   "49cdbde045bf626b": [["app"], "에서 탭하여 연결"],
-  "bec57bd8d53eb177": "W",
-  "585a27ab4dd312d5": "5h",
-  "7e648ab438b00421": "주간",
-  "e309b367fcd92981": "5시간",
-  "c28055308c0253fc": "주간",
-  "eab93a59f4dd2a81": "일",
-  "e7daf7418ed26f4a": "시간",
-  "6004554f3abcf5b1": "소비 속도",
-  "93c3959ae37df9ba": "빠름",
-  "daac701a0a75dc2e": "보통",
-  "5d3861b99e2b9d31": "느림",
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
     ["provider"],
@@ -6527,9 +6516,6 @@
     ]
   ],
   "3625dcd6c3fe7c45": "사용 가능한 한도 정보 없음",
-  "4254e3d054697333": ["다음 초기화 ", ["time"]],
-  "d476966d0432c477": [["time"], " 초기화"],
-  "d4111b58decfa721": "초기화 시간을 알 수 없음",
   "2d5547e5bb344a77": [
     [
       "count",
@@ -6539,6 +6525,9 @@
       }
     ]
   ],
+  "4254e3d054697333": ["다음 초기화 ", ["time"]],
+  "d476966d0432c477": [["time"], " 초기화"],
+  "d4111b58decfa721": "초기화 시간을 알 수 없음",
   "1e9683e8ced34c3f": "위로 이동",
   "3d7bbc303ccd2dd1": "추가 작업",
   "7396d44bd1e6a2d7": "검색어 지우기",
@@ -6825,8 +6814,6 @@
   "0bb9f236205a2fd7": ["환경 연결 증명을 가져올 수 없습니다: ", ["detail"]],
   "e2899c8054fbb173": "환경 릴레이 액세스를 구성할 수 없습니다.",
   "c378c8beacc25fb8": ["환경 릴레이 액세스를 구성할 수 없습니다: ", ["detail"]],
-  "be53fcb88a74fd09": "편집",
-  "53e3a67bce24a926": "핸들을 드래그하여 목록과 필터의 환경 순서를 변경합니다.",
   "0252bf89fc49c890": "꺼짐",
   "1ae1c265cf9f96a7": "추적 ID:",
   "4bd35765a78a3771": [["environment"], " 관리"],
@@ -6901,7 +6888,6 @@
   "cd6d6c0e481568bc": "환경을 업데이트할 수 없습니다.",
   "561f8e3097bf9636": [["environment"], " 세부 정보 접기"],
   "e3bd74271920fc48": [["environment"], " 세부 정보 펼치기"],
-  "8d6c7105cc042170": ["Attempt ", ["attempt"]],
   "4d740e0fd35a516f": ["다시 시도 중 · ", ["attempt"], "번째 시도"],
   "67e439ff3d0be9b6": [["product"], "에서 관리합니다. 터널 세부 정보는 자동으로 업데이트됩니다."],
   "ab72d114d0d156a9": "저장",
@@ -7017,7 +7003,6 @@
   "9d1a86cddbedc1d1": "Tailscale 직접 연결",
   "90dbbd55132fab53": "Tailscale 릴레이",
   "af62f47adc48f93d": "공용",
-  "c86915c9b9668d86": "직접 연결",
   "4c6b2d924da2c94d": "아직 연결된 환경이 없습니다.",
   "28494052dfb4647a": [
     {
@@ -7088,6 +7073,8 @@
   "5f293e810f55ad10": "Unblock",
   "923433741e1c10a2": "연결됨",
   "dd52aea15db9ef48": "기기",
+  "53e3a67bce24a926": "핸들을 드래그하여 목록과 필터의 환경 순서를 변경합니다.",
+  "be53fcb88a74fd09": "편집",
   "94894c4e21087a10": "기기를 탭해 경로, 하드웨어 부하 및 설정을 관리하고, 길게 눌러 빠른 작업을 여세요.",
   "b700919b0b439148": "온라인",
   "81637e5d81ca080e": "연결 중",
@@ -9226,29 +9213,25 @@
   "b68080a68e1a8229": "제공자로 돌아가기",
   "5dcbe777fa8e5518": "클라우드 제공자",
   "a2f4d7c36423bbe5": "일치하는 받아쓰기 모델이 없습니다.",
-  "5e2002a2a98ee3b0": "Not used with Tailscale sign-in",
   "d26940b4c84bc412": "직접 페어링하지 못했습니다",
   "13ae98076a9970ef": [["route"], "을(를) 제거할까요?"],
-  "782f53e41d8cb118": "전체 액세스",
-  "4969aeaa1cdfcb3c": [["granted"], "/", ["total"]],
   "7f209eb6bb209579": "경로",
   "78901263cee625c0": "내 권한",
-  "f9b2b1de6e5fba04": "Allowed",
-  "a7074e485249126d": "Not granted",
+  "d1df54e97a50d299": [["scope"], ": Allowed"],
+  "25f9f18dceae075d": [["scope"], ": Not granted"],
   "b7839c9072cf0aa7": "경로 추가",
   "9baafd679777cbfd": "호스트가 이 기기의 로그인을 거부했습니다. 경로 추가로 이 주소를 다시 페어링하세요.",
-  "d6d44db75e57322b": "사용 중",
-  "40f2237f3d34185f": "로그인 거부됨",
   "7b7075fbefa09a51": [["route"], " 경로 제거"],
   "8b2c656056276495": "자동으로 찾음",
   "e5b172ccc7d67441": "직접 페어링됨",
   "3e041c64d83a8a55": "T4 Connect에서 로그아웃하거나 계정을 전환하면 제거됩니다.",
+  "d6d44db75e57322b": "사용 중",
+  "40f2237f3d34185f": "로그인 거부됨",
   "3d4be11b053efa4a": ["경로 ", ["count"], "개 중 ", ["position"], "번째"],
   "ebecc712208e02ad": [["address"], " · 자동으로 찾음"],
   "5a6ecd53c23f1ef1": [["address"], " · 직접 페어링됨"],
   "ef47854ab3206640": "페어링 중…",
   "38d7dab5d4d934bd": "직접 페어링",
-  "9425f638a1f31438": "Your permissions",
   "369d06ab8037283f": "사용 중으로 표시된 경로에 적용됩니다. 다른 경로는 권한이 다를 수 있으며 확인하지 않았습니다.",
   "228a4d50a9bcd113": ["즐겨찾기에서 제거: ", ["provider"], ", ", ["model"]],
   "7610f9d5a26948e6": "즐겨찾기 모델",
@@ -9330,16 +9313,6 @@
   "0f8f21eb6c71c604": "캐시를 지워도 환경 연결, 자격 증명, 계정 데이터, 모양 환경설정은 제거되지 않습니다.",
   "66c6b478f21bc67a": "클라이언트 저장소를 일시적으로 사용할 수 없습니다. 앱을 다시 시작한 뒤 다시 시도하세요.",
   "3bc87e304318762a": "작업을 완료할 수 없습니다. 다시 시도하세요.",
-  "4427e0cf9c8cf591": "Cannot rename right now",
-  "add9fe899cdbb545": "Connect to this environment to rename it.",
-  "3668294eefc55e68": "Your session on this environment cannot change its settings.",
-  "aa5db594d2612ef7": ["Leave empty to restore the system name (", ["systemLabel"], ")."],
-  "03473250e9569108": "Set a custom display name for this device.",
-  "ba3e42c6881feede": "Rename device",
-  "85ef3a0deeaf2ece": "내 MacBook",
-  "188b4927e64d0f85": "Restored system name.",
-  "4da8716e82d3c031": ["Device renamed to ", ["name"], "."],
-  "f8046ee5baadd027": "Connection URL updated.",
   "d1ea933de69c01dd": "환경을 업데이트할까요?",
   "c83f1bb3e7755ff6": [
     ["product"],
@@ -9354,40 +9327,40 @@
     "을(를) 설치합니다. 서버가 다시 시작되고 다시 연결됩니다. 실행 중인 스레드가 중단될 수 있습니다."
   ],
   "56a8ce1ec65b9995": [["version"], "(으)로 업데이트되었습니다."],
-  "915f077e25d66d32": "Detected",
-  "bfe26ebd9eb97d4f": "Default",
+  "4b600395ccdec9fc": "연결",
+  "58781dc210c29b9b": "고정",
+  "7e5ae6b7615b70f6": "Pinned environments come first in environment pickers.",
+  "3506f333d9e42368": "이 연결에는 환경을 관리할 권한이 없습니다.",
+  "a15257510a1a91f5": "최신 상태입니다.",
   "cc6d88f9820517a8": "이 머신에서 데스크톱 앱을 업데이트하세요.",
   "41b67c1c5549c994": ["이 머신에서 ", ["product"], "을(를) 업데이트하고 다시 시작하세요."],
-  "a15257510a1a91f5": "최신 상태입니다.",
-  "caff9e960d27a0aa": ["Managed by ", ["organization"]],
-  "850b4e5668e109ac": "Device icon",
-  "d816b1b6c14ca44d": "Change device icon",
-  "c8f1a564df775b96": "이름 바꾸기",
-  "4b600395ccdec9fc": "연결",
-  "5317cf7d87a0e0c5": "PR 라우팅은 이 클라이언트에만 적용됩니다.",
-  "d5042c871aa6729a": "사용",
-  "58781dc210c29b9b": "고정",
-  "3506f333d9e42368": "이 연결에는 환경을 관리할 권한이 없습니다.",
-  "72e63b039fbe4a67": "Running normally",
   "513d89bb3dc1272b": [["organization"], "에서 도움 받기"],
   "034a77be6f19e5b8": "제공자 새로 고침",
   "3ca016f9b59fd6a9": "제공자 상태를 새로 고쳤습니다.",
+  "bae722e02c33e562": [["version"], " · Latest ", ["latest"]],
+  "43958d41c4759e96": "버전 알 수 없음",
   "a98dd2820514f1f8": "업데이트 대기 중",
   "5c9c90869136d851": "업데이트 실행 중",
   "d0f8d64ce6c3a96d": "업데이트 성공",
   "7c822139370cacc2": "업데이트 변경 없음",
-  "3f2b2c428f5ec4fa": ["Run `", ["command"], "` on this machine to update."],
-  "02d00026151dc9b2": "Update this provider on the environment's machine.",
-  "43958d41c4759e96": "버전 알 수 없음",
-  "ccd91630ec99ca6f": [["version"], " · Up to date"],
-  "15166c1be00d83be": "사용할 수 없음",
-  "5d91deb6e6c5cb88": "준비됨",
   "028bf979f151d2a6": [["provider"], " 업데이트"],
   "765b349b61bb515d": "이 환경은 더 이상 이 기기에 저장되어 있지 않습니다.",
-  "009fde2dfba26de2": "Connection URL",
   "7489306a36fff015": "관리하려면 이 환경을 연결하세요.",
-  "3766e16fba431170": "Server",
-  "893bb44a7b9c9094": "Refresh",
+  "3acb3ded546dd009": [
+    "Version ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8b48abfdcbafa969": [
+    "Managed by ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d3284a7eb4a66f1b": "Update this provider on the environment's machine.",
   "8a8ff278f0e01f14": "클라우드 환경 새로 고침",
   "8542eed2eb4b7c54": "List",
   "5b60d83506a83755": "Connection map",
@@ -9434,6 +9407,7 @@
   "75f4602ae39c42bb": "Delete Backup",
   "f9f3f5a213e56730": "안 함",
   "bf7a6f69446c2dde": "iCloud status",
+  "15166c1be00d83be": "사용할 수 없음",
   "6576b36306077078": "Last backup",
   "6ed025ef07035b36": "Included in backup",
   "abc2cf86c5130b64": "App settings",
@@ -9662,13 +9636,10 @@
   "776b57ff6b80a04d": "설정 검색",
   "851798a4c85015c2": "확인 중",
   "bbb8016621935a1b": "T4 Account",
-  "b447d6cc43e835b5": "켜짐",
-  "6fe02f72ebeedc56": "Configure",
+  "b35682794f0edef1": "연결",
   "a2e7c3bdcb180f43": ["‘", ["query"], "’에 해당하는 설정이 없습니다."],
-  "cfa1cbe98de1978a": "다크",
-  "4aba6b8ab9dc0484": "라이트",
-  "0462710704f77d56": "시스템",
   "3a062e698b951ddc": "사용할 수 없는 프로젝트",
+  "6eefc4a4a2fea182": "Code",
   "3da73251e71a30f9": "보관",
   "e0aa6fd386bfdbbc": "실행할 때마다 새 스레드",
   "2c4a1f91841daf05": "스레드 하나, 같은 대화",
@@ -9977,6 +9948,7 @@
   "1409add0e5c69e07": "환경 사용",
   "bc80ec6e30170e5f": "기기 내 받아쓰기",
   "b4239818d2052662": "이 기기에서 사용할 수 없음",
+  "5d91deb6e6c5cb88": "준비됨",
   "f524249a7d244eac": "받아쓰기 위치",
   "b9ae8ebd3b9b0fa2": "오디오는 이 기기에 남아 여기서 받아씁니다.",
   "c632156df451dfc8": "이전에 선택한 환경",
@@ -10024,11 +9996,8 @@
   "2cbe9321e5d8acd4": "비활성 스레드 자동 정리",
   "330452831840724c": "여러 환경에 걸쳐",
   "5c596848e31e0797": "자동 정리 기본값 적용",
-  "fc9bb48ad61c09a0": "채팅 목록 정렬",
-  "f8e8bebdf9aaae38": "채팅 목록 그룹",
-  "8d7bb947810ff4ef": [["section"], " 위로 이동"],
-  "19ca95f08ef59ccb": [["section"], " 아래로 이동"],
-  "e7946590deb460c0": "그룹 순서 초기화",
+  "6274c9c302ffafc6": "Sidebar",
+  "557a6e22489fb58d": "Working section",
   "bd96d1be6b0a3e4e": "새 스레드",
   "9b342b6e545956b2": "마지막 프로젝트 사용",
   "79f104850584367f": "이 기기에서 마지막으로 사용한 프로젝트에서 새 스레드를 시작합니다.",
@@ -10036,12 +10005,6 @@
   "0679c5c182b11ff5": ["베타: 에이전트 피드백 · ", ["label"]],
   "004b2b37fbbf025e": [["organization"], "에서 관리합니다."],
   "7f4410b72f4ab572": ["베타: ", ["feature"]],
-  "ffe4790c5f4692ce": "상태별 그룹화",
-  "0852b7f38e882dcc": "완료됨, 진행 중 및 기타 활성 스레드를 별도 섹션으로 묶습니다.",
-  "ccbbc3e6068263d0": "프로젝트별 그룹화",
-  "a336347a0d86ed70": "활성 스레드를 프로젝트별 접을 수 있는 폴더로 묶어 표시합니다.",
-  "65482d99124d52af": "그룹화 안 함",
-  "e5a9e896dd3f0817": "활성 스레드를 단일 평면 목록으로 표시합니다.",
   "a0027242afc82925": "에이전트가 T3 팀에 피드백을 보내지 않습니다.",
   "67b629d0f2dcabdb": "내가 요청할 때",
   "0c642bfe7530bfda": "요청하면 짧은 보고서가 표시되며, 승인하면 보냅니다.",
@@ -10049,7 +10012,7 @@
   "f71260adceb36f3d": "에이전트가 직접 겪은 T4 Code 문제도 보고합니다.",
   "c8c52fccfab3ed12": "비활성 일수",
   "bd1801b4c1402c9f": "자동 정리 기본값이 서로 다릅니다",
-  "764027de05a94e61": "고정된 스레드는 항상 맨 위에 유지됩니다. 수동 순서를 선택하면 상태별 그룹화가 꺼져 활성 스레드를 자유롭게 드래그하거나 이동할 수 있습니다.",
+  "a39859173ceced06": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "3a260203f2c67208": "보고서는 T3 팀에 전송됩니다. 요청한 보고서는 최근 턴의 개요와 함께 먼저 카드로 표시됩니다. 보고서와 관련된 턴의 메시지 본문을 추가하려면 카드에서 '대화 포함'을 켜세요.",
   "dd96626316161779": [["model"], "을(를) 다운로드할까요?"],
   "99efdf5c165f63db": [
@@ -10998,6 +10961,7 @@
   "fe3bfcfb45f5b2b3": "이 메시지를 보낼 방법 선택",
   "67fcf7c0cfe9aba4": "사용량 한도를 사용할 수 없음",
   "0d005f86cce397b6": "이 제공자는 현재 한도를 보고하지 않습니다.",
+  "771962ef67527f6f": "스페이스로 사용",
   "a4e5eb542d6e1711": "붙여 넣은 텍스트 첨부 중",
   "84f52e0e6608a31c": ["다음 전송 시 기록의 토큰 ", ["tokens"], "개를 모두 유지합니다"],
   "1c9e3260a1638d53": ["다음 전송 시 먼저 기록의 토큰 ", ["tokens"], "개를 압축합니다"],
@@ -11006,7 +10970,6 @@
   "13f7bdd4cffdd47c": "모델을 사용할 수 없습니다. 모델 설정을 여세요.",
   "7761fa9716fb211b": "붙여 넣은 텍스트가 이 메시지에 비해 너무 큽니다",
   "9b670a4e1fb62e4a": "텍스트나 첨부 파일 일부를 제거한 다음 다시 붙여 넣으세요.",
-  "771962ef67527f6f": "스페이스로 사용",
   "3731005840e1f431": "에이전트 중지",
   "80391d61ed9e0839": "스레드 재개",
   "c19358bac32e58e8": "이 연결로는 이 작업을 제어할 수 없습니다. 초안은 계속 편집할 수 있습니다.",
@@ -11305,7 +11268,6 @@
   "93588122692ad0be": "스레드 여는 중…",
   "9950fe1527269349": "환경이 추가되지 않음",
   "1ff116090cdf42cb": "추가하면 이 스레드가 열립니다.",
-  "b35682794f0edef1": "연결",
   "8f8642c009bcb299": [["environment"], "이(가) 꺼져 있습니다"],
   "59663bc2895bd020": "스레드를 찾을 수 없음",
   "25d88defe97b83fd": "켜면 이 스레드가 열립니다.",
@@ -11322,6 +11284,7 @@
   "db2eeccf47a34fa3": "에이전트를 중지할까요?",
   "fac83bd7643624dd": [["label"], "을(를) 중지할까요?"],
   "dbdf2bf688ab29ef": "중지",
+  "aaefb2f83f151149": "Default",
   "0487e070e5500e83": "레거시",
   "d034ec1ac1e1d7ae": "숨김",
   "d4c37d2d4ca7393d": "사용할 수 없음",
@@ -11339,24 +11302,30 @@
       }
     ]
   ],
-  "3810eda57e4cf9bb": "레거시 모델 표시",
-  "a146ee1d9ef69ff7": "숨긴 모델 관리",
-  "480f20e643e73358": "모델 새로고침",
-  "c5d0d5f1f2266b17": "모델 찾기",
-  "425b2c7b908e8200": "모델 옵션",
-  "0ed645b93e33d0b7": "빠름",
-  "12cf096dc7f93d43": "표준",
-  "5247616dc4bf5c38": "꺼짐",
-  "ec8f64656b3d83a8": "켜짐",
+  "de533f3b7a625f7b": "Model unavailable",
+  "a7a253c5faa4cd0d": "Set up this provider on web or desktop, or select another model.",
+  "3affeaee1763fbcb": "Favorites",
   "9102cb0042528fe0": "런타임",
-  "1d32c07064d34e6a": "속도",
-  "0492d000917ad57f": "프롬프트 텍스트에 \"ultrathink\"가 포함되어 있습니다. 이 옵션을 변경하려면 제거하세요.",
-  "8f650c2c0ab967fd": "프롬프트로 제어되는 추론",
-  "333eec3b51e0d0ae": ["런타임: ", ["mode"]],
+  "eb063890f20c2cbb": "Catalog",
+  "a146ee1d9ef69ff7": "숨긴 모델 관리",
   "645c4ef157beeaf7": "모델을 새로 고칠 수 없습니다",
   "7aad45683a1c4096": "즐겨찾는 모델 없음",
   "64f1aeaf473ec492": "일치하는 모델 없음",
   "d6fc8b1c41dc890e": "사용 가능한 모델 없음",
+  "8f650c2c0ab967fd": "프롬프트로 제어되는 추론",
+  "0492d000917ad57f": "프롬프트 텍스트에 \"ultrathink\"가 포함되어 있습니다. 이 옵션을 변경하려면 제거하세요.",
+  "c5d0d5f1f2266b17": "모델 찾기",
+  "cd31d4062208981f": "All providers",
+  "fd0e3dabf28f6c06": "Thread settings",
+  "92482884b20a2264": "Cancel thread settings",
+  "686ff5c5493e3e5b": "Model filters",
+  "056a7d2d40da10d3": "Favorites only",
+  "c1899370994a56c8": "Provider",
+  "3810eda57e4cf9bb": "레거시 모델 표시",
+  "6981a79a41fb2188": "Save",
+  "58ca2fa0558f5710": "Done",
+  "44e006e05711cd76": "Option",
+  "7e1628e78b2e4870": "Options",
   "45c215da3febd92d": "사이드 채팅 삭제",
   "33b3a991b631fde5": ["사이드 채팅 ", ["title"], " 열기"],
   "fb66d39aaa1fec32": ["사이드 채팅 ", ["title"], " 열기, 승인 필요"],
@@ -11625,6 +11594,7 @@
   "3f046b9e4db36b46": "편집은 자동 승인하고 다른 작업 전에는 확인합니다.",
   "bad8d825cfbc6c4c": "자동",
   "9fcf43f2644e7fe9": "지원되는 제공자는 일상적인 작업을 승인하고, 나머지는 계속 확인합니다.",
+  "782f53e41d8cb118": "전체 액세스",
   "6420d1b544e25bc0": "확인 없이 명령과 편집을 허용합니다.",
   "e42976095384db57": [["label"], ", ", ["summary"]],
   "ae34c537dfc5679e": "제공자가 관리하는 에이전트",
@@ -11636,12 +11606,11 @@
   "63023e9894d35df8": [["summary"], ": ", ["message"]],
   "7d74a624fd65f8a2": "길게 눌러 복사합니다.",
   "8657b4fbc05cc08e": "Google 계정 확인",
-  "91e78e82f416ed29": [["server"], " 로그인 알림 닫기"],
-  "ab6c733017464571": "로그인을 엽니다. 길게 눌러 복사합니다.",
   "5bc8a1e94c73fec7": [["preview"], ", 도구 호출 실패"],
   "8c619cae0c6c6a08": [["preview"], ", 로그인됨"],
   "a10f79215faceff5": [["preview"], ", 꺼짐"],
   "366f45c9a43941f7": "이 에이전트의 스레드를 엽니다. 길게 눌러 복사합니다.",
+  "ab6c733017464571": "로그인을 엽니다. 길게 눌러 복사합니다.",
   "27846e85774afe71": "두 번 탭하여 전체 세부 정보를 숨깁니다. 길게 눌러 복사합니다.",
   "cb17ac36a6e97019": "두 번 탭하여 전체 세부 정보를 표시합니다. 길게 눌러 복사합니다.",
   "6d105eb6d0655ea7": [
@@ -11663,9 +11632,9 @@
     ]
   ],
   "e7588632064e0364": "복사됨",
-  "ec21b232e0eacd4a": "로그인",
   "83be7aade7ff6360": "로그인됨",
   "2f534072153fe558": "꺼짐",
+  "ec21b232e0eacd4a": "로그인",
   "fb0dd04bced1d557": "간략히 보기",
   "44ac2acedecb3119": "전체 스크립트 표시",
   "24eea689f67a94a3": "워크플로 시작됨",
@@ -11865,48 +11834,132 @@
   "b00acc791a8e0a29": "예상보다 빠름",
   "552e139c0166cffe": "예상대로",
   "e9a32d3bc6c4b17d": "예상보다 느림",
-  "de38fba724287b7b": [["count"], "개 계정"],
-  "3a6f076bc9ec88ab": "카드 설정 및 계정 상세 열기",
-  "244037d7d3f6d681": "카드 설정 열기",
+  "b6ce3d3b43671157": "Account",
+  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], "% used"],
+  "97ae0f5d60afd341": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["timeLeft"],
+    "% of the window left"
+  ],
+  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], "% left"],
+  "10dd7f02db88e9bd": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    ["timeLeft"],
+    "% of the window left"
+  ],
+  "94cdb67e3a37baf6": "Show account details",
+  "9bf9b364249a5911": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
+  "de9f2cc636afcbcc": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["resetsIn"]
+  ],
+  "e5335fa1b7001d1d": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
+  "4dc2eff55b627972": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
+  "b25a746a5575150c": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    ["resetsIn"]
+  ],
+  "c305b8ae86a6c84e": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
   "748868c96e771b99": "한도를 보려면 환경을 선택하세요.",
   "51aa0219340d940c": "선택한 환경에 구독 한도를 보고하는 제공자가 없습니다.",
-  "6c718c9729445698": "숨긴 카드 접기",
-  "1ed7834abd812cae": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["숨긴 카드 ", ["count"], "개 보기"]
-      }
-    ]
-  ],
   "0f31682a17c49180": [["used"], "% 사용"],
-  "d8bde6993c66581c": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["알림 ", ["count"], "개 보기"]
-      }
-    ]
-  ],
-  "0aaccfeb2f3992e0": "알림 닫기",
   "1d27750e85c2b8dc": "계정",
   "d0fa717d49d42313": "계정 이메일 숨기기",
   "9028c87074e02483": "계정 이메일 표시",
   "fb2fe827fc0ce688": "로그인됨",
   "689e6589f69aad05": "소스",
-  "8c3256af7b73b2bb": [["count"], " available"],
-  "544bea375db70c59": "모든 계정이 숨겨졌습니다. 탭하여 관리하세요.",
-  "ed69629d0016513f": "All quota windows hidden.",
-  "123a681496b1644a": "숨겨진 카드",
-  "ef6f24ec951d5f6b": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "에서 한도를 새로 고칠 수 없습니다. 마지막으로 확인된 값을 표시합니다."
-  ],
   "5b846858b8f65524": [
     {
       "t": "Text",
@@ -11937,24 +11990,52 @@
     " ",
     "남음"
   ],
-  "7e32a392a38c9183": "Resets",
-  "640a2f40944a62a4": "Even pace",
-  "74c350e6b5927f49": [
-    "지금까지 ",
+  "ef6f24ec951d5f6b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "에서 한도를 새로 고칠 수 없습니다. 마지막으로 확인된 값을 표시합니다."
+  ],
+  "726ece0c7139ce8a": "이 계정은 선택한 환경에서 더 이상 한도를 보고하지 않습니다.",
+  "e888395725d21116": [
     {
       "i": 1,
       "v": "v"
     },
     "% 사용"
   ],
-  "587194698d05929d": [
+  "3ef5c308620f2dd2": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% 남음"
+  ],
+  "1d5449700a1a967e": [
+    "Resets",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e38451cf750023a4": [
+    "Even pace: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used by now"
+  ],
+  "d0c561575b60fb4c": [
+    "Even pace: ",
     {
       "i": 1,
       "v": "v"
     },
     "% left by now"
   ],
-  "afb3c0672c3b5048": "Reset recovery",
   "f0dc6d49a7bbbd01": [
     "풀의 ",
     {
@@ -11963,7 +12044,6 @@
     },
     "% 복원"
   ],
-  "726ece0c7139ce8a": "이 계정은 선택한 환경에서 더 이상 한도를 보고하지 않습니다.",
   "427c46cf712e8cb6": "초기화 크레딧",
   "3511278d5dd9baa7": "속도 초과",
   "0917c826a5fdee5a": "속도 적정",
@@ -11985,40 +12065,10 @@
   "1e86b491d03fdeee": "Keep holding to confirm…",
   "995b5060a9e3fe53": "Press and hold to use a reset credit",
   "5994784ab1680709": "사용 중…",
-  "e888395725d21116": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% 사용"
-  ],
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% 남음"
-  ],
   "fd121a8a212b5242": "이 연결로는 제공자 계정을 관리할 수 없습니다.",
   "b8e877bba55ea3a9": "비용",
   "dab15818ceaf3daa": "토큰",
   "61d53d6d3bf8a11b": "한도",
-  "63d7dc5f9a141a68": "컴팩트",
-  "08f80c5dca34471d": "표준",
-  "f7e308ca98b14a21": "5h",
-  "a89abc049db7bb77": "Past 5 hours",
-  "f39a89a4bd273cb4": "12h",
-  "848de9f3b10344f9": "Past 12 hours",
-  "b5d9ada59fb5a6a6": "24시간",
-  "808c9b0a602e6e89": "지난 24시간",
-  "38a1344129f36659": "7일",
-  "dffc5fdf9ef947ab": "지난 7일",
-  "ae0871f26313fba4": "30일",
-  "64b1023f84cd0e93": "지난 30일",
-  "39c50a06a75ce971": "90일",
-  "1517292c613e1db1": "지난 90일",
-  "af34748756cc9b8a": "180d",
-  "a7f91a954b583fd3": "Past 180 days",
   "987fe73f83ddde4a": [["error"], " 저장된 합계를 표시합니다."],
   "8307e928c5f662f2": "연결 끊김 · 저장된 사용량 표시 중",
   "9fbfd08266c021d7": "연결 대기 중…",
@@ -12045,7 +12095,20 @@
       }
     ]
   ],
-  "fc558c93bfb05661": ["비용의 ", ["share"], " · 토큰 ", ["tokens"], "개"],
+  "a9f93d88f46da966": [
+    ["share"],
+    " of cost · ",
+    ["tokens"],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
   "537e46319d96bb6d": ["토큰의 ", ["share"], " · ", ["cost"]],
   "9a72bddd0bfab649": "합계",
   "09babaefe414c995": ["활성 시간당 ", ["tokens"]],
@@ -12072,33 +12135,15 @@
   "79eeb28b12199fd3": "유형별",
   "3c3cbf29e6cffcaa": "속도별",
   "482bf515e244b65c": ["프리미엄 ", ["cost"]],
-  "3c15a1a2e48fc2a2": "환경별 토큰",
-  "f1381f5effd2effe": "환경별 비용",
-  "2c81f6d78c3f3d0e": "환경별",
-  "2f3938b87c64406c": "가격 없음",
-  "0f80253bfc75844a": "분석",
-  "30c0fc7e1f70e5d2": ["ID ", ["id"]],
-  "fa9f7f538b97854d": ["토큰의 ", ["share"], " · 알려진 요율 없음"],
-  "c6cd87704b0dea55": ["알려진 요율 없음 · 토큰 ", ["tokens"], "개"],
-  "b610a6012d85d224": "일부 가격 없음",
-  "fb8d1b27c581abb5": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["세션 ", ["formatted"], "개"]
-      }
-    ]
-  ],
-  "d1c32e217a2344a5": "제공자 대화 기록 스캔 중…",
-  "9046400f9b3c4db1": [
-    "환경 간 공유된 사용량은 한 번만 집계됩니다:",
+  "6ae2efb2b48d3ff6": [
+    "Counted once across environments sharing a transcript directory:",
     " ",
     {
       "i": 1,
       "v": "v"
     }
   ],
+  "d1c32e217a2344a5": "제공자 대화 기록 스캔 중…",
   "49c4cd88ca4d260a": "이 기간에 활동이 없습니다.",
   "a3edb5a4f8bb2dce": "음성 입력 오류 닫기",
   "e530f384a0d19632": "받아쓰기 취소",
@@ -12267,6 +12312,17 @@
   "a272294f5f73a490": "Relay server URL",
   "644b939a9b8b7608": "Save relay URL",
   "b35f3e01cce70c76": "Reset",
+  "bec57bd8d53eb177": "W",
+  "585a27ab4dd312d5": "5h",
+  "7e648ab438b00421": "주간",
+  "e309b367fcd92981": "5시간",
+  "c28055308c0253fc": "주간",
+  "eab93a59f4dd2a81": "일",
+  "e7daf7418ed26f4a": "시간",
+  "6004554f3abcf5b1": "소비 속도",
+  "93c3959ae37df9ba": "빠름",
+  "daac701a0a75dc2e": "보통",
+  "5d3861b99e2b9d31": "느림",
   "1f09b3ae65ee01b5": "This iPad",
   "37119dd0be8d49e9": "This iPhone",
   "f7767fc1af83910d": "This tablet",
@@ -12591,6 +12647,47 @@
   ],
   "052f42fe57914893": "조직에 설치",
   "e3a01750ea5d09a5": [["code"], " 입력"],
+  "fc9bb48ad61c09a0": "채팅 목록 정렬",
+  "f8e8bebdf9aaae38": "채팅 목록 그룹",
+  "8d7bb947810ff4ef": [["section"], " 위로 이동"],
+  "19ca95f08ef59ccb": [["section"], " 아래로 이동"],
+  "e7946590deb460c0": "그룹 순서 초기화",
+  "ffe4790c5f4692ce": "상태별 그룹화",
+  "0852b7f38e882dcc": "완료됨, 진행 중 및 기타 활성 스레드를 별도 섹션으로 묶습니다.",
+  "ccbbc3e6068263d0": "프로젝트별 그룹화",
+  "a336347a0d86ed70": "활성 스레드를 프로젝트별 접을 수 있는 폴더로 묶어 표시합니다.",
+  "65482d99124d52af": "그룹화 안 함",
+  "e5a9e896dd3f0817": "활성 스레드를 단일 평면 목록으로 표시합니다.",
+  "764027de05a94e61": "고정된 스레드는 항상 맨 위에 유지됩니다. 수동 순서를 선택하면 상태별 그룹화가 꺼져 활성 스레드를 자유롭게 드래그하거나 이동할 수 있습니다.",
+  "5e2002a2a98ee3b0": "Not used with Tailscale sign-in",
+  "4427e0cf9c8cf591": "Cannot rename right now",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "3668294eefc55e68": "Your session on this environment cannot change its settings.",
+  "aa5db594d2612ef7": ["Leave empty to restore the system name (", ["systemLabel"], ")."],
+  "03473250e9569108": "Set a custom display name for this device.",
+  "ba3e42c6881feede": "Rename device",
+  "85ef3a0deeaf2ece": "내 MacBook",
+  "188b4927e64d0f85": "Restored system name.",
+  "4da8716e82d3c031": ["Device renamed to ", ["name"], "."],
+  "f8046ee5baadd027": "Connection URL updated.",
+  "915f077e25d66d32": "Detected",
+  "bfe26ebd9eb97d4f": "Default",
+  "caff9e960d27a0aa": ["Managed by ", ["organization"]],
+  "850b4e5668e109ac": "Device icon",
+  "d816b1b6c14ca44d": "Change device icon",
+  "c8f1a564df775b96": "이름 바꾸기",
+  "8d6c7105cc042170": ["Attempt ", ["attempt"]],
+  "5317cf7d87a0e0c5": "PR 라우팅은 이 클라이언트에만 적용됩니다.",
+  "d5042c871aa6729a": "사용",
+  "72e63b039fbe4a67": "Running normally",
+  "3f2b2c428f5ec4fa": ["Run `", ["command"], "` on this machine to update."],
+  "02d00026151dc9b2": "Update this provider on the environment's machine.",
+  "ccd91630ec99ca6f": [["version"], " · Up to date"],
+  "009fde2dfba26de2": "Connection URL",
+  "3766e16fba431170": "Server",
+  "893bb44a7b9c9094": "Refresh",
+  "6fe02f72ebeedc56": "Configure",
+  "b447d6cc43e835b5": "켜짐",
   "7ff599ce2f4147af": "브랜치 및 워크트리",
   "bd6c96d9e7947515": "새 브랜치",
   "7b43c9e41d7bb5eb": "새 브랜치 이름",
@@ -12782,6 +12879,87 @@
       }
     ]
   ],
+  "91e78e82f416ed29": [["server"], " 로그인 알림 닫기"],
+  "f7e308ca98b14a21": "5h",
+  "a89abc049db7bb77": "Past 5 hours",
+  "f39a89a4bd273cb4": "12h",
+  "848de9f3b10344f9": "Past 12 hours",
+  "b5d9ada59fb5a6a6": "24시간",
+  "808c9b0a602e6e89": "지난 24시간",
+  "38a1344129f36659": "7일",
+  "dffc5fdf9ef947ab": "지난 7일",
+  "ae0871f26313fba4": "30일",
+  "64b1023f84cd0e93": "지난 30일",
+  "39c50a06a75ce971": "90일",
+  "1517292c613e1db1": "지난 90일",
+  "af34748756cc9b8a": "180d",
+  "a7f91a954b583fd3": "Past 180 days",
+  "63d7dc5f9a141a68": "컴팩트",
+  "08f80c5dca34471d": "표준",
+  "3c15a1a2e48fc2a2": "환경별 토큰",
+  "f1381f5effd2effe": "환경별 비용",
+  "2c81f6d78c3f3d0e": "환경별",
+  "2f3938b87c64406c": "가격 없음",
+  "0f80253bfc75844a": "분석",
+  "30c0fc7e1f70e5d2": ["ID ", ["id"]],
+  "fa9f7f538b97854d": ["토큰의 ", ["share"], " · 알려진 요율 없음"],
+  "c6cd87704b0dea55": ["알려진 요율 없음 · 토큰 ", ["tokens"], "개"],
+  "fc558c93bfb05661": ["비용의 ", ["share"], " · 토큰 ", ["tokens"], "개"],
+  "b610a6012d85d224": "일부 가격 없음",
+  "fb8d1b27c581abb5": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["세션 ", ["formatted"], "개"]
+      }
+    ]
+  ],
+  "de38fba724287b7b": [["count"], "개 계정"],
+  "3a6f076bc9ec88ab": "카드 설정 및 계정 상세 열기",
+  "244037d7d3f6d681": "카드 설정 열기",
+  "6c718c9729445698": "숨긴 카드 접기",
+  "1ed7834abd812cae": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["숨긴 카드 ", ["count"], "개 보기"]
+      }
+    ]
+  ],
+  "d8bde6993c66581c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["알림 ", ["count"], "개 보기"]
+      }
+    ]
+  ],
+  "0aaccfeb2f3992e0": "알림 닫기",
+  "8c3256af7b73b2bb": [["count"], " available"],
+  "544bea375db70c59": "모든 계정이 숨겨졌습니다. 탭하여 관리하세요.",
+  "ed69629d0016513f": "All quota windows hidden.",
+  "123a681496b1644a": "숨겨진 카드",
+  "7e32a392a38c9183": "Resets",
+  "640a2f40944a62a4": "Even pace",
+  "74c350e6b5927f49": [
+    "지금까지 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% 사용"
+  ],
+  "587194698d05929d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% left by now"
+  ],
+  "afb3c0672c3b5048": "Reset recovery",
   "e290137d462c8040": "다람쥐 헌 쳇바퀴에 타고파.",
   "db6e935f737ae3c0": "메시지, 레이블, 제목이 이 크기에 맞춰 조정됩니다.",
   "c6839141901ad51e": "탐색",
@@ -12791,6 +12969,7 @@
   "1cc0f3ddca490b5f": "블루",
   "ce7dec9c20ee8371": "옵시디언",
   "7fea2e2a74bbe9c3": "나이틀리",
+  "4aba6b8ab9dc0484": "라이트",
   "5ecd48e75036ab0c": "블루프린트",
   "3fd0f8023ba1858f": "앱 아이콘을 변경할 수 없습니다",
   "9eceaac14de26931": "앱 아이콘",

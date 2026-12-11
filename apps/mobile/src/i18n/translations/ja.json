@@ -2386,10 +2386,6 @@
     ["host"],
     " の T4 Code を更新してください。"
   ],
-  "b841d0d5ca806522": "Check that Tailscale is on for this device.",
-  "eaa12b5b958822be": "Answered",
-  "6d56de2d20b7e38d": "Did not answer",
-  "8b32e0d6b89be2df": "失敗",
   "061db4286660c980": "このデバイスはオフラインです",
   "b6c7ccf93eaa996c": "このデバイスは T4 Connect のサインイン情報を読み込み中です",
   "a643e762a54a7aa6": "このデバイスで T4 Connect のサインインを読み込めませんでした",
@@ -2553,30 +2549,6 @@
   "d794ec1b0592d85a": "このデバイス",
   "febd60fc49e52e52": [["host"], " のトンネル"],
   "6ff8fea2a918ebed": [["host"], " の T4 Code"],
-  "a45a7237ce89b8d3": [" (as of ", ["duration"], " ago)"],
-  "45db331bb3f4cde0": ["On ", ["hostLabel"], ": ", ["fix"]],
-  "04ed6953c0d46878": ["last seen ", ["duration"], " ago"],
-  "0d3f0f4a06243080": "not on this device's tailnet",
-  "83b10211094416f4": "online",
-  "f1a98f131e72cfba": "offline",
-  "80b88739c8ff6194": "Approve this device at https://login.tailscale.com/admin/machines. T4 Code reconnects on its own.",
-  "29db096dfa9a89d3": "Turn on Tailscale on this device and sign in. T4 Code reconnects on its own.",
-  "5a82b4e0c7ac7787": [
-    ["host"],
-    " is online on T4 Connect, but its Tailscale address did not answer"
-  ],
-  "4cd7d14b2fa8565b": [["host"], " did not answer over Tailscale"],
-  "4739b5afb1fa1ede": [
-    "Check that Tailscale is on and signed in on this device and on ",
-    ["host"],
-    "."
-  ],
-  "c4961a7139f2530c": [["host"], " is not on this device's tailnet"],
-  "ad28f49253f5d313": ["Sign in to the same tailnet on this device and on ", ["host"], "."],
-  "9215d422307e2594": [["host"], " is offline on your tailnet"],
-  "cf3575fc103a2995": [["host"], " is offline on your tailnet (", ["seen"], ")"],
-  "cfa50e6e6b9708a7": ["Make sure ", ["host"], " is awake and Tailscale is on."],
-  "b03927d020cb3632": ["Check that no firewall on ", ["host"], " blocks its port."],
   "19525502f7f9d83d": "原因",
   "142615b813f083e3": "HTTP ステータス",
   "5097e97ca9105f0b": "試行回数",
@@ -5468,6 +5440,34 @@
   "baeb1c0595509188": "サポートされていない ZIP64 ディレクトリです。",
   "fd84b9005becf313": "この ZIP64 ディレクトリは大きすぎるか、破損しています。",
   "cc563f6e2a0129a4": "この ZIP ディレクトリは破損しています。",
+  "b841d0d5ca806522": "Check that Tailscale is on for this device.",
+  "eaa12b5b958822be": "Answered",
+  "6d56de2d20b7e38d": "Did not answer",
+  "8b32e0d6b89be2df": "失敗",
+  "a45a7237ce89b8d3": [" (as of ", ["duration"], " ago)"],
+  "45db331bb3f4cde0": ["On ", ["hostLabel"], ": ", ["fix"]],
+  "04ed6953c0d46878": ["last seen ", ["duration"], " ago"],
+  "0d3f0f4a06243080": "not on this device's tailnet",
+  "83b10211094416f4": "online",
+  "f1a98f131e72cfba": "offline",
+  "80b88739c8ff6194": "Approve this device at https://login.tailscale.com/admin/machines. T4 Code reconnects on its own.",
+  "29db096dfa9a89d3": "Turn on Tailscale on this device and sign in. T4 Code reconnects on its own.",
+  "5a82b4e0c7ac7787": [
+    ["host"],
+    " is online on T4 Connect, but its Tailscale address did not answer"
+  ],
+  "4cd7d14b2fa8565b": [["host"], " did not answer over Tailscale"],
+  "4739b5afb1fa1ede": [
+    "Check that Tailscale is on and signed in on this device and on ",
+    ["host"],
+    "."
+  ],
+  "c4961a7139f2530c": [["host"], " is not on this device's tailnet"],
+  "ad28f49253f5d313": ["Sign in to the same tailnet on this device and on ", ["host"], "."],
+  "9215d422307e2594": [["host"], " is offline on your tailnet"],
+  "cf3575fc103a2995": [["host"], " is offline on your tailnet (", ["seen"], ")"],
+  "cfa50e6e6b9708a7": ["Make sure ", ["host"], " is awake and Tailscale is on."],
+  "b03927d020cb3632": ["Check that no firewall on ", ["host"], " blocks its port."],
   "0bb31efa69b62247": "環境の表示",
   "f79fceddc0490be3": "スレッド、ステータス、チェックポイント、構成を読み取ります。",
   "d4d523fadb7d9297": "タスクの操作",
@@ -6602,17 +6602,6 @@
   "f26da703ea1d3843": "利用できるサブスクリプションの上限はありません。",
   "37666f923f5c0a7b": [["time"], " 時点"],
   "49cdbde045bf626b": ["タップして ", ["app"], " で接続"],
-  "bec57bd8d53eb177": "W",
-  "585a27ab4dd312d5": "5h",
-  "7e648ab438b00421": "週間",
-  "e309b367fcd92981": "5時間",
-  "c28055308c0253fc": "週間",
-  "eab93a59f4dd2a81": "日",
-  "e7daf7418ed26f4a": "時間",
-  "6004554f3abcf5b1": "ペース",
-  "93c3959ae37df9ba": "高速",
-  "daac701a0a75dc2e": "標準",
-  "5d3861b99e2b9d31": "緩やか",
   "d42409c87096a45e": [["provider"], "。", ["detail"], "。"],
   "a59773556d560c4a": [
     ["provider"],
@@ -6636,9 +6625,6 @@
     ]
   ],
   "3625dcd6c3fe7c45": "利用できる上限情報はありません",
-  "4254e3d054697333": ["次回のリセット: ", ["time"]],
-  "d476966d0432c477": ["リセット: ", ["time"]],
-  "d4111b58decfa721": "リセット時刻は不明です",
   "2d5547e5bb344a77": [
     [
       "count",
@@ -6648,6 +6634,9 @@
       }
     ]
   ],
+  "4254e3d054697333": ["次回のリセット: ", ["time"]],
+  "d476966d0432c477": ["リセット: ", ["time"]],
+  "d4111b58decfa721": "リセット時刻は不明です",
   "1e9683e8ced34c3f": "上に移動",
   "3d7bbc303ccd2dd1": "その他の操作",
   "7396d44bd1e6a2d7": "検索をクリア",
@@ -6927,8 +6916,6 @@
   "0bb9f236205a2fd7": ["環境のリンク証明を取得できませんでした: ", ["detail"]],
   "e2899c8054fbb173": "環境のリレーアクセスを構成できませんでした。",
   "c378c8beacc25fb8": ["環境のリレーアクセスを構成できませんでした: ", ["detail"]],
-  "be53fcb88a74fd09": "編集",
-  "53e3a67bce24a926": "ハンドルをドラッグして、一覧やフィルター内の環境の並び順を変更します。",
   "0252bf89fc49c890": "オフ",
   "1ae1c265cf9f96a7": "トレース ID:",
   "4bd35765a78a3771": [["environment"], " を管理"],
@@ -7003,7 +6990,6 @@
   "cd6d6c0e481568bc": "環境を更新できませんでした。",
   "561f8e3097bf9636": [["environment"], " の詳細を折りたたむ"],
   "e3bd74271920fc48": [["environment"], " の詳細を展開"],
-  "8d6c7105cc042170": ["Attempt ", ["attempt"]],
   "4d740e0fd35a516f": ["再試行中 · ", ["attempt"], " 回目"],
   "67e439ff3d0be9b6": [
     ["product"],
@@ -7122,7 +7108,6 @@
   "9d1a86cddbedc1d1": "Tailscale 直接接続",
   "90dbbd55132fab53": "Tailscale リレー",
   "af62f47adc48f93d": "パブリック",
-  "c86915c9b9668d86": "直接接続",
   "4c6b2d924da2c94d": "まだ接続されている環境はありません。",
   "28494052dfb4647a": [
     {
@@ -7193,6 +7178,8 @@
   "5f293e810f55ad10": "Unblock",
   "923433741e1c10a2": "接続済み",
   "dd52aea15db9ef48": "デバイス",
+  "53e3a67bce24a926": "ハンドルをドラッグして、一覧やフィルター内の環境の並び順を変更します。",
+  "be53fcb88a74fd09": "編集",
   "94894c4e21087a10": "デバイスをタップして経路・ハードウェア負荷・設定を管理。長押しでクイック操作。",
   "b700919b0b439148": "オンライン",
   "81637e5d81ca080e": "接続中",
@@ -9279,29 +9266,25 @@
   "b68080a68e1a8229": "プロバイダーに戻る",
   "5dcbe777fa8e5518": "クラウドプロバイダー",
   "a2f4d7c36423bbe5": "一致する文字起こしモデルはありません。",
-  "5e2002a2a98ee3b0": "Not used with Tailscale sign-in",
   "d26940b4c84bc412": "直接ペアリングできませんでした",
   "13ae98076a9970ef": [["route"], " を削除しますか？"],
-  "782f53e41d8cb118": "フルアクセス",
-  "4969aeaa1cdfcb3c": [["granted"], "/", ["total"]],
   "7f209eb6bb209579": "ルート",
   "78901263cee625c0": "あなたの権限",
-  "f9b2b1de6e5fba04": "Allowed",
-  "a7074e485249126d": "Not granted",
+  "d1df54e97a50d299": [["scope"], ": Allowed"],
+  "25f9f18dceae075d": [["scope"], ": Not granted"],
   "b7839c9072cf0aa7": "ルートを追加",
   "9baafd679777cbfd": "ホストがこのデバイスのサインインを拒否しました。「ルートを追加」でこのアドレスを再度ペアリングしてください。",
-  "d6d44db75e57322b": "使用中",
-  "40f2237f3d34185f": "サインインが拒否されました",
   "7b7075fbefa09a51": ["ルート ", ["route"], " を削除"],
   "8b2c656056276495": "自動検出",
   "e5b172ccc7d67441": "直接ペアリング済み",
   "3e041c64d83a8a55": "T4 Connect からサインアウトするか、アカウントを切り替えると削除されます。",
+  "d6d44db75e57322b": "使用中",
+  "40f2237f3d34185f": "サインインが拒否されました",
   "3d4be11b053efa4a": ["ルート ", ["position"], " / ", ["count"]],
   "ebecc712208e02ad": [["address"], " · 自動検出"],
   "5a6ecd53c23f1ef1": [["address"], " · 直接ペアリング済み"],
   "ef47854ab3206640": "ペアリング中…",
   "38d7dab5d4d934bd": "直接ペアリング",
-  "9425f638a1f31438": "Your permissions",
   "369d06ab8037283f": "「使用中」と表示されたルートに適用されます。他のルートでは権限が異なる場合があり、確認されていません。",
   "228a4d50a9bcd113": ["お気に入りから削除: ", ["provider"], "、", ["model"]],
   "7610f9d5a26948e6": "お気に入りモデル",
@@ -9383,16 +9366,6 @@
   "0f8f21eb6c71c604": "キャッシュを消去しても、環境の接続、認証情報、アカウントデータ、外観の設定は削除されません。",
   "66c6b478f21bc67a": "クライアントストレージは一時的に利用できません。アプリを再起動してからもう一度お試しください。",
   "3bc87e304318762a": "操作を完了できませんでした。もう一度お試しください。",
-  "4427e0cf9c8cf591": "Cannot rename right now",
-  "add9fe899cdbb545": "Connect to this environment to rename it.",
-  "3668294eefc55e68": "Your session on this environment cannot change its settings.",
-  "aa5db594d2612ef7": ["Leave empty to restore the system name (", ["systemLabel"], ")."],
-  "03473250e9569108": "Set a custom display name for this device.",
-  "ba3e42c6881feede": "Rename device",
-  "85ef3a0deeaf2ece": "自分の MacBook",
-  "188b4927e64d0f85": "Restored system name.",
-  "4da8716e82d3c031": ["Device renamed to ", ["name"], "."],
-  "f8046ee5baadd027": "Connection URL updated.",
   "d1ea933de69c01dd": "環境を更新しますか？",
   "c83f1bb3e7755ff6": [
     ["product"],
@@ -9407,40 +9380,40 @@
     " をインストールします。サーバーが再起動して再接続します。実行中のスレッドが中断される場合があります。"
   ],
   "56a8ce1ec65b9995": [["version"], " に更新しました。"],
-  "915f077e25d66d32": "Detected",
-  "bfe26ebd9eb97d4f": "Default",
+  "4b600395ccdec9fc": "接続",
+  "58781dc210c29b9b": "ピン留め",
+  "7e5ae6b7615b70f6": "Pinned environments come first in environment pickers.",
+  "3506f333d9e42368": "この接続には環境を管理する権限がありません。",
+  "a15257510a1a91f5": "最新の状態です。",
   "cc6d88f9820517a8": "このマシンのデスクトップアプリを更新してください。",
   "41b67c1c5549c994": ["このマシンの ", ["product"], " を更新して再起動してください。"],
-  "a15257510a1a91f5": "最新の状態です。",
-  "caff9e960d27a0aa": ["Managed by ", ["organization"]],
-  "850b4e5668e109ac": "Device icon",
-  "d816b1b6c14ca44d": "Change device icon",
-  "c8f1a564df775b96": "名前を変更",
-  "4b600395ccdec9fc": "接続",
-  "5317cf7d87a0e0c5": "プルリクエストのルーティングはこのクライアントにのみ適用されます。",
-  "d5042c871aa6729a": "有効",
-  "58781dc210c29b9b": "ピン留め",
-  "3506f333d9e42368": "この接続には環境を管理する権限がありません。",
-  "72e63b039fbe4a67": "Running normally",
   "513d89bb3dc1272b": [["organization"], " にサポートを依頼"],
   "034a77be6f19e5b8": "プロバイダーを更新",
   "3ca016f9b59fd6a9": "プロバイダーのステータスを更新しました。",
+  "bae722e02c33e562": [["version"], " · Latest ", ["latest"]],
+  "43958d41c4759e96": "バージョン不明",
   "a98dd2820514f1f8": "更新を待機中",
   "5c9c90869136d851": "更新を実行中",
   "d0f8d64ce6c3a96d": "更新に成功しました",
   "7c822139370cacc2": "更新による変更なし",
-  "3f2b2c428f5ec4fa": ["Run `", ["command"], "` on this machine to update."],
-  "02d00026151dc9b2": "Update this provider on the environment's machine.",
-  "43958d41c4759e96": "バージョン不明",
-  "ccd91630ec99ca6f": [["version"], " · Up to date"],
-  "15166c1be00d83be": "利用不可",
-  "5d91deb6e6c5cb88": "準備完了",
   "028bf979f151d2a6": [["provider"], " を更新"],
   "765b349b61bb515d": "この環境はこのデバイスに保存されていません。",
-  "009fde2dfba26de2": "Connection URL",
   "7489306a36fff015": "管理するにはこの環境に接続してください。",
-  "3766e16fba431170": "Server",
-  "893bb44a7b9c9094": "Refresh",
+  "3acb3ded546dd009": [
+    "Version ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8b48abfdcbafa969": [
+    "Managed by ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d3284a7eb4a66f1b": "Update this provider on the environment's machine.",
   "8a8ff278f0e01f14": "クラウド環境を更新",
   "8542eed2eb4b7c54": "List",
   "5b60d83506a83755": "Connection map",
@@ -9487,6 +9460,7 @@
   "75f4602ae39c42bb": "Delete Backup",
   "f9f3f5a213e56730": "しない",
   "bf7a6f69446c2dde": "iCloud status",
+  "15166c1be00d83be": "利用不可",
   "6576b36306077078": "Last backup",
   "6ed025ef07035b36": "Included in backup",
   "abc2cf86c5130b64": "App settings",
@@ -9710,13 +9684,10 @@
   "776b57ff6b80a04d": "設定を検索",
   "851798a4c85015c2": "確認中",
   "bbb8016621935a1b": "T4 Account",
-  "b447d6cc43e835b5": "オン",
-  "6fe02f72ebeedc56": "Configure",
+  "b35682794f0edef1": "接続",
   "a2e7c3bdcb180f43": ["「", ["query"], "」に一致する設定はありません。"],
-  "cfa1cbe98de1978a": "ダーク",
-  "4aba6b8ab9dc0484": "ライト",
-  "0462710704f77d56": "システム",
   "3a062e698b951ddc": "利用できないプロジェクト",
+  "6eefc4a4a2fea182": "Code",
   "3da73251e71a30f9": "アーカイブ",
   "e0aa6fd386bfdbbc": "実行ごとに新しいスレッド",
   "2c4a1f91841daf05": "1 つのスレッド、同じ会話",
@@ -10033,6 +10004,7 @@
   "1409add0e5c69e07": "環境を使用",
   "bc80ec6e30170e5f": "デバイス上での文字起こし",
   "b4239818d2052662": "このデバイスでは利用できません",
+  "5d91deb6e6c5cb88": "準備完了",
   "f524249a7d244eac": "文字起こしの実行場所",
   "b9ae8ebd3b9b0fa2": "音声はこのデバイスから外に出ず、ここで文字起こしされます。",
   "c632156df451dfc8": "以前に選択した環境",
@@ -10080,11 +10052,8 @@
   "2cbe9321e5d8acd4": "非アクティブなスレッドを自動的に対応済みにする",
   "330452831840724c": "環境をまたいで",
   "5c596848e31e0797": "自動で対応済みにするデフォルトを適用",
-  "fc9bb48ad61c09a0": "チャット一覧の並び替え",
-  "f8e8bebdf9aaae38": "チャット一覧のグループ",
-  "8d7bb947810ff4ef": [["section"], " を上へ移動"],
-  "19ca95f08ef59ccb": [["section"], " を下へ移動"],
-  "e7946590deb460c0": "グループ順をリセット",
+  "6274c9c302ffafc6": "Sidebar",
+  "557a6e22489fb58d": "Working section",
   "bd96d1be6b0a3e4e": "新しいスレッド",
   "9b342b6e545956b2": "最後のプロジェクトを使用",
   "79f104850584367f": "このデバイスで最後に使ったプロジェクトで新しいスレッドを開始します。",
@@ -10092,12 +10061,6 @@
   "0679c5c182b11ff5": ["ベータ: エージェントのフィードバック · ", ["label"]],
   "004b2b37fbbf025e": [["organization"], " によって管理されています。"],
   "7f4410b72f4ab572": ["ベータ: ", ["feature"]],
-  "ffe4790c5f4692ce": "ステータスでグループ化",
-  "0852b7f38e882dcc": "完了・進行中・その他のアクティブなスレッドをセクションごとに分けます。",
-  "ccbbc3e6068263d0": "プロジェクト別にグループ化",
-  "a336347a0d86ed70": "アクティブなスレッドをプロジェクトごとの折りたたみ可能なフォルダにまとめます。",
-  "65482d99124d52af": "グループ化しない",
-  "e5a9e896dd3f0817": "アクティブなスレッドを1つのフラットなリストに表示します。",
   "a0027242afc82925": "エージェントは T3 チームにフィードバックを送信しません。",
   "67b629d0f2dcabdb": "依頼したとき",
   "0c642bfe7530bfda": "依頼すると短いレポートが表示され、承認した場合に送信します。",
@@ -10105,7 +10068,7 @@
   "f71260adceb36f3d": "エージェントが自ら遭遇した T4 Code の問題も報告します。",
   "c8c52fccfab3ed12": "非アクティブ日数",
   "bd1801b4c1402c9f": "自動で対応済みにするデフォルトが異なります",
-  "764027de05a94e61": "ピン留めされたスレッドは常に先頭に表示されます。手動順を選ぶとステータスグループ化が無効になり、アクティブなスレッドを自由に並び替えられます。",
+  "a39859173ceced06": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "3a260203f2c67208": "レポートは T3 チームに送信されます。依頼したレポートは、最近のターンの概要とともに、まずカードで表示されます。レポートの対象となるターンのメッセージ本文を加えるには、そこで「会話を含める」をオンにします。",
   "dd96626316161779": [["model"], " をダウンロードしますか？"],
   "99efdf5c165f63db": [
@@ -11065,6 +11028,7 @@
   "fe3bfcfb45f5b2b3": "このメッセージの送信方法を選択",
   "67fcf7c0cfe9aba4": "使用量の上限を利用できません",
   "0d005f86cce397b6": "このプロバイダーは現在、上限を報告していません。",
+  "771962ef67527f6f": "スペースで使用",
   "a4e5eb542d6e1711": "貼り付けたテキストを添付しています",
   "84f52e0e6608a31c": ["次の送信では履歴の ", ["tokens"], " トークンをすべて保持します"],
   "1c9e3260a1638d53": ["次の送信では、先に履歴の ", ["tokens"], " トークンを圧縮します"],
@@ -11073,7 +11037,6 @@
   "13f7bdd4cffdd47c": "モデルを利用できません。モデルの設定を開いてください。",
   "7761fa9716fb211b": "貼り付けたテキストがこのメッセージには大きすぎます",
   "9b670a4e1fb62e4a": "テキストまたは添付ファイルを一部削除してから、もう一度貼り付けてください。",
-  "771962ef67527f6f": "スペースで使用",
   "3731005840e1f431": "エージェントを停止",
   "80391d61ed9e0839": "スレッドを再開",
   "c19358bac32e58e8": "この接続ではこのタスクを操作できません。下書きの編集は引き続きできます。",
@@ -11372,7 +11335,6 @@
   "93588122692ad0be": "スレッドを開いています…",
   "9950fe1527269349": "環境が追加されていません",
   "1ff116090cdf42cb": "追加するとこのスレッドが開きます。",
-  "b35682794f0edef1": "接続",
   "8f8642c009bcb299": [["environment"], " はオフです"],
   "59663bc2895bd020": "スレッドが見つかりません",
   "25d88defe97b83fd": "オンにするとこのスレッドが開きます。",
@@ -11389,6 +11351,7 @@
   "db2eeccf47a34fa3": "エージェントを停止しますか？",
   "fac83bd7643624dd": [["label"], " を停止しますか？"],
   "dbdf2bf688ab29ef": "停止",
+  "aaefb2f83f151149": "Default",
   "0487e070e5500e83": "旧版",
   "d034ec1ac1e1d7ae": "非表示",
   "d4c37d2d4ca7393d": "利用不可",
@@ -11406,24 +11369,30 @@
       }
     ]
   ],
-  "3810eda57e4cf9bb": "旧版のモデルを表示",
-  "a146ee1d9ef69ff7": "非表示のモデルを管理",
-  "480f20e643e73358": "モデルを更新",
-  "c5d0d5f1f2266b17": "モデルを検索",
-  "425b2c7b908e8200": "モデルオプション",
-  "0ed645b93e33d0b7": "高速",
-  "12cf096dc7f93d43": "標準",
-  "5247616dc4bf5c38": "オフ",
-  "ec8f64656b3d83a8": "オン",
+  "de533f3b7a625f7b": "Model unavailable",
+  "a7a253c5faa4cd0d": "Set up this provider on web or desktop, or select another model.",
+  "3affeaee1763fbcb": "Favorites",
   "9102cb0042528fe0": "ランタイム",
-  "1d32c07064d34e6a": "速度",
-  "0492d000917ad57f": "プロンプトのテキストに \"ultrathink\" が含まれています。このオプションを変更するには削除してください。",
-  "8f650c2c0ab967fd": "推論はプロンプトで制御",
-  "333eec3b51e0d0ae": ["実行環境: ", ["mode"]],
+  "eb063890f20c2cbb": "Catalog",
+  "a146ee1d9ef69ff7": "非表示のモデルを管理",
   "645c4ef157beeaf7": "モデルを更新できませんでした",
   "7aad45683a1c4096": "お気に入りのモデルはありません",
   "64f1aeaf473ec492": "一致するモデルはありません",
   "d6fc8b1c41dc890e": "利用できるモデルはありません",
+  "8f650c2c0ab967fd": "推論はプロンプトで制御",
+  "0492d000917ad57f": "プロンプトのテキストに \"ultrathink\" が含まれています。このオプションを変更するには削除してください。",
+  "c5d0d5f1f2266b17": "モデルを検索",
+  "cd31d4062208981f": "All providers",
+  "fd0e3dabf28f6c06": "Thread settings",
+  "92482884b20a2264": "Cancel thread settings",
+  "686ff5c5493e3e5b": "Model filters",
+  "056a7d2d40da10d3": "Favorites only",
+  "c1899370994a56c8": "Provider",
+  "3810eda57e4cf9bb": "旧版のモデルを表示",
+  "6981a79a41fb2188": "Save",
+  "58ca2fa0558f5710": "Done",
+  "44e006e05711cd76": "Option",
+  "7e1628e78b2e4870": "Options",
   "45c215da3febd92d": "サイドチャットを削除",
   "33b3a991b631fde5": ["サイドチャット ", ["title"], " を開く"],
   "fb66d39aaa1fec32": ["サイドチャット ", ["title"], " を開く、承認が必要"],
@@ -11692,6 +11661,7 @@
   "3f046b9e4db36b46": "編集は自動承認し、その他の操作の前に確認します。",
   "bad8d825cfbc6c4c": "自動",
   "9fcf43f2644e7fe9": "対応しているプロバイダーは日常的な操作を承認し、それ以外は確認します。",
+  "782f53e41d8cb118": "フルアクセス",
   "6420d1b544e25bc0": "確認なしでコマンドと編集を許可します。",
   "e42976095384db57": [["label"], "、", ["summary"]],
   "ae34c537dfc5679e": "プロバイダーが管理するエージェント",
@@ -11703,12 +11673,11 @@
   "63023e9894d35df8": [["summary"], ": ", ["message"]],
   "7d74a624fd65f8a2": "長押しでコピーします。",
   "8657b4fbc05cc08e": "Google アカウントを確認",
-  "91e78e82f416ed29": [["server"], " のサインイン通知を閉じる"],
-  "ab6c733017464571": "サインインを開きます。長押しでコピーします。",
   "5bc8a1e94c73fec7": [["preview"], "、ツール呼び出しに失敗"],
   "8c619cae0c6c6a08": [["preview"], "、サインイン済み"],
   "a10f79215faceff5": [["preview"], "、オフ"],
   "366f45c9a43941f7": "このエージェントのスレッドを開きます。長押しでコピーします。",
+  "ab6c733017464571": "サインインを開きます。長押しでコピーします。",
   "27846e85774afe71": "ダブルタップで詳細を非表示にします。長押しでコピーします。",
   "cb17ac36a6e97019": "ダブルタップで詳細を表示します。長押しでコピーします。",
   "6d105eb6d0655ea7": [
@@ -11730,9 +11699,9 @@
     ]
   ],
   "e7588632064e0364": "コピーしました",
-  "ec21b232e0eacd4a": "サインイン",
   "83be7aade7ff6360": "サインイン済み",
   "2f534072153fe558": "オフ",
+  "ec21b232e0eacd4a": "サインイン",
   "fb0dd04bced1d557": "表示を減らす",
   "44ac2acedecb3119": "スクリプト全体を表示",
   "24eea689f67a94a3": "ワークフローを開始しました",
@@ -11937,48 +11906,132 @@
   "b00acc791a8e0a29": "ペースより速い",
   "552e139c0166cffe": "ペースどおり",
   "e9a32d3bc6c4b17d": "ペースより遅い",
-  "de38fba724287b7b": [["count"], " アカウント"],
-  "3a6f076bc9ec88ab": "カード設定とアカウント詳細を開く",
-  "244037d7d3f6d681": "カード設定を開く",
+  "b6ce3d3b43671157": "Account",
+  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], "% used"],
+  "97ae0f5d60afd341": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["timeLeft"],
+    "% of the window left"
+  ],
+  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], "% left"],
+  "10dd7f02db88e9bd": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    ["timeLeft"],
+    "% of the window left"
+  ],
+  "94cdb67e3a37baf6": "Show account details",
+  "9bf9b364249a5911": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
+  "de9f2cc636afcbcc": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["resetsIn"]
+  ],
+  "e5335fa1b7001d1d": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
+  "4dc2eff55b627972": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
+  "b25a746a5575150c": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    ["resetsIn"]
+  ],
+  "c305b8ae86a6c84e": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
   "748868c96e771b99": "上限を表示するには環境を選択してください。",
   "51aa0219340d940c": "選択した環境には、サブスクリプションの上限を報告するプロバイダーがありません。",
-  "6c718c9729445698": "非表示カードを折りたたむ",
-  "1ed7834abd812cae": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["非表示のカードを ", ["count"], " 件表示"]
-      }
-    ]
-  ],
   "0f31682a17c49180": [["used"], "% 使用済み"],
-  "d8bde6993c66581c": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 件の通知を表示"]
-      }
-    ]
-  ],
-  "0aaccfeb2f3992e0": "通知を閉じる",
   "1d27750e85c2b8dc": "アカウント",
   "d0fa717d49d42313": "アカウントのメールアドレスを非表示",
   "9028c87074e02483": "アカウントのメールアドレスを表示",
   "fb2fe827fc0ce688": "サインイン済み",
   "689e6589f69aad05": "取得元",
-  "8c3256af7b73b2bb": [["count"], " available"],
-  "544bea375db70c59": "すべてのアカウントが非表示です。タップして管理します。",
-  "ed69629d0016513f": "All quota windows hidden.",
-  "123a681496b1644a": "非表示のカード",
-  "ef6f24ec951d5f6b": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " は上限を更新できませんでした。最後に取得した値を表示しています。"
-  ],
   "5b846858b8f65524": [
     {
       "t": "Text",
@@ -12009,24 +12062,53 @@
       ]
     }
   ],
-  "7e32a392a38c9183": "Resets",
-  "640a2f40944a62a4": "Even pace",
-  "74c350e6b5927f49": [
-    "現時点で ",
+  "ef6f24ec951d5f6b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " は上限を更新できませんでした。最後に取得した値を表示しています。"
+  ],
+  "726ece0c7139ce8a": "このアカウントは、選択した環境で上限を報告しなくなりました。",
+  "e888395725d21116": [
     {
       "i": 1,
       "v": "v"
     },
     "% 使用済み"
   ],
-  "587194698d05929d": [
+  "3ef5c308620f2dd2": [
+    "残り ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "%"
+  ],
+  "1d5449700a1a967e": [
+    "Resets",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e38451cf750023a4": [
+    "Even pace: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used by now"
+  ],
+  "d0c561575b60fb4c": [
+    "Even pace: ",
     {
       "i": 1,
       "v": "v"
     },
     "% left by now"
   ],
-  "afb3c0672c3b5048": "Reset recovery",
   "f0dc6d49a7bbbd01": [
     "プールの ",
     {
@@ -12035,7 +12117,6 @@
     },
     "% を回復"
   ],
-  "726ece0c7139ce8a": "このアカウントは、選択した環境で上限を報告しなくなりました。",
   "427c46cf712e8cb6": "リセットクレジット",
   "3511278d5dd9baa7": "ペース超過",
   "0917c826a5fdee5a": "適正なペース",
@@ -12057,41 +12138,10 @@
   "1e86b491d03fdeee": "Keep holding to confirm…",
   "995b5060a9e3fe53": "Press and hold to use a reset credit",
   "5994784ab1680709": "使用中…",
-  "e888395725d21116": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% 使用済み"
-  ],
-  "3ef5c308620f2dd2": [
-    "残り ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "%"
-  ],
   "fd121a8a212b5242": "この接続ではプロバイダーのアカウントを管理できません。",
   "b8e877bba55ea3a9": "コスト",
   "dab15818ceaf3daa": "トークン",
   "61d53d6d3bf8a11b": "上限",
-  "63d7dc5f9a141a68": "コンパクト",
-  "08f80c5dca34471d": "標準",
-  "f7e308ca98b14a21": "5h",
-  "a89abc049db7bb77": "Past 5 hours",
-  "f39a89a4bd273cb4": "12h",
-  "848de9f3b10344f9": "Past 12 hours",
-  "b5d9ada59fb5a6a6": "24 時間",
-  "808c9b0a602e6e89": "過去 24 時間",
-  "38a1344129f36659": "7 日",
-  "dffc5fdf9ef947ab": "過去 7 日間",
-  "ae0871f26313fba4": "30 日",
-  "64b1023f84cd0e93": "過去 30 日間",
-  "39c50a06a75ce971": "90 日",
-  "1517292c613e1db1": "過去 90 日間",
-  "af34748756cc9b8a": "180d",
-  "a7f91a954b583fd3": "Past 180 days",
   "987fe73f83ddde4a": [["error"], " 保存済みの合計を表示しています。"],
   "8307e928c5f662f2": "切断中 · 保存済みの使用量を表示",
   "9fbfd08266c021d7": "接続を待っています…",
@@ -12118,7 +12168,20 @@
       }
     ]
   ],
-  "fc558c93bfb05661": ["コストの ", ["share"], " · ", ["tokens"], " トークン"],
+  "a9f93d88f46da966": [
+    ["share"],
+    " of cost · ",
+    ["tokens"],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
   "537e46319d96bb6d": ["トークンの ", ["share"], " · ", ["cost"]],
   "9a72bddd0bfab649": "合計",
   "09babaefe414c995": ["アクティブな 1 時間あたり ", ["tokens"]],
@@ -12145,32 +12208,15 @@
   "79eeb28b12199fd3": "種類別",
   "3c3cbf29e6cffcaa": "速度別",
   "482bf515e244b65c": ["プレミアム ", ["cost"]],
-  "3c15a1a2e48fc2a2": "環境別トークン",
-  "f1381f5effd2effe": "環境別コスト",
-  "2c81f6d78c3f3d0e": "環境別",
-  "2f3938b87c64406c": "価格不明",
-  "0f80253bfc75844a": "内訳",
-  "30c0fc7e1f70e5d2": ["ID ", ["id"]],
-  "fa9f7f538b97854d": ["トークンの ", ["share"], " · 単価不明"],
-  "c6cd87704b0dea55": ["単価不明 · ", ["tokens"], " トークン"],
-  "b610a6012d85d224": "一部価格不明",
-  "fb8d1b27c581abb5": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["formatted"], " セッション"]
-      }
-    ]
-  ],
-  "d1c32e217a2344a5": "プロバイダーのトランスクリプトをスキャンしています…",
-  "9046400f9b3c4db1": [
-    "複数環境で共有されている使用量は1回のみ集計されます：",
+  "6ae2efb2b48d3ff6": [
+    "Counted once across environments sharing a transcript directory:",
+    " ",
     {
       "i": 1,
       "v": "v"
     }
   ],
+  "d1c32e217a2344a5": "プロバイダーのトランスクリプトをスキャンしています…",
   "49c4cd88ca4d260a": "この期間にアクティビティはありません。",
   "a3edb5a4f8bb2dce": "音声入力のエラーを閉じる",
   "e530f384a0d19632": "音声入力をキャンセル",
@@ -12336,6 +12382,17 @@
   "a272294f5f73a490": "Relay server URL",
   "644b939a9b8b7608": "Save relay URL",
   "b35f3e01cce70c76": "Reset",
+  "bec57bd8d53eb177": "W",
+  "585a27ab4dd312d5": "5h",
+  "7e648ab438b00421": "週間",
+  "e309b367fcd92981": "5時間",
+  "c28055308c0253fc": "週間",
+  "eab93a59f4dd2a81": "日",
+  "e7daf7418ed26f4a": "時間",
+  "6004554f3abcf5b1": "ペース",
+  "93c3959ae37df9ba": "高速",
+  "daac701a0a75dc2e": "標準",
+  "5d3861b99e2b9d31": "緩やか",
   "1f09b3ae65ee01b5": "This iPad",
   "37119dd0be8d49e9": "This iPhone",
   "f7767fc1af83910d": "This tablet",
@@ -12660,6 +12717,47 @@
   ],
   "052f42fe57914893": "組織にインストール",
   "e3a01750ea5d09a5": [["code"], " を入力"],
+  "fc9bb48ad61c09a0": "チャット一覧の並び替え",
+  "f8e8bebdf9aaae38": "チャット一覧のグループ",
+  "8d7bb947810ff4ef": [["section"], " を上へ移動"],
+  "19ca95f08ef59ccb": [["section"], " を下へ移動"],
+  "e7946590deb460c0": "グループ順をリセット",
+  "ffe4790c5f4692ce": "ステータスでグループ化",
+  "0852b7f38e882dcc": "完了・進行中・その他のアクティブなスレッドをセクションごとに分けます。",
+  "ccbbc3e6068263d0": "プロジェクト別にグループ化",
+  "a336347a0d86ed70": "アクティブなスレッドをプロジェクトごとの折りたたみ可能なフォルダにまとめます。",
+  "65482d99124d52af": "グループ化しない",
+  "e5a9e896dd3f0817": "アクティブなスレッドを1つのフラットなリストに表示します。",
+  "764027de05a94e61": "ピン留めされたスレッドは常に先頭に表示されます。手動順を選ぶとステータスグループ化が無効になり、アクティブなスレッドを自由に並び替えられます。",
+  "5e2002a2a98ee3b0": "Not used with Tailscale sign-in",
+  "4427e0cf9c8cf591": "Cannot rename right now",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "3668294eefc55e68": "Your session on this environment cannot change its settings.",
+  "aa5db594d2612ef7": ["Leave empty to restore the system name (", ["systemLabel"], ")."],
+  "03473250e9569108": "Set a custom display name for this device.",
+  "ba3e42c6881feede": "Rename device",
+  "85ef3a0deeaf2ece": "自分の MacBook",
+  "188b4927e64d0f85": "Restored system name.",
+  "4da8716e82d3c031": ["Device renamed to ", ["name"], "."],
+  "f8046ee5baadd027": "Connection URL updated.",
+  "915f077e25d66d32": "Detected",
+  "bfe26ebd9eb97d4f": "Default",
+  "caff9e960d27a0aa": ["Managed by ", ["organization"]],
+  "850b4e5668e109ac": "Device icon",
+  "d816b1b6c14ca44d": "Change device icon",
+  "c8f1a564df775b96": "名前を変更",
+  "8d6c7105cc042170": ["Attempt ", ["attempt"]],
+  "5317cf7d87a0e0c5": "プルリクエストのルーティングはこのクライアントにのみ適用されます。",
+  "d5042c871aa6729a": "有効",
+  "72e63b039fbe4a67": "Running normally",
+  "3f2b2c428f5ec4fa": ["Run `", ["command"], "` on this machine to update."],
+  "02d00026151dc9b2": "Update this provider on the environment's machine.",
+  "ccd91630ec99ca6f": [["version"], " · Up to date"],
+  "009fde2dfba26de2": "Connection URL",
+  "3766e16fba431170": "Server",
+  "893bb44a7b9c9094": "Refresh",
+  "6fe02f72ebeedc56": "Configure",
+  "b447d6cc43e835b5": "オン",
   "7ff599ce2f4147af": "ブランチとワークツリー",
   "bd6c96d9e7947515": "新しいブランチ",
   "7b43c9e41d7bb5eb": "新しいブランチ名",
@@ -12851,6 +12949,87 @@
       }
     ]
   ],
+  "91e78e82f416ed29": [["server"], " のサインイン通知を閉じる"],
+  "f7e308ca98b14a21": "5h",
+  "a89abc049db7bb77": "Past 5 hours",
+  "f39a89a4bd273cb4": "12h",
+  "848de9f3b10344f9": "Past 12 hours",
+  "b5d9ada59fb5a6a6": "24 時間",
+  "808c9b0a602e6e89": "過去 24 時間",
+  "38a1344129f36659": "7 日",
+  "dffc5fdf9ef947ab": "過去 7 日間",
+  "ae0871f26313fba4": "30 日",
+  "64b1023f84cd0e93": "過去 30 日間",
+  "39c50a06a75ce971": "90 日",
+  "1517292c613e1db1": "過去 90 日間",
+  "af34748756cc9b8a": "180d",
+  "a7f91a954b583fd3": "Past 180 days",
+  "63d7dc5f9a141a68": "コンパクト",
+  "08f80c5dca34471d": "標準",
+  "3c15a1a2e48fc2a2": "環境別トークン",
+  "f1381f5effd2effe": "環境別コスト",
+  "2c81f6d78c3f3d0e": "環境別",
+  "2f3938b87c64406c": "価格不明",
+  "0f80253bfc75844a": "内訳",
+  "30c0fc7e1f70e5d2": ["ID ", ["id"]],
+  "fa9f7f538b97854d": ["トークンの ", ["share"], " · 単価不明"],
+  "c6cd87704b0dea55": ["単価不明 · ", ["tokens"], " トークン"],
+  "fc558c93bfb05661": ["コストの ", ["share"], " · ", ["tokens"], " トークン"],
+  "b610a6012d85d224": "一部価格不明",
+  "fb8d1b27c581abb5": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["formatted"], " セッション"]
+      }
+    ]
+  ],
+  "de38fba724287b7b": [["count"], " アカウント"],
+  "3a6f076bc9ec88ab": "カード設定とアカウント詳細を開く",
+  "244037d7d3f6d681": "カード設定を開く",
+  "6c718c9729445698": "非表示カードを折りたたむ",
+  "1ed7834abd812cae": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["非表示のカードを ", ["count"], " 件表示"]
+      }
+    ]
+  ],
+  "d8bde6993c66581c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の通知を表示"]
+      }
+    ]
+  ],
+  "0aaccfeb2f3992e0": "通知を閉じる",
+  "8c3256af7b73b2bb": [["count"], " available"],
+  "544bea375db70c59": "すべてのアカウントが非表示です。タップして管理します。",
+  "ed69629d0016513f": "All quota windows hidden.",
+  "123a681496b1644a": "非表示のカード",
+  "7e32a392a38c9183": "Resets",
+  "640a2f40944a62a4": "Even pace",
+  "74c350e6b5927f49": [
+    "現時点で ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% 使用済み"
+  ],
+  "587194698d05929d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% left by now"
+  ],
+  "afb3c0672c3b5048": "Reset recovery",
   "e290137d462c8040": "いろはにほへと ちりぬるを わかよたれそ つねならむ",
   "db6e935f737ae3c0": "メッセージ、ラベル、見出しはこのサイズに合わせて拡大縮小されます。",
   "c6839141901ad51e": "ナビゲーション",
@@ -12860,6 +13039,7 @@
   "1cc0f3ddca490b5f": "ブルー",
   "ce7dec9c20ee8371": "オブシディアン",
   "7fea2e2a74bbe9c3": "ナイトリー",
+  "4aba6b8ab9dc0484": "ライト",
   "5ecd48e75036ab0c": "ブループリント",
   "3fd0f8023ba1858f": "アプリアイコンを変更できませんでした",
   "9eceaac14de26931": "アプリアイコン",
