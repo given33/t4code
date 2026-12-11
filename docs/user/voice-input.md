@@ -12,10 +12,13 @@ to a named environment on that phone, open **Settings → Voice → Transcribe o
 
 ## Choose where audio goes
 
-On web and desktop, you choose where transcription runs.
-Nothing is sent until you choose one: open **Settings → Voice** and set
-**Transcribe with** to the environment that should transcribe for you.
-On a new device, the microphone or dictation shortcut opens that setting from the composer.
+On web and desktop, you choose where transcription runs. When the app runs on the
+computer you are using (the desktop app, or a browser on `localhost`), the first
+microphone press picks that computer, downloads its speech model once, and keeps
+your audio there. Anywhere else, nothing is sent until you choose one: open
+**Settings → Voice** and set **Transcribe with** to the environment that should
+transcribe for you. On a new device, the microphone or dictation shortcut opens
+that setting from the composer.
 Microphone audio recorded on this device is sent to that environment over your
 authenticated connection, transcribed there, and discarded. The choice is saved
 on this device only, so every computer and browser you use asks for it once.
@@ -65,10 +68,18 @@ endpoint again under **Manage endpoint**.
 T3 cannot verify what a custom endpoint retains, so only point it at servers you
 trust.
 
+## Where settings live
+
+**Settings → Voice** shows what most people change: **Transcribe with**, the model in
+use (with a **Download** button if it isn't on disk yet), **Language**, **Your
+dictionary**, and **Clean up transcripts**. Everything else is under **Advanced**:
+Microphone, Recognition, Models, the project dictionary, and cleanup options.
+Settings search opens **Advanced** for you.
+
 ## Set up a model
 
-In **Settings → Voice → Transcription**, download a model and choose **Use model** if it
-isn’t already selected. **Test model** lets you try it without sending a message.
+The **Model** line in **Settings → Voice** downloads the selected model. To pick
+another, open **Advanced → Models**, download a model, and choose **Use model**. **Test model** lets you try it without sending a message.
 If you use the composer microphone before a model is installed, it offers to download one.
 The recommendation uses your Voice language, or your system’s preferred languages with **Auto-detect**.
 
@@ -89,13 +100,13 @@ matching the selected environment's transcription backend. Recommendations use
 the same reference tier for every selected language. Choose **All languages** to
 browse without a language preference. Filtering does not switch your model.
 
-**Advanced** controls GPU or CPU use and when an idle model is unloaded. **Unload now** in
-**Advanced** frees the loaded model from memory while the engine is idle. The model stays
+**Advanced → Recognition** controls GPU or CPU use and when an idle model is unloaded.
+**Unload now** in **Advanced → Recognition** frees the loaded model from memory while the engine is idle. The model stays
 downloaded and selected and loads again when you next transcribe. With hardware set to
 **Auto**, a recording that fails on the GPU is retried once on that same
 environment's CPU; a GPU you picked yourself reports the error instead. Nothing
 is ever retried on another environment. Models marked **Live preview** show
-text while you speak. On web and desktop, turn off **Advanced → Streaming transcription**
+text while you speak. On web and desktop, turn off **Advanced → Recognition → Streaming transcription**
 to transcribe with the same model after stopping instead. This may help when live
 transcription falls behind. The preference is saved on this device and only applies
 to models that support native streaming. Other models can process long recordings in chunks at pauses
@@ -104,8 +115,9 @@ while you record; models with built-in long-form support transcribe when you sto
 ## Dictate
 
 Press the microphone in the composer, or `mod+shift+d` (`mod` is Command on
-macOS and Ctrl elsewhere). Press again, or the check mark, to finish; `Esc`
-discards the recording and leaves your draft unchanged. Recordings last up to
+macOS and Ctrl elsewhere). While you record, the microphone becomes **Stop**:
+press it or the shortcut again to put the transcript in your draft without
+sending. `Esc` discards the recording and leaves your draft unchanged. Recordings last up to
 five minutes. Text is inserted at the cursor or replaces the selection you had
 when recording started, and the editor is read-only while dictation runs.
 Changes that reach the draft meanwhile, such as a cited message, are kept;
@@ -121,7 +133,7 @@ when none does. In the desktop browser's annotation editor, the microphone and
 the shortcut work while the page has focus; the page you are annotating never
 sees the recording, which runs in T3 Code itself.
 
-**Dictation shortcut** in Voice settings picks how the keybinding behaves:
+**Dictation shortcut** under **Settings → Voice → Advanced** picks how the keybinding behaves:
 **Auto** tap-toggles or records while held, **Hold** records only while the keys
 are down, and **Toggle** always needs a second press. Change the chord itself in
 [Keybindings settings](./keybindings.md).
@@ -136,7 +148,8 @@ are down, and **Toggle** always needs a second press. Change the chord itself in
   in is sent along as a hint.
 - **Project dictionary** is vocabulary saved with a project on its environment,
   so everyone who dictates in that project gets the same spellings. Pick the
-  project at the top of Settings to edit it; with an environment selected, the
+  project at the top of Settings and open **Advanced → Dictionary** to edit it;
+  with an environment selected, the
   entries apply to every project there. Project spellings win when they overlap
   your personal dictionary. Each recording carries up to 100 entries from the
   two combined.
@@ -171,8 +184,8 @@ the model hears the cue as a dictionary hint.
 
 ## Test and troubleshoot
 
-In **Settings → Voice**, voice input uses the first connected microphone in the
-**Microphone** list. A microphone joins the list below System default the first
+In **Settings → Voice → Advanced → Microphone** (on mobile, **Settings → Voice**),
+voice input uses the first connected microphone in the **Microphone** list. A microphone joins the list below System default the first
 time it is seen, so nothing changes until you move it up. If a preferred
 microphone is unplugged, the next connected one is used.
 

@@ -46,6 +46,7 @@ import {
   loadingPullRequestCheckoutCommand,
   pullRequestPanelContext,
   threadPullRequestPanelTarget,
+  visibleBody,
   latestPullRequestReviewOutcomes,
   newestPullRequestCommitAt,
   mergePullRequestThreadComments,
@@ -535,6 +536,12 @@ describe("pull request timeline", () => {
       ["event", "1baf7bdcafe"],
       ["event", "created"],
     ]);
+  });
+
+  it("keeps the indent of a comment that opens with indented code", () => {
+    expect(visibleBody("\n\n    pnpm install\n    pnpm test\n\nBoth fail for me.\n")).toBe(
+      "    pnpm install\n    pnpm test\n\nBoth fail for me.",
+    );
   });
 });
 

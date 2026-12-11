@@ -507,6 +507,8 @@ describe("serializeRenderedMarkdownFragment", () => {
     ["C:]", "https://example.com"] as const,
     ["https://T3.CODES/docs.", "https://t3.codes/docs."] as const,
     ["https://T3.CODES/docs)", "https://t3.codes/docs)"] as const,
+    ["Setup", "#setup"] as const,
+    ["#setup", "#setup"] as const,
     ...[
       "support@example.com?subject=Help",
       "foo",

@@ -55,7 +55,10 @@ import {
   windowsLongPathConfigEnv,
 } from "./GitVcsDriverCore.ts";
 import { autoPullProjects } from "../serverRuntimeStartup.ts";
+import * as GitManager from "../git/GitManager.ts";
+import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
+import * as VcsDriverRegistry from "./VcsDriverRegistry.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 import { gitConfigEnv, unsetInheritedRepositoryEnv } from "./VcsProcess.ts";
 
@@ -1717,7 +1720,24 @@ describe("pullCurrentBranch", () => {
         const startup = yield* autoPullProjects(
           [{ id: ProjectId.make("behind"), workspaceRoot: cwd, autoPull: true }],
           { ...DEFAULT_SERVER_SETTINGS, defaultAutoPull: true },
-        ).pipe(Effect.provideService(GitVcsDriver.GitVcsDriver, driver), Effect.forkChild);
+        ).pipe(
+          Effect.provide(
+            GitWorkflowService.layer.pipe(
+              Layer.provideMerge(Layer.succeed(GitVcsDriver.GitVcsDriver, driver)),
+              Layer.provide([
+                Layer.mock(GitManager.GitManager)({}),
+                Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({
+                  resolve: (input) =>
+                    Effect.succeed({
+                      repository: { rootPath: input.cwd },
+                    } as VcsDriverRegistry.VcsDriverHandle),
+                }),
+                FileSystem.layerNoop({ realPath: Effect.succeed }),
+              ]),
+            ),
+          ),
+          Effect.forkChild,
+        );
         yield* Deferred.await(fetchHeld);
         yield* TestClock.adjust("6 seconds");
         yield* Deferred.succeed(release, undefined);
@@ -2013,6 +2033,33 @@ describe("pullCurrentBranch", () => {
         refName: initialBranch,
         upstreamRef: `origin/${initialBranch}`,
       });
+      assert.equal(yield* git(cwd, ["rev-parse", "HEAD"]), remoteHead);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("pulls projects in subfolders of one checkout at the same time", () =>
+    Effect.gen(function* () {
+      const { cwd, remoteHead } = yield* cloneBehindRemote;
+      const driver = yield* makeGitVcsDriverCore();
+      const subfolders = ["a", "b", "c", "d"].map((name) => {
+        NodeFS.mkdirSync(`${cwd}/${name}`);
+        return `${cwd}/${name}`;
+      });
+
+      // Concurrent `git pull`s in one checkout share FETCH_HEAD and fail with
+      // "Cannot fast-forward to multiple branches".
+      const results = yield* Effect.forEach(
+        subfolders,
+        (folder) => driver.pullCurrentBranch(folder),
+        { concurrency: "unbounded" },
+      );
+
+      assert.deepEqual(results.map((result) => result.status).toSorted(), [
+        "pulled",
+        "skipped_up_to_date",
+        "skipped_up_to_date",
+        "skipped_up_to_date",
+      ]);
       assert.equal(yield* git(cwd, ["rev-parse", "HEAD"]), remoteHead);
     }).pipe(Effect.provide(layerTest)),
   );

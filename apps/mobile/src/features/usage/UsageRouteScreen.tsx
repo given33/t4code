@@ -980,7 +980,8 @@ function ShareBar(props: {
           <View
             key={segment.key ?? segment.label}
             className="h-full rounded-sm"
-            style={{ flex: segment.value, backgroundColor: segment.color }}
+            // Grow by percent share: flex-grow values summing under 1 leave part of the track empty.
+            style={{ flex: (segment.value / total) * 100, backgroundColor: segment.color }}
           />
         ))}
       </View>

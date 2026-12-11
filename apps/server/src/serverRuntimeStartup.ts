@@ -45,6 +45,7 @@ import * as ThreadLaunch from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
+import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import { VcsAutomaticFetchInterval } from "./vcs/VcsAutomaticFetchInterval.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
@@ -208,6 +209,7 @@ export const autoPullProjects = Effect.fn("autoPullProjects")(function* (
   settings = DEFAULT_SERVER_SETTINGS,
 ) {
   const git = yield* GitVcsDriver.GitVcsDriver;
+  const workflow = yield* GitWorkflowService.GitWorkflowService;
   const workspaceRoots = [
     ...new Set(
       projects
@@ -234,13 +236,8 @@ export const autoPullProjects = Effect.fn("autoPullProjects")(function* (
         if (remote.aheadCount > 0) return yield* skip("local-commits");
         if (remote.behindCount <= 0) return;
 
-        const local = yield* git.statusDetailsLocal(cwd, { includeDivergence: false });
-        if (!local.isRepo) return yield* skip("not-a-repository");
-        if (!local.isDefaultBranch || local.branch !== remote.branch)
-          return yield* skip("branch-changed");
-        if (local.hasWorkingTreeChanges) return yield* skip("working-tree-changes");
-
-        const result = yield* git.pullCurrentBranch(cwd, { expectedBranch: remote.branch });
+        const result = yield* workflow.autoPullDefaultBranch(cwd, remote.branch);
+        if (typeof result === "string") return yield* skip(result);
         yield* Effect.logDebug("Automatic project pull completed", {
           cwd,
           status: result.status,

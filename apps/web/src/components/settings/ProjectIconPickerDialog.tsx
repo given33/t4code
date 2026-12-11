@@ -105,7 +105,11 @@ function ProjectIconPickerBody({
     current?.kind === "dashboard-icon" ? current : null,
   );
   const [query, setQuery] = useState("");
-  const [customEmoji, setCustomEmoji] = useState("");
+  const [customEmoji, setCustomEmoji] = useState(
+    current?.kind === "emoji" && !PROJECT_EMOJIS.some((option) => option.emoji === current.emoji)
+      ? current.emoji
+      : "",
+  );
 
   const savedIcon = current?.kind === "lucide" ? current.name : null;
   const matches = filterProjectIconNames(query);
@@ -118,8 +122,15 @@ function ProjectIconPickerBody({
   const selectedColorClassName = projectIconColorClassName(color);
   const monogram = letters.normalize("NFKC").trim().toUpperCase();
   const validMonogram = isValidProjectMonogram(monogram);
+  const customEmojiEntered = customEmoji.trim() !== "";
+  const invalidCustomEmoji = customEmojiEntered && firstEmoji(customEmoji) === null;
+  const emojiChosen = customEmojiEntered
+    ? !invalidCustomEmoji
+    : PROJECT_EMOJIS.some((option) => option.emoji === emoji);
   const canSave =
-    mode === "monogram" ? validMonogram : mode === "dashboard-icon" ? dashboardIcon !== null : true;
+    (mode !== "monogram" || validMonogram) &&
+    (mode !== "dashboard-icon" || dashboardIcon !== null) &&
+    (mode !== "emoji" || emojiChosen);
   const save = () => {
     if (!canSave) return;
     onSelect(
@@ -306,7 +317,10 @@ function ProjectIconPickerBody({
                       "text-xl",
                       emoji === option.emoji && "border-border bg-accent",
                     )}
-                    onClick={() => setEmoji(option.emoji)}
+                    onClick={() => {
+                      setEmoji(option.emoji);
+                      setCustomEmoji("");
+                    }}
                   >
                     {option.emoji}
                   </button>
@@ -321,6 +335,7 @@ function ProjectIconPickerBody({
                 value={customEmoji}
                 aria-label={gt`Custom emoji`}
                 placeholder={gt`Paste an emoji`}
+                aria-invalid={invalidCustomEmoji}
                 onChange={(event) => {
                   const value = event.currentTarget.value;
                   setCustomEmoji(value);

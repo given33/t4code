@@ -145,6 +145,7 @@ import Migration0134 from "./Migrations/134_PendingSettleScripts.ts";
 import Migration0135 from "./Migrations/135_WorkflowRunSubject.ts";
 import Migration0136 from "./Migrations/136_WorkflowRunReferenceLookup.ts";
 import Migration0137 from "./Migrations/134_RefreshLinkLabelSearchText.ts";
+import Migration0138 from "./Migrations/135_ScheduledTaskGateScript.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -282,6 +283,7 @@ const migrationEntries = [
   [135, "WorkflowRunSubject", Migration0135],
   [136, "WorkflowRunReferenceLookup", Migration0136],
   [137, "RefreshLinkLabelSearchText", Migration0137],
+  [138, "ScheduledTaskGateScript", Migration0138],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

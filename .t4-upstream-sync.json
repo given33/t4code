@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "ae184b7f27",
-  "lastSyncedAt": "2026-12-10",
+  "lastSyncedUpstreamCommit": "5429f36c6a",
+  "lastSyncedAt": "2026-12-11",
   "lockDecisions": [
     {
       "lock": 1,
@@ -634,6 +634,15 @@
       "handPorted": 75,
       "excludedReadAloud": 2,
       "notes": "Full night sync across 3 balanced parallel workers (Kuka-T / seed-serving / Gemini 4 Neon, 63 conflicts resolved, 0 conflict markers) on top of 60 pre-synced + 22 auto-applied clean commits: RefreshLinkLabelSearchText renumbered to migration 137 (#52612), accent-insensitive voice language filter (#52648), hosted pairing dedup, browser/composer/markdown/PR/provider/ACP/mobile updates preserving all T4 locks (Locks #1/#5/#8/#10/#12/#16/#31/#33). Deferred Read Aloud follow-ups #52426 & #52531 and electron-updater patch #52560; stripped apps/mobile-nitro/ via --exclude-path."
+    },
+    {
+      "date": "2026-12-11",
+      "range": "ae184b7f27..5429f36c6a",
+      "commits": 262,
+      "autoApplied": 129,
+      "handPorted": 126,
+      "excludedNitro": 7,
+      "notes": "Kept T4: mobile composer without mic (b68218e5e9), Antigravity CLI usage probe over per-email OAuth chips, no deferMcpTools proxy mode, Clerk desktop sign-in onboarding skipped in relay-google mode. Upstream migration 135 renumbered to 138. Read Aloud still deferred."
     }
   ]
 }

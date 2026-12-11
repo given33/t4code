@@ -150,11 +150,6 @@ A few settings need care:
   variables, settings file and desktop startup input, which a policy cannot override.
 - Manage `idleCompaction`, not the older `compactIdleThreads`. A Claude instance's own idle
   compaction choice still wins over `idleCompaction`.
-- Locking `linkedEnvironmentsEnabled` to `false` also disables existing links. T4 Code stops
-  reading, waiting on, or interrupting threads through those links and stops checking whether
-  linked machines are reachable. You can still unlink and revoke access. Saved links work again
-  after removing the policy and restarting T4 Code if the links are still valid and linked
-  environments are enabled.
 - A provider instance's fields override each other, so lock `providerInstances.<id>` as a whole,
   or pin single fields with [`providers.instances`](#providers). T3 Code refuses a lock on one
   field inside an instance. A whole-instance lock covers only that instance; to cover every
@@ -269,6 +264,11 @@ so restart T3 Code after that.
   `t3.json` declares, whether or not a user approved them. Such a project gets no new worktree
   threads; existing thread folders are restored as plain checkouts and removed without the
   project's `remove` command.
+- `linkedEnvironments: false`: disables [linked environments](./remote-access.md#link-another-environment),
+  including existing links. T4 Code stops reading, waiting on, or interrupting threads through them
+  and stops checking whether linked machines are reachable. Users can still unlink and revoke
+  access. Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working
+  and mean the same.
 - `telemetry: false`: the server and desktop app send no [product usage data](./telemetry.md) or
   relay connection traces, and neither does a browser opened from the server. A policy cannot turn
   them on. The hosted web app at app.t3.codes and the mobile app still send their own relay traces.

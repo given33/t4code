@@ -3,6 +3,7 @@ import {
   EnvironmentHttpForbiddenError,
   EnvironmentHttpInternalServerError,
   EnvironmentHttpUnauthorizedError,
+  managedCapabilityDenial,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -109,11 +110,10 @@ export const layer = HttpApiBuilder.group(
             });
           }
           if (Option.isSome(serverSettings)) {
-            const linksEnabled = yield* serverSettings.value.getSettings.pipe(
-              Effect.map((current) => current.linkedEnvironmentsEnabled),
-              Effect.orElseSucceed(() => false),
-            );
-            if (!linksEnabled) {
+            if (
+              managedCapabilityDenial(serverSettings.value.managedPolicy, "linkedEnvironments") !==
+              undefined
+            ) {
               return yield* new EnvironmentHttpForbiddenError({
                 message: "Linked environments are turned off here.",
               });

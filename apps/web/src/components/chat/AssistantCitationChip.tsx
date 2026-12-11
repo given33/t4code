@@ -265,10 +265,15 @@ export function AssistantCitationChip({
     });
     if (!sourceAnchor) return stopObserving;
     // Base UI hides the popup once its anchor scrolls out of view, leaving focus in an unseen editor.
-    const { range, viewport } = sourceAnchor;
+    const { viewport } = sourceAnchor;
     const checkInView = () => {
-      const rects = range.getClientRects();
-      const rect = rects.item(rects.length - 1) ?? range.getBoundingClientRect();
+      let rect: DOMRect;
+      if (sourceAnchor.kind === "image") {
+        rect = sourceAnchor.element.getBoundingClientRect();
+      } else {
+        const rects = sourceAnchor.range.getClientRects();
+        rect = rects.item(rects.length - 1) ?? sourceAnchor.range.getBoundingClientRect();
+      }
       const bounds = viewport.getBoundingClientRect();
       if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) onSourceUnavailable();
     };

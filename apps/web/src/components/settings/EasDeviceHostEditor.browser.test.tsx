@@ -28,6 +28,7 @@ describe("EasDeviceHostEditor", () => {
         environmentId={EnvironmentId.make("local")}
         host={newEasDeviceHost("eas")}
         isNew
+        removed={false}
         busy={false}
         onSave={() => {}}
         onClose={() => {}}

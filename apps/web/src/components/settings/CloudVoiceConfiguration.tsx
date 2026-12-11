@@ -121,19 +121,18 @@ function ModelPicker({
 }) {
   const gt = useGT();
   const { contains } = useComboboxFilter();
-  const selected = models.find((model) => model.id === value) ?? null;
+  // Plain ids: Base UI clears typed text when the value object changes on a catalog reload.
+  const names = new Map(models.map((model) => [model.id, model.name]));
+  const nameOf = (id: string) => names.get(id) ?? id;
   const delisted = current !== undefined && !models.some((model) => model.id === current);
   return (
     <div className="grid gap-1">
       <Combobox
-        items={models}
-        itemToStringLabel={(model: CloudSpeechModel) => model.name}
-        itemToStringValue={(model: CloudSpeechModel) => model.id}
-        filter={(model: CloudSpeechModel, query) =>
-          contains(model.name, query) || contains(model.id, query)
-        }
-        value={selected}
-        onValueChange={(model) => onChange(model?.id ?? "")}
+        items={[...names.keys()]}
+        itemToStringLabel={nameOf}
+        filter={(id: string, query) => contains(nameOf(id), query) || contains(id, query)}
+        value={names.has(value) ? value : null}
+        onValueChange={(id) => onChange(id ?? "")}
         autoHighlight
         disabled={disabled}
       >
@@ -149,11 +148,11 @@ function ModelPicker({
             <T>No transcription model matches.</T>
           </ComboboxEmpty>
           <ComboboxList scrollAreaClassName="max-h-64">
-            {(model: CloudSpeechModel) => (
-              <ComboboxItem key={model.id} value={model}>
+            {(id: string) => (
+              <ComboboxItem key={id} value={id}>
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate">{model.name}</span>
-                  <span className="truncate text-xs text-muted-foreground">{model.id}</span>
+                  <span className="truncate">{nameOf(id)}</span>
+                  <span className="truncate text-xs text-muted-foreground">{id}</span>
                 </span>
               </ComboboxItem>
             )}
@@ -167,8 +166,8 @@ function ModelPicker({
             another model.
           </T>
         </p>
-      ) : selected ? (
-        <p className="truncate text-xs text-muted-foreground">{selected.id}</p>
+      ) : names.has(value) ? (
+        <p className="truncate text-xs text-muted-foreground">{value}</p>
       ) : null}
     </div>
   );

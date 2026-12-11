@@ -8,6 +8,7 @@ function previewVideo(overrides: Partial<PreviewVideo> = {}): PreviewVideo {
   return {
     autoplay: false,
     paused: true,
+    readyState: 0,
     seeking: false,
     currentTime: 0,
     duration: 5,
@@ -21,7 +22,7 @@ describe("prepareVideoFirstFrame", () => {
   it.each([
     ["video.mp4#t=0,4", 0],
     ["video.mp4#xywh=0,0,100,100&%74=3", 0],
-    ["video%23t=3.mp4", 0.1],
+    ["video%23t=3.mp4", 0],
   ])(
     "distinguishes temporal fragments from encoded filename hashes: %s",
     (path, expectedPosition) => {

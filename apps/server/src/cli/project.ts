@@ -255,7 +255,16 @@ const normalizeWorkspaceRootForProjectCommand = Effect.fn(
   "normalizeWorkspaceRootForProjectCommand",
 )(function* (workspaceRoot: string) {
   const workspacePaths = yield* WorkspacePaths.WorkspacePaths;
-  return yield* workspacePaths.normalizeWorkspaceRoot(workspaceRoot);
+  if (workspaceRoot !== workspaceRoot.trimStart()) {
+    const path = yield* Path.Path;
+    const home = yield* HostProcess.HomeDirectory;
+    if (path.parse(expandHomePath(workspaceRoot.trim(), home)).root === "") {
+      // Resolving the relative argument first keeps its leading space inside the absolute path.
+      return yield* workspacePaths.normalizeWorkspaceRoot(path.resolve(workspaceRoot.trimEnd()));
+    }
+  }
+  // Project roots are stored trimmed, so the argument must resolve to the same root.
+  return yield* workspacePaths.normalizeWorkspaceRoot(workspaceRoot.trim());
 });
 
 // An exact match wins; otherwise Windows paths match in any letter case, as the server does.

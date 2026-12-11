@@ -153,8 +153,9 @@ into a normal draft.
 
 ## Suggested next prompt
 
-Turn on **Suggest next prompt** in Settings > Labs. After a Claude, Codex, or Antigravity turn
-completes, the empty composer shows a predicted next message. Press `Tab` or `Right Arrow` to fill it in, then edit
+After a Claude, Codex, or Antigravity turn completes, the empty composer shows a predicted next
+message (tab complete). This is on by default; turn it off in **Settings → Threads → Suggest next
+prompt**. Each environment keeps its own setting. Press `Tab` or `Right Arrow` to fill it in, then edit
 or send it, or press `Escape` to dismiss it. Each suggestion is one extra request on your plan;
 Claude and Codex reuse the turn's prompt cache, while Antigravity sends a short separate request
 with recent messages. Claude skips suggestions on the first turn of a thread and near usage limits.

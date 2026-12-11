@@ -240,7 +240,7 @@ const make = Effect.gen(function* () {
             { onConflict: "ignore" },
           );
           const existing = yield* Effect.option(
-            orchestrator.getThreadRecords(threadId, ["messages"]),
+            orchestrator.getThreadRecords(threadId, ["messages", "runs"]),
           );
           if (Option.isSome(existing)) {
             if (existing.value.thread.projectId !== input.projectId) {
@@ -266,7 +266,21 @@ const make = Effect.gen(function* () {
                   message.text !== thread.messages[index]?.text,
               )
             ) {
-              return false;
+              if (existing.value.runs.length === 0) return false;
+              // Turns run here shift positions against a capped transcript window, so match
+              // by content: only a transcript message the thread lacks counts as skipped.
+              const unmatched = new Map<string, number>();
+              for (const { role, text } of stored) {
+                const key = `${role}:${text}`;
+                unmatched.set(key, (unmatched.get(key) ?? 0) + 1);
+              }
+              const holdsAll = thread.messages.every(({ role, text }) => {
+                const key = `${role}:${text}`;
+                const left = unmatched.get(key) ?? 0;
+                unmatched.set(key, left - 1);
+                return left > 0;
+              });
+              return holdsAll ? null : false;
             }
             yield* persistRuntime;
             yield* runtimes.recordImportedTranscript({ threadId, source });

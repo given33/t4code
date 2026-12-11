@@ -1,4 +1,5 @@
 import {
+  AuthStandardClientScopes,
   EnvironmentId,
   managedCapabilityDenial,
   type ManagedPolicySummary,

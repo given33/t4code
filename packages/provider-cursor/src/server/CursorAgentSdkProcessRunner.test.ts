@@ -306,6 +306,7 @@ describe("CursorAgentSdkProcessRunner", () => {
                 Effect.sync(() => {
                   stoppedUnits.push(unit);
                 }),
+              hold: () => Effect.void,
               kill: () => Effect.succeed(false),
               clear: () => Effect.void,
             }),

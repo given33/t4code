@@ -283,43 +283,6 @@ it.effect("the peer names a linked environment by its current name after it is r
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect(
-  "each machine's Linked environments beta gates links, and a link waits while it is off",
-  () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const b = yield* serveB(box);
-        const a = yield* makeA(laptop);
-        const pairing = yield* b.auth.issuePairingCredential();
-        const link = a.links.link({ url: b.url, pairingCode: pairing.credential, access: "auto" });
-
-        yield* a.settings.updateSettings({ linkedEnvironmentsEnabled: false });
-        expect(yield* link.pipe(Effect.flip)).toMatchObject({
-          reason: "disabled",
-          message: PeerLinks.LINKED_ENVIRONMENTS_OFF,
-        });
-        expect(yield* Ref.get(b.bearers)).toEqual([]);
-
-        yield* a.settings.updateSettings({ linkedEnvironmentsEnabled: true });
-        yield* b.settings.updateSettings({ linkedEnvironmentsEnabled: false });
-        const refusedThere = yield* link.pipe(Effect.flip);
-        expect(refusedThere.reason).toBe("pairing_rejected");
-        expect(refusedThere.message).toContain("Linked environments is off on that machine");
-        expect(yield* linkedSessions(b)).toEqual([]);
-
-        yield* b.settings.updateSettings({ linkedEnvironmentsEnabled: true });
-        yield* link;
-        yield* b.settings.updateSettings({ linkedEnvironmentsEnabled: false });
-        // Not final, so a task already running there picks up again once it is back on.
-        const waiting = yield* probe(a).pipe(Effect.flip);
-        expect(waiting.code).toBe("orchestration_error");
-        expect(waiting.message).toContain("has Linked environments turned off");
-        yield* b.settings.updateSettings({ linkedEnvironmentsEnabled: true });
-        expect(yield* probe(a)).toEqual({ caller: "T3 Code · Laptop", modes: "auto/default" });
-      }),
-    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
-);
-
 it.effect("a link whose row cannot be stored keeps none of its token", () =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -385,7 +348,6 @@ it.effect("two links racing to one peer leave the stored access matching the tok
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
-
 /** A bare HTTP server on a socket of its own, answering with `handle`. */
 const serveRaw = <E, R>(
   handle: (
@@ -1821,7 +1783,6 @@ it.live(
         );
         const authContext = yield* layerEnvironmentAuth("t3-peer-tls-mcp-").pipe(Layer.build);
         const auth = Context.get(authContext, EnvironmentAuth.EnvironmentAuth);
-        const settings = Context.get(authContext, ServerSettings.ServerSettingsService);
         const localThreadToken = "local-thread-secret";
 
         const layerRoutes = Layer.mergeAll(
@@ -1983,19 +1944,12 @@ it.live(
         expect(regularOnTls.status).toBe(403);
         expect(yield* regularOnTls.text).toContain("peer_link_required");
 
-        // 4. Linked peer session succeeds on TLS port when enabled, and gets 403 linked_environments_off when disabled.
+        // 4. Linked peer session succeeds on TLS port.
         const peerOnTls = yield* tlsClient.execute(
           mcpInitialize(`${tlsUrl}/mcp`, peerSession.token),
         );
         expect(peerOnTls.status).toBe(200);
         yield* peerOnTls.text.pipe(Effect.ignore);
-
-        yield* settings.updateSettings({ linkedEnvironmentsEnabled: false });
-        const peerDisabledOnTls = yield* tlsClient.execute(
-          mcpInitialize(`${tlsUrl}/mcp`, peerSession.token),
-        );
-        expect(peerDisabledOnTls.status).toBe(403);
-        expect(yield* peerDisabledOnTls.text).toContain("linked_environments_off");
       }),
     ),
 );
