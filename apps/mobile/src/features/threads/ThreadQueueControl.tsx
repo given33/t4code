@@ -22,11 +22,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
-import { NATIVE_GLASS_SHEET_BG_CLASS } from "../../native/sheet-surface";
 
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
@@ -242,8 +239,6 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
       nestedScrollEnabled
       className="flex-1"
       // UIKit must inset content beneath the floating translucent iOS header.
-      // Horizontal padding lives inside each row so swipe actions span the full sheet width
-      // without clipping text mid-sheet or leaving a floating right gap.
       contentInsetAdjustmentBehavior="automatic"
       contentContainerClassName="pb-6"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
@@ -303,13 +298,13 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         const title =
           controls.displayText || (attachments.length > 0 ? gt`Attachments` : gt`Queued message`);
         return (
-          <View key={run.id} className={NATIVE_GLASS_SHEET_BG_CLASS}>
+          <View key={run.id} className="flex-row items-center bg-sheet">
             <QueueRowSwipeable
               enabled={busyRunId === null && controls.canDismiss}
-              background={NATIVE_LIQUID_GLASS_SUPPORTED ? "transparent" : theme["--color-sheet"]}
+              background={theme["--color-sheet"]}
               onRemove={() => void act(run.id, "remove")}
             >
-              <View className="flex-row items-center px-5">
+              <View className="mx-5 flex-row items-center border-b border-border">
                 <Menu
                   accessibilityLabel={gt`Actions for queued message ${{ number: index + 1 }}`}
                   shouldOpenOnLongPress
@@ -335,7 +330,6 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                       id: "remove",
                       title: gt({ context: "verb, menu action" })`Remove`,
                       attributes: { disabled: !controls.canDismiss, destructive: true },
-                      image: "trash",
                     },
                   ]}
                   onPressAction={({ nativeEvent }) =>
@@ -380,7 +374,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                       </Text>
                     </View>
                     {controls.isEditing ? (
-                      <Text className="shrink-0 text-2xs uppercase tracking-wide text-primary-text">
+                      <Text className="shrink-0 text-2xs uppercase tracking-wide text-primary">
                         {gt({
                           context: "status badge on the queued message being edited",
                         })`Editing`}
@@ -411,7 +405,6 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                 ) : null}
               </View>
             </QueueRowSwipeable>
-            <View className="mx-5 border-b border-border" />
           </View>
         );
       })}
@@ -420,7 +413,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <View collapsable={false} className={`flex-1 ${NATIVE_GLASS_SHEET_BG_CLASS}`}>
+      <View collapsable={false} className="flex-1 bg-sheet">
         <SheetHeader
           title={gt({ context: "title of the queued messages sheet" })`Queued`}
           onClose={() => navigation.goBack()}
@@ -450,58 +443,34 @@ function QueueRowSwipeable(props: {
       overshootRight={false}
       // Require a clearly sideways swipe to avoid competing with sheet scroll.
       failOffsetY={[-12, 12]}
-      containerStyle={{ backgroundColor: props.background }}
+      containerStyle={{ backgroundColor: props.background, flex: 1 }}
       childrenContainerStyle={{ backgroundColor: props.background }}
-      renderRightActions={(progress) => (
-        <QueueRowRemoveAction
-          progress={progress}
-          enabled={props.enabled}
+      onSwipeableOpen={(direction) => {
+        if (direction !== "right") return;
+        swipeableRef.current?.close();
+        props.onRemove();
+      }}
+      renderRightActions={() => (
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel={m(REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL)}
-          label={gt({ context: "verb, menu action" })`Remove`}
+          disabled={!props.enabled}
           onPress={() => {
             swipeableRef.current?.close();
             props.onRemove();
           }}
-        />
+          className="items-center justify-center bg-danger active:opacity-70 disabled:opacity-40"
+          style={{ width: REMOVE_ACTION_WIDTH }}
+        >
+          <SymbolView name="trash" size={16} tintColorClassName="accent-danger-foreground" />
+          <Text className="pt-1 text-2xs font-t3-medium text-danger-foreground">
+            {gt({ context: "verb, menu action" })`Remove`}
+          </Text>
+        </Pressable>
       )}
     >
       {props.children}
     </ReanimatedSwipeable>
-  );
-}
-
-function QueueRowRemoveAction(props: {
-  readonly progress: SharedValue<number>;
-  readonly enabled: boolean;
-  readonly accessibilityLabel: string;
-  readonly label: string;
-  readonly onPress: () => void;
-}) {
-  // Keep the delete action invisible at rest so transparent Liquid Glass rows don't show it through.
-  const animatedStyle = useAnimatedStyle(() => {
-    const clamped = Math.min(1, Math.max(0, props.progress.value));
-    return {
-      opacity: clamped > 0.01 ? Math.min(1, clamped * 2.5) : 0,
-      transform: [{ scale: 0.85 + clamped * 0.15 }],
-    };
-  });
-  return (
-    <Animated.View style={[{ width: REMOVE_ACTION_WIDTH }, animatedStyle]} className="pr-4">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={props.accessibilityLabel}
-        disabled={!props.enabled}
-        onPress={props.onPress}
-        className="flex-1 items-center justify-center active:opacity-70 disabled:opacity-40"
-      >
-        <View className="h-8 w-8 items-center justify-center rounded-full bg-danger">
-          <SymbolView name="trash" size={14} tintColorClassName="accent-danger-foreground" />
-        </View>
-        <Text className="pt-0.5 text-3xs font-t3-medium text-danger-foreground" numberOfLines={1}>
-          {props.label}
-        </Text>
-      </Pressable>
-    </Animated.View>
   );
 }
 

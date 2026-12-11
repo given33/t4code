@@ -262,30 +262,26 @@ export function useComposerMenuItems({
           mode: mentionMenu.models,
           favoriteOrderKeys: favoriteModelOrderKeys,
         }),
-        ...(shouldSearchFiles
-          ? matchComposerProjectItems({
-              projects,
-              environmentId,
-              query: fileQuery,
-            }).map((item) => ({
-              ...item,
-              pathKind: "directory" as const,
-              searchTarget: { environmentId, cwd: gitCwd, query: fileQuery.trim() },
-            }))
-          : []),
-        ...(shouldSearchFiles
-          ? workspaceEntries.entries.map((entry) => ({
-              id: `path:${entry.kind}:${entry.path}`,
-              type: "path" as const,
-              path: entry.path,
-              pathKind: entry.kind,
-              searchTarget: workspaceEntries.searchedTarget,
-              label: basenameOfPath(entry.path).normalize("NFC"),
-              description: entry.path
-                .slice(0, Math.max(0, entry.path.lastIndexOf("/")))
-                .normalize("NFC"),
-            }))
-          : []),
+        ...matchComposerProjectItems({
+          projects: shouldSearchFiles ? projects : [],
+          environmentId,
+          query: composerTrigger.query,
+        }).map((item) => ({
+          ...item,
+          pathKind: "directory" as const,
+          searchTarget: { environmentId, cwd: gitCwd, query: composerTrigger.query.trim() },
+        })),
+        ...(shouldSearchFiles ? workspaceEntries.entries : []).map((entry) => ({
+          id: `path:${entry.kind}:${entry.path}`,
+          type: "path" as const,
+          path: entry.path,
+          pathKind: entry.kind,
+          searchTarget: workspaceEntries.searchedTarget,
+          label: basenameOfPath(entry.path).normalize("NFC"),
+          description: entry.path
+            .slice(0, Math.max(0, entry.path.lastIndexOf("/")))
+            .normalize("NFC"),
+        })),
       ];
     }
     if (composerTrigger.kind === "slash-command") {
@@ -479,7 +475,9 @@ export function useComposerMenuItems({
         ? gt`No pull request matches ${{ query: composerTrigger.query }}.`
         : gt`No pull requests found in this repository.`;
     }
-    return composerTriggerKind === "path" ? gt`No matching mentions.` : gt`No matching command.`;
+    return composerTriggerKind === "path"
+      ? gt`No matching files or folders.`
+      : gt`No matching command.`;
   })();
 
   return { items, isLoading, emptyState };

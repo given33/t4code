@@ -33,7 +33,7 @@ import { ThreadDetailsContext, type ThreadDetailsCompactionInput } from "./Threa
 import { formatCompactFilePath } from "./ThreadDetailsContext.logic";
 import { ThreadDetailsMachineLoad } from "./t4/ThreadDetailsMachineLoad";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
-import { ThreadDetailsUsage, type ThreadDetailsUsageInput } from "./ThreadDetailsUsage";
+import { ThreadDetailsUsage, type ThreadDetailsUsageInput } from "./t4/ThreadDetailsUsage";
 import { useThreadInspector } from "./useThreadInspector";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {

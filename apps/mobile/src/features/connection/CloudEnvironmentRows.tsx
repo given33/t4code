@@ -15,13 +15,11 @@ import {
   resolveEnvironmentMachineKind,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { Fragment, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Pressable, type TextLayoutEvent, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
-import { ListDivider } from "../../components/ui/ListDivider";
-import { SettingsIconTile } from "../../components/ui/SettingsIconTile";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
@@ -31,11 +29,10 @@ import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
 import { availableCloudEnvironmentPresentation } from "../cloud/cloudEnvironmentPresentation";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
+import { ConnectionStatusDot } from "./ConnectionStatusDot";
 import { useConnectionDiagnosis } from "./ConnectionDiagnosisDetails";
 import { environmentStatusText } from "./environmentStatusText";
 import { type RelayEnvironmentView, useConnectionController } from "./useConnectionController";
-import { ReorderableEnvironmentRows } from "./ReorderableEnvironmentRows";
-import { SettingsSection } from "../settings/components/SettingsSection";
 
 interface CloudEnvironmentRowsProps {
   readonly connectedCloudEnvironments: ReadonlyArray<ConnectedEnvironmentSummary>;
@@ -43,12 +40,6 @@ interface CloudEnvironmentRowsProps {
   readonly onSetEnvironmentEnabled: (environmentId: EnvironmentId, enabled: boolean) => void;
   readonly onSetEnvironmentPinned?: (environmentId: EnvironmentId, pinned: boolean) => void;
   readonly onRemoveEnvironment: (environmentId: EnvironmentId) => void;
-  readonly onReorderEnvironments?: (
-    visibleIds: ReadonlyArray<EnvironmentId>,
-    fromIndex: number,
-    toIndex: number,
-  ) => void;
-  readonly onDraggingChange?: (dragging: boolean) => void;
   readonly showcaseAvailableEnvironments?: ReadonlyArray<RelayEnvironmentView>;
   readonly showcaseSignedIn?: boolean;
   readonly showHeader?: boolean;
@@ -87,10 +78,6 @@ function CloudEnvironmentRowsContent(
     ? (props.showcaseAvailableEnvironments ?? controller.availableRelayEnvironments)
     : [];
   const [expandedErrorId, setExpandedErrorId] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-  const canReorder =
-    props.onReorderEnvironments !== undefined && props.connectedCloudEnvironments.length > 1;
-  const isEditing = editing && canReorder;
   const hasCloudRows =
     props.connectedCloudEnvironments.length > 0 || availableCloudEnvironments.length > 0;
 
@@ -110,127 +97,85 @@ function CloudEnvironmentRowsContent(
   };
 
   const showHeader = props.showHeader ?? true;
-  const showErrorCard =
-    discoveryAvailable &&
-    Boolean(controller.relayDiscovery.error) &&
-    !controller.relayDiscovery.isRefreshing;
-  const sectionTitle = showHeader ? "T4 Connect" : undefined;
 
   return (
-    <View collapsable={false} className="gap-3">
+    <View collapsable={false} className={cn("gap-3", showHeader && "mt-5")}>
+      {showHeader ? (
+        <View className="px-1">
+          <Text className="text-sm font-t3-bold uppercase text-foreground-muted">T4 Connect</Text>
+        </View>
+      ) : null}
+
       {hasCloudRows ? (
-        <SettingsSection
-          title={sectionTitle}
-          trailing={
-            canReorder ? (
-              <Button
-                label={isEditing ? gt`Done` : gt`Edit`}
-                tone="text"
-                onPress={() => setEditing((value) => !value)}
-              />
-            ) : undefined
-          }
-          footer={
-            isEditing
-              ? gt`Drag handles to reorder environments across lists and filters.`
-              : undefined
-          }
-        >
-          <ReorderableEnvironmentRows
-            items={props.connectedCloudEnvironments}
-            getKey={(environment) => environment.environmentId}
-            getLabel={(environment) => environment.environmentLabel}
-            editing={isEditing}
-            onDraggingChange={props.onDraggingChange}
-            onReorder={(fromIndex, toIndex) =>
-              props.onReorderEnvironments?.(
-                props.connectedCloudEnvironments.map((environment) => environment.environmentId),
-                fromIndex,
-                toIndex,
-              )
-            }
-            renderRow={(environment, controls) => (
-              <ConnectedCloudEnvironmentRow
-                environment={environment}
-                descriptor={discoveredDescriptors.get(environment.environmentId)}
-                editing={controls.editing}
-                dragHandle={controls.dragHandle}
-                onSetEnabled={(enabled) =>
-                  props.onSetEnvironmentEnabled(environment.environmentId, enabled)
-                }
-                onSetPinned={
-                  props.onSetEnvironmentPinned
-                    ? (pinned) => props.onSetEnvironmentPinned?.(environment.environmentId, pinned)
-                    : undefined
-                }
-                onRemove={() => props.onRemoveEnvironment(environment.environmentId)}
-                onOpen={
-                  props.onOpenEnvironment
-                    ? () => props.onOpenEnvironment?.(environment.environmentId)
-                    : undefined
-                }
-                errorExpanded={expandedErrorId === environment.environmentId}
-                onToggleError={() => handleToggleCloudError(environment.environmentId)}
-              />
-            )}
-          />
-          {!isEditing
-            ? availableCloudEnvironments.map((environment, index) => (
-                <Fragment key={environment.environment.environmentId}>
-                  {props.connectedCloudEnvironments.length > 0 || index > 0 ? (
-                    <ListDivider inset="tile" />
-                  ) : null}
-                  <CloudEnvironmentRow
-                    environment={environment}
-                    showChevron={props.onOpenEnvironment !== undefined}
-                    onConnect={() => handleConnectCloudEnvironment(environment)}
-                    errorExpanded={expandedErrorId === environment.environment.environmentId}
-                    onToggleError={() =>
-                      handleToggleCloudError(environment.environment.environmentId)
-                    }
-                  />
-                </Fragment>
-              ))
-            : null}
-        </SettingsSection>
+        <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
+          {props.connectedCloudEnvironments.map((environment) => (
+            <ConnectedCloudEnvironmentRow
+              key={environment.environmentId}
+              environment={environment}
+              descriptor={discoveredDescriptors.get(environment.environmentId)}
+              onSetEnabled={(enabled) =>
+                props.onSetEnvironmentEnabled(environment.environmentId, enabled)
+              }
+              onSetPinned={
+                props.onSetEnvironmentPinned
+                  ? (pinned) => props.onSetEnvironmentPinned?.(environment.environmentId, pinned)
+                  : undefined
+              }
+              onRemove={() => props.onRemoveEnvironment(environment.environmentId)}
+              onOpen={
+                props.onOpenEnvironment
+                  ? () => props.onOpenEnvironment?.(environment.environmentId)
+                  : undefined
+              }
+              errorExpanded={expandedErrorId === environment.environmentId}
+              onToggleError={() => handleToggleCloudError(environment.environmentId)}
+            />
+          ))}
+          {availableCloudEnvironments.map((environment) => (
+            <CloudEnvironmentRow
+              key={environment.environment.environmentId}
+              environment={environment}
+              showChevron={props.onOpenEnvironment !== undefined}
+              onConnect={() => handleConnectCloudEnvironment(environment)}
+              errorExpanded={expandedErrorId === environment.environment.environmentId}
+              onToggleError={() => handleToggleCloudError(environment.environment.environmentId)}
+            />
+          ))}
+        </View>
       ) : controller.relayDiscovery.isRefreshing ? (
-        <SettingsSection title={sectionTitle}>
-          <View collapsable={false} className="items-center gap-3 p-6">
-            <AppActivityIndicator colorClassName={"accent-icon"} />
-            <Text className="text-center text-sm leading-normal text-foreground-muted">
-              <T>Loading linked cloud environments.</T>
-            </Text>
-          </View>
-        </SettingsSection>
+        <View collapsable={false} className="items-center gap-3 rounded-[24px] bg-grouped-card p-6">
+          <AppActivityIndicator colorClassName={"accent-icon"} />
+          <Text className="text-center text-sm leading-normal text-foreground-muted">
+            <T>Loading linked cloud environments.</T>
+          </Text>
+        </View>
       ) : controller.relayDiscovery.error ? null : (
-        <SettingsSection title={sectionTitle}>
-          <View collapsable={false} className="p-5">
-            <Text className="text-sm leading-normal text-foreground-muted">
-              <T>No additional linked cloud environments.</T>
-            </Text>
-          </View>
-        </SettingsSection>
+        <View collapsable={false} className="rounded-[24px] bg-grouped-card p-5">
+          <Text className="text-sm leading-normal text-foreground-muted">
+            <T>No additional linked cloud environments.</T>
+          </Text>
+        </View>
       )}
 
-      {showErrorCard ? (
-        <SettingsSection title={!hasCloudRows ? sectionTitle : undefined}>
-          <View collapsable={false} className="gap-3 p-5">
-            <Text className="text-base font-t3-bold text-foreground">
-              {gt`Could not load ${{ product: "T4 Connect" }} environments`}
-            </Text>
-            <Text className="text-sm text-foreground-muted">{controller.relayDiscovery.error}</Text>
-            {controller.relayDiscovery.errorTraceId ? (
-              <CopyTraceIdButton traceId={controller.relayDiscovery.errorTraceId} />
-            ) : null}
-            <Button
-              label={gt`Try again`}
-              tone="secondary"
-              onPress={() => {
-                void controller.refreshRelayEnvironments();
-              }}
-            />
-          </View>
-        </SettingsSection>
+      {discoveryAvailable &&
+      controller.relayDiscovery.error &&
+      !controller.relayDiscovery.isRefreshing ? (
+        <View collapsable={false} className="gap-3 rounded-[24px] bg-grouped-card p-5">
+          <Text className="text-base font-t3-bold text-foreground">
+            {gt`Could not load ${{ product: "T4 Connect" }} environments`}
+          </Text>
+          <Text className="text-sm text-foreground-muted">{controller.relayDiscovery.error}</Text>
+          {controller.relayDiscovery.errorTraceId ? (
+            <CopyTraceIdButton traceId={controller.relayDiscovery.errorTraceId} />
+          ) : null}
+          <Button
+            label={gt`Try again`}
+            tone="secondary"
+            onPress={() => {
+              void controller.refreshRelayEnvironments();
+            }}
+          />
+        </View>
       ) : null}
     </View>
   );
@@ -239,8 +184,6 @@ function CloudEnvironmentRowsContent(
 function ConnectedCloudEnvironmentRow(props: {
   readonly environment: ConnectedEnvironmentSummary;
   readonly descriptor: ExecutionEnvironmentDescriptor | undefined;
-  readonly editing?: boolean;
-  readonly dragHandle?: ReactNode;
   readonly errorExpanded: boolean;
   readonly onSetEnabled: (enabled: boolean) => void;
   readonly onSetPinned?: ((pinned: boolean) => void) | undefined;
@@ -266,8 +209,6 @@ function ConnectedCloudEnvironmentRow(props: {
   return (
     <CloudEnvironmentRowShell
       opensDetails={props.onOpen !== undefined}
-      editing={props.editing}
-      dragHandle={props.dragHandle}
       onOpen={props.onOpen}
       onRemove={props.onRemove}
       connectionError={enabled || unsupported ? props.environment.connectionError : null}
@@ -346,8 +287,6 @@ function CloudEnvironmentRow(props: {
 function CloudEnvironmentRowShell(props: {
   readonly showChevron?: boolean;
   readonly opensDetails?: boolean;
-  readonly editing?: boolean;
-  readonly dragHandle?: ReactNode;
   readonly onOpen?: (() => void) | undefined;
   readonly onRemove?: (() => void) | undefined;
   readonly connectionError: string | null;
@@ -369,6 +308,9 @@ function CloudEnvironmentRowShell(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const isRetrying =
+    props.connectionState === "connecting" || props.connectionState === "reconnecting";
+  const shouldPulse = isRetrying;
   const statusText =
     props.statusText ??
     environmentStatusText(
@@ -399,10 +341,9 @@ function CloudEnvironmentRowShell(props: {
     errorMeasurement?.text === measuredErrorText ? errorMeasurement.lineCount : 0;
   const errorCanExpand = props.connectionError !== null && errorLineCount > 1;
   const isErrorExpanded = errorCanExpand && props.errorExpanded;
-  const isEditing = props.editing === true;
-  const StatusContainer = !isEditing && errorCanExpand ? Pressable : View;
-  const ContentContainer = !isEditing && (props.onOpen || props.onRemove) ? Pressable : View;
-  const ChevronContainer = !isEditing && (props.onOpen || props.onRemove) ? Pressable : View;
+  const StatusContainer = errorCanExpand ? Pressable : View;
+  const ContentContainer = props.onOpen || props.onRemove ? Pressable : View;
+  const ChevronContainer = props.onOpen || props.onRemove ? Pressable : View;
   const onMeasuredErrorTextLayout = (event: TextLayoutEvent) => {
     if (!props.connectionError) {
       return;
@@ -421,138 +362,122 @@ function CloudEnvironmentRowShell(props: {
       ? gt`Remove ${{ environment: props.label }} from this device`
       : undefined;
   return (
-    <View
-      collapsable={false}
-      className={cn(
-        "min-h-[54px] flex-row items-center gap-3 bg-grouped-card py-2.5",
-        isEditing ? "pl-4 pr-1" : "px-4",
-      )}
-    >
+    <View collapsable={false} className="flex-row items-center gap-3 bg-grouped-card px-4 py-3.5">
       <ContentContainer
-        className="min-w-0 flex-1 flex-row items-center gap-3.5 active:opacity-70"
-        accessibilityHint={
-          !isEditing && props.onRemove ? gt`Long press to remove from this device` : undefined
-        }
-        accessibilityRole={!isEditing && props.onOpen ? "button" : undefined}
-        accessibilityLabel={isEditing ? undefined : rowActionLabel}
-        onPress={isEditing ? undefined : props.onOpen}
-        onLongPress={isEditing ? undefined : props.onRemove}
+        className="min-w-0 flex-1 gap-0.5 active:opacity-70"
+        accessibilityHint={props.onRemove ? gt`Long press to remove from this device` : undefined}
+        accessibilityRole={props.onOpen ? "button" : undefined}
+        accessibilityLabel={rowActionLabel}
+        onPress={props.onOpen}
+        onLongPress={props.onRemove}
       >
-        <SettingsIconTile tone="neutral" statusState={props.connectionState}>
+        <View className="min-w-0 flex-row items-center gap-2">
+          <ConnectionStatusDot state={props.connectionState} pulse={shouldPulse} size={7} />
           <EnvironmentMachineSymbol
             kind={props.machine}
-            size={15}
-            tintColorClassName="accent-icon"
+            size={14}
+            tintColorClassName="accent-foreground-muted"
           />
-        </SettingsIconTile>
-        <View className="min-w-0 flex-1 gap-0.5">
-          <Text textRole="body" className="min-w-0 text-foreground" numberOfLines={1}>
+          <Text
+            className="min-w-0 flex-shrink text-base font-t3-bold leading-snug text-foreground"
+            numberOfLines={1}
+          >
             {props.label}
           </Text>
-          {props.connectionError ? (
-            <Text
-              aria-hidden
-              pointerEvents="none"
-              onTextLayout={onMeasuredErrorTextLayout}
-              className={cn("absolute inset-x-0 -z-[1] text-xs opacity-0", statusClassName)}
-            >
-              {measuredErrorText}
-            </Text>
-          ) : null}
-          <StatusContainer
-            {...(errorCanExpand
-              ? { accessibilityRole: "button" as const, onPress: props.onToggleError }
-              : {})}
-            className="min-w-0 flex-row items-center gap-1"
+        </View>
+        {props.connectionError ? (
+          <Text
+            aria-hidden
+            pointerEvents="none"
+            onTextLayout={onMeasuredErrorTextLayout}
+            className={cn("absolute inset-x-0 -z-[1] text-xs opacity-0", statusClassName)}
           >
-            <Text
-              className={cn("min-w-0 flex-1 text-[13px]", statusClassName)}
-              numberOfLines={isErrorExpanded ? undefined : 1}
-            >
-              {statusText}
-              {errorTraceId ? (
-                <ConnectionTraceId
-                  traceId={errorTraceId}
-                  tone={
-                    props.connectionError && props.connectionState !== "unsupported"
-                      ? "danger"
-                      : "muted"
-                  }
-                  activation="longPress"
-                />
-              ) : null}
-            </Text>
-            {errorCanExpand ? (
-              <SymbolView
-                name="chevron.down"
-                size={10}
-                tintColorClassName={"accent-chevron"}
-                type="monochrome"
-                style={{
-                  transform: [{ rotate: isErrorExpanded ? "180deg" : "0deg" }],
-                }}
+            {measuredErrorText}
+          </Text>
+        ) : null}
+        <StatusContainer
+          {...(errorCanExpand
+            ? { accessibilityRole: "button" as const, onPress: props.onToggleError }
+            : {})}
+          className="min-w-0 flex-row items-start gap-1"
+        >
+          <Text
+            className={cn("min-w-0 flex-1 text-xs", statusClassName)}
+            numberOfLines={isErrorExpanded ? undefined : 1}
+          >
+            {statusText}
+            {errorTraceId ? (
+              <ConnectionTraceId
+                traceId={errorTraceId}
+                tone={
+                  props.connectionError && props.connectionState !== "unsupported"
+                    ? "danger"
+                    : "muted"
+                }
+                activation="longPress"
               />
             ) : null}
-          </StatusContainer>
-        </View>
-      </ContentContainer>
-      {isEditing ? (
-        props.dragHandle
-      ) : (
-        <>
-          {props.onTogglePinned ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                props.pinned
-                  ? gt`Unpin ${{ environment: props.label }}`
-                  : gt`Pin ${{ environment: props.label }}`
-              }
-              accessibilityState={{ selected: props.pinned === true }}
-              onPress={props.onTogglePinned}
-              className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
-            >
-              <SymbolView
-                name="pin"
-                size={15}
-                tintColorClassName={props.pinned ? "accent-foreground" : "accent-icon-subtle"}
-                type="monochrome"
-                style={{ opacity: props.pinned ? 1 : 0.45 }}
-              />
-            </Pressable>
-          ) : null}
-          <ThemedSwitch
-            accessibilityLabel={gt`Enable ${{ environment: props.label }}`}
-            style={{ alignSelf: "center" }}
-            disabled={props.disabled}
-            onValueChange={props.onValueChange}
-            value={props.value}
-          />
-          {props.opensDetails || props.showChevron ? (
-            <ChevronContainer
-              accessible={false}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              hitSlop={12}
-              onPress={props.onOpen}
-              onLongPress={props.onRemove}
+          </Text>
+          {errorCanExpand ? (
+            <SymbolView
+              name="chevron.down"
+              size={10}
+              tintColorClassName={"accent-chevron"}
+              type="monochrome"
               style={{
-                opacity: props.opensDetails ? 1 : 0.4,
-                alignItems: "center",
-                justifyContent: "center",
+                marginTop: 3,
+                transform: [{ rotate: isErrorExpanded ? "180deg" : "0deg" }],
               }}
-            >
-              <SymbolView
-                name="chevron.right"
-                size={12}
-                tintColorClassName="accent-chevron"
-                type="monochrome"
-                weight="semibold"
-              />
-            </ChevronContainer>
+            />
           ) : null}
-        </>
-      )}
+        </StatusContainer>
+      </ContentContainer>
+      {props.onTogglePinned ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            props.pinned
+              ? gt`Unpin ${{ environment: props.label }}`
+              : gt`Pin ${{ environment: props.label }}`
+          }
+          accessibilityState={{ selected: props.pinned === true }}
+          onPress={props.onTogglePinned}
+          className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
+        >
+          <SymbolView
+            name="pin"
+            size={15}
+            tintColorClassName={props.pinned ? "accent-foreground" : "accent-icon-subtle"}
+            type="monochrome"
+            style={{ opacity: props.pinned ? 1 : 0.45 }}
+          />
+        </Pressable>
+      ) : null}
+      <ThemedSwitch
+        accessibilityLabel={gt`Enable ${{ environment: props.label }}`}
+        style={{ alignSelf: "center" }}
+        disabled={props.disabled}
+        onValueChange={props.onValueChange}
+        value={props.value}
+      />
+      {props.opensDetails || props.showChevron ? (
+        <ChevronContainer
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          onPress={props.onOpen}
+          onLongPress={props.onRemove}
+          style={{
+            opacity: props.opensDetails ? 1 : 0.4,
+            minWidth: 44,
+            minHeight: 44,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-subtle" />
+        </ChevronContainer>
+      ) : null}
     </View>
   );
 }

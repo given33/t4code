@@ -6,7 +6,7 @@ import {
 } from "@t3tools/shared/assistantCitations";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ImageIcon, PencilIcon, QuoteIcon } from "lucide-react";
+import { PencilIcon } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -35,6 +35,11 @@ import {
 import { resolveAssistantCitationCommentDismissal } from "./assistantCitationCommentDismissal";
 import { observeAssistantCitationCommentSource } from "./AssistantCitationSource";
 import { composerFloatingLayerProps } from "./composerEventScope";
+import {
+  CitationChipLeading,
+  CitationImagePreview,
+  citationAnchorEndRect,
+} from "./t4/assistantCitationChipParts";
 import { textDirection } from "~/textDirection";
 
 function useCitationSourceLinkProps(citation: AssistantCitation) {
@@ -145,10 +150,7 @@ export function AssistantCitationEmbed({
       trailing={trailing}
       preview={
         citation.image ? (
-          <span className="inline-flex max-w-full items-center gap-1.5 align-middle">
-            <ImageIcon aria-hidden="true" className="size-3.5 shrink-0 text-foreground/75" />
-            <span className="truncate font-medium text-foreground">{citation.image.name}</span>
-          </span>
+          <CitationImagePreview name={citation.image.name} />
         ) : wholeResponse ? (
           flat(citation.text)
         ) : (
@@ -267,13 +269,7 @@ export function AssistantCitationChip({
     // Base UI hides the popup once its anchor scrolls out of view, leaving focus in an unseen editor.
     const { viewport } = sourceAnchor;
     const checkInView = () => {
-      let rect: DOMRect;
-      if (sourceAnchor.kind === "image") {
-        rect = sourceAnchor.element.getBoundingClientRect();
-      } else {
-        const rects = sourceAnchor.range.getClientRects();
-        rect = rects.item(rects.length - 1) ?? sourceAnchor.range.getBoundingClientRect();
-      }
+      const rect = citationAnchorEndRect(sourceAnchor);
       const bounds = viewport.getBoundingClientRect();
       if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) onSourceUnavailable();
     };
@@ -288,15 +284,7 @@ export function AssistantCitationChip({
     ? {
         contextElement: activeSourceAnchor.source,
         getBoundingClientRect: () => {
-          const rect =
-            activeSourceAnchor.kind === "image"
-              ? activeSourceAnchor.element.getBoundingClientRect()
-              : (() => {
-                  const rects = activeSourceAnchor.range.getClientRects();
-                  return (
-                    rects.item(rects.length - 1) ?? activeSourceAnchor.range.getBoundingClientRect()
-                  );
-                })();
+          const rect = citationAnchorEndRect(activeSourceAnchor);
           // Code blocks and tables scroll sideways inside the message, so the cited
           // text can end in their hidden overflow. Base UI only shifts the popup while
           // it still touches the anchor, so clamp the anchor to the message's width.
@@ -320,20 +308,7 @@ export function AssistantCitationChip({
           : gt`View cited assistant text: ${{ label }}`
       }
     >
-      {index !== undefined ? (
-        <span
-          data-citation-chip-index={index}
-          aria-hidden="true"
-          className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold leading-none text-primary-foreground tabular-nums"
-        >
-          {index}
-        </span>
-      ) : citation.image ? (
-        <ImageIcon aria-hidden="true" />
-      ) : (
-        <QuoteIcon aria-hidden="true" />
-      )}
-      {index !== undefined && citation.image ? <ImageIcon aria-hidden="true" /> : null}
+      <CitationChipLeading index={index} image={citation.image !== undefined} />
       <ContextChipLabel
         className={commentText ? "max-w-[14em]" : "max-w-[24em]"}
         dir={textDirection(label)}

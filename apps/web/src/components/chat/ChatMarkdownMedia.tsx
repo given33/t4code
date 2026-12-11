@@ -1,17 +1,12 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { mediaFileReference, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { AssetResource, EnvironmentId, SOURCE_CONTROL_MEDIA_ASSET } from "@t3tools/contracts";
-import { createAssistantImageCitation } from "@t3tools/shared/assistantCitations";
-import { AsyncResult } from "effect/reactivity";
 import { isWindowsAbsolutePath } from "@t3tools/shared/path";
 import { msg, useGT, useMessages } from "gt-react";
-import { QuoteIcon, TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "lucide-react";
 import {
   createContext,
   memo,
   use,
-  useRef,
   useState,
   type ComponentProps,
   type CSSProperties,
@@ -21,20 +16,13 @@ import {
 
 import { useAssetUrlRefresh, useAssetUrlState } from "../../assets/assetUrls";
 import type { MessageResolver } from "../../i18n/messages";
-import { assistantCitationImageIndex } from "../../lib/assistantTextSelection";
 import { cn } from "../../lib/utils";
 import { useRightPanelStore } from "../../rightPanelStore";
-import {
-  MediaActions,
-  useMediaActions,
-  type MediaActionSource,
-  type QuoteMediaHandler,
-} from "../media/MediaActions";
+import { MediaActions, type MediaActionSource } from "../media/MediaActions";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
-import { stackedThreadToast, toastManager } from "../ui/toast";
-import { AssistantCitationImageContext } from "./AssistantCitationSource";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { markdownImageGallery, markdownImageItems } from "./markdownImageGallery";
+import { useAssistantImageQuote } from "./t4/assistantImageQuote";
 
 const CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME = "max-w-[min(100%,30rem)]";
 const CHAT_MARKDOWN_MEDIA_BOUNDS_CLASS_NAME = cn(
@@ -126,11 +114,11 @@ export function authoredImageSizeStyle(
 }
 
 /**
- * An unavailable file has no dimensions, so its `aspect-video w-full` frame
- * would fill the row and `max-height` would squash it. Bound the width so the
- * frame stays 16:9 at the height cap.
+ * A loading or unavailable file has no dimensions, so its `aspect-video w-full`
+ * frame would fill the row and `max-height` would squash it. Bound the width so
+ * the frame stays 16:9 at the height cap.
  */
-function unavailableImageSizeStyle(maxHeightRem: number): CSSProperties | undefined {
+function unsizedImageFrameStyle(maxHeightRem: number): CSSProperties | undefined {
   if (maxHeightRem === 30) return undefined;
   return { maxWidth: `min(100%, 30rem, ${(maxHeightRem * 16) / 9}rem)` };
 }
@@ -221,61 +209,6 @@ const CHAT_MARKDOWN_IMAGE_FRAME_CLASS_NAME = cn(
   CHAT_MARKDOWN_MEDIA_FRAME_CLASS_NAME,
 );
 
-function AssistantImageQuickCiteButton(props: {
-  readonly actionsSource: MediaActionSource;
-  readonly onQuote: QuoteMediaHandler;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const { readImageFile, canReadMedia } = useMediaActions(props.actionsSource);
-  const [busy, setBusy] = useState(false);
-  const unavailable =
-    !canReadMedia || (props.actionsSource.src === null && props.actionsSource.asset === undefined);
-
-  const handleClick = async (event: ReactMouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (busy || unavailable) return;
-    setBusy(true);
-    const result = await settlePromise(async () => {
-      const file = await readImageFile();
-      return await props.onQuote(file);
-    });
-    setBusy(false);
-    if (AsyncResult.isFailure(result)) {
-      const error = squashAtomCommandFailure(result);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: m(msg("Could not quote image")),
-          description: thrownErrorMessage(error, m) ?? m(msg("The media action failed.")),
-        }),
-      );
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      data-assistant-image-cite-button="true"
-      data-thread-find-ignore
-      disabled={busy || unavailable}
-      aria-label={gt({
-        context: "verb, context menu item that quotes an image in the composer",
-      })`Quote image`}
-      className="surface-glass pointer-events-auto absolute right-2 bottom-2 z-10 inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-border/60 px-2 text-xs font-medium text-foreground opacity-0 shadow-sm transition-opacity duration-120 group-hover/assistant-image:opacity-100 group-focus-within/assistant-image:opacity-100 hover:bg-accent focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 before:rounded-full"
-      onPointerDown={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-      }}
-      onClick={(event) => void handleClick(event)}
-    >
-      <QuoteIcon aria-hidden="true" className="size-3 text-muted-foreground" />
-      <span>{gt({ context: "verb, button that quotes the selected text" })`Cite`}</span>
-    </button>
-  );
-}
-
 /**
  * Callers key this on the file's identity, not its URL: a re-signed URL for
  * the same file keeps the decoded image on screen while the new bytes arrive,
@@ -290,6 +223,8 @@ export function ChatMarkdownImage(props: {
   readonly standalone: boolean;
   readonly className?: string | undefined;
   readonly style?: CSSProperties | undefined;
+  /** The loading or unavailable frame's size, when it differs from the image's. */
+  readonly frameStyle?: CSSProperties | undefined;
   readonly imageProps?:
     | Omit<ComponentProps<"img">, "src" | "alt" | "className" | "style">
     | undefined;
@@ -299,58 +234,21 @@ export function ChatMarkdownImage(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const assistantImageContext = use(AssistantCitationImageContext);
-  const imageElementRef = useRef<HTMLImageElement | null>(null);
+  const imageQuote = useAssistantImageQuote(props);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const src = props.src ?? loadedSrc;
   const failed = props.sourceFailed === true || (src !== null && failedSrc === src);
   const settled = src !== null && !failed && (!props.standalone || loadedSrc !== null);
-  const stableImageRef =
-    props.actionsSource.reference?.kind === "file"
-      ? (props.actionsSource.reference.relativePath ?? props.actionsSource.reference.path)
-      : props.actionsSource.reference?.kind === "url"
-        ? props.actionsSource.reference.url
-        : props.originalUrl;
-  const onCiteImage = assistantImageContext?.onCiteImage;
-  const canCiteAssistantImage = Boolean(
-    assistantImageContext && onCiteImage && props.actionsSource.kind === "image",
-  );
-  const handleQuoteAssistantImage: QuoteMediaHandler = async (file: File) => {
-    if (!assistantImageContext || !onCiteImage) return false;
-    const imageElement = imageElementRef.current;
-    const source = imageElement?.closest<HTMLElement>("[data-assistant-citation-source]");
-    const viewport = source?.closest<HTMLElement>("[data-assistant-citation-viewport]");
-    if (!imageElement || !source || !viewport) return false;
-    const index = assistantCitationImageIndex(source, imageElement);
-    const displayName =
-      props.alt.trim() || file.name.trim() || props.actionsSource.name.trim() || "Image";
-    const citation = createAssistantImageCitation({
-      environmentId: assistantImageContext.environmentId,
-      threadId: assistantImageContext.threadId,
-      messageId: assistantImageContext.messageId,
-      name: displayName,
-      index,
-      ref: stableImageRef,
-    });
-    return await onCiteImage({
-      file,
-      citation,
-      sourceAnchor: { kind: "image", source, element: imageElement, viewport },
-    });
-  };
-  const effectiveActionsSource: MediaActionSource = canCiteAssistantImage
-    ? { ...props.actionsSource, onQuoteImage: handleQuoteAssistantImage }
-    : props.actionsSource;
   // Cached images are complete before `onLoad` can fire.
   const markLoadedIfComplete = (image: HTMLImageElement | null) => {
-    imageElementRef.current = image;
+    imageQuote.setImageElement(image);
     if (!image) return;
     if (image.complete && image.naturalWidth > 0) setLoadedSrc(image.currentSrc || image.src);
     markdownImageItems.set(image, {
       src,
       name: props.alt.trim() || "image",
-      actionsSource: effectiveActionsSource,
+      actionsSource: imageQuote.actionsSource,
       ...(props.originalUrl ? { originalUrl: props.originalUrl } : {}),
     });
   };
@@ -366,16 +264,15 @@ export function ChatMarkdownImage(props: {
   });
 
   if (settled) {
-    const mediaImage = (
-      <MediaActions source={effectiveActionsSource}>
+    return imageQuote.wrap(
+      <MediaActions source={imageQuote.actionsSource}>
         <img
           {...props.imageProps}
           ref={markLoadedIfComplete}
           src={src}
           alt={props.alt}
           data-markdown-copy={props.copyMarkdown}
-          data-assistant-citation-image={assistantImageContext ? "true" : undefined}
-          data-assistant-citation-image-ref={assistantImageContext ? stableImageRef : undefined}
+          {...imageQuote.imageAttrs}
           decoding="async"
           loading="lazy"
           className={cn(
@@ -387,20 +284,9 @@ export function ChatMarkdownImage(props: {
           {...expandableMarkdownImageProps(props.onImageExpand, props.alt, m)}
           {...imageEvents(src)}
         />
-      </MediaActions>
+      </MediaActions>,
+      props.standalone,
     );
-    if (props.standalone && canCiteAssistantImage) {
-      return (
-        <span className="group/assistant-image relative inline-block max-w-full align-top">
-          {mediaImage}
-          <AssistantImageQuickCiteButton
-            actionsSource={effectiveActionsSource}
-            onQuote={handleQuoteAssistantImage}
-          />
-        </span>
-      );
-    }
-    return mediaImage;
   }
   if (!props.standalone) {
     return failed ? (
@@ -430,7 +316,7 @@ export function ChatMarkdownImage(props: {
           CHAT_MARKDOWN_IMAGE_FRAME_CLASS_NAME,
           "relative",
         )}
-        style={props.style}
+        style={props.frameStyle ?? props.style}
         {...(failed
           ? { role: "alert" as const }
           : { role: "status" as const, "aria-label": gt`Loading image` })}
@@ -515,6 +401,8 @@ export function assetMediaActionsSource(input: {
   readonly workspaceRoot?: string | undefined;
   readonly originalUrl?: string | undefined;
   readonly downloadable?: boolean | undefined;
+  /** The file may not exist yet: keep only actions that do not read it. */
+  readonly pending?: boolean | undefined;
 }): MediaActionSource {
   const { environmentId, resource } = input;
   const path =
@@ -533,9 +421,13 @@ export function assetMediaActionsSource(input: {
     kind: input.kind,
     name: input.name,
     src: input.src,
-    ...(input.downloadable === false ? {} : { asset: { environmentId, resource } }),
+    ...(input.downloadable === false || input.pending
+      ? {}
+      : { asset: { environmentId, resource } }),
     ...(reference ? { reference } : {}),
-    ...(relativePath && (resource._tag === "media-file" || resource._tag === "workspace-file")
+    ...(relativePath &&
+    !input.pending &&
+    (resource._tag === "media-file" || resource._tag === "workspace-file")
       ? {
           onOpenFile: () =>
             useRightPanelStore
@@ -549,6 +441,8 @@ export function assetMediaActionsSource(input: {
 export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props: {
   readonly environmentId: EnvironmentId;
   readonly resource: ChatMarkdownAssetResource;
+  /** Hold the loading frame without asking for the file, which may not exist yet. */
+  readonly pending?: boolean | undefined;
   readonly kind?: "image" | "video";
   readonly alt: string;
   readonly copyMarkdown?: string;
@@ -573,7 +467,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
   const workspaceMutationId = props.workspaceMutationId ?? threadWorkspaceMutationId;
   const assetUrl = useAssetUrlState(
     props.environmentId,
-    resource,
+    props.pending ? null : resource,
     workspaceMutationId !== undefined &&
       props.kind !== "video" &&
       (resource._tag === "media-file" ||
@@ -604,11 +498,11 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
     props.style ??
     (knownSize
       ? authoredImageSizeStyle(knownSize.width, knownSize.height, maxHeightRem)
-      : unavailable
-        ? unavailableImageSizeStyle(maxHeightRem)
-        : maxHeightRem !== 30
-          ? { maxHeight: `${maxHeightRem}rem` }
-          : undefined);
+      : maxHeightRem !== 30
+        ? { maxHeight: `${maxHeightRem}rem` }
+        : undefined);
+  // Kept until the image decodes: an SVG's URL arrives without dimensions.
+  const frameStyle = props.style ?? (knownSize ? style : unsizedImageFrameStyle(maxHeightRem));
   const actionsSource = assetMediaActionsSource({
     environmentId: props.environmentId,
     resource,
@@ -618,6 +512,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
     workspaceRoot: props.workspaceRoot,
     originalUrl: props.originalUrl,
     downloadable: fallbackSrc === undefined,
+    pending: props.pending,
   });
 
   if (props.kind === "video") {
@@ -652,6 +547,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
         props.className,
       )}
       style={style}
+      frameStyle={frameStyle}
       imageProps={props.imageProps}
       actionsSource={actionsSource}
       originalUrl={props.originalUrl}

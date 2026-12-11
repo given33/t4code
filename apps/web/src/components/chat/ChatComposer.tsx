@@ -86,7 +86,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { msg, T, useGT, useMessages, Var, part, plural } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { flushSync } from "react-dom";
 import {
   clampCollapsedComposerCursor,
@@ -267,6 +267,7 @@ import {
   resolveComposerModelResetTarget,
 } from "./composerProviderState";
 import { readPromptUltrathink } from "./TraitsPicker";
+import { leadingInsertion } from "./t4/composerCitationInsertion";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import {
   buildAttachmentVideoPreview,
@@ -3321,6 +3322,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const cursor = readComposerSnapshot().expandedCursor;
     return { start: cursor, end: cursor };
   };
+
   const insertComposerText = (
     text: string,
     position: "cursor" | "end",
@@ -3347,50 +3349,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     const prompt = promptRef.current;
     const cursor = position === "cursor" ? readLiveComposerSelection().start : prompt.length;
-    let replaceStart = cursor;
-    let leadingPrefix = "";
-    let beforeSpace = false;
-    let beforeNewline = false;
-    let replacedBefore = "";
-
-    if (options?.ensureLeadingNewline) {
-      let trimmedStart = cursor;
-      while (
-        trimmedStart > 0 &&
-        (prompt[trimmedStart - 1] === " " || prompt[trimmedStart - 1] === "\t")
-      ) {
-        trimmedStart -= 1;
-      }
-      if (trimmedStart > 0 && prompt[trimmedStart - 1] !== "\n") {
-        replaceStart = trimmedStart;
-        replacedBefore = prompt.slice(trimmedStart, cursor);
-        leadingPrefix = "\n";
-        beforeNewline = true;
-      }
-    } else if (options?.ensureLeadingBoundary) {
-      const boundary = leadingBoundary(prompt, cursor);
-      if (boundary !== "") {
-        leadingPrefix = boundary;
-        beforeSpace = true;
-      }
-    }
-
+    const lead = leadingInsertion(prompt, cursor, options);
     const rangeEnd = extendReplacementRangeForTrailingSpace(prompt, cursor, text);
     return applyPromptReplacement(
-      replaceStart,
+      lead.start,
       rangeEnd,
-      `${leadingPrefix}${text}`,
+      `${lead.prefix}${text}`,
       options?.citationCommentAnchor
         ? {
             citationComment: {
-              start: replaceStart + leadingPrefix.length,
+              start: lead.start + lead.prefix.length,
               sourceAnchor: options.citationCommentAnchor,
-              insertedSpaces: {
-                before: beforeSpace,
-                after: rangeEnd === cursor,
-                ...(beforeNewline ? { beforeNewline: true } : {}),
-                ...(replacedBefore ? { replacedBefore } : {}),
-              },
+              insertedSpaces: { ...lead.spaces, after: rangeEnd === cursor },
             },
             focusEditorAfterReplace: false,
           }
@@ -3893,7 +3863,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             if (activeThreadId) {
               setThreadError(
                 activeThreadId,
-                gt`${plural({ count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }, { one: part`You can attach up to ${{ count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`, other: part`You can attach up to ${{ count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.` })}`,
+                gt`${plural(
+                  { count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS },
+                  {
+                    one: part`You can attach up to ${{ count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`,
+                    other: part`You can attach up to ${{ count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`,
+                  },
+                )}`,
               );
             }
           },
@@ -4055,6 +4031,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerBelongsToThread = (threadRef: ScopedThreadRef) =>
     threadRef.environmentId === environmentId && threadRef.threadId === activeThreadId;
 
+  const imageQuoteBlocked = () =>
+    !activeThreadId ||
+    isRevertingCheckpointRef.current ||
+    projectSelectionRequired ||
+    (pendingUserInputs.length > 0 &&
+      (!supportsQuestionAttachments ||
+        activePendingProgress?.activeQuestion?.allowCustomAnswer === false ||
+        activePendingIsResponding));
   useImperativeHandle(
     composerRef,
     () => ({
@@ -4123,17 +4107,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           { ensureLeadingNewline: true, citationCommentAnchor: sourceAnchor },
         ),
       citeAssistantImage: async ({ file, citation, sourceAnchor }) => {
-        if (
-          !activeThreadId ||
-          isRevertingCheckpointRef.current ||
-          projectSelectionRequired ||
-          (pendingUserInputs.length > 0 &&
-            (!supportsQuestionAttachments ||
-              activePendingProgress?.activeQuestion?.allowCustomAnswer === false ||
-              activePendingIsResponding))
-        ) {
-          return false;
-        }
+        if (imageQuoteBlocked()) return false;
         await addComposerAttachments([file], { skipImageInlineChip: true });
         return insertComposerTextStable(
           formatAssistantCitationForComposer(citation, citation.comment),
@@ -4144,17 +4118,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       openCitationCommentByIndex: (ordinal, sourceAnchor) =>
         composerEditorRef.current?.openCitationCommentByIndex(ordinal, sourceAnchor) ?? false,
       quoteImage: async (file) => {
-        if (
-          !activeThreadId ||
-          isRevertingCheckpointRef.current ||
-          projectSelectionRequired ||
-          (pendingUserInputs.length > 0 &&
-            (!supportsQuestionAttachments ||
-              activePendingProgress?.activeQuestion?.allowCustomAnswer === false ||
-              activePendingIsResponding))
-        ) {
-          return false;
-        }
+        if (imageQuoteBlocked()) return false;
         const inserted = await addComposerAttachments([file], { forceImageInlineChip: true });
         const focusQuotedComposer = () => {
           if (inserted && composerEditorRef.current) {

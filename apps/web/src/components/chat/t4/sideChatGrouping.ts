@@ -56,3 +56,56 @@ export function partitionSideChats(
   }
   return { activeSideChats, previousSideChats };
 }
+
+/** Lock 31: side chats join the Lineage section, ahead of and after its agent groups. */
+export function unifiedLineageGroups<Row, SideRow extends Row>(input: {
+  readonly lineageVisible: boolean;
+  readonly sideChatsVisible: boolean;
+  readonly related: ReadonlyArray<Row>;
+  readonly active: ReadonlyArray<Row>;
+  readonly previous: ReadonlyArray<Row>;
+  readonly previousExpanded: boolean;
+  readonly previousLabel: string;
+  readonly activeSideChats: ReadonlyArray<SideRow>;
+  readonly previousSideChats: ReadonlyArray<SideRow>;
+  readonly sideChatsExpanded: boolean;
+  readonly sideChatsLabel: string;
+}) {
+  const groups: Array<{
+    id: string;
+    label: string | null;
+    sideChats?: true;
+    rows: ReadonlyArray<Row>;
+    expanded: boolean;
+  }> = [];
+  if (input.lineageVisible) {
+    groups.push({ id: "related", label: null, rows: input.related, expanded: true });
+    groups.push({ id: "active", label: null, rows: input.active, expanded: true });
+  }
+  if (input.sideChatsVisible) {
+    groups.push({
+      id: "activeSideChats",
+      label: null,
+      rows: input.activeSideChats,
+      expanded: true,
+    });
+  }
+  if (input.lineageVisible) {
+    groups.push({
+      id: "previous",
+      label: input.previousLabel,
+      rows: input.previous,
+      expanded: input.previousExpanded,
+    });
+  }
+  if (input.sideChatsVisible) {
+    groups.push({
+      id: "previousSideChats",
+      label: input.sideChatsLabel,
+      sideChats: true,
+      rows: input.previousSideChats,
+      expanded: input.sideChatsExpanded,
+    });
+  }
+  return groups;
+}

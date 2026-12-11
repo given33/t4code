@@ -1,14 +1,12 @@
-import { msg, T, useGT, useMessages } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import {
-  AVAILABLE_CONNECTION_STATE,
   canRemoveRoute,
   ConnectionOnboarding,
   type ConnectionRoute,
   type ConnectionRouteKind,
-  type ConnectionRouteOutcome,
   connectionRouteAddress,
   connectionRouteId,
   connectionRouteKind,
@@ -18,9 +16,6 @@ import {
   isPairedOverConnect,
   isRelayLearnedRoute,
   pendingRouteOrder,
-  offTailnetHint,
-  routeOutcomeText,
-  unusedWithTailnetSignIn,
   signsInThroughConnect,
 } from "@t3tools/client-runtime/connection";
 import { type EnvironmentId, sessionGrantsScope } from "@t3tools/contracts";
@@ -36,25 +31,30 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
-import { ListDivider } from "../../components/ui/ListDivider";
-import { SettingsIconTile } from "../../components/ui/SettingsIconTile";
+import { StatusPill } from "../../components/StatusPill";
 import { environmentCatalog } from "../../connection/catalog";
 import { pairRouteDirectly } from "../../connection/onboarding";
 import { cn } from "../../lib/cn";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { connectionTone } from "../connection/connectionTone";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
 import { SettingsSection } from "./components/SettingsSection";
+import {
+  RouteTailnetHint,
+  RouteTailnetNoteText,
+  type RouteTailnetNote,
+  useRouteTailnetStatus,
+} from "./t4/RouteTailnetStatus";
 
-const ICON_SIZE = 16;
-const UNUSED_WITH_TAILNET_SIGN_IN = msg("Not used with Tailscale sign-in");
+const ICON_SIZE = Platform.OS === "android" ? 24 : 22;
 const REMOVE_SIZE = 20;
 
 const ROUTE_ICONS: Record<ConnectionRouteKind, AppSymbolName> = {
@@ -84,10 +84,7 @@ export function EnvironmentRoutesSection({
     useAtomValue(environmentPresentations.presentationAtom(environmentId))?.refusedRouteIds ?? [];
   const sessionResult = useAtomValue(environmentSession.sessionStateAtom(environmentId));
   const session = AsyncResult.getOrElse(sessionResult, () => null);
-  const connectionState = AsyncResult.getOrElse(
-    useAtomValue(environmentCatalog.stateAtom(environmentId)),
-    () => AVAILABLE_CONNECTION_STATE,
-  );
+  const tailnet = useRouteTailnetStatus(environmentId);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const reorder = useAtomCommand(environmentCatalog.reorderRoutes, "route reorder");
   const removeRoute = useAtomCommand(environmentCatalog.removeRoute, "route removal");
@@ -113,8 +110,6 @@ export function EnvironmentRoutesSection({
   const routes = order.flatMap((id) => byId.get(id) ?? []);
   const activeRouteId =
     connected && Option.isSome(prepared) ? connectionRouteId(prepared.value.target) : null;
-  const outcomes = new Map(connectionState.routes.map((outcome) => [outcome.routeId, outcome]));
-  const hint = offTailnetHint(connectionState, messages);
   // A code is minted over the live session, on a host that can bind it to this device.
   const canMintDirectPairing =
     signsInThroughConnect(
@@ -175,19 +170,6 @@ export function EnvironmentRoutesSection({
 
   const dragFrom = drag === null ? -1 : order.indexOf(drag.id);
   const dragTo = drag === null ? -1 : dropIndex(dragFrom, drag.translation);
-  const permissionsAuthenticated =
-    activeRouteId !== null &&
-    sessionResult._tag !== "Failure" &&
-    !sessionResult.waiting &&
-    session?.authenticated === true;
-  const grantedScopeCount = permissionsAuthenticated
-    ? AUTH_SCOPE_OPTIONS.filter(({ scope }) => sessionGrantsScope(session, scope)).length
-    : 0;
-  const permissionsSummary = permissionsAuthenticated
-    ? grantedScopeCount === AUTH_SCOPE_OPTIONS.length
-      ? gt`Full access`
-      : gt`${{ granted: grantedScopeCount }}/${{ total: AUTH_SCOPE_OPTIONS.length }}`
-    : null;
 
   return (
     <SettingsSection
@@ -202,6 +184,49 @@ export function EnvironmentRoutesSection({
         ) : undefined
       }
     >
+      <SettingsActionRow
+        icon="checkmark.circle"
+        label={gt`Your permissions`}
+        onPress={() => setPermissionsOpen((open) => !open)}
+      />
+      {permissionsOpen ? (
+        <View className="gap-2 px-4 py-3">
+          {activeRouteId !== null &&
+          sessionResult._tag !== "Failure" &&
+          !sessionResult.waiting &&
+          session?.authenticated ? (
+            <>
+              <Text className="text-sm text-foreground-muted">
+                <T>
+                  Applies to the route marked In use. Other routes may have different permissions
+                  and have not been checked.
+                </T>
+              </Text>
+              {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => (
+                <Text key={scope} className="text-sm text-foreground">
+                  {sessionGrantsScope(session, scope)
+                    ? gt`${{ scope: messages(title) }}: Allowed`
+                    : gt`${{ scope: messages(title) }}: Not granted`}
+                </Text>
+              ))}
+            </>
+          ) : (
+            <Text className="text-sm text-foreground-muted">
+              {sessionPermissionsUnavailableMessage(
+                {
+                  connected: activeRouteId !== null,
+                  failed: sessionResult._tag === "Failure",
+                  rejected:
+                    sessionResult._tag !== "Failure" &&
+                    !sessionResult.waiting &&
+                    session?.authenticated === false,
+                },
+                messages,
+              )}
+            </Text>
+          )}
+        </View>
+      ) : null}
       {routes.map((route, index) => {
         const id = connectionRouteId(route.target);
         const lifted = drag === null ? 0 : (heights.get(drag.id) ?? 0);
@@ -214,154 +239,46 @@ export function EnvironmentRoutesSection({
                 ? lifted
                 : 0;
         return (
-          <View key={`${id}:${drops}`}>
-            {index > 0 ? <ListDivider inset="tile" /> : null}
-            <RouteRow
-              route={route}
-              position={index + 1}
-              count={routes.length}
-              inUse={id === activeRouteId}
-              refused={refusedRouteIds.includes(id)}
-              outcome={outcomes.get(id)}
-              unused={unusedWithTailnetSignIn(entry, route)}
-              editing={editing}
-              offset={index === dragFrom ? (drag?.translation ?? 0) : shift}
-              lifted={index === dragFrom}
-              onHeight={(height) =>
-                setHeights((current) =>
-                  current.get(id) === height ? current : new Map(current).set(id, height),
-                )
-              }
-              onDragStart={() => setDrag({ id, translation: 0 })}
-              onDragMove={(translation) => setDrag({ id, translation })}
-              onDragEnd={(translation, cancelled) => {
-                setDrag(null);
-                setDrops((count) => count + 1);
-                if (!cancelled) move(index, dropIndex(index, translation));
-              }}
-              onStep={(direction) => move(index, direction === "up" ? index - 1 : index + 1)}
-              onRemove={canRemoveRoute(routes, route) ? () => confirmRemove(route) : undefined}
-              pairingRouteId={pairingRouteId}
-              onPairDirectly={
-                canMintDirectPairing && isRelayLearnedRoute(route)
-                  ? () => void pairRouteAndReport(id)
-                  : undefined
-              }
-            />
-          </View>
+          <RouteRow
+            key={`${id}:${drops}`}
+            route={route}
+            position={index + 1}
+            count={routes.length}
+            inUse={id === activeRouteId}
+            refused={refusedRouteIds.includes(id)}
+            tailnetNote={tailnet.noteFor(
+              entry,
+              route,
+              id !== activeRouteId && !refusedRouteIds.includes(id),
+            )}
+            editing={editing}
+            offset={index === dragFrom ? (drag?.translation ?? 0) : shift}
+            lifted={index === dragFrom}
+            onHeight={(height) =>
+              setHeights((current) =>
+                current.get(id) === height ? current : new Map(current).set(id, height),
+              )
+            }
+            onDragStart={() => setDrag({ id, translation: 0 })}
+            onDragMove={(translation) => setDrag({ id, translation })}
+            onDragEnd={(translation, cancelled) => {
+              setDrag(null);
+              setDrops((count) => count + 1);
+              if (!cancelled) move(index, dropIndex(index, translation));
+            }}
+            onStep={(direction) => move(index, direction === "up" ? index - 1 : index + 1)}
+            onRemove={canRemoveRoute(routes, route) ? () => confirmRemove(route) : undefined}
+            pairingRouteId={pairingRouteId}
+            onPairDirectly={
+              canMintDirectPairing && isRelayLearnedRoute(route)
+                ? () => void pairRouteAndReport(id)
+                : undefined
+            }
+          />
         );
       })}
-      {hint !== null ? (
-        <>
-          <ListDivider inset="text" />
-          <View className="px-4 py-2.5">
-            <Text className="text-xs leading-relaxed text-foreground-muted">{hint}</Text>
-          </View>
-        </>
-      ) : null}
-      <View>
-        {routes.length > 0 || hint !== null ? <ListDivider inset="tile" /> : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Your permissions`}
-          accessibilityState={{ expanded: permissionsOpen }}
-          className="min-h-[52px] flex-row items-center gap-3.5 px-4 py-3 active:opacity-70"
-          onPress={() => setPermissionsOpen((open) => !open)}
-        >
-          <SettingsIconTile icon={{ ios: "lock.shield", android: "lock" }} tone="neutral" />
-          <Text textRole="body" className="min-w-0 flex-1 text-foreground">
-            <T>Your permissions</T>
-          </Text>
-          {permissionsSummary !== null ? (
-            <Text className="text-sm tabular-nums text-foreground-muted">{permissionsSummary}</Text>
-          ) : null}
-          <SymbolView
-            name="chevron.down"
-            size={12}
-            tintColorClassName="accent-chevron"
-            type="monochrome"
-            weight="semibold"
-            style={{ transform: [{ rotate: permissionsOpen ? "180deg" : "0deg" }] }}
-          />
-        </Pressable>
-        {permissionsOpen ? (
-          <>
-            <ListDivider inset="text" />
-            <View className="gap-2.5 px-4 py-3">
-              {permissionsAuthenticated && session ? (
-                <>
-                  <Text className="text-xs leading-relaxed text-foreground-muted">
-                    <T>
-                      Applies to the route marked In use. Other routes may have different
-                      permissions and have not been checked.
-                    </T>
-                  </Text>
-                  <View className="gap-1.5">
-                    {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => {
-                      const granted = sessionGrantsScope(session, scope);
-                      return (
-                        <View
-                          key={scope}
-                          className="flex-row items-center justify-between gap-2 py-0.5"
-                        >
-                          <View className="min-w-0 flex-1 flex-row items-center gap-2">
-                            <SymbolView
-                              name={granted ? "checkmark.circle" : "xmark.circle.fill"}
-                              size={14}
-                              tintColorClassName={
-                                granted
-                                  ? "accent-adaptive-emerald-700-300"
-                                  : "accent-foreground-muted"
-                              }
-                              type="monochrome"
-                            />
-                            <Text
-                              className="min-w-0 flex-1 text-sm text-foreground"
-                              numberOfLines={1}
-                            >
-                              {messages(title)}
-                            </Text>
-                          </View>
-                          <Text
-                            className={cn(
-                              "text-xs font-t3-medium",
-                              granted ? "text-adaptive-emerald-700-300" : "text-foreground-muted",
-                            )}
-                          >
-                            {granted ? gt`Allowed` : gt`Not granted`}
-                          </Text>
-                        </View>
-                      );
-                    })}
-                  </View>
-                </>
-              ) : (
-                <Text className="text-xs leading-relaxed text-foreground-muted">
-                  {sessionPermissionsUnavailableMessage(
-                    {
-                      connected: activeRouteId !== null,
-                      failed: sessionResult._tag === "Failure",
-                      rejected:
-                        sessionResult._tag !== "Failure" &&
-                        !sessionResult.waiting &&
-                        session?.authenticated === false,
-                    },
-                    messages,
-                  )}
-                </Text>
-              )}
-            </View>
-          </>
-        ) : null}
-      </View>
-      <ListDivider inset="tile" />
-      <SettingsActionRow
-        icon="plus"
-        iconTileTone="neutral"
-        tone="primary"
-        label={gt`Add route`}
-        onPress={onAddRoute}
-      />
+      <RouteTailnetHint hint={tailnet.hint} />
+      <SettingsActionRow icon="plus" label={gt`Add route`} onPress={onAddRoute} />
     </SettingsSection>
   );
 }
@@ -372,8 +289,7 @@ function RouteRow(props: {
   readonly count: number;
   readonly inUse: boolean;
   readonly refused: boolean;
-  readonly outcome: ConnectionRouteOutcome | undefined;
-  readonly unused: boolean;
+  readonly tailnetNote: RouteTailnetNote | null;
   readonly editing: boolean;
   readonly offset: number;
   readonly lifted: boolean;
@@ -396,15 +312,6 @@ function RouteRow(props: {
     props.refused && address !== null
       ? gt`The host refused this device's sign-in. Pair this address again with Add route.`
       : null;
-  const status = props.inUse
-    ? gt`In use`
-    : props.refused
-      ? gt`Sign-in refused`
-      : props.unused
-        ? messages(UNUSED_WITH_TAILNET_SIGN_IN)
-        : props.outcome
-          ? routeOutcomeText(props.outcome, messages)
-          : null;
   const style = useAnimatedStyle(() => ({
     transform: [
       {
@@ -449,29 +356,41 @@ function RouteRow(props: {
           isPairedOverConnect(route)
             ? gt`Removed when you sign out of T4 Connect or switch accounts.`
             : null,
-          status,
+          props.inUse ? gt`In use` : null,
+          props.refused ? gt`Sign-in refused` : null,
+          props.tailnetNote?.text ?? null,
           gt`Route ${{ position: props.position }} of ${{ count: props.count }}`,
           refusedHint,
         ]
           .filter((part) => part !== null)
           .join(", ")}
         className={cn(
-          "min-h-[52px] min-w-0 flex-1 flex-row items-center gap-3.5 py-3",
-          address !== null && "min-h-16",
+          "min-w-0 flex-1 flex-row items-center gap-4 py-4 android:py-3",
+          address !== null ? "android:min-h-18" : "android:min-h-14",
           !props.editing && props.onPairDirectly === undefined && "pr-4",
         )}
       >
-        <SettingsIconTile
-          icon={ROUTE_ICONS[connectionRouteKind(route)]}
-          iconSize={ICON_SIZE}
-          tone="neutral"
+        <SymbolView
+          name={ROUTE_ICONS[connectionRouteKind(route)]}
+          size={ICON_SIZE}
+          tintColorClassName="accent-icon"
+          type="monochrome"
+          weight="regular"
         />
-        <View className="min-w-0 flex-1 gap-0.5">
-          <Text textRole="body" numberOfLines={1} className="text-foreground">
-            {label}
-          </Text>
+        <View className="min-w-0 flex-1 gap-0.5 android:gap-1">
+          <View className="flex-row items-center gap-2">
+            <Text numberOfLines={1} className="shrink text-lg text-foreground android:text-base">
+              {label}
+            </Text>
+            {props.inUse ? (
+              <StatusPill {...connectionTone("connected")} label={gt`In use`} size="compact" />
+            ) : null}
+            {props.refused ? (
+              <StatusPill {...connectionTone("error")} label={gt`Sign-in refused`} size="compact" />
+            ) : null}
+          </View>
           {address !== null ? (
-            <Text textRole="footnote" numberOfLines={1} className="text-foreground-muted">
+            <Text numberOfLines={1} className="text-sm text-foreground-muted">
               {isLearned(route)
                 ? gt`${{ address }} · found automatically`
                 : isPairedOverConnect(route)
@@ -480,42 +399,10 @@ function RouteRow(props: {
             </Text>
           ) : null}
           {refusedHint !== null ? (
-            <Text textRole="footnote" className="text-foreground-muted">
-              {refusedHint}
-            </Text>
+            <Text className="text-sm text-foreground-muted">{refusedHint}</Text>
           ) : null}
+          <RouteTailnetNoteText note={props.tailnetNote} />
         </View>
-        {props.inUse ? (
-          <View className="shrink-0 flex-row items-center gap-1.5">
-            <View className="size-1.5 rounded-full bg-adaptive-emerald-600-400" />
-            <Text className="text-sm font-t3-medium text-adaptive-emerald-700-300">{gt`In use`}</Text>
-          </View>
-        ) : props.refused ? (
-          <Text className="shrink-0 text-sm font-t3-medium text-danger-foreground">
-            {gt`Sign-in refused`}
-          </Text>
-        ) : props.unused ? (
-          <Text
-            textRole="footnote"
-            className="max-w-[44%] shrink text-right text-foreground-muted"
-            numberOfLines={1}
-          >
-            {messages(UNUSED_WITH_TAILNET_SIGN_IN)}
-          </Text>
-        ) : props.outcome ? (
-          <Text
-            textRole="footnote"
-            numberOfLines={1}
-            className={cn(
-              "max-w-[44%] shrink text-right",
-              props.outcome.result === "answered"
-                ? "text-foreground-muted"
-                : "text-danger-foreground",
-            )}
-          >
-            {routeOutcomeText(props.outcome, messages)}
-          </Text>
-        ) : null}
       </View>
       {!props.editing && props.onPairDirectly ? (
         <View className="pr-4">

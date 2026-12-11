@@ -245,7 +245,7 @@ describe("copying a table as PNG", () => {
     }
   });
 
-  it("reflows multi-column CJK tables to a wide PNG, toggles Card view with lossless copy, and opens the expanded dialog", async () => {
+  it("reflows multi-column CJK tables to a wide PNG and opens the expanded dialog", async () => {
     await using screen = await render(
       <div className="chat-markdown" style={{ width: "680px" }}>
         <MarkdownTable>
@@ -298,7 +298,6 @@ describe("copying a table as PNG", () => {
       items.push(...data);
       await Promise.all(data.flatMap((item) => item.types.map((type) => item.getType(type))));
     });
-    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
 
     try {
       await userEvent.click(screen.getByRole("button", { name: "Copy table" }));
@@ -309,25 +308,12 @@ describe("copying a table as PNG", () => {
       const bitmap = await createImageBitmap(png);
       expect(bitmap.width / devicePixelRatio).toBeGreaterThan(800);
 
-      // Toggle into Card view and verify Markdown copy still serializes a full GFM table.
-      await userEvent.click(screen.getByRole("button", { name: "Card view" }));
-      expect(screen.container.querySelector("[data-table-card-root]")).not.toBeNull();
-      expect(screen.container.querySelector("table")).toBeNull();
-
-      await userEvent.click(screen.getByRole("button", { name: "Copy table" }));
-      await userEvent.click(page.getByRole("menuitem", { name: "Copy as Markdown" }));
-      const copiedMarkdown = writeText.mock.calls.at(-1)?.[0] ?? "";
-      expect(copiedMarkdown).toContain("| 维度 | 原版 T3 Code | Orca | 我们的 T4 Code | 结论 |");
-      expect(copiedMarkdown).toContain("派发前防丢");
-      expect(copiedMarkdown).toContain("`T4Sqlite`");
-
       // Expand into the wide reading dialog.
       await userEvent.click(screen.getByRole("button", { name: "Expand table" }));
       await expect.element(page.getByRole("dialog")).toBeInTheDocument();
       await expect.element(page.getByRole("heading", { name: "Table" })).toBeInTheDocument();
     } finally {
       write.mockRestore();
-      writeText.mockRestore();
     }
   });
 });

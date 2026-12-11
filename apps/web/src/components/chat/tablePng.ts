@@ -29,6 +29,7 @@ interface Box {
 type DrawOp =
   | { kind: "fill"; box: Box; color: string; radius: number; alpha: number }
   | { kind: "stroke"; box: Box; color: string; width: number; radius: number; alpha: number }
+  | { kind: "mark"; box: Box; dash: boolean; alpha: number }
   | {
       kind: "text";
       text: string;
@@ -97,6 +98,18 @@ function cornerRadius(value: string, box: Box): number {
   return value.endsWith("%") ? (Math.min(box.width, box.height) * radius) / 100 : radius;
 }
 
+/** A cross-origin image would taint the canvas and fail the whole encode, so test it alone. */
+function isReadable(image: HTMLImageElement): boolean {
+  const probe = createCanvas(1, 1, "srgb");
+  try {
+    probe?.context.drawImage(image, 0, 0, 1, 1);
+    probe?.context.getImageData(0, 0, 1, 1);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Replays draw ops; `images[i]` is the decoded source for an image op at index `i`. */
 function paintOps(
   context: Canvas2D["context"],
@@ -146,6 +159,20 @@ function paintOps(
         context.stroke();
         break;
       }
+      case "mark": {
+        const { x, y, width: w, height: h } = op.box;
+        // The fill's color can be any CSS color; reading it back is the simplest way to pick contrast.
+        const p = context.getImageData((x + w / 2) * scale, (y + h / 2) * scale, 1, 1).data;
+        context.save();
+        context.globalAlpha = op.alpha;
+        context.strokeStyle = p[0]! * 299 + p[1]! * 587 + p[2]! * 114 > 165_000 ? "#000" : "#fff";
+        context.transform(w, 0, 0, h, x, y);
+        context.lineWidth = Math.max(1.5 / Math.min(w, h), 0.14);
+        context.lineCap = context.lineJoin = "round";
+        context.stroke(new Path2D(op.dash ? "M.25 .5H.75" : "M.24 .52L.43 .71L.76 .31"));
+        context.restore();
+        break;
+      }
       case "text": {
         context.globalAlpha = op.alpha;
         // Parsing a font string is the costly part of a text draw; most runs share one.
@@ -183,17 +210,13 @@ function paintOps(
   }
 }
 
-/** Copies a rendered DOM subtree (and the backdrop behind it) into a PNG. */
-export async function renderElementPng(
-  root: HTMLElement,
-  options?: { readonly margin?: number },
-): Promise<Blob> {
-  // A detached element measures 0 x 0 and would copy an empty image over the clipboard.
-  if (!root.isConnected) throw new Error("The table left the page before it was drawn.");
-  const margin = options?.margin ?? MARGIN;
-  const bounds = root.getBoundingClientRect();
-  const width = bounds.width + margin * 2;
-  const height = bounds.height + margin * 2;
+/** Copies a rendered `<table>` (and the backdrop behind it) into a PNG. */
+export async function renderTablePng(table: HTMLTableElement): Promise<Blob> {
+  // A detached table measures 0 x 0 and would copy an empty image over the clipboard.
+  if (!table.isConnected) throw new Error("The table left the page before it was drawn.");
+  const bounds = table.getBoundingClientRect();
+  const width = bounds.width + MARGIN * 2;
+  const height = bounds.height + MARGIN * 2;
   const scale = Math.min(
     Math.max(window.devicePixelRatio || 1, 1),
     MAX_SCALE,
@@ -210,8 +233,8 @@ export async function renderElementPng(
   if (!surface) throw new Error("A canvas is unavailable for the table image.");
   const { canvas, context } = surface;
 
-  const originX = bounds.left - margin;
-  const originY = bounds.top - margin;
+  const originX = bounds.left - MARGIN;
+  const originY = bounds.top - MARGIN;
   const toBox = (rect: DOMRect): Box => ({
     x: rect.left - originX,
     y: rect.top - originY,
@@ -501,13 +524,17 @@ export async function renderElementPng(
 
   const visitImage = (image: HTMLImageElement, style: CSSStyleDeclaration, alpha: number) => {
     if (!image.complete || image.naturalWidth === 0) return;
-    // A cross-origin image would taint the canvas and fail the whole encode, so test it alone.
-    const probe = createCanvas(1, 1, "srgb");
-    try {
-      probe?.context.drawImage(image, 0, 0, 1, 1);
-      probe?.context.getImageData(0, 0, 1, 1);
-    } catch {
-      return;
+    // Desktop serves workspace assets from the server's origin, not the page's; the server
+    // answers with CORS headers, so a CORS load of the same URL can be drawn.
+    let source: Promise<CanvasImageSource | null> = Promise.resolve(image);
+    if (!isReadable(image)) {
+      const corsImage = new Image();
+      corsImage.crossOrigin = "anonymous";
+      corsImage.src = image.currentSrc || image.src;
+      source = corsImage.decode().then(
+        () => (isReadable(corsImage) ? corsImage : null),
+        () => null,
+      );
     }
     const rect = image.getBoundingClientRect();
     const inset = (side: "Top" | "Right" | "Bottom" | "Left") =>
@@ -522,7 +549,7 @@ export async function renderElementPng(
         width: box.width - inset("Left") - inset("Right"),
         height: box.height - inset("Top") - inset("Bottom"),
       },
-      image: Promise.resolve(image),
+      image: source,
       alpha,
     });
   };
@@ -549,6 +576,22 @@ export async function renderElementPng(
     if (element instanceof SVGElement) return;
     if (element instanceof HTMLImageElement) {
       if (visible) visitImage(element, style, alpha);
+      return;
+    }
+    const isCheckbox = element instanceof HTMLInputElement && element.type === "checkbox";
+    if (isCheckbox && style.appearance !== "none") {
+      const box = toBox(element.getBoundingClientRect());
+      const size = Math.min(box.width, box.height);
+      if (!visible || size <= 0) return;
+      const radius = Math.max(2, size * 0.18);
+      const dim = element.matches(":disabled") ? alpha * 0.5 : alpha;
+      if (element.checked || element.indeterminate) {
+        const color = style.accentColor !== "auto" ? style.accentColor : style.color;
+        contentOps.push({ kind: "fill", box, color, radius, alpha: dim });
+        contentOps.push({ kind: "mark", box, dash: element.indeterminate, alpha });
+      } else {
+        contentOps.push({ kind: "stroke", box, color: style.color, width: 1, radius, alpha: dim });
+      }
       return;
     }
 
@@ -603,16 +646,16 @@ export async function renderElementPng(
     }
   };
 
-  // The backdrop: the nearest opaque background behind the element and every layer above it.
+  // The backdrop: the nearest opaque background behind the table and every layer above it.
   const backdrops: string[] = [];
-  for (let element = root.parentElement; element; element = element.parentElement) {
+  for (let element = table.parentElement; element; element = element.parentElement) {
     const color = getComputedStyle(element).backgroundColor;
     if (isTransparent(color)) continue;
     backdrops.push(color);
     if (isOpaque(color)) break;
   }
 
-  visitElement(root, null);
+  visitElement(table, null);
   try {
     const images = await Promise.all(
       contentOps.map((op) => (op.kind === "image" ? op.image : null)),
@@ -635,56 +678,5 @@ export async function renderElementPng(
     return blob;
   } finally {
     for (const url of objectUrls) URL.revokeObjectURL(url);
-  }
-}
-
-/** Copies a rendered `<table>` (and the backdrop behind it) into a PNG. */
-export function renderTablePng(table: HTMLTableElement): Promise<Blob> {
-  return renderElementPng(table, { margin: MARGIN });
-}
-
-/**
- * Reflows a Markdown table (or its card view) offscreen at a comfortable standalone width so
- * PNG exports from narrow chat lanes stay balanced and never capture scrolled sticky overlays.
- */
-export async function renderMarkdownTableExportPng(
-  container: HTMLElement,
-  target: HTMLElement,
-  options?: {
-    readonly exportWidthPx?: number | undefined;
-    readonly margin?: number | undefined;
-  },
-): Promise<Blob> {
-  if (!container.isConnected || !target.isConnected) {
-    throw new Error("The table left the page before it was drawn.");
-  }
-
-  const host = container.ownerDocument.createElement("div");
-  host.setAttribute("data-table-export", "true");
-  host.setAttribute("aria-hidden", "true");
-  const targetWidth =
-    options?.exportWidthPx ?? Math.max(Math.ceil(target.getBoundingClientRect().width), 640);
-  host.style.cssText = [
-    "position: fixed",
-    "top: 0",
-    "left: -12000px",
-    `width: ${targetWidth}px`,
-    "max-width: none",
-    "pointer-events: none",
-    "z-index: -1",
-  ].join(";");
-
-  const clone = target.cloneNode(true) as HTMLElement;
-  if (clone instanceof HTMLTableElement) {
-    clone.style.width = "100%";
-    clone.style.minWidth = `${targetWidth}px`;
-  }
-  host.append(clone);
-  container.append(host);
-
-  try {
-    return await renderElementPng(clone, { margin: options?.margin ?? 24 });
-  } finally {
-    host.remove();
   }
 }

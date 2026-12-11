@@ -36,6 +36,7 @@ import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } fr
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { PierreEntryIcon } from "./PierreEntryIcon";
+import { useComposerMentionSections } from "./t4/composerMentionSections";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
@@ -138,6 +139,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   const previousActiveItemIdRef = useRef(props.activeItemId);
   const previousListIdRef = useRef<string | null>(null);
   const [descriptionDismissed, setDescriptionDismissed] = useState(false);
+  const sections = useComposerMentionSections(props.items, props.triggerKind, props.mentionQuery);
   const [highlightedItemId, setHighlightedItemId] = useState(props.activeItemId);
   if (highlightedItemId !== props.activeItemId) {
     setHighlightedItemId(props.activeItemId);
@@ -225,7 +227,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     >
       <ComposerBanner.Surface
         ref={listRef}
-        className="flex min-h-0 w-full flex-col overflow-hidden pb-(--chat-composer-attachment-overlap) **:data-[slot=command-item]:rounded-lg **:data-[slot=scroll-area-scrollbar]:data-[orientation=vertical]:my-4"
+        className="flex min-h-0 w-full flex-col overflow-hidden pb-(--chat-composer-attachment-overlap) **:data-[slot=scroll-area-scrollbar]:data-[orientation=vertical]:my-4"
         data-composer-command-drawer="true"
         onScrollCapture={(event) => {
           // Keeping the highlighted row in view must not close the tooltip it just opened.
@@ -247,64 +249,10 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             className="min-h-0 scroll-pb-6"
             scrollAreaClassName="max-h-72"
           >
-            {props.triggerKind === "path" ? (
-              (() => {
-                const bareQuery = (props.mentionQuery ?? "").trim().length === 0;
-                const sections = (
-                  [
-                    {
-                      key: "thread" as const,
-                      label: bareQuery ? gt`Recent threads` : gt`Threads`,
-                      items: props.items.filter((item) => item.type === "thread"),
-                    },
-                    {
-                      key: "environment" as const,
-                      label: gt`Machines`,
-                      items: props.items.filter((item) => item.type === "environment"),
-                    },
-                    {
-                      key: "model" as const,
-                      label:
-                        bareQuery &&
-                        props.items
-                          .filter((item) => item.type === "model")
-                          .every((item) => item.isFavorite === true)
-                          ? gt`Favorite models`
-                          : gt`Models`,
-                      items: props.items.filter((item) => item.type === "model"),
-                    },
-                    {
-                      key: "path" as const,
-                      label: gt`Files`,
-                      items: props.items.filter((item) => item.type === "path"),
-                    },
-                  ] as const
-                ).filter((section) => section.items.length > 0);
-                return sections.map((section) => (
-                  <CommandGroup key={section.key}>
-                    <CommandGroupLabel>{section.label}</CommandGroupLabel>
-                    {section.items.map((item) => (
-                      <ComposerCommandMenuItem
-                        key={item.id}
-                        optionId={composerSuggestionOptionId(props.listId, item.id)}
-                        item={item}
-                        triggerKind={props.triggerKind}
-                        resolvedTheme={props.resolvedTheme}
-                        isActive={props.activeItemId === item.id}
-                        descriptionDismissed={
-                          props.activeItemId === item.id && descriptionDismissed
-                        }
-                        onDescriptionDismissedChange={setDescriptionDismissed}
-                        onPointerHighlight={onPointerHighlight}
-                        onSelect={props.onSelect}
-                      />
-                    ))}
-                  </CommandGroup>
-                ));
-              })()
-            ) : (
-              <CommandGroup>
-                {props.items.map((item) => (
+            {sections.map((section) => (
+              <CommandGroup key={section.key}>
+                {section.label ? <CommandGroupLabel>{section.label}</CommandGroupLabel> : null}
+                {section.items.map((item) => (
                   <ComposerCommandMenuItem
                     key={item.id}
                     optionId={composerSuggestionOptionId(props.listId, item.id)}
@@ -319,7 +267,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                   />
                 ))}
               </CommandGroup>
-            )}
+            ))}
           </CommandList>
         ) : (
           <div className="px-5 pt-3.5 pb-7">
@@ -334,7 +282,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                   (props.triggerKind === "skill"
                     ? gt`No skills found. Try / to browse provider commands.`
                     : props.triggerKind === "path"
-                      ? gt`No matching mentions.`
+                      ? gt`No matching files or folders.`
                       : gt`No matching command.`))}
             </p>
           </div>

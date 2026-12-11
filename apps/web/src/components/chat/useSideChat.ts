@@ -22,11 +22,13 @@ import {
 import { useRef } from "react";
 
 import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
-import type { TerminalContextSelection } from "~/lib/terminalContext";
-import type { ReviewCommentContext } from "~/reviewCommentContext";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { focusSideChatComposerAtEnd } from "../../lib/sideChatPane";
+import {
+  focusSeededSideChat,
+  seedSideChatSelection,
+  type SideChatSelection,
+} from "./t4/sideChatSelection";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { readThreadShell, waitForThreadShell } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
@@ -44,10 +46,7 @@ export type SideChatMessage = Pick<
 type SideChatStart = {
   readonly message?: SideChatMessage;
   readonly draft?: string;
-  // T4: file, diff and terminal selections start the side chat with a quote chip.
-  readonly selection?:
-    | { readonly reviewComment: ReviewCommentContext }
-    | { readonly terminalContext: TerminalContextSelection };
+  readonly selection?: SideChatSelection;
 };
 
 /**
@@ -177,21 +176,10 @@ export function useSideChat(input: {
       const drafts = useComposerDraftStore.getState();
       if (modelSelection !== undefined) drafts.setModelSelection(targetRef, modelSelection);
       if (draft !== undefined) drafts.setPrompt(targetRef, draft);
-      if (selection && "reviewComment" in selection) {
-        drafts.addReviewComment(targetRef, selection.reviewComment);
-      } else if (selection) {
-        drafts.addTerminalContexts(targetRef, [
-          {
-            id: randomUUID(),
-            threadId: targetThreadId,
-            createdAt: new Date().toISOString(),
-            ...selection.terminalContext,
-          },
-        ]);
-      }
+      seedSideChatSelection(targetRef, targetThreadId, selection);
     }
     useRightPanelStore.getState().openThread(threadRef, targetThreadId);
-    if (selection) focusSideChatComposerAtEnd(targetRef);
+    focusSeededSideChat(targetRef, selection);
     return true;
   };
   const begin = async (content: SideChatStart) => {
@@ -210,8 +198,6 @@ export function useSideChat(input: {
       void begin({ draft });
       return true;
     }),
-    openWithSelection: useStableCallback((selection: NonNullable<SideChatStart["selection"]>) =>
-      begin({ selection }),
-    ),
+    openWithSelection: useStableCallback((selection: SideChatSelection) => begin({ selection })),
   };
 }

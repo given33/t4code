@@ -1,6 +1,6 @@
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { useGT, useMessages, part, plural } from "gt-react";
+import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import { draftSupportedRuntimeModes } from "./chat/runtimeModeConfig";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
@@ -169,11 +169,6 @@ import {
 import { useActiveWaitsBannerItem } from "./chat/ActiveWaitsBanner";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { WorkspaceMutationIdContext } from "./chat/ChatMarkdownMedia";
-import {
-  ThreadHandoffFollower,
-  threadHandoffSendBlockReason,
-  useThreadHandoffBannerItem,
-} from "./chat/ThreadHandoffBanner";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   assistantCitationFromLocation,
@@ -246,6 +241,11 @@ import {
 import { threadPullRequestPanelTarget } from "./pullRequest/pullRequestDetail.logic";
 import { LinkPullRequestDialogHost } from "./pullRequest/LinkPullRequestDialog";
 import { GuestPendingMessages } from "./chat/GuestShareControls";
+import {
+  ThreadHandoffFollower,
+  threadHandoffSendBlockReason,
+  useThreadHandoffBannerItem,
+} from "./chat/ThreadHandoffBanner";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
@@ -256,14 +256,10 @@ import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybin
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
-import type { ReviewCommentContext } from "~/reviewCommentContext";
 import { projectScriptIdFromCommand } from "~/projectScripts";
-import { newMessageId, randomUUID } from "~/lib/utils";
-import type { TerminalContextSelection } from "~/lib/terminalContext";
+import { newMessageId } from "~/lib/utils";
 import {
-  focusSideChatComposerAtEnd,
   isInSideChatPane,
-  registerSideChatComposer,
   resolveThreadOpenRoute,
   type SideChatParentPanel,
 } from "~/lib/sideChatPane";
@@ -345,7 +341,6 @@ import {
   useThreadError,
   useThreadStatus,
   useThreadHistory,
-  readThreadShell,
   useDescendantSubagentShells,
   useQuietThreadShell,
   useReopenedRemoteTasks,
@@ -382,6 +377,7 @@ import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
+import { useSideChatCitations } from "./chat/t4/useSideChatCitations";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
 import { useRemoteOpenState } from "~/remoteOpen";
@@ -3370,6 +3366,7 @@ export default function ChatView(props: ChatViewProps) {
         pendingUserInputs.length === 0 &&
         !composerHasNonPromptContent &&
         countPreparingComposerImages(composerDraftTargetKey) === 0 &&
+        !pendingDraftWork.has(composerDraftTargetKey) &&
         !(composerRef.current?.isVoiceInputActive() ?? false) &&
         promptRef.current.trim().length === 0,
       composerRequiresModifier: composerRequiresModifier(settings.sendShortcut, promptRef.current),
@@ -3549,69 +3546,18 @@ export default function ChatView(props: ChatViewProps) {
   );
   const openSurfaceInMainView = useOpenSurfaceInMainView(activeThreadRef);
   const sendSideChatStable = useStableCallback(sideChat.open);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers an embedded side chat's composer handle so citations from the parent thread can focus it
-  useEffect(() => {
-    if (!embeddedInSidePane || !activeThreadRef) return;
-    return registerSideChatComposer(activeThreadRef, composerRef);
-  }, [activeThreadRef, composerRef, embeddedInSidePane]);
-  const activeRightPanelThreadRef =
-    rightPanelOpen && activeRightPanelSurface?.kind === "thread"
-      ? scopeThreadRef(environmentId, activeRightPanelSurface.threadId)
-      : null;
-  const activeRightPanelThreadShell = useQuietThreadShell(activeRightPanelThreadRef);
-  const openSideChatRef =
-    activeRightPanelThreadRef && sideThreadKindOf(activeRightPanelThreadShell) === "side-chat"
-      ? activeRightPanelThreadRef
-      : null;
-  const openSideChatTabRef = (() => {
-    if (openSideChatRef) return openSideChatRef;
-    if (!rightPanelOpen) return null;
-    for (let index = rightPanelState.surfaces.length - 1; index >= 0; index -= 1) {
-      const surface = rightPanelState.surfaces[index];
-      if (!surface || surface.kind !== "thread") continue;
-      const candidateRef = scopeThreadRef(environmentId, surface.threadId);
-      const shell = readThreadShell(candidateRef);
-      if (shell !== null && sideThreadKindOf(shell) === "side-chat") {
-        return candidateRef;
-      }
-    }
-    return null;
-  })();
-  const canCiteToSideChat = sideChat.available && sideChatDisabledReason === null;
-  const citeFileExcerptToChatStable = useStableCallback((excerpt: ReviewCommentContext) => {
-    useComposerDraftStore.getState().addReviewComment(composerDraftTarget, excerpt);
-    composerRef.current?.focusAtEnd();
-    return true;
+  const sideChatCitations = useSideChatCitations({
+    environmentId,
+    activeThreadRef,
+    composerRef,
+    composerDraftTarget,
+    embeddedInSidePane,
+    rightPanelOpen,
+    activeSurface: activeRightPanelSurface,
+    surfaces: rightPanelState.surfaces,
+    sideChat,
+    sideChatDisabledReason,
   });
-  const citeFileExcerptToSideChatStable = useStableCallback(
-    async (excerpt: ReviewCommentContext): Promise<boolean> => {
-      if (openSideChatTabRef && activeThreadRef) {
-        useComposerDraftStore.getState().addReviewComment(openSideChatTabRef, excerpt);
-        useRightPanelStore.getState().openThread(activeThreadRef, openSideChatTabRef.threadId);
-        focusSideChatComposerAtEnd(openSideChatTabRef);
-        return true;
-      }
-      return sideChat.openWithSelection({ reviewComment: excerpt });
-    },
-  );
-  const citeTerminalSelectionToSideChatStable = useStableCallback(
-    async (selection: TerminalContextSelection): Promise<boolean> => {
-      if (openSideChatTabRef && activeThreadRef) {
-        useComposerDraftStore.getState().addTerminalContexts(openSideChatTabRef, [
-          {
-            id: randomUUID(),
-            threadId: openSideChatTabRef.threadId,
-            createdAt: new Date().toISOString(),
-            ...selection,
-          },
-        ]);
-        useRightPanelStore.getState().openThread(activeThreadRef, openSideChatTabRef.threadId);
-        focusSideChatComposerAtEnd(openSideChatTabRef);
-        return true;
-      }
-      return sideChat.openWithSelection({ terminalContext: selection });
-    },
-  );
   const { onConfirmRevertStable, onForkFromRunStable, onRevertTimelineTurnStable } =
     useTimelineRewind({
       environmentId,
@@ -3817,27 +3763,6 @@ export default function ChatView(props: ChatViewProps) {
     openExpandedImagePreview(routeThreadKey, preview, true);
   };
   const onExpandTimelineImageStable = useStableCallback(onExpandTimelineImage);
-  const steerShortcuts = effectiveShortcutsForCommand(keybindings, "thread.steerQueuedMessage", {
-    context: { terminalFocus: false },
-  });
-  const steerShortcut =
-    (steerShortcuts[0]?.key === "enter" &&
-    steerShortcuts[0].modKey &&
-    steerShortcuts[0].shiftKey &&
-    !steerShortcuts[0].altKey &&
-    !steerShortcuts[0].ctrlKey &&
-    !steerShortcuts[0].metaKey
-      ? steerShortcuts.find(
-          (shortcut) =>
-            shortcut.key === "enter" &&
-            shortcut.ctrlKey &&
-            !shortcut.metaKey &&
-            !shortcut.shiftKey &&
-            !shortcut.altKey,
-        )
-      : undefined) ??
-    steerShortcuts[0] ??
-    null;
   const onExpandDraftImage = useStableCallback((preview: ExpandedImagePreview) => {
     openExpandedImagePreview(routeThreadKey, preview);
   });
@@ -3888,6 +3813,27 @@ export default function ChatView(props: ChatViewProps) {
       })
       .finally(() => pendingDraftWork.end(draftKey));
   });
+  const steerShortcuts = effectiveShortcutsForCommand(keybindings, "thread.steerQueuedMessage", {
+    context: { terminalFocus: false },
+  });
+  const steerShortcut =
+    (steerShortcuts[0]?.key === "enter" &&
+    steerShortcuts[0].modKey &&
+    steerShortcuts[0].shiftKey &&
+    !steerShortcuts[0].altKey &&
+    !steerShortcuts[0].ctrlKey &&
+    !steerShortcuts[0].metaKey
+      ? steerShortcuts.find(
+          (shortcut) =>
+            shortcut.key === "enter" &&
+            shortcut.ctrlKey &&
+            !shortcut.metaKey &&
+            !shortcut.shiftKey &&
+            !shortcut.altKey,
+        )
+      : undefined) ??
+    steerShortcuts[0] ??
+    null;
   const queuedRunsControl =
     isServerThread && activeThread ? (
       <>
@@ -3973,7 +3919,13 @@ export default function ChatView(props: ChatViewProps) {
       childInputNow?.waitingLabel ?? null,
       queuedRunCount === 0
         ? null
-        : gt`${plural({ count: queuedRunCount }, { one: part`${{ count: queuedRunCount }} queued`, other: part`${{ count: queuedRunCount }} queued` })}`,
+        : gt`${plural(
+            { count: queuedRunCount },
+            {
+              one: gtPart`${{ count: queuedRunCount }} queued`,
+              other: gtPart`${{ count: queuedRunCount }} queued`,
+            },
+          )}`,
     ]
       .filter((part) => part !== null)
       .join(" · ") || null;
@@ -4093,12 +4045,7 @@ export default function ChatView(props: ChatViewProps) {
         launchContext: activeTerminalLaunchContext ?? null,
         keybindings,
         onAddTerminalContext: addTerminalContextToDraftStable,
-        ...(canCiteToSideChat
-          ? {
-              onAddTerminalContextToSideChat: citeTerminalSelectionToSideChatStable,
-              hasOpenSideChat: openSideChatTabRef !== null,
-            }
-          : {}),
+        ...sideChatCitations.terminalProps,
         onSplitTerminal: splitPanelTerminalStable,
         onSplitTerminalVertical: splitPanelTerminalVerticalStable,
         onNewTerminal: addTerminalSurfaceStable,
@@ -4131,13 +4078,7 @@ export default function ChatView(props: ChatViewProps) {
         onOpenFile: openFileSurfaceStable,
         onAttachFile: canAttachPreviewFile ? onAttachPreviewFile : undefined,
         onPendingChange: handleFilePendingChangeStable,
-        onCiteExcerpt: citeFileExcerptToChatStable,
-        ...(canCiteToSideChat
-          ? {
-              onCiteExcerptToSideChat: citeFileExcerptToSideChatStable,
-              hasOpenSideChat: openSideChatTabRef !== null,
-            }
-          : {}),
+        ...sideChatCitations.fileProps,
       }}
     />
   ) : null;
@@ -4354,7 +4295,7 @@ export default function ChatView(props: ChatViewProps) {
                   onOpenDraftCitationComment={openDraftCitationCommentStable}
                   onCiteAssistantText={citeAssistantTextStable}
                   onCiteAssistantImage={canOperateThread ? citeAssistantImageStable : undefined}
-                  {...(canCiteToSideChat
+                  {...(sideChat.available && sideChatDisabledReason === null
                     ? { onAskAssistantTextInSideChat: askInSideChatStable }
                     : {})}
                   onReplyToResponse={replyToResponseStable}
@@ -4955,12 +4896,7 @@ export default function ChatView(props: ChatViewProps) {
             closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
             keybindings={keybindings}
             onAddTerminalContext={addTerminalContextToDraftStable}
-            {...(canCiteToSideChat
-              ? {
-                  onAddTerminalContextToSideChat: citeTerminalSelectionToSideChatStable,
-                  hasOpenSideChat: openSideChatTabRef !== null,
-                }
-              : {})}
+            {...sideChatCitations.terminalProps}
           />
         )}
         {activeThreadRef && !embeddedInSidePane ? (
