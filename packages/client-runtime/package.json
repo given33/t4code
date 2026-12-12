@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
     "./t4/active-waits": {
       "types": "./src/t4/activeWaits.ts",
       "default": "./src/t4/activeWaits.ts"
