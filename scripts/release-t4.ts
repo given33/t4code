@@ -39,7 +39,7 @@ class InvalidReleaseVersionError extends Schema.TaggedError<InvalidReleaseVersio
 
 class ReleaseCommandFailedError extends Schema.TaggedError<ReleaseCommandFailedError>()(
   "ReleaseCommandFailedError",
-  { command: Schema.String, exitCode: Schema.Int },
+  { command: Schema.String, exitCode: Schema.Int, cause: Schema.optional(Schema.Unknown) },
 ) {
   override get message(): string {
     return `${this.command} exited with code ${this.exitCode}.`;
@@ -248,7 +248,11 @@ const runCommandOutput = Effect.fn("release-t4.runCommandOutput")(function* (
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const stdout = yield* spawner
     .string(command)
-    .pipe(Effect.mapError(() => new ReleaseCommandFailedError({ command: label, exitCode: 1 })));
+    .pipe(
+      Effect.mapError(
+        (cause) => new ReleaseCommandFailedError({ command: label, exitCode: 1, cause }),
+      ),
+    );
   return stdout.trim();
 });
 

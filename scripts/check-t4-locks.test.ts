@@ -1,8 +1,9 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Tests drive the plain Node CLI with temporary git repos.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   collectLockHits,
   collectRedlineHits,

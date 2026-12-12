@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Plain Node CLI script that runs outside any Effect runtime.
 // Audits all git worktrees, unmerged local branches, and stashes against the base ref
 // so uncommitted or unmerged features are never silently omitted from a T4 Code release.
 // Usage: vp run check:t4-worktrees [--base <ref>] [--strict]

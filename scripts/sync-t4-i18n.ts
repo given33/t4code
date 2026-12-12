@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Plain Node CLI script that runs outside any Effect runtime.
 // Syncs i18n catalogs from gt generate + upstream/main with automatic T4 branding normalization,
 // GT re-key carry-over, 3-way upstream correction merging, ambiguity checks, and mass-prune guards.
 // Usage: vp run sync:t4-i18n [--dry-run] [--check] [--allow-prune] [--ref <git-ref>] [--base <git-ref>] [--apps <csv>]

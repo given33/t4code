@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// oxlint-disable effecttsgo/node-builtin-import -- Plain Node CLI script that runs outside any Effect runtime.
 // Typechecks workspaces touched since main and prints only errors main does not have.
 // main's diagnostics are cached per main SHA, so a sync pays for that baseline once.
 //

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Plain Node CLI script that runs outside any Effect runtime.
 // Upstream sync prep: audit/filter commits, batch-apply clean commits, partition into disjoint
 // buckets + serial relay segments, and optionally `--pre-expand` via index-free 3-way merge.
 // See `.agents/skills/t4-upstream-sync/SKILL.md` for full CLI flags and workflow.
@@ -1759,6 +1760,65 @@ export function isCoordinatorFirstFile(file: string): boolean {
   return COORDINATOR_FIRST_PATTERN.test(file);
 }
 
+// Conflicts are resolved and deferred commits replayed per file, so one upstream commit's files
+// may go to different workers. Packing by directory keeps related files together, and splitting
+// heavy directories deeper keeps one cross-cutting commit from making a single giant worker.
+export function packFilesByArea(
+  weights: ReadonlyMap<string, number>,
+  workers: number,
+): { files: string[]; weight: number }[] {
+  const fileWeight = (file: string) => Math.max(weights.get(file) ?? 0, 0.25);
+  const group = (files: readonly string[], depth: number) => {
+    const units = new Map<string, string[]>();
+    for (const file of files) {
+      const key = file.split("/").slice(0, depth).join("/");
+      units.set(key, [...(units.get(key) ?? []), file]);
+    }
+    return [...units.values()].map((unitFiles) => ({
+      files: unitFiles.sort(),
+      weight: unitFiles.reduce((sum, file) => sum + fileWeight(file), 0),
+      depth,
+    }));
+  };
+  const files = [...weights.keys()];
+  const target = files.reduce((sum, file) => sum + fileWeight(file), 0) / Math.max(workers, 1);
+  let units = group(files, 2);
+  for (let depth = 3; depth <= 6; depth++) {
+    units = units.flatMap((unit) => {
+      if (unit.weight <= target || unit.depth !== depth - 1) return [unit];
+      const children = group(unit.files, depth);
+      // Stop at single files: per-file fragments scatter one directory across every worker.
+      const hasDirectory = children.some((child) => child.files.length > 1);
+      return children.length === 1 || hasDirectory ? children : [unit];
+    });
+  }
+  units.sort((a, b) => b.weight - a.weight || a.files[0]!.localeCompare(b.files[0]!));
+  const bins = Array.from({ length: workers }, () => ({ files: [] as string[], weight: 0 }));
+  for (const unit of units) {
+    const lightest = bins.reduce((best, bin) => (bin.weight < best.weight ? bin : best));
+    lightest.files.push(...unit.files);
+    lightest.weight += unit.weight;
+  }
+  return bins.filter((bin) => bin.files.length > 0).sort((a, b) => b.weight - a.weight);
+}
+
+const DEPENDENCY_MANIFEST_PATTERN = /(?:^|\/)package\.json$|^pnpm-workspace\.yaml$/u;
+
+// Workers can't lint or test against stale node_modules, so a range that bumps dependencies
+// needs one install by the coordinator before anyone is dispatched.
+export function changedDependencyManifests(repoRoot: string, base = "main"): string[] {
+  const result = NodeChildProcess.spawnSync("git", ["diff", "--name-only", base, "--"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+  });
+  if (result.status !== 0) return [];
+  return result.stdout
+    .split("\n")
+    .filter(
+      (file) => DEPENDENCY_MANIFEST_PATTERN.test(file) && !file.startsWith("apps/mobile-nitro/"),
+    );
+}
+
 export function preExpandAll(
   outDir: string,
   workers: number,
@@ -1794,6 +1854,7 @@ export function preExpandAll(
     NodePath.join(outDir, "coordinator.json"),
     JSON.stringify(
       {
+        reinstallDependencies: changedDependencyManifests(defaultRepoRoot),
         conflicts: coordinatorFiles.flatMap((f) => conflicts.get(f) ?? []),
         missingFiles: coordinatorFiles.flatMap((f) => missing.get(f) ?? []),
       },
@@ -1801,24 +1862,17 @@ export function preExpandAll(
       2,
     ) + "\n",
   );
-  const workerCommits = relevant.flatMap((commit) => {
-    const files = commit.files.filter((file) => weights.has(file));
-    return files.length ? [{ ...commit, files }] : [];
-  });
-  const bins = partitionCommitsIntoDisjointBuckets(workerCommits, {
-    maxBuckets: workers,
-    targetCommitsPerBucket: 1,
-    fileWeights: weights,
-  }).buckets;
+  const bins = packFilesByArea(weights, workers);
   return Array.from({ length: workers }, (_, i) => {
     const bin = bins[i];
     const files = bin?.files ?? [];
+    const fileSet = new Set(files);
     const manifest = {
-      weight: bin?.weight ?? 0,
+      weight: Math.round((bin?.weight ?? 0) * 10) / 10,
       files,
       conflicts: files.flatMap((f) => conflicts.get(f) ?? []),
       missingFiles: files.flatMap((f) => missing.get(f) ?? []),
-      commits: bin?.commits.map((c) => c.sha) ?? [],
+      commits: relevant.filter((c) => c.files.some((f) => fileSet.has(f))).map((c) => c.sha),
     };
     NodeFS.writeFileSync(
       NodePath.join(outDir, `worker-${i + 1}.json`),
@@ -1896,6 +1950,12 @@ function main(): void {
   if (parsed.mode === "pre-expand-all" && parsed.outDir) {
     const weights = preExpandAll(parsed.outDir, parsed.workers ?? 3, parsed);
     process.stdout.write(`summary: ${weights.map((w, i) => `worker-${i + 1}=${w}`).join(" ")}\n`);
+    const manifests = changedDependencyManifests(defaultRepoRoot);
+    if (manifests.length > 0) {
+      process.stdout.write(
+        `DEPENDENCIES CHANGED (${manifests.join(", ")}): resolve coordinator.json, then run \`vp i\` before dispatching workers.\n`,
+      );
+    }
     return;
   }
 

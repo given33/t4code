@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Plain Node CLI script that runs outside any Effect runtime.
 // Audits upstream commits against .t4-upstream-sync.json, T4 locks, redlines, and patch cleanliness (sans i18n).
 // Usage: vp run check:t4-upstream-audit [start..end] [--drift] [--json]
 import * as NodeChildProcess from "node:child_process";

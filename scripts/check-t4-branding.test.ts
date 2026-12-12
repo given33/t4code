@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { scanSourceText, stripJsCommentsPreservingLines } from "./check-t4-branding.ts";
 
 describe("check-t4-branding", () => {

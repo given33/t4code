@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Plain Node CLI script that runs outside any Effect runtime.
 // Audits git changes against T4_CUSTOMIZATIONS.md, validates locked paths exist, and checks t4-overrides.css.
 // Usage: vp run check:t4-locks [range] [--summary] [--strict]
 import * as NodeChildProcess from "node:child_process";

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Plain Node CLI script that runs outside any Effect runtime.
 /**
  * Guards against unexpected "T3 Code" / "T3 Connect" branding in UI, agent copy, and i18n catalogs.
  * Run with `vp run check:t4-branding`.

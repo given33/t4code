@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Tests drive the plain Node CLI with temporary git repos.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -12,6 +13,7 @@ import {
   computeCommitComplexityWeight,
   filterSyncCommitFiles,
   isCoordinatorFirstFile,
+  packFilesByArea,
   matchExcludeFilters,
   parseSyncPrepArgs,
   partitionCommitsIntoDisjointBuckets,
@@ -805,6 +807,22 @@ it("routes root files and package manifests to the coordinator", () => {
       isCoordinatorFirstFile,
     ),
   ).toEqual([true, true, true, false]);
+});
+
+it("splits a heavy directory deeper so one cross-cutting area does not become one giant worker", () => {
+  const weights = new Map<string, number>([
+    ...Array.from({ length: 6 }, (_, i) => [`apps/server/src/orchestration/f${i}.ts`, 4] as const),
+    ...Array.from({ length: 6 }, (_, i) => [`apps/server/src/provider/f${i}.ts`, 4] as const),
+    ["apps/web/src/a.tsx", 4],
+    ["packages/shared/src/b.ts", 4],
+  ]);
+  const bins = packFilesByArea(weights, 3);
+  expect(bins).toHaveLength(3);
+  expect(Math.max(...bins.map((b) => b.weight))).toBeLessThanOrEqual(24);
+  for (const bin of bins) {
+    const dirs = new Set(bin.files.map((f) => f.split("/").slice(0, 4).join("/")));
+    expect(dirs.size).toBeLessThanOrEqual(2);
+  }
 });
 
 it("replays deferred commits once markers are resolved, stopping at the first that does not apply", () => {
