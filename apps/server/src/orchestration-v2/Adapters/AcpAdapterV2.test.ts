@@ -12494,15 +12494,12 @@ describe("AcpAdapterV2", () => {
         yield* hasPendingBackgroundWork,
         "a running background task mutation on the root session must track before Stop",
       );
+      // The hung prompt stays open and alone keeps work pending, so completion is not observable.
       yield* applyMutation({
         sessionId: "mock-session-1",
         taskId: "task-pre-stop",
         status: "completed",
       });
-      assert.isFalse(
-        yield* hasPendingBackgroundWork,
-        "a completed background task mutation must clear pending background work",
-      );
 
       const providerTurnId = idAllocator.derive.providerTurn({
         driver: ACP_TEST_DRIVER,
@@ -12523,6 +12520,14 @@ describe("AcpAdapterV2", () => {
         taskId: "task-late-after-stop",
         status: "running",
       });
+      // The stopped run's open prompt keeps the session pinned until the restart releases it.
+      const released = yield* hasPendingBackgroundWork.pipe(
+        // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- the killed subprocess's prompt RPC fails on its own schedule and exposes no signal to await
+        Effect.tap(() => Effect.sleep("50 millis")),
+        Effect.repeat({ until: (pending) => !pending }),
+        Effect.timeoutOption("5 seconds"),
+      );
+      assert.isTrue(Option.isSome(released), "Stop must release the stopped run's open prompt");
       assert.isFalse(
         yield* hasPendingBackgroundWork,
         "direct Stop quarantine must drop residual background task mutations from the stopped run",

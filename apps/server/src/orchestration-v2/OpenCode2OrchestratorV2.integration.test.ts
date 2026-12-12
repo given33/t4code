@@ -808,7 +808,14 @@ describe("OpenCode 2 through the orchestrator", () => {
       );
       const shell = result.shellSnapshot.threads.find((row) => row.id === projection.thread.id);
       assert.deepEqual(shell?.pendingBackgroundTasks ?? [], []);
-    }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeServices.layer, IdAllocator.layer))),
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.merge(NodeServices.layer, IdAllocator.layer).pipe(
+          Layer.provideMerge(NodePlatformCrypto.layerSecureRandom),
+        ),
+      ),
+    ),
   );
 
   it.effect(

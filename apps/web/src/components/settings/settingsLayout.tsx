@@ -358,7 +358,6 @@ export function SettingsRow({
   const targetRef = useSettingsSearchTarget<HTMLDivElement>(rowProps.id);
   const {
     reason: inertReason,
-    unavailable,
     writable,
     context,
     canWriteSettings,

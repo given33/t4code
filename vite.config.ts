@@ -843,11 +843,7 @@ export default defineConfig({
       // Registered always so a disable comment for intentional English counts as used.
       // `vp run i18n:untranslated` counts what it flags.
       {
-        files: [
-          "apps/web/src/**",
-          "apps/mobile/src/**",
-          "packages/client-runtime/src/**",
-        ],
+        files: ["apps/web/src/**", "apps/mobile/src/**", "packages/client-runtime/src/**"],
         excludeFiles: [
           "**/*.{test,spec,story,bench}.{ts,tsx}",
           "**/{test,testkit,testing,fixtures}/**",

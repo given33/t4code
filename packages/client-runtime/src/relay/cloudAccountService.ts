@@ -292,7 +292,7 @@ export function createCloudAccountService<S extends CloudAccountSource>(
             // Keep the flag briefly in case Clerk emits asynchronously or the browser is unloading;
             // clear it if signOut was a no-op (e.g. removing a different session in multi-session mode).
             clearExplicitSignOutTimer();
-            // @effect-diagnostics-next-line globalTimers:off - Settles explicit sign-out latch outside an Effect runtime.
+            // oxlint-disable-next-line effecttsgo/global-timers -- Settles explicit sign-out latch outside an Effect runtime.
             explicitSignOutResetTimer = setTimeout(() => {
               explicitSignOutResetTimer = null;
               if (explicitSignOutDepth === 0 && state._tag !== "SignedOut") {

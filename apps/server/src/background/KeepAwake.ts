@@ -28,20 +28,6 @@ import * as Settings from "../serverSettings.ts";
 // Bridges gaps between back-to-back runs, so a long-idle machine does not sleep mid-queue.
 const RELEASE_GRACE = Duration.seconds(60);
 
-// Events that can change whether any run or checks-pending watch is holding work.
-const workEvents: ReadonlySet<OrchestrationV2DomainEvent["type"]> = new Set([
-  "run.created",
-  "run.updated",
-  "thread.pull-request-synced",
-  "thread.pull-request-link-updated",
-  // Carries a pull request unlink made through `thread.metadata.update`.
-  "thread.metadata-updated",
-  "thread.archived",
-  "thread.unarchived",
-  "thread.settled",
-  "thread.deleted",
-]);
-
 // ES_CONTINUOUS | ES_SYSTEM_REQUIRED, held by the calling thread until the script ends.
 const WINDOWS_HOLD_SCRIPT = `$t = Add-Type -Name Power -Namespace T3 -PassThru -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'; [void]$t::SetThreadExecutionState([uint32]2147483649); [Console]::Out.WriteLine()`;
 
@@ -186,11 +172,9 @@ const decodePendingTasksPayload = Schema.decodeUnknownOption(
 );
 
 /**
- * Active local work: non-waiting runs, active provider-native subagents (app-owned children hold
- * via their own runs or run remotely), awaited provider background tasks (not dev servers), and a
- * pull request watch with checks running (or unanswered after a push), which resumes its thread
- * with no run in between. A watch waiting on a person must not hold: it can stay open for days.
- * The payload filter is the pull request index's; json_each throws on a payload that is not JSON.
+ * Active local work: non-waiting runs, active provider-native subagents, awaited provider background
+ * tasks, and a pull request watch with checks running (one waiting on a person can stay open for
+ * days, so it must not hold). json_each throws on a payload that is not JSON, hence the filter.
  */
 export const hasActiveWork = Effect.fn("KeepAwake.hasActiveWork")(function* (
   sql: SqlClient.SqlClient,

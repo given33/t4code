@@ -1643,12 +1643,7 @@ describe("ClaudeAdapterV2 Auto-accept edits", () => {
         decision: "accept",
       });
       assert.equal((yield* Fiber.join(decision))?.behavior, "allow");
-    }).pipe(
-      Effect.provide(
-        layerAdapterTest,
-      ),
-      Effect.scoped,
-    ),
+    }).pipe(Effect.provide(layerAdapterTest), Effect.scoped),
   );
 });
 
@@ -2307,11 +2302,7 @@ describe("ClaudeAdapterV2 executable path", () => {
 
         assert.deepEqual(executablePaths, [packageExe]);
       }),
-    ).pipe(
-      Effect.provide(
-        Layer.merge(layerAdapterTest, ProviderInstallationGate.layer),
-      ),
-    ),
+    ).pipe(Effect.provide(Layer.merge(layerAdapterTest, ProviderInstallationGate.layer))),
   );
 });
 
@@ -15939,9 +15930,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.deepEqual(chunks, ["line 1\n"]);
       }).pipe(
         Effect.provideService(HostProcess.Platform, "linux"),
-        Effect.provide(
-          layerAdapterTest,
-        ),
+        Effect.provide(layerAdapterTest),
       ),
   );
 
@@ -23301,9 +23290,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           ? Deferred.succeed(firstRead, undefined).pipe(Effect.asVoid)
           : Effect.void,
       ),
-      Effect.provide(
-        layerAdapterTest,
-      ),
+      Effect.provide(layerAdapterTest),
     );
   });
 
@@ -24288,9 +24275,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             ? Deferred.succeed(transcriptRead, undefined).pipe(Effect.asVoid)
             : Effect.void,
         ),
-        Effect.provide(
-          layerAdapterTest,
-        ),
+        Effect.provide(layerAdapterTest),
       );
     },
   );
@@ -27009,10 +26994,12 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           browserToolsAvailable: true,
           hasPendingWake: Effect.succeed(true),
         });
-        const stop = Effect.promise(() =>
-          Promise.all(
-            (harness.getOpenedOptions()?.hooks?.Stop ?? []).flatMap((matcher) =>
-              matcher.hooks.map((hook) =>
+        // Suspended: the hooks exist only once the session opens.
+        const stop = Effect.suspend(() =>
+          Effect.forEach(
+            (harness.getOpenedOptions()?.hooks?.Stop ?? []).flatMap((matcher) => matcher.hooks),
+            (hook) =>
+              Effect.promise(() =>
                 hook(
                   {
                     hook_event_name: "Stop",
@@ -27025,7 +27012,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                   { signal: new AbortController().signal },
                 ),
               ),
-            ),
+            { concurrency: "unbounded" },
           ),
         );
         const condition = "the delegated review is addressed";

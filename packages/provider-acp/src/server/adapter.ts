@@ -11576,7 +11576,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                         }).pipe(Effect.as(undefined)),
                       ),
                     );
-              // A finished reply is retired earlier by the unsettled-reply verification.
+              // Retirement stops background work the last check still saw, so a finished reply
+              // does not make the turn completed.
+              const stopsBackgroundWork = context.lastBackgroundProgressTokens !== undefined;
+              if (checked === "completed" && !stopsBackgroundWork) {
+                yield* finalizeTurn(context, "completed");
+                return { status: "retired" as const, autoResume: undefined };
+              }
               const recorded = checked === "completed" ? undefined : checked;
               const resumeDecision = yield* inactivityAutoResume.prepareOnInactivity({
                 timeoutMillis,

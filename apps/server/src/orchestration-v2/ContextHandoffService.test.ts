@@ -543,6 +543,7 @@ it.effect(
                   ServerSettings.layerTest({ agentMessageSenderNote }),
                 ),
               ),
+              Layer.provide(NodeCrypto.layerSecureRandom),
             ),
           ),
         );

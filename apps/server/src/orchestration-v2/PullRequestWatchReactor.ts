@@ -1002,7 +1002,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
             !(item.type === "command_execution"
               ? commandIndicatesFailure(item)
               : item.type === "dynamic_tool" &&
-                compactDynamicToolOutput(item.output, item.toolName)?.isError === true)
+                compactDynamicToolOutput(item.output)?.isError === true)
             ? Effect.void
             : done,
           FiberMap.run(

@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "5429f36c6a",
-  "lastSyncedAt": "2026-12-11",
+  "lastSyncedUpstreamCommit": "02860cd975",
+  "lastSyncedAt": "2026-12-12",
   "lockDecisions": [
     {
       "lock": 31,
@@ -580,6 +580,15 @@
       "handPorted": 126,
       "excludedNitro": 7,
       "notes": "Kept T4: mobile composer without mic (b68218e5e9), Antigravity CLI usage probe over per-email OAuth chips, no deferMcpTools proxy mode, Clerk desktop sign-in onboarding skipped in relay-google mode. Upstream migration 135 renumbered to 138. Read Aloud still deferred."
+    },
+    {
+      "date": "2026-12-12",
+      "range": "5429f36c6a..02860cd975",
+      "commits": 316,
+      "autoApplied": 186,
+      "handPorted": 121,
+      "redlineSkipped": 9,
+      "notes": "GPT-6.3 Astra Codex default. Kept T4 Windows statfs drive discovery over upstream #53733 (still spawns PowerShell). Skipped #53485 (ACP detach machinery T4 lacks), Read Aloud/speech, client-runtime threadList/threadFeed foundations, mobile-nitro. Adopted Effect oxlint rules (@effect/tsgo 0.76.2); lint now via `effect-tsgo vp lint`."
     }
   ]
 }

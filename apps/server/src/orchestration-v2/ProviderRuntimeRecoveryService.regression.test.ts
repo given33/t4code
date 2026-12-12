@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   ProviderInstanceId,
   RunId,
@@ -78,5 +79,8 @@ it("uses the thread provider for stale background work without provider threads"
     );
     expect(event?.providerInstanceId).toBe(providerInstanceId);
     expect(event?.type === "turn-item.updated" ? event.payload.status : null).toBe("cancelled");
-  }).pipe(Effect.provide(layer), Effect.runPromise);
+  }).pipe(
+    Effect.provide(layer.pipe(Layer.provideMerge(NodeCrypto.layerSecureRandom))),
+    Effect.runPromise,
+  );
 });

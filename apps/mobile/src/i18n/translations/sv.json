@@ -3991,6 +3991,7 @@
   "66b784f787acf8c1": "En annan röstinspelning är redan aktiv.",
   "8863b8ff85b21afd": "Rösttranskribering är inte tillgänglig.",
   "2f7255bb3a8f19cc": "Mikrofonåtkomst krävs för röstinmatning.",
+  "a5f87c8cf33a6fcb": "No microphone found.",
   "9f7fb2408b2b8d4c": "Kunde inte starta röstinspelningen.",
   "1772cf06f647b1bf": "Röstinspelningen avbröts.",
   "5b8c82da953a2290": "Röstinmatningen stoppades när appen flyttades till bakgrunden.",
@@ -8640,6 +8641,23 @@
   "a47b852425d1385a": "Mergad",
   "bcdbd67c1aa33eca": "Stängd",
   "5fff69737b24d87d": "Utkast",
+  "1957ad8996a70911": [
+    "Queued (#",
+    ["position"],
+    ", ",
+    [
+      "state",
+      "select",
+      {
+        "locked": "locked",
+        "mergeable": "ready to merge",
+        "other": "awaiting checks",
+        "queued": "waiting",
+        "unmergeable": "cannot merge"
+      }
+    ],
+    ")"
+  ],
   "bcd1d2e96d012db8": "Lös konflikter för att merga",
   "3a7df0ca9bdb9d71": [
     "Automatisk merge väntar (",
@@ -8658,6 +8676,8 @@
   ],
   "4ab721c333742f36": "Automatisk merge väntar",
   "67fec35412208cff": "Kontrollerar stacken…",
+  "c868b348e6b2f4b0": "Remove from queue",
+  "817b8840be530998": "Inaktivera automatisk merge",
   "1979bbf40d54e473": [
     [
       "term",
@@ -8695,6 +8715,7 @@
     "?"
   ],
   "bea462493b01cdc4": "Aktivera automatisk merge?",
+  "a8edc9a3b31cf829": "Remove from queue?",
   "9fa1f2b28f48c18f": "Inaktivera automatisk merge?",
   "1f0bc13704e0a537": [
     "Merga ",
@@ -8786,7 +8807,6 @@
     "."
   ],
   "407cf5c07f44ac11": "Aktivera automatisk merge",
-  "817b8840be530998": "Inaktivera automatisk merge",
   "cb1660ea32c16e1b": "Arbetar…",
   "1dd41005f49e42f4": "Återanslut för att merga",
   "332209deceaa13c0": [
@@ -10266,7 +10286,6 @@
   "5e40373706a2f8cd": "Körningar delar en tråd, var och en i en ny session utan kontext från tidigare körningar. Om den tas bort tas även den här uppgiften bort.",
   "77a5ed2fca169850": "Körningar hamnar i",
   "cdb305d7c5065a39": "Tråd",
-  "9d1b5fc49478c312": "Startas av den första körningen",
   "d4b2f7ee5a355f8b": "Arbetsyta",
   "a7b5526677a20ae6": "Kör i",
   "688481c7d3782a33": "Ny worktree",
@@ -10644,6 +10663,7 @@
   "fc230b458d2e6847": ["Ingen ", ["channel"], "-version hittades."],
   "fd5639b545281ae6": "Kunde inte söka efter uppdateringar.",
   "caa740edef55246a": "Tidsgränsen överskreds vid sökning efter uppdateringar. Försök igen.",
+  "9d1b5fc49478c312": "Startas av den första körningen",
   "8ff45796457632f4": ["Tråd ", ["id"]],
   "652b56316179c8ac": "Varje vecka",
   "dfa48ee9d2d04b19": [
@@ -12168,12 +12188,12 @@
   "b342eb56e62beedd": "Följ inställningarna",
   "14d96e3d6fdce978": "Aldrig",
   "9d28d58651b90271": "Markera som oläst",
-  "be9c6f9e4e9bd781": "Gör om till projekt",
   "8c93527f76b81526": "Använd kompakta rader",
   "c847079f92132ae3": "Visa fullständiga kort",
+  "675a7f43fe2f3eea": "Byt namn",
+  "be9c6f9e4e9bd781": "Gör om till projekt",
   "646a8bc95b317f8c": "Kopiera tråd",
   "90b4f7b247511d54": "Kopiera tråd-id",
-  "675a7f43fe2f3eea": "Byt namn",
   "ac0e7f48d9a9bd7e": "Snooza",
   "76381aba1fa60acd": "Försök kopiera tråden igen.",
   "feb74aaaa671c005": "Den snooze-tiden har passerat. Välj en annan tid.",
@@ -12284,8 +12304,9 @@
   "cfa1126b358fd4e0": "Slutförda först",
   "624e4d6da4dc0691": "Pågående först",
   "f2bc40170fa47229": "Pågående längst ned",
+  "41c31c6ea26aba37": "Organize",
+  "cdba86ce40c29852": "Hand off",
   "99176868269d7231": "Mer",
-  "d45dc451f6f567a2": "Ordna",
   "c28d4acb59f3bc45": "meddelanden köade för att skickas",
   "c222cb94d9e147e5": "genererar om titeln",
   "9d8419ae066f8832": "Ändra ordning",

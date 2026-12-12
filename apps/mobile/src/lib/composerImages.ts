@@ -759,7 +759,7 @@ export async function convertPastedImagesToAttachments(input: {
           ? /\.[a-z0-9]{1,8}$/i.test(preferredName)
             ? preferredName.replace(/\.[a-z0-9]{1,8}$/i, `.${extension}`)
             : `${preferredName}.${extension}`
-        : `pasted-image.${extension}`;
+          : `pasted-image.${extension}`;
       const { CryptoDigestAlgorithm, digestStringAsync } = await import("expo-crypto");
       const contentDigest = await digestStringAsync(CryptoDigestAlgorithm.SHA256, base64);
       const fileUri = await persistComposerAttachmentFile(

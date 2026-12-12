@@ -1,4 +1,5 @@
 // table with the same native bindings the source reads.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Matches the native path bindings the source reads.
 import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";

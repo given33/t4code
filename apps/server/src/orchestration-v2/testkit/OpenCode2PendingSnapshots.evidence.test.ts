@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, describe, it } from "@effect/vitest";
 import type { ProviderInstanceId } from "@t3tools/contracts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -151,6 +152,9 @@ const runRow = (row: Row) =>
 
 describe("OpenCode 2 pending-work snapshots (#19228 evidence)", () => {
   it.effect.each(ROWS.map((row) => [`${row.id} ${row.fixture}`, row] as const))("%s", ([, row]) =>
-    runRow(row).pipe(Effect.map((failures) => assert.deepEqual(failures, []))),
+    runRow(row).pipe(
+      Effect.map((failures) => assert.deepEqual(failures, [])),
+      Effect.provide(NodeCrypto.layerSecureRandom),
+    ),
   );
 });

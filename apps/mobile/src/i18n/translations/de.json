@@ -4061,6 +4061,7 @@
   "66b784f787acf8c1": "Es läuft bereits eine andere Sprachaufnahme.",
   "8863b8ff85b21afd": "Die Sprachtranskription ist nicht verfügbar.",
   "2f7255bb3a8f19cc": "Für die Spracheingabe ist Mikrofonzugriff erforderlich.",
+  "a5f87c8cf33a6fcb": "No microphone found.",
   "9f7fb2408b2b8d4c": "Die Sprachaufnahme konnte nicht gestartet werden.",
   "1772cf06f647b1bf": "Die Sprachaufnahme wurde unterbrochen.",
   "5b8c82da953a2290": "Die Spracheingabe wurde beendet, als die App in den Hintergrund wechselte.",
@@ -8767,6 +8768,23 @@
   "a47b852425d1385a": "Gemergt",
   "bcdbd67c1aa33eca": "Geschlossen",
   "5fff69737b24d87d": "Entwurf",
+  "1957ad8996a70911": [
+    "Queued (#",
+    ["position"],
+    ", ",
+    [
+      "state",
+      "select",
+      {
+        "locked": "locked",
+        "mergeable": "ready to merge",
+        "other": "awaiting checks",
+        "queued": "waiting",
+        "unmergeable": "cannot merge"
+      }
+    ],
+    ")"
+  ],
   "bcd1d2e96d012db8": "Löse Konflikte, um zu mergen",
   "3a7df0ca9bdb9d71": [
     "Auto-Merge ausstehend (",
@@ -8785,6 +8803,8 @@
   ],
   "4ab721c333742f36": "Auto-Merge ausstehend",
   "67fec35412208cff": "Stack wird geprüft…",
+  "c868b348e6b2f4b0": "Remove from queue",
+  "817b8840be530998": "Auto-Merge deaktivieren",
   "1979bbf40d54e473": [
     [
       "term",
@@ -8819,6 +8839,7 @@
     ]
   ],
   "bea462493b01cdc4": "Auto-Merge aktivieren?",
+  "a8edc9a3b31cf829": "Remove from queue?",
   "9fa1f2b28f48c18f": "Auto-Merge deaktivieren?",
   "1f0bc13704e0a537": [
     ["layers"],
@@ -8906,7 +8927,6 @@
     " mergen."
   ],
   "407cf5c07f44ac11": "Auto-Merge aktivieren",
-  "817b8840be530998": "Auto-Merge deaktivieren",
   "cb1660ea32c16e1b": "Wird ausgeführt…",
   "1dd41005f49e42f4": "Erneut verbinden zum Mergen",
   "332209deceaa13c0": [
@@ -10350,7 +10370,6 @@
   "5e40373706a2f8cd": "Ausführungen teilen sich einen Thread, jeweils in einer neuen Sitzung ohne den Kontext früherer Ausführungen. Beim Löschen des Threads wird auch diese Aufgabe gelöscht.",
   "77a5ed2fca169850": "Ausführungen gehen an",
   "cdb305d7c5065a39": "Thread",
-  "9d1b5fc49478c312": "Wird bei der ersten Ausführung gestartet",
   "d4b2f7ee5a355f8b": "Arbeitsbereich",
   "a7b5526677a20ae6": "Ausführen in",
   "688481c7d3782a33": "Neuer Worktree",
@@ -10737,6 +10756,7 @@
   "fc230b458d2e6847": ["Kein ", ["channel"], "-Release gefunden."],
   "fd5639b545281ae6": "Es konnte nicht nach Updates gesucht werden.",
   "caa740edef55246a": "Zeitüberschreitung bei der Suche nach Updates. Versuch es erneut.",
+  "9d1b5fc49478c312": "Wird bei der ersten Ausführung gestartet",
   "8ff45796457632f4": ["Thread ", ["id"]],
   "652b56316179c8ac": "Jede Woche",
   "dfa48ee9d2d04b19": [
@@ -12296,12 +12316,12 @@
   "b342eb56e62beedd": "Einstellungen folgen",
   "14d96e3d6fdce978": "Nie",
   "9d28d58651b90271": "Als ungelesen markieren",
-  "be9c6f9e4e9bd781": "In Projekt umwandeln",
   "8c93527f76b81526": "Kompakte Zeilen verwenden",
   "c847079f92132ae3": "Vollständige Karten anzeigen",
+  "675a7f43fe2f3eea": "Umbenennen",
+  "be9c6f9e4e9bd781": "In Projekt umwandeln",
   "646a8bc95b317f8c": "Thread kopieren",
   "90b4f7b247511d54": "Thread-ID kopieren",
-  "675a7f43fe2f3eea": "Umbenennen",
   "ac0e7f48d9a9bd7e": "Zurückstellen",
   "76381aba1fa60acd": "Versuch erneut, diesen Thread zu kopieren.",
   "feb74aaaa671c005": "Dieser Zeitpunkt ist bereits vorbei. Wähle einen anderen.",
@@ -12412,8 +12432,9 @@
   "cfa1126b358fd4e0": "Abgeschlossen zuerst",
   "624e4d6da4dc0691": "In Bearbeitung zuerst",
   "f2bc40170fa47229": "In Bearbeitung unten",
+  "41c31c6ea26aba37": "Organize",
+  "cdba86ce40c29852": "Hand off",
   "99176868269d7231": "Mehr",
-  "d45dc451f6f567a2": "Anordnen",
   "c28d4acb59f3bc45": "Nachrichten zum Senden eingereiht",
   "c222cb94d9e147e5": "Titel wird neu generiert",
   "9d8419ae066f8832": "Neu anordnen",

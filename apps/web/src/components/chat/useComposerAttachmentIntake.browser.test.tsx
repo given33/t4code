@@ -637,12 +637,6 @@ it("names folded pastes from the draft's current files", async () => {
   expect(added).toEqual(["pasted-text-2.txt"]);
 });
 
-function oversizedFile(name: string, sizeBytes: number, type = "application/x-7z-compressed") {
-  const file = new File(["x"], name, { type });
-  Object.defineProperty(file, "size", { value: sizeBytes });
-  return file;
-}
-
 it("falls back to local file paths when files exceed attachment limits", async () => {
   const target = DraftId.make("intake-local-path-fallback");
   const threadId = ThreadId.make("thread");

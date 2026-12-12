@@ -317,6 +317,6 @@ describe("restart-cancelled background work", () => {
           Layer.merge(IdAllocator.layer, Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
         ),
       ),
-    ),
+    ).pipe(Effect.provide(NodeCrypto.layerSecureRandom)),
   );
 });

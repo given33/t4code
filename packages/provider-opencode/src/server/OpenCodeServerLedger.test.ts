@@ -123,7 +123,7 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
   const provideHost = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(
       Effect.provideService(HostProcess.Platform, platform),
-      Effect.provide(NodeServices.layer),
+      Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layerSecureRandom)),
     );
 
   it.live("stops an OpenCode server group left by a server that died", () =>
@@ -318,7 +318,7 @@ describe.skipIf(observedPlatforms.length === 0)("OpenCode server startup", () =>
       yield* Scope.close(serverScope, Exit.void);
 
       expect(groupExists(pgid)).toBe(false);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layerSecureRandom))),
   );
 
   // Runs on the test clock, which never advances here: a teardown that sleeps

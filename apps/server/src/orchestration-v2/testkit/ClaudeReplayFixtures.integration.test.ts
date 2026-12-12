@@ -199,7 +199,7 @@ describe("Claude Agent SDK replay fixtures", () => {
           ),
         ),
       );
-    }),
+    }).pipe(Effect.provide(NodeCrypto.layerSecureRandom)),
   );
 
   const afterRootFixture = findReplayFixture("claude_background_subagent_after_root");

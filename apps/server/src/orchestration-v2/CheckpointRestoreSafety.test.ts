@@ -593,7 +593,6 @@ it.effect(
             }),
             Layer.mock(EventSinkV2)({ write: () => Effect.succeed([]) }),
             Layer.mock(ProviderSessionManagerV2)({
-              checkCompatible: () => Effect.void,
               open: () =>
                 Effect.succeed({
                   rollbackThread: () => Effect.succeed({ providerThread }),

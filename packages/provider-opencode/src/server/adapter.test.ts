@@ -4600,10 +4600,7 @@ describe("OpenCodeAdapterV2", () => {
         assert.include(answers, "README covered");
         const terminal = events.at(-1);
         assert.equal(terminal?.type === "turn.terminal" ? terminal.status : undefined, "completed");
-      }).pipe(
-        Effect.provide(layerSession),
-        Effect.scoped,
-      ),
+      }).pipe(Effect.provide(layerSession), Effect.scoped),
   );
 
   it.effect.each(["preparing", "submitted"])("stops a pending prompt (%s)", (stage) =>

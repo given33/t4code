@@ -4026,6 +4026,7 @@
   "66b784f787acf8c1": "Outra gravação de voz já está ativa.",
   "8863b8ff85b21afd": "A transcrição de voz não está disponível.",
   "2f7255bb3a8f19cc": "É necessário acesso ao microfone para a entrada de voz.",
+  "a5f87c8cf33a6fcb": "No microphone found.",
   "9f7fb2408b2b8d4c": "Não foi possível iniciar a gravação de voz.",
   "1772cf06f647b1bf": "A gravação de voz foi interrompida.",
   "5b8c82da953a2290": "A entrada de voz parou quando o app foi para segundo plano.",
@@ -8692,6 +8693,23 @@
   "a47b852425d1385a": "Mesclado",
   "bcdbd67c1aa33eca": "Fechado",
   "5fff69737b24d87d": "Rascunho",
+  "1957ad8996a70911": [
+    "Queued (#",
+    ["position"],
+    ", ",
+    [
+      "state",
+      "select",
+      {
+        "locked": "locked",
+        "mergeable": "ready to merge",
+        "other": "awaiting checks",
+        "queued": "waiting",
+        "unmergeable": "cannot merge"
+      }
+    ],
+    ")"
+  ],
   "bcd1d2e96d012db8": "Resolva os conflitos para mesclar",
   "3a7df0ca9bdb9d71": [
     "Merge automático pendente (",
@@ -8710,6 +8728,8 @@
   ],
   "4ab721c333742f36": "Merge automático pendente",
   "67fec35412208cff": "Verificando a pilha…",
+  "c868b348e6b2f4b0": "Remove from queue",
+  "817b8840be530998": "Desativar merge automático",
   "1979bbf40d54e473": [
     [
       "term",
@@ -8747,6 +8767,7 @@
     "?"
   ],
   "bea462493b01cdc4": "Ativar o merge automático?",
+  "a8edc9a3b31cf829": "Remove from queue?",
   "9fa1f2b28f48c18f": "Desativar o merge automático?",
   "1f0bc13704e0a537": [
     "Mesclar ",
@@ -8838,7 +8859,6 @@
     "."
   ],
   "407cf5c07f44ac11": "Ativar merge automático",
-  "817b8840be530998": "Desativar merge automático",
   "cb1660ea32c16e1b": "Trabalhando…",
   "1dd41005f49e42f4": "Reconecte para mesclar",
   "332209deceaa13c0": [
@@ -10325,7 +10345,6 @@
   "5e40373706a2f8cd": "As execuções compartilham uma thread, cada uma em uma sessão nova sem o contexto das execuções anteriores. Excluí-la também exclui esta tarefa.",
   "77a5ed2fca169850": "As execuções vão para",
   "cdb305d7c5065a39": "Thread",
-  "9d1b5fc49478c312": "Iniciada pela primeira execução",
   "d4b2f7ee5a355f8b": "Workspace",
   "a7b5526677a20ae6": "Executar em",
   "688481c7d3782a33": "Novo worktree",
@@ -10708,6 +10727,7 @@
   "fc230b458d2e6847": ["Nenhuma versão ", ["channel"], " foi encontrada."],
   "fd5639b545281ae6": "Não foi possível verificar atualizações.",
   "caa740edef55246a": "A verificação de atualizações demorou demais. Tente novamente.",
+  "9d1b5fc49478c312": "Iniciada pela primeira execução",
   "8ff45796457632f4": ["Thread ", ["id"]],
   "652b56316179c8ac": "Toda semana",
   "dfa48ee9d2d04b19": [
@@ -12246,12 +12266,12 @@
   "b342eb56e62beedd": "Seguir as configurações",
   "14d96e3d6fdce978": "Nunca",
   "9d28d58651b90271": "Marcar como não lida",
-  "be9c6f9e4e9bd781": "Transformar em projeto",
   "8c93527f76b81526": "Usar linhas compactas",
   "c847079f92132ae3": "Mostrar cartões completos",
+  "675a7f43fe2f3eea": "Renomear",
+  "be9c6f9e4e9bd781": "Transformar em projeto",
   "646a8bc95b317f8c": "Copiar thread",
   "90b4f7b247511d54": "Copiar ID da thread",
-  "675a7f43fe2f3eea": "Renomear",
   "ac0e7f48d9a9bd7e": "Adiar",
   "76381aba1fa60acd": "Tente copiar esta thread novamente.",
   "feb74aaaa671c005": "Esse horário já passou. Escolha outro horário.",
@@ -12362,8 +12382,9 @@
   "cfa1126b358fd4e0": "Concluídos primeiro",
   "624e4d6da4dc0691": "Em andamento primeiro",
   "f2bc40170fa47229": "Em andamento no fim",
+  "41c31c6ea26aba37": "Organize",
+  "cdba86ce40c29852": "Hand off",
   "99176868269d7231": "Mais",
-  "d45dc451f6f567a2": "Organizar",
   "c28d4acb59f3bc45": "mensagens na fila para envio",
   "c222cb94d9e147e5": "regenerando título",
   "9d8419ae066f8832": "Reordenar",

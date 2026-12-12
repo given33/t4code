@@ -1653,7 +1653,9 @@ const make = Effect.gen(function* () {
               title: input.title,
               ...(input.titleRenamed === true ? { titleRenamed: true } : {}),
               modelSelection: input.modelSelection,
-              ...(input.fallbackOrigin === undefined ? {} : { fallbackOrigin: input.fallbackOrigin }),
+              ...(input.fallbackOrigin === undefined
+                ? {}
+                : { fallbackOrigin: input.fallbackOrigin }),
               runtimeMode: input.runtimeMode,
               interactionMode: input.interactionMode,
               branch: initialBranch,

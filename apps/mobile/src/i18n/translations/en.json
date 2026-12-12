@@ -3915,6 +3915,7 @@
   "66b784f787acf8c1": "Another voice recording is already active.",
   "8863b8ff85b21afd": "Voice transcription is not available.",
   "2f7255bb3a8f19cc": "Microphone access is required for voice input.",
+  "a5f87c8cf33a6fcb": "No microphone found.",
   "9f7fb2408b2b8d4c": "Could not start voice recording.",
   "1772cf06f647b1bf": "Voice recording was interrupted.",
   "5b8c82da953a2290": "Voice input stopped when the app moved to the background.",
@@ -8546,6 +8547,23 @@
   "a47b852425d1385a": "Merged",
   "bcdbd67c1aa33eca": "Closed",
   "5fff69737b24d87d": "Draft",
+  "1957ad8996a70911": [
+    "Queued (#",
+    ["position"],
+    ", ",
+    [
+      "state",
+      "select",
+      {
+        "locked": "locked",
+        "mergeable": "ready to merge",
+        "other": "awaiting checks",
+        "queued": "waiting",
+        "unmergeable": "cannot merge"
+      }
+    ],
+    ")"
+  ],
   "bcd1d2e96d012db8": "Resolve conflicts to merge",
   "3a7df0ca9bdb9d71": [
     "Auto-merge pending (",
@@ -8564,6 +8582,8 @@
   ],
   "4ab721c333742f36": "Auto-merge pending",
   "67fec35412208cff": "Checking stack…",
+  "c868b348e6b2f4b0": "Remove from queue",
+  "817b8840be530998": "Disable auto-merge",
   "1979bbf40d54e473": [
     "The ",
     [
@@ -8602,6 +8622,7 @@
     "?"
   ],
   "bea462493b01cdc4": "Enable auto-merge?",
+  "a8edc9a3b31cf829": "Remove from queue?",
   "9fa1f2b28f48c18f": "Disable auto-merge?",
   "1f0bc13704e0a537": [
     "Merge ",
@@ -8693,7 +8714,6 @@
     "."
   ],
   "407cf5c07f44ac11": "Enable auto-merge",
-  "817b8840be530998": "Disable auto-merge",
   "cb1660ea32c16e1b": "Working…",
   "1dd41005f49e42f4": "Reconnect to merge",
   "332209deceaa13c0": [
@@ -10154,7 +10174,6 @@
   "5e40373706a2f8cd": "Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.",
   "77a5ed2fca169850": "Runs go to",
   "cdb305d7c5065a39": "Thread",
-  "9d1b5fc49478c312": "Started by the first run",
   "d4b2f7ee5a355f8b": "Workspace",
   "a7b5526677a20ae6": "Run in",
   "688481c7d3782a33": "New worktree",
@@ -10528,6 +10547,7 @@
   "fc230b458d2e6847": ["No ", ["channel"], " release was found."],
   "fd5639b545281ae6": "Could not check for updates.",
   "caa740edef55246a": "Checking for updates timed out. Try again.",
+  "9d1b5fc49478c312": "Started by the first run",
   "8ff45796457632f4": ["Thread ", ["id"]],
   "652b56316179c8ac": "Every week",
   "dfa48ee9d2d04b19": [
@@ -12046,12 +12066,12 @@
   "b342eb56e62beedd": "Follow settings",
   "14d96e3d6fdce978": "Never",
   "9d28d58651b90271": "Mark unread",
-  "be9c6f9e4e9bd781": "Turn into project",
   "8c93527f76b81526": "Use compact rows",
   "c847079f92132ae3": "Show full cards",
+  "675a7f43fe2f3eea": "Rename",
+  "be9c6f9e4e9bd781": "Turn into project",
   "646a8bc95b317f8c": "Copy thread",
   "90b4f7b247511d54": "Copy thread ID",
-  "675a7f43fe2f3eea": "Rename",
   "ac0e7f48d9a9bd7e": "Snooze",
   "76381aba1fa60acd": "Try copying this thread again.",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
@@ -12162,8 +12182,9 @@
   "cfa1126b358fd4e0": "Completed first",
   "624e4d6da4dc0691": "In progress first",
   "f2bc40170fa47229": "In progress at bottom",
+  "41c31c6ea26aba37": "Organize",
+  "cdba86ce40c29852": "Hand off",
   "99176868269d7231": "More",
-  "d45dc451f6f567a2": "Arrange",
   "c28d4acb59f3bc45": "messages queued to send",
   "c222cb94d9e147e5": "regenerating title",
   "9d8419ae066f8832": "Reorder",
