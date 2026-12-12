@@ -1,7 +1,14 @@
 import type { ProviderInteractionMode } from "@t3tools/contracts";
 
+// In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle T4 Code, so
+// only Codex carries this line.
+const THEME_ROUTING = `- A user who asks by name to restyle T4 Code itself means the app they run: \`t3_theme_read\`, then \`t3_theme_set\`. One who says they are working on T4 Code's source, or on a project's own styles, wants a file edit.
+`;
+
 // Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
-export const T3_CODE_ORCHESTRATION_SECTIONS: ReadonlyArray<string> = [
+export const t3CodeOrchestrationSections = ({
+  themeRouting = false,
+}: { readonly themeRouting?: boolean } = {}): ReadonlyArray<string> => [
   `## T4 Code orchestration
 
 Ordinary coding tasks need no T3 tools.
@@ -21,12 +28,14 @@ Ordinary coding tasks need no T3 tools.
 - A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument. Asked only to schedule: \`schedule_task\` without running its prompt.
 - Adding or changing an MCP server for T4 Code's agents: \`t3_mcp_server_update\`, never settings.json.
 - Shell commands run non-interactively: avoid prompts that block on stdin or \`/dev/tty\`, and set a reasonable timeout on non-daemon background commands so stalled processes wake you instead of hanging.
-- T3 tools may load late. Try the name once before you call it absent.`,
+${themeRouting ? THEME_ROUTING : ""}- T3 tools may load late. Try the name once before you call it absent.`,
   `### Visuals and preview
 
 - Answer data with a trend or comparison with a chart and show any visual the user asks for here: pass an HTML file path or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot on disk or a text description doesn't show it. Never start a server for it. Page tools write only on user request. Never use them to show results. Asked for an image to post, send or use elsewhere: a \`.png\` file and its path, never \`html_render\`.
 - Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
 ];
+
+export const T3_CODE_ORCHESTRATION_SECTIONS = t3CodeOrchestrationSections();
 
 export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = `
 

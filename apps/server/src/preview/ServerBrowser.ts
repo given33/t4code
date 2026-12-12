@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalTimers:off - Playwright callbacks run outside the Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-timers -- Playwright callbacks run outside the Effect runtime.
 // Screencasts ignore emulated device scale; real 2x keeps captures sharp.
 // --disable-gpu uses cheaper software compositing while preserving SwiftShader WebGL.
 import {
@@ -1253,8 +1253,8 @@ const make = Effect.gen(function* () {
 
   const unloadingTabs = new WeakMap<ServerTab, Promise<void>>();
   yield* manager.registerBeforeClose((snapshots) =>
-    Effect.promise(async () => {
-      await Promise.all(
+    Effect.suspend(() =>
+      Effect.forEach(
         snapshots.map((snapshot) => {
           const key = tabKey(snapshot.threadId, snapshot.tabId);
           const tab = tabs.get(key);
@@ -1277,8 +1277,10 @@ const make = Effect.gen(function* () {
           unloadingTabs.set(tab, unloading);
           return unloading;
         }),
-      );
-    }),
+        (closing) => (closing === undefined ? Effect.void : Effect.promise(() => closing)),
+        { concurrency: "unbounded", discard: true },
+      ),
+    ),
   );
 
   const dropTab = (tab: ServerTab, closeSession: boolean, reopening = false) => {

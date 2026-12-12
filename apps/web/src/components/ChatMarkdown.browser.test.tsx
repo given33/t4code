@@ -338,6 +338,29 @@ it("reuses the parse of a streaming reply's finished blocks when it remounts", a
   expect(parsedSources.filter((source) => source.includes("Finished block"))).toHaveLength(1);
 });
 
+it("treats a thread link on the app's own origin as a thread, not a web page", async () => {
+  setup();
+  const origin = window.location.origin;
+  const otherPort = new URL(origin);
+  otherPort.port = String(Number(otherPort.port || 80) + 1);
+  await using screen = await render(
+    <ChatMarkdown
+      cwd={undefined}
+      text={[
+        "- [Hosted](https://app.t3.codes/threads/env-1/thread-1)",
+        `- [Short](${origin}/env-1/thread-1)`,
+        `- [Canonical](${origin}/threads/env-1/thread-1)`,
+        `- [Elsewhere](${otherPort.origin}/threads/env-1/thread-1)`,
+      ].join("\n")}
+    />,
+  );
+  await expect.element(screen.getByText("Elsewhere")).toBeVisible();
+  const webLinks = [...screen.container.querySelectorAll("a[target=_blank]")].map(
+    (anchor) => anchor.textContent,
+  );
+  expect(webLinks).toEqual(["Elsewhere"]);
+});
+
 it("reuses the parse of a remounted message that has stable extensions", async () => {
   setup();
   const extensions = { userMessage: true };
@@ -708,6 +731,10 @@ describe("ChatMarkdown workspace file opens", () => {
       cwd: "/repo-a",
       threadRef: scratchThread,
     });
+    // A text label is the link itself, with no file chip after it.
+    expect([...screen.container.querySelectorAll("a")].map((a) => a.textContent)).toEqual([
+      "State",
+    ]);
     await act(async () => screen.container.querySelector("a")!.click());
 
     await vi.waitFor(() =>
@@ -1524,14 +1551,14 @@ describe("ChatMarkdown copy", () => {
       label: "the full table",
       from: "Name",
       to: "20",
-      text: "| Name | Role | Score |\n| --- | :---: | ---: |\n| Alice | Engineer | 10 |\n| Bob | Designer | 20 |",
+      text: "| Name | Role | Score |\n| :--- | :---: | ---: |\n| Alice | Engineer | 10 |\n| Bob | Designer | 20 |",
       cells: 9,
     },
     {
       label: "cells in one row",
       from: "Alice",
       to: "Engineer",
-      text: "| Alice | Engineer |\n| --- | :---: |",
+      text: "| Alice | Engineer |\n| :--- | :---: |",
       cells: 2,
     },
     {
@@ -1539,7 +1566,7 @@ describe("ChatMarkdown copy", () => {
       from: "Name",
       to: "Alice",
       skipTo: true,
-      text: "| Name | Role | Score |\n| --- | :---: | ---: |",
+      text: "| Name | Role | Score |\n| :--- | :---: | ---: |",
       cells: 3,
     },
     {

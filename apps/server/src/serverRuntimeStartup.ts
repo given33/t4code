@@ -418,18 +418,15 @@ export const startEffectWorkerWithRelay = Effect.fn(
   const workerFiber = yield* forkParkedFiber(input.runWorker);
   yield* Ref.set(input.workerFiberRef, workerFiber);
   yield* input.startRelay.pipe(
-    Effect.onExit((exit) => {
-      if (Exit.isSuccess(exit)) {
-        return Effect.void;
-      }
-      return Ref.getAndSet(input.workerFiberRef, null).pipe(
+    Effect.onError(() =>
+      Ref.getAndSet(input.workerFiberRef, null).pipe(
         Effect.flatMap((ownedWorkerFiber) =>
           ownedWorkerFiber === null
             ? Effect.void
             : Fiber.interrupt(ownedWorkerFiber).pipe(Effect.asVoid),
         ),
-      );
-    }),
+      ),
+    ),
   );
 });
 

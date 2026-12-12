@@ -463,7 +463,7 @@ const RawRepositorySchema = Schema.Struct({
 const decodeRawRepository = decodeJsonResult(RawRepositorySchema);
 
 function repositoryCloneUrls(
-  raw: Schema.Schema.Type<typeof RawRepositorySchema>,
+  raw: typeof RawRepositorySchema.Type,
 ): SourceControlRepositoryCloneUrls {
   return { nameWithOwner: raw.full_name, url: raw.html_url, sshUrl: raw.ssh_url };
 }

@@ -91,6 +91,7 @@ import {
 } from "./timelineScrollAnchoring";
 import { AssistantSelectionToolbar } from "./AssistantSelectionToolbar";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import type { ShortcutMatchContext } from "~/keybindings";
 import {
   type AssistantCitationImageHandler,
   type AssistantCitationRequest,
@@ -269,6 +270,7 @@ interface MessagesTimelineProps {
     sourceAnchor: AssistantCitationSourceAnchor,
   ) => boolean;
   onCiteAssistantImage?: AssistantCitationImageHandler | undefined;
+  getShortcutContext?: (target?: EventTarget | null) => ShortcutMatchContext;
   onAskAssistantTextInSideChat?: (citation: AssistantCitation) => boolean;
   onReplyToResponse?: TimelineRowSharedState["onReplyToResponse"];
   isWorking: boolean;
@@ -402,6 +404,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onOpenDraftCitationComment,
   onCiteAssistantText,
   onCiteAssistantImage,
+  getShortcutContext,
   onAskAssistantTextInSideChat,
   onReplyToResponse,
   isWorking,
@@ -1769,6 +1772,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 viewport={timelineViewportElement}
                 threadRef={citationThreadRef}
                 {...(onCiteAssistantText ? { onCite: onCiteAssistantText } : {})}
+                {...(getShortcutContext ? { getShortcutContext } : {})}
                 {...(onAskAssistantTextInSideChat
                   ? { onAskInSideChat: onAskAssistantTextInSideChat }
                   : {})}

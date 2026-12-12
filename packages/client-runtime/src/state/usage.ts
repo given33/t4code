@@ -134,7 +134,7 @@ function persistUsageSnapshotsToStorage(): void {
 export function readCachedUsageSummary(
   environmentId: EnvironmentId,
   input: UsageSummaryInput,
-  // @effect-diagnostics-next-line globalDate:off
+  // oxlint-disable-next-line effecttsgo/global-date -- synchronous cache helper; callers can inject nowMs
   nowMs = Date.now(),
 ): UsageSummary | null {
   hydrateUsageSnapshotsFromStorage(nowMs);
@@ -155,7 +155,7 @@ export function writeCachedUsageSummary(
   environmentId: EnvironmentId,
   input: UsageSummaryInput,
   summary: UsageSummary,
-  // @effect-diagnostics-next-line globalDate:off
+  // oxlint-disable-next-line effecttsgo/global-date -- synchronous cache helper; callers can inject nowMs
   nowMs = Date.now(),
 ): void {
   if (summary.contractVersion !== USAGE_CONTRACT_VERSION) return;
@@ -209,7 +209,7 @@ export async function refreshUsageLimits<A>(
     return refreshUsageLimits(environmentId, refresh, false);
   }
   const refreshAfter = limitsRefreshAfter.get(environmentId) ?? 0;
-  // @effect-diagnostics-next-line globalDate:off
+  // oxlint-disable-next-line effecttsgo/global-date -- plain async function that throttles automatic refreshes against a wall-clock cooldown
   if (automatic && Date.now() < refreshAfter) return;
   const entry: { promise: Promise<A>; automatic: boolean } = {
     promise: undefined as unknown as Promise<A>,
@@ -221,7 +221,7 @@ export async function refreshUsageLimits<A>(
       if (limitsRefreshes.get(environmentId) === entry) {
         limitsRefreshes.delete(environmentId);
       }
-      // @effect-diagnostics-next-line globalDate:off
+      // oxlint-disable-next-line effecttsgo/global-date -- plain async function that stamps the next allowed automatic refresh
       limitsRefreshAfter.set(environmentId, Date.now() + 60_000);
     });
   entry.promise = current;

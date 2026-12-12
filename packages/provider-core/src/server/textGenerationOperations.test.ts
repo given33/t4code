@@ -1,4 +1,4 @@
-import { assert, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { ProviderInstanceId, TextGenerationError } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
@@ -26,3 +26,42 @@ it.effect("fails a thread title reply that is only the schema key", () =>
     assert.strictEqual(outcome.operation, "generateThreadTitle");
   }),
 );
+
+const cleanupPromptSentBy = (options?: { readonly enforcesOutputSchema?: boolean }) => {
+  let prompt = "";
+  const textGeneration = fromRunner(
+    "test",
+    (request) => {
+      prompt = request.prompt;
+      return decodeJsonReply(request, "test", '{"transcription":"Hello world."}');
+    },
+    options,
+  );
+  return textGeneration
+    .generateTranscriptionPostProcessing({
+      cwd: "/",
+      prompt: "Clean up the transcript.",
+      modelSelection: { instanceId: ProviderInstanceId.make("test"), model: "test" },
+    })
+    .pipe(Effect.map(() => prompt));
+};
+
+describe("generateTranscriptionPostProcessing", () => {
+  it.effect("asks prompt-only runners for the JSON reply they decode", () =>
+    Effect.gen(function* () {
+      assert.include(
+        yield* cleanupPromptSentBy(),
+        'Return only a JSON object with a single "transcription"',
+      );
+    }),
+  );
+
+  it.effect("does not ask for JSON when the runner enforces the output schema", () =>
+    Effect.gen(function* () {
+      assert.strictEqual(
+        yield* cleanupPromptSentBy({ enforcesOutputSchema: true }),
+        "Clean up the transcript.",
+      );
+    }),
+  );
+});

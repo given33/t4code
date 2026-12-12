@@ -1,4 +1,5 @@
 import { ClerkProvider, getClerkInstance } from "@clerk/expo";
+import { resourceCache } from "@clerk/expo/resource-cache";
 import { tokenCache } from "@clerk/expo/token-cache";
 import type { InternalClerkProvider as InternalClerkProviderComponent } from "@clerk/react/internal";
 import { type RecoverableClerkInstance } from "@t3tools/client-runtime/relay";
@@ -42,8 +43,10 @@ if (t4RelayRuntime) {
   void t4RelayRuntime.relayClerk.load().catch(() => undefined);
 } else if (publishableKey) {
   // The same native singleton ClerkProvider renders with, so the service
-  // observes it for the app's lifetime without a React subscription.
-  const clerk = getClerkInstance({ publishableKey });
+  // observes it for the app's lifetime without a React subscription. Clerk
+  // reads the resource cache only when this creates the singleton; without
+  // it, a launch load that fails offline is never retried.
+  const clerk = getClerkInstance({ publishableKey, __experimental_resourceCache: resourceCache });
   cloudAccountService.attach(clerk);
   attachMobileClerkLoadRecovery(clerk as unknown as RecoverableClerkInstance);
   if (
@@ -89,6 +92,7 @@ export function CloudAuthProvider(props: { readonly children: ReactNode }) {
     <ClerkProvider
       publishableKey={publishableKey}
       tokenCache={tokenCache}
+      __experimental_resourceCache={resourceCache}
       experimental={{ rethrowOfflineNetworkErrors: true }}
     >
       {props.children}

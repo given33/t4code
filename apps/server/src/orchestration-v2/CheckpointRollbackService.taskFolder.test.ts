@@ -69,7 +69,7 @@ interface State extends TaskFoldersTestState {
 }
 
 const layerFor = (state: State, options: Options) => {
-  const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+  const layerNode = NodeServices.layer;
   const layerConfig = Layer.effect(
     ServerConfig.ServerConfig,
     Effect.gen(function* () {
@@ -187,7 +187,7 @@ const layerFor = (state: State, options: Options) => {
         ),
       ),
     ),
-  );
+  ).pipe(Layer.provideMerge(NodeCrypto.layer));
 };
 
 /**

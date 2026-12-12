@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off - cleanup uses Node's retrying rm, which the FileSystem service does not expose.
-// @effect-diagnostics-next-line nodeBuiltinImport:off - reads the probe settings file inside the SDK mock callback.
+// oxlint-disable effecttsgo/node-builtin-import -- cleanup uses Node's retrying rm, which the FileSystem service does not expose.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- reads the probe settings file inside the SDK mock callback.
 import * as NodeFS from "node:fs";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -56,7 +56,7 @@ it.live.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
         args: ["--probe"],
         cwd: workspace,
         env: { PATH: `.:${hostPath}`, "BASH_FUNC_t3_launch%%": '() { echo "$PWD $@"; }' },
-        // @effect-diagnostics-next-line abortControllerInEffect:off - The launcher exits on its own.
+        // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- The launcher exits on its own.
         signal: new AbortController().signal,
       });
       assert.deepEqual(child.spawnargs.slice(0, 3), ["/usr/bin/env", "-C", workspace]);

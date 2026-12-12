@@ -1,6 +1,6 @@
 import * as DocumentText from "../provider/DocumentText.ts";
 import { AccountFallback } from "./CommandPolicy.ts";
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- seeds and reads attachment files synchronously to assert what intake stored
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";

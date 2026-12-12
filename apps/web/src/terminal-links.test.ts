@@ -299,7 +299,7 @@ describe("extractTerminalLinks", () => {
     ["https://example.com/(docs)", "https://example.com/(docs)"],
     ["https://example.com/wiki/Dune_(2021)", "https://example.com/wiki/Dune_(2021)"],
     ["https://example.com/docs)}])", "https://example.com/docs"],
-    ["https://example.com/docs):", "https://example.com/docs):"],
+    ["https://example.com/docs):", "https://example.com/docs"],
     ["https://example.com/docs.)", "https://example.com/docs"],
     ["/tmp/a[b]c]", "/tmp/a[b]c"],
     ["/tmp/docs)}])", "/tmp/docs"],
@@ -310,9 +310,14 @@ describe("extractTerminalLinks", () => {
     ["https://example.com/docs。", "https://example.com/docs"],
     ["/tmp/a.txt:12，然后", "/tmp/a.txt:12"],
     ["https://example.com/文档。", "https://example.com/文档。"],
+    ["[(https://example.com/docs).]", "https://example.com/docs"],
+    ["(note: (./src/app.ts).)", "./src/app.ts"],
+    ["[https://example.com/a)b(c).]", "https://example.com/a)b(c)"],
   ])("trims only unbalanced closing delimiters from %s", (raw, text) => {
-    expect(extractTerminalLinks(`see ${raw}`)).toEqual([
-      { kind: isTerminalUrl(text) ? "url" : "path", text, start: 4, end: 4 + text.length },
+    const line = `see ${raw}`;
+    const start = line.indexOf(text);
+    expect(extractTerminalLinks(line)).toEqual([
+      { kind: isTerminalUrl(text) ? "url" : "path", text, start, end: start + text.length },
     ]);
   });
 
@@ -570,12 +575,6 @@ describe("extractTerminalLinks", () => {
     ]);
   });
 
-  it("keeps a trailing colon on URLs", () => {
-    expect(extractTerminalLinks("GET https://example.test/items/foo:")).toEqual([
-      { kind: "url", text: "https://example.test/items/foo:", start: 4, end: 35 },
-    ]);
-  });
-
   it.each([
     ["./main.go:10:5: undefined: x", "./main.go:10:5"],
     ["/home/dev/app/src/main.c:10:5: error: expected ';'", "/home/dev/app/src/main.c:10:5"],
@@ -616,7 +615,6 @@ describe("extractTerminalLinks", () => {
     "connected to redis://127.0.0.1:6379/0",
     "connected to postgres://localhost:5432/app",
     "uploaded s3://bucket/reports/today.csv",
-    "    at main (file:///Users/jane/app/src/index.mjs:3:7)",
     "+redis://localhost:6379/0",
     "-redis://localhost:6379/0",
     "git clone git@github.com:acme/widgets.git",

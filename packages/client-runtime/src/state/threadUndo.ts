@@ -97,7 +97,7 @@ export async function executeThreadUndo<Result>(
   for (const step of plan.slice(1)) {
     if (!succeeded(result)) return result;
     // A snooze can expire before Undo runs, and the server rejects an expired restore.
-    // @effect-diagnostics-next-line globalDate:off
+    // oxlint-disable-next-line effecttsgo/global-date
     if (step.action === "snooze" && Date.parse(step.snoozedUntil) <= Date.now()) continue;
     result = await execute(step);
   }

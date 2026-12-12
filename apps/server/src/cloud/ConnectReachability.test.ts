@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the user guide to check its anchors.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the user guide to check its anchors.
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
 

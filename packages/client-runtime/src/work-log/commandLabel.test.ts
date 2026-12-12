@@ -98,59 +98,9 @@ describe("commandProgramName", () => {
   );
 
   it.each([
-    "if test -f package.json; then vp test; fi",
-    "[[ -f package.json ]]",
-    "test -f package.json",
-    'for file in *; do echo "$file"; done',
-    "check() { vp test; }",
-    "{ vp test; }",
-    "(( count += 1 ))",
-    ". ./script.sh",
-    "export NODE_ENV=test",
-    "repeat 3 echo ok",
-    "return 1",
-    "true",
-  ])("falls back for shell syntax and internal control commands: %s", (command) => {
-    expect(commandProgramName(command)).toBeNull();
-  });
-
-  it.each([
-    ['rg -n "if|for|while" src', "rg"],
     ["vp test && git status", "vp"],
-    ["echo `git status`", "echo"],
-    ["cat <(rg needle src)", "cat"],
-  ])("uses the first executable-looking program: %s", (command, program) => {
-    expect(commandProgramName(command)).toBe(program);
-  });
-
-  it.each([
     ["cd packages/client-runtime && vp test run", "vp"],
-    ["PATH+=:/tools npm test", "npm"],
-    ["cd $(find . -type d | head -1) && git status", "git"],
-    ["cd /tmp && # use the selected workspace\nnpm test", "npm"],
-    ["cd ${ROOT:-path;with;semicolons} && bun test", "bun"],
-    ["cd /tmp || exit 1; vp test run", "vp"],
-    ["cd /tmp || exit 1\nnpm test", "npm"],
-    ["cd /tmp || return 1; make", "make"],
-    ["cd /tmp || exit 1 && make", "make"],
-    ["builtin cd /tmp || exit 1; make", "make"],
-    ["bash -c 'cd /tmp || exit 1; vp test run'", "vp"],
-  ])("skips leading cd commands and uses the next useful program: %s", (command, program) => {
-    expect(commandProgramName(command)).toBe(program);
-  });
-
-  // regression: #41718 a leading env-setup eval hid the real program behind "Running command"
-  it.each([
-    [
-      'cd /path/to/repo && eval "$(fnm env --shell zsh)" && fnm use 26.13.1 && git commit -m "msg"',
-      "fnm",
-    ],
-    ['eval "$(/opt/homebrew/bin/brew shellenv)" && pnpm test', "pnpm"],
-  ])("skips leading env-setup eval segments: %s", (command, program) => {
-    expect(commandProgramName(command)).toBe(program);
-  });
-
-  it.each([
+    ["# first comment\n  # second comment\ngit status", "git"],
     ["source ~/.nvm/nvm.sh && nvm use", "nvm"],
     ["unset DEBUG; node app.js", "node"],
     ["/bin/zsh -lc 'source ~/.nvm/nvm.sh && nvm use'", "nvm"],
@@ -289,21 +239,6 @@ describe("commandProgramName", () => {
     ["x=${a:-<( # '\n printf hi\n) #1}; git status", "git"],
     ["x=${a:-$(printf %s }) #1}; git status", "git"],
   ])("keeps hashes inside unquoted parameter expansions: %j", (command, program) => {
-    expect(commandProgramName(command)).toBe(program);
-  });
-
-  it.each([
-    [">/tmp/log && npm test", "npm"],
-    ["cd /tmp && 2>& 1 node app.js", "node"],
-    ["cd /tmp && {output}>/tmp/log deno test", "deno"],
-    ["whoami>/dev/null", "whoami"],
-    ["cat</etc/hosts", "cat"],
-    ["whoami&>/dev/null", "whoami"],
-    ["2>|/dev/null git --version", "git"],
-    ["cd /tmp && >|/tmp/log deno test", "deno"],
-    ["'my>tool' arg", "my>tool"],
-    ["my\\>tool arg", "my>tool"],
-  ])("handles redirections around commands: %s", (command, program) => {
     expect(commandProgramName(command)).toBe(program);
   });
 

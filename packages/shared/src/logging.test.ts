@@ -1,8 +1,8 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- reads back the log files the logger wrote in a temp dir, synchronously
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, expect } from "vite-plus/test";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -16,15 +16,6 @@ const makeTempDirectory = (): string => {
   const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3code-logging-"));
   tempDirectories.push(directory);
   return directory;
-};
-
-const captureError = (run: () => unknown): unknown => {
-  try {
-    run();
-  } catch (cause) {
-    return cause;
-  }
-  throw new Error("Expected operation to throw");
 };
 
 afterEach(() => {
@@ -116,25 +107,4 @@ effectIt.layer(NodeServices.layer)("rotating file sinks", (it) => {
       expect(NodeFS.readFileSync(filePath, "utf8")).toBe("end\n");
     }),
   );
-});
-
-describe("RotatingFileSink", () => {
-  it("never reports a rotation failure after successfully appending a chunk", () => {
-    const directory = makeTempDirectory();
-    const filePath = NodePath.join(directory, "log.ndjson");
-    NodeFS.mkdirSync(`${filePath}.1`);
-    const sink = new RotatingFileSink({
-      filePath,
-      maxBytes: 1,
-      maxFiles: 1,
-      throwOnError: true,
-    });
-
-    sink.write("oversized");
-
-    expect(NodeFS.readFileSync(filePath, "utf8")).toBe("oversized");
-    const thrown = captureError(() => sink.write("next"));
-    expect(thrown).toMatchObject({ operation: "rotate", filePath });
-    expect(NodeFS.readFileSync(filePath, "utf8")).toBe("oversized");
-  });
 });

@@ -4,6 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import { isMacPlatform } from "~/lib/utils";
 
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
@@ -112,6 +113,25 @@ describe("project action editor keybinding capture", () => {
     await expect.element(field).toHaveAttribute("data-keybinding-capture", "");
     await field.click();
     await expect.element(field).toHaveFocus();
+
+    const mod = isMacPlatform(navigator.platform) ? "Meta" : "Control";
+    const metaKey = mod === "Meta";
+    for (const [key, code, expected] of [
+      ["л", "KeyK", "mod+k"],
+      ["#", "Backslash", "mod+#"],
+    ] as const) {
+      const keydown = new KeyboardEvent("keydown", {
+        key,
+        code,
+        metaKey,
+        ctrlKey: !metaKey,
+        bubbles: true,
+      });
+      await act(() => {
+        field.element().dispatchEvent(keydown);
+      });
+      await expect.element(field).toHaveValue(expected);
+    }
 
     await userEvent.keyboard("{Shift>}{Escape}{/Shift}");
     await expect.element(field).toHaveValue("shift+esc");
