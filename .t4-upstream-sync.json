@@ -102,7 +102,7 @@
     },
     {
       "pr": 49319,
-      "reason": "Upstream deleted 21k tests across repo; skipped to retain T4 test coverage and avoid Lock #11/#16 churn"
+      "reason": "Upstream's 21k-line test prune. Adopted on 2026-12-12 for files without T4 changes (restored to upstream); still skipped where T4 tests cover T4 behavior."
     },
     {
       "pr": 49794,
