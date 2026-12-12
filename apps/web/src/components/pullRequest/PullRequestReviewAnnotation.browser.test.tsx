@@ -126,3 +126,33 @@ it("Escape cancels a review reply without closing the right panel sheet", async 
   await userEvent.keyboard("{Escape}");
   expect(onCloseSheet).toHaveBeenCalledOnce();
 });
+
+it("keeps the indentation of a reply that opens with indented code", async () => {
+  const onReply = vi.fn(async () => true);
+  await using screen = await render(
+    <ReviewThreadCard
+      thread={thread}
+      workspaceRoot="/workspace"
+      canReply
+      canResolve={false}
+      canReact={false}
+      environmentId={EnvironmentId.make("environment")}
+      reference={{ projectId: ProjectId.make("project"), repository: "owner/repo", number: 1 }}
+      completionScope={null}
+      pending={false}
+      onReply={onReply}
+      onLoadMore={async () => null}
+      canEditComment={() => false}
+      onEditComment={async () => false}
+      onToggleResolved={() => {}}
+      onReacted={() => {}}
+    />,
+  );
+  await screen.getByRole("button", { name: "Reply", exact: true }).click();
+  await screen
+    .getByRole("textbox", { name: "Reply to this conversation" })
+    .fill("\n    const name = user.name;\n    return name;\n\n");
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  // Four leading spaces open an indented code block on the host.
+  expect(onReply).toHaveBeenCalledExactlyOnceWith("    const name = user.name;\n    return name;");
+});

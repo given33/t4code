@@ -40,23 +40,25 @@ const LINK_CHAR = /(?:[^\s"'`<>“”‘’«»„‟‹›]|(?<=[\p{L}\p{N}])�
 const URL_PATTERN = new RegExp(String.raw`https?://${LINK_CHAR}+`, "giu");
 // The default PowerShell prompt delimits its unquoted path with `PS ` and `>`.
 const POWERSHELL_PROMPT_PATH_PATTERN = /^PS ((?:[A-Za-z]:[\\/]|\\\\|\/)[^>\r\n]*)>/u;
+// The zero width (non-)joiner a word may hold between letters, as Persian `گزارش‌ها` does.
+const JOINER = /(?<=[\p{L}\p{M}])[\u200C\u200D](?=[\p{L}\p{M}])/u.source;
 // A bare path keeps ’ between letters or digits, as in `docs/team’s-notes.md`.
-const BARE_CHAR = /(?:[\p{L}\p{M}\p{N}._$+@-]|(?<=[\p{L}\p{N}])’(?=[\p{L}\p{N}]))/u.source;
+const BARE_CHAR = String.raw`(?:[\p{L}\p{M}\p{N}._$+@-]|(?<=[\p{L}\p{N}])’(?=[\p{L}\p{N}])|${JOINER})`;
 // Bare paths start only at a segment boundary: hover detection runs this on
 // every frame, so separator-free output must not be rescanned at every suffix.
 // Parenthesized path segments need a following slash to distinguish compiler locations.
 // A bare `name.ext` needs `:line:col`, a TS location, or a line-start Bash `: line N:` after it.
 const FILE_PATH_PATTERN = new RegExp(
-  String.raw`(?:~[\\/]|\.{1,2}[\\/]|\/|[A-Za-z]:[\\/]|\\\\)${LINK_CHAR}+|(?<![\p{L}\p{M}\p{N}._$+@-]|[\p{L}\p{N}]’)${BARE_CHAR}+(?:(?:[\\/](?:${BARE_CHAR}|\[{1,2}[\p{L}\p{M}\p{N}._-]+\]{1,2}|\([\p{L}\p{M}\p{N}._-]+\)(?=[\\/]))+)+|\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=:\d+:\d|\(\d+,\d+\):\s+(?:error|warning) TS\d+:))(?:(?::\d+){1,2}|\(\d+,\d+\)(?=:\s+(?:error|warning) (?:TS|CS)\d+:))?|^${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: line \d+:)`,
+  String.raw`(?:~[\\/]|\.{1,2}[\\/]|\/|[A-Za-z]:[\\/]|\\\\)${LINK_CHAR}+|(?<![\p{L}\p{M}\p{N}._$+@-]|[\p{L}\p{N}]’|${JOINER})${BARE_CHAR}+(?:(?:[\\/](?:${BARE_CHAR}|\[{1,2}[\p{L}\p{M}\p{N}._-]+\]{1,2}|\([\p{L}\p{M}\p{N}._-]+\)(?=[\\/]))+)+|\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=:\d+:\d|\(\d+,\d+\):\s+(?:error|warning) TS\d+:))(?:(?::\d+){1,2}|\(\d+,\d+\)(?=:\s+(?:error|warning) (?:TS|CS)\d+:))?|^${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: line \d+:)`,
   "gu",
 );
 // Between its quotes a path may hold spaces: a root or `dir/` and the rest, or a spaced `name.ext`.
 // Its first segment keeps ' or ’ between letters or digits, as a bare path does. A name or first
 // folder may end in the `(1)` or `[draft]` that makes ls quote it, as in `'Project (1)/Report.pdf'`.
-const QUOTED_CHAR = /(?:[\p{L}\p{M}\p{N}._ -]|(?<=[\p{L}\p{N}])['’](?=[\p{L}\p{N}]))/u.source;
-const QUOTED_SUFFIX = /(?:\([\p{L}\p{M}\p{N} _-]*\)|\[[\p{L}\p{M}\p{N} _-]*\])?/u.source;
+const QUOTED_CHAR = String.raw`(?:[\p{L}\p{M}\p{N}._ -]|(?<=[\p{L}\p{N}])['’](?=[\p{L}\p{N}])|${JOINER})`;
+const QUOTED_SUFFIX = /(?:\([\p{L}\p{M}\p{N} _-]*\)|\[[\p{L}\p{M}\p{N} _-]*\])/u.source;
 const QUOTED_PATH_CONTENT_PATTERN = new RegExp(
-  String.raw`^(?:(?:~[\\/]|\.{1,2}[\\/]|\/|[A-Za-z]:[\\/]|\\\\|${QUOTED_CHAR}+${QUOTED_SUFFIX}[\\/])[^\r\n]*|${QUOTED_CHAR}+${QUOTED_SUFFIX}\.[\p{L}\p{M}\p{N}_-]+(?::\d+){0,2})$`,
+  String.raw`^(?:(?:~[\\/]|\.{1,2}[\\/]|\/|[A-Za-z]:[\\/]|\\\\|${QUOTED_CHAR}+${QUOTED_SUFFIX}?[\\/])[^\r\n]*|${QUOTED_CHAR}+(?:${QUOTED_SUFFIX}(?:\.[\p{L}\p{M}\p{N}_-]+)*)?\.[\p{L}\p{M}\p{N}_-]+(?::\d+){0,2})$`,
   "u",
 );
 const POSITION_AFTER_QUOTE_PATTERN = /(?::\d+){0,2}/uy;
@@ -315,10 +317,22 @@ function collectMatches(
   return matches;
 }
 
+// Ends a path at the `](` that closes a Markdown label opened before it, which `separated` (the
+// same span of the line with label ends blanked) marks. Brackets opened within the path, as in
+// `foo[bar](baz).ts`, and a `]` no label opened are part of its name.
+function endAtMarkdownLabel(path: string, separated: string): string {
+  let depth = 0;
+  for (const { 0: bracket, index } of path.matchAll(/[[\]]/gu)) {
+    depth += bracket === "[" ? 1 : -1;
+    if (depth < 0 && separated.startsWith("  ", index)) return path.slice(0, index);
+  }
+  return path;
+}
+
 // A folder whose name has a space would end at it, so an unquoted path under the terminal's own
 // folder is read from that folder on. Each match starts where a bare path could and runs to the
 // next space, as other paths do.
-function* spacedFolderCandidates(line: string, folder: string): Generator<LinkCandidate> {
+function* spacedFolderCandidates(line: string, separatedLine: string, folder: string) {
   // Windows tools may print the folder with either separator, as in `C:/My App` for `C:\My App`.
   const separatorsAsEither = folder
     .replace(/[\\/]+$/u, "")
@@ -327,8 +341,14 @@ function* spacedFolderCandidates(line: string, folder: string): Generator<LinkCa
     .join("[\\\\/]");
   for (const { 0: root, index } of line.matchAll(new RegExp(separatorsAsEither, "gu"))) {
     if (/[^\s"'`<>(=:[{*]/u.test(line.charAt(index - 1))) continue;
-    const rest = /^(?:[\\/][^\s"'`<>]*)?/u.exec(line.slice(index + root.length))?.[0] ?? "";
-    const after = line.slice(index + root.length + rest.length);
+    const start = index + root.length;
+    const tail = /^(?:[\\/][^\s"'`<>]*)?/u.exec(line.slice(start))?.[0] ?? "";
+    const unlabelled = endAtMarkdownLabel(tail, separatedLine.slice(start, start + tail.length));
+    // A path that is ASCII up to a full-width mark ends there, as other paths do; the folder's
+    // space is ASCII too, and a mark in the folder's own name stays.
+    const stop = scriptPunctuationAfterAscii((root + unlabelled).replaceAll(" ", "_"));
+    const rest = stop > root.length ? unlabelled.slice(0, stop - root.length) : unlabelled;
+    const after = line.slice(start + rest.length);
     // `/my app2` and `/my app.bak` are other folders; `/my app.` ends a sentence.
     if (rest === "" && !/^(?:$|[\s"'`<>)\]}*]|[:,.;](?:$|\s))/u.test(after)) continue;
     yield { 0: root + rest, index };
@@ -375,7 +395,7 @@ export function extractTerminalLinks(line: string, folder?: string): TerminalLin
   ]);
   const folderMatches =
     folder !== undefined && /\s/u.test(folder)
-      ? collectMatches(line, "path", spacedFolderCandidates(line, folder), [
+      ? collectMatches(line, "path", spacedFolderCandidates(line, separatedLine, folder), [
           ...promptMatches,
           ...urlMatches,
           ...quotedMatches,
