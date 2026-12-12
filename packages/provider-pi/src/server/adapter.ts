@@ -27,7 +27,7 @@ import {
   type MessageId,
   type OrchestrationV2ProviderTurnTokenUsage,
 } from "@t3tools/contracts";
-import { PiSettings } from "../settings.ts";
+import type { PiSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -85,7 +85,6 @@ import { PI_STANDARD_SERVICE_TIER } from "./modelCapabilities.ts";
 
 export const PI_PROVIDER = ProviderDriverKind.make("pi");
 const PI_DRIVER_KIND = PI_PROVIDER;
-const DEFAULT_PI_SETTINGS = Schema.decodeSync(PiSettings)({});
 
 // Inherit Pi's configured defaultProvider/defaultModel without calling set_model.
 const PI_INHERIT_MODEL_SLUG = "default";
@@ -368,6 +367,12 @@ type PiMessageTokenUsage = Pick<
   OrchestrationV2ProviderTurnTokenUsage,
   "inputTokens" | "cachedInputTokens" | "outputTokens"
 >;
+
+interface OpenPiSubagentTask {
+  readonly agent: string;
+  readonly task: string;
+  readonly model: string | null;
+}
 
 interface ActivePiTurn {
   readonly turnInput: ProviderAdapter.ProviderAdapterV2TurnInput;
@@ -657,6 +662,8 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
       // In-flight tool calls by toolCallId so updates/completions after their turn settles still
       // land on the originating turn item (e.g. backgrounded nested calls via ctx.executeTool).
       const openTools = new Map<string, ActivePiTurn>();
+      // Subagents a `subagent` call showed as running, by call and task key, until they finish.
+      const openSubagentTasks = new Map<string, Map<string, OpenPiSubagentTask>>();
       const hasOutlivedOpenTools = (providerThreadId?: OrchestrationV2ProviderThread["id"]) => {
         const currentTurn = threadState?.activeTurn ?? null;
         for (const toolTurn of openTools.values()) {
@@ -1572,6 +1579,9 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         });
         if (toolName === "subagent") {
           yield* emitSubagentTasks(turn, toolCallId, resultRecord, completed);
+          if (completed) {
+            yield* closeOpenSubagentTasks(turn, toolCallId, status, isError ? outputText : "");
+          }
         }
       });
 
@@ -1598,10 +1608,16 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             !interrupted &&
             ((recordNumber(result, "exitCode") ?? 0) !== 0 || stopReason === "error");
           const outputText = piSubagentOutput(result);
-          yield* emitSubagent(turn, toolCallId, `${recordNumber(result, "step") ?? index}`, {
+          const taskKey = `${recordNumber(result, "step") ?? index}`;
+          const model = recordString(result, "model") ?? null;
+          const open = openSubagentTasks.get(toolCallId) ?? new Map<string, OpenPiSubagentTask>();
+          openSubagentTasks.set(toolCallId, open);
+          if (finished) open.delete(taskKey);
+          else open.set(taskKey, { agent, task, model });
+          yield* emitSubagent(turn, toolCallId, taskKey, {
             agent,
             task,
-            model: recordString(result, "model") ?? null,
+            model,
             status: interrupted
               ? "interrupted"
               : failed
@@ -1627,6 +1643,26 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           });
           const run = latestAsyncSnapshotRuns.find((run) => recordString(run, "id") === asyncId);
           if (run !== undefined) yield* updateAsyncRun(asyncId, tracked, run);
+        }
+      });
+
+      // Pi answers a `subagent` call that throws, such as on a refused provider key, with the
+      // message alone. Without its results the subagents it showed would stay running for good.
+      const closeOpenSubagentTasks = Effect.fnUntraced(function* (
+        turn: ActivePiTurn,
+        toolCallId: string,
+        status: OrchestrationV2Subagent["status"],
+        error: string,
+      ) {
+        const open = openSubagentTasks.get(toolCallId);
+        if (open === undefined) return;
+        openSubagentTasks.delete(toolCallId);
+        for (const [taskKey, task] of open) {
+          yield* emitSubagent(turn, toolCallId, taskKey, {
+            ...task,
+            status,
+            result: error.length > 0 ? error.slice(0, 10_000) : null,
+          });
         }
       });
 
@@ -5106,9 +5142,6 @@ export type PiAdapterV2DriverEnv =
   | ProviderHost.ProviderHost;
 
 export const PiAdapterV2Driver: ProviderAdapterDriver<PiSettings, PiAdapterV2DriverEnv> = {
-  driverKind: PI_DRIVER_KIND,
-  configSchema: PiSettings,
-  defaultConfig: (): PiSettings => DEFAULT_PI_SETTINGS,
   create: Effect.fn("PiAdapterV2Driver.create")(
     function* (input: ProviderAdapterDriverCreateInput<PiSettings>) {
       const hostEnvironment = yield* HostProcess.Environment;

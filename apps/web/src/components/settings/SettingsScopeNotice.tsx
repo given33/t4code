@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
+import { textDirection } from "../../textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -153,7 +154,9 @@ export function SettingsScopeNotice({
       >
         {choice.icon}
         <span className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="min-w-0 truncate text-sm font-medium">{choice.label}</span>
+          <span className="min-w-0 truncate text-sm font-medium" dir={textDirection(choice.label)}>
+            {choice.label}
+          </span>
           {choice.secondary ? (
             <Tooltip>
               <TooltipTrigger
