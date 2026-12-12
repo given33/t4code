@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- plugins run as child processes with synchronous setup.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -254,7 +254,7 @@ export async function runPluginExecJsonRpc(
         fail(new T4PluginError({ code: "disabled", message: "Plugin execution cancelled." }));
       }) ?? null;
 
-    // @effect-diagnostics-next-line globalTimers:off -- child_process timeout boundary
+    // oxlint-disable-next-line effecttsgo/global-timers -- child_process timeout boundary
     const timer = setTimeout(() => {
       appendPluginLog(input.logPath, [`[timeout] ${input.request.method} exceeded ${timeoutMs}ms`]);
       fail(

@@ -201,14 +201,12 @@ export const inspectClaudeQuery = Effect.fn("ClaudeThreadInspector.inspect")(fun
 });
 
 export const reconnectClaudeMcpServer = (query: ClaudeAgentSdkQuerySession, server: string) =>
-  query
-    .reconnectMcpServer(server)
-    .pipe(
-      Effect.mapError(
-        () =>
-          new ProviderMcpControlError({ server, detail: `Claude couldn't reconnect ${server}.` }),
-      ),
-    );
+  query.reconnectMcpServer(server).pipe(
+    Effect.tapError(Effect.logWarning),
+    Effect.mapError(
+      () => new ProviderMcpControlError({ server, detail: `Claude couldn't reconnect ${server}.` }),
+    ),
+  );
 
 export const toggleClaudeMcpServer = (
   query: ClaudeAgentSdkQuerySession,
@@ -217,6 +215,7 @@ export const toggleClaudeMcpServer = (
 ) =>
   query.toggleMcpServer
     ? query.toggleMcpServer(server, enabled).pipe(
+        Effect.tapError(Effect.logWarning),
         Effect.mapError(
           () =>
             new ProviderMcpControlError({

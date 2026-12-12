@@ -1178,6 +1178,7 @@ const make = Effect.gen(function* () {
         }).pipe(Effect.catchCause(observeError)),
       ),
       Effect.tapError(observeError),
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- the event subscription must come back; runs in the reactor scope until it closes.
       Effect.retry(Schedule.spaced("2 minutes")),
       Effect.forkIn(scope, { startImmediately: true }),
     );

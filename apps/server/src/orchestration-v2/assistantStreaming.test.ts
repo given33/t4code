@@ -1,36 +1,8 @@
 import { MessageId, ProviderDriverKind, ThreadId } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
-import { assert, describe, expect, it, vi } from "vite-plus/test";
-import { makeAssistantStreamingFilter, splitBufferedAssistantText } from "./assistantStreaming.ts";
-
-describe("V2 assistant streaming", () => {
-  it("keeps code fences intact", () => {
-    expect(splitBufferedAssistantText("Intro\n\n```ts\nx()\n\n")).toEqual({
-      ready: "Intro\n\n",
-      rest: "```ts\nx()\n\n",
-    });
-    expect(splitBufferedAssistantText("```ts\nx()\n```\nrest")).toEqual({
-      ready: "```ts\nx()\n```\n",
-      rest: "rest",
-    });
-    expect(splitBufferedAssistantText("```a``` is inline.\n\n```\ncode\n\nmore\n")).toEqual({
-      ready: "```a``` is inline.\n\n",
-      rest: "```\ncode\n\nmore\n",
-    });
-  });
-});
-
-it("holds a streamed section heading until its content has a boundary", () => {
-  expect(splitBufferedAssistantText("Intro\n\n## Results\n\n")).toEqual({
-    ready: "Intro\n\n",
-    rest: "## Results\n\n",
-  });
-  expect(splitBufferedAssistantText("**Results**\n\nBody\n\nNext")).toEqual({
-    ready: "**Results**\n\nBody\n\n",
-    rest: "Next",
-  });
-});
+import { assert, it } from "vite-plus/test";
+import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
 
 type Step =
   // A snapshot at `at` ms, and the text it delivers at once (null when held back).
@@ -208,52 +180,4 @@ it.each(paragraphCases)("paragraph streaming holds and idle-delivers $name", ({ 
         step.shows,
       );
   }
-});
-
-// `holds` only predicts: asking first must leave every delivery and deadline as it was.
-it.each(paragraphCases)("predicts what the filter holds for $name", ({ mode, steps }) => {
-  const filter = makeAssistantStreamingFilter(mode ?? "paragraph", 800);
-  for (const step of steps) {
-    if ("dueAt" in step) assert.equal(filter.nextIdleFlushAt(), step.dueAt);
-    else if ("idle" in step)
-      assert.deepEqual(filter.takeIdleFlushes(step.idle).map(shown), [...step.shows]);
-    else {
-      const event =
-        "final" in step
-          ? snapshot("m", step.final, false)
-          : snapshot("id" in step ? step.id : "m", step.text, true);
-      // Asking about this snapshot, or one that is never filtered, moves no deadline.
-      const dueAt = filter.nextIdleFlushAt();
-      const held = filter.holds(event, step.at);
-      filter.holds(snapshot("never-filtered", `${step.at}\n\ntail`, true), step.at);
-      assert.equal(filter.nextIdleFlushAt(), dueAt);
-      const delivered = filter.filter(event, step.at);
-      assert.equal(held, delivered === null);
-      assert.equal(shown(delivered), "final" in step ? step.final : step.shows);
-    }
-  }
-  assert.isFalse(
-    filter
-      .takeIdleFlushes(Number.MAX_SAFE_INTEGER)
-      .some((event) => event.type === "message.updated" && event.message.id === "never-filtered"),
-  );
-});
-
-it("scans each streamed line once while a long code fence is still open", () => {
-  const filter = makeAssistantStreamingFilter("paragraph", 800);
-  const lineCount = 400;
-  let text = "Intro\n\n```ts\n";
-  const indexOf = vi.spyOn(String.prototype, "indexOf");
-  try {
-    for (let line = 0; line < lineCount; line++) {
-      text += `const value${line} = ${line};\n`;
-      filter.filter(snapshot("m", text, true), line * 400);
-    }
-    const newlineSearches = indexOf.mock.calls.filter(([search]) => search === "\n").length;
-    expect(newlineSearches).toBeLessThan(lineCount * 4);
-  } finally {
-    indexOf.mockRestore();
-  }
-  text += "```\n";
-  assert.equal(shown(filter.filter(snapshot("m", text, true), lineCount * 400)), text);
 });

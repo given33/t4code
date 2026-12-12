@@ -16,13 +16,11 @@ import * as Stream from "effect/Stream";
 
 import * as Receipts from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as ServerConfig from "../../config.ts";
-import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as Registry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Replay from "../../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
-import { ProjectService } from "../../project/ProjectService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import {
   adapter,
@@ -45,6 +43,7 @@ import * as ThreadTaskReactor from "../threadTasks/ThreadTaskReactor.ts";
 import * as ThreadTaskService from "../threadTasks/ThreadTaskService.ts";
 import * as ActiveWaitBus from "./ActiveWaitBus.ts";
 import * as ActiveWaitService from "./ActiveWaitService.ts";
+import { layerUnusedSecretsAndProjects } from "../T4Services.testkit.ts";
 
 const makeControlledDatabase = () => {
   const control = { failNext: 0, beforeRead: Effect.void as Effect.Effect<void> };
@@ -524,10 +523,9 @@ it.effect("server T4 services share one bus between producers and the active-wai
     ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t4-active-waits-wiring-" }).pipe(
       Layer.provide(NodeServices.layer),
     ),
-    Layer.mock(ServerSecretStore.ServerSecretStore)({}),
+    layerUnusedSecretsAndProjects,
     NodeCrypto.layer,
     makeDriversLayer(makeController()),
-    Layer.mock(ProjectService)({}),
   );
   const layer = T4Services.makeLayer(T4Sqlite.layerMemory).pipe(
     Layer.provideMerge(Threads.layer.pipe(Layer.provide(core))),

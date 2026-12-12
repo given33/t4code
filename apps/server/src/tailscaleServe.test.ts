@@ -11,12 +11,11 @@ import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { HttpServer } from "effect/http";
-import * as NetAddress from "effect/net/NetAddress";
 import { ChildProcessSpawner } from "effect/process";
 import { TestClock } from "effect/testing";
 
 import * as TailscaleServe from "./tailscaleServe.ts";
+import { layerServerAddress } from "./tailscaleServe.testkit.ts";
 
 const encoder = new TextEncoder();
 const SERVE_PORT = 18443;
@@ -265,12 +264,7 @@ const startTailscaleServe = Effect.fn(function* (options: FakeOptions = {}) {
       awaitActivation: Effect.void,
     }).pipe(
       Layer.provide(
-        Layer.merge(
-          fakeLayers(fake, files, options.recordFails),
-          Layer.mock(HttpServer.HttpServer)({
-            address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 18638),
-          }),
-        ),
+        Layer.merge(fakeLayers(fake, files, options.recordFails), layerServerAddress(18638)),
       ),
     ),
     scope,

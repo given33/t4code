@@ -14,6 +14,7 @@ export class OtlpEndpointCheck extends Context.Service<
 export const layer = Layer.succeed(
   OtlpEndpointCheck,
   OtlpEndpointCheck.of({
+    // oxlint-disable-next-line require-yield -- outbound probing is off, so the check never runs.
     check: Effect.fn("OtlpEndpointCheck.check")(function* () {
       return { _tag: "Unreachable", timedOut: false } as const;
     }),

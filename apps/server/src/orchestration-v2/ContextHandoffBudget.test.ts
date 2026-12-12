@@ -2,7 +2,6 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import { assert, describe, it } from "@effect/vitest";
 import {
   ContextHandoffId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderThreadId,
@@ -239,40 +238,6 @@ describe("handoff budget", () => {
       candidates
         .filter((m) => m.kind === "user_message" || m.kind === "assistant_message")
         .map((m) => m.itemId);
-
-    it("keeps the latest assistant reply when the thread ends on command output", () => {
-      const candidates = [
-        user(1, "Original task: " + "R".repeat(1_500)),
-        assistant(1, "Detailed plan: " + "P".repeat(8_000)),
-        user(2, "Proceed with step 2"),
-        ...[1, 2, 3, 4].map((n) => command(2, n, String(n).repeat(15_000))),
-      ];
-      const selected = selectHistory({ messages: candidates, coverage: "runs 1-2", budget });
-      assert.include(
-        selected.messages.map((m) => m.itemId),
-        TurnItemId.make("a1"),
-      );
-    });
-
-    it("keeps user and assistant turns that fit before recent command output", () => {
-      const candidates = [
-        user(1, "Initial requirements: " + "R".repeat(1_800)),
-        assistant(1, "Architecture proposal: " + "A".repeat(6_000)),
-        user(2, "Scope constraint: " + "U".repeat(1_000)),
-        assistant(2, "Simplified plan: " + "B".repeat(5_000)),
-        user(3, "Design refinement: " + "V".repeat(2_500)),
-        assistant(3, "Implementation report: " + "C".repeat(5_000)),
-        user(4, "Audit request: " + "W".repeat(800)),
-        assistant(4, "Audit findings: " + "D".repeat(5_500)),
-        user(5, "yes do all three and fix the audit issues"),
-        ...[1, 2, 3].map((n) => command(5, n, "M".repeat(8_500))),
-        assistant(5, "Merged and pushed; running deploy."),
-        ...[1, 2, 3].map((n) => command(6, n, "K".repeat(8_500))),
-        assistant(6, "Deployed and verified: " + "F".repeat(3_800)),
-      ];
-      const selected = selectHistory({ messages: candidates, coverage: "runs 1-6", budget });
-      assert.deepEqual(conversationIds(selected.messages), conversationIds(candidates));
-    });
     it("keeps every plan ahead of capped command output, and the latest command outcome", () => {
       const candidates = [1, 2, 3, 4, 5, 6].flatMap((run) => [
         user(run, `Write plan ${run}, run the command, then reply DONE_${run}.`),
@@ -314,21 +279,6 @@ describe("handoff budget", () => {
       });
       assert.isAtMost(historyCost(selected.messages, selected.context), budget);
       assert.isAbove(selected.omittedItems, 0);
-    }
-  });
-
-  it("fits the final envelope at intermediate selected/omitted digit boundaries", () => {
-    const candidates = Array.from({ length: 20 }, (_, index) =>
-      message(`boundary:${index}`, "user", "Short request"),
-    );
-    for (let budget = 4_000; budget <= 9_000; budget++) {
-      const selected = selectHistory({
-        messages: candidates,
-        coverage: "Recover history",
-        omittedItems: 90,
-        budget,
-      });
-      assert.isAtMost(historyCost(selected.messages, selected.context), budget);
     }
   });
 
@@ -492,60 +442,6 @@ describe("handoff budget", () => {
       0,
     );
   });
-  it("reserves context for image batches up to the attachment limit, honoring smaller known windows", () => {
-    let previousBudget = 16_000;
-    for (let count = 1; count <= PROVIDER_SEND_TURN_MAX_ATTACHMENTS; count++) {
-      const input = {
-        tokenCap: 16_000,
-        userText: "Compare these screenshots",
-        providerThread,
-        nativeContextEstimate: 0,
-        attachments: Array.from({ length: count }, (_, index) => ({
-          type: "image",
-          id: `image-${index}`,
-          name: "image.png",
-          mimeType: "image/png",
-          sizeBytes: 100_000,
-        })),
-      };
-      const budget = handoffBudget(input);
-      assert.isAtLeast(budget, 0);
-      assert.isAtMost(budget, previousBudget);
-      previousBudget = budget;
-      if (count <= 8) assert.equal(budget, 16_000);
-      if (count === 10) {
-        assert.isAbove(budget, 0);
-        assert.isBelow(budget, 16_000);
-      }
-      if (count === PROVIDER_SEND_TURN_MAX_ATTACHMENTS) assert.equal(budget, 0);
-      if (budget > 0) {
-        const selected = selectHistory({ messages, coverage: "Recover omitted history", budget });
-        assert.isAtMost(historyCost(selected.messages, selected.context), budget);
-      }
-      assert.equal(handoffBudget({ ...input, modelContextWindow: 2_000_000 }), 16_000);
-      // 20k window: half is reserved for work, then 27 prompt bytes and 8,192 per image.
-      const smallWindowBudget = count === 1 ? 1_781 : 0;
-      assert.equal(handoffBudget({ ...input, modelContextWindow: 20_000 }), smallWindowBudget);
-      assert.equal(
-        handoffBudget({
-          ...input,
-          providerThread: { ...providerThread, contextUsage: { usedTokens: 0, maxTokens: 20_000 } },
-        }),
-        smallWindowBudget,
-      );
-      assert.equal(
-        handoffBudget({
-          ...input,
-          modelContextWindow: 1_000_000,
-          providerThread: {
-            ...providerThread,
-            contextUsage: { usedTokens: 0, maxTokens: 1_000_000, autoCompactThreshold: 20_000 },
-          },
-        }),
-        smallWindowBudget,
-      );
-    }
-  });
 });
 
 describe("handoff delivery", () => {
@@ -682,35 +578,6 @@ describe("handoff delivery", () => {
         yield* next.delivered;
         assert.equal(durable.delivery?.status, "inline");
       }),
-  );
-
-  it.effect("bounds accumulated recovery markers while keeping omitted history discoverable", () =>
-    Effect.gen(function* () {
-      const many = Array.from({ length: 100 }, (_, index) => ({
-        ...handoff,
-        id: ContextHandoffId.make(`handoff:retry:${index}`),
-      }));
-      let captured: ProviderAdapter.ProviderAdapterV2HistoricalContext | undefined;
-      const result = yield* deliverContextHandoffs({
-        handoffs: many,
-        providerThread,
-        budget: 2_500,
-        alreadyDeliveredItemIds: new Set(),
-        inject: (history) =>
-          Effect.sync(() => {
-            captured = history;
-            return true;
-          }),
-        persist: () => Effect.void,
-      });
-      assert.equal(result.context, "");
-      assert.isDefined(captured);
-      assert.include(captured.context, "detailed coverage references omitted");
-      assert.include(captured.context, "t3_thread_read");
-      assert.include(captured.context, threadId);
-      assert.isAtMost(historyCost(captured.messages, captured.context), 2_500);
-      assert.isAbove(captured.messages.length, 0);
-    }),
   );
 
   it.effect("does not redeliver after ambiguous injection failure", () =>

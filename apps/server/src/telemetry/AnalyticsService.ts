@@ -24,6 +24,7 @@ export class AnalyticsService extends Context.Service<
 >()("t3/telemetry/AnalyticsService") {}
 
 const noopService = AnalyticsService.of({
+  // oxlint-disable-next-line require-yield -- telemetry is off, so nothing is recorded.
   record: Effect.fn("AnalyticsService.record")(function* () {
     return false;
   }),

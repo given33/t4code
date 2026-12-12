@@ -26,6 +26,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
 import { McpSchema, McpServer } from "effect/ai";
 
@@ -58,10 +59,8 @@ import * as SpawnGroup from "./spawnGroup.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
 import * as PeerLinkRequests from "../peer/PeerLinkRequests.ts";
-import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
-import * as ThreadHandoff from "../peer/handoff/ThreadHandoff.ts";
-import * as HandoffImport from "../peer/handoff/HandoffImport.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
 
 // A linked environment's session drives this one's real orchestrator through
 // its real T3 tools. What the link starts carries its origin, and the link
@@ -79,7 +78,7 @@ const adapter = {
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerOrchestrator = Layer.mergeAll(
   layerDatabase,
-  ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+  ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer), Layer.provide(layerDatabase)),
   ProviderReplayHarness.layerWithRegistry(
     { name: "link-origin" },
     ProviderAdapterRegistry.layerFromAdapters([adapter]),
@@ -188,20 +187,20 @@ const layerTools = Layer.mergeAll(
     }),
   ),
   Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
-  // Services the toolkits declare that these calls never reach.
+  Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
+  Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
   Layer.provide(
-    Layer.mergeAll(
-      Layer.mock(SecretRequests.SecretRequests)({}),
-      Layer.mock(PeerForwarding.PeerForwarding)({}),
+    Layer.merge(
       Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
-      Layer.mock(PeerLinks.PeerLinks)({}),
-      Layer.mock(ThreadImportService.ThreadImportService)({}),
-      Layer.mock(ThreadHandoff.ThreadHandoff)({}),
-      Layer.mock(HandoffImport.HandoffImport)({}),
-      Layer.mock(ThreadSearch.ThreadSearch)({}),
-      Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+      Layer.merge(
+        Layer.mock(ThreadImportService.ThreadImportService)({}),
+        HandoffTestkit.layerUnused,
+      ),
     ),
   ),
+  Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
+  Layer.provide(Layer.mock(ThreadSearch.ThreadSearch)({})),
+  Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
   Layer.provide(
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/p" }),
   ),

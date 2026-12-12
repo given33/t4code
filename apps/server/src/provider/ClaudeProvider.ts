@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the SDK's spawn hook returns a Node child process.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the SDK's spawn hook returns a Node child process.
 import * as NodeChildProcess from "node:child_process";
 
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";

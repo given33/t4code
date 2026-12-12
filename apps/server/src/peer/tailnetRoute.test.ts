@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Verifies pinned-TLS handshake, zero-byte pin mismatch, stalled-socket abort/cap, and persisted epochs against local listeners.
+// oxlint-disable effecttsgo/node-builtin-import -- Verifies pinned-TLS handshake, zero-byte pin mismatch, stalled-socket abort/cap, and persisted epochs against local listeners.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeHttps from "node:https";
@@ -640,7 +640,9 @@ describe("tailnetRoute", () => {
           for (const controller of controllers) {
             controller.abort();
           }
-          yield* Effect.promise(() => Promise.all(pendingErrors));
+          yield* Effect.forEach(pendingErrors, (pending) => Effect.promise(() => pending), {
+            concurrency: "unbounded",
+          });
           expect(cappedAgent.pendingHandshakeCount).toBe(0);
           expect(drained).toBe(true);
         }),
@@ -824,7 +826,9 @@ describe("tailnetRoute", () => {
           while (heldResponses.length > 0) {
             heldResponses.shift()?.();
           }
-          yield* Effect.promise(() => Promise.all(activeRequests));
+          yield* Effect.forEach(activeRequests, (pending) => Effect.promise(() => pending), {
+            concurrency: "unbounded",
+          });
           const poolDrained = Promise.withResolvers<void>();
           poolAgent.retire(() => {
             poolDrained.resolve();
@@ -1037,7 +1041,9 @@ describe("tailnetRoute", () => {
           expect(r17Arrivals).toBe(1);
           for (const release of heldByKey.values()) release();
           heldByKey.clear();
-          yield* Effect.promise(() => Promise.all(activeA));
+          yield* Effect.forEach(activeA, (pending) => Effect.promise(() => pending), {
+            concurrency: "unbounded",
+          });
           agentA.destroy();
 
           // Scenario B: Aborted queued head #18 does not block live queued #19 behind it, and retire drains.
@@ -1062,7 +1068,9 @@ describe("tailnetRoute", () => {
           yield* Effect.promise(() => req18);
           for (const release of heldByKey.values()) release();
           heldByKey.clear();
-          yield* Effect.promise(() => Promise.all(activeB));
+          yield* Effect.forEach(activeB, (pending) => Effect.promise(() => pending), {
+            concurrency: "unbounded",
+          });
           const drainedB = Promise.withResolvers<void>();
           agentB.retire(() => drainedB.resolve());
           expect(
@@ -1103,7 +1111,9 @@ describe("tailnetRoute", () => {
           agentC.retire(() => drainedC.resolve());
           for (const release of heldByKey.values()) release();
           heldByKey.clear();
-          yield* Effect.promise(() => Promise.all(activeC));
+          yield* Effect.forEach(activeC, (pending) => Effect.promise(() => pending), {
+            concurrency: "unbounded",
+          });
           expect(
             (yield* Effect.promise(() => drainedC.promise).pipe(
               Effect.timeoutOption(Duration.seconds(1)),
@@ -1265,8 +1275,12 @@ describe("tailnetRoute", () => {
             trackRequest(fullAgent, `/fast?q=${index}`),
           );
           fullAgent.destroy();
-          const overflowOutcomes = yield* Effect.promise(() =>
-            Promise.all(queuedOverflow.map((entry) => entry.settled)),
+          const overflowOutcomes = yield* Effect.forEach(
+            queuedOverflow.map((entry) => entry.settled),
+            (pending) => Effect.promise(() => pending),
+            {
+              concurrency: "unbounded",
+            },
           ).pipe(Effect.timeoutOption(Duration.seconds(1)));
           expect(overflowOutcomes._tag).toBe("Some");
           if (overflowOutcomes._tag === "Some") {
@@ -1278,7 +1292,13 @@ describe("tailnetRoute", () => {
             }
           }
           for (const release of heldResponses.splice(0)) release();
-          yield* Effect.promise(() => Promise.all(activeRuns.map((entry) => entry.settled)));
+          yield* Effect.forEach(
+            activeRuns.map((entry) => entry.settled),
+            (pending) => Effect.promise(() => pending),
+            {
+              concurrency: "unbounded",
+            },
+          );
         }),
       ),
   );

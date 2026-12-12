@@ -467,7 +467,7 @@ export const makeAntigravityCliUsageProbe = Effect.fn("makeAntigravityCliUsagePr
 
       const run = Effect.gen(function* () {
         // Prepare isolated profile and temp workspace before starting the child-process timeout.
-        // @effect-diagnostics-next-line anyUnknownInErrorContext:off -- prepareSpawn errors are opaque; only setup errors are told apart below.
+        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- prepareSpawn errors are opaque; only setup errors are told apart below.
         const spawn = yield* input.prepareSpawn;
         const effectiveVersion = spawn.version ?? context.version;
         const latestQuarantine = (yield* Ref.get(stateRef)).quarantine;

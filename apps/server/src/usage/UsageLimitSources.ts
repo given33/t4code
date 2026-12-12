@@ -332,6 +332,7 @@ export const make = Effect.gen(function* () {
 
   const readHistory = Effect.fn("UsageLimitSources.readHistory")(function* (days?: number) {
     const settings = yield* settingsService.getSettings.pipe(
+      Effect.tapError(Effect.logWarning),
       Effect.mapError(
         () => new UsageLimitSourceError({ detail: "Could not read server settings." }),
       ),

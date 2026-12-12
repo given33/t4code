@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Node crypto supplies AES-256-GCM for at-rest encryption.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Node crypto supplies AES-256-GCM for at-rest encryption.
 import * as NodeCrypto from "node:crypto";
 import {
   IsoDateTime,

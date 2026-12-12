@@ -1,15 +1,13 @@
 import { expect, it } from "@effect/vitest";
-import { CommandId, ProjectId, type T4ExternalWatchId } from "@t3tools/contracts";
+import { CommandId, type T4ExternalWatchId } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
-import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
 import * as ThreadTaskReactor from "../threadTasks/ThreadTaskReactor.ts";
 import * as ThreadTaskService from "../threadTasks/ThreadTaskService.ts";
 import { updateRun } from "../threadTasks/ThreadTask.testkit.ts";
@@ -26,6 +24,7 @@ import {
   sqlClient,
   wakeMessages,
 } from "./ExternalWatch.testkit.ts";
+import { layerAddressedGitHubProject } from "../T4Services.testkit.ts";
 
 it.effect("parses runUrl (including GHE & attempts) and rejects conflicting arguments", () => {
   const controller = makeController({
@@ -133,24 +132,10 @@ it.effect(
   "resolves default repository from PullRequestService.addressedProject when omitted",
   () => {
     const controller = makeController();
-    const pullRequests = Layer.mock(PullRequestService.PullRequestService)({
-      addressedProject: (projectId: ProjectId) =>
-        Effect.succeed({
-          projectId,
-          workspaceRoot: "/tmp/repo",
-          repositoryIdentity: {
-            provider: "github",
-            canonicalKey: "github.com/acme/default-repo",
-            displayName: "acme/default-repo",
-            owner: "acme",
-            name: "default-repo",
-            locator: {
-              source: "git-remote",
-              remoteName: "origin",
-              remoteUrl: "https://github.com/acme/default-repo.git",
-            },
-          },
-        } as never),
+    const pullRequests = layerAddressedGitHubProject({
+      workspaceRoot: "/tmp/repo",
+      owner: "acme",
+      name: "default-repo",
     });
     return Effect.gen(function* () {
       const caller = yield* createThread("caller");
