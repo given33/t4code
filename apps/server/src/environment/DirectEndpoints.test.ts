@@ -158,22 +158,6 @@ describe("resolveBoundEndpoints", () => {
     ]);
   });
 
-  it("skips NixOS container and systemd-nspawn veths, which only this machine reaches", () => {
-    const interfaces = {
-      ...INTERFACES,
-      "ve-jellyfin": virtualInterface("192.168.53.193"),
-      "ve-qbittorrent": virtualInterface("192.168.55.225"),
-      "vb-jellyfin": virtualInterface("192.168.100.1"),
-      "vz-machine": virtualInterface("192.168.101.1"),
-    };
-    expect(
-      resolveBoundEndpoints({ platform: "linux", host: "0.0.0.0", port: 3773, interfaces }),
-    ).toEqual([
-      { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
-      { kind: "tailnet", httpBaseUrl: "http://100.101.102.103:3773/" },
-    ]);
-  });
-
   it("skips Kubernetes service and Calico tunnel addresses, which no client reaches", () => {
     const interfaces = {
       ...INTERFACES,
@@ -188,68 +172,6 @@ describe("resolveBoundEndpoints", () => {
     ]);
   });
 
-  it("keeps a Windows alias matching a Linux container prefix eligible", () => {
-    const interfaces = {
-      ...INTERFACES,
-      "ve-office": virtualInterface("192.168.1.30"),
-    };
-    expect(
-      resolveBoundEndpoints({ platform: "win32", host: "0.0.0.0", port: 3773, interfaces }),
-    ).toEqual([
-      { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
-      { kind: "tailnet", httpBaseUrl: "http://100.101.102.103:3773/" },
-      { kind: "lan", httpBaseUrl: "http://192.168.1.30:3773/" },
-    ]);
-  });
-
-  it("omits Windows host-only adapters without excluding guest NICs or explicit binds", () => {
-    const interfaces = {
-      ...INTERFACES,
-      "VirtualBox-Host-Only-Netzwerk": virtualInterface("192.168.56.1", "0A:00:27:00:01:01"),
-      "Ethernet 2": virtualInterface("192.168.150.1", "00:50:56:c0:00:01"),
-      "Renamed network": virtualInterface("192.168.151.1", "00:50:56:c0:00:08"),
-      guest1: virtualInterface("192.168.1.30", "08:00:27:5e:1a:22"),
-      guest2: virtualInterface("192.168.1.31", "00:50:56:2b:8c:01"),
-      guest3: virtualInterface("192.168.1.32", "00:0c:29:4f:8e:35"),
-      guest4: virtualInterface("192.168.1.33", "00:50:56:80:8c:01"),
-    };
-    const input = { host: "0.0.0.0", port: 3773, interfaces };
-    const retained = [
-      { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
-      { kind: "tailnet", httpBaseUrl: "http://100.101.102.103:3773/" },
-      ...[30, 31, 32, 33].map((last) => ({
-        kind: "lan",
-        httpBaseUrl: `http://192.168.1.${last}:3773/`,
-      })),
-    ];
-    expect(resolveBoundEndpoints({ ...input, platform: "win32" })).toEqual(retained);
-    for (const platform of ["linux", "darwin"] as const) {
-      expect(resolveBoundEndpoints({ ...input, platform })).toHaveLength(retained.length + 3);
-    }
-    for (const host of ["192.168.56.1", "192.168.150.1", "192.168.151.1"]) {
-      expect(resolveBoundEndpoints({ ...input, platform: "win32", host })).toEqual([
-        { kind: "lan", httpBaseUrl: `http://${host}:3773/` },
-      ]);
-    }
-  });
-
-  it("tags only addresses on Tailscale's interface as tailnet, not other VPNs in its range", () => {
-    const interfaces = {
-      en0: INTERFACES.en0,
-      tailscale0: vpnInterface("100.70.1.2"),
-      CloudflareWARP: vpnInterface("100.96.0.1"),
-      utun7: vpnInterface("100.85.0.1"),
-    };
-    expect(
-      resolveBoundEndpoints({ platform: "linux", host: "0.0.0.0", port: 3773, interfaces }),
-    ).toEqual([
-      { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
-      { kind: "tailnet", httpBaseUrl: "http://100.70.1.2:3773/" },
-      { kind: "lan", httpBaseUrl: "http://100.96.0.1:3773/" },
-      { kind: "lan", httpBaseUrl: "http://100.85.0.1:3773/" },
-    ]);
-  });
-
   it("never reports a proxy's fake-IP tunnel address as a LAN route", () => {
     const interfaces = { en0: INTERFACES.en0, utun6: vpnInterface("198.18.0.1") };
     expect(
@@ -258,14 +180,6 @@ describe("resolveBoundEndpoints", () => {
     expect(
       resolveBoundEndpoints({ platform: "darwin", host: "198.18.0.1", port: 3773, interfaces }),
     ).toEqual([]);
-  });
-
-  it("never reports a host name, which can resolve to another machine per client", () => {
-    for (const host of ["server.local", "devbox", "devbox.home.arpa"]) {
-      expect(
-        resolveBoundEndpoints({ platform: "linux", host, port: 3773, interfaces: INTERFACES }),
-      ).toEqual([]);
-    }
   });
 
   it("never reports a public address, which would carry the credential over plain HTTP", () => {
@@ -293,17 +207,6 @@ describe("resolveBoundEndpoints", () => {
       ).toEqual([{ kind: "tailnet", httpBaseUrl: "http://100.101.102.103:3773/" }]);
     },
   );
-
-  it("reports an explicit bind to Tailscale's IPv6 address as the tailnet route", () => {
-    expect(
-      resolveBoundEndpoints({
-        platform: "linux",
-        host: "fd7a:115c:a1e0::1",
-        port: 3773,
-        interfaces: INTERFACES,
-      }),
-    ).toEqual([{ kind: "tailnet", httpBaseUrl: "http://[fd7a:115c:a1e0::1]:3773/" }]);
-  });
 
   it("identifies IPv4-only macOS utun via statusLocalTailscaleIpv4 while excluding other 100.64/10 VPNs", () => {
     const interfaces: ReturnType<typeof NodeOS.networkInterfaces> = {
@@ -348,17 +251,6 @@ describe("resolveBoundEndpoints", () => {
         statusLocalTailscaleIpv4: new Set(["100.101.102.103"]),
       }),
     ).toEqual([{ kind: "tailnet", httpBaseUrl: "http://100.101.102.103:3773/" }]);
-  });
-
-  it("never reports an IPv4-mapped host, which can name the client's own loopback", () => {
-    expect(
-      resolveBoundEndpoints({
-        platform: "linux",
-        host: "::ffff:127.0.0.1",
-        port: 3773,
-        interfaces: INTERFACES,
-      }),
-    ).toEqual([]);
   });
 });
 

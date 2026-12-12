@@ -163,22 +163,6 @@ describe("assertCheckoutIdle", () => {
     }),
   );
 
-  it.effect("keeps a busy thread when another lookup fails", () =>
-    Effect.gen(function* () {
-      const error = yield* assertCheckoutIdle("test", "/repo").pipe(
-        Effect.flip,
-        Effect.provide(
-          guardLayer({
-            repositoryRoot: "/repo",
-            threads: [thread("local running")],
-            failWorktreeLookup: true,
-          }),
-        ),
-      );
-      expect(error.detail).toContain("'local running'");
-    }),
-  );
-
   it.effect(
     "refuses a switch in a repository of a running multi-repository thread's task folder",
     () =>

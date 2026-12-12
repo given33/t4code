@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Pinned-TLS tailnet egress uses node:crypto, node:http, node:https, node:os, and node:tls directly.
+// oxlint-disable effecttsgo/node-builtin-import -- Pinned-TLS tailnet egress uses node:crypto, node:http, node:https, node:os, and node:tls directly.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import * as NodeHttps from "node:https";
@@ -916,7 +916,7 @@ export class PinnedTailnetHttpsAgent extends NodeHttps.Agent {
       socket.destroy(error);
       finish(error);
     };
-    // @effect-diagnostics-next-line globalTimers:off -- Node agent callback code, outside Effect
+    // oxlint-disable-next-line effecttsgo/global-timers -- Node agent callback code, outside Effect
     const handshakeTimer = setTimeout(() => {
       if (settled) return;
       const error = Object.assign(new Error("Peer Tailscale TLS handshake timed out."), {

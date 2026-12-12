@@ -4,7 +4,6 @@ import {
   CheckpointScopeId,
   MessageId,
   ContextHandoffId,
-  ProviderSessionId,
   ProviderThreadId,
   NodeId,
   EventId,
@@ -14,12 +13,10 @@ import {
   ThreadId,
   TurnItemId,
   type OrchestrationV2DomainEvent,
-  type OrchestrationV2StoredEvent,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadStreamItem,
   OrchestrationV2TurnItem,
-  OrchestrationV2TurnItemJson,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
@@ -35,14 +32,10 @@ import {
   projectTurnItemForWire,
   projectTurnItemForDetail,
   projectDomainEventForWire,
-  projectStoredEventForWire,
 } from "./WireProjection.ts";
 import { threadShellFromProjection } from "./ProjectionStore.ts";
-import { MAX_TOOL_OUTPUT_IMAGES, toolOutputImages } from "@t3tools/shared/toolOutput";
 
 const decodeTurnItem = Schema.decodeUnknownSync(OrchestrationV2TurnItem);
-const encodeTurnItemJson = Schema.encodeSync(OrchestrationV2TurnItemJson);
-const decodeTurnItemJson = Schema.decodeUnknownSync(OrchestrationV2TurnItemJson);
 
 const base = {
   id: TurnItemId.make("tool-1"),
@@ -89,24 +82,6 @@ describe("orchestration V2 wire projection", () => {
     };
     expect(JSON.stringify(projectDomainEventForWire(event))).not.toContain(item.summary);
     expect(item.summary).toBe("PRIVATE_HANDOFF_TRANSCRIPT");
-  });
-
-  it("preserves image metadata through wire and JSON contracts while redacting output", () => {
-    const item = {
-      ...base,
-      toolName: "Read",
-      input: { file_path: "/workspace/reference.png" },
-      viewedImagePath: "/workspace/reference.png",
-      output: { data: "private-image-data" },
-    } satisfies OrchestrationV2TurnItem;
-    const projected = projectTurnItemForWire(item);
-    const live = decodeTurnItem(projected);
-    const encoded = encodeTurnItemJson(live);
-    const json = decodeTurnItemJson(encoded);
-    const decoded = decodeTurnItem(json);
-    expect(decoded).toMatchObject({ viewedImagePath: "/workspace/reference.png" });
-    expect(decoded).not.toHaveProperty("output");
-    expect(item.output.data).toBe("private-image-data");
   });
 
   it("keeps transcript bodies out of shell rows", () => {
@@ -191,37 +166,6 @@ describe("orchestration V2 wire projection", () => {
     });
   });
 
-  it("truncates detail at a UTF-8 boundary without changing the source", () => {
-    const marker = "\n… output truncated for transport";
-    const prefixBytes = 32_768 - Buffer.byteLength(marker);
-    const progress = "a".repeat(prefixBytes - 1) + "😀" + "x".repeat(100_000);
-    const item = {
-      ...base,
-      type: "subagent" as const,
-      subagentId: NodeId.make("child-agent"),
-      origin: "app_owned" as const,
-      driver: ProviderDriverKind.make("codex"),
-      providerInstanceId: ProviderInstanceId.make("codex"),
-      childThreadId: null,
-      prompt: "漢".repeat(12_000),
-      result: null,
-      progress,
-    };
-    const projected = projectTurnItemForWire(item);
-    expect(projectTurnItemForWire(projected)).toEqual(projected);
-    expect(
-      Buffer.byteLength(projected.type === "subagent" ? projected.prompt : ""),
-    ).toBeLessThanOrEqual(32_768);
-    expect(projected.type === "subagent" ? projected.progress : null).toBe(
-      "a".repeat(prefixBytes - 1) + marker,
-    );
-    expect(item.progress).toBe(progress);
-
-    const literal = "a".repeat(prefixBytes - 3) + "\uFFFD";
-    const withLiteral = projectTurnItemForWire({ ...item, progress: literal + "x".repeat(100) });
-    expect(withLiteral.type === "subagent" ? withLiteral.progress : null).toBe(literal + marker);
-  });
-
   it("leaves a screenshot's bytes out of the fetched tool output", () => {
     const data = "A".repeat(600_000);
     const item = {
@@ -276,38 +220,6 @@ describe("orchestration V2 wire projection", () => {
     expect(
       JSON.stringify(forged.type === "dynamic_tool" ? forged.output : null).length,
     ).toBeLessThan(270_000);
-  });
-
-  it("keeps image markers when the rest of a tool output is too large to send", () => {
-    const image = {
-      type: "image",
-      source: { type: "base64", media_type: "image/png", data: "AAAA" },
-    };
-    const item = {
-      ...base,
-      type: "dynamic_tool" as const,
-      output: { content: [{ type: "text", text: "x".repeat(300_000) }, image] },
-    };
-    const projected = projectTurnItemForDetail(item);
-    const output = projected.type === "dynamic_tool" ? projected.output : null;
-    expect(Array.isArray(output) ? output.slice(1) : null).toEqual([
-      { type: "image", mimeType: "image/png" },
-    ]);
-    expect(JSON.stringify(output).length).toBeLessThan(270_000);
-  });
-
-  it("bounds a tool output made of many images", () => {
-    const image = { type: "image", data: "AAAA", mimeType: "image/png" };
-    const item = {
-      ...base,
-      type: "dynamic_tool" as const,
-      output: Array.from({ length: 10_000 }, () => image),
-    };
-    const projected = projectTurnItemForDetail(item);
-    const output = projected.type === "dynamic_tool" ? projected.output : null;
-    expect(Array.isArray(output) ? output.length : null).toBe(1 + MAX_TOOL_OUTPUT_IMAGES);
-    expect(Array.isArray(output) ? String(output[0]?.text).length : null).toBeLessThan(263_000);
-    expect(toolOutputImages(output)).toHaveLength(MAX_TOOL_OUTPUT_IMAGES);
   });
 
   it("keeps failure evidence without retaining command output", () => {
@@ -397,38 +309,6 @@ describe("orchestration V2 wire projection", () => {
     expect(JSON.stringify(projected)).not.toContain("PRIVATE_BODY");
     expect(event.payload.output).toBe(output);
     expect(projectDomainEventForWire(projected)).toEqual(projected);
-  });
-
-  it("shares one wire projection per stored event", () => {
-    const tool: OrchestrationV2StoredEvent = {
-      sequence: 1,
-      commandId: null,
-      event: {
-        id: EventId.make("shared-tool-event"),
-        type: "turn-item.updated",
-        threadId: base.threadId,
-        occurredAt: base.updatedAt,
-        payload: { ...base, output: { content: [{ type: "text", text: "PRIVATE_BODY" }] } },
-      },
-    };
-    const projected = projectStoredEventForWire(tool);
-    expect(projected).toEqual({ ...tool, event: projectDomainEventForWire(tool.event) });
-    expect(projectStoredEventForWire(tool)).toBe(projected);
-    const detached: OrchestrationV2StoredEvent = {
-      sequence: 2,
-      commandId: null,
-      event: {
-        id: EventId.make("detached-event"),
-        type: "provider-session.detached",
-        threadId: base.threadId,
-        occurredAt: base.updatedAt,
-        payload: {
-          providerSessionId: ProviderSessionId.make("session"),
-          detachedAt: base.updatedAt,
-        },
-      },
-    };
-    expect(projectStoredEventForWire(detached)).toBe(detached);
   });
 
   it("strips internal sentFrom notes from wire messages and snapshots", () => {

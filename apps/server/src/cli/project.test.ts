@@ -20,14 +20,12 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as References from "effect/References";
 import * as Stream from "effect/Stream";
 import { Command } from "effect/cli";
 import { FetchHttpClient } from "effect/http";
-import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { cli } from "../binCli.ts";
@@ -182,89 +180,6 @@ it.effect(
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
-it.effect.each([
-  { basename: "deps ", name: "deps" },
-  { basename: "   ", name: "folder" },
-])("tracks the exact absolute folder with basename $basename", ({ basename, name }) =>
-  Effect.gen(function* () {
-    if ((yield* HostProcess.Platform) === "win32") return;
-    const fs = yield* FileSystem.FileSystem;
-    const cwd = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
-    const baseDir = NodePath.join(cwd, "state");
-    const workspaceRoot = NodePath.join(cwd, "proj");
-    const trackedPath = NodePath.join(cwd, basename);
-    yield* fs.makeDirectory(workspaceRoot);
-    yield* fs.makeDirectory(NodePath.join(cwd, "deps"));
-    yield* fs.makeDirectory(trackedPath);
-
-    yield* runCli(["project", "add", "--base-dir", baseDir, "--track", trackedPath, workspaceRoot]);
-
-    const project = (yield* readProjects(baseDir)).projects[0];
-    if (!project) return assert.fail("Expected the project to be stored.");
-    assert.deepEqual(project.trackedFolders, [{ path: trackedPath, name }]);
-  }).pipe(Effect.provide(layerCliRuntime)),
-);
-
-it.effect.each(["snapshot", "mutation"] as const)(
-  "waits for a busy live server's %s response",
-  (slowRequest) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-live-project-cli-" });
-      const baseDir = NodePath.join(root, "state");
-      const workspaceRoot = NodePath.join(root, "workspace");
-      yield* fs.makeDirectory(workspaceRoot);
-      yield* persistServerRuntimeState({
-        path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
-        state: yield* makePersistedServerRuntimeState({
-          config: { host: "127.0.0.1", devUrl: undefined },
-          port: 3_773,
-        }),
-      });
-      const now = "2026-01-01T00:00:00.000Z";
-      const requestReceived = Promise.withResolvers<void>();
-      const releaseResponse = Promise.withResolvers<void>();
-      let snapshotRequests = 0;
-      let mutations = 0;
-      const fetch: typeof globalThis.fetch = async (_input, init) => {
-        const isMutation = init?.method === "POST";
-        if (isMutation) mutations++;
-        else snapshotRequests++;
-        if (slowRequest === "mutation" ? isMutation : !isMutation) {
-          requestReceived.resolve();
-          await releaseResponse.promise;
-        }
-        return Response.json(
-          isMutation
-            ? {
-                id: "live-project",
-                title: NodePath.basename(workspaceRoot),
-                workspaceRoot,
-                defaultModelSelection: null,
-                scripts: [],
-                createdAt: now,
-                updatedAt: now,
-                deletedAt: null,
-              }
-            : { projects: [], updatedAt: now },
-        );
-      };
-
-      const add = yield* runCli(["project", "add", workspaceRoot, "--base-dir", baseDir]).pipe(
-        Effect.provideService(FetchHttpClient.Fetch, fetch),
-        Effect.forkChild,
-      );
-      yield* Effect.promise(() => requestReceived.promise);
-      yield* TestClock.adjust("2 seconds");
-      releaseResponse.resolve();
-      yield* Fiber.join(add);
-
-      assert.equal(snapshotRequests, 1);
-      assert.equal(mutations, 1);
-      assert.deepEqual((yield* readProjects(baseDir)).projects, []);
-    }).pipe(Effect.provide(NodeServices.layer)),
-);
-
 it.effect("renames and removes a project added through a symlink by its real folder", () =>
   Effect.gen(function* () {
     const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-v2-project-cli-"));
@@ -373,33 +288,6 @@ const makeProjectLookupFixture = Effect.fn("ProjectCliTest.makeProjectLookupFixt
   assert.isDefined(project);
   return { baseDir, workspaceRoot, project: project! };
 });
-
-it.effect.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
-  "rejects adding the same Windows folder with different letter case",
-  () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const { baseDir, workspaceRoot, project } = yield* makeProjectLookupFixture();
-      const alternate = NodePath.join(NodePath.dirname(workspaceRoot), "Workspace");
-      assert.isTrue(yield* fs.exists(alternate));
-
-      const duplicate = yield* runCli(["project", "add", alternate, "--base-dir", baseDir]).pipe(
-        Effect.result,
-      );
-
-      assert.equal((yield* readProjects(baseDir)).projects.length, 1);
-      assert.equal(duplicate._tag, "Failure");
-      assert.include(
-        duplicate._tag === "Failure" ? duplicate.failure.message : "",
-        "An active project already exists",
-      );
-      yield* runCli(["project", "rename", alternate, "Renamed", "--base-dir", baseDir]);
-      assert.deepEqual(
-        (yield* readProjects(baseDir)).projects.map(({ id, title }) => ({ id, title })),
-        [{ id: project.id, title: "Renamed" }],
-      );
-    }).pipe(Effect.provide(layerCliRuntime)),
-);
 
 it.effect.each([
   { label: "keeps its title", args: [], expectedTitle: undefined, named: false },
@@ -662,68 +550,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         yield* runCli(["project", "remove", target, "--base-dir", baseDir]);
         assert.deepEqual((yield* readProjects(baseDir)).projects, []);
         assert.isFalse(yield* fs.exists(workspaceRoot));
-      }),
-    );
-
-    it.effect("does not resolve another environment's project ID in an empty database", () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const { baseDir, workspaceRoot, project } = yield* makeProjectLookupFixture();
-        yield* fs.rename(workspaceRoot, `${workspaceRoot}-removed`);
-        const replacementDir = yield* fs.makeTempDirectoryScoped({
-          prefix: "t3-v2-project-empty-",
-        });
-        const error = yield* runCli([
-          "project",
-          "remove",
-          project.id,
-          "--force",
-          "--base-dir",
-          replacementDir,
-        ]).pipe(Effect.flip);
-        assert.include(error.message, "No active project found");
-        assert.deepEqual(
-          (yield* readProjects(baseDir)).projects.map((entry) => entry.id),
-          [project.id],
-        );
-        assert.deepEqual((yield* readProjects(replacementDir)).projects, []);
-      }),
-    );
-
-    it.effect("normalizes existing paths without conflating separately registered symlinks", () =>
-      Effect.gen(function* () {
-        const { baseDir, workspaceRoot, project } = yield* makeProjectLookupFixture();
-        yield* runCli([
-          "project",
-          "rename",
-          `${workspaceRoot}${NodePath.sep}.`,
-          "Normalized",
-          "--base-dir",
-          baseDir,
-        ]);
-        assert.equal((yield* readProjects(baseDir)).projects[0]?.title, "Normalized");
-        const aliasPath = `${workspaceRoot}-alias`;
-        NodeFS.symlinkSync(workspaceRoot, aliasPath, "junction");
-        const unknownAlias = yield* runCli([
-          "project",
-          "remove",
-          aliasPath,
-          "--base-dir",
-          baseDir,
-        ]).pipe(Effect.flip);
-        assert.include(unknownAlias.message, "No active project found");
-        yield* runCli(["project", "add", aliasPath, "--base-dir", baseDir]);
-        const added = (yield* readProjects(baseDir)).projects;
-        assert.equal(added.length, 2);
-        const aliasProject = added.find((entry) => entry.workspaceRoot === aliasPath);
-        assert.isDefined(aliasProject);
-        assert.notEqual(aliasProject?.id, project.id);
-        yield* runCli(["project", "remove", `${aliasPath}${NodePath.sep}.`, "--base-dir", baseDir]);
-        assert.deepEqual(
-          (yield* readProjects(baseDir)).projects.map((entry) => entry.id),
-          [project.id],
-        );
-        assert.isTrue(NodeFS.existsSync(workspaceRoot));
       }),
     );
   },

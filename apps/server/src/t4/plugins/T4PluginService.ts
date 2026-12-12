@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- plugin installs hash and watch files outside Effect's FileSystem API.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -777,6 +777,7 @@ const makeWithBuiltins = Effect.fn("T4PluginService.make")(function* (
   };
 
   // Boot: load existing registry and materialize default-enabled builtins (never crash server on FS issues).
+  // oxlint-disable-next-line effecttsgo/nested-effect-gen-yield -- early returns end only the boot step, not the layer.
   yield* Effect.gen(function* () {
     const dirResult = yield* Effect.try({
       try: () => NodeFS.mkdirSync(layout.rootDir, { recursive: true }),
@@ -1242,7 +1243,7 @@ const makeWithBuiltins = Effect.fn("T4PluginService.make")(function* (
       if (currentQueue.items.length === 0) return;
       const chunk = currentQueue.items.splice(0, maxBatch);
       if (currentQueue.items.length > 0) {
-        // @effect-diagnostics-next-line globalTimers:off -- 30ms server-side batch coalescing window
+        // oxlint-disable-next-line effecttsgo/global-timers -- 30ms server-side batch coalescing window
         currentQueue.timer = setTimeout(flush, SERVER_BATCH_COALESCE_MS);
       }
       void executePluginLinkBatch(targetPluginId, chunk);
@@ -1251,7 +1252,7 @@ const makeWithBuiltins = Effect.fn("T4PluginService.make")(function* (
     if (queue.items.length >= maxBatch) {
       flush();
     } else if (!queue.timer) {
-      // @effect-diagnostics-next-line globalTimers:off -- 30ms server-side batch coalescing window
+      // oxlint-disable-next-line effecttsgo/global-timers -- 30ms server-side batch coalescing window
       queue.timer = setTimeout(flush, SERVER_BATCH_COALESCE_MS);
     }
 
@@ -1325,6 +1326,7 @@ const makeWithBuiltins = Effect.fn("T4PluginService.make")(function* (
     }
 
     const items = yield* Effect.tryPromise({
+      // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- the resolves are already queued; this only awaits them.
       try: () => Promise.all(promises),
       catch: (error) =>
         new T4PluginError({

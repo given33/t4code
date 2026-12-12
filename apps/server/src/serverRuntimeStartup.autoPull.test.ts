@@ -171,7 +171,6 @@ it.effect("parks automatic pull until activation without delaying command readin
       NodeCrypto.layer,
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
-      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(HttpServer.HttpServer)({
         address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3773),
       }),

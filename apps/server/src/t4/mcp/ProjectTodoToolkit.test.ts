@@ -15,18 +15,16 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import type { Tool } from "effect/ai";
 
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import * as McpToolAccessTestkit from "../../mcp/McpToolAccess.testkit.ts";
-import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
-import { ProjectService } from "../../project/ProjectService.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
 import * as ProjectTodoToolkit from "./ProjectTodoToolkit.ts";
 import * as ProjectTodoService from "../todo/ProjectTodoService.ts";
+import { layerProjectsAndThreads } from "../T4Services.testkit.ts";
 
 const PROJECT_A = ProjectId.make("project-a");
 const PROJECT_B = ProjectId.make("project-b");
@@ -97,12 +95,7 @@ const mockThreads = new Map<ThreadId, OrchestrationV2ThreadShell>([
 
 const layerCore = Layer.mergeAll(
   NodeCrypto.layer,
-  Layer.mock(ProjectService)({
-    getById: (projectId) => Effect.succeed(Option.fromNullishOr(mockProjects.get(projectId))),
-  }),
-  Layer.mock(OrchestratorV2)({
-    getThreadShell: (threadId) => Effect.succeed(mockThreads.get(threadId) ?? null),
-  }),
+  layerProjectsAndThreads(mockProjects, mockThreads),
 );
 
 const layerServices = ProjectTodoService.layer.pipe(

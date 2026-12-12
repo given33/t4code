@@ -19,12 +19,13 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-
-import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
-import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import * as ProjectService from "../project/ProjectService.ts";
-import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ThreadInspector from "./ThreadInspector.ts";
+import {
+  layerLiveRuntime,
+  layerProjectLookup,
+  layerProviders,
+  layerThreadRecords,
+} from "./ThreadInspector.testkit.ts";
 
 describe("buildEstimatedContextCategories", () => {
   it("splits input, cached input, output, reasoning, autocompact buffer, and free space", () => {
@@ -144,22 +145,19 @@ describe("ThreadInspector service", () => {
       const testLayer = ThreadInspector.layer.pipe(
         Layer.provide(
           Layer.mergeAll(
-            Layer.mock(ThreadManagementService.ThreadManagementService)({
-              getThreadRecords: () =>
-                Effect.succeed({
-                  thread: {
-                    id: threadId,
-                    projectId,
-                    activeProviderThreadId: providerThreadId,
-                    worktreePath: null,
-                    modelSelection: { instanceId, model: "claude-opus-4-6" },
-                  },
-                  providerThreads: [providerThread],
-                } as never),
-            }),
-            Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
-              get: () => Effect.succeedSome(runtime),
-            }),
+            layerThreadRecords(() =>
+              Effect.succeed({
+                thread: {
+                  id: threadId,
+                  projectId,
+                  activeProviderThreadId: providerThreadId,
+                  worktreePath: null,
+                  modelSelection: { instanceId, model: "claude-opus-4-6" },
+                },
+                providerThreads: [providerThread],
+              } as never),
+            ),
+            layerLiveRuntime(() => Effect.succeedSome(runtime)),
           ),
         ),
       );
@@ -241,22 +239,19 @@ describe("ThreadInspector service", () => {
       const testLayer = ThreadInspector.layer.pipe(
         Layer.provide(
           Layer.mergeAll(
-            Layer.mock(ThreadManagementService.ThreadManagementService)({
-              getThreadRecords: () =>
-                Effect.succeed({
-                  thread: {
-                    id: threadId,
-                    projectId,
-                    activeProviderThreadId: providerThreadId,
-                    worktreePath: null,
-                    modelSelection: { instanceId, model: "claude-opus-4-6" },
-                  },
-                  providerThreads: [providerThread],
-                } as never),
-            }),
-            Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
-              get: () => Effect.succeed(active ? Option.some(runtime) : Option.none()),
-            }),
+            layerThreadRecords(() =>
+              Effect.succeed({
+                thread: {
+                  id: threadId,
+                  projectId,
+                  activeProviderThreadId: providerThreadId,
+                  worktreePath: null,
+                  modelSelection: { instanceId, model: "claude-opus-4-6" },
+                },
+                providerThreads: [providerThread],
+              } as never),
+            ),
+            layerLiveRuntime(() => Effect.succeed(active ? Option.some(runtime) : Option.none())),
           ),
         ),
       );
@@ -315,33 +310,30 @@ describe("ThreadInspector service", () => {
         const testLayer = ThreadInspector.layer.pipe(
           Layer.provide(
             Layer.mergeAll(
-              Layer.mock(ThreadManagementService.ThreadManagementService)({
-                getThreadRecords: () =>
-                  Effect.succeed({
-                    thread: {
-                      id: threadId,
-                      projectId,
-                      activeProviderThreadId: providerThreadId,
-                      worktreePath: null,
-                      modelSelection: { instanceId, model: "claude-opus-4-6" },
-                    },
-                    providerThreads: [
-                      {
-                        id: providerThreadId,
-                        driver: ProviderDriverKind.make("claudeAgent"),
-                        providerInstanceId: instanceId,
-                        providerSessionId,
-                        contextUsage: {
-                          usedTokens,
-                          maxTokens: 200_000,
-                        },
-                      } as unknown as OrchestrationV2ProviderThread,
-                    ],
-                  } as never),
-              }),
-              Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
-                get: () => (active ? Effect.succeedSome(runtime) : Effect.succeedNone),
-              }),
+              layerThreadRecords(() =>
+                Effect.succeed({
+                  thread: {
+                    id: threadId,
+                    projectId,
+                    activeProviderThreadId: providerThreadId,
+                    worktreePath: null,
+                    modelSelection: { instanceId, model: "claude-opus-4-6" },
+                  },
+                  providerThreads: [
+                    {
+                      id: providerThreadId,
+                      driver: ProviderDriverKind.make("claudeAgent"),
+                      providerInstanceId: instanceId,
+                      providerSessionId,
+                      contextUsage: {
+                        usedTokens,
+                        maxTokens: 200_000,
+                      },
+                    } as unknown as OrchestrationV2ProviderThread,
+                  ],
+                } as never),
+              ),
+              layerLiveRuntime(() => (active ? Effect.succeedSome(runtime) : Effect.succeedNone)),
             ),
           ),
         );
@@ -434,41 +426,37 @@ describe("ThreadInspector service", () => {
         const testLayer = ThreadInspector.layer.pipe(
           Layer.provide(
             Layer.mergeAll(
-              Layer.mock(ThreadManagementService.ThreadManagementService)({
-                getThreadRecords: () =>
-                  Effect.succeed({
-                    thread: {
-                      id: threadId,
-                      projectId,
-                      activeProviderThreadId: providerThreadId,
-                      worktreePath: null,
-                      modelSelection: { instanceId, model: "claude-opus-4-6" },
-                    },
-                    providerThreads: [
-                      {
-                        id: providerThreadId,
-                        driver: ProviderDriverKind.make("claudeAgent"),
-                        providerInstanceId: instanceId,
-                        providerSessionId,
-                        contextUsage,
-                      } as unknown as OrchestrationV2ProviderThread,
-                    ],
-                    providerTurns,
-                  } as never),
-              }),
-              Layer.mock(ProjectService.ProjectService)({
-                getById: () =>
-                  Effect.gen(function* () {
-                    if (++projectReadCount === 1) {
-                      yield* Deferred.succeed(firstProjectEntered, undefined);
-                      yield* Deferred.await(firstProjectGate);
-                    }
-                    return Option.none<Project>();
-                  }),
-              }),
-              Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
-                get: () => (active ? Effect.succeedSome(runtime) : Effect.succeedNone),
-              }),
+              layerThreadRecords(() =>
+                Effect.succeed({
+                  thread: {
+                    id: threadId,
+                    projectId,
+                    activeProviderThreadId: providerThreadId,
+                    worktreePath: null,
+                    modelSelection: { instanceId, model: "claude-opus-4-6" },
+                  },
+                  providerThreads: [
+                    {
+                      id: providerThreadId,
+                      driver: ProviderDriverKind.make("claudeAgent"),
+                      providerInstanceId: instanceId,
+                      providerSessionId,
+                      contextUsage,
+                    } as unknown as OrchestrationV2ProviderThread,
+                  ],
+                  providerTurns,
+                } as never),
+              ),
+              layerProjectLookup(() =>
+                Effect.gen(function* () {
+                  if (++projectReadCount === 1) {
+                    yield* Deferred.succeed(firstProjectEntered, undefined);
+                    yield* Deferred.await(firstProjectGate);
+                  }
+                  return Option.none<Project>();
+                }),
+              ),
+              layerLiveRuntime(() => (active ? Effect.succeedSome(runtime) : Effect.succeedNone)),
             ),
           ),
         );
@@ -584,59 +572,56 @@ describe("ThreadInspector service", () => {
         const testLayer = ThreadInspector.layer.pipe(
           Layer.provide(
             Layer.mergeAll(
-              Layer.mock(ThreadManagementService.ThreadManagementService)({
-                getThreadRecords: (_id, _fields, filter) =>
-                  Effect.succeed({
-                    thread: {
-                      id: threadId,
-                      projectId,
-                      activeProviderThreadId: providerThreadId,
-                      worktreePath: null,
-                      modelSelection: { instanceId, model: "claude-opus-4-6" },
-                    },
-                    providerThreads: [
-                      {
-                        id: otherProviderThreadId,
-                        driver: ProviderDriverKind.make("claudeAgent"),
-                        providerInstanceId: instanceId,
-                        providerSessionId: null,
-                        contextUsage: null,
-                      } as unknown as OrchestrationV2ProviderThread,
-                      {
-                        id: providerThreadId,
-                        driver: ProviderDriverKind.make("claudeAgent"),
-                        providerInstanceId: instanceId,
-                        providerSessionId,
-                        contextUsage: {
-                          usedTokens: 80_000,
-                          maxTokens: 200_000,
+              layerThreadRecords((_id, _fields, filter) =>
+                Effect.succeed({
+                  thread: {
+                    id: threadId,
+                    projectId,
+                    activeProviderThreadId: providerThreadId,
+                    worktreePath: null,
+                    modelSelection: { instanceId, model: "claude-opus-4-6" },
+                  },
+                  providerThreads: [
+                    {
+                      id: otherProviderThreadId,
+                      driver: ProviderDriverKind.make("claudeAgent"),
+                      providerInstanceId: instanceId,
+                      providerSessionId: null,
+                      contextUsage: null,
+                    } as unknown as OrchestrationV2ProviderThread,
+                    {
+                      id: providerThreadId,
+                      driver: ProviderDriverKind.make("claudeAgent"),
+                      providerInstanceId: instanceId,
+                      providerSessionId,
+                      contextUsage: {
+                        usedTokens: 80_000,
+                        maxTokens: 200_000,
+                      },
+                    } as unknown as OrchestrationV2ProviderThread,
+                  ],
+                  providerTurns: filter?.providerTurnThreadIds?.includes(providerThreadId)
+                    ? [
+                        {
+                          id: "turn-2",
+                          providerThreadId,
+                          tokenUsage: activeTurnUsage,
                         },
-                      } as unknown as OrchestrationV2ProviderThread,
-                    ],
-                    providerTurns: filter?.providerTurnThreadIds?.includes(providerThreadId)
-                      ? [
-                          {
-                            id: "turn-2",
-                            providerThreadId,
-                            tokenUsage: activeTurnUsage,
+                      ]
+                    : [
+                        {
+                          id: "turn-other",
+                          providerThreadId: otherProviderThreadId,
+                          tokenUsage: {
+                            usedTokens: 5_000,
+                            maxTokens: 200_000,
+                            updatedAt: "2026-11-30T09:10:00.000Z",
                           },
-                        ]
-                      : [
-                          {
-                            id: "turn-other",
-                            providerThreadId: otherProviderThreadId,
-                            tokenUsage: {
-                              usedTokens: 5_000,
-                              maxTokens: 200_000,
-                              updatedAt: "2026-11-30T09:10:00.000Z",
-                            },
-                          },
-                        ],
-                  } as never),
-              }),
-              Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
-                get: () => (active ? Effect.succeedSome(runtime) : Effect.succeedNone),
-              }),
+                        },
+                      ],
+                } as never),
+              ),
+              layerLiveRuntime(() => (active ? Effect.succeedSome(runtime) : Effect.succeedNone)),
             ),
           ),
         );
@@ -684,34 +669,30 @@ describe("ThreadInspector service", () => {
             Layer.provide(
               Layer.mergeAll(
                 NodeServices.layer,
-                Layer.mock(ThreadManagementService.ThreadManagementService)({
-                  getThreadRecords: () =>
-                    Effect.succeed({
-                      thread: {
-                        id: threadId,
-                        projectId,
-                        activeProviderThreadId: providerThreadId,
-                        worktreePath: null,
-                        modelSelection: {
-                          instanceId: ProviderInstanceId.make("antigravity"),
-                          model: "gemini-4-neon",
-                        },
+                layerThreadRecords(() =>
+                  Effect.succeed({
+                    thread: {
+                      id: threadId,
+                      projectId,
+                      activeProviderThreadId: providerThreadId,
+                      worktreePath: null,
+                      modelSelection: {
+                        instanceId: ProviderInstanceId.make("antigravity"),
+                        model: "gemini-4-neon",
                       },
-                      providerThreads: [providerThread],
-                    } as never),
-                }),
-                Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
-                  get: () => Effect.succeedNone,
-                }),
-                Layer.mock(ProjectService.ProjectService)({
-                  getById: () =>
-                    Effect.succeedSome({
-                      id: projectId,
-                      workspaceRoot: tempDir,
-                    } as unknown as Project),
-                }),
-                Layer.mock(ProviderRegistry.ProviderRegistry)({
-                  getProviders: Effect.succeed([
+                    },
+                    providerThreads: [providerThread],
+                  } as never),
+                ),
+                layerLiveRuntime(() => Effect.succeedNone),
+                layerProjectLookup(() =>
+                  Effect.succeedSome({
+                    id: projectId,
+                    workspaceRoot: tempDir,
+                  } as unknown as Project),
+                ),
+                layerProviders(
+                  Effect.succeed([
                     {
                       instanceId: ProviderInstanceId.make("antigravity"),
                       workspaceSnapshots: [
@@ -728,7 +709,7 @@ describe("ThreadInspector service", () => {
                       ],
                     } as unknown as ServerProvider,
                   ]),
-                }),
+                ),
               ),
             ),
           );

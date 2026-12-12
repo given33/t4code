@@ -19,13 +19,10 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-
-import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
-import { ProjectService } from "../../project/ProjectService.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
 import * as ProjectTodoService from "./ProjectTodoService.ts";
+import { layerProjectsAndThreads } from "../T4Services.testkit.ts";
 
 const PROJECT_A = ProjectId.make("project-a");
 const PROJECT_B = ProjectId.make("project-b");
@@ -66,19 +63,7 @@ const mockThreads = new Map<ThreadId, OrchestrationV2ThreadShell>([
   [THREAD_B1, makeMockThreadShell(THREAD_B1, PROJECT_B)],
 ]);
 
-const layerMockCore = Layer.mergeAll(
-  Layer.mock(ProjectService)({
-    getById: (projectId) => Effect.succeed(Option.fromNullishOr(mockProjects.get(projectId))),
-    snapshot: Effect.succeed({
-      snapshotSequence: 1,
-      projects: [...mockProjects.values()],
-      updatedAt: IsoDateTime.make("2026-11-27T00:00:00.000Z"),
-    } as never),
-  }),
-  Layer.mock(OrchestratorV2)({
-    getThreadShell: (threadId) => Effect.succeed(mockThreads.get(threadId) ?? null),
-  }),
-);
+const layerMockCore = layerProjectsAndThreads(mockProjects, mockThreads);
 
 const layerMemoryService = ProjectTodoService.layer.pipe(
   Layer.provide(T4Sqlite.layerMemory),

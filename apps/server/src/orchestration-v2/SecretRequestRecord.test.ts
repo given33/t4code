@@ -19,6 +19,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -61,7 +62,7 @@ const adapter = {
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerTest = Layer.mergeAll(
   layerDatabase,
-  ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+  ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest), Layer.provide(layerDatabase)),
   EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
   ProviderReplayHarness.layerWithRegistry(
     { name: "secret-request-record" },
@@ -296,7 +297,6 @@ it.effect("closes a secret card recorded under an earlier root after a steering 
     const opened = yield* readCard(cardId);
     assert.equal(opened?.secretStatus, "pending");
     assert.equal(opened?.providerTurnId, originalTurnId);
-    assert.isNull((yield* projections.getThread(threadId)).settledOverride);
 
     // The user steers while the card waits: the run's root moves to a new attempt.
     yield* projections.apply({

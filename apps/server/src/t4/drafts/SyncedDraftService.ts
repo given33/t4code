@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- synchronous best-effort file reads and mtime refreshes outside Effect.
 import * as NodeFS from "node:fs";
 
 import {
@@ -82,7 +82,7 @@ function touchPendingAttachments(
   attachments: ReadonlyArray<SyncedComposerDraftAttachment>,
 ): void {
   if (!attachmentsDir || attachments.length === 0) return;
-  // @effect-diagnostics-next-line globalDate:off -- Synchronous best-effort mtime refresh outside Effect.
+  // oxlint-disable-next-line effecttsgo/global-date -- Synchronous best-effort mtime refresh outside Effect.
   const now = new Date();
   for (const attachment of attachments) {
     const resolved = resolveAttachmentPathById({

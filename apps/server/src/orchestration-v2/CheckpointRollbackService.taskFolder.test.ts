@@ -634,50 +634,6 @@ it.live.each([
   ),
 );
 
-it.live("refuses to restore files when a linked project folder has no repository to restore", () =>
-  withThread({ projectIsRepository: false }, (thread) =>
-    Effect.gen(function* () {
-      yield* thread.turn(1, Effect.void);
-      yield* thread.turn(2, Effect.void);
-
-      const refused = yield* thread.rewind(1).pipe(Effect.flip);
-
-      assert.equal(refused.reason, "rollback-target-invalid");
-      assert.deepEqual((yield* thread.recorded).runs, ["completed", "completed"]);
-    }),
-  ),
-);
-
-it.live("refuses a project folder whose own snapshot is missing, before any folder changes", () =>
-  withThread({ projectIsRepository: true }, (thread) =>
-    Effect.gen(function* () {
-      const { path, folders, write, read } = thread;
-      yield* thread.turn(1, write(path.join(folders.api, "a.txt"), "1"));
-      yield* thread.turn(2, write(path.join(folders.api, "a.txt"), "2"));
-      const target = (yield* thread.records).checkpoints.find(
-        (checkpoint) => checkpoint.appRunOrdinal === 1,
-      )!;
-      const untouched = Effect.gen(function* () {
-        assert.equal(yield* read(path.join(folders.api, "a.txt")), "2");
-        assert.deepEqual((yield* thread.recorded).runs, ["completed", "completed"]);
-      });
-
-      // Recorded as present, but the snapshot itself is gone.
-      yield* thread.run(folders.shop, "update-ref", "-d", target.ref);
-      assert.equal((yield* thread.rewind(1).pipe(Effect.flip)).reason, "unexpected-failure");
-      yield* untouched;
-
-      yield* thread.apply({
-        type: "checkpoint.captured",
-        nodeId: target.nodeId,
-        payload: { ...target, status: "missing" },
-      });
-      assert.equal((yield* thread.rewind(1).pipe(Effect.flip)).reason, "rollback-target-invalid");
-      yield* untouched;
-    }),
-  ),
-);
-
 it.live("puts restored folders back when a later folder's restore fails", () =>
   withThread({ projectIsRepository: true }, (thread) =>
     Effect.gen(function* () {

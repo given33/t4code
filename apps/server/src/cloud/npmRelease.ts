@@ -16,6 +16,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -78,10 +79,12 @@ function newestChannelRelease(
   return null;
 }
 
+const GitHubTokenSchema = Schema.Redacted(Schema.NonEmptyString);
+
 export const make = Effect.fn("NpmRelease.make")(function* () {
   const http = yield* HttpClient.HttpClient;
-  const ghToken = yield* Config.NonEmptyString("GH_TOKEN").pipe(
-    Config.orElse(() => Config.NonEmptyString("GITHUB_TOKEN")),
+  const ghToken = yield* Config.schema(GitHubTokenSchema, "GH_TOKEN").pipe(
+    Config.orElse(() => Config.schema(GitHubTokenSchema, "GITHUB_TOKEN")),
     Config.option,
   );
   const lookupPermits = yield* Semaphore.make(2);
@@ -105,7 +108,13 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
         let response = yield* Option.match(ghToken, {
           onNone: () => execute(baseRequest),
           onSome: (token) =>
-            execute(HttpClientRequest.setHeader(baseRequest, "Authorization", `Bearer ${token}`)),
+            execute(
+              HttpClientRequest.setHeader(
+                baseRequest,
+                "Authorization",
+                `Bearer ${Redacted.value(token)}`,
+              ),
+            ),
         }).pipe(Effect.mapError(() => unavailable));
 
         // Public GitHub releases still work without auth if a local token expired.

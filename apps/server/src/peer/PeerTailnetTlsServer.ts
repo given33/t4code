@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Dedicated peer-link pinned-TLS server uses node:https, node:crypto, node:fs, and node:path directly.
+// oxlint-disable effecttsgo/node-builtin-import -- Dedicated peer-link pinned-TLS server uses node:https, node:crypto, node:fs, and node:path directly.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import type * as NodeHttp from "node:http";
@@ -83,11 +83,11 @@ export function generateEphemeralTailnetTlsIdentity(nowMs?: number): EphemeralTa
   const commonName = derSequence(
     derSet(derSequence(derOid([0x55, 0x04, 0x03]), derUtf8("t4-peer-tailnet"))),
   );
-  // @effect-diagnostics-next-line globalDate:off -- Synchronous fallback for direct unit calls.
+  // oxlint-disable-next-line effecttsgo/global-date -- Synchronous fallback for direct unit calls.
   const now = nowMs ?? Date.now();
-  // @effect-diagnostics-next-line globalDate:off -- Synchronous DER encoding helper.
+  // oxlint-disable-next-line effecttsgo/global-date -- Synchronous DER encoding helper.
   const notBefore = new Date(now - 60_000);
-  // @effect-diagnostics-next-line globalDate:off -- Synchronous DER encoding helper.
+  // oxlint-disable-next-line effecttsgo/global-date -- Synchronous DER encoding helper.
   const notAfter = new Date(now + 365 * 24 * 60 * 60 * 1_000);
   const tbsCertificate = derSequence(
     derContextTag(0, derInteger(Buffer.from([2]))),
@@ -301,7 +301,7 @@ export const nextPeerTailnetRouteEpoch = (
     }
     persisted = read.kind === "ok" ? read.epoch : 0;
   }
-  // @effect-diagnostics-next-line globalDate:off -- Synchronous persistence helper outside Effect.
+  // oxlint-disable-next-line effecttsgo/global-date -- Synchronous persistence helper outside Effect.
   const next = Math.max(inMemoryFloor + 1, persisted + 1, Date.now());
   if (stateDir !== undefined) {
     writePersistedEpochAtomic(stateDir, next, ops);

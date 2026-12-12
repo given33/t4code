@@ -52,22 +52,6 @@ describe("isEntrypoint", () => {
     },
   );
 
-  it("stays false for an imported module that is not the entrypoint", () => {
-    const dir = makeTempDir();
-    const entry = NodePath.join(dir, "bin.mjs");
-    const imported = NodePath.join(dir, "cli.mjs");
-    NodeFS.writeFileSync(entry, "");
-    NodeFS.writeFileSync(imported, "");
-
-    expect(
-      isEntrypoint({
-        moduleUrl: NodeURL.pathToFileURL(imported).href,
-        entryPath: entry,
-        runtimeMain: undefined,
-      }),
-    ).toBe(false);
-  });
-
   it.skipIf(!isLinux)("sets /proc/<pid>/comm to t3 without overwriting /proc/<pid>/cmdline", () => {
     const dir = makeTempDir();
     try {

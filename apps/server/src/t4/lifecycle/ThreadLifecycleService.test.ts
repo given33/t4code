@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - builds real git fixtures with synchronous node helpers
+// oxlint-disable effecttsgo/node-builtin-import -- builds real git fixtures with synchronous node helpers
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -20,8 +20,6 @@ import {
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-
-import * as GitManager from "../../git/GitManager.ts";
 import { CodexProviderCapabilitiesV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
@@ -31,10 +29,10 @@ import * as Replay from "../../orchestration-v2/testkit/ProviderReplayHarness.ts
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import * as TerminalManager from "../../terminal/Manager.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as ActiveWaitService from "../activeWaits/ActiveWaitService.ts";
 import * as ThreadLifecycleService from "./ThreadLifecycleService.ts";
+import { layerQuietGitAndTerminals } from "../T4Services.testkit.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
 const adapter = {
@@ -130,12 +128,7 @@ function makeTestLayer(options?: {
       Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t4-lifecycle-" })),
       Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     ),
-    Layer.mock(GitManager.GitManager)({
-      invalidateStatus: () => Effect.void,
-    }),
-    Layer.mock(TerminalManager.TerminalManager)({
-      listMetadata: Effect.succeed([]),
-    }),
+    layerQuietGitAndTerminals,
     activeWaitsMock,
     NodeServices.layer,
   );

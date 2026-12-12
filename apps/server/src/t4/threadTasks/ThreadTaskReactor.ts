@@ -485,13 +485,11 @@ const make = Effect.gen(function* () {
           decisions.push({ outcome: "redirected", reason: "run_redirected", run: effective });
         else if (isTerminalRunStatus(effective.status)) {
           if (yield* orch.restartContinuationPending(effective)) waitFor = effective;
-          else if (
-            !(
-              initial.expects_output &&
-              effective.status === "completed" &&
-              effective.output === undefined
-            )
-          ) {
+          else if (!(
+            initial.expects_output &&
+            effective.status === "completed" &&
+            effective.output === undefined
+          )) {
             decisions.push({
               outcome: effective.status === "completed" ? "completed" : "failed",
               reason: effective.status,
@@ -714,6 +712,7 @@ const make = Effect.gen(function* () {
         }).pipe(Effect.catch(observeError)),
       ),
       Effect.tapError(observeError),
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- the event subscription must come back; runs in the reactor scope until it closes.
       Effect.retry(Schedule.spaced("2 minutes")),
       Effect.forkIn(scope, { startImmediately: true }),
     );

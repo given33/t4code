@@ -16,6 +16,11 @@ import { makeXAiPromptCompletionRuntime } from "@t3tools/provider-grok/testing";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
+import * as ProjectStore from "../ProjectStore.ts";
+import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
+import * as ProviderInstanceRegistry from "../../provider/ProviderInstanceRegistry.ts";
+import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
 import type { ProviderReplayGate } from "@t3tools/provider-testing/replayGate";
 import type { OrchestratorV2ProviderReplayHarness } from "../testkit/ProviderReplayHarness.ts";
 import {
@@ -111,3 +116,20 @@ export const GrokOrchestratorReplayHarness: OrchestratorV2ProviderReplayHarness<
   decodeTranscript: (transcript) => decodeAcpReplayTranscript(transcript, GROK_PROVIDER),
   makeProviderAdapterRegistryLayer: layerGrokProviderAdapterRegistryReplay,
 };
+
+/** The runtime-policy inputs of a thread that runs in its own worktree on one Grok instance. */
+export const layerWorktreeThreadPolicyInputs = (snapshot: ServerProviderDraft) =>
+  Layer.mergeAll(
+    Layer.mock(WorkspaceFolders.WorkspaceFolders)({
+      forThread: () => Effect.succeed({ folders: [], extraRoots: [] }),
+    }),
+    Layer.mock(ProjectStore.ProjectStoreV2)({
+      get: () => Effect.die("the thread has a worktree"),
+    }),
+    Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+      getInstance: () =>
+        Effect.succeed({
+          snapshot: { getSnapshot: Effect.succeed(snapshot) },
+        } as ProviderInstance),
+    }),
+  );
