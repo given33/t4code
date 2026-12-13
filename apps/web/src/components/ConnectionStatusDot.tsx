@@ -4,10 +4,11 @@ import {
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentMachineKind } from "@t3tools/contracts";
 import { useMessages } from "gt-react";
+import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 export function connectionPhaseDotClassName(phase: EnvironmentConnectionPhase): string {
   switch (phase) {
@@ -57,12 +58,14 @@ export function MachineStatusIcon({
 
 type ConnectionStatusDotProps = {
   tooltipText?: string | null;
+  tooltipContent?: ReactNode;
   dotClassName: string;
   pingClassName?: string | null;
 };
 
 export function ConnectionStatusDot({
   tooltipText,
+  tooltipContent,
   dotClassName,
   pingClassName,
 }: ConnectionStatusDotProps) {
@@ -99,11 +102,10 @@ export function ConnectionStatusDot({
   );
 
   return (
-    <Tooltip>
-      <TooltipTrigger render={dot} />
-      <TooltipPopup side="top" className="whitespace-pre-wrap">
-        {tooltipText}
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={dot}
+      label={tooltipContent ?? tooltipText}
+      className="whitespace-pre-wrap"
+    />
   );
 }

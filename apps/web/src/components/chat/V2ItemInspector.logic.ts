@@ -28,6 +28,12 @@ export function fileReadNotFoundText(
   return `${match[1]} ${resolvedPath}`;
 }
 
+/** The row label is the file's path or its workspace-relative tail, so the row names the file. */
+export function labelNamesFile(label: string, filePath: string): boolean {
+  const text = label.trim().replaceAll("\\", "/");
+  const path = filePath.replaceAll("\\", "/");
+  return text.length > 0 && (path === text || path.endsWith(`/${text}`));
+}
 /** The row label already shows a search pattern unless the provider titled the search itself. */
 export function fileSearchInspectorShowsPattern(
   item: Extract<OrchestrationV2TurnItem, { readonly type: "file_search" }>,

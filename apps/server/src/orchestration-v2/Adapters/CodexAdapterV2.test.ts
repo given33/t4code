@@ -44,7 +44,7 @@ import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as FileSystem from "effect/FileSystem";
 import { MCP_APP_OUTPUT_KEY, readMcpAppReference } from "@t3tools/shared/mcpApp";
-import { resolveAttachmentPathById } from "../../attachmentStore.ts";
+import { resolveAttachmentPath, resolveAttachmentPathById } from "../../attachmentStore.ts";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
@@ -671,10 +671,12 @@ function makeCodexReplayTurn(input: {
 }
 
 function codexReplayPreamble(input: {
+  readonly backgroundCompaction?: boolean;
   readonly nativeThreadId: string;
   readonly nativeTurnId: string;
   readonly prompt: string;
   readonly sentPrompt?: string;
+  readonly attachments?: CodexSchema.V2TurnStartParams["input"];
   readonly effort?: string;
   readonly interactionMode?: "plan" | "default";
   readonly turnPolicy?: Pick<
@@ -721,7 +723,15 @@ function codexReplayPreamble(input: {
       frame: {
         id: 2,
         method: "thread/start",
-        params: { config: CodexAdapterV2.CODEX_THREAD_CONFIG },
+        params: {
+          config: input.backgroundCompaction
+            ? {
+                ...CodexAdapterV2.CODEX_THREAD_CONFIG,
+                "features.async_compaction": true,
+                suppress_unstable_features_warning: true,
+              }
+            : CodexAdapterV2.CODEX_THREAD_CONFIG,
+        },
       },
     },
     {
@@ -772,7 +782,10 @@ function codexReplayPreamble(input: {
         method: "turn/start",
         params: {
           threadId: input.nativeThreadId,
-          input: [{ type: "text", text: input.sentPrompt ?? input.prompt }],
+          input: [
+            { type: "text", text: input.sentPrompt ?? input.prompt },
+            ...(input.attachments ?? []),
+          ],
           cwd: "/workspace",
           model: "gpt-5.4",
           approvalPolicy: "never",
@@ -1456,6 +1469,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     promptSuggestions: Effect.Effect<boolean> = Effect.succeed(false),
     onNotification: (method: string) => Effect.Effect<void> = () => Effect.void,
     models?: CodexAdapterV2.CodexAdapterV2Options["models"],
+    backgroundCompaction: Effect.Effect<boolean> = Effect.succeed(false),
+    attachmentsDir?: string,
   ) =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -1523,7 +1538,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         digest: yield* Digest.Digest,
         fileSystem,
         idAllocator,
-        serverConfig,
+        serverConfig: attachmentsDir ? { ...serverConfig, attachmentsDir } : serverConfig,
         continuationRequests: {
           offer: (request) =>
             Effect.sync(() => {
@@ -1542,6 +1557,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         modelSelection: CODEX_TEST_MODEL_SELECTION,
         runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
         promptSuggestions,
+        backgroundCompaction,
       });
       const providerThread = yield* runtime.ensureThread({
         threadId,
@@ -3583,7 +3599,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
   );
 
   it.effect.each(["before", "during"] as const)(
-    "surfaces a user MCP server that fails to start %s the turn, with a sign-in when it needs one",
+    "keeps MCP startup failures %s the turn out of chat and routes sign-in to the session",
     (timing) =>
       Effect.gen(function* () {
         const nativeThreadId = "mcp-startup-failed-thread";
@@ -3664,6 +3680,14 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           ],
         });
         const harness = yield* makeCodexReplayHarness(transcript);
+        const sessions = yield* McpProviderSessions.McpProviderSessions;
+        if (timing === "before") {
+          // A thread can stay idle after loading. Settings must update without a turn.
+          yield* sessions.startupFailureChanges.pipe(
+            Stream.filter((failures) => failures.length === 2),
+            Stream.runHead,
+          );
+        }
         yield* harness.runtime.startTurn(
           makeCodexTestTurnInput({
             threadId: harness.threadId,
@@ -3679,10 +3703,18 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             ? [[event.turnItem.title, event.turnItem.mcpSignIn?.server ?? null]]
             : [],
         );
-        assert.deepEqual(notices, [
-          ["MCP server example_mcp failed to start", null],
-          ["MCP server login_mcp failed to start", "login_mcp"],
-        ]);
+        assert.deepEqual(notices, []);
+        const failures = yield* sessions.startupFailures;
+        assert.deepEqual(
+          failures.map(({ name, signIn }) => [name, signIn]),
+          [
+            ["example_mcp", undefined],
+            [
+              "login_mcp",
+              { threadId: harness.threadId, providerThreadId: harness.providerThread.id },
+            ],
+          ],
+        );
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
@@ -4447,6 +4479,120 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  const audioBudget = 50 * 1024 * 1024;
+  const mp3 = Buffer.alloc(417);
+  mp3.writeUInt32BE(0xfffb9000);
+  // The ID3v2.4 size covers the 12-byte title frame and excludes both 10-byte wrappers.
+  const taggedMp3 = Buffer.concat([
+    Buffer.from("ID3\x04\0\x10\0\0\0\x0c"),
+    Buffer.from("TIT2\0\0\0\x02\0\0\x03A"),
+    Buffer.from("3DI\x04\0\x10\0\0\0\x0c"),
+    mp3,
+  ]);
+  const webp = Buffer.from("RIFF\x26\0\0\0WEBP".padEnd(46, "\0"));
+  const ogg = Buffer.alloc(28 + 19 + 27);
+  ogg.write("OggS\0\x02");
+  ogg.set([1, 19], 26);
+  ogg.write("OpusHead", 28);
+  ogg.write("OggS", 47);
+  // A generic MP4 brand with the audio handler in moov/trak/mdia after the media.
+  const box = (type: string, data = "") =>
+    "\0\0\0" + String.fromCharCode(8 + data.length) + type + data;
+  const track = (type: string) => box("trak", box("mdia", box("hdlr", "\0".repeat(8) + type)));
+  const m4a = (tracks: string) =>
+    Buffer.from(box("ftyp", "isom\0\0\0\0") + box("mdat") + box("moov", tracks));
+  // A Void pushes Tracks past byte 127 of the unknown-sized (0xff) streaming segment.
+  const webm = (tracks: string) =>
+    Buffer.from(
+      "1a45dfa3874282847765626d18538067ffecfe" + "00".repeat(126) + "1654ae6b" + tracks,
+      "hex",
+    );
+  it.effect.each([
+    { name: "mislabeled.wav", bytes: webp, wavSize: audioBudget, native: 1 },
+    { name: "over-budget.mp3", bytes: mp3, wavSize: audioBudget, native: 0 },
+    { name: "music.MP3", bytes: mp3, wavSize: 46, native: 0, noAudio: true },
+    { name: "footer.mp3", bytes: taggedMp3, wavSize: 46, native: 2 },
+    { name: "chapters.m4a", bytes: m4a(track("soun") + track("text")), wavSize: 46, native: 2 },
+    { name: "video.m4a", bytes: m4a(track("soun") + track("vide")), wavSize: 46, native: 1 },
+    { name: "voice.ogg", bytes: ogg, wavSize: 46, native: 2 },
+    { name: "recording.webm", bytes: webm("85ae83838102"), wavSize: 46, native: 2 },
+    { name: "video.webm", bytes: webm("8aae83838102ae83838101"), wavSize: 46, native: 1 },
+  ])(
+    "sends $native native audio items for a WAV and $name",
+    ({ name, bytes, wavSize, native, noAudio }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const attachmentsDir = yield* fs.makeTempDirectoryScoped();
+        const wav = {
+          type: "file",
+          id: "voice",
+          name: "note.WAV",
+          mimeType: "application/octet-stream",
+          sizeBytes: wavSize,
+        } as const;
+        const file = {
+          ...wav,
+          id: "other",
+          name,
+          sizeBytes: bytes.length,
+        };
+        const path = resolveAttachmentPath({ attachmentsDir, attachment: wav })!;
+        const other = resolveAttachmentPath({ attachmentsDir, attachment: file })!;
+        // Mono 16-bit PCM. Extend the file with silence without allocating 50 MiB.
+        const header = Buffer.from(
+          "524946460000000057415645666d74201000000001000100803e0000007d0000020010006461746100000000",
+          "hex",
+        );
+        header.writeUInt32LE(wavSize - 8, 4);
+        header.writeUInt32LE(wavSize - 44, 40);
+        yield* fs.writeFile(path, header);
+        yield* fs.truncate(path, wavSize);
+        yield* fs.writeFile(other, bytes);
+        const harness = yield* makeCodexReplayHarness(
+          makeCodexReplayTranscript({
+            scenario: "codex-wav",
+            entries: codexReplayPreamble({
+              nativeThreadId: "wav-thread",
+              nativeTurnId: "wav-turn",
+              prompt: `[Attached file "note.WAV" is saved at: ${path}]\n\n[Attached file "${file.name}" is saved at: ${other}]`,
+              attachments: [path, other]
+                .slice(0, native)
+                .map((path) => ({ type: "localAudio", path })),
+            }),
+          }),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          Effect.succeed([
+            {
+              slug: CODEX_TEST_MODEL_SELECTION.model,
+              name: "Test model",
+              isCustom: false,
+              capabilities: null,
+              supportsAudioInput: noAudio ? undefined : true,
+            },
+          ]),
+          undefined,
+          attachmentsDir,
+        );
+        const turn = makeCodexTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make("wav-attempt"),
+          text: "",
+        });
+        yield* harness.runtime.startTurn({
+          ...turn,
+          message: { ...turn.message, attachments: [wav, file] },
+        });
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   // regression: #45895 with no effort selected, Codex fell back to config.toml's effort (`none`)
   it.effect("runs an unselected effort at the catalog default on thread/start and turn/start", () =>
     Effect.scoped(
@@ -4512,6 +4658,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           readonly config?: Record<string, unknown>;
         };
         assert.equal(threadStart.config?.["model_reasoning_effort"], "medium");
+        assert.notProperty(threadStart.config, "features.async_compaction");
+        assert.notProperty(threadStart.config, "suppress_unstable_features_warning");
         yield* harness.runtime
           .startTurn(
             makeCodexTestTurnInput({
@@ -4531,6 +4679,34 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         };
         assert.equal(turnStart.effort, "medium");
         assert.equal(turnStart.collaborationMode?.settings?.reasoning_effort, "medium");
+
+        const compactingScenario = `${scenario}-background-compaction`;
+        const compactingRequests = new Map<string, unknown>();
+        yield* makeCodexReplayHarness(
+          makeCodexReplayTranscript({
+            scenario: compactingScenario,
+            entries: codexReplayPreamble({
+              nativeThreadId: `native-${compactingScenario}`,
+              nativeTurnId: `turn-${compactingScenario}`,
+              prompt: "work",
+              backgroundCompaction: true,
+            }),
+          }),
+          undefined,
+          (method, params) => Effect.sync(() => compactingRequests.set(method, params)),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          Effect.succeed(true),
+        );
+        const compactingThreadStart = compactingRequests.get("thread/start") as {
+          readonly config?: Record<string, unknown>;
+        };
+        assert.equal(compactingThreadStart.config?.["features.async_compaction"], true);
+        assert.equal(compactingThreadStart.config?.["suppress_unstable_features_warning"], true);
       }).pipe(Effect.provide(layerAdapterTest)),
     ),
   );

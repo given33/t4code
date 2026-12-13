@@ -1257,6 +1257,41 @@ describe("mobile move availability", () => {
       expect(assignments![0]!.orderKey > "dd" && assignments![0]!.orderKey < "ff").toBe(true);
     },
   );
+
+  it("lists a thread created after a move to the top of Active above the moved thread", () => {
+    const modelSelection = makeRawThreadShell({}).modelSelection;
+    const thread = (id: string, createdAt: string) =>
+      makeThread({ id: ThreadId.make(id), title: id, modelSelection, createdAt });
+    const activeIds = (items: EnvironmentThreadShell[]) =>
+      buildThreadListV2Items({
+        threads: items,
+        environmentId: null,
+        searchQuery: "",
+        now: NOW,
+      }).items.map((item) => item.thread.id);
+    const rows = [thread("A", "2026-06-01T09:00:00.000Z"), thread("B", "2026-06-01T10:00:00.000Z")];
+    const ordered = getThreadListV2OrderedSection({ threads: rows, section: "active", now: NOW });
+    const movedAt = "2026-06-01T11:00:00.000Z";
+    vi.useFakeTimers();
+    vi.setSystemTime(movedAt);
+    try {
+      const assignments = createThreadMovePlanner({
+        ordered,
+        allThreads: rows,
+        section: "active",
+        reorderableEnvironmentIds: new Set([environmentId]),
+      })(`${environmentId}:A`, "up")!;
+      const saved = rows.map((row) => {
+        const moved = assignments.find((a) => a.id === `${row.environmentId}:${row.id}`);
+        return moved ? { ...row, activeOrderKey: moved.orderKey, activeOrderAt: movedAt } : row;
+      });
+      expect(activeIds(saved)).toEqual(["A", "B"]);
+      const later = thread("C", "2026-06-01T11:05:00.000Z");
+      expect(activeIds([...saved, later])).toEqual(["C", "A", "B"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("thread drag destinations", () => {

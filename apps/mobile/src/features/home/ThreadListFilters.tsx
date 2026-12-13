@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import type { MenuAction } from "@react-native-menu/menu";
 import { withUniwind } from "uniwind";
-import { SymbolView } from "../../components/ui/AppSymbol";
+import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { Chip } from "../../components/ui/Chip";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
@@ -41,6 +41,7 @@ interface FrozenFilterBarLayout {
   readonly needsDecisionCount: number | undefined;
   readonly needsDecisionOnly: boolean;
   readonly environmentLabel: string;
+  readonly environmentIcon: AppSymbolName | undefined;
   readonly environmentActive: boolean;
   readonly projectLabel: string;
   readonly projectActive: boolean;
@@ -140,6 +141,12 @@ export function ThreadListFilters(props: {
     ((props.needsDecisionCount ?? 0) > 0 || Boolean(props.needsDecisionOnly)),
   );
   const environmentActive = selectedEnvironments.length > 0;
+  const environmentIcon: AppSymbolName | undefined =
+    selectedEnvironments.length === 1
+      ? selectedEnvironments[0]!.machineKind
+        ? ENVIRONMENT_MACHINE_SYMBOLS[selectedEnvironments[0]!.machineKind]
+        : "desktopcomputer"
+      : undefined;
   const projectActive = selectedProjects.length > 0;
   const showReset = environmentActive || projectActive || Boolean(props.needsDecisionOnly);
 
@@ -152,6 +159,7 @@ export function ThreadListFilters(props: {
   const displayedNeedsDecisionOnly =
     frozenBar?.needsDecisionOnly ?? Boolean(props.needsDecisionOnly);
   const displayedEnvironmentLabel = frozenBar?.environmentLabel ?? environmentFilterLabel;
+  const displayedEnvironmentIcon = frozenBar ? frozenBar.environmentIcon : environmentIcon;
   const displayedEnvironmentActive = frozenBar?.environmentActive ?? environmentActive;
   const displayedProjectLabel = frozenBar?.projectLabel ?? projectFilterLabel;
   const displayedProjectActive = frozenBar?.projectActive ?? projectActive;
@@ -167,6 +175,7 @@ export function ThreadListFilters(props: {
       needsDecisionCount: props.needsDecisionCount,
       needsDecisionOnly: Boolean(props.needsDecisionOnly),
       environmentLabel: environmentFilterLabel,
+      environmentIcon,
       environmentActive,
       projectLabel: projectFilterLabel,
       projectActive,
@@ -234,6 +243,7 @@ export function ThreadListFilters(props: {
       ) : null}
       <ListFilterMenu
         label={displayedEnvironmentLabel}
+        selectionIcon={displayedEnvironmentIcon}
         accessibilityLabel={gt`Filter threads by environment`}
         active={displayedEnvironmentActive}
         onOpenMenu={() => freezeBarForMenu("environment")}

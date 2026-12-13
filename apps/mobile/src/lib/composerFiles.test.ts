@@ -411,26 +411,29 @@ describe("composer file attachments", () => {
     it("attaches a camera photo without opening the photo library", async () => {
       mocks.takePhoto.mockResolvedValue({ canceled: false, assets: [shot] });
 
-      await expect(pickComposerMedia({ existingCount: 0, source: "camera" })).resolves.toEqual({
+      await expect(
+        pickComposerMedia({ existingCount: 0, source: { takePhoto: mocks.takePhoto } }),
+      ).resolves.toEqual({
         attachments: [expect.objectContaining({ type: "image", name: "shot.jpg" })],
         error: null,
       });
       expect(mocks.pickMedia).not.toHaveBeenCalled();
     });
 
-    it("holds the foreground handoff through a denied camera prompt", async () => {
-      let promptedDuringHandoff = false;
-      mocks.requestCameraPermission.mockImplementation(async () => {
-        promptedDuringHandoff = isForegroundHandoffActive();
-        return { granted: false };
+    it("holds the foreground handoff through a camera capture", async () => {
+      let capturedDuringHandoff = false;
+      mocks.takePhoto.mockImplementation(async () => {
+        capturedDuringHandoff = isForegroundHandoffActive();
+        return null;
       });
 
-      await expect(pickComposerMedia({ existingCount: 0, source: "camera" })).resolves.toEqual({
+      await expect(
+        pickComposerMedia({ existingCount: 0, source: { takePhoto: mocks.takePhoto } }),
+      ).resolves.toEqual({
         attachments: [],
-        error: "Camera access was denied for this app. Open Settings to enable it.",
+        error: null,
       });
-      expect(promptedDuringHandoff).toBe(true);
-      expect(mocks.takePhoto).not.toHaveBeenCalled();
+      expect(capturedDuringHandoff).toBe(true);
       expect(isForegroundHandoffActive()).toBe(false);
     });
   });

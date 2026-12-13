@@ -1,6 +1,23 @@
 {
   "bc3b4fccb3f9acbb": "T4 Code no pudo iniciarse",
   "eb7a98801da6a8d7": "Este directorio de T3 no está disponible",
+  "a296e790f9a214aa": ["¿Cambiar a ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": [
+    "Al cambiar, se cerrará ",
+    ["runningApp"],
+    ". Los comandos de los terminales locales se detendrán y los agentes en ejecución podrían interrumpirse."
+  ],
+  "ca6445ddae9080f7": ["Cambiar a ", ["requestedApp"]],
+  "744985ab3a0d1e4e": "Cancelar",
+  "a1f25b9eb19f653d": ["No se puede cambiar a ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Comprueba que la aplicación siga instalada y que tengas permiso para abrirla.",
+  "bc6141a0927f0417": [
+    "Después de este mensaje, se cerrará ",
+    ["runningApp"],
+    ". Abre ",
+    ["requestedApp"],
+    " manualmente para continuar."
+  ],
   "4edb193bfa68bda2": "Enter the root URL of a running T4 Code development server on this device, your LAN or your tailnet.",
   "be9c862bf6362cf6": "Introduce la ruta completa de una carpeta de compilación que contenga index.html.",
   "2fcf62b16083c240": "No se pudo guardar la preferencia de interfaz",
@@ -96,7 +113,6 @@
   "cecc1ee0044af294": "macOS ha impedido que T4 Code use tu micrófono",
   "65e3115d4700ed6b": "macOS ha impedido que T4 Code use tu cámara",
   "c345d00924a92be1": "Abrir",
-  "744985ab3a0d1e4e": "Cancelar",
   "7fbe6d61df6b59b8": ["¿Abrir este enlace ", ["protocol"], "?"],
   "e2bde7802b0fb8b2": ["Una página del navegador quiere abrir otra aplicación:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Confiar y recordar",

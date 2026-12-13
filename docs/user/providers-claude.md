@@ -128,8 +128,8 @@ row in the thread; open it to see every step.
 
 ## Sign in to an MCP server
 
-When an MCP server you added to Claude needs you to sign in, the thread shows a notice with
-**Sign in**, once per session; on mobile, tap the notice. Approve access on the page it opens. Your
+When an MCP server you added to Claude needs you to sign in, open **Settings → Tools** and
+select **Sign in** next to the server. Approve access on the page it opens. Your
 browser then goes to a page that may not load, especially when Claude runs on another machine:
 copy that page's address, paste it into T4 Code, and choose **Finish sign-in**. Claude keeps the
 sign-in and reconnects the server. Connectors you added on claude.ai are signed in on claude.ai,
@@ -137,16 +137,14 @@ so T4 Code doesn't ask about them. Signing in needs permission to manage provide
 
 ## Claude in Chrome
 
-Claude threads can use the Claude in Chrome extension, which works in your own
-Chrome with its sign-ins. T4 Code sessions load it only when asked: add `--chrome`
-to **Launch arguments** in the Claude instance's settings in **Settings > Providers**.
-It applies to sessions that start after you save. Set up the extension as you would
-for Claude Code first; see Claude Code's [Chrome guide](https://code.claude.com/docs/en/chrome).
+When the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) is installed in a common Chrome, Edge, Brave, or other Chromium browser profile on the machine that runs Claude, new Claude sessions start with Claude in Chrome on. Ask Claude to use your browser when a task needs your signed-in sites. Claude still uses T4 Code's own browser for normal preview work.
 
-The instance must be signed in with `/login` on a direct Anthropic plan. Instances
-that use an API key or a `claude setup-token` token don't get it, even with
-`--chrome`, and neither do third-party providers such as Amazon Bedrock. Claude Code
-doesn't support it in WSL.
+- You need a direct Anthropic `/login` plan. The extension must be on and signed in to the same Claude account. Claude Code keeps Chrome off for API keys, `setup-token`, Bedrock/Vertex, WSL, and organizations that block it. The first connection can ask you to restart your browser.
+- T4 Code looks for the extension only on the machine that runs Claude. Claude Code picks the browser it connects to.
+- If T4 Code does not find your browser profile, add `--chrome` to **Launch arguments**.
+- To turn it off, add `--no-chrome` to **Launch arguments**. You can also set `CLAUDE_CODE_ENABLE_CFC=0` in the instance's **Environment → Variables** or in your user or managed Claude settings. Or turn off **Enabled by default** in Claude Code's `/chrome` menu.
+- Turning off **Settings → Browser → Agent browser access** only stops T4 Code from turning it on automatically. Your explicit Claude in Chrome settings still apply. Project settings cannot turn it on.
+- Claude acts on sites under your normal Claude permissions. Your permission mode and rules decide when it asks first.
 
 ## OpenRouter
 

@@ -1,13 +1,21 @@
 import { useSyncExternalStore } from "react";
-import type { OrchestrationMessageContext, ReviewCommentContextRecord } from "@t3tools/contracts";
-import { diffChangeMarker, formatDiffExcerpt } from "@t3tools/shared/diffExcerpt";
+import * as Schema from "effect/Schema";
+import { ReviewCommentContextRecord, type OrchestrationMessageContext } from "@t3tools/contracts";
+import { diffChangeMarker } from "@t3tools/shared/diffExcerpt";
+import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
 import {
   collectComposerContextReferences,
   formatComposerContextReference,
   replaceComposerContextReferences,
 } from "@t3tools/shared/composerContextReferences";
 
-import { relocateReviewComment } from "@t3tools/shared/reviewCommentFormat";
+import {
+  buildReviewCommentContextRecord,
+  formatReviewCommentContext,
+  relocateReviewComment,
+} from "@t3tools/shared/reviewCommentFormat";
+
+export { formatReviewCommentContext };
 
 import type { ReviewRenderableFile, ReviewRenderableLineRow } from "./reviewModel";
 import { msg } from "gt-react-native";
@@ -145,6 +153,15 @@ export function startReviewCommentRange(
   setSelection({ scope, target: null, pending });
 }
 
+/** Selects an anchor line immediately as both the pending range start and active single-line target. */
+export function selectReviewCommentAnchor(
+  scope: ReviewCommentSelectionScope,
+  pending: PendingReviewCommentRange,
+  target: ReviewCommentTarget,
+) {
+  setSelection({ scope, target, pending });
+}
+
 export function clearReviewCommentTarget() {
   setSelection(EMPTY_SELECTION);
 }
@@ -227,14 +244,6 @@ export function formatReviewSelectedRangeLabel(target: ReviewCommentTarget): str
   return `${consistentMarker}${firstNumber} to ${consistentMarker}${lastNumber}`;
 }
 
-function escapeReviewCommentAttribute(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
 function unescapeReviewCommentAttribute(value: string): string {
   return value
     .replace(/&lt;/g, "<")
@@ -273,6 +282,42 @@ function extractReviewCommentBody(rawBody: string): {
   };
 }
 
+/** A stored "12 to 18" range label in the UI language, as the web chip shows it. */
+export function reviewCommentRangeText(rangeLabel: string, resolve: MessageResolver): string {
+  const range = /^([+-]?L?\d+) to ([+-]?L?\d+)$/u.exec(rangeLabel);
+  return range === null
+    ? rangeLabel
+    : resolve(
+        msg({
+          context: "a range of lines in a file or diff",
+        })`${{ start: range[1]! }} to ${{ end: range[2]! }}`,
+      );
+}
+
+const REVIEW_SECTION_TITLES: ReadonlyMap<string, string> = new Map([
+  ["File comment", msg("File comment")],
+  ["File excerpt", msg("File excerpt")],
+  ["Review guide", msg("Review guide")],
+]);
+
+/** A stored review comment `sectionTitle` in the UI language; the record itself stays English. */
+export function reviewCommentSectionText(sectionTitle: string, resolve: MessageResolver): string {
+  const known = REVIEW_SECTION_TITLES.get(sectionTitle);
+  if (known !== undefined) return resolve(known);
+  const number = /^PR #(\d+) review$/u.exec(sectionTitle)?.[1];
+  return number === undefined ? sectionTitle : resolve(msg`PR #${{ number }} review`);
+}
+
+/** A review comment chip's stored "app.ts +3 to +5" label with its range in the UI language. */
+export function reviewCommentChipLabel(
+  label: string,
+  rangeLabel: string,
+  resolve: MessageResolver,
+): string {
+  return label.endsWith(` ${rangeLabel}`)
+    ? `${label.slice(0, -rangeLabel.length)}${reviewCommentRangeText(rangeLabel, resolve)}`
+    : label;
+}
 function parseReviewInlineComment(
   rawAttributes: string,
   rawBody: string,
@@ -306,31 +351,14 @@ function parseReviewInlineComment(
   };
 }
 
-export function formatReviewCommentContext(target: ReviewCommentTarget, comment: string): string {
-  const rangeLabel = formatReviewSelectedRangeLabel(target);
-  const diff = formatDiffExcerpt(getSelectedReviewCommentLines(target));
-  const longestBacktickRun = Math.max(
-    0,
-    ...Array.from(diff.matchAll(/`+/g), (match) => match[0].length),
-  );
-  const fence = "`".repeat(Math.max(3, longestBacktickRun + 1));
-  return [
-    [
-      "<review_comment",
-      ` sectionId="${escapeReviewCommentAttribute(target.sectionId)}"`,
-      ` sectionTitle="${escapeReviewCommentAttribute(target.sectionTitle)}"`,
-      ` filePath="${escapeReviewCommentAttribute(target.filePath)}"`,
-      ` startIndex="${target.startIndex}"`,
-      ` endIndex="${target.endIndex}"`,
-      ` rangeLabel="${escapeReviewCommentAttribute(rangeLabel)}"`,
-      ">",
-    ].join(""),
-    comment.trim(),
-    `${fence}diff`,
-    diff,
-    fence,
-    "</review_comment>",
-  ].join("\n");
+const isReviewCommentContextRecord = Schema.is(ReviewCommentContextRecord);
+
+/** Builds a bounded context record directly, so markup in the note cannot end a block or fence. */
+export function reviewCommentComposerDraft(target: ReviewCommentTarget, comment: string) {
+  const record = buildReviewCommentContextRecord(target, comment);
+  return isReviewCommentContextRecord(record)
+    ? { text: formatComposerContextReference(record), records: [record] }
+    : upgradeLegacyContextMessage(formatReviewCommentContext(target, comment));
 }
 
 export function parseReviewInlineComments(

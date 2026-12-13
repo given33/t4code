@@ -1,6 +1,7 @@
 import {
   pickComposerFiles,
   pickComposerMedia,
+  type ComposerMediaSource,
   type DraftComposerAttachment,
 } from "../lib/composerImages";
 import { startComposerDraftOperation } from "./composerDraftOperations";
@@ -98,8 +99,9 @@ interface QuestionAttachmentScope {
 export async function pickQuestionAttachments(
   input: QuestionAttachmentScope & {
     readonly key: string;
-    readonly kind: "library" | "camera" | "files";
+    readonly kind: ComposerMediaSource | "files";
     readonly maxUploadBytes?: number | undefined;
+    readonly resizeImages?: boolean;
   },
 ): Promise<{ error: string | null; rejected: number }> {
   const preparation = startQuestionImagePreparation(input.key, true);
@@ -112,12 +114,14 @@ export async function pickQuestionAttachments(
             existingCount,
             maxBytes: input.maxUploadBytes,
             acceptSelection,
+            resizeImages: input.resizeImages,
           })
         : await pickComposerMedia({
             existingCount,
             maxVideoBytes: input.maxUploadBytes,
             acceptSelection,
             source: input.kind,
+            resizeImages: input.resizeImages,
           });
     const attachments = "files" in result ? result.files : result.attachments;
     return await preparation.complete({ attachments, error: result.error }, input);

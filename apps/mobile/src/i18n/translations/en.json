@@ -41,6 +41,11 @@
     ["organization"],
     "'s policy does not allow project worktree layout commands."
   ],
+  "7f077a6f7a5a8548": [
+    "Prepare context while the agent works with ",
+    ["providers"],
+    ". In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+  ],
   "5d32a2f2dc3fa825": "Use default",
   "9166fb07e13f1ba7": "When you return",
   "6df173423afc9e8e": "Before the cache expires (beta)",
@@ -3870,6 +3875,8 @@
     ]
   ],
   "7ac271fd763812bc": "Queued message",
+  "d01cbbcbbb3545c6": "Move up",
+  "020d18c320e5dd3f": "Move down",
   "45fefda8ed839d5d": "Could not synchronize the thread.",
   "da591440b6b0d949": "Could not load earlier activity.",
   "716d2957c562c136": "Work history changed. Retry loading it.",
@@ -5628,6 +5635,7 @@
       }
     ]
   ],
+  "eaf3beb8101eccd9": "None selected",
   "49b406b255637447": "Preview limited to files under 50 MB.",
   "ad271893f311ae30": "This archive contains more than 2,048 entries.",
   "81cddad25a0e45f4": "An archive path is too long to preview.",
@@ -6211,7 +6219,6 @@
   "dc7e5a6180d4c3c2": ["Could not read '", ["name"], "'."],
   "272eb179bb3070e5": "The photo library is unavailable right now.",
   "a8f24103897e078c": ["You can attach up to ", ["max"], " attachments per message."],
-  "9d66c6d090b00f0d": "Camera access was denied for this app. Open Settings to enable it.",
   "b3e9819921187846": "Could not open the camera.",
   "669bcd01847bdf30": "Could not open the photo library.",
   "ae8491fba28c9fc7": "Video attachments are unavailable here.",
@@ -6280,6 +6287,7 @@
   "dcfb78b72269e855": ["Continued for ", ["duration"]],
   "01d648b9b0fedad7": "Continued",
   "5ede12d8455e7071": "Earlier work",
+  "ee4d104c54e60bd3": "Agents",
   "01a5a4203bb508e0": ["Running ", ["program"]],
   "d0afd5296ea5b685": ["Failed ", ["program"]],
   "fa8fc2599c4baea4": ["Declined ", ["program"]],
@@ -7304,6 +7312,7 @@
   "ce40c21be0818962": "Copies the trace ID",
   "c084c4ddc415080e": ["Copy trace ID ", ["traceId"]],
   "8250168b4848d840": "Camera access needed",
+  "9d66c6d090b00f0d": "Camera access was denied for this app. Open Settings to enable it.",
   "82d9625338708d43": "Open Settings",
   "01b45ad6a6f25940": "Invalid QR code",
   "67fd501fd7aa6a46": "Scanned QR code was not recognized.",
@@ -7648,7 +7657,8 @@
   "b8006d44bea13e81": "More search results available. Refine your search to see them.",
   "d7cc941298fa5884": "Files unavailable",
   "4d8592f80d61f581": "No files found",
-  "bbb646ab4aec078f": "Select text",
+  "a8241e5e113bd569": "Select line",
+  "3febc68d653d9a80": "Select line range",
   "0894d32c42fe7e31": "Plain text",
   "0b303b3ba7026e1f": "Files",
   "3e7ac644de5ef747": "Search files",
@@ -7665,12 +7675,14 @@
   "faf75f6f50358378": "Checking file access...",
   "d78cfeb7477ba03b": "This connection cannot read host files.",
   "db0ba6dfd35ed1db": "Done selecting",
+  "bbb646ab4aec078f": "Select text",
   "1215afca9f8fa0a9": "Open PDF",
   "67e986f069cdaa44": "Open in Safari",
   "7160327ea6c0726c": "Open in browser",
   "19a9b9806761347e": "Refresh",
   "2bf8727fc8b84460": "Opening file...",
   "3def8ad09982590d": "This file path is invalid.",
+  "33e4f8947262aec9": "Quoted in draft",
   "e2428d6c91729176": ["Open full-screen preview of ", ["name"]],
   "b9743b02c1cb496d": "The image could not be rendered.",
   "e97a2d246812a23c": "Image unavailable",
@@ -7859,9 +7871,7 @@
   "78ae0b1006dcefe8": "No projects found",
   "f5fc4bc69775b43d": "The connected environment did not report any projects.",
   "7c2012f984145017": "Create a task to start a new coding runtime in one of your connected projects.",
-  "c690eb4cecfe1ee0": "Show threads from every environment",
   "e5680bbaf9f83c44": "Project",
-  "95777969dc4e701b": "Show threads from every project",
   "a1edf94d75c0ecce": "Sort by",
   "a71dbfe78544267d": ["Delete ", ["title"]],
   "3f60320bf9dc8087": "Delete",
@@ -8067,6 +8077,7 @@
   "a02c7f95c854e2ce": "This tracker cannot be read.",
   "72676bb6ee0259c2": "State",
   "b41dac24853bef0c": "Involvement",
+  "5ca269bd41ae5dd4": "Project",
   "352b007b8041ec80": "Labels…",
   "57d8ca854c22553f": ["Labels (", ["count"], ")…"],
   "94cfaf9b5d917194": "Assignee…",
@@ -8076,6 +8087,7 @@
   "5e187b57c02408b8": "Issues Assigned to Me",
   "4414a8cc89aee2a4": "Filter by state",
   "f2fd6e03515d9abc": "Filter by involvement",
+  "675ace56292fd9f2": "Filter by project",
   "7a821793d52b4864": ["Labels ", ["count"]],
   "4ca6604763ab9ec4": "Assignee",
   "259ecde6f0782070": "Sort issues",
@@ -8103,7 +8115,6 @@
   "c994fd04f92ed6ed": "On this machine",
   "abd95723403df0ca": ["New thread in ", ["project"]],
   "8253bf01dd74b3f5": "Go to file",
-  "ee4d104c54e60bd3": "Agents",
   "b0fa7077d63b1b71": "Open terminal",
   "e5303c69b96c06dc": "Review changes",
   "d06b4f34bb41ab30": "Copy PR link or thread",
@@ -8478,7 +8489,6 @@
   "a64c7bd52cb72534": "Drafts",
   "b5d62a74089a2228": "Reviews",
   "14a6a3829120a098": "Checks",
-  "5ca269bd41ae5dd4": "Project",
   "e81ec06986c421be": "Search labels…",
   "b6d5f10b268ac6b6": "All labels",
   "3bd77b55e2b9019f": "Search authors…",
@@ -9520,6 +9530,7 @@
   "875071cd22e01c61": "Could not paste image",
   "3b7c21201052446a": "Add Comment",
   "360ead52d7163dcc": "Add image",
+  "1d693f240f41851d": "Quote",
   "e0148ba13fb4142d": "Comment",
   "ccf0fba658268586": "Leave a comment...",
   "c7d81854deaeea8d": "No selection",
@@ -9534,6 +9545,10 @@
   "7a5d1c9379d91c1d": "Latest turn",
   "7e1351b99dc87a64": "Turn",
   "5278f972c1aa05e9": "Repository",
+  "fc09b2c29743bc12": "Clear line selection",
+  "dcb66ca96253d444": "Quote selection in composer",
+  "d1e9fedec3944e77": "Comment on selection",
+  "742ebcf8df19d4d8": "Comment",
   "2d6b4e67d9dec4b0": "No review diffs",
   "7d35634b7d263808": "This thread has no ready turn diffs and the worktree diff is empty.",
   "5e23ec9df03ed48a": "No changes",
@@ -9556,6 +9571,10 @@
   "f08d0c340f114844": "Old and new files have no newline at end of file.",
   "aa9a4fcd17ffd3c9": "New file has no newline at end of file.",
   "126fbad19fa72d64": "Old file has no newline at end of file.",
+  "872ff6a35b52bd14": [["start"], " to ", ["end"]],
+  "d5fee41d56b41893": "File excerpt",
+  "3abbdc3094b1008f": "Review guide",
+  "ceaff808ba0d18b9": ["PR #", ["number"], " review"],
   "b0de4bd3441de464": "Review",
   "1dfec1c0298657df": "line",
   "9928b8d47dd6995d": "Staged, unstaged, and untracked files",
@@ -9583,7 +9602,17 @@
   "75e52cedfdbdcedd": "Failed to parse patch. Showing raw patch.",
   "03964e427345c66f": "This preview exceeds the size limit. Changes shown are incomplete. Counts include all changes.",
   "c935146ed628e321": "This preview exceeds the size limit. Changes shown are incomplete.",
-  "4638e55382990dda": ["Comment on ", ["range"]],
+  "2f88c222a37f8bb1": "Tap another line to select a range",
+  "96d0a9d0e6ec43e4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " line"],
+        "other": [["count"], " lines"]
+      }
+    ]
+  ],
   "1a81ba3d88b688b6": "Select range end",
   "c48d0a86cc82958b": "File preview exceeds the size limit. Counts include all changes.",
   "71ad2e0105adec60": "Could not display file preview.",
@@ -9853,6 +9882,9 @@
   "cc61c0e08d01bcfe": "All",
   "d410bd202b803e05": "Favorites",
   "c6b68b5251170cac": "While the agent is running",
+  "509a461bc24d0107": "Attachments",
+  "291741e84bb0c0fd": "Resize image attachments",
+  "602d54948e55dfc7": "Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB; some providers reject oversized images in long threads.",
   "5fd1464ec1c029ce": "@ mention menu",
   "efc2cd083a65ddc0": "Always lists recent active threads when you type @.",
   "76bd1c71409c49b5": "Show paired and linked machines when mentioning with @.",
@@ -9934,6 +9966,12 @@
   "3b3b00b87a721ef5": "Notifications disabled",
   "c32e8b907cbdc263": "Notifications were not enabled.",
   "dfe4a75c3fdd310a": "Notifications were denied for this app. Open Settings to enable them.",
+  "733b1f24386eec96": "Couldn't update notifications",
+  "4c4d9a8e710982ea": [
+    "Your choice is saved, but this device could not reach ",
+    ["product"],
+    ". It will apply the next time you open the app."
+  ],
   "5489739014bd2a51": [
     "Live Activity updates require ",
     ["product"],
@@ -9968,6 +10006,8 @@
   ],
   "1d8d992f311ad550": "Agent activity",
   "4bc673fc6e560b1e": "Device Notifications",
+  "652e3e4292197762": "Only when a thread needs you",
+  "c484a6192b725afd": "Approvals, questions and failures. Finished turns stay quiet.",
   "8550992440d452e9": "Agent Live Updates",
   "6d63f6013a39f986": "Ongoing Agent Activity",
   "776b65760a83bf16": "Live Activity Updates",
@@ -10426,6 +10466,7 @@
   "bc80ec6e30170e5f": "On-device transcription",
   "b4239818d2052662": "Not available on this device",
   "5d91deb6e6c5cb88": "Ready",
+  "3d73d849ff490318": "Enable dictation",
   "f524249a7d244eac": "Transcribe on",
   "b9ae8ebd3b9b0fa2": "Audio stays on this device and is transcribed here.",
   "c632156df451dfc8": "Previously selected environment",
@@ -10461,6 +10502,7 @@
   "af6b4f3907152a1f": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.",
   "eaa192350a5a77de": "Fast worktree checkout",
   "852caba091be79ab": "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "bfe8496c33b2169d": "Background compaction",
   "053874d81eaeaa89": "Usage limits",
   "0b9bf3c26e587da8": "Resume after usage limits",
   "537b13fd9a0e132a": "Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.",
@@ -10771,6 +10813,13 @@
   "29af836a9813fd87": "while the agent is running",
   "29a39ca4e7770b7e": "@ mention menu",
   "351831e319a568a9": "mention threads machines models files",
+  "4daec1de835dc173": "attachments",
+  "5af6e43fb2e80520": "resize image attachments",
+  "5875fe560386f2e8": "image resizing",
+  "dc0b6c3b3e9d9c2c": "downscale",
+  "b871ee0fa3883270": "2000px",
+  "ff76abc4460e9be7": "full resolution",
+  "d54b1c23533a3a4c": "original size",
   "56dd442cf27bf0b9": "archive",
   "298e2b4f7b736140": "archived",
   "dbe4d4294fc7cffa": "unarchive",
@@ -10789,6 +10838,7 @@
   "6200e29a6517a89e": "beta",
   "ff10e831e3611536": "fast worktree checkout",
   "1760c55a7a195c2c": "clone cache",
+  "356b52cd742988fa": "background compaction",
   "fcac476519a8afec": "agent feedback",
   "a4dd217a098e5fe2": "plugins",
   "a54c97c41794513a": "plugin center",
@@ -11329,37 +11379,19 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " question"],
+        "other": [["count"], " questions"]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Collapse user input",
   "3e6dabf84db3ba18": "Submit answers",
   "fab1b6c87b210073": "Dismiss without answering",
-  "4a498d0b15b91d52": "User input needed",
-  "c13b0dcd28ab3056": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " question"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " questions"
-        ]
-      },
-      "t": "p"
-    }
-  },
   "a5ab121035166e53": "Fill in the pending answers",
   "25f457f910ba96b7": "Recommended",
   "545e67cafc32dc6b": "This connection cannot submit answers.",
@@ -11388,13 +11420,6 @@
   ],
   "5de8bd442d1af980": "Work",
   "43d4ed1d0f0b2b36": "Open parent",
-  "438a7cae358e3219": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · Runs on its own"
-  ],
   "3c7d6219554ab7dc": "Too many attachments.",
   "2b32ca48c990923c": "Add a note (optional)",
   "ae12c2b2be63ee1b": "Or type a custom answer",
@@ -11431,8 +11456,6 @@
   "f8d9f7cd7fdae259": "Settled",
   "9f8dd2a1ed8088ef": ["Reorder ", ["title"]],
   "dc00611d101531f3": "Move up and Move down reorder within this section. Other actions move between sections.",
-  "d01cbbcbbb3545c6": "Move up",
-  "020d18c320e5dd3f": "Move down",
   "b66171431b1948db": "Arrange threads",
   "667bf02685203ecc": "Close arrange threads",
   "7f26d39b2e4645a9": "Loading",
@@ -11528,6 +11551,8 @@
   "3931dd33281646aa": "Starting the task…",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
   "a2195e7a986c1341": "Pending",
+  "fb9c21fffbf9a7a4": ["Open agents, ", ["agents"]],
+  "da53e8b2e6b0f117": "Opens this turn's subagents",
   "c2cd1abeed1da46d": "Context compaction",
   "c88d9980da77dd4c": "Sent by T4 Code",
   "c37f986818531665": "Edit pending message",
@@ -11753,7 +11778,6 @@
   "5d10a3131a8d5949": "Automation",
   "9df6e76c54408bf3": "Resume queue",
   "4fb2612d7b539d95": "Could not resume queue",
-  "509a461bc24d0107": "Attachments",
   "a4a5a4c55a65e00d": ["Actions for queued message ", ["number"]],
   "30acc752519ca54c": "Send now",
   "d6b87a22ba495d54": "Edit",
@@ -11908,8 +11932,6 @@
   "c09ec4b564598a2f": "Restart",
   "1c536540feb64924": "Update queued message",
   "3d99040e64e890ed": "Shows the full Pi status",
-  "fb9c21fffbf9a7a4": ["Open agents, ", ["agents"]],
-  "da53e8b2e6b0f117": "Opens this turn's subagents",
   "c213d6fbe5b87893": [
     [
       "count",
@@ -12104,7 +12126,6 @@
   "9fcf43f2644e7fe9": "Supported providers approve routine actions; others still ask.",
   "782f53e41d8cb118": "Full access",
   "6420d1b544e25bc0": "Allow commands and edits without prompts.",
-  "e42976095384db57": [["label"], ", ", ["summary"]],
   "ae34c537dfc5679e": "Provider-managed agent",
   "3c857a9759c68dc6": "Regenerating…",
   "a63790d180d14271": "Regenerate title",
@@ -12671,17 +12692,13 @@
   ],
   "d1c32e217a2344a5": "Scanning provider transcripts…",
   "49c4cd88ca4d260a": "No activity in this window.",
-  "a3edb5a4f8bb2dce": "Dismiss voice input error",
   "e530f384a0d19632": "Cancel dictation",
-  "f03e8cc5b9869a42": "Finish dictation",
+  "a3edb5a4f8bb2dce": "Dismiss voice input error",
   "27462e1470f4846e": "Preparing voice input",
   "af3f008d527296eb": "Stop voice input",
   "90a904efa41ed1d8": "Open microphone settings",
   "7b24d6356be51736": "Start dictation",
   "acceb71163899fef": "Draft",
-  "28e0e9951a3121ab": [["status"], ", dictating into ", ["destination"]],
-  "26fd3bee79115f93": "Shows dictation controls",
-  "c43ff42b3f7fabea": "Hides dictation controls",
   "6cd19936ba9f9f89": "Retry dictation",
   "048e5d07e2ae001e": "Your transcription choice changed.",
   "3c3a60f7ed588826": "This recording couldn’t be read. Try recording again.",
@@ -12689,7 +12706,7 @@
   "a10ccb794f8ad2a5": "Install a transcription model for this environment in Settings → Voice, then try again.",
   "86ee055e7bf47dc5": "Update T4 Code to transcribe on an environment.",
   "392ddd7038b5cc2b": "Preparing",
-  "357e12a1c75e47a0": ["Recording ", ["time"]],
+  "b40f317a248dc666": "Recording",
   "ab3942bf93ba68fc": "Transcribing",
   "d5c3087874b4aaba": "Could not send the answer",
   "60fbd9ca94b40a70": ["Reason for ", ["title"]],
@@ -12972,7 +12989,6 @@
   "7fff1526d95995cd": "Workflows",
   "3230b4dad06dff84": "Usage",
   "d203713c8ff65b1e": "PRs",
-  "3abbdc3094b1008f": "Review guide",
   "05b8028688fb47d5": "Reconnect or ask someone with write access to retry.",
   "3fecff5649026a6e": "Writing a guide requires a connection and write access.",
   "d25bb6870d32fe56": [

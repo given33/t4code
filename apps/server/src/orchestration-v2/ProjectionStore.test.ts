@@ -14,6 +14,7 @@ import {
   type ModelSelection,
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
+  type OrchestrationV2DelegatedFrom,
   type OrchestrationV2TurnItem,
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadShellSnapshot,
@@ -3380,6 +3381,7 @@ it.effect("SQL list older settled threads below a cursor", () =>
       readonly settledDay: number | null;
       readonly project?: string;
       readonly subagent?: boolean;
+      readonly delegatedFrom?: OrchestrationV2DelegatedFrom;
       readonly archived?: boolean;
       readonly snoozedUntilDay?: number;
     }) =>
@@ -3406,6 +3408,7 @@ it.effect("SQL list older settled threads below a cursor", () =>
             relationshipToParent: input.subagent === true ? "subagent" : null,
             rootThreadId: input.subagent === true ? id("b") : id(input.name),
           },
+          delegatedFrom: input.delegatedFrom,
           forkedFrom: null,
           createdAt: now,
           updatedAt: now,
@@ -3425,6 +3428,12 @@ it.effect("SQL list older settled threads below a cursor", () =>
     yield* createThread({ name: "recent", settledDay: 20 });
     yield* createThread({ name: "unsettled", settledDay: null });
     yield* createThread({ name: "child", settledDay: 1, subagent: true });
+    yield* createThread({
+      name: "remote",
+      project: "project:b",
+      settledDay: 3,
+      delegatedFrom: { environmentId: EnvironmentId.make("remote"), threadId: id("b"), title: "b" },
+    });
     yield* createThread({ name: "archived", settledDay: 1, archived: true });
 
     const list = (
@@ -4187,12 +4196,13 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         },
       });
 
+      const opencode = ProviderDriverKind.make("opencode");
       const providerTurn = {
         id: providerTurnId,
         providerThreadId,
         nodeId,
         runAttemptId: null,
-        nativeTurnRef: null,
+        nativeTurnRef: { driver: opencode, nativeId: "prompt", strength: "weak" as const },
         ordinal: 1,
         status: "running" as const,
         startedAt: now,
@@ -4203,7 +4213,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         type: "provider-turn.updated",
         threadId,
         nodeId,
-        driver,
+        driver: opencode,
         occurredAt: now,
         payload: { ...providerTurn, tokenUsage: initialUsage },
       });
@@ -4212,7 +4222,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         type: "provider-turn.updated",
         threadId,
         nodeId,
-        driver,
+        driver: opencode,
         occurredAt: now,
         payload: { ...providerTurn, status: "completed", completedAt: now },
       });
@@ -4226,7 +4236,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         type: "provider-turn.updated",
         threadId,
         nodeId,
-        driver,
+        driver: opencode,
         occurredAt: now,
         payload: {
           ...providerTurn,
@@ -4238,6 +4248,28 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
 
       const replaced = yield* projectionStore.getThreadProjection(threadId);
       assert.deepEqual(replaced.providerTurns[0]?.tokenUsage, replacementUsage);
+
+      // OpenCode compacted after the last step, so the final report has no current context size.
+      yield* projectionStore.apply({
+        id: EventId.make("event:provider-usage-reload:compacted"),
+        type: "provider-turn.updated",
+        threadId,
+        nodeId,
+        driver: opencode,
+        occurredAt: now,
+        payload: {
+          ...providerTurn,
+          status: "completed",
+          completedAt: now,
+          turnTokenUsage: {
+            usageScope: "main_agent",
+            usageStatus: "unavailable",
+            hasSubagents: false,
+          },
+        },
+      });
+      const compacted = yield* projectionStore.getThreadProjection(threadId);
+      assert.isUndefined(compacted.providerTurns[0]?.tokenUsage);
     }),
   );
 
@@ -9634,7 +9666,6 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       const targetThreadId = ThreadId.make("thread:projection-imported-fork-shell:target");
       const sideChatThreadId = ThreadId.make("thread:projection-imported-fork-shell:side-chat");
       const sourceRunId = RunId.make("run:projection-imported-fork-shell:source");
-      const rootNodeId = NodeId.make("node:projection-imported-fork-shell:source");
 
       yield* projectionStore.apply({
         id: EventId.make("event:projection-imported-fork-shell:source-thread"),
@@ -9670,32 +9701,40 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           deletedAt: null,
         },
       });
-      yield* projectionStore.apply({
-        id: EventId.make("event:projection-imported-fork-shell:source-run"),
-        type: "run.created",
-        threadId: sourceThreadId,
-        runId: sourceRunId,
-        nodeId: rootNodeId,
-        driver,
-        occurredAt: now,
-        payload: {
-          id: sourceRunId,
+      const applySourceRun = (
+        runId: RunId,
+        ordinal: number,
+        status: "completed" | "rolled_back",
+      ) => {
+        const rootNodeId = NodeId.make(`node:${runId}`);
+        return projectionStore.apply({
+          id: EventId.make(`event:${runId}`),
+          type: "run.created",
           threadId: sourceThreadId,
-          ordinal: 1,
-          providerInstanceId,
-          modelSelection,
-          providerThreadId: null,
-          userMessageId: MessageId.make("message:projection-imported-fork-shell:run"),
-          rootNodeId,
-          activeAttemptId: null,
-          status: "completed",
-          requestedAt: now,
-          startedAt: now,
-          completedAt: now,
-          checkpointId: null,
-          contextHandoffId: null,
-        },
-      });
+          runId,
+          nodeId: rootNodeId,
+          driver,
+          occurredAt: now,
+          payload: {
+            id: runId,
+            threadId: sourceThreadId,
+            ordinal,
+            providerInstanceId,
+            modelSelection,
+            providerThreadId: null,
+            userMessageId: MessageId.make(`message:${runId}`),
+            rootNodeId,
+            activeAttemptId: null,
+            status,
+            requestedAt: now,
+            startedAt: now,
+            completedAt: now,
+            checkpointId: null,
+            contextHandoffId: null,
+          },
+        });
+      };
+      yield* applySourceRun(sourceRunId, 1, "completed");
 
       for (const [threadId, sideChat] of [
         [targetThreadId, false],
@@ -9782,6 +9821,43 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       assert.equal(targetShell.itemCount, 0);
       assert.equal(targetShell.visibleItemCount, 4);
       assert.equal(targetProjection.visibleTurnItems.length, 4);
+
+      // Capture bindings on each read. Replaying the first cutoff would mask a query
+      // that starts reading the source's later runs as its history grows.
+      const sql = yield* SqlClient.SqlClient;
+      const measureShell = Effect.fn("test.measureForkShell")(function* (sourceRuns: number) {
+        const statements: Array<readonly [string, ReadonlyArray<unknown>]> = [];
+        const single = yield* projectionStore.getThreadShell(targetThreadId).pipe(
+          Effect.provideService(Statement.CurrentTransformer, (statement) => {
+            statements.push(statement.compile());
+            return Effect.succeed(statement);
+          }),
+        );
+        assert.deepEqual(single, targetShell);
+        const path = `file:/fork-shell-${sourceRuns}?vfs=memdb`;
+        using copy = new NodeSqlite.DatabaseSync(path);
+        yield* sql`VACUUM INTO ${path}`;
+        const runs = copy
+          .prepare(
+            "SELECT COUNT(*) AS count FROM orchestration_v2_projection_runs WHERE thread_id = ?",
+          )
+          .get(sourceThreadId);
+        assert.equal(runs?.count, sourceRuns);
+        const steps = statements.reduce((sum, [query, params]) => {
+          const statement = copy.prepare(query);
+          statement.all(...(params as ReadonlyArray<NodeSqlite.SQLInputValue>));
+          return sum + statement.stat("vmStep");
+        }, 0);
+        assert.isAbove(steps, 0);
+        return steps;
+      });
+      const initial = yield* measureShell(1);
+      for (let ordinal = 2; ordinal <= 100; ordinal++) {
+        const runId = RunId.make(`${sourceRunId}:${ordinal}`);
+        yield* applySourceRun(runId, ordinal, "rolled_back");
+        yield* applyAssistantItem(`later:${ordinal}`, runId, ordinal + 2);
+      }
+      assert.isAtMost(yield* measureShell(100), initial * 1.1);
 
       const sideChatShell = shell.threads.find((thread) => thread.id === sideChatThreadId);
       assert.equal(sideChatShell?.visibleItemCount, 0);

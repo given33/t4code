@@ -48,6 +48,8 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   connectedEnvironmentIdsAtom: environmentSummaries.connectedEnvironmentIdsAtom,
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: threadEnvironment.snapshotAtom,
+  shellStateAtom: environmentShell.stateValueAtom,
+  threadFamilyAtom: threadFamilies.familyAtom,
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });

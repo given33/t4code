@@ -12,6 +12,11 @@ to a named environment on that phone, open **Settings → Voice → Transcribe o
 
 ## Choose where audio goes
 
+To turn off dictation on this device, open **Settings → Voice**. On web and
+desktop, choose **Off** under **Transcribe with**. On mobile, turn off
+**Enable dictation**. This removes the microphone and disables the dictation
+shortcut.
+
 On web and desktop, you choose where transcription runs. When the app runs on the
 computer you are using (the desktop app, or a browser on `localhost`), the first
 microphone press picks that computer, downloads its speech model once, and keeps
@@ -160,6 +165,9 @@ are down, and **Toggle** always needs a second press. Change the chord itself in
 
 Language and these preferences travel with each recording to the chosen
 environment; nothing else about the project is sent.
+
+- **Advanced → Recognition**: Configure GPU/CPU (**Auto** falls back to CPU once on GPU error), idle unload timeout, and **Streaming transcription** (transcribes while you record so the text is ready sooner; turn it off if your machine falls behind).
+- **Unload now** in **Advanced → Recognition** frees the loaded model from memory while the engine is idle. The model stays downloaded and selected. Hovering over or focusing the microphone, or returning to a mobile composer, can load it again before you record. Choose **Immediately** to skip automatic preloading.
 
 ## Clean up transcripts
 

@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "02860cd975",
-  "lastSyncedAt": "2026-12-12",
+  "lastSyncedUpstreamCommit": "34977e48f58",
+  "lastSyncedAt": "2026-12-13",
   "lockDecisions": [
     {
       "lock": 31,
@@ -473,6 +473,31 @@
       "sha": "2180ccbbb1",
       "pr": 52442,
       "reason": "Effect 4.2 exporter limits are restored. Persisting traces on pagehide is a separate observability change."
+    },
+    {
+      "sha": "bf594749b9",
+      "pr": 54508,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud (math read-aloud)."
+    },
+    {
+      "sha": "9e3d84f81c",
+      "pr": 54133,
+      "reason": "Mobile usage charts & limits rewrite conflicts with Lock #6/#24 T4 segmented tile cards & pace needles."
+    },
+    {
+      "sha": "0eba1f173c",
+      "pr": 53908,
+      "reason": "Mobile T3 Connect Clerk welcome onboarding screen & T3 art assets conflict with Lock #10 T4 branding & self-hosted relay."
+    },
+    {
+      "sha": "c4ee2abc32",
+      "pr": 54214,
+      "reason": "Mobile collapsible thread groups depend on deferred #48707 threadListV2 (Lock #5/#8)."
+    },
+    {
+      "sha": "a8121c16bf",
+      "pr": 54583,
+      "reason": "Follow-up fix for deferred #54214 mobile collapsible thread groups."
     }
   ],
   "history": [
@@ -589,6 +614,16 @@
       "handPorted": 121,
       "redlineSkipped": 9,
       "notes": "GPT-6.3 Astra Codex default. Kept T4 Windows statfs drive discovery over upstream #53733 (still spawns PowerShell). Skipped #53485 (ACP detach machinery T4 lacks), Read Aloud/speech, client-runtime threadList/threadFeed foundations, mobile-nitro. Adopted Effect oxlint rules (@effect/tsgo 0.76.2); lint now via `effect-tsgo vp lint`."
+    },
+    {
+      "date": "2026-12-13",
+      "range": "02860cd975..34977e48f58",
+      "commits": 275,
+      "autoApplied": 160,
+      "handPorted": 97,
+      "redlineSkipped": 10,
+      "excluded": 7,
+      "notes": "Upstream v0.1.16 major release sync across 4 directory-balanced workers (weights 65.8/65.5/65.5/65.0; 142 conflicts, 0 markers, 0 new TS errors across 16 workspaces): thread pop-out files/diffs/terminal (#51939 + @pierre/diffs patch, preserving Lock #19), queued message reorder + Esc stop + input/output tokens (#50351), inline subagents on web/desktop/mobile (#54172 + mobile threadActivity.ts sync), voice dictation prewarm & Hex English cleanup tagger (#53101/#53102/#53103/#53104 + transcribe-cpp 0.6.0 & onnxruntime-node 1.31.1), image attachment resize toggle (#52130), terminal Cmd+F find (#53160 preserving Lock #33), file selection quote/diff-open (#52099/#53194 gating duplicate toolbar for Lock #33), Codex/Claude/Pi/OpenCode background compaction (#52992/#53029/#53064), Claude in Chrome auto-enable (#52256), MCP startup warnings moved to Settings (#54291), mobile camera attachments (#53997), mobile Issues project filter (#52120) & single-env machine icon (#54144 preserving Lock #5), and Managed Codex update (#54375 preserving Lock #16). Excluded v0.1.16 version bump (3350c92fbad), Read Aloud (#54508), Blume docs (#54344), mobile-nitro, and lock-conflicting mobile rewrites (#54133 Lock #6/#24, #53908 Lock #10, #54214/#54583 threadListV2)."
     }
   ]
 }

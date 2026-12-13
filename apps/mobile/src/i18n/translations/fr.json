@@ -54,6 +54,11 @@
     ["organization"],
     " n’autorise pas les commandes de disposition des worktrees des projets."
   ],
+  "7f077a6f7a5a8548": [
+    "Prépare le contexte pendant que l’agent travaille avec ",
+    ["providers"],
+    ". Lors des tests avec Codex, les pauses sont passées de 7 à 8 secondes à environ 20 ms. Codex nécessite la compaction à distance v2 et applique les changements au tour suivant."
+  ],
   "5d32a2f2dc3fa825": "Utiliser la valeur par défaut",
   "9166fb07e13f1ba7": "À votre retour",
   "6df173423afc9e8e": "Avant l’expiration du cache (bêta)",
@@ -3990,6 +3995,8 @@
     ]
   ],
   "7ac271fd763812bc": "Message en file d’attente",
+  "d01cbbcbbb3545c6": "Monter",
+  "020d18c320e5dd3f": "Descendre",
   "45fefda8ed839d5d": "Impossible de synchroniser le fil.",
   "da591440b6b0d949": "Impossible de charger l’activité antérieure.",
   "716d2957c562c136": "L’historique de travail a changé. Réessayez de le charger.",
@@ -5766,6 +5773,7 @@
       }
     ]
   ],
+  "eaf3beb8101eccd9": "Aucune sélection",
   "49b406b255637447": "Aperçu limité aux fichiers de moins de 50 Mo.",
   "ad271893f311ae30": "Cette archive contient plus de 2 048 entrées.",
   "81cddad25a0e45f4": "Un chemin de l’archive est trop long pour l’aperçu.",
@@ -6368,7 +6376,6 @@
   "dc7e5a6180d4c3c2": ["Impossible de lire « ", ["name"], " »."],
   "272eb179bb3070e5": "La photothèque n’est pas disponible pour le moment.",
   "a8f24103897e078c": ["Vous pouvez joindre jusqu’à ", ["max"], " pièces jointes par message."],
-  "9d66c6d090b00f0d": "L’accès à l’appareil photo a été refusé pour cette app. Ouvrez les Réglages pour l’activer.",
   "b3e9819921187846": "Impossible d’ouvrir l’appareil photo.",
   "669bcd01847bdf30": "Impossible d’ouvrir la photothèque.",
   "ae8491fba28c9fc7": "Les pièces jointes vidéo ne sont pas disponibles ici.",
@@ -6451,6 +6458,7 @@
   "dcfb78b72269e855": ["A continué pendant ", ["duration"]],
   "01d648b9b0fedad7": "A continué",
   "5ede12d8455e7071": "Travail antérieur",
+  "ee4d104c54e60bd3": "Agents",
   "01a5a4203bb508e0": ["Exécution de ", ["program"]],
   "d0afd5296ea5b685": ["Échec de ", ["program"]],
   "fa8fc2599c4baea4": [["program"], " refusé"],
@@ -7504,6 +7512,7 @@
   "ce40c21be0818962": "Copie l’ID de trace",
   "c084c4ddc415080e": ["Copier l’ID de trace ", ["traceId"]],
   "8250168b4848d840": "Accès à l’appareil photo requis",
+  "9d66c6d090b00f0d": "L’accès à l’appareil photo a été refusé pour cette app. Ouvrez les Réglages pour l’activer.",
   "82d9625338708d43": "Ouvrir les Réglages",
   "01b45ad6a6f25940": "Code QR non valide",
   "67fd501fd7aa6a46": "Le code QR scanné n’a pas été reconnu.",
@@ -7848,7 +7857,8 @@
   "b8006d44bea13e81": "D’autres résultats sont disponibles. Affinez votre recherche pour les voir.",
   "d7cc941298fa5884": "Fichiers indisponibles",
   "4d8592f80d61f581": "Aucun fichier trouvé",
-  "bbb646ab4aec078f": "Sélectionner du texte",
+  "a8241e5e113bd569": "Sélectionner la ligne",
+  "3febc68d653d9a80": "Sélectionner une plage de lignes",
   "0894d32c42fe7e31": "Texte brut",
   "0b303b3ba7026e1f": "Fichiers",
   "3e7ac644de5ef747": "Rechercher des fichiers",
@@ -7865,12 +7875,14 @@
   "faf75f6f50358378": "Vérification de l’accès aux fichiers...",
   "d78cfeb7477ba03b": "Cette connexion ne peut pas lire les fichiers de l’hôte.",
   "db0ba6dfd35ed1db": "Sélection terminée",
+  "bbb646ab4aec078f": "Sélectionner du texte",
   "1215afca9f8fa0a9": "Ouvrir le PDF",
   "67e986f069cdaa44": "Ouvrir dans Safari",
   "7160327ea6c0726c": "Ouvrir dans le navigateur",
   "19a9b9806761347e": "Actualiser",
   "2bf8727fc8b84460": "Ouverture du fichier...",
   "3def8ad09982590d": "Ce chemin de fichier n’est pas valide.",
+  "33e4f8947262aec9": "Cité dans le brouillon",
   "e2428d6c91729176": ["Ouvrir l’aperçu plein écran de ", ["name"]],
   "b9743b02c1cb496d": "L’image n’a pas pu être affichée.",
   "e97a2d246812a23c": "Image indisponible",
@@ -8064,9 +8076,7 @@
   "78ae0b1006dcefe8": "Aucun projet trouvé",
   "f5fc4bc69775b43d": "L’environnement connecté n’a signalé aucun projet.",
   "7c2012f984145017": "Créez une tâche pour démarrer un nouvel environnement de code dans l’un de vos projets connectés.",
-  "c690eb4cecfe1ee0": "Afficher les fils de tous les environnements",
   "e5680bbaf9f83c44": "Projet",
-  "95777969dc4e701b": "Afficher les fils de tous les projets",
   "a1edf94d75c0ecce": "Trier par",
   "a71dbfe78544267d": ["Supprimer ", ["title"]],
   "3f60320bf9dc8087": "Supprimer",
@@ -8268,6 +8278,7 @@
   "a02c7f95c854e2ce": "Ce gestionnaire de tickets ne peut pas être lu.",
   "72676bb6ee0259c2": "État",
   "b41dac24853bef0c": "Participation",
+  "5ca269bd41ae5dd4": "Projet",
   "352b007b8041ec80": "Libellés…",
   "57d8ca854c22553f": ["Libellés (", ["count"], ")…"],
   "94cfaf9b5d917194": "Assigné…",
@@ -8277,6 +8288,7 @@
   "5e187b57c02408b8": "Tickets qui me sont assignés",
   "4414a8cc89aee2a4": "Filtrer par état",
   "f2fd6e03515d9abc": "Filtrer par participation",
+  "675ace56292fd9f2": "Filtrer par projet",
   "7a821793d52b4864": ["Libellés ", ["count"]],
   "4ca6604763ab9ec4": "Assigné",
   "259ecde6f0782070": "Trier les tickets",
@@ -8304,7 +8316,6 @@
   "c994fd04f92ed6ed": "Sur cette machine",
   "abd95723403df0ca": ["Nouveau fil dans ", ["project"]],
   "8253bf01dd74b3f5": "Aller au fichier",
-  "ee4d104c54e60bd3": "Agents",
   "b0fa7077d63b1b71": "Ouvrir le terminal",
   "e5303c69b96c06dc": "Vérifier les modifications",
   "d06b4f34bb41ab30": "Copier le lien de la PR ou le fil",
@@ -8679,7 +8690,6 @@
   "a64c7bd52cb72534": "Brouillons",
   "b5d62a74089a2228": "Revues",
   "14a6a3829120a098": "Vérifications",
-  "5ca269bd41ae5dd4": "Projet",
   "e81ec06986c421be": "Rechercher des libellés…",
   "b6d5f10b268ac6b6": "Tous les libellés",
   "3bd77b55e2b9019f": "Rechercher des auteurs…",
@@ -9721,6 +9731,7 @@
   "875071cd22e01c61": "Impossible de coller l’image",
   "3b7c21201052446a": "Ajouter un commentaire",
   "360ead52d7163dcc": "Ajouter une image",
+  "1d693f240f41851d": "Citer",
   "e0148ba13fb4142d": "Commenter",
   "ccf0fba658268586": "Laissez un commentaire...",
   "c7d81854deaeea8d": "Aucune sélection",
@@ -9735,6 +9746,10 @@
   "7a5d1c9379d91c1d": "Dernier tour",
   "7e1351b99dc87a64": "Tour",
   "5278f972c1aa05e9": "Dépôt",
+  "fc09b2c29743bc12": "Effacer la sélection de lignes",
+  "dcb66ca96253d444": "Citer la sélection dans la zone de saisie",
+  "d1e9fedec3944e77": "Commenter la sélection",
+  "742ebcf8df19d4d8": "Commenter",
   "2d6b4e67d9dec4b0": "Aucun diff à relire",
   "7d35634b7d263808": "Ce fil n’a aucun diff de tour prêt et le diff du worktree est vide.",
   "5e23ec9df03ed48a": "Aucune modification",
@@ -9756,6 +9771,10 @@
   "f08d0c340f114844": "L’ancien et le nouveau fichier n’ont pas de saut de ligne final.",
   "aa9a4fcd17ffd3c9": "Le nouveau fichier n’a pas de saut de ligne final.",
   "126fbad19fa72d64": "L’ancien fichier n’a pas de saut de ligne final.",
+  "872ff6a35b52bd14": [["start"], " à ", ["end"]],
+  "d5fee41d56b41893": "Extrait de fichier",
+  "3abbdc3094b1008f": "Guide de revue",
+  "ceaff808ba0d18b9": ["Revue de la PR #", ["number"]],
   "b0de4bd3441de464": "Revue",
   "1dfec1c0298657df": "ligne",
   "9928b8d47dd6995d": "Fichiers indexés, non indexés et non suivis",
@@ -9783,7 +9802,17 @@
   "75e52cedfdbdcedd": "Échec de l’analyse du patch. Affichage du patch brut.",
   "03964e427345c66f": "Cet aperçu dépasse la limite de taille. Les modifications affichées sont incomplètes. Les compteurs incluent toutes les modifications.",
   "c935146ed628e321": "Cet aperçu dépasse la taille limite. Les modifications affichées sont incomplètes.",
-  "4638e55382990dda": ["Commenter ", ["range"]],
+  "2f88c222a37f8bb1": "Touchez une autre ligne pour sélectionner une plage",
+  "96d0a9d0e6ec43e4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ligne"],
+        "other": [["count"], " lignes"]
+      }
+    ]
+  ],
   "1a81ba3d88b688b6": "Sélectionner la fin de la plage",
   "c48d0a86cc82958b": "L’aperçu du fichier dépasse la limite de taille. Les compteurs incluent toutes les modifications.",
   "71ad2e0105adec60": "Impossible d’afficher l’aperçu du fichier.",
@@ -10061,6 +10090,9 @@
   "cc61c0e08d01bcfe": "Toutes",
   "d410bd202b803e05": "Favoris",
   "c6b68b5251170cac": "Pendant que l’agent travaille",
+  "509a461bc24d0107": "Pièces jointes",
+  "291741e84bb0c0fd": "Redimensionner les images jointes",
+  "602d54948e55dfc7": "Redimensionne les images jointes à 2000px maximum sur le côté le plus long. Désactivez pour conserver les dimensions d’origine jusqu’à 10 Mo ; certains fournisseurs refusent les images trop grandes dans les longs fils.",
   "5fd1464ec1c029ce": "@ mention menu",
   "efc2cd083a65ddc0": "Always lists recent active threads when you type @.",
   "76bd1c71409c49b5": "Show paired and linked machines when mentioning with @.",
@@ -10147,6 +10179,12 @@
   "3b3b00b87a721ef5": "Notifications désactivées",
   "c32e8b907cbdc263": "Les notifications n’ont pas été activées.",
   "dfe4a75c3fdd310a": "Les notifications ont été refusées pour cette app. Ouvrez les Réglages pour les activer.",
+  "733b1f24386eec96": "Impossible de mettre à jour les notifications",
+  "4c4d9a8e710982ea": [
+    "Votre choix est enregistré, mais cet appareil n’a pas pu joindre ",
+    ["product"],
+    ". Il sera appliqué à la prochaine ouverture de l’app."
+  ],
   "5489739014bd2a51": [
     "Les mises à jour des Live Activities nécessitent ",
     ["product"],
@@ -10185,6 +10223,8 @@
   ],
   "1d8d992f311ad550": "Activité des agents",
   "4bc673fc6e560b1e": "Notifications de l’appareil",
+  "652e3e4292197762": "Seulement quand un fil a besoin de vous",
+  "c484a6192b725afd": "Approbations, questions et échecs. Les tours terminés restent silencieux.",
   "8550992440d452e9": "Live Updates des agents",
   "6d63f6013a39f986": "Activité en cours des agents",
   "776b65760a83bf16": "Mises à jour des Live Activities",
@@ -10655,6 +10695,7 @@
   "bc80ec6e30170e5f": "Transcription sur l’appareil",
   "b4239818d2052662": "Non disponible sur cet appareil",
   "5d91deb6e6c5cb88": "Prêt",
+  "3d73d849ff490318": "Activer la dictée",
   "f524249a7d244eac": "Transcrire sur",
   "b9ae8ebd3b9b0fa2": "L’audio reste sur cet appareil et y est transcrit.",
   "c632156df451dfc8": "Environnement sélectionné précédemment",
@@ -10690,6 +10731,7 @@
   "af6b4f3907152a1f": "Garde ensemble dans la liste des fils les fils liés d'une machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Créez et modifiez les groupes sur le Web ou sur ordinateur.",
   "eaa192350a5a77de": "Checkout rapide des worktrees",
   "852caba091be79ab": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier T3 home au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
+  "bfe8496c33b2169d": "Compactage en arrière-plan",
   "053874d81eaeaa89": "Limites d’utilisation",
   "0b9bf3c26e587da8": "Reprendre après les limites d’utilisation",
   "537b13fd9a0e132a": "Reprend automatiquement les fils quand leurs limites d’utilisation sont réinitialisées. Vous pouvez annuler la reprise automatique dans chaque fil.",
@@ -11005,6 +11047,13 @@
   "29af836a9813fd87": "pendant que l’agent travaille",
   "29a39ca4e7770b7e": "@ mention menu",
   "351831e319a568a9": "mention threads machines models files",
+  "4daec1de835dc173": "pièces jointes",
+  "5af6e43fb2e80520": "redimensionner les images jointes",
+  "5875fe560386f2e8": "redimensionnement d’image",
+  "dc0b6c3b3e9d9c2c": "réduire",
+  "b871ee0fa3883270": "2000px",
+  "ff76abc4460e9be7": "pleine résolution",
+  "d54b1c23533a3a4c": "taille d’origine",
   "56dd442cf27bf0b9": "archiver",
   "298e2b4f7b736140": "archivés",
   "dbe4d4294fc7cffa": "désarchiver",
@@ -11023,6 +11072,7 @@
   "6200e29a6517a89e": "bêta",
   "ff10e831e3611536": "checkout rapide des worktrees",
   "1760c55a7a195c2c": "cache de clonage",
+  "356b52cd742988fa": "compactage en arrière-plan",
   "fcac476519a8afec": "retours des agents",
   "a4dd217a098e5fe2": "plugins",
   "a54c97c41794513a": "plugin center",
@@ -11575,37 +11625,19 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " question"],
+        "other": [["count"], " questions"]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Réduire la saisie demandée",
   "3e6dabf84db3ba18": "Envoyer les réponses",
   "fab1b6c87b210073": "Ignorer sans répondre",
-  "4a498d0b15b91d52": "Réponse requise",
-  "c13b0dcd28ab3056": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " question"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " questions"
-        ]
-      },
-      "t": "p"
-    }
-  },
   "a5ab121035166e53": "Complétez les réponses en attente",
   "25f457f910ba96b7": "Recommandé",
   "545e67cafc32dc6b": "Cette connexion ne peut pas envoyer de réponses.",
@@ -11635,13 +11667,6 @@
   ],
   "5de8bd442d1af980": "Travail",
   "43d4ed1d0f0b2b36": "Ouvrir le parent",
-  "438a7cae358e3219": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · Travaille seul"
-  ],
   "3c7d6219554ab7dc": "Trop de pièces jointes.",
   "2b32ca48c990923c": "Ajouter une note (facultatif)",
   "ae12c2b2be63ee1b": "Ou saisissez une réponse personnalisée",
@@ -11678,8 +11703,6 @@
   "f8d9f7cd7fdae259": "Clos",
   "9f8dd2a1ed8088ef": ["Réordonner ", ["title"]],
   "dc00611d101531f3": "Monter et Descendre réordonnent dans cette section. Les autres actions déplacent entre les sections.",
-  "d01cbbcbbb3545c6": "Monter",
-  "020d18c320e5dd3f": "Descendre",
   "b66171431b1948db": "Organiser les fils",
   "667bf02685203ecc": "Fermer l’organisation des fils",
   "7f26d39b2e4645a9": "Chargement",
@@ -11775,6 +11798,8 @@
   "3931dd33281646aa": "Démarrage de la tâche…",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " jetons"],
   "a2195e7a986c1341": "En attente",
+  "fb9c21fffbf9a7a4": ["Ouvrir les agents, ", ["agents"]],
+  "da53e8b2e6b0f117": "Ouvre les sous-agents de ce tour",
   "c2cd1abeed1da46d": "Compactage du contexte",
   "c88d9980da77dd4c": "Envoyé par T4 Code",
   "c37f986818531665": "Modifier le message en attente",
@@ -12000,7 +12025,6 @@
   "5d10a3131a8d5949": "Automatisation",
   "9df6e76c54408bf3": "Reprendre la file d’attente",
   "4fb2612d7b539d95": "Impossible de reprendre la file d’attente",
-  "509a461bc24d0107": "Pièces jointes",
   "a4a5a4c55a65e00d": ["Actions pour le message en file d’attente ", ["number"]],
   "30acc752519ca54c": "Envoyer maintenant",
   "d6b87a22ba495d54": "Modifier",
@@ -12157,8 +12181,6 @@
   "c09ec4b564598a2f": "Redémarrer",
   "1c536540feb64924": "Mettre à jour le message en file d’attente",
   "3d99040e64e890ed": "Affiche le statut complet de Pi",
-  "fb9c21fffbf9a7a4": ["Ouvrir les agents, ", ["agents"]],
-  "da53e8b2e6b0f117": "Ouvre les sous-agents de ce tour",
   "c213d6fbe5b87893": [
     [
       "count",
@@ -12360,7 +12382,6 @@
   "9fcf43f2644e7fe9": "Les fournisseurs compatibles approuvent les actions courantes ; les autres demandent toujours.",
   "782f53e41d8cb118": "Accès complet",
   "6420d1b544e25bc0": "Autoriser les commandes et les modifications sans demander.",
-  "e42976095384db57": [["label"], ", ", ["summary"]],
   "ae34c537dfc5679e": "Agent géré par le fournisseur",
   "3c857a9759c68dc6": "Régénération…",
   "a63790d180d14271": "Régénérer le titre",
@@ -12927,17 +12948,13 @@
   ],
   "d1c32e217a2344a5": "Analyse des transcriptions des fournisseurs…",
   "49c4cd88ca4d260a": "Aucune activité dans cette fenêtre.",
-  "a3edb5a4f8bb2dce": "Ignorer l’erreur de saisie vocale",
   "e530f384a0d19632": "Annuler la dictée",
-  "f03e8cc5b9869a42": "Terminer la dictée",
+  "a3edb5a4f8bb2dce": "Ignorer l’erreur de saisie vocale",
   "27462e1470f4846e": "Préparation de la saisie vocale",
   "af3f008d527296eb": "Arrêter la saisie vocale",
   "90a904efa41ed1d8": "Ouvrir les paramètres du microphone",
   "7b24d6356be51736": "Démarrer la dictée",
   "acceb71163899fef": "Brouillon",
-  "28e0e9951a3121ab": [["status"], ", dictée dans ", ["destination"]],
-  "26fd3bee79115f93": "Affiche les contrôles de dictée",
-  "c43ff42b3f7fabea": "Masque les contrôles de dictée",
   "6cd19936ba9f9f89": "Relancer la dictée",
   "048e5d07e2ae001e": "Votre choix de transcription a changé.",
   "3c3a60f7ed588826": "Cet enregistrement n’a pas pu être lu. Essayez de réenregistrer.",
@@ -12945,7 +12962,7 @@
   "a10ccb794f8ad2a5": "Installez un modèle de transcription pour cet environnement dans Paramètres → Voix, puis réessayez.",
   "86ee055e7bf47dc5": "Mettez à jour T4 Code pour transcrire dans un environnement.",
   "392ddd7038b5cc2b": "Préparation",
-  "357e12a1c75e47a0": ["Enregistrement ", ["time"]],
+  "b40f317a248dc666": "Enregistrement",
   "ab3942bf93ba68fc": "Transcription",
   "d5c3087874b4aaba": "Impossible d’envoyer la réponse",
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
@@ -13228,7 +13245,6 @@
   "7fff1526d95995cd": "Workflows",
   "3230b4dad06dff84": "Utilisation",
   "d203713c8ff65b1e": "PR",
-  "3abbdc3094b1008f": "Guide de revue",
   "05b8028688fb47d5": "Reconnectez-vous ou demandez à une personne ayant un accès en écriture de réessayer.",
   "3fecff5649026a6e": "Rédiger un guide nécessite une connexion et un accès en écriture.",
   "d25bb6870d32fe56": [

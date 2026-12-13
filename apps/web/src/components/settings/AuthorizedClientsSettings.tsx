@@ -511,6 +511,13 @@ const DEVICE_TYPE_LABELS: Record<
   bot: msg({ context: "kind of device a signed-in client runs on" })`Bot`,
 };
 
+function ConnectedDurationTooltip({ lastConnectedAt }: { lastConnectedAt: string }) {
+  const gt = useGT();
+  const m = useMessages();
+  const nowMs = useNowSecond();
+  return gt`Connected for ${{ duration: formatElapsedDurationLabel(lastConnectedAt, nowMs, m) }}`;
+}
+
 type ConnectedClientListRowProps = {
   clientSession: ServerClientSessionRecord;
   revokingClientSessionId: string | null;
@@ -526,13 +533,10 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
 }: ConnectedClientListRowProps) {
   const gt = useGT();
   const m = useMessages();
-  const nowMs = useNowSecond();
   const isLive = clientSession.current || clientSession.connected;
   const lastConnectedAt = clientSession.lastConnectedAt;
-  const statusTooltip = isLive
-    ? lastConnectedAt
-      ? gt`Connected for ${{ duration: formatElapsedDurationLabel(lastConnectedAt, nowMs, m) }}`
-      : gt`Connected`
+  const statusLabel = isLive
+    ? gt`Connected`
     : lastConnectedAt
       ? gt`Last connected at ${{ time: formatAccessTimestamp(lastConnectedAt) }}`
       : gt`Not connected yet.`;
@@ -554,9 +558,13 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-5 items-center gap-1.5">
             <ConnectionStatusDot
-              tooltipText={statusTooltip}
+              tooltipText={statusLabel}
+              tooltipContent={
+                isLive && lastConnectedAt ? (
+                  <ConnectedDurationTooltip lastConnectedAt={lastConnectedAt} />
+                ) : null
+              }
               dotClassName={isLive ? "bg-success" : "bg-muted-foreground/30"}
-              pingClassName={isLive ? "bg-success/60 duration-2000" : null}
             />
             <h3 className="text-sm font-medium text-foreground">{primaryLabel}</h3>
             {clientSession.current ? (

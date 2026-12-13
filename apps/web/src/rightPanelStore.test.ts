@@ -150,7 +150,7 @@ describe("rightPanelStore", () => {
       { kind: "panel-tab", threadRef: refA, surface: { id: "file:src/app.ts" } },
     ]);
     store.toggleVisibility(refA);
-    store.toggle(refA, "diff");
+    store.open(refA, "diff");
     store.openTerminal(refA, "term-1");
     store.closeSurface(refA, "terminal:term-1");
     expect(useClosedViewStore.getState().entries).toMatchObject([
@@ -291,7 +291,7 @@ describe("rightPanelStore", () => {
       choose: () => useRightPanelStore.getState().activateSurface(refA, "diff"),
     },
     { choice: "hide", choose: () => useRightPanelStore.getState().close(refA) },
-    { choice: "toggle", choose: () => useRightPanelStore.getState().toggle(refA, "diff") },
+    { choice: "toggle", choose: () => useRightPanelStore.getState().toggleVisibility(refA) },
     { choice: "close all", choose: () => useRightPanelStore.getState().closeAllSurfaces(refA) },
     {
       choice: "terminal close",

@@ -159,6 +159,13 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`while the agent is running`,
     msg({ context: "settings search keyword" })`@ mention menu`,
     msg({ context: "settings search keyword" })`mention threads machines models files`,
+    msg({ context: "settings search keyword" })`attachments`,
+    msg({ context: "settings search keyword" })`resize image attachments`,
+    msg({ context: "settings search keyword" })`image resizing`,
+    msg({ context: "settings search keyword" })`downscale`,
+    msg({ context: "settings search keyword" })`2000px`,
+    msg({ context: "settings search keyword" })`full resolution`,
+    msg({ context: "settings search keyword" })`original size`,
   ],
   SettingsArchive: [
     msg({ context: "settings search keyword" })`archive`,
@@ -197,6 +204,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`beta`,
     msg({ context: "settings search keyword" })`fast worktree checkout`,
     msg({ context: "settings search keyword" })`clone cache`,
+    msg({ context: "settings search keyword" })`background compaction`,
     msg({ context: "settings search keyword" })`agent feedback`,
   ],
   SettingsPlugins: [

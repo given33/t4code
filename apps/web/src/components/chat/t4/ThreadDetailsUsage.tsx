@@ -28,7 +28,11 @@ import { cn } from "../../../lib/utils";
 import { environmentPresentations } from "../../../state/presentation";
 import { formatUpcomingTimestamp } from "../../../timestampFormat";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
-import { useUsagePagePreferences } from "../../usage/usagePagePreferences";
+import {
+  readUsagePagePreferences,
+  saveUsagePagePreferences,
+  useUsagePagePreferences,
+} from "../../usage/usagePagePreferences";
 import { ThreadDetailsControl } from "../ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_LABEL_CLASS } from "../threadDetailsPanelStyles";
 import {
@@ -525,7 +529,17 @@ export function UsageRow({
     <Tooltip>
       <TooltipTrigger
         render={
-          opensUsage ? <Link to="/usage" {...rowProps} /> : <div tabIndex={0} {...rowProps} />
+          opensUsage ? (
+            <Link
+              to="/usage"
+              {...rowProps}
+              onClick={() =>
+                saveUsagePagePreferences({ ...readUsagePagePreferences(), metric: "limits" })
+              }
+            />
+          ) : (
+            <div tabIndex={0} {...rowProps} />
+          )
         }
       >
         <span className="max-w-28 truncate text-muted-foreground group-hover:text-foreground">

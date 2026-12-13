@@ -127,12 +127,15 @@ export function HomeRouteScreen() {
   const pendingTasks = usePendingNewTasks();
   const { openPendingTask, confirmDeletePendingTask } =
     usePendingTaskListActions(selectThreadRoute);
-  const { machineByEnvironmentId } = useAtomValue(threadListEnvironmentsAtom);
+  const machines = useAtomValue(
+    threadListEnvironmentsAtom,
+    (state) => state.machineByEnvironmentId,
+  );
   const environmentOrder = useAtomValue(environmentOrderAtom);
   const environments = homeListFilterEnvironments(workspaceEnvironments, environmentOrder).map(
     (environment) => ({
       ...environment,
-      machineKind: machineByEnvironmentId.get(environment.environmentId) ?? null,
+      machineKind: machines.get(environment.environmentId) ?? null,
     }),
   );
   const availableEnvironmentIds = useMemo(

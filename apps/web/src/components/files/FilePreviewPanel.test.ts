@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { isBrowserPreviewFile } from "~/browser/openFileInPreview";
 import { isPdfPreviewFile } from "./BrowserDocumentFrame";
 import { promptFileCommentEntries, remapFileCommentAnnotations } from "./fileCommentAnnotations";
+import { resolveEditorSelectedLineRange } from "./FileSelectionToolbar";
 import {
   filePreviewReadErrorMessage,
   isMarkdownPreviewFile,
@@ -435,11 +436,13 @@ Third}`;
     }
   });
 
-  it("lets \\fcharset1 fonts follow the document code page", () => {
+  it("resolves RTF font and document code pages", () => {
     for (const [source, text] of [
       [String.raw`{\rtf1\ansi{\fonttbl{\f0\fcharset1 A;}}\ansicpg1251\f0 \'cf\'f0\'e8}`, "При"],
       [String.raw`{\rtf1\ansi{\fonttbl{\f0\fcharset204\fcharset1 A;}}\ansicpg1250\f0 \'e8}`, "č"],
       [String.raw`{\rtf1\ansi\ansicpg1251{\fonttbl{\f0\fcharset0 A;}}\f0 \'cf\'f0\'e8}`, "Ïðè"],
+      [String.raw`{\rtf1\ansi{\fonttbl{\f0\cpg1251\fcharset1 A;}}\f0 \'df}`, "Я"],
+      [String.raw`{\rtf1\ansi{\fonttbl{\f0\cpg1251 A;}{\f0\fcharset0 B;}}\f0 \'df}`, "ß"],
     ] as const) {
       const result = openRtf(bytes(source));
       if (result.type !== "document") throw new Error("Expected document");
@@ -775,6 +778,20 @@ Third}`;
     expect(result.pages[0]!.html).toBe(
       `<table><tr><td colspan="2"><p>Quarter</p></td><td><p>Lead</p></td></tr><tr><td rowspan="2"><p>North</p></td><td><p>Q1</p></td><td><p>Lead A</p></td></tr><tr><td><p>Q2</p></td><td><p>Lead B</p></td></tr><tr><td colspan="50"><p>Total</p></td><td></td></tr>${'<tr><td colspan="2"><table><tr><td rowspan="2"></td></tr></table></td><td></td><td></td></tr>'.repeat(2)}</table>`,
     );
+  });
+
+  it("keeps ODS ruby readings apart from their cell text", async () => {
+    const cells = [
+      "<text:p><text:ruby><text:ruby-base>漢字</text:ruby-base><text:ruby-text>かんじ</text:ruby-text></text:ruby>の話</text:p>",
+      "<text:p><text:ruby><text:ruby-base>東京</text:ruby-base><text:ruby-text> </text:ruby-text></text:ruby></text:p>",
+    ].map((paragraph) => `<table:table-cell>${paragraph}</table:table-cell>`);
+    const archive = new JSZip().file(
+      "content.xml",
+      `<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:spreadsheet><table:table table:name="Words"><table:table-row>${cells.join("")}</table:table-row></table:table></office:spreadsheet></office:body></office:document-content>`,
+    );
+    const result = await openDocument(archive, "ods");
+    if (result.type !== "ods") throw new Error("Expected workbook");
+    expect(result.sheets[0]!.rows[0]).toEqual(["漢字(かんじ)の話", "東京"]);
   });
 
   // LibreOffice writes every index as the templates it was built from, then the built index.
@@ -1897,5 +1914,44 @@ Third}`;
       "<p>Slide 1</p>",
       "<p>Slide <span>2</span></p>",
     ]);
+  });
+});
+
+describe("resolveEditorSelectedLineRange", () => {
+  it("converts single, multi-line, trailing-column-0, backward, and multi selections", () => {
+    expect(resolveEditorSelectedLineRange(undefined, 10)).toBeNull();
+    expect(
+      resolveEditorSelectedLineRange(
+        [{ start: { line: 2, character: 4 }, end: { line: 2, character: 4 } }],
+        10,
+      ),
+    ).toBeNull();
+    expect(
+      resolveEditorSelectedLineRange(
+        [{ start: { line: 0, character: 2 }, end: { line: 0, character: 9 } }],
+        10,
+      ),
+    ).toEqual({ startLine: 1, endLine: 1 });
+    expect(
+      resolveEditorSelectedLineRange(
+        [{ start: { line: 1, character: 0 }, end: { line: 4, character: 0 } }],
+        10,
+      ),
+    ).toEqual({ startLine: 2, endLine: 4 });
+    expect(
+      resolveEditorSelectedLineRange(
+        [{ start: { line: 5, character: 3 }, end: { line: 2, character: 1 } }],
+        10,
+      ),
+    ).toEqual({ startLine: 3, endLine: 6 });
+    expect(
+      resolveEditorSelectedLineRange(
+        [
+          { start: { line: 1, character: 0 }, end: { line: 2, character: 5 } },
+          { start: { line: 6, character: 1 }, end: { line: 7, character: 0 } },
+        ],
+        10,
+      ),
+    ).toEqual({ startLine: 2, endLine: 7 });
   });
 });

@@ -191,7 +191,6 @@ export function buildHomeListFilterMenuItems(
         {
           id: "all-environments",
           title: resolve(msg("All environments")),
-          subtitle: resolve(msg("Show threads from every environment")),
           icon: "square.stack",
           selected: selectedIds.length === 0,
           onPress: () =>
@@ -224,7 +223,6 @@ export function buildHomeListFilterMenuItems(
         {
           id: "project:all",
           title: resolve(msg("All projects")),
-          subtitle: resolve(msg("Show threads from every project")),
           icon: "folder",
           selected: selectedProjectKeys.length === 0,
           onPress: () =>

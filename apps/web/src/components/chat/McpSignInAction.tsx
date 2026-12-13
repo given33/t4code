@@ -1,6 +1,7 @@
 import {
   AuthSettingsWriteScope,
   type EnvironmentId,
+  type McpStartupFailure,
   type ProviderThreadId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -54,25 +55,6 @@ export function McpSignInAction({
   const ownServer = settings != null && !isT3McpServer(settings, server) && !server.includes(".");
   const turnedOff = settings != null && isAgentMcpServerOff(settings, server);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
-  const start = useAtomCommand(threadEnvironment.mcpSignInStart, { reportFailure: false });
-  const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, { reportFailure: false });
-  const input = { threadId, providerThreadId, server };
-  const { begin, dialog } = useMcpSignInDialog({
-    server,
-    start: async () => {
-      const result = await start({ environmentId, input });
-      return result._tag === "Failure"
-        ? { ok: false, message: formatEnvironmentQueryError(result.cause) }
-        : { ok: true, value: result.value.authorizationUrl };
-    },
-    complete: async (callbackUrl) => {
-      const result = await complete({ environmentId, input: { ...input, callbackUrl } });
-      return result._tag === "Failure"
-        ? { ok: false, message: formatEnvironmentQueryError(result.cause) }
-        : { ok: true, value: result.value };
-    },
-    onSignedIn,
-  });
   if (!allowed) return null;
 
   return (
@@ -87,16 +69,12 @@ export function McpSignInAction({
         </span>
       ) : (
         <>
-          <InlineButton
-            aria-label={gt`Sign in to ${{ server }}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              void begin();
-            }}
-            onKeyDown={stopRowToggle}
-          >
-            <T>Sign in</T>
-          </InlineButton>
+          <McpSessionSignIn
+            environmentId={environmentId}
+            target={{ threadId, providerThreadId }}
+            server={server}
+            onSignedIn={onSignedIn}
+          />
           {canDismiss && settings != null && ownServer ? (
             <InlineButton
               aria-label={gt`Turn off ${{ server }} for agents in T4 Code`}
@@ -134,6 +112,59 @@ export function McpSignInAction({
           ) : null}
         </>
       )}
+    </>
+  );
+}
+
+export function McpSessionSignIn({
+  environmentId,
+  target,
+  server,
+  onSignedIn,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly target: McpStartupFailure["signIn"];
+  readonly server: string;
+  readonly onSignedIn?: (() => void) | undefined;
+}) {
+  const gt = useGT();
+  const start = useAtomCommand(threadEnvironment.mcpSignInStart, { reportFailure: false });
+  const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, { reportFailure: false });
+  const input = target && { ...target, server };
+  const { begin, dialog } = useMcpSignInDialog(
+    input
+      ? {
+          server,
+          start: async () => {
+            const result = await start({ environmentId, input });
+            return result._tag === "Failure"
+              ? { ok: false, message: formatEnvironmentQueryError(result.cause) }
+              : { ok: true, value: result.value.authorizationUrl };
+          },
+          complete: async (callbackUrl) => {
+            const result = await complete({ environmentId, input: { ...input, callbackUrl } });
+            return result._tag === "Failure"
+              ? { ok: false, message: formatEnvironmentQueryError(result.cause) }
+              : { ok: true, value: result.value };
+          },
+          onSignedIn,
+        }
+      : null,
+  );
+  return (
+    <>
+      {target ? (
+        <InlineButton
+          aria-label={gt`Sign in to ${{ server }}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            void begin();
+          }}
+          onKeyDown={stopRowToggle}
+        >
+          <T>Sign in</T>
+        </InlineButton>
+      ) : null}
       {dialog}
     </>
   );

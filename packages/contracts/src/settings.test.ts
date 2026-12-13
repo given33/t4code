@@ -10,7 +10,6 @@ import {
 import {
   AGENT_MESSAGE_SENDER_NOTE_MAX_CHARS,
   ClientSettingsSchema,
-  ClientSettingsPatch,
   ClientServerSettingsPatch,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
@@ -27,7 +26,6 @@ import {
 } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
@@ -328,8 +326,6 @@ describe("ClientSettings notifications", () => {
   it("requires opt-in when existing settings omit notification preferences", () => {
     expect(decodeClientSettings({}).notificationMode).toBe("off");
     expect(decodeClientSettings({}).inAppNotificationsEnabled).toBe(false);
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("inAppNotificationsEnabled");
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("notificationMode");
   });
 });
 
@@ -354,7 +350,6 @@ describe("ClientSettings history swipe navigation", () => {
     expect(decodeClientSettings(encodeClientSettings(settings)).historySwipeNavigation).toBe(
       historySwipeNavigation ?? true,
     );
-    expect(decodeClientSettingsPatch(input)).toEqual(input);
   });
 });
 
@@ -367,7 +362,6 @@ describe("ClientSettings scroll-wheel zoom", () => {
     expect(decodeClientSettings(encodeClientSettings(settings)).wheelZoomEnabled).toBe(
       wheelZoomEnabled ?? false,
     );
-    expect(decodeClientSettingsPatch(input)).toEqual(input);
   });
 });
 
@@ -551,21 +545,17 @@ describe("voice settings", () => {
     expect(decodeClientSettings({}).speechSilenceFiltering).toBe(true);
     expect(decodeClientSettings({}).speechStreaming).toBe(true);
     expect(decodeClientSettings({ speechStreaming: false }).speechStreaming).toBe(false);
-    expect(decodeClientSettingsPatch({ speechStreaming: false })).toEqual({
-      speechStreaming: false,
-    });
-    expect(decodeClientSettingsPatch({ speechSilenceFiltering: false })).toEqual({
-      speechSilenceFiltering: false,
-    });
+    expect(decodeClientSettings({ speechSilenceFiltering: false }).speechSilenceFiltering).toBe(
+      false,
+    );
     for (const key of Object.keys(imported)) {
       expect(decodeClientSettings(imported)).not.toHaveProperty(key);
-      expect(decodeClientSettingsPatch(imported)).not.toHaveProperty(key);
     }
   });
 
   it("keeps the correction cue personal and project vocabulary on the environment", () => {
     expect(decodeClientSettings({}).speechCorrectionWord).toBe("");
-    expect(() => decodeClientSettingsPatch({ speechCorrectionWord: "x".repeat(51) })).toThrow();
+    expect(() => decodeClientSettings({ speechCorrectionWord: "x".repeat(51) })).toThrow();
     expect(DEFAULT_SERVER_SETTINGS.speechProjectCustomWords).toEqual([]);
     expect(PROJECT_SCOPED_SERVER_SETTING_KEYS).toContain("speechProjectCustomWords");
   });
@@ -589,9 +579,6 @@ describe("T4 Code custom settings", () => {
     expect(
       decodeClientSettings({ sidebarWorkingShelfPosition: "bottom" }).sidebarWorkingShelfPosition,
     ).toBe("bottom");
-    expect(decodeClientSettingsPatch({ sidebarWorkingShelfPosition: "bottom" })).toEqual({
-      sidebarWorkingShelfPosition: "bottom",
-    });
   });
 
   it("defaults agentMessageSenderNote to off and validates custom prefixes", () => {

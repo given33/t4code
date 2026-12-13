@@ -1,7 +1,7 @@
 import { AssistantForkButton } from "./AssistantForkButton";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { hasUserMessageCitations } from "./userMessageCitationSegments";
-import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
+import { msg, part, plural, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { toServerClock } from "@t3tools/client-runtime/clock";
@@ -67,8 +67,10 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
 import {
   IDLE_COMPACTING_LABELS,
+  fileQuotePreview,
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
+  splitUserMessageFileQuotes,
 } from "@t3tools/client-runtime/user-message";
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
@@ -76,6 +78,7 @@ import {
   idleCompactionOf,
   isOrchestrationV2WorkActive,
   type OrchestrationMessageContext,
+  type ReviewCommentContextRecord,
   ThreadId,
   type ChatAttachment,
   type ChatFileAttachment,
@@ -96,6 +99,7 @@ import {
   parseThreadLinkHref,
   threadLinkRefs,
 } from "@t3tools/shared/threadLinks";
+import { parseWorkflowRunHref } from "@t3tools/shared/workflowRunLinks";
 import {
   parseComposerContextHref,
   collectComposerContextReferences,
@@ -162,6 +166,7 @@ import {
   Pressable,
   Share,
   StyleSheet,
+  Text as RNText,
   type ColorValue,
   useWindowDimensions,
   View,
@@ -240,7 +245,10 @@ import {
 import { CopyTextButton } from "./CopyTextButton";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { useBarInset, useContentTopInset } from "../../components/ui/useBarInset";
-import { parseReviewCommentMessageSegments } from "../review/reviewCommentSelection";
+import {
+  parseReviewCommentMessageSegments,
+  reviewCommentChipLabel,
+} from "../review/reviewCommentSelection";
 import {
   ReviewCommentCard,
   useReviewCommentColors,
@@ -254,6 +262,8 @@ import {
 } from "../../lib/layout";
 import { resolveNativeMarkdownTypography } from "../../lib/appearancePreferences";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { resolveHighlightLanguage } from "../../lib/highlightLanguage";
+import { highlightCode, withTokenStarts } from "../../lib/highlights";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import {
   normalizeNativeMarkdownUrl,
@@ -272,6 +282,7 @@ import {
   isFeedbackRequestActivityGroup,
   isHandoffRequestActivityGroup,
   isSecretRequestActivityGroup,
+  type ThreadFeedDisplay,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
   messageFoldRunId,
@@ -308,6 +319,7 @@ import {
   ThreadWorkLog,
   WORK_GROUP_TOGGLE_HEIGHT,
 } from "./thread-work-log";
+import { ThreadSubagentGroup } from "./thread-subagent-group";
 import {
   appendGuestPendingMessages,
   appendPendingThreadMessages,
@@ -446,6 +458,8 @@ export interface ThreadFeedHistoryControls {
 }
 
 export interface ThreadFeedProps {
+  readonly childThreadInputs?: ThreadFeedDisplay["childThreadInputs"];
+  readonly onOpenAgents?: (() => void) | undefined;
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
   readonly syncing?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
@@ -1233,7 +1247,7 @@ const THREAD_MEDIA_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 0 };
 function ThreadFeedScrollView(props: ComponentPropsWithRef<typeof Animated.ScrollView>) {
   return (
     <NativeScrollViewMarker style={{ flex: 1 }}>
-      <Animated.ScrollView {...props} />
+      <Animated.ScrollView {...props} className={cn(props.className, "bg-screen")} />
     </NativeScrollViewMarker>
   );
 }
@@ -1956,21 +1970,15 @@ function RunFoldWorking(props: {
   const gt = useGT();
   const messages = useMessages();
   return (
-    <View
-      className="min-h-11 min-w-0 flex-1 flex-row items-center"
-      style={{ minHeight: Math.max(TURN_FOLD_HEIGHT - 3.5, props.rowSizing.estimatedRowHeight) }}
+    <Text
+      key={props.rowSizing.textSizeKey}
+      numberOfLines={1}
+      className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
     >
-      <Text
-        key={props.rowSizing.textSizeKey}
-        numberOfLines={1}
-        className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
-      >
-        {gt`Working for ${{
-          duration:
-            seconds > 0 ? formatDuration(seconds * 1_000, messages) : gt`${{ seconds: 0 }}s`,
-        }}`}
-      </Text>
-    </View>
+      {gt`Working for ${{
+        duration: seconds > 0 ? formatDuration(seconds * 1_000, messages) : gt`${{ seconds: 0 }}s`,
+      }}`}
+    </Text>
   );
 }
 
@@ -2025,17 +2033,30 @@ function RunFoldButton({
         accessibilityState={{ expanded: entry.expanded, busy: loading }}
         onPress={toggle}
         hitSlop={4}
-        className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2"
-        style={{ minHeight: Math.max(TURN_FOLD_HEIGHT - 3.5, rowSizing.estimatedRowHeight) }}
+        className="min-w-0 flex-1 flex-row items-center gap-2"
+        style={{
+          minHeight: Math.max(
+            entry.agents ? 44 : TURN_FOLD_HEIGHT - 3.5,
+            rowSizing.estimatedRowHeight,
+          ),
+        }}
       >
-        <Text
-          key={rowSizing.textSizeKey}
-          numberOfLines={1}
-          className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
-        >
-          {entry.label}
-          {error ? ` · ${error}` : ""}
-        </Text>
+        {entry.workingSince ? (
+          <RunFoldWorking
+            environmentId={environmentId}
+            startedAt={entry.workingSince}
+            rowSizing={rowSizing}
+          />
+        ) : (
+          <Text
+            key={rowSizing.textSizeKey}
+            numberOfLines={1}
+            className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
+          >
+            {entry.label}
+            {error ? ` · ${error}` : ""}
+          </Text>
+        )}
         <ThreadDisclosureChevron
           expanded={entry.expanded}
           collapsedDirection="right"
@@ -2066,6 +2087,7 @@ function renderFeedEntry(
   props: Pick<
     ThreadFeedProps,
     | "environmentId"
+    | "onOpenAgents"
     | "onUseArtifactTemplate"
     | "onCiteAssistantText"
     | "skills"
@@ -2163,14 +2185,29 @@ function renderFeedEntry(
   }
 
   if (entry.type === "run-fold") {
+    const active = !entry.expanded && entry.agents?.active;
+    const count = !entry.expanded && (active || entry.agents?.total);
+    const agentsLabel = entry.agentsOnly
+      ? entry.label
+      : !count
+        ? null
+        : active
+          ? m(
+              msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
+            )
+          : m(
+              msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
+            );
     return (
       <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
-        {entry.workingSince ? (
-          <RunFoldWorking
-            environmentId={props.environmentId}
-            startedAt={entry.workingSince}
-            rowSizing={props.workRowSizing}
-          />
+        {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
+          <View className="min-h-11 min-w-0 flex-1 flex-row items-center">
+            <RunFoldWorking
+              environmentId={props.environmentId}
+              startedAt={entry.workingSince}
+              rowSizing={props.workRowSizing}
+            />
+          </View>
         ) : (
           <RunFoldButton
             key={entry.id}
@@ -2182,6 +2219,20 @@ function renderFeedEntry(
             iconColor={iconSubtleColor}
           />
         )}
+        {agentsLabel ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={m(msg`Open agents, ${{ agents: agentsLabel }}`)}
+            accessibilityHint={m(msg("Opens this turn's subagents"))}
+            onPress={props.onOpenAgents}
+            className="min-h-[44px] max-w-[52%] flex-row items-center gap-1 pl-2 active:opacity-70"
+          >
+            <Text numberOfLines={1} className="shrink font-t3-medium text-sm text-foreground-muted">
+              {agentsLabel}
+            </Text>
+            <SymbolView name="chevron.right" size={12} tintColor={iconSubtleColor} />
+          </Pressable>
+        ) : null}
         {props.worktreeSetup && entry.id === props.setupFoldRowId ? (
           <WorktreeSetupFoldChip
             {...props.worktreeSetup}
@@ -2868,6 +2919,16 @@ function renderFeedEntry(
     );
   }
 
+  if (entry.activities[0]?.projectedItem.item.type === "subagent") {
+    return (
+      <ThreadSubagentGroup
+        entry={entry}
+        environmentId={props.environmentId}
+        onToggle={props.onToggleWorkGroup}
+      />
+    );
+  }
+
   return (
     <ThreadWorkLog
       activities={entry.activities}
@@ -2903,6 +2964,38 @@ type UserMessageContentProps = {
   readonly onCancelPendingWorkRowCopy: () => void;
 };
 
+function FileQuotePreview({ record }: { readonly record: ReviewCommentContextRecord }) {
+  const { themeAppearance } = useAppearancePreferences();
+  const { lines, code } = fileQuotePreview(record);
+  const language = resolveHighlightLanguage({ path: record.filePath });
+  const tokens =
+    code && language !== "text"
+      ? withTokenStarts(highlightCode(code, language, themeAppearance))
+      : null;
+  return (
+    <View className="flex-row gap-3">
+      <Text className="text-right font-mono text-xs text-user-bubble-foreground/55">
+        {lines.map((line) => line.number).join("\n")}
+      </Text>
+      <View className="min-w-0 shrink">
+        {lines.map((line, index) => (
+          <Text
+            key={line.number}
+            className="font-mono text-xs text-user-bubble-foreground-muted"
+            numberOfLines={1}
+          >
+            {tokens?.[index]?.map(({ token, start }) => (
+              <RNText key={start} style={token.color ? { color: token.color } : undefined}>
+                {token.content}
+              </RNText>
+            )) ?? line.text}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function UserMessageContent(props: UserMessageContentProps) {
   const gt = useGT();
   const messages = useMessages();
@@ -2920,9 +3013,18 @@ function UserMessageContent(props: UserMessageContentProps) {
     ),
   );
   const threadIcons = useThreadChipIcons(props.environmentId, liveText, props.context?.records);
-  const text = replaceComposerContextReferences(liveText, (ref) => {
+  const displayLabel = (label: string, contextId: string) => {
+    const record = props.context?.records.find((item) => item.contextId === contextId);
+    return record?.kind === "review-comment" && "rangeLabel" in record
+      ? reviewCommentChipLabel(label, record.rangeLabel, messages)
+      : label;
+  };
+  const body = splitUserMessageFileQuotes(liveText, props.context?.records);
+  const text = replaceComposerContextReferences(body.text, (ref) => {
     const available = props.context?.records.some((record) => record.contextId === ref.contextId);
-    const label = available ? ref.label : gt`${{ label: ref.label }} (unavailable)`;
+    const label = available
+      ? displayLabel(ref.label, ref.contextId)
+      : gt`${{ label: ref.label }} (unavailable)`;
     return `[${label}](t3-context://v1/${ref.kind}/${ref.contextId})`;
   });
   const onLinkPress = (href: string) => {
@@ -3016,6 +3118,26 @@ function UserMessageContent(props: UserMessageContentProps) {
             ),
         }}
       />
+      {body.quotes.map(({ record, start }, index) => {
+        const label = displayLabel(record.label, record.contextId);
+        return (
+          <Pressable
+            key={start}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            onPress={() => setSelected({ contextId: record.contextId, label })}
+            className={cn(
+              "min-w-0 rounded-lg bg-user-bubble-foreground/10 px-2.5 py-1.5",
+              (text || index > 0) && "mt-2.5",
+            )}
+          >
+            <Text className="text-xs font-t3-medium text-user-bubble-foreground" numberOfLines={1}>
+              {label}
+            </Text>
+            <FileQuotePreview record={record} />
+          </Pressable>
+        );
+      })}
       {selected ? (
         <ComposerContextSheet
           label={selected.label}
@@ -3042,6 +3164,7 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
         records: props.context.records,
       }) ?? undefined)
     : undefined;
+  if (!text) return null;
   if (userMessageHasCitations(segments)) {
     return (
       <UserMessageCitationSegments
@@ -3180,7 +3303,13 @@ function useThreadFeedPresentation(
       props.activeWorkStartedAt,
       props.runlessWorkActive ?? false,
       feedCache,
-      { toolCallVisibility: props.toolCallVisibility ?? "showAll", revealedMessageId },
+      {
+        hasSubagents: props.onOpenAgents !== undefined,
+        environmentId: props.environmentId,
+        childThreadInputs: props.childThreadInputs,
+        toolCallVisibility: props.toolCallVisibility ?? "showAll",
+        revealedMessageId,
+      },
       messages,
       locale,
     ),
@@ -3635,6 +3764,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     if (parseMessageThreadLink(href)) {
       const target = resolveLinkedThread(href);
       if (target) openThreadLink(target);
+      return;
+    }
+    const workflowRun = parseWorkflowRunHref(href);
+    if (workflowRun) {
+      navigation.navigate("WorkflowRun", workflowRun);
       return;
     }
     const media = resolveMarkdownMediaPreview(href, {
@@ -4118,7 +4252,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const jumpRunId =
     jumpReady &&
     !presentedFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
-      ? messageFoldRunId(props.feed, jumpToMessageId, presentedFeed)
+      ? messageFoldRunId(props.feed, jumpToMessageId, presentedFeed, props.latestRun)
       : null;
   if (jumpRunId && !expandedTurnIds.has(jumpRunId)) {
     setInteractionState((current) => ({
@@ -4722,6 +4856,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     switch (entry.type) {
       case "run-fold":
+        if (entry.agents || entry.agentsOnly || entry.deferredWorkItemIds?.length) return undefined;
         return resolveThreadFeedFixedItemSize(entry.type);
       case "work-toggle":
         return entry.thought ? undefined : WORK_GROUP_TOGGLE_HEIGHT;
@@ -4877,6 +5012,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             setupDetailsOpen,
             onOpenSetupDetails: openSetupDetails,
             onEditPendingMessage: props.onEditPendingMessage,
+            onOpenAgents: props.onOpenAgents,
             onUseArtifactTemplate: props.onUseArtifactTemplate,
             onCiteAssistantText: props.onCiteAssistantText,
             threadId: props.threadId,

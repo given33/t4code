@@ -7,6 +7,7 @@ import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { useQuietThreadShell, useServerConfigs } from "~/state/entities";
 import { useLinkedIssueDetail } from "~/state/issues";
+import { textDirection } from "~/textDirection";
 import { setThreadDetailsExpanded, useThreadDetailsExpanded } from "~/threadDetailsExpandedStore";
 
 import {
@@ -113,7 +114,12 @@ function LinkedIssueRow({
           render={<ThreadDetailsControl part="title" render={<a {...anchorProps} />} />}
         >
           {glyph}
-          <span className="min-w-0 flex-1 line-clamp-2 whitespace-normal leading-4.5">{title}</span>
+          <span
+            className="min-w-0 flex-1 line-clamp-2 whitespace-normal text-start leading-4.5"
+            dir={textDirection(title)}
+          >
+            {title}
+          </span>
         </TooltipTrigger>
         <TooltipPopup
           side="top"

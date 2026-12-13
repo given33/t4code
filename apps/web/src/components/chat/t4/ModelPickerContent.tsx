@@ -48,6 +48,7 @@ import {
 import { ModelEsque } from "../providerIconUtils";
 import { isCommandPaletteOpen } from "../../../commandPaletteBus";
 import { registerModelPickerContent } from "../../../modelPickerVisibility";
+import { useOwnerWindow } from "../../../lib/ownerWindow";
 import { primaryServerKeybindingsAtom } from "../../../state/server";
 import {
   modelPickerJumpCommandForIndex,
@@ -429,8 +430,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const [searchExpanded, setSearchExpanded] = useState(false);
   const modelListRef = useRef<LegendListRef | null>(null);
   const pickerContentRef = useRef<HTMLDivElement>(null);
+  const view = useOwnerWindow();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes this picker's mount to global keydown handlers
-  useLayoutEffect(() => registerModelPickerContent(), []);
+  useLayoutEffect(() => registerModelPickerContent(view.document), [view]);
   const highlightedModelKeyRef = useRef<string | null>(null);
   const { favorites } = useEnvironmentModelPreferences(props.environmentId);
   const savedProviderOrder = useEnvironmentProviderInstanceOrder(props.environmentId);

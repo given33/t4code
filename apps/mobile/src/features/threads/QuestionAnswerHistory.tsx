@@ -1,15 +1,8 @@
-import type {
-  EnvironmentId,
-  UserInputAttachmentAnswerPayload,
-  UserInputAttachments,
-} from "@t3tools/contracts";
+import type { EnvironmentId, UserInputAttachments } from "@t3tools/contracts";
 import { Image } from "expo-image";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
-import {
-  getQuestionAnswerText,
-  type QuestionAnswerDisplayQuestion,
-} from "@t3tools/client-runtime/work-log/user-input";
+import type { getQuestionAnswerHistory } from "@t3tools/client-runtime/work-log/user-input";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { assetImageSource } from "../../lib/assetImageSource";
@@ -47,39 +40,23 @@ function AnswerFile(props: {
 
 export function QuestionAnswerHistory(props: {
   environmentId: EnvironmentId;
-  answer: UserInputAttachmentAnswerPayload;
-  questions?: ReadonlyArray<QuestionAnswerDisplayQuestion> | undefined;
+  entries: ReturnType<typeof getQuestionAnswerHistory>["entries"];
 }) {
-  const questionById =
-    props.questions && props.questions.length > 0
-      ? new Map(props.questions.map((question) => [question.id, question] as const))
-      : undefined;
-  const questionIds = [
-    ...new Set([
-      ...Object.keys(props.answer.questionTextById ?? {}),
-      ...Object.keys(props.answer.answers),
-      ...Object.keys(props.answer.attachmentsByQuestionId),
-    ]),
-  ];
-  const showNumbers = questionIds.length > 1;
+  const showNumbers = props.entries.length > 1;
   return (
     <View>
-      {questionIds.map((questionId, index) => {
-        const question = questionById?.get(questionId);
-        const questionText = props.answer.questionTextById?.[questionId] ?? question?.question;
-        const answerText = getQuestionAnswerText(props.answer.answers[questionId], question);
-        const { primary, note } = splitAnswerPrimaryAndNote(answerText);
-        const attachments = props.answer.attachmentsByQuestionId[questionId] ?? [];
+      {props.entries.map(({ id, question, text, attachments }, index) => {
+        const { primary, note } = splitAnswerPrimaryAndNote(text);
         return (
           <View
-            key={questionId}
+            key={id}
             className={cn(
               "gap-1.5 py-2",
               index === 0 && "pt-1",
               index > 0 && "border-t border-border-subtle",
             )}
           >
-            {questionText ? (
+            {question ? (
               <View className="flex-row items-start gap-1.5">
                 {showNumbers ? (
                   <Text className="font-t3-medium text-xs leading-5 tabular-nums text-foreground-tertiary">
@@ -87,11 +64,11 @@ export function QuestionAnswerHistory(props: {
                   </Text>
                 ) : null}
                 <Text className="min-w-0 flex-1 font-sans text-sm leading-5 text-foreground-muted">
-                  {questionText}
+                  {question}
                 </Text>
               </View>
             ) : null}
-            {answerText || attachments.length > 0 ? (
+            {text || attachments.length > 0 ? (
               <View
                 className={cn(
                   "gap-1 border-l-2 border-border pl-2.5",

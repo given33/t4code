@@ -13,11 +13,16 @@ import {
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { DEFAULT_FOLLOW_UP_BEHAVIOR, type FollowUpBehavior } from "../../lib/followUpBehavior";
-import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import {
+  mobilePreferencesAtom,
+  resizeImageAttachmentsFromPreferences,
+  saveMobilePreferences,
+} from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 
 const FOLLOW_UP_OPTIONS: ReadonlyArray<{
@@ -69,6 +74,9 @@ export function SettingsFollowUpRouteScreen() {
   const mentionMenu: MentionMenuSettings = AsyncResult.isSuccess(preferencesResult)
     ? (preferencesResult.value.mentionMenu ?? DEFAULT_MOBILE_MENTION_MENU_SETTINGS)
     : DEFAULT_MOBILE_MENTION_MENU_SETTINGS;
+  const resizeImageAttachments = AsyncResult.isSuccess(preferencesResult)
+    ? resizeImageAttachmentsFromPreferences(preferencesResult.value)
+    : true;
   const updateMentionMenu = (patch: Partial<MentionMenuSettings>) => {
     if (!preferencesReady) return;
     void savePreferences({ mentionMenu: { ...mentionMenu, ...patch } });
@@ -111,6 +119,18 @@ export function SettingsFollowUpRouteScreen() {
           keyboard, hold <Var>{Platform.OS === "android" ? "Ctrl" : "Command"}</Var> while sending.
         </T>
       </Text>
+
+      <SettingsSection title={gt`Attachments`}>
+        <SettingsSwitchRow
+          label={gt`Resize image attachments`}
+          subtitle={gt`Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB; some providers reject oversized images in long threads.`}
+          value={resizeImageAttachments}
+          disabled={!preferencesReady}
+          onValueChange={(value) => {
+            void savePreferences({ resizeImageAttachments: value });
+          }}
+        />
+      </SettingsSection>
 
       <SettingsSection title={gt`@ mention menu`}>
         <View className="gap-2 px-4 py-3">

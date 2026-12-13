@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
+import type { AppSymbolName } from "../../../components/ui/AppSymbol";
 import { Chip } from "../../../components/ui/Chip";
 import { Menu } from "../../../components/ui/Menu";
 import type { MenuProps } from "../../../components/ui/Menu.types";
@@ -10,6 +11,7 @@ export function ListFilterMenu(props: {
   readonly accessibilityLabel: string;
   readonly active?: boolean;
   readonly icon?: boolean;
+  readonly selectionIcon?: AppSymbolName;
   readonly actions: MenuProps["actions"];
   readonly onSelect: (id: string) => void;
   readonly onOpenMenu?: () => void;
@@ -21,10 +23,12 @@ export function ListFilterMenu(props: {
   const [frozenTrigger, setFrozenTrigger] = useState<{
     readonly label: string;
     readonly active: boolean;
+    readonly selectionIcon: AppSymbolName | undefined;
   } | null>(null);
 
   const displayedLabel = frozenTrigger?.label ?? props.label;
   const displayedActive = frozenTrigger?.active ?? Boolean(props.active);
+  const displayedSelectionIcon = frozenTrigger ? frozenTrigger.selectionIcon : props.selectionIcon;
 
   return (
     <Menu
@@ -32,7 +36,11 @@ export function ListFilterMenu(props: {
       actions={props.actions}
       onOpenMenu={() => {
         if (Platform.OS === "ios") {
-          setFrozenTrigger({ label: props.label, active: Boolean(props.active) });
+          setFrozenTrigger({
+            label: props.label,
+            active: Boolean(props.active),
+            selectionIcon: props.selectionIcon,
+          });
         }
         props.onOpenMenu?.();
       }}
@@ -52,7 +60,7 @@ export function ListFilterMenu(props: {
         <Chip
           label={displayedLabel}
           selected={displayedActive}
-          icon={props.icon ? "line.3.horizontal.decrease" : undefined}
+          icon={props.icon ? "line.3.horizontal.decrease" : displayedSelectionIcon}
           trailingIcon={props.icon ? undefined : "chevron.down"}
           glass
           colorScheme={themeAppearance}

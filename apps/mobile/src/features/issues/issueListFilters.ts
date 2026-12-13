@@ -1,3 +1,4 @@
+import type { IssueProjectFilter } from "@t3tools/client-runtime/issue-list";
 import { Atom } from "effect/reactivity";
 
 export interface IssueListFilters {
@@ -11,7 +12,6 @@ export const issueListFiltersAtom = Atom.make<IssueListFilters>({
   labels: [],
   assignee: null,
 }).pipe(Atom.keepAlive, Atom.withLabel("mobile:issues:list-filters"));
-
 /** The picks the listed scopes no longer offer, which a picker still lists so they can be removed. */
 export function unofferedIssueFilters(
   filters: IssueListFilters,
@@ -26,3 +26,9 @@ export function unofferedIssueFilters(
     assignee: offered.assignees.some((actor) => actor.login === login) ? null : filters.assignee,
   };
 }
+
+/** Shared across compact and split issue lists so workspace layout changes keep the selected project. */
+export const issueProjectFilterAtom = Atom.make<IssueProjectFilter | null>(null).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:issues:project-filter"),
+);

@@ -40,7 +40,11 @@ import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 import { useInitialOutputReady, type TurnItemSource } from "./timelineRowContext";
-import { fileReadNotFoundText, fileSearchInspectorShowsPattern } from "./V2ItemInspector.logic";
+import {
+  fileReadNotFoundText,
+  fileSearchInspectorShowsPattern,
+  labelNamesFile,
+} from "./V2ItemInspector.logic";
 
 interface V2ItemInspectorProps {
   readonly onInitialOutputReady?: (() => void) | undefined;
@@ -51,6 +55,7 @@ interface V2ItemInspectorProps {
   readonly onOpenToolDiff?: ((target: ToolCallDiffTarget) => void) | undefined;
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
   readonly source?: TurnItemSource | undefined;
+  readonly rowLabel?: string | undefined;
 }
 
 function SyntaxTokens({
@@ -366,6 +371,14 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
     streamsOutput,
   );
   const item = fetched.item;
+  const showFileChangeCounts =
+    item.type === "file_change" && (item.additions !== undefined || item.deletions !== undefined);
+  const fileChangePath =
+    item.type === "file_change"
+      ? formatWorkspaceRelativePath(item.fileName, props.workspaceRoot)
+      : null;
+  const rowNamesFile =
+    fileChangePath !== null && labelNamesFile(props.rowLabel ?? "", fileChangePath);
   const outputState = fetched.output;
   useInitialOutputReady(streamsOutput || outputState.pending, props.onInitialOutputReady);
   return (
@@ -414,10 +427,11 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       {item.type === "file_change" ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-muted-foreground">
-              {formatWorkspaceRelativePath(item.fileName, props.workspaceRoot)}
-            </span>
-            {item.additions !== undefined || item.deletions !== undefined ? (
+            {/* Skipped only when the row's label names the file and the panel shows something else. */}
+            {!(rowNamesFile && (showFileChangeCounts || props.onOpenToolDiff)) ? (
+              <span className="font-mono text-muted-foreground">{fileChangePath}</span>
+            ) : null}
+            {showFileChangeCounts ? (
               <span
                 role="group"
                 aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}

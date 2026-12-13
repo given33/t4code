@@ -165,6 +165,7 @@ without a sign-in:
 id=$(t3 thread start . "Find why the tests are slow")
 t3 thread send "$id" "Now fix it" --wait
 t3 thread show "$id"
+t3 thread configure "$id" --provider codex --model gpt-5.5
 t3 thread list
 ```
 
@@ -184,9 +185,13 @@ reported by `orchestrator_capabilities`. `true` and `false` set on/off options.
 
 `--wait` prints the agent's reply. It exits 1 when the run fails or stops, and
 2 when the agent waits for an answer you give in the app. Add `--json` for a
-result that always includes the thread id. `t3 thread list` shows a thread that
-asked a question as `needs input`, and `t3 thread send` answers that question
-instead of queuing a new turn.
+result that always includes the thread id. `t3 thread configure` prints a
+thread's provider and model; with `--provider` and `--model` (and `--option`),
+it saves them right away, as the `t3_thread_configure` tool does (a running turn
+keeps its model, the next turn uses the new one, and a running turn blocks a
+provider change). `t3 thread list` shows a thread that asked a question as
+`needs input`, and `t3 thread send` answers that question instead of queuing a
+new turn.
 
 ## Remove an agent
 

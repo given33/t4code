@@ -29,9 +29,9 @@ import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
 import {
   fallbackRestoreCommand,
   fallbackSwitchCommand,
-  limitRecoveryCommand,
   limitSwitchCommand,
 } from "./UsageLimitRecoveryWorker.ts";
+import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 
 it.effect("idle sweeps skip SQL until the next wake time or a relevant event", () =>
   Effect.gen(function* () {
