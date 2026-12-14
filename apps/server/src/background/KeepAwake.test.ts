@@ -383,14 +383,14 @@ it.effect("only preparing, starting, and running runs keep the machine awake", (
     yield* insertRun("run-completed", 1, "completed");
     yield* insertRun("run-queued", 2, "queued");
     yield* insertRun("run-waiting", 3, "waiting");
-    expect(yield* KeepAwake.hasActiveWork).toBe(false);
+    expect(yield* KeepAwake.hasActiveWork(sql)).toBe(false);
 
     for (const [index, status] of (["preparing", "starting", "running"] as const).entries()) {
       const id = `run-${status}`;
       yield* insertRun(id, 4 + index, status);
-      expect(yield* KeepAwake.hasActiveWork).toBe(true);
+      expect(yield* KeepAwake.hasActiveWork(sql)).toBe(true);
       yield* sql`DELETE FROM orchestration_v2_projection_runs WHERE run_id = ${id}`;
-      expect(yield* KeepAwake.hasActiveWork).toBe(false);
+      expect(yield* KeepAwake.hasActiveWork(sql)).toBe(false);
     }
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
