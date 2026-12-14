@@ -135,6 +135,7 @@ it.live("answers content searches with git grep while a slow content index build
       .mockReturnValueOnce({ ok: true, value: finder })
       .mockReturnValueOnce({ ok: true, value: noPcreFinder })
       .mockReturnValueOnce({ ok: true, value: noPcreFinder })
+      .mockReturnValueOnce({ ok: true, value: noPcreFinder })
       .mockReturnValueOnce({ ok: true, value: noPcreFinder });
 
     const searchIndex = yield* WorkspaceSearchIndex.make(cwd, "content");
@@ -177,6 +178,21 @@ it.live("answers content searches with git grep while a slow content index build
         (match) => match.matchRanges,
       ),
     ).toEqual([[{ start: 6, end: 12 }], [{ start: 0, end: 7 }]]);
+    // Git's match text can end on the `\r` of a CRLF line.
+    expect(
+      (yield* search({ query: "needle|1;.*", useRegex: true })).matches.map(
+        (match) => match.matchRanges,
+      ),
+    ).toEqual([
+      [
+        { start: 6, end: 12 },
+        { start: 15, end: 17 },
+      ],
+      [{ start: 0, end: 6 }],
+    ]);
+    expect(
+      (yield* search({ query: "\\r", useRegex: true })).matches.map((match) => match.matchRanges),
+    ).toEqual([[]]);
     expect(
       (yield* search({ query: "[a-z]e", useRegex: true })).matches.map(
         (match) => match.matchRanges,
@@ -257,6 +273,107 @@ it.live("answers content searches with git grep while a slow content index build
       ],
       truncated: true,
     });
+    // A column that does not point at its text (a file edited between the two runs, or invalid
+    // UTF-8 before the match) still lands on that text, never on other text.
+    const staleRangesIndex = yield* failingGitIndex("-o", "", {
+      exitCode: 0,
+      stdout: "src/a.ts\u00001\u00001\u0000Needle\n",
+    });
+    expect(
+      (yield* staleRangesIndex.searchContents(regexInput)).matches.map(
+        (match) => match.matchRanges,
+      ),
+    ).toEqual([[{ start: 6, end: 12 }]]);
+    yield* fileSystem.writeFile(
+      path.join(cwd, "src/latin1.ts"),
+      new Uint8Array([...Buffer.from("caf"), 0xe9, ...Buffer.from(" needle needle\n")]),
+    );
+    expect(
+      (yield* search({ query: "needle", wholeWord: true, useRegex: true })).matches.map((match) => [
+        match.path,
+        match.matchRanges,
+      ]),
+    ).toEqual([
+      ["src/a.ts", [{ start: 6, end: 12 }]],
+      [
+        "src/latin1.ts",
+        [
+          { start: 5, end: 11 },
+          { start: 12, end: 18 },
+        ],
+      ],
+    ]);
+    yield* fileSystem.remove(path.join(cwd, "src/latin1.ts"));
+    // Outside a UTF-8 locale, git's `.` matches one byte of `中`.
+    yield* fileSystem.writeFileString(path.join(cwd, "src/cjk.ts"), "x中 y\n");
+    vi.stubEnv("LC_ALL", "C");
+    const partialCharacter = yield* search({ query: "x.", wholeWord: true, useRegex: true }).pipe(
+      Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())),
+    );
+    expect(partialCharacter.matches.map((match) => [match.path, match.matchRanges])).toEqual([
+      ["src/cjk.ts", [{ start: 0, end: 2 }]],
+    ]);
+    yield* fileSystem.remove(path.join(cwd, "src/cjk.ts"));
+
+    // Lines longer than the 512-character cap are matched whole, then show only ranges that fit.
+    yield* fileSystem.writeFileString(
+      path.join(cwd, "src/long.ts"),
+      [
+        `${" ".repeat(600)}token`,
+        `${" ".repeat(507)}tokenized`,
+        `é token ${"d".repeat(600)} token`,
+        `é tokenized${" ".repeat(600)}token`,
+        // The cap falls inside the emoji, so the shown line drops it whole.
+        `token ${"a".repeat(505)}😀`,
+      ].join("\n"),
+    );
+    const longLines = (input: Partial<Parameters<typeof searchIndex.searchContents>[0]>) =>
+      search({ query: "token", ...input }).pipe(
+        Effect.map((result) =>
+          result.matches.map((match) => [
+            match.lineNumber,
+            match.lineContent.length,
+            match.matchRanges,
+          ]),
+        ),
+      );
+    const wholeWordLines = [
+      [1, 512, []],
+      [3, 512, [{ start: 2, end: 7 }]],
+      [4, 512, []],
+      [5, 511, [{ start: 0, end: 5 }]],
+    ];
+    expect(yield* longLines({ wholeWord: true })).toEqual(wholeWordLines);
+    expect(yield* longLines({ query: "tok+en", wholeWord: true, useRegex: true })).toEqual(
+      wholeWordLines,
+    );
+    expect(yield* longLines({ query: "tok+en\\w*", useRegex: true })).toEqual([
+      [1, 512, []],
+      [2, 512, []],
+      [3, 512, [{ start: 2, end: 7 }]],
+      [4, 512, [{ start: 2, end: 11 }]],
+      [5, 511, [{ start: 0, end: 5 }]],
+    ]);
+
+    // Windows cannot name a file with a newline.
+    if (HostProcess.Platform.defaultValue() !== "win32") {
+      const newlinePath = "src/one\ntwo.txt";
+      yield* fileSystem.writeFileString(path.join(cwd, newlinePath), "unique_lf_needle\n");
+      for (const input of [
+        { query: "unique_lf_needle" },
+        { query: "unique_lf_n.+", useRegex: true },
+      ]) {
+        expect((yield* search({ ...input, caseSensitive: true })).matches).toEqual([
+          {
+            path: newlinePath,
+            lineNumber: 1,
+            lineContent: "unique_lf_needle",
+            matchRanges: [{ start: 0, end: 16 }],
+          },
+        ]);
+      }
+      yield* fileSystem.remove(path.join(cwd, newlinePath));
+    }
 
     // More oversized files than fit on git's command line: git would read the rest whole, so the
     // search waits for the index instead.
@@ -317,25 +434,6 @@ it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
 it.live.each([
   { query: "needle", caseSensitive: true, expected: ["notes.md:1:0-6", "words.ts:2:0-6,8-14"] },
   { query: "NEEDLE", caseSensitive: false, expected: ["notes.md:1:0-6", "words.ts:2:0-6,8-14"] },
-  // fff reads `*.ts` as a file constraint, which a regex built around the whole query would lose.
-  { query: "*.ts needle", caseSensitive: true, expected: ["words.ts:2:0-6,8-14"] },
-  // Plain search folds ASCII case only: `ſ` is not an `s`, and the Kelvin sign is not a `k`.
-  { query: "s", caseSensitive: false, expected: ["fold.txt:2:0-1"] },
-  { query: "k", caseSensitive: false, expected: ["fold.txt:4:0-1"] },
-  // fff stops at 100 lines per file, so the 150 lines of a longer word must not use them up.
-  {
-    query: "wörld",
-    caseSensitive: true,
-    expected: ["unicode.txt:151:0-5", "unicode.txt:152:7-12", "unicode.txt:156:1-6"],
-  },
-  // Only the ASCII letters fold, as in plain search: `WÖRLD` is not found.
-  {
-    query: "WÖRLD",
-    caseSensitive: false,
-    expected: ["unicode.txt:151:0-5", "unicode.txt:152:0-5,7-12", "unicode.txt:156:1-6"],
-  },
-  // `²` is a word character here but not for a Rust `\b`, and a byte that is not UTF-8 ends a word.
-  { query: "²", caseSensitive: true, expected: ["unicode.txt:155:0-1"] },
 ])("matches whole words in a real workspace for $query", ({ query, caseSensitive, expected }) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;

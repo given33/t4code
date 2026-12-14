@@ -1,9 +1,12 @@
+import { ProjectId } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { shortcutLabelForCommand } from "./keybindings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   commandForProjectScript,
   nextProjectScriptId,
+  projectScriptIdsInEnvironment,
   releaseClaimedRoles,
 } from "./projectScripts";
 
@@ -25,6 +28,28 @@ describe("projectScripts helpers", () => {
     expect(nextProjectScriptId("Run Tests", [])).toBe("run-tests");
     expect(nextProjectScriptId("Run Tests", ["run-tests"])).toBe("run-tests-2");
     expect(nextProjectScriptId("!!!", [])).toBe("script");
+  });
+
+  it("avoids script ids another project in the environment uses", () => {
+    const script = (id: string) => ({
+      id,
+      name: id,
+      command: id,
+      icon: "test" as const,
+      runOnWorktreeCreate: false,
+    });
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      defaultProjectScripts: [script("lint")],
+      projectSettingsOverrides: {
+        [ProjectId.make("a")]: { defaultProjectScripts: [script("test")] },
+      },
+    };
+    const ids = projectScriptIdsInEnvironment(settings, [
+      { id: ProjectId.make("b"), scripts: [script("build")] },
+    ]);
+    expect(new Set(ids)).toEqual(new Set(["lint", "test", "build"]));
+    expect(nextProjectScriptId("Test", ids)).toBe("test-2");
   });
 
   it("moves the setup and settle roles to the script that claims them", () => {

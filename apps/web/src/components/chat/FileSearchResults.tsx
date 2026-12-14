@@ -105,6 +105,18 @@ export function FileSearchResults(props: {
 }) {
   const gt = useGT();
   const groups = groupFileSearchResults(props.results);
+  if (props.results.every((result) => result.line === undefined && !result.preview?.trim())) {
+    return (
+      <ul className={cn("list-none", resultsClassName)}>
+        {groups.map(({ fileName }) => (
+          <li key={fileName} className="wrap-anywhere">
+            <FileToolResultPath path={formatWorkspaceRelativePath(fileName, props.workspaceRoot)} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   const matcher = patternMatcher(
     props.pattern,
     props.results.flatMap((result) => (result.line === undefined ? [] : [result.preview ?? ""])),
