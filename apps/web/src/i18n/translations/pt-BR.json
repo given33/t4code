@@ -22306,6 +22306,7 @@
   "47b0ec14afc8d78e": ", falhou",
   "d65c42826207b5ea": ", pronto",
   "ed6d7d499e49f776": ", trabalhando",
+  "5d951bbad16901a1": "Fixadas",
   "2a75a0477e58f02c": ["Projetos: ", ["projects"]],
   "a39800db88f2d5c6": ["Configurações do projeto ", ["project"]],
   "e2d530b6975f1016": "Dispensar aviso de atualização do provedor",
@@ -22372,7 +22373,6 @@
   "5b43574dce682f85": "Ocorreu um erro",
   "f923e3ed6cf7fd31": "Adiar thread",
   "915c92ecde05b381": "Pendente",
-  "5d951bbad16901a1": "Fixadas",
   "c44f94c59e5d5430": [
     [
       "count",

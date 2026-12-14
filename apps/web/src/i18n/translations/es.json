@@ -22285,6 +22285,7 @@
   "47b0ec14afc8d78e": ", con errores",
   "d65c42826207b5ea": ", terminado",
   "ed6d7d499e49f776": ", en curso",
+  "5d951bbad16901a1": "Fijados",
   "2a75a0477e58f02c": ["Proyectos: ", ["projects"]],
   "a39800db88f2d5c6": ["Ajustes del proyecto ", ["project"]],
   "e2d530b6975f1016": "Descartar aviso de actualización del proveedor",
@@ -22351,7 +22352,6 @@
   "5b43574dce682f85": "Se produjo un error",
   "f923e3ed6cf7fd31": "Posponer hilo",
   "915c92ecde05b381": "Pendiente",
-  "5d951bbad16901a1": "Fijados",
   "c44f94c59e5d5430": [
     [
       "count",
