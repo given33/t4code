@@ -10691,6 +10691,8 @@
   "1e238b283c385d38": "Ative apenas o que você quiser testar. Você pode desativar qualquer um deles aqui depois.",
   "2d4a87c5a5983b82": "Entendi",
   "2f50aa20dc2b1bf0": "Grupos de threads",
+  "f59b151e0492d55f": "Pressione e segure uma thread. Escolha Mais → Adicionar ao grupo ou Mais → Grupo se já estiver agrupada. Forks e threads iniciadas por agentes entram automaticamente. Subagentes permanecem separados. Crie e edite grupos na web ou no desktop.",
+  "d5101bdbe7c6c351": "Pressione e segure uma thread. Em Mais (e depois Organizar, se exibido), escolha Adicionar ao grupo ou Mover para grupo. Forks e threads iniciadas por agentes entram automaticamente. Subagentes permanecem separados. Crie e edite grupos na web ou no desktop.",
   "eaa192350a5a77de": "Checkout rápido de worktree",
   "852caba091be79ab": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta T3 home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
   "bfe8496c33b2169d": "Compactação em segundo plano",
@@ -13763,7 +13765,5 @@
   "729aee320c60dae6": "Ocultar todas",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
-  "f59b151e0492d55f": "Pressione e segure uma thread. Escolha Mais → Adicionar ao grupo ou Mais → Grupo se já estiver agrupada. Forks e threads iniciadas por agentes entram automaticamente. Subagentes permanecem separados. Crie e edite grupos na web ou no desktop.",
-  "d5101bdbe7c6c351": "Pressione e segure uma thread. Em Mais (e depois Organizar, se exibido), escolha Adicionar ao grupo ou Mover para grupo. Forks e threads iniciadas por agentes entram automaticamente. Subagentes permanecem separados. Crie e edite grupos na web ou no desktop."
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
 }

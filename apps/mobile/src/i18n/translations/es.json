@@ -10708,6 +10708,8 @@
   "1e238b283c385d38": "Activa solo lo que quieras probar. Puedes desactivar cualquiera de ellas aquí más adelante.",
   "2d4a87c5a5983b82": "Entendido",
   "2f50aa20dc2b1bf0": "Grupos de hilos",
+  "f59b151e0492d55f": "Mantén pulsado un hilo. Elige Más → Añadir a grupo, o Más → Grupo si ya está agrupado. Los forks y los hilos iniciados por agentes se unen automáticamente. Los subagentes permanecen separados. Crea y edita grupos en la web o en el escritorio.",
+  "d5101bdbe7c6c351": "Mantén pulsado un hilo. En Más (y luego Organizar si aparece), elige Añadir a grupo o Mover a grupo. Los forks y los hilos iniciados por agentes se unen automáticamente. Los subagentes permanecen separados. Crea y edita grupos en la web o en el escritorio.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
   "852caba091be79ab": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de T3 en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
   "bfe8496c33b2169d": "Compactación en segundo plano",
@@ -13784,7 +13786,5 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
-  "f59b151e0492d55f": "Mantén pulsado un hilo. Elige Más → Añadir a grupo, o Más → Grupo si ya está agrupado. Los forks y los hilos iniciados por agentes se unen automáticamente. Los subagentes permanecen separados. Crea y edita grupos en la web o en el escritorio.",
-  "d5101bdbe7c6c351": "Mantén pulsado un hilo. En Más (y luego Organizar si aparece), elige Añadir a grupo o Mover a grupo. Los forks y los hilos iniciados por agentes se unen automáticamente. Los subagentes permanecen separados. Crea y edita grupos en la web o en el escritorio."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
 }

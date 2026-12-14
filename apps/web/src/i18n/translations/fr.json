@@ -11375,7 +11375,6 @@
   "2f1833ad03b2c8e2": "Agents précédents",
   "f3867dc4375508d8": "Discussions annexes",
   "a5e8accd9ab1ecdd": "Impossible de fusionner en retour",
-  "23d9cb78e50a71b5": "Impossible de déconnecter la session de l’agent",
   "7816664d19416de2": ["Fusionner dans ", ["parentTitle"]],
   "4573882893fc6858": "Fusionner dans la conversation source",
   "7de8abc5df9004cc": "Terminez une exécution dans ce fork avant de le fusionner en retour",
@@ -11387,7 +11386,6 @@
   "e570baebc968676c": ["Discussions annexes · ", ["runningSideChats"], " en cours"],
   "010274c4de338057": ["Lignée · ", ["runningCount"], " en cours"],
   "205aebd39280171b": "Lignée",
-  "e9cc11706d0f04d4": "Plus d’actions sur le fil",
   "89dbdb4e59a009c0": [
     "Échec de ",
     {
@@ -11395,7 +11393,6 @@
       "v": "v"
     }
   ],
-  "075398ac562d74b0": "Déconnecter la session de l’agent",
   "dc702d4d869058ac": ["Impossible d’ajouter ", ["name"]],
   "e1aa7836151aae97": ["Dépôt ", ["name"]],
   "7972b771c0723991": "Pas un dépôt Git",
@@ -19132,7 +19129,7 @@
   "8c1ea46356f640a8": "Diminuer l’intervalle de vérification de l’état des fournisseurs",
   "a36126c542953a4f": "Intervalle de vérification de l’état des fournisseurs en secondes",
   "0992fd545f355637": "Augmenter l’intervalle de vérification de l’état des fournisseurs",
-  "9dcb0815e0651796": "Compte Cursor",
+  "dafdcff7a36c60ef": "Compte Grok Build",
   "5c1087e4c251fd0e": "Utilise CURSOR_API_KEY. Retirez-la de l’environnement de ce fournisseur pour vous connecter via le navigateur.",
   "8692642720160391": [
     "Réinitialiser les paramètres du fournisseur ",

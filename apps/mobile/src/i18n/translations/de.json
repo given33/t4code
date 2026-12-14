@@ -10719,6 +10719,8 @@
   "1e238b283c385d38": "Schalte nur ein, was du ausprobieren möchtest. Du kannst alles hier später wieder ausschalten.",
   "2d4a87c5a5983b82": "Verstanden",
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
+  "f59b151e0492d55f": "Halte einen Thread gedrückt. Wähle „Mehr → Zur Gruppe hinzufügen“ oder „Mehr → Gruppe“, wenn er bereits gruppiert ist. Forks und von Agents gestartete Threads treten automatisch bei. Subagents bleiben getrennt. Gruppen kannst du im Web oder auf dem Desktop erstellen und bearbeiten.",
+  "d5101bdbe7c6c351": "Halte einen Thread gedrückt. Wähle unter „Mehr“ (und dann „Organisieren“, falls angezeigt) „Zur Gruppe hinzufügen“ oder „In Gruppe verschieben“. Forks und von Agents gestartete Threads treten automatisch bei. Subagents bleiben getrennt. Gruppen kannst du im Web oder auf dem Desktop erstellen und bearbeiten.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
   "852caba091be79ab": "Auf einem Mac neue Worktrees aus einem im T3-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "bfe8496c33b2169d": "Komprimierung im Hintergrund",
@@ -13825,7 +13827,5 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
-  "f59b151e0492d55f": "Halte einen Thread gedrückt. Wähle „Mehr → Zur Gruppe hinzufügen“ oder „Mehr → Gruppe“, wenn er bereits gruppiert ist. Forks und von Agents gestartete Threads treten automatisch bei. Subagents bleiben getrennt. Gruppen kannst du im Web oder auf dem Desktop erstellen und bearbeiten.",
-  "d5101bdbe7c6c351": "Halte einen Thread gedrückt. Wähle unter „Mehr“ (und dann „Organisieren“, falls angezeigt) „Zur Gruppe hinzufügen“ oder „In Gruppe verschieben“. Forks und von Agents gestartete Threads treten automatisch bei. Subagents bleiben getrennt. Gruppen kannst du im Web oder auf dem Desktop erstellen und bearbeiten."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
 }

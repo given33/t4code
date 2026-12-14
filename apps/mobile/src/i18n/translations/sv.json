@@ -10635,6 +10635,8 @@
   "1e238b283c385d38": "Slå bara på det du vill prova. Du kan stänga av dem här senare.",
   "2d4a87c5a5983b82": "Jag förstår",
   "2f50aa20dc2b1bf0": "Trådgrupper",
+  "f59b151e0492d55f": "Tryck och håll på en tråd. Välj Mer → Lägg till i grupp, eller Mer → Grupp om den redan är grupperad. Forkar och trådar som startats av agenter läggs till automatiskt. Subagenter hålls separata. Skapa och redigera grupper på webben eller datorn.",
+  "d5101bdbe7c6c351": "Tryck och håll på en tråd. Under Mer (och sedan Organisera om det visas), välj Lägg till i grupp eller Flytta till grupp. Forkar och trådar som startats av agenter läggs till automatiskt. Subagenter hålls separata. Skapa och redigera grupper på webben eller datorn.",
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
   "852caba091be79ab": "På en Mac klonas nya worktrees från en utcheckning som cachas i T3-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "bfe8496c33b2169d": "Komprimering i bakgrunden",
@@ -13690,7 +13692,5 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "f59b151e0492d55f": "Tryck och håll på en tråd. Välj Mer → Lägg till i grupp, eller Mer → Grupp om den redan är grupperad. Forkar och trådar som startats av agenter läggs till automatiskt. Subagenter hålls separata. Skapa och redigera grupper på webben eller datorn.",
-  "d5101bdbe7c6c351": "Tryck och håll på en tråd. Under Mer (och sedan Organisera om det visas), välj Lägg till i grupp eller Flytta till grupp. Forkar och trådar som startats av agenter läggs till automatiskt. Subagenter hålls separata. Skapa och redigera grupper på webben eller datorn."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }

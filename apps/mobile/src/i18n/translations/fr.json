@@ -10749,6 +10749,8 @@
   "1e238b283c385d38": "N’activez que ce que vous voulez essayer. Vous pourrez les désactiver ici plus tard.",
   "2d4a87c5a5983b82": "J’ai compris",
   "2f50aa20dc2b1bf0": "Groupes de fils",
+  "f59b151e0492d55f": "Appuyez longuement sur un fil. Choisissez Plus → Ajouter au groupe, ou Plus → Groupe s’il est déjà groupé. Les forks et les fils lancés par un agent rejoignent automatiquement le groupe. Les sous-agents restent séparés. Créez et modifiez les groupes sur le Web ou sur ordinateur.",
+  "d5101bdbe7c6c351": "Appuyez longuement sur un fil. Sous Plus (puis Organiser si affiché), choisissez Ajouter au groupe ou Déplacer vers un groupe. Les forks et les fils lancés par un agent rejoignent automatiquement le groupe. Les sous-agents restent séparés. Créez et modifiez les groupes sur le Web ou sur ordinateur.",
   "eaa192350a5a77de": "Checkout rapide des worktrees",
   "852caba091be79ab": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier T3 home au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
   "bfe8496c33b2169d": "Compactage en arrière-plan",
@@ -13832,7 +13834,5 @@
   "729aee320c60dae6": "Tout masquer",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
-  "f59b151e0492d55f": "Appuyez longuement sur un fil. Choisissez Plus → Ajouter au groupe, ou Plus → Groupe s’il est déjà groupé. Les forks et les fils lancés par un agent rejoignent automatiquement le groupe. Les sous-agents restent séparés. Créez et modifiez les groupes sur le Web ou sur ordinateur.",
-  "d5101bdbe7c6c351": "Appuyez longuement sur un fil. Sous Plus (puis Organiser si affiché), choisissez Ajouter au groupe ou Déplacer vers un groupe. Les forks et les fils lancés par un agent rejoignent automatiquement le groupe. Les sous-agents restent séparés. Créez et modifiez les groupes sur le Web ou sur ordinateur."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
 }

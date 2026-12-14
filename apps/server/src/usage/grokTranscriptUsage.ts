@@ -1,18 +1,11 @@
 import type { UsageTokenTotals } from "@t3tools/contracts";
-import * as Effect from "effect/Effect";
-import * as Path from "effect/Path";
 
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import {
   tokenCount,
   totalTokens,
-  type ProviderUsageReader,
   type TranscriptUsageFormat,
   type UsageRecord,
 } from "@t3tools/provider-core/server/usage";
-
-import type { GrokSettings } from "../settings.ts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
 
 export const GROK_COST_USD_TICKS_PER_DOLLAR = 10_000_000_000;
 
@@ -27,6 +20,7 @@ interface GrokUsageTotals {
   readonly cachedReadTokens: number;
   readonly cacheCreationTokens: number;
   readonly reasoningTokens: number;
+  readonly modelCalls: number;
   readonly costUsdTicks: number | null;
 }
 
@@ -39,6 +33,7 @@ function readGrokUsageTotals(value: unknown): GrokUsageTotals | null {
     cachedReadTokens: tokenCount(record["cachedReadTokens"]),
     cacheCreationTokens: tokenCount(record["cacheCreationTokens"]),
     reasoningTokens: tokenCount(record["reasoningTokens"]),
+    modelCalls: tokenCount(record["modelCalls"]),
     costUsdTicks:
       typeof record["costUsdTicks"] === "number" && Number.isFinite(record["costUsdTicks"])
         ? record["costUsdTicks"]
@@ -136,6 +131,7 @@ function parseGrokRecord(parsed: unknown): readonly UsageRecord[] {
         totals: grokTotalsToUsage(topLevel),
         reportedCostUsd: grokCostTicksToUsd(topLevel.costUsdTicks),
         speed: "standard",
+        ...(topLevel.modelCalls > 1 ? { modelCalls: topLevel.modelCalls } : {}),
         // No prompt id means we cannot tell two same-second updates apart.
         dedupeKey: promptId === null ? null : `${sessionId}:${promptId}:${timestampMs}:grok`,
       },
@@ -166,6 +162,12 @@ function parseGrokRecord(parsed: unknown): readonly UsageRecord[] {
     if (reportedCostUsd === null && remainingCostUsd !== null && untickedTokenDenominator > 0) {
       reportedCostUsd = remainingCostUsd * (totalTokens(totals) / untickedTokenDenominator);
     }
+    const calls =
+      entry.totals.modelCalls > 0
+        ? entry.totals.modelCalls
+        : modelEntries.length === 1
+          ? topLevel.modelCalls
+          : 1;
 
     results.push({
       provider: "grok",
@@ -175,6 +177,7 @@ function parseGrokRecord(parsed: unknown): readonly UsageRecord[] {
       totals,
       reportedCostUsd,
       speed: "standard",
+      ...(calls > 1 ? { modelCalls: calls } : {}),
       dedupeKey:
         promptId === null ? null : `${sessionId}:${promptId}:${timestampMs}:${entry.model}`,
     });
@@ -194,20 +197,4 @@ export const grokUsageFormat: TranscriptUsageFormat<void> = {
   usageMarkers: ['"turn_completed"'],
   parseLine: (line) => parseGrokLine(line),
   parseProjected: (projected) => parseGrokRecord(projected),
-};
-
-export const grokUsageReader: ProviderUsageReader<GrokSettings, Path.Path> = {
-  kind: "transcripts",
-  provider: "grok",
-  format: grokUsageFormat,
-  directories: Effect.fn("grokUsageReader.directories")(function* ({ environment }) {
-    const path = yield* Path.Path;
-    const homeDirectory = yield* HostProcess.HomeDirectory;
-    const home = expandHomePath(
-      environment.GROK_HOME?.trim() || path.join(homeDirectory, ".grok"),
-      homeDirectory,
-    );
-    // Only updates.jsonl carries usage; skip large chat_history and events logs.
-    return [{ dir: path.resolve(home, "sessions"), fileName: "updates.jsonl" }];
-  }),
 };

@@ -145,11 +145,6 @@
       "reason": "Touches scripts/metrics/web/* client metrics harness which is absent in T4."
     },
     {
-      "sha": "8f69a9a46d",
-      "pr": 48571,
-      "reason": "Depends on unported #46363 Grok Build rename (Grok Build provider display rename is absent in T4)."
-    },
-    {
       "sha": "e8112509ad",
       "pr": 45136,
       "reason": "Hide unused navigation entries; conflicts with Lock #3 Task Board and Lock #5 centered Mobile Tab Dock."
@@ -218,11 +213,6 @@
       "sha": "6be1ac51ef",
       "pr": 49328,
       "reason": "Follow-up CI/build caching for deferred apps/mobile-nitro (#49141)."
-    },
-    {
-      "sha": "e381aa7c07",
-      "pr": 35704,
-      "reason": "Cursor SDK 1.5.5 and its patch are synced; the upstream adapter regression test remains deferred."
     },
     {
       "sha": "70ec4c2d73",
@@ -523,11 +513,6 @@
       "sha": "12de944f25",
       "pr": 55043,
       "reason": "Mobile customizable thread swipe actions UI depends on deferred #48707 threadListV2 & conflicts with Lock #5; non-UI parts synced."
-    },
-    {
-      "sha": "8f1068c044",
-      "pr": 55176,
-      "reason": "Cursor AdapterHarness test migration assumes upstream Grok Build provider-cursor/adapter.ts refactor not present in T4 (Muse part ported; Cursor suite kept green at T4 HEAD)."
     }
   ],
   "history": [

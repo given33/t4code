@@ -11423,7 +11423,6 @@
   "2f1833ad03b2c8e2": "Frühere Agenten",
   "f3867dc4375508d8": "Nebenchats",
   "a5e8accd9ab1ecdd": "Zurückführen fehlgeschlagen",
-  "23d9cb78e50a71b5": "Agentensitzung konnte nicht getrennt werden",
   "7816664d19416de2": ["In ", ["parentTitle"], " zurückführen"],
   "4573882893fc6858": "In die Quellunterhaltung zurückführen",
   "7de8abc5df9004cc": "Schließe einen Lauf in diesem Fork ab, bevor du ihn zurückführst",
@@ -11435,7 +11434,6 @@
   "e570baebc968676c": ["Nebenchats · ", ["runningSideChats"], " laufen"],
   "010274c4de338057": ["Abstammung · ", ["runningCount"], " laufen"],
   "205aebd39280171b": "Abstammung",
-  "e9cc11706d0f04d4": "Weitere Thread-Aktionen",
   "89dbdb4e59a009c0": [
     {
       "i": 1,
@@ -11443,7 +11441,6 @@
     },
     " fehlgeschlagen"
   ],
-  "075398ac562d74b0": "Agentensitzung trennen",
   "dc702d4d869058ac": [["name"], " konnte nicht hinzugefügt werden"],
   "e1aa7836151aae97": ["Repository ", ["name"]],
   "7972b771c0723991": "Kein Git-Repository",
@@ -19117,7 +19114,7 @@
   "8c1ea46356f640a8": "Intervall der Anbieter-Zustandsprüfung verringern",
   "a36126c542953a4f": "Intervall der Anbieter-Zustandsprüfung in Sekunden",
   "0992fd545f355637": "Intervall der Anbieter-Zustandsprüfung erhöhen",
-  "9dcb0815e0651796": "Cursor-Konto",
+  "dafdcff7a36c60ef": "Grok Build-Konto",
   "5c1087e4c251fd0e": "CURSOR_API_KEY wird verwendet. Entferne ihn aus der Umgebung dieses Anbieters, um die Browser-Anmeldung zu nutzen.",
   "8692642720160391": ["Anbietereinstellungen für ", ["provider"], " auf Standard zurücksetzen"],
   "5f4280344b1853ea": "Anbieterstatus aktualisieren",
