@@ -151,6 +151,11 @@ import {
 import type { ComposerEditorMode } from "./chat/composerDraftHistoryCache";
 import { ModelMentionChip, modelMentionKey, modelMentionKeysAtom } from "./chat/ModelMentionChip";
 import { ComposerPluginLinkChip } from "./t4/plugins/ComposerPluginLinkChip";
+import {
+  ComposerCjkMarkdownExtension,
+  convertCjkCodeFenceOnEnter,
+  exitCjkCodeBlockOnClosingFence,
+} from "~/t4/composerCjkMarkdown";
 import { usePluginRegistrySnapshot } from "~/state/plugins";
 import {
   getTimelinePageScrollKey,
@@ -1270,6 +1275,7 @@ function createComposerExtensions(richText: boolean) {
     ...(richText
       ? [
           ComposerMarkdownSourceExtension,
+          ComposerCjkMarkdownExtension,
           ComposerItalicExtension,
           ComposerBoldExtension,
           ComposerStrikeExtension,
@@ -1938,12 +1944,16 @@ function ComposerPromptEditorTiptapInner(
               const dispatch = (tr: typeof view.state.tr) => view.dispatch(tr.scrollIntoView());
               return (
                 exitCodeBlockOnClosingFence(view.state, dispatch) ||
+                exitCjkCodeBlockOnClosingFence(view.state, dispatch) ||
                 exitCodeBlockOnTrailingBlankLines(view) ||
                 indentedNewlineInCodeBlock(view.state, dispatch) ||
                 newlineInCode(view.state, dispatch)
               );
             }
-            if (convertCodeFenceOnEnter(view.state, (tr) => view.dispatch(tr))) {
+            if (
+              convertCodeFenceOnEnter(view.state, (tr) => view.dispatch(tr)) ||
+              convertCjkCodeFenceOnEnter(view.state, (tr) => view.dispatch(tr))
+            ) {
               event.preventDefault();
               event.stopPropagation();
               return true;

@@ -5,9 +5,13 @@ import { assert, describe, expect, it } from "vite-plus/test";
 
 import {
   detectComposerTrigger,
+  normalizeCjkMarkdownEdit,
   parseSideChatCommand,
+  replaceTextRange,
   serializeComposerFileLink,
+  withCjkTriggerLeadingSpace,
 } from "./composerTrigger.ts";
+import { collectComposerInlineTokens } from "./composerInlineTokens.ts";
 import { resolveMarkdownFileLinkTarget } from "./markdownLinks.ts";
 
 interface MarkdownNode {
@@ -176,6 +180,67 @@ describe("detectComposerTrigger", () => {
     expect(detectComposerTrigger(named, named.length)).toMatchObject({ query: "docs/说明，草稿" });
   });
 
+  it("detects @ and full-width ＠ directly after CJK text without a preceding space", () => {
+    for (const [text, prefix, query] of [
+      ["帮我看看@", "帮我看看", ""],
+      ["帮我看看@src/app.ts", "帮我看看", "src/app.ts"],
+      ["帮我看看＠Chat", "帮我看看", "Chat"],
+      ["＠src", "", "src"],
+      ["日本語@index.ts", "日本語", "index.ts"],
+      ["한국어@main.ts", "한국어", "main.ts"],
+      ["帮我看看@src/a.ts再看看@b", "帮我看看@src/a.ts再看看", "b"],
+      ["帮我看看@docs/说明.md", "帮我看看", "docs/说明.md"],
+    ] as const) {
+      expect(detectComposerTrigger(text, text.length)).toEqual({
+        kind: "path",
+        query,
+        rangeStart: prefix.length,
+        rangeEnd: text.length,
+      });
+    }
+  });
+
+  it("still ignores ASCII email addresses and line references after CJK", () => {
+    for (const text of [
+      "alice@example.com",
+      "foo_bar@baz.io",
+      "帮我看看@src/app.ts:42",
+      "帮我看看@src/app.ts:10-20",
+    ]) {
+      expect(detectComposerTrigger(text, text.length)).toBeNull();
+    }
+  });
+
+  it("prepends a leading space when inserting a mention directly after CJK text so it parses as a chip", () => {
+    const draft = "帮我看看@Chat";
+    const trigger = detectComposerTrigger(draft, draft.length);
+    assert(trigger?.kind === "path");
+    const replacement = withCjkTriggerLeadingSpace(
+      draft,
+      trigger.rangeStart,
+      `${serializeComposerFileLink("src/Chat.tsx")} `,
+    );
+    const next = replaceTextRange(draft, trigger.rangeStart, trigger.rangeEnd, replacement);
+    expect(next.text).toBe("帮我看看 [Chat.tsx](src/Chat.tsx) ");
+    expect(collectComposerInlineTokens(next.text)).toEqual([
+      {
+        type: "mention",
+        value: "src/Chat.tsx",
+        source: "[Chat.tsx](src/Chat.tsx)",
+        start: 5,
+        end: 29,
+      },
+    ]);
+
+    // Does not double-space after whitespace or full-width punctuation.
+    expect(withCjkTriggerLeadingSpace("帮我看看 @Chat", 5, "[Chat.tsx](src/Chat.tsx) ")).toBe(
+      "[Chat.tsx](src/Chat.tsx) ",
+    );
+    expect(withCjkTriggerLeadingSpace("请看，@Chat", 3, "[Chat.tsx](src/Chat.tsx) ")).toBe(
+      "[Chat.tsx](src/Chat.tsx) ",
+    );
+  });
+
   it.each([
     "budget $9.99",
     "only $.99",
@@ -280,5 +345,51 @@ describe("parseSideChatCommand", () => {
     expect(parseSideChatCommand("/btw \n\n  retries: 3\n  timeout: 30")).toEqual({
       prompt: "  retries: 3\n  timeout: 30",
     });
+  });
+});
+
+describe("normalizeCjkMarkdownEdit", () => {
+  it.each([
+    ["》", "》 ", "> "],
+    ["＞", "＞ ", "> "],
+    ["〉", "〉 ", "> "],
+    [">", ">\u3000", "> "],
+    ["第一行\n》", "第一行\n》 ", "第一行\n> "],
+    ["＃＃", "＃＃ ", "## "],
+    ["1、", "1、 ", "1. "],
+    ["2。", "2。 ", "2. "],
+    ["3．", "3． ", "3. "],
+    ["4）", "4） ", "4) "],
+    ["·", "· ", "- "],
+    ["－", "－ ", "- "],
+    ["＊", "＊ ", "* "],
+    ["＋", "＋ ", "+ "],
+    ["- 【 】", "- 【 】 ", "- [ ] "],
+    ["－ 【x】", "－ 【x】 ", "- [x] "],
+    ["－－", "－－－", "---"],
+    ["＊＊＊", "＊＊＊ ", "*** "],
+    ["···ts", "···ts\n", "```ts\n"],
+    ["｀｀｀", "｀｀｀\n", "```\n"],
+    ["～～～sh", "～～～sh\n", "~~~sh\n"],
+    ["这是＊＊重点＊", "这是＊＊重点＊＊", "这是**重点**"],
+    ["这是＊斜体", "这是＊斜体＊", "这是*斜体*"],
+    ["这是～～删除～", "这是～～删除～～", "这是~~删除~~"],
+    ["这是｀code", "这是｀code｀", "这是`code`"],
+  ])("normalizes typed %j -> %j into %j with exact same length", (previous, next, expected) => {
+    const result = normalizeCjkMarkdownEdit(previous, next);
+    expect(result).toBe(expected);
+    expect(result.length).toBe(next.length);
+  });
+
+  it("ignores deletions, pastes, ordinary Chinese prose, and code blocks", () => {
+    expect(normalizeCjkMarkdownEdit("》 a", "》 ")).toBe("》 ");
+    expect(normalizeCjkMarkdownEdit("", "》 粘贴的整段文字")).toBe("》 粘贴的整段文字");
+    expect(normalizeCjkMarkdownEdit("史蒂夫·乔布", "史蒂夫·乔布斯")).toBe("史蒂夫·乔布斯");
+    expect(normalizeCjkMarkdownEdit("这是＊＊重点", "这是＊＊重点＊")).toBe("这是＊＊重点＊");
+    expect(normalizeCjkMarkdownEdit("—", "——")).toBe("——");
+    expect(normalizeCjkMarkdownEdit("```\n》", "```\n》 ")).toBe("```\n》 ");
+    expect(normalizeCjkMarkdownEdit("```\nconst a = 1;\n···", "```\nconst a = 1;\n···\n")).toBe(
+      "```\nconst a = 1;\n```\n",
+    );
   });
 });

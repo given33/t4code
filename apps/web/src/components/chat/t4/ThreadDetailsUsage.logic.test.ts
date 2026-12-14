@@ -991,13 +991,13 @@ describe("usageLimitTone", () => {
 });
 
 describe("formatCompactUsageWindowLabels", () => {
-  it("strips model prefixes and maps session/weekly windows to uppercase 5H/7D", () => {
+  it("strips model prefixes and maps session/weekly windows to single-letter uppercase H/W", () => {
     const labels = formatCompactUsageWindowLabels([
       { id: "gemini-5h", kind: "session", label: "Gemini · 5-hour" },
       { id: "gemini-weekly", kind: "weekly", label: "Gemini · Weekly" },
     ]);
-    expect(labels.get("gemini-5h")).toBe("5H");
-    expect(labels.get("gemini-weekly")).toBe("7D");
+    expect(labels.get("gemini-5h")).toBe("H");
+    expect(labels.get("gemini-weekly")).toBe("W");
   });
 
   it("keeps qualifiers when multiple windows share the same short label", () => {
@@ -1005,8 +1005,8 @@ describe("formatCompactUsageWindowLabels", () => {
       { id: "all-weekly", kind: "weekly", label: "Weekly" },
       { id: "sonnet-weekly", kind: "weekly", label: "Sonnet · Weekly" },
     ]);
-    expect(labels.get("all-weekly")).toBe("7D");
-    expect(labels.get("sonnet-weekly")).toBe("Sonnet 7D");
+    expect(labels.get("all-weekly")).toBe("W");
+    expect(labels.get("sonnet-weekly")).toBe("Sonnet W");
   });
 });
 
@@ -1045,8 +1045,8 @@ describe("formatExpandedUsageWindowLabels", () => {
       { id: "all-weekly", kind: "weekly", label: "Weekly" },
       { id: "seven_day_fable", kind: "weekly", label: "Weekly · Fable" },
     ]);
-    expect(compact.get("all-weekly")).toBe("7D");
-    expect(compact.get("seven_day_fable")).toBe("Fable 7D");
+    expect(compact.get("all-weekly")).toBe("W");
+    expect(compact.get("seven_day_fable")).toBe("Fable W");
   });
 });
 

@@ -145,7 +145,7 @@ interface CompactSummaryItem {
 
 /**
  * Collapsible single-row usage limits section (`Limits` + split-half inline bars with pace ticks
- * `5H ━━|━ 92%  7D ━━|━ 34%`; expanded: reset countdown + full detail rows).
+ * `H ━━|━ 92%  W ━━|━ 34%`; expanded: reset countdown + full detail rows).
  */
 export function ThreadDetailsUsage({
   environmentId,

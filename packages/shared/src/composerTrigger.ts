@@ -1,5 +1,12 @@
 import { parseMarkdownFileLink, SCRIPT_PUNCTUATION } from "./markdownLinks.ts";
 import { trimMessageText } from "./model.ts";
+import {
+  detectCjkComposerPathTrigger,
+  withCjkTriggerLeadingSpace,
+} from "./t4/cjkComposerTrigger.ts";
+import { normalizeCjkMarkdownEdit } from "./t4/cjkMarkdownEdit.ts";
+
+export { normalizeCjkMarkdownEdit, withCjkTriggerLeadingSpace };
 
 export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill";
 export type ComposerSlashCommand = "model" | "plan" | "default";
@@ -101,13 +108,12 @@ function isCurrencyAmountQuery(query: string): boolean {
   return CURRENCY_AMOUNT_QUERY.test(query);
 }
 
-/** `@table.tsx:266-271` and `@terminal-1:12` already name lines, so there is no file left to search for. */
-function isLineReferenceQuery(query: string): boolean {
-  return /[^:]:\d+(?:-\d+)?[^\w/\\]*$/u.test(query);
+export function detectComposerPathTrigger(token: string, tokenStart: number, cursor: number) {
+  return detectCjkComposerPathTrigger(token, tokenStart, cursor);
 }
 
 export function detectComposerPullRequestTrigger(token: string, cursor: number) {
-  if (/^[@\p{Sc}]/u.test(token)) return null;
+  if (/^[@＠\p{Sc}]/u.test(token)) return null;
   const match = /(?:^|\p{Ps})#([\p{L}\p{N}][\p{L}\p{N}_-]*)?$/u.exec(token);
   if (!match) return null;
   const query = match[1] ?? "";
@@ -139,25 +145,7 @@ export function detectComposerSkillTrigger(token: string, tokenStart: number, cu
   };
 }
 
-// File chips also start right after full-width punctuation, as in `请看，@src`, so a later
-// `，@` begins the next mention while full-width marks inside a file name stay in the query.
-const PATH_TRIGGER_PATTERN = new RegExp(
-  String.raw`(?:^|(?<=${SCRIPT_PUNCTUATION.source}))@((?:(?!${SCRIPT_PUNCTUATION.source}@)\S)*)$`,
-  "u",
-);
-
-export function detectComposerPathTrigger(token: string, tokenStart: number, cursor: number) {
-  const match = PATH_TRIGGER_PATTERN.exec(token);
-  if (!match) return null;
-  const query = match[1] ?? "";
-  if (isLineReferenceQuery(query)) return null;
-  return {
-    kind: "path" as const,
-    query,
-    rangeStart: tokenStart + match.index,
-    rangeEnd: cursor,
-  };
-}
+// File chips also start right after full-width punctuation or CJK characters (delegated to t4/cjkComposerTrigger.ts).
 
 export function detectComposerTrigger(
   text: string,

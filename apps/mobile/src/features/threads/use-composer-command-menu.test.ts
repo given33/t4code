@@ -203,3 +203,33 @@ describe("mobile model mentions", () => {
     expect(buildComposerModelItems([option("traex:gpt-6.1")], "gpt", providers)).toEqual([]);
   });
 });
+
+describe("mobile CJK @ mention trigger and replacement", () => {
+  it("detects @ and ＠ directly after Chinese text and inserts a leading space on selection", () => {
+    const draft = "帮我看看@Chat";
+    const trigger = detectComposerMenuTrigger(draft, draft.length);
+    expect(trigger).toEqual({
+      kind: "path",
+      query: "Chat",
+      rangeStart: 4,
+      rangeEnd: 9,
+    });
+    const resolved = resolveComposerCommandSelection({
+      draftMessage: draft,
+      trigger: trigger!,
+      item: {
+        id: "path:src/Chat.tsx",
+        type: "path",
+        path: "src/Chat.tsx",
+        kind: "file",
+        label: "Chat.tsx",
+        description: "src",
+        searchTarget: { environmentId: null, cwd: null, query: "Chat" },
+      },
+    });
+    expect(resolved).toEqual({
+      text: "帮我看看 [Chat.tsx](src/Chat.tsx) ",
+      cursor: "帮我看看 [Chat.tsx](src/Chat.tsx) ".length,
+    });
+  });
+});

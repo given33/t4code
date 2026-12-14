@@ -40,6 +40,7 @@ import {
   isTriggerAtPromptStart,
   replaceTextRange,
   serializeComposerFileLink,
+  withCjkTriggerLeadingSpace,
   type ComposerTrigger,
 } from "@t3tools/shared/composerTrigger";
 import {
@@ -278,7 +279,11 @@ export function resolveComposerCommandSelection(input: {
   const { draftMessage, trigger, item } = input;
   let replacement = "";
   if (item.type === "path") {
-    replacement = `${serializeComposerFileLink(item.path)} `;
+    replacement = withCjkTriggerLeadingSpace(
+      draftMessage,
+      trigger.rangeStart,
+      `${serializeComposerFileLink(item.path)} `,
+    );
   } else if (item.type === "skill") {
     replacement = `$${item.skill.name} `;
   } else if (item.type === "slash-command") {
@@ -286,7 +291,11 @@ export function resolveComposerCommandSelection(input: {
   } else if (item.type === "provider-slash-command") {
     replacement = `/${item.command.name} `;
   } else if (item.type === "model") {
-    replacement = `${formatComposerModelMention(item.option.selection.instanceId, item.option.selection.model)} `;
+    replacement = withCjkTriggerLeadingSpace(
+      draftMessage,
+      trigger.rangeStart,
+      `${formatComposerModelMention(item.option.selection.instanceId, item.option.selection.model)} `,
+    );
   }
   return replaceTextRange(draftMessage, trigger.rangeStart, trigger.rangeEnd, replacement);
 }
@@ -681,7 +690,11 @@ export function useComposerCommandMenu({
         draftMessage,
         trigger.rangeStart,
         trigger.rangeEnd,
-        `${formatComposerContextReference(record)} `,
+        withCjkTriggerLeadingSpace(
+          draftMessage,
+          trigger.rangeStart,
+          `${formatComposerContextReference(record)} `,
+        ),
       );
       onChangeDraftMessage(result.text);
       if (!alreadyAttached) {
@@ -716,7 +729,11 @@ export function useComposerCommandMenu({
         draftMessage,
         trigger.rangeStart,
         trigger.rangeEnd,
-        `${formatComposerContextReference(record)} `,
+        withCjkTriggerLeadingSpace(
+          draftMessage,
+          trigger.rangeStart,
+          `${formatComposerContextReference(record)} `,
+        ),
       );
       onChangeDraftMessage(result.text);
       if (!alreadyAttached) {

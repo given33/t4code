@@ -322,7 +322,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Non-Negotiable Invariants**:
   - Right-sidebar `ThreadDetailsPanel` uses a strict 3-tier typography scale (`13px` primary rows across workspace/git/lineage/side-chats/servers/automations, `12px` meter labels & trailing status/counts/percentages across Usage limits, `Context`, diff totals, and side-chat statuses, and `11px` section eyebrow headings). The `Context` row aligns with official `ThreadDetailsControl` (`h-8`, `16px` rotating `>` → `v` disclosure chevron): providers with native breakdowns (`source === "provider"`, e.g. Claude / Kiro) show a multi-segment color-coded context bar even while collapsed (event-driven with server-side idle snapshot caching in `ThreadInspector`), and expand inline without duplicating the progress bar to display grouped active / space / deferred rows, expandable MCP tools / Memory files / Skills inventories, and `{tokens} until auto-compact` + `Compact session` actions; providers without native classification stay a clean non-expandable single row without fabricated categories or an expand chevron.
   - Right-sidebar `Connectors` row shares the identical `h-8` / `16px` `>` → `v` disclosure control and opens per-server status, reconnect (`provider.mcp.reconnect`), enable/disable toggle (`provider.mcp.toggle`), and OAuth sign-in actions.
-  - Right-sidebar `Usage limits` (`t4/ThreadDetailsUsage.tsx`) collapses by default into a single 32px row keeping the `Limits` label on the left and displaying up to 2 equal-width inline `4px` bars with pace ticks (`5H ━━|━ 96%  7D ━━|━ 94%`, expanding to a single full-width bar when only one window is visible) using load-aligned warning thresholds (`<15%` amber, `<=5%` red), and expands on click to show the reset countdown + full monochrome bars with pace ticks, tooltips, and click-to-`/usage` navigation; automatically falls back to connected peer environments' readable limits when the local environment has none, filters Antigravity windows by the active model, orders windows consistently, and honors `hiddenLimitWindows` configured on `/usage`.
+  - Right-sidebar `Usage limits` (`t4/ThreadDetailsUsage.tsx`) collapses by default into a single 32px row keeping the `Limits` label on the left and displaying up to 2 equal-width inline `4px` bars with pace ticks (`H ━━|━ 96%  W ━━|━ 94%`, expanding to a single full-width bar when only one window is visible) using load-aligned warning thresholds (`<15%` amber, `<=5%` red), and expands on click to show the reset countdown + full monochrome bars with pace ticks, tooltips, and click-to-`/usage` navigation; automatically falls back to connected peer environments' readable limits when the local environment has none, filters Antigravity windows by the active model, orders windows consistently, and honors `hiddenLimitWindows` configured on `/usage`.
 
 ### 13. Mobile Stacked Multi-Photo Deck in Chat Feed
 
@@ -885,6 +885,21 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - Bundles 12 trimmed, 1200px 2x WebP official Apple Product Bezels (`~115 KB` total across iPhone 17/17 Pro/17 Pro Max/Air, iPhone 18 Pro/18 Pro Max, iPad Pro 11"/13", iPad Air 11"/13", iPad mini, and iPad A16; older Dynamic Island iPhones reuse matching iPhone 17 series bezels) with pixel-measured transparent screen opening coordinates and inner squircle clip ratios.
   - Android phones, Android tablets, and non-Dynamic-Island iOS devices render a zero-asset, aspect-ratio-adaptive studio vector hardware frame (`SyntheticDeviceBezel`: slim metallic titanium bezel, side buttons, subtle earpiece slit, and punch-hole / rim camera) instead of the chunky procedural 3D gray fallback.
   - In `DeviceStreamView` (when `allowPhoneView` is true; compact floating mini-player and raw flat tests remain bezel-free), all non-Duo / non-actively-folded devices default to this crisp 2D real-hardware bezel view (while keeping the 3D `<Box />` rail toggle available), rotating accurately across portrait, upside-down, `landscape_left`, and `landscape_right` orientations without breaking screen touch hit-testing, focus, or accessibility overlays.
+
+### 46. Chinese / CJK-Friendly Composer Markdown & Direct `@` Mentions
+
+<!-- t4-lock: cjk-composer-markdown-and-mentions -->
+
+- **Status**: `Locked`
+- **Surfaces**: Shared (`packages/shared`), Web, Desktop, Mobile (iOS & Android)
+- **Protected Paths**:
+  - `packages/shared/src/t4/cjkComposerTrigger.ts`
+  - `packages/shared/src/t4/cjkMarkdownEdit.ts`
+  - `apps/web/src/t4/composerCjkMarkdown.ts`
+  - `apps/web/src/t4/composerCjkMarkdown.test.ts`
+- **Non-Negotiable Invariants**:
+  - Typing `@` or full-width `＠` directly after CJK characters without a preceding space (e.g. `帮我看看@` / `帮我看看＠Chat`) opens the mention picker across Web, Desktop, and Mobile while continuing to ignore ASCII email addresses (`alice@example.com`) and line references (`@app.ts:42`). Accepting a file, model, thread, or machine mention directly after a CJK character prepends an ASCII space (`withCjkTriggerLeadingSpace`) so every client and timeline parser renders the chip cleanly without mutating text while typing.
+  - Web/Desktop (`ComposerCjkMarkdownExtension` + `convertCjkCodeFenceOnEnter` / `exitCjkCodeBlockOnClosingFence`) and Mobile (`normalizeCjkMarkdownEdit` wired into `ComposerEditor`) support Chinese/full-width IME Markdown shortcuts normalized into standard CommonMark: blockquotes (`》 `, `＞ `, `〉 `), headings (`＃ `..`＃＃＃＃＃＃ `), ordered lists (`1、 `, `1。 `, `1． `, `1） `), bullet lists (`· `, `• `, `・ `, `－ `, `＊ `, `＋ `), task lists (`- 【 】 `, `－ 【x】 `, bullet `【 】 `), horizontal rules (`－－－`, `＊＊＊ `, `＿＿＿ `), code fences on Enter (`···`, `···lang`, `｀｀｀`, `～～～`), full-width space (`\u3000`) normalization, and CJK-adjacent inline marks (`这是**重点**`, `这是*斜体*`, `这是~~删除~~`, `＊＊bold＊＊`, `＊italic＊`, `～～strike～～`, `｀code｀`) while leaving ordinary Chinese prose (`史蒂夫·乔布斯`, `——鲁迅`, `【需求】`, `价格～100`) untouched.
 
 ---
 

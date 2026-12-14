@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
+import { normalizeCjkMarkdownEdit } from "@t3tools/shared/composerTrigger";
 import {
   collectAssistantCitations,
   serializeAssistantCitation,
@@ -98,6 +99,14 @@ export function ComposerEditor({
         appendComposerDraftAttachments(draftKey, restored.attachments, { restore: true });
       }
     }
+  };
+  const changeTextFromNative = (text: string) => {
+    const previousText = draftKey ? getComposerDraftSnapshot(draftKey).text : props.value;
+    const normalized =
+      props.readOnly || props.editable === false
+        ? text
+        : normalizeCjkMarkdownEdit(previousText, text);
+    changeText(normalized);
   };
   const [selected, setSelected] = useState<{ source: string; start: number; end: number } | null>(
     null,
@@ -263,7 +272,7 @@ export function ComposerEditor({
         models={models}
         pluginLinks={pluginLinks}
         enterBehavior={props.enterBehavior ?? preferredEnterBehavior}
-        onChangeText={changeText}
+        onChangeText={changeTextFromNative}
         readResetGeneration={readResetGeneration}
         readOnly={props.readOnly || importing}
         onSubmit={importing ? undefined : props.onSubmit}

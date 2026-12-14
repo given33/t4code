@@ -646,10 +646,10 @@ function compactWindowParts(window: {
 }): { readonly short: string; readonly qualifier: string | null } {
   const { base, qualifier } = splitWindowLabel(window.label);
   if (window.kind === "session" || /^5[\s-]?h(our)?s?$/i.test(base)) {
-    return { short: "5H", qualifier };
+    return { short: "H", qualifier };
   }
   if (window.kind === "weekly" || /^(weekly|7[\s-]?d(ay)?s?)$/i.test(base)) {
-    return { short: "7D", qualifier };
+    return { short: "W", qualifier };
   }
   return { short: base, qualifier };
 }
@@ -668,7 +668,7 @@ function expandedWindowParts(window: { readonly label: string }): {
 
 /**
  * Strips redundant model/provider prefixes from usage window labels and normalizes
- * standard 5-hour / weekly windows to uppercase `5H` / `7D` for the collapsed header.
+ * standard 5-hour / weekly windows to single-letter uppercase `H` / `W` for the collapsed header.
  * Retains qualifiers only when multiple rows would otherwise collide.
  */
 export function formatCompactUsageWindowLabels<
