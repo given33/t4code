@@ -210,20 +210,31 @@ export function mergeLocaleCatalog(params: {
   for (const [key, enVal] of Object.entries(params.sourceEn)) {
     if (Object.hasOwn(params.existingLocale, key)) {
       const existingVal = params.existingLocale[key];
-      // Three-way merge: adopt upstream correction when T4 has not diverged from last-synced base.
-      if (
-        params.baseLocale &&
-        Object.hasOwn(params.baseLocale, key) &&
-        params.upstreamLocale &&
-        Object.hasOwn(params.upstreamLocale, key)
-      ) {
-        const baseNorm = normalizeUpstreamValue(key, params.baseLocale[key]);
+      const existingSerialized = JSON.stringify(existingVal);
+      const enSerialized = JSON.stringify(enVal);
+      // Adopt upstream translation when local still holds an untranslated English fallback,
+      // or via three-way merge when T4 has not diverged from last-synced base.
+      if (params.upstreamLocale && Object.hasOwn(params.upstreamLocale, key)) {
         const upNorm = normalizeUpstreamValue(key, params.upstreamLocale[key]);
-        if (
-          JSON.stringify(existingVal) === JSON.stringify(baseNorm) &&
-          JSON.stringify(upNorm) !== JSON.stringify(baseNorm)
-        ) {
+        const upSerialized = JSON.stringify(upNorm);
+        if (existingSerialized === enSerialized && upSerialized !== enSerialized) {
           nextCatalog[key] = upNorm;
+          updatedFromUpstream++;
+          continue;
+        }
+        if (params.baseLocale && Object.hasOwn(params.baseLocale, key)) {
+          const baseNorm = normalizeUpstreamValue(key, params.baseLocale[key]);
+          const baseSerialized = JSON.stringify(baseNorm);
+          if (existingSerialized === baseSerialized && upSerialized !== baseSerialized) {
+            nextCatalog[key] = upNorm;
+            updatedFromUpstream++;
+            continue;
+          }
+        }
+      } else if (existingSerialized === enSerialized) {
+        const brandMatch = upstreamBrandIndex.get(normalizeBrandToUpstream(enVal));
+        if (brandMatch?.status === "unique" && brandMatch.serialized !== enSerialized) {
+          nextCatalog[key] = brandMatch.value;
           updatedFromUpstream++;
           continue;
         }

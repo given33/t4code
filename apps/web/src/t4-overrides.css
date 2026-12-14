@@ -578,3 +578,94 @@ html [data-board-thread-pane] header[data-chat-header] {
     padding-inline: calc(var(--spacing) * 4);
   }
 }
+
+/* ==================== Floating Selection Toolbars (Frosted Glass Pill) ==================== */
+/* Unifies upstream AssistantSelectionToolbar and FileSelectionToolbar with MenuPopup's
+   dropdown-glass material and a concentric pill silhouette with zero upstream TSX diff.
+   17px radius equals a full pill on a 34px single row while staying clean if narrow panes wrap. */
+[role="toolbar"].fixed.bg-popover,
+[role="toolbar"][data-file-selection-toolbar] {
+  --dropdown-glass-surface: var(--popover);
+  align-items: center;
+  gap: 7px;
+  padding: 3px;
+  border-radius: 17px;
+  background: color-mix(
+    in srgb,
+    var(--dropdown-glass-surface) 18%,
+    color-mix(in srgb, var(--dropdown-glass-surface) var(--glass-opacity), transparent)
+  );
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  border: 1px solid
+    color-mix(
+      in srgb,
+      color-mix(in srgb, var(--contrast-foreground) 10%, transparent),
+      var(--foreground) var(--appearance-contrast-border-boost)
+    );
+  box-shadow:
+    0 16px 40px -18px rgb(0 0 0 / 55%),
+    0 2px 8px -2px rgb(0 0 0 / 8%);
+  -webkit-app-region: no-drag;
+}
+
+@supports (color: oklch(from white l c h / 1)) {
+  [role="toolbar"].fixed.bg-popover,
+  [role="toolbar"][data-file-selection-toolbar] {
+    --dropdown-glass-surface: oklch(from var(--popover) l c h / 1);
+  }
+}
+
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  [role="toolbar"].fixed.bg-popover,
+  [role="toolbar"][data-file-selection-toolbar] {
+    background: var(--dropdown-glass-surface);
+  }
+}
+
+.dark [role="toolbar"].fixed.bg-popover,
+.dark [role="toolbar"][data-file-selection-toolbar] {
+  box-shadow:
+    0 18px 44px -18px rgb(0 0 0 / 80%),
+    0 2px 10px -2px rgb(0 0 0 / 32%);
+}
+
+[role="toolbar"].fixed.bg-popover > button,
+[role="toolbar"][data-file-selection-toolbar] > button {
+  --control-icon-color: var(--muted-foreground);
+  height: 26px;
+  min-height: 26px;
+  padding-inline: 10px;
+  gap: 5px;
+  border-radius: 9999px;
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+[role="toolbar"].fixed.bg-popover > button::before,
+[role="toolbar"][data-file-selection-toolbar] > button::before {
+  border-radius: 9999px;
+}
+
+[role="toolbar"].fixed.bg-popover > button > svg,
+[role="toolbar"][data-file-selection-toolbar] > button > svg {
+  width: 13.5px;
+  height: 13.5px;
+}
+
+@media (pointer: fine) {
+  [role="toolbar"].fixed.bg-popover > button + button::after,
+  [role="toolbar"][data-file-selection-toolbar] > button + button::after {
+    content: "";
+    position: absolute;
+    left: -4px;
+    top: 50%;
+    width: 1px;
+    height: 14px;
+    transform: translateY(-50%);
+    background: color-mix(in srgb, var(--contrast-foreground) 12%, transparent);
+    pointer-events: none;
+  }
+}

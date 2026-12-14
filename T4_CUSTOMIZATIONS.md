@@ -647,7 +647,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/chat/t4/sideChatGrouping.ts`
 - **Non-Negotiable Invariants**:
   - In `ThreadDetailsPanel`, side chats share the unified `Lineage` section, grouped by `t4/sideChatGrouping.ts`, and the single-item `...` (`Disconnect agent session`) overflow menu is hidden from the `Lineage` header so only `Open subagents in panel` renders when subagents exist.
-  - The assistant-text selection toolbar is upstream's (`Ask in side chat` always forks a new side chat with the quote as an unsent draft); T4's `Add to side chat` variant was retired on 2026-12-11.
+  - The assistant-text selection toolbar is upstream's (`Ask in side chat` always forks a new side chat with the quote as an unsent draft); T4's `Add to side chat` variant was retired on 2026-12-11. Its visual chrome (along with `FileSelectionToolbar`) is unified as a frosted-glass pill (`dropdown-glass` surface, `17px` pill radius, `26px` concentric inner buttons, and hairline vertical dividers) strictly via `apps/web/src/t4-overrides.css` with zero upstream TSX diffs.
 
 ### 32. Remove Hosted `app.t3.codes` Prompt Link Copy Actions
 

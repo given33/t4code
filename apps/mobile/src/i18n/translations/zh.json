@@ -231,8 +231,8 @@
   "36f90da0385c22bf": ["正在连接到 ", ["target"], "…"],
   "a225a064cdcfc41a": [["target"], " 尚未批准此设备。"],
   "9a0dec0467a9d35e": ["无法连接到 ", ["target"], "。"],
-  "75cee78a91db792b": [["target"], " is not online in T4 Code."],
-  "282879d480d1a689": "Start T4 Code there, then reconnect to link without a pairing code.",
+  "75cee78a91db792b": [["target"], " 在 T4 Code 中不在线。"],
+  "282879d480d1a689": "请在那里启动 T4 Code，然后重新连接，即可无需配对码直接关联。",
   "3286abe604774ebb": "正在等待原会话中的回答",
   "c2214771bde36125": "已关联一台机器",
   "2cf067643b7be5e5": ["已关联 ", ["target"]],
@@ -3514,7 +3514,7 @@
   "66b784f787acf8c1": "已有另一个录音正在进行。",
   "8863b8ff85b21afd": "语音转写不可用。",
   "2f7255bb3a8f19cc": "语音输入需要麦克风权限。",
-  "a5f87c8cf33a6fcb": "No microphone found.",
+  "a5f87c8cf33a6fcb": "未找到麦克风。",
   "9f7fb2408b2b8d4c": "无法开始录音。",
   "1772cf06f647b1bf": "录音被中断。",
   "5b8c82da953a2290": "应用切换到后台时语音输入已停止。",
@@ -7912,18 +7912,18 @@
   "bcdbd67c1aa33eca": "已关闭",
   "5fff69737b24d87d": "草稿",
   "1957ad8996a70911": [
-    "Queued (#",
+    "排队中 (#",
     ["position"],
     ", ",
     [
       "state",
       "select",
       {
-        "locked": "locked",
-        "mergeable": "ready to merge",
-        "other": "awaiting checks",
-        "queued": "waiting",
-        "unmergeable": "cannot merge"
+        "locked": "已锁定",
+        "mergeable": "可合并",
+        "other": "等待检查",
+        "queued": "等待中",
+        "unmergeable": "无法合并"
       }
     ],
     ")"
@@ -7946,7 +7946,7 @@
   ],
   "4ab721c333742f36": "自动合并待定",
   "67fec35412208cff": "正在检查堆叠…",
-  "c868b348e6b2f4b0": "Remove from queue",
+  "c868b348e6b2f4b0": "移出队列",
   "817b8840be530998": "关闭自动合并",
   "1979bbf40d54e473": [
     "该 ",
@@ -7985,7 +7985,7 @@
     "？"
   ],
   "bea462493b01cdc4": "启用自动合并？",
-  "a8edc9a3b31cf829": "Remove from queue?",
+  "a8edc9a3b31cf829": "移出队列？",
   "9fa1f2b28f48c18f": "停用自动合并？",
   "1f0bc13704e0a537": [
     "使用",
@@ -9046,8 +9046,8 @@
   "13ae98076a9970ef": ["移除 ", ["route"], "？"],
   "7f209eb6bb209579": "线路",
   "78901263cee625c0": "你的权限",
-  "d1df54e97a50d299": [["scope"], ": Allowed"],
-  "25f9f18dceae075d": [["scope"], ": Not granted"],
+  "d1df54e97a50d299": [["scope"], "：已允许"],
+  "25f9f18dceae075d": [["scope"], "：未授予"],
   "b7839c9072cf0aa7": "添加线路",
   "9baafd679777cbfd": "主机拒绝了此设备的登录。请通过“添加线路”重新配对此地址。",
   "7b7075fbefa09a51": ["移除 ", ["route"], " 线路"],
@@ -9153,7 +9153,7 @@
   "56a8ce1ec65b9995": ["已更新到 ", ["version"], "。"],
   "4b600395ccdec9fc": "连接",
   "58781dc210c29b9b": "置顶",
-  "7e5ae6b7615b70f6": "Pinned environments come first in environment pickers.",
+  "7e5ae6b7615b70f6": "置顶环境会优先显示在环境选择器中。",
   "3506f333d9e42368": "此连接无权管理该环境。",
   "a15257510a1a91f5": "已是最新版本。",
   "cc6d88f9820517a8": "更新此机器上的桌面应用。",
@@ -9161,7 +9161,7 @@
   "513d89bb3dc1272b": ["从 ", ["organization"], " 获取帮助"],
   "034a77be6f19e5b8": "刷新提供方",
   "3ca016f9b59fd6a9": "提供方状态已刷新。",
-  "bae722e02c33e562": [["version"], " · Latest ", ["latest"]],
+  "bae722e02c33e562": [["version"], " · 最新 ", ["latest"]],
   "43958d41c4759e96": "版本未知",
   "a98dd2820514f1f8": "更新已排队",
   "5c9c90869136d851": "更新进行中",
@@ -9171,20 +9171,21 @@
   "765b349b61bb515d": "此环境已不再保存在此设备上。",
   "7489306a36fff015": "连接此环境以进行管理。",
   "3acb3ded546dd009": [
-    "Version ",
+    "版本 ",
     {
       "i": 1,
       "v": "v"
     }
   ],
   "8b48abfdcbafa969": [
-    "Managed by ",
+    "由 ",
     {
       "i": 1,
       "v": "v"
-    }
+    },
+    " 管理"
   ],
-  "d3284a7eb4a66f1b": "Update this provider on the environment's machine.",
+  "d3284a7eb4a66f1b": "在环境所在机器上更新此提供方。",
   "8a8ff278f0e01f14": "刷新云环境",
   "8542eed2eb4b7c54": "列表",
   "5b60d83506a83755": "连接地图",
@@ -9445,7 +9446,7 @@
   "b35682794f0edef1": "连接",
   "a2e7c3bdcb180f43": ["没有与“", ["query"], "”匹配的设置。"],
   "3a062e698b951ddc": "不可用的项目",
-  "6eefc4a4a2fea182": "Code",
+  "6eefc4a4a2fea182": "代码",
   "3da73251e71a30f9": "归档",
   "e0aa6fd386bfdbbc": "每次运行新建会话",
   "2c4a1f91841daf05": "同一会话，同一对话",
@@ -9806,8 +9807,8 @@
   "2cbe9321e5d8acd4": "自动将不活跃的会话标为已搞定",
   "330452831840724c": "跨环境",
   "5c596848e31e0797": "应用自动搞定默认值",
-  "6274c9c302ffafc6": "Sidebar",
-  "557a6e22489fb58d": "Working section",
+  "6274c9c302ffafc6": "侧边栏",
+  "557a6e22489fb58d": "工作中分组",
   "bd96d1be6b0a3e4e": "新会话",
   "9b342b6e545956b2": "使用上次的项目",
   "79f104850584367f": "在此设备上你最近使用的项目中开始新会话。",
@@ -9822,7 +9823,7 @@
   "f71260adceb36f3d": "智能体还会主动报告自己遇到的 T4 Code 问题。",
   "c8c52fccfab3ed12": "不活跃天数",
   "bd1801b4c1402c9f": "自动搞定默认值不一致",
-  "a39859173ceced06": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
+  "a39859173ceced06": "将正在执行和监控的会话折叠到“工作中”分组。需要你处理时，它们会回到列表顶部。开启后，活跃会话按时间排序，且无法移动。",
   "3a260203f2c67208": "报告会发送给 T3 团队。你要求的报告会先以卡片形式展示给你，并附上最近几轮的概要。在卡片中打开“包含对话”即可加入报告所涉及轮次的消息正文。",
   "dd96626316161779": ["下载 ", ["model"], "？"],
   "99efdf5c165f63db": [["environment"], " 将下载 ", ["size"], " 并将其用作转写模型。"],
@@ -10513,7 +10514,7 @@
   "22061afc7cad5f74": "浏览器打开的页面地址",
   "08ace06c89b1257e": "完成登录",
   "688280f8a1e75025": "停用",
-  "4072e1b938dbe6c6": ["Turn off ", ["server"], " for agents in T4 Code"],
+  "4072e1b938dbe6c6": ["在 T4 Code 中为智能体停用 ", ["server"]],
   "702686f194689cec": "不再询问",
   "8aecbd38f1facf71": "请在浏览器中批准访问。之后浏览器会打开一个可能无法加载的页面：复制该页面的地址并粘贴到这里。",
   "84b2622c626d0b01": "子智能体工作",
@@ -11071,7 +11072,7 @@
   "db2eeccf47a34fa3": "停止智能体？",
   "fac83bd7643624dd": ["停止 ", ["label"], "？"],
   "dbdf2bf688ab29ef": "停止",
-  "aaefb2f83f151149": "Default",
+  "aaefb2f83f151149": "默认",
   "0487e070e5500e83": "旧版",
   "d034ec1ac1e1d7ae": "已隐藏",
   "d4c37d2d4ca7393d": "不可用",
@@ -11087,12 +11088,12 @@
       }
     ]
   ],
-  "de533f3b7a625f7b": "Model unavailable",
-  "a7a253c5faa4cd0d": "Set up this provider on web or desktop, or select another model.",
+  "de533f3b7a625f7b": "模型不可用",
+  "a7a253c5faa4cd0d": "请在网页端或桌面端设置此提供方，或选择其他模型。",
   "8f650c2c0ab967fd": "推理由提示词控制",
   "0492d000917ad57f": "你的提示词中包含“ultrathink”。删除它才能修改这个选项。",
   "9102cb0042528fe0": "运行环境",
-  "3affeaee1763fbcb": "Favorites",
+  "3affeaee1763fbcb": "收藏",
   "645c4ef157beeaf7": "无法刷新模型",
   "7c8d8879807f87f4": "收起",
   "31339673e5f0d894": "显示更多",
@@ -11100,7 +11101,7 @@
   "7aad45683a1c4096": "没有收藏的模型",
   "d6fc8b1c41dc890e": "没有可用的模型",
   "c5d0d5f1f2266b17": "查找模型",
-  "7e1628e78b2e4870": "Options",
+  "7e1628e78b2e4870": "选项",
   "45c215da3febd92d": "删除侧聊",
   "33b3a991b631fde5": ["打开侧聊 ", ["title"]],
   "fb66d39aaa1fec32": ["打开侧聊 ", ["title"], "，需要批准"],
@@ -11440,8 +11441,8 @@
   "cfa1126b358fd4e0": "已完成优先",
   "624e4d6da4dc0691": "进行中优先",
   "f2bc40170fa47229": "进行中置底",
-  "41c31c6ea26aba37": "Organize",
-  "cdba86ce40c29852": "Hand off",
+  "41c31c6ea26aba37": "整理",
+  "cdba86ce40c29852": "交接",
   "99176868269d7231": "更多",
   "c28d4acb59f3bc45": "有待发送的排队消息",
   "c222cb94d9e147e5": "正在重新生成标题",
@@ -11599,7 +11600,7 @@
   "b00acc791a8e0a29": "用量消耗偏快",
   "552e139c0166cffe": "用量消耗适中",
   "e9a32d3bc6c4b17d": "用量消耗偏慢",
-  "b6ce3d3b43671157": "Account",
+  "b6ce3d3b43671157": "账户",
   "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], "% used"],
   "97ae0f5d60afd341": [
     "Segment ",
@@ -11624,7 +11625,7 @@
     ["timeLeft"],
     "% of the window left"
   ],
-  "94cdb67e3a37baf6": "Show account details",
+  "94cdb67e3a37baf6": "显示账户详情",
   "9bf9b364249a5911": [
     "Segment ",
     ["index"],
@@ -11841,7 +11842,7 @@
   "ee01a488c3181a26": "正在加载用量…",
   "76e9afff0ee7238b": "正在更新用量…",
   "ce252445ae0cc578": "用量已是最新",
-  "cd31d4062208981f": "All providers",
+  "cd31d4062208981f": "所有提供方",
   "a271445be61b4592": "筛选用量环境",
   "85cec19205032d9a": "用量",
   "7c77c69eb7aa0d05": "连接一个环境即可查看用量。",
@@ -11903,7 +11904,7 @@
   "3c3cbf29e6cffcaa": "按速度",
   "482bf515e244b65c": [["cost"], " 溢价"],
   "6ae2efb2b48d3ff6": [
-    "Counted once across environments sharing a transcript directory:",
+    "在共享同一转写目录的环境间只计一次：",
     " ",
     {
       "i": 1,

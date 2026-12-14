@@ -18,7 +18,7 @@
     ["requestedApp"],
     " 以继续。"
   ],
-  "4edb193bfa68bda2": "Enter the root URL of a running T4 Code development server on this device, your LAN or your tailnet.",
+  "4edb193bfa68bda2": "请输入正在此设备、局域网或 Tailscale 网络上运行的 T4 Code 开发服务器的根 URL。",
   "be9c862bf6362cf6": "请输入包含 index.html 的构建目录的完整路径。",
   "2fcf62b16083c240": "无法保存前端偏好设置",
   "e65bbe9fcd576a10": "确定",
@@ -201,7 +201,7 @@
   "212f81a832f97856": "前置全部窗口",
   "b6cdad5a66a21f36": "帮助",
   "cfbdf75fdb0c8102": "自定义前端",
-  "00a2a3f96b727414": "T4 Code will load this frontend at startup. Switch back anytime from View.",
+  "00a2a3f96b727414": "T4 Code 将在启动时加载此前端。你可以随时通过“视图”菜单切换回来。",
   "8186594f19285dea": "开发服务器 URL 或构建目录",
   "d0e24bc088b596e9": "浏览…",
   "823f1de841139edb": "请仅使用你信任的代码。",

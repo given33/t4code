@@ -1,8 +1,9 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Plain Node CLI script test outside any Effect runtime.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   assertSafePrune,
   convertV11SimpleIcuToV12Ast,
@@ -249,6 +250,40 @@ describe("sync-t4-i18n", () => {
       k_t4_customized: "工作树（T4）",
     });
     expect(result.updatedFromUpstream).toBe(1);
+    expect(result.changed).toBe(true);
+  });
+
+  it("replaces untranslated English fallbacks when upstream later adds direct or brand-matched translations", () => {
+    const result = mergeLocaleCatalog({
+      sourceEn: {
+        k_ctx_organize: "Organize",
+        k_t4_welcome: "Welcome to T4 Code",
+        k_t4_custom: "Organize",
+      },
+      existingLocale: {
+        k_ctx_organize: "Organize",
+        k_t4_welcome: "Welcome to T4 Code",
+        k_t4_custom: "我的整理",
+      },
+      baseLocale: {},
+      upstreamEn: {
+        k_ctx_organize: "Organize",
+        k_up_welcome: "Welcome to T3 Code",
+        k_t4_custom: "Organize",
+      },
+      upstreamLocale: {
+        k_ctx_organize: "整理",
+        k_up_welcome: "欢迎使用 T3 Code",
+        k_t4_custom: "整理",
+      },
+    });
+
+    expect(result.nextCatalog).toEqual({
+      k_ctx_organize: "整理",
+      k_t4_welcome: "欢迎使用 T4 Code",
+      k_t4_custom: "我的整理",
+    });
+    expect(result.updatedFromUpstream).toBe(2);
     expect(result.changed).toBe(true);
   });
 
