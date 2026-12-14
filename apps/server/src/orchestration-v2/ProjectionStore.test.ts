@@ -743,6 +743,8 @@ it.effect("idle compaction filters keep the latest run, live work and the newest
       [{ latestRunLimit: 2 }, [4, 5]],
       [{ latestRunLimit: 2, runStatuses: ["rolled_back"] as const }, [1, 4, 5]],
       [{ includeLatestExecutedRun: true, runStatuses: ["rolled_back"] as const }, [1, 4]],
+      [{ includeLatestRun: true, runStatuses: ["rolled_back"] as const }, [1, 4]],
+      [{ includeLatestRun: true, runStatuses: [] as const }, [4]],
     ] as const) {
       const traced = traceSqlStatements();
       const recent = yield* store
@@ -7844,6 +7846,23 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         scoped.threads.map((thread) => thread.id),
         [activeThreadId, forkThreadId],
       );
+
+      const now = DateTime.formatIso(yield* DateTime.now);
+      yield* sql`INSERT INTO orchestration_v2_projection_runs
+        (run_id, thread_id, ordinal, provider, provider_instance_id, status, requested_at, payload_json)
+        VALUES ('list-running', ${activeThreadId}, 1, ${driver}, ${providerInstanceId}, 'running', ${now}, '{}'),
+               ('list-queued', ${otherThreadId}, 1, ${driver}, ${providerInstanceId}, 'queued', ${now}, '{}')`;
+      const candidates = yield* projectionStore.listActiveThreads(undefined, true);
+      assert.includeMembers(
+        candidates.map((thread) => thread.id),
+        [activeThreadId, otherThreadId],
+      );
+      const projectCandidates = yield* projectionStore.listActiveThreads(projectId, true);
+      assert.isTrue(projectCandidates.some((thread) => thread.id === activeThreadId));
+      assert.isTrue(projectCandidates.every((thread) => thread.projectId === projectId));
+      assert.isFalse(projectCandidates.some((thread) => thread.id === forkThreadId));
+      const ordinary = yield* projectionStore.listActiveThreads(projectId);
+      assert.isTrue(ordinary.some((thread) => thread.id === forkThreadId));
     }),
   );
 
@@ -16554,6 +16573,55 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         const bytecode = yield* sql.unsafe<{ readonly p4: string | null }>(`EXPLAIN ${query}`);
         assert.isFalse(
           bytecode.some((op) => typeof op.p4 === "string" && op.p4.includes("$.delegatedFrom")),
+        );
+
+        const awarenessTrace = traceSqlStatements();
+        yield* store.getAgentAwarenessSnapshot().pipe(Effect.withTracer(awarenessTrace.tracer));
+        const awarenessQuery = awarenessTrace.statements.find((statement) =>
+          statement.includes("FROM orchestration_v2_projection_threads t"),
+        );
+        assert.isDefined(awarenessQuery);
+        const awarenessPlan = (yield* sql.unsafe<{ readonly detail: string }>(
+          `EXPLAIN QUERY PLAN ${awarenessQuery}`,
+        ))
+          .map((row) => row.detail)
+          .join("\n");
+        assert.include(awarenessPlan, "orchestration_v2_projection_threads_active_shell_idx");
+        const awarenessBytecode = yield* sql.unsafe<{ readonly p4: string | null }>(
+          `EXPLAIN ${awarenessQuery}`,
+        );
+        assert.isFalse(
+          awarenessBytecode.some(
+            (op) =>
+              typeof op.p4 === "string" &&
+              (op.p4.includes("$.lineage.relationshipToParent") ||
+                op.p4.includes("$.lineage.sideChat")),
+          ),
+        );
+
+        const unsettledTrace = traceSqlStatements();
+        yield* store
+          .getShellSnapshot({ location: "active", unsettledOnly: true })
+          .pipe(Effect.withTracer(unsettledTrace.tracer));
+        const unsettledQuery = unsettledTrace.statements.find((statement) =>
+          statement.includes("FROM orchestration_v2_projection_threads t"),
+        );
+        assert.isDefined(unsettledQuery);
+        const unsettledPlan = (yield* sql.unsafe<{ readonly detail: string }>(
+          `EXPLAIN QUERY PLAN ${unsettledQuery}`,
+        ))
+          .map((row) => row.detail)
+          .join("\n");
+        assert.include(unsettledPlan, "orchestration_v2_projection_threads_active_shell_idx");
+        const unsettledBytecode = yield* sql.unsafe<{ readonly p4: string | null }>(
+          `EXPLAIN ${unsettledQuery}`,
+        );
+        assert.isFalse(
+          unsettledBytecode.some(
+            (op) =>
+              typeof op.p4 === "string" &&
+              (op.p4.includes("$.settledAt") || op.p4.includes("$.settledOverride")),
+          ),
         );
       }),
   );

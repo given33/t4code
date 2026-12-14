@@ -377,6 +377,19 @@ function parseRemoteNames(stdout: string): ReadonlyArray<string> {
     .filter((name) => name.length > 0);
 }
 
+// Git fetches from the first configured URL; from Git 2.46 an empty value clears the ones before it.
+function configuredFetchUrl(urls: readonly string[], emptyResets: boolean): string | null {
+  const start = emptyResets ? urls.lastIndexOf("") + 1 : 0;
+  return urls[start]?.split("\n", 1)[0]?.trim() || null;
+}
+
+const gitResetsRemoteUrls = (versionOutput: string): boolean => {
+  const match = /^git version (\d+)\.(\d+)/.exec(versionOutput);
+  if (match === null) return false;
+  const major = Number(match[1]);
+  return major > 2 || (major === 2 && Number(match[2]) >= 46);
+};
+
 interface OpenPrInfo {
   number: number;
   title: string;
@@ -906,16 +919,36 @@ export const make = Effect.gen(function* () {
       ? yield* sourceControlProviders.get(parsed.definition.kind)
       : provider;
   });
-  // Git fetches from a remote's first URL; `config --get` returns the last of several.
+  let emptyRemoteUrlResets: boolean | undefined;
+  const fetchUrlFrom = Effect.fn("GitManager.fetchUrlFrom")(function* (
+    cwd: string,
+    urls: readonly string[],
+  ) {
+    if (!urls.includes("")) return configuredFetchUrl(urls, false);
+    if (emptyRemoteUrlResets === undefined) {
+      const version = yield* gitCore
+        .execute({ operation: "GitManager.gitVersion", cwd, args: ["version"] })
+        .pipe(Effect.option);
+      if (Option.isNone(version)) return configuredFetchUrl(urls, false);
+      emptyRemoteUrlResets = gitResetsRemoteUrls(version.value.stdout);
+    }
+    return configuredFetchUrl(urls, emptyRemoteUrlResets);
+  });
   const readRemoteUrl = (cwd: string, remoteName: string) =>
     gitCore
       .execute({
         operation: "GitManager.readRemoteUrl",
         cwd,
-        args: ["config", "--get-all", `remote.${remoteName}.url`],
+        args: ["config", "-z", "--get-all", `remote.${remoteName}.url`],
         allowNonZeroExit: true,
       })
-      .pipe(Effect.map((result) => result.stdout.split("\n", 1)[0]?.trim() || null));
+      .pipe(
+        Effect.flatMap((result) =>
+          result.stdoutTruncated
+            ? Effect.succeed(null)
+            : fetchUrlFrom(cwd, result.stdout.split("\0").slice(0, -1)),
+        ),
+      );
   const changeRequestTermsFor = Effect.fn("GitManager.changeRequestTermsFor")(function* (
     cwd: string,
   ) {
@@ -2131,8 +2164,9 @@ export const make = Effect.gen(function* () {
         );
         reads.configValues.set(branchKey, { readAtMs, value: remote || null });
         for (const name of new Set([remote || "origin", "origin"])) {
-          const url = entries.find(([key]) => key === `remote.${name}.url`)?.[1]?.split("\n", 1)[0];
-          reads.remoteUrls.set(name, { readAtMs, value: url?.trim() || null });
+          const urlKey = `remote.${name}.url`;
+          const urls = entries.filter(([key]) => key === urlKey).map(([, value]) => value ?? "");
+          reads.remoteUrls.set(name, { readAtMs, value: yield* fetchUrlFrom(cwd, urls) });
         }
       });
       return Effect.andThen(preload, resolveHostingProvider(cwd, branch)).pipe(
@@ -3114,7 +3148,7 @@ export const make = Effect.gen(function* () {
   ) {
     const provider = yield* sourceControlProvider(cwd);
     const terms = sourceControlDefinitions.get(provider.kind).changeRequest;
-    const details = yield* gitCore.statusDetails(cwd);
+    const details = yield* gitCore.statusDetails(cwd, { includeNumstat: false });
     yield* requireHeadBranch({ cwd, headBranch: expectedBranch }, details.branch);
     const branch = details.branch ?? fallbackBranch;
     if (!branch) {
@@ -3337,7 +3371,7 @@ export const make = Effect.gen(function* () {
         `${definition.label} has no private ${terms.plural}. Nothing was pushed. Leave out private to open a public one.`,
       );
     }
-    const status = yield* gitCore.statusDetails(cwd);
+    const status = yield* gitCore.statusDetails(cwd, { includeNumstat: false });
     const branch = status.branch;
     yield* requireHeadBranch(input, branch);
     if (!branch) {
@@ -3486,7 +3520,7 @@ export const make = Effect.gen(function* () {
   const pushAndOpenPullRequest = Effect.fn("GitManager.pushAndOpenPullRequest")(function* (
     input: Parameters<GitManager["Service"]["createPullRequest"]>[0],
   ) {
-    const status = yield* gitCore.statusDetails(input.cwd);
+    const status = yield* gitCore.statusDetails(input.cwd, { includeNumstat: false });
     yield* requireHeadBranch(input, status.branch);
     const needsPush = yield* createPrNeedsPush(input.cwd, status);
     if (needsPush && status.branch) {
@@ -4320,7 +4354,7 @@ export const make = Effect.gen(function* () {
           cwd: input.cwd,
           reference: normalizedReference,
         });
-        const details = yield* gitCore.statusDetails(input.cwd);
+        const details = yield* gitCore.statusDetails(input.cwd, { includeNumstat: false });
         const branch = details.branch ?? pullRequest.headBranch;
         yield* configurePullRequestHeadUpstream(
           input.cwd,
@@ -4818,7 +4852,7 @@ export const make = Effect.gen(function* () {
       const stepBranch = input.featureBranch ? undefined : input.expectedBranch;
 
       const prepare = Effect.fn("runStackedAction.prepare")(function* () {
-        const initialStatus = yield* gitCore.statusDetails(input.cwd);
+        const initialStatus = yield* gitCore.statusDetails(input.cwd, { includeNumstat: false });
         const wantsCommit = isCommitAction(input.action);
         const wantsPush =
           input.action === "push" ||

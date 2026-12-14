@@ -16,6 +16,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import * as HistoryReads from "../diagnostics/HistoryReads.ts";
+
 import {
   DEFAULT_HANDOFF_TOKEN_CAP,
   handoffTokenCapConfig,
@@ -373,6 +375,7 @@ function makeLegacyImportSummary(items: ReadonlyArray<OrchestrationV2TurnItem>):
 
 const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffService.layer")(
   function* () {
+    const observe = yield* HistoryReads.HistoryReads;
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
     const readSenderNote = Option.match(serverSettings, {
@@ -424,6 +427,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
           coverage,
           budget: tokenCap,
         });
+        observe?.("handoff", input.items, selected.messages);
         return {
           id: handoffId,
           transferId: null,
@@ -495,6 +499,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
           coverage,
           budget: tokenCap,
         });
+        observe?.("handoff", input.deltaItems, selected.messages);
         return {
           id: handoffId,
           transferId: input.transferId,
@@ -580,6 +585,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
         coverage,
         budget: tokenCap,
       });
+      observe?.("handoff", input.items, selected.messages);
       return {
         id: handoffId,
         transferId: input.transferId,
