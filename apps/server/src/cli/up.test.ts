@@ -265,7 +265,7 @@ it.layer(
     },
     {
       label: "a route turns off with no service to run",
-      prints: ["Run `t3 --base-dir <baseDir>` to use T3 Code here."],
+      prints: ["Run `t3 --base-dir <baseDir>` to use T4 Code here."],
       installed: false,
       env: "T3CODE_LAN=true\n",
       args: ["--no-lan"],
@@ -471,7 +471,7 @@ it.layer(
     {
       // Only the background service reads service.env.
       label: "a server started by hand is named, not called off",
-      prints: "T3 Code is running here outside the background service",
+      prints: "T4 Code is running here outside the background service",
       installed: false,
       handStarted: true,
       env: "",
@@ -534,7 +534,7 @@ it.layer(
     {
       // The server owns its Serve mapping, so cleanup waits for it to stop.
       label: "a server that started after the check keeps its Serve record",
-      prints: "T3 Code is running here outside the background service",
+      prints: "T4 Code is running here outside the background service",
       installed: false,
       serverHoldsLock: true,
       serveRecord: `{"n1":{"localPort":3773,"localHost":"127.0.0.1","servePort":443,"label":"n1"}}`,

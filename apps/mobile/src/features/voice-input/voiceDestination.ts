@@ -96,6 +96,15 @@ const native = requireOptionalNativeModule<{
 }>("T3VoiceTranscription");
 export const hasEnvironmentVoiceCapture = typeof native?.decodeRecording === "function";
 
+export function decodeRecording(uri: string) {
+  if (!native?.decodeRecording)
+    throw new VoiceTranscriptionError({
+      code: "unavailable",
+      message: m(msg("Update T4 Code to transcribe on an environment.")),
+    });
+  return native.decodeRecording(uri);
+}
+
 const voiceConnections = (capability: "voiceTranscription" | "cloudVoiceTranscription") =>
   Atom.family((id: EnvironmentId) =>
     Atom.make((get) => {
@@ -195,14 +204,7 @@ function environmentTranscriber(
           )
         : "auto";
     },
-    decode: (uri) => {
-      if (!native?.decodeRecording)
-        throw new VoiceTranscriptionError({
-          code: "unavailable",
-          message: m(msg("Update T4 Code to transcribe on an environment.")),
-        });
-      return native.decodeRecording(uri);
-    },
+    decode: decodeRecording,
     upload: async (pcm, signal) =>
       (
         await runSpeech(

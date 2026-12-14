@@ -493,6 +493,9 @@ const makeSplashScenario = (createOutcomes: readonly (Electron.BrowserWindow | n
           layerDesktopServerExposure,
           DesktopState.layer,
           layerElectronApp,
+          Layer.mock(ElectronPowerMonitor.ElectronPowerMonitor)({
+            onSimpleEvent: () => Effect.void,
+          }),
           layerElectronMenu,
           Layer.succeed(ElectronShell.ElectronShell, {
             openExternal: () => Effect.succeed(true),

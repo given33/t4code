@@ -153,6 +153,9 @@ import Migration0137 from "./Migrations/134_RefreshLinkLabelSearchText.ts";
 import Migration0138 from "./Migrations/135_ScheduledTaskGateScript.ts";
 import Migration0139 from "./Migrations/136_DropUnusedNodeAndTurnItemIndexes.ts";
 import Migration0140 from "./Migrations/137_EffectClaimIndex.ts";
+import Migration0141 from "./Migrations/138_ActiveShellIndexDelegatedFrom.ts";
+import Migration0142 from "./Migrations/139_TurnItemFoldPlanningIndexes.ts";
+import Migration0143 from "./Migrations/140_LimitRecoveryWakeIndex.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -293,6 +296,9 @@ const migrationEntries = [
   [138, "ScheduledTaskGateScript", Migration0138],
   [139, "DropUnusedNodeAndTurnItemIndexes", Migration0139],
   [140, "EffectClaimIndex", Migration0140],
+  [141, "ActiveShellIndexDelegatedFrom", Migration0141],
+  [142, "TurnItemFoldPlanningIndexes", Migration0142],
+  [143, "LimitRecoveryWakeIndex", Migration0143],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

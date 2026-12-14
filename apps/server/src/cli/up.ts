@@ -42,6 +42,7 @@ import {
 import { resolveHostCliCommand } from "./invocation.ts";
 import * as CliService from "./service.ts";
 import { turnOnRequireGrant } from "./tailscale.ts";
+import { createUpdateProgress } from "./updateProgress.ts";
 import {
   checkTailscale,
   formatTailscale,
@@ -625,9 +626,11 @@ const setUp = Effect.fn("cli.up")(function* (
     if (update && !interactive) {
       yield* Console.log("Updating T4 Code. Running agent turns will stop.");
     }
+    const progress = createUpdateProgress();
     const result = newer
       ? ({ changed: false } as const)
-      : yield* CliService.reconcileService().pipe(
+      : yield* CliService.reconcileService({ onProgress: progress.report }).pipe(
+          Effect.ensuring(Effect.sync(progress.finish)),
           Effect.catchTags({
             BootServicePrerequisiteError: (error) => Effect.succeed({ failed: error.message }),
             BootServiceUnsupportedError: (error) => Effect.succeed({ failed: error.message }),

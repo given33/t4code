@@ -71,6 +71,7 @@ import {
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
+  withoutVoiceReferences,
 } from "@t3tools/client-runtime/user-message";
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
@@ -365,6 +366,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { serverEnvironment } from "../../state/server";
 import { useModelMentions } from "../../state/model-mentions";
+import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
 import * as Option from "effect/Option";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -860,6 +862,7 @@ function MessageAttachmentFile(props: {
             },
           }}
           sizeBytes={attachment.sizeBytes}
+          voiceDuration={voiceMessageDuration(attachment)}
           onOpen={openAttachment}
           onPlaybackStart={props.onPlaybackStart}
           onLongPress={() => shareFile(sourceIdentifier)}
@@ -2427,9 +2430,16 @@ function renderFeedEntry(
     const { message } = entry;
     const isUser = message.role === "user";
     const presentation = resolveUserMessagePresentation(message);
-    const renderedText = presentation.text;
     const styles = isUser ? markdownStyles.user : markdownStyles.assistant;
     const attachments = message.attachments ?? [];
+    const pendingAttachments = entry.pendingMessage?.attachments ?? [];
+    const renderedText = isUser
+      ? withoutVoiceReferences(
+          presentation.text,
+          message.context,
+          attachments.length > 0 ? attachments : pendingAttachments,
+        )
+      : presentation.text;
     const hasReviewCommentContext = presentation.text.includes("<review_comment");
     const hasAssistantCitations = isUser && hasUserMessageCitations(renderedText);
     // Android does not reposition children after maxWidth clamps bubbles; definite width prevents wide-block overlap.
@@ -2524,7 +2534,7 @@ function renderFeedEntry(
             props.m,
           );
       const referenceIds = new Set(
-        collectComposerContextReferences(message.text).map((reference) => reference.contextId),
+        collectComposerContextReferences(renderedText).map((reference) => reference.contextId),
       );
       const inlineAttachmentIds = new Set(
         message.context?.records.flatMap((record) =>
@@ -2540,7 +2550,6 @@ function renderFeedEntry(
           !(standaloneMedia && isMediaAttachment(attachment)) &&
           (isImageAttachment(attachment) || !inlineAttachmentIds.has(attachment.id)),
       );
-      const pendingAttachments = entry.pendingMessage?.attachments ?? [];
       const pendingMedia = standaloneMedia ? pendingAttachments.filter(isMediaAttachment) : [];
       const pendingBubbleAttachments = standaloneMedia
         ? pendingAttachments.filter(
@@ -2555,10 +2564,15 @@ function renderFeedEntry(
             context: message.context,
           })
         : null;
+      const voiceOnly =
+        standaloneMedia &&
+        !renderedText.trim() &&
+        visibleAttachments.every((attachment) => voiceMessageDuration(attachment) !== null) &&
+        pendingBubbleAttachments.every((attachment) => voiceMessageDuration(attachment) !== null);
       const hasBubble =
         fileCards === null &&
         (foldRowId !== null ||
-          presentation.text.trim().length > 0 ||
+          renderedText.trim().length > 0 ||
           visibleAttachments.length + pendingBubbleAttachments.length > 0);
       return (
         <Animated.View
@@ -2623,7 +2637,7 @@ function renderFeedEntry(
             <View
               className="min-w-0 rounded-[20px]"
               style={{
-                backgroundColor: userBubbleColor,
+                backgroundColor: voiceOnly ? undefined : userBubbleColor,
                 maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
                 ...(!bubbleBodyVisible
                   ? null
@@ -2641,7 +2655,7 @@ function renderFeedEntry(
                   senderThreadId={senderRef?.threadId}
                   {...(message.linkedSender ? { senderTitle: message.linkedSender.title } : {})}
                   summary={composerFileLinksToPlainText(
-                    replaceComposerContextReferences(presentation.text, (ref) => ref.label)
+                    replaceComposerContextReferences(renderedText, (ref) => ref.label)
                       .split(/\r?\n/)
                       .find((line) => line.trim().length > 0)
                       ?.trim() ?? "",
@@ -2652,7 +2666,11 @@ function renderFeedEntry(
                 />
               ) : null}
               {bubbleBodyVisible ? (
-                <View className={cn("gap-2 px-3.5 pb-2.5", foldRowId === null && "pt-2.5")}>
+                <View
+                  className={
+                    voiceOnly ? "gap-2" : cn("gap-2 px-3.5 pb-2.5", foldRowId === null && "pt-2.5")
+                  }
+                >
                   {pendingBubbleAttachments.map((attachment) =>
                     attachment.type === "image" && attachment.uploadedAttachmentId ? (
                       <MessageAttachmentImage
@@ -2686,6 +2704,14 @@ function renderFeedEntry(
                           style={{ width: 180, height: 140, borderRadius: 14 }}
                         />
                       </Pressable>
+                    ) : isFileBackedComposerAttachment(attachment) &&
+                      voiceMessageDuration(attachment) !== null ? (
+                      <ThreadInlineFilePreview
+                        key={attachment.id}
+                        source={{ kind: "document", attachment }}
+                        voiceDuration={voiceMessageDuration(attachment)}
+                        onPlaybackStart={props.onPlaybackStart}
+                      />
                     ) : (
                       <MessageAttachmentUnknown key={attachment.id} name={attachment.name} />
                     ),
@@ -2724,7 +2750,7 @@ function renderFeedEntry(
                       })}
                     </View>
                   ) : null}
-                  {presentation.text.trim().length > 0 ? (
+                  {renderedText.trim().length > 0 ? (
                     <MarkdownImageAvailableWidthContext
                       value={props.userBubbleMaxWidth - USER_BUBBLE_HORIZONTAL_PADDING * 2}
                     >
@@ -2811,9 +2837,9 @@ function renderFeedEntry(
                   <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
                 </Pressable>
               ) : null}
-              {presentation.text.trim().length > 0 ? (
+              {renderedText.trim().length > 0 ? (
                 <UserMessageCopyButton
-                  text={presentation.text}
+                  text={renderedText}
                   onBeforeCopy={props.onCancelPendingWorkRowCopy}
                   onCopy={
                     message.context && presentation.attribution !== "guest"

@@ -1,7 +1,7 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "349fb6fb16e",
+  "lastSyncedUpstreamCommit": "ad13de4252",
   "lastSyncedAt": "2026-12-14",
   "lockDecisions": [
     {
@@ -513,6 +513,26 @@
       "sha": "12de944f25",
       "pr": 55043,
       "reason": "Mobile customizable thread swipe actions UI depends on deferred #48707 threadListV2 & conflicts with Lock #5; non-UI parts synced."
+    },
+    {
+      "sha": "92a3de5ac9",
+      "pr": 54894,
+      "reason": "Mobile light welcome screen and T3-marked iOS launch splash conflict with Lock #10 T4 branding & splash."
+    },
+    {
+      "sha": "e081e5a9ac",
+      "pr": 54605,
+      "reason": "Usage limits account ledger UI rewrite conflicts with Lock #6/#12/#24 T4 usage limits cards and ThreadDetails inline split bars."
+    },
+    {
+      "sha": "1f7e8bed66",
+      "pr": 55488,
+      "reason": "Follow-up fix for deferred #54605 mobile UsageLimitsPooled.tsx."
+    },
+    {
+      "sha": "65b36e2915",
+      "pr": 55437,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141) and patches/nitro-ui-dev@0.4.0.patch."
     }
   ],
   "history": [
@@ -649,6 +669,16 @@
       "redlineSkipped": 15,
       "excluded": 2,
       "notes": "Full sync of 349 upstream commits across 4 conflict-weighted parallel seed/Kuka-T workers (weights 97/96/95.8/95.8; 136/136 conflicts resolved, 0 markers, 0 new TS errors across all workspaces): micromark ReDoS security patches (#54811), macOS low-memory local agent accounting (#55323 preserving T4 Windows statfs), CodexAdapterV2 fixes restored (0.171 compaction context gate, awaitClosed unload wait, auto-review denial reason, idempotent rollback), effect-claim DB index migration renumbered to 139/140 (#55270), thinking tokens in usage (#55115 preserving Lock #6/#24), macOS screenshot shortcut guard (#54942 preserving T4 7-period usage shortcuts), Pi/Codex/ACP/Antigravity/Claude/OpenCode AdapterHarness test migrations (T4 OpenCode prompt-admission tests moved to adapter.t4.test.ts), Sidebar host-pressure warning, and full web/desktop/mobile/server fixes preserving all T4 locks (Locks #1/#5/#6/#11/#16/#24/#31 and T4 sentFrom). Stripped apps/mobile-nitro/ via --exclude-path; deferred #54972/#54986/#53592 (mobile-nitro), #55040/#55043 UI wiring (Lock #5 / threadListV2), and #55176 Cursor test migration."
+    },
+    {
+      "date": "2026-12-14",
+      "range": "349fb6fb16e..ad13de4252",
+      "commits": 68,
+      "autoApplied": 44,
+      "handPorted": 18,
+      "redlineSkipped": 2,
+      "excluded": 4,
+      "notes": "Full sync of 62/68 upstream commits across 3 disjoint workers (weights 23/22.3/22.3; 0 markers, 0 new TS errors): raw voice recordings sent to supported models (#55091 across web/mobile/server/ACP/Antigravity), 20+ web/server perf sweeps (#55551 Claude follow-up history, #55491 long-thread lazy tool outputs, #55458/#55431/#55411/#55396/#55390/#55410/#55465/#55440/#55522/#55529/#55505/#55497/#55502/#55514/#55500/#55451/#55416/#55493/#55496/#55523, Windows FFI #55430/#55403), Ctrl+Shift+,/. reasoning effort shortcuts (#55478), desktop sleep/wake fast reconnect (#55415), reply-end selection & code-wrap preservation (#55447 + TimelineAssistantRows streamingId), composer scroll-to-ends (#55127), pop-out source preview quote/copy (#55435), collapsed blue groups (#55414), Show more with offline env (#55406), and DB index migrations 138/139/140 renumbered to T4 migrations 141/142/143. Deferred #54894 (Lock #10 T3 splash), #54605/#55488 (Lock #6/#12/#24 usage UI rewrite), and mobile-nitro (#55400/#55417/#55437)."
     }
   ]
 }

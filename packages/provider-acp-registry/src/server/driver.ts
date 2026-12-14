@@ -100,6 +100,7 @@ interface AcpRegistryEnrichmentCache {
   readonly generation: number;
   readonly entry: {
     readonly provider: ServerProvider;
+    readonly probeStartLiveRevision?: number;
     readonly launchIdentity?: string;
     readonly expiresAt: number;
     /** Consecutive probes that found at most one model; drives the backoff. */
@@ -239,6 +240,16 @@ function subProvidersFromModels(
   return subProviders.length > 0 ? subProviders : undefined;
 }
 
+function withAudioInput(
+  models: ReadonlyArray<ServerProviderModel>,
+  supported: boolean,
+): ReadonlyArray<ServerProviderModel> {
+  if (models.every((model) => (model.supportsAudioInput === true) === supported)) return models;
+  return models.map(({ supportsAudioInput: _previous, ...model }) =>
+    supported ? { ...model, supportsAudioInput: true } : model,
+  );
+}
+
 function acpRegistrySnapshotReadiness(
   inspection:
     | AcpRegistrySupport.AcpRegistryInspection
@@ -322,7 +333,10 @@ function baseSnapshot(
       ? null
       : (resolveOfficialAcpRegistryIconUrl(input.probe?.probe.icon) ??
         officialAcpRegistryIconUrlForAgentId(input.settings.agentId));
-  const models = modelsFromDiscovery(input.probe?.probe, input.settings.customModels);
+  const models = withAudioInput(
+    modelsFromDiscovery(input.probe?.probe, input.settings.customModels),
+    input.probe?.supportsAudioInput === true,
+  );
   const subProviders = subProvidersFromModels(models);
   return {
     instanceId: input.instanceId,
@@ -415,14 +429,16 @@ export function applyAcpRegistryLiveConfiguration(
         })),
         currentModelId: selectedProbedModelId,
       };
-  const models =
+  const models = withAudioInput(
     !useLiveCatalog && configuration.configOptions.length === 0
       ? withAcpRegistryDefaultModel(provider.models, selectedProbedModelId)
       : modelsFromDiscovery(
           discovery,
           customModels,
           previousModels.filter((model) => !model.isCustom),
-        );
+        ),
+    configuration.supportsAudioInput === true,
+  );
   const subProviders = subProvidersFromModels(models);
   return {
     ...snapshot,
@@ -760,6 +776,10 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
     const lastObservedLiveRevision = yield* Ref.make(0);
     // Retains the last settled catalog so readiness stays populated after a probe clears live state.
     const lastAcceptedCatalog = yield* Ref.make<ReadonlyArray<ServerProviderModel> | null>(null);
+    const enrichmentCache = yield* Ref.make<AcpRegistryEnrichmentCache>({
+      generation: 0,
+      entry: null,
+    });
     const observeLiveRevision = (revision: number) =>
       Ref.update(lastObservedLiveRevision, (current) => Math.max(current, revision));
     const isSyntheticDefaultOnly = (models: ReadonlyArray<ServerProviderModel>) => {
@@ -775,6 +795,7 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
         yield* Ref.set(lastAcceptedCatalog, null);
       }
       if (input.installed) yield* learnedModelOptions.setVersion(input.version);
+      const cached = (yield* Ref.get(enrichmentCache)).entry;
       const provider =
         input.enabled &&
         input.installed &&
@@ -793,10 +814,11 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
           isSyntheticDefaultOnly(candidate.models)
         ) {
           const custom = candidate.models.filter((model) => model.isCustom);
-          return withAcpRegistryLearnedModelOptions(
-            { ...candidate, models: [...accepted, ...custom] },
-            learned,
+          const models = withAudioInput(
+            [...accepted, ...custom],
+            (cached?.provider.models ?? accepted)[0]?.supportsAudioInput === true,
           );
+          return withAcpRegistryLearnedModelOptions({ ...candidate, models }, learned);
         }
         return withAcpRegistryLearnedModelOptions(candidate, learned);
       });
@@ -811,9 +833,20 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
       const liveSnapshot = yield* coordinator.getLiveConfigurationWithRevision(instanceId);
       yield* observeLiveRevision(liveSnapshot.revision);
       const base = yield* withAcceptedFallback(withCommands);
-      const withConfiguration = Option.isSome(liveSnapshot.configuration)
-        ? yield* applyLiveConfiguration(base, liveSnapshot.configuration.value)
-        : base;
+      let withConfiguration = base;
+      if (Option.isSome(liveSnapshot.configuration)) {
+        const configuration = liveSnapshot.configuration.value;
+        // A provisional probe can keep an older live catalog, but its handshake is newer.
+        withConfiguration = yield* applyLiveConfiguration(
+          base,
+          cached?.probeStartLiveRevision === liveSnapshot.revision
+            ? {
+                ...configuration,
+                supportsAudioInput: cached.provider.models[0]?.supportsAudioInput === true,
+              }
+            : configuration,
+        );
+      }
       return applyAcpRegistryUrlAuthAction(
         withConfiguration,
         yield* coordinator.getUrlAuthAction(instanceId),
@@ -900,10 +933,6 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
             .pipe(Effect.andThen(runtimeCoordinator.value.clearAvailableCommands(instanceId)))
         : Effect.void
     ).pipe(Effect.andThen(clearLearnedModels), Effect.andThen(Ref.set(lastAcceptedCatalog, null)));
-    const enrichmentCache = yield* Ref.make<AcpRegistryEnrichmentCache>({
-      generation: 0,
-      entry: null,
-    });
     const liveSnapshotSemaphore = yield* Semaphore.make(1);
     const invalidateEnrichmentCache = Ref.update(enrichmentCache, (current) => ({
       generation: current.generation + 1,
@@ -992,6 +1021,7 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
                   ...current,
                   entry: {
                     provider: enriched,
+                    probeStartLiveRevision,
                     ...(inspectedLaunchIdentity === undefined
                       ? {}
                       : { launchIdentity: inspectedLaunchIdentity }),

@@ -10,17 +10,29 @@ On iPhone and Android, voice input transcribes on the device by default. To opt 
 to a named environment on that phone, open **Settings → Voice → Transcribe on**. See
 [Voice input on mobile](./composer.md#voice-input-on-mobile).
 
+## Send a recording
+
+Turn on **Settings → Voice → Raw audio** on this device to record a message for a model that accepts audio. Stop the microphone to add the recording to your draft. You can remove it or keep typing. When you send, your text and recording go together in one message. The recording skips transcription and transcript cleanup. Once sent, it stays in the thread for playback.
+
+Dictation is the default. It still applies to other editors and models that don’t advertise audio support. You can also attach an existing `.wav` file.
+
+- Codex sends audio to models that advertise audio input.
+- [Antigravity](./providers-antigravity.md#skills-and-attachments) supports WAV and other audio formats up to 20 MiB per file.
+- [ACP Registry and local ACP agents](./providers-acp.md) that advertise audio prompts receive up to 10 MiB of WAV audio per message. Other files remain available by path.
+
 ## Choose where audio goes
 
-To turn off dictation on this device, open **Settings → Voice**. On web and
-desktop, choose **Off** under **Transcribe with**. On mobile, turn off
-**Enable dictation**. This removes the microphone and disables the dictation
-shortcut.
+These destinations apply to dictation. With **Raw audio**, the WAV can upload to the thread’s environment as soon as it’s attached. The agent receives it when you send the message.
+
+To hide the microphone and disable the shortcut on this device, open **Settings → Voice**. On web and
+desktop, set **Transcribe with** to **Off** and turn off **Raw audio** (if you leave **Raw audio** on,
+you can still record for supported models). On mobile, turning off **Enable dictation** disables both
+modes.
 
 On web and desktop, you choose where transcription runs. When the app runs on the
 computer you are using (the desktop app, or a browser on `localhost`), the first
 microphone press picks that computer, downloads its speech model once, and keeps
-your audio there. Anywhere else, nothing is sent until you choose one: open
+your audio there. Anywhere else, dictation waits until you choose a destination: open
 **Settings → Voice** and set **Transcribe with** to the environment that should
 transcribe for you. On a new device, the microphone or dictation shortcut opens
 that setting from the composer.
@@ -29,7 +41,7 @@ authenticated connection, transcribed there, and discarded. The choice is saved
 on this device only, so every computer and browser you use asks for it once.
 Set it back to **Off** at any time; a recording in progress is discarded.
 
-If the chosen environment goes offline, voice input waits for it. T3 Code never
+If the chosen environment goes offline, voice input waits for it. T4 Code never
 substitutes another environment.
 
 In the desktop app on macOS 26 or later, you can instead choose **Apple Speech**
@@ -39,7 +51,7 @@ recording in a language can take longer while macOS downloads its speech model.
 filler-word removal are not available; the dictionary applies only when transcript
 cleanup is on.
 
-For cloud dictation, choose **OpenAI** or **Grok Voice Transcribe** via the environment
+For cloud dictation, choose **OpenAI**, **Grok Voice Transcribe**, or **ElevenLabs** via the environment
 you want to use. If it needs a key, enter one and choose **Save and enable**.
 You can also choose a [secret provider](secrets.md) instead of **Value** and enter a
 reference. Unlock the vault on that environment before dictating. Anyone with
@@ -55,7 +67,7 @@ on the environment.
 speech-to-text catalog when you enable it, or later under **Manage OpenRouter**.
 The model choice is yours alone and needs no settings access, so anyone with
 dictation access can pick a different model without touching the saved key.
-OpenRouter chooses who runs the model. T3 requests zero data retention; your
+OpenRouter chooses who runs the model. T4 Code requests zero data retention; your
 OpenRouter account can also allow safety retention. If no endpoint qualifies,
 dictation fails instead of switching models.
 Vocabulary hints are not sent to OpenRouter; dictionary spellings are applied
@@ -70,14 +82,14 @@ Plain `http` is only accepted for localhost servers. The model, like the
 OpenRouter model, is per device; the URL and key are shared by the environment.
 Changing the URL stops dictation on every device until it chooses the custom
 endpoint again under **Manage endpoint**.
-T3 cannot verify what a custom endpoint retains, so only point it at servers you
+T4 Code cannot verify what a custom endpoint retains, so only point it at servers you
 trust.
 
 ## Where settings live
 
 **Settings → Voice** shows what most people change: **Transcribe with**, the model in
 use (with a **Download** button if it isn't on disk yet), **Language**, **Your
-dictionary**, and **Clean up transcripts**. Everything else is under **Advanced**:
+dictionary**, **Clean up transcripts**, and **Raw audio** (off by default). Everything else is under **Advanced**:
 Microphone, Recognition, Models, the project dictionary, and cleanup options.
 Settings search opens **Advanced** for you.
 
@@ -93,8 +105,8 @@ If another app already downloaded one of these models, you don’t need a second
 environment and uses a copy it finds there instead of downloading. For a copy anywhere
 else, on web or desktop, paste the path of the model file or its folder under the model
 list and choose **Use existing**. The path is on the environment
-that transcribes, not on the device you are using. T3 Code checks that the file is exactly a
-model from its list and then uses it in place. Removing the model in T3 Code leaves your file
+that transcribes, not on the device you are using. T4 Code checks that the file is exactly a
+model from its list and then uses it in place. Removing the model in T4 Code leaves your file
 alone; if the other app deletes it, download or link the model again. Files in another
 format, such as Core ML, ONNX, or MLX builds of the same model, can’t be used.
 
@@ -136,7 +148,7 @@ the other editors, Save, Comment, Reply, Submit review, or Attach works the
 same way, and the shortcut targets the editor that has focus, or the composer
 when none does. In the desktop browser's annotation editor, the microphone and
 the shortcut work while the page has focus; the page you are annotating never
-sees the recording, which runs in T3 Code itself.
+sees the recording, which runs in T4 Code itself.
 
 **Dictation shortcut** under **Settings → Voice → Advanced** picks how the keybinding behaves:
 **Auto** tap-toggles or records while held, **Hold** records only while the keys

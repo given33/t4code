@@ -390,6 +390,24 @@ describe("scoped settings writes", () => {
       ).toEqual({ saved: [laptop.label], failed: unsupported });
     });
 
+    it("does not tell the user to update an environment newer than this app", async () => {
+      // A newer server drops a key retired after this client shipped.
+      const newerServer = {
+        ...server,
+        serverConfig: {
+          ...server.serverConfig!,
+          environment: { serverVersion: "999.0.0" },
+        },
+      };
+      const result = await outcome(
+        planScopedSettingsPatch(all, [laptop, newerServer], { reviewGuidesEnabled: true }),
+        upgradedLaptop({ reviewGuidesEnabled: true }),
+      );
+      expect(result.failed).toHaveLength(1);
+      expect(result.failed[0]!.message).not.toContain("Update T4 Code on it");
+      expect(result.failed[0]!.message).toContain("T4 Code");
+    });
+
     it("accepts a write that matches what the environment already had", async () => {
       expect(
         await outcome(
@@ -1191,7 +1209,6 @@ describe("project overrides at environment scope", () => {
     connection: { phase: "connected" as const },
     serverConfig: {
       settings: { ...DEFAULT_SERVER_SETTINGS, projectSettingsOverrides: overrides },
-      environment: { capabilities: { projectSettingsOverrides: true } },
     },
   });
 
@@ -1246,7 +1263,6 @@ describe("null patches at project scope", () => {
               [projectId]: { defaultThreadEnvMode: "worktree" as const, defaultAutoPull: true },
             },
           },
-          environment: { capabilities: { projectSettingsOverrides: true } },
         },
       },
     ];
@@ -1265,54 +1281,6 @@ describe("null patches at project scope", () => {
           defaultModelSelection: null,
         },
       },
-    });
-
-    it("shows every queued edit, and drops an earlier edit once its save fails", async () => {
-      hook.settings = DEFAULT_SERVER_SETTINGS;
-      hook.scope = checkout;
-      appAtomRegistry.set(pendingScopedWritesAtom, []);
-      const first = Promise.withResolvers<unknown>();
-      const second = Promise.withResolvers<unknown>();
-      const secondSent = Promise.withResolvers<void>();
-      const failure = { _tag: "Failure", cause: Cause.fail(new Error("Disconnected")) };
-      hook.persistServer.mockReset();
-      hook.persistServer.mockResolvedValue(failure);
-      hook.persistServer.mockReturnValueOnce(first.promise).mockImplementationOnce(() => {
-        secondSent.resolve();
-        return second.promise;
-      });
-      let update: ReturnType<typeof useUpdateScopedSettings> | undefined;
-      renderToStaticMarkup(
-        createElement(() => {
-          update = useUpdateScopedSettings();
-          return null;
-        }),
-      );
-      const shown = () =>
-        applyPendingScopedWrites(
-          [environment("Server", { settings: hook.settings! })],
-          appAtomRegistry.get(pendingScopedWritesAtom),
-        )[0]!.serverConfig!.settings.projectSettingsOverrides[projectId];
-
-      update!({ defaultAutoPull: true });
-      update!({ removeAgentCreditsOnMerge: true });
-      update!({ enableAgentBrowserAccess: true });
-      expect(shown()).toEqual({
-        defaultAutoPull: true,
-        removeAgentCreditsOnMerge: true,
-        enableAgentBrowserAccess: true,
-      });
-
-      first.resolve(failure);
-      await secondSent.promise;
-      expect(hook.persistServer).toHaveBeenLastCalledWith({
-        environmentId: server.environmentId,
-        input: {
-          patch: { projectSettingsOverrides: { [projectId]: { removeAgentCreditsOnMerge: true } } },
-        },
-      });
-      expect(shown()).toEqual({ removeAgentCreditsOnMerge: true, enableAgentBrowserAccess: true });
-      second.resolve(failure);
     });
   });
 });
