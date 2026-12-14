@@ -1,36 +1,5 @@
-import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
-import { type EnvironmentThreadShell } from "./models.ts";
+import { resolveThreadConnectionStatus, type EnvironmentThreadShell } from "./models.ts";
 import { hasUnseenRunFailure } from "./threadSettled.ts";
-
-function resolveOptionalConnectionStatus(
-  thread: Pick<EnvironmentThreadShell, "runtime"> & {
-    readonly connectionPhase?: EnvironmentConnectionPhase | undefined;
-    readonly pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"] | undefined;
-  },
-): "connecting" | "reconnecting" | "offline" | null {
-  const active =
-    thread.runtime !== null &&
-    (thread.runtime.status === "queued" ||
-      thread.runtime.status === "preparing" ||
-      thread.runtime.status === "starting" ||
-      thread.runtime.status === "running" ||
-      thread.runtime.status === "waiting" ||
-      (thread.runtime.status === "idle" && (thread.pendingBackgroundTasks?.length ?? 0) > 0));
-  if (!active) return null;
-  switch (thread.connectionPhase) {
-    case "connecting":
-      return "connecting";
-    case "reconnecting":
-      return "reconnecting";
-    case "available":
-    case "offline":
-    case "error":
-    case "unsupported":
-      return "offline";
-    default:
-      return null;
-  }
-}
 
 export type ThreadListStatus =
   | "connecting"
@@ -54,14 +23,15 @@ export type ThreadListStatusInput = Pick<
   | "pendingGuestMessageCount"
   | "runtime"
   | "blockedOnThreadWait"
+  | "connectionPhase"
   | "remoteWorking"
 > & {
-  readonly connectionPhase?: EnvironmentConnectionPhase | undefined;
   readonly pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"] | undefined;
 };
 
 export type ThreadUnseenCompletionInput = Pick<EnvironmentThreadShell, "latestRun"> & {
   readonly lastVisitedAt?: string | null | undefined;
+  readonly source?: Pick<EnvironmentThreadShell["source"], "latestRunQuiet"> | undefined;
 };
 
 export type ThreadListRowStatusInput = ThreadListStatusInput & ThreadUnseenCompletionInput;
@@ -72,6 +42,8 @@ export function hasUnseenCompletion(thread: ThreadUnseenCompletionInput): boolea
   if (thread.latestRun?.status === "interrupted" || thread.latestRun?.status === "cancelled") {
     return false;
   }
+  // A scheduled check that said nothing has no result to mark Done.
+  if (thread.source?.latestRunQuiet === true) return false;
   const completedAtMs = Date.parse(completedAt);
   if (Number.isNaN(completedAtMs)) return false;
   if (!thread.lastVisitedAt) return false;
@@ -80,7 +52,7 @@ export function hasUnseenCompletion(thread: ThreadUnseenCompletionInput): boolea
   return completedAtMs > lastVisitedAtMs;
 }
 
-export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadListStatus {
+export function resolveThreadRequest(thread: ThreadListStatusInput) {
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
     return "approval";
   }
@@ -91,7 +63,13 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
   if ((thread.pendingGuestMessageCount ?? 0) > 0) {
     return "request";
   }
-  const connectionStatus = resolveOptionalConnectionStatus(thread);
+  return null;
+}
+
+export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadListStatus {
+  const request = resolveThreadRequest(thread);
+  if (request) return request;
+  const connectionStatus = resolveThreadConnectionStatus(thread);
   if (connectionStatus !== null) return connectionStatus;
   if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) {
     return "waiting";

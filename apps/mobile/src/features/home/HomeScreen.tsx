@@ -74,7 +74,7 @@ import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissio
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
-import { useThreadRowLayout } from "../threads/thread-row-layout";
+import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
 import {
   ThreadListV2PendingRow,
   ThreadListV2ProjectFolderHeader,
@@ -234,6 +234,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const gt = useGT();
   const lowPowerMode = useLowPowerModeEnabled();
   const rowLayout = useThreadRowLayout();
+  const threadSwipes = useThreadSwipes();
   const m = useMessages();
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const workspace = useWorkspaceTabs();
@@ -687,6 +688,7 @@ export function HomeScreen(props: HomeScreenProps) {
       rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
     return (
       <ThreadListV2Row
+        threadSwipes={threadSwipes}
         rowLayout={rowLayout}
         pane={sidebarSurface ? "sidebar" : "screen"}
         selected={scopedThreadKey(thread.environmentId, thread.id) === selectedThreadKey}
@@ -794,6 +796,7 @@ export function HomeScreen(props: HomeScreenProps) {
     sortOrder,
     sectionOrder,
     rowLayout,
+    threadSwipes,
   };
 
   const hasAnyThreads =

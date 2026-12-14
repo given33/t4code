@@ -217,23 +217,36 @@ describe("mobile model options", () => {
 
   it("carries a thread's stored options onto an optionless pick of its own model", () => {
     const claude = ProviderInstanceId.make("claudeAgent");
+    const toOption = (selection: ModelSelection): ModelOption => ({
+      key: `${selection.instanceId}:${selection.model}`,
+      slug: selection.model,
+      label: selection.model,
+      subtitle: "Claude",
+      providerKey: String(selection.instanceId),
+      providerLabel: "Claude",
+      providerDriver: "claudeAgent",
+      isDefault: false,
+      isLegacy: false,
+      capabilities: null,
+      selection,
+    });
     const stored: ModelSelection = {
       instanceId: claude,
       model: "claude-opus-5-5",
       options: [{ id: "effort", value: "high" }],
     };
     expect(
-      withStoredThreadModelOptions({ instanceId: claude, model: stored.model }, stored),
+      withStoredThreadModelOptions(toOption({ instanceId: claude, model: stored.model }), stored),
     ).toEqual(stored);
     const remembered: ModelSelection = { ...stored, options: [{ id: "effort", value: "low" }] };
-    expect(withStoredThreadModelOptions(remembered, stored)).toBe(remembered);
+    expect(withStoredThreadModelOptions(toOption(remembered), stored)).toEqual(remembered);
     const otherInstance: ModelSelection = {
       instanceId: ProviderInstanceId.make("claude_work"),
       model: stored.model,
     };
-    expect(withStoredThreadModelOptions(otherInstance, stored)).toBe(otherInstance);
+    expect(withStoredThreadModelOptions(toOption(otherInstance), stored)).toEqual(otherInstance);
     const otherModel: ModelSelection = { instanceId: claude, model: "claude-sonnet-5-5" };
-    expect(withStoredThreadModelOptions(otherModel, stored)).toBe(otherModel);
+    expect(withStoredThreadModelOptions(toOption(otherModel), stored)).toEqual(otherModel);
   });
 
   it("limits existing threads to their provider while new tasks keep every provider", () => {

@@ -33,11 +33,6 @@ vi.mock(
   },
 );
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 it("remembers the last visited settings section across reopen without hover preloads overwriting it", async () => {
   clearLastSettingsPath();
   using _resetLastSettingsPath = { [Symbol.dispose]: () => clearLastSettingsPath() };

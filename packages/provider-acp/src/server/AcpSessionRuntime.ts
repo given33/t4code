@@ -29,7 +29,12 @@ import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as EffectAcpProtocol from "effect-acp/protocol";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
-import { AgentScope, AgentScopeThreadId, RAISE_OOM_SCORE_LINE } from "@t3tools/shared/AgentScope";
+import {
+  trackAgentProcess,
+  AgentScope,
+  AgentScopeThreadId,
+  RAISE_OOM_SCORE_LINE,
+} from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
 
@@ -174,6 +179,7 @@ export interface AcpSessionRuntimeOptions {
   readonly onTermination?: (error: EffectAcpErrors.AcpError) => Effect.Effect<void>;
   readonly onOutgoingResponseFailure?: EffectAcpClient.AcpClientOptions["onOutgoingResponseFailure"];
   readonly onOutgoingResponse?: EffectAcpClient.AcpClientOptions["onOutgoingResponse"];
+  readonly onUndecodableNotification?: EffectAcpClient.AcpClientOptions["onUndecodableNotification"];
   /** Unadvertised model IDs accepted by the config option; the agent validates them. */
   readonly customModels?: ReadonlyArray<string>;
 }
@@ -1594,6 +1600,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       ),
     );
 
+  yield* trackAgentProcess(agentScope, runtimeScope, child.pid, "acp", yield* AgentScopeThreadId);
   // Detached children can keep stdout open, delaying protocol termination.
   if (scopeUnit !== undefined) {
     yield* agentScope.hold(scopeUnit, child.pid);
@@ -1804,6 +1811,9 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
         ? { onOutgoingResponseFailure: options.onOutgoingResponseFailure }
         : {}),
       ...(options.onOutgoingResponse ? { onOutgoingResponse: options.onOutgoingResponse } : {}),
+      ...(options.onUndecodableNotification
+        ? { onUndecodableNotification: options.onUndecodableNotification }
+        : {}),
     }),
   ).pipe(Effect.provideService(Scope.Scope, runtimeScope));
 
@@ -2522,6 +2532,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
         } else {
           return yield* new EffectAcpErrors.AcpRequestError({
             code: -32601,
+            method: options.resumeMethod === "resume" ? "session/resume" : "session/load",
             errorMessage: "ACP agent does not advertise session/load or session/resume support",
           });
         }

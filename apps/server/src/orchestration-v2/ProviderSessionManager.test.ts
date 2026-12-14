@@ -49,6 +49,7 @@ import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
+  codexViewedIdlePolicy,
   CodexProviderCapabilitiesV2,
   normalizeCodexThreadLoadModelSelection,
 } from "./Adapters/CodexAdapterV2.ts";
@@ -66,6 +67,7 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import { layerRealGit } from "./ProviderTurnStartService.testkit.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
+import * as ThreadViewers from "./ThreadViewers.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -449,14 +451,6 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
     readonly runtimeIdleTimeoutMs?: number;
     readonly hangSessionScopeClose?: boolean;
     readonly startTurn?: Effect.Effect<void, ProviderAdapter.ProviderAdapterProtocolError>;
-    readonly steerTurn?: (
-      input: ProviderAdapter.ProviderAdapterV2SteerInput,
-    ) => Effect.Effect<
-      void,
-      | ProviderAdapter.ProviderAdapterProtocolError
-      | ProviderAdapter.ProviderAdapterSteerRunUnsupportedError
-      | ProviderAdapter.ProviderAdapterSteerDeclinedError
-    >;
     readonly interruptTurn?: Effect.Effect<void>;
     readonly beforeUnload?: Effect.Effect<void>;
     readonly unloads?: Queue.Queue<string>;
@@ -497,6 +491,7 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
   return ProviderAdapter.ProviderAdapterV2.of({
     instanceId: ProviderInstanceId.make("codex"),
     driver: CODEX_DRIVER,
+    viewedIdlePolicy: codexViewedIdlePolicy,
     getCapabilities: () => Effect.succeed(options.capabilities ?? CodexCapabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: (input) =>
@@ -599,8 +594,7 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
           startTurn: () => options.startTurn ?? Effect.void,
           resumeTurn: () => options.startTurn ?? Effect.void,
           compactThread: () => options.startTurn ?? Effect.void,
-          steerTurn: (steerInput) =>
-            options.steerTurn === undefined ? Effect.void : options.steerTurn(steerInput),
+          steerTurn: () => Effect.void,
           interruptTurn: () =>
             Ref.update(state, (current) => ({
               ...current,
@@ -636,29 +630,6 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
   });
 });
 
-function layerRebuildableRegistry(
-  adapter: ProviderAdapter.ProviderAdapterV2["Service"],
-  generation: Ref.Ref<number>,
-) {
-  const builds = new Map<number, ProviderAdapter.ProviderAdapterV2["Service"]>();
-  return Layer.succeed(
-    ProviderAdapterRegistry.ProviderAdapterRegistryV2,
-    ProviderAdapterRegistry.ProviderAdapterRegistryV2.of({
-      get: () =>
-        Ref.get(generation).pipe(
-          Effect.map((current) => {
-            const existing = builds.get(current);
-            if (existing !== undefined) return existing;
-            const build = { ...adapter };
-            builds.set(current, build);
-            return build;
-          }),
-        ),
-      list: () => Effect.succeed([adapter.instanceId]),
-    }),
-  );
-}
-
 function layerTest(input: {
   readonly state: Ref.Ref<TestProviderRuntimeState>;
   readonly idleTimeoutMs?: number;
@@ -691,14 +662,6 @@ function layerTest(input: {
   readonly runtimeIdleTimeoutMs?: number;
   readonly hangSessionScopeClose?: boolean;
   readonly startTurn?: Effect.Effect<void, ProviderAdapter.ProviderAdapterProtocolError>;
-  readonly steerTurn?: (
-    input: ProviderAdapter.ProviderAdapterV2SteerInput,
-  ) => Effect.Effect<
-    void,
-    | ProviderAdapter.ProviderAdapterProtocolError
-    | ProviderAdapter.ProviderAdapterSteerRunUnsupportedError
-    | ProviderAdapter.ProviderAdapterSteerDeclinedError
-  >;
   readonly interruptTurn?: Effect.Effect<void>;
   readonly beforeUnload?: Effect.Effect<void>;
   readonly unloads?: Queue.Queue<string>;
@@ -715,9 +678,8 @@ function layerTest(input: {
   };
   readonly serverSettingsLayer?: ReturnType<typeof ServerSettings.layerTest>;
   readonly installationGateLayer?: Layer.Layer<ProviderInstallationGate.ProviderInstallationGate>;
-  /** Bumping it simulates a settings change that rebuilds the provider instance. */
-  readonly instanceGeneration?: Ref.Ref<number>;
   readonly portDiscoveryLayer?: Layer.Layer<PortScanner.PortDiscovery>;
+  readonly commandOutputLayer?: Layer.Layer<CommandOutputHub.CommandOutputHub>;
   readonly toolCallSweepGate?: ToolCallSweepGate;
 }) {
   const layerConfiguredEventSink =
@@ -769,7 +731,6 @@ function layerTest(input: {
         ? {}
         : { hangSessionScopeClose: input.hangSessionScopeClose }),
       ...(input.startTurn === undefined ? {} : { startTurn: input.startTurn }),
-      ...(input.steerTurn === undefined ? {} : { steerTurn: input.steerTurn }),
       ...(input.interruptTurn === undefined ? {} : { interruptTurn: input.interruptTurn }),
       ...(input.beforeUnload === undefined ? {} : { beforeUnload: input.beforeUnload }),
       ...(input.unloads === undefined ? {} : { unloads: input.unloads }),
@@ -783,15 +744,13 @@ function layerTest(input: {
         ? {}
         : { eventStreamsEnded: input.eventStreamsEnded }),
     }).pipe(
-      Effect.map((adapter) => {
-        const retiring =
+      Effect.map((adapter) =>
+        ProviderAdapterRegistry.layerSingle(
           input.retired === undefined
             ? adapter
-            : { ...adapter, retired: Deferred.await(input.retired) };
-        return input.instanceGeneration === undefined
-          ? ProviderAdapterRegistry.layerSingle(retiring)
-          : layerRebuildableRegistry(retiring, input.instanceGeneration);
-      }),
+            : { ...adapter, retired: Deferred.await(input.retired) },
+        ),
+      ),
     ),
   );
   const layerConfiguredMcpRegistry =
@@ -821,6 +780,11 @@ function layerTest(input: {
       ).pipe(Layer.provideMerge(layerRealGit)),
     ),
   );
+  const layerCommandOutputHub =
+    input.commandOutputLayer ??
+    CommandOutputHub.layer.pipe(
+      Layer.provide(Layer.merge(layerConfiguredEventSink, layerTestStores)),
+    );
   return Layer.mergeAll(
     layerTestStores,
     layerConfiguredEventSink,
@@ -837,9 +801,7 @@ function layerTest(input: {
       Layer.provide(
         Layer.mergeAll(
           layerRegistry.pipe(Layer.provideMerge(McpProviderSessions.layer)),
-          CommandOutputHub.layer.pipe(
-            Layer.provide(Layer.merge(layerConfiguredEventSink, layerTestStores)),
-          ),
+          layerCommandOutputHub,
           layerConfiguredEventSink,
           IdAllocator.layer,
           layerProviderEventIngestorTest,
@@ -856,7 +818,10 @@ function layerTest(input: {
         ),
       ),
     ),
-  ).pipe(Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
+  ).pipe(
+    Layer.provideMerge(ThreadViewers.layer),
+    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+  );
 }
 
 const fakeHttpServer = HttpServer.HttpServer.of({
@@ -1472,6 +1437,7 @@ it.effect(
 
 it.effect.each([
   { resume: "native resume", supportsNativeResume: true, minutes: 2 },
+  { resume: "native resume and a viewer", supportsNativeResume: true, viewed: true, minutes: 8 },
   { resume: "no native resume", supportsNativeResume: false, minutes: 30 },
   {
     resume: "turn resume but no restart resume",
@@ -1488,7 +1454,7 @@ it.effect.each([
   },
 ])(
   "ProviderSessionManagerV2 releases an idle session with $resume after $minutes minutes",
-  ({ supportsNativeResume, canResumeAfterRestart, runtimeIdleTimeoutMs, minutes }) =>
+  ({ supportsNativeResume, canResumeAfterRestart, runtimeIdleTimeoutMs, viewed, minutes }) =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
       const capabilities = {
@@ -1509,9 +1475,28 @@ it.effect.each([
             yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
           ],
         });
-        yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+        const runtime = yield* manager.open({
+          threadId,
+          providerSessionId,
+          modelSelection,
+          runtimePolicy,
+        });
+        if (viewed) {
+          yield* (yield* ThreadViewers.ThreadViewers).view(threadId);
+          const thread = { idAllocator, threadId, providerSessionId, now: yield* DateTime.now };
+          const previous = makeProviderThread({ ...thread, nativeThreadId: "before-clear" });
+          yield* runtime.resumeThread({ providerThread: previous });
+          yield* manager.holdForTurnStart(
+            { providerSessionId, providerThreadId: previous.id, runOrdinal: 1 },
+            Effect.void,
+          );
+          yield* runtime.resumeThread({ providerThread: makeProviderThread(thread) });
+        }
         yield* TestClock.adjust(minutes * 60_000 - 1_000);
         assert.isTrue(yield* manager.isLive(providerSessionId));
+        if (viewed) {
+          assert.deepEqual((yield* Ref.get(state)).unloadedNativeThreadIds, ["before-clear"]);
+        }
         yield* TestClock.adjust("1 second");
         assert.isFalse(yield* manager.isLive(providerSessionId));
       }).pipe(
@@ -1948,6 +1933,7 @@ it.effect.each([
   ({ normalizeThreadLoadModelSelection }) =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
+      const listening = yield* Ref.make(true);
       const effect = Effect.gen(function* () {
         const eventSink = yield* EventSink.EventSinkV2;
         const idAllocator = yield* IdAllocator.IdAllocatorV2;
@@ -2112,6 +2098,14 @@ it.effect.each([
           if (normalizeThreadLoadModelSelection === undefined && index > 0) resumeCount++;
           assert.equal((yield* Ref.get(state)).resumeCount, resumeCount, `${effort} effort reload`);
         }
+        // The viewer returns while a dev server is still keeping both idle timers alive.
+        yield* TestClock.adjust("3 minutes");
+        yield* (yield* ThreadViewers.ThreadViewers).view(secondThreadId);
+        yield* Ref.set(listening, false);
+        yield* TestClock.adjust("3 minutes");
+        assert.isTrue(yield* manager.isLive(providerSessionId));
+        yield* resumeSecondThread;
+        assert.equal((yield* Ref.get(state)).resumeCount, resumeCount);
         yield* secondRuntime.resumeThread({
           providerThread: secondProviderThread,
           threadId: secondThreadId,
@@ -2196,8 +2190,7 @@ it.effect.each([
         assert.deepEqual((yield* Ref.get(state)).unloadedNativeThreadIds, ["native-thread"]);
 
         yield* manager.detach({ providerSessionId, threadId: secondThreadId });
-        yield* TestClock.adjust("1 second");
-        yield* Effect.yieldNow;
+        yield* TestClock.adjust("2 minutes");
         assert.equal((yield* Ref.get(state)).closeCount, 1);
       });
 
@@ -2205,10 +2198,12 @@ it.effect.each([
         Effect.provide(
           layerTest({
             state,
-            idleTimeoutMs: 1000,
             ...(normalizeThreadLoadModelSelection === undefined
               ? {}
               : { normalizeThreadLoadModelSelection }),
+            portDiscoveryLayer: PortScanner.layerTestWith({
+              hasAgentServerForThreads: () => Ref.get(listening),
+            }),
             serverSettingsLayer: ServerSettings.layerTest(),
           }),
         ),
@@ -2450,537 +2445,89 @@ it.effect(
     }),
 );
 
-it.effect(
-  "ProviderSessionManagerV2 emits a system_notice instead of steering when activeSteeringInterruptsTools is true and pauses while a secret_request is waiting",
-  () =>
-    Effect.gen(function* () {
-      const state = yield* Ref.make(emptyState);
-      const steerCalls = yield* Ref.make(0);
-      const effect = Effect.gen(function* () {
-        const eventSink = yield* EventSink.EventSinkV2;
-        const idAllocator = yield* IdAllocator.IdAllocatorV2;
-        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-        const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
-        const now = yield* DateTime.now;
-        const threadId = ThreadId.make("thread-provider-session-manager-command-stall-interrupts");
-        const runId = idAllocator.derive.run({ threadId, ordinal: 1 });
-        const nodeId = idAllocator.derive.rootNode({ runId });
-        const providerSessionId = yield* idAllocator.allocate.providerSession({
-          providerInstanceId: modelSelection.instanceId,
-          threadId,
-        });
-        const providerThread = makeProviderThread({
-          idAllocator,
-          threadId,
-          providerSessionId,
-          now,
-        });
-        const providerTurnId = idAllocator.derive.providerTurn({
-          driver: CODEX_DRIVER,
-          nativeTurnId: "command-stall-interrupts-turn",
-        });
-        const secretItemId = idAllocator.derive.turnItemFromProviderItem({
-          driver: CODEX_DRIVER,
-          nativeItemId: "waiting-secret-card",
-        });
-        yield* eventSink.write({
-          events: [
-            yield* makeThreadCreatedEvent({ idAllocator, threadId, now }),
-            {
-              id: yield* idAllocator.allocate.event({ threadId }),
-              type: "provider-thread.updated",
-              threadId,
-              occurredAt: now,
-              payload: providerThread,
-            },
-            {
-              id: yield* idAllocator.allocate.event({ threadId }),
-              type: "turn-item.updated",
-              threadId,
-              runId,
-              providerInstanceId: modelSelection.instanceId,
-              occurredAt: now,
-              payload: {
-                id: secretItemId,
-                threadId,
-                runId,
-                nodeId,
-                providerThreadId: providerThread.id,
-                providerTurnId,
-                nativeItemRef: null,
-                parentItemId: null,
-                ordinal: 1,
-                type: "secret_request",
-                status: "waiting",
-                title: "Sudo password",
-                label: "Sudo password",
-                reason: "Needed for uninstall",
-                delivery: "file",
-                secretStatus: "pending",
-                startedAt: now,
-                completedAt: null,
-                updatedAt: now,
-              },
-            },
-          ],
-        });
-        const runtime = yield* manager.open({
-          threadId,
-          providerSessionId,
-          modelSelection,
-          runtimePolicy,
-        });
-        const subscription = yield* runtime.subscribeEvents!;
-        const published = yield* Queue.unbounded<void>();
-        const collected = yield* subscription.events.pipe(
-          Stream.tap((event) =>
-            event.type === "turn_item.updated" ? Queue.offer(published, undefined) : Effect.void,
-          ),
-          Stream.runCollect,
-          Effect.forkScoped,
-        );
-        const adapterQueue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId));
-        assert.isDefined(adapterQueue);
+it.effect("ProviderSessionManagerV2 refreshes a pinned idle session on command_output.delta", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    const probes = yield* Queue.unbounded<boolean>();
+    const appended = yield* Queue.unbounded<string>();
+    const eventStreamsEnded = yield* Queue.unbounded<ProviderSessionId>();
+    const hasPendingBackgroundWork = Queue.offer(probes, true).pipe(Effect.as(true));
+    const commandOutputLayer = Layer.succeed(CommandOutputHub.CommandOutputHub, {
+      append: ({ chunk }) => Queue.offer(appended, chunk).pipe(Effect.asVoid),
+      finish: () => Effect.void,
+      subscribe: () => Stream.empty,
+      withLiveOutput: Effect.succeed,
+    });
 
-        const itemId = idAllocator.derive.turnItemFromProviderItem({
-          driver: CODEX_DRIVER,
-          nativeItemId: "stalled-cursor-cmd",
-        });
-        yield* Queue.offer(adapterQueue!, {
-          type: "turn_item.updated",
-          driver: CODEX_DRIVER,
-          turnItem: {
-            id: itemId,
-            threadId,
-            runId,
-            nodeId,
-            providerThreadId: providerThread.id,
-            providerTurnId,
-            nativeItemRef: null,
-            parentItemId: null,
-            ordinal: 2,
-            type: "command_execution",
-            title: null,
-            status: "running",
-            input: "brew uninstall --cask charles",
-            output: "Password:",
-            startedAt: now,
-            completedAt: null,
-            updatedAt: now,
-          },
-        });
-        yield* Queue.take(published);
-
-        // Waiting secret_request card pauses the watchdog completely.
-        yield* TestClock.adjust("45 seconds");
-        assert.equal(yield* Ref.get(steerCalls), 0);
-        const whileSecretWaiting = yield* projectionStore.getThreadRecords(
-          threadId,
-          ["turnItems"],
-          {
-            turnItemTypes: ["system_notice"],
-          },
-        );
-        assert.equal(whileSecretWaiting.turnItems.length, 0);
-
-        // Once the secret_request completes, watchdog wakes up, skips steerTurn because
-        // activeSteeringInterruptsTools is true, and surfaces a warning system_notice instead.
-        yield* eventSink.write({
-          events: [
-            {
-              id: yield* idAllocator.allocate.event({ threadId }),
-              type: "turn-item.updated",
-              threadId,
-              runId,
-              providerInstanceId: modelSelection.instanceId,
-              occurredAt: now,
-              payload: {
-                id: secretItemId,
-                threadId,
-                runId,
-                nodeId,
-                providerThreadId: providerThread.id,
-                providerTurnId,
-                nativeItemRef: null,
-                parentItemId: null,
-                ordinal: 1,
-                type: "secret_request",
-                status: "completed",
-                title: "Sudo password",
-                label: "Sudo password",
-                reason: "Needed for uninstall",
-                delivery: "file",
-                secretStatus: "saved",
-                startedAt: now,
-                completedAt: now,
-                updatedAt: now,
-              },
-            },
-          ],
-        });
-
-        yield* TestClock.adjust("30 seconds");
-        assert.equal(yield* Ref.get(steerCalls), 0);
-        const afterSecretCleared = yield* projectionStore.getThreadRecords(
-          threadId,
-          ["turnItems"],
-          {
-            turnItemTypes: ["system_notice"],
-          },
-        );
-        assert.equal(afterSecretCleared.turnItems.length, 1);
-        assert.equal(afterSecretCleared.turnItems[0]?.type, "system_notice");
-
-        yield* Queue.offer(adapterQueue!, {
-          type: "turn.terminal",
-          driver: CODEX_DRIVER,
-          providerThreadId: providerThread.id,
-          providerTurnId,
-          runOrdinal: 1,
-          status: "completed",
-          failure: null,
-          threadDisposition: "reusable",
-        });
-        yield* Queue.offer(adapterQueue!, {
-          type: "provider_session.updated",
-          driver: CODEX_DRIVER,
-          providerSession: { ...runtime.providerSession, status: "stopped", updatedAt: now },
-        });
-        yield* Queue.end(adapterQueue!);
-        yield* Fiber.join(collected);
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const now = yield* DateTime.now;
+      const projectId = yield* idAllocator.allocate.project({
+        fixtureName: "provider-session-manager-delta-pin",
       });
-
-      yield* effect.pipe(
-        Effect.provide(
-          layerTest({
-            state,
-            idleTimeoutMs: 60 * 60_000,
-            capabilities: {
-              ...CodexCapabilities,
-              turns: {
-                ...CodexCapabilities.turns,
-                activeSteeringInterruptsTools: true,
-              },
-            },
-            steerTurn: () => Ref.update(steerCalls, (n) => n + 1),
-          }),
-        ),
-      );
-    }),
-);
-
-it.effect(
-  "ProviderSessionManagerV2 steers a stalled command blocked on an interactive prompt without persisting a user message",
-  () =>
-    Effect.gen(function* () {
-      const state = yield* Ref.make(emptyState);
-      const steered = yield* Deferred.make<ProviderAdapter.ProviderAdapterV2SteerInput>();
-      const effect = Effect.gen(function* () {
-        const eventSink = yield* EventSink.EventSinkV2;
-        const idAllocator = yield* IdAllocator.IdAllocatorV2;
-        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-        const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
-        const now = yield* DateTime.now;
-        const threadId = ThreadId.make("thread-provider-session-manager-command-stall");
-        const runId = idAllocator.derive.run({ threadId, ordinal: 1 });
-        const nodeId = idAllocator.derive.rootNode({ runId });
-        const providerSessionId = yield* idAllocator.allocate.providerSession({
-          providerInstanceId: modelSelection.instanceId,
-          threadId,
-        });
-        const providerThread = makeProviderThread({
-          idAllocator,
-          threadId,
-          providerSessionId,
-          now,
-        });
-        const providerTurnId = idAllocator.derive.providerTurn({
-          driver: CODEX_DRIVER,
-          nativeTurnId: "command-stall-turn",
-        });
-        yield* eventSink.write({
-          events: [
-            yield* makeThreadCreatedEvent({ idAllocator, threadId, now }),
-            {
-              id: yield* idAllocator.allocate.event({ threadId }),
-              type: "provider-thread.updated",
-              threadId,
-              occurredAt: now,
-              payload: providerThread,
-            },
-          ],
-        });
-        const runtime = yield* manager.open({
-          threadId,
-          providerSessionId,
-          modelSelection,
-          runtimePolicy,
-        });
-        const subscription = yield* runtime.subscribeEvents!;
-        const published = yield* Queue.unbounded<void>();
-        const collected = yield* subscription.events.pipe(
-          Stream.tap((event) =>
-            event.type === "turn_item.updated" ? Queue.offer(published, undefined) : Effect.void,
-          ),
-          Stream.runCollect,
-          Effect.forkScoped,
-        );
-        const adapterQueue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId));
-        assert.isDefined(adapterQueue);
-
-        const itemId = idAllocator.derive.turnItemFromProviderItem({
-          driver: CODEX_DRIVER,
-          nativeItemId: "stalled-brew-cmd",
-        });
-        yield* Queue.offer(adapterQueue!, {
-          type: "turn_item.updated",
-          driver: CODEX_DRIVER,
-          turnItem: {
-            id: itemId,
-            threadId,
-            runId,
-            nodeId,
-            providerThreadId: providerThread.id,
-            providerTurnId,
-            nativeItemRef: null,
-            parentItemId: null,
-            ordinal: 1,
-            type: "command_execution",
-            title: null,
-            status: "running",
-            input: "brew uninstall --cask charles",
-            startedAt: now,
-            completedAt: null,
-            updatedAt: now,
-          },
-        });
-        yield* Queue.take(published);
-
-        yield* Queue.offer(adapterQueue!, {
+      const threadId = yield* idAllocator.allocate.thread({
+        fixtureName: "provider-session-manager-delta-pin",
+        projectId,
+      });
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      const itemId = idAllocator.derive.turnItemFromProviderItem({
+        driver: CODEX_DRIVER,
+        nativeItemId: "sh_long",
+      });
+      yield* eventSink.write({
+        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+      });
+      yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+      const events = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId))!;
+      const emitDelta = (chunk: string) =>
+        Queue.offer(events, {
           type: "command_output.delta",
           driver: CODEX_DRIVER,
           threadId,
           itemId,
-          chunk: "Password:",
-        });
-        yield* TestClock.adjust("15 seconds");
-        const steerInput = yield* Deferred.await(steered);
-        assert.equal(steerInput.threadId, threadId);
-        assert.equal(steerInput.runId, runId);
-        assert.equal(steerInput.providerTurnId, providerTurnId);
-        assert.include(steerInput.message.text, "credential");
-        assert.include(steerInput.message.text, "request_secret");
-        assert.notInclude(steerInput.message.text, "brew uninstall");
-
-        // The synthetic watchdog steer must NOT persist a fake user bubble into thread history.
-        const records = yield* projectionStore.getThreadRecords(threadId, ["messages"]);
-        assert.equal(records.messages.length, 0);
-
-        yield* Queue.offer(adapterQueue!, {
-          type: "turn.terminal",
-          driver: CODEX_DRIVER,
-          providerThreadId: providerThread.id,
-          providerTurnId,
-          runOrdinal: 1,
-          status: "completed",
-          failure: null,
-          threadDisposition: "reusable",
-        });
-        yield* Queue.offer(adapterQueue!, {
-          type: "provider_session.updated",
-          driver: CODEX_DRIVER,
-          providerSession: { ...runtime.providerSession, status: "stopped", updatedAt: now },
-        });
-        yield* Queue.end(adapterQueue!);
-        yield* Fiber.join(collected);
-      });
-
-      yield* effect.pipe(
-        Effect.provide(
-          layerTest({
-            state,
-            idleTimeoutMs: 60 * 60_000,
-            steerTurn: (steerInput) => Deferred.succeed(steered, steerInput).pipe(Effect.asVoid),
-          }),
-        ),
-      );
-    }),
-);
-
-it.effect(
-  "ProviderSessionManagerV2 survives when command-stall steering is unsupported by the provider",
-  () =>
-    Effect.gen(function* () {
-      const state = yield* Ref.make(emptyState);
-      const steerAttempted = yield* Deferred.make<void>();
-      const effect = Effect.gen(function* () {
-        const eventSink = yield* EventSink.EventSinkV2;
-        const idAllocator = yield* IdAllocator.IdAllocatorV2;
-        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-        const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
-        const now = yield* DateTime.now;
-        const threadId = ThreadId.make("thread-provider-session-manager-command-stall-unsupported");
-        const runId = idAllocator.derive.run({ threadId, ordinal: 1 });
-        const nodeId = idAllocator.derive.rootNode({ runId });
-        const providerSessionId = yield* idAllocator.allocate.providerSession({
-          providerInstanceId: modelSelection.instanceId,
-          threadId,
-        });
-        const providerThread = makeProviderThread({
-          idAllocator,
-          threadId,
-          providerSessionId,
-          now,
-        });
-        const providerTurnId = idAllocator.derive.providerTurn({
-          driver: CODEX_DRIVER,
-          nativeTurnId: "command-stall-unsupported-turn",
-        });
-        yield* eventSink.write({
-          events: [
-            yield* makeThreadCreatedEvent({ idAllocator, threadId, now }),
-            {
-              id: yield* idAllocator.allocate.event({ threadId }),
-              type: "provider-thread.updated",
-              threadId,
-              occurredAt: now,
-              payload: providerThread,
-            },
-          ],
-        });
-        const runtime = yield* manager.open({
-          threadId,
-          providerSessionId,
-          modelSelection,
-          runtimePolicy,
-        });
-        const subscription = yield* runtime.subscribeEvents!;
-        const published = yield* Queue.unbounded<void>();
-        const collected = yield* subscription.events.pipe(
-          Stream.tap((event) =>
-            event.type === "turn_item.updated" ? Queue.offer(published, undefined) : Effect.void,
+          chunk,
+        }).pipe(Effect.andThen(Queue.take(appended)));
+      const nextIdleCheck = TestClock.adjust("1 minute").pipe(
+        Effect.andThen(
+          Effect.raceFirst(
+            Queue.take(probes).pipe(Effect.as("probed" as const)),
+            Queue.take(eventStreamsEnded).pipe(Effect.as("released" as const)),
           ),
-          Stream.runCollect,
-          Effect.forkScoped,
-        );
-        const adapterQueue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId));
-        assert.isDefined(adapterQueue);
-
-        const itemId = idAllocator.derive.turnItemFromProviderItem({
-          driver: CODEX_DRIVER,
-          nativeItemId: "stalled-unsupported-cmd",
-        });
-        yield* Queue.offer(adapterQueue!, {
-          type: "turn_item.updated",
-          driver: CODEX_DRIVER,
-          turnItem: {
-            id: itemId,
-            threadId,
-            runId,
-            nodeId,
-            providerThreadId: providerThread.id,
-            providerTurnId,
-            nativeItemRef: null,
-            parentItemId: null,
-            ordinal: 1,
-            type: "command_execution",
-            title: null,
-            status: "running",
-            input: "ssh prod",
-            output: "Enter passphrase for key '/Users/alice/.ssh/id_ed25519': ",
-            startedAt: now,
-            completedAt: null,
-            updatedAt: now,
-          },
-        });
-        yield* Queue.take(published);
-        yield* TestClock.adjust("15 seconds");
-        yield* Deferred.await(steerAttempted);
-
-        // Session stays alive and records a user-visible warning notice when steering is unsupported.
-        assert.isTrue(Option.isSome(yield* manager.get(providerSessionId)));
-        const noticeRecords = yield* projectionStore.getThreadRecords(threadId, ["turnItems"], {
-          turnItemTypes: ["system_notice"],
-        });
-        assert.equal(noticeRecords.turnItems.length, 1);
-        assert.equal(noticeRecords.turnItems[0]?.type, "system_notice");
-        yield* Queue.offer(adapterQueue!, {
-          type: "turn.terminal",
-          driver: CODEX_DRIVER,
-          providerThreadId: providerThread.id,
-          providerTurnId,
-          runOrdinal: 1,
-          status: "completed",
-          failure: null,
-          threadDisposition: "reusable",
-        });
-        yield* Queue.offer(adapterQueue!, {
-          type: "provider_session.updated",
-          driver: CODEX_DRIVER,
-          providerSession: { ...runtime.providerSession, status: "stopped", updatedAt: now },
-        });
-        yield* Queue.end(adapterQueue!);
-        const events = Array.from(yield* Fiber.join(collected));
-        assert.isTrue(events.some((event) => event.type === "turn.terminal"));
-      });
-
-      yield* effect.pipe(
-        Effect.provide(
-          layerTest({
-            state,
-            idleTimeoutMs: 60 * 60_000,
-            steerTurn: (steerInput) =>
-              Deferred.succeed(steerAttempted, undefined).pipe(
-                Effect.andThen(
-                  Effect.fail(
-                    new ProviderAdapter.ProviderAdapterSteerRunUnsupportedError({
-                      driver: CODEX_DRIVER,
-                      providerThreadId: steerInput.providerThread.id,
-                    }),
-                  ),
-                ),
-              ),
-          }),
         ),
       );
-    }),
-);
 
-it.effect(
-  "ProviderSessionManagerV2 reopens an idle session after its provider instance is rebuilt",
-  () =>
-    Effect.gen(function* () {
-      const state = yield* Ref.make(emptyState);
-      const instanceGeneration = yield* Ref.make(0);
-      const effect = Effect.gen(function* () {
-        const eventSink = yield* EventSink.EventSinkV2;
-        const idAllocator = yield* IdAllocator.IdAllocatorV2;
-        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-        const now = yield* DateTime.now;
-        const threadId = ThreadId.make("thread-provider-session-manager-instance-rebuilt");
-        const providerSessionId = yield* idAllocator.allocate.providerSession({
-          providerInstanceId: modelSelection.instanceId,
-          threadId,
-        });
-        yield* eventSink.write({
-          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
-        });
-        const open = manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+      // Delta output refreshes a pinned idle session so active background shells stay live past maxIdlePinMs.
+      for (const chunk of ["step 1\n", "step 2\n", "step 3\n"]) {
+        assert.equal(yield* nextIdleCheck, "probed");
+        assert.equal(yield* emitDelta(chunk), chunk);
+      }
+      assert.isTrue(yield* manager.isLive(providerSessionId));
 
-        const first = yield* open;
-        assert.strictEqual(yield* open, first);
-
-        // Settings changes close the old instance's scope, which can stop the session's process.
-        yield* Ref.set(instanceGeneration, 1);
-        const reopened = yield* open;
-
-        assert.notStrictEqual(reopened, first);
-        assert.equal((yield* Ref.get(state)).openCount, 2);
-        assert.strictEqual(yield* open, reopened);
-      });
-
-      yield* effect.pipe(
-        Effect.provide(layerTest({ state, idleTimeoutMs: 60_000, instanceGeneration })),
-      );
-    }),
+      // Once silent for maxIdlePinMs, the pin expires and releases the session.
+      assert.equal(yield* nextIdleCheck, "probed");
+      assert.equal(yield* nextIdleCheck, "probed");
+      assert.equal(yield* nextIdleCheck, "probed");
+      assert.equal(yield* Queue.take(eventStreamsEnded), providerSessionId);
+      assert.isFalse(yield* manager.isLive(providerSessionId));
+    }).pipe(
+      Effect.provide(
+        layerTest({
+          state,
+          capabilities: ExclusiveCapabilities,
+          idleTimeoutMs: 60_000,
+          maxIdlePinMs: 2 * 60_000,
+          backgroundTasksEndWithProcess: false,
+          hasPendingBackgroundWork,
+          eventStreamsEnded,
+          commandOutputLayer,
+        }),
+      ),
+      Effect.scoped,
+    );
+  }),
 );

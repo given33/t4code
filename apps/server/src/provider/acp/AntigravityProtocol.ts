@@ -244,6 +244,37 @@ const isElicitationCompanion = Schema.is(
   }),
 );
 
+function antigravityOptionLabels(
+  choices: ReadonlyArray<ElicitationChoice>,
+): ReadonlyMap<string, string> {
+  const counts = new Map<string, number>();
+  for (const choice of choices) {
+    const label = choice.title.trim();
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const used = new Set<string>();
+  for (const choice of choices) {
+    const label = choice.title.trim();
+    if ((counts.get(label) ?? 0) === 1) used.add(label);
+  }
+  const labels = new Map<string, string>();
+  for (const [index, choice] of choices.entries()) {
+    const base = choice.title.trim();
+    let label = base;
+    if ((counts.get(base) ?? 0) > 1) {
+      let suffix = index + 1;
+      label = `${base} (${suffix})`;
+      while (used.has(label)) {
+        suffix += 1;
+        label = `${base} (${suffix})`;
+      }
+    }
+    used.add(label);
+    labels.set(choice.const, label);
+  }
+  return labels;
+}
+
 // Matches file references appended by `appendUserInputAttachmentPaths`.
 const QUESTION_ATTACHMENT_PATTERN = /^Attached (?:image|file) "(?:\\.|[^"\\\r\n])*": "/;
 
@@ -281,6 +312,8 @@ export const extractAntigravityElicitationForm: NonNullable<
     readonly title: string;
     readonly choices: ReadonlyArray<ElicitationChoice>;
     readonly optionValues: ReadonlySet<string>;
+    readonly optionLabels: ReadonlyMap<string, string>;
+    readonly answerValues: ReadonlyMap<string, string>;
     readonly multiSelect: boolean;
   }> = [];
 
@@ -297,12 +330,20 @@ export const extractAntigravityElicitationForm: NonNullable<
     }
     const optionValues = new Set(parsed.choices.map((option) => option.const));
     if (optionValues.size !== parsed.choices.length) return undefined;
+    const optionLabels = antigravityOptionLabels(parsed.choices);
+    const answerValues = new Map<string, string>();
+    for (const option of parsed.choices) {
+      answerValues.set(option.const, option.const);
+      answerValues.set(optionLabels.get(option.const)!, option.const);
+    }
     matched.push({
       id,
       index: Number(id.slice(1)),
       title: parsed.title,
       choices: parsed.choices,
       optionValues,
+      optionLabels,
+      answerValues,
       multiSelect: parsed.multiSelect,
     });
   }
@@ -320,7 +361,7 @@ export const extractAntigravityElicitationForm: NonNullable<
     header: `Question ${position + 1}`,
     question: entry.title,
     options: entry.choices.map((option) => {
-      const label = option.title.trim();
+      const label = entry.optionLabels.get(option.const)!;
       return {
         label,
         value: option.const,
@@ -344,8 +385,9 @@ export const extractAntigravityElicitationForm: NonNullable<
             const notes: string[] = [];
             for (const item of answer) {
               if (typeof item !== "string") return { action: "cancel" };
-              if (entry.optionValues.has(item)) {
-                selected.add(item);
+              const optionValue = entry.answerValues.get(item);
+              if (optionValue !== undefined) {
+                selected.add(optionValue);
               } else if (QUESTION_ATTACHMENT_PATTERN.test(item)) {
                 notes.push(item);
               } else {
@@ -353,8 +395,9 @@ export const extractAntigravityElicitationForm: NonNullable<
                 if (marker >= 0) {
                   const prefix = item.slice(0, marker);
                   const note = item.slice(marker + 2);
-                  if (entry.optionValues.has(prefix) && note.trim().length > 0) {
-                    selected.add(prefix);
+                  const optionValue = entry.answerValues.get(prefix);
+                  if (optionValue !== undefined && note.trim().length > 0) {
+                    selected.add(optionValue);
                     notes.push(note);
                     continue;
                   }
@@ -376,16 +419,18 @@ export const extractAntigravityElicitationForm: NonNullable<
         if (typeof answer !== "string" || answer.trim().length === 0) {
           return { action: "cancel" };
         }
-        if (entry.optionValues.has(answer)) {
-          entries.push([entry.id, answer]);
+        const optionValue = entry.answerValues.get(answer);
+        if (optionValue !== undefined) {
+          entries.push([entry.id, optionValue]);
           continue;
         }
         const marker = answer.indexOf("\n\n");
         if (marker >= 0) {
           const prefix = answer.slice(0, marker);
           const note = answer.slice(marker + 2);
-          if (entry.optionValues.has(prefix) && note.trim().length > 0) {
-            entries.push([entry.id, prefix], [companionId, note]);
+          const prefixValue = entry.answerValues.get(prefix);
+          if (prefixValue !== undefined && note.trim().length > 0) {
+            entries.push([entry.id, prefixValue], [companionId, note]);
             continue;
           }
         }

@@ -295,7 +295,9 @@ function LinkedEnvironmentRow({
               }
               pingClassName={null}
             />
-            <h3 className="text-sm font-medium text-foreground">{displayLabel}</h3>
+            <h3 className="text-sm font-medium text-foreground" dir={textDirection(displayLabel)}>
+              {displayLabel}
+            </h3>
             {activeTransport !== null ? (
               <span
                 className={cn(

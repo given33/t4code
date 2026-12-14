@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "34977e48f58",
-  "lastSyncedAt": "2026-12-13",
+  "lastSyncedUpstreamCommit": "349fb6fb16e",
+  "lastSyncedAt": "2026-12-14",
   "lockDecisions": [
     {
       "lock": 31,
@@ -498,6 +498,36 @@
       "sha": "a8121c16bf",
       "pr": 54583,
       "reason": "Follow-up fix for deferred #54214 mobile collapsible thread groups."
+    },
+    {
+      "sha": "fc9d1b57cf",
+      "pr": 54972,
+      "reason": "Follow-up feature for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "81100db245",
+      "pr": 54986,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "0a88188124",
+      "pr": 53592,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "8076a0da1a",
+      "pr": 55040,
+      "reason": "Mobile thread-title snooze/settle UI depends on deferred #48707 threadListV2 & conflicts with Lock #5; non-UI parts synced."
+    },
+    {
+      "sha": "12de944f25",
+      "pr": 55043,
+      "reason": "Mobile customizable thread swipe actions UI depends on deferred #48707 threadListV2 & conflicts with Lock #5; non-UI parts synced."
+    },
+    {
+      "sha": "8f1068c044",
+      "pr": 55176,
+      "reason": "Cursor AdapterHarness test migration assumes upstream Grok Build provider-cursor/adapter.ts refactor not present in T4 (Muse part ported; Cursor suite kept green at T4 HEAD)."
     }
   ],
   "history": [
@@ -624,6 +654,16 @@
       "redlineSkipped": 10,
       "excluded": 7,
       "notes": "Upstream v0.1.16 major release sync across 4 directory-balanced workers (weights 65.8/65.5/65.5/65.0; 142 conflicts, 0 markers, 0 new TS errors across 16 workspaces): thread pop-out files/diffs/terminal (#51939 + @pierre/diffs patch, preserving Lock #19), queued message reorder + Esc stop + input/output tokens (#50351), inline subagents on web/desktop/mobile (#54172 + mobile threadActivity.ts sync), voice dictation prewarm & Hex English cleanup tagger (#53101/#53102/#53103/#53104 + transcribe-cpp 0.6.0 & onnxruntime-node 1.31.1), image attachment resize toggle (#52130), terminal Cmd+F find (#53160 preserving Lock #33), file selection quote/diff-open (#52099/#53194 gating duplicate toolbar for Lock #33), Codex/Claude/Pi/OpenCode background compaction (#52992/#53029/#53064), Claude in Chrome auto-enable (#52256), MCP startup warnings moved to Settings (#54291), mobile camera attachments (#53997), mobile Issues project filter (#52120) & single-env machine icon (#54144 preserving Lock #5), and Managed Codex update (#54375 preserving Lock #16). Excluded v0.1.16 version bump (3350c92fbad), Read Aloud (#54508), Blume docs (#54344), mobile-nitro, and lock-conflicting mobile rewrites (#54133 Lock #6/#24, #53908 Lock #10, #54214/#54583 threadListV2)."
+    },
+    {
+      "date": "2026-12-14",
+      "range": "34977e48f58..349fb6fb16e",
+      "commits": 349,
+      "autoApplied": 205,
+      "handPorted": 127,
+      "redlineSkipped": 15,
+      "excluded": 2,
+      "notes": "Full sync of 349 upstream commits across 4 conflict-weighted parallel seed/Kuka-T workers (weights 97/96/95.8/95.8; 136/136 conflicts resolved, 0 markers, 0 new TS errors across all workspaces): micromark ReDoS security patches (#54811), macOS low-memory local agent accounting (#55323 preserving T4 Windows statfs), CodexAdapterV2 fixes restored (0.171 compaction context gate, awaitClosed unload wait, auto-review denial reason, idempotent rollback), effect-claim DB index migration renumbered to 139/140 (#55270), thinking tokens in usage (#55115 preserving Lock #6/#24), macOS screenshot shortcut guard (#54942 preserving T4 7-period usage shortcuts), Pi/Codex/ACP/Antigravity/Claude/OpenCode AdapterHarness test migrations (T4 OpenCode prompt-admission tests moved to adapter.t4.test.ts), Sidebar host-pressure warning, and full web/desktop/mobile/server fixes preserving all T4 locks (Locks #1/#5/#6/#11/#16/#24/#31 and T4 sentFrom). Stripped apps/mobile-nitro/ via --exclude-path; deferred #54972/#54986/#53592 (mobile-nitro), #55040/#55043 UI wiring (Lock #5 / threadListV2), and #55176 Cursor test migration."
     }
   ]
 }

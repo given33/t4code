@@ -162,12 +162,16 @@ const MODEL_IDS: Record<number, string> = {
   1681: "gemini-pro-orchestrator-argon",
 };
 
-// Effort and routing variants share the base model's price.
+// Effort and routing variants share the base model's price. `-h` is
+// Gemini-only: LiteLLM prices other `-h` ids (e.g. glm-4.7-h) separately.
 export const antigravityRateModel = (model: string) => {
-  const base = model.replace(
-    /-(?:extra-low|low|medium|high|xhigh|tiered|control|thinking|agent|orchestrator|trial|n|r)$/,
-    "",
-  );
+  const base =
+    model.startsWith("gemini-") && model.endsWith("-h")
+      ? model.slice(0, -2)
+      : model.replace(
+          /-(?:extra-low|low|medium|high|xhigh|tiered|control|thinking|agent|orchestrator|trial|n|r)$/,
+          "",
+        );
   return /^gemini-3-flash-(?:agent(?:-[ab])?|[ab])$/.test(model)
     ? "gemini-3.5-flash"
     : model === "gemini-3.7-flash-safety-le"
@@ -521,7 +525,7 @@ export const makeAntigravityUsageCache = (): AntigravityUsageCache => ({
 });
 
 export const ANTIGRAVITY_CACHE_FILE_NAME = "usage-antigravity-cache-v1.json";
-const ANTIGRAVITY_CACHE_VERSION = 1 as const;
+const ANTIGRAVITY_CACHE_VERSION = 2 as const;
 
 type SerializedCandidate = readonly [
   timestampMs: number,
@@ -875,7 +879,7 @@ async function recaptureSettledFingerprint(
   return postDb !== null &&
     sameFileContentMeta(preDb, postDb) &&
     sameFileContentMeta(preWal, postWal)
-    ? `${formatStatPart(postDb)}/${formatStatPart(postWal)}`
+    ? `${formatStatPart(postDb)}/${formatStatPart(postWal !== null && postWal.size > 0 ? postWal : null)}`
     : preFingerprint;
 }
 
@@ -901,7 +905,7 @@ async function statDatabases(discovered: readonly DiscoveredDb[]): Promise<reado
         ...item,
         dbStat,
         walStat,
-        fingerprint: `${formatStatPart(dbStat)}/${formatStatPart(walStat)}`,
+        fingerprint: `${formatStatPart(dbStat)}/${formatStatPart(walStat !== null && walStat.size > 0 ? walStat : null)}`,
         mtimeMs: dbStat.mtimeMs,
       };
     }

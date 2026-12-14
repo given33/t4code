@@ -554,7 +554,13 @@ describe("Antigravity permissions and questions", () => {
       },
     ]);
 
-    expect(form?.respond({ q1: "2", q2: ["1", "3", "1"], q10: "1" })).toEqual({
+    expect(
+      form?.respond({
+        q1: "Local-only server",
+        q2: ["Type checking", "Fuzzing", "Type checking"],
+        q10: "Yes",
+      }),
+    ).toEqual({
       action: "accept",
       content: { q1: "2", q2: ["1", "3"], q10: "1" },
     });
@@ -585,13 +591,13 @@ describe("Antigravity permissions and questions", () => {
 
     expect(
       form?.respond({
-        q1: `1\n\n${imageRef}`,
-        q2: ["1", "3", fileRef],
+        q1: `Local-only server\n\n${imageRef}`,
+        q2: ["Type checking", "Fuzzing", fileRef],
       }),
     ).toEqual({
       action: "accept",
       content: {
-        q1: "1",
+        q1: "2",
         q1_other: imageRef,
         q2: ["1", "3"],
         q2_other: fileRef,

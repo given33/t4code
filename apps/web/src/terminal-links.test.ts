@@ -135,7 +135,6 @@ describe("extractTerminalLinks", () => {
     "README.md(42,7): see details",
     "run.sh: line 3",
     "my run.sh: line 3: foo: command not found",
-    "main.cs(42,7): error CS1002: expected semicolon",
     "Connecting to api.example.com:443...",
     "dial tcp: lookup db.internal:5432: no such host",
     "redis.local:6379> PING",
@@ -476,6 +475,19 @@ describe("extractTerminalLinks", () => {
       ]);
     },
   );
+
+  it("offers the closing location in a bare C# compiler diagnostic as the fallback", () => {
+    const text = "Program.cs(12,5)";
+    expect(extractTerminalLinks(`${text}: error CS1002: ; expected`)).toEqual([
+      {
+        kind: "path",
+        text,
+        start: 0,
+        end: text.length,
+        fallback: { text: "Program.cs:12:5", end: text.length },
+      },
+    ]);
+  });
 
   it.each([
     ['  File "/home/dev/app/x.py", line 12, in f', "/home/dev/app/x.py"],

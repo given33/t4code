@@ -1,5 +1,6 @@
 import {
   USAGE_CONTRACT_VERSION,
+  UsageProviderKind,
   type EnvironmentId,
   type UsageModelFilter,
   type UsageSummary,
@@ -21,6 +22,40 @@ export function usageSummaryInput(
   modelFilter: UsageModelFilter | undefined,
 ): UsageSummaryInput {
   return modelFilter === undefined ? input : { ...input, modelFilter };
+}
+
+export function withoutUsageProviders<E extends { readonly summary: UsageSummary | null }>(
+  environments: readonly E[],
+  hiddenProviders: ReadonlySet<UsageProviderKind>,
+): readonly E[] {
+  if (hiddenProviders.size === 0) return environments;
+  return environments.map((environment) =>
+    environment.summary === null
+      ? environment
+      : {
+          ...environment,
+          summary: {
+            ...environment.summary,
+            buckets: environment.summary.buckets.filter(
+              (bucket) => !hiddenProviders.has(bucket.provider),
+            ),
+            sources: environment.summary.sources.filter(
+              (source) => !hiddenProviders.has(source.fingerprint.provider),
+            ),
+          },
+        },
+  );
+}
+
+export function toggleUsageProvider(
+  hidden: ReadonlySet<UsageProviderKind>,
+  provider: UsageProviderKind | null,
+) {
+  if (provider === null) return new Set(hidden.size === 0 ? UsageProviderKind.literals : []);
+  const next = new Set(hidden);
+  if (next.has(provider)) next.delete(provider);
+  else next.add(provider);
+  return next;
 }
 
 const USAGE_SNAPSHOT_STORAGE_KEY = "t4code:usage-summary-snapshots:v1";

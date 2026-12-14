@@ -101,6 +101,10 @@ chmod +x ./T3-Code.AppImage
 ./T3-Code.AppImage
 ```
 
+Extracted AppImage copies cannot update themselves; keep the original AppImage
+and point your shortcut to it. On Ubuntu or Debian, the `.deb` provides a launcher
+and can update with a password prompt.
+
 The `.deb` updates itself like the other desktop builds. It asks for your
 password to install each update. If your desktop has no password prompt, the
 update fails. Download the new `.deb` and install it the same way.

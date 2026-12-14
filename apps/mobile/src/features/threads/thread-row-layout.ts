@@ -10,6 +10,7 @@ import { useCallback, useMemo } from "react";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { DEFAULT_THREAD_SWIPES, type ThreadSwipePreferences } from "./thread-swipe-config";
 
 const EMPTY_LAYOUT = {};
 const EMPTY_DETAILED_GROUPS: ReadonlyArray<string> = [];
@@ -30,6 +31,14 @@ export function useThreadRowLayout() {
         "terminals",
       ),
     [stored],
+  );
+}
+
+export function useThreadSwipes(): ThreadSwipePreferences {
+  return useAtomValue(mobilePreferencesAtom, (preferences) =>
+    AsyncResult.isSuccess(preferences)
+      ? (preferences.value.threadSwipes ?? DEFAULT_THREAD_SWIPES)
+      : DEFAULT_THREAD_SWIPES,
   );
 }
 

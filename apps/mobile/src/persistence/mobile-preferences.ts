@@ -42,6 +42,7 @@ import {
   type ThreadListSection,
   type ThreadListSortOrder,
 } from "../features/threads/threadListSort";
+import { ThreadSwipePreferences } from "../features/threads/thread-swipe-config";
 import type { ReviewDefaultSection } from "../features/review/reviewModel";
 import { isMicrophoneKind, type MicrophoneEntry } from "../lib/microphonePriority";
 import { MOBILE_THEME_IDS, type MobileThemeId, type MobileThemeMode } from "../lib/mobileTheme";
@@ -73,6 +74,7 @@ export const PullRequestSavedView = Schema.Struct({
 });
 export type PullRequestSavedView = typeof PullRequestSavedView.Type;
 const isPullRequestSavedView = Schema.is(PullRequestSavedView);
+const isThreadSwipePreferences = Schema.is(ThreadSwipePreferences);
 
 export const IssueSavedView = Schema.Struct({
   ...SavedViewIdentity.fields,
@@ -217,6 +219,11 @@ export interface Preferences {
   /** Thread list card layout, stored like the web client's `sidebarRowLayout`. */
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly workingShelfEnabled?: boolean;
+  readonly boringSidebarEnabled?: boolean;
+  /** User-configured full/secondary thread swipe actions. */
+  readonly threadSwipes?: ThreadSwipePreferences;
+  /** Set once the Labs page's unstable-features warning is accepted. */
+  readonly labsWarningAccepted?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
   readonly workflowQuestionKind?: string;
   readonly useLastProjectForNewThreads?: boolean;
@@ -339,6 +346,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     toolCallVisibility?: ToolCallVisibility;
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     workingShelfEnabled?: boolean;
+    boringSidebarEnabled?: boolean;
+    threadSwipes?: ThreadSwipePreferences;
+    labsWarningAccepted?: boolean;
     workflowQuestionKind?: string;
     useLastProjectForNewThreads?: boolean;
     lastThreadProject?: typeof ThreadProject.Type;
@@ -602,6 +612,15 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.workingShelfEnabled === "boolean") {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;
+  }
+  if (typeof parsed.boringSidebarEnabled === "boolean") {
+    preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;
+  }
+  if (isThreadSwipePreferences(parsed.threadSwipes)) {
+    preferences.threadSwipes = parsed.threadSwipes;
+  }
+  if (typeof parsed.labsWarningAccepted === "boolean") {
+    preferences.labsWarningAccepted = parsed.labsWarningAccepted;
   }
   if (typeof parsed.workflowQuestionKind === "string") {
     preferences.workflowQuestionKind = parsed.workflowQuestionKind;

@@ -87,6 +87,7 @@ import { canTurnThreadIntoProject, turnThreadIntoProject } from "./turnThreadInt
 import { threadCanArchive } from "../home/threadArchive";
 import { threadHandoffMenuAction } from "./ThreadGitControls.logic";
 import { useDetailedThreadGroup, useToggleDetailedThreadGroup } from "./thread-row-layout";
+import type { ThreadSwipePreferences } from "./thread-swipe-config";
 import {
   THREAD_LIST_V2_SETTLED_PAGE_COUNT,
   resolveThreadListV2SnoozeGateExpiryMs,
@@ -167,6 +168,7 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListV2Status, StatusLabel>> =
 };
 /** A row whose environment is checking in, so its content can be out of date. */
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
+const FADED_CARD_STYLE = { opacity: 0.55 } as const;
 const DONE_STATUS_LABEL: StatusLabel = {
   label: msg({ context: "thread status, turn finished" })`Done`,
   icon: "checkmark.circle",
@@ -1032,6 +1034,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly environmentMachine?: EnvironmentMachineKind;
   readonly hideProjectLabel?: boolean;
   readonly rowLayout: SidebarRowLayout;
+  readonly threadSwipes?: ThreadSwipePreferences;
   readonly pane?: "screen" | "sidebar";
   readonly showTrailingDivider?: boolean;
   readonly selected?: boolean;
@@ -1900,25 +1903,22 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     </View>
   ) : null;
 
+  // Keep one View around ThreadRowLines so sync/busy opacity changes do not remount its subtree mid-tap.
+  const dimmedCardContent = (
+    <View style={recede ? FADED_CARD_STYLE : syncDimmed ? SYNC_DIMMED_STYLE : undefined}>
+      {cardContent}
+    </View>
+  );
+
   const fadedCardContent = props.outline ? (
     <View className="ml-1 border-l border-border-subtle pl-3">
-      {recede ? (
-        <View style={{ opacity: 0.55 }}>{cardContent}</View>
-      ) : syncDimmed ? (
-        <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
-      ) : (
-        cardContent
-      )}
+      {dimmedCardContent}
       {snoozedRow && snoozeWakeLabelText ? (
         <Text className="text-xs text-foreground-muted">{snoozeWakeLabelText}</Text>
       ) : null}
     </View>
-  ) : recede ? (
-    <View style={{ opacity: 0.55 }}>{cardContent}</View>
-  ) : syncDimmed ? (
-    <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
   ) : (
-    cardContent
+    dimmedCardContent
   );
 
   const rowContent = (close: () => void) =>

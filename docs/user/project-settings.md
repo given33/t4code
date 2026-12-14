@@ -109,6 +109,13 @@ aside without breaking it, settle the thread; see [Settle or archive](thread-sid
 While a target thread waits for its account's usage limit to reset, recurring runs are skipped
 until the reset or until you switch the thread to another account.
 
+A successful run with no reply, such as a check that found nothing, moves its
+target thread to Settled without a completion alert, even if the thread was
+active. The thread stays active when it is pinned, snoozed, has auto-settle
+disabled, watches a pull request, or is waiting on you or on work. If that
+condition changes later, the earlier check does not settle it. A reply,
+failure, or question behaves normally.
+
 You can edit, pause, resume, run immediately, or delete a task from the list.
 Webhook tasks only run when their URL is called, so they can't be run
 immediately.

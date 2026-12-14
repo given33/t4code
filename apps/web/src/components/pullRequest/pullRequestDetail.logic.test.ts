@@ -1,4 +1,5 @@
 import { SourceControlProviderKind } from "@t3tools/contracts";
+import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
 import {
   GitCommandError,
   IssueOperationError,
@@ -56,7 +57,6 @@ import {
   pullRequestLinkSubject,
   readPullRequestDetailSnapshot,
   resolveDisplayedPullRequestDetail,
-  pullRequestReferenceHostTarget,
   resolvePullRequestReferenceHost,
   resolvePullRequestPrimaryControl,
   allowsSinglePullRequestMerge,

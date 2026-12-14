@@ -29,11 +29,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 // Narrow sidebars at the largest interface font: Woke, Snooze and Settle outgrow the row,
 // so the buttons sit wherever the Woke label pushes them.
 // In T4's project-grouped sidebar (Lock #8), unvisited woke threads are promoted to the top

@@ -10,9 +10,12 @@ import {
   type UsageSummaryInput,
 } from "@t3tools/contracts";
 import {
-  readCachedUsageSummary,
   refreshUsage,
   usageSummaryInput,
+  withoutUsageProviders,
+} from "@t3tools/client-runtime/state/usage";
+import {
+  readCachedUsageSummary,
   writeCachedUsageSummary,
 } from "@t3tools/client-runtime/state/usage";
 import { resolveUsageAccess } from "@t3tools/client-runtime/state/usage-access";
@@ -134,6 +137,25 @@ export function mergeAnsweredUsage(
   return mergeUsage(answered, USAGE_CONTRACT_VERSION);
 }
 
+function withoutProviders(
+  environments: readonly EnvironmentUsageStatus[],
+  hiddenProviders: ReadonlySet<UsageProviderKind>,
+): readonly EnvironmentUsageStatus[] {
+  return withoutUsageProviders(environments, hiddenProviders).map((environment) =>
+    environment.summary === null || environment.summary.projectTotals === undefined
+      ? environment
+      : {
+          ...environment,
+          summary: {
+            ...environment.summary,
+            projectTotals: environment.summary.projectTotals.filter(
+              (row) => !hiddenProviders.has(row.provider),
+            ),
+          },
+        },
+  );
+}
+
 const NO_HIDDEN_PROVIDERS: ReadonlySet<UsageProviderKind> = new Set();
 
 function sameSet<T>(a: ReadonlySet<T> | null, b: ReadonlySet<T> | null): boolean {
@@ -143,36 +165,6 @@ function sameSet<T>(a: ReadonlySet<T> | null, b: ReadonlySet<T> | null): boolean
     if (!b.has(value)) return false;
   }
   return true;
-}
-
-function withoutProviders(
-  environments: readonly EnvironmentUsageStatus[],
-  hiddenProviders: ReadonlySet<UsageProviderKind>,
-): readonly EnvironmentUsageStatus[] {
-  if (hiddenProviders.size === 0) return environments;
-  return environments.map((environment) =>
-    environment.summary === null
-      ? environment
-      : {
-          ...environment,
-          summary: {
-            ...environment.summary,
-            buckets: environment.summary.buckets.filter(
-              (bucket) => !hiddenProviders.has(bucket.provider),
-            ),
-            sources: environment.summary.sources.filter(
-              (source) => !hiddenProviders.has(source.fingerprint.provider),
-            ),
-            ...(environment.summary.projectTotals === undefined
-              ? {}
-              : {
-                  projectTotals: environment.summary.projectTotals.filter(
-                    (row) => !hiddenProviders.has(row.provider),
-                  ),
-                }),
-          },
-        },
-  );
 }
 
 function deriveSelection(

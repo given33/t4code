@@ -304,9 +304,10 @@ export const make = Effect.gen(function* () {
         }
       }
 
+      const compare = new Intl.Collator(undefined, { numeric: true }).compare;
       return {
         parentPath,
-        entries: entries.toSorted((left, right) => left.name.localeCompare(right.name)),
+        entries: entries.toSorted((left, right) => compare(left.name, right.name)),
       };
     },
   );

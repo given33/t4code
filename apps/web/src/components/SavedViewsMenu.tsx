@@ -151,7 +151,13 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
             {modified ? <span aria-label={gt`Modified view`}>*</span> : null}
             <ChevronDownIcon aria-hidden className="size-3 shrink-0" />
           </TooltipTrigger>
-          <TooltipPopup>{selectedView?.name ?? savedViewsLabel}</TooltipPopup>
+          <TooltipPopup>
+            {selectedView ? (
+              <span dir={textDirection(selectedView.name)}>{selectedView.name}</span>
+            ) : (
+              savedViewsLabel
+            )}
+          </TooltipPopup>
         </Tooltip>
         <MenuPopup align="start">
           {views.map((view) => (
@@ -171,9 +177,11 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
                 ) : (
                   <BookmarkIcon aria-hidden />
                 )}
-                <MenuItemLabel>{view.name}</MenuItemLabel>
+                <MenuItemLabel dir={textDirection(view.name)}>{view.name}</MenuItemLabel>
               </TooltipTrigger>
-              <TooltipPopup side="right">{view.name}</TooltipPopup>
+              <TooltipPopup side="right">
+                <span dir={textDirection(view.name)}>{view.name}</span>
+              </TooltipPopup>
             </Tooltip>
           ))}
           {views.length > 0 ? <MenuSeparator /> : null}

@@ -1,10 +1,9 @@
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
 import {
-  getQuestionAnswerPreview,
-  getQuestionAnswerText,
+  getQuestionAnswerHistory,
   getQuestionTextPreview,
-  hasQuestionAnswer,
+  userInputRequestQuestions,
 } from "@t3tools/client-runtime/work-log/user-input";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
@@ -510,8 +509,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       : (workEntry.toolIcon ?? workEntry.toolSource?.icon ?? serverIcon);
   const isReasoning = workEntry.itemType === "reasoning";
   const payload = workEntry.structuredPayload;
-  const questionAnswerQuestions =
-    payload?.type === "user_input_request" ? payload.questions : undefined;
+  const questionAnswerQuestions = userInputRequestQuestions(payload);
   const questionHeading = workEntry.questionAnswer
     ? getQuestionTextPreview(workEntry.questionAnswer)
     : "";
@@ -521,10 +519,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         ? gt`Thinking`
         : gt`Thought`
       : questionHeading || (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m));
-  const answerPreview =
-    workEntry.questionAnswer && hasQuestionAnswer(workEntry.questionAnswer)
-      ? getQuestionAnswerPreview(workEntry.questionAnswer, questionAnswerQuestions)
-      : null;
+  const answerPreview = workEntry.questionAnswer
+    ? getQuestionAnswerHistory(workEntry.questionAnswer, questionAnswerQuestions, m).preview
+    : null;
   const viewedImagePath = workEntryViewedImagePath(workEntry);
   const mcpSignIn =
     payload?.type === "system_notice" &&
@@ -724,11 +721,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               <span
                 className={cn(
                   "min-w-0 truncate",
-                  !expanded &&
-                    workEntry.questionAnswer &&
-                    hasQuestionAnswer(workEntry.questionAnswer)
-                    ? "text-foreground"
-                    : "text-muted-foreground",
+                  expanded ? "text-muted-foreground" : "text-foreground",
                 )}
               >
                 {answerPreview}
@@ -865,45 +858,29 @@ function QuestionAnswerHistory({
   questions,
 }: {
   answer: import("@t3tools/contracts").UserInputAttachmentAnswerPayload;
-  questions?:
-    | ReadonlyArray<
-        import("@t3tools/client-runtime/work-log/user-input").QuestionAnswerDisplayQuestion
-      >
-    | undefined;
+  questions?: ReturnType<typeof userInputRequestQuestions>;
 }) {
   const { activeThreadEnvironmentId } = use(TimelineRowCtx);
+  const { entries } = getQuestionAnswerHistory(answer, questions, useMessages());
   const attachments = Object.values(answer.attachmentsByQuestionId).flat();
   const resources = attachments.map((attachment) => ({
     _tag: "attachment" as const,
     attachmentId: attachment.id,
   }));
   const urls = useAssetUrls(activeThreadEnvironmentId, resources);
-  const questionById =
-    questions && questions.length > 0
-      ? new Map(questions.map((question) => [question.id, question] as const))
-      : undefined;
   return (
     <div className="ms-7.5 mt-2 space-y-2" onClick={stopRowToggle}>
-      {[
-        ...new Set([
-          ...Object.keys(answer.questionTextById ?? {}),
-          ...Object.keys(answer.answers),
-          ...Object.keys(answer.attachmentsByQuestionId),
-        ]),
-      ].map((questionId) => {
-        const question = questionById?.get(questionId);
-        const questionText = answer.questionTextById?.[questionId] ?? question?.question;
-        const answerText = getQuestionAnswerText(answer.answers[questionId], question);
+      {entries.map((entry) => {
         return (
-          <div key={questionId} className="space-y-1">
-            {questionText ? (
-              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{questionText}</p>
+          <div key={entry.id} className="space-y-1">
+            {entry.question ? (
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{entry.question}</p>
             ) : null}
-            {answerText ? (
-              <p className="ms-3 whitespace-pre-wrap text-sm text-muted-foreground">{answerText}</p>
+            {entry.text ? (
+              <p className="ms-3 whitespace-pre-wrap text-sm text-muted-foreground">{entry.text}</p>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              {(answer.attachmentsByQuestionId[questionId] ?? []).map((attachment) => {
+              {entry.attachments.map((attachment) => {
                 const url = urls[attachments.indexOf(attachment)];
                 return (
                   <a

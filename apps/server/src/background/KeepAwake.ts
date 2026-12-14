@@ -220,15 +220,15 @@ export const hasActiveWork = Effect.fn("KeepAwake.hasActiveWork")(function* (
   const providerThreadRows = yield* sql<{ readonly payload_json: string }>`
     SELECT pt.payload_json
     FROM orchestration_v2_projection_provider_threads AS pt
-    JOIN orchestration_v2_projection_threads AS thread
+    LEFT JOIN orchestration_v2_projection_threads AS thread
       ON thread.thread_id = pt.thread_id
     WHERE CASE WHEN json_valid(pt.payload_json)
         THEN json_array_length(pt.payload_json, '$.pendingBackgroundTasks') > 0
         ELSE 0 END
-      AND thread.deleted_at IS NULL
-      AND thread.archived_at IS NULL
+      AND (thread.thread_id IS NULL OR (thread.deleted_at IS NULL AND thread.archived_at IS NULL))
       AND (
-        thread.active_provider_thread_id IS NULL
+        thread.thread_id IS NULL
+        OR thread.active_provider_thread_id IS NULL
         OR thread.active_provider_thread_id = pt.provider_thread_id
       )
   `.pipe(NodeSqliteClient.readOnly);

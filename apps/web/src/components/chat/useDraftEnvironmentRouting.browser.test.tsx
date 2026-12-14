@@ -43,6 +43,7 @@ const resources = vi.hoisted(() => ({
         root: string,
       ) => Atom.Atom<AsyncResult.AsyncResult<ProjectReadFileResult, never>>
     >(),
+  pickedEnvironmentId: null as EnvironmentId | null,
   refreshSelection: vi.fn<(ids: readonly EnvironmentId[]) => Promise<EnvironmentId | null>>(),
 }));
 vi.mock("../../hooks/useLoadBalancedEnvironment", () => ({
@@ -52,20 +53,22 @@ vi.mock("../../hooks/useLoadBalancedEnvironment", () => ({
   ) => ({
     pending: false,
     failed: false,
-    environmentId: chooseLoadBalancedEnvironment(
-      ids.map((environmentId) => ({
-        environmentId,
-        weight: weights[environmentId] ?? 50,
-        resources: {
-          sampledAt: 100_000,
-          cpuUtilization: 0.2,
-          cpuCount: 8,
-          availableMemoryBytes: 8000,
-          totalMemoryBytes: 16000,
-        },
-      })),
-      100_000,
-    ),
+    environmentId:
+      resources.pickedEnvironmentId ??
+      chooseLoadBalancedEnvironment(
+        ids.map((environmentId) => ({
+          environmentId,
+          weight: weights[environmentId] ?? 50,
+          resources: {
+            sampledAt: 100_000,
+            cpuUtilization: 0.2,
+            cpuCount: 8,
+            availableMemoryBytes: 8000,
+            totalMemoryBytes: 16000,
+          },
+        })),
+        100_000,
+      ),
     refresh: () => {},
     refreshSelection: resources.refreshSelection,
   }),
@@ -165,6 +168,7 @@ function setup() {
   resources.beforeRefs.mockReset().mockResolvedValue(undefined);
   resources.projects = [];
   resources.projectListeners.clear();
+  resources.pickedEnvironmentId = null;
   const a = EnvironmentId.make("machine-a");
   const b = EnvironmentId.make("machine-b");
   const draftId = DraftId.make("fresh-routing-draft");

@@ -136,6 +136,7 @@ export function ThreadHeader(props: {
   };
   readonly subtitleAccent?: boolean;
   readonly gitControls: ThreadGitControlsProps;
+  readonly activityMenu?: AppBarMenu | null;
   readonly onReturnToThread?: () => void;
   readonly onRenameThread?: () => void;
   readonly canRenameThread?: boolean;
@@ -177,6 +178,11 @@ export function ThreadHeader(props: {
       }
     : null;
 
+  const threadMenu =
+    gitMenu && props.activityMenu
+      ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
+      : (gitMenu ?? props.activityMenu);
+
   let actions: AppBarAction[];
   let menus: AppBarMenu[];
   if (compactToolsMenu) {
@@ -215,14 +221,14 @@ export function ThreadHeader(props: {
             },
           ]
         : []),
-      ...(gitMenu
+      ...(threadMenu
         ? [
             {
               id: "workspace-git",
               title: "",
-              icon: menuIconName(gitMenu.icon),
+              icon: menuIconName(threadMenu.icon),
               inline: true,
-              items: gitMenu.items,
+              items: threadMenu.items,
             },
           ]
         : []),
@@ -243,7 +249,7 @@ export function ThreadHeader(props: {
     actions = [renameAction, filesAction].filter(
       (action): action is AppBarAction => action !== null,
     );
-    menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
+    menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
   }
 
   const hostResourcesTarget = props.hostResourcesTarget;
