@@ -1015,3 +1015,25 @@ it("updates the lineage row icon, badge, and hover card when a delegated child s
     expect(popup?.querySelector('svg[viewBox="0 0 128 128"] image')).not.toBeNull();
   });
 });
+
+it("lays a right-to-left title out right to left in the Lineage row tooltip", async () => {
+  setup();
+  const parentTitle = "مراجعة صفحة الإعدادات قبل إطلاق النسخة الجديدة (v2)";
+  state.threadTitles = { source: parentTitle };
+  await using screen = await render(
+    <ThreadRelationshipsPanel
+      environmentId={environmentId}
+      threadId={threadId}
+      showLineage
+      showSideChats
+    />,
+  );
+  await screen.getByText(parentTitle, { exact: true }).hover();
+  const tooltipTitle = page.getByText(parentTitle, { exact: true }).last();
+  await vi.waitFor(() => {
+    expect(page.getByText(parentTitle, { exact: true }).all()).toHaveLength(2);
+  });
+  await expect.element(tooltipTitle).toBeVisible();
+  expect(tooltipTitle.element().closest("button")).toBeNull();
+  expect(tooltipTitle.element().getAttribute("dir")).toBe("rtl");
+});

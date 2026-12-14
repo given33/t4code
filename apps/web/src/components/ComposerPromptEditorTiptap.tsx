@@ -144,10 +144,10 @@ import { AssistantCitationChip } from "./chat/AssistantCitationChip";
 import type { AssistantCitationSpeechTarget } from "./chat/AssistantCitationCommentEditor";
 import { HiddenThreadContext } from "./chat/backgroundThread";
 import {
-  type ComposerEditorMode,
   restoreComposerDraftEditorState,
   saveComposerDraftEditorState,
 } from "./chat/composerDraftHistory";
+import type { ComposerEditorMode } from "./chat/composerDraftHistoryCache";
 import { ModelMentionChip, modelMentionKey, modelMentionKeysAtom } from "./chat/ModelMentionChip";
 import { ComposerPluginLinkChip } from "./t4/plugins/ComposerPluginLinkChip";
 import { usePluginRegistrySnapshot } from "~/state/plugins";
