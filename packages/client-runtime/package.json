@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
+    "./mobile-thread-title": "./src/mobileThreadTitle.ts",
     "./t4/active-waits": {
       "types": "./src/t4/activeWaits.ts",
       "default": "./src/t4/activeWaits.ts"
