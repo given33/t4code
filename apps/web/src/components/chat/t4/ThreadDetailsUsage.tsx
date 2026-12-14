@@ -124,6 +124,12 @@ export interface ThreadDetailsUsageInput {
   readonly contextWindow: ContextWindowSnapshot | null;
 }
 
+function toneBarClass(tone: UsageLimitTone, muted = false): string {
+  if (tone === "error") return "bg-error";
+  if (tone === "warning") return "bg-warning";
+  return muted ? "bg-muted-foreground" : "bg-foreground/80";
+}
+
 function toneValueClass(tone: UsageLimitTone): string {
   if (tone === "error") return "text-error-foreground font-semibold";
   if (tone === "warning") return "text-warning-foreground font-semibold";
@@ -134,11 +140,12 @@ interface CompactSummaryItem {
   readonly key: string;
   readonly label: string;
   readonly left: number;
+  readonly timeLeft: number | null;
 }
 
 /**
- * Collapsible single-row usage limits section (`Limits` + compact `5H 92%  7D 34%`).
- * Clicking the header toggles the expanded bar view without shifting the header row.
+ * Collapsible single-row usage limits section (`Limits` + split-half inline bars with pace ticks
+ * `5H ━━|━ 92%  7D ━━|━ 34%`; expanded: reset countdown + full detail rows).
  */
 export function ThreadDetailsUsage({
   environmentId,
@@ -215,6 +222,8 @@ export function ThreadDetailsUsage({
         key: `pool:${window.id}`,
         label: shortLabels.get(`pool:${window.id}`) ?? window.label,
         left: window.remainingPercent,
+        timeLeft:
+          window.members.length === 1 ? paceRemainingPercent(window.members[0]!.window, now) : null,
       });
     }
   } else if (showInstanceRows && instanceNotice === null) {
@@ -223,6 +232,7 @@ export function ThreadDetailsUsage({
         key: `inst:${window.id}`,
         label: shortLabels.get(`inst:${window.id}`) ?? window.label,
         left: remainingPercent(window),
+        timeLeft: paceRemainingPercent(window, now),
       });
     }
   }
@@ -231,6 +241,7 @@ export function ThreadDetailsUsage({
       key: `quota:${quota.key}`,
       label: shortLabels.get(`quota:${quota.key}`) ?? quota.window.label,
       left: remainingPercent(quota.window),
+      timeLeft: paceRemainingPercent(quota.window, now),
     });
   }
   const visibleCompactItems = compactItems.slice(0, 2);
@@ -258,28 +269,62 @@ export function ThreadDetailsUsage({
           <span className={cn("shrink-0 text-xs", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
             {gt({ context: "thread details usage header" })`Limits`}
           </span>
-          <span className="flex-1" />
           {expanded ? (
-            headerResetText ? (
-              <span className="text-2xs font-normal tabular-nums text-muted-foreground/65">
-                {headerResetText}
-              </span>
-            ) : null
-          ) : visibleCompactItems.length > 0 ? (
-            <span className="inline-flex items-baseline gap-2.5 text-xs font-medium tabular-nums">
-              {visibleCompactItems.map((item) => (
-                <span key={item.key} className="inline-flex items-baseline gap-1">
-                  <span className="text-2xs font-normal text-muted-foreground/80">
-                    {item.label}
-                  </span>
-                  <span
-                    className={toneValueClass(usageLimitTone(item.left))}
-                  >{`${usageLimitDisplayPercent(item.left, showUsed)}%`}</span>
+            <>
+              <span className="flex-1" />
+              {headerResetText ? (
+                <span className="text-2xs font-normal tabular-nums text-muted-foreground/65">
+                  {headerResetText}
                 </span>
-              ))}
+              ) : null}
+            </>
+          ) : visibleCompactItems.length > 0 ? (
+            <span
+              className={cn(
+                "grid min-w-0 flex-1 items-center gap-2 text-2xs font-medium tabular-nums",
+                visibleCompactItems.length > 1 ? "grid-cols-2" : "grid-cols-1",
+              )}
+            >
+              {visibleCompactItems.map((item) => {
+                const displayed = usageLimitDisplayPercent(item.left, showUsed);
+                const tone = usageLimitTone(item.left);
+                const tick =
+                  item.timeLeft === null ? null : usageLimitDisplayPercent(item.timeLeft, showUsed);
+                return (
+                  <span key={item.key} className="flex min-w-0 items-center gap-1">
+                    <span className="max-w-12 shrink-0 truncate font-normal text-muted-foreground/80">
+                      {item.label}
+                    </span>
+                    <span
+                      aria-hidden
+                      className="relative h-1 min-w-3 flex-1 rounded-full bg-muted-foreground/22 dark:bg-muted-foreground/20"
+                    >
+                      {displayed > 0 ? (
+                        <span
+                          className={cn(
+                            "absolute inset-y-0 left-0 rounded-full",
+                            toneBarClass(tone),
+                          )}
+                          style={{ width: `max(${displayed}%, 4px)` }}
+                        />
+                      ) : null}
+                      {tick !== null ? (
+                        <span
+                          className="absolute -top-[1.5px] h-[7px] w-[2px] -translate-x-1/2 rounded-full bg-foreground/85 ring-1 ring-card"
+                          style={{ left: `clamp(1px, ${tick}%, calc(100% - 1px))` }}
+                        />
+                      ) : null}
+                    </span>
+                    <span className={cn("shrink-0", toneValueClass(tone))}>{`${displayed}%`}</span>
+                  </span>
+                );
+              })}
             </span>
           ) : instanceNotice ? (
-            <span className="text-xs font-normal text-muted-foreground">{gt`Unavailable`}</span>
+            <>
+              <span className="flex-1" />
+              <span className="text-xs font-normal text-muted-foreground">{gt`Unavailable`}</span>
+            </>
           ) : null}
         </ThreadDetailsControl>
 
@@ -549,16 +594,7 @@ export function UsageRow({
           <span className="relative h-1 rounded-full bg-muted-foreground/22 dark:bg-muted-foreground/20">
             {fill > 0 ? (
               <span
-                className={cn(
-                  "absolute inset-y-0 left-0 rounded-full",
-                  tone === "error"
-                    ? "bg-error"
-                    : tone === "warning"
-                      ? "bg-warning"
-                      : muted
-                        ? "bg-muted-foreground"
-                        : "bg-foreground/80",
-                )}
+                className={cn("absolute inset-y-0 left-0 rounded-full", toneBarClass(tone, muted))}
                 style={{ width: `max(${fill}%, 4px)` }}
               />
             ) : null}

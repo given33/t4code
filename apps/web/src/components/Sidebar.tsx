@@ -896,6 +896,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             promotedDraftThreadKeys,
           )
         : sortThreadsForSidebar(active, undefined, visible),
+    true,
   );
   return {
     pinnedThreads:
@@ -915,13 +916,14 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             preferredIds: optimisticDrop.order,
             getId: (thread) => scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
           }),
-    workingThreads: adjacentGroupMembers(sortWorkingThreadsBySend(working)),
+    workingThreads: adjacentGroupMembers(sortWorkingThreadsBySend(working), true),
     snoozedThreads: adjacentGroupMembers(
       snoozed.toSorted(
         (left, right) =>
           firstValidTimestampMs(left.snoozedUntil ?? null) -
           firstValidTimestampMs(right.snoozedUntil ?? null),
       ),
+      true,
     ),
     settledThreads: adjacentGroupMembers(sortSettledThreads(settled)),
     visibleThreads: visible,

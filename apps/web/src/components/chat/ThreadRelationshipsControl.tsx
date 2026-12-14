@@ -25,10 +25,7 @@ import {
   type ThreadRelationshipWalkRow,
 } from "@t3tools/client-runtime/state/thread-relationships";
 import { partitionProjectionSubagents } from "@t3tools/client-runtime/state/thread-subagents";
-import {
-  canDetachThreadProviderSession,
-  resolveLatestMergeBackRun,
-} from "@t3tools/client-runtime/state/thread-workflows";
+import { resolveLatestMergeBackRun } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   isProviderNativeSubagentThread,
   NodeId,
@@ -53,11 +50,9 @@ import {
   GitForkIcon,
   MessageSquareIcon,
   MessagesSquareIcon,
-  MoreHorizontalIcon,
   PanelRightIcon,
   PlusIcon,
   SquareIcon,
-  UnplugIcon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
@@ -106,7 +101,6 @@ import {
   withoutConversationSurfaces,
 } from "../../rightPanelStore";
 
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
@@ -592,15 +586,13 @@ export function ThreadRelationshipsPanel(props: {
   const onToggleSubagents = useStableCallback(toggleSubagents);
   const trigger = useSideThreadTrigger();
   const mergeBack = useAtomCommand(threadEnvironment.mergeBack);
-  const stopSession = useAtomCommand(threadEnvironment.stopSession);
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn);
   const stopWorkflowCommand = useAtomCommand(orchestrationEnvironment.stopWorkflow);
   const canOperateWorkflow = useAtomValue(
     orchestrationEnvironment.stopWorkflow.permissionAtom(props.environmentId),
   );
-  const [busyAction, setBusyAction] = useState<"merge" | "detach" | null>(null);
+  const [busyAction, setBusyAction] = useState<"merge" | null>(null);
   const mergeErrorToastId = useRef<string | null>(null);
-  const detachErrorToastId = useRef<string | null>(null);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
   const [expandedPreviousKey, setExpandedPreviousKey] = useState<string | null>(null);
   const [expandedSideChatsKey, setExpandedSideChatsKey] = useState<string | null>(null);
@@ -708,7 +700,6 @@ export function ThreadRelationshipsPanel(props: {
           graph.nodes.get(threadId)?.missing !== true ||
           threadTitles.error !== null)),
   );
-  const canDetach = projection ? canDetachThreadProviderSession(projection) : false;
 
   const {
     related = [],
@@ -796,9 +787,7 @@ export function ThreadRelationshipsPanel(props: {
       remoteActive.length > 0 ||
       remotePrevious.length > 0 ||
       hasProjectionSubagents ||
-      delegatedFrom !== undefined ||
-      // Disconnect lives in this heading, so a thread with only side chats still shows it.
-      (canDetach && sideChats.length > 0));
+      delegatedFrom !== undefined);
   const sideChatsVisible = props.showSideChats && sideChats.length > 0;
   const runningSideChats = sideChats.filter(({ edge }) => edge.status === "running").length;
   const sideChatsGroupIcon = (
@@ -876,26 +865,6 @@ export function ThreadRelationshipsPanel(props: {
       return;
     }
     openThread(mergeTargetThreadId);
-  };
-
-  const detach = async () => {
-    if (!canDetach || busyAction !== null) return;
-    if (detachErrorToastId.current !== null) {
-      toastManager.close(detachErrorToastId.current);
-      detachErrorToastId.current = null;
-    }
-    setBusyAction("detach");
-    const result = await stopSession({
-      environmentId: props.environmentId,
-      input: { threadId: props.threadId },
-    });
-    setBusyAction(null);
-    if (result._tag === "Failure") {
-      detachErrorToastId.current = toastManager.add({
-        type: "error",
-        title: gt`Could not disconnect agent session`,
-      });
-    }
   };
 
   const stopSubagent = async (
@@ -1229,7 +1198,6 @@ export function ThreadRelationshipsPanel(props: {
             (lineageVisible &&
               (hasSubagents ||
                 runningCount > 0 ||
-                canDetach ||
                 related.length > 0 ||
                 active.length > 0 ||
                 remoteActive.length > 0 ||
@@ -1238,50 +1206,25 @@ export function ThreadRelationshipsPanel(props: {
           data-thread-relationships-panel
           data-thread-side-chats-panel={sideChatsVisible ? "" : undefined}
           actions={
-            lineageVisible && (hasSubagents || canDetach) ? (
+            lineageVisible && hasSubagents ? (
               <div className="flex items-center gap-0.5">
-                {hasSubagents ? (
-                  <SharedTooltipTrigger
-                    render={
-                      <ThreadDetailsControl
-                        size="icon-xs"
-                        variant="ghost"
-                        part="icon"
-                        data-lineage-subagents
-                        aria-label={panelLabel}
-                        aria-expanded={subagentsOpen}
-                        onClick={onToggleSubagents}
-                      />
-                    }
-                    label={panelLabel}
-                    side="left"
-                  >
-                    <PanelRightIcon className="size-3.5" />
-                  </SharedTooltipTrigger>
-                ) : null}
-                {canDetach ? (
-                  <Menu>
-                    <MenuTrigger
-                      render={
-                        <ThreadDetailsControl
-                          size="icon-xs"
-                          variant="ghost"
-                          part="icon"
-                          aria-label={gt`More thread actions`}
-                          disabled={busyAction !== null}
-                        />
-                      }
-                    >
-                      <MoreHorizontalIcon className="size-3.5" />
-                    </MenuTrigger>
-                    <MenuPopup align="end" className="min-w-60 max-w-(--available-width)">
-                      <MenuItem onClick={() => void detach()}>
-                        <UnplugIcon className="size-3.5" />
-                        <T>Disconnect agent session</T>
-                      </MenuItem>
-                    </MenuPopup>
-                  </Menu>
-                ) : null}
+                <SharedTooltipTrigger
+                  render={
+                    <ThreadDetailsControl
+                      size="icon-xs"
+                      variant="ghost"
+                      part="icon"
+                      data-lineage-subagents
+                      aria-label={panelLabel}
+                      aria-expanded={subagentsOpen}
+                      onClick={onToggleSubagents}
+                    />
+                  }
+                  label={panelLabel}
+                  side="left"
+                >
+                  <PanelRightIcon className="size-3.5" />
+                </SharedTooltipTrigger>
               </div>
             ) : null
           }

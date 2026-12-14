@@ -322,7 +322,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Non-Negotiable Invariants**:
   - Right-sidebar `ThreadDetailsPanel` uses a strict 3-tier typography scale (`13px` primary rows across workspace/git/lineage/side-chats/servers/automations, `12px` meter labels & trailing status/counts/percentages across Usage limits, `Context`, diff totals, and side-chat statuses, and `11px` section eyebrow headings). The `Context` row aligns with official `ThreadDetailsControl` (`h-8`, `16px` rotating `>` → `v` disclosure chevron): providers with native breakdowns (`source === "provider"`, e.g. Claude / Kiro) show a multi-segment color-coded context bar even while collapsed (event-driven with server-side idle snapshot caching in `ThreadInspector`), and expand inline without duplicating the progress bar to display grouped active / space / deferred rows, expandable MCP tools / Memory files / Skills inventories, and `{tokens} until auto-compact` + `Compact session` actions; providers without native classification stay a clean non-expandable single row without fabricated categories or an expand chevron.
   - Right-sidebar `Connectors` row shares the identical `h-8` / `16px` `>` → `v` disclosure control and opens per-server status, reconnect (`provider.mcp.reconnect`), enable/disable toggle (`provider.mcp.toggle`), and OAuth sign-in actions.
-  - Right-sidebar `Usage limits` keeps the official monochrome dark/gray bar + pace tick + click-to-`/usage` navigation, automatically falls back to connected peer environments' readable limits when the local environment has none, filters Antigravity windows by the active model, orders windows consistently, and honors `hiddenLimitWindows` configured on `/usage`.
+  - Right-sidebar `Usage limits` (`t4/ThreadDetailsUsage.tsx`) collapses by default into a single 32px row keeping the `Limits` label on the left and displaying up to 2 equal-width inline `4px` bars with pace ticks (`5H ━━|━ 96%  7D ━━|━ 94%`, expanding to a single full-width bar when only one window is visible) using load-aligned warning thresholds (`<15%` amber, `<=5%` red), and expands on click to show the reset countdown + full monochrome bars with pace ticks, tooltips, and click-to-`/usage` navigation; automatically falls back to connected peer environments' readable limits when the local environment has none, filters Antigravity windows by the active model, orders windows consistently, and honors `hiddenLimitWindows` configured on `/usage`.
 
 ### 13. Mobile Stacked Multi-Photo Deck in Chat Feed
 
@@ -646,7 +646,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/chat/ThreadRelationshipsControl.tsx`
   - `apps/web/src/components/chat/t4/sideChatGrouping.ts`
 - **Non-Negotiable Invariants**:
-  - In `ThreadDetailsPanel`, side chats share the unified `Lineage` section, grouped by `t4/sideChatGrouping.ts`.
+  - In `ThreadDetailsPanel`, side chats share the unified `Lineage` section, grouped by `t4/sideChatGrouping.ts`, and the single-item `...` (`Disconnect agent session`) overflow menu is hidden from the `Lineage` header so only `Open subagents in panel` renders when subagents exist.
   - The assistant-text selection toolbar is upstream's (`Ask in side chat` always forks a new side chat with the quote as an unsent draft); T4's `Add to side chat` variant was retired on 2026-12-11.
 
 ### 32. Remove Hosted `app.t3.codes` Prompt Link Copy Actions

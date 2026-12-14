@@ -1571,6 +1571,8 @@ describe("Working shelf (beta)", () => {
           { kind: "group", key: "heading:G", section: "active", group: "G" },
           { kind: "thread", key: "g1", section: "active", group: "G" },
           { kind: "thread", key: "g2", section: "active", group: "G" },
+          { kind: "group", key: "heading:H", section: "active", group: "H" },
+          { kind: "thread", key: "h1", section: "active", group: "H" },
           row("a1", "active"),
           marker("settled-header"),
           marker("settled-placeholder"),
@@ -1578,23 +1580,27 @@ describe("Working shelf (beta)", () => {
         const joinTop = resolveSidebarDropTarget(listed, "a1", "g1")!;
         expect(joinTop.section).toBe("active");
         expect(joinTop.group).toBe("G");
-        expect(joinTop.activeOrder).toEqual(["a1", "g1", "g2"]);
+        expect(joinTop.activeOrder).toEqual(["a1", "g1", "g2", "h1"]);
         expect(joinTop.bounds).toEqual({ before: null, after: "g1" });
 
-        const toTop = resolveSidebarDropTarget(
+        // Groups list above ungrouped threads in Active, so dropping an ungrouped thread above a
+        // group is rejected while dropping a group heading onto active-placeholder succeeds.
+        expect(
+          resolveSidebarDropTarget(listed, "a1", sidebarMarkerId("active-placeholder")),
+        ).toBeNull();
+        const groupToTop = resolveSidebarDropTarget(
           listed,
-          "a1",
+          "heading:H",
           sidebarMarkerId("active-placeholder"),
         )!;
-        expect(toTop.section).toBe("active");
-        expect(toTop.group).toBeNull();
-        expect(toTop.activeOrder).toEqual(["a1", "g1", "g2"]);
-        expect(toTop.bounds).toEqual({ before: null, after: "g1" });
+        expect(groupToTop.section).toBe("active");
+        expect(groupToTop.activeOrder).toEqual(["h1", "g1", "g2", "a1"]);
+        expect(groupToTop.bounds).toEqual({ before: null, after: "g1" });
 
-        const unpin = resolveSidebarDropTarget(listed, "p1", sidebarMarkerId("pinned-divider"))!;
-        expect(unpin.section).toBe("active");
-        expect(unpin.activeOrder).toEqual(["p1", "g1", "g2", "a1"]);
-        expect(unpin.bounds).toEqual({ before: null, after: "g1" });
+        const unpinBelowGroups = resolveSidebarDropTarget(listed, "p1", "a1")!;
+        expect(unpinBelowGroups.section).toBe("active");
+        expect(unpinBelowGroups.group).toBeNull();
+        expect(unpinBelowGroups.activeOrder).toEqual(["g1", "g2", "h1", "a1", "p1"]);
 
         expect(
           resolveSidebarDropTarget(listed, "a1", sidebarMarkerId("working-header")),
@@ -1604,6 +1610,7 @@ describe("Working shelf (beta)", () => {
         // Also verify the non-grouped Active path with top Working shelf.
         const ungrouped: SidebarListItem[] = [
           marker("pinned-header"),
+          row("p1", "pinned"),
           marker("pinned-divider"),
           marker("working-header"),
           row("w1", "working"),
@@ -1615,6 +1622,13 @@ describe("Working shelf (beta)", () => {
         const reorder = resolveSidebarDropTarget(ungrouped, "a2", "a1")!;
         expect(reorder.section).toBe("active");
         expect(reorder.activeOrder).toEqual(["a2", "a1"]);
+        const unpinTop = resolveSidebarDropTarget(
+          ungrouped,
+          "p1",
+          sidebarMarkerId("pinned-divider"),
+        )!;
+        expect(unpinTop.section).toBe("active");
+        expect(unpinTop.activeOrder).toEqual(["p1", "a1", "a2"]);
         expect(resolveSidebarDropTarget(ungrouped, "a2", "w1")).toBeNull();
       });
     });
