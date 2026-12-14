@@ -153,15 +153,13 @@ into a normal draft.
 
 ## Suggested next prompt
 
-After a Claude, Codex, or Antigravity turn completes, the empty composer shows a predicted next
-message (tab complete). This is on by default; turn it off in **Settings → Threads → Suggest next
-prompt**. Each environment keeps its own setting. Press `Tab` or `Right Arrow` to fill it in, then edit
-or send it, or press `Escape` to dismiss it. Each suggestion is one extra request on your plan;
-Claude and Codex reuse the turn's prompt cache, while Antigravity sends a short separate request
-with recent messages. Claude skips suggestions on the first turn of a thread and near usage limits.
-Codex needs version 0.165 or later; if T4 Code manages Codex, update it in Settings > Providers.
-Codex and Antigravity follow a change to the setting at once; open Claude threads follow it after
-they restart. Suggestions show on web and desktop.
+After a turn completes, the empty composer shows a predicted next message (tab complete) for
+providers that support it (Claude, Codex, Pi, and ACP providers including Antigravity). It is on by
+default; turn it off in **Settings → Threads → Suggest next prompt**. Each environment keeps its own
+setting. Press `Tab` or `Right Arrow` to fill it in (or type a space in an empty composer on mobile),
+then edit or send it, or press `Escape` to dismiss it. Each suggestion uses one cached request
+against your plan's usage; predictions never run tools. Open threads may need a restart to pick up a
+change to the setting. Codex needs version 0.165 or later (update in **Settings → Providers**).
 
 ## Edit an earlier prompt
 

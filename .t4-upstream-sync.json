@@ -1,7 +1,7 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "ad13de4252",
+  "lastSyncedUpstreamCommit": "4ca31b3cf3",
   "lastSyncedAt": "2026-12-14",
   "lockDecisions": [
     {
@@ -111,6 +111,10 @@
     {
       "pr": 49938,
       "reason": "Removes Android Date.prototype.toLocale* monkey-patch which does not exist in T4 intl-polyfills.ts (N/A)"
+    },
+    {
+      "pr": 55579,
+      "reason": "Upstream community contributor vouch list (.github/VOUCHED.td)"
     }
   ],
   "deferredPrs": [
@@ -533,6 +537,26 @@
       "sha": "65b36e2915",
       "pr": 55437,
       "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141) and patches/nitro-ui-dev@0.4.0.patch."
+    },
+    {
+      "sha": "5cf10cc33a",
+      "pr": 55494,
+      "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
+    },
+    {
+      "sha": "2f622116cc",
+      "pr": 55499,
+      "reason": "Clerk Expo dependency bump & Clerk side-rail screen polish; T4 uses self-hosted Google OAuth relay instead of Clerk."
+    },
+    {
+      "sha": "094be7564a",
+      "pr": 55515,
+      "reason": "Mobile WelcomeRouteScreen fade transition depends on deferred Lock #10 Welcome screen rewrite (#53908/#54894)."
+    },
+    {
+      "sha": "597f909ce7",
+      "pr": 55554,
+      "reason": "Follow-up fix for deferred #35910 iOS Read Aloud."
     }
   ],
   "history": [
@@ -679,6 +703,16 @@
       "redlineSkipped": 2,
       "excluded": 4,
       "notes": "Full sync of 62/68 upstream commits across 3 disjoint workers (weights 23/22.3/22.3; 0 markers, 0 new TS errors): raw voice recordings sent to supported models (#55091 across web/mobile/server/ACP/Antigravity), 20+ web/server perf sweeps (#55551 Claude follow-up history, #55491 long-thread lazy tool outputs, #55458/#55431/#55411/#55396/#55390/#55410/#55465/#55440/#55522/#55529/#55505/#55497/#55502/#55514/#55500/#55451/#55416/#55493/#55496/#55523, Windows FFI #55430/#55403), Ctrl+Shift+,/. reasoning effort shortcuts (#55478), desktop sleep/wake fast reconnect (#55415), reply-end selection & code-wrap preservation (#55447 + TimelineAssistantRows streamingId), composer scroll-to-ends (#55127), pop-out source preview quote/copy (#55435), collapsed blue groups (#55414), Show more with offline env (#55406), and DB index migrations 138/139/140 renumbered to T4 migrations 141/142/143. Deferred #54894 (Lock #10 T3 splash), #54605/#55488 (Lock #6/#12/#24 usage UI rewrite), and mobile-nitro (#55400/#55417/#55437)."
+    },
+    {
+      "date": "2026-12-14",
+      "range": "ad13de4252..4ca31b3cf3",
+      "commits": 32,
+      "autoApplied": 14,
+      "handPorted": 13,
+      "redlineSkipped": 1,
+      "excluded": 4,
+      "notes": "First sync gated by check-t4-sync-hygiene + --verify-deferred (which caught #55565 after --apply-deferred stopped at #55560): synced 27/32 commits (14 auto + 13 hand-ported, 0 markers, 0 new TS errors), including prompt suggestions (#55495 across server/providers/web), ProjectionStore pending-handoff index migration 144 (#55565), activeListedShellSql (#55567), projection batch optimization (#55560), archived Codex usage scan (#55570 preserving T4 usage model without usageAccess), Antigravity ~/.gemini/config/rules symlink (#55557 preserving Lock #34), PR autolinks & composer matcher (#55592/#46711), markdown table/URL parser (#55587 preserving T4 CJK/bare-URL), archive modified-date formatter (#55563), and TimelineWorkEntryRow quiet-shell switch (#55569). Deferred #55494 (mobile-nitro), #55499 (Clerk), #55515 (Lock #10 Welcome fade), #55554 (Read Aloud); skipped #55579 (VOUCHED.td)."
     }
   ]
 }

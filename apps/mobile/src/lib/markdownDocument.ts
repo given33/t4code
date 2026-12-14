@@ -714,6 +714,22 @@ function trimBareUrlTrailingPunctuation(rawUrl: string): string {
   return url;
 }
 
+// md4c links a bare URL only between whitespace and ASCII punctuation; ASCII neighbors it already handles.
+const blocksNativeAutolink = (text: string | undefined) =>
+  text !== undefined && /[^\0-\x7f\s]/u.test(text);
+
+function mayNeedNativeAutolinks(markdown: string): boolean {
+  if (!/[^\0-\x7f]/u.test(markdown)) return false;
+  // A bare URL matches its source and contains no whitespace. Let the parser decide
+  // where it ends if any non-ASCII text follows the scheme before the next space.
+  for (const match of markdown.matchAll(/https?:\/\/\S*/gi)) {
+    if (blocksNativeAutolink(markdown[match.index - 1]) || blocksNativeAutolink(match[0])) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * md4c only autolinks bare URLs bounded by ASCII whitespace or `({[`/`)}].!?,;:*_~'"`<>`, so
  * URLs next to CJK text/punctuation (`中文：https://...`, `（https://...）`, `https://...，请看`)
@@ -721,7 +737,7 @@ function trimBareUrlTrailingPunctuation(rawUrl: string): string {
  * angle-bracket autolinks (`<https://...>`) so md4c always parses them as tappable links.
  */
 export function markdownWithNativeAutolinks(markdown: string): string {
-  if (!/https?:\/\//i.test(markdown)) return markdown;
+  if (!mayNeedNativeAutolinks(markdown)) return markdown;
   const bomOffset = markdown.startsWith("\uFEFF") ? 1 : 0;
   const source = bomOffset ? markdown.slice(bomOffset) : markdown;
   const edits: MarkdownEdit[] = [];

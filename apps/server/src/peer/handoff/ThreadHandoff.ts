@@ -1371,18 +1371,11 @@ const make = Effect.gen(function* () {
         const afterSequence = yield* threads
           .getLatestEventSequence()
           .pipe(Effect.orElseSucceed(() => 0));
-        const snapshot = yield* projections.getShellSnapshot().pipe(Effect.option);
+        const snapshot = yield* projections.getPendingHandoffSnapshot().pipe(Effect.option);
         // Moves a restart cut short, or that were waiting for a turn that ended meanwhile.
         yield* Effect.forEach(
-          Option.match(snapshot, {
-            onNone: () => [],
-            onSome: (shells) =>
-              shells.threads.filter(
-                (shell) =>
-                  shell.handoff?.state === "pending" || shell.handoff?.state === "departing",
-              ),
-          }),
-          (shell) => settle(shell.id).pipe(Effect.forkIn(handoffs)),
+          Option.getOrUndefined(snapshot)?.threadIds ?? [],
+          (threadId) => settle(threadId).pipe(Effect.forkIn(handoffs)),
           { discard: true },
         );
         yield* threads.streamStoredEventsFrom({ afterSequence, eventType: "run.updated" }).pipe(

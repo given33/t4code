@@ -4,7 +4,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import {
   ARCHIVE_ENTRY_MAX_BYTES,
-  formatArchiveModifiedDate,
+  createArchiveModifiedDateFormatter,
   type BinaryWorkerRequest,
   type BinaryWorkerResult,
 } from "./binaryPreviewProtocol";
@@ -138,13 +138,16 @@ it.each([
         "2026-11-25T01:30:00.000",
         "2026-03-28T23:30:00.000",
       ]);
-      expect(
-        result.entries.map(({ modified }) => formatArchiveModifiedDate(modified, "en-US")),
-      ).toEqual(["11/25/2026", "11/25/2026", "3/28/2026"]);
+      const formatArchiveModifiedDate = createArchiveModifiedDateFormatter("en-US");
+      expect(result.entries.map(({ modified }) => formatArchiveModifiedDate(modified))).toEqual([
+        "11/25/2026",
+        "11/25/2026",
+        "3/28/2026",
+      ]);
       expect([
-        formatArchiveModifiedDate("2026-11-25T20:00:00.000Z", "en-US"),
-        formatArchiveModifiedDate("2026-11-25T01:30:00.000Z", "en-US"),
-        formatArchiveModifiedDate(null, "en-US"),
+        formatArchiveModifiedDate("2026-11-25T20:00:00.000Z"),
+        formatArchiveModifiedDate("2026-11-25T01:30:00.000Z"),
+        formatArchiveModifiedDate(null),
       ]).toEqual([tarEvening, tarNight, "-"]);
     } finally {
       if (previous === undefined) delete process.env.TZ;

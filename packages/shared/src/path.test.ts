@@ -39,6 +39,18 @@ describe("path helpers", () => {
     expect(normalizeProjectPathForDispatch("C:\\repo\\")).toBe("C:\\repo");
   });
 
+  it("keeps a drive-relative Windows path distinct from its root", () => {
+    expect(normalizeProjectPathForDispatch("C:")).toBe("C:");
+    expect(normalizeProjectPathForComparison("C:")).toBe("c:");
+    expect(normalizeProjectPathForComparison("C:")).not.toBe(
+      normalizeProjectPathForComparison("C:/"),
+    );
+    expect(normalizeProjectPathForComparison("C:/")).toBe(
+      normalizeProjectPathForComparison("C:\\"),
+    );
+    expect(normalizeProjectPathForDispatch("C:\\repo\\")).toBe("C:\\repo");
+  });
+
   it("names a new project's folder from any typed name", () => {
     expect(newProjectFolderName("Pinball Stats")).toBe("pinball-stats");
     expect(newProjectFolderName("  Café & Crème!  ")).toBe("cafe-creme");
