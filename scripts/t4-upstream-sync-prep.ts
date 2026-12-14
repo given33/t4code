@@ -194,8 +194,9 @@ export interface BucketPreExpandResult {
 }
 
 export interface ParsedSyncPrepArgs {
-  readonly mode: "prep" | "pre-expand" | "pre-expand-all" | "apply-deferred";
+  readonly mode: "prep" | "pre-expand" | "pre-expand-all" | "apply-deferred" | "verify-deferred";
   readonly applyDeferredPath?: string;
+  readonly verifyDeferredPath?: string;
   readonly workers?: number;
   readonly takeTheirsDeps?: boolean;
   readonly rangeArg?: string;
@@ -1608,6 +1609,7 @@ export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
   let workers = 3;
   let preExpandPath: string | undefined;
   let applyDeferredPath: string | undefined;
+  let verifyDeferredPath: string | undefined;
   let reportPath: string | undefined;
   let writeConflicts = true;
   let force = false;
@@ -1675,6 +1677,10 @@ export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
       const [val, nextI] = readValue("--apply-deferred", arg, i);
       i = nextI;
       applyDeferredPath = val;
+    } else if (arg === "--verify-deferred" || arg.startsWith("--verify-deferred=")) {
+      const [val, nextI] = readValue("--verify-deferred", arg, i);
+      i = nextI;
+      verifyDeferredPath = val;
     } else if (arg === "--report" || arg.startsWith("--report=")) {
       const [val, nextI] = readValue("--report", arg, i);
       i = nextI;
@@ -1686,6 +1692,19 @@ export function parseSyncPrepArgs(argv: readonly string[]): ParsedSyncPrepArgs {
     }
   }
 
+  if (verifyDeferredPath !== undefined) {
+    return {
+      mode: "verify-deferred",
+      verifyDeferredPath,
+      apply: false,
+      includeCleanLocked: false,
+      commit: false,
+      asJson,
+      exclude: {},
+      writeConflicts,
+      force,
+    };
+  }
   if (applyDeferredPath !== undefined) {
     return {
       mode: "apply-deferred",
@@ -1934,8 +1953,164 @@ export function applyDeferredCommits(
   return results;
 }
 
+export type DeferredVerifyOutcome =
+  | "verified"
+  | "deferred-recorded"
+  | "still-applicable"
+  | "needs-manual-check"
+  | "unresolved-markers";
+
+export function verifyDeferredCommits(
+  repoRoot: string,
+  targetPath: string,
+): {
+  readonly manifest: string;
+  readonly file: string;
+  readonly sha: string;
+  readonly pr: number | null;
+  readonly subject: string;
+  readonly outcome: DeferredVerifyOutcome;
+}[] {
+  const absTarget = NodePath.resolve(targetPath);
+  const manifestPaths = NodeFS.statSync(absTarget).isDirectory()
+    ? NodeFS.readdirSync(absTarget)
+        .filter((name) => /^(?:coordinator|worker-\d+)\.json$/u.test(name))
+        .sort()
+        .map((name) => NodePath.join(absTarget, name))
+    : [absTarget];
+
+  const syncConfig = JSON.parse(
+    NodeFS.readFileSync(NodePath.join(repoRoot, ".t4-upstream-sync.json"), "utf8"),
+  ) as SyncConfig;
+  const recordedPrs = new Set<number>([
+    ...syncConfig.permanentlySkippedPrs.map((e) => e.pr),
+    ...(syncConfig.deferredPrs ?? [])
+      .map((e) => e.pr)
+      .filter((pr): pr is number => typeof pr === "number"),
+  ]);
+  const recordedShas = new Set<string>(
+    (syncConfig.deferredPrs ?? []).map((e) => e.sha.slice(0, 10)),
+  );
+
+  const applies = (patch: string, extra: readonly string[]) =>
+    NodeChildProcess.spawnSync("git", ["apply", ...extra, "-"], {
+      cwd: repoRoot,
+      input: patch,
+      encoding: "utf8",
+      timeout: 30000,
+    }).status === 0;
+
+  const results: {
+    manifest: string;
+    file: string;
+    sha: string;
+    pr: number | null;
+    subject: string;
+    outcome: DeferredVerifyOutcome;
+  }[] = [];
+
+  for (const manifestPath of manifestPaths) {
+    const manifestName = NodePath.basename(manifestPath);
+    const data = JSON.parse(NodeFS.readFileSync(manifestPath, "utf8")) as {
+      readonly conflicts?: readonly PreExpandConflictEntry[];
+    };
+    for (const conflict of data.conflicts ?? []) {
+      const absPath = NodePath.join(repoRoot, conflict.file);
+      if (
+        NodeFS.existsSync(absPath) &&
+        /^(?:<{7}|>{7})(?: |$)/mu.test(NodeFS.readFileSync(absPath, "utf8"))
+      ) {
+        results.push({
+          manifest: manifestName,
+          file: conflict.file,
+          sha: conflict.firstConflictCommit.sha,
+          pr: conflict.firstConflictCommit.pr,
+          subject: conflict.firstConflictCommit.subject,
+          outcome: "unresolved-markers",
+        });
+        continue;
+      }
+      for (const commit of conflict.deferredSubsequentCommits) {
+        if (
+          (commit.pr !== null && recordedPrs.has(commit.pr)) ||
+          recordedShas.has(commit.sha.slice(0, 10))
+        ) {
+          results.push({
+            manifest: manifestName,
+            file: conflict.file,
+            sha: commit.sha,
+            pr: commit.pr,
+            subject: commit.subject,
+            outcome: "deferred-recorded",
+          });
+          continue;
+        }
+        const patch = gitExec(repoRoot, [
+          "diff",
+          "--binary",
+          "--full-index",
+          `${commit.sha}^`,
+          commit.sha,
+          "--",
+          conflict.file,
+        ]);
+        if (!patch.trim() || applies(patch, ["--check", "--reverse"])) {
+          results.push({
+            manifest: manifestName,
+            file: conflict.file,
+            sha: commit.sha,
+            pr: commit.pr,
+            subject: commit.subject,
+            outcome: "verified",
+          });
+        } else if (applies(patch, ["--check"])) {
+          results.push({
+            manifest: manifestName,
+            file: conflict.file,
+            sha: commit.sha,
+            pr: commit.pr,
+            subject: commit.subject,
+            outcome: "still-applicable",
+          });
+        } else {
+          results.push({
+            manifest: manifestName,
+            file: conflict.file,
+            sha: commit.sha,
+            pr: commit.pr,
+            subject: commit.subject,
+            outcome: "needs-manual-check",
+          });
+        }
+      }
+    }
+  }
+  return results;
+}
+
 function main(): void {
   const parsed = parseSyncPrepArgs(process.argv.slice(2));
+
+  if (parsed.mode === "verify-deferred" && parsed.verifyDeferredPath) {
+    const results = verifyDeferredCommits(defaultRepoRoot, parsed.verifyDeferredPath);
+    const unresolved = results.filter((r) => r.outcome === "unresolved-markers");
+    const forgotten = results.filter((r) => r.outcome === "still-applicable");
+    const manualCheck = results.filter((r) => r.outcome === "needs-manual-check");
+    const verified = results.filter(
+      (r) => r.outcome === "verified" || r.outcome === "deferred-recorded",
+    );
+    console.log(
+      `[t4:sync-prep] verify-deferred: ${verified.length} verified/recorded, ${forgotten.length} still-applicable (forgotten), ${manualCheck.length} diverged (confirm manual port), ${unresolved.length} unresolved-markers`,
+    );
+    for (const r of [...unresolved, ...forgotten, ...manualCheck]) {
+      const prLabel = r.pr ? ` #${r.pr}` : "";
+      console.log(
+        `  ${r.outcome}\t${r.manifest}\t${r.sha.slice(0, 10)}${prLabel}\t${r.file}\t${r.subject}`,
+      );
+    }
+    if (unresolved.length > 0 || forgotten.length > 0) process.exit(1);
+    return;
+  }
 
   if (parsed.mode === "apply-deferred" && parsed.applyDeferredPath) {
     const manifest = JSON.parse(NodeFS.readFileSync(parsed.applyDeferredPath, "utf8")) as {
