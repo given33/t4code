@@ -286,9 +286,9 @@ function detailRoute(
 
 /**
  * The root stack for opening a workspace tab: its list and, with columns, the page it last showed
- * (Settings falls back to its default). A phone hides its tabs inside a chat, so Chats opened
- * `fromAnotherTab` returns to the chat this launch last showed. Routes on screen keep their keys,
- * and `overlays` (open sheets) stay on top.
+ * (Settings falls back to its default). Compact single-column windows (phones) always land on the
+ * tab's list rather than hijacking back into a previously visited chat. Routes on screen keep their
+ * keys, and `overlays` (open sheets) stay on top.
  */
 export function workspaceTabNavigationState<
   State extends { readonly routes: readonly RouteLike[] },
@@ -322,16 +322,8 @@ export function workspaceTabNavigationState<
     return { ...settings, index: routes.length - 1, routes };
   }
   const home = state.routes.find((route) => route.name === "Home") ?? { name: "Home" };
-  const returnsToChat =
-    !options.columns &&
-    tab === "threads" &&
-    options.fromAnotherTab === true &&
-    // Backing out of a draft discards it. A chat saved by an earlier launch has no route key:
-    // this launch never showed it.
-    selections.threadsDraft === undefined &&
-    selections.threads?.key !== undefined;
   const detail =
-    (options.columns && (tab === "threads" || tab === "pullRequests")) || returnsToChat
+    options.columns && (tab === "threads" || tab === "pullRequests")
       ? detailRoute(state, tab, selections, options.check, options.seedPullRequest)
       : undefined;
   const routes = [keyed(home), ...(detail ? [keyedPage(detail)] : []), ...overlays];
