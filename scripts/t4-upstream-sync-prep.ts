@@ -146,6 +146,7 @@ export interface PreExpandConflictEntry {
   readonly markersWritten: boolean;
   readonly locks: readonly number[];
   readonly firstConflictCommit: CommitRefSummary;
+  readonly combinedCommits?: readonly CommitRefSummary[];
   readonly deferredSubsequentCommits: readonly CommitRefSummary[];
 }
 
@@ -250,13 +251,38 @@ function gitExec(repoRoot: string, args: readonly string[]): string {
   });
 }
 
-function gitShowBuffer(repoRoot: string, revSpec: string): Buffer | null {
-  const res = NodeChildProcess.spawnSync("git", ["show", revSpec], {
+function readCommitBlobs(repoRoot: string, changes: Map<string, RawCommitFileChange>) {
+  const ids = new Set<string>();
+  for (const change of changes.values()) {
+    if (change.oldMode.startsWith("100")) ids.add(change.oldId);
+    if (change.newMode.startsWith("100")) ids.add(change.newId);
+  }
+  const blobs = new Map<string, Buffer>();
+  if (ids.size === 0) return blobs;
+  // Batch output is binary. Read the byte count so newlines and embedded NULs stay intact.
+  const data = NodeChildProcess.execFileSync("git", ["cat-file", "--batch"], {
     cwd: repoRoot,
+    input: [...ids].join("\n") + "\n",
     maxBuffer: 128 * 1024 * 1024,
   });
-  if (res.status !== 0 || !Buffer.isBuffer(res.stdout)) return null;
-  return res.stdout;
+  let offset = 0;
+  for (const id of ids) {
+    const end = data.indexOf(10, offset);
+    const [oid, type, length] = data.toString("ascii", offset, end).split(" ");
+    const size = Number(length);
+    offset = end + 1;
+    if (
+      oid !== id ||
+      type !== "blob" ||
+      !Number.isSafeInteger(size) ||
+      data[offset + size] !== 10
+    ) {
+      throw new Error(`Invalid cat-file response for ${id}`);
+    }
+    blobs.set(id, data.subarray(offset, offset + size));
+    offset += size + 1;
+  }
+  return blobs;
 }
 
 function isBinaryBuffer(buf: Buffer): boolean {
@@ -710,6 +736,8 @@ function tryApplyPatchToIndexAndWorktree(params: {
 interface RawCommitFileChange {
   readonly file: string;
   readonly status: "A" | "M" | "D" | "T" | string;
+  readonly oldId: string;
+  readonly newId: string;
   readonly oldMode: string;
   readonly newMode: string;
 }
@@ -725,6 +753,7 @@ function readCommitFileChanges(
     "diff-tree",
     "--no-commit-id",
     "--raw",
+    "--no-abbrev",
     "--no-renames",
     "--root",
     "-r",
@@ -743,7 +772,7 @@ function readCommitFileChanges(
     const oldMode = parts[0]!;
     const newMode = parts[1]!;
     const status = parts[4]!.slice(0, 1);
-    map.set(file, { file, status, oldMode, newMode });
+    map.set(file, { file, status, oldMode, newMode, oldId: parts[2]!, newId: parts[3]! });
   }
   return map;
 }
@@ -877,6 +906,7 @@ function writeBufferWithMode(absPath: string, content: Buffer, mode: string): vo
 export function preExpandBucket(options: {
   readonly repoRoot?: string;
   readonly takeTheirsDeps?: boolean;
+  readonly combineFollowups?: boolean;
   readonly bucket: BucketPreExpandInput;
   readonly sourcePath?: string;
   readonly writeConflicts?: boolean;
@@ -928,6 +958,7 @@ export function preExpandBucket(options: {
       readonly markersWritten: boolean;
       readonly locks: readonly number[];
       readonly firstConflictCommit: CommitRefSummary;
+      readonly combinedCommits?: readonly CommitRefSummary[];
       readonly deferredSubsequentCommits: CommitRefSummary[];
     }
   >();
@@ -942,6 +973,44 @@ export function preExpandBucket(options: {
   const oursTmp = NodePath.join(tmpDir, "ours");
   const baseTmp = NodePath.join(tmpDir, "base");
   const theirsTmp = NodePath.join(tmpDir, "theirs");
+
+  const mergeText = (
+    ours: Buffer,
+    base: Buffer,
+    theirs: Buffer,
+    first: CommitRefSummary,
+    last: CommitRefSummary,
+  ) => {
+    NodeFS.writeFileSync(oursTmp, ours);
+    NodeFS.writeFileSync(baseTmp, base);
+    NodeFS.writeFileSync(theirsTmp, theirs);
+
+    return NodeChildProcess.spawnSync(
+      "git",
+      [
+        "merge-file",
+        "-p",
+        "--diff3",
+        "-L",
+        "T4 (ours)",
+        "-L",
+        `upstream-base (${first.shortSha}^)`,
+        "-L",
+        `upstream (${last.shortSha})`,
+        oursTmp,
+        baseTmp,
+        theirsTmp,
+      ],
+      {
+        cwd: repoRoot,
+        encoding: "utf8",
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    );
+  };
+
+  // Keep the pre-conflict T4 text. A gap in the upstream blob chain can be an excluded PR.
+  const chains = new Map<string, { ours: Buffer; base: Buffer; tip: string; theirs: Buffer }>();
 
   const recordClean = (file: string, ref: CommitRefSummary): void => {
     const list = cleanCommitsByFile.get(file);
@@ -963,6 +1032,7 @@ export function preExpandBucket(options: {
     for (const commit of bucket.commits) {
       const ref = toCommitRef(commit);
       const changes = readCommitFileChanges(repoRoot, commit.sha, commit.files);
+      const blobs = readCommitBlobs(repoRoot, changes);
       let commitClean = true;
 
       for (const file of commit.files) {
@@ -972,14 +1042,32 @@ export function preExpandBucket(options: {
           continue;
         }
 
+        const change = changes.get(file);
         const existingConflict = conflictsByFile.get(file);
         if (existingConflict) {
           existingConflict.deferredSubsequentCommits.push(ref);
+          const chain = chains.get(file);
+          if (chain) {
+            const next = change && blobs.get(change.newId);
+            if (
+              change?.status === "M" &&
+              change.oldId === chain.tip &&
+              change.oldMode === "100644" &&
+              change.newMode === "100644" &&
+              next &&
+              !isBinaryBuffer(next) &&
+              !CONFLICT_MARKER_LINE.test(next.toString("utf8"))
+            ) {
+              chain.tip = change.newId;
+              chain.theirs = Buffer.from(next);
+            } else {
+              chains.delete(file);
+            }
+          }
           commitClean = false;
           continue;
         }
 
-        const change = changes.get(file);
         if (!change) continue;
 
         if (
@@ -1005,7 +1093,7 @@ export function preExpandBucket(options: {
         const exists = NodeFS.existsSync(absPath);
 
         if (change.status === "A") {
-          const theirs = gitShowBuffer(repoRoot, `${commit.sha}:${file}`);
+          const theirs = blobs.get(change.newId) ?? null;
           if (theirs === null) {
             recordMissing(file, ref);
             commitClean = false;
@@ -1044,7 +1132,7 @@ export function preExpandBucket(options: {
             recordClean(file, ref);
             continue;
           }
-          const base = gitShowBuffer(repoRoot, `${commit.sha}^:${file}`);
+          const base = blobs.get(change.oldId) ?? null;
           const ours = NodeFS.readFileSync(absPath);
           if (base !== null && ours.equals(base)) {
             NodeFS.rmSync(absPath, { force: true });
@@ -1072,8 +1160,8 @@ export function preExpandBucket(options: {
         }
 
         const ours = NodeFS.readFileSync(absPath);
-        const base = gitShowBuffer(repoRoot, `${commit.sha}^:${file}`);
-        const theirs = gitShowBuffer(repoRoot, `${commit.sha}:${file}`);
+        const base = blobs.get(change.oldId) ?? null;
+        const theirs = blobs.get(change.newId) ?? null;
         if (base === null || theirs === null) {
           recordMissing(file, ref);
           commitClean = false;
@@ -1122,33 +1210,7 @@ export function preExpandBucket(options: {
           continue;
         }
 
-        NodeFS.writeFileSync(oursTmp, ours);
-        NodeFS.writeFileSync(baseTmp, base);
-        NodeFS.writeFileSync(theirsTmp, theirs);
-
-        const mergeRes = NodeChildProcess.spawnSync(
-          "git",
-          [
-            "merge-file",
-            "-p",
-            "--diff3",
-            "-L",
-            "T4 (ours)",
-            "-L",
-            `upstream-base (${commit.shortSha}^)`,
-            "-L",
-            `upstream (${commit.shortSha})`,
-            oursTmp,
-            baseTmp,
-            theirsTmp,
-          ],
-          {
-            cwd: repoRoot,
-            encoding: "utf8",
-            maxBuffer: 64 * 1024 * 1024,
-          },
-        );
-
+        const mergeRes = mergeText(ours, base, theirs, ref, ref);
         if (mergeRes.status === 0) {
           writeBufferWithMode(absPath, Buffer.from(mergeRes.stdout, "utf8"), change.newMode);
           recordClean(file, ref);
@@ -1192,6 +1254,20 @@ export function preExpandBucket(options: {
             brandingAlertFiles.add(file);
           continue;
         }
+        if (
+          options.combineFollowups &&
+          canWriteMarkers &&
+          change.status === "M" &&
+          change.oldMode === "100644" &&
+          change.newMode === "100644"
+        ) {
+          chains.set(file, {
+            ours,
+            base: Buffer.from(base),
+            tip: change.newId,
+            theirs: Buffer.alloc(0),
+          });
+        }
         conflictsByFile.set(file, {
           file,
           reason: "content-conflict",
@@ -1206,6 +1282,45 @@ export function preExpandBucket(options: {
 
       if (commitClean) cleanCommits.push(ref);
       else partialOrConflictedCommits.push(ref);
+    }
+
+    // Merge a continuous series once against the original T4 file. Keep the individual
+    // refs for review and verification. Fall back to sequential replay on any uncertainty.
+    for (const [file, chain] of chains) {
+      const entry = conflictsByFile.get(file)!;
+      const last = entry.deferredSubsequentCommits.at(-1);
+      if (!last) continue;
+      const result = mergeText(
+        chain.ours,
+        chain.base,
+        chain.theirs,
+        entry.firstConflictCommit,
+        last,
+      );
+      if (result.error || result.status === null || result.status < 0 || result.status >= 128)
+        continue;
+      if (result.status > 0 && !countConflictBlocks(result.stdout)) continue;
+      const { content } = resolveConflictHunks(
+        file,
+        result.stdout,
+        decisions,
+        options.takeTheirsDeps,
+      );
+      const conflictCount = countConflictBlocks(content);
+      // A follow-up should cost at most one new decision. Keep larger rewrites separate.
+      if (
+        conflictCount === 0 ||
+        conflictCount > entry.conflictCount + entry.deferredSubsequentCommits.length
+      )
+        continue;
+      writeBufferWithMode(NodePath.join(repoRoot, file), Buffer.from(content), "100644");
+      if (/\bT3(?:[\s-]|%20)(?:Code|Connect)\b/u.test(content)) brandingAlertFiles.add(file);
+      conflictsByFile.set(file, {
+        ...entry,
+        conflictCount,
+        combinedCommits: entry.deferredSubsequentCommits,
+        deferredSubsequentCommits: [],
+      });
     }
   } finally {
     NodeFS.rmSync(tmpDir, { recursive: true, force: true });
@@ -1801,6 +1916,35 @@ export function packFilesByArea(
   };
   const files = [...weights.keys()];
   const target = files.reduce((sum, file) => sum + fileWeight(file), 0) / Math.max(workers, 1);
+  // A large cross-client sync fits three workers plus the coordinator. Keep shared
+  // contracts with providers and keep each client in one context when the loads allow it.
+  if (workers === 4) {
+    const areas = Array.from({ length: 4 }, () => ({ files: [] as string[], weight: 0 }));
+    for (const file of files) {
+      const index = file.startsWith("apps/web/")
+        ? 0
+        : /^(?:apps\/mobile|packages\/(?:client-runtime|shared))\//u.test(file)
+          ? 1
+          : file.startsWith("apps/server/") &&
+              !/^apps\/server\/(?:src\/(?:orchestration-v2|provider|persistence|testUtils)|testkit|stories|integration|replays)\//u.test(
+                file,
+              )
+            ? 2
+            : 3;
+      const area = areas[index]!;
+      area.files.push(file);
+      area.weight += fileWeight(file);
+    }
+    if (
+      areas.every(
+        (area) =>
+          area.weight >= target * 0.65 && area.weight <= target * 1.35 && area.files.length > 0,
+      )
+    ) {
+      for (const area of areas) area.files.sort();
+      return areas;
+    }
+  }
   let units = group(files, 2);
   for (let depth = 3; depth <= 6; depth++) {
     units = units.flatMap((unit) => {
@@ -1853,7 +1997,13 @@ export function preExpandAll(
   for (const { index } of plan.bucketPlan.buckets) {
     const sourcePath = NodePath.join(outDir, `bucket-${index}.json`);
     const bucket = JSON.parse(NodeFS.readFileSync(sourcePath, "utf8")) as BucketPreExpandInput;
-    const report = preExpandBucket({ bucket, sourcePath, outDir, ...options });
+    const report = preExpandBucket({
+      bucket,
+      sourcePath,
+      outDir,
+      combineFollowups: true,
+      ...options,
+    });
     for (const entry of report.missingFiles) {
       missing.set(entry.file, entry);
       weights.set(entry.file, 0);
@@ -2030,7 +2180,10 @@ export function verifyDeferredCommits(
         });
         continue;
       }
-      for (const commit of conflict.deferredSubsequentCommits) {
+      for (const commit of [
+        ...(conflict.combinedCommits ?? []),
+        ...conflict.deferredSubsequentCommits,
+      ]) {
         if (
           (commit.pr !== null && recordedPrs.has(commit.pr)) ||
           recordedShas.has(commit.sha.slice(0, 10))

@@ -825,6 +825,67 @@ it("splits a heavy directory deeper so one cross-cutting area does not become on
   }
 });
 
+it.each([false, true])("combines only contiguous upstream blobs (excluded edit: %s)", (gap) => {
+  const repo = createTempSyncRepo();
+  try {
+    const file = "src/hub.ts";
+    const commit = (last: number) => {
+      repo.write(
+        file,
+        [10, 2, 3, 4, last].map((v, i) => `export const h${i + 1} = ${v};\n`).join(""),
+      );
+      const sha = repo.commitAll("upstream " + last);
+      return {
+        sha,
+        shortSha: sha.slice(0, 10),
+        pr: null,
+        subject: "edit",
+        bucket: "NEEDS_ADAPT_UNLOCKED" as const,
+        reason: null,
+        locks: [],
+        files: [file],
+        hasI18n: false,
+        hasBrandingCopy: false,
+      };
+    };
+    const first = commit(5);
+    if (gap) commit(7);
+    const last = commit(50);
+    repo.git(["checkout", "t4/upstream-sync-test"]);
+    const result = preExpandBucket({
+      repoRoot: repo.tmpDir,
+      combineFollowups: true,
+      bucket: { index: 1, files: [file], commits: [first, last] },
+    });
+    const [entry] = result.conflicts;
+    expect(entry?.combinedCommits?.map((c) => c.sha) ?? []).toEqual(gap ? [] : [last.sha]);
+    expect(entry?.deferredSubsequentCommits.map((c) => c.sha)).toEqual(gap ? [last.sha] : []);
+    const text = NodeFS.readFileSync(NodePath.join(repo.tmpDir, file), "utf8");
+    expect(text).toContain("h1 = 999;");
+    expect(text).toContain(gap ? "h5 = 5;" : "h5 = 50;");
+    expect(text.match(/^<<<<<<< /gmu)).toHaveLength(1);
+    expect(repo.git(["diff", "--cached", "--name-only"])).toBe("");
+  } finally {
+    repo.cleanup();
+  }
+});
+
+it("keeps client and server domains together on a balanced four-way split", () => {
+  const bins = packFilesByArea(
+    new Map([
+      ["apps/web/src/a.ts", 2],
+      ["apps/mobile/src/b.ts", 1],
+      ["packages/client-runtime/src/c.ts", 1],
+      ["apps/server/src/git/a.ts", 2],
+      ["apps/server/src/provider/b.ts", 1],
+      ["packages/contracts/src/c.ts", 1],
+    ]),
+    4,
+  );
+  expect(bins.map((b) => b.files.length)).toEqual([1, 2, 1, 2]);
+  expect(bins[3]?.files).toContain("packages/contracts/src/c.ts");
+});
+
 it("replays deferred commits once markers are resolved, stopping at the first that does not apply", () => {
   const repo = createTempSyncRepo();
   try {

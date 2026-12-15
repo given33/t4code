@@ -20,13 +20,15 @@ const mainCheckout = git(root, ["worktree", "list", "--porcelain"])
   ?.match(/^worktree (.+)$/mu)?.[1];
 
 const changed = git(root, ["diff", "--name-only", "main"]).split("\n").filter(Boolean);
+const baselineOnly = process.argv[2] === "--baseline-only";
+const requested = process.argv.slice(baselineOnly ? 3 : 2);
 const workspaces =
-  process.argv.slice(2).length > 0
-    ? process.argv.slice(2)
+  requested.length > 0
+    ? requested
     : [
         ...new Set(
           changed
-            .map((file) => /^(apps|packages)\/[^/]+/u.exec(file)?.[0])
+            .map((file) => /^(apps|packages|infra)\/[^/]+/u.exec(file)?.[0])
             .filter(
               (ws): ws is string =>
                 ws !== undefined && NodeFS.existsSync(NodePath.join(root, ws, "tsconfig.json")),
@@ -40,6 +42,12 @@ const diagnostics = (checkout: string, workspace: string) => {
     ["tsrs", "--noEmit"],
     { cwd: NodePath.join(checkout, workspace), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   );
+  if (result.error) throw result.error;
+  if (result.status !== 0 && !/error TS[0-9]+/u.test(result.stdout + result.stderr)) {
+    throw new Error(
+      `Typecheck failed in ${workspace}: ${result.signal ?? result.stderr ?? result.status}`,
+    );
+  }
   // Line/column shift with unrelated edits, so errors compare by file + message.
   return [
     ...new Set(
@@ -59,7 +67,7 @@ const baseline = (workspace: string) => {
     throw new Error("No checkout of main at its tip to take the baseline from.");
   }
   if (git(mainCheckout, ["status", "--porcelain", "--", workspace])) {
-    process.stderr.write(`warning: main checkout has uncommitted changes in ${workspace}\n`);
+    throw new Error(`Cannot cache uncommitted changes on main in ${workspace}`);
   }
   const lines = diagnostics(mainCheckout, workspace);
   NodeFS.mkdirSync(cacheDir, { recursive: true });
@@ -70,6 +78,10 @@ const baseline = (workspace: string) => {
 let failed = false;
 for (const workspace of workspaces) {
   const known = new Set(baseline(workspace));
+  if (baselineOnly) {
+    process.stdout.write(`${workspace}: baseline ready\n`);
+    continue;
+  }
   const fresh = diagnostics(root, workspace).filter((line) => !known.has(line));
   process.stdout.write(`${workspace}: ${fresh.length} new\n`);
   for (const line of fresh) process.stdout.write(`  ${line}\n`);

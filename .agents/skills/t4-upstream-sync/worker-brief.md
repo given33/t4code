@@ -8,11 +8,11 @@ T4 Code is a personal fork of T3 Code. Clean upstream commits are already commit
 
 ## Steps
 
-1. For each `conflicts[]` file, resolve the markers: keep T4 customizations and take upstream's change. When a hunk touches T4 code, grep `T4_CUSTOMIZATIONS.md` for the path and protect Locked features. For any `feat` or behavior-change commit that also touches a locked file, inspect `git show <sha>` hunk-by-hunk so optional/default-valued arguments and call-site wiring are not silently dropped (TypeScript will not catch omitted optional args), and run that module's `.logic.test.ts`.
+1. Start with shared exports, then group each implementation with its tests and callers. For each `conflicts[]` file, read the first change and any `combinedCommits` together. Their net change is already in the markers. Use `git diff <first-sha>^ <last-combined-sha> -- <file>` once for the series. Do not replay it. Resolve the markers: keep T4 customizations and take upstream's change. When a hunk touches T4 code, grep `T4_CUSTOMIZATIONS.md` for the path and protect Locked features. For any `feat` or behavior-change commit that also touches a locked file, inspect `git show <sha>` hunk-by-hunk so optional/default-valued arguments and call-site wiring are not silently dropped (TypeScript will not catch omitted optional args), and run that module's `.logic.test.ts`.
 2. Run `node scripts/t4-upstream-sync-prep.ts --apply-deferred <manifest>`. Hand-port only the `manual` commits (and every later deferred commit for that file) with `git show <sha> -- <file>`, then confirm with `node scripts/t4-upstream-sync-prep.ts --verify-deferred <manifest>`.
 3. `missingFiles[]` are files upstream edits that T4 lacks. Port one (from `git show <end>:<file>`) only when a file you resolve needs it to compile or a fix in range needs it, and it pulls in no further missing foundations. Otherwise skip and list it. Always skip: Read Aloud/speech/audio, `packages/client-runtime/src/state/threadList*.ts`, `threadOrderHold.ts`, `work-log/threadFeed.ts`, `apps/mobile-nitro/**`, `scripts/metrics/mobile/**`, `scripts/mobile-behavior/**`, and tests whose subject T4 lacks.
 4. If upstream deleted a test file, delete ours unless it tests T4-only behavior. T4-only test cases belong in `*.t4.test.ts` files beside the subject.
-5. Apply upstream's mechanical sweeps (lint syntax, renamed helpers, new layer requirements) to T4 code in your files the same way.
+5. Keep test matrices intact when fixtures move. Check each parameter still affects the setup and assertions. Apply upstream's mechanical sweeps (lint syntax, renamed helpers, new layer requirements) to T4 code in your files the same way.
 
 ## Fixed decisions
 
@@ -30,13 +30,14 @@ T4 Code is a personal fork of T3 Code. Clean upstream commits are already commit
 ## Verify
 
 - No markers: `grep -ln '^<<<<<<< \|^>>>>>>> ' <your files>`, and leave no `*.orig` / `*.rej` backup files behind.
-- `node scripts/t4-typecheck-diff.ts <workspace dirs>`: 0 new errors in your files (ignore files other workers still hold).
+- Run `--verify-deferred` on your own manifest before handoff, including combined changes. Confirm each divergent patch against the resolved behavior.
+- The coordinator runs the shared typecheck. Fix the diagnostics for your files as soon as they arrive. Only rerun a workspace locally when you own it exclusively or need to validate a specific fix.
 - `effect-tsgo vp lint <touched .ts/.tsx>`: fix findings on lines you changed.
 - At most 8 targeted test files for the trickiest merges (`cd` into the package; `<worktree>/node_modules/.bin/vp test run <files>`).
 
 ## Report (compact)
 
-- One line per file: resolution, any T4 customization changed or dropped, any upstream change skipped.
+- Summarize by feature. List exceptions by path, including skipped files and any T4 behavior change.
 - `--apply-deferred` manual commits and how handled; missing files ported or skipped (with reason).
 - New lock decisions (path, lock #, rationale); edits needed outside your files.
 - Typecheck, lint and test results; visible UI changes vs current T4 (screen, before → after).
