@@ -20,6 +20,7 @@ import * as HistoryReads from "../diagnostics/HistoryReads.ts";
 
 import {
   DEFAULT_HANDOFF_TOKEN_CAP,
+  handoffByteCap,
   handoffTokenCapConfig,
   handoffCoverage,
   historicalMessage,
@@ -28,6 +29,7 @@ import {
   selectHistory,
 } from "@t3tools/provider-core/server/handoffBudget";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { createOrchestrationV2TurnItemVisibility } from "@t3tools/shared/orchestrationV2Timeline";
 import * as ServerSettings from "../serverSettings.ts";
 import { turnItemsSinceContextBoundary } from "./contextBoundary.ts";
@@ -373,6 +375,32 @@ function makeLegacyImportSummary(items: ReadonlyArray<OrchestrationV2TurnItem>):
   return [header, ...selected].join("\n\n");
 }
 
+function withReplySources(item: OrchestrationV2TurnItem): OrchestrationV2TurnItem {
+  if (
+    item.type !== "user_message" ||
+    !item.context?.records.some((record) => record.kind === "response")
+  )
+    return item;
+
+  const referenced = new Set(
+    collectComposerContextReferences(item.text)
+      .filter((ref) => ref.kind === "response")
+      .map((ref) => ref.contextId),
+  );
+  let text = item.text;
+  for (const record of item.context.records) {
+    if (record.kind !== "response" || !("citation" in record) || !referenced.has(record.contextId))
+      continue;
+    const { threadId, environmentId } = record.citation;
+    const source = JSON.stringify({ threadId, environmentId, itemId: record.itemId })
+      .replaceAll("&", "\\u0026")
+      .replaceAll("<", "\\u003c")
+      .replaceAll(">", "\\u003e");
+    text += `\n[Reply ${record.contextId}: t3_thread_read(${source})]`;
+  }
+  return text === item.text ? item : { ...item, text };
+}
+
 const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffService.layer")(
   function* () {
     const observe = yield* HistoryReads.HistoryReads;
@@ -386,8 +414,8 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
           Effect.orElseSucceed(() => undefined),
         ),
     });
-    const tokenCap = yield* handoffTokenCapConfig.pipe(
-      Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP),
+    const historyBudget = handoffByteCap(
+      yield* handoffTokenCapConfig.pipe(Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP)),
     );
 
     const prepareLegacyImport = Effect.fn("orchestrationV2.contextHandoff.prepareLegacyImport")(
@@ -425,7 +453,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
             return message === null ? [] : [message];
           }),
           coverage,
-          budget: tokenCap,
+          budget: historyBudget,
         });
         observe?.("handoff", input.items, selected.messages);
         return {
@@ -493,11 +521,14 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
         });
         const selected = selectHistory({
           messages: input.deltaItems.flatMap((item) => {
-            const message = historicalMessage(limitCommandOutput(item), senderNote);
+            const message = historicalMessage(
+              limitCommandOutput(withReplySources(item)),
+              senderNote,
+            );
             return message === null ? [] : [message];
           }),
           coverage,
-          budget: tokenCap,
+          budget: historyBudget,
         });
         observe?.("handoff", input.deltaItems, selected.messages);
         return {
@@ -572,7 +603,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
       const selected = selectHistory({
         messages: input.items.flatMap((item) => {
           if ("skipped" in item) return [];
-          const message = historicalMessage(limitCommandOutput(item), senderNote);
+          const message = historicalMessage(limitCommandOutput(withReplySources(item)), senderNote);
           return message === null
             ? []
             : [
@@ -583,7 +614,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
               ];
         }),
         coverage,
-        budget: tokenCap,
+        budget: historyBudget,
       });
       observe?.("handoff", input.items, selected.messages);
       return {

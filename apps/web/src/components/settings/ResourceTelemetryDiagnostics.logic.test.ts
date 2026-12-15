@@ -6,7 +6,7 @@ import { getTranslationsSnapshot, GTProvider, useMessages } from "gt-react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { initializeI18n } from "../../i18n/initializeI18n";
+import "../../i18n/initializeI18n";
 import {
   formatCpuPercent,
   formatCpuTime,
@@ -91,7 +91,6 @@ describe("formatCpuTime", () => {
 
 describe("formatSamplingStatus", () => {
   it("uses grammatical French for live sampling intervals", async () => {
-    initializeI18n();
     const translations = await getTranslationsSnapshot("fr");
     function SamplingLabels() {
       const messages = useMessages();

@@ -12,7 +12,7 @@ import {
   type ProjectTodoPriority,
   type ProjectTodoSummary,
 } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   BookmarkIcon,
   CalendarIcon,
@@ -88,6 +88,7 @@ function parseFileRefsText(raw: string): ReadonlyArray<string> {
 
 export function ProjectTodoFormDialog(props: ProjectTodoFormDialogProps) {
   const gt = useGT();
+  const m = useMessages();
   const isEditing = props.editSummary != null;
 
   const detailQuery = useProjectTodoDetail(
@@ -215,7 +216,7 @@ export function ProjectTodoFormDialog(props: ProjectTodoFormDialogProps) {
       }
       setFormState((prev) => ({
         ...prev,
-        errorMessage: formatEnvironmentQueryError(result.cause),
+        errorMessage: formatEnvironmentQueryError(result.cause, m),
       }));
       return;
     }
@@ -247,7 +248,7 @@ export function ProjectTodoFormDialog(props: ProjectTodoFormDialogProps) {
     }
     setFormState((prev) => ({
       ...prev,
-      errorMessage: formatEnvironmentQueryError(result.cause),
+      errorMessage: formatEnvironmentQueryError(result.cause, m),
     }));
   };
 
@@ -273,7 +274,7 @@ export function ProjectTodoFormDialog(props: ProjectTodoFormDialogProps) {
     }
     setFormState((prev) => ({
       ...prev,
-      errorMessage: formatEnvironmentQueryError(result.cause),
+      errorMessage: formatEnvironmentQueryError(result.cause, m),
     }));
   };
 

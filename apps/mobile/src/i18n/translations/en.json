@@ -42,10 +42,12 @@
     ["organization"],
     "'s policy does not allow project worktree layout commands."
   ],
-  "7f077a6f7a5a8548": [
+  "459d5fd2424c8f6e": [
     "Prepare context while the agent works with ",
     ["providers"],
-    ". In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+    ". For ",
+    ["openCode"],
+    ", changes apply the next time T4 Code starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
   ],
   "5d32a2f2dc3fa825": "Use default",
   "9166fb07e13f1ba7": "When you return",
@@ -425,6 +427,10 @@
   "ea21c65daf87e2cb": "Enter a name for this view.",
   "e904762129dd1de6": ["Use ", ["max"], " characters or fewer."],
   "171d2bd28d10fcc1": "A view with this name already exists.",
+  "cb6e80b32c4159b4": "Queue",
+  "a49146194dd37d55": "Waits for the current turn to finish, then starts a new turn.",
+  "db00c929f2ff47c0": "Steer or start",
+  "8f978068b714399f": "Steers the current turn when it can take new input. Otherwise works like Queue, which starts a new turn when the thread is idle.",
   "e72bf3694ce42fdd": "equals",
   "128f0ff976464016": "does not equal",
   "5b87f053a6eade85": "is one of",
@@ -448,6 +454,7 @@
   "8e204ff0a93b163a": "Kept out of chat, in a private file this agent's commands can read for 24 hours",
   "a378af4be3c2c500": "Kept out of chat, in private files this agent's commands can read for 24 hours",
   "a5d0450a81e31cfa": "Paste the secret",
+  "280f5129804c69ed": [["label"], " (optional)"],
   "5b9acf8a434c232e": "Saved securely and kept private",
   "383ec0d25615ca90": ["Use a 1Password reference like ", ["example"], "."],
   "449bdf8b5897d197": [
@@ -1309,6 +1316,46 @@
       {
         "one": ["Tried to send ", ["count"], " message"],
         "other": ["Tried to send ", ["count"], " messages"]
+      }
+    ]
+  ],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Wrote ", ["count"], " T3 feedback report"],
+        "other": ["Wrote ", ["count"], " T3 feedback reports"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to write ", ["count"], " T3 feedback report"],
+        "other": ["Tried to write ", ["count"], " T3 feedback reports"]
+      }
+    ]
+  ],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Searched T3 tools ", ["count"], " time"],
+        "other": ["Searched T3 tools ", ["count"], " times"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to search T3 tools ", ["count"], " time"],
+        "other": ["Tried to search T3 tools ", ["count"], " times"]
       }
     ]
   ],
@@ -3593,6 +3640,7 @@
       }
     ]
   ],
+  "cb0cedce492117a7": "Cached",
   "37c2334897cd002b": ["Phase ", ["number"]],
   "9549028c19657d3b": "Workflow",
   "8d8b53f61fcb4f53": [
@@ -3677,6 +3725,7 @@
   "d6e16bc660376879": ["Running · ", ["label"]],
   "82aeb2358dc16045": ["Waiting on ", ["groups"]],
   "1bd9dfcadea4c554": ["Running ", ["groups"]],
+  "1d765920fec5e9ba": ["Waiting on you / ", ["tasks"]],
   "d0a56145cb89b208": "Waiting on a subagent",
   "b20c254fc4f4c948": "Running a subagent",
   "70e182db5b885c48": "Waiting on a command",
@@ -5642,6 +5691,34 @@
         "inProgress": "Sending a message",
         "other": "Sending a message",
         "stopped": "Stopped sending a message"
+      }
+    ]
+  ],
+  "99d5c1ebf7b55fa5": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Wrote T3 feedback",
+        "declined": "Declined to write T3 feedback",
+        "failed": "Failed to write T3 feedback",
+        "inProgress": "Writing T3 feedback",
+        "other": "Writing T3 feedback",
+        "stopped": "Stopped writing T3 feedback"
+      }
+    ]
+  ],
+  "0bbbf11cb77ddc50": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Searched T3 tools",
+        "declined": "Declined to search T3 tools",
+        "failed": "Failed to search T3 tools",
+        "inProgress": "Searching T3 tools",
+        "other": "Searching T3 tools",
+        "stopped": "Stopped searching T3 tools"
       }
     ]
   ],
@@ -9896,6 +9973,9 @@
   "cc61c0e08d01bcfe": "All",
   "d410bd202b803e05": "Favorites",
   "c6b68b5251170cac": "While the agent is running",
+  "3b2d9ef9d4799c03": "Opening threads",
+  "025dcc42eb22e58a": "Open threads at your last message",
+  "a4b4399b75cd2179": "Show your last message at the top with the reply below it, instead of jumping to the end.",
   "509a461bc24d0107": "Attachments",
   "291741e84bb0c0fd": "Resize image attachments",
   "602d54948e55dfc7": "Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB; some providers reject oversized images in long threads.",
@@ -10228,6 +10308,7 @@
   "5e40373706a2f8cd": "Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.",
   "77a5ed2fca169850": "Runs go to",
   "cdb305d7c5065a39": "Thread",
+  "bbf04c5214fca9bb": "Delivery",
   "d4b2f7ee5a355f8b": "Workspace",
   "a7b5526677a20ae6": "Run in",
   "688481c7d3782a33": "New worktree",
@@ -11499,12 +11580,20 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "aa485acaeb072b16": "Drag to reorder, pin, or settle. Changes save when you drop.",
-  "c0ba1ec68e4e3faf": "Command",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Background task",
   "a3a757da09429992": "Background work",
-  "f23bdd9e60895d3b": ["Open subagent ", ["label"]],
+  "9a471246c0b75e69": "Subagents",
+  "a97a2bca7216d622": "Open approval",
+  "820ab9da43259b4a": "Open question",
+  "c0ba1ec68e4e3faf": "Command",
+  "97979066245a093e": ["Show ", ["count"], " more"],
   "c3ae82e703d6e80b": "Nothing running in the background.",
+  "9fe63ec5f952e3e0": [
+    "Waiting on you / ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "ea582287833b8fde": "Queue",
   "0f9ee33c83dbc5da": "Steer now",
   "ddc0929c7efc970d": "Restart turn",
@@ -12020,6 +12109,7 @@
   "46215f972e430c49": "Guest",
   "d709f5b9ca38b7d9": "Sending…",
   "55122b5dbc32e6d1": "Provider discovery failed.",
+  "9aea90dd2673afd1": "Resize command output",
   "346e42415ac6d374": "Earlier output not shown",
   "ff8499f923b0d7d6": "Thread moved from",
   "f58539dda26ef3a3": "Thread moved",
@@ -12030,6 +12120,7 @@
   "97ef817cf428fd96": "Close thread",
   "eaea9892f463184a": "Approval",
   "6e1d559a3856612e": "Input",
+  "3e1325a7c4923f84": "Needs you",
   "9c1bd163f5d267d7": "Request",
   "f2c2d92538d121a6": "Failed",
   "9a8534c8e2ca9b28": "Limited",
@@ -12130,8 +12221,8 @@
   "b24786c2d168ef2b": "Opens the thread. Swipe left for settle and snooze actions.",
   "b457763e63509c34": ["Choose when to snooze ", ["title"]],
   "898d04352debc06e": "Opens the thread",
-  "79e1c2414afe8ab5": "Sends on reconnect",
   "a94f4f487f873c7c": "Draft",
+  "79e1c2414afe8ab5": "Sends on reconnect",
   "b0ee53f27b5d15c8": ["New thread on ", ["branch"]],
   "ab1555e69ea98628": "New thread on branch",
   "b5c3f1ccd2e94ddb": "You:",
@@ -13430,7 +13521,6 @@
   "649cf2b56d20bc6c": "Repositories appear here once this thread changes them.",
   "712008dc3d24f18f": "This thread has no repository worktrees yet.",
   "c40dd083ef2241c1": "Show fewer",
-  "97979066245a093e": ["Show ", ["count"], " more"],
   "969c326dfa29e816": "Other repositories…",
   "81b1680c7d256484": ["Adding a worktree of ", ["name"], "…"],
   "391e76391af3a049": "Add a tracked repository to this thread",

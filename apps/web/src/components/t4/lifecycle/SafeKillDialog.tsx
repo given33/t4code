@@ -8,13 +8,12 @@ import {
   type T4InspectKillResult,
   type T4LifecycleKillMode,
 } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { AlertTriangleIcon, GitBranchIcon, Loader2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useDiffPanelStore } from "~/diffPanelStore";
-import { m } from "~/i18n/messages";
 import { refreshArchivedThreadsForEnvironment } from "~/lib/archivedThreadsState";
 import { releaseComposerDraftUploads } from "~/lib/composerDraftUploads";
 import { usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
@@ -56,6 +55,7 @@ function SafeKillDialogBody({
   readonly onKilled?: ((ref: ScopedThreadRef, mode: T4LifecycleKillMode) => void) | undefined;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const inspectKillMutation = useAtomCommand(threadLifecycleEnvironment.inspectKill, {
     reportFailure: false,
   });
@@ -95,7 +95,7 @@ function SafeKillDialogBody({
     return () => {
       cancelled = true;
     };
-  }, [environmentId, gt, inspectKillMutation, threadId]);
+  }, [environmentId, gt, inspectKillMutation, m, threadId]);
 
   const canWriteSourceControl = readEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const worktreeRemovable = Boolean(inspection?.canRemoveWorktree && canWriteSourceControl);

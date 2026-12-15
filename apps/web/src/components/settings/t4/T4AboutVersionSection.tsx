@@ -14,7 +14,6 @@ import { Atom } from "effect/reactivity";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { CheckCircle2Icon, DownloadIcon, RotateCwIcon } from "lucide-react";
 import { useState } from "react";
-import { m as resolveMessage } from "~/i18n/messages";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentSessionStatesAtom } from "~/state/session";
 import { environmentThreadShells } from "~/state/threads";
@@ -122,6 +121,7 @@ export function T4AboutVersionSection() {
             hostedByThisApp: isHostedByThisApp(environment),
           },
           selectedUpdateChannel,
+          messages,
         ),
     ).length;
 
@@ -158,7 +158,7 @@ export function T4AboutVersionSection() {
               title: gt`Could not confirm update`,
               description:
                 error instanceof Error
-                  ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                  ? (thrownErrorMessage(error, messages) ?? error.message)
                   : gt`Update confirmation failed.`,
             }),
           );
@@ -189,7 +189,7 @@ export function T4AboutVersionSection() {
               title: gt`Could not install update`,
               description:
                 error instanceof Error
-                  ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                  ? (thrownErrorMessage(error, messages) ?? error.message)
                   : gt`Install failed.`,
             }),
           );
@@ -224,7 +224,7 @@ export function T4AboutVersionSection() {
             title: gt`Could not check for updates`,
             description:
               error instanceof Error
-                ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                ? (thrownErrorMessage(error, messages) ?? error.message)
                 : gt`Update check failed.`,
           }),
         );
@@ -244,7 +244,7 @@ export function T4AboutVersionSection() {
             title: gt`Could not update automatic update mode`,
             description:
               error instanceof Error
-                ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                ? (thrownErrorMessage(error, messages) ?? error.message)
                 : gt`Failed to save automatic update preference.`,
           }),
         );

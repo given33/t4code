@@ -14,7 +14,7 @@ import {
   failureDidNotAnswer,
   type SupervisorConnectionState,
 } from "./model.ts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import { tailnetRefusalVerdict } from "./tailnet.ts";
 import {
@@ -488,7 +488,7 @@ function hopLabel(hop: ConnectionHop, host: string, resolve: M): string {
  */
 export function presentConnectionDiagnosis(
   input: ConnectionDiagnosisInput,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ConnectionDiagnosis | null {
   const located = locate(input);
   if (located === null) return null;

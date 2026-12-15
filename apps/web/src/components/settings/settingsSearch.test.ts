@@ -6,7 +6,7 @@ import {
 } from "@t3tools/contracts";
 import { UNKNOWN_SOURCE_CONTROL_CLIENT } from "@t3tools/client-runtime/source-control-clients";
 import * as Schema from "effect/Schema";
-import { mFallback, type Msg } from "gt-react";
+import { mSource, type Msg } from "gt-react";
 
 import fr from "../../i18n/translations/fr.json";
 import ja from "../../i18n/translations/ja.json";
@@ -64,7 +64,7 @@ describe("searchSettings", () => {
     expect(searchSettings("claude", ITEMS).map((item) => item.id)).toEqual(["providers"]);
     expect(searchSettings("long lines", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     const spanish = (message: string | Msg) => {
-      const text = mFallback(message);
+      const text = mSource(message);
       return text === "Word wrap" ? "Ajuste de línea" : text;
     };
     expect(searchSettings("ajuste", ITEMS, spanish).map((item) => item.id)).toEqual(["word-wrap"]);
@@ -281,11 +281,12 @@ describe("searchSettings", () => {
     });
   });
 
-  it("sends commands without a default binding to the section", () => {
+  it("opens the command row for a command without a default binding", () => {
     expect(searchSettings("thread.stop")[0]).toMatchObject({
       id: "keybinding-thread.stop",
-      targetId: "keybindings",
+      to: "/settings/keybindings",
     });
+    expect(searchSettings("thread.stop")[0]?.targetId).toBeUndefined();
     expect(searchSettings("sidebar.toggle")[0]?.targetId).toBeUndefined();
   });
 
@@ -354,7 +355,7 @@ describe("settings search targets", () => {
       searchSettings(
         "Nettoyage",
         SETTINGS_SEARCH_ITEMS,
-        (message) => french[mFallback(message)] ?? mFallback(message),
+        (message) => french[mSource(message)] ?? mSource(message),
       ).map((item) => item.id),
     ).toContain("speech-post-processing");
   });
@@ -370,7 +371,7 @@ describe("settings search targets", () => {
       searchSettings(
         "共有辞書",
         SETTINGS_SEARCH_ITEMS,
-        (message) => japanese[mFallback(message)] ?? mFallback(message),
+        (message) => japanese[mSource(message)] ?? mSource(message),
       ).map((item) => item.id),
     ).toContain("speech-project-dictionary");
   });
@@ -386,7 +387,7 @@ describe("settings search targets", () => {
       const results = searchSettings(
         query,
         SETTINGS_SEARCH_ITEMS,
-        (message) => japanese[mFallback(message)] ?? mFallback(message),
+        (message) => japanese[mSource(message)] ?? mSource(message),
       );
       expect(results.map((item) => item.id)).toContain("source-control");
     },
@@ -460,7 +461,7 @@ describe("source control host search items", () => {
 
   it("lists a host by its label, its keywords, and its settings fields", () => {
     const items = sourceControlHostSearchItems([UNKNOWN_SOURCE_CONTROL_CLIENT, definition]);
-    expect(items.map((item) => mFallback(item.title))).toEqual(["Example credentials"]);
+    expect(items.map((item) => mSource(item.title))).toEqual(["Example credentials"]);
     expect(searchSettings("sample apitoken", items).map((item) => item.id)).toEqual([
       sourceControlHostSettingsSearchId("example"),
     ]);
@@ -480,7 +481,7 @@ describe("source control host search items", () => {
         },
       },
     ]);
-    expect(items.map((item) => mFallback(item.title))).toEqual(["Example accounts and token"]);
+    expect(items.map((item) => mSource(item.title))).toEqual(["Example accounts and token"]);
     expect(searchSettings("ex switch accounts", items)).toHaveLength(1);
   });
 

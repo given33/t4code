@@ -125,19 +125,27 @@ interface StatusLabel {
 const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListV2Status, StatusLabel>> = {
   approval: {
     label: msg({ context: "thread status, waiting for approval" })`Approval`,
-    icon: "exclamationmark.shield",
+    icon: "exclamationmark.shield.fill",
     className: "text-warning-foreground",
     iconTintClassName: "accent-warning-foreground",
   },
   input: {
     label: msg({ context: "thread status, waiting for user input" })`Input`,
-    icon: "questionmark.bubble",
+    icon: "questionmark.circle.fill",
+    className: "text-adaptive-indigo-600-300",
+    iconTintClassName: "accent-adaptive-indigo-600-300",
+  },
+  action: {
+    label: msg({
+      context: "thread status, the agent waits until the user does something outside the thread",
+    })`Needs you`,
+    icon: "person.crop.circle.badge.exclamationmark.fill",
     className: "text-adaptive-indigo-600-300",
     iconTintClassName: "accent-adaptive-indigo-600-300",
   },
   request: {
     label: msg({ context: "thread status, a guest request is waiting" })`Request`,
-    icon: "person.crop.circle",
+    icon: "person.fill",
     className: "text-adaptive-fuchsia-600-300",
     iconTintClassName: "accent-adaptive-fuchsia-600-300",
   },
@@ -155,13 +163,13 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListV2Status, StatusLabel>> =
   },
   failed: {
     label: msg({ context: "thread status" })`Failed`,
-    icon: "exclamationmark.circle",
+    icon: "exclamationmark.circle.fill",
     className: "text-danger-foreground",
     iconTintClassName: "accent-danger-foreground",
   },
   limited: {
     label: msg({ context: "thread status, usage limit reached" })`Limited`,
-    icon: "exclamationmark.circle",
+    icon: "exclamationmark.circle.fill",
     className: "text-warning-foreground",
     iconTintClassName: "accent-warning-foreground",
   },
@@ -171,7 +179,7 @@ const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 const FADED_CARD_STYLE = { opacity: 0.55 } as const;
 const DONE_STATUS_LABEL: StatusLabel = {
   label: msg({ context: "thread status, turn finished" })`Done`,
-  icon: "checkmark.circle",
+  icon: "checkmark.circle.fill",
   className: "text-adaptive-emerald-700-300",
   iconTintClassName: "accent-adaptive-emerald-700-300",
 };
@@ -246,10 +254,10 @@ export function ThreadRowStatus(props: {
         style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
       >
         <SymbolView
-          name="bell.badge"
+          name="alarm.fill"
           size={13}
           tintColorClassName={
-            selected ? selectedThreadRowColors.iconTintClassName : "accent-warning-foreground"
+            selected ? selectedThreadRowColors.iconTintClassName : "accent-adaptive-sky-600-400"
           }
           type="monochrome"
           weight="semibold"
@@ -257,7 +265,7 @@ export function ThreadRowStatus(props: {
         <Text
           className={cn(
             "text-xs font-t3-bold",
-            selected ? selectedThreadRowColors.foregroundClassName : "text-warning-foreground",
+            selected ? selectedThreadRowColors.foregroundClassName : "text-adaptive-sky-600-400",
           )}
         >
           {gt({ context: "thread came back from snooze" })`Woke`}
@@ -710,6 +718,7 @@ const DRAFT_TASK_MENU_ACTIONS: UnresolvedMenuAction[] = [
 
 export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props: {
   readonly pendingTask: PendingNewTask;
+  readonly rowLayout: SidebarRowLayout;
   readonly selected?: boolean;
   readonly project: EnvironmentProject | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
@@ -728,18 +737,9 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
   readonly activationKey?: string;
   readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
 }) {
-  const { pendingTask, onSelectPendingTask, onDeletePendingTask } = props;
-  const { width: windowWidth, fontScale } = useWindowDimensions();
-  const titleTypography = useScaledTextRole("body");
-  const metadataTypography = useScaledTextRole("label");
-  const projectIconSize = titleTypography.fontSize * 1.25 * fontScale;
-  const machineIconSize = metadataTypography.fontSize * fontScale;
-  // Android's nonlinear system text scaling can differ from the fontScale estimate.
-  const [androidTitleLineHeight, setTitleLineHeight] = useState(
-    titleTypography.lineHeight * fontScale,
-  );
-  const titleLineHeight =
-    Platform.OS === "android" ? androidTitleLineHeight : titleTypography.lineHeight * fontScale;
+  const { pendingTask, rowLayout, onSelectPendingTask, onDeletePendingTask } = props;
+  const { width: windowWidth } = useWindowDimensions();
+  const metrics = useThreadRowMetrics();
   const dormant = useSwipeRowDormant(props.activationKey);
   const theme = useUniwindTheme();
   const sidebarPane = props.pane === "sidebar";
@@ -797,53 +797,67 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
     [onDeletePendingTask, pendingTask],
   );
 
-  const titleTextInset = props.project ? projectIconSize + 8 : 0;
-  const projectIconFallbacks = props.projectIconFallbacks ?? [];
-  const projectLabel = props.hideProjectLabel ? null : props.project?.title.trim() || null;
-  const locationLabel =
-    props.environmentLabel && projectLabel
-      ? `${props.environmentLabel} · ${projectLabel}`
-      : (props.environmentLabel ?? projectLabel);
+  const rowItemContent: ThreadRowItemContent = {
+    environmentId: pendingTask.environmentId,
+    title: pendingTask.title,
+    titleClassName: cn(
+      "text-base font-t3-medium",
+      selected ? selectedThreadRowColors.foregroundClassName : rowAppearance.foregroundClassName,
+    ),
+    project: props.project,
+    projectIconFallbacks: props.projectIconFallbacks,
+    branch: branch ?? null,
+    hideProjectLabel: props.hideProjectLabel,
+    issues: undefined,
+    pr: null,
+    environmentLabel: props.environmentLabel,
+    environmentMachine: props.environmentMachine,
+    agents: null,
+    subagents: 0,
+    timeLabel: "",
+    metrics,
+    tone: {
+      text: selected
+        ? selectedThreadRowColors.mutedForegroundClassName
+        : rowAppearance.tertiaryForegroundClassName,
+      icon: selected
+        ? selectedThreadRowColors.mutedIconTintClassName
+        : rowAppearance.tertiaryIconTintClassName,
+      mutedIcon: rowAppearance.mutedIconTintClassName,
+      time: selected
+        ? selectedThreadRowColors.foregroundClassName
+        : rowAppearance.tertiaryForegroundClassName,
+      providerSurfaceColor: rowAppearance.providerIconSurfaceColor,
+    },
+  };
+  const draftStatus = isDraft ? (
+    <View className="flex-row items-center gap-1" style={{ minHeight: metrics.titleLineHeight }}>
+      <SymbolView
+        name="square.and.pencil"
+        size={13}
+        tintColorClassName={
+          selected ? selectedThreadRowColors.iconTintClassName : "accent-adaptive-amber-700-300"
+        }
+        type="monochrome"
+        weight="semibold"
+      />
+      <Text
+        className={cn(
+          "text-xs font-t3-bold",
+          selected ? selectedThreadRowColors.foregroundClassName : "text-adaptive-amber-700-300",
+        )}
+      >
+        <T>Draft</T>
+      </Text>
+    </View>
+  ) : undefined;
   const rowContent = (
-    <>
-      <View className="flex-row items-start gap-2">
-        {props.project ? (
-          <View className="justify-center" style={{ height: titleLineHeight }}>
-            <ProjectFavicon
-              environmentId={pendingTask.environmentId}
-              faviconPath={props.project.faviconPath}
-              projectIcon={props.project.projectIcon}
-              size={projectIconSize}
-              projectTitle={props.project.title}
-              workspaceRoot={props.project.workspaceRoot}
-              fallbackProjects={projectIconFallbacks}
-            />
-          </View>
-        ) : null}
-        <Text
-          className={cn(
-            "flex-1 text-base font-t3-medium",
-            selected
-              ? selectedThreadRowColors.foregroundClassName
-              : rowAppearance.foregroundClassName,
-          )}
-          numberOfLines={2}
-          onTextLayout={
-            Platform.OS === "android"
-              ? ({ nativeEvent }) => {
-                  const firstLine = nativeEvent.lines[0];
-                  if (firstLine && Math.abs(firstLine.height - titleLineHeight) > 0.5) {
-                    setTitleLineHeight(firstLine.height);
-                  }
-                }
-              : undefined
-          }
-        >
-          {pendingTask.title}
-        </Text>
-      </View>
-      {!isDraft ? (
-        <View className="mt-1" style={{ paddingLeft: titleTextInset }}>
+    <ThreadRowLines
+      content={rowItemContent}
+      layout={rowLayout}
+      status={draftStatus}
+      belowTitle={
+        !isDraft ? (
           <Text
             className={cn(
               "text-xs",
@@ -854,92 +868,9 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
           >
             <T>Sends on reconnect</T>
           </Text>
-        </View>
-      ) : null}
-      {branch || locationLabel || isDraft ? (
-        <View className="mt-1 flex-row items-center gap-2" style={{ paddingLeft: titleTextInset }}>
-          {branch || locationLabel ? (
-            <View className="min-w-0 flex-1 flex-row items-center gap-1">
-              {props.environmentLabel && props.environmentMachine ? (
-                <EnvironmentMachineSymbol
-                  kind={props.environmentMachine}
-                  size={machineIconSize}
-                  tintColorClassName={
-                    selected
-                      ? selectedThreadRowColors.mutedIconTintClassName
-                      : rowAppearance.tertiaryIconTintClassName
-                  }
-                />
-              ) : null}
-              <Text
-                className={cn(
-                  "min-w-0 shrink text-xs text-foreground-muted",
-                  selected
-                    ? selectedThreadRowColors.mutedForegroundClassName
-                    : rowAppearance.mutedForegroundClassName,
-                )}
-                ellipsizeMode="tail"
-                numberOfLines={1}
-              >
-                {locationLabel ? (
-                  <Text
-                    className={cn(
-                      "text-xs",
-                      selected
-                        ? selectedThreadRowColors.mutedForegroundClassName
-                        : rowAppearance.tertiaryForegroundClassName,
-                    )}
-                  >
-                    {locationLabel}
-                  </Text>
-                ) : null}
-                {locationLabel && branch ? " · " : null}
-                {branch ? (
-                  <Text
-                    className={cn(
-                      "text-xs",
-                      selected
-                        ? selectedThreadRowColors.mutedForegroundClassName
-                        : rowAppearance.mutedForegroundClassName,
-                    )}
-                    style={{ fontFamily: MONO_FONT }}
-                  >
-                    {branch}
-                  </Text>
-                ) : null}
-              </Text>
-            </View>
-          ) : (
-            <View className="flex-1" />
-          )}
-          {isDraft ? (
-            <View className="shrink-0 flex-row items-center gap-1">
-              <SymbolView
-                name="square.and.pencil"
-                size={12}
-                tintColorClassName={
-                  selected
-                    ? selectedThreadRowColors.iconTintClassName
-                    : "accent-adaptive-amber-700-300"
-                }
-                type="monochrome"
-                weight="semibold"
-              />
-              <Text
-                className={cn(
-                  "text-xs font-t3-bold",
-                  selected
-                    ? selectedThreadRowColors.foregroundClassName
-                    : "text-adaptive-amber-700-300",
-                )}
-              >
-                <T>Draft</T>
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </>
+        ) : null
+      }
+    />
   );
 
   return (
@@ -1737,6 +1668,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       isRegeneratingTitle && "opacity-55",
     ),
     project: props.project,
+    projectIconFallbacks: props.projectIconFallbacks,
+    hideProjectLabel: props.hideProjectLabel,
     branch: thread.branch,
     issues: thread.issues,
     pr,
@@ -1951,7 +1884,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         ) : (
           <View>
             <View className={THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME}>{fadedCardContent}</View>
-            {THREAD_LIST_V2_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
+            {THREAD_LIST_V2_ROW_DIVIDERS &&
+            props.showTrailingDivider !== false &&
+            props.outline?.endsGroup !== false ? (
               <View className="ml-5 h-px bg-border-subtle" />
             ) : null}
           </View>
@@ -2172,6 +2107,10 @@ export interface ThreadRowItemContent {
         readonly title: string;
       })
     | null;
+  readonly projectIconFallbacks?:
+    | ComponentProps<typeof ProjectFavicon>["fallbackProjects"]
+    | undefined;
+  readonly hideProjectLabel?: boolean | undefined;
   readonly branch: string | null;
   readonly issues: ReadonlyArray<{ readonly displayKey: string }> | undefined;
   readonly pr: ThreadPrPresentation | null;
@@ -2219,6 +2158,7 @@ export function threadRowItemNode(
         <View className="justify-center" style={{ height: metrics.titleLineHeight }}>
           <ProjectFavicon
             environmentId={content.environmentId}
+            fallbackProjects={content.projectIconFallbacks ?? []}
             faviconPath={project.faviconPath}
             projectIcon={project.projectIcon}
             size={metrics.projectIconSize}
@@ -2228,7 +2168,7 @@ export function threadRowItemNode(
         </View>
       ) : null;
     case "projectName":
-      return project ? (
+      return project && !content.hideProjectLabel ? (
         <Text className={cn("text-xs", tone.text)} numberOfLines={1}>
           {project.title}
         </Text>

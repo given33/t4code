@@ -1,4 +1,5 @@
-import { msg } from "gt-react-native";
+import { waitsOnlyOnUserAction } from "@t3tools/client-runtime/state/thread-status";
+import { mSource, msg } from "gt-react-native";
 import {
   canSnooze,
   effectiveSnoozed,
@@ -51,7 +52,7 @@ import type { ThreadMoveAvailability } from "./threadOrder";
 
 import { relativeTime } from "../../lib/time";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 import {
   applyPendingThreadOrder,
@@ -85,6 +86,7 @@ export function resolveThreadListV2ProviderDrivers(
 export type ThreadListV2Status =
   | "approval"
   | "input"
+  | "action"
   | "request"
   | "working"
   | "waiting"
@@ -104,7 +106,7 @@ export function resolveThreadListV2SnoozePresets(
     readonly now: string;
     readonly presets: ReadonlyArray<SnoozePresetSetting> | undefined;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<SnoozePreset> {
   return input.secondary === "snooze"
     ? resolveSnoozePresets(new Date(input.now), presetOptions(input.presets), resolve)
@@ -154,7 +156,7 @@ export function resolveThreadListV2SnoozeMenuSelection(input: {
     id: input.event.slice("snooze:".length),
     now: input.now,
     ...presetOptions(input.presets),
-    resolve: m,
+    resolve: mSource,
   });
   return preset ? { _tag: "selected", preset } : { _tag: "expired" };
 }
@@ -201,7 +203,7 @@ export function layoutThreadListV2RowMenuActions(
     readonly trailing?: readonly MenuAction[];
     readonly destructive?: readonly MenuAction[];
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): MenuAction[] {
   const moreSubactions: MenuAction[] = [
     ...(input.secondary ?? []),
@@ -338,13 +340,14 @@ export function resolveThreadListV2Status(
     | "runtime"
     | "blockedOnThreadWait"
     | "remoteWorking"
-  >,
+  > &
+    Partial<Pick<EnvironmentThreadShell, "pendingBackgroundTasks" | "source">>,
 ): ThreadListV2Status {
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
     return "approval";
   }
   if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
-    return "input";
+    return waitsOnlyOnUserAction(thread) ? "action" : "input";
   }
   // A guest is waiting on the owner; the agent's own requests come first.
   if ((thread.pendingGuestMessageCount ?? 0) > 0) {
@@ -381,7 +384,7 @@ export function threadListV2RowAccessibilityLabel(
     readonly hasQueuedMessages: boolean;
     readonly regeneratingTitle: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   // Mirrors the row's meta line: a card shows Woke, else its status, else the time.
   const meta =
@@ -749,7 +752,7 @@ export function buildThreadListV2ListItems(input: {
   readonly shelfPreferencesLoading?: boolean;
   readonly resolve?: MessageResolver;
 }): ThreadListV2ListItem[] {
-  const resolve = input.resolve ?? m;
+  const resolve = input.resolve ?? mSource;
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
   const threadItems = input.items.map((item): ThreadListV2ListItem => {
     const snoozeWakeLabelText =

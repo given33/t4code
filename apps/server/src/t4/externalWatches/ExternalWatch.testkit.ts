@@ -23,14 +23,14 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import { CodexProviderCapabilitiesV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as Receipts from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as Registry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
-import * as Replay from "../../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as Replay from "../../../testkit/ProviderReplayHarness.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -46,10 +46,10 @@ export const instanceId = ProviderInstanceId.make("codex");
 export const adapter = {
   instanceId,
   driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("Provider execution is disabled in this fixture"),
-} satisfies Partial<ProviderAdapter.ProviderAdapterV2["Service"]>;
+} satisfies Partial<ProviderAdapter.ProviderAdapter["Service"]>;
 
 export const makeRun = (overrides: Partial<WorkflowRunSummary> = {}): WorkflowRunSummary => ({
   id: 1001,
@@ -148,7 +148,7 @@ export const makeExternalWatchLayer = (options?: {
   const core = Layer.mergeAll(
     Replay.layerWithRegistry(
       { name: "external-watches" },
-      Registry.layerFromAdapters([adapter as ProviderAdapter.ProviderAdapterV2["Service"]]),
+      Registry.layerFromAdapters([adapter as ProviderAdapter.ProviderAdapter["Service"]]),
       { databaseLayer: sqlite, runEffectWorker: false },
     ),
     Receipts.layer.pipe(Layer.provide(sqlite)),

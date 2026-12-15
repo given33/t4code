@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import {
   EnvironmentId,
   GitCommandError,
@@ -36,10 +37,10 @@ describe("toBranchActionErrorMessage", () => {
       detail: "Commit, stash, or discard them, then switch again.",
     });
 
-    expect(toBranchActionErrorMessage(error)).toBe(
+    expect(toBranchActionErrorMessage(error, mSource)).toBe(
       "Commit, stash, or discard them, then switch again.",
     );
-    expect(toBranchActionErrorMessage(new Error("boom"))).toBe("boom");
+    expect(toBranchActionErrorMessage(new Error("boom"), mSource)).toBe("boom");
   });
 });
 

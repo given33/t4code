@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The retention test forces garbage collection in Node.
+// oxlint-disable effecttsgo/node-builtin-import -- The retention test forces garbage collection in Node.
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeV8 from "node:v8";
 import * as NodeVM from "node:vm";
@@ -264,15 +264,12 @@ describe("createMergedIssueCandidatesAtoms", () => {
         }),
       ),
     );
-    const merged = createMergedIssueCandidatesAtoms(
-      (t) => candidates(t.input.scope),
-      () => "Repository unavailable",
-    );
+    const merged = createMergedIssueCandidatesAtoms((t) => candidates(t.input.scope));
     const view = merged.atom(targets);
     const unmount = registry.mount(view);
     try {
       expect(registry.get(view)).toMatchObject({
-        error: "Repository unavailable",
+        failure: Cause.fail("Repository unavailable"),
         isPending: false,
       });
 
@@ -311,10 +308,10 @@ describe("createMergedIssueListAtoms", () => {
       lists.set(key, atom);
       return atom;
     };
-    const listings = createMergedIssueListAtoms(
-      { list, refreshList: (registry, target) => registry.refresh(list(target)) },
-      String,
-    );
+    const listings = createMergedIssueListAtoms({
+      list,
+      refreshList: (registry, target) => registry.refresh(list(target)),
+    });
     const registry = AtomRegistry.make();
     const written = EnvironmentId.make("written");
     const other = EnvironmentId.make("other");
@@ -348,14 +345,17 @@ describe("createMergedIssueListAtoms", () => {
         }),
       ),
     );
-    const listings = createMergedIssueListAtoms(
-      { list: (target) => lists(target.environmentId), refreshList: () => {} },
-      () => "Tracker unavailable",
-    );
+    const listings = createMergedIssueListAtoms({
+      list: (target) => lists(target.environmentId),
+      refreshList: () => {},
+    });
     const view = listings.atom(targets);
     const unmount = registry.mount(view);
     try {
-      expect(registry.get(view)).toMatchObject({ error: "Tracker unavailable", isPending: true });
+      expect(registry.get(view)).toMatchObject({
+        failure: Cause.fail("Tracker unavailable"),
+        isPending: true,
+      });
 
       listings.retry(registry, targets);
 
@@ -369,10 +369,10 @@ describe("createMergedIssueListAtoms", () => {
   it("releases historical search targets when the list closes", async () => {
     NodeV8.setFlagsFromString("--expose-gc");
     const gc = NodeVM.runInNewContext("gc") as () => void;
-    const listings = createMergedIssueListAtoms(
-      { list: () => Atom.make(AsyncResult.success(answer)), refreshList: () => {} },
-      String,
-    );
+    const listings = createMergedIssueListAtoms({
+      list: () => Atom.make(AsyncResult.success(answer)),
+      refreshList: () => {},
+    });
     const registry = AtomRegistry.make();
     const environmentId = EnvironmentId.make("environment");
     try {

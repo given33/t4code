@@ -1,3 +1,4 @@
+import { mSource } from "gt-react-native";
 import {
   buildProjectGroups,
   memberIconFallbacks,
@@ -21,7 +22,7 @@ import type {
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 
@@ -55,7 +56,7 @@ export function buildHomeProjectScopes(
     readonly environmentIds?: ReadonlySet<EnvironmentId> | null;
     readonly projectGroupingMode: SidebarProjectGroupingMode;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<HomeProjectScope> {
   const scopedEnvIds =
     input.environmentIds !== undefined &&

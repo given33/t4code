@@ -3,10 +3,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { compactT3McpToolOutput } from "@t3tools/shared/toolOutput";
-import { mFallback, type M } from "gt-i18n";
+import { mSource, type M } from "gt-i18n";
 
 import {
   isSubstantiveAssistantReply,
+  contextCompactionTokenCounts,
   liveThoughtLine,
   resolveViewedImageAsset,
   resolveWorkEntryToolPresentation,
@@ -17,6 +18,17 @@ import {
   workEntryIndicatesToolFailure,
   workEntryDisplayIndicatesToolFailure,
 } from "./presentation.js";
+
+describe("contextCompactionTokenCounts", () => {
+  it("formats both counts in the given locale", () => {
+    expect(
+      contextCompactionTokenCounts(
+        { status: "completed", beforeTokenCount: 45_600, afterTokenCount: 12_500 },
+        "de",
+      ),
+    ).toEqual({ before: "45,6K", after: "12,5K" });
+  });
+});
 
 describe("liveThoughtLine", () => {
   it.each(["The area is 3 * 4 * 5 cubic units.", "Matching glob * and the * literal."])(
@@ -353,7 +365,7 @@ describe("summarizeToolGroup approvals", () => {
 describe("isSubstantiveAssistantReply", () => {
   it("always retains final_answer and always folds explicit commentary", () => {
     expect(isSubstantiveAssistantReply("Done.", "final_answer")).toBe(true);
-    expect(isSubstantiveAssistantReply(`${"# Heading\n\n"}${"x".repeat(400)}`, "commentary")).toBe(
+    expect(isSubstantiveAssistantReply(`# Heading\n\n${"x".repeat(400)}`, "commentary")).toBe(
       false,
     );
   });
@@ -392,7 +404,7 @@ describe("summarizeToolGroup follow-on clauses", () => {
     "Searched code 1 time": "Code 1-mal durchsucht",
   };
   const resolve: M = (message, options) => {
-    const english = mFallback(message, options);
+    const english = mSource(message, options);
     return (german[String(english)] ?? english) as typeof english;
   };
   const entries = [

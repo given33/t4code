@@ -38,7 +38,7 @@ function makeCommandEvent(
     readonly output?: string;
     readonly monitor?: boolean;
   } = {},
-): ProviderAdapter.ProviderAdapterV2Event {
+): ProviderAdapter.ProviderAdapterEvent {
   const now = DateTime.makeUnsafe("2026-11-30T08:00:00.000Z");
   return {
     type: "turn_item.updated",

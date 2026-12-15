@@ -6,7 +6,7 @@ import {
 } from "@t3tools/contracts";
 import * as Stream from "effect/Stream";
 import type { Atom } from "effect/reactivity";
-import { mFallback, msg, part, plural } from "gt-i18n";
+import { mSource, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -142,7 +142,7 @@ function activeWaitCiLabel(wait: Extract<T4ActiveWait, { kind: "ci_run" }>): str
 
 export function formatActiveWaitTitle(
   wait: T4ActiveWait,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   liveTargetTitle?: string | null,
 ): string {
   if (wait.kind === "peer_thread") {
@@ -159,7 +159,7 @@ export function formatActiveWaitTitle(
 
 export function formatActiveWaitBadge(
   summary: ThreadActiveWaitsSummary,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   if (summary.attentionKind === "ci_approval") return resolve(msg("CI approval"));
   if (summary.attentionKind === "peer_blocked") return resolve(msg("Peer blocked"));

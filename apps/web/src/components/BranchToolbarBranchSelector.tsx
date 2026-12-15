@@ -433,7 +433,7 @@ export function BranchToolbarBranchSelector({
         stackedThreadToast({
           type: "error",
           title: gt`Failed to copy branch name`,
-          description: toBranchActionErrorMessage(error),
+          description: toBranchActionErrorMessage(error, messages),
         }),
       );
     });
@@ -628,7 +628,10 @@ export function BranchToolbarBranchSelector({
           stackedThreadToast({
             type: "error",
             title: gt`Failed to switch ref.`,
-            description: toBranchActionErrorMessage(squashAtomCommandFailure(checkoutResult)),
+            description: toBranchActionErrorMessage(
+              squashAtomCommandFailure(checkoutResult),
+              messages,
+            ),
           }),
         );
       }
@@ -680,7 +683,10 @@ export function BranchToolbarBranchSelector({
           stackedThreadToast({
             type: "error",
             title: gt`Failed to create and switch ref.`,
-            description: toBranchActionErrorMessage(squashAtomCommandFailure(createBranchResult)),
+            description: toBranchActionErrorMessage(
+              squashAtomCommandFailure(createBranchResult),
+              messages,
+            ),
           }),
         );
       }
@@ -819,7 +825,7 @@ export function BranchToolbarBranchSelector({
         toastManager.add({
           type: "error",
           title: gt`Could not delete branch`,
-          description: toBranchActionErrorMessage(squashAtomCommandFailure(result)),
+          description: toBranchActionErrorMessage(squashAtomCommandFailure(result), messages),
         });
       }
     }

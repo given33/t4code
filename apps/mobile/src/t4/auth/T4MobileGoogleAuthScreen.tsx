@@ -47,7 +47,7 @@ import {
 } from "../../features/cloud/managedRelayState";
 import { resolveCloudPublicConfig } from "../../features/cloud/publicConfig";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
-import { m as resolveGlobalMessage, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { useNowMinuteMs } from "../../lib/clock";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { relativeTime } from "../../lib/time";
@@ -89,7 +89,11 @@ function endpointLabel(
     : resolve(msg("Activity publishing only"));
 }
 
-function confirmDeregister(displayLabel: string, onConfirm: () => void) {
+function confirmDeregister(
+  resolveGlobalMessage: MessageResolver,
+  displayLabel: string,
+  onConfirm: () => void,
+) {
   const title = resolveGlobalMessage(msg("Deregister server?"));
   const message = resolveGlobalMessage(
     msg`“${{ environment: displayLabel }}” will be removed from this account. ${{ product: "T4 Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
@@ -706,6 +710,7 @@ Trace ID: ${{ traceId }}`
                                   isAnchoredToRight
                                   onPressAction={() =>
                                     confirmDeregister(
+                                      m,
                                       displayLabel,
                                       () => void handleDeregister(environment),
                                     )

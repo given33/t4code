@@ -140,7 +140,7 @@ describe("ThreadInspector service", () => {
             readonly enabled: boolean;
           }) => Effect.sync(() => void toggled.push({ server, enabled })),
         },
-      } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+      } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
 
       const testLayer = ThreadInspector.layer.pipe(
         Layer.provide(
@@ -234,7 +234,7 @@ describe("ThreadInspector service", () => {
               mcpServers: [],
             }),
         },
-      } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+      } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
 
       const testLayer = ThreadInspector.layer.pipe(
         Layer.provide(
@@ -305,7 +305,7 @@ describe("ThreadInspector service", () => {
                 mcpServers: [],
               }),
           },
-        } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+        } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
 
         const testLayer = ThreadInspector.layer.pipe(
           Layer.provide(
@@ -421,7 +421,7 @@ describe("ThreadInspector service", () => {
                 };
               }),
           },
-        } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+        } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
 
         const testLayer = ThreadInspector.layer.pipe(
           Layer.provide(
@@ -567,7 +567,7 @@ describe("ThreadInspector service", () => {
                 };
               }),
           },
-        } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+        } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
 
         const testLayer = ThreadInspector.layer.pipe(
           Layer.provide(

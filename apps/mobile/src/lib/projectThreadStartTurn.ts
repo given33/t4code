@@ -15,9 +15,9 @@ import {
 } from "@t3tools/client-runtime/operations";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { trimCutPrefix } from "@t3tools/shared/String";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import type { UploadedMobileAttachment } from "./attachmentUpload";
 
 export interface ProjectThreadStartTurnSpec {
@@ -42,10 +42,13 @@ export interface ProjectThreadStartTurnSpec {
   readonly worktreeRepositories?: ReadonlyArray<string>;
 }
 
-export function buildProjectThreadStartTurnInput(spec: ProjectThreadStartTurnSpec) {
+export function buildProjectThreadStartTurnInput(
+  spec: ProjectThreadStartTurnSpec,
+  resolve: MessageResolver = mSource,
+) {
   const title = deriveThreadTitleSeed(
     { text: spec.titleText ?? spec.text, attachments: spec.uploadedAttachments },
-    m,
+    resolve,
   );
   const isWorktree = spec.workspaceMode === "worktree";
   return {
@@ -93,8 +96,11 @@ export function buildProjectThreadStartTurnInput(spec: ProjectThreadStartTurnSpe
   };
 }
 
-export function deriveThreadTitleFromPrompt(value: string): string {
-  const title = threadTitleTextFromPrompt(value, m) || m(msg("New thread"));
+export function deriveThreadTitleFromPrompt(
+  value: string,
+  resolve: MessageResolver = mSource,
+): string {
+  const title = threadTitleTextFromPrompt(value, resolve) || resolve(msg("New thread"));
   if (title.length <= 72) return title;
   const end = splitsSurrogatePair(title, 69) ? 68 : 69;
   return `${trimCutPrefix(title.slice(0, end), title.slice(end))}...`;

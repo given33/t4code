@@ -96,7 +96,7 @@ export function ThreadDetailsConnectors({
         stackedThreadToast({
           type: "error",
           title: gt`Couldn’t reconnect ${{ server }}`,
-          description: formatEnvironmentQueryError(result.cause),
+          description: formatEnvironmentQueryError(result.cause, m),
         }),
       );
       return;
@@ -123,7 +123,7 @@ export function ThreadDetailsConnectors({
         stackedThreadToast({
           type: "error",
           title: enabled ? gt`Couldn’t enable ${{ server }}` : gt`Couldn’t disable ${{ server }}`,
-          description: formatEnvironmentQueryError(result.cause),
+          description: formatEnvironmentQueryError(result.cause, m),
         }),
       );
       return;

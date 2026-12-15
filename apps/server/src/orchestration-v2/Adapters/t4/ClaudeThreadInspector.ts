@@ -11,7 +11,7 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
-import type { ClaudeAgentSdkQuerySession } from "../ClaudeAdapterV2.ts";
+import type { ClaudeAgentSdkQuerySession } from "../ClaudeAdapter.ts";
 
 export const CLAUDE_CONTEXT_CATEGORY_IDS = new Set<ProviderContextCategoryId>([
   "system_prompt",

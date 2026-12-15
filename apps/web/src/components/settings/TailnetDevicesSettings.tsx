@@ -5,11 +5,10 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, TailnetDevice } from "@t3tools/contracts";
-import { useGT, part, plural } from "gt-react";
+import { useGT, useMessages, type M, part, plural } from "gt-react";
 import { useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { m } from "~/i18n/messages";
 import { useEnvironmentQuery } from "~/state/query";
 import { tailnetEnvironment } from "~/state/tailnet";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -18,7 +17,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 
-const failureMessage = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+const failureMessage = (result: Parameters<typeof squashAtomCommandFailure>[0], m: M) => {
   const error = squashAtomCommandFailure(result);
   return error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error);
 };
@@ -36,6 +35,7 @@ export function TailnetDevicesSettings({
   readonly environmentLabel?: string;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const canManage = useAtomValue(tailnetEnvironment.blockDevice.permissionAtom(environmentId));
   const listed = useEnvironmentQuery(
     canManage ? tailnetEnvironment.devices({ environmentId, input: {} }) : null,
@@ -75,7 +75,7 @@ export function TailnetDevicesSettings({
           type: "error",
           title:
             device.blockedAt === null ? gt`Could not block the device` : gt`Could not unblock it`,
-          description: failureMessage(result),
+          description: failureMessage(result, m),
         }),
       );
     }

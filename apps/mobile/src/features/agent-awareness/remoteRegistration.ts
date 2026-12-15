@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { AppState, Platform } from "react-native";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   type RelayDeviceRegistrationRequest,
@@ -25,7 +25,6 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 
-import { m } from "../../i18n/messages";
 import { runtime } from "../../lib/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
@@ -535,17 +534,18 @@ export function armAgentAwarenessLiveActivityForLocalWork(input: {
       if (preferences?.liveActivitiesEnabled === false) {
         return;
       }
-      armAgentAwarenessLiveActivityForLocalWorkNow(input);
+      void armAgentAwarenessLiveActivityForLocalWorkNow(input);
     });
 }
 
-function armAgentAwarenessLiveActivityForLocalWorkNow(input: {
+async function armAgentAwarenessLiveActivityForLocalWorkNow(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId?: ThreadId;
   readonly threadTitle: string;
   readonly projectTitle: string;
-}): void {
+}): Promise<void> {
   try {
+    const m = await getMessages();
     const nowIso = new Date(Date.now()).toISOString();
     const deepLink =
       input.threadId && input.threadId.length > 0
@@ -1164,6 +1164,7 @@ export const refreshActiveLiveActivityRemoteRegistration = Effect.fn(
       ),
       Effect.orElseSucceed(() => null),
     );
+    const m = yield* Effect.promise(() => getMessages());
     // A sign-out, account switch, or newer read during the preference read
     // makes this snapshot stale; priming now could bring old rows back.
     if (!isNewestRead()) {
@@ -1236,6 +1237,7 @@ export const refreshActiveLiveActivityRemoteRegistration = Effect.fn(
     if (!localActiveLiveActivityChecker?.() && aggregate && aggregate.activeCount > 0) {
       const current = activities[0];
       if (current && typeof current.update === "function") {
+        const m = yield* Effect.promise(() => getMessages());
         void current
           .update({
             text: agentActivityText(

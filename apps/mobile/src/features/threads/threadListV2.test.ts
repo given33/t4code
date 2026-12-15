@@ -1,3 +1,4 @@
+import { mSource } from "gt-react-native";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import { createInboxReturnTracker } from "@t3tools/client-runtime/state/thread-inbox";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
@@ -29,7 +30,6 @@ import {
 import type { MenuAction } from "@react-native-menu/menu";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { m } from "../../i18n/messages";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
 import { threadJumpTarget } from "../keyboard/threadKeyboardShortcuts";
@@ -118,7 +118,7 @@ describe("resolveThreadListV2SnoozePresetsByEnvironment", () => {
       [custom, [{ kind: "after", minutes: 360 }] as const],
     ]);
 
-    const presets = resolveThreadListV2SnoozePresetsByEnvironment(settings, NOW, m, "en");
+    const presets = resolveThreadListV2SnoozePresetsByEnvironment(settings, NOW, mSource, "en");
     expect(presets.get(environmentId)).toBe(presets.get(otherDefault));
     expect(presets.get(custom)?.map(({ id }) => id)).toEqual(["after:360", "indefinite"]);
     expect(presets.get(custom)?.[0]?.snoozedUntil).toBe("2026-06-02T06:00:00.000Z");

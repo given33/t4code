@@ -1,3 +1,4 @@
+import { mSource, msg, part, plural } from "gt-react-native";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { UsageLimitsDisplayPreferences } from "@t3tools/contracts";
 import {
@@ -22,9 +23,8 @@ import {
   sanitizeUsageAccountLabel,
   sortAccountUsageWindows,
 } from "@t3tools/shared/usageLimitsDisplay";
-import { msg, part, plural } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 import { providerColors } from "../../features/usage/providerColors";
 import type { WidgetTheme } from "../widgetTheme";
@@ -448,7 +448,7 @@ export function buildSubscriptionUsageSnapshot(
   presentations: LimitPresentations,
   url: string,
   maxWindowsPerProvider = 6,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   options: SubscriptionUsageSnapshotOptions = {},
 ): SubscriptionUsageSnapshot {
   const configuredDrivers = new Set(

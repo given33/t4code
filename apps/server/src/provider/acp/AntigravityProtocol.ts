@@ -18,7 +18,7 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 import * as AcpWireSchema from "effect-acp/schema-v1";
 
 import type {
-  AcpAdapterV2Flavor,
+  AcpAdapterFlavor,
   AcpApprovalPresentation,
   AcpPromptSteerBoundary,
 } from "@t3tools/provider-acp/server/adapter";
@@ -300,7 +300,7 @@ function extractElicitationChoices(field: unknown):
  * attachment notes to qN_other (agy appends qN_other to the resolved option labels).
  */
 export const extractAntigravityElicitationForm: NonNullable<
-  AcpAdapterV2Flavor["extractElicitationForm"]
+  AcpAdapterFlavor["extractElicitationForm"]
 > = (request) => {
   if (request.mode !== "form" || !isElicitationForm(request.requestedSchema)) return undefined;
   const { properties, required } = request.requestedSchema;

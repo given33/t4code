@@ -22,7 +22,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   ArchiveIcon,
   BookmarkIcon,
@@ -131,6 +131,7 @@ function formatTimeFromIso(iso: IsoDateTime): string {
 
 export function ProjectTodosTimelineView(props: ProjectTodosTimelineViewProps) {
   const gt = useGT();
+  const m = useMessages();
   const navigate = useNavigate();
   const handleNewThread = useNewThreadHandler();
   const projects = useProjects();
@@ -366,7 +367,7 @@ export function ProjectTodosTimelineView(props: ProjectTodosTimelineViewProps) {
       toastManager.add({
         type: "error",
         title: gt`Update failed`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
     }
     reviewQuery.refresh();
@@ -387,7 +388,7 @@ export function ProjectTodosTimelineView(props: ProjectTodosTimelineViewProps) {
       toastManager.add({
         type: "error",
         title: gt`Update failed`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
     }
     reviewQuery.refresh();

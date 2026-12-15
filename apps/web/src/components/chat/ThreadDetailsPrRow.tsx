@@ -2,6 +2,7 @@ import { resolvePullRequestDetailChecks } from "@t3tools/client-runtime/pull-req
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../pullRequest/changeRequestTerm";
 import { T, useGT, useMessages, Var, part, plural, select } from "gt-react";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { PullRequestChangeBreakdownRows } from "../pullRequest/PullRequestChangeBreakdownStat";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { preloadPullRequestDetailPanel } from "./rightPanelSurfacePreload";
@@ -114,6 +115,7 @@ export function ThreadDetailsPrRow({
   composerTarget?: ComposerThreadTarget | undefined;
 }) {
   const gt = useGT();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const m = useMessages();
   const serverConfigs = useServerConfigs();
   const supportsPullRequests = serverConfigs.get(environmentId) !== undefined;
@@ -365,8 +367,9 @@ export function ThreadDetailsPrRow({
                 <div className="flex min-w-0 items-center gap-2">
                   <FileDiffIcon className="size-3 shrink-0 stroke-muted-foreground" />
                   <div className="min-w-0 flex items-baseline gap-1 truncate text-foreground/75">
-                    {gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: detail.changedFiles.toLocaleString() }} file`, other: part`${{ formatted: detail.changedFiles.toLocaleString() }} files` })}`}
+                    {gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: formatCount(detail.changedFiles) }} file`, other: part`${{ formatted: formatCount(detail.changedFiles) }} files` })}`}
                     <PullRequestDiffStat
+                      formatCount={formatCount}
                       additions={detail.additions}
                       deletions={detail.deletions}
                     />
@@ -374,6 +377,7 @@ export function ThreadDetailsPrRow({
                 </div>
                 {reference !== null && (detail.additions > 0 || detail.deletions > 0) ? (
                   <PullRequestChangeBreakdownRows
+                    formatCount={formatCount}
                     environmentId={environmentId}
                     reference={reference}
                     className="pl-5 text-foreground/75"

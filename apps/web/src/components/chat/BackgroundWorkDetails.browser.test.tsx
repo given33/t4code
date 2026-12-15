@@ -1,5 +1,12 @@
 import "~/index.css";
-import { EnvironmentId, ProviderDriverKind, ThreadId, TurnItemId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  NodeId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts";
 import type { CommandOutputView } from "@t3tools/client-runtime/state/command-output";
 import { EMPTY_TERMINAL_OUTPUT } from "@t3tools/shared/terminalOutput";
 import * as DateTime from "effect/DateTime";
@@ -30,7 +37,7 @@ vi.mock(import("../../state/orchestration"), async (importOriginal) => {
 });
 
 import { render } from "../../../test/render";
-import { backgroundWorkNowItem } from "./ThreadActivityBanners";
+import { backgroundWorkNowItems } from "./ThreadActivityBanners";
 import { ThreadNow } from "./ThreadNow";
 
 it("opens full command details for short labels and keeps pending tasks current", async () => {
@@ -62,37 +69,39 @@ it("opens full command details for short labels and keeps pending tasks current"
     <ThreadNow
       attention={null}
       goal={null}
-      work={backgroundWorkNowItem({
-        environmentId: EnvironmentId.make("test"),
-        threadId: ThreadId.make("thread"),
-        tasks: [
-          {
-            taskId: "native-task",
-            itemId: explicitItem ? TurnItemId.make("bash-1") : undefined,
-            kind: "command",
-            description,
-            command,
-            awaited: true,
-          },
-        ],
-        turnItems: [
-          commandItem(status),
-          {
-            ...commandItem("running"),
-            id: TurnItemId.make("native-match"),
-            nativeItemRef: {
-              driver: ProviderDriverKind.make("codex"),
-              nativeId: "native-task",
-              strength: "strong",
+      work={
+        backgroundWorkNowItems({
+          environmentId: EnvironmentId.make("test"),
+          threadId: ThreadId.make("thread"),
+          tasks: [
+            {
+              taskId: "native-task",
+              itemId: explicitItem ? TurnItemId.make("bash-1") : undefined,
+              kind: "command",
+              description,
+              command,
+              awaited: true,
             },
-            ordinal: 2,
-          },
-        ],
-        stopDisabled: false,
-        stopping: false,
-        onStop: async () => undefined,
-        onOpenThread: () => undefined,
-      })}
+          ],
+          turnItems: [
+            commandItem(status),
+            {
+              ...commandItem("running"),
+              id: TurnItemId.make("native-match"),
+              nativeItemRef: {
+                driver: ProviderDriverKind.make("codex"),
+                nativeId: "native-task",
+                strength: "strong",
+              },
+              ordinal: 2,
+            },
+          ],
+          stopDisabled: false,
+          stopping: false,
+          onStop: async () => undefined,
+          onOpenThread: () => undefined,
+        }).background
+      }
     />
   );
   await using screen = await render(view("Audit"));
@@ -121,23 +130,25 @@ it("gives a subagent the same status as the background work line", async () => {
     <ThreadNow
       attention={null}
       goal={null}
-      work={backgroundWorkNowItem({
-        environmentId: EnvironmentId.make("test"),
-        threadId: ThreadId.make("thread"),
-        tasks: [
-          {
-            taskId: "subagent-task",
-            kind: "subagent",
-            description: "Review refactor diffs",
-            childThreadId: ThreadId.make("child"),
-          },
-        ],
-        turnItems: [],
-        stopDisabled: false,
-        stopping: false,
-        onStop: async () => undefined,
-        onOpenThread: () => undefined,
-      })}
+      work={
+        backgroundWorkNowItems({
+          environmentId: EnvironmentId.make("test"),
+          threadId: ThreadId.make("thread"),
+          tasks: [
+            {
+              taskId: "subagent-task",
+              kind: "subagent",
+              description: "Review refactor diffs",
+              childThreadId: ThreadId.make("child"),
+            },
+          ],
+          turnItems: [],
+          stopDisabled: false,
+          stopping: false,
+          onStop: async () => undefined,
+          onOpenThread: () => undefined,
+        }).background
+      }
     />,
   );
   await expect.element(page.getByText("Waiting · Review refactor diffs")).toBeVisible();
@@ -147,30 +158,28 @@ it("gives a subagent the same status as the background work line", async () => {
     .toBeVisible();
 });
 
-it("offers Details for a task the line already shows only when the line is cut off", async () => {
-  const view = (width: number) => (
-    <div style={{ width }}>
-      <ThreadNow
-        attention={null}
-        goal={null}
-        work={backgroundWorkNowItem({
-          environmentId: EnvironmentId.make("test"),
-          threadId: ThreadId.make("thread"),
+it("offers to open a subagent running in a linked environment", async () => {
+  const remoteItemId = TurnItemId.make("subagent-item-1");
+  await using screen = await render(
+    <ThreadNow
+      attention={null}
+      goal={null}
+      work={
+        backgroundWorkNowItems({
+          environmentId: EnvironmentId.make("mac"),
+          threadId: ThreadId.make("parent"),
           tasks: [
             {
-              taskId: "shell-task",
-              itemId: TurnItemId.make("shell-item"),
-              kind: "command",
-              description: "sleep 600 && echo done",
-              command: "sleep 600 && echo done",
-              awaited: true,
+              taskId: "remote-task",
+              itemId: remoteItemId,
+              kind: "subagent",
+              description: "Implement Anzen",
             },
           ],
-          // A running command whose output can stream, as OpenCode reports a background shell.
           turnItems: [
             {
-              id: TurnItemId.make("shell-item"),
-              threadId: ThreadId.make("thread"),
+              id: remoteItemId,
+              threadId: ThreadId.make("parent"),
               runId: null,
               nodeId: null,
               providerThreadId: null,
@@ -179,19 +188,87 @@ it("offers Details for a task the line already shows only when the line is cut o
               parentItemId: null,
               ordinal: 1,
               status: "running",
-              title: null,
-              startedAt: null,
+              title: "Implement Anzen",
+              startedAt: DateTime.makeUnsafe("2026-11-09T00:00:00Z"),
               completedAt: null,
               updatedAt: DateTime.makeUnsafe("2026-11-09T00:00:00Z"),
-              type: "command_execution",
-              input: "sleep 600 && echo done",
+              type: "subagent",
+              subagentId: NodeId.make("subagent-1"),
+              origin: "app_owned",
+              driver: ProviderDriverKind.make("remote"),
+              providerInstanceId: ProviderInstanceId.make("remote"),
+              childThreadId: null,
+              remoteChild: {
+                environmentId: EnvironmentId.make("boat"),
+                threadId: ThreadId.make("remote-child"),
+                label: "Boat",
+              },
+              prompt: "",
+              result: null,
             },
           ],
           stopDisabled: false,
           stopping: false,
           onStop: async () => undefined,
           onOpenThread: () => undefined,
-        })}
+        }).background
+      }
+    />,
+  );
+  await screen.getByRole("button", { name: "Details", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByRole("heading", { name: "Subagents" })).toBeVisible();
+  const agent = dialog.getByRole("button", { name: "Open subagent: Implement Anzen" });
+  await expect.element(agent.getByText("Running")).toBeVisible();
+});
+
+it("offers Details for a task the line already shows only when the line is cut off", async () => {
+  const view = (width: number) => (
+    <div style={{ width }}>
+      <ThreadNow
+        attention={null}
+        goal={null}
+        work={
+          backgroundWorkNowItems({
+            environmentId: EnvironmentId.make("test"),
+            threadId: ThreadId.make("thread"),
+            tasks: [
+              {
+                taskId: "shell-task",
+                itemId: TurnItemId.make("shell-item"),
+                kind: "command",
+                description: "sleep 600 && echo done",
+                command: "sleep 600 && echo done",
+                awaited: true,
+              },
+            ],
+            // A running command whose output can stream, as OpenCode reports a background shell.
+            turnItems: [
+              {
+                id: TurnItemId.make("shell-item"),
+                threadId: ThreadId.make("thread"),
+                runId: null,
+                nodeId: null,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: 1,
+                status: "running",
+                title: null,
+                startedAt: null,
+                completedAt: null,
+                updatedAt: DateTime.makeUnsafe("2026-11-09T00:00:00Z"),
+                type: "command_execution",
+                input: "sleep 600 && echo done",
+              },
+            ],
+            stopDisabled: false,
+            stopping: false,
+            onStop: async () => undefined,
+            onOpenThread: () => undefined,
+          }).background
+        }
       />
     </div>
   );

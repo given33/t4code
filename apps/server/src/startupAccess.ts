@@ -274,16 +274,17 @@ const resolveHeadlessConnectionHost = (
     .flatMap(([name, entries]) =>
       privateNetworkOnly && isVirtualInterface(name, platform) ? [] : (entries ?? []),
     );
-  const externalIpv4Entries = interfaceEntries.filter(
+  const eligibleIpv4Entries = interfaceEntries.filter(
     (entry) =>
       !entry.internal &&
       isIpv4Family(entry.family) &&
-      // A proxy's fake-IP tunnel address reaches nothing from another device.
-      !isBenchmarkAddressHost(entry.address) &&
       (!privateNetworkOnly ||
         (isPrivateNetworkAddress(entry.address) &&
           !(platform === "win32" && WINDOWS_HOST_ADAPTER_MAC.test(entry.mac)))),
   );
+  // Prefer a routable address to a TUN interface, but avoid advertising loopback to a remote client.
+  const routable = eligibleIpv4Entries.filter((entry) => !isBenchmarkAddressHost(entry.address));
+  const externalIpv4Entries = routable.length ? routable : eligibleIpv4Entries;
   // A tailnet or other CGNAT address reaches fewer devices than the LAN one.
   const externalIpv4 = privateNetworkOnly
     ? (externalIpv4Entries.find((entry) => !isSharedAddressSpaceHost(entry.address)) ??

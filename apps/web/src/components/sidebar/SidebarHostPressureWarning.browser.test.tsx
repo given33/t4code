@@ -7,7 +7,10 @@ import { render } from "../../../test/render";
 import { SidebarMenu, SidebarProvider } from "../ui/sidebar";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 
-type Machine = { readonly environment: { readonly label: string }; hostPressure: HostPressure };
+type Machine = {
+  readonly environment: { readonly label: string; readonly platform: { readonly os: string } };
+  hostPressure: HostPressure;
+};
 const state = vi.hoisted(() => ({
   configs: new Map<string, Machine>(),
   disconnected: new Set<string>(),
@@ -56,7 +59,7 @@ function setup(machines: Record<string, Partial<HostPressure>>, disconnected: st
     Object.entries(machines).map(([label, pressure]) => [
       EnvironmentId.make(label),
       {
-        environment: { label },
+        environment: { label, platform: { os: "darwin" } },
         hostPressure: {
           ...CALM_HOST_PRESSURE,
           heaviestAgents: [

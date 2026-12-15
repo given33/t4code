@@ -180,6 +180,7 @@ export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const platform = yield* HostProcess.Platform;
   const fileSystem = yield* FileSystem.FileSystem;
+  const networkInterfaces = yield* HostProcess.NetworkInterfaces;
   const serverEnvironment = yield* ServerEnvironment.ServerEnvironmentIdentity;
   const tailscaleHost = yield* Effect.serviceOption(TailscaleHost.TailscaleHost);
   // Only the service default listens on every interface without being asked,
@@ -199,7 +200,7 @@ export const make = Effect.gen(function* () {
   const resolveAvailable = Effect.fn("DirectEndpoints.resolveAvailable")(function* () {
     const isCloudVm = yield* onCloudVm;
     const captureSeq = ++boundCaptureSeq;
-    const interfaces = NodeOS.networkInterfaces();
+    const interfaces = networkInterfaces();
     const statusLocalTailscaleIpv4 = Option.isSome(tailscaleHost)
       ? yield* tailscaleHost.value.snapshot.pipe(
           Effect.map(() => tailscaleHost.value.currentLocalIpv4Addresses()),

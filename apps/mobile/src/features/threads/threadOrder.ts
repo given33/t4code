@@ -8,9 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { msg } from "gt-react-native";
-
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, mSource, type M as MessageResolver } from "gt-react-native";
 
 export type ThreadMoveDestination =
   | "up"
@@ -306,7 +304,7 @@ export type ThreadDragSection = "pinned" | "active" | "snoozed" | "settled";
 export function threadDragAction(
   source: ThreadDragSection,
   destination: ThreadDragSection,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (destination === "snoozed") return null;
   if (destination === "settled")

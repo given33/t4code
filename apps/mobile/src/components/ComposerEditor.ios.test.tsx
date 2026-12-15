@@ -321,7 +321,7 @@ it("does not flush past a paste whose event has not reached JS", async () => {
 it("translates the unavailable suffix on a missing context chip in the active language", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   initializeGT({ defaultLocale: "en", locale: "de", translations: { de: deTranslations } });
-  using _gt = { [Symbol.dispose]: () => initializeGT() };
+  using _gt = { [Symbol.dispose]: () => initializeGT({ defaultLocale: "en" }) };
   const draftKey = "missing-context-chip:de";
   const root = createRoot(document.createElement("div"));
   await using _root = { [Symbol.asyncDispose]: async () => act(() => root.unmount()) };

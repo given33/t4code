@@ -22,7 +22,7 @@ import type { EnvironmentThreadShell } from "./models.ts";
 import * as DateTime from "effect/DateTime";
 import type { AtomCommandResult } from "./runtime.ts";
 import type { ThreadStructure, ThreadStructureVisibleTurnItem } from "./models.ts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M, Msg } from "gt-i18n";
 
 export type ApprovalResponder = (
@@ -84,7 +84,7 @@ export interface ApprovalDetailRow {
 /** What a push hooks approval names: the branch, then each hook the push would run. */
 export function pushHooksApprovalRows(
   pushHooks: ProviderApprovalPushHooks,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<ApprovalDetailRow> {
   return [
     { label: resolve(msg({ context: "field label" })`Branch`), code: pushHooks.branch },
@@ -125,7 +125,7 @@ const APPROVAL_KIND_LABELS: Record<ProviderRequestKind, string | Msg> = {
 
 export function approvalRequestKindLabel(
   requestKind: ProviderRequestKind,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   return resolve(APPROVAL_KIND_LABELS[requestKind]);
 }
@@ -145,7 +145,7 @@ const STANDARD_APPROVAL_OPTION_LABELS: Readonly<Record<string, string | Msg>> = 
 };
 
 /** Translates standard server-authored approval option labels while preserving dynamic/custom provider labels. */
-export function localizeApprovalOptionLabel(label: string, resolve: M = mFallback): string {
+export function localizeApprovalOptionLabel(label: string, resolve: M = mSource): string {
   const entry = Object.hasOwn(STANDARD_APPROVAL_OPTION_LABELS, label)
     ? STANDARD_APPROVAL_OPTION_LABELS[label]
     : undefined;
@@ -154,7 +154,7 @@ export function localizeApprovalOptionLabel(label: string, resolve: M = mFallbac
 
 export function localizeApprovalOptions(
   options: ReadonlyArray<ProviderApprovalOption>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<ProviderApprovalOption> {
   return options.map((option) => {
     const label = localizeApprovalOptionLabel(option.label, resolve);
@@ -164,7 +164,7 @@ export function localizeApprovalOptions(
 
 export function fullAccessOverrideExplanation(
   override: ProviderApprovalFullAccessOverride,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   return override === "ask_rule"
     ? resolve(

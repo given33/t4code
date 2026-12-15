@@ -219,6 +219,8 @@ export interface Preferences {
   readonly toolCallVisibility?: ToolCallVisibility;
   /** Thread list card layout, stored like the web client's `sidebarRowLayout`. */
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
+  readonly openThreadsAtLastUserMessage?: boolean;
+  readonly threadRowLayoutSetAt?: string;
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
   /** User-configured full/secondary thread swipe actions. */
@@ -347,6 +349,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     projectGroupingMode?: SidebarProjectGroupingMode;
     toolCallVisibility?: ToolCallVisibility;
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
+    openThreadsAtLastUserMessage?: boolean;
+    threadRowLayoutSetAt?: string;
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
     threadSwipes?: ThreadSwipePreferences;
@@ -614,6 +618,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
         Array.isArray(ids) ? [[line, ids.filter((id) => typeof id === "string")]] : [],
       ),
     );
+  }
+  if (typeof parsed.openThreadsAtLastUserMessage === "boolean") {
+    preferences.openThreadsAtLastUserMessage = parsed.openThreadsAtLastUserMessage;
+  }
+  if (typeof parsed.threadRowLayoutSetAt === "string") {
+    preferences.threadRowLayoutSetAt = parsed.threadRowLayoutSetAt;
   }
   if (typeof parsed.workingShelfEnabled === "boolean") {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;

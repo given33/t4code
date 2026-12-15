@@ -1,10 +1,10 @@
+import { useMessages } from "gt-react-native";
 import { resolveSnoozePresets } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react-native";
 
 import type { PullAction } from "../../components/PullActionWheel";
-import { m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentThreadShells } from "../../state/threads";
 import { useThreadListActions } from "../home/useThreadListActions";
@@ -21,6 +21,7 @@ export function useThreadPullActions(input: {
   readonly snoozePresets: ReadonlyArray<SnoozePresetSetting> | undefined;
 }): ReadonlyArray<PullAction> {
   const gt = useGT();
+  const m = useMessages();
   const { startNewTaskInThreadProject } = useAdaptiveWorkspaceLayout();
   const { settleThread, snoozeThread } = useThreadListActions();
   const { environmentId, threadId, snoozePresets } = input;

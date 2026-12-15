@@ -1,3 +1,4 @@
+import { mSource, msg, part, plural, type Msg } from "gt-react-native";
 import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
@@ -108,9 +109,8 @@ import {
   mcpAppFromToolItem,
 } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
-import { msg, part, plural, type Msg } from "gt-react-native";
 import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import {
   IDLE_COMPACTION_TITLES,
   IDLE_COMPACTING_LABELS,
@@ -163,6 +163,7 @@ export interface ThreadFeedActivity {
 }
 
 export interface ThreadFeedMessage {
+  readonly mediaSizes?: import("@t3tools/contracts").OrchestrationV2ConversationMessage["mediaSizes"];
   readonly context?: import("@t3tools/contracts").OrchestrationMessageContext | undefined;
   readonly id: MessageId;
   readonly role: "user" | "assistant";
@@ -338,7 +339,7 @@ function compactWorkEntryText(value: string): string {
 export function workEntryRowLabel(
   entry: WorkLogPresentationEntry,
   expanded = false,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (entry.itemType === "fork") return entry.label;
   if (entry.questionAnswer) {
@@ -439,7 +440,7 @@ export function isContextCompactionActivityGroup(entry: ThreadFeedActivityGroup)
 
 export function threadFeedCompactionLabels(
   feed: ReadonlyArray<ThreadFeedEntry>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const labelsByRunId = new Map<RunId, { title: string; compacting: string }>();
   const labelsByEntryId = new Map<string, { title: string; compacting: string }>();
@@ -934,7 +935,7 @@ function toWorkLogEntry(
 export function formatItemFullDetail(
   row: OrchestrationV2ProjectedTurnItem,
   item: OrchestrationV2TurnItem,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (item.type === "user_input_request" && item.questionAnswer) {
     return getQuestionAnswerHistory(item.questionAnswer, item.questions, resolve)
@@ -2056,7 +2057,7 @@ export function deriveThreadFeedPresentation(
   runlessWorkActive = false,
   cache?: ThreadFeedCache,
   display: ThreadFeedDisplay = DEFAULT_THREAD_FEED_DISPLAY,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   locale?: string,
 ): ThreadFeedEntry[] {
   const previous = cache?.presentation ?? null;
@@ -3008,7 +3009,7 @@ export function buildThreadFeed(
   },
 ): ThreadFeedEntry[] {
   const anchoredMessages = options?.anchoredMessages ?? [];
-  const resolve = options?.resolve ?? m;
+  const resolve = options?.resolve ?? mSource;
   const locale = options?.locale;
   const attemptByRootNodeId = new Map(
     (options?.attempts ?? []).map((attempt) => [attempt.rootNodeId, attempt] as const),
@@ -3165,6 +3166,7 @@ export function buildThreadFeed(
           text: item.text,
           ...(item.type === "user_message" && item.context ? { context: item.context } : {}),
           attachments: item.attachments ?? [],
+          mediaSizes: "mediaSizes" in item ? item.mediaSizes : undefined,
           runId: item.runId,
           streaming: item.type === "assistant_message" && item.streaming,
           ...(item.type === "user_message"

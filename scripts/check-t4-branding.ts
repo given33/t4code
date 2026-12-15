@@ -21,6 +21,9 @@ export const SOURCE_DIRS = [
 ] as const;
 
 export const SOURCE_FILES = [
+  "apps/server/src/httpResponseErrorGuard.ts",
+  "apps/server/src/mcp/toolkits/theme/tools.ts",
+  "apps/server/src/mcp/toolkits/orchestrator/tools.ts",
   "packages/provider-core/src/server/orchestrationInstructions.ts",
   "packages/provider-core/src/server/runtimeInstructions.ts",
   "packages/provider-core/src/server/textGenerationPrompts.ts",

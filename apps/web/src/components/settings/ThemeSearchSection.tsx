@@ -30,8 +30,7 @@ import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
-import { msg, T, useGT, useMessages, Var, part, plural } from "gt-react";
-import { m } from "../../i18n/messages";
+import { getMessages, msg, T, useGT, useMessages, Var, part, plural } from "gt-react";
 
 const DOWNLOAD_FORMAT = new Intl.NumberFormat(undefined, {
   notation: "compact",
@@ -133,7 +132,8 @@ export function createThemeSearch(
           view.setResults(results);
           shownKey = key;
         },
-        (cause: unknown) => {
+        async (cause: unknown) => {
+          const m = await getMessages();
           if (controller.signal.aborted) return;
           view.setResults(null);
           shownKey = null;
@@ -274,7 +274,7 @@ export function ThemeSearchSection({
     } catch (cause) {
       setError(
         cause instanceof Error
-          ? (thrownErrorMessage(cause, m) ?? cause.message)
+          ? (thrownErrorMessage(cause, messages) ?? cause.message)
           : gt`Installed themes could not be read.`,
       );
       return;
@@ -296,11 +296,12 @@ export function ThemeSearchSection({
         onInstalled(imported, { updated });
       }
     } catch (cause) {
+      const m = await getMessages();
       if (!installSignal.aborted) {
         setError(
           cause instanceof Error
             ? (thrownErrorMessage(cause, m) ?? cause.message)
-            : gt`That theme could not be added.`,
+            : m(msg("That theme could not be added.")),
         );
       }
     }

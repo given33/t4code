@@ -19,7 +19,7 @@ import * as ServerConfig from "../../config.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as Registry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
-import * as Replay from "../../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as Replay from "../../../testkit/ProviderReplayHarness.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import {
@@ -514,7 +514,7 @@ it.effect("server T4 services share one bus between producers and the active-wai
   const core = Layer.mergeAll(
     Replay.layerWithRegistry(
       { name: "active-waits-wiring" },
-      Registry.layerFromAdapters([adapter as ProviderAdapter.ProviderAdapterV2["Service"]]),
+      Registry.layerFromAdapters([adapter as ProviderAdapter.ProviderAdapter["Service"]]),
       { databaseLayer: sqlite, runEffectWorker: false },
     ),
     Receipts.layer.pipe(Layer.provide(sqlite)),

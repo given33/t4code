@@ -386,10 +386,7 @@ export function makeCommandStallWatchdog(options: CommandStallWatchdogOptions) {
   });
 
   const observeCommandOutput = Effect.fnUntraced(function* (
-    event: Extract<
-      ProviderAdapter.ProviderAdapterV2Event,
-      { readonly type: "command_output.delta" }
-    >,
+    event: Extract<ProviderAdapter.ProviderAdapterEvent, { readonly type: "command_output.delta" }>,
     nowNanos: bigint,
   ) {
     recordThreadActivity(event.threadId, nowNanos);
@@ -412,7 +409,7 @@ export function makeCommandStallWatchdog(options: CommandStallWatchdogOptions) {
     }
   });
 
-  const observeEvent = Effect.fnUntraced(function* (event: ProviderAdapter.ProviderAdapterV2Event) {
+  const observeEvent = Effect.fnUntraced(function* (event: ProviderAdapter.ProviderAdapterEvent) {
     const nowNanos = yield* Clock.monotonicTimeNanos;
 
     if (event.type === "command_output.delta") {

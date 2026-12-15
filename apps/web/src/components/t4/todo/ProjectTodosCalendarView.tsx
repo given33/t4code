@@ -23,7 +23,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   ArchiveIcon,
   BookmarkIcon,
@@ -111,6 +111,7 @@ interface CalendarDayBucket {
 
 export function ProjectTodosCalendarView(props: ProjectTodosCalendarViewProps) {
   const gt = useGT();
+  const m = useMessages();
   const navigate = useNavigate();
   const handleNewThread = useNewThreadHandler();
   const projects = useProjects();
@@ -294,7 +295,7 @@ export function ProjectTodosCalendarView(props: ProjectTodosCalendarViewProps) {
       toastManager.add({
         type: "error",
         title: gt`Update failed`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
     }
     reviewQuery.refresh();
@@ -315,7 +316,7 @@ export function ProjectTodosCalendarView(props: ProjectTodosCalendarViewProps) {
       toastManager.add({
         type: "error",
         title: gt`Update failed`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
     }
     reviewQuery.refresh();
@@ -363,7 +364,7 @@ export function ProjectTodosCalendarView(props: ProjectTodosCalendarViewProps) {
     toastManager.add({
       type: "error",
       title: gt`Could not save item`,
-      description: formatEnvironmentQueryError(result.cause),
+      description: formatEnvironmentQueryError(result.cause, m),
     });
   };
 

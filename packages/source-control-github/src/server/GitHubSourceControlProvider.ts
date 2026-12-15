@@ -1074,6 +1074,7 @@ export const make = Effect.gen(function* () {
         ? [ownerHeadSelector]
         : headSelectors.filter((selector) => !selector.includes(":")),
       limit: 100,
+      batches: !ownerHeadSelector,
     }),
     readChangeRequestTemplate: Effect.fn("GitHubSourceControlProvider.readChangeRequestTemplate")(
       function ({ cwd, treeish }) {

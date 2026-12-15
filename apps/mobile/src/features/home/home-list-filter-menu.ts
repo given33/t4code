@@ -1,10 +1,10 @@
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
 
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { sortEnvironmentsWithPreferenceFallback } from "../../state/environmentOrder";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
 import {
@@ -166,7 +166,7 @@ export function buildHomeListFilterMenuItems(
     readonly onClearProjects?: () => void;
     readonly sort?: HomeListFilterMenuSort;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): AppBarMenuItem[] {
   const selectedIds =
     props.selectedEnvironmentIds !== undefined

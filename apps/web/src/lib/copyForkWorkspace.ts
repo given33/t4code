@@ -1,8 +1,7 @@
-import { msg } from "gt-react";
+import { msg, getMessages } from "gt-react";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { previewEnvironment } from "../state/preview";
-import { m } from "../i18n/messages";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import type { OpenPreviewMutation } from "../browser/openFileInPreview";
@@ -106,6 +105,8 @@ export async function copyForkWorkspace<E>(
       ...(visibility ? { [targetKey]: { ...visibility } } : {}),
     },
   }));
-  if (failed)
+  if (failed) {
+    const m = await getMessages();
     throw new Error(m(msg("The new thread was created, but a browser tab could not be restored.")));
+  }
 }

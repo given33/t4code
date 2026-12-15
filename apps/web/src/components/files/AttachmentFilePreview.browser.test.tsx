@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import DocumentPages, { sanitizeDocumentHtml } from "./DocumentPages";
 import { act, fakeTimers, render, stubGlobal, type Screen } from "../../../test/render";
 import { EnvironmentId, ThreadId, type ClientSettings } from "@t3tools/contracts";
@@ -2051,7 +2052,9 @@ it.each([
     const { prepareOffice } = await import("./officeArchive");
     if (row > 250000) {
       await expect(
-        prepareOffice(bytes, "xlsx").catch((cause: unknown) => previewErrorText(cause, "")),
+        prepareOffice(bytes, "xlsx").catch((cause: unknown) =>
+          previewErrorText(cause, "", mSource),
+        ),
       ).resolves.toContain("This workbook exceeds the preview limit");
       return;
     }

@@ -16,16 +16,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { describe, expect, it, vi } from "vite-plus/test";
-
-let mockedNetworkInterfaces: (() => ReturnType<typeof NodeOS.networkInterfaces>) | undefined;
-vi.mock("node:os", async (importOriginal) => {
-  const actual = await importOriginal<typeof NodeOS>();
-  return {
-    ...actual,
-    networkInterfaces: () => mockedNetworkInterfaces?.() ?? actual.networkInterfaces(),
-  };
-});
+import { describe, expect, it } from "vite-plus/test";
 
 import * as ServerConfig from "../config.ts";
 import * as DirectEndpoints from "./DirectEndpoints.ts";
@@ -459,19 +450,10 @@ describe("DirectEndpoints Tailscale Serve", () => {
         let currentInterfaces = lanOnly;
         let en0Checks = 0;
 
-        yield* Effect.acquireRelease(
-          Effect.sync(() => {
-            mockedNetworkInterfaces = () => currentInterfaces;
-          }),
-          () =>
-            Effect.sync(() => {
-              mockedNetworkInterfaces = undefined;
-            }),
-        );
-
         const service = yield* DirectEndpoints.make.pipe(
           Effect.provide(
             Layer.mergeAll(
+              Layer.succeed(HostProcess.NetworkInterfaces, () => currentInterfaces),
               layerServeConfig("0.0.0.0"),
               Layer.succeed(HostProcess.Platform, "linux"),
               Layer.succeed(

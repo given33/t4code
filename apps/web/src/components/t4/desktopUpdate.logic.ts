@@ -1,7 +1,7 @@
 import type { DesktopAutoUpdateMode, DesktopUpdateState } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import {
   getDesktopUpdateDisabledReason,
   getDesktopUpdateDownloadedVersion,
@@ -82,7 +82,7 @@ export function formatDesktopAutoInstallTime(
 
 export function getDesktopAutoUpdateModeLabel(
   mode: DesktopAutoUpdateMode,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (mode) {
     case "auto":
@@ -96,7 +96,7 @@ export function getDesktopAutoUpdateModeLabel(
 
 export function getDesktopAutoUpdateModeDescription(
   mode: DesktopAutoUpdateMode,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (mode) {
     case "auto":
@@ -115,7 +115,7 @@ export function getDesktopAutoUpdateModeDescription(
 export function getDesktopUpdateAboutDescription(
   state: DesktopUpdateState | null,
   managedDenial?: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const disabledReason = getDesktopUpdateDisabledReason(state, managedDenial, resolve);
   if (disabledReason !== null) return disabledReason;

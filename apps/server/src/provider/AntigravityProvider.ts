@@ -1,3 +1,4 @@
+import { ANTIGRAVITY_BUILTIN_SKILL_SCOPE } from "./Drivers/AntigravitySkills.ts";
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
@@ -77,16 +78,9 @@ export type AntigravityThinkingLevels = ReadonlyMap<string, ThinkingConfig | nul
 
 function thinkingCapabilities(config: ThinkingConfig | null | undefined) {
   const descriptor = config
-    ? acpProviderOptionDescriptors({
-        configOptions: [{ ...config, currentValue: config.currentValue ?? "" }],
-        modeState: undefined,
-      })[0]
+    ? acpProviderOptionDescriptors({ configOptions: [config], modeState: undefined })[0]
     : undefined;
   if (descriptor?.type !== "select") return EMPTY_MODEL_CAPABILITIES;
-  if (config?.currentValue === undefined) {
-    const { currentValue: _placeholder, ...withoutDefault } = descriptor;
-    return createModelCapabilities({ optionDescriptors: [withoutDefault] });
-  }
   return createModelCapabilities({ optionDescriptors: [descriptor] });
 }
 
@@ -157,6 +151,17 @@ function nativeCommands(
       },
     ];
   });
+}
+
+function offeredSkills(
+  skills: ServerProvider["skills"],
+  slashCommands: ServerProvider["slashCommands"],
+): ServerProvider["skills"] {
+  return skills.filter(
+    (skill) =>
+      skill.scope !== ANTIGRAVITY_BUILTIN_SKILL_SCOPE ||
+      slashCommands.some((command) => command.name === skill.name),
+  );
 }
 
 function isMissingInstallation(error: EffectAcpErrors.AcpError | ProviderSetupError): boolean {
@@ -587,7 +592,10 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
                     cwd,
                     checkedAt: updatedAt,
                     slashCommands: workspace?.slashCommands ?? draft.slashCommands,
-                    skills: workspace?.skills ?? discoveredSkills.get(cwd) ?? [],
+                    skills: offeredSkills(
+                      discoveredSkills.get(cwd) ?? workspace?.skills ?? [],
+                      workspace?.slashCommands ?? draft.slashCommands,
+                    ),
                   },
                 ].slice(-MAX_WORKSPACE_SNAPSHOTS),
               }
@@ -661,10 +669,13 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
                     cwd,
                     checkedAt: updatedAt,
                     slashCommands,
-                    skills:
-                      state.draft.workspaceSnapshots?.find((entry) => entry.cwd === cwd)?.skills ??
+                    skills: offeredSkills(
                       discoveredSkills.get(cwd) ??
-                      [],
+                        state.draft.workspaceSnapshots?.find((entry) => entry.cwd === cwd)
+                          ?.skills ??
+                        [],
+                      slashCommands,
+                    ),
                   },
                 ].slice(-MAX_WORKSPACE_SNAPSHOTS),
               }
@@ -729,7 +740,9 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
               draft: {
                 ...state.draft,
                 workspaceSnapshots: state.draft.workspaceSnapshots.map((entry) =>
-                  entry.cwd === cwd ? { ...entry, skills } : entry,
+                  entry.cwd === cwd
+                    ? { ...entry, skills: offeredSkills(skills, entry.slashCommands) }
+                    : entry,
                 ),
               },
             }
@@ -738,7 +751,10 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     }
     const snapshot = yield* getSnapshot;
     const workspace = snapshot.workspaceSnapshots?.find((entry) => entry.cwd === cwd);
-    const resolvedSkills = skills ?? workspace?.skills ?? discoveredSkills.get(cwd) ?? [];
+    const resolvedSkills = offeredSkills(
+      skills ?? discoveredSkills.get(cwd) ?? workspace?.skills ?? [],
+      workspace?.slashCommands ?? snapshot.slashCommands,
+    );
     return workspace
       ? { ...snapshot, slashCommands: workspace.slashCommands, skills: resolvedSkills }
       : { ...snapshot, skills: resolvedSkills };

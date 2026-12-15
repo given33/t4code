@@ -12,11 +12,10 @@ import {
   type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 
 import { useStableCallback } from "../../../hooks/useStableCallback";
-import { m as resolveNow } from "../../../i18n/messages";
 import { serverEnvironment } from "../../../state/server";
 import { readEnvironmentScope } from "../../../state/session";
 import { useAtomCommand } from "../../../state/use-atom-command";
@@ -50,6 +49,7 @@ export function useManagedInstallUpdate(
   setUpdatingProviderInstanceIds: Dispatch<SetStateAction<ReadonlySet<ProviderInstanceId>>>,
 ) {
   const gt = useGT();
+  const m = useMessages();
   const startProviderInstall = useAtomCommand(serverEnvironment.startProviderInstall, {
     reportFailure: false,
   });
@@ -68,7 +68,7 @@ export function useManagedInstallUpdate(
           title: gt`Could not update ${{ provider: PROVIDER_DISPLAY_NAMES[driver] ?? driver }}`,
           description:
             error instanceof Error
-              ? (errorDisplayMessage(error, resolveNow) ?? error.message)
+              ? (errorDisplayMessage(error, m) ?? error.message)
               : gt`The provider update could not be started.`,
         }),
       );

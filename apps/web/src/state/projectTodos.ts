@@ -1,3 +1,4 @@
+import { useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import {
   buildProjectTodoDispatchPrompt,
@@ -96,6 +97,7 @@ export function useMultiEnvironmentProjectTodoDailyReview(
     (target) => configs.get(target.environmentId)?.environment.capabilities.projectTodos === true,
   );
   const serializedTargets = supportedTargets.length > 0 ? JSON.stringify(supportedTargets) : "";
+  const m = useMessages();
   const entries = useAtomValue(multiDailyReviewAtomFamily(serializedTargets));
 
   const calendarItems: ScopedProjectTodoSummary[] = [];
@@ -130,7 +132,7 @@ export function useMultiEnvironmentProjectTodoDailyReview(
         calendarTruncated = true;
       }
     } else if (result._tag === "Failure" && firstError === null) {
-      firstError = formatEnvironmentQueryError(result.cause);
+      firstError = formatEnvironmentQueryError(result.cause, m);
     }
   }
 

@@ -246,7 +246,11 @@ vi.mock("./navigation-tabs", () => ({
 }));
 vi.mock("./WorkspaceTabsContext", () => ({
   WorkspaceTabsContext: createContext(null),
-  useWorkspaceTabs: () => ({ state: mocks.state, dispatch: () => undefined }),
+  useWorkspaceTabs: () => ({
+    state: mocks.state,
+    isTabActive: (tab: WorkspaceTab) => mocks.state?.selectedTab === tab,
+    dispatch: () => undefined,
+  }),
 }));
 vi.mock("./WorkspaceExtraTab", () => ({
   WorkspaceExtraTab: function UsageProbe() {

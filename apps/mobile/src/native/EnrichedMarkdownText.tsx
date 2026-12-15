@@ -25,13 +25,13 @@ import type { SelectableMarkdownTextProps } from "./SelectableMarkdownText.types
 
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { Menu } from "../components/ui/Menu";
+import { inlineCodeFileLinkRegexFor } from "@t3tools/shared/markdownLinks";
 import { useEnrichedLinkVariants } from "./useEnrichedLinkVariants";
 import { useRetryingImageSource } from "./useRetryingImageSource";
 import * as Dialog from "../components/ui/Dialog";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import type { HighlightScheme } from "../lib/highlights";
 import {
-  ENRICHED_INLINE_FILE_LINK_REGEX,
   enrichedTextLinkRegex,
   enrichedModelDetails,
   enrichedModelReference,
@@ -297,15 +297,16 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     }),
     [gt],
   );
+  const { windowsDrivePaths } = props;
   const { markdown, fileHrefs, inlineCodeUrls } = useMemo(
     () =>
       prepareNativeMarkdown(
         props.markdown,
-        ENRICHED_INLINE_FILE_LINK_REGEX,
+        inlineCodeFileLinkRegexFor(windowsDrivePaths),
         fileEmbedLabel,
         mathEnabled,
       ),
-    [props.markdown, fileEmbedLabel, mathEnabled],
+    [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths],
   );
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {

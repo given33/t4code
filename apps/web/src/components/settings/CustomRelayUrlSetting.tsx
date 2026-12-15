@@ -1,7 +1,7 @@
 import { AuthRelayWriteScope } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   ActivityIcon,
   CheckCircle2Icon,
@@ -25,7 +25,6 @@ import {
   writeWebCustomCloudConfigOverride,
 } from "~/cloud/publicConfig";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { useEnvironmentScope } from "~/state/session";
 import { Button } from "../ui/button";
@@ -76,6 +75,7 @@ export function CustomRelayUrlSetting() {
   const searchableSetting = useSearchableSetting();
   const search = searchableSetting("custom-relay-url");
   const gt = useGT();
+  const m = useMessages();
   const defaultRelayUrl = resolveDefaultRelayUrl();
   const hasBuiltInCloudConfig = hasBuiltInCloudPublicConfig();
   const isDesktop = typeof window !== "undefined" && window.desktopBridge !== undefined;
@@ -235,14 +235,22 @@ export function CustomRelayUrlSetting() {
           resolvedCliClientId = null;
         } else if (probe.ok && probe.authMode === "clerk") {
           writeCachedWebRelayAuthMode(next.relayUrl, "clerk");
-          setProbeState({ status: "done", targetHost: relayHostLabel(next.relayUrl), result: probe });
+          setProbeState({
+            status: "done",
+            targetHost: relayHostLabel(next.relayUrl),
+            result: probe,
+          });
           setError(
             gt`This relay uses Clerk authentication. Enter its Clerk publishable key before saving.`,
           );
           setIsSaving(false);
           return;
         } else {
-          setProbeState({ status: "done", targetHost: relayHostLabel(next.relayUrl), result: probe });
+          setProbeState({
+            status: "done",
+            targetHost: relayHostLabel(next.relayUrl),
+            result: probe,
+          });
           setError(
             gt`Could not verify this relay's authentication mode. Check the URL and try again.`,
           );

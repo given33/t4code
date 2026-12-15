@@ -1,5 +1,6 @@
 import { probeRelayAuthConfig } from "@t3tools/client-runtime/t4/auth";
 import { isOfficialRelayOrigin } from "@t3tools/shared/t4RelayAuth";
+import "./i18n/initializeI18n";
 import React from "react";
 import ReactDOM from "react-dom/client";
 

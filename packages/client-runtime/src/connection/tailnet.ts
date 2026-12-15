@@ -9,7 +9,7 @@ import {
 } from "@t3tools/contracts";
 import { isSharedAddressSpaceHost, normalizeHostname } from "@t3tools/shared/hostClassification";
 import * as Schema from "effect/Schema";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { ConnectionCatalogEntry } from "./catalog.ts";
@@ -84,7 +84,7 @@ export function tailnetRefusalError(
     detail:
       suggestedGrant === undefined
         ? sentence
-        : mFallback(
+        : mSource(
             msg`${{ sentence }}
 
 Add this to your tailnet policy:
@@ -170,7 +170,7 @@ export function machinesToAdd<
 export function tailnetRefusalVerdict(
   host: string,
   reason: TailnetSignInRefusedReason,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { readonly headline: string; readonly steps: ReadonlyArray<string> } {
   const pairInstead = resolve(msg("Or pair this device with a code instead."));
   const grant = resolve(

@@ -1,6 +1,5 @@
-import { msg, plural, part } from "gt-react-native";
+import { msg, plural, part, mSource, type M as MessageResolver } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
 import type { WorkspaceState } from "../../state/workspaceModel";
 
@@ -62,7 +61,7 @@ function workspaceConnectionStatusLabel(state: WorkspaceState, resolve: MessageR
  */
 export function workspaceConnectionStatusPresentation(
   state: WorkspaceState,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   syncingRows = false,
 ): WorkspaceConnectionStatusPresentation | null {
   const shown = shouldShowWorkspaceConnectionStatus(state);

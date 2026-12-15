@@ -1,3 +1,4 @@
+import { useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -12,14 +13,16 @@ import { View } from "react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListDivider } from "../../components/ui/ListDivider";
-import { m } from "../../i18n/messages";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { tailnetEnvironment } from "../../state/tailnet";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
 
-const failureMessage = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+const failureMessage = (
+  result: Parameters<typeof squashAtomCommandFailure>[0],
+  m: ReturnType<typeof useMessages>,
+) => {
   const error = squashAtomCommandFailure(result);
   return error instanceof Error ? (errorDisplayMessage(error, m) ?? error.message) : String(error);
 };
@@ -35,6 +38,7 @@ export function TailnetDevicesSection(props: {
   readonly className?: string;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const config = useEnvironmentServerConfig(props.environmentId);
   const offered = config?.environment.capabilities.tailnetSignIn === true;
   const canManage = useAtomValue(
@@ -63,7 +67,7 @@ export function TailnetDevicesSection(props: {
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       Dialog.alert(
         device.blockedAt === null ? gt`Could not block the device` : gt`Could not unblock it`,
-        failureMessage(result),
+        failureMessage(result, m),
       );
     }
   };

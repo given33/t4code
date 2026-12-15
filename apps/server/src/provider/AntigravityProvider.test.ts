@@ -815,4 +815,35 @@ it.layer(makeLayerTest(true))("Antigravity periodic health checks", (it) => {
       expect(auth.at(-1)).toBe("unauthenticated");
     }),
   );
+  it.effect("offers only the bundled skills agy lists as commands", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness();
+      yield* harness.initialize;
+      const personal = { name: "deploy", path: "/home/.gemini/skills/deploy", enabled: true };
+      const listed = {
+        name: "plan",
+        path: "/profile/builtin/plan",
+        scope: "system",
+        enabled: true,
+      };
+      const inactive = {
+        name: "theme",
+        path: "/profile/builtin/theme",
+        scope: "system",
+        enabled: true,
+      };
+      yield* harness.provider.snapshotForCwd("/workspace", [personal, listed, inactive]);
+      yield* harness.provider.onSessionStarted(started, "/workspace");
+      yield* harness.provider.onAvailableCommands(commands, "/workspace");
+
+      const snapshot = yield* harness.provider.snapshot.getSnapshot;
+      expect(
+        snapshot.workspaceSnapshots?.find((entry) => entry.cwd === "/workspace")?.skills,
+      ).toEqual([personal, listed]);
+      expect((yield* harness.provider.snapshotForCwd("/workspace")).skills).toEqual([
+        personal,
+        listed,
+      ]);
+    }),
+  );
 });

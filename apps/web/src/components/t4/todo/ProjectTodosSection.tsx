@@ -16,7 +16,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -92,6 +92,7 @@ function formatDueDateShort(dateKey: string): string {
 
 export function ProjectTodosSection(props: ProjectTodosSectionProps) {
   const gt = useGT();
+  const m = useMessages();
   const navigate = useNavigate();
   const handleNewThread = useNewThreadHandler();
   const threads = useQuietThreadShells();
@@ -203,7 +204,7 @@ export function ProjectTodosSection(props: ProjectTodosSectionProps) {
     toastManager.add({
       type: "error",
       title: gt`Could not save item`,
-      description: formatEnvironmentQueryError(result.cause),
+      description: formatEnvironmentQueryError(result.cause, m),
     });
   };
 
@@ -225,7 +226,7 @@ export function ProjectTodosSection(props: ProjectTodosSectionProps) {
       toastManager.add({
         type: "error",
         title: gt`Update failed`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
       listQuery.refresh();
       return;

@@ -20,12 +20,12 @@ import {
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { CodexProviderCapabilitiesV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as Registry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as Replay from "../../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as Replay from "../../../testkit/ProviderReplayHarness.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -38,10 +38,10 @@ const instanceId = ProviderInstanceId.make("codex");
 const adapter = {
   instanceId,
   driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("Provider execution is disabled in this fixture"),
-} satisfies Partial<ProviderAdapter.ProviderAdapterV2["Service"]>;
+} satisfies Partial<ProviderAdapter.ProviderAdapter["Service"]>;
 
 function gitSync(cwd: string, args: string[]) {
   return NodeChildProcess.execFileSync("git", args, {
@@ -117,7 +117,7 @@ function makeTestLayer(options?: {
   const base = Layer.mergeAll(
     Replay.layerWithRegistry(
       { name: "t4-lifecycle" },
-      Registry.layerFromAdapters([adapter as ProviderAdapter.ProviderAdapterV2["Service"]]),
+      Registry.layerFromAdapters([adapter as ProviderAdapter.ProviderAdapter["Service"]]),
       { databaseLayer: Sqlite.layerMemory, runEffectWorker: false },
     ),
     ProjectionStore.layer.pipe(Layer.provide(Sqlite.layerMemory)),

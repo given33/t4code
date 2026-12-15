@@ -52,10 +52,12 @@
     ["organization"],
     " não permite comandos de layout de worktree de projetos."
   ],
-  "7f077a6f7a5a8548": [
+  "459d5fd2424c8f6e": [
     "Prepara o contexto enquanto o agente trabalha com ",
     ["providers"],
-    ". Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
+    ". No ",
+    ["openCode"],
+    ", as alterações entram em vigor na próxima vez que o T4 Code iniciar o servidor. Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
   ],
   "5d32a2f2dc3fa825": "Usar padrão",
   "9166fb07e13f1ba7": "Quando você voltar",
@@ -451,6 +453,10 @@
   "ea21c65daf87e2cb": "Digite um nome para esta visualização.",
   "e904762129dd1de6": ["Use no máximo ", ["max"], " caracteres."],
   "171d2bd28d10fcc1": "Já existe uma visualização com este nome.",
+  "cb6e80b32c4159b4": "Enfileirar",
+  "a49146194dd37d55": "Espera o turno atual terminar e então inicia um novo turno.",
+  "db00c929f2ff47c0": "Direcionar ou iniciar",
+  "8f978068b714399f": "Direciona o turno atual quando ele pode receber novas instruções. Caso contrário, funciona como “Enfileirar”, que inicia um novo turno quando a thread está ociosa.",
   "e72bf3694ce42fdd": "é igual a",
   "128f0ff976464016": "é diferente de",
   "5b87f053a6eade85": "é um de",
@@ -478,6 +484,7 @@
   "8e204ff0a93b163a": "Fora do chat, em um arquivo privado que os comandos deste agente podem ler por 24 horas",
   "a378af4be3c2c500": "Fora do chat, em arquivos privados que os comandos deste agente podem ler por 24 horas",
   "a5d0450a81e31cfa": "Cole o segredo",
+  "280f5129804c69ed": [["label"], " (opcional)"],
   "5b9acf8a434c232e": "Salvo com segurança e mantido privado",
   "383ec0d25615ca90": ["Use uma referência do 1Password como ", ["example"], "."],
   "449bdf8b5897d197": [
@@ -1339,6 +1346,46 @@
       {
         "one": ["Tentou enviar ", ["count"], " mensagem"],
         "other": ["Tentou enviar ", ["count"], " mensagens"]
+      }
+    ]
+  ],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Escreveu ", ["count"], " relatório de feedback do T3"],
+        "other": ["Escreveu ", ["count"], " relatórios de feedback do T3"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou escrever ", ["count"], " relatório de feedback do T3"],
+        "other": ["Tentou escrever ", ["count"], " relatórios de feedback do T3"]
+      }
+    ]
+  ],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Pesquisou ferramentas do T3 ", ["count"], " vez"],
+        "other": ["Pesquisou ferramentas do T3 ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou pesquisar ferramentas do T3 ", ["count"], " vez"],
+        "other": ["Tentou pesquisar ferramentas do T3 ", ["count"], " vezes"]
       }
     ]
   ],
@@ -3686,6 +3733,7 @@
       }
     ]
   ],
+  "cb0cedce492117a7": "Em cache",
   "37c2334897cd002b": ["Fase ", ["number"]],
   "9549028c19657d3b": "Workflow",
   "8d8b53f61fcb4f53": [
@@ -3770,6 +3818,7 @@
   "d6e16bc660376879": ["Executando · ", ["label"]],
   "82aeb2358dc16045": ["Aguardando ", ["groups"]],
   "1bd9dfcadea4c554": ["Executando ", ["groups"]],
+  "1d765920fec5e9ba": ["Aguardando você / ", ["tasks"]],
   "d0a56145cb89b208": "Aguardando um subagente",
   "b20c254fc4f4c948": "Executando um subagente",
   "70e182db5b885c48": "Aguardando um comando",
@@ -5753,6 +5802,34 @@
         "inProgress": "Enviando uma mensagem",
         "other": "Enviando uma mensagem",
         "stopped": "Parou de enviar uma mensagem"
+      }
+    ]
+  ],
+  "99d5c1ebf7b55fa5": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Escreveu feedback do T3",
+        "declined": "Recusou-se a escrever feedback do T3",
+        "failed": "Falha ao escrever feedback do T3",
+        "inProgress": "Escrevendo feedback do T3",
+        "other": "Escrevendo feedback do T3",
+        "stopped": "Parou de escrever feedback do T3"
+      }
+    ]
+  ],
+  "0bbbf11cb77ddc50": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Pesquisou ferramentas do T3",
+        "declined": "Recusou-se a pesquisar ferramentas do T3",
+        "failed": "Falha ao pesquisar ferramentas do T3",
+        "inProgress": "Pesquisando ferramentas do T3",
+        "other": "Pesquisando ferramentas do T3",
+        "stopped": "Parou de pesquisar ferramentas do T3"
       }
     ]
   ],
@@ -8180,7 +8257,7 @@
   "ccb1bd8c7385aa66": "Carregando issue",
   "57ef2ee5f9ac77d8": "Não foi possível ler os comentários mais antigos.",
   "7bab2b82defa0500": "Você não pode comentar aqui.",
-  "6be8c19493f7e7de": [["scope"], " · Offline"],
+  "6be8c19493f7e7de": [["scope"], " / Offline"],
   "643abdf3e75bfc11": "Ações da issue",
   "c3df902b7fb471d4": "Abrir no rastreador",
   "ca8e4f30a27fbf0a": "Compartilhar…",
@@ -9039,7 +9116,7 @@
   "9cafaac53d033b63": "Permitir edições dos mantenedores",
   "78b926809086135f": "Excluindo…",
   "7d0b5223ec4c79e0": "Reconecte para excluir este branch.",
-  "81e88eb7eb09297d": [["repository"], " · Offline"],
+  "81e88eb7eb09297d": [["repository"], " / Offline"],
   "d87f14c8d9a1e099": "Visão geral",
   "1fbb9b3b758e0d32": "Guia",
   "3166aac59e03e6b1": "Fazer commit das alterações",
@@ -10057,6 +10134,9 @@
   "cc61c0e08d01bcfe": "Todas",
   "d410bd202b803e05": "Favoritos",
   "c6b68b5251170cac": "Enquanto o agente está em execução",
+  "3b2d9ef9d4799c03": "Abrir conversas",
+  "025dcc42eb22e58a": "Abrir conversas na sua última mensagem",
+  "a4b4399b75cd2179": "Mostra sua última mensagem no topo com a resposta abaixo, em vez de pular para o fim.",
   "509a461bc24d0107": "Anexos",
   "291741e84bb0c0fd": "Redimensionar imagens anexadas",
   "602d54948e55dfc7": "Redimensiona imagens anexadas para no máximo 2000px no lado maior. Desative para manter as dimensões originais até 10 MB; alguns provedores rejeitam imagens grandes em threads longas.",
@@ -10399,6 +10479,7 @@
   "5e40373706a2f8cd": "As execuções compartilham uma thread, cada uma em uma sessão nova sem o contexto das execuções anteriores. Excluí-la também exclui esta tarefa.",
   "77a5ed2fca169850": "As execuções vão para",
   "cdb305d7c5065a39": "Thread",
+  "bbf04c5214fca9bb": "Entrega",
   "d4b2f7ee5a355f8b": "Workspace",
   "a7b5526677a20ae6": "Executar em",
   "688481c7d3782a33": "Novo worktree",
@@ -10457,7 +10538,7 @@
   "a856c8aadc52ce1a": "Nenhuma tarefa neste projeto.",
   "381a989d1c911bf6": ["Editar ", ["title"]],
   "fa68c8daf15dc314": [["schedule"], " · Pausada"],
-  "c7679da7fa17d936": [["schedule"], " · ", ["nextRun"]],
+  "c7679da7fa17d936": [["schedule"], " / ", ["nextRun"]],
   "201d23b39a70d0df": "Retomar",
   "ee3624f690dee81b": "Executar agora",
   "fd18f42dccbb6610": "Excluir tarefa?",
@@ -11687,12 +11768,20 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "aa485acaeb072b16": "Arraste para reordenar, fixar ou concluir. As alterações são salvas quando você solta.",
-  "c0ba1ec68e4e3faf": "Comando",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Tarefa em segundo plano",
   "a3a757da09429992": "Trabalho em segundo plano",
-  "f23bdd9e60895d3b": ["Abrir subagente ", ["label"]],
+  "9a471246c0b75e69": "Subagentes",
+  "a97a2bca7216d622": "Abrir aprovação",
+  "820ab9da43259b4a": "Abrir pergunta",
+  "c0ba1ec68e4e3faf": "Comando",
+  "97979066245a093e": ["Mostrar mais ", ["count"]],
   "c3ae82e703d6e80b": "Nada em execução em segundo plano.",
+  "9fe63ec5f952e3e0": [
+    "Aguardando você / ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "ea582287833b8fde": "Enfileirar",
   "0f9ee33c83dbc5da": "Direcionar agora",
   "ddc0929c7efc970d": "Reiniciar turno",
@@ -12220,6 +12309,7 @@
   "46215f972e430c49": "Convidado",
   "d709f5b9ca38b7d9": "Enviando…",
   "55122b5dbc32e6d1": "A descoberta de provedores falhou.",
+  "9aea90dd2673afd1": "Ajustar a altura da saída do comando",
   "346e42415ac6d374": "Saída anterior não mostrada",
   "ff8499f923b0d7d6": "Thread movida de",
   "f58539dda26ef3a3": "Thread movida",
@@ -12230,6 +12320,7 @@
   "97ef817cf428fd96": "Fechar thread",
   "eaea9892f463184a": "Aprovação",
   "6e1d559a3856612e": "Resposta",
+  "3e1325a7c4923f84": "Precisa de você",
   "9c1bd163f5d267d7": "Pedido",
   "f2c2d92538d121a6": "Falhou",
   "9a8534c8e2ca9b28": "Limitada",
@@ -12330,8 +12421,8 @@
   "b24786c2d168ef2b": "Abre a thread. Deslize para a esquerda para concluir e adiar.",
   "b457763e63509c34": ["Escolha até quando adiar ", ["title"]],
   "898d04352debc06e": "Abre a thread",
-  "79e1c2414afe8ab5": "Envia ao reconectar",
   "a94f4f487f873c7c": "Rascunho",
+  "79e1c2414afe8ab5": "Envia ao reconectar",
   "b0ee53f27b5d15c8": ["Nova thread em ", ["branch"]],
   "ab1555e69ea98628": "Nova thread no branch",
   "b5c3f1ccd2e94ddb": "Você:",
@@ -12585,120 +12676,128 @@
   "552e139c0166cffe": "No ritmo",
   "e9a32d3bc6c4b17d": "Abaixo do ritmo",
   "b6ce3d3b43671157": "Conta",
-  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], "% used"],
+  "38d68ba0b865e92e": ["Segmento ", ["index"], ", ", ["account"], ", ", ["used"], "% usado"],
   "97ae0f5d60afd341": [
-    "Segment ",
+    "Segmento ",
     ["index"],
     ", ",
     ["account"],
     ", ",
     ["used"],
-    "% used, ",
+    "% usado, ",
     ["timeLeft"],
-    "% of the window left"
+    "% da janela restante"
   ],
-  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], "% left"],
-  "10dd7f02db88e9bd": [
-    "Segment ",
+  "ab1e5c251a7e98be": [
+    "Segmento ",
     ["index"],
     ", ",
     ["account"],
     ", ",
     ["remaining"],
-    "% left, ",
+    "% restante"
+  ],
+  "10dd7f02db88e9bd": [
+    "Segmento ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% restante, ",
     ["timeLeft"],
-    "% of the window left"
+    "% da janela restante"
   ],
   "94cdb67e3a37baf6": "Mostrar detalhes da conta",
   "9bf9b364249a5911": [
-    "Segment ",
+    "Segmento ",
     ["index"],
     ", ",
     ["account"],
     ", ",
     ["used"],
-    "% used, ",
+    "% usado, ",
     ["resetsIn"],
     ", ",
     [
       "credits",
       "plural",
       {
-        "one": [["credits"], " reset credit banked"],
-        "other": [["credits"], " reset credits banked"]
+        "one": [["credits"], " crédito de redefinição guardado"],
+        "other": [["credits"], " créditos de redefinição guardados"]
       }
     ]
   ],
   "de9f2cc636afcbcc": [
-    "Segment ",
+    "Segmento ",
     ["index"],
     ", ",
     ["account"],
     ", ",
     ["used"],
-    "% used, ",
+    "% usado, ",
     ["resetsIn"]
   ],
   "e5335fa1b7001d1d": [
-    "Segment ",
+    "Segmento ",
     ["index"],
     ", ",
     ["account"],
     ", ",
     ["used"],
-    "% used, ",
+    "% usado, ",
     [
       "credits",
       "plural",
       {
-        "one": [["credits"], " reset credit banked"],
-        "other": [["credits"], " reset credits banked"]
+        "one": [["credits"], " crédito de redefinição guardado"],
+        "other": [["credits"], " créditos de redefinição guardados"]
       }
     ]
   ],
   "4dc2eff55b627972": [
-    "Segment ",
+    "Segmento ",
     ["index"],
     ", ",
     ["account"],
     ", ",
     ["remaining"],
-    "% left, ",
+    "% restante, ",
     ["resetsIn"],
     ", ",
     [
       "credits",
       "plural",
       {
-        "one": [["credits"], " reset credit banked"],
-        "other": [["credits"], " reset credits banked"]
+        "one": [["credits"], " crédito de redefinição guardado"],
+        "other": [["credits"], " créditos de redefinição guardados"]
       }
     ]
   ],
   "b25a746a5575150c": [
-    "Segment ",
+    "Segmento ",
     ["index"],
     ", ",
     ["account"],
     ", ",
     ["remaining"],
-    "% left, ",
+    "% restante, ",
     ["resetsIn"]
   ],
   "c305b8ae86a6c84e": [
-    "Segment ",
+    "Segmento ",
     ["index"],
     ", ",
     ["account"],
     ", ",
     ["remaining"],
-    "% left, ",
+    "% restante, ",
     [
       "credits",
       "plural",
       {
-        "one": [["credits"], " reset credit banked"],
-        "other": [["credits"], " reset credits banked"]
+        "one": [["credits"], " crédito de redefinição guardado"],
+        "other": [["credits"], " créditos de redefinição guardados"]
       }
     ]
   ],
@@ -12763,7 +12862,7 @@
     "% restante"
   ],
   "1d5449700a1a967e": [
-    "Resets",
+    "Redefine",
     " ",
     {
       "i": 1,
@@ -12771,20 +12870,20 @@
     }
   ],
   "e38451cf750023a4": [
-    "Even pace: ",
+    "Ritmo uniforme: ",
     {
       "i": 1,
       "v": "v"
     },
-    "% used by now"
+    "% usado até agora"
   ],
   "d0c561575b60fb4c": [
-    "Even pace: ",
+    "Ritmo uniforme: ",
     {
       "i": 1,
       "v": "v"
     },
-    "% left by now"
+    "% restante até agora"
   ],
   "f0dc6d49a7bbbd01": [
     "Restaura ",
@@ -13625,7 +13724,6 @@
   "649cf2b56d20bc6c": "Os repositórios aparecem aqui quando esta thread os altera.",
   "712008dc3d24f18f": "Esta thread ainda não tem worktrees de repositório.",
   "c40dd083ef2241c1": "Mostrar menos",
-  "97979066245a093e": ["Mostrar mais ", ["count"]],
   "969c326dfa29e816": "Outros repositórios…",
   "81b1680c7d256484": ["Adicionando um worktree de ", ["name"], "…"],
   "391e76391af3a049": "Adicionar um repositório rastreado a esta thread",

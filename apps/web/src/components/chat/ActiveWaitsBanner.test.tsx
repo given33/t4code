@@ -8,7 +8,7 @@ import {
 import { isValidElement, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import { activeWaitsBannerItem, type ActiveWaitsBannerInput } from "./ActiveWaitsBanner";
 
 const subscriberThreadId = ThreadId.make("subscriber");

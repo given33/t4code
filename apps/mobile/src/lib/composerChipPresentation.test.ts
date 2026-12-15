@@ -1,4 +1,4 @@
-import { mFallback } from "gt-react-native";
+import { mSource } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -125,9 +125,9 @@ describe("composerChipSizeSuffix", () => {
   it("resolves size units and decimal separators in the active locale", () => {
     const french = ((message: unknown) => {
       if (!message || typeof message !== "object" || !("values" in message)) {
-        return mFallback(message as never);
+        return mSource(message as never);
       }
-      const text: string = mFallback(message as never);
+      const text: string = mSource(message as never);
       const unit = text.endsWith(" MB") ? " Mo" : text.endsWith(" KB") ? " Ko" : null;
       const values = (message as { values?: Record<string, unknown> }).values;
       return unit === null || !values || !("size" in values)

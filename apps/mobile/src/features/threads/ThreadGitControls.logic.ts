@@ -6,9 +6,9 @@ import {
 } from "@t3tools/client-runtime/state/models";
 import type { VcsStatusResult } from "@t3tools/contracts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { msg, part, plural } from "gt-react-native";
+import { mSource, msg, part, plural } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 const REGIONAL_INDICATOR = /^\p{RI}$/u;
 const EMOJI_SEQUENCE =
@@ -88,7 +88,7 @@ export function threadHandoffMenuAction(
 
 export function compactMenuStatus(
   gitStatus: VcsStatusResult | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (!gitStatus) {
     return resolve(msg("Checking status"));

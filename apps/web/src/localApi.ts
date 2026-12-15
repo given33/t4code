@@ -4,13 +4,12 @@ import type {
   ContextMenuSource,
   LocalApi,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 
 import { isWebUrl } from "./browser/webUrl";
 import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
-import { m } from "./i18n/messages";
 
 let cachedApi: LocalApi | undefined;
 
@@ -27,6 +26,7 @@ export function createLocalApi(): LocalApi {
     },
     shell: {
       openExternal: async (url) => {
+        const m = await getMessages();
         if (window.desktopBridge) {
           const opened = await window.desktopBridge.openExternal(url);
           if (!opened) {
@@ -48,6 +48,7 @@ export function createLocalApi(): LocalApi {
         link.click();
       },
       openSystemSettings: async (pane) => {
+        const m = await getMessages();
         if (!window.desktopBridge) {
           throw new Error(m(msg("Unable to open System Settings.")));
         }
@@ -63,9 +64,10 @@ export function createLocalApi(): LocalApi {
         position?: { x: number; y: number },
         source?: ContextMenuSource,
       ): Promise<T | null> => {
+        const m = await getMessages();
         // Render the unified Codex-aligned popover menu across Desktop and Web so icons,
         // spacing, and visual hierarchy stay consistent everywhere.
-        return showContextMenuFallback(items, position, source);
+        return showContextMenuFallback(items, position, source, m);
       },
       close: async () => {
         dismissContextMenu();

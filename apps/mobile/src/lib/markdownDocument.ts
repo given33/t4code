@@ -6,7 +6,7 @@ import { fixCjkEmphasisBoundaries } from "@t3tools/shared/markdownCjkEmphasis";
 import { remarkKeepWindowsProsePaths } from "@t3tools/shared/markdownWindowsPaths";
 import {
   absoluteFilePathMatches,
-  inlineCodeFilePathCandidate,
+  isInlineCodeFileLink,
   inlineCodeWebUrlCandidate,
   parseMarkdownFileLink,
 } from "@t3tools/shared/markdownLinks";
@@ -373,11 +373,6 @@ export function withReferenceDefinitions(
 const INLINE_CODE_SPAN = /(?<!`)`+([^`]+)(?=`)/g;
 const INLINE_CODE_LINE_ENDING = /\r\n|[\r\n]/g;
 const INLINE_CODE_SOURCE_CONTINUATION = /(?:\r\n|[\r\n])(?:[ \t]*>[ \t]?)*/g;
-
-// The native regex stops at whitespace; the shared classifier decides paths with spaces.
-function isInlineCodeFileLink(code: string, fileLink: RegExp): boolean {
-  return fileLink.test(code) || (/\s/.test(code) && inlineCodeFilePathCandidate(code) !== null);
-}
 
 export function markdownWithInlineFileLinks(markdown: string, fileLink: RegExp): string {
   return transformNativeMarkdown(markdown, fileLink, false);

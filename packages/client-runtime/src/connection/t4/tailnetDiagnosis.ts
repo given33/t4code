@@ -6,7 +6,7 @@ import {
   tailscaleIssueHeadline,
   type TailscaleState,
 } from "@t3tools/contracts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { ConnectionDiagnosisInput } from "../diagnosis.ts";
@@ -35,7 +35,7 @@ export function everyTailnetRouteFailed(state: SupervisorConnectionState): boole
 }
 
 /** The latest outcome on one route, for a route list. */
-export function routeOutcomeText(outcome: ConnectionRouteOutcome, resolve: M = mFallback): string {
+export function routeOutcomeText(outcome: ConnectionRouteOutcome, resolve: M = mSource): string {
   if (outcome.result === "answered") {
     return resolve(msg({ context: "connection route check result" })`Answered`);
   }
@@ -51,7 +51,7 @@ export function routeOutcomeText(outcome: ConnectionRouteOutcome, resolve: M = m
  */
 export function offTailnetHint(
   state: SupervisorConnectionState,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (!everyTailnetRouteFailed(state)) return null;
   const otherAnswered = state.routes.some(
@@ -87,7 +87,7 @@ const HOST_TAILSCALE_NOTICE: ReadonlySet<ServerTailscaleIssueCause> = new Set([
 ]);
 
 /** " (as of 2h ago)" for facts a minute old or more. */
-export function asOf(checkedAt: string, now: number, resolve: M = mFallback): string {
+export function asOf(checkedAt: string, now: number, resolve: M = mSource): string {
   const age = now - Date.parse(checkedAt);
   return age >= 60_000 ? resolve(msg` (as of ${{ duration: formatRoughDuration(age) }} ago)`) : "";
 }
@@ -98,7 +98,7 @@ export function hostTailscaleNotice(
   status: ServerTailscaleStatus | null | undefined,
   now: number,
   causes: ReadonlySet<ServerTailscaleIssueCause> = HOST_TAILSCALE_NOTICE,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { readonly headline: string; readonly fix: string } | null {
   const issue = status?.issues.find((candidate) => causes.has(candidate.cause));
   if (status == null || issue === undefined) return null;
@@ -148,7 +148,7 @@ export function routePeer(
   );
 }
 
-function lastSeen(peer: DesktopTailscalePeer, now: number, resolve: M = mFallback): string | null {
+function lastSeen(peer: DesktopTailscalePeer, now: number, resolve: M = mSource): string | null {
   return peer.lastSeen === null
     ? null
     : resolve(
@@ -159,7 +159,7 @@ function lastSeen(peer: DesktopTailscalePeer, now: number, resolve: M = mFallbac
 export function peerFact(
   peer: DesktopTailscalePeer | null | undefined,
   now: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (peer === undefined) return null;
   if (peer === null) return resolve(msg("not on this device's tailnet"));
@@ -179,7 +179,7 @@ export function tailnetVerdict(
   input: ConnectionDiagnosisInput,
   routes: ReadonlyArray<ConnectionRouteOutcome>,
   now: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): TailnetVerdict {
   const host = input.hostLabel;
   const local = input.localTailscale;

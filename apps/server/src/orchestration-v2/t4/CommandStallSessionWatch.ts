@@ -17,8 +17,8 @@ import * as EventSink from "../EventSink.ts";
 import * as ProjectionStore from "../ProjectionStore.ts";
 
 export interface CommandStallSessionEntry {
-  readonly runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
-  readonly exposedRuntime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
+  readonly runtime: ProviderAdapter.ProviderAdapterSessionRuntime;
+  readonly exposedRuntime: ProviderAdapter.ProviderAdapterSessionRuntime;
 }
 
 /**
@@ -229,7 +229,7 @@ export const make = Effect.fn("CommandStallSessionWatch.make")(function* <
   );
 
   return (entry: Entry) =>
-    <E, R>(events: Stream.Stream<ProviderAdapter.ProviderAdapterV2Event, E, R>) => {
+    <E, R>(events: Stream.Stream<ProviderAdapter.ProviderAdapterEvent, E, R>) => {
       const commandStalls = makeCommandStallWatchdog({
         hasPendingUserInteraction: (threadId) =>
           hasPendingUserInteraction(threadId).pipe(Effect.orElseSucceed(() => false)),

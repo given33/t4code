@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - Runs in app-level atom subscriptions outside an Effect runtime.
+import { mSource, getMessages, msg } from "gt-react-native";
 import { isProviderNativeSubagentThread } from "@t3tools/contracts";
 import {
   threadRuntimeIsActive,
@@ -9,10 +9,8 @@ import {
   hasUnseenRunFailure,
 } from "@t3tools/client-runtime/state/thread-settled";
 import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react-native";
 import { AppState, Platform } from "react-native";
 
-import { m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { environmentProjects } from "../../state/projects";
@@ -45,6 +43,7 @@ interface RankedActivityRow {
 function activePhaseForThread(
   thread: EnvironmentThreadShell,
   nowIso: string,
+  m: typeof mSource,
 ): {
   readonly phase: AgentActivityPhase;
   readonly status: string;
@@ -102,7 +101,10 @@ function activePhaseForThread(
   return null;
 }
 
-export function collectLocalActiveLiveActivitySnapshot(nowMs = Date.now()): {
+export function collectLocalActiveLiveActivitySnapshot(
+  nowMs = Date.now(),
+  m = mSource,
+): {
   readonly anyLiveEnvironment: boolean;
   readonly rows: ReadonlyArray<AgentActivityRowProps>;
   readonly totalActiveCount: number;
@@ -132,7 +134,7 @@ export function collectLocalActiveLiveActivitySnapshot(nowMs = Date.now()): {
     }
     if (!isLive) continue;
 
-    const active = activePhaseForThread(thread, nowIso);
+    const active = activePhaseForThread(thread, nowIso, m);
     if (!active) continue;
     if (active.isInProgress) inProgressCount += 1;
 
@@ -181,6 +183,7 @@ function buildLiveActivityProps(
   rows: ReadonlyArray<AgentActivityRowProps>,
   totalActiveCount: number,
   nowIso: string,
+  m: typeof mSource,
 ): AgentActivityProps {
   return {
     text: agentActivityText(Math.max(totalActiveCount, rows.length), m),
@@ -258,7 +261,7 @@ export function installLocalLiveActivitySync(): () => void {
 
   let idleSynced = false;
 
-  const sync = (forceUpdate = false) => {
+  const sync = async (forceUpdate = false) => {
     if (disposed) return;
 
     const enabled = readLiveActivitiesEnabledPreference();
@@ -271,9 +274,11 @@ export function installLocalLiveActivitySync(): () => void {
       return;
     }
 
+    const m = await getMessages();
+    if (disposed) return;
     const now = Date.now();
     const { anyLiveEnvironment, rows, totalActiveCount, totalDisplayCount } =
-      collectLocalActiveLiveActivitySnapshot(now);
+      collectLocalActiveLiveActivitySnapshot(now, m);
 
     if (totalDisplayCount === 0) {
       lastSignature = null;
@@ -290,7 +295,7 @@ export function installLocalLiveActivitySync(): () => void {
     if (!forceUpdate && lastSignature !== null && signature === lastSignature) {
       return;
     }
-    const props = buildLiveActivityProps(rows, totalActiveCount, new Date(now).toISOString());
+    const props = buildLiveActivityProps(rows, totalActiveCount, new Date(now).toISOString(), m);
 
     let existing: ReturnType<typeof getAgentLiveActivities> = [];
     try {

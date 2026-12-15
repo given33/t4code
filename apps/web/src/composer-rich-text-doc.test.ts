@@ -526,6 +526,7 @@ describe("composer rich text document model", () => {
     "para\n- item\n\npara",
     "\t- tab indented\n\t- again",
     "  - leading indent only",
+    "para\n\n\n2. after an extra blank",
     "- item\n\n- after a blank",
     "- item one\n```ts\ncode\n```\n- item two",
     "-no space stays literal",
@@ -1139,6 +1140,11 @@ describe("pasting into a path query", () => {
     ]);
     expect(chipLast.firstChild!.lastChild!.type.name).toBe("composer-mention");
     expect(boldText(paste(chipLast, "__b__"))).toEqual(["b"]);
+  });
+
+  it("sends pasted double underscores as pasted", () => {
+    const pasted = "#if defined(__i386__) || defined(__x86_64__)";
+    expect(serializeEditorDoc(paste("", pasted, false)).value).toBe(pasted);
   });
 });
 

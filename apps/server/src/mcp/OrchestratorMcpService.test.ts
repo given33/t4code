@@ -1,3 +1,6 @@
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import * as Result from "effect/Result";
+import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -45,12 +48,12 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
-import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as LegacyV1ThreadImporter from "../orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
-import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import {
   DispatchModeLimit,
@@ -1268,7 +1271,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           instanceIds.includes(instanceId)
             ? Effect.succeed({
                 instanceId,
-              } as unknown as ProviderAdapter.ProviderAdapterV2["Service"])
+              } as unknown as ProviderAdapter.ProviderAdapter["Service"])
             : Effect.fail(
                 new ProviderAdapterRegistry.ProviderAdapterRegistryLookupError({ instanceId }),
               ),
@@ -1581,8 +1584,8 @@ describe("OrchestratorMcpService provider resolution", () => {
           completionWake: "always",
         });
 
-        if (scenario.timeoutMs === undefined) {
-          yield* service.waitForThread(scope, { threadId: parentThreadId });
+        if (scenario.timeoutMs === undefined || scenario.timeoutMs <= 45_000) {
+          yield* service.waitForThread(scope, { threadId: parentThreadId, ...budget });
           assert.deepEqual(yield* Ref.get(threadWaitBudgets), [scenario.budgetMs]);
         } else {
           const overCap = yield* service
@@ -3097,7 +3100,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           [codexInstanceId, altInstanceId].map((instanceId) => ({
             instanceId,
             driver,
-            getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+            getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
             planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
             openSession: () =>
               Effect.die("These tests exercise committed commands before provider execution."),
@@ -3345,7 +3348,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           {
             instanceId: codexInstanceId,
             driver,
-            getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+            getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
             planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
             openSession: () => Effect.die("The child never starts: the effect worker is off."),
           },
@@ -3763,6 +3766,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       schedule: { type: "webhook", signature: null },
       projectId,
       threadId: null,
+      sendMode: "queue",
       workspaceStrategy: { type: "root" },
       modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
       runtimeMode: "approval-required",
@@ -3999,6 +4003,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       schedule: { type: "interval", everyMs: 3_600_000 },
       projectId,
       threadId: null,
+      sendMode: "queue",
       workspaceStrategy: { type: "root" },
       modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
       runtimeMode: "approval-required",
@@ -4392,6 +4397,8 @@ describe("OrchestratorMcpService provider resolution", () => {
             NodeCrypto.layer,
             Layer.mock(ThreadManagementService.ThreadManagementService)({
               hasReceipt: () => Effect.succeed("retry" in testCase),
+              getThreadShell: (id) =>
+                Effect.succeed({ ...liveThreadShell(id), modelSelection: testCase.expected }),
               assertProviderInstanceEnabled: () => Effect.void,
               getThreadRecords: (threadId) =>
                 Effect.succeed(
@@ -4953,15 +4960,15 @@ describe("OrchestratorMcpService thread stop", () => {
   };
 
   // A provider whose turns run until they are interrupted.
-  const liveAdapter = (cwd: string): ProviderAdapter.ProviderAdapterV2["Service"] => ({
+  const liveAdapter = (cwd: string): ProviderAdapter.ProviderAdapter["Service"] => ({
     instanceId,
     driver,
-    getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+    getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: (input) =>
       Effect.gen(function* () {
         const now = yield* DateTime.now;
-        const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+        const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
         return {
           instanceId,
           driver,
@@ -4973,7 +4980,7 @@ describe("OrchestratorMcpService thread stop", () => {
             status: "ready",
             cwd,
             model: modelSelection.model,
-            capabilities: CodexProviderCapabilitiesV2,
+            capabilities: CodexProviderCapabilities,
             createdAt: now,
             updatedAt: now,
             lastError: null,
@@ -5170,3 +5177,230 @@ describe("OrchestratorMcpService thread stop", () => {
     }),
   );
 });
+
+const defaultEnvDescriptor: ExecutionEnvironmentDescriptor = {
+  environmentId: EnvironmentId.make("environment:mcp-service-test"),
+  label: "MCP Test",
+  platform: { os: "linux", arch: "x64" },
+  serverVersion: "0.0.0-test",
+  capabilities: {
+    repositoryIdentity: true,
+    mcpModeLimitHeader: true,
+    linkFence: true,
+  },
+};
+it.effect(
+  "task_cancel cancels a parent-queued follow-up and task_status accepts the listed id only from the owner",
+  () =>
+    Effect.gen(function* () {
+      const driver = ProviderDriverKind.make("codex");
+      const instanceId = ProviderInstanceId.make("codex");
+      const modelSelection = { instanceId, model: "gpt-5.4" };
+      const cwd = yield* checkpointWorkspace("task-cancel-and-list");
+      const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
+      let onInterrupt: Effect.Effect<void> = Effect.void;
+      const adapter = McpToolkitSupport.makeScriptedProviderAdapter({
+        instanceId,
+        driver,
+        model: modelSelection.model,
+        cwd,
+        capabilities: CodexProviderCapabilities,
+        turns,
+        onInterrupt: () => Effect.suspend(() => onInterrupt),
+      });
+      const layerTest = OrchestratorMcpService.layer.pipe(
+        Layer.provideMerge(
+          McpToolkitSupport.makeMcpTestBaseLayer({
+            prefix: "t3-task-cancel-and-list-",
+            name: "task-cancel-and-list",
+            adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
+            environmentDescriptor: defaultEnvDescriptor,
+          }),
+        ),
+      );
+
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const parentThreadId = ThreadId.make("thread:task-cancel-and-list-parent");
+        const otherThreadId = ThreadId.make("thread:task-cancel-and-list-other");
+        const projectId = ProjectId.make("project:task-cancel-and-list");
+        const watch = (predicate: (event: OrchestrationV2StoredEvent["event"]) => boolean) =>
+          orchestrator.streamDomainEvents.pipe(
+            Stream.filter(predicate),
+            Stream.take(1),
+            Stream.runDrain,
+            Effect.forkScoped,
+          );
+        const turnRunning = () =>
+          watch(
+            (event) => event.type === "provider-turn.updated" && event.payload.status === "running",
+          );
+        for (const [threadId, title, commandId] of [
+          [parentThreadId, "Parent", "create-parent"],
+          [otherThreadId, "Other", "create-other"],
+        ] as const) {
+          yield* orchestrator.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make(commandId),
+            threadId,
+            projectId,
+            title,
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: cwd,
+            createdBy: "user",
+            creationSource: "web",
+          });
+        }
+        const parentRunning = yield* turnRunning();
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("start-parent"),
+          threadId: parentThreadId,
+          messageId: MessageId.make("message:start-parent"),
+          text: "Delegate a long task",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        yield* worker.drain();
+        yield* Fiber.join(parentRunning);
+        const parentRun = (yield* orchestrator.getThreadProjection(parentThreadId)).runs[0]!;
+        const childRunning = yield* turnRunning();
+        yield* orchestrator.dispatch({
+          type: "delegated_task.request",
+          commandId: CommandId.make("delegate"),
+          parentThreadId,
+          parentRunId: parentRun.id,
+          parentNodeId: parentRun.rootNodeId!,
+          task: "Run sleep 150",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          completionWake: "always",
+          createdBy: "agent",
+          creationSource: "mcp",
+        });
+        yield* worker.drain();
+        yield* Fiber.join(childRunning);
+        const task = (yield* orchestrator.getThreadProjection(parentThreadId)).subagents[0]!;
+        const childThreadId = task.childThreadId!;
+        const child = turns.find((entry) => entry.turn.threadId === childThreadId)!;
+        const childTurn = (yield* orchestrator.getThreadProjection(childThreadId))
+          .providerTurns[0]!;
+
+        // Parent ends its turn while delegate runs: t3_thread_list exposes an id task_status accepts.
+        const parent = turns.find((entry) => entry.turn.threadId === parentThreadId)!;
+        const parentTurn = (yield* orchestrator.getThreadProjection(parentThreadId))
+          .providerTurns[0]!;
+        const parentSettled = yield* watch(
+          (event) =>
+            event.type === "run.updated" &&
+            event.payload.id === parentRun.id &&
+            event.payload.status !== "running",
+        );
+        const now = yield* DateTime.now;
+        yield* Effect.forEach(
+          [
+            {
+              type: "provider_turn.updated",
+              driver,
+              providerTurn: { ...parentTurn, status: "completed", completedAt: now },
+            },
+            {
+              type: "turn.terminal",
+              driver,
+              providerThreadId: parentTurn.providerThreadId,
+              providerTurnId: parentTurn.id,
+              runOrdinal: parent.turn.runOrdinal,
+              status: "completed",
+              failure: null,
+              threadDisposition: "reusable",
+            },
+          ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>,
+          (event) => Queue.offer(parent.events, event),
+          { discard: true },
+        );
+        yield* Fiber.join(parentSettled);
+        yield* worker.drain();
+
+        const scopeOf = (threadId: ThreadId): McpInvocationScope => ({
+          environmentId: defaultEnvDescriptor.environmentId,
+          requestNamespace: `provider-session:${threadId}`,
+          thread: {
+            threadId,
+            providerSessionId: `provider-session:${threadId}`,
+            providerInstanceId: instanceId,
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 1,
+        });
+        const owner = scopeOf(parentThreadId);
+        const listed = yield* service.listThreads(owner, { allProjects: true });
+        const row = (
+          listed.threads.find((thread) => thread.threadId === parentThreadId)!
+            .pendingBackgroundTasks ?? []
+        ).find((entry) => entry.childThreadId === childThreadId);
+        assert.isDefined(row);
+        const listedStatus = yield* service
+          .taskStatus(owner, NodeId.make(row.taskId))
+          .pipe(Effect.result);
+        assert.isTrue(Result.isSuccess(listedStatus));
+        const wrongOwner = yield* service
+          .taskStatus(scopeOf(otherThreadId), task.id)
+          .pipe(Effect.flip);
+        assert.equal(wrongOwner.code, "task_not_found");
+        assert.include(wrongOwner.message, parentThreadId);
+
+        // Queue a follow-up in the child via sendToThread, then cancel the delegated task.
+        onInterrupt = Effect.forEach(
+          [
+            {
+              type: "provider_turn.updated",
+              driver,
+              providerTurn: { ...childTurn, status: "interrupted", completedAt: now },
+            },
+            {
+              type: "turn.terminal",
+              driver,
+              providerThreadId: childTurn.providerThreadId,
+              providerTurnId: childTurn.id,
+              runOrdinal: child.turn.runOrdinal,
+              status: "interrupted",
+              failure: null,
+              threadDisposition: "reusable",
+            },
+          ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>,
+          (event) => Queue.offer(child.events, event),
+          { discard: true },
+        );
+        const sent = yield* service.sendToThread(owner, {
+          threadId: childThreadId,
+          message: "Also check the logs",
+          mode: "queue",
+          clientRequestId: "queue-follow-up",
+        });
+        yield* worker.drain();
+        assert.equal(sent.status, "queued");
+        const cancelled = yield* service.cancelTask(owner, {
+          taskId: task.id,
+          clientRequestId: "cancel-task",
+        });
+        yield* worker.drain();
+        assert.equal(cancelled.status, "cancel_requested");
+        const childAfter = yield* orchestrator.getThreadProjection(childThreadId);
+        assert.equal(
+          childAfter.runs.find((run) => run.id === child.turn.runId)?.status,
+          "interrupted",
+        );
+        assert.equal(childAfter.runs.find((run) => run.id === sent.runId)?.status, "cancelled");
+        assert.isFalse(Orchestrator.threadHasUnfinishedWork(childAfter));
+      }).pipe(Effect.provide(layerTest));
+    }),
+);

@@ -1,12 +1,22 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
+import * as FfiRs from "ffi-rs";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as KeepAwake from "./KeepAwake.ts";
+import {
+  ES_CONTINUOUS,
+  ES_CONTINUOUS_SYSTEM_REQUIRED,
+  NativeBinding,
+  holdWindowsSleepInhibitorNative,
+} from "./windowsKeepAwake.ts";
 
 const NOW = "2026-11-27T08:00:00.000Z";
 
@@ -261,6 +271,51 @@ describe("KeepAwake.hasActiveWork", () => {
   );
 });
 
+describe("holdWindowsSleepInhibitorNative", () => {
+  const binding = (calls: Array<number>, result: (flags: number) => number) =>
+    ({
+      DataType: FfiRs.DataType,
+      load: ({ paramsValue }: { readonly paramsValue: ReadonlyArray<number> }) => {
+        calls.push(paramsValue[0]!);
+        return result(paramsValue[0]!);
+      },
+    }) as unknown as typeof FfiRs;
+
+  it.effect(
+    "holds until interrupted, then clears it; a rejected hold falls back without clearing",
+    () =>
+      Effect.gen(function* () {
+        const calls: Array<number> = [];
+        const acquired = yield* Deferred.make<void>();
+        const fiber = yield* holdWindowsSleepInhibitorNative().pipe(
+          Effect.provideService(HostProcess.Platform, "win32"),
+          Effect.provideService(
+            NativeBinding,
+            binding(calls, () => {
+              Deferred.doneUnsafe(acquired, Effect.void);
+              return ES_CONTINUOUS;
+            }),
+          ),
+          Effect.forkScoped,
+        );
+        yield* Deferred.await(acquired);
+        yield* Fiber.interrupt(fiber);
+        expect(calls).toEqual([ES_CONTINUOUS_SYSTEM_REQUIRED, ES_CONTINUOUS]);
+
+        const rejected: Array<number> = [];
+        const held = yield* holdWindowsSleepInhibitorNative().pipe(
+          Effect.provideService(HostProcess.Platform, "win32"),
+          Effect.provideService(
+            NativeBinding,
+            binding(rejected, () => 0),
+          ),
+        );
+        expect(held).toBe(false);
+        expect(rejected).toEqual([ES_CONTINUOUS_SYSTEM_REQUIRED]);
+      }),
+  );
+});
+
 it.effect(
   "pull request watches keep the machine awake only while checks run on a live thread",
   () =>
@@ -311,6 +366,7 @@ it.effect(
 
       yield* insertThread("checks-running", { checksPending: true });
       expect(yield* KeepAwake.hasActiveWork(sql)).toBe(true);
+      expect(yield* KeepAwake.hasProviderWork).toBe(false);
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
@@ -392,6 +448,7 @@ it.effect("only preparing, starting, and running runs keep the machine awake", (
       yield* sql`DELETE FROM orchestration_v2_projection_runs WHERE run_id = ${id}`;
       expect(yield* KeepAwake.hasActiveWork(sql)).toBe(false);
     }
+    expect(yield* KeepAwake.hasProviderWork).toBe(true);
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
@@ -411,14 +468,14 @@ it.effect("only preparing, starting, and running runs keep the machine awake", (
     yield* insertRun("run-completed", 1, "completed");
     yield* insertRun("run-queued", 2, "queued");
     yield* insertRun("run-waiting", 3, "waiting");
-    expect(yield* KeepAwake.hasActiveWork).toBe(false);
+    expect(yield* KeepAwake.hasActiveWork(sql)).toBe(false);
 
     for (const [index, status] of (["preparing", "starting", "running"] as const).entries()) {
       const id = `run-${status}`;
       yield* insertRun(id, 4 + index, status);
-      expect(yield* KeepAwake.hasActiveWork).toBe(true);
+      expect(yield* KeepAwake.hasActiveWork(sql)).toBe(true);
       yield* sql`DELETE FROM orchestration_v2_projection_runs WHERE run_id = ${id}`;
-      expect(yield* KeepAwake.hasActiveWork).toBe(false);
+      expect(yield* KeepAwake.hasActiveWork(sql)).toBe(false);
     }
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

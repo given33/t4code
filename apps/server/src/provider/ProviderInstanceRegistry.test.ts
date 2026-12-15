@@ -41,7 +41,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as ClaudeAdapter from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import * as ClaudeAdapter from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import { ClaudeDriver, type ClaudeDriverEnv } from "./Drivers/ClaudeDriver.ts";
 import { CodexDriver, type CodexDriverEnv } from "./Drivers/CodexDriver.ts";
 import * as ModelManifest from "./ModelManifest.ts";
@@ -485,7 +485,7 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const fixtures = yield* makeTildeProviderFixtures();
-        const adapter = vi.spyOn(ClaudeAdapter, "createClaudeAdapterV2");
+        const adapter = vi.spyOn(ClaudeAdapter, "createClaudeAdapter");
         yield* Effect.addFinalizer(() => Effect.sync(() => adapter.mockRestore()));
         const fetchUsage = vi.fn(async () => ({
           rate_limits_available: true,
@@ -588,7 +588,7 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
     "does not judge the saved sign-in when launch settings or a relative home replace it",
     () =>
       Effect.gen(function* () {
-        const adapter = vi.spyOn(ClaudeAdapter, "createClaudeAdapterV2");
+        const adapter = vi.spyOn(ClaudeAdapter, "createClaudeAdapter");
         yield* Effect.addFinalizer(() => Effect.sync(() => adapter.mockRestore()));
         const savedId = ProviderInstanceId.make("claude_saved_sign_in");
         const settingsId = ProviderInstanceId.make("claude_launch_settings");

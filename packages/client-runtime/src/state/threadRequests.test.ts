@@ -13,7 +13,7 @@ import {
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
 import {
@@ -666,7 +666,7 @@ it("filters generic approval details and translates standard server-authored opt
       { decision: "decline", label: "Deny" },
       { decision: "acceptForSession", label: "Allow git status this session" },
     ],
-    ((descriptor: Parameters<typeof mFallback>[0]) => `[zh]${mFallback(descriptor)}`) as never,
+    ((descriptor: Parameters<typeof mSource>[0]) => `[zh]${mSource(descriptor)}`) as never,
   );
   expect(localized.map((option) => option.label)).toEqual([
     "[zh]Allow once",

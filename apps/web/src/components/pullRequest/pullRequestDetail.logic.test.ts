@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import { SourceControlProviderKind } from "@t3tools/contracts";
 import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
 import {
@@ -1013,19 +1014,24 @@ describe("what to say when an action fails", () => {
         reason,
       });
     expect(
-      checkoutFailureDescription(diagnostic("git worktree add failed", "path_already_exists")),
+      checkoutFailureDescription(
+        diagnostic("git worktree add failed", "path_already_exists"),
+        mSource,
+      ),
     ).toBe("git worktree add failed (path_already_exists)");
     const reason = "The worktree directory already exists. Choose another directory.";
-    expect(checkoutFailureDescription(diagnostic(reason))).toBe(reason);
-    expect(checkoutFailureDescription(diagnostic("x".repeat(900)))).toBe(`${"x".repeat(319)}…`);
-    expect(checkoutFailureDescription(diagnostic(`${"x".repeat(318)}😀 tail`))).toBe(
+    expect(checkoutFailureDescription(diagnostic(reason), mSource)).toBe(reason);
+    expect(checkoutFailureDescription(diagnostic("x".repeat(900)), mSource)).toBe(
+      `${"x".repeat(319)}…`,
+    );
+    expect(checkoutFailureDescription(diagnostic(`${"x".repeat(318)}😀 tail`), mSource)).toBe(
       `${"x".repeat(318)}…`,
     );
-    expect(checkoutFailureDescription(diagnostic(`${"x".repeat(318)} tail`))).toBe(
+    expect(checkoutFailureDescription(diagnostic(`${"x".repeat(318)} tail`), mSource)).toBe(
       `${"x".repeat(318)}…`,
     );
     for (const failure of [undefined, diagnostic(""), diagnostic("exited with code 1")]) {
-      expect(checkoutFailureDescription(failure)).toBe(
+      expect(checkoutFailureDescription(failure, mSource)).toBe(
         "Check that the branch still exists and is not checked out elsewhere, then try again.",
       );
     }
@@ -1304,6 +1310,31 @@ describe("adding a remark to the chat", () => {
       "pr-comment:https://github.com/pingdotgg/t3code/pull/42:comment:c2",
       "pull-request-context:https://github.com/pingdotgg/t3code/pull/42",
     ]);
+  });
+
+  it("keeps a flag or joined emoji at a long review summary's cut whole", () => {
+    const url = "https://github.com/pingdotgg/t3code/pull/42";
+    const after = [`Review: ${url}#pullrequestreview-9`, "This review posted no line comments."];
+    const room = 16_000 - after.join("\n\n").length - 200;
+    const kept = (emoji: string, before: number) => {
+      const body = `${"x".repeat(room - "octocat: ".length - before)}${emoji}${"x".repeat(100)}`;
+      const text = buildPullRequestCommentContext(
+        { ...pullRequest, url, reviewThreads: [], reviewThreadsTruncated: false },
+        {
+          kind: "comment",
+          comment: {
+            ...remark("r9", body),
+            kind: "review",
+            url: `${url}#pullrequestreview-9`,
+            reviewState: "COMMENTED",
+          },
+        },
+      )!.text;
+      return text.slice(0, text.indexOf("\n… "));
+    };
+
+    expect(kept("🇧🇩", 2).slice(-3)).toBe("xxx");
+    expect(kept("👨‍👩‍👧", 3).slice(-3)).toBe("xxx");
   });
 
   it("drops a bot's bookkeeping so it cannot crowd the remark out of the bound", () => {

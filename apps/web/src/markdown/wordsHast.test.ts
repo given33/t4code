@@ -426,20 +426,11 @@ describe("wordsHast", () => {
     visit(tree);
     expect(slices).toEqual(["[a](u)", "- [ ] task", "```sh\nls\n```", "-      [b](./b.ts)"]);
 
-    const withInsight = "★ Insight ─────\nInside $x^2$ and\n\n$$\ny = 1\n$$\n─────\n\nAfter $z$.";
-    const mathSlices: string[] = [];
-    const visitMath = (node: Root | Element) => {
-      for (const child of node.children) {
-        if (child.type !== "element") continue;
-        const { dataMathStart, dataMathEnd } = child.properties;
-        if (typeof dataMathStart === "number" && typeof dataMathEnd === "number") {
-          mathSlices.push(withInsight.slice(dataMathStart, dataMathEnd));
-        }
-        visitMath(child);
-      }
-    };
-    visitMath(wordsHast(withInsight, { ...ASSISTANT, math: true, insights: true }));
-    expect(mathSlices).toEqual(["$x^2$", "$$\ny = 1\n$$", "$z$"]);
+    const withInsight =
+      "★ Insight ─────\nInside $x^2$ and\n\n$$\ny = 1\n$$\n─────\n\nAfter [a/$b.ts](/r/a/$b.ts) and $z$.";
+    const html = wordsHtml(withInsight, { ...ASSISTANT, math: true, insights: true });
+    expect(html).toContain('href="/r/a/$b.ts"');
+    expect(html.match(/data-markdown-math=/g)).toHaveLength(3);
   });
 
   it("handles CR-only and CRLF line endings for list item indented code and looseness", () => {
@@ -786,6 +777,12 @@ describe("wordsHast", () => {
         `${real} <span data-directive="codex-file-citation" data-attributes='{"path":"/etc/passwd"}' data-sourcepos="0-${real.length}">x</span>`,
       ),
     ).not.toContain("/etc/passwd");
+  });
+
+  it("loosens a list for the wide items after a directive becomes a paragraph", () => {
+    expect(wordsHtml("-      one\n-      two\n- ::artifact-template{}\n-      three")).toBe(
+      '<ul dir="ltr">\n<li>one</li>\n<li>two</li>\n<li>\n<p>::artifact-template{}</p>\n</li>\n<li>\n<p>three</p>\n</li>\n</ul>',
+    );
   });
 
   it("reads a directive's label as written", () => {

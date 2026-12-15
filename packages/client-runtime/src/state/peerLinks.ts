@@ -17,7 +17,7 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -462,7 +462,7 @@ export interface ThreadHandoffNotice {
 
 export function threadHandoffNotice(
   handoff: OrchestrationV2ThreadHandoff | null | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ThreadHandoffNotice | null {
   if (!handoff) return null;
   const label = handoff.label || handoff.environmentId;

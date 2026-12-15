@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+const setLocale = vi.hoisted(() => vi.fn(async (_locale: string) => {}));
 const settings = vi.hoisted(() => ({ language: "system" }));
 
 vi.mock("gt-react", () => ({
-  getTranslationsSnapshot: async (locale: string) => ({ [locale]: { greeting: locale } }),
+  setLocale,
+  onLocaleChange: vi.fn(),
 }));
 vi.mock("../hooks/useSettings", () => ({
   getClientSettings: () => settings,
   subscribeClientSettings: () => () => {},
 }));
-vi.mock("./initializeI18n", () => ({ initializeI18n: () => {} }));
-vi.mock("./messages", () => ({ setActiveLocale: () => {} }));
 
 describe("startI18n", () => {
   let languages: string[];
@@ -38,16 +38,18 @@ describe("startI18n", () => {
     "with language %s, browser languagechange selects %s",
     async (language, locale, formatting) => {
       settings.language = language;
-      const { getI18nSnapshot, startI18n, whenLocaleReady } = await import("./runtime");
+      const { getFormattingLocale, startI18n, whenLocaleReady } = await import("./runtime");
       startI18n();
       await whenLocaleReady();
-      expect(getI18nSnapshot()).toMatchObject({ locale: "en", formattingLocale: undefined });
+      expect(setLocale).toHaveBeenLastCalledWith("en");
+      expect(getFormattingLocale()).toBeUndefined();
 
       languages = ["fr-CA", "en-US"];
       window.dispatchEvent(new Event("languagechange"));
       await whenLocaleReady();
 
-      expect(getI18nSnapshot()).toMatchObject({ locale, formattingLocale: formatting });
+      expect(setLocale).toHaveBeenLastCalledWith(locale);
+      expect(getFormattingLocale()).toBe(formatting);
     },
   );
 });

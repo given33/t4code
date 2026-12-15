@@ -1,8 +1,8 @@
 import type { EnvironmentShellStatus } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, MessageId, ProjectId } from "@t3tools/contracts";
 
-import { msg, part, plural } from "gt-react-native";
-import { m, type MessageResolver } from "../i18n/messages";
+import { msg, part, plural, mSource } from "gt-react-native";
+import type { MessageResolver } from "../i18n/messages";
 import { deriveThreadTitleFromPrompt } from "../lib/projectThreadStartTurn";
 import {
   isQueuedThreadCreationSendable,
@@ -129,7 +129,7 @@ export function buildPendingNewTasks(
     readonly drafts: Readonly<Record<string, ComposerDraft>>;
     readonly sendGate: ThreadOutboxSendGate;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<PendingNewTask> {
   const tasks: PendingNewTask[] = [];
   for (const message of input.queuedMessages) {
