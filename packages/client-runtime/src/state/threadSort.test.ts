@@ -9,6 +9,7 @@ import {
   resolveSettledThreadTimestamp,
   sortActiveThreadsByOrderKey,
   sortSettledThreads,
+  sortSnoozedThreads,
   sortThreads,
   type SettledThreadTimestampInput,
   type ThreadSortInput,
@@ -199,4 +200,17 @@ describe("sortActiveThreadsByOrderKey", () => {
       ),
     ).toEqual(["brand-new", "newer", "arranged", "older", "saved"]);
   });
+});
+
+it("orders snoozed threads by wake time, with invalid dates first and stable ties", () => {
+  const times = [
+    "2026-04-12T09:00:00Z",
+    "2026-04-11T09:00:00Z",
+    "invalid",
+    "2026-04-10T13:00:00Z",
+    "2026-04-11T11:00:00+02:00",
+    null,
+  ];
+  const threads = times.map((snoozedUntil, id) => ({ id, snoozedUntil }));
+  expect(sortSnoozedThreads(threads).map((t) => t.id)).toEqual([2, 5, 3, 1, 4, 0]);
 });

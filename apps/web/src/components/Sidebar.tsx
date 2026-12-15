@@ -38,7 +38,11 @@ import {
   inboxActiveOrder,
   isThreadWorking,
 } from "@t3tools/client-runtime/state/thread-inbox";
-import { activeSortKeys, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
+import {
+  activeSortKeys,
+  sortSettledThreads,
+  sortSnoozedThreads,
+} from "@t3tools/client-runtime/state/thread-sort";
 import {
   filterSearchableThreads,
   groupProjectIdsByEnvironment,
@@ -207,7 +211,6 @@ import {
   buildBulkTitleRegenerationContextMenuItem,
   buildBulkUnpinContextMenuItem,
   deleteSelectedThreadEntries,
-  firstValidTimestampMs,
   isSidebarNestedLinkClick,
   isThreadInProjectGroupedCompletedShelf,
   isTrailingDoubleClick,
@@ -891,17 +894,18 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   placePinnedGroups(pinned, active);
   // Availability gates dragging only; sorting must stay consistent across clients.
   const sortedPinned = adjacentGroupMembers(sortPinnedThreadsForSidebar(pinned));
-  const sortedActive = adjacentGroupMembers(
-    sortActiveBySend
-      ? sortWorkingThreadsBySend(active)
-      : workingShelfEnabled
-        ? promoteDraftThreadsFirst(
-            sortInboxThreadsByReturn(active, inboxObservation.returnedAt, visible),
-            promotedDraftThreadKeys,
-          )
-        : sortThreadsForSidebar(active, undefined, visible),
-    true,
-  );
+  // Project folders display flat rows. Hidden groups must not reorder them.
+  const sortedActive = sortActiveBySend
+    ? sortWorkingThreadsBySend(active)
+    : adjacentGroupMembers(
+        workingShelfEnabled
+          ? promoteDraftThreadsFirst(
+              sortInboxThreadsByReturn(active, inboxObservation.returnedAt, visible),
+              promotedDraftThreadKeys,
+            )
+          : sortThreadsForSidebar(active, undefined, visible),
+        true,
+      );
   return {
     pinnedThreads:
       optimisticDrop?.section !== "pinned" || optimisticDrop.order === null
@@ -921,14 +925,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             getId: (thread) => scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
           }),
     workingThreads: adjacentGroupMembers(sortWorkingThreadsBySend(working), true),
-    snoozedThreads: adjacentGroupMembers(
-      snoozed.toSorted(
-        (left, right) =>
-          firstValidTimestampMs(left.snoozedUntil ?? null) -
-          firstValidTimestampMs(right.snoozedUntil ?? null),
-      ),
-      true,
-    ),
+    snoozedThreads: adjacentGroupMembers(sortSnoozedThreads(snoozed), true),
     settledThreads: adjacentGroupMembers(sortSettledThreads(settled)),
     visibleThreads: visible,
     snoozeNow: preciseNow,

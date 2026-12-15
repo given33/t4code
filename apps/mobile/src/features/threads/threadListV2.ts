@@ -42,6 +42,7 @@ import {
   resolveThreadActivityTimestamp,
   sortPinnedThreadsByOrderKey,
   sortSettledThreads,
+  sortSnoozedThreads,
 } from "@t3tools/client-runtime/state/thread-sort";
 import { isListedThreadLineage, type EnvironmentId, type ProjectId } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
@@ -1260,10 +1261,7 @@ export function buildThreadListV2Items(input: {
     sortOrder === "created_at"
       ? sortThreadsByCreatedAt(working)
       : sortWorkingThreadsBySend(working);
-  const orderedSnoozed = [...snoozed].sort(
-    (left, right) =>
-      parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
-  );
+  const orderedSnoozed = sortSnoozedThreads(snoozed);
   const selectedThreadKey = input.selectedThreadKey ?? null;
   const orderedSettled = sortSettledThreadsReusingLast(settled);
 

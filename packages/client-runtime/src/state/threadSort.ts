@@ -59,6 +59,16 @@ export function resolveThreadActivityTimestamp(
   return toSortableTimestamp(thread.updatedAt) === null ? null : thread.updatedAt;
 }
 
+export function sortSnoozedThreads<T extends { readonly snoozedUntil?: string | null | undefined }>(
+  threads: readonly T[],
+): T[] {
+  if (threads.length < 2) return [...threads];
+  return threads
+    .map((thread) => ({ thread, wake: Date.parse(thread.snoozedUntil ?? "") || 0 }))
+    .sort((left, right) => left.wake - right.wake)
+    .map(({ thread }) => thread);
+}
+
 export function sortSettledThreads<T extends SettledThreadTimestampInput & { readonly id: string }>(
   threads: readonly T[],
 ): T[] {

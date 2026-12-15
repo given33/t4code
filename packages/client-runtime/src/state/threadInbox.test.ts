@@ -79,7 +79,7 @@ describe("createInboxReturnTracker", () => {
     unsubscribe();
   });
 
-  it("moves a thread whose run ended long ago at once, as after a reconnect", () => {
+  it("uses the original completion time after a reconnect without adding a grace period", () => {
     const tracker = createInboxReturnTracker();
     const finished = {
       ...thread("a", false),
@@ -96,7 +96,7 @@ describe("createInboxReturnTracker", () => {
     vi.setSystemTime(200_000);
     tracker.observe([finished]);
     expect(tracker.isWorking(finished)).toBe(false);
-    expect(tracker.returnedAt(finished)).toBe(200_000);
+    expect(tracker.returnedAt(finished)).toBe(Date.parse(finished.latestRun.completedAt));
   });
 
   it("cancels a transient return on resume and grants a fresh grace after the next finish", () => {

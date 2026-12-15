@@ -623,7 +623,10 @@ export interface TimelineEntriesProjection {
 export function deriveTimelineEntriesFromVisibleTurnItems(
   input: TimelineEntriesInput,
 ): TimelineEntry[] {
-  const committedMessageIds = new Set<string>();
+  const retainedMessageIds =
+    (input.anchoredMessages?.length ?? 0) > 0 || input.optimisticMessages.length > 0
+      ? new Set<string>()
+      : null;
   const entries: TimelineEntry[] = [];
   const attemptByRootNodeId = new Map(
     (input.attempts ?? []).map((attempt) => [attempt.rootNodeId, attempt] as const),
@@ -729,7 +732,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         updatedAt: DateTime.formatIso(item.updatedAt),
         ...(item.type === "user_message" ? { inputIntent: item.inputIntent } : {}),
       };
-      committedMessageIds.add(message.id);
+      retainedMessageIds?.add(message.id);
       entries.push({
         id: message.id,
         kind: "message",
@@ -832,10 +835,8 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     }
   }
 
-  const retainedMessageIds = new Set([
-    ...committedMessageIds,
-    ...foldedAnswerRunIdByMessageId.keys(),
-  ]);
+  if (retainedMessageIds === null) return entries;
+  for (const id of foldedAnswerRunIdByMessageId.keys()) retainedMessageIds.add(id);
   for (const message of input.anchoredMessages ?? []) {
     if (retainedMessageIds.has(message.id)) continue;
     retainedMessageIds.add(message.id);
