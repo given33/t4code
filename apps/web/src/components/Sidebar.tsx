@@ -287,7 +287,10 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
-import { SidebarEnvironmentFilter } from "./sidebar/t4/SidebarEnvironmentFilter";
+import {
+  SidebarEnvironmentFilter,
+  useEnabledEnvironmentLabelById,
+} from "./sidebar/t4/SidebarEnvironmentFilter";
 import {
   advanceDraftPromotionRouteState,
   INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
@@ -1329,8 +1332,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setPersistedEnvironmentScopeIds(environmentIds);
     scrollSidebarToTop(sidebarContentRef.current);
   };
+  const filterEnvironmentLabelById = useEnabledEnvironmentLabelById(environmentLabelById);
   const chosenEnvironmentScopeIds = persistedEnvironmentScopeIds.filter((id): id is EnvironmentId =>
-    environmentLabelById.has(id as EnvironmentId),
+    filterEnvironmentLabelById.has(id as EnvironmentId),
   );
   const chosenScopedEnvironmentIds =
     chosenEnvironmentScopeIds.length === 0 ? null : new Set(chosenEnvironmentScopeIds);
@@ -3846,7 +3850,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               onClearSearch={clearThreadSearch}
             />
             <SidebarEnvironmentFilter
-              environmentLabelById={environmentLabelById}
+              environmentLabelById={filterEnvironmentLabelById}
               environmentMachineById={environmentMachineById}
               environmentScopeIds={environmentScopeIds}
               threads={listedThreads}

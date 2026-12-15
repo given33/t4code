@@ -359,7 +359,7 @@ export function TaskBoardPage() {
   const { handleNewThread, defaultProjectRef } = useHandleNewThread();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(null);
+  const [rawSelectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(null);
   const [selectedProjectScopedKey, setSelectedProjectScopedKey] = useState<string | null>(null);
   const [showSettled, setShowSettled] = useState(true);
   const [savedColumnOrder, setSavedColumnOrder] = useLocalStorage(
@@ -443,10 +443,15 @@ export function TaskBoardPage() {
     );
   }, [activeDockedColumnId, selectedThreadKey]);
 
-  const environments = environmentPresentations.map((environment) => ({
-    id: environment.environmentId,
-    label: environment.label,
-  }));
+  const environments = environmentPresentations
+    .filter(
+      (environment) =>
+        environment.entry?.enabled !== false && environment.entry?.unsupportedReason === undefined,
+    )
+    .map((environment) => ({
+      id: environment.environmentId,
+      label: environment.label,
+    }));
   const showEnvironmentFilter = environments.length > 1;
 
   const projectByScopedKey = new Map(
@@ -464,6 +469,10 @@ export function TaskBoardPage() {
   const environmentLabelById = new Map(
     environments.map((environment) => [environment.id, environment.label]),
   );
+  const selectedEnvironmentId =
+    rawSelectedEnvironmentId !== null && environmentLabelById.has(rawSelectedEnvironmentId)
+      ? rawSelectedEnvironmentId
+      : null;
 
   const activeProjects = projects.filter(
     (project) =>

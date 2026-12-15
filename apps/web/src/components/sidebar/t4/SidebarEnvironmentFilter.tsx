@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
 import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
@@ -20,6 +22,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { restrictToFirstScrollableAncestor, restrictToHorizontalAxis } from "@dnd-kit/modifiers";
 import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
+import { environmentCatalog } from "../../../connection/catalog";
 import { useStableCallback } from "../../../hooks/useStableCallback";
 import { observeResize } from "../../../lib/observeResize";
 import { cn } from "../../../lib/utils";
@@ -27,6 +30,36 @@ import { useUiStateStore } from "../../../uiStateStore";
 import { EnvironmentMachineIcon } from "../../EnvironmentMachineIcon";
 import { orderItemsByPreferredIds } from "../../Sidebar.logic";
 import { Button } from "../../ui/button";
+
+/** Excludes environments turned off or marked unsupported in the connection catalog. */
+export function filterEnabledEnvironmentLabels(
+  environmentLabelById: ReadonlyMap<EnvironmentId, string>,
+  catalog: EnvironmentCatalogState,
+): ReadonlyMap<EnvironmentId, string> {
+  let droppedAny = false;
+  for (const environmentId of environmentLabelById.keys()) {
+    const entry = catalog.entries.get(environmentId);
+    if (entry !== undefined && (!entry.enabled || entry.unsupportedReason !== undefined)) {
+      droppedAny = true;
+      break;
+    }
+  }
+  if (!droppedAny) return environmentLabelById;
+  const enabled = new Map<EnvironmentId, string>();
+  for (const [environmentId, label] of environmentLabelById) {
+    const entry = catalog.entries.get(environmentId);
+    if (entry !== undefined && (!entry.enabled || entry.unsupportedReason !== undefined)) continue;
+    enabled.set(environmentId, label);
+  }
+  return enabled;
+}
+
+export function useEnabledEnvironmentLabelById(
+  environmentLabelById: ReadonlyMap<EnvironmentId, string>,
+): ReadonlyMap<EnvironmentId, string> {
+  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+  return filterEnabledEnvironmentLabels(environmentLabelById, catalog);
+}
 
 /** Pinned `All` tab plus drag-to-reorder environment chips; renders nothing for one environment. */
 export function SidebarEnvironmentFilter(props: {
