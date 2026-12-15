@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "4ca31b3cf3",
-  "lastSyncedAt": "2026-12-14",
+  "lastSyncedUpstreamCommit": "1b6f3fbea4",
+  "lastSyncedAt": "2026-12-15",
   "lockDecisions": [
     {
       "lock": 31,
@@ -122,11 +122,6 @@
       "sha": "bba81027ff",
       "pr": 47067,
       "reason": "The dependency patch is synced. T4 still uses its own ProcessLauncher; native speech and launcher integration remain deferred."
-    },
-    {
-      "sha": "a19b9187b3",
-      "pr": 47336,
-      "reason": "Depends on unported upstream documentTextWorker.ts notebook streaming refactor (notebookOutputGroups/takeRaw/documentTextWorker.test.ts)."
     },
     {
       "sha": "a9ee66e158",
@@ -557,6 +552,92 @@
       "sha": "597f909ce7",
       "pr": 55554,
       "reason": "Follow-up fix for deferred #35910 iOS Read Aloud."
+    },
+    {
+      "sha": "ec77b45e5f",
+      "reason": "Nitro-only change for deferred #49141."
+    },
+    {
+      "sha": "c8b2e126fb",
+      "pr": 55764,
+      "reason": "Nitro-only change for deferred #49141."
+    },
+    {
+      "sha": "314ce215a1",
+      "pr": 55860,
+      "reason": "Nitro-only change for deferred #49141."
+    },
+    {
+      "sha": "48e01e82be",
+      "pr": 55969,
+      "reason": "Nitro-only change for deferred #49141."
+    },
+    {
+      "sha": "0f3c0e5c63",
+      "pr": 55979,
+      "reason": "Nitro-only change for deferred #49141."
+    },
+    {
+      "sha": "0eab39a4a6",
+      "pr": 56026,
+      "reason": "Nitro-only change for deferred #49141."
+    },
+    {
+      "sha": "d0e96085c3",
+      "pr": 56084,
+      "reason": "Nitro-only change for deferred #49141."
+    },
+    {
+      "sha": "035e7ef2e7",
+      "pr": 56223,
+      "reason": "Nitro-only change for deferred #49141."
+    },
+    {
+      "sha": "b65b23e33d",
+      "reason": "Nitro group layout uses the deferred shared thread list. T4 retains its existing mobile list."
+    },
+    {
+      "sha": "d45b51089b",
+      "pr": 55654,
+      "reason": "T4 owns the welcome and sign-in presentation (Lock #10)."
+    },
+    {
+      "sha": "b5c451ad4f",
+      "reason": "T4 mobile versions follow the fork release pipeline."
+    },
+    {
+      "sha": "8a6dda0df6",
+      "pr": 55810,
+      "reason": "The upstream quota UI revert targets #54605, not adopted in T4. Preserve the T4 usage views."
+    },
+    {
+      "sha": "84246c6753",
+      "reason": "T4 mobile versions follow the fork release pipeline."
+    },
+    {
+      "sha": "6f0bb52a57",
+      "pr": 55593,
+      "reason": "The upstream thread-list rename requires the deferred shared list. Port sidebar fixes to the current Web and Mobile implementations."
+    },
+    {
+      "sha": "31bb356553",
+      "pr": 56150,
+      "reason": "Depends on the deferred Read Aloud stack."
+    },
+    {
+      "sha": "d4af71b257",
+      "pr": 56172,
+      "reason": "Depends on the deferred Read Aloud stack."
+    },
+    {
+      "sha": "167a917b29",
+      "pr": 56205,
+      "reason": "Depends on the deferred Read Aloud stack."
+    },
+    {
+      "sha": "9ef6409c5b",
+      "pr": 55404,
+      "reason": "Partially ported the file-token hint. T4 uses its own account-aware Antigravity CLI and keychain paths with a locked probe interval. Upstream antigravityUsageLimits and usageAccess remain absent."
     }
   ],
   "history": [
@@ -713,6 +794,16 @@
       "redlineSkipped": 1,
       "excluded": 4,
       "notes": "First sync gated by check-t4-sync-hygiene + --verify-deferred (which caught #55565 after --apply-deferred stopped at #55560): synced 27/32 commits (14 auto + 13 hand-ported, 0 markers, 0 new TS errors), including prompt suggestions (#55495 across server/providers/web), ProjectionStore pending-handoff index migration 144 (#55565), activeListedShellSql (#55567), projection batch optimization (#55560), archived Codex usage scan (#55570 preserving T4 usage model without usageAccess), Antigravity ~/.gemini/config/rules symlink (#55557 preserving Lock #34), PR autolinks & composer matcher (#55592/#46711), markdown table/URL parser (#55587 preserving T4 CJK/bare-URL), archive modified-date formatter (#55563), and TimelineWorkEntryRow quiet-shell switch (#55569). Deferred #55494 (mobile-nitro), #55499 (Clerk), #55515 (Lock #10 Welcome fade), #55554 (Read Aloud); skipped #55579 (VOUCHED.td)."
+    },
+    {
+      "date": "2026-12-15",
+      "range": "4ca31b3cf3..1b6f3fbea4",
+      "commits": 317,
+      "autoApplied": 170,
+      "handPorted": 130,
+      "redlineSkipped": 8,
+      "excluded": 9,
+      "notes": "49 previous clean ports plus 251 additional upstream commits processed (98 clean, 23 clean three-way, 130 adapted including partial ports). Preserved T4 models, drafts, usage, relay and disabled-environment filtering. Landed CLI auto-update opt-in, recent thread switching, sidebar layout, scheduled send modes and update progress. Mapped upstream migrations 142-147 to 145-150 without changing existing ledger IDs. Brought forward documentTextWorker for #47336 and the new document tests. Adapted #55980, #56135 and #56218 to T4 paths. Skipped Nitro, fork release metadata, #55654, #55810, #55593 and Read Aloud. Partial #55404, mobile group actions and missing Read Aloud paths. Kept existing test fixtures for 15 server suites and two Web suites instead of removing their T4-specific cases. No unresolved markers or still-applicable deferred patches."
     }
   ]
 }
