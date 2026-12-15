@@ -77,10 +77,19 @@ export const issueAttachmentUploadUrl = Effect.fn("AttachmentUpload.issueUrl")(f
     nowMs - previousSweep >= PENDING_ATTACHMENT_SWEEP_INTERVAL_MS
   ) {
     lastPendingSweepByDirectory.set(config.attachmentsDir, nowMs);
+    const syncedDraftRefs = readSyncedDraftPendingAttachmentIds(config.stateDir);
+    if (!syncedDraftRefs.ok) {
+      yield* Effect.logWarning(
+        "Skipping completed pending attachment sweep because synced draft references could not be read.",
+        { reason: syncedDraftRefs.reason },
+      );
+    }
     const swept = sweepStalePendingAttachments({
       attachmentsDir: config.attachmentsDir,
       nowMs,
-      protectedAttachmentIds: readSyncedDraftPendingAttachmentIds(config.stateDir),
+      ...(syncedDraftRefs.ok
+        ? { protectedAttachmentIds: syncedDraftRefs.protectedIds }
+        : { skipCompletedPending: true }),
     });
     if (swept.deleted > 0) {
       yield* Effect.logInfo("Removed expired attachment uploads.", { deleted: swept.deleted });

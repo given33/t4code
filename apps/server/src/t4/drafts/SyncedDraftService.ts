@@ -17,6 +17,7 @@ import {
   SyncedDraftValidationError,
   ThreadId,
 } from "@t3tools/contracts";
+import { isAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -85,6 +86,15 @@ function normalizeDispatchedAttachmentIdsKey(attachmentIds?: ReadonlyArray<strin
   return JSON.stringify([...attachmentIds].sort());
 }
 
+function normalizeDispatchGuardText(text: string | undefined): string {
+  const trimmed = text?.trim() ?? "";
+  // Web pure-attachment sends inject ATTACHMENT_ONLY_BOOTSTRAP_PROMPT while drafts store empty text.
+  if (trimmed.length === 0 || isAttachmentOnlyBootstrapPrompt(trimmed)) {
+    return "";
+  }
+  return trimmed;
+}
+
 function isValidPendingAttachmentId(attachmentId: string): boolean {
   return (
     parseAttachmentUuid(attachmentId) !== null &&
@@ -141,17 +151,22 @@ const make = Effect.gen(function* () {
   const eventsPubSub = yield* PubSub.unbounded<SyncedDraftEvent>();
   const recentDispatchedByThread = new Map<
     ThreadId,
-    {
+    Array<{
       readonly clearedAtMs: number;
       readonly normalizedText: string;
       readonly attachmentIdsKey: string;
-    }
+    }>
   >();
 
   const pruneRecentDispatched = (nowMs: number) => {
-    for (const [threadId, entry] of recentDispatchedByThread.entries()) {
-      if (nowMs - entry.clearedAtMs > RECENT_DISPATCH_RESURRECTION_WINDOW_MS) {
+    for (const [threadId, entries] of recentDispatchedByThread.entries()) {
+      const remaining = entries.filter(
+        (entry) => nowMs - entry.clearedAtMs <= RECENT_DISPATCH_RESURRECTION_WINDOW_MS,
+      );
+      if (remaining.length === 0) {
         recentDispatchedByThread.delete(threadId);
+      } else if (remaining.length !== entries.length) {
+        recentDispatchedByThread.set(threadId, remaining);
       }
     }
   };
@@ -239,14 +254,16 @@ const make = Effect.gen(function* () {
       const nowDateTime = yield* DateTime.now;
       const nowMs = DateTime.toEpochMillis(nowDateTime);
       pruneRecentDispatched(nowMs);
-      const normalizedText = input.dispatchedText?.trim() ?? "";
+      const normalizedText = normalizeDispatchGuardText(input.dispatchedText);
       const attachmentIdsKey = normalizeDispatchedAttachmentIdsKey(input.dispatchedAttachmentIds);
       if (normalizedText.length > 0 || attachmentIdsKey.length > 0) {
-        recentDispatchedByThread.set(input.threadId, {
+        const entries = recentDispatchedByThread.get(input.threadId) ?? [];
+        entries.push({
           clearedAtMs: nowMs,
           normalizedText,
           attachmentIdsKey,
         });
+        recentDispatchedByThread.set(input.threadId, entries);
       }
       const sql = yield* requireSql;
       const existing = yield* sql<{ readonly thread_id: string }>`
@@ -297,19 +314,21 @@ const make = Effect.gen(function* () {
     const nowDateTime = yield* DateTime.now;
     const nowMs = DateTime.toEpochMillis(nowDateTime);
     pruneRecentDispatched(nowMs);
-    const recentDispatched = recentDispatchedByThread.get(input.threadId);
-    if (recentDispatched) {
+    const recentDispatchedEntries = recentDispatchedByThread.get(input.threadId);
+    if (recentDispatchedEntries && recentDispatchedEntries.length > 0) {
+      const incomingText = normalizeDispatchGuardText(input.text);
       const incomingAttachmentIdsKey = normalizeDispatchedAttachmentIdsKey(
         input.attachments.map((attachment) => attachment.uploadedAttachmentId),
       );
-      if (
-        input.text.trim() === recentDispatched.normalizedText &&
-        incomingAttachmentIdsKey === recentDispatched.attachmentIdsKey
-      ) {
+      const matched = recentDispatchedEntries.some(
+        (entry) =>
+          incomingText === entry.normalizedText &&
+          incomingAttachmentIdsKey === entry.attachmentIdsKey,
+      );
+      if (matched) {
         // Drop stale in-flight debounced upsert carrying the exact text/attachments that were just dispatched.
         return { draft: null };
       }
-      recentDispatchedByThread.delete(input.threadId);
     }
 
     for (const attachment of input.attachments) {

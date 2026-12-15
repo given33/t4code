@@ -227,10 +227,19 @@ export const ensureServerDirectories = Effect.fn(function* (derivedPaths: Server
       ),
     );
 
+  const syncedDraftRefs = readSyncedDraftPendingAttachmentIds(derivedPaths.stateDir);
+  if (!syncedDraftRefs.ok) {
+    yield* Effect.logWarning(
+      "Skipping completed pending attachment sweep because synced draft references could not be read.",
+      { reason: syncedDraftRefs.reason },
+    );
+  }
   const swept = sweepStalePendingAttachments({
     attachmentsDir: derivedPaths.attachmentsDir,
     nowMs: yield* Clock.currentTimeMillis,
-    protectedAttachmentIds: readSyncedDraftPendingAttachmentIds(derivedPaths.stateDir),
+    ...(syncedDraftRefs.ok
+      ? { protectedAttachmentIds: syncedDraftRefs.protectedIds }
+      : { skipCompletedPending: true }),
   });
   if (swept.deleted > 0) {
     yield* Effect.logInfo("Removed expired attachment uploads.", { deleted: swept.deleted });

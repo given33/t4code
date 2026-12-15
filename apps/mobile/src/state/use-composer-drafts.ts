@@ -505,6 +505,8 @@ export interface ComposerDraft {
   readonly freshContext?: boolean;
   readonly workspaceSelection?: ComposerDraftWorkspaceSelection;
   readonly project?: ComposerDraftProject;
+  /** True while local text/attachment edits have not yet been acknowledged by synced drafts. */
+  readonly syncPending?: boolean;
 }
 
 export interface ComposerDraftProject {
@@ -582,6 +584,7 @@ const ComposerDraftSchema = Schema.Struct({
   freshContext: Schema.optional(Schema.Boolean),
   workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
   project: Schema.optional(ComposerDraftProjectSchema),
+  syncPending: Schema.optional(Schema.Boolean),
 });
 
 const PersistedComposerDraftsSchema = Schema.Struct({
@@ -662,10 +665,13 @@ export const composerCloudDraftsAtom = Atom.make<ComposerCloudDraftState>({
 let loadPromise: Promise<void> | null = null;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let persistRetryNeeded = false;
+let suppressSyncPendingMark = false;
+const touchedDraftKeysBeforeLoad = new Set<string>();
 const persistenceQueue = new SerializedAsyncQueue();
 
 export function resetComposerDraftsLoadState(): void {
   loadPromise = null;
+  touchedDraftKeysBeforeLoad.clear();
   appAtomRegistry.set(composerDraftsLoadedAtom, false);
   persistRetryNeeded = false;
 }
@@ -1246,16 +1252,23 @@ export function ensureComposerDraftsLoaded(): void {
     appAtomRegistry.set(composerCloudDraftsAtom, persisted.cloudDrafts);
     if (Object.keys(persisted.drafts).length > 0) {
       const current = appAtomRegistry.get(composerDraftsAtom);
+      const merged: Record<string, ComposerDraft> = {};
+      for (const [key, draft] of Object.entries(persisted.drafts)) {
+        // Never resurrect a key the user already edited or deleted before disk hydration finished.
+        if (touchedDraftKeysBeforeLoad.has(key)) continue;
+        merged[key] = draft;
+      }
       hydratingPersistedComposerDrafts = true;
       try {
         appAtomRegistry.set(composerDraftsAtom, {
-          ...persisted.drafts,
+          ...merged,
           ...current,
         });
       } finally {
         hydratingPersistedComposerDrafts = false;
       }
     }
+    touchedDraftKeysBeforeLoad.clear();
     if (
       persisted.stickyModelSelection !== null &&
       appAtomRegistry.get(stickyComposerModelSelectionAtom) === null
@@ -1497,12 +1510,59 @@ function updateComposerDrafts(
   update: (current: Record<string, ComposerDraft>) => Record<string, ComposerDraft>,
 ): void {
   const current = appAtomRegistry.get(composerDraftsAtom);
-  const next = update(current);
+  let next = update(current);
   if (next === current) {
     return;
   }
+  const trackBeforeLoad = !appAtomRegistry.get(composerDraftsLoadedAtom);
+  if (trackBeforeLoad || !suppressSyncPendingMark) {
+    let copied = false;
+    for (const key in next) {
+      const prevDraft = current[key];
+      const nextDraft = next[key];
+      if (nextDraft === prevDraft) continue;
+      if (trackBeforeLoad) {
+        touchedDraftKeysBeforeLoad.add(key);
+      }
+      if (
+        !suppressSyncPendingMark &&
+        nextDraft &&
+        (nextDraft.text !== prevDraft?.text || nextDraft.attachments !== prevDraft?.attachments) &&
+        nextDraft.syncPending !== true
+      ) {
+        if (!copied) {
+          next = { ...next };
+          copied = true;
+        }
+        next[key] = { ...nextDraft, syncPending: true };
+      }
+    }
+    if (trackBeforeLoad) {
+      for (const key in current) {
+        if (next[key] === undefined) {
+          touchedDraftKeysBeforeLoad.add(key);
+        }
+      }
+    }
+  }
   appAtomRegistry.set(composerDraftsAtom, next);
   schedulePersistComposerState();
+}
+
+export function clearComposerDraftSyncPending(draftKey: string): void {
+  suppressSyncPendingMark = true;
+  try {
+    updateComposerDrafts((current) => {
+      const existing = current[draftKey];
+      if (!existing || existing.syncPending !== true) {
+        return current;
+      }
+      const { syncPending: _cleared, ...rest } = existing;
+      return { ...current, [draftKey]: rest };
+    });
+  } finally {
+    suppressSyncPendingMark = false;
+  }
 }
 
 export function setStickyComposerModelSelection(modelSelection: ModelSelection): void {
@@ -1952,26 +2012,31 @@ export function applyRemoteSyncedComposerDraft(
 ): void {
   let removed: ReadonlyArray<DraftComposerAttachment> = [];
   let changed = false;
-  updateComposerDrafts((current) => {
-    const existing = current[draftKey];
-    if (!existing && incoming === null) {
-      return current;
-    }
-    const base = normalizeDraft(existing);
-    const nextText = incoming?.text ?? "";
-    const nextAttachments = incoming?.attachments ?? [];
-    const retainedIds = new Set(nextAttachments.map((attachment) => attachment.id));
-    removed = base.attachments.filter((attachment) => !retainedIds.has(attachment.id));
-    const nextContext = referencedComposerContext(nextText, base.context);
-    const nextDraft: ComposerDraft = {
-      ...base,
-      text: nextText,
-      attachments: nextAttachments,
-      context: nextContext,
-    };
-    changed = true;
-    return withComposerDraft(current, draftKey, nextDraft);
-  });
+  suppressSyncPendingMark = true;
+  try {
+    updateComposerDrafts((current) => {
+      const existing = current[draftKey];
+      if (!existing && incoming === null) {
+        return current;
+      }
+      const { syncPending: _cleared, ...base } = normalizeDraft(existing);
+      const nextText = incoming?.text ?? "";
+      const nextAttachments = incoming?.attachments ?? [];
+      const retainedIds = new Set(nextAttachments.map((attachment) => attachment.id));
+      removed = base.attachments.filter((attachment) => !retainedIds.has(attachment.id));
+      const nextContext = referencedComposerContext(nextText, base.context);
+      const nextDraft: ComposerDraft = {
+        ...base,
+        text: nextText,
+        attachments: nextAttachments,
+        context: nextContext,
+      };
+      changed = true;
+      return withComposerDraft(current, draftKey, nextDraft);
+    });
+  } finally {
+    suppressSyncPendingMark = false;
+  }
   if (changed) {
     markComposerDraftReset(draftKey);
   }

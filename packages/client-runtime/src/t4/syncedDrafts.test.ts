@@ -1,4 +1,5 @@
 import { EnvironmentId, IsoDateTime, ThreadId, type SyncedDraftEvent } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
@@ -7,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   advanceDraftPromotionRouteState,
   bufferSyncedDraftStream,
+  classifySyncedDraftRpcFailure,
   createSyncedDraftScheduler,
   INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
   promoteDraftThreadsFirst,
@@ -549,6 +551,98 @@ describe("createSyncedDraftScheduler", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     unsubscribe();
     expect(received).toEqual(["snapshot", "upserted", "cleared"]);
+  });
+
+  it("preserves dirty protection on permanent_failure, handles dispatch_guarded without false ACK, and invalidates lastAcked on lost responses", async () => {
+    const flushed: string[] = [];
+    let nextOutcome: SyncedDraftFlushOutcome = "permanent_failure";
+    const scheduler = createSyncedDraftScheduler({
+      selfClientId: "client-mac",
+      jitterRatio: 0,
+      onDiagnostic: () => {},
+      onFlush: (payload) => {
+        flushed.push(payload.text);
+        return nextOutcome;
+      },
+    });
+
+    // 1. permanent_failure stops auto-retry yet keeps isDirty(key) === true so empty snapshots don't wipe local draft.
+    scheduler.schedule(
+      key,
+      { environmentId: envId, threadId, text: "bad payload", attachments: [] },
+      { immediate: true },
+    );
+    expect(flushed).toEqual(["bad payload"]);
+    expect(scheduler.isDirty(key)).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(flushed).toEqual(["bad payload"]);
+
+    // 2. dispatch_guarded does not retry and does NOT mark the text as acked, so genuine re-typing still sends.
+    nextOutcome = "dispatch_guarded";
+    scheduler.schedule(
+      key,
+      { environmentId: envId, threadId, text: "just sent", attachments: [] },
+      { immediate: true },
+    );
+    expect(flushed).toEqual(["bad payload", "just sent"]);
+    expect(scheduler.isDirty(key)).toBe(false);
+    nextOutcome = "ok";
+    scheduler.schedule(
+      key,
+      { environmentId: envId, threadId, text: "just sent", attachments: [] },
+      { immediate: true },
+    );
+    expect(flushed).toEqual(["bad payload", "just sent", "just sent"]);
+
+    // 3. Acked A -> send B fails transiently (server may hold B) -> user reverts to A -> MUST still flush A!
+    scheduler.schedule(
+      key,
+      { environmentId: envId, threadId, text: "A", attachments: [] },
+      { immediate: true },
+    );
+    let resolveB!: (outcome: SyncedDraftFlushOutcome) => void;
+    const scheduler2 = createSyncedDraftScheduler({
+      selfClientId: "client-mac",
+      jitterRatio: 0,
+      onDiagnostic: () => {},
+      onFlush: (payload) => {
+        flushed.push(`s2:${payload.text}`);
+        if (payload.text === "B") {
+          return new Promise<SyncedDraftFlushOutcome>((resolve) => {
+            resolveB = resolve;
+          });
+        }
+        return "ok";
+      },
+    });
+    scheduler2.schedule(
+      key,
+      { environmentId: envId, threadId, text: "A", attachments: [] },
+      { immediate: true },
+    );
+    scheduler2.schedule(
+      key,
+      { environmentId: envId, threadId, text: "B", attachments: [] },
+      { immediate: true },
+    );
+    scheduler2.schedule(
+      key,
+      { environmentId: envId, threadId, text: "A", attachments: [] },
+      { immediate: true },
+    );
+    resolveB("unknown");
+    await Promise.resolve();
+    await Promise.resolve();
+    vi.advanceTimersByTime(2_000);
+    expect(flushed.filter((entry) => entry.startsWith("s2:"))).toEqual(["s2:A", "s2:B", "s2:A"]);
+
+    // 4. EnvironmentAuthorizationError classifies as auth_denied rather than transient retry loop.
+    expect(
+      classifySyncedDraftRpcFailure(Cause.fail({ _tag: "EnvironmentAuthorizationError" })),
+    ).toBe("auth_denied");
+
+    scheduler.dispose();
+    scheduler2.dispose();
   });
 });
 

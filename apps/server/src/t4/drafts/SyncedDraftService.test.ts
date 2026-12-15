@@ -1,8 +1,10 @@
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ThreadId } from "@t3tools/contracts";
+import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -132,32 +134,15 @@ it.layer(layerMemoryService)("SyncedDraftService", (it) => {
         assert.isNull(stale.draft);
         assert.equal((yield* service.listAll()).length, 0);
 
-        // 2. Dispatch pure-image message: stale in-flight retry with same image is dropped.
+        // 2. Dispatch pure-image message with real Web ATTACHMENT_ONLY_BOOTSTRAP_PROMPT:
+        // stale in-flight retry with empty draft text + same image is dropped EVEN AFTER a new draft arrives.
         yield* service.clearOnMessageDispatch({
           threadId,
-          dispatchedText: "",
+          dispatchedText: ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
           dispatchedAttachmentIds: [sentAttachmentId],
         });
 
-        const staleImage = yield* service.upsert({
-          threadId,
-          text: "",
-          attachments: [
-            {
-              id: "img-sent",
-              type: "image",
-              name: "sent.png",
-              mimeType: "image/png",
-              sizeBytes: 512,
-              uploadedAttachmentId: sentAttachmentId,
-            },
-          ],
-          sourceClientId: "client-ios",
-        });
-        assert.isNull(staleImage.draft);
-        assert.equal((yield* service.listAll()).length, 0);
-
-        // 3. A genuinely new follow-up image draft immediately syncs as normal.
+        // A genuinely new follow-up image draft immediately syncs as normal.
         const next = yield* service.upsert({
           threadId,
           text: "next follow-up question",
@@ -176,6 +161,27 @@ it.layer(layerMemoryService)("SyncedDraftService", (it) => {
         assert.isNotNull(next.draft);
         assert.equal(next.draft?.text, "next follow-up question");
         assert.equal(next.draft?.attachments[0]?.uploadedAttachmentId, nextAttachmentId);
+
+        // Even after a new draft was saved, a late stale retry for the just-dispatched image is still dropped.
+        const staleImage = yield* service.upsert({
+          threadId,
+          text: "",
+          attachments: [
+            {
+              id: "img-sent",
+              type: "image",
+              name: "sent.png",
+              mimeType: "image/png",
+              sizeBytes: 512,
+              uploadedAttachmentId: sentAttachmentId,
+            },
+          ],
+          sourceClientId: "client-ios",
+        });
+        assert.isNull(staleImage.draft);
+        const stored = yield* service.listAll();
+        assert.equal(stored.length, 1);
+        assert.equal(stored[0]?.text, "next follow-up question");
 
         const events = yield* Fiber.join(collectedFiber);
         assert.equal(events[0]?.type, "snapshot");
@@ -231,18 +237,46 @@ it.effect("preserves pending attachments referenced by synced drafts during 24h 
       NodeFS.utimesSync(referencedFile, staleTime, staleTime);
       NodeFS.utimesSync(orphanFile, staleTime, staleTime);
 
-      const protectedIds = readSyncedDraftPendingAttachmentIds(tempDir);
-      assert.isTrue(protectedIds.has(referencedId));
-      assert.isFalse(protectedIds.has(orphanId));
+      const protectedResult = readSyncedDraftPendingAttachmentIds(tempDir);
+      assert.isTrue(protectedResult.ok);
+      if (protectedResult.ok) {
+        assert.isTrue(protectedResult.protectedIds.has(referencedId));
+        assert.isFalse(protectedResult.protectedIds.has(orphanId));
+      }
 
       const swept = sweepStalePendingAttachments({
         attachmentsDir,
         nowMs: Date.now(),
-        protectedAttachmentIds: protectedIds,
+        ...(protectedResult.ok
+          ? { protectedAttachmentIds: protectedResult.protectedIds }
+          : { skipCompletedPending: true }),
       });
       assert.equal(swept.deleted, 1);
       assert.isTrue(NodeFS.existsSync(referencedFile));
       assert.isFalse(NodeFS.existsSync(orphanFile));
+
+      // Fail-closed test: corrupt attachments_json makes reader return ok:false, preserving completed
+      // pending files while still sweeping stale .part upload temp files.
+      const partialFile = NodePath.join(attachmentsDir, `${referencedId}.part`);
+      NodeFS.writeFileSync(partialFile, Buffer.from([9]));
+      NodeFS.utimesSync(partialFile, staleTime, staleTime);
+      const db = new NodeSqlite.DatabaseSync(dbPath);
+      try {
+        db.exec("UPDATE t4_synced_composer_drafts SET attachments_json = '{broken'");
+      } finally {
+        db.close();
+      }
+
+      const corruptedResult = readSyncedDraftPendingAttachmentIds(tempDir);
+      assert.isFalse(corruptedResult.ok);
+      const safeSweep = sweepStalePendingAttachments({
+        attachmentsDir,
+        nowMs: Date.now(),
+        skipCompletedPending: true,
+      });
+      assert.equal(safeSweep.deleted, 1);
+      assert.isTrue(NodeFS.existsSync(referencedFile));
+      assert.isFalse(NodeFS.existsSync(partialFile));
     } finally {
       NodeFS.rmSync(tempDir, { recursive: true, force: true });
     }

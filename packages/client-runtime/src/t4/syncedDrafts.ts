@@ -130,6 +130,8 @@ export interface SyncedDraftStreamEnvelope {
   readonly seq: number;
   readonly subscriptionId: number;
   readonly event: SyncedDraftEvent;
+  /** True when the undrained buffer exceeded its cap and dropped intermediate deltas before a snapshot. */
+  readonly overflowed: boolean;
   /**
    * Drains every buffered event produced since the previous drain in exact causal order.
    * Prevents Effect Atom chunk-tailing or synchronous multi-chunk coalescing from dropping events.
@@ -147,8 +149,11 @@ export function bufferSyncedDraftStream<E, R>(
   return Stream.unwrap(
     Effect.sync(() => {
       const buffer: Array<SyncedDraftSequencedEvent> = [];
-      const drainEvents = (): ReadonlyArray<SyncedDraftSequencedEvent> =>
-        buffer.length === 0 ? [] : buffer.splice(0, buffer.length);
+      let overflowed = false;
+      const drainEvents = (): ReadonlyArray<SyncedDraftSequencedEvent> => {
+        overflowed = false;
+        return buffer.length === 0 ? [] : buffer.splice(0, buffer.length);
+      };
 
       return stream.pipe(
         // Rechunk to 1 and buffer every item so neither chunk-tailing nor synchronous Atom coalescing can drop an event.
@@ -158,11 +163,13 @@ export function bufferSyncedDraftStream<E, R>(
           if (event.type === "snapshot") {
             // An authoritative snapshot supersedes any older undrained events from the same stream.
             buffer.length = 0;
+            overflowed = false;
           } else if (buffer.length >= MAX_BUFFERED_STREAM_EVENTS) {
             buffer.shift();
+            overflowed = true;
           }
           buffer.push({ seq, event });
-          return { seq, subscriptionId, event, drainEvents };
+          return { seq, subscriptionId, event, overflowed, drainEvents };
         }),
       );
     }),
@@ -223,11 +230,37 @@ export function createSyncedDraftEnvironmentAtoms<R, E>(
 
 export type SyncedDraftFlushOutcome =
   | "ok"
+  | "dispatch_guarded"
   | "transient_failure"
   | "offline"
   | "auth_denied"
   | "permanent_failure"
   | "unknown";
+
+export function classifySyncedDraftRpcFailure(
+  cause: Cause.Cause<unknown>,
+): SyncedDraftFlushOutcome {
+  for (const reason of cause.reasons) {
+    if (reason._tag !== "Fail") continue;
+    const error = reason.error;
+    if (typeof error === "object" && error !== null && "_tag" in error) {
+      const tag = String((error as { readonly _tag?: unknown })._tag ?? "");
+      if (tag === "SyncedDraftValidationError") {
+        return "permanent_failure";
+      }
+      if (
+        tag === "EnvironmentAuthorizationError" ||
+        tag === "EnvironmentRpcUnauthorizedError" ||
+        tag === "AuthForbiddenError" ||
+        tag === "AuthUnauthorizedError" ||
+        tag === "PermissionDeniedError"
+      ) {
+        return "auth_denied";
+      }
+    }
+  }
+  return "transient_failure";
+}
 
 interface PendingEntry {
   payload: SyncedDraftPayload;
@@ -281,7 +314,10 @@ export interface SyncedDraftScheduler {
   readonly recordOfflineDraft: (key: string, payload: SyncedDraftPayload) => void;
   readonly recordOfflineClear: (key: string, payload: SyncedDraftPayload) => void;
   readonly flushKey: (key: string) => void;
-  readonly flushEnvironment: (environmentId: EnvironmentId) => void;
+  readonly flushEnvironment: (
+    environmentId: EnvironmentId,
+    filter?: (key: string) => boolean,
+  ) => void;
   readonly flushAll: () => void;
   readonly isDirty: (key: string) => boolean;
   readonly shouldApplyRemote: (
@@ -334,6 +370,7 @@ export function createSyncedDraftScheduler(
   const epochByKey = new Map<string, number>();
   const retryCountByKey = new Map<string, number>();
   const hadFailureByKey = new Set<string>();
+  const permanentFailureByKey = new Set<string>();
   const lastAckedFingerprintByKey = new Map<string, string>();
   const dirtySinceMsByKey = new Map<string, number>();
   const lastLocalClearMsByKey = new Map<string, number>();
@@ -449,6 +486,7 @@ export function createSyncedDraftScheduler(
       }
 
       if (outcome === "ok") {
+        permanentFailureByKey.delete(key);
         lastAckedFingerprintByKey.set(key, inFlight.fingerprint);
         if (inFlight.isClear) {
           lastLocalClearMsByKey.set(key, now());
@@ -480,14 +518,10 @@ export function createSyncedDraftScheduler(
       }
 
       const queued = pendingByKey.get(key);
-      if (outcome === "permanent_failure") {
-        reportDiagnostic("draft.sync.flush.failed", {
-          environmentId: inFlight.payload.environmentId,
-          threadIdRedacted: redactSyncedDraftThreadId(inFlight.payload.threadId),
-          attachmentCount: inFlight.payload.attachments.length,
-          stage: outcome,
-          exhausted: true,
-        });
+      if (outcome === "dispatch_guarded") {
+        // Server dropped a stale upsert matching a just-dispatched message: do NOT mark the
+        // non-empty payload as acked (so a genuine future re-type still syncs) and do NOT retry it.
+        permanentFailureByKey.delete(key);
         retryCountByKey.delete(key);
         hadFailureByKey.delete(key);
         if (queued) {
@@ -500,7 +534,34 @@ export function createSyncedDraftScheduler(
         return;
       }
 
-      // Delivery failed or client went offline: preserve dirty state without clobbering newer queued payload.
+      if (outcome === "permanent_failure") {
+        reportDiagnostic("draft.sync.flush.failed", {
+          environmentId: inFlight.payload.environmentId,
+          threadIdRedacted: redactSyncedDraftThreadId(inFlight.payload.threadId),
+          attachmentCount: inFlight.payload.attachments.length,
+          stage: outcome,
+          exhausted: true,
+        });
+        retryCountByKey.delete(key);
+        hadFailureByKey.delete(key);
+        if (queued) {
+          permanentFailureByKey.delete(key);
+          if (queued.readyToFlush) {
+            executeFlush(key);
+          }
+        } else {
+          // Stop automatic retries, but retain local dirty protection so an empty snapshot does not wipe the draft.
+          permanentFailureByKey.add(key);
+          dirtySinceMsByKey.delete(key);
+        }
+        return;
+      }
+
+      // Delivery failed or outcome is unknown: server state may have diverged from lastAcked,
+      // so invalidate lastAcked when the request actually hit transport and preserve dirty state.
+      if (outcome === "transient_failure" || outcome === "unknown") {
+        lastAckedFingerprintByKey.delete(key);
+      }
       if (!dirtySinceMsByKey.has(key)) {
         dirtySinceMsByKey.set(key, now());
       }
@@ -544,6 +605,7 @@ export function createSyncedDraftScheduler(
 
   const recordOfflineClear = (key: string, payload: SyncedDraftPayload) => {
     if (suppressedKeys.has(key)) return;
+    permanentFailureByKey.delete(key);
     const existing = pendingByKey.get(key);
     if (existing) {
       clearTimers(existing);
@@ -580,6 +642,7 @@ export function createSyncedDraftScheduler(
 
   const recordOfflineDraft = (key: string, payload: SyncedDraftPayload) => {
     if (suppressedKeys.has(key)) return;
+    permanentFailureByKey.delete(key);
     if (isSyncedDraftEmpty(payload.text, payload.attachments)) {
       recordOfflineClear(key, payload);
       return;
@@ -620,6 +683,7 @@ export function createSyncedDraftScheduler(
   return {
     schedule: (key, payload, scheduleOptions) => {
       if (suppressedKeys.has(key)) return;
+      permanentFailureByKey.delete(key);
       const fingerprint = syncedDraftFingerprint(payload.text, payload.attachments);
       const lastAcked = lastAckedFingerprintByKey.get(key);
       const inFlight = inFlightByKey.get(key);
@@ -746,9 +810,12 @@ export function createSyncedDraftScheduler(
       executeFlush(key);
     },
 
-    flushEnvironment: (environmentId) => {
+    flushEnvironment: (environmentId, filter) => {
       for (const [key, entry] of Array.from(pendingByKey.entries())) {
-        if (entry.payload.environmentId === environmentId) {
+        if (
+          entry.payload.environmentId === environmentId &&
+          (filter === undefined || filter(key))
+        ) {
           retryCountByKey.delete(key);
           executeFlush(key);
         }
@@ -762,7 +829,11 @@ export function createSyncedDraftScheduler(
       }
     },
 
-    isDirty: (key) => dirtySinceMsByKey.has(key) || pendingByKey.has(key) || inFlightByKey.has(key),
+    isDirty: (key) =>
+      dirtySinceMsByKey.has(key) ||
+      pendingByKey.has(key) ||
+      inFlightByKey.has(key) ||
+      permanentFailureByKey.has(key),
 
     shouldApplyRemote: (key, sourceClientId, remoteUpdatedAtIso) => {
       if (sourceClientId !== null && sourceClientId === options.selfClientId) {
@@ -801,6 +872,7 @@ export function createSyncedDraftScheduler(
       dirtySinceMsByKey.delete(key);
       retryCountByKey.delete(key);
       hadFailureByKey.delete(key);
+      permanentFailureByKey.delete(key);
       if (draft === null) {
         lastAckedFingerprintByKey.set(key, syncedDraftFingerprint("", []));
       } else {
@@ -820,6 +892,7 @@ export function createSyncedDraftScheduler(
       dirtySinceMsByKey.delete(key);
       retryCountByKey.delete(key);
       hadFailureByKey.delete(key);
+      permanentFailureByKey.delete(key);
       lastLocalClearMsByKey.delete(key);
       lastAckedFingerprintByKey.delete(key);
     },
@@ -845,6 +918,7 @@ export function createSyncedDraftScheduler(
       epochByKey.clear();
       retryCountByKey.clear();
       hadFailureByKey.clear();
+      permanentFailureByKey.clear();
       dirtySinceMsByKey.clear();
       lastLocalClearMsByKey.clear();
       suppressedKeys.clear();

@@ -577,4 +577,331 @@ describe("createWebSyncedDraftBridge", () => {
       bridge.dispose();
     }
   });
+
+  it("does not overwrite newer server image drafts with unedited cold-start cache", async () => {
+    const flushed: SyncedDraftPayload[] = [];
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
+    URL.createObjectURL = vi.fn(() => "blob:server-newer-img");
+    URL.revokeObjectURL = vi.fn();
+
+    // Seed pre-existing localStorage cache BEFORE creating the bridge.
+    useComposerDraftStore.getState().setPrompt(THREAD_REF, "old cached text");
+
+    const bridge = createWebSyncedDraftBridge({
+      selfClientId: "mac-cold",
+      canPush: () => true,
+      onDiagnostic: () => {},
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      resolveAssetUrl: async () => "https://host.test/api/assets/newer-img",
+      onFlush: (payload) => {
+        flushed.push(payload);
+        return "ok";
+      },
+    });
+
+    try {
+      // Simulate pushable scan firing BEFORE first snapshot arrives.
+      vi.advanceTimersByTime(10_000);
+      bridge.scanOutbound(ENV_ID);
+      expect(flushed).toHaveLength(0);
+
+      // Snapshot arrives with an older server timestamp than T+10s, carrying newer phone text + image.
+      bridge.handleEvent(ENV_ID, {
+        type: "snapshot",
+        drafts: [
+          {
+            threadId: THREAD_ID,
+            text: "newer phone text",
+            revision: 2,
+            sourceClientId: "iphone-1",
+            attachments: [
+              {
+                id: "phone-img",
+                type: "image",
+                uploadedAttachmentId: "pending-12121212-1212-4121-8121-121212121212",
+                name: "phone.png",
+                mimeType: "image/png",
+                sizeBytes: 3,
+              },
+            ],
+            updatedAt: IsoDateTime.make("2026-11-28T12:00:05.000Z"),
+          },
+        ],
+      });
+
+      await vi.advanceTimersByTimeAsync(0);
+      const draft = useComposerDraftStore.getState().draftsByThreadKey[THREAD_KEY];
+      expect(draft?.prompt).toBe("newer phone text");
+      expect(draft?.images).toHaveLength(1);
+      expect(flushed).toHaveLength(0);
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  it("preserves event order when snapshot exceeds concurrency limit and a newer live event arrives for queued item E", async () => {
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array([1, 2]), { status: 200 }));
+    URL.createObjectURL = vi.fn(() => "blob:snap-img");
+    URL.revokeObjectURL = vi.fn();
+
+    const resolvers = new Map<string, (url: string | null) => void>();
+    const bridge = createWebSyncedDraftBridge({
+      selfClientId: "mac-order",
+      canPush: () => true,
+      onDiagnostic: () => {},
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      resolveAssetUrl: (_env, attachmentId) =>
+        new Promise<string | null>((resolve) => {
+          resolvers.set(attachmentId, resolve);
+        }),
+      onFlush: () => "ok",
+    });
+
+    try {
+      const threads = ["a", "b", "c", "d", "e"].map((suffix, idx) => ({
+        threadId: ThreadId.make(`thread-snap-${suffix}`),
+        attachmentId: `pending-0000000${idx}-0000-4000-8000-00000000000${idx}`,
+      }));
+
+      bridge.handleEvent(ENV_ID, {
+        type: "snapshot",
+        drafts: threads.map(({ threadId, attachmentId }) => ({
+          threadId,
+          text: "old",
+          revision: 1,
+          sourceClientId: "iphone-1",
+          attachments: [
+            {
+              id: `img-${threadId}`,
+              type: "image" as const,
+              uploadedAttachmentId: attachmentId,
+              name: "old.png",
+              mimeType: "image/png",
+              sizeBytes: 2,
+            },
+          ],
+          updatedAt: IsoDateTime.make("2026-11-28T12:00:01.000Z"),
+        })),
+      });
+
+      // Thread E is queued behind concurrency=4; live clear arrives synchronously right after snapshot.
+      const threadE = threads[4]!;
+      bridge.handleEvent(ENV_ID, {
+        type: "cleared",
+        threadId: threadE.threadId,
+        sourceClientId: "iphone-1",
+        updatedAt: IsoDateTime.make("2026-11-28T12:00:02.000Z"),
+      });
+
+      // Unblock workers A–D so worker queue advances to E.
+      for (const { attachmentId } of threads.slice(0, 4)) {
+        resolvers.get(attachmentId)?.("https://host.test/api/assets/ok");
+      }
+      await vi.advanceTimersByTimeAsync(0);
+      await Promise.resolve();
+
+      const keyE = scopedThreadKey(scopeThreadRef(ENV_ID, threadE.threadId));
+      expect(useComposerDraftStore.getState().draftsByThreadKey[keyE]).toBeUndefined();
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  it("prevents an older failed revision retry from overwriting or aborting a newer revision", async () => {
+    let releaseRev2!: (url: string | null) => void;
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array([1, 2]), { status: 200 }));
+    URL.createObjectURL = vi.fn(() => "blob:rev-img");
+    URL.revokeObjectURL = vi.fn();
+
+    const bridge = createWebSyncedDraftBridge({
+      selfClientId: "mac-rev",
+      canPush: () => true,
+      hydrationRetryDelaysMs: [2_000],
+      onDiagnostic: () => {},
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      resolveAssetUrl: (_env, attachmentId) => {
+        if (attachmentId.endsWith("1")) {
+          return Promise.resolve(null);
+        }
+        return new Promise<string | null>((resolve) => {
+          releaseRev2 = resolve;
+        });
+      },
+      onFlush: () => "ok",
+    });
+
+    try {
+      // Revision 1 fails and schedules 2s retry.
+      bridge.handleEvent(ENV_ID, {
+        type: "upserted",
+        draft: {
+          threadId: THREAD_ID,
+          text: "rev1",
+          revision: 1,
+          sourceClientId: "iphone-1",
+          attachments: [
+            {
+              id: "img-rev1",
+              type: "image",
+              uploadedAttachmentId: "pending-11111111-1111-4111-8111-111111111111",
+              name: "r1.png",
+              mimeType: "image/png",
+              sizeBytes: 2,
+            },
+          ],
+          updatedAt: IsoDateTime.make("2026-11-28T12:00:01.000Z"),
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      // Revision 2 arrives while rev 1 retry timer is pending.
+      bridge.handleEvent(ENV_ID, {
+        type: "upserted",
+        draft: {
+          threadId: THREAD_ID,
+          text: "rev2",
+          revision: 2,
+          sourceClientId: "iphone-1",
+          attachments: [
+            {
+              id: "img-rev2",
+              type: "image",
+              uploadedAttachmentId: "pending-22222222-2222-4222-8222-222222222222",
+              name: "r2.png",
+              mimeType: "image/png",
+              sizeBytes: 2,
+            },
+          ],
+          updatedAt: IsoDateTime.make("2026-11-28T12:00:02.000Z"),
+        },
+      });
+
+      // Advance past rev1 retry timer AND invoke retryPendingHydrations -> must NOT abort rev2.
+      vi.advanceTimersByTime(2_500);
+      bridge.retryPendingHydrations();
+      releaseRev2("https://host.test/api/assets/rev2");
+      await vi.advanceTimersByTimeAsync(0);
+
+      const draft = useComposerDraftStore.getState().draftsByThreadKey[THREAD_KEY];
+      expect(draft?.prompt).toBe("rev2");
+      expect(draft?.images.map((i) => i.id)).toEqual(["img-rev2"]);
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  it("preserves prior ready attachment reference when upload verification fails transiently", () => {
+    const flushed: SyncedDraftPayload[] = [];
+    const bridge = createWebSyncedDraftBridge({
+      selfClientId: "mac-verify-fail",
+      canPush: () => true,
+      onDiagnostic: () => {},
+      onFlush: (payload) => {
+        flushed.push(payload);
+        return "ok";
+      },
+    });
+
+    try {
+      useComposerDraftStore.getState().setPrompt(THREAD_REF, "caption");
+      const file = new File(["img"], "shot.png", { type: "image/png" });
+      useComposerDraftStore.getState().addImage(THREAD_REF, {
+        type: "image",
+        id: "img-verified",
+        name: "shot.png",
+        mimeType: "image/png",
+        sizeBytes: 3,
+        previewUrl: "blob:verified",
+        file,
+      });
+      seedReadyAttachmentUpload(
+        "img-verified",
+        ENV_ID,
+        "pending-33333333-3333-4333-8333-333333333333",
+      );
+      expect(flushed).toHaveLength(1);
+      expect(flushed[0]?.attachments).toHaveLength(1);
+
+      // Simulate transient pre-send verification failure keeping `previous` ready upload.
+      useAttachmentUploadStore.setState({
+        uploadsByImageId: {
+          "img-verified": {
+            status: "failed",
+            environmentId: ENV_ID,
+            reason: "network hiccup",
+            previous: {
+              status: "ready",
+              environmentId: ENV_ID,
+              attachmentId: "pending-33333333-3333-4333-8333-333333333333",
+            },
+          },
+        },
+      });
+      vi.advanceTimersByTime(5_000);
+
+      // Must NOT push a text-only stripped upsert without the image!
+      expect(flushed).toHaveLength(1);
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  it("aborts and retries when resolveAssetUrl hangs past hydrationTimeoutMs", async () => {
+    let calls = 0;
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array([1, 2]), { status: 200 }));
+    URL.createObjectURL = vi.fn(() => "blob:after-timeout");
+    URL.revokeObjectURL = vi.fn();
+
+    const bridge = createWebSyncedDraftBridge({
+      selfClientId: "mac-timeout",
+      canPush: () => true,
+      hydrationTimeoutMs: 1_000,
+      hydrationRetryDelaysMs: [2_000],
+      onDiagnostic: () => {},
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      resolveAssetUrl: () => {
+        calls += 1;
+        if (calls === 1) {
+          return new Promise<string | null>(() => {});
+        }
+        return Promise.resolve("https://host.test/api/assets/recovered");
+      },
+      onFlush: () => "ok",
+    });
+
+    try {
+      bridge.handleEvent(ENV_ID, {
+        type: "upserted",
+        draft: {
+          threadId: THREAD_ID,
+          text: "",
+          revision: 1,
+          sourceClientId: "iphone-1",
+          attachments: [
+            {
+              id: "img-timeout",
+              type: "image",
+              uploadedAttachmentId: "pending-45454545-4545-4545-8545-454545454545",
+              name: "slow.png",
+              mimeType: "image/png",
+              sizeBytes: 2,
+            },
+          ],
+          updatedAt: IsoDateTime.make("2026-11-28T12:00:01.000Z"),
+        },
+      });
+
+      // 1s timeout aborts hung resolveUrl; 2s retry recovers cleanly.
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(useComposerDraftStore.getState().draftsByThreadKey[THREAD_KEY]).toBeUndefined();
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(useComposerDraftStore.getState().draftsByThreadKey[THREAD_KEY]?.images).toHaveLength(
+        1,
+      );
+      expect(calls).toBe(2);
+    } finally {
+      bridge.dispose();
+    }
+  });
 });

@@ -577,4 +577,170 @@ describe("createMobileSyncedDraftBridge", () => {
       bridge.dispose();
     }
   });
+
+  it("preserves persisted syncPending offline drafts across restart and empty snapshot while clearing already-synced drafts", async () => {
+    const flushed: SyncedDraftPayload[] = [];
+    const keyUnsynced = THREAD_KEY;
+    const keySynced = scopedThreadKey(scopeThreadRef(ENV_ID, THREAD_B_ID));
+
+    // Simulate persisted drafts loaded from disk at cold start before bridge attaches.
+    appAtomRegistry.set(composerDraftsAtom, {
+      [keyUnsynced]: {
+        text: "written offline before restart",
+        attachments: [],
+        syncPending: true,
+      },
+      [keySynced]: {
+        text: "already synced and sent on desktop",
+        attachments: [],
+      },
+    });
+
+    const bridge = createMobileSyncedDraftBridge({
+      selfClientId: "iphone-restart",
+      canPush: () => true,
+      onDiagnostic: () => {},
+      onFlush: (payload) => {
+        flushed.push(payload);
+        return "ok";
+      },
+    });
+
+    try {
+      bridge.handleEvent(ENV_ID, { type: "snapshot", drafts: [] });
+      await vi.advanceTimersByTimeAsync(0);
+
+      // Unsynced offline draft survives empty snapshot and flushes to server (and clears syncPending).
+      expect(appAtomRegistry.get(composerDraftsAtom)[keyUnsynced]?.text).toBe(
+        "written offline before restart",
+      );
+      expect(appAtomRegistry.get(composerDraftsAtom)[keyUnsynced]?.syncPending).toBeUndefined();
+      // Already-synced draft is cleanly removed by authoritative empty snapshot.
+      expect(appAtomRegistry.get(composerDraftsAtom)[keySynced]).toBeUndefined();
+      expect(flushed).toEqual([
+        {
+          environmentId: ENV_ID,
+          threadId: THREAD_ID,
+          text: "written offline before restart",
+          attachments: [],
+        },
+      ]);
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  it("prevents an older failed preview retry from overwriting a newer remote revision", async () => {
+    let releaseRev2!: (url: string | null) => void;
+    const bridge = createMobileSyncedDraftBridge({
+      selfClientId: "iphone-rev",
+      canPush: () => true,
+      onDiagnostic: () => {},
+      resolveImageUrl: (_env, attachmentId) => {
+        if (attachmentId.endsWith("1")) {
+          return Promise.resolve(null);
+        }
+        return new Promise<string | null>((resolve) => {
+          releaseRev2 = resolve;
+        });
+      },
+      onFlush: () => "ok",
+    });
+
+    try {
+      bridge.handleEvent(ENV_ID, {
+        type: "upserted",
+        draft: {
+          threadId: THREAD_ID,
+          text: "rev1",
+          revision: 1,
+          sourceClientId: "mac-1",
+          attachments: [
+            {
+              id: "img-r1",
+              type: "image",
+              uploadedAttachmentId: "pending-11111111-1111-4111-8111-111111111111",
+              name: "r1.png",
+              mimeType: "image/png",
+              sizeBytes: 100,
+            },
+          ],
+          updatedAt: IsoDateTime.make("2026-11-28T12:00:01.000Z"),
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      bridge.handleEvent(ENV_ID, {
+        type: "upserted",
+        draft: {
+          threadId: THREAD_ID,
+          text: "rev2",
+          revision: 2,
+          sourceClientId: "mac-1",
+          attachments: [
+            {
+              id: "img-r2",
+              type: "image",
+              uploadedAttachmentId: "pending-22222222-2222-4222-8222-222222222222",
+              name: "r2.png",
+              mimeType: "image/png",
+              sizeBytes: 100,
+            },
+          ],
+          updatedAt: IsoDateTime.make("2026-11-28T12:00:02.000Z"),
+        },
+      });
+
+      vi.advanceTimersByTime(2_500);
+      releaseRev2("https://host.test/api/assets/rev2");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(appAtomRegistry.get(composerDraftsAtom)[THREAD_KEY]?.text).toBe("rev2");
+      expect(appAtomRegistry.get(composerDraftsAtom)[THREAD_KEY]?.attachments[0]?.id).toBe(
+        "img-r2",
+      );
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  it("does not allow a deferred older remote update to roll back a local edit after it acks", async () => {
+    vi.setSystemTime(Date.parse("2026-11-28T12:00:10.000Z"));
+    const flushed: SyncedDraftPayload[] = [];
+    const bridge = createMobileSyncedDraftBridge({
+      selfClientId: "iphone-defer",
+      debounceMs: 1_500,
+      canPush: () => true,
+      onDiagnostic: () => {},
+      onFlush: (payload) => {
+        flushed.push(payload);
+        return "ok";
+      },
+    });
+
+    try {
+      setComposerDraftText(THREAD_KEY, "fresh local input");
+      vi.advanceTimersByTime(100);
+
+      // Older remote event (timestamp earlier than local edit at 12:00:10) arrives during quiet window.
+      bridge.handleEvent(ENV_ID, {
+        type: "upserted",
+        draft: {
+          threadId: THREAD_ID,
+          text: "older remote text",
+          revision: 1,
+          sourceClientId: "mac-1",
+          attachments: [],
+          updatedAt: IsoDateTime.make("2026-11-28T12:00:09.500Z"),
+        },
+      });
+
+      // Local edit flushes & ACKs at 1.5s, then 3s quiet window expires.
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(flushed.map((p) => p.text)).toEqual(["fresh local input"]);
+      expect(appAtomRegistry.get(composerDraftsAtom)[THREAD_KEY]?.text).toBe("fresh local input");
+    } finally {
+      bridge.dispose();
+    }
+  });
 });

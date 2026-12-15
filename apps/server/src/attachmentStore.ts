@@ -278,6 +278,7 @@ export function sweepStalePendingAttachments(input: {
   readonly attachmentsDir: string;
   readonly nowMs: number;
   readonly protectedAttachmentIds?: ReadonlySet<string>;
+  readonly skipCompletedPending?: boolean;
 }): { readonly deleted: number } {
   let entries: string[];
   try {
@@ -290,6 +291,9 @@ export function sweepStalePendingAttachments(input: {
   for (const entry of entries) {
     const isPartial = entry.endsWith(".part");
     if (!isPartial) {
+      if (input.skipCompletedPending) {
+        continue;
+      }
       const attachmentId = parseAttachmentIdFromRelativePath(
         entry.endsWith(".txt") && entry.slice(0, -4).includes(".") ? entry.slice(0, -4) : entry,
       );

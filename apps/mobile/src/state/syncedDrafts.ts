@@ -13,6 +13,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
+  classifySyncedDraftRpcFailure,
   createSyncedDraftClientId,
   createSyncedDraftEnvironmentAtoms,
   createSyncedDraftScheduler,
@@ -26,7 +27,6 @@ import {
   type SyncedDraftPayload,
   type SyncedDraftScheduler,
 } from "@t3tools/client-runtime/t4/synced-drafts";
-import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { AppState, type AppStateStatus } from "react-native";
 
@@ -40,6 +40,7 @@ import { environmentServerConfigsAtom } from "./server";
 import { environmentSession, readEnvironmentScope, sessionHasScope } from "./session";
 import {
   applyRemoteSyncedComposerDraft,
+  clearComposerDraftSyncPending,
   composerDraftsAtom,
   ensureComposerDraftsLoaded,
   isHydratingPersistedComposerDrafts,
@@ -148,28 +149,6 @@ function inspectMobilePushAvailability(
 
 function canPushSyncedDraft(environmentId: EnvironmentId): boolean {
   return inspectMobilePushAvailability(environmentId) === "ok";
-}
-
-function classifyMobileRpcFailure(cause: Cause.Cause<unknown>): SyncedDraftFlushOutcome {
-  for (const reason of cause.reasons) {
-    if (reason._tag !== "Fail") continue;
-    const error = reason.error;
-    if (typeof error === "object" && error !== null && "_tag" in error) {
-      const tag = String((error as { readonly _tag?: unknown })._tag ?? "");
-      if (tag === "SyncedDraftValidationError") {
-        return "permanent_failure";
-      }
-      if (
-        tag === "EnvironmentRpcUnauthorizedError" ||
-        tag === "AuthForbiddenError" ||
-        tag === "AuthUnauthorizedError" ||
-        tag === "PermissionDeniedError"
-      ) {
-        return "auth_denied";
-      }
-    }
-  }
-  return "transient_failure";
 }
 
 async function hydrateMobileRemoteAttachments(
@@ -327,6 +306,7 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
       readonly environmentId: EnvironmentId;
       readonly draft: SyncedComposerDraft;
       readonly sourceClientId: string | null;
+      readonly generation: number;
       attempt: number;
       timer: ReturnType<typeof setTimeout> | null;
     }
@@ -335,11 +315,6 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
   let pendingScanTimer: ReturnType<typeof setTimeout> | null = null;
   let pendingScanMaxWaitTimer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
-
-  const initialDrafts = appAtomRegistry.get(composerDraftsAtom);
-  for (const key in initialDrafts) {
-    lastObservedDraftByKey.set(key, initialDrafts[key]);
-  }
 
   const bumpApplyGeneration = (key: string): number => {
     const next = (applyGenerationByKey.get(key) ?? 0) + 1;
@@ -410,7 +385,7 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
       );
       if (AsyncResult.isSuccess(result)) return "ok";
       return AsyncResult.isFailure(result)
-        ? classifyMobileRpcFailure(result.cause)
+        ? classifySyncedDraftRpcFailure(result.cause)
         : "transient_failure";
     }
     const result = await runAtomCommand(
@@ -427,9 +402,11 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
       },
       { reportFailure: false, reportDefect: false },
     );
-    if (AsyncResult.isSuccess(result)) return "ok";
+    if (AsyncResult.isSuccess(result)) {
+      return result.value.draft === null ? "dispatch_guarded" : "ok";
+    }
     return AsyncResult.isFailure(result)
-      ? classifyMobileRpcFailure(result.cause)
+      ? classifySyncedDraftRpcFailure(result.cause)
       : "transient_failure";
   };
 
@@ -437,6 +414,25 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
     options.debounceMs !== undefined
       ? Math.max(0, options.debounceMs - scanCoalesceMs)
       : Math.max(0, 2_000 - scanCoalesceMs);
+
+  const markLocalDraftSettled = (payload: SyncedDraftPayload) => {
+    const key = scopedThreadKey(scopeThreadRef(payload.environmentId, payload.threadId));
+    const current = appAtomRegistry.get(composerDraftsAtom)[key];
+    if (!current || current.syncPending !== true) return;
+    const currentAttachments = extractMobileSyncedAttachments(payload.environmentId, current);
+    if (
+      syncedDraftFingerprint(current.text, currentAttachments) !==
+      syncedDraftFingerprint(payload.text, payload.attachments)
+    ) {
+      return;
+    }
+    scheduler.withRemoteSuppression(key, () => {
+      clearComposerDraftSyncPending(key);
+      const updated = appAtomRegistry.get(composerDraftsAtom)[key];
+      lastObservedDraftByKey.set(key, updated);
+      lastScannedDraftByKey.set(key, updated);
+    });
+  };
 
   const scheduler: SyncedDraftScheduler = createSyncedDraftScheduler({
     selfClientId,
@@ -451,9 +447,51 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
           ? "offline"
           : inspectMobilePushAvailability(payload.environmentId);
       }
-      return (options.onFlush ?? defaultFlush)(payload, sourceClientId);
+      const outcomeOrPromise = (options.onFlush ?? defaultFlush)(payload, sourceClientId);
+      const handleSettled = (
+        outcome: SyncedDraftFlushOutcome | boolean | void,
+      ): SyncedDraftFlushOutcome | boolean | void => {
+        if (outcome === undefined || outcome === true || outcome === "ok") {
+          markLocalDraftSettled(payload);
+        }
+        return outcome;
+      };
+      if (
+        typeof outcomeOrPromise === "object" &&
+        outcomeOrPromise !== null &&
+        "then" in outcomeOrPromise
+      ) {
+        return Promise.resolve(outcomeOrPromise).then(handleSettled);
+      }
+      return handleSettled(outcomeOrPromise);
     },
   });
+
+  const seedPersistedDraft = (key: string, draft: ComposerDraft | undefined) => {
+    lastObservedDraftByKey.set(key, draft);
+    lastScannedDraftByKey.set(key, draft);
+    if (!draft) return;
+    const threadRef = parseScopedThreadKey(key);
+    if (!threadRef) return;
+    const syncedAttachments = extractMobileSyncedAttachments(threadRef.environmentId, draft);
+    previousAttachmentFpByKey.set(key, attachmentsFingerprint(syncedAttachments));
+    if (isSyncedDraftEmpty(draft.text, syncedAttachments)) return;
+    trackedNonEmptyKeys.add(key);
+    if (draft.syncPending === true) {
+      // Preserve unsynced offline edits across app restarts so an empty snapshot cannot wipe them.
+      scheduler.recordOfflineDraft(key, {
+        environmentId: threadRef.environmentId,
+        threadId: threadRef.threadId,
+        text: draft.text,
+        attachments: syncedAttachments,
+      });
+    }
+  };
+
+  const initialDrafts = appAtomRegistry.get(composerDraftsAtom);
+  for (const key in initialDrafts) {
+    seedPersistedDraft(key, initialDrafts[key]);
+  }
 
   const scanOutbound = (filterEnvironmentId?: EnvironmentId) => {
     const drafts = appAtomRegistry.get(composerDraftsAtom);
@@ -609,9 +647,10 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
     environmentId: EnvironmentId,
     draft: SyncedComposerDraft,
     sourceClientId: string | null,
+    generation: number,
   ) => {
     const existing = previewRetryByKey.get(key);
-    const attempt = existing?.attempt ?? 0;
+    const attempt = existing && existing.generation === generation ? existing.attempt : 0;
     if (existing?.timer !== null && existing?.timer !== undefined) {
       clearTimeout(existing.timer);
     }
@@ -621,6 +660,7 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
         environmentId,
         draft,
         sourceClientId,
+        generation,
         attempt,
         timer: null,
       });
@@ -630,13 +670,25 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
       environmentId,
       draft,
       sourceClientId,
+      generation,
       attempt: attempt + 1,
       timer: null as ReturnType<typeof setTimeout> | null,
     };
     entry.timer = setTimeout(() => {
-      if (disposed || previewRetryByKey.get(key) !== entry) return;
+      if (
+        disposed ||
+        previewRetryByKey.get(key) !== entry ||
+        applyGenerationByKey.get(key) !== entry.generation
+      ) {
+        return;
+      }
       entry.timer = null;
-      void applyRemoteUpsert(entry.environmentId, entry.draft, entry.sourceClientId);
+      void applyRemoteUpsert(
+        entry.environmentId,
+        entry.draft,
+        entry.sourceClientId,
+        entry.generation,
+      );
     }, delayMs);
     previewRetryByKey.set(key, entry);
   };
@@ -646,12 +698,21 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
       if (filterEnvironmentId !== undefined && entry.environmentId !== filterEnvironmentId) {
         continue;
       }
+      if (applyGenerationByKey.get(key) !== entry.generation) {
+        cancelPreviewRetry(key);
+        continue;
+      }
       if (entry.timer !== null) {
         clearTimeout(entry.timer);
         entry.timer = null;
       }
       entry.attempt = 0;
-      void applyRemoteUpsert(entry.environmentId, entry.draft, entry.sourceClientId);
+      void applyRemoteUpsert(
+        entry.environmentId,
+        entry.draft,
+        entry.sourceClientId,
+        entry.generation,
+      );
     }
   };
 
@@ -659,8 +720,12 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
     environmentId: EnvironmentId,
     draft: SyncedComposerDraft,
     sourceClientId: string | null,
+    expectedGeneration?: number,
   ) => {
     const key = scopedThreadKey(scopeThreadRef(environmentId, draft.threadId));
+    if (expectedGeneration !== undefined && applyGenerationByKey.get(key) !== expectedGeneration) {
+      return;
+    }
     if (!scheduler.shouldApplyRemote(key, sourceClientId, draft.updatedAt)) {
       reportDiagnostic("draft.sync.remote.skipped", {
         environmentId,
@@ -671,6 +736,15 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
         attachmentCount: draft.attachments.length,
         reason: "scheduler_rejected",
       });
+      return;
+    }
+
+    const lastLocalEditMs = lastLocalEditMsByKey.get(key);
+    const remoteMs = Date.parse(draft.updatedAt);
+    // Reject remote updates older than the latest local edit even after the local edit has already acked,
+    // preventing a deferred pre-edit event from rolling back the editor 3s later.
+    if (lastLocalEditMs !== undefined && !Number.isNaN(remoteMs) && remoteMs <= lastLocalEditMs) {
+      cancelDeferredRemote(key);
       return;
     }
 
@@ -690,7 +764,9 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
       ) ?? false;
 
     if (currentFp === remoteFp && !hasMissingPreview) {
-      bumpApplyGeneration(key);
+      if (expectedGeneration === undefined) {
+        bumpApplyGeneration(key);
+      }
       cancelDeferredRemote(key);
       cancelPreviewRetry(key);
       scheduler.markRemoteApplied(key, draft);
@@ -704,7 +780,6 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
     }
 
     // Never interrupt active typing/IME/dictation with a remote reset; defer until the draft settles.
-    const lastLocalEditMs = lastLocalEditMsByKey.get(key);
     if (lastLocalEditMs !== undefined) {
       const elapsed = Date.now() - lastLocalEditMs;
       if (elapsed < LOCAL_EDIT_QUIET_WINDOW_MS) {
@@ -721,8 +796,11 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
       }
     }
     cancelDeferredRemote(key);
+    if (expectedGeneration === undefined) {
+      cancelPreviewRetry(key);
+    }
 
-    const generation = bumpApplyGeneration(key);
+    const generation = expectedGeneration ?? bumpApplyGeneration(key);
 
     const hydrated = await hydrateMobileRemoteAttachments(
       environmentId,
@@ -788,7 +866,7 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
         attachmentCount: hydrated.missingPreviewCount,
         stage: "mobile_preview_url",
       });
-      schedulePreviewRetry(key, environmentId, draft, sourceClientId);
+      schedulePreviewRetry(key, environmentId, draft, sourceClientId, generation);
     } else if (previewRetryByKey.has(key)) {
       cancelPreviewRetry(key);
       reportDiagnostic("draft.sync.hydration.recovered", {
@@ -849,9 +927,6 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
             scopedThreadKey(scopeThreadRef(environmentId, draft.threadId)),
           ),
         );
-        const applies = event.drafts.map((draft) =>
-          applyRemoteUpsert(environmentId, draft, null).catch(() => undefined),
-        );
         // Cancel any in-flight hydration or retry for keys absent from the authoritative snapshot.
         for (const key of Array.from(applyGenerationByKey.keys())) {
           if (snapshotKeys.has(key)) continue;
@@ -868,7 +943,16 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
           if (!threadRef || threadRef.environmentId !== environmentId) continue;
           applyRemoteClear(environmentId, threadRef.threadId, null);
         }
-        void Promise.allSettled(applies).then(() => {
+        // Synchronously allocate generations for every snapshot draft before async preview hydration.
+        const snapshotApplies = event.drafts.map((draft) => {
+          const key = scopedThreadKey(scopeThreadRef(environmentId, draft.threadId));
+          cancelPreviewRetry(key);
+          const expectedGeneration = bumpApplyGeneration(key);
+          return applyRemoteUpsert(environmentId, draft, null, expectedGeneration).catch(
+            () => undefined,
+          );
+        });
+        void Promise.allSettled(snapshotApplies).then(() => {
           if (disposed) return;
           scheduler.flushEnvironment(environmentId);
           scanOutbound(environmentId);
@@ -891,6 +975,42 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
   const subscriptionGenByEnv = new Map<EnvironmentId, number>();
   let nextSubscriptionGen = 0;
 
+  const resubscribeEnvironment = (envId: EnvironmentId) => {
+    const existingDispose = streamDisposers.get(envId);
+    if (existingDispose) {
+      existingDispose();
+      streamDisposers.delete(envId);
+    }
+    lastSeqByEnv.delete(envId);
+    const generation = ++nextSubscriptionGen;
+    subscriptionGenByEnv.set(envId, generation);
+    const streamAtom = syncedDraftEnvironment.subscribe({
+      environmentId: envId,
+      input: generation,
+    });
+    const unsubscribe = appAtomRegistry.subscribe(
+      streamAtom,
+      (result) => {
+        if (disposed || subscriptionGenByEnv.get(envId) !== generation) return;
+        if (!AsyncResult.isSuccess(result)) return;
+        const { subscriptionId, overflowed, drainEvents } = result.value;
+        if (subscriptionId !== generation) return;
+        if (overflowed) {
+          drainEvents();
+          resubscribeEnvironment(envId);
+          return;
+        }
+        for (const item of drainEvents()) {
+          if ((lastSeqByEnv.get(envId) ?? 0) >= item.seq) continue;
+          lastSeqByEnv.set(envId, item.seq);
+          handleEvent(envId, item.event);
+        }
+      },
+      { immediate: true },
+    );
+    streamDisposers.set(envId, unsubscribe);
+  };
+
   const syncSubscriptions = (environmentIds: ReadonlyArray<EnvironmentId>) => {
     const activeSet = new Set(environmentIds);
     for (const [envId, dispose] of Array.from(streamDisposers.entries())) {
@@ -904,28 +1024,7 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
     }
     for (const envId of environmentIds) {
       if (streamDisposers.has(envId)) continue;
-      const generation = ++nextSubscriptionGen;
-      subscriptionGenByEnv.set(envId, generation);
-      const streamAtom = syncedDraftEnvironment.subscribe({
-        environmentId: envId,
-        input: generation,
-      });
-      const unsubscribe = appAtomRegistry.subscribe(
-        streamAtom,
-        (result) => {
-          if (disposed || subscriptionGenByEnv.get(envId) !== generation) return;
-          if (!AsyncResult.isSuccess(result)) return;
-          const { subscriptionId, drainEvents } = result.value;
-          if (subscriptionId !== generation) return;
-          for (const item of drainEvents()) {
-            if ((lastSeqByEnv.get(envId) ?? 0) >= item.seq) continue;
-            lastSeqByEnv.set(envId, item.seq);
-            handleEvent(envId, item.event);
-          }
-        },
-        { immediate: true },
-      );
-      streamDisposers.set(envId, unsubscribe);
+      resubscribeEnvironment(envId);
     }
   };
 
@@ -974,19 +1073,8 @@ export function createMobileSyncedDraftBridge(options: MobileSyncedDraftBridgeOp
       if (scheduler.isSuppressed(key)) continue;
 
       if (hydratingPersisted) {
-        // Cold-start disk load must not masquerade as a fresh local edit or overwrite newer server state.
-        lastScannedDraftByKey.set(key, nextDraft);
-        const threadRef = parseScopedThreadKey(key);
-        if (threadRef && nextDraft) {
-          const syncedAttachments = extractMobileSyncedAttachments(
-            threadRef.environmentId,
-            nextDraft,
-          );
-          previousAttachmentFpByKey.set(key, attachmentsFingerprint(syncedAttachments));
-          if (!isSyncedDraftEmpty(nextDraft.text, syncedAttachments)) {
-            trackedNonEmptyKeys.add(key);
-          }
-        }
+        // Cold-start disk load preserves unsynced offline drafts (syncPending) without stamping local edit quiet window.
+        seedPersistedDraft(key, nextDraft);
         continue;
       }
 
