@@ -45,6 +45,7 @@ import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
 import { useUsageLimitRecoveryBannerItem } from "./chat/UsageLimitRecoveryBanner";
+import { useCyberPolicyRecovery } from "../t4/CyberPolicyRecoveryBanner";
 import {
   isThreadEnvironmentLocked,
   resolveDraftHeroState,
@@ -405,6 +406,7 @@ import {
   useProviderStatusBannerDismissed,
 } from "./chat/ProviderStatusBanner";
 import {
+  dismissThreadErrorBannerForSession,
   getThreadErrorBannerKey,
   isThreadErrorBannerDismissedForSession,
   shouldShowThreadErrorBanner,
@@ -3576,6 +3578,60 @@ export default function ChatView(props: ChatViewProps) {
     setPendingServerThreadStartFromOriginByThreadId,
     scheduleComposerFocus: scheduleComposerFocusStable,
   });
+  const cyberPolicyRecoveryBanner = useCyberPolicyRecovery(
+    {
+      enabled: isServerThread,
+      environmentId,
+      routeThreadKey,
+      activeThreadId,
+      activeThread,
+      activeThreadShell,
+      serverRuntime,
+      serverProjection,
+      providerStatuses,
+      runtimeMode,
+      canOperateThread,
+      supportsConversationRollback,
+      disabled:
+        phase === "running" ||
+        isSendBusy ||
+        isRevertingCheckpoint ||
+        activeEnvironmentUnavailable ||
+        projectCloneSendBlockReason !== null ||
+        threadHandoffSendBlockReason(
+          activeThreadShell,
+          messages,
+          (id) => environmentById.get(id)?.serverConfig,
+        ) !== null,
+      getModelDisabledReason,
+      onProviderModelSelect: onProviderModelSelectStable,
+      onRestorePrompt: (prompt) => {
+        if (
+          currentRouteThreadKeyRef.current !== routeThreadKey ||
+          promptRef.current.trim().length > 0
+        ) {
+          return;
+        }
+        promptRef.current = prompt;
+        composerRef.current?.resetCursorState({ prompt, cursor: prompt.length });
+        requestAnimationFrame(() => {
+          if (currentRouteThreadKeyRef.current === routeThreadKey) {
+            composerRef.current?.focusAtEnd();
+          }
+        });
+      },
+      setThreadError,
+      onDismissErrorBanner: () => {
+        dismissThreadErrorBannerForSession(threadErrorBannerKey);
+        setThreadErrorBannerDismissTick((tick) => tick + 1);
+      },
+    },
+    messages,
+  );
+  const resolvedComposerBannerItems =
+    cyberPolicyRecoveryBanner === null
+      ? composerBannerItems
+      : [cyberPolicyRecoveryBanner, ...composerBannerItems];
   const { onResume, isResuming } = useComposerResume({
     environmentId,
     routeThreadKey,
@@ -4224,7 +4280,10 @@ export default function ChatView(props: ChatViewProps) {
               onOpenProviderSetup={openProviderSetupStable}
               threadId={activeThread.id}
               threadError={
-                workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
+                (workspaceError || cyberPolicyRecoveryBanner !== null) &&
+                threadErrorIsServerRuntimeError
+                  ? null
+                  : timelineThreadError
               }
               threadErrorClass={
                 threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
@@ -4530,9 +4589,9 @@ export default function ChatView(props: ChatViewProps) {
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}
                                 bannerItems={
-                                  isDraftHeroState || composerBannerItems.length === 0
+                                  isDraftHeroState || resolvedComposerBannerItems.length === 0
                                     ? EMPTY_COMPOSER_BANNER_ITEMS
-                                    : composerBannerItems
+                                    : resolvedComposerBannerItems
                                 }
                                 resumeCompactionTokens={resumeCompactionTokens}
                                 keepFullHistory={keepFullHistory}
@@ -4719,11 +4778,11 @@ export default function ChatView(props: ChatViewProps) {
                           </div>
                         </div>
                       </ComposerSurface.Shell>
-                      {isDraftHeroState && composerBannerItems.length > 0 ? (
+                      {isDraftHeroState && resolvedComposerBannerItems.length > 0 ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows keep the notice in flow so it can use the space above.
                         <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
-                          <ComposerBannerStack items={composerBannerItems} detached />
+                          <ComposerBannerStack items={resolvedComposerBannerItems} detached />
                         </div>
                       ) : null}
                     </div>

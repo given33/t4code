@@ -181,6 +181,25 @@ export function historicalMessage(
     case "proposed_plan":
       text = item.markdown;
       break;
+    case "subagent": {
+      const header = [
+        `Subagent: ${item.title ?? item.subagentId} (${item.status})`,
+        item.childThreadId ? `[threadId: ${item.childThreadId}]` : null,
+      ]
+        .filter((part): part is string => part !== null)
+        .join(" ");
+      const summary = item.result?.trim();
+      if (!summary) {
+        text = header;
+        break;
+      }
+      const bounded =
+        summary.length > HANDOFF_COMMAND_OUTPUT_CHARS
+          ? `${summary.slice(0, HANDOFF_COMMAND_OUTPUT_CHARS).replace(/[\uD800-\uDBFF]$/u, "")}\n[truncated]`
+          : summary;
+      text = `${header}\n${bounded}`;
+      break;
+    }
     default:
       return null;
   }

@@ -29,6 +29,7 @@ import {
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet";
 import type { useMissingWorkspace } from "./useThreadWorkspace";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";
+import { CyberPolicyRecoveryCard } from "../../t4/CyberPolicyRecoveryCard";
 import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
 import {
   effectiveSnoozed,
@@ -1968,6 +1969,18 @@ function ThreadDetailBody(
                       key={props.selectedThread.latestRun?.runId}
                       thread={props.selectedThread}
                       environmentId={props.environmentId}
+                    />
+                    <CyberPolicyRecoveryCard
+                      key={`cyber:${props.selectedThread.latestRun?.runId ?? ""}`}
+                      thread={props.selectedThread}
+                      threadRef={props.selectedThreadDetailRef}
+                      environmentId={props.environmentId}
+                      providers={props.serverConfig?.providers ?? []}
+                      canOperate={props.canOperateThread}
+                      canSwitchProvider={props.canSwitchThreadProvider}
+                      composerDraftKey={props.composerDraftKey}
+                      disabled={props.activeThreadBusy}
+                      onChangeDraftMessage={props.onChangeDraftMessage}
                     />
                     <ChildThreadApprovals
                       threadRef={props.selectedThreadDetailRef}

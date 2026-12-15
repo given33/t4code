@@ -902,6 +902,22 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - Typing `@` or full-width `＠` directly after CJK characters without a preceding space (e.g. `帮我看看@` / `帮我看看＠Chat`) opens the mention picker across Web, Desktop, and Mobile while continuing to ignore ASCII email addresses (`alice@example.com`) and line references (`@app.ts:42`). Accepting a file, model, thread, or machine mention directly after a CJK character prepends an ASCII space (`withCjkTriggerLeadingSpace`) so every client and timeline parser renders the chip cleanly without mutating text while typing.
   - Web/Desktop (`ComposerCjkMarkdownExtension` + `convertCjkCodeFenceOnEnter` / `exitCjkCodeBlockOnClosingFence`) and Mobile (`normalizeCjkMarkdownEdit` wired into `ComposerEditor`) support Chinese/full-width IME Markdown shortcuts normalized into standard CommonMark: blockquotes (`》 `, `＞ `, `〉 `), headings (`＃ `..`＃＃＃＃＃＃ `), ordered lists (`1、 `, `1。 `, `1． `, `1） `), bullet lists (`· `, `• `, `・ `, `－ `, `＊ `, `＋ `), task lists (`- 【 】 `, `－ 【x】 `, bullet `【 】 `), horizontal rules (`－－－`, `＊＊＊ `, `＿＿＿ `), code fences on Enter (`···`, `···lang`, `｀｀｀`, `～～～`), full-width space (`\u3000`) normalization, and CJK-adjacent inline marks (`这是**重点**`, `这是*斜体*`, `这是~~删除~~`, `＊＊bold＊＊`, `＊italic＊`, `～～strike～～`, `｀code｀`) while leaving ordinary Chinese prose (`史蒂夫·乔布斯`, `——鲁迅`, `【需求】`, `价格～100`) untouched.
 
+### 47. OpenAI `cyberPolicy` Recovery Banner & Subagent-Aware Handoff
+
+<!-- t4-lock: cyber-policy-recovery -->
+
+- **Status**: `Locked`
+- **Surfaces**: Shared (`packages/shared`), Server (`packages/provider-core`), Web, Desktop, Mobile (iOS & Android)
+- **Protected Paths**:
+  - `packages/shared/src/t4/cyberPolicyRecovery.ts`
+  - `packages/shared/src/t4/cyberPolicyRecovery.test.ts`
+  - `packages/provider-core/src/server/handoffBudget.ts`
+  - `apps/web/src/t4/CyberPolicyRecoveryBanner.tsx`
+  - `apps/mobile/src/t4/CyberPolicyRecoveryCard.tsx`
+- **Non-Negotiable Invariants**:
+  - When a thread fails with OpenAI's `cyberPolicy` safety flag (`errorCode === "cyberPolicy"` or canonical cybersecurity-flag error message fallback), Web/Desktop (`useCyberPolicyRecovery` / `CyberPolicyRecoveryBanner` hooked minimally into `ChatView.tsx`, suppressing duplicate raw `ThreadErrorBanner` text) and Mobile (`CyberPolicyRecoveryCard` hooked minimally into `ThreadDetailScreen.tsx`) explain that follow-ups in the same poisoned Codex context will usually be blocked again and offer one-click recovery actions: **Switch model & continue** (offering only ready, installed, authenticated, thread-allowed cross-provider models such as Antigravity/Claude and continuing via handoff while keeping the composer's selected model in sync) and **Revert flagged turns** (`restoreFiles: false`, walking back across any contiguous trailing streak of `cyberPolicy`-blocked runs to the preceding active run's checkpoint without modifying working-tree files and restoring the first flagged user prompt only when the draft is empty).
+  - `historicalMessage` in `packages/provider-core/src/server/handoffBudget.ts` (shared by cross-provider context handoffs, missed-history replay, and git PR digests) includes compact `subagent` summaries with `childThreadId` and bounded output so the receiving model after a switch does not lose track of recently completed delegated reviews.
+
 ---
 
 ## Retired Customizations

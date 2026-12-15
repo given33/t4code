@@ -758,6 +758,10 @@
     "./notebookOutput": {
       "types": "./src/notebookOutput.ts",
       "import": "./src/notebookOutput.ts"
+    },
+    "./t4/cyberPolicyRecovery": {
+      "types": "./src/t4/cyberPolicyRecovery.ts",
+      "import": "./src/t4/cyberPolicyRecovery.ts"
     }
   },
   "scripts": {

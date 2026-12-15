@@ -5,7 +5,9 @@ import {
   ContextTransferId,
   EnvironmentId,
   MessageId,
+  NodeId,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ProviderThreadId,
   RunId,
@@ -557,4 +559,58 @@ it.effect(
       );
       assert.include(defaultHandoff.summaryText, `[${sentFrom}]`);
     }),
+);
+
+it.effect("preserves delegated subagent thread ids and bounded results in provider handoffs", () =>
+  Effect.gen(function* () {
+    const now = DateTime.makeUnsafe("2026-01-02T00:00:00.000Z");
+    const subagentItem: OrchestrationV2TurnItem = {
+      id: TurnItemId.make("turn-item:subagent-audit"),
+      threadId: ThreadId.make("thread:handoff-subagent"),
+      runId: RunId.make("run:handoff-subagent-1"),
+      nodeId: null,
+      parentItemId: null,
+      providerThreadId: ProviderThreadId.make("provider-thread:from"),
+      providerTurnId: null,
+      nativeItemRef: null,
+      ordinal: 1,
+      type: "subagent",
+      status: "completed",
+      title: "Opus P1 Audit",
+      startedAt: now,
+      completedAt: now,
+      updatedAt: now,
+      subagentId: NodeId.make("node:delegated-task:opus-audit"),
+      origin: "app_owned",
+      driver: ProviderDriverKind.make("claudeAgent"),
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      childThreadId: ThreadId.make("thread:delegated-task:opus-audit"),
+      prompt: "Audit P1 changes",
+      result: "Found 2 blocking issues in startup recovery ordering.",
+    };
+    const service = yield* ContextHandoffService.ContextHandoffServiceV2;
+    const handoff = yield* service.prepareProviderHandoff({
+      threadId: ThreadId.make("thread:handoff-subagent"),
+      targetRunId: RunId.make("run:handoff-subagent-2"),
+      transferId: null,
+      fromProviderThreadIds: [ProviderThreadId.make("provider-thread:from")],
+      toProviderThreadId: ProviderThreadId.make("provider-thread:to"),
+      fromProviderInstanceId: ProviderInstanceId.make("codex"),
+      toProviderInstanceId: ProviderInstanceId.make("antigravity"),
+      coveredRunOrdinals: { from: 1, to: 1 },
+      strategy: "full_thread_summary",
+      items: [subagentItem],
+      createdAt: now,
+    });
+    assert.include(handoff.summaryText, "Subagent: Opus P1 Audit (completed)");
+    assert.include(handoff.summaryText, "[threadId: thread:delegated-task:opus-audit]");
+    assert.include(handoff.summaryText, "Found 2 blocking issues in startup recovery ordering.");
+  }).pipe(
+    Effect.provide(
+      ContextHandoffService.layer.pipe(
+        Layer.provide(Layer.mergeAll(IdAllocator.layer, ServerSettings.layerTest({}))),
+        Layer.provide(NodeCrypto.layerSecureRandom),
+      ),
+    ),
+  ),
 );
