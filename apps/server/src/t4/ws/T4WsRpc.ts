@@ -117,7 +117,11 @@ export const makeHandlers = Effect.fn("T4WsRpc.makeHandlers")(function* (
   const afterCommandDispatched = (command: OrchestrationV2Command) =>
     command.type === "message.dispatch"
       ? syncedDrafts
-          .clearOnMessageDispatch({ threadId: command.threadId, dispatchedText: command.text })
+          .clearOnMessageDispatch({
+            threadId: command.threadId,
+            dispatchedText: command.text,
+            dispatchedAttachmentIds: command.attachments.map((attachment) => attachment.id),
+          })
           .pipe(Effect.ignore)
       : Effect.void;
 

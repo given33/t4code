@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
 
 import type { OtlpEndpointSource } from "@t3tools/contracts";
 import { sweepStalePendingAttachments } from "./attachmentStore.ts";
+import { readSyncedDraftPendingAttachmentIds } from "./t4/drafts/referencedPendingAttachments.ts";
 import { markNoCopyOnWrite } from "./noCopyOnWrite.ts";
 import {
   DEFAULT_SIGNAL_EXPORT,
@@ -229,6 +230,7 @@ export const ensureServerDirectories = Effect.fn(function* (derivedPaths: Server
   const swept = sweepStalePendingAttachments({
     attachmentsDir: derivedPaths.attachmentsDir,
     nowMs: yield* Clock.currentTimeMillis,
+    protectedAttachmentIds: readSyncedDraftPendingAttachmentIds(derivedPaths.stateDir),
   });
   if (swept.deleted > 0) {
     yield* Effect.logInfo("Removed expired attachment uploads.", { deleted: swept.deleted });

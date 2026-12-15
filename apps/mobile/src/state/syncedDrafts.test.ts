@@ -94,7 +94,9 @@ import {
 } from "./use-composer-drafts";
 
 const ENV_ID = EnvironmentId.make("env-mobile-sync-test");
+const ENV_B_ID = EnvironmentId.make("env-mobile-sync-other");
 const THREAD_ID = ThreadId.make("thread-mobile-sync-1");
+const THREAD_B_ID = ThreadId.make("thread-mobile-sync-2");
 const THREAD_KEY = scopedThreadKey(scopeThreadRef(ENV_ID, THREAD_ID));
 
 describe("createMobileSyncedDraftBridge", () => {
@@ -118,7 +120,7 @@ describe("createMobileSyncedDraftBridge", () => {
         mimeType: "image/png",
         sizeBytes: 1024,
         previewUri: "https://host.test/api/assets/1",
-        uploadedAttachmentId: "pending-11111111-1111-4111-8111-111111111111.png",
+        uploadedAttachmentId: "pending-11111111-1111-4111-8111-111111111111",
         uploadEnvironmentId: ENV_ID,
       }),
     ).toMatchObject({ id: "img-remote", type: "image" });
@@ -130,7 +132,7 @@ describe("createMobileSyncedDraftBridge", () => {
         name: "notes.pdf",
         mimeType: "application/pdf",
         sizeBytes: 2048,
-        uploadedAttachmentId: "pending-22222222-2222-4222-8222-222222222222.pdf",
+        uploadedAttachmentId: "pending-22222222-2222-4222-8222-222222222222-pdf",
         uploadEnvironmentId: ENV_ID,
       }),
     ).toMatchObject({ id: "file-remote", type: "file" });
@@ -143,6 +145,7 @@ describe("createMobileSyncedDraftBridge", () => {
       debounceMs: 1_500,
       maxWaitMs: 8_000,
       canPush: () => true,
+      onDiagnostic: () => {},
       onFlush: (payload, sourceClientId) => {
         flushed.push({ payload, sourceClientId });
       },
@@ -183,7 +186,8 @@ describe("createMobileSyncedDraftBridge", () => {
     const bridge = createMobileSyncedDraftBridge({
       selfClientId: "iphone-b",
       canPush: () => true,
-      resolveImageUrl: async () => "https://host.test/api/assets/pending-remote.png",
+      onDiagnostic: () => {},
+      resolveImageUrl: async () => "https://host.test/api/assets/pending-remote",
       onFlush: (payload) => {
         flushed.push(payload);
       },
@@ -201,7 +205,7 @@ describe("createMobileSyncedDraftBridge", () => {
             {
               id: "mac-img-1",
               type: "image",
-              uploadedAttachmentId: "pending-44444444-4444-4444-8444-444444444444.png",
+              uploadedAttachmentId: "pending-44444444-4444-4444-8444-444444444444",
               name: "screen.png",
               mimeType: "image/png",
               sizeBytes: 512,
@@ -209,7 +213,7 @@ describe("createMobileSyncedDraftBridge", () => {
             {
               id: "mac-file-1",
               type: "file",
-              uploadedAttachmentId: "pending-55555555-5555-4555-8555-555555555555.pdf",
+              uploadedAttachmentId: "pending-55555555-5555-4555-8555-555555555555-pdf",
               name: "plan.pdf",
               mimeType: "application/pdf",
               sizeBytes: 4096,
@@ -227,14 +231,14 @@ describe("createMobileSyncedDraftBridge", () => {
       expect(stored?.attachments[0]).toMatchObject({
         id: "mac-img-1",
         type: "image",
-        previewUri: "https://host.test/api/assets/pending-remote.png",
-        uploadedAttachmentId: "pending-44444444-4444-4444-8444-444444444444.png",
+        previewUri: "https://host.test/api/assets/pending-remote",
+        uploadedAttachmentId: "pending-44444444-4444-4444-8444-444444444444",
         uploadEnvironmentId: ENV_ID,
       });
       expect(stored?.attachments[1]).toMatchObject({
         id: "mac-file-1",
         type: "file",
-        uploadedAttachmentId: "pending-55555555-5555-4555-8555-555555555555.pdf",
+        uploadedAttachmentId: "pending-55555555-5555-4555-8555-555555555555-pdf",
         uploadEnvironmentId: ENV_ID,
       });
 
@@ -264,6 +268,7 @@ describe("createMobileSyncedDraftBridge", () => {
       debounceMs: 1_500,
       maxWaitMs: 8_000,
       canPush: () => online,
+      onDiagnostic: () => {},
       onFlush: (payload) => {
         flushed.push(payload);
         return true;
@@ -321,6 +326,7 @@ describe("createMobileSyncedDraftBridge", () => {
       selfClientId: "iphone-active",
       debounceMs: 2_000,
       canPush: () => true,
+      onDiagnostic: () => {},
       resolveImageUrl: () =>
         new Promise<string | null>((resolve) => {
           releaseResolveImage = resolve;
@@ -361,7 +367,7 @@ describe("createMobileSyncedDraftBridge", () => {
             {
               id: "img-1",
               type: "image",
-              uploadedAttachmentId: "pending-66666666-6666-4666-8666-666666666666.png",
+              uploadedAttachmentId: "pending-66666666-6666-4666-8666-666666666666",
               name: "shot.png",
               mimeType: "image/png",
               sizeBytes: 128,
@@ -378,6 +384,195 @@ describe("createMobileSyncedDraftBridge", () => {
 
       // Must preserve local typing rather than clobbering it with the hydrated remote draft.
       expect(appAtomRegistry.get(composerDraftsAtom)[THREAD_KEY]?.text).toBe("本地刚打的字");
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  it("flushes first-scan pure-image uploads immediately and never drops pending local changes when another environment applies a remote update", async () => {
+    const flushed: SyncedDraftPayload[] = [];
+    const bridge = createMobileSyncedDraftBridge({
+      selfClientId: "iphone-upload",
+      debounceMs: 2_000,
+      scanCoalesceMs: 250,
+      canPush: () => true,
+      onDiagnostic: () => {},
+      onFlush: (payload) => {
+        flushed.push(payload);
+        return "ok";
+      },
+    });
+
+    try {
+      // 1. Uploading image (no uploadedAttachmentId yet) must NOT emit a spurious clear.
+      appAtomRegistry.set(composerDraftsAtom, {
+        [THREAD_KEY]: {
+          text: "",
+          attachments: [
+            {
+              id: "ios-img-1",
+              type: "image",
+              name: "photo.jpg",
+              mimeType: "image/jpeg",
+              sizeBytes: 2048,
+              previewUri: "file:///tmp/photo.jpg",
+            },
+          ],
+        },
+      });
+      vi.advanceTimersByTime(300);
+      expect(flushed).toHaveLength(0);
+
+      // 2. Upload completes with ready uploadedAttachmentId (first ready scan, no text typed).
+      // Even if another environment pushes a remote update concurrently, Thread A's image MUST flush.
+      appAtomRegistry.set(composerDraftsAtom, {
+        [THREAD_KEY]: {
+          text: "",
+          attachments: [
+            {
+              id: "ios-img-1",
+              type: "image",
+              name: "photo.jpg",
+              mimeType: "image/jpeg",
+              sizeBytes: 2048,
+              previewUri: "file:///tmp/photo.jpg",
+              uploadedAttachmentId: "pending-77777777-7777-4777-8777-777777777777",
+              uploadEnvironmentId: ENV_ID,
+            },
+          ],
+        },
+      });
+      bridge.handleEvent(ENV_B_ID, {
+        type: "upserted",
+        draft: {
+          threadId: THREAD_B_ID,
+          text: "concurrent work update",
+          revision: 1,
+          sourceClientId: "mac-work",
+          attachments: [],
+          updatedAt: IsoDateTime.make("2026-11-28T12:00:05.000Z"),
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(flushed).toHaveLength(1);
+      expect(flushed[0]).toEqual({
+        environmentId: ENV_ID,
+        threadId: THREAD_ID,
+        text: "",
+        attachments: [
+          {
+            id: "ios-img-1",
+            type: "image",
+            name: "photo.jpg",
+            mimeType: "image/jpeg",
+            sizeBytes: 2048,
+            uploadedAttachmentId: "pending-77777777-7777-4777-8777-777777777777",
+          },
+        ],
+      });
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  it("preserves an offline-added image draft across an empty reconnect snapshot and flushes it once online", async () => {
+    let online = false;
+    const flushed: SyncedDraftPayload[] = [];
+    const bridge = createMobileSyncedDraftBridge({
+      selfClientId: "iphone-offline",
+      canPush: () => online,
+      onDiagnostic: () => {},
+      onFlush: (payload) => {
+        flushed.push(payload);
+        return "ok";
+      },
+    });
+
+    try {
+      appAtomRegistry.set(composerDraftsAtom, {
+        [THREAD_KEY]: {
+          text: "",
+          attachments: [
+            {
+              id: "offline-img-1",
+              type: "image",
+              name: "photo.jpg",
+              mimeType: "image/jpeg",
+              sizeBytes: 1024,
+              previewUri: "file:///tmp/offline.jpg",
+              uploadedAttachmentId: "pending-88888888-8888-4888-8888-888888888888",
+              uploadEnvironmentId: ENV_ID,
+            },
+          ],
+        },
+      });
+      expect(flushed).toHaveLength(0);
+
+      online = true;
+      bridge.handleEvent(ENV_ID, { type: "snapshot", drafts: [] });
+      await vi.advanceTimersByTimeAsync(0);
+
+      // Must NOT wipe the local offline image draft; must upload it to the server.
+      expect(appAtomRegistry.get(composerDraftsAtom)[THREAD_KEY]?.attachments).toHaveLength(1);
+      expect(flushed).toHaveLength(1);
+      expect(flushed[0]?.attachments[0]?.id).toBe("offline-img-1");
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  it("retries failed remote image preview resolution and recovers previewUri without echoing back", async () => {
+    let attempts = 0;
+    const flushed: SyncedDraftPayload[] = [];
+    const bridge = createMobileSyncedDraftBridge({
+      selfClientId: "iphone-preview",
+      canPush: () => true,
+      onDiagnostic: () => {},
+      resolveImageUrl: async () => {
+        attempts += 1;
+        return attempts === 1 ? null : "https://host.test/api/assets/recovered";
+      },
+      onFlush: (payload) => {
+        flushed.push(payload);
+        return "ok";
+      },
+    });
+
+    try {
+      bridge.handleEvent(ENV_ID, {
+        type: "upserted",
+        draft: {
+          threadId: THREAD_ID,
+          text: "",
+          revision: 1,
+          sourceClientId: "mac-1",
+          attachments: [
+            {
+              id: "remote-img-retry",
+              type: "image",
+              uploadedAttachmentId: "pending-99999999-9999-4999-8999-999999999999",
+              name: "shot.png",
+              mimeType: "image/png",
+              sizeBytes: 512,
+            },
+          ],
+          updatedAt: IsoDateTime.make("2026-11-28T12:00:00.000Z"),
+        },
+      });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(appAtomRegistry.get(composerDraftsAtom)[THREAD_KEY]?.attachments[0]).toMatchObject({
+        id: "remote-img-retry",
+        previewUri: "",
+      });
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(appAtomRegistry.get(composerDraftsAtom)[THREAD_KEY]?.attachments[0]).toMatchObject({
+        id: "remote-img-retry",
+        previewUri: "https://host.test/api/assets/recovered",
+      });
+      expect(flushed).toHaveLength(0);
     } finally {
       bridge.dispose();
     }

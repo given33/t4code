@@ -51,23 +51,38 @@ const encodeAttachmentsJson = Schema.encodeSync(
   Schema.fromJsonString(SyncedDraftAttachmentsSchema),
 );
 
-function parseAttachments(raw: string): ReadonlyArray<SyncedComposerDraftAttachment> {
+function parseAttachments(raw: string): {
+  readonly attachments: ReadonlyArray<SyncedComposerDraftAttachment>;
+  readonly corrupted: boolean;
+} {
   try {
-    return decodeAttachmentsJson(raw);
+    return { attachments: decodeAttachmentsJson(raw), corrupted: false };
   } catch {
-    return [];
+    return { attachments: [], corrupted: true };
   }
 }
 
-function rowToDraft(row: SyncedDraftRow): SyncedComposerDraft {
+function rowToDraft(row: SyncedDraftRow): {
+  readonly draft: SyncedComposerDraft;
+  readonly attachmentsCorrupted: boolean;
+} {
+  const parsed = parseAttachments(row.attachments_json);
   return {
-    threadId: ThreadId.make(row.thread_id),
-    text: row.text,
-    attachments: parseAttachments(row.attachments_json),
-    revision: PositiveInt.make(Math.max(1, Number(row.revision) || 1)),
-    updatedAt: IsoDateTime.make(row.updated_at),
-    sourceClientId: row.source_client_id,
+    draft: {
+      threadId: ThreadId.make(row.thread_id),
+      text: row.text,
+      attachments: parsed.attachments,
+      revision: PositiveInt.make(Math.max(1, Number(row.revision) || 1)),
+      updatedAt: IsoDateTime.make(row.updated_at),
+      sourceClientId: row.source_client_id,
+    },
+    attachmentsCorrupted: parsed.corrupted,
   };
+}
+
+function normalizeDispatchedAttachmentIdsKey(attachmentIds?: ReadonlyArray<string>): string {
+  if (!attachmentIds || attachmentIds.length === 0) return "";
+  return JSON.stringify([...attachmentIds].sort());
 }
 
 function isValidPendingAttachmentId(attachmentId: string): boolean {
@@ -112,6 +127,7 @@ export class SyncedDraftService extends Context.Service<
     readonly clearOnMessageDispatch: (input: {
       readonly threadId: ThreadId;
       readonly dispatchedText?: string;
+      readonly dispatchedAttachmentIds?: ReadonlyArray<string>;
     }) => Effect.Effect<SyncedDraftClearResult, SyncedDraftError>;
   }
 >()("t3/t4/drafts/SyncedDraftService") {}
@@ -125,7 +141,11 @@ const make = Effect.gen(function* () {
   const eventsPubSub = yield* PubSub.unbounded<SyncedDraftEvent>();
   const recentDispatchedByThread = new Map<
     ThreadId,
-    { readonly clearedAtMs: number; readonly normalizedText: string }
+    {
+      readonly clearedAtMs: number;
+      readonly normalizedText: string;
+      readonly attachmentIdsKey: string;
+    }
   >();
 
   const pruneRecentDispatched = (nowMs: number) => {
@@ -160,7 +180,17 @@ const make = Effect.gen(function* () {
           }),
       ),
     );
-    return rows.map(rowToDraft);
+    const drafts: SyncedComposerDraft[] = [];
+    for (const row of rows) {
+      const converted = rowToDraft(row);
+      if (converted.attachmentsCorrupted) {
+        yield* Effect.logWarning("draft.sync.server.attachments_decode_failed", {
+          threadIdSuffix: row.thread_id.slice(-8),
+        });
+      }
+      drafts.push(converted.draft);
+    }
+    return drafts;
   });
 
   const clear = Effect.fn("SyncedDraftService.clear")(function* (input: SyncedDraftClearInput) {
@@ -201,15 +231,21 @@ const make = Effect.gen(function* () {
   });
 
   const clearOnMessageDispatch = Effect.fn("SyncedDraftService.clearOnMessageDispatch")(
-    function* (input: { readonly threadId: ThreadId; readonly dispatchedText?: string }) {
+    function* (input: {
+      readonly threadId: ThreadId;
+      readonly dispatchedText?: string;
+      readonly dispatchedAttachmentIds?: ReadonlyArray<string>;
+    }) {
       const nowDateTime = yield* DateTime.now;
       const nowMs = DateTime.toEpochMillis(nowDateTime);
       pruneRecentDispatched(nowMs);
       const normalizedText = input.dispatchedText?.trim() ?? "";
-      if (normalizedText.length > 0) {
+      const attachmentIdsKey = normalizeDispatchedAttachmentIdsKey(input.dispatchedAttachmentIds);
+      if (normalizedText.length > 0 || attachmentIdsKey.length > 0) {
         recentDispatchedByThread.set(input.threadId, {
           clearedAtMs: nowMs,
           normalizedText,
+          attachmentIdsKey,
         });
       }
       const sql = yield* requireSql;
@@ -263,8 +299,14 @@ const make = Effect.gen(function* () {
     pruneRecentDispatched(nowMs);
     const recentDispatched = recentDispatchedByThread.get(input.threadId);
     if (recentDispatched) {
-      if (input.attachments.length === 0 && input.text.trim() === recentDispatched.normalizedText) {
-        // Drop stale in-flight debounced upsert carrying the exact text that was just dispatched.
+      const incomingAttachmentIdsKey = normalizeDispatchedAttachmentIdsKey(
+        input.attachments.map((attachment) => attachment.uploadedAttachmentId),
+      );
+      if (
+        input.text.trim() === recentDispatched.normalizedText &&
+        incomingAttachmentIdsKey === recentDispatched.attachmentIdsKey
+      ) {
+        // Drop stale in-flight debounced upsert carrying the exact text/attachments that were just dispatched.
         return { draft: null };
       }
       recentDispatchedByThread.delete(input.threadId);
@@ -316,7 +358,13 @@ const make = Effect.gen(function* () {
     }
 
     touchPendingAttachments(attachmentsDir, input.attachments);
-    const draft = rowToDraft(row);
+    const converted = rowToDraft(row);
+    if (converted.attachmentsCorrupted) {
+      yield* Effect.logWarning("draft.sync.server.attachments_decode_failed", {
+        threadIdSuffix: row.thread_id.slice(-8),
+      });
+    }
+    const draft = converted.draft;
     yield* PubSub.publish(eventsPubSub, {
       type: "upserted",
       draft,

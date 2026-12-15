@@ -1,3 +1,7 @@
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ThreadId } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -5,8 +9,9 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
-import { createPendingAttachmentId } from "../../attachmentStore.ts";
+import { createPendingAttachmentId, sweepStalePendingAttachments } from "../../attachmentStore.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
+import { readSyncedDraftPendingAttachmentIds } from "./referencedPendingAttachments.ts";
 import * as SyncedDraftService from "./SyncedDraftService.ts";
 
 const layerMemoryService = SyncedDraftService.layer.pipe(Layer.provide(T4Sqlite.layerMemory));
@@ -16,7 +21,7 @@ it.layer(layerMemoryService)("SyncedDraftService", (it) => {
     Effect.gen(function* () {
       const service = yield* SyncedDraftService.SyncedDraftService;
       const threadId = ThreadId.make("thread-sync-1");
-      const attachmentId = createPendingAttachmentId(".png");
+      const attachmentId = createPendingAttachmentId();
 
       const collectedFiber = yield* service
         .subscribe()
@@ -99,24 +104,25 @@ it.layer(layerMemoryService)("SyncedDraftService", (it) => {
   );
 
   it.effect(
-    "drops stale in-flight upserts matching a just-dispatched message while allowing new follow-up drafts",
+    "drops stale in-flight upserts matching a just-dispatched text or image message while allowing new follow-up drafts",
     () =>
       Effect.gen(function* () {
         const service = yield* SyncedDraftService.SyncedDraftService;
         const threadId = ThreadId.make("thread-sync-dispatch-guard");
+        const sentAttachmentId = createPendingAttachmentId();
+        const nextAttachmentId = createPendingAttachmentId();
 
         const collectedFiber = yield* service
           .subscribe()
-          .pipe(Stream.take(3), Stream.runCollect, Effect.forkChild);
+          .pipe(Stream.take(4), Stream.runCollect, Effect.forkChild);
         yield* Effect.yieldNow;
 
-        // Dispatch clears even if no row existed yet and broadcasts cleared to all subscribers.
+        // 1. Dispatch text-only message: stale in-flight retry with exact text is dropped.
         yield* service.clearOnMessageDispatch({
           threadId,
           dispatchedText: "fix the splash flare",
         });
 
-        // Stale in-flight debounced upsert with the exact already-sent text is dropped.
         const stale = yield* service.upsert({
           threadId,
           text: "fix the splash flare",
@@ -126,20 +132,119 @@ it.layer(layerMemoryService)("SyncedDraftService", (it) => {
         assert.isNull(stale.draft);
         assert.equal((yield* service.listAll()).length, 0);
 
-        // A genuinely new follow-up draft immediately syncs as normal.
+        // 2. Dispatch pure-image message: stale in-flight retry with same image is dropped.
+        yield* service.clearOnMessageDispatch({
+          threadId,
+          dispatchedText: "",
+          dispatchedAttachmentIds: [sentAttachmentId],
+        });
+
+        const staleImage = yield* service.upsert({
+          threadId,
+          text: "",
+          attachments: [
+            {
+              id: "img-sent",
+              type: "image",
+              name: "sent.png",
+              mimeType: "image/png",
+              sizeBytes: 512,
+              uploadedAttachmentId: sentAttachmentId,
+            },
+          ],
+          sourceClientId: "client-ios",
+        });
+        assert.isNull(staleImage.draft);
+        assert.equal((yield* service.listAll()).length, 0);
+
+        // 3. A genuinely new follow-up image draft immediately syncs as normal.
         const next = yield* service.upsert({
           threadId,
           text: "next follow-up question",
-          attachments: [],
+          attachments: [
+            {
+              id: "img-next",
+              type: "image",
+              name: "next.png",
+              mimeType: "image/png",
+              sizeBytes: 512,
+              uploadedAttachmentId: nextAttachmentId,
+            },
+          ],
           sourceClientId: "client-ios",
         });
         assert.isNotNull(next.draft);
         assert.equal(next.draft?.text, "next follow-up question");
+        assert.equal(next.draft?.attachments[0]?.uploadedAttachmentId, nextAttachmentId);
 
         const events = yield* Fiber.join(collectedFiber);
         assert.equal(events[0]?.type, "snapshot");
         assert.equal(events[1]?.type, "cleared");
-        assert.equal(events[2]?.type, "upserted");
+        assert.equal(events[2]?.type, "cleared");
+        assert.equal(events[3]?.type, "upserted");
       }),
   );
 });
+
+it.effect("preserves pending attachments referenced by synced drafts during 24h sweep", () =>
+  Effect.gen(function* () {
+    const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t4-draft-sweep-"));
+    try {
+      const attachmentsDir = NodePath.join(tempDir, "attachments");
+      NodeFS.mkdirSync(attachmentsDir, { recursive: true });
+      const dbPath = NodePath.join(tempDir, "t4", "t4.sqlite");
+
+      const referencedId = createPendingAttachmentId();
+      const orphanId = createPendingAttachmentId();
+      const referencedFile = NodePath.join(attachmentsDir, `${referencedId}.png`);
+      const orphanFile = NodePath.join(attachmentsDir, `${orphanId}.png`);
+      NodeFS.writeFileSync(referencedFile, Buffer.from([1, 2, 3]));
+      NodeFS.writeFileSync(orphanFile, Buffer.from([4, 5, 6]));
+
+      // Persist a synced draft referencing `referencedId`.
+      yield* Effect.gen(function* () {
+        const service = yield* SyncedDraftService.SyncedDraftService;
+        yield* service.upsert({
+          threadId: ThreadId.make("thread-long-lived-draft"),
+          text: "keep my screenshot",
+          attachments: [
+            {
+              id: "img-long",
+              type: "image",
+              name: "keep.png",
+              mimeType: "image/png",
+              sizeBytes: 3,
+              uploadedAttachmentId: referencedId,
+            },
+          ],
+        });
+      }).pipe(
+        Effect.provide(
+          SyncedDraftService.layer.pipe(
+            Layer.provide(T4Sqlite.layerFromPath(dbPath).pipe(Layer.provide(NodeServices.layer))),
+          ),
+        ),
+      );
+
+      // Age both files past 24h.
+      const staleTime = new Date(Date.now() - 48 * 60 * 60 * 1000);
+      NodeFS.utimesSync(referencedFile, staleTime, staleTime);
+      NodeFS.utimesSync(orphanFile, staleTime, staleTime);
+
+      const protectedIds = readSyncedDraftPendingAttachmentIds(tempDir);
+      assert.isTrue(protectedIds.has(referencedId));
+      assert.isFalse(protectedIds.has(orphanId));
+
+      const swept = sweepStalePendingAttachments({
+        attachmentsDir,
+        nowMs: Date.now(),
+        protectedAttachmentIds: protectedIds,
+      });
+      assert.equal(swept.deleted, 1);
+      assert.isTrue(NodeFS.existsSync(referencedFile));
+      assert.isFalse(NodeFS.existsSync(orphanFile));
+    } finally {
+      NodeFS.rmSync(tempDir, { recursive: true, force: true });
+    }
+  }),
+);

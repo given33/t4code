@@ -18,11 +18,18 @@ import {
   createSyncedDraftClientId,
   createSyncedDraftEnvironmentAtoms,
   createSyncedDraftScheduler,
+  emitSyncedDraftDiagnostic,
   isSyncedDraftEmpty,
+  redactSyncedDraftThreadId,
+  SYNCED_DRAFT_RETRY_DELAYS_MS,
   syncedDraftFingerprint,
+  type SyncedDraftDiagnosticName,
+  type SyncedDraftDiagnosticPayload,
+  type SyncedDraftFlushOutcome,
   type SyncedDraftPayload,
   type SyncedDraftScheduler,
 } from "@t3tools/client-runtime/t4/synced-drafts";
+import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import {
@@ -51,6 +58,9 @@ import {
 
 export const syncedDraftEnvironment = createSyncedDraftEnvironmentAtoms(connectionAtomRuntime);
 
+const DEFAULT_HYDRATION_TIMEOUT_MS = 15_000;
+const SNAPSHOT_HYDRATION_CONCURRENCY = 4;
+
 const subscribableSyncedDraftEnvironmentIdsAtom = Atom.make((get): ReadonlyArray<EnvironmentId> => {
   const configs = get(environmentServerConfigsAtom);
   const ids: EnvironmentId[] = [];
@@ -73,6 +83,29 @@ const subscribableSyncedDraftEnvironmentIdsAtom = Atom.make((get): ReadonlyArray
   }
   return ids;
 }).pipe(Atom.withLabel("web:synced-draft-environments"));
+
+const pushableSyncedDraftEnvironmentIdsAtom = Atom.make((get): ReadonlyArray<EnvironmentId> => {
+  const configs = get(environmentServerConfigsAtom);
+  const ids: EnvironmentId[] = [];
+  for (const [environmentId, config] of configs) {
+    if (config?.environment.capabilities.syncedDrafts !== true) continue;
+    const connection = AsyncResult.getOrElse(
+      get(environmentCatalog.stateAtom(environmentId)),
+      () => null,
+    );
+    if (connection?.phase !== "connected") continue;
+    if (
+      !sessionHasScope(
+        get(environmentSession.sessionStateAtom(environmentId)),
+        AuthOrchestrationOperateScope,
+      )
+    ) {
+      continue;
+    }
+    ids.push(environmentId);
+  }
+  return ids;
+}).pipe(Atom.withLabel("web:synced-draft-pushable-environments"));
 
 function extractWebSyncedAttachments(
   environmentId: EnvironmentId,
@@ -116,27 +149,66 @@ function extractWebSyncedAttachments(
   return result;
 }
 
+function localContentSignature(draft: ComposerThreadDraftState | undefined): string {
+  if (!draft) return "";
+  return JSON.stringify([
+    draft.prompt,
+    draft.images.map((image) => image.id),
+    draft.files.map((file) => file.id),
+  ]);
+}
+
 function attachmentsFingerprint(attachments: ReadonlyArray<SyncedComposerDraftAttachment>): string {
   return syncedDraftFingerprint("", attachments);
 }
 
-function canPushSyncedDraft(environmentId: EnvironmentId): boolean {
+function inspectWebPushAvailability(
+  environmentId: EnvironmentId,
+): "ok" | "offline" | "auth_denied" {
   const config = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId));
-  if (config?.environment.capabilities.syncedDrafts !== true) return false;
+  if (config?.environment.capabilities.syncedDrafts !== true) return "offline";
   const connection = AsyncResult.getOrElse(
     appAtomRegistry.get(environmentCatalog.stateAtom(environmentId)),
     () => null,
   );
-  if (connection?.phase !== "connected") return false;
-  return readEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  if (connection?.phase !== "connected") return "offline";
+  if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
+    return "auth_denied";
+  }
+  return "ok";
+}
+
+function canPushSyncedDraft(environmentId: EnvironmentId): boolean {
+  return inspectWebPushAvailability(environmentId) === "ok";
+}
+
+function classifyWebRpcFailure(cause: Cause.Cause<unknown>): SyncedDraftFlushOutcome {
+  for (const reason of cause.reasons) {
+    if (reason._tag !== "Fail") continue;
+    const error = reason.error;
+    if (typeof error === "object" && error !== null && "_tag" in error) {
+      const tag = String((error as { readonly _tag?: unknown })._tag ?? "");
+      if (tag === "SyncedDraftValidationError") {
+        return "permanent_failure";
+      }
+      if (
+        tag === "EnvironmentRpcUnauthorizedError" ||
+        tag === "AuthForbiddenError" ||
+        tag === "AuthUnauthorizedError" ||
+        tag === "PermissionDeniedError"
+      ) {
+        return "auth_denied";
+      }
+    }
+  }
+  return "transient_failure";
 }
 
 async function resolveAttachmentAssetUrl(
   environmentId: EnvironmentId,
   attachmentId: string,
 ): Promise<string | null> {
-  const connection = readPreparedConnection(environmentId);
-  if (!connection) return null;
+  if (!readPreparedConnection(environmentId)) return null;
   const result = await executeAtomQuery(
     appAtomRegistry,
     assetEnvironment.createUrl({
@@ -145,8 +217,50 @@ async function resolveAttachmentAssetUrl(
     }),
     { refresh: true, reportFailure: false, reportDefect: false },
   );
-  const state = assetUrlStateFromResult(result, connection.httpBaseUrl);
+  // Re-read the active prepared connection after the query so Tailnet <-> Relay switches use the latest endpoint.
+  const latestConnection = readPreparedConnection(environmentId);
+  if (!latestConnection) return null;
+  const state = assetUrlStateFromResult(result, latestConnection.httpBaseUrl);
   return state._tag === "Success" ? state.url : null;
+}
+
+interface ReadyUploadSeed {
+  readonly id: string;
+  readonly environmentId: EnvironmentId;
+  readonly attachmentId: string;
+}
+
+type WebHydrationFailureStage =
+  | "resolve_url"
+  | "fetch_http"
+  | "fetch_network"
+  | "blob"
+  | "timeout"
+  | "aborted";
+
+type HydrateWebAttachmentsResult =
+  | {
+      readonly ok: true;
+      readonly images: ReadonlyArray<ComposerImageAttachment>;
+      readonly files: ReadonlyArray<ComposerFileAttachment>;
+      readonly createdBlobUrls: ReadonlyArray<string>;
+      readonly readyUploadsToSeed: ReadonlyArray<ReadyUploadSeed>;
+    }
+  | {
+      readonly ok: false;
+      readonly stage: WebHydrationFailureStage;
+      readonly httpStatus?: number;
+      readonly failedCount: number;
+    };
+
+function revokeBlobUrls(urls: ReadonlyArray<string>): void {
+  for (const url of urls) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // Ignore cleanup errors for synthetic or already-revoked object URLs.
+    }
+  }
 }
 
 async function hydrateWebRemoteAttachments(
@@ -155,84 +269,194 @@ async function hydrateWebRemoteAttachments(
   remoteAttachments: ReadonlyArray<SyncedComposerDraftAttachment>,
   resolveUrl: (environmentId: EnvironmentId, attachmentId: string) => Promise<string | null>,
   fetchImpl: typeof fetch,
-): Promise<{
-  readonly images: ReadonlyArray<ComposerImageAttachment>;
-  readonly files: ReadonlyArray<ComposerFileAttachment>;
-  readonly createdBlobUrls: ReadonlyArray<string>;
-}> {
+  signal: AbortSignal,
+  timeoutMs: number,
+): Promise<HydrateWebAttachmentsResult> {
   const images: ComposerImageAttachment[] = [];
   const files: ComposerFileAttachment[] = [];
   const createdBlobUrls: string[] = [];
+  const readyUploadsToSeed: ReadyUploadSeed[] = [];
 
-  for (const attachment of remoteAttachments) {
-    if (attachment.type === "image") {
-      const existing = existingDraft?.images.find((candidate) => candidate.id === attachment.id);
-      const existingUpload = existing ? readAttachmentUpload(existing.id) : undefined;
-      if (
-        existing &&
-        existingUpload?.status === "ready" &&
-        existingUpload.environmentId === environmentId &&
-        existingUpload.attachmentId === attachment.uploadedAttachmentId
-      ) {
-        images.push(existing);
-        continue;
-      }
-      const assetUrl = await resolveUrl(environmentId, attachment.uploadedAttachmentId);
-      if (!assetUrl) continue;
-      try {
-        const response = await fetchImpl(assetUrl);
-        if (!response.ok) continue;
-        const blob = await response.blob();
-        const file = new File([blob], attachment.name, { type: attachment.mimeType });
-        const previewUrl = URL.createObjectURL(file);
-        createdBlobUrls.push(previewUrl);
-        seedReadyAttachmentUpload(attachment.id, environmentId, attachment.uploadedAttachmentId);
-        images.push({
-          type: "image",
-          id: attachment.id,
-          name: attachment.name,
-          mimeType: attachment.mimeType,
-          sizeBytes: attachment.sizeBytes,
-          previewUrl,
-          file,
-        });
-      } catch {
-        continue;
-      }
-      continue;
-    }
-
-    const existingFile = existingDraft?.files.find((candidate) => candidate.id === attachment.id);
-    if (
-      existingFile &&
-      existingFile.uploadEnvironmentId === environmentId &&
-      existingFile.uploadedAttachmentId === attachment.uploadedAttachmentId
-    ) {
-      seedReadyAttachmentUpload(attachment.id, environmentId, attachment.uploadedAttachmentId);
-      files.push(existingFile);
-      continue;
-    }
-    seedReadyAttachmentUpload(attachment.id, environmentId, attachment.uploadedAttachmentId);
-    files.push({
-      type: "file",
-      id: attachment.id,
-      name: attachment.name,
-      mimeType: attachment.mimeType,
-      sizeBytes: attachment.sizeBytes,
-      file: null,
-      uploadedAttachmentId: attachment.uploadedAttachmentId,
-      uploadEnvironmentId: environmentId,
-      ...(attachment.source ? { source: attachment.source } : {}),
-    });
+  const attemptController = new AbortController();
+  let timedOut = false;
+  const onExternalAbort = () => attemptController.abort();
+  if (signal.aborted) {
+    return { ok: false, stage: "aborted", failedCount: remoteAttachments.length };
   }
+  signal.addEventListener("abort", onExternalAbort, { once: true });
+  const timeoutTimer =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          attemptController.abort();
+        }, timeoutMs)
+      : null;
 
-  return { images, files, createdBlobUrls };
+  const fail = (
+    stage: WebHydrationFailureStage,
+    httpStatus?: number,
+  ): HydrateWebAttachmentsResult => {
+    revokeBlobUrls(createdBlobUrls);
+    return {
+      ok: false,
+      stage,
+      ...(httpStatus !== undefined ? { httpStatus } : {}),
+      failedCount: 1,
+    };
+  };
+
+  try {
+    for (const attachment of remoteAttachments) {
+      if (attemptController.signal.aborted) {
+        return fail(timedOut ? "timeout" : "aborted");
+      }
+
+      if (attachment.type === "image") {
+        const existing = existingDraft?.images.find((candidate) => candidate.id === attachment.id);
+        const existingUpload = existing ? readAttachmentUpload(existing.id) : undefined;
+        if (
+          existing &&
+          existingUpload?.status === "ready" &&
+          existingUpload.environmentId === environmentId &&
+          existingUpload.attachmentId === attachment.uploadedAttachmentId
+        ) {
+          images.push(existing);
+          continue;
+        }
+
+        let assetUrl: string | null;
+        try {
+          assetUrl = await resolveUrl(environmentId, attachment.uploadedAttachmentId);
+        } catch {
+          return fail(
+            timedOut ? "timeout" : attemptController.signal.aborted ? "aborted" : "resolve_url",
+          );
+        }
+        if (attemptController.signal.aborted) {
+          return fail(timedOut ? "timeout" : "aborted");
+        }
+        if (!assetUrl) {
+          return fail("resolve_url");
+        }
+
+        let response: Response;
+        try {
+          response = await fetchImpl(assetUrl, { signal: attemptController.signal });
+        } catch {
+          return fail(
+            timedOut ? "timeout" : attemptController.signal.aborted ? "aborted" : "fetch_network",
+          );
+        }
+        if (attemptController.signal.aborted) {
+          return fail(timedOut ? "timeout" : "aborted");
+        }
+        if (!response.ok) {
+          return fail("fetch_http", response.status);
+        }
+
+        try {
+          const blob = await response.blob();
+          if (attemptController.signal.aborted) {
+            return fail(timedOut ? "timeout" : "aborted");
+          }
+          const file = new File([blob], attachment.name, { type: attachment.mimeType });
+          const previewUrl = URL.createObjectURL(file);
+          createdBlobUrls.push(previewUrl);
+          readyUploadsToSeed.push({
+            id: attachment.id,
+            environmentId,
+            attachmentId: attachment.uploadedAttachmentId,
+          });
+          images.push({
+            type: "image",
+            id: attachment.id,
+            name: attachment.name,
+            mimeType: attachment.mimeType,
+            sizeBytes: attachment.sizeBytes,
+            previewUrl,
+            file,
+          });
+        } catch {
+          return fail(timedOut ? "timeout" : attemptController.signal.aborted ? "aborted" : "blob");
+        }
+        continue;
+      }
+
+      const existingFile = existingDraft?.files.find((candidate) => candidate.id === attachment.id);
+      readyUploadsToSeed.push({
+        id: attachment.id,
+        environmentId,
+        attachmentId: attachment.uploadedAttachmentId,
+      });
+      if (
+        existingFile &&
+        existingFile.uploadEnvironmentId === environmentId &&
+        existingFile.uploadedAttachmentId === attachment.uploadedAttachmentId
+      ) {
+        files.push(existingFile);
+        continue;
+      }
+      files.push({
+        type: "file",
+        id: attachment.id,
+        name: attachment.name,
+        mimeType: attachment.mimeType,
+        sizeBytes: attachment.sizeBytes,
+        file: null,
+        uploadedAttachmentId: attachment.uploadedAttachmentId,
+        uploadEnvironmentId: environmentId,
+        ...(attachment.source ? { source: attachment.source } : {}),
+      });
+    }
+
+    return { ok: true, images, files, createdBlobUrls, readyUploadsToSeed };
+  } finally {
+    if (timeoutTimer !== null) {
+      clearTimeout(timeoutTimer);
+    }
+    signal.removeEventListener("abort", onExternalAbort);
+  }
+}
+
+async function runWithBoundedConcurrency<T>(
+  items: ReadonlyArray<T>,
+  limit: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  if (items.length === 0) return;
+  let nextIndex = 0;
+  const workerCount = Math.min(limit, items.length);
+  const runners: Array<Promise<void>> = [];
+  for (let i = 0; i < workerCount; i += 1) {
+    runners.push(
+      (async () => {
+        while (nextIndex < items.length) {
+          const item = items[nextIndex]!;
+          nextIndex += 1;
+          try {
+            await worker(item);
+          } catch {
+            // Isolate individual draft failures so the rest of the snapshot always settles.
+          }
+        }
+      })(),
+    );
+  }
+  await Promise.all(runners);
 }
 
 export interface WebSyncedDraftBridgeOptions {
   readonly selfClientId?: string;
   readonly debounceMs?: number;
   readonly maxWaitMs?: number;
+  readonly retryDelaysMs?: ReadonlyArray<number>;
+  readonly jitterRatio?: number;
+  readonly hydrationTimeoutMs?: number;
+  readonly hydrationRetryDelaysMs?: ReadonlyArray<number>;
+  readonly onDiagnostic?: (
+    name: SyncedDraftDiagnosticName,
+    payload: SyncedDraftDiagnosticPayload,
+  ) => void;
   readonly fetchImpl?: typeof fetch;
   readonly resolveAssetUrl?: (
     environmentId: EnvironmentId,
@@ -242,7 +466,7 @@ export interface WebSyncedDraftBridgeOptions {
   readonly onFlush?: (
     payload: SyncedDraftPayload,
     sourceClientId: string,
-  ) => boolean | void | Promise<boolean | void>;
+  ) => SyncedDraftFlushOutcome | boolean | void | Promise<SyncedDraftFlushOutcome | boolean | void>;
 }
 
 let activeFlushAll: (() => void) | null = null;
@@ -256,16 +480,81 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
   const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
   const resolveUrl = options.resolveAssetUrl ?? resolveAttachmentAssetUrl;
   const canPush = options.canPush ?? canPushSyncedDraft;
+  const hydrationTimeoutMs = options.hydrationTimeoutMs ?? DEFAULT_HYDRATION_TIMEOUT_MS;
+  const hydrationRetryDelaysMs = options.hydrationRetryDelaysMs ?? SYNCED_DRAFT_RETRY_DELAYS_MS;
+  const reportDiagnostic = options.onDiagnostic ?? emitSyncedDraftDiagnostic;
+
   const previousAttachmentFpByKey = new Map<string, string>();
+  const lastLocalContentSigByKey = new Map<string, string>();
   const trackedNonEmptyKeys = new Set<string>();
   const applyGenerationByKey = new Map<string, number>();
+  const inFlightHydrationAbortByKey = new Map<string, AbortController>();
+  const pendingRemoteHydrationByKey = new Map<
+    string,
+    {
+      readonly environmentId: EnvironmentId;
+      readonly draft: SyncedComposerDraft;
+      readonly sourceClientId: string | null;
+      readonly baselineContentSig: string;
+      attempt: number;
+      retryTimer: ReturnType<typeof setTimeout> | null;
+    }
+  >();
   const snapshotReceivedEnvs = new Set<EnvironmentId>();
+  let disposed = false;
+
+  const initialDrafts = useComposerDraftStore.getState().draftsByThreadKey;
+  for (const [key, draft] of Object.entries(initialDrafts)) {
+    lastLocalContentSigByKey.set(key, localContentSignature(draft));
+  }
+
+  const bumpApplyGeneration = (key: string): number => {
+    const controller = inFlightHydrationAbortByKey.get(key);
+    if (controller) {
+      inFlightHydrationAbortByKey.delete(key);
+      controller.abort();
+    }
+    const next = (applyGenerationByKey.get(key) ?? 0) + 1;
+    applyGenerationByKey.set(key, next);
+    return next;
+  };
+
+  const cancelPendingHydration = (key: string) => {
+    const pending = pendingRemoteHydrationByKey.get(key);
+    if (pending) {
+      if (pending.retryTimer !== null) {
+        clearTimeout(pending.retryTimer);
+      }
+      pendingRemoteHydrationByKey.delete(key);
+    }
+  };
+
+  const cancelEnvHydrations = (environmentId: EnvironmentId) => {
+    for (const [key, pending] of Array.from(pendingRemoteHydrationByKey.entries())) {
+      if (pending.environmentId === environmentId) {
+        cancelPendingHydration(key);
+      }
+    }
+    for (const key of Array.from(applyGenerationByKey.keys())) {
+      const ref = parseScopedThreadKey(key);
+      if (ref?.environmentId === environmentId) {
+        bumpApplyGeneration(key);
+      }
+    }
+  };
 
   const defaultFlush = async (
     payload: SyncedDraftPayload,
     sourceClientId: string,
-  ): Promise<boolean> => {
-    if (!canPush(payload.environmentId)) return false;
+  ): Promise<SyncedDraftFlushOutcome> => {
+    const availability =
+      options.canPush !== undefined
+        ? options.canPush(payload.environmentId)
+          ? "ok"
+          : "offline"
+        : inspectWebPushAvailability(payload.environmentId);
+    if (availability !== "ok") return availability;
+
     if (isSyncedDraftEmpty(payload.text, payload.attachments)) {
       const result = await runAtomCommand(
         appAtomRegistry,
@@ -276,7 +565,10 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
         },
         { reportFailure: false, reportDefect: false },
       );
-      return AsyncResult.isSuccess(result);
+      if (AsyncResult.isSuccess(result)) return "ok";
+      return AsyncResult.isFailure(result)
+        ? classifyWebRpcFailure(result.cause)
+        : "transient_failure";
     }
     const result = await runAtomCommand(
       appAtomRegistry,
@@ -292,15 +584,25 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
       },
       { reportFailure: false, reportDefect: false },
     );
-    return AsyncResult.isSuccess(result);
+    if (AsyncResult.isSuccess(result)) return "ok";
+    return AsyncResult.isFailure(result)
+      ? classifyWebRpcFailure(result.cause)
+      : "transient_failure";
   };
 
   const scheduler: SyncedDraftScheduler = createSyncedDraftScheduler({
     selfClientId,
     ...(options.debounceMs !== undefined ? { debounceMs: options.debounceMs } : {}),
     ...(options.maxWaitMs !== undefined ? { maxWaitMs: options.maxWaitMs } : {}),
+    ...(options.retryDelaysMs !== undefined ? { retryDelaysMs: options.retryDelaysMs } : {}),
+    ...(options.jitterRatio !== undefined ? { jitterRatio: options.jitterRatio } : {}),
+    onDiagnostic: reportDiagnostic,
     onFlush: (payload, sourceClientId) => {
-      if (!canPush(payload.environmentId)) return false;
+      if (!canPush(payload.environmentId)) {
+        return options.canPush !== undefined
+          ? "offline"
+          : inspectWebPushAvailability(payload.environmentId);
+      }
       return (options.onFlush ?? defaultFlush)(payload, sourceClientId);
     },
   });
@@ -320,15 +622,42 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
       if (scheduler.isSuppressed(key)) continue;
 
       seenKeys.add(key);
+      const nextContentSig = localContentSignature(draft);
+      const prevContentSig = lastLocalContentSigByKey.get(key) ?? "";
+      const localContentChanged = nextContentSig !== prevContentSig;
+
       const attachments = extractWebSyncedAttachments(threadRef.environmentId, draft);
+      const hasLocalAttachments = draft.images.length > 0 || draft.files.length > 0;
       const nextAttachmentFp = attachmentsFingerprint(attachments);
       const prevAttachmentFp = previousAttachmentFpByKey.get(key);
       const attachmentsChanged =
-        prevAttachmentFp !== undefined && prevAttachmentFp !== nextAttachmentFp;
+        prevAttachmentFp === undefined
+          ? attachments.length > 0
+          : prevAttachmentFp !== nextAttachmentFp;
+
+      // While a remote image hydration is pending retry, ignore unrelated scans unless the user actually edited locally.
+      const pendingHydration = pendingRemoteHydrationByKey.get(key);
+      if (pendingHydration) {
+        if (nextContentSig === pendingHydration.baselineContentSig && !attachmentsChanged) {
+          continue;
+        }
+        cancelPendingHydration(key);
+        bumpApplyGeneration(key);
+      } else if (localContentChanged || attachmentsChanged) {
+        bumpApplyGeneration(key);
+      }
+
+      lastLocalContentSigByKey.set(key, nextContentSig);
       previousAttachmentFpByKey.set(key, nextAttachmentFp);
 
       const empty = isSyncedDraftEmpty(draft.prompt, attachments);
       const wasTrackedNonEmpty = trackedNonEmptyKeys.has(key);
+
+      // Local images/files are still uploading: never mistake this transient state for a user clear.
+      if (empty && hasLocalAttachments) {
+        continue;
+      }
+
       if (!empty) {
         trackedNonEmptyKeys.add(key);
       } else {
@@ -342,7 +671,9 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
         attachments,
       };
       if (!canPush(threadRef.environmentId)) {
-        if (empty && wasTrackedNonEmpty) {
+        if (!empty) {
+          scheduler.recordOfflineDraft(key, payload);
+        } else if (wasTrackedNonEmpty) {
           scheduler.recordOfflineClear(key, {
             environmentId: threadRef.environmentId,
             threadId: threadRef.threadId,
@@ -353,14 +684,25 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
         continue;
       }
 
-      scheduler.schedule(key, payload, { immediate: attachmentsChanged || empty });
+      const isExplicitClear = empty && wasTrackedNonEmpty;
+      scheduler.schedule(key, payload, {
+        immediate: attachmentsChanged || isExplicitClear,
+        isExplicitClear,
+      });
     }
 
-    for (const key of Array.from(trackedNonEmptyKeys)) {
+    // Handle locally deleted drafts (e.g. sent or cleared cleanly out of draftsByThreadKey).
+    const keysToCheckRemoved = new Set<string>([
+      ...trackedNonEmptyKeys,
+      ...lastLocalContentSigByKey.keys(),
+    ]);
+    for (const key of keysToCheckRemoved) {
       if (seenKeys.has(key)) continue;
+      if (store.draftsByThreadKey[key] !== undefined) continue;
       const threadRef = parseScopedThreadKey(key);
       if (!threadRef) {
         trackedNonEmptyKeys.delete(key);
+        lastLocalContentSigByKey.delete(key);
         continue;
       }
       if (filterEnvironmentId !== undefined && threadRef.environmentId !== filterEnvironmentId) {
@@ -368,8 +710,25 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
       }
       if (scheduler.isSuppressed(key)) continue;
 
+      const prevSig = lastLocalContentSigByKey.get(key) ?? "";
+      lastLocalContentSigByKey.delete(key);
+
+      const pendingHydration = pendingRemoteHydrationByKey.get(key);
+      if (pendingHydration && prevSig === pendingHydration.baselineContentSig) {
+        continue;
+      }
+
+      if (prevSig !== "") {
+        cancelPendingHydration(key);
+        bumpApplyGeneration(key);
+      }
+
+      const wasTrackedNonEmpty = trackedNonEmptyKeys.has(key);
       trackedNonEmptyKeys.delete(key);
       previousAttachmentFpByKey.set(key, attachmentsFingerprint([]));
+      if (!wasTrackedNonEmpty && !scheduler.isDirty(key)) {
+        continue;
+      }
       const emptyPayload: SyncedDraftPayload = {
         environmentId: threadRef.environmentId,
         threadId: threadRef.threadId,
@@ -380,7 +739,83 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
         scheduler.recordOfflineClear(key, emptyPayload);
         continue;
       }
-      scheduler.schedule(key, emptyPayload, { immediate: true });
+      scheduler.schedule(key, emptyPayload, { immediate: true, isExplicitClear: true });
+    }
+  };
+
+  const scheduleHydrationRetry = (
+    key: string,
+    environmentId: EnvironmentId,
+    draft: SyncedComposerDraft,
+    sourceClientId: string | null,
+    baselineContentSig: string,
+    failureStage: WebHydrationFailureStage,
+    httpStatus?: number,
+  ) => {
+    const existing = pendingRemoteHydrationByKey.get(key);
+    const sameTarget =
+      existing !== undefined &&
+      existing.draft.revision === draft.revision &&
+      existing.draft.updatedAt === draft.updatedAt;
+    const attempt = sameTarget ? existing.attempt : 0;
+    if (existing?.retryTimer !== null && existing?.retryTimer !== undefined) {
+      clearTimeout(existing.retryTimer);
+    }
+
+    const delayMs = hydrationRetryDelaysMs[attempt];
+    if (attempt === 0 || delayMs === undefined) {
+      reportDiagnostic("draft.sync.hydration.failed", {
+        environmentId,
+        threadIdRedacted: redactSyncedDraftThreadId(draft.threadId),
+        sourceClientId,
+        revision: draft.revision,
+        attachmentCount: draft.attachments.length,
+        stage: failureStage,
+        ...(httpStatus !== undefined ? { httpStatus } : {}),
+        attempt: attempt + (delayMs === undefined ? 0 : 1),
+        exhausted: delayMs === undefined,
+      });
+    }
+
+    if (delayMs === undefined) {
+      pendingRemoteHydrationByKey.set(key, {
+        environmentId,
+        draft,
+        sourceClientId,
+        baselineContentSig,
+        attempt,
+        retryTimer: null,
+      });
+      return;
+    }
+
+    const entry = {
+      environmentId,
+      draft,
+      sourceClientId,
+      baselineContentSig,
+      attempt: attempt + 1,
+      retryTimer: null as ReturnType<typeof setTimeout> | null,
+    };
+    entry.retryTimer = setTimeout(() => {
+      if (disposed || pendingRemoteHydrationByKey.get(key) !== entry) return;
+      entry.retryTimer = null;
+      void applyRemoteUpsert(entry.environmentId, entry.draft, entry.sourceClientId);
+    }, delayMs);
+    pendingRemoteHydrationByKey.set(key, entry);
+  };
+
+  const retryPendingHydrations = (filterEnvironmentId?: EnvironmentId) => {
+    for (const [key, entry] of Array.from(pendingRemoteHydrationByKey.entries())) {
+      if (filterEnvironmentId !== undefined && entry.environmentId !== filterEnvironmentId) {
+        continue;
+      }
+      if (entry.retryTimer !== null) {
+        clearTimeout(entry.retryTimer);
+        entry.retryTimer = null;
+      }
+      entry.attempt = 0;
+      void applyRemoteUpsert(entry.environmentId, entry.draft, entry.sourceClientId);
     }
   };
 
@@ -392,16 +827,28 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
     const threadRef: ScopedThreadRef = scopeThreadRef(environmentId, draft.threadId);
     const key = scopedThreadKey(threadRef);
     if (!scheduler.shouldApplyRemote(key, sourceClientId, draft.updatedAt)) {
+      reportDiagnostic("draft.sync.remote.skipped", {
+        environmentId,
+        threadIdRedacted: redactSyncedDraftThreadId(draft.threadId),
+        sourceClientId,
+        eventType: "upserted",
+        revision: draft.revision,
+        attachmentCount: draft.attachments.length,
+        reason: "scheduler_rejected",
+      });
       return;
     }
 
     const currentDraft = useComposerDraftStore.getState().draftsByThreadKey[key];
+    const initialContentSig = localContentSignature(currentDraft);
     const currentSyncedAttachments = currentDraft
       ? extractWebSyncedAttachments(environmentId, currentDraft)
       : [];
     const currentFp = syncedDraftFingerprint(currentDraft?.prompt ?? "", currentSyncedAttachments);
     const remoteFp = syncedDraftFingerprint(draft.text, draft.attachments);
     if (currentFp === remoteFp) {
+      bumpApplyGeneration(key);
+      cancelPendingHydration(key);
       scheduler.markRemoteApplied(key, draft);
       previousAttachmentFpByKey.set(key, attachmentsFingerprint(draft.attachments));
       if (isSyncedDraftEmpty(draft.text, draft.attachments)) {
@@ -412,8 +859,9 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
       return;
     }
 
-    const generation = (applyGenerationByKey.get(key) ?? 0) + 1;
-    applyGenerationByKey.set(key, generation);
+    const generation = bumpApplyGeneration(key);
+    const abortController = new AbortController();
+    inFlightHydrationAbortByKey.set(key, abortController);
 
     const hydrated = await hydrateWebRemoteAttachments(
       environmentId,
@@ -421,23 +869,82 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
       draft.attachments,
       resolveUrl,
       fetchImpl,
+      abortController.signal,
+      hydrationTimeoutMs,
     );
 
-    if (
-      applyGenerationByKey.get(key) !== generation ||
-      !scheduler.shouldApplyRemote(key, sourceClientId, draft.updatedAt)
-    ) {
-      for (const url of hydrated.createdBlobUrls) {
-        URL.revokeObjectURL(url);
+    if (inFlightHydrationAbortByKey.get(key) === abortController) {
+      inFlightHydrationAbortByKey.delete(key);
+    }
+
+    if (disposed || applyGenerationByKey.get(key) !== generation) {
+      if (hydrated.ok) {
+        revokeBlobUrls(hydrated.createdBlobUrls);
       }
       return;
     }
 
     const latestDraft = useComposerDraftStore.getState().draftsByThreadKey[key];
+    const latestContentSig = localContentSignature(latestDraft);
+    if (
+      latestContentSig !== initialContentSig ||
+      !scheduler.shouldApplyRemote(key, sourceClientId, draft.updatedAt)
+    ) {
+      if (hydrated.ok) {
+        revokeBlobUrls(hydrated.createdBlobUrls);
+      }
+      return;
+    }
+
+    if (!hydrated.ok) {
+      if (hydrated.stage === "aborted") {
+        return;
+      }
+      // Atomic failure handling: never commit partial/empty draft or ACK full remote fingerprint.
+      scheduleHydrationRetry(
+        key,
+        environmentId,
+        draft,
+        sourceClientId,
+        latestContentSig,
+        hydrated.stage,
+        hydrated.httpStatus,
+      );
+      return;
+    }
+
+    // Preserve locally-uploading attachments not yet ready on the server so remote text edits never drop them.
+    const uploadsByImageId = useAttachmentUploadStore.getState().uploadsByImageId;
+    const hydratedImageIds = new Set(hydrated.images.map((image) => image.id));
+    const hydratedFileIds = new Set(hydrated.files.map((file) => file.id));
+    const localUploadingImages =
+      latestDraft?.images.filter((image) => {
+        if (hydratedImageIds.has(image.id)) return false;
+        const upload = uploadsByImageId[image.id];
+        return upload === undefined || upload.status !== "ready";
+      }) ?? [];
+    const localUploadingFiles =
+      latestDraft?.files.filter((file) => {
+        if (hydratedFileIds.has(file.id)) return false;
+        const upload = uploadsByImageId[file.id];
+        const isReady =
+          (upload?.status === "ready" && upload.environmentId === environmentId) ||
+          (file.uploadEnvironmentId === environmentId && file.uploadedAttachmentId !== undefined);
+        return !isReady;
+      }) ?? [];
+    const finalImages =
+      localUploadingImages.length > 0
+        ? [...hydrated.images, ...localUploadingImages]
+        : hydrated.images;
+    const finalFiles =
+      localUploadingFiles.length > 0 ? [...hydrated.files, ...localUploadingFiles] : hydrated.files;
     const retainedIds = new Set([
-      ...hydrated.images.map((image) => image.id),
-      ...hydrated.files.map((file) => file.id),
+      ...finalImages.map((image) => image.id),
+      ...finalFiles.map((file) => file.id),
     ]);
+
+    const recoveredFromPending = pendingRemoteHydrationByKey.has(key);
+    cancelPendingHydration(key);
 
     scheduler.withRemoteSuppression(key, () => {
       if (latestDraft) {
@@ -448,11 +955,18 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
           if (!retainedIds.has(file.id)) forgetAttachmentUploadLocal(file.id);
         }
       }
+      for (const seed of hydrated.readyUploadsToSeed) {
+        seedReadyAttachmentUpload(seed.id, seed.environmentId, seed.attachmentId);
+      }
       useComposerDraftStore.getState().applySyncedDraft(threadRef, {
         prompt: draft.text,
-        images: hydrated.images,
-        files: hydrated.files,
+        images: finalImages,
+        files: finalFiles,
       });
+      lastLocalContentSigByKey.set(
+        key,
+        localContentSignature(useComposerDraftStore.getState().draftsByThreadKey[key]),
+      );
       scheduler.markRemoteApplied(key, draft);
       previousAttachmentFpByKey.set(key, attachmentsFingerprint(draft.attachments));
       if (isSyncedDraftEmpty(draft.text, draft.attachments)) {
@@ -461,6 +975,15 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
         trackedNonEmptyKeys.add(key);
       }
     });
+
+    if (recoveredFromPending) {
+      reportDiagnostic("draft.sync.hydration.recovered", {
+        environmentId,
+        threadIdRedacted: redactSyncedDraftThreadId(draft.threadId),
+        revision: draft.revision,
+        attachmentCount: draft.attachments.length,
+      });
+    }
   };
 
   const applyRemoteClear = (
@@ -473,8 +996,8 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
     if (!scheduler.shouldApplyRemoteClear(key, sourceClientId)) {
       return;
     }
-    const generation = (applyGenerationByKey.get(key) ?? 0) + 1;
-    applyGenerationByKey.set(key, generation);
+    cancelPendingHydration(key);
+    bumpApplyGeneration(key);
 
     const existingDraft = useComposerDraftStore.getState().draftsByThreadKey[key];
     scheduler.withRemoteSuppression(key, () => {
@@ -483,6 +1006,12 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
         for (const file of existingDraft.files) forgetAttachmentUploadLocal(file.id);
       }
       useComposerDraftStore.getState().applySyncedDraft(threadRef, null);
+      const updated = useComposerDraftStore.getState().draftsByThreadKey[key];
+      if (updated) {
+        lastLocalContentSigByKey.set(key, localContentSignature(updated));
+      } else {
+        lastLocalContentSigByKey.delete(key);
+      }
       scheduler.markRemoteApplied(key, null);
       previousAttachmentFpByKey.set(key, attachmentsFingerprint([]));
       trackedNonEmptyKeys.delete(key);
@@ -492,20 +1021,38 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
   const handleEvent = (environmentId: EnvironmentId, event: SyncedDraftEvent) => {
     switch (event.type) {
       case "snapshot": {
+        reportDiagnostic("draft.sync.snapshot.received", {
+          environmentId,
+          eventType: "snapshot",
+          draftCount: event.drafts.length,
+        });
         snapshotReceivedEnvs.add(environmentId);
         const snapshotKeys = new Set(
           event.drafts.map((draft) =>
             scopedThreadKey(scopeThreadRef(environmentId, draft.threadId)),
           ),
         );
-        const applies = event.drafts.map((draft) => applyRemoteUpsert(environmentId, draft, null));
+        // Cancel any in-flight or pending hydration for keys absent from the authoritative snapshot.
+        for (const key of Array.from(
+          new Set([...applyGenerationByKey.keys(), ...pendingRemoteHydrationByKey.keys()]),
+        )) {
+          if (snapshotKeys.has(key)) continue;
+          const ref = parseScopedThreadKey(key);
+          if (ref?.environmentId === environmentId) {
+            cancelPendingHydration(key);
+            bumpApplyGeneration(key);
+          }
+        }
         for (const key of Array.from(trackedNonEmptyKeys)) {
           if (snapshotKeys.has(key) || scheduler.isDirty(key)) continue;
           const threadRef = parseScopedThreadKey(key);
           if (!threadRef || threadRef.environmentId !== environmentId) continue;
           applyRemoteClear(environmentId, threadRef.threadId, null);
         }
-        void Promise.all(applies).then(() => {
+        void runWithBoundedConcurrency(event.drafts, SNAPSHOT_HYDRATION_CONCURRENCY, (draft) =>
+          applyRemoteUpsert(environmentId, draft, null),
+        ).then(() => {
+          if (disposed) return;
           scheduler.flushEnvironment(environmentId);
           scanOutbound(environmentId);
         });
@@ -524,6 +1071,8 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
 
   const streamDisposers = new Map<EnvironmentId, () => void>();
   const lastSeqByEnv = new Map<EnvironmentId, number>();
+  const subscriptionGenByEnv = new Map<EnvironmentId, number>();
+  let nextSubscriptionGen = 0;
 
   const syncSubscriptions = (environmentIds: ReadonlyArray<EnvironmentId>) => {
     const activeSet = new Set(environmentIds);
@@ -532,23 +1081,31 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
         dispose();
         streamDisposers.delete(envId);
         lastSeqByEnv.delete(envId);
+        subscriptionGenByEnv.delete(envId);
         snapshotReceivedEnvs.delete(envId);
+        cancelEnvHydrations(envId);
       }
     }
     for (const envId of environmentIds) {
       if (streamDisposers.has(envId)) continue;
+      const generation = ++nextSubscriptionGen;
+      subscriptionGenByEnv.set(envId, generation);
       const streamAtom = syncedDraftEnvironment.subscribe({
         environmentId: envId,
-        input: undefined,
+        input: generation,
       });
       const unsubscribe = appAtomRegistry.subscribe(
         streamAtom,
         (result) => {
+          if (disposed || subscriptionGenByEnv.get(envId) !== generation) return;
           if (!AsyncResult.isSuccess(result)) return;
-          const { seq, event } = result.value;
-          if ((lastSeqByEnv.get(envId) ?? 0) >= seq) return;
-          lastSeqByEnv.set(envId, seq);
-          handleEvent(envId, event);
+          const { subscriptionId, drainEvents } = result.value;
+          if (subscriptionId !== generation) return;
+          for (const item of drainEvents()) {
+            if ((lastSeqByEnv.get(envId) ?? 0) >= item.seq) continue;
+            lastSeqByEnv.set(envId, item.seq);
+            handleEvent(envId, item.event);
+          }
         },
         { immediate: true },
       );
@@ -556,9 +1113,31 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
     }
   };
 
+  const knownPushableEnvs = new Set<EnvironmentId>();
+  const syncPushableEnvironments = (environmentIds: ReadonlyArray<EnvironmentId>) => {
+    const nextSet = new Set(environmentIds);
+    for (const envId of Array.from(knownPushableEnvs)) {
+      if (!nextSet.has(envId)) {
+        knownPushableEnvs.delete(envId);
+      }
+    }
+    for (const envId of environmentIds) {
+      if (knownPushableEnvs.has(envId)) continue;
+      knownPushableEnvs.add(envId);
+      scheduler.flushEnvironment(envId);
+      scanOutbound(envId);
+      retryPendingHydrations(envId);
+    }
+  };
+
   const unsubscribeEnvs = appAtomRegistry.subscribe(
     subscribableSyncedDraftEnvironmentIdsAtom,
     syncSubscriptions,
+    { immediate: true },
+  );
+  const unsubscribePushableEnvs = appAtomRegistry.subscribe(
+    pushableSyncedDraftEnvironmentIdsAtom,
+    syncPushableEnvironments,
     { immediate: true },
   );
   const unsubscribeDraftStore = useComposerDraftStore.subscribe(() => {
@@ -569,11 +1148,19 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
   });
 
   const onVisibilityChange = () => {
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+    if (typeof document === "undefined") return;
+    if (document.visibilityState === "hidden") {
+      scheduler.flushAll();
+    } else if (document.visibilityState === "visible") {
+      retryPendingHydrations();
       scheduler.flushAll();
     }
   };
   const onPageHide = () => {
+    scheduler.flushAll();
+  };
+  const onOnline = () => {
+    retryPendingHydrations();
     scheduler.flushAll();
   };
 
@@ -582,6 +1169,7 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
   }
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("online", onOnline);
   }
 
   activeFlushAll = scheduler.flushAll;
@@ -591,22 +1179,37 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
     handleEvent,
     scanOutbound,
     flushAll: scheduler.flushAll,
+    retryPendingHydrations,
     dispose: () => {
+      disposed = true;
       if (activeFlushAll === scheduler.flushAll) {
         activeFlushAll = null;
       }
       scheduler.flushAll();
       scheduler.dispose();
+      for (const controller of inFlightHydrationAbortByKey.values()) {
+        controller.abort();
+      }
+      inFlightHydrationAbortByKey.clear();
+      for (const pending of pendingRemoteHydrationByKey.values()) {
+        if (pending.retryTimer !== null) clearTimeout(pending.retryTimer);
+      }
+      pendingRemoteHydrationByKey.clear();
       unsubscribeEnvs();
+      unsubscribePushableEnvs();
       unsubscribeDraftStore();
       unsubscribeUploadStore();
       for (const dispose of streamDisposers.values()) dispose();
       streamDisposers.clear();
+      subscriptionGenByEnv.clear();
+      lastSeqByEnv.clear();
+      knownPushableEnvs.clear();
       if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
         document.removeEventListener("visibilitychange", onVisibilityChange);
       }
       if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
         window.removeEventListener("pagehide", onPageHide);
+        window.removeEventListener("online", onOnline);
       }
     },
   };

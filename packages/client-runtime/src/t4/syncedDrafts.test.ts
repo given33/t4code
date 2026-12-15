@@ -1,14 +1,20 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, IsoDateTime, ThreadId, type SyncedDraftEvent } from "@t3tools/contracts";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   advanceDraftPromotionRouteState,
+  bufferSyncedDraftStream,
   createSyncedDraftScheduler,
   INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
   promoteDraftThreadsFirst,
   resolvePromotedDraftThreadKeys,
   SYNCED_DRAFT_DEBOUNCE_MS,
   SYNCED_DRAFT_MAX_WAIT_MS,
+  syncedDraftFingerprint,
+  type SyncedDraftFlushOutcome,
   type SyncedDraftPayload,
 } from "./syncedDrafts.ts";
 
@@ -104,7 +110,7 @@ describe("createSyncedDraftScheduler", () => {
             name: "screen.png",
             mimeType: "image/png",
             sizeBytes: 2048,
-            uploadedAttachmentId: "pending-00000000-0000-4000-8000-000000000001-png",
+            uploadedAttachmentId: "pending-00000000-0000-4000-8000-000000000001",
           },
         ],
       },
@@ -153,7 +159,7 @@ describe("createSyncedDraftScheduler", () => {
     scheduler.schedule(
       key,
       { environmentId: envId, threadId, text: "", attachments: [] },
-      { immediate: true },
+      { immediate: true, isExplicitClear: true },
     );
 
     vi.advanceTimersByTime(SYNCED_DRAFT_MAX_WAIT_MS * 2);
@@ -190,7 +196,7 @@ describe("createSyncedDraftScheduler", () => {
     scheduler.schedule(
       key,
       { environmentId: envId, threadId, text: "", attachments: [] },
-      { immediate: true },
+      { immediate: true, isExplicitClear: true },
     );
     // Clear must wait until the in-flight upsert finishes instead of racing concurrently.
     expect(flushed).toEqual(["in flight draft"]);
@@ -208,10 +214,12 @@ describe("createSyncedDraftScheduler", () => {
     const flushed: string[] = [];
     const scheduler = createSyncedDraftScheduler({
       selfClientId: "client-ios",
-      onFlush: (payload) => {
-        if (!online) return false;
+      jitterRatio: 0,
+      onDiagnostic: () => {},
+      onFlush: (payload): SyncedDraftFlushOutcome => {
+        if (!online) return "offline";
         flushed.push(payload.text);
-        return true;
+        return "ok";
       },
     });
 
@@ -228,10 +236,14 @@ describe("createSyncedDraftScheduler", () => {
     scheduler.schedule(
       key,
       { environmentId: envId, threadId, text: "", attachments: [] },
-      { immediate: true },
+      { immediate: true, isExplicitClear: true },
     );
     expect(flushed).toEqual(["already synced"]);
     expect(scheduler.isDirty(key)).toBe(true);
+
+    // Offline must not spin automatic retry timers.
+    vi.advanceTimersByTime(60_000);
+    expect(flushed).toEqual(["already synced"]);
 
     // Reconnect snapshot arrives with the stale pre-send timestamp: must NOT overwrite local empty state.
     expect(scheduler.shouldApplyRemote(key, null, "2026-11-28T12:00:00.000Z")).toBe(false);
@@ -241,6 +253,302 @@ describe("createSyncedDraftScheduler", () => {
     expect(flushed).toEqual(["already synced", ""]);
     expect(scheduler.isDirty(key)).toBe(false);
     scheduler.dispose();
+  });
+
+  it("retries transient failures with bounded exponential backoff and flushes newer queued image updates after an earlier failure", async () => {
+    const flushed: Array<{ text: string; attachmentCount: number }> = [];
+    let resolveFirst!: (outcome: SyncedDraftFlushOutcome) => void;
+    let attempt = 0;
+
+    const scheduler = createSyncedDraftScheduler({
+      selfClientId: "client-ios",
+      retryDelaysMs: [2_000, 4_000, 8_000],
+      jitterRatio: 0,
+      onDiagnostic: () => {},
+      onFlush: (payload) => {
+        attempt += 1;
+        flushed.push({ text: payload.text, attachmentCount: payload.attachments.length });
+        if (attempt === 1) {
+          return new Promise<SyncedDraftFlushOutcome>((resolve) => {
+            resolveFirst = resolve;
+          });
+        }
+        return "ok";
+      },
+    });
+
+    // 1. First upsert starts in flight.
+    scheduler.schedule(
+      key,
+      { environmentId: envId, threadId, text: "initial", attachments: [] },
+      { immediate: true },
+    );
+    expect(flushed).toEqual([{ text: "initial", attachmentCount: 0 }]);
+
+    // 2. While first RPC is in flight, user attaches an image (queued as readyToFlush).
+    scheduler.schedule(
+      key,
+      {
+        environmentId: envId,
+        threadId,
+        text: "initial",
+        attachments: [
+          {
+            id: "img-1",
+            type: "image",
+            name: "shot.png",
+            mimeType: "image/png",
+            sizeBytes: 100,
+            uploadedAttachmentId: "pending-00000000-0000-4000-8000-000000000001",
+          },
+        ],
+      },
+      { immediate: true },
+    );
+
+    // 3. First RPC fails transiently; newer queued image must NOT be replaced by older payload and MUST auto-retry.
+    resolveFirst("transient_failure");
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Rescheduling identical payload must not reset the retry timer.
+    vi.advanceTimersByTime(1_000);
+    scheduler.schedule(key, {
+      environmentId: envId,
+      threadId,
+      text: "initial",
+      attachments: [
+        {
+          id: "img-1",
+          type: "image",
+          name: "shot.png",
+          mimeType: "image/png",
+          sizeBytes: 100,
+          uploadedAttachmentId: "pending-00000000-0000-4000-8000-000000000001",
+        },
+      ],
+    });
+    vi.advanceTimersByTime(1_000);
+
+    expect(flushed).toEqual([
+      { text: "initial", attachmentCount: 0 },
+      { text: "initial", attachmentCount: 1 },
+    ]);
+    expect(scheduler.isDirty(key)).toBe(false);
+    scheduler.dispose();
+  });
+
+  it("caps transient automatic retries and recovers on explicit flushEnvironment", () => {
+    let shouldFail = true;
+    let calls = 0;
+    const scheduler = createSyncedDraftScheduler({
+      selfClientId: "client-ios",
+      retryDelaysMs: [2_000, 4_000],
+      jitterRatio: 0,
+      onDiagnostic: () => {},
+      onFlush: () => {
+        calls += 1;
+        return shouldFail ? "transient_failure" : "ok";
+      },
+    });
+
+    scheduler.schedule(
+      key,
+      { environmentId: envId, threadId, text: "will retry", attachments: [] },
+      { immediate: true },
+    );
+    expect(calls).toBe(1);
+
+    vi.advanceTimersByTime(2_000);
+    expect(calls).toBe(2);
+
+    vi.advanceTimersByTime(4_000);
+    expect(calls).toBe(3);
+
+    // Retries exhausted: no more automatic timers fire, but key stays dirty.
+    vi.advanceTimersByTime(60_000);
+    expect(calls).toBe(3);
+    expect(scheduler.isDirty(key)).toBe(true);
+
+    // Reconnect flush resets retry budget and succeeds.
+    shouldFail = false;
+    scheduler.flushEnvironment(envId);
+    expect(calls).toBe(4);
+    expect(scheduler.isDirty(key)).toBe(false);
+    scheduler.dispose();
+  });
+
+  it("invalidates stale in-flight callbacks after markRemoteApplied or forgetKey", async () => {
+    let resolveInFlight!: (outcome: SyncedDraftFlushOutcome) => void;
+    const flushed: string[] = [];
+    const scheduler = createSyncedDraftScheduler({
+      selfClientId: "client-ios",
+      jitterRatio: 0,
+      onDiagnostic: () => {},
+      onFlush: (payload) => {
+        flushed.push(payload.text);
+        if (flushed.length === 1) {
+          return new Promise<SyncedDraftFlushOutcome>((resolve) => {
+            resolveInFlight = resolve;
+          });
+        }
+        return "ok";
+      },
+    });
+
+    scheduler.schedule(
+      key,
+      { environmentId: envId, threadId, text: "stale text", attachments: [] },
+      { immediate: true },
+    );
+    expect(flushed).toEqual(["stale text"]);
+
+    // Remote clear arrives while the local upsert is still in flight.
+    scheduler.markRemoteApplied(key, null);
+
+    // Stale in-flight failure (or success) resolves late: must NOT resurrect dirty state or overwrite ACK.
+    resolveInFlight("transient_failure");
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(scheduler.isDirty(key)).toBe(false);
+    vi.advanceTimersByTime(30_000);
+    expect(flushed).toEqual(["stale text"]);
+    scheduler.dispose();
+  });
+
+  it("does not refresh local clear timestamp on routine empty-draft scans", () => {
+    const scheduler = createSyncedDraftScheduler({
+      selfClientId: "client-mac",
+      onFlush: () => "ok",
+    });
+
+    // Routine scan of a settings-only empty draft at T+10s must NOT stamp lastLocalClearMsByKey.
+    vi.advanceTimersByTime(10_000);
+    scheduler.schedule(key, {
+      environmentId: envId,
+      threadId,
+      text: "",
+      attachments: [],
+    });
+
+    // A remote image sent at T+5s (normal network latency) MUST still be accepted.
+    expect(scheduler.shouldApplyRemote(key, "client-ios", "2026-11-28T12:00:05.000Z")).toBe(true);
+    scheduler.dispose();
+  });
+
+  it("keeps offline non-empty drafts dirty via recordOfflineDraft until flushEnvironment", () => {
+    const flushed: SyncedDraftPayload[] = [];
+    const scheduler = createSyncedDraftScheduler({
+      selfClientId: "client-ios",
+      onFlush: (payload) => {
+        flushed.push(payload);
+        return "ok";
+      },
+    });
+
+    scheduler.recordOfflineDraft(key, {
+      environmentId: envId,
+      threadId,
+      text: "",
+      attachments: [
+        {
+          id: "img-offline",
+          type: "image",
+          name: "offline.png",
+          mimeType: "image/png",
+          sizeBytes: 512,
+          uploadedAttachmentId: "pending-00000000-0000-4000-8000-000000000009",
+        },
+      ],
+    });
+
+    expect(scheduler.isDirty(key)).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(flushed).toHaveLength(0);
+
+    scheduler.flushEnvironment(envId);
+    expect(flushed).toHaveLength(1);
+    expect(flushed[0]?.attachments[0]?.id).toBe("img-offline");
+    expect(scheduler.isDirty(key)).toBe(false);
+    scheduler.dispose();
+  });
+
+  it("normalizes mixed attachment ordering across Web and Mobile fingerprints", () => {
+    const img = {
+      id: "att-img",
+      type: "image" as const,
+      name: "photo.png",
+      mimeType: "image/png",
+      sizeBytes: 100,
+      uploadedAttachmentId: "pending-00000000-0000-4000-8000-000000000001",
+    };
+    const file = {
+      id: "att-file",
+      type: "file" as const,
+      name: "doc.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 200,
+      uploadedAttachmentId: "pending-00000000-0000-4000-8000-000000000002-pdf",
+    };
+
+    expect(syncedDraftFingerprint("hello", [img, file])).toBe(
+      syncedDraftFingerprint("hello", [file, img]),
+    );
+  });
+
+  it("delivers every event in a multi-item stream chunk via bufferSyncedDraftStream without Atom coalescing loss", async () => {
+    vi.useRealTimers();
+    const batch: ReadonlyArray<SyncedDraftEvent> = [
+      { type: "snapshot", drafts: [] },
+      {
+        type: "upserted",
+        draft: {
+          threadId: ThreadId.make("thread-a"),
+          text: "",
+          revision: 1,
+          sourceClientId: "iphone-1",
+          updatedAt: IsoDateTime.make("2026-11-28T12:00:01.000Z"),
+          attachments: [
+            {
+              id: "img-a",
+              type: "image",
+              name: "a.png",
+              mimeType: "image/png",
+              sizeBytes: 100,
+              uploadedAttachmentId: "pending-00000000-0000-4000-8000-000000000001",
+            },
+          ],
+        },
+      },
+      {
+        type: "cleared",
+        threadId: ThreadId.make("thread-b"),
+        sourceClientId: "mac-1",
+        updatedAt: IsoDateTime.make("2026-11-28T12:00:02.000Z"),
+      },
+    ];
+
+    const runtime = Atom.runtime(Layer.empty);
+    const registry = AtomRegistry.make();
+    let seq = 0;
+    const atom = runtime.atom(bufferSyncedDraftStream(Stream.fromIterable(batch), 1, () => ++seq));
+    const received: Array<SyncedDraftEvent["type"]> = [];
+    const unsubscribe = registry.subscribe(
+      atom,
+      (result) => {
+        if (AsyncResult.isSuccess(result)) {
+          for (const item of result.value.drainEvents()) {
+            received.push(item.event.type);
+          }
+        }
+      },
+      { immediate: true },
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    unsubscribe();
+    expect(received).toEqual(["snapshot", "upserted", "cleared"]);
   });
 });
 

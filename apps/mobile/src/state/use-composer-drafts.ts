@@ -1232,6 +1232,12 @@ export function schedulePersistComposerState(): void {
   }, PERSIST_DEBOUNCE_MS);
 }
 
+let hydratingPersistedComposerDrafts = false;
+
+export function isHydratingPersistedComposerDrafts(): boolean {
+  return hydratingPersistedComposerDrafts;
+}
+
 export function ensureComposerDraftsLoaded(): void {
   if (loadPromise !== null) {
     return;
@@ -1240,10 +1246,15 @@ export function ensureComposerDraftsLoaded(): void {
     appAtomRegistry.set(composerCloudDraftsAtom, persisted.cloudDrafts);
     if (Object.keys(persisted.drafts).length > 0) {
       const current = appAtomRegistry.get(composerDraftsAtom);
-      appAtomRegistry.set(composerDraftsAtom, {
-        ...persisted.drafts,
-        ...current,
-      });
+      hydratingPersistedComposerDrafts = true;
+      try {
+        appAtomRegistry.set(composerDraftsAtom, {
+          ...persisted.drafts,
+          ...current,
+        });
+      } finally {
+        hydratingPersistedComposerDrafts = false;
+      }
     }
     if (
       persisted.stickyModelSelection !== null &&
