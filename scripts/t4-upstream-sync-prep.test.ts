@@ -13,6 +13,7 @@ import {
   computeCommitComplexityWeight,
   filterSyncCommitFiles,
   isCoordinatorFirstFile,
+  missingImplementationFiles,
   packFilesByArea,
   matchExcludeFilters,
   parseSyncPrepArgs,
@@ -805,6 +806,7 @@ it("routes root files and package manifests to the coordinator", () => {
   expect(
     ["package.json", "apps/web/package.json", "apps/web/vite.config.ts", "apps/web/src/a.ts"].map(
       isCoordinatorFirstFile,
+      missingImplementationFiles,
     ),
   ).toEqual([true, true, true, false]);
 });
@@ -868,6 +870,14 @@ it.each([false, true])("combines only contiguous upstream blobs (excluded edit: 
   } finally {
     repo.cleanup();
   }
+});
+
+it("flags a missing implementation even when a companion test applies", () => {
+  const commit = makeCommit(1, ["a.ts", "a.test.ts"]);
+  const missing = new Map([["a.ts", { commits: [commit] }]]);
+  expect(missingImplementationFiles(commit, missing)).toEqual(["a.ts"]);
+  expect(missingImplementationFiles(makeCommit(2, ["a.ts"]), missing)).toEqual([]);
+  expect(missingImplementationFiles({ ...commit, files: ["a.ts", "b.ts"] }, missing)).toEqual([]);
 });
 
 it("keeps client and server domains together on a balanced four-way split", () => {

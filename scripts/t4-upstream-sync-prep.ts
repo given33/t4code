@@ -1982,6 +1982,17 @@ export function changedDependencyManifests(repoRoot: string, base = "main"): str
     );
 }
 
+// A new test can apply even though the entire implementation lives under different paths in T4.
+export function missingImplementationFiles(
+  commit: Pick<BucketableCommit, "sha" | "files">,
+  missing: ReadonlyMap<string, Pick<PreExpandMissingFileEntry, "commits">>,
+): readonly string[] {
+  const files = commit.files.filter((file) => !/\.(?:test|spec|story)\./u.test(file));
+  return files.every((file) => missing.get(file)?.commits.some((ref) => ref.sha === commit.sha))
+    ? files
+    : [];
+}
+
 export function preExpandAll(
   outDir: string,
   workers: number,
@@ -1994,6 +2005,7 @@ export function preExpandAll(
   const missing = new Map<string, PreExpandMissingFileEntry>();
   const weights = new Map<string, number>();
   const relevant: BucketableCommit[] = [];
+  const missingImplementations: (CommitRefSummary & { files: readonly string[] })[] = [];
   for (const { index } of plan.bucketPlan.buckets) {
     const sourcePath = NodePath.join(outDir, `bucket-${index}.json`);
     const bucket = JSON.parse(NodeFS.readFileSync(sourcePath, "utf8")) as BucketPreExpandInput;
@@ -2013,6 +2025,8 @@ export function preExpandAll(
       weights.set(entry.file, entry.conflictCount * (entry.locks.length ? 2 : 1));
     }
     for (const commit of bucket.commits) {
+      const absent = missingImplementationFiles(commit, missing);
+      if (absent.length) missingImplementations.push({ ...toCommitRef(commit), files: absent });
       const files = commit.files.filter((file) => weights.has(file));
       if (files.length) relevant.push({ ...commit, files });
     }
@@ -2024,6 +2038,7 @@ export function preExpandAll(
     JSON.stringify(
       {
         reinstallDependencies: changedDependencyManifests(defaultRepoRoot),
+        missingImplementations,
         conflicts: coordinatorFiles.flatMap((f) => conflicts.get(f) ?? []),
         missingFiles: coordinatorFiles.flatMap((f) => missing.get(f) ?? []),
       },
