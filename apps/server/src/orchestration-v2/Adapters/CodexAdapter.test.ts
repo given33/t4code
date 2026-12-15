@@ -1607,6 +1607,200 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect(
+    "unsubscribes and cold-reloads a thread when T3 MCP is attached or updated after read-only inspection",
+    () =>
+      Effect.gen(function* () {
+        const scenario = "reload-mcp-after-inspect";
+        const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+        let listCalls = 0;
+        const { harness, thread, controller, nativeThreadId } = yield* openCodexHarness({
+          scenario,
+          client: {
+            onRequest: (method, params, _ctrl, fallback) => {
+              if (method === "mcpServerStatus/list") {
+                listCalls += 1;
+                if (listCalls === 1) {
+                  return Effect.fail(
+                    codexRpcError(
+                      method,
+                      -32600,
+                      `thread not found: ${(params as { readonly threadId?: string }).threadId ?? ""}`,
+                    ),
+                  );
+                }
+                return Effect.succeed({ data: [] });
+              }
+              if (method === "thread/unsubscribe") {
+                return Effect.succeed({ status: "notLoaded" });
+              }
+              if (method === "thread/resume") {
+                return Effect.succeed({
+                  thread: {
+                    id: (params as { readonly threadId: string }).threadId,
+                    updatedAt: 1_782_622_450,
+                  },
+                });
+              }
+              return fallback();
+            },
+          },
+        });
+        const providerThread = thread.currentProviderThread();
+        // Simulate a server restart: the native thread is no longer loaded in Codex.
+        yield* harness.session.unloadThread!({ providerThread });
+        const baselineCount = controller.requests().length;
+
+        // Read-only inspector loads the idle thread before any MCP session is issued.
+        yield* harness.session.threadInspector!.inspect({ providerThread });
+        const afterInspect = controller.requests().slice(baselineCount);
+        const inspectResume = afterInspect.find((r) => r.method === "thread/resume")?.params as
+          | { readonly config?: Record<string, unknown> }
+          | undefined;
+        assert.isDefined(inspectResume);
+        assert.isUndefined(inspectResume?.config?.["mcp_servers.t3-code"]);
+
+        // Now a user turn issues an MCP session and resumes the thread.
+        yield* mcpSessions.set({
+          environmentId: EnvironmentId.make("environment-codex-mcp"),
+          threadId: thread.threadId,
+          providerSessionId: `provider-session-${scenario}-1`,
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer token-v1",
+          browserToolsAvailable: true,
+        });
+        yield* thread.resume();
+
+        const afterResume = controller.requests().slice(baselineCount);
+        const lifecycle = afterResume
+          .filter((r) => r.method === "thread/resume" || r.method === "thread/unsubscribe")
+          .map((r) => r.method);
+        assert.deepEqual(lifecycle, ["thread/resume", "thread/unsubscribe", "thread/resume"]);
+        const coldResume = afterResume.filter((r) => r.method === "thread/resume")[1]?.params as
+          | { readonly config?: Record<string, unknown> }
+          | undefined;
+        assert.isDefined(coldResume?.config?.["mcp_servers.t3-code"]);
+        assert.isDefined(coldResume?.config?.["mcp_servers.t3-code-direct"]);
+
+        // Subsequent turns with the same MCP session do not force extra reloads.
+        const beforeTurnsCount = controller.requests().length;
+        yield* thread.turn("first turn");
+        yield* thread.turn("second turn");
+        assert.deepEqual(
+          controller
+            .requests()
+            .slice(beforeTurnsCount)
+            .filter((r) => r.method === "thread/unsubscribe" || r.method === "thread/resume"),
+          [],
+        );
+
+        // Rotating the MCP session credential triggers a fresh unsubscribe + resume before turn/start.
+        const beforeRotateCount = controller.requests().length;
+        yield* mcpSessions.set({
+          environmentId: EnvironmentId.make("environment-codex-mcp"),
+          threadId: thread.threadId,
+          providerSessionId: `provider-session-${scenario}-2`,
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer token-v2",
+          browserToolsAvailable: true,
+        });
+        yield* thread.turn("third turn after token rotation");
+        const afterRotate = controller.requests().slice(beforeRotateCount);
+        assert.deepEqual(
+          afterRotate
+            .filter(
+              (r) =>
+                r.method === "thread/unsubscribe" ||
+                r.method === "thread/resume" ||
+                r.method === "turn/start",
+            )
+            .map((r) => r.method),
+          ["thread/unsubscribe", "thread/resume", "turn/start"],
+        );
+        const rotatedResume = afterRotate.find((r) => r.method === "thread/resume")?.params as
+          | { readonly threadId?: string; readonly config?: Record<string, unknown> }
+          | undefined;
+        assert.equal(rotatedResume?.threadId, nativeThreadId());
+        assert.nestedPropertyVal(
+          rotatedResume?.config?.["mcp_servers.t3-code"],
+          "http_headers.Authorization",
+          "Bearer token-v2",
+        );
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
+    "reloads a forked thread before its first turn when T3 MCP is issued after thread/fork",
+    () =>
+      Effect.gen(function* () {
+        const scenario = "reload-mcp-after-fork";
+        const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+        const { harness, thread, controller } = yield* openCodexHarness({ scenario });
+        const firstTurn = makeSourceTurn({
+          id: "provider-turn-fork-mcp",
+          ordinal: 1,
+          nativeId: "native-turn-fork-mcp",
+          providerThreadId: thread.currentProviderThread().id,
+          now: yield* DateTime.now,
+        });
+        const targetThreadId = ThreadId.make(`thread-${scenario}-child`);
+        const forked = yield* thread.fork({
+          sourceProviderTurns: [firstTurn],
+          providerTurnId: firstTurn.id,
+          targetThreadId,
+        });
+        const forkReq = controller.requests().find((r) => r.method === "thread/fork")?.params as
+          | { readonly config?: Record<string, unknown> }
+          | undefined;
+        assert.isUndefined(forkReq?.config?.["mcp_servers.t3-code"]);
+
+        yield* mcpSessions.set({
+          environmentId: EnvironmentId.make("environment-codex-mcp"),
+          threadId: targetThreadId,
+          providerSessionId: `provider-session-${scenario}-child`,
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer child-token",
+          browserToolsAvailable: true,
+        });
+        const beforeTurnCount = controller.requests().length;
+        yield* harness.session.startTurn({
+          appThread: { ...thread.appThread, id: targetThreadId },
+          threadId: targetThreadId,
+          providerThread: forked,
+          runId: RunId.make(`run-${scenario}-child-1`),
+          runOrdinal: 1,
+          providerTurnOrdinal: 1,
+          attemptId: RunAttemptId.make(`attempt-${scenario}-child-1`),
+          rootNodeId: NodeId.make(`node-${scenario}-child-1`),
+          message: AdapterHarness.turnMessage("delegate check"),
+          modelSelection: CODEX_TEST_MODEL_SELECTION,
+          runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
+          agentFeedback: "off",
+        });
+        const afterTurn = controller.requests().slice(beforeTurnCount);
+        assert.deepEqual(
+          afterTurn
+            .filter(
+              (r) =>
+                r.method === "thread/unsubscribe" ||
+                r.method === "thread/resume" ||
+                r.method === "turn/start",
+            )
+            .map((r) => r.method),
+          ["thread/unsubscribe", "thread/resume", "turn/start"],
+        );
+        const childResume = afterTurn.find((r) => r.method === "thread/resume")?.params as
+          | { readonly threadId?: string; readonly config?: Record<string, unknown> }
+          | undefined;
+        assert.equal(childResume?.threadId, forked.nativeThreadRef?.nativeId);
+        assert.isDefined(childResume?.config?.["mcp_servers.t3-code"]);
+        assert.isDefined(childResume?.config?.["mcp_servers.t3-code-direct"]);
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("waits for native start before interrupting an acknowledged queued turn", () =>
     Effect.gen(function* () {
       let interruptSent = false;
