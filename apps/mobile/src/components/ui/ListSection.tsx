@@ -5,6 +5,9 @@ import { Platform, View } from "react-native";
 
 import { AppText as Text } from "./AppText";
 
+export const LIST_SECTION_RADIUS =
+  Platform.OS === "android" ? MOBILE_SHAPE.group.android : MOBILE_SHAPE.group.ios;
+
 export function ListSection(props: {
   readonly title?: string;
   readonly titleIcon?: ReactNode;
@@ -27,19 +30,19 @@ export function ListSection(props: {
         </View>
       ) : null}
       <View
-        className="border-continuous bg-grouped-card"
+        className="overflow-hidden border-continuous bg-grouped-card"
         style={
           Platform.OS === "ios"
             ? lowPowerMode
-              ? { borderRadius: MOBILE_SHAPE.group.ios }
+              ? { borderRadius: LIST_SECTION_RADIUS }
               : {
-                  borderRadius: MOBILE_SHAPE.group.ios,
+                  borderRadius: LIST_SECTION_RADIUS,
                   shadowColor: "#000000",
                   shadowOpacity: 0.03,
                   shadowRadius: 8,
                   shadowOffset: { width: 0, height: 1 },
                 }
-            : { borderRadius: MOBILE_SHAPE.group.android }
+            : { borderRadius: LIST_SECTION_RADIUS }
         }
       >
         <View

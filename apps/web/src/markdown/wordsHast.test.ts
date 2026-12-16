@@ -124,8 +124,8 @@ const CASES: ReadonlyArray<readonly [markdown: string, html: string]> = [
     '<p dir="ltr">Footnote<sup><a href="#user-content-fn-1" id="user-content-user-content-fnref-1" data-footnote-ref="" aria-describedby="user-content-footnote-label">1</a></sup> and again<sup><a href="#user-content-fn-1" id="user-content-user-content-fnref-1-2" data-footnote-ref="" aria-describedby="user-content-footnote-label">1</a></sup>, unknown[^2].</p>\n<section data-footnotes="" class="footnotes" dir="ltr"><h2 class="sr-only" id="user-content-footnote-label">Footnotes</h2>\n<ol>\n<li id="user-content-user-content-fn-1">\n<p>The note\ncontinues. <a href="#user-content-fnref-1" data-footnote-backref="" aria-label="Back to reference 1" class="data-footnote-backref">↩</a> <a href="#user-content-fnref-1-2" data-footnote-backref="" aria-label="Back to reference 1-2" class="data-footnote-backref">↩<sup>2</sup></a></p>\n</li>\n</ol>\n</section>',
   ],
   [
-    "> [!NOTE]\n> An alert\n\n> [!warning] lower\n> case",
-    '<blockquote data-alert="note" dir="ltr">\n<p>An alert</p>\n</blockquote>\n<blockquote dir="ltr">\n<p>[!warning] lower\ncase</p>\n</blockquote>',
+    "> [!NOTE]\n> An alert\n\n> [!NOTE]  \n> **Hard** break\n\n> [!NOTE]<br>Raw inline\n\n> [!NOTE]<br />\n> Raw newline\n\n> [!warning] lower\n> case",
+    '<blockquote data-alert="note" dir="ltr">\n<p>An alert</p>\n</blockquote>\n<blockquote data-alert="note" dir="ltr">\n<p><strong>Hard</strong> break</p>\n</blockquote>\n<blockquote dir="ltr">\n<p>[!NOTE]<br>Raw inline</p>\n</blockquote>\n<blockquote dir="ltr">\n<p>[!NOTE]<br>\nRaw newline</p>\n</blockquote>\n<blockquote dir="ltr">\n<p>[!warning] lower\ncase</p>\n</blockquote>',
   ],
   [
     "-      wide\n-      [x](./x.ts) items\n\ntext\n\n-      loose\n\n-      items",
@@ -164,6 +164,14 @@ const CASES: ReadonlyArray<readonly [markdown: string, html: string]> = [
     '<p dir="ltr"><img src="https://x.dev/1.png" alt="one"><br>\n<img src="https://x.dev/2.png" alt="two"><br>\nText<br>\n<img src="https://x.dev/3.png" alt="three"></p>',
   ],
   [
+    "[.gitignore](.gitignore:3) and [README.md](README.md:3) and [report](file:2026/report.md)",
+    '<p dir="ltr"><a href="./.gitignore:3">.gitignore</a> and <a href="./README.md:3">README.md</a> and <a href="file:2026/report.md">report</a></p>',
+  ],
+  [
+    "[a.ts](src\\a.ts:3) and [notes](~\\work\\notes.md:3) and [share](\\\\\\\\host\\share\\a.ts:3) and [n](notes%5C100%.md:3)",
+    '<p dir="ltr"><a href="src/a.ts:3">a.ts</a> and <a href="~/work/notes.md:3">notes</a> and <a href="./%5C%5Chost%5Cshare%5Ca.ts:3">share</a> and <a href="./notes%5C100%.md:3">n</a></p>',
+  ],
+  [
     'Read :codex-file-citation[a.ts]{path="src/a.ts" line_range_start="3"} and [x :codex-file-citation[b]{path="b.ts"}](u).',
     '<p dir="ltr">Read <a href="src/a.ts#L3">a.ts</a> and <span class="has-[[data-slot=context-chip-label]]:whitespace-nowrap"><a href="u">x :codex-file-citation[b]{path="b.ts"}</a>.</span></p>',
   ],
@@ -177,7 +185,7 @@ const CASES: ReadonlyArray<readonly [markdown: string, html: string]> = [
   ],
   [
     "[file](C:\\work\\a.ts) and C:\\Users\\me\\.t3\\shot.png and \\*kept\\*",
-    '<p dir="ltr"><a href="file:///C:/work/a.ts">file</a> and C:\\Users\\me\\.t3\\shot.png and *kept*</p>',
+    '<p dir="ltr"><a href="file:///C:/work/a.ts">file</a> and <a href="file:///C:/Users/me/.t3/shot.png" data-bare-drive-path="">C:\\Users\\me\\.t3\\shot.png</a> and *kept*</p>',
   ],
   [
     '```ts title="a.ts"\nconst a = 1;\n```',
@@ -423,7 +431,8 @@ describe("wordsHast", () => {
 
   it("gives elements the source positions components read", () => {
     // A wide item's text is parsed again on its own, so its link has no place in the message.
-    const markdown = "é [a](u)\n\n- [ ] task\n\n```sh\nls\n```\n\n-      [b](./b.ts)";
+    const markdown =
+      "é [a](u)\n\n- [ ] task <input type=checkbox> QA\n\n```sh\nls\n```\n\n-      [b](./b.ts)";
     const tree = wordsHast(markdown, ASSISTANT);
     const slices: string[] = [];
     const visit = (node: Root | Element) => {
@@ -436,7 +445,13 @@ describe("wordsHast", () => {
       }
     };
     visit(tree);
-    expect(slices).toEqual(["[a](u)", "- [ ] task", "```sh\nls\n```", "-      [b](./b.ts)"]);
+    expect(slices).toEqual([
+      "[a](u)",
+      "- [ ] task <input type=checkbox> QA",
+      "[ ]",
+      "```sh\nls\n```",
+      "-      [b](./b.ts)",
+    ]);
 
     const withInsight =
       "★ Insight ─────\nInside $x^2$ and\n\n$$\ny = 1\n$$\n─────\n\nAfter [a/$b.ts](/r/a/$b.ts) and $z$.";

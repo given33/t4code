@@ -18,6 +18,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
+import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
@@ -50,6 +51,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
+  AuthSettingsWriteScope,
   type AuthEnvironmentScope,
   ProviderDriverKind,
   type RpcScopeAuthorization,
@@ -3365,7 +3367,13 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                           ),
                         ),
                       )
-                  ).pipe(Effect.provide(intakeContext)),
+                  ).pipe(
+                    Effect.provide(intakeContext),
+                    Effect.provideService(
+                      CanRememberProjectApproval,
+                      currentSession.scopes.includes(AuthSettingsWriteScope),
+                    ),
+                  ),
                 )
                 .pipe(
                   Effect.tap((result) =>
@@ -4282,7 +4290,7 @@ const layerWsRpc = (
           [WS_METHODS.mcpAppsReadResource]: (input) => mcpAppRequests.readResource(input),
           [WS_METHODS.providerMcpSignInStart]: (input) => mcpSignIn.start(input),
           [WS_METHODS.providerMcpSignInComplete]: (input) => mcpSignIn.complete(input),
-          [WS_METHODS.mcpGatewayServers]: () => mcpSignIn.gatewayServers,
+          [WS_METHODS.mcpGatewayServers]: (input) => mcpSignIn.gatewayServers(input),
           [WS_METHODS.mcpServerIcons]: () => mcpSignIn.serverIcons,
           [WS_METHODS.mcpGatewaySignInStart]: (input) => mcpSignIn.gatewaySignInStart(input),
           [WS_METHODS.mcpGatewaySignInComplete]: (input) => mcpSignIn.gatewaySignInComplete(input),

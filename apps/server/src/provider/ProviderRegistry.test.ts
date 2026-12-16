@@ -121,9 +121,13 @@ const withBundledCompatibility = (snapshot: ServerProvider) =>
     ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
   );
 
-const layerUnusedMutator = Layer.mock(
+const layerUnusedMutator = Layer.effect(
   ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator,
-)({});
+  ProviderInstanceRegistry.makeProviderInstanceRegistry<never>({
+    drivers: [],
+    configMap: {},
+  }).pipe(Effect.map(({ mutator }) => mutator)),
+).pipe(Layer.provide(SecretResolver.layer({ drivers: [], secretProviders: Effect.succeed({}) })));
 
 const layerTestHttpClient = Layer.succeed(
   HttpClient.HttpClient,

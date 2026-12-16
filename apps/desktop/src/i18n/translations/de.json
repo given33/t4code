@@ -29,16 +29,8 @@
     " ist verfügbar. Sie enthält möglicherweise eine Korrektur."
   ],
   "72dea87608e4858d": ["Auf ", ["version"], " aktualisieren"],
-  "2d25d2168fa1c177": [
-    ["version"],
-    " wird heruntergeladen. T4 Code startet neu, wenn der Download fertig ist."
-  ],
-  "f84ba10bf75e0b3d": [
-    ["version"],
-    " wird heruntergeladen (",
-    ["percent"],
-    " %). T4 Code startet neu, wenn der Download fertig ist."
-  ],
+  "6c20f0e321c37953": [["version"], " wird heruntergeladen."],
+  "c94fd55a1205c79a": [["version"], " wird heruntergeladen (", ["percent"], " %)."],
   "542df728e6d87def": "Auf der Releases-Seite findest du Updates.",
   "c53bda742e62e95f": "Releases öffnen",
   "71480900adaac4ea": "Die verwaltete Richtlinie deiner Organisation hat den Start von T4 Code verhindert. Sende die folgenden Details an deinen IT-Administrator.",
@@ -59,21 +51,30 @@
   "1d2cdba7f33a334f": "Das WSL-Backend konnte nicht starten",
   "09cb05c07588d12c": "Es wird auf das Windows-Backend ausgewichen, damit T4 Code sich öffnen kann. Aktiviere das WSL-Backend unter Einstellungen > Freigabe & Zugriff wieder, sobald die WSL-Distribution repariert ist.",
   "85d08f7399e57e45": "Ein anderer T4-Code-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende `npx t3@latest`, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `--base-dir` mit dem T3-Home des Dienstes. Öffne T4 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln.",
-  "ba163348f2c01b5d": [
+  "e09e08f8eb8c16ba": [
+    "Ein anderer T4-Code-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende `npx t3@latest`, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `",
+    ["flag"],
+    "`. Öffne T4 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+  ],
+  "dd4a3c68c585ffdd": [
     "Der T4-Code-Hintergrunddienst verwendet dieses T3-Home (PID ",
     ["pid"],
     ", Port ",
     ["port"],
     ", Version ",
     ["version"],
-    "). Stoppe ihn mit `t3 service uninstall` und übergib dabei `--base-dir` mit diesem T3-Home, und öffne T4 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "). Stoppe ihn mit `",
+    ["command"],
+    "` und öffne T4 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "af869bfdec6268ce": [
+  "0c09a290048f4494": [
     "Der T4-Code-Hintergrunddienst verwendet dieses T3-Home (PID ",
     ["pid"],
     ", Port ",
     ["port"],
-    "). Stoppe ihn mit `t3 service uninstall` und übergib dabei `--base-dir` mit diesem T3-Home, und öffne T4 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "). Stoppe ihn mit `",
+    ["command"],
+    "` und öffne T4 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
   "306681ffb59360f8": [
     "Ein anderer T4-Code-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet dieses T3-Home (PID ",
@@ -134,13 +135,18 @@
   "1cf3eda3c00343a1": "Falls du ein AppImage entpackt hast, ändere das Ziel deiner Verknüpfung auf die ursprüngliche AppImage-Datei oder installiere unter Ubuntu oder Debian das .deb-Paket. Bei einer Installation über einen Paketmanager nutze diesen für Updates.",
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stable",
+  "e53efea34895f488": "Update bereit",
+  "70bc2b9250641254": "Eine neue Version von T4 Code ist bereit zur Installation.",
+  "dee79b9d26e0ebdf": ["T4 Code ", ["version"], " ist bereit zur Installation."],
+  "3a6e43fe7bc3f250": "T4 Code startet zur Installation neu. Laufende Aufgaben werden unterbrochen.",
+  "2a756fa33474e953": "Neu starten",
+  "e821adbeb7085e2f": "Später",
   "401d077e95c45668": "Du bist auf dem neuesten Stand!",
   "1d92606c11a13465": ["T4 Code ", ["version"], " ist derzeit die neueste verfügbare Version."],
   "c38ec1ad5100c82e": "Manuelles Update erforderlich",
   "56aacf27caa5bc3a": ["T4 Code ", ["version"], " ist verfügbar."],
   "50423d47fe8e463f": "Diese Kopie kann keine Updates installieren. Starte das AppImage direkt oder installiere unter Ubuntu oder Debian das .deb-Paket.",
   "9836bb67559ddebc": "Downloads öffnen",
-  "e821adbeb7085e2f": "Später",
   "bc180ba81f137d59": "Update verfügbar",
   "504c0a203f673908": "Eine neue Version von T4 Code ist verfügbar.",
   "84d7032353f9d594": ["Du verwendest T4 Code ", ["version"], "."],
@@ -148,11 +154,6 @@
   "6b1b0f96f8c91702": "Update wird heruntergeladen",
   "0c17bed67eb9d8c5": "Eine neue Version von T4 Code wird bereits heruntergeladen.",
   "ed8f15184fc2110f": ["T4 Code ", ["version"], " wird bereits heruntergeladen."],
-  "e53efea34895f488": "Update bereit",
-  "70bc2b9250641254": "Eine neue Version von T4 Code ist bereit zur Installation.",
-  "dee79b9d26e0ebdf": ["T4 Code ", ["version"], " ist bereit zur Installation."],
-  "3a6e43fe7bc3f250": "T4 Code startet zur Installation neu. Laufende Aufgaben werden unterbrochen.",
-  "2a756fa33474e953": "Neu starten",
   "ff98238d55935e08": "Suche nach Updates fehlgeschlagen",
   "fd5639b545281ae6": "Es konnte nicht nach Updates gesucht werden.",
   "e370358afa225f8f": [

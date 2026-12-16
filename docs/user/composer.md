@@ -288,6 +288,8 @@ After you add or change skills, plugins, or MCP servers, use **Restart agent
 session** in the command palette on web and desktop. The conversation continues,
 and your next message starts the agent again with the new setup.
 
+Type `:skill-name` to open the skill picker as a text expander on web, desktop, or mobile. Choosing a local skill inserts its instructions into your draft without the YAML metadata. Edit or remove the text before sending; the skill file stays available for reuse. Unreadable or truncated files leave your draft unchanged. Remote-only skills still use `$` invocation.
+
 Provider commands must start the message to run. T3 Code commands such as
 `/model` and skill mentions work on any line.
 

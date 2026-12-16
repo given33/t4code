@@ -35,6 +35,7 @@ import {
 } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { pullRequestEnvironment } from "~/state/pullRequests";
@@ -433,6 +434,7 @@ function ConversationGroup({
     disclosure.onChange(next);
   };
   const gt = useGT();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const actors = uniqueConversationActors(events);
   const first = events[0];
   if (first === undefined) return null;
@@ -455,10 +457,22 @@ function ConversationGroup({
           >
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold">
-                {gt`${plural({ count: events.length }, { one: part`${{ formatted: events.length.toLocaleString() }} comment`, other: part`${{ formatted: events.length.toLocaleString() }} comments` })}`}
+                {gt`${plural(
+                  { count: events.length },
+                  {
+                    one: part`${{ formatted: formatCount(events.length) }} comment`,
+                    other: part`${{ formatted: formatCount(events.length) }} comments`,
+                  },
+                )}`}
               </span>
               <span className="block truncate text-3xs text-muted-foreground">
-                {gt`${plural({ count: actors.length }, { one: part`${{ formatted: actors.length.toLocaleString() }} author`, other: part`${{ formatted: actors.length.toLocaleString() }} authors` })}`}{" "}
+                {gt`${plural(
+                  { count: actors.length },
+                  {
+                    one: part`${{ formatted: formatCount(actors.length) }} author`,
+                    other: part`${{ formatted: formatCount(actors.length) }} authors`,
+                  },
+                )}`}{" "}
                 · <RelativeTime timestamp={first.at} />
               </span>
             </span>
@@ -515,6 +529,7 @@ function ReviewThreadEvent({
   reactions: ReactionSurface;
 }) {
   const gt = useGT();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const dismissed = pullRequestReviewOutcome(event.reviewState) === "dismissed";
   const [expanded, setExpanded] = useState(
     () =>
@@ -579,7 +594,13 @@ function ReviewThreadEvent({
               <>
                 {" "}
                 ·{" "}
-                {gt`${plural({ count: replyCount }, { one: part`${{ formatted: replyCount.toLocaleString() }} reply`, other: part`${{ formatted: replyCount.toLocaleString() }} replies` })}`}
+                {gt`${plural(
+                  { count: replyCount },
+                  {
+                    one: part`${{ formatted: formatCount(replyCount) }} reply`,
+                    other: part`${{ formatted: formatCount(replyCount) }} replies`,
+                  },
+                )}`}
               </>
             ) : null}
           </span>

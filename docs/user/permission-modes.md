@@ -20,6 +20,12 @@ and modes you choose in a draft keep their permissions.
 An administrator can cap the modes available on a machine with a
 [managed policy](./managed-policy.md#permission-modes); modes above the cap show who manages them.
 
+## Remembering T4 Code tool approvals
+
+When Codex asks to run a built-in T4 Code tool, such as starting a delegate, choose **Always allow in this project** to remember your approval for that tool and Codex instance. New threads in the same project use the saved approval.
+
+Open **Settings → Tools → T4 Code tools** to revoke an approval. On mobile, open **Settings → Threads → T4 Code tools**. **Reset all** clears the approvals shown by your current filters.
+
 Approve or reject requests in the conversation to let the agent continue. Permission modes do
 not prevent the agent from asking questions about the task. Subagent approval requests appear in
 the parent conversation with the subagent's name, so you can respond without switching threads.

@@ -17,6 +17,7 @@ import {
 } from "~/markdown-links";
 import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
+import { previewPositionKey } from "./previewPosition";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "@t3tools/shared/fileLinks";
 import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
@@ -25,6 +26,7 @@ import {
   shouldRenderMarkdownImageAsFileLink,
 } from "@t3tools/shared/markdownLinks";
 import { mediaKindFromPath } from "@t3tools/shared/mediaPreview";
+import { isWindowsDrivePath } from "@t3tools/shared/path";
 import {
   LARGE_MARKDOWN_CHUNK_MAX_CHARS,
   type MarkdownChunk,
@@ -45,6 +47,7 @@ interface LinkBase {
   readonly cwd: string;
   readonly dir: string;
   readonly homeDirectory?: string | undefined;
+  readonly windowsDrivePaths?: boolean | undefined;
 }
 
 function plainText(node: Nodes): string {
@@ -61,7 +64,16 @@ function fileChipMeta(node: Nodes, base: LinkBase): MarkdownFileLinkMeta | null 
     return href ? resolveMarkdownFileLinkMeta(href, base.cwd, base.dir, base.homeDirectory) : null;
   }
   if (node.tagName === "code" && node.properties.dataInlineCode != null) {
-    return resolveInlineCodeFileLinkMeta(plainText(node), base.cwd, base.dir, base.homeDirectory);
+    const meta = resolveInlineCodeFileLinkMeta(
+      plainText(node),
+      base.cwd,
+      base.dir,
+      base.homeDirectory,
+    );
+    // ChatMarkdown keeps inline `C:\x` as code on a host that cannot open drive paths.
+    return base.windowsDrivePaths === false && meta && isWindowsDrivePath(meta.filePath)
+      ? null
+      : meta;
   }
   if (node.tagName === "img") {
     const source = chatMarkdownImageSource(node.properties);
@@ -203,15 +215,13 @@ export function ChunkedMarkdown(props: {
   }
   const listRef = useRef<LegendListRef | null>(null);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
-  const homeDirectory = useAtomValue(
-    serverEnvironment.configValueAtom(props.threadRef.environmentId),
-  )?.homeDirectory;
-  const positionKey = JSON.stringify([
+  const config = useAtomValue(serverEnvironment.configValueAtom(props.threadRef.environmentId));
+  const positionKey = previewPositionKey(
     props.threadRef.environmentId,
     props.threadRef.threadId,
     props.cwd,
     props.relativePath,
-  ]);
+  );
   const saved = savedPositions.get(positionKey);
   // The list applies its initial index once, so wait for the saved chunk to stream in.
   const awaitingSaved = props.loading && saved !== undefined && saved.index >= items.length;
@@ -226,7 +236,8 @@ export function ChunkedMarkdown(props: {
   const linkBase: LinkBase = {
     cwd: props.cwd,
     dir: fileMarkdownBaseDir(props.cwd, props.relativePath),
-    homeDirectory,
+    homeDirectory: config?.homeDirectory,
+    windowsDrivePaths: config?.environment.capabilities.windowsDrivePaths,
   };
   const findText = (row: number) => {
     const item = items[row];

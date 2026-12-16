@@ -26,7 +26,6 @@ import * as McpOAuthHttp from "../auth/mcpOAuthHttp.ts";
 import type * as SqlClient from "effect/sql/SqlClient";
 import * as AssetSigner from "../assets/AssetSigner.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-import * as CloudLink from "../cloud/CloudLink.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerHttp from "../http.ts";
@@ -44,35 +43,6 @@ class PeerTestApi extends HttpApi.make("environment")
   .add(EnvironmentHttpApi.groups.metadata)
   .add(EnvironmentHttpApi.groups.mcpOAuth)
   .add(EnvironmentHttpApi.groups.peerLink) {}
-
-const unusedCloudLink = (method: string) => () => Effect.die(`unused CloudLink.${method}`);
-
-const layerUnlinkedCloudLink = Layer.succeed(
-  CloudLink.CloudLink,
-  CloudLink.CloudLink.of({
-    linkProof: unusedCloudLink("linkProof"),
-    applyRelayConfig: unusedCloudLink("applyRelayConfig"),
-    linkState: () =>
-      Effect.succeed({
-        linked: false,
-        cloudUserId: null,
-        relayUrl: null,
-        relayIssuer: null,
-        publishAgentActivity: false,
-      }),
-    unlink: unusedCloudLink("unlink"),
-    updatePreferences: unusedCloudLink("updatePreferences"),
-    updateLiveActivityPreference: unusedCloudLink("updateLiveActivityPreference"),
-    answerHealthRequest: unusedCloudLink("answerHealthRequest"),
-    mintCredential: unusedCloudLink("mintCredential"),
-    reconcileDesiredLinkIfStillDesired: unusedCloudLink("reconcileDesiredLinkIfStillDesired"),
-    linkFromHostRequest: unusedCloudLink("linkFromHostRequest"),
-    registerManagedTunnelRecovery: unusedCloudLink("registerManagedTunnelRecovery"),
-    recoverManagedTunnel: unusedCloudLink("recoverManagedTunnel"),
-    startManagedTunnelIfOriginConfirmed: unusedCloudLink("startManagedTunnelIfOriginConfirmed"),
-    releaseManagedTunnelOnShutdown: unusedCloudLink("releaseManagedTunnelOnShutdown"),
-  }),
-);
 
 export const descriptorOf = (
   environmentId: string,
@@ -172,9 +142,8 @@ export const servePeer = <E, R, E2 = never, R2 = never, M = never, MR = never>(
     const layerRoutes = Layer.mergeAll(
       HttpApiBuilder.layer(PeerTestApi).pipe(
         Layer.provide(
-          McpOAuthHttp.layer.pipe(
+          McpOAuthHttp.layerWithLinkState(() => Effect.succeed({ linked: false })).pipe(
             Layer.provide(McpOAuth.layer),
-            Layer.provide(layerUnlinkedCloudLink),
           ),
         ),
         Layer.provide(PeerHttp.layer.pipe(Layer.provide(PeerClientPairing.layerIssuer))),

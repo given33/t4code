@@ -155,15 +155,11 @@ describe("opening a workspace tab", () => {
   });
 
   it("keeps Chats on the list when a phone switches back from another tab even after viewing a chat", () => {
-    const phone = { columns: false, fromAnotherTab: true, check: available };
+    const phone = { columns: false, check: available };
     const list = { routes: [home] };
     const shown = workspaceSelectionsIn([home, thread], {});
     expect(names(workspaceTabNavigationState(list, "threads", shown, phone))).toEqual(["Home"]);
-    // Re-selecting Chats, missing threads, saved threads, and drafts all stay on the list on phone.
-    const reselected = { ...phone, fromAnotherTab: false };
-    expect(names(workspaceTabNavigationState(list, "threads", shown, reselected))).toEqual([
-      "Home",
-    ]);
+    // Missing threads, saved threads, and drafts all stay on the list on phone.
     const gone = { ...phone, check: { ...available, thread: () => false } };
     expect(names(workspaceTabNavigationState(list, "threads", shown, gone))).toEqual(["Home"]);
     expect(

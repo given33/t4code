@@ -135,9 +135,10 @@ Press the microphone in the composer, or `mod+shift+d` (`mod` is Command on
 macOS and Ctrl elsewhere). While you record, the microphone becomes **Stop**:
 press it or the shortcut again to put the transcript in your draft without
 sending. `Esc` discards the recording and leaves your draft unchanged. Recordings last up to
-five minutes. Text is inserted at the cursor or replaces the selection you had
-when recording started, and the editor is read-only while dictation runs.
-Changes that reach the draft meanwhile, such as a cited message, are kept;
+five minutes. You can keep typing, paste text, or mention files in the composer
+while you dictate. Cancelling dictation keeps your edits and discards the recording.
+Text is inserted at the cursor or replaces the selection you had when recording
+started. Changes that reach the draft meanwhile, such as a cited message, are kept;
 the text then goes after your selection instead of replacing it.
 A file or thread you paste or drop in meanwhile can be removed by focusing its
 chip and pressing Backspace or Delete.

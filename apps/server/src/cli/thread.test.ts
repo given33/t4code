@@ -19,6 +19,7 @@ import { Command } from "effect/cli";
 import { vi } from "vite-plus/test";
 
 import * as McpBridge from "../mcp/AcpMcpStdioBridge.ts";
+import type { McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
 import {
   makePersistedServerRuntimeState,
   persistServerRuntimeState,
@@ -28,6 +29,7 @@ import {
   readLatestMessages,
   resolveProject,
   threadCommand,
+  ThreadToolSessionConnector,
   type ThreadTools,
   waitForRun,
 } from "./thread.ts";
@@ -50,6 +52,9 @@ vi.mock("../auth/EnvironmentAuth.ts", async (importOriginal) => {
 
 const threadId = ThreadId.make("thread-1");
 const runId = RunId.make("run-1");
+
+const provideToolSession = (call: McpToolSession["call"]) =>
+  Effect.provideService(ThreadToolSessionConnector, () => Effect.succeed({ call }));
 
 it.effect("list includes delegated threads across pages and still leaves out subagents", () =>
   Effect.gen(function* () {
@@ -250,56 +255,86 @@ it.effect("send answers the question a thread waits on instead of queuing behind
       }),
     });
     const calls: Array<{ readonly tool: string; readonly args: unknown }> = [];
-    let questions = [{ id: "color" }];
-    using _session = vi.spyOn(McpBridge, "mcpToolSession").mockReturnValue(
-      Effect.succeed({
-        call: (tool, args) => {
-          calls.push({ tool, args });
-          if (tool !== "t3_pending_request") return Effect.die(`unexpected ${tool} call`);
-          const action = (args as { readonly action: string }).action;
-          return Effect.succeed({
-            structuredContent:
-              action === "list"
-                ? { requestIds: ["request-1"] }
-                : action === "read"
-                  ? { requestId: "request-1", questions }
-                  : { sequence: 7 },
-          });
-        },
-      }),
-    );
-    yield* Command.runWith(threadCommand, { version: "0.0.0" })([
-      "send",
-      threadId,
-      "blue",
-      "--base-dir",
-      baseDir,
-    ]);
-    assert.deepStrictEqual(calls.at(-1), {
-      tool: "t3_pending_request",
-      args: { action: "respond", threadId, requestId: "request-1", answers: { color: "blue" } },
+    let questions: ReadonlyArray<Record<string, unknown>> = [];
+    const withSession = provideToolSession((tool, args) => {
+      calls.push({ tool, args });
+      if (tool !== "t3_pending_request") return Effect.die(`unexpected ${tool} call`);
+      const action = (args as { readonly action: string }).action;
+      return Effect.succeed({
+        structuredContent:
+          action === "list"
+            ? { requestIds: ["request-1"] }
+            : action === "read"
+              ? { requestId: "request-1", questions }
+              : { sequence: 7 },
+      });
     });
-    assert.strictEqual((yield* TestConsole.logLines).at(-1), "Answered.");
-
-    questions = [{ id: "color" }, { id: "size" }];
-    const error = yield* Effect.flip(
+    const send = (message: string) =>
       Command.runWith(threadCommand, { version: "0.0.0" })([
         "send",
         threadId,
-        "blue",
+        message,
         "--base-dir",
         baseDir,
-      ]),
-    );
-    assert.strictEqual(
-      error.message,
-      `Thread ${threadId} is waiting on 2 questions. Answer them in T3 Code.`,
-    );
-    assert.deepStrictEqual(calls.at(-1)?.args, {
-      action: "read",
-      threadId,
-      requestId: "request-1",
-    });
+      ]).pipe(withSession);
+    const fixed = {
+      id: "color",
+      allowCustomAnswer: false,
+      options: [
+        { label: "Blue", value: "blue" },
+        { label: '" blue "', value: " blue " },
+      ],
+    };
+    for (const { question, message, answer } of [
+      { question: { id: "color", options: [] }, message: " blue ", answer: " blue " },
+      { question: fixed, message: "Blue", answer: "blue" },
+      // Provider values that differ only in whitespace stay distinct.
+      { question: fixed, message: " blue ", answer: " blue " },
+      { question: { ...fixed, multiSelect: true }, message: "blue", answer: ["blue"] },
+    ]) {
+      questions = [question];
+      yield* send(message);
+      assert.deepStrictEqual(calls.at(-1)?.args, {
+        action: "respond",
+        threadId,
+        requestId: "request-1",
+        answers: { color: answer },
+      });
+    }
+    assert.strictEqual((yield* TestConsole.logLines).at(-1), "Answered.");
+
+    const unanswered = `Thread ${threadId} is waiting on a question this message does not answer. Answer it in T3 Code.`;
+    for (const { pending, message, detail } of [
+      {
+        pending: [
+          { id: "color", options: [] },
+          { id: "size", options: [] },
+        ],
+        message: "blue",
+        detail: `Thread ${threadId} is waiting on 2 questions. Answer them in T3 Code.`,
+      },
+      { pending: [fixed], message: "red", detail: unanswered },
+      { pending: [fixed], message: "blue ", detail: unanswered },
+      {
+        pending: [{ ...fixed, multiSelect: true, minSelections: 2 }],
+        message: "blue",
+        detail: unanswered,
+      },
+      {
+        pending: [{ ...fixed, multiSelect: true, minSelections: 2, allowCustomAnswer: true }],
+        message: "blue",
+        detail: unanswered,
+      },
+    ]) {
+      questions = pending;
+      const error = yield* Effect.flip(send(message));
+      assert.strictEqual(error.message, detail);
+      assert.deepStrictEqual(calls.at(-1)?.args, {
+        action: "read",
+        threadId,
+        requestId: "request-1",
+      });
+    }
   }).pipe(
     Effect.scoped,
     Effect.provide(

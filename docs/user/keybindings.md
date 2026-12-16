@@ -134,6 +134,12 @@ to the main window. It has no default shortcut; assign one in **Settings → Key
 `thread.regenerateTitle` generates a new title for the focused thread, like
 **Regenerate title** in the thread menu. It has no default shortcut.
 
+`thread.previousTurn` and `thread.nextTurn` jump to the previous or next prompt
+in the open thread, like the minimap arrows. Both have no default shortcut.
+
+`thread.toggleRead` marks the focused thread's latest result read or unread.
+It has no default shortcut.
+
 `chat.citeSelection` cites the text selected in an assistant message, like
 clicking **Cite**. It has no default shortcut.
 

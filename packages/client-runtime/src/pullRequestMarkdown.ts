@@ -64,6 +64,8 @@ const VIDEO_EXTENSION_PATTERN = /\.(?:mp4|webm|mov|m4v|ogv)$/iu;
 
 // Stops at the next `<`, so matching stays linear in the length of the line.
 const VIDEO_TAG_SRC_PATTERN = /<(?:video|source)\b[^<>]*\bsrc\s*=\s*["']([^"']+)["']/iu;
+// A commented-out <source> must not win over a live one; an unclosed comment consumes the block.
+const HTML_COMMENT_BLOCK_PATTERN = /<!--.*?(?:-->|$)/gsu;
 
 const STANDALONE_VIDEO_TAG_PATTERN = /^\s*<video\b/iu;
 const VIDEO_TAG_END_PATTERN = /<\/video>\s*$/iu;
@@ -482,8 +484,12 @@ function splitBodyAt(body: string, baseOffset: number): ReadonlyArray<PullReques
     while (cursor < lastCandidate && !VIDEO_TAG_CLOSE_PATTERN.test(lines[cursor]!)) {
       cursor += 1;
     }
+    const videoBlock = lines
+      .slice(index, cursor + 1)
+      .join("\n")
+      .replace(HTML_COMMENT_BLOCK_PATTERN, "");
     const source = VIDEO_TAG_END_PATTERN.test(lines[cursor]!)
-      ? VIDEO_TAG_SRC_PATTERN.exec(lines.slice(index, cursor + 1).join("\n"))?.[1]
+      ? VIDEO_TAG_SRC_PATTERN.exec(videoBlock)?.[1]
       : undefined;
     if (source !== undefined && webUrl(source) !== null) {
       flushMarkdown();

@@ -399,7 +399,11 @@ describe("resolveTranscriptCommit", () => {
       "new text",
       "en-US",
     );
-    expect(result).toMatchObject({ kind: "commit", text: expected });
+    expect(result).toMatchObject({
+      kind: "commit",
+      text: expected,
+      selection: { start: 0, end: 0 },
+    });
   });
 
   it("keeps every citation when several were inserted while recording", () => {

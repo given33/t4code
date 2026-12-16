@@ -49,6 +49,8 @@ device is connected over, so an agent on the same device can reach it.
   the environment from the internet. Use the T4 Connect address. A Tailscale
   address only works from your own tailnet.
 
+On a headless host, run `t3 mcp url` to print the running server's MCP endpoint. Use `t3 mcp url --json` to also see whether the URL uses T4 Connect.
+
 ## Approve a sign-in
 
 The first time an agent connects, it opens a sign-in page. When the agent

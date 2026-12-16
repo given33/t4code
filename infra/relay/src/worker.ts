@@ -5,10 +5,6 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Drizzle from "@alchemy.run/drizzle/Postgres";
 import * as Config from "effect/Config";
 import * as Cause from "effect/Cause";
-import * as Digest from "effect/crypto/Digest";
-import * as Mac from "effect/crypto/Mac";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as Signature from "effect/crypto/Signature";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -17,105 +13,75 @@ import * as Unify from "effect/Unify";
 import * as Etag from "effect/http/Etag";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
-import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as HttpApiScalar from "effect/http-api/HttpApiScalar";
 
 import { RelayApi } from "@t3tools/contracts/relay";
 
+import * as AccountDeletion from "./accounts/AccountDeletion.ts";
+import * as AgentActivityPublisher from "./agentActivity/AgentActivityPublisher.ts";
+import * as AgentActivityRows from "./agentActivity/AgentActivityRows.ts";
+import * as ApnsClient from "./agentActivity/ApnsClient.ts";
+import * as ApnsDeliveries from "./agentActivity/ApnsDeliveries.ts";
+import * as ApnsDeliveryQueue from "./agentActivity/ApnsDeliveryQueue.ts";
+import * as ApnsProviderTokens from "./agentActivity/ApnsProviderTokens.ts";
+import * as DeliveryAttempts from "./agentActivity/DeliveryAttempts.ts";
+import * as Devices from "./agentActivity/Devices.ts";
+import * as FcmAssertionSigner from "./agentActivity/FcmAssertionSigner.ts";
+import * as FcmClient from "./agentActivity/FcmClient.ts";
+import * as FcmDeliveries from "./agentActivity/FcmDeliveries.ts";
+import * as FcmDeliveryQueueConsumer from "./agentActivity/FcmDeliveryQueueConsumer.ts";
+import * as FcmDeliveryQueueSender from "./agentActivity/FcmDeliveryQueueSender.ts";
+import * as LiveActivities from "./agentActivity/LiveActivities.ts";
+import * as MobileRegistrations from "./agentActivity/MobileRegistrations.ts";
+import * as CloudMintSigner from "./auth/CloudMintSigner.ts";
+import * as DpopProofs from "./auth/DpopProofs.ts";
+import * as IdentityProvider from "./auth/IdentityProvider.ts";
+import * as RelayTokens from "./auth/RelayTokens.ts";
+import * as RelayConfiguration from "./Config.ts";
+import * as DatabaseHealth from "./databaseHealth.ts";
+import * as RelayDb from "./db.ts";
+import * as CloudflareApiPause from "./environments/CloudflareApiPause.ts";
+import * as EnvironmentConnector from "./environments/EnvironmentConnector.ts";
+import * as EnvironmentCredentials from "./environments/EnvironmentCredentials.ts";
+import * as EnvironmentLinker from "./environments/EnvironmentLinker.ts";
+import * as EnvironmentLinks from "./environments/EnvironmentLinks.ts";
+import * as EnvironmentPublishSignatures from "./environments/EnvironmentPublishSignatures.ts";
+import * as HostRequests from "./environments/HostRequests.ts";
+import * as ManagedEndpointAllocations from "./environments/ManagedEndpointAllocations.ts";
+import * as ManagedEndpointProvider from "./environments/ManagedEndpointProvider.ts";
+import * as ManagedEndpointReaper from "./environments/ManagedEndpointReaper.ts";
+import * as ManagedTunnelBinding from "./environments/ManagedTunnelBinding.ts";
+import * as ManagedTunnelLimits from "./environments/ManagedTunnelLimits.ts";
+import * as HeldHooks from "./hooks/HeldHooks.ts";
+import * as HookForwarder from "./hooks/HookForwarder.ts";
+import * as HookInbox from "./hooks/HookInbox.ts";
+import * as HookInboxObject from "./hooks/HookInboxObject.ts";
 import {
   RELAY_HTTP_ROUTER_CONFIG,
   traceRelayHttpRequestWith,
   withoutCapturedParentSpan,
 } from "./http/Api.ts";
-import * as CloudMintSigner from "./auth/CloudMintSigner.ts";
 import * as RelayHttpApi from "./http/Api.ts";
-import { ManagedEndpointZone, RelayApiZone, RelayDeploymentConfig } from "./zone.ts";
-import { RelayObservability } from "./observability.ts";
+import * as MobileTelemetry from "./mobileTelemetry/MobileTelemetry.ts";
 import * as Observability from "./observability.ts";
-import * as DeliveryAttempts from "./agentActivity/DeliveryAttempts.ts";
-import * as AgentActivityRows from "./agentActivity/AgentActivityRows.ts";
-import * as Devices from "./agentActivity/Devices.ts";
-import * as DpopProofs from "./auth/DpopProofs.ts";
-import * as RelayTokens from "./auth/RelayTokens.ts";
-import * as EnvironmentCredentials from "./environments/EnvironmentCredentials.ts";
-import * as EnvironmentLinks from "./environments/EnvironmentLinks.ts";
-import * as ManagedEndpointAllocations from "./environments/ManagedEndpointAllocations.ts";
-import * as LiveActivities from "./agentActivity/LiveActivities.ts";
-import * as RelayDb from "./db.ts";
+import { RelayObservability } from "./observability.ts";
 import {
   RelayApnsDeliveryDeadLetterQueue,
   RelayApnsDeliveryQueue,
-  RelayFcmDeliveryQueue,
   RelayFcmDeliveryDeadLetterQueue,
+  RelayFcmDeliveryQueue,
 } from "./queues.ts";
-import * as WebCrypto from "./WebCrypto.ts";
-import * as FcmAssertionSigner from "./agentActivity/FcmAssertionSigner.ts";
-import * as FcmClient from "./agentActivity/FcmClient.ts";
-import * as FcmDeliveryQueueSender from "./agentActivity/FcmDeliveryQueueSender.ts";
-import * as FcmDeliveries from "./agentActivity/FcmDeliveries.ts";
-import * as FcmDeliveryQueueConsumer from "./agentActivity/FcmDeliveryQueueConsumer.ts";
-import * as RelayConfiguration from "./Config.ts";
-import * as AgentActivityPublisher from "./agentActivity/AgentActivityPublisher.ts";
-import * as ApnsClient from "./agentActivity/ApnsClient.ts";
-import * as ApnsProviderTokens from "./agentActivity/ApnsProviderTokens.ts";
-import * as ApnsDeliveryQueue from "./agentActivity/ApnsDeliveryQueue.ts";
-import * as ApnsDeliveries from "./agentActivity/ApnsDeliveries.ts";
-import * as CloudflareApiPause from "./environments/CloudflareApiPause.ts";
-import * as EnvironmentConnector from "./environments/EnvironmentConnector.ts";
-import * as EnvironmentLinker from "./environments/EnvironmentLinker.ts";
-import * as HostRequests from "./environments/HostRequests.ts";
-import * as EnvironmentPublishSignatures from "./environments/EnvironmentPublishSignatures.ts";
-import * as ManagedEndpointProvider from "./environments/ManagedEndpointProvider.ts";
-import * as ManagedEndpointReaper from "./environments/ManagedEndpointReaper.ts";
-import * as ManagedTunnelLimits from "./environments/ManagedTunnelLimits.ts";
+import * as RelayRuntime from "./runtime.ts";
 import * as T3ChatAccounts from "./t3chat/T3ChatAccounts.ts";
-import * as MobileRegistrations from "./agentActivity/MobileRegistrations.ts";
-import * as HookForwarder from "./hooks/HookForwarder.ts";
-import * as ManagedTunnelBinding from "./environments/ManagedTunnelBinding.ts";
-import * as DatabaseHealth from "./databaseHealth.ts";
-import * as AccountDeletion from "./accounts/AccountDeletion.ts";
-import * as HeldHooks from "./hooks/HeldHooks.ts";
-import * as HookInbox from "./hooks/HookInbox.ts";
-import * as HookInboxObject from "./hooks/HookInboxObject.ts";
-import * as MobileTelemetry from "./mobileTelemetry/MobileTelemetry.ts";
 import { layerT4AccountAddresses } from "./t4/auth/accountAddresses.ts";
 import * as T4RelayAuthConfig from "./t4/auth/config.ts";
 import { layerMemoryT4AuthRateLimiter, layerT4AuthRoutes } from "./t4/auth/router.ts";
 import * as T4RelayAuthService from "./t4/auth/service.ts";
 import * as T4RelayAuthTokens from "./t4/auth/tokens.ts";
-
-const layerWebcrypto = Layer.mergeAll(
-  Digest.layerWebCrypto,
-  Mac.layerWebCrypto,
-  Signature.layerWebCrypto,
-).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto));
-
-const layerHttpPlatformNotSupported = Layer.succeed(HttpPlatform.HttpPlatform, {
-  platform: "web",
-  compression: {
-    algorithms: new Set<HttpPlatform.CompressionAlgorithm>(),
-    compressResponse: (response) => Effect.succeed(response),
-  },
-  fileResponse: Effect.fn("HttpPlatform.fileResponse")(function () {
-    return Effect.die("Relay API does not serve filesystem responses");
-  }),
-  fileWebResponse: Effect.fn("HttpPlatform.fileWebResponse")(function () {
-    return Effect.die("Relay API does not serve file responses");
-  }),
-});
-
-const layerRelayApi = Layer.mergeAll(
-  RelayHttpApi.layerHealthApi,
-  RelayHttpApi.layerMetadataApi,
-  RelayHttpApi.layerMobileApi,
-  RelayHttpApi.layerClientApi,
-  RelayHttpApi.layerTokenApi,
-  RelayHttpApi.layerDpopClientApi,
-  RelayHttpApi.layerServerApi,
-  RelayHttpApi.layerHostEnrollmentApi,
-);
+import * as WebCrypto from "./WebCrypto.ts";
+import { ManagedEndpointZone, RelayApiZone, RelayDeploymentConfig } from "./zone.ts";
 
 // Replacing the pair invalidates every token it has signed, so prod refuses to plan it.
 const CloudMintKeyPair = Alchemy.KeyPair("CloudMintKeyPair").pipe(
@@ -191,6 +157,8 @@ export const layer = Api.make(
     const clerkJwtAudience = yield* Config.String("CLERK_JWT_AUDIENCE").pipe(
       Config.withDefault("t3-code-relay"),
     );
+    // Self-hosted T4 relays may verify Clerk session JWTs with a public key instead of a secret.
+    const clerkJwtKey = yield* Config.String("CLERK_JWT_KEY").pipe(Config.withDefault(""));
     const t4GoogleClientId = (yield* Config.String("T4_AUTH_GOOGLE_CLIENT_ID").pipe(
       Config.withDefault(""),
     )).trim();
@@ -345,6 +313,7 @@ export const layer = Api.make(
         apns: apnsCredentials,
         apnsDeliveryJobSigningSecret: yield* apnsDeliveryJobSigningSecret,
         clerkSecretKey,
+        ...(clerkJwtKey.trim().length > 0 ? { clerkJwtKey: clerkJwtKey.trim() } : {}),
         clerkPublishableKey,
         clerkJwtAudience,
         ...(clerkWebhookSigningSecret ? { clerkWebhookSigningSecret } : {}),
@@ -394,34 +363,40 @@ export const layer = Api.make(
       }),
     });
 
-    const layerRuntimeCore = Layer.mergeAll(
-      RelayTokens.layer.pipe(Layer.provideMerge(CloudMintSigner.layer)),
-      T4RelayAuthTokens.layer.pipe(Layer.provideMerge(CloudMintSigner.layer)),
-      DeliveryAttempts.layer,
-      LiveActivities.layer,
-      T3ChatAccounts.layer,
-      CloudflareApiPause.layer,
-      EnvironmentLinks.layer,
-      ManagedEndpointAllocations.layer,
-      EnvironmentCredentials.layer,
-      AgentActivityRows.layer,
-      Devices.layer,
-      layerHookInbox,
-      DpopProofs.layer,
-      layerMemoryT4AuthRateLimiter,
-    ).pipe(
-      Layer.provideMerge(
-        RelayDb.RelayTransactions.layer.pipe(
-          Layer.provideMerge(Layer.succeed(RelayDb.RelayDb, db)),
+    const layerConfig = Layer.effect(RelayConfiguration.RelayConfiguration, loadSettings);
+    const layerDb = Layer.succeed(RelayDb.RelayDb, db);
+    const layerCloudflareClients = ManagedEndpointProvider.layerCloudflareClients(
+      managedEndpointTunnelBinding,
+      managedEndpointDnsBinding,
+      alchemyRuntimeContext,
+    );
+    const layerApnsQueueSender = Layer.succeed(
+      ApnsDeliveryQueue.ApnsDeliveryQueueSender,
+      ApnsDeliveryQueue.ApnsDeliveryQueueSender.of({
+        send: Effect.fn("ApnsDeliveryQueueSender.send")(
+          function* (body) {
+            return yield* apnsDeliveryQueueSender.send(body);
+          },
+          Effect.provideService(Alchemy.RuntimeContext, alchemyRuntimeContext),
         ),
-      ),
-      Layer.provideMerge(Layer.effect(RelayConfiguration.RelayConfiguration, loadSettings)),
-      Layer.provideMerge(T4RelayAuthConfig.layer(t4AuthConfigValue)),
-      Layer.provideMerge(FetchHttpClient.layer),
-      Layer.provideMerge(layerWebcrypto),
+      }),
+    );
+    const layerFcmQueueSender = Layer.succeed(
+      FcmDeliveryQueueSender.FcmDeliveryQueueSender,
+      FcmDeliveryQueueSender.FcmDeliveryQueueSender.of({
+        send: Effect.fn("FcmDeliveryQueueSender.send")(
+          function* (body) {
+            return yield* fcmDeliveryQueueSender.send(body);
+          },
+          Effect.provideService(Alchemy.RuntimeContext, alchemyRuntimeContext),
+        ),
+      }),
     );
 
-    const layerRuntime = Layer.empty.pipe(
+    // T4-forked counterpart of RelayRuntime.layerRelayRuntime. It mirrors the
+    // upstream graph but swaps the Clerk-only account-address resolver for the
+    // T4 identity-first resolver and adds the Google-OAuth auth services.
+    const layerRelayRuntimeTier1 = Layer.empty.pipe(
       Layer.provideMerge(MobileRegistrations.layer),
       Layer.provideMerge(AgentActivityPublisher.layer),
       Layer.provideMerge(EnvironmentConnector.layer),
@@ -442,26 +417,11 @@ export const layer = Api.make(
           AccountDeletion.layer,
         ),
       ),
-      Layer.provideMerge(
-        ManagedEndpointProvider.layerCloudflareBindings(
-          managedEndpointTunnelBinding,
-          managedEndpointDnsBinding,
-          alchemyRuntimeContext,
-        ),
-      ),
+      Layer.provideMerge(ManagedEndpointProvider.layer),
+      Layer.provideMerge(DpopProofs.layer),
       Layer.provideMerge(ApnsDeliveries.layer),
       Layer.provideMerge(
         FcmDeliveries.layer.pipe(
-          Layer.provide(
-            Layer.succeed(FcmDeliveryQueueSender.FcmDeliveryQueueSender, {
-              send: Effect.fn("FcmDeliveryQueueSender.send")(
-                function* (body) {
-                  return yield* fcmDeliveryQueueSender.send(body);
-                },
-                Effect.provideService(Alchemy.RuntimeContext, alchemyRuntimeContext),
-              ),
-            }),
-          ),
           Layer.provideMerge(
             FcmClient.layer.pipe(
               Layer.provide(FcmAssertionSigner.layer),
@@ -473,11 +433,42 @@ export const layer = Api.make(
         ),
       ),
       Layer.provideMerge(ApnsClient.layer.pipe(Layer.provideMerge(ApnsProviderTokens.layer))),
+      Layer.provideMerge(ApnsDeliveryQueue.layer),
+      Layer.provideMerge(Layer.mergeAll(AgentActivityRows.layer, Devices.layer)),
+      Layer.provideMerge(EnvironmentCredentials.layer),
       Layer.provideMerge(
-        ApnsDeliveryQueue.layerCloudflareQueues(apnsDeliveryQueueSender, alchemyRuntimeContext),
+        Layer.mergeAll(
+          CloudflareApiPause.layer,
+          EnvironmentLinks.layer,
+          ManagedEndpointAllocations.layer,
+          ManagedTunnelLimits.layer,
+        ),
       ),
-      Layer.provideMerge(ManagedTunnelLimits.layer),
-      Layer.provideMerge(layerRuntimeCore),
+      Layer.provideMerge(Layer.mergeAll(LiveActivities.layer, T3ChatAccounts.layer)),
+      Layer.provideMerge(DeliveryAttempts.layer),
+      Layer.provideMerge(RelayTokens.layer.pipe(Layer.provideMerge(CloudMintSigner.layer))),
+      Layer.provideMerge(T4RelayAuthTokens.layer.pipe(Layer.provideMerge(CloudMintSigner.layer))),
+      Layer.provideMerge(RelayDb.RelayTransactions.layer),
+    );
+
+    const layerRelayRuntimeT4 = layerRelayRuntimeTier1.pipe(
+      Layer.provideMerge(layerMemoryT4AuthRateLimiter),
+      Layer.provideMerge(T4RelayAuthConfig.layer(t4AuthConfigValue)),
+      Layer.provideMerge(FetchHttpClient.layer),
+      Layer.provideMerge(RelayRuntime.layerWebcrypto),
+    );
+
+    const layerRuntime = layerRelayRuntimeT4.pipe(
+      Layer.provideMerge(
+        layerCloudflareClients.pipe(
+          Layer.provide(CloudflareApiPause.layer),
+          Layer.provide(RelayRuntime.layerWebcrypto),
+        ),
+      ),
+      Layer.provideMerge(Layer.mergeAll(layerHookInbox, layerApnsQueueSender, layerFcmQueueSender)),
+      Layer.provideMerge(IdentityProvider.layerClerk),
+      Layer.provideMerge(layerDb),
+      Layer.provideMerge(layerConfig),
     );
 
     // Fails open: a limiter outage must not drop webhooks or app telemetry.
@@ -568,21 +559,15 @@ export const layer = Api.make(
       ),
     );
 
-    const layerApp = Layer.mergeAll(
-      layerRelayApi.pipe(
-        Layer.provide(layerHostRequestRateLimiter),
-        Layer.provide(layerAgentActivityPublishRateLimiter),
+    const layerApp = RelayRuntime.layerRelayHttpApp.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          layerHostRequestRateLimiter,
+          layerAgentActivityPublishRateLimiter,
+          layerHookRateLimiter,
+          layerMobileTelemetry,
+        ),
       ),
-      HookForwarder.layerApi.pipe(
-        Layer.provide(HookForwarder.layer),
-        Layer.provide(layerHookRateLimiter),
-      ),
-      MobileTelemetry.layerApi.pipe(Layer.provide(layerMobileTelemetry)),
-      AccountDeletion.layerApi,
-    ).pipe(
-      Layer.provideMerge(RelayHttpApi.layerClientAuth),
-      Layer.provideMerge(RelayHttpApi.layerDpopClientAuth),
-      Layer.provideMerge(RelayHttpApi.layerEnvironmentAuth),
       Layer.provide(layerRuntime),
     );
 
@@ -651,32 +636,8 @@ export const layer = Api.make(
                 : Effect.logWarning("Failed to prune expired relay state", { cause }),
             ),
           ),
-          AccountDeletion.AccountDeletion.pipe(
-            Effect.flatMap((accounts) => accounts.processPending.pipe(Effect.timeout("2 minutes"))),
-            Effect.tap((result) =>
-              result.failed > 0
-                ? Effect.logError("Account deletions failed; retrying next sweep", result)
-                : Effect.void,
-            ),
-            Effect.catchCause((cause) =>
-              Cause.hasInterrupts(cause)
-                ? Effect.interrupt
-                : Effect.logError("Failed to process account deletions", { cause }),
-            ),
-          ),
-          ManagedEndpointReaper.ManagedEndpointReaper.pipe(
-            Effect.flatMap((reaper) => reaper.sweep.pipe(Effect.timeout("2 minutes"))),
-            Effect.tap((result) =>
-              result.scanned > 0
-                ? Effect.logInfo("Finished managed tunnel cleanup", result)
-                : Effect.void,
-            ),
-            Effect.catchCause((cause) =>
-              Cause.hasInterrupts(cause)
-                ? Effect.interrupt
-                : Effect.logWarning("Failed to clean up inactive managed tunnels", { cause }),
-            ),
-          ),
+          RelayRuntime.runRelayCronAccountDeletions,
+          RelayRuntime.runRelayCronTunnelReaper,
           Effect.gen(function* () {
             const planetscale =
               Option.isSome(planetscaleMetricsTokenId) && Option.isSome(planetscaleMetricsToken)
@@ -697,14 +658,7 @@ export const layer = Api.make(
               }),
             });
           }).pipe(Effect.provideService(Alchemy.RuntimeContext, alchemyRuntimeContext)),
-          AgentActivityPublisher.AgentActivityPublisher.pipe(
-            Effect.flatMap((publisher) => publisher.endIdleLiveActivities),
-            Effect.catchCause((cause) =>
-              Cause.hasInterrupts(cause)
-                ? Effect.interrupt
-                : Effect.logWarning("Failed to end idle Live Activities", { cause }),
-            ),
-          ),
+          RelayRuntime.runRelayCronIdleLiveActivities,
         ],
         { concurrency: 5, discard: true },
       ).pipe(
@@ -723,7 +677,11 @@ export const layer = Api.make(
         RelayHttpApi.layerDocsRedirectRoute,
         layerT4AuthRoutes.pipe(HttpRouter.provideRequest(layerRuntime)),
       ).pipe(
-        Layer.provide([Etag.layerWeak, layerHttpPlatformNotSupported, RelayHttpApi.layerCors]),
+        Layer.provide([
+          Etag.layerWeak,
+          RelayRuntime.layerHttpPlatformNotSupported,
+          RelayHttpApi.layerCors,
+        ]),
       ),
       RelayHttpApi.layerNotFoundRoute,
     ).pipe(

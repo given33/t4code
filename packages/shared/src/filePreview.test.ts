@@ -47,6 +47,38 @@ describe("workspace file previews", () => {
       "text",
     );
   });
+  it.each([
+    "Main.scala",
+    "build.sbt",
+    "build.groovy",
+    "Program.fs",
+    "lexer.mli",
+    "Main.elm",
+    "core.cljs",
+    "deps.edn",
+    "Main.lhs",
+    "Main.purs",
+    "Basic.lean",
+    "Nat.agda",
+    "Main.IDR",
+    "Spec.tla",
+  ])("previews %s source with a generic MIME type as text", (name) => {
+    expect(filePreviewKind({ name })).toBe("text");
+    expect(filePreviewKind({ name, mimeType: "application/octet-stream" })).toBe("text");
+  });
+  it.each(["ttf"])("previews %s fonts through signed host assets", (extension) => {
+    expect(
+      filePreviewKind({ name: `sample.${extension}`, mimeType: "application/octet-stream" }),
+    ).toBe("font");
+    expect(filePreviewKind({ name: "download", mimeType: `font/${extension}` })).toBe("font");
+    expect(isWorkspaceFontPreviewPath(`/tmp/sample.${extension.toUpperCase()}`)).toBe(true);
+    expect(isWorkspacePreviewEntryPath(`sample.${extension}`)).toBe(true);
+    expect(hostPreviewMimeTypeFromExtension(`.${extension}`)).toBe(`font/${extension}`);
+    expect(isWorkspaceFontPreviewPath(`sample.${extension}?download=1`)).toBe(false);
+    expect(filePreviewKind({ name: `sample.${extension}`, mimeType: "application/zip" })).toBe(
+      "archive",
+    );
+  });
   it("recognizes compound archives and MIME aliases", () => {
     expect(filePreviewKind({ name: "archive.tar.gz" })).toBe("archive");
     expect(filePreviewKind({ name: "download", mimeType: "application/x-gzip" })).toBe("archive");
@@ -213,11 +245,23 @@ describe("attachment preview classification", () => {
     ["paper.tex", "application/x-tex", "text"],
     ["paper.latex", "application/x-latex", "text"],
     ["manual.texi", "application/x-texinfo", "text"],
+    ["analysis.Rmd", "", "text"],
+    ["report.qmd", "", "text"],
+    ["thesis.typ", "", "text"],
+    ["article.cls", "application/octet-stream", "text"],
+    ["macros.sty", "", "text"],
+    ["notes.textile", "", "text"],
+    ["Module.pod", "", "text"],
+    ["guide.rdoc", "", "text"],
     ["setup.ps1", "application/x-powershell", "text"],
     ["Thread-0123456789abcdef.jsonl", "application/x-ndjson", "text"],
     ["build.bat", "application/x-bat", "text"],
     ["episode.srt", "application/x-subrip", "text"],
     ["episode.srt", "", "text"],
+    ["captions.vtt", "", "text"],
+    ["episode.ass", "application/octet-stream", "text"],
+    ["invite.ics", "", "text"],
+    ["card.vcf", "", "text"],
     ["episode.sami", "application/x-sami", "text"],
     ["app.coffee", "application/vnd.coffeescript", "text"],
     ["renovate.json5", "application/json5", "text"],
@@ -226,6 +270,16 @@ describe("attachment preview classification", () => {
     ["prod.tfvars", "application/octet-stream", "text"],
     ["terragrunt.hcl", "", "text"],
     ["user.proto", "", "text"],
+    ["service.thrift", "", "text"],
+    ["schema.capnp", "application/octet-stream", "text"],
+    ["monster.fbs", "", "text"],
+    ["user.avsc", "application/octet-stream", "text"],
+    ["config.pbtxt", "", "text"],
+    ["message.textproto", "", "text"],
+    ["layout.kdl", "", "text"],
+    ["settings.ron", "application/octet-stream", "text"],
+    ["config.hjson", "", "text"],
+    ["package.dhall", "application/octet-stream", "text"],
     ["schema.prisma", "application/octet-stream", "text"],
     ["schema.dtd", "application/xml-dtd", "text"],
     ["chars.ent", "application/xml-external-parsed-entity", "text"],
@@ -289,10 +343,20 @@ describe("attachment preview classification", () => {
     ["config.yaml.j2", "application/octet-stream", "text"],
     ["init.el", "", "text"],
     ["CMakeLists.cmake", "application/octet-stream", "text"],
+    ["setup.cfg", "", "text"],
+    ["build.ninja", "application/octet-stream", "text"],
+    ["BUILD.gn", "", "text"],
+    ["Android.bp", "application/octet-stream", "text"],
+    ["rules.MAK", "", "text"],
     ["config.jsonnet", "", "text"],
     ["top.sv", "application/octet-stream", "text"],
     ["boot.asm", "", "text"],
     ["solver.f90", "application/octet-stream", "text"],
+    ["solver.f08", "", "text"],
+    ["app.d", "application/octet-stream", "text"],
+    ["unit1.pas", "", "text"],
+    ["main.adb", "application/octet-stream", "text"],
+    ["payroll.cbl", "", "text"],
     ["LICENSE-MIT", "", "text"],
     ["LICENCE", "", "text"],
     ["COPYING", "application/octet-stream", "text"],

@@ -87,7 +87,10 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { PullRequestStackMenu } from "./PullRequestStackMenu";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import {
+  pullRequestAuthenticationSettingsProvider,
+  sourceControlClients,
+} from "@t3tools/client-runtime/source-control-clients";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { vcsEnvironment } from "~/state/vcs";
 import { RelativeTime } from "~/components/RelativeTime";
@@ -1669,6 +1672,9 @@ export function PullRequestDetailPanel({
     );
   }
 
+  const detailFailure = detailQuery.failure;
+  const settingsProvider = pullRequestAuthenticationSettingsProvider(detailFailure);
+
   return (
     // One tooltip for the panel's many triggers; mounting one per trigger dominated opening it.
     <SharedTooltipProvider>
@@ -1918,10 +1924,10 @@ export function PullRequestDetailPanel({
                     <span className="ml-auto inline-flex shrink-0 items-baseline justify-end gap-2 text-2xs">
                       <span
                         className="inline-flex items-baseline gap-1 tabular-nums"
-                        aria-label={gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: detail.changedFiles.toLocaleString() }} changed file`, other: part`${{ formatted: detail.changedFiles.toLocaleString() }} changed files` })}`}
+                        aria-label={gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: formatCount(detail.changedFiles) }} changed file`, other: part`${{ formatted: formatCount(detail.changedFiles) }} changed files` })}`}
                       >
                         <FileDiffIcon aria-hidden className="size-3 self-center" />
-                        {detail.changedFiles.toLocaleString()}
+                        {formatCount(detail.changedFiles)}
                       </span>
                       <PullRequestChangeBreakdownStat
                         environmentId={environmentId}
@@ -2120,7 +2126,7 @@ export function PullRequestDetailPanel({
                       aria-label={
                         activityError
                           ? gt`Comments unavailable`
-                          : gt`${plural({ count: detail.commentCount }, { one: part`${{ formatted: detail.commentCount.toLocaleString() }} comment`, other: part`${{ formatted: detail.commentCount.toLocaleString() }} comments` })}`
+                          : gt`${plural({ count: detail.commentCount }, { one: part`${{ formatted: formatCount(detail.commentCount) }} comment`, other: part`${{ formatted: formatCount(detail.commentCount) }} comments` })}`
                       }
                     >
                       <MessageSquareIcon aria-hidden className="size-3" />
@@ -2128,14 +2134,14 @@ export function PullRequestDetailPanel({
                         ? "-"
                         : activityPending
                           ? "…"
-                          : detail.commentCount.toLocaleString()}
+                          : formatCount(detail.commentCount)}
                     </span>
                     <span
                       className="inline-flex items-center gap-1"
                       aria-label={
                         activityError
                           ? gt`Commits unavailable`
-                          : gt`${plural({ count: detail.commits.length }, { one: part`${{ formatted: detail.commits.length.toLocaleString() }} commit`, other: part`${{ formatted: detail.commits.length.toLocaleString() }} commits` })}`
+                          : gt`${plural({ count: detail.commits.length }, { one: part`${{ formatted: formatCount(detail.commits.length) }} commit`, other: part`${{ formatted: formatCount(detail.commits.length) }} commits` })}`
                       }
                     >
                       <GitCommitHorizontalIcon aria-hidden className="size-3" />
@@ -2143,7 +2149,7 @@ export function PullRequestDetailPanel({
                         ? "-"
                         : activityPending
                           ? "…"
-                          : detail.commits.length.toLocaleString()}
+                          : formatCount(detail.commits.length)}
                     </span>
                     {detail.reviewDecision ? (
                       <PullRequestReviewDecisionGlyph decision={detail.reviewDecision} labeled />
@@ -2155,9 +2161,9 @@ export function PullRequestDetailPanel({
                         )}
                       >
                         <PullRequestReviewOutcomeIcon outcome="approved" className="size-3" />
-                        <span aria-hidden>{approvalCount.toLocaleString()}</span>
+                        <span aria-hidden>{formatCount(approvalCount)}</span>
                         <span className="sr-only">
-                          {gt`${plural({ count: approvalCount }, { one: part`${{ formatted: approvalCount.toLocaleString() }} approval`, other: part`${{ formatted: approvalCount.toLocaleString() }} approvals` })}`}
+                          {gt`${plural({ count: approvalCount }, { one: part`${{ formatted: formatCount(approvalCount) }} approval`, other: part`${{ formatted: formatCount(approvalCount) }} approvals` })}`}
                         </span>
                       </span>
                     ) : null}
@@ -2214,12 +2220,13 @@ export function PullRequestDetailPanel({
         >
           {detailQuery.error && !detail ? (
             <PullRequestsUnavailableState
-              {...(isPullRequestNotFound(detailQuery.failure)
+              {...(isPullRequestNotFound(detailFailure)
                 ? {
                     title: gt`${select({ term: changeRequestTermKind(terminology) }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number: reference.number }} not found`,
                     error: gt`It may be an issue rather than a ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}, or this account can't see it.`,
                   }
                 : { error: detailQuery.error })}
+              {...(settingsProvider === undefined ? {} : { settingsEnvironmentId: environmentId })}
               refreshing={detailQuery.isPending}
               onRetry={refreshDetail}
               {...(unavailableHostUrl

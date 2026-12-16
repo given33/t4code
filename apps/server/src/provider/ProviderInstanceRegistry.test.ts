@@ -196,25 +196,16 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       }),
     ),
     Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
-    Layer.provideMerge(ServerSettings.layerTest()),
+    Layer.provideMerge(ServerSettings.layerTest({ enableProviderUpdateChecks: false })),
     Layer.provideMerge(layerTestHttpClient),
-    Layer.provideMerge(ServerSettings.layerTest()),
+    Layer.provideMerge(ServerSettings.layerTest({ enableProviderUpdateChecks: false })),
     Layer.provideMerge(
       Layer.succeed(
         ProviderEventLoggers.ProviderEventLoggers,
         ProviderEventLoggers.NoOpProviderEventLoggers,
       ),
     ),
-    // A real lookup runs `npm view` with its cache in the temp base dir and can outlive that
-    // dir's removal at teardown; no test here checks version advisories.
-    Layer.provideMerge(
-      Layer.succeed(ProviderLatestVersions.ProviderLatestVersions, {
-        cached: () => Effect.succeed(null),
-        lastKnown: () => Effect.succeed(null),
-        invalidate: () => Effect.void,
-        invalidateAll: Effect.void,
-      }),
-    ),
+    Layer.provideMerge(ProviderLatestVersions.layer),
     Layer.provideMerge(McpProviderSessions.layer),
     Layer.provideMerge(ProviderInstallationGate.layer),
     Layer.provideMerge(ModelManifest.layerTest),

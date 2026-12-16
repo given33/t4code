@@ -9,6 +9,12 @@ import { formatHostForUrl, isWildcardHost } from "@t3tools/shared/hostClassifica
 import packageJson from "../package.json" with { type: "json" };
 import type * as ServerConfig from "./config.ts";
 
+export const RuntimeConnectTunnel = Schema.Struct({
+  pid: Schema.Int,
+  hostname: Schema.String.check(Schema.isPattern(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i)),
+  unreachable: Schema.Boolean,
+});
+
 export const PersistedServerRuntimeState = Schema.Struct({
   version: Schema.Literal(1),
   pid: Schema.Int,
@@ -20,6 +26,7 @@ export const PersistedServerRuntimeState = Schema.Struct({
   origin: Schema.String,
   // Public HTTPS origin advertised by a reverse proxy or Tailscale Serve for pairing links.
   advertisedUrl: Schema.optional(Schema.String),
+  connectTunnel: Schema.optional(RuntimeConnectTunnel),
   // Dev is single-origin: browsers must pair through this URL, not `origin`.
   devUrl: Schema.optional(Schema.String),
   startedAt: Schema.String,

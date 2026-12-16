@@ -153,10 +153,18 @@ function attachListItemIndentationNormalizer(this: MarkdownParser) {
     const markdown = file.value;
 
     const visit = (node: MarkdownAstNode, source: string) => {
-      if (!node.children) {
+      if (
+        !node.children ||
+        node.type === "paragraph" ||
+        node.type === "heading" ||
+        node.type === "table"
+      ) {
         return;
       }
-      if (!node.children.some((child) => isSameLineOverIndentedCode(child, node, source))) {
+      if (
+        node.type !== "listItem" ||
+        !node.children.some((child) => isSameLineOverIndentedCode(child, node, source))
+      ) {
         for (const child of node.children) visit(child, source);
         return;
       }

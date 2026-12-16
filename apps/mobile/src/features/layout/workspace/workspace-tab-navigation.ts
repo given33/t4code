@@ -285,10 +285,10 @@ function detailRoute(
 }
 
 /**
- * The root stack for opening a workspace tab: its list and, with columns, the page it last showed
- * (Settings falls back to its default). Compact single-column windows (phones) always land on the
- * tab's list rather than hijacking back into a previously visited chat. Routes on screen keep their
- * keys, and `overlays` (open sheets) stay on top.
+ * The root stack for opening a workspace tab. With columns the detail column must show
+ * something, so the tab reopens the page it last showed (Settings falls back to its default);
+ * without columns the tab opens on its list. Routes already on screen keep their keys, and
+ * `overlays` (open sheets) stay on top.
  */
 export function workspaceTabNavigationState<
   State extends { readonly routes: readonly RouteLike[] },
@@ -298,7 +298,6 @@ export function workspaceTabNavigationState<
   selections: WorkspaceSelections,
   options: {
     readonly columns: boolean;
-    readonly fromAnotherTab?: boolean;
     readonly check: WorkspaceSelectionCheck;
     readonly overlays?: readonly RouteLike[];
     readonly seedPullRequest?: (identity: Omit<PullRequestSelection, "key">) => object;

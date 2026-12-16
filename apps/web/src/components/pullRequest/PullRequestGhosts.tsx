@@ -18,6 +18,7 @@ import {
 } from "@t3tools/client-runtime/source-control-clients";
 
 import { useOpenLink } from "~/browser/useOpenLink";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 import { RelativeTime } from "~/components/RelativeTime";
 
@@ -109,6 +110,7 @@ export function PullRequestDetailGhost({
   threadRef?: ScopedThreadRef | null | undefined;
 }) {
   const gt = useGT();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const resolve = useMessages();
   const openLink = useOpenLink(threadRef);
   const tabs = requestedTabs ?? resolveFilterOptions(DEFAULT_DETAIL_TABS, resolve);
@@ -352,8 +354,8 @@ export function PullRequestDetailGhost({
                   gt`${plural(
                     { count: changedFiles },
                     {
-                      one: part`${{ formatted: changedFiles.toLocaleString() }} file`,
-                      other: part`${{ formatted: changedFiles.toLocaleString() }} files`,
+                      one: part`${{ formatted: formatCount(changedFiles) }} file`,
+                      other: part`${{ formatted: formatCount(changedFiles) }} files`,
                     },
                   )}`
                 )
@@ -361,6 +363,7 @@ export function PullRequestDetailGhost({
               diffStat={
                 seed ? (
                   <PullRequestDiffStat
+                    formatCount={formatCount}
                     additions={seed.additions ?? 0}
                     deletions={seed.deletions ?? 0}
                     className="shrink-0 font-mono text-xs"

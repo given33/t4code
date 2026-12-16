@@ -39,6 +39,8 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
         focusAtEnd: vi.fn(),
         readSelectionRange: () => ({ start: prompt.length, end: prompt.length }),
         captureAttachmentInsertion: () => undefined,
+        waitForComposition: () => undefined,
+        requestSelectionRange: vi.fn(),
         requestCitationComment: vi.fn(),
         openCitationCommentByIndex: () => false,
         readSnapshot: () => ({

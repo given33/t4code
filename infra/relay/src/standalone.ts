@@ -50,6 +50,7 @@ import * as LiveActivities from "./agentActivity/LiveActivities.ts";
 import * as MobileRegistrations from "./agentActivity/MobileRegistrations.ts";
 import * as CloudMintSigner from "./auth/CloudMintSigner.ts";
 import * as DpopProofs from "./auth/DpopProofs.ts";
+import * as IdentityProvider from "./auth/IdentityProvider.ts";
 import * as RelayTokens from "./auth/RelayTokens.ts";
 import * as RelayConfiguration from "./Config.ts";
 import * as RelayDb from "./db.ts";
@@ -529,13 +530,17 @@ const program = Effect.scoped(
       layerT4AuthService,
     ).pipe(Layer.provideMerge(layerRuntimeTier4));
 
+    const layerIdentityProvider = IdentityProvider.layerClerk.pipe(
+      Layer.provide(RelayConfiguration.layer(relaySettings)),
+    );
+
     const layerRuntime = Layer.mergeAll(
       MobileRegistrations.layer,
       layerMemoryT4AuthRateLimiter,
       HostRequests.layer.pipe(
         Layer.provideMerge(Layer.mergeAll(HostRequests.layerStore, layerT4AccountAddresses)),
       ),
-    ).pipe(Layer.provideMerge(layerRuntimeTier5));
+    ).pipe(Layer.provideMerge(layerRuntimeTier5), Layer.provideMerge(layerIdentityProvider));
 
     const hostRequestBuckets = new Map<string, { count: number; resetAtMs: number }>();
     const layerHostRequestRateLimiter = Layer.succeed(HostRequests.HostRequestRateLimiter, {

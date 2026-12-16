@@ -208,7 +208,7 @@ export function QuestionAttachments(props: {
           <ComposerAttachmentButton
             size="compact"
             disabled={props.disabled}
-            supportsFiles
+            supportsFiles={capabilities.fileAttachments !== undefined}
             onPickMedia={pick}
             onPickFiles={() => pick("files")}
           />

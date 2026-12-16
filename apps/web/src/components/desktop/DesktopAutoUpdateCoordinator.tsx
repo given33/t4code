@@ -51,7 +51,7 @@ export function DesktopAutoUpdateCoordinator() {
                 children: gt`Install now`,
                 onClick: () => {
                   toastManager.close(toastId);
-                  void installLocalUpdate(bridge, undefined, version);
+                  void installLocalUpdate(bridge, version);
                 },
               },
             }
@@ -95,7 +95,7 @@ export function DesktopAutoUpdateCoordinator() {
                 children: gt`Install now`,
                 onClick: () => {
                   toastManager.close(toastId);
-                  void installLocalUpdate(bridge, undefined, version);
+                  void installLocalUpdate(bridge, version);
                 },
               },
             }

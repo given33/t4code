@@ -30,6 +30,10 @@ export const AccountFallback = Context.Reference<
   | undefined
 >("t3/orchestration-v2/AccountFallback", { defaultValue: () => undefined });
 
+export const CanRememberProjectApproval = Context.Reference<boolean>(
+  "t3/orchestration-v2/CanRememberProjectApproval",
+  { defaultValue: () => false },
+);
 export const SteeringExecutionPolicyV2 = Schema.Literals(["active_steering", "interrupt_restart"]);
 export type SteeringExecutionPolicyV2 = typeof SteeringExecutionPolicyV2.Type;
 

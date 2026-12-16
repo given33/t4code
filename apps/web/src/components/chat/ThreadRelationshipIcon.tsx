@@ -80,7 +80,7 @@ export function ThreadRelationshipIcon({
     : undefined;
   const showInstanceBadge = entry !== undefined && shouldShowInstanceBadge(entry, providerEntries);
   return (
-    <span className="relative inline-flex size-4 shrink-0 items-center justify-center">
+    <span className="relative inline-flex h-4 min-w-4 shrink-0 items-center justify-center">
       {driver ? (
         <ProviderInstanceIcon
           driverKind={driver}
@@ -99,7 +99,7 @@ export function ThreadRelationshipIcon({
       <span
         className={cn(
           "absolute size-2 rounded-full border-2 border-card",
-          compactFallback && !driver ? "-right-0.5" : "-right-1",
+          compactFallback && !driver ? "-right-0.5" : "left-3",
           anyInstanceBadge
             ? compactFallback && !driver
               ? "-top-0.5"

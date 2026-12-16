@@ -61,6 +61,7 @@ import {
   workEntryReadOutput,
 } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
@@ -147,10 +148,12 @@ export function ThreadReadLabel({
   environmentId: EnvironmentId;
   linked: boolean;
 }) {
+  const dir = textDirection(label.title);
   const title = linked ? (
     <Link
       to="/$environmentId/$threadId"
       params={{ environmentId, threadId: label.threadId }}
+      dir={dir}
       className="min-w-0 truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       onClick={stopRowToggle}
       onKeyDown={stopRowToggle}
@@ -158,7 +161,9 @@ export function ThreadReadLabel({
       {label.title}
     </Link>
   ) : (
-    <span className="min-w-0 truncate">{label.title}</span>
+    <span className="min-w-0 truncate" dir={dir}>
+      {label.title}
+    </span>
   );
   return (
     <span className="flex min-w-0">

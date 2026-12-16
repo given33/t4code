@@ -31,6 +31,7 @@ import { vi } from "vite-plus/test";
 
 import * as CloudMintSigner from "../../auth/CloudMintSigner.ts";
 import * as DpopProofs from "../../auth/DpopProofs.ts";
+import * as IdentityProvider from "../../auth/IdentityProvider.ts";
 import * as RelayTokens from "../../auth/RelayTokens.ts";
 import * as RelayConfiguration from "../../Config.ts";
 import * as RelayHttpApi from "../../http/Api.ts";
@@ -281,9 +282,20 @@ describe("Relay Api auth routing for T4 session JWTs", () => {
         consume: Effect.fn("mock.dpop.consume")(() => Effect.succeed(true)),
         pruneExpired: Effect.void,
       });
+      const identityProviderLayer = IdentityProvider.layerClerk.pipe(
+        Layer.provideMerge(RelayConfiguration.layer(googleOnlyRelayConfig)),
+      );
       const tokenHandlers = RelayHttpApi.layerTokenApi.pipe(
         HttpRouter.provideRequest(RelayConfiguration.layer(googleOnlyRelayConfig)),
-        Layer.provide(Layer.mergeAll(baseLayers, relayTokensLayer, dpopReplayMock, mockT4Auth)),
+        Layer.provide(
+          Layer.mergeAll(
+            baseLayers,
+            relayTokensLayer,
+            dpopReplayMock,
+            mockT4Auth,
+            identityProviderLayer,
+          ),
+        ),
       );
       const clientAuthProbeRoute = HttpRouter.add(
         "GET",
@@ -301,7 +313,9 @@ describe("Relay Api auth routing for T4 session JWTs", () => {
         }),
       ).pipe(
         HttpRouter.provideRequest(
-          RelayHttpApi.layerClientAuth.pipe(Layer.provide(Layer.mergeAll(baseLayers, mockT4Auth))),
+          RelayHttpApi.layerClientAuth.pipe(
+            Layer.provide(Layer.mergeAll(baseLayers, mockT4Auth, identityProviderLayer)),
+          ),
         ),
       );
       const routesLayer = Layer.mergeAll(

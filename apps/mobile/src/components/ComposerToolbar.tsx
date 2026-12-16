@@ -55,9 +55,10 @@ export function ComposerInlineControl(props: {
   const circleSize = Math.round((props.size === "large" ? 44 : 30) * scale);
   const iconSize = props.size === "large" ? 20 : smallIconSize;
   const iconNode = props.renderIcon ? (
+    // minWidth, not width: an account tab beside the logo makes the icon wider.
     <View
-      className="size-4 shrink-0 items-center justify-center"
-      style={{ width: iconSize, height: iconSize }}
+      className="shrink-0 items-center justify-center"
+      style={{ minWidth: iconSize, height: iconSize }}
     >
       {props.renderIcon(iconSize)}
     </View>

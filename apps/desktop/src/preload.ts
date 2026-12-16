@@ -69,6 +69,10 @@ ipcRenderer.on(IpcChannels.WHEEL_ZOOM_ENABLED_CHANGED_CHANNEL, (_event, enabled:
   }
 });
 
+ipcRenderer.on(IpcChannels.MUSIC_PLAYBACK_CHANNEL, (_, playing: boolean) => {
+  document.documentElement?.toggleAttribute("data-music-playing", playing);
+});
+
 if (clientPlatform === "darwin") {
   // Native buttons ignore Chromium zoom; reserve native points even after reload.
   const syncWindowControlInset = () => {
