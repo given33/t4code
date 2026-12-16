@@ -51,6 +51,7 @@ describe("inlineCodeFilePathCandidate", () => {
     ["z-ai/glm-5.3", null],
     ["share/man/ls.1", "share/man/ls.1"],
     ["docker/Dockerfile", "docker/Dockerfile"],
+    ["api/Pipfile", "api/Pipfile"],
     // punctuation that names a file in a link destination is syntax in code
     ["!dist/index.js", null],
     ["src/a.ts,src/b.ts", null],
@@ -149,6 +150,10 @@ describe("inlineCodeWebUrlCandidate", () => {
 });
 
 describe("parseMarkdownFileLink", () => {
+  it("links a bare extensionless build file name", () => {
+    expect(parseMarkdownFileLink("Pipfile")).toEqual({ path: "Pipfile" });
+  });
+
   it.each([
     ["C:%5Crepo%5Cimage.png", "C:\\repo\\image.png"],
     ["</D:/Programme/t3code/ChatMarkdown.tsx:1>", "D:/Programme/t3code/ChatMarkdown.tsx"],
@@ -654,6 +659,40 @@ describe("resolveMarkdownFileLinkTarget", () => {
     expect(INLINE_CODE_FILE_LINK_REGEX.test("~/src/C#/Program.cs")).toBe(false);
     expect(INLINE_CODE_FILE_LINK_REGEX.test("/Users/me/What?.md")).toBe(false);
     expect(INLINE_CODE_FILE_LINK_REGEX.test("/home/u/a.ts#L12")).toBe(true);
+  });
+
+  it.each([
+    "src/routes/[id=integer]/+page.svelte",
+    "src/routes/[id=integer]/+page.ts:3:5",
+    "src/routes/[[lang=locale]]/+page.server.ts:3:5",
+    "src/routes/[...rest=path]/+page.ts",
+    "src/routes/{-$locale}/about.tsx",
+    "src/routes/{-$locale}.about.tsx:3:5",
+    "src/routes/files/{$}.tsx",
+    "posts.{-$category}.tsx:3",
+    "files.{$}.tsx#L10",
+  ])("links the param route %s in inline code and markdown", (route) => {
+    expect(INLINE_CODE_FILE_LINK_REGEX.test(route)).toBe(true);
+    expect(parseMarkdownFileLink(route)).not.toBeNull();
+  });
+
+  it.each(["${dir}/file.ts", "${$locale}/file.ts", "${dir}.ts:3", "${$locale}.ts:3"])(
+    "keeps the template expression %s out of inline code and markdown file links",
+    (text) => {
+      expect(INLINE_CODE_FILE_LINK_REGEX.test(text)).toBe(false);
+      expect(parseMarkdownFileLink(text)).toBeNull();
+    },
+  );
+
+  it("keeps bare assignments out of inline code and markdown file links", () => {
+    expect(INLINE_CODE_FILE_LINK_REGEX.test("a=b/c.ts")).toBe(false);
+    expect(parseMarkdownFileLink("a=b/c.ts")).toBeNull();
+  });
+
+  it("rejects repeated optional matchers without backtracking", () => {
+    const text = `${"[[a=b]]".repeat(30)}/x=`;
+    expect(INLINE_CODE_FILE_LINK_REGEX.test(text)).toBe(false);
+    expect(parseMarkdownFileLink(text)).toBeNull();
   });
 });
 

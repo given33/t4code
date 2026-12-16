@@ -2,10 +2,11 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { dashboardIconUrl } from "@t3tools/shared/dashboardIcons";
 import { AsyncResult } from "effect/reactivity";
 import { deriveProjectIdentity } from "../../projectIdentity";
+import { textDirection } from "~/textDirection";
 import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { SearchIcon } from "lucide-react";
-import { createElement, useState, type ReactNode } from "react";
+import { createElement, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   filterProjectIconNames,
   firstEmoji,
@@ -231,11 +232,13 @@ function EmojiPane({
   pickedEmoji,
   onDraftChange,
   onPickedEmojiChange,
+  onKeyDown,
 }: {
   readonly draft: ProjectIconDraft;
   readonly pickedEmoji: string;
   readonly onDraftChange: (draft: ProjectIconDraft) => void;
   readonly onPickedEmojiChange: (emoji: string) => void;
+  readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -295,6 +298,7 @@ function EmojiPane({
               emoji: value.trim() ? (firstEmoji(value) ?? value) : pickedEmoji,
             });
           }}
+          onKeyDown={onKeyDown}
         />
       </div>
     </div>
@@ -303,18 +307,21 @@ function EmojiPane({
 
 /**
  * The icon, emoji, and monogram picker. It is controlled, so a dialog can embed it and save the
- * draft with its other fields; `preview` shows the result where it will render.
+ * draft with its other fields; `preview` shows the result where it will render. `onEnter` runs on
+ * Enter in the letters and custom emoji fields, for hosts that are not a form.
  */
 export function ProjectIconPicker({
   draft,
   savedIcon,
   onDraftChange,
   preview,
+  onEnter,
 }: {
   readonly draft: ProjectIconDraft;
   readonly savedIcon: string | null;
   readonly onDraftChange: (draft: ProjectIconDraft) => void;
   readonly preview: ReactNode;
+  readonly onEnter?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -327,6 +334,18 @@ export function ProjectIconPicker({
   const validMonogram = isValidProjectMonogram(
     draft.letters.normalize("NFKC").trim().toUpperCase(),
   );
+  const enterKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (
+      !onEnter ||
+      event.key !== "Enter" ||
+      event.repeat ||
+      event.nativeEvent.isComposing ||
+      event.keyCode === 229
+    )
+      return;
+    event.preventDefault();
+    onEnter();
+  };
   return (
     <div className="space-y-4">
       {preview}
@@ -414,6 +433,7 @@ export function ProjectIconPicker({
           pickedEmoji={pickedEmoji}
           onDraftChange={onDraftChange}
           onPickedEmojiChange={setPickedEmoji}
+          onKeyDown={enterKeyDown}
         />
       ) : (
         <div className="space-y-1.5">
@@ -428,6 +448,7 @@ export function ProjectIconPicker({
             value={draft.letters}
             className="w-28"
             onChange={(event) => onDraftChange({ ...draft, letters: event.currentTarget.value })}
+            onKeyDown={enterKeyDown}
             aria-describedby="project-monogram-hint"
             aria-invalid={!validMonogram}
             autoComplete="off"
@@ -515,6 +536,7 @@ function ProjectIconPickerBody({
           draft={draft}
           savedIcon={current?.kind === "lucide" ? current.name : null}
           onDraftChange={setDraft}
+          onEnter={save}
           preview={
             <div className="flex items-center gap-3 rounded-xl border bg-muted/40 p-3">
               <span className="flex size-11 shrink-0 items-center justify-center rounded-lg border bg-background">
@@ -524,7 +546,9 @@ function ProjectIconPickerBody({
                 />
               </span>
               <div className="min-w-0">
-                <div className="truncate text-sm font-medium">{projectName}</div>
+                <div className="truncate text-sm font-medium" dir={textDirection(projectName)}>
+                  {projectName}
+                </div>
                 <div className="truncate text-xs text-muted-foreground">
                   {shown.kind === "lucide"
                     ? iconLabel(shown.name)

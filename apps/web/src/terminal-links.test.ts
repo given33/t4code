@@ -476,6 +476,35 @@ describe("extractTerminalLinks", () => {
     },
   );
 
+  it.each([
+    ["./src/a.js:function inner() {", "./src/a.js:function", "./src/a.js"],
+    ["/repo/src/a.js:function inner() {", "/repo/src/a.js:function", "/repo/src/a.js"],
+    ["C:\\repo\\a.js:const x = 1", "C:\\repo\\a.js:const", "C:\\repo\\a.js"],
+    ["./src/a.js:// TODO: fix", "./src/a.js://", "./src/a.js"],
+    ["/repo/src/a.css:/* TODO */", "/repo/src/a.css:/*", "/repo/src/a.css"],
+  ])(
+    "offers the file name of the grep match %s without a line as the fallback",
+    (line, text, fallback) => {
+      expect(extractTerminalLinks(line)).toEqual([
+        {
+          kind: "path",
+          text,
+          start: 0,
+          end: text.length,
+          fallback: { text: fallback, end: fallback.length },
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    "PATH=/usr/local/bin:/usr/bin",
+    "-v /tmp/app.sock:/run/app.sock:ro",
+    "/opt/node-v20.1.0:/usr/bin",
+  ])("offers no file name fallback for the colon list %s", (line) => {
+    expect(extractTerminalLinks(line).every((link) => link.fallback === undefined)).toBe(true);
+  });
+
   it("offers the closing location in a bare C# compiler diagnostic as the fallback", () => {
     const text = "Program.cs(12,5)";
     expect(extractTerminalLinks(`${text}: error CS1002: ; expected`)).toEqual([
@@ -527,6 +556,62 @@ describe("extractTerminalLinks", () => {
     const start = line.indexOf(text);
     expect(extractTerminalLinks(line)).toEqual([
       { kind: "path", text, start, end: start + text.length },
+    ]);
+  });
+
+  it.each([
+    ["./deploy.sh: 3: nosuchcmd: not found", "./deploy.sh:3"],
+    ['./deploy: 12: Syntax error: "fi" unexpected (expecting "then")', "./deploy:12"],
+    ["./app.log: 3: not found in cache", "./app.log"],
+    ["./app.log: 3: started", "./app.log"],
+    ["./build.log: 3: compiler: Illegal option --verbose", "./build.log"],
+    ["./deploy.sh: 2: set: Illegal option -o pipefail", "./deploy.sh:2"],
+    ["./deploy.sh: 4: cd: can't cd to build", "./deploy.sh:4"],
+    ["./deploy.sh: 5: exit: Illegal number: abc", "./deploy.sh:5"],
+    ["./deploy.sh: 6: shift: can't shift that many", "./deploy.sh:6"],
+    ['./deploy.sh: 7: arithmetic expression: expecting primary: "1+"', "./deploy.sh:7"],
+    ["./deploy.sh: 8: local: not in a function", "./deploy.sh:8"],
+    ["./deploy.sh: 9: r: is read only", "./deploy.sh:9"],
+    ["./deploy.sh: 10: read: arg count", "./deploy.sh:10"],
+  ])("reads a line from the number after a path only in a dash error: %j", (line, text) => {
+    expect(extractTerminalLinks(line)).toEqual([
+      { kind: "path", text, start: 0, end: line.indexOf(":") },
+    ]);
+  });
+
+  it.each([
+    ["  src/styles/partials/_mix.scss 1:19  m()", "src/styles/partials/_mix.scss", "1:19"],
+    ["  /repo/src/styles/main.scss 2:6  root stylesheet", "/repo/src/styles/main.scss", "2:6"],
+  ])("opens the path in the Sass stack frame %j at its line and column", (line, path, position) => {
+    const start = line.indexOf(path);
+    expect(extractTerminalLinks(line)).toEqual([
+      { kind: "path", text: `${path}:${position}`, start, end: start + path.length },
+    ]);
+  });
+
+  it.each([
+    ["ERROR in ./src/index.js 5:0-30", "./src/index.js", "5"],
+    ["WARNING in ./src/a.js 3:0-14", "./src/a.js", "3"],
+    ["ERROR in /repo/src/App.tsx 12:4-14:2", "/repo/src/App.tsx", "12"],
+    ["ERROR in ./src/index.js 5:0-30 later", "./src/index.js", null],
+  ])("opens the module in the webpack error %j at its line", (line, path, row) => {
+    const start = line.indexOf(path);
+    expect(extractTerminalLinks(line)).toEqual([
+      { kind: "path", text: row ? `${path}:${row}` : path, start, end: start + path.length },
+    ]);
+  });
+
+  it("reads no webpack position from a row the viewport cuts off", () => {
+    expect(extractTerminalLinks("ERROR in ./src/index.js 5:0-30", undefined, true)).toEqual([
+      { kind: "path", text: "./src/index.js", start: 9, end: 23 },
+    ]);
+  });
+
+  it("leaves a position after a single space off the path", () => {
+    const line = "compiled src/styles/main.scss 2:6 times";
+    const start = line.indexOf("src/styles/main.scss");
+    expect(extractTerminalLinks(line)).toEqual([
+      { kind: "path", text: "src/styles/main.scss", start, end: start + 20 },
     ]);
   });
 
