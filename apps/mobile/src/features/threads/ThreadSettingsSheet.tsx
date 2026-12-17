@@ -994,6 +994,7 @@ function ModelRail() {
                       iconUrl={model.providerIconUrl}
                       displayName={model.providerLabel}
                       accentColor={model.providerBadge?.accentColor}
+                      badgeText={model.providerBadge.initials}
                       showBadge
                       size={24}
                     />
