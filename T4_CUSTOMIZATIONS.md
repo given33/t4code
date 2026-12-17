@@ -920,6 +920,24 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 
 ---
 
+### 48. Mobile Chat Input Controls
+
+<!-- t4-lock: mobile-chat-input-controls -->
+
+- **Status**: `Locked`
+- **Surfaces**: Mobile
+- **Protected Paths**:
+  - `apps/mobile/src/features/threads/t4/composerControls.ts`
+  - `apps/mobile/src/features/threads/ComposerAttachmentButton.tsx`
+  - `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx`
+  - `apps/mobile/src/features/settings/SettingsFollowUpRouteScreen.tsx`
+  - `apps/mobile/src/persistence/mobile-preferences.ts`
+- **Non-Negotiable Invariants**:
+  - Chat settings hide the voice input button by default without disabling dictation or removing stop and cancel controls during recording.
+  - Camera, photo library and files default on and can be toggled independently. After filtering unsupported actions, the plus button opens a single picker directly, shows a menu for multiple actions and disappears for none.
+
+---
+
 ## Retired Customizations
 
 Reverted to upstream because upstream now covers the need (keep these out of future ports):

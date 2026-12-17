@@ -213,6 +213,10 @@ export interface Preferences {
   readonly language?: string;
   readonly microphones?: ReadonlyArray<MicrophoneEntry>;
   readonly dictationEnabled?: boolean;
+  readonly showVoiceInputButton?: boolean;
+  readonly showCameraAction?: boolean;
+  readonly showPhotoLibraryAction?: boolean;
+  readonly showFilesAction?: boolean;
   readonly rawAudioEnabled?: boolean;
   readonly projectGroupingEnabled?: boolean;
   readonly projectGroupingMode?: SidebarProjectGroupingMode;
@@ -344,6 +348,10 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     language?: string;
     microphones?: ReadonlyArray<MicrophoneEntry>;
     dictationEnabled?: boolean;
+    showVoiceInputButton?: boolean;
+    showCameraAction?: boolean;
+    showPhotoLibraryAction?: boolean;
+    showFilesAction?: boolean;
     rawAudioEnabled?: boolean;
     projectGroupingEnabled?: boolean;
     projectGroupingMode?: SidebarProjectGroupingMode;
@@ -586,6 +594,14 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (typeof parsed.language === "string") preferences.language = parsed.language;
   if (typeof parsed.dictationEnabled === "boolean") {
     preferences.dictationEnabled = parsed.dictationEnabled;
+  }
+  for (const key of [
+    "showVoiceInputButton",
+    "showCameraAction",
+    "showPhotoLibraryAction",
+    "showFilesAction",
+  ] as const) {
+    if (typeof parsed[key] === "boolean") preferences[key] = parsed[key];
   }
   if (typeof parsed.rawAudioEnabled === "boolean") {
     preferences.rawAudioEnabled = parsed.rawAudioEnabled;

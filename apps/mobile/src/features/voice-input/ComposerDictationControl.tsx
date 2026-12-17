@@ -1,6 +1,7 @@
 import type { VoiceInputErrorCode, VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
+import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { memo, use, useEffect, useRef, useState } from "react";
 import {
@@ -25,6 +26,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { cn } from "../../lib/cn";
+import { mobilePreferencesAtom } from "../../state/preferences";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { voiceInputAtom } from "./VoiceInputProvider";
@@ -292,6 +294,12 @@ export function ComposerDictationButton(props: {
   const gt = useGT();
   const navigation = useNavigation();
   const phase = props.state.phase;
+  const showButton = useAtomValue(
+    mobilePreferencesAtom,
+    (preferences) =>
+      AsyncResult.isSuccess(preferences) && preferences.value.showVoiceInputButton === true,
+  );
+  if (!showButton && (phase === "idle" || phase === "error")) return null;
   if (!props.isAvailable) {
     if (phase !== "error" || props.state.errorCode === "no-speech") return null;
     const closeInspectorSheet = use(InspectorSheetContext);
