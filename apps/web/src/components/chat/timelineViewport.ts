@@ -1,4 +1,4 @@
-import { readHtmlRenderContentHeight } from "@t3tools/shared/htmlRender";
+import { readHtmlRenderFrameHeight } from "~/t4/htmlRenderHeight";
 
 import { isInSideChatPane } from "../../lib/sideChatPane";
 import { registerCommands } from "../../shortcuts/dispatcher";
@@ -194,7 +194,7 @@ export function attachTimelineViewport(
   };
   const frameHeights = new WeakMap<HTMLIFrameElement, number>();
   const handleFrameResize = (event: MessageEvent) => {
-    const height = readHtmlRenderContentHeight(event.data);
+    const height = readHtmlRenderFrameHeight(event);
     if (height === undefined) return;
     const frame = [...scrollNode.querySelectorAll("iframe")].find(
       (frame) => frame.contentWindow === event.source,

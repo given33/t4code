@@ -271,37 +271,69 @@ export const HTML_RENDER_FULLSCREEN_PARAM = "t3-fullscreen";
 // Served with the fullscreen document so previously published pages get the bridge too.
 export const HTML_RENDER_ESCAPE_SCRIPT = `<script>${escape}</script>`;
 
-export function readHtmlRenderContentHeight(data: unknown): number | undefined {
+export function readHtmlRenderMeasurement(data: unknown) {
   if (typeof data !== "object" || data === null) return undefined;
   const { jsonrpc, method, params } = data as Record<string, unknown>;
   if (jsonrpc !== "2.0" || method !== SIZE_CHANGED_METHOD) return undefined;
-  const height =
-    typeof params === "object" && params !== null
-      ? (params as { height?: unknown }).height
-      : undefined;
-  return typeof height === "number" && Number.isFinite(height) && height > 0 ? height : undefined;
+  if (typeof params !== "object" || params === null) return undefined;
+  return readHtmlRenderSize(params);
+}
+
+export function readHtmlRenderSize(params: object) {
+  const { height, resizedFrom, reset } = params as Record<string, unknown>;
+  return typeof height === "number" && Number.isFinite(height) && height > 0
+    ? {
+        height,
+        resizedFrom: typeof resizedFrom === "number" ? resizedFrom : undefined,
+        reset: reset === true,
+      }
+    : undefined;
 }
 
 /**
- * A page that sizes itself from its frame's height can chase the frame forever and shake the
- * thread. Once reported heights change direction several times within a second, the frame holds
- * the taller of the last two for the rest of the page's life.
+ * A page can resize in response to its own frame. Follow ordinary changes, but hold the taller
+ * layout through a burst of reversals or a slower repeating pair of animated layouts.
  */
 export function htmlRenderHeightFollower() {
   let previous: number | undefined;
   let direction = 0;
-  let flips: number[] = [];
+  let lastChange = -Infinity;
+  const turns: { height: number; at: number }[] = [];
   let held: number | undefined;
-  return (reported: number, now: number): number => {
-    if (held !== undefined) return held;
-    // Flips count as the frame shows them, so a page past the fit cap is never held.
-    const height = fitHtmlRenderHeight(reported);
-    const next = previous === undefined ? 0 : Math.sign(height - previous);
-    if (next !== 0 && next === -direction) {
-      flips = [...flips.filter((at) => now - at < 1000), now];
-      if (flips.length >= 4) held = Math.max(height, previous ?? height);
+  return (
+    measurement: { height: number; reset?: boolean; resizedFrom?: number | undefined },
+    now: number,
+  ): number => {
+    const height = fitHtmlRenderHeight(measurement.height);
+    if (measurement.reset || previous === undefined || now - lastChange > 1600) {
+      turns.length = 0;
+      held = undefined;
+      direction = 0;
+    } else if (previous === height) {
+      return held ?? height;
+    } else if (held !== undefined) {
+      // New content can still grow. Once measurements settle, allow the next collapse.
+      held = Math.max(held, height);
+    } else if (height < previous && measurement.resizedFrom === height) {
+      // The page asked for A from B, then immediately asked for B from A. Keep the taller fit.
+      held = previous;
+    } else {
+      const next = Math.sign(height - previous);
+      if (next !== direction) {
+        turns.push({ height: previous, at: now });
+        if (turns.length > 4) turns.shift();
+        const [a, b, c, d] = turns;
+        if (a && b && c && d) {
+          const repeating =
+            Math.abs(a.height - c.height) <= 1 && Math.abs(b.height - d.height) <= 1;
+          if (repeating || now - a.at < 1000) {
+            held = Math.max(c.height, d.height, height);
+          }
+        }
+      }
+      direction = next;
     }
-    if (next !== 0) direction = next;
+    lastChange = now;
     previous = height;
     return held ?? height;
   };

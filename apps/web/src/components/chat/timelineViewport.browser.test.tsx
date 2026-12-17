@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { injectHtmlRenderBootstrap } from "@t3tools/shared/htmlRender";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
 
+import "~/index.css";
+import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { render } from "../../../test/render";
 import { attachTimelineViewport } from "./timelineViewport";
 
@@ -78,6 +82,74 @@ describe("attachTimelineViewport", () => {
     viewport.dispose();
     resize(800);
     expect(sources).toEqual(["command", "command"]);
+  });
+
+  it("stops re-anchoring a looping preview but resizes again on a real selection", async () => {
+    const html = injectHtmlRenderBootstrap(`<!doctype html><html><head><style>
+      body { height: 600px }
+      @media (max-height: 700px) { body.loop { height: 820px } }
+      body.chosen { height: 300px }
+    </style></head><body>
+      <button onclick="document.body.className='loop'">Show choices</button>
+      <button onclick="document.body.className='chosen'">Choose</button>
+    </body></html>`);
+    const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
+    function Chat() {
+      const [height, setHeight] = useState(400);
+      return (
+        <div data-testid="chat">
+          <div style={{ height }}>
+            <HtmlRenderDocument
+              src={src}
+              title="Preview"
+              className="size-full"
+              onContentHeight={setHeight}
+            />
+          </div>
+          <div data-testid="reply">Reply</div>
+        </div>
+      );
+    }
+    await using screen = await render(<Chat />);
+    const anchor = vi.fn();
+    const viewport = attachTimelineViewport(
+      screen.getByTestId("chat").element() as HTMLElement,
+      anchor,
+    );
+    using _viewport = { [Symbol.dispose]: viewport.dispose };
+    const preview = screen.getByTitle("Preview");
+    const frame = preview.element() as HTMLIFrameElement;
+    await vi.waitFor(() => expect(frame.clientHeight).toBe(616));
+    const reported = vi.fn();
+    const abort = new AbortController();
+    using _listener = { [Symbol.dispose]: () => abort.abort() };
+    window.addEventListener(
+      "message",
+      (event) => {
+        if (event.source === frame.contentWindow) reported(event.data?.params?.height);
+      },
+      { signal: abort.signal },
+    );
+    await page.frameLocator(preview).getByText("Show choices").click();
+    await vi.waitFor(() => expect(reported).toHaveBeenCalledWith(616));
+    expect(frame.clientHeight).toBe(836);
+    expect(anchor.mock.calls.length).toBeLessThanOrEqual(1);
+    const reply = screen.getByTestId("reply").element();
+    const top = reply.getBoundingClientRect().top;
+    anchor.mockClear();
+    for (const height of [616, 836, 616]) {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          source: frame.contentWindow,
+          data: { jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height } },
+        }),
+      );
+    }
+    expect(anchor).not.toHaveBeenCalled();
+    expect(reply.getBoundingClientRect().top).toBe(top);
+    await page.frameLocator(preview).getByText("Choose").click();
+    await vi.waitFor(() => expect(frame.clientHeight).toBe(316));
   });
 
   it("reports a scrollbar press but not a click on the scroller's empty padding", async () => {

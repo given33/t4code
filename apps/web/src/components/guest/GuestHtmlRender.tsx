@@ -4,16 +4,15 @@ import {
   HTML_RENDER_COLUMN_WIDTH,
   HTML_RENDER_CONTAIN_SCROLL_FRAGMENT,
   htmlRenderFrameHeight,
-  htmlRenderHeightFollower,
   htmlRenderResult,
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
-  readHtmlRenderContentHeight,
   readHtmlRenderLinkRequest,
 } from "@t3tools/shared/htmlRender";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { readHtmlRenderFrameHeight } from "~/t4/htmlRenderHeight";
 import { observeResize } from "~/lib/observeResize";
 
 /**
@@ -47,7 +46,7 @@ export function GuestHtmlRender({
     if (!box) return;
     setWidth(box.clientWidth);
     return observeResize(box, ([entry]) => {
-      if (entry) setWidth(entry.contentRect.width);
+      if (entry) setWidth(Math.round(entry.contentRect.width));
     });
   }, []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- posts theme changes to the iframe's window
@@ -56,13 +55,12 @@ export function GuestHtmlRender({
   }, [theme]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window message listener for the iframe's height reports and link requests
   useEffect(() => {
-    const followHeight = htmlRenderHeightFollower();
     const onMessage = (event: MessageEvent) => {
       const frame = frameRef.current;
       if (frame === null || event.source !== frame.contentWindow) return;
-      const height = readHtmlRenderContentHeight(event.data);
+      const height = readHtmlRenderFrameHeight(event);
       if (height !== undefined) {
-        setContentHeight(followHeight(height, event.timeStamp));
+        setContentHeight(height);
         return;
       }
       // Only while the reader is using this frame, so a page cannot open links on its own.

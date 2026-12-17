@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   htmlRenderFileName,
+  htmlRenderHeightFollower,
   injectHtmlRenderBootstrap,
   readHtmlRenderImageRequest,
   readHtmlRenderLinkRequest,
@@ -10,6 +11,27 @@ import {
 import { htmlRenderFromToolItem } from "./toolOutput.ts";
 
 const reference = { attachmentId: "thread-abc-123.html", title: "Chart", height: 420 };
+
+describe("htmlRenderHeightFollower", () => {
+  it("stops a repeated layout cycle even when each transition takes over a second", () => {
+    const follow = htmlRenderHeightFollower();
+    const heights = [840, 620, 840, 620, 840, 620, 840, 620];
+    const fitted = heights.map((height, index) => follow({ height }, index * 1200));
+    expect(fitted.slice(-4)).toEqual([840, 840, 840, 840]);
+    expect(follow({ height: 530 }, 12_000)).toBe(530);
+  });
+
+  it("allows an accordion to open and close and accepts new content after a fast loop", () => {
+    const follow = htmlRenderHeightFollower();
+    expect([450, 900, 450].map((height, i) => follow({ height }, i * 300))).toEqual([
+      450, 900, 450,
+    ]);
+    for (let i = 0; i < 10; i++) follow({ height: i % 2 ? 620 : 840 }, 2500 + i * 16);
+    expect(follow({ height: 620 }, 2700)).toBe(840);
+    expect(follow({ height: 1120 }, 2750)).toBe(1120);
+    expect(follow({ height: 420 }, 5000)).toBe(420);
+  });
+});
 
 describe("htmlRenderFileName", () => {
   it("never ends on half of an emoji at the length limit", () => {

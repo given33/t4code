@@ -47,7 +47,7 @@ export function HtmlRenderFrame(props: {
   const observeBox = (box: HTMLDivElement) => {
     setWidth(box.clientWidth);
     return observeResize(box, ([entry]) => {
-      if (entry) setWidth(entry.contentRect.width);
+      if (entry) setWidth(Math.round(entry.contentRect.width));
     });
   };
   // Client fonts can exceed the server-measured height and cause nested scrolling.

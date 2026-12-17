@@ -5,9 +5,11 @@ import {
   HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT,
   htmlRenderFileName,
   htmlRenderFrameHeight,
+  htmlRenderHeightFollower,
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
   readHtmlRenderImageRequest,
+  readHtmlRenderSize,
   type HtmlRenderReference,
   type HtmlRenderTheme,
 } from "@t3tools/shared/htmlRender";
@@ -77,13 +79,50 @@ function postTheme(view: WebView<object> | null, theme: HtmlRenderTheme) {
 
 const OVERFLOW_MESSAGE_TYPE = "t3-html-render-overflow";
 
-const OVERFLOW_SCRIPT = `(function(){var last;function measureHeight(){var d=document.documentElement,b=document.body;var ds=getComputedStyle(d);var pb=parseFloat(ds.paddingBottom)||0;var h=0;if(b){var bs=getComputedStyle(b);var mb=parseFloat(bs.marginBottom)||0;var rectBottom=b.getBoundingClientRect().bottom+window.scrollY+mb+pb;var scrollBottom=b.offsetTop+b.scrollHeight+mb+pb;h=Math.max(rectBottom,scrollBottom);}if(d.scrollHeight>window.innerHeight+1){h=Math.max(h,d.scrollHeight);}return Math.ceil(h);}function report(){var d=document.documentElement,b=document.body;var h=measureHeight();var x=Math.max(d.scrollWidth,b?b.scrollWidth:0)>window.innerWidth+1,y=h>window.innerHeight+1,o=x+","+y+","+h;if(o===last)return;last=o;window.ReactNativeWebView.postMessage(JSON.stringify({type:${JSON.stringify(OVERFLOW_MESSAGE_TYPE)},x:x,y:y,height:h}));}report();if(window.ResizeObserver){var r=new ResizeObserver(report);r.observe(document.documentElement);if(document.body)r.observe(document.body);}window.addEventListener("load",report);window.addEventListener("resize",report);if(document.fonts&&document.fonts.ready){document.fonts.ready.then(report);}})();true;`;
+const OVERFLOW_SCRIPT = `(function() {
+  let last, lastWidth = window.innerWidth, lastViewportHeight = window.innerHeight, interacted = false;
+  function noteInteraction(event) {
+    if (event.isTrusted) interacted = true;
+  }
+  document.addEventListener("click", noteInteraction, true);
+  document.addEventListener("keydown", noteInteraction, true);
+  function report() {
+    const root = document.documentElement, body = document.body;
+    const padding = parseFloat(getComputedStyle(root).paddingBottom) || 0;
+    let bottom = 0;
+    if (body) {
+      const margin = parseFloat(getComputedStyle(body).marginBottom) || 0;
+      bottom = Math.max(body.getBoundingClientRect().bottom + window.scrollY, body.offsetTop + body.scrollHeight) + margin + padding;
+    }
+    if (root.scrollHeight > window.innerHeight + 1) bottom = Math.max(bottom, root.scrollHeight);
+    const height = Math.ceil(bottom);
+    const x = Math.max(root.scrollWidth, body ? body.scrollWidth : 0) > window.innerWidth + 1;
+    const y = height > window.innerHeight + 1;
+    const key = x + "," + y + "," + height;
+    const reset = interacted || lastWidth !== window.innerWidth;
+    const resizedFrom = window.innerHeight !== lastViewportHeight ? lastViewportHeight : undefined;
+    lastViewportHeight = window.innerHeight;
+    if (key === last && !reset) return;
+    interacted = false;
+    lastWidth = window.innerWidth;
+    last = key;
+    window.ReactNativeWebView.postMessage(JSON.stringify({type: ${JSON.stringify(OVERFLOW_MESSAGE_TYPE)}, x, y, height, resizedFrom, reset}));
+  }
+  report();
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(report);
+    observer.observe(document.documentElement);
+    if (document.body) observer.observe(document.body);
+  }
+  window.addEventListener("load", report);
+  window.addEventListener("resize", report);
+  document.fonts?.ready.then(report);
+})();true;`;
 
-type Overflow = { readonly x: boolean; readonly y: boolean; readonly height?: number };
-
+type Overflow = { readonly x: boolean; readonly y: boolean };
 const NO_OVERFLOW: Overflow = { x: false, y: false };
 
-function readOverflowMessage(message: unknown): Overflow | null {
+function readOverflowMessage(message: unknown) {
   if (
     typeof message !== "object" ||
     message === null ||
@@ -96,14 +135,7 @@ function readOverflowMessage(message: unknown): Overflow | null {
   ) {
     return null;
   }
-  const rawHeight = "height" in message ? message.height : undefined;
-  const height =
-    typeof rawHeight === "number" && Number.isFinite(rawHeight) && rawHeight > 0
-      ? rawHeight
-      : undefined;
-  return height === undefined
-    ? { x: message.x, y: message.y }
-    : { x: message.x, y: message.y, height };
+  return { x: message.x, y: message.y, measurement: readHtmlRenderSize(message) };
 }
 
 function parseMessage(data: string): unknown {
@@ -141,6 +173,8 @@ export function HtmlRenderWebView(props: {
   const [generation, setGeneration] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [overflow, setOverflow] = useState(NO_OVERFLOW);
+  const [followHeight] = useState(htmlRenderHeightFollower);
+  const lastHeight = useRef<number | undefined>(undefined);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const webView = useRef<WebView<object>>(null);
   const crashes = useRef(0);
@@ -224,9 +258,16 @@ export function HtmlRenderWebView(props: {
           }
           const next = props.nested ? readOverflowMessage(message) : null;
           if (next !== null) {
-            setOverflow({ x: next.x, y: next.y });
-            if (next.height !== undefined) {
-              props.onContentHeight?.(next.height);
+            setOverflow((current) =>
+              current.x === next.x && current.y === next.y ? current : { x: next.x, y: next.y },
+            );
+            const { measurement } = next;
+            if (measurement) {
+              const height = followHeight(measurement, performance.now());
+              if (measurement.reset || lastHeight.current !== height) {
+                lastHeight.current = height;
+                props.onContentHeight?.(height);
+              }
             }
           }
         }}

@@ -80,6 +80,14 @@ function listenForLinks() {
 
 function reportHeight() {
   let lastHeight;
+  let lastWidth = window.innerWidth;
+  let lastViewportHeight = window.innerHeight;
+  let interacted = false;
+  function noteInteraction(event) {
+    if (event.isTrusted) interacted = true;
+  }
+  document.addEventListener("click", noteInteraction, true);
+  document.addEventListener("keydown", noteInteraction, true);
   function measure() {
     const root = document.documentElement;
     const height = Math.ceil(
@@ -87,10 +95,19 @@ function reportHeight() {
         ? root.scrollHeight
         : root.getBoundingClientRect().height,
     );
-    if (height === lastHeight) return;
+    const reset = interacted || window.innerWidth !== lastWidth;
+    const resizedFrom = window.innerHeight !== lastViewportHeight ? lastViewportHeight : undefined;
+    lastViewportHeight = window.innerHeight;
+    if (height === lastHeight && !reset) return;
+    lastWidth = window.innerWidth;
     lastHeight = height;
+    interacted = false;
     window.parent.postMessage(
-      { jsonrpc: "2.0", method: SIZE_CHANGED_METHOD, params: { height } },
+      {
+        jsonrpc: "2.0",
+        method: SIZE_CHANGED_METHOD,
+        params: { height, resizedFrom, reset },
+      },
       "*",
     );
   }
@@ -102,6 +119,7 @@ function reportHeight() {
     measure();
   });
   window.addEventListener("load", measure);
+  window.addEventListener("resize", measure);
 }
 
 const sheet = document.getElementById("t3-theme");
