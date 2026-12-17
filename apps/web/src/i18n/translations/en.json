@@ -2661,7 +2661,16 @@
   "fa8574804caba656": ["Sleeping at ", ["step"]],
   "2f83677044ff3a39": ["Queued for ", ["pool"]],
   "9857884318f5d36c": ["Runs ", ["run"]],
-  "b587ba15d20394a8": [["count"], " runs under way"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run under way"],
+        "other": [["count"], " runs under way"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Waiting",
   "3f4c4394275ba960": ["Waiting for ", ["step"]],
   "96e261ec462ae465": "Finished",
@@ -4102,7 +4111,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " and ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], ", and ", ["last"]],
   "645318050ff9cf71": "Thought",
   "fa44b4c161a9e427": ["Thought (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -9713,19 +9721,20 @@
   "6d81f52fa8882a54": "The quoted text has changed",
   "e6314752a98ebf43": "Showing the source response. The saved quote is unchanged.",
   "a64fc1719e73c34e": "Read from here",
+  "a3a757da09429992": "Background work",
+  "a1959ad320a84f28": "Commands",
+  "923f23c203c37117": "Tasks",
+  "014fa4b777e09303": "Waiting",
+  "d3287679a6193a80": "Running",
   "b4e94c16db1d9373": "subagent",
   "a296bc3c238859b9": "command",
   "b6ef047cb7b6c0dd": "monitor",
   "c3395b0598ed5d35": "background task",
   "87d9fff2bd603dde": "Command",
-  "a1959ad320a84f28": "Commands",
-  "923f23c203c37117": "Tasks",
-  "014fa4b777e09303": "Waiting",
-  "d3287679a6193a80": "Running",
+  "d95c0ec500affcbd": "Hide",
+  "b90e87f4b7125237": "Details",
   "c186a804cc67f057": "Open approval",
   "f7a70ef48552c98f": "Open question",
-  "b90e87f4b7125237": "Details",
-  "16dc67f5429d8bae": "Background work",
   "cd4d7b3556bc9fdf": "The pasted image has not finished copying. Paste again in a moment.",
   "3a630343c380cc91": "Terminal output can't be added to a question answer.",
   "f18898795b277134": "Answer or dismiss the question first, then add it to chat.",
@@ -10501,6 +10510,7 @@
   "d0caab10e0d663f5": ["Model ", ["label"]],
   "fb5da2e7b41533ea": ["Set up ", ["provider"]],
   "b89a621d9a9fe022": "Open provider setup",
+  "245c4473a9c5c88f": "Models",
   "d410bd202b803e05": "Favorites",
   "d7ed4bbe19b84933": ["Model: ", ["name"]],
   "2ca3de6595dfc9f1": [
@@ -18770,7 +18780,6 @@
   "502e1de56ce98af5": "Instance label",
   "35ec87449559ba42": "Setup",
   "7785b9c923092c58": "Runtime",
-  "245c4473a9c5c88f": "Models",
   "e141c49816ed7a1f": "Overridden for this project",
   "efdd729d1ffcfa07": [
     "Authenticated as",

@@ -2698,7 +2698,16 @@
   "fa8574804caba656": ["Sover vid ", ["step"]],
   "2f83677044ff3a39": ["Köar för ", ["pool"]],
   "9857884318f5d36c": ["Kör ", ["run"]],
-  "b587ba15d20394a8": [["count"], " körningar pågår"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körning pågår"],
+        "other": [["count"], " körningar pågår"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Väntar",
   "3f4c4394275ba960": ["Väntar på ", ["step"]],
   "96e261ec462ae465": "Klar",
@@ -4178,7 +4187,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " och ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " och ", ["last"]],
   "645318050ff9cf71": "Tanke",
   "fa44b4c161a9e427": ["Tanke (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -9817,19 +9825,20 @@
   "6d81f52fa8882a54": "Den citerade texten har ändrats",
   "e6314752a98ebf43": "Visar källsvaret. Det sparade citatet är oförändrat.",
   "a64fc1719e73c34e": "Läs upp härifrån",
+  "a3a757da09429992": "Bakgrundsarbete",
+  "a1959ad320a84f28": "Kommandon",
+  "923f23c203c37117": "Uppgifter",
+  "014fa4b777e09303": "Väntar",
+  "d3287679a6193a80": "Körs",
   "b4e94c16db1d9373": "subagent",
   "a296bc3c238859b9": "kommando",
   "b6ef047cb7b6c0dd": "övervakare",
   "c3395b0598ed5d35": "bakgrundsuppgift",
   "87d9fff2bd603dde": "Kommando",
-  "a1959ad320a84f28": "Kommandon",
-  "923f23c203c37117": "Uppgifter",
-  "014fa4b777e09303": "Väntar",
-  "d3287679a6193a80": "Körs",
+  "d95c0ec500affcbd": "Dölj",
+  "b90e87f4b7125237": "Detaljer",
   "c186a804cc67f057": "Öppna godkännande",
   "f7a70ef48552c98f": "Öppna fråga",
-  "b90e87f4b7125237": "Detaljer",
-  "16dc67f5429d8bae": "Bakgrundsarbete",
   "cd4d7b3556bc9fdf": "Den inklistrade bilden har inte kopierats klart. Klistra in igen om en stund.",
   "3a630343c380cc91": "Terminalutdata kan inte läggas till i ett svar på en fråga.",
   "f18898795b277134": "Svara på eller stäng frågan först och lägg sedan till det i chatten.",
@@ -10620,6 +10629,7 @@
   "d0caab10e0d663f5": ["Modell ", ["label"]],
   "fb5da2e7b41533ea": ["Konfigurera ", ["provider"]],
   "b89a621d9a9fe022": "Öppna leverantörskonfiguration",
+  "245c4473a9c5c88f": "Modeller",
   "d410bd202b803e05": "Favoriter",
   "d7ed4bbe19b84933": ["Modell: ", ["name"]],
   "2ca3de6595dfc9f1": [
@@ -18892,7 +18902,6 @@
   "502e1de56ce98af5": "Instansetikett",
   "35ec87449559ba42": "Konfiguration",
   "7785b9c923092c58": "Körmiljö",
-  "245c4473a9c5c88f": "Modeller",
   "e141c49816ed7a1f": "Åsidosatt för det här projektet",
   "efdd729d1ffcfa07": [
     "Autentiserad som",

@@ -1288,9 +1288,15 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     [gt, props.autoSettleOptOutSupported, thread.autoSettleDisabledAt],
   );
   const canTurnIntoProject = canTurnThreadIntoProject(thread);
+  const canMarkUnread =
+    thread.latestRun?.completedAt != null &&
+    thread.latestRun.status !== "interrupted" &&
+    thread.latestRun.status !== "cancelled" &&
+    thread.source.latestRunQuiet !== true &&
+    threadCanArchive(thread.runtime);
   const secondaryMetaItems = useMemo<MenuAction[]>(
     () => [
-      ...(thread.latestRun?.completedAt != null && threadCanArchive(thread.runtime)
+      ...(canMarkUnread
         ? [{ id: "mark-unread", title: gt`Mark unread`, image: "envelope.badge" }]
         : []),
       ...buildThreadTitleRegenerationMenuItems(
@@ -1301,14 +1307,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         m,
       ),
     ],
-    [
-      gt,
-      m,
-      props.titleRegenerationSupported,
-      thread.latestRun,
-      thread.runtime,
-      isRegeneratingTitle,
-    ],
+    [canMarkUnread, gt, m, props.titleRegenerationSupported, isRegeneratingTitle],
   );
   const outlineGroupId = props.outline ? (thread.group?.id ?? null) : null;
   const groupDetailed = useDetailedThreadGroup(outlineGroupId);

@@ -2712,7 +2712,16 @@
   "fa8574804caba656": ["Schläft bei ", ["step"]],
   "2f83677044ff3a39": ["Wartet auf ", ["pool"]],
   "9857884318f5d36c": ["Führt ", ["run"], " aus"],
-  "b587ba15d20394a8": [["count"], " Ausführungen laufen"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Ausführung läuft"],
+        "other": [["count"], " Ausführungen laufen"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Wartet",
   "3f4c4394275ba960": ["Wartet auf ", ["step"]],
   "96e261ec462ae465": "Abgeschlossen",
@@ -4248,7 +4257,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " und ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " und ", ["last"]],
   "645318050ff9cf71": "Gedanke",
   "fa44b4c161a9e427": ["Gedanke (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -9945,19 +9953,20 @@
   "6d81f52fa8882a54": "Der zitierte Text hat sich geändert",
   "e6314752a98ebf43": "Die Quellantwort wird angezeigt. Das gespeicherte Zitat bleibt unverändert.",
   "a64fc1719e73c34e": "Ab hier vorlesen",
+  "a3a757da09429992": "Hintergrundarbeit",
+  "a1959ad320a84f28": "Befehle",
+  "923f23c203c37117": "Aufgaben",
+  "014fa4b777e09303": "Wartet",
+  "d3287679a6193a80": "Läuft",
   "b4e94c16db1d9373": "Subagent",
   "a296bc3c238859b9": "Befehl",
   "b6ef047cb7b6c0dd": "Monitor",
   "c3395b0598ed5d35": "Hintergrundaufgabe",
   "87d9fff2bd603dde": "Befehl",
-  "a1959ad320a84f28": "Befehle",
-  "923f23c203c37117": "Aufgaben",
-  "014fa4b777e09303": "Wartet",
-  "d3287679a6193a80": "Läuft",
+  "d95c0ec500affcbd": "Ausblenden",
+  "b90e87f4b7125237": "Details",
   "c186a804cc67f057": "Genehmigung öffnen",
   "f7a70ef48552c98f": "Frage öffnen",
-  "b90e87f4b7125237": "Details",
-  "16dc67f5429d8bae": "Hintergrundarbeit",
   "cd4d7b3556bc9fdf": "Das eingefügte Bild ist noch nicht vollständig kopiert. Füge es gleich noch einmal ein.",
   "3a630343c380cc91": "Terminal-Ausgabe kann nicht zu einer Antwort auf eine Frage hinzugefügt werden.",
   "f18898795b277134": "Beantworte oder verwirf zuerst die Frage und füge sie dann zum Chat hinzu.",
@@ -10750,6 +10759,7 @@
   "d0caab10e0d663f5": ["Modell ", ["label"]],
   "fb5da2e7b41533ea": [["provider"], " einrichten"],
   "b89a621d9a9fe022": "Anbietereinrichtung öffnen",
+  "245c4473a9c5c88f": "Modelle",
   "d410bd202b803e05": "Favoriten",
   "d7ed4bbe19b84933": ["Modell: ", ["name"]],
   "2ca3de6595dfc9f1": [
@@ -19076,7 +19086,6 @@
   "502e1de56ce98af5": "Instanzbezeichnung",
   "35ec87449559ba42": "Einrichtung",
   "7785b9c923092c58": "Laufzeit",
-  "245c4473a9c5c88f": "Modelle",
   "e141c49816ed7a1f": "Für dieses Projekt überschrieben",
   "efdd729d1ffcfa07": [
     "Angemeldet als",

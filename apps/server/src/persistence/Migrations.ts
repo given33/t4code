@@ -435,6 +435,8 @@ const migrationEntries = [
   [150, "WorkflowStepThreadIndex", () => import("./Migrations/150_WorkflowStepThreadIndex.ts")],
   [151, "ActiveThreadGroupIndex", () => import("./Migrations/151_ActiveThreadGroupIndex.ts")],
   [152, "WebhookTaskDueIndex", () => import("./Migrations/152_WebhookTaskDueIndex.ts")],
+  [153, "GuestShareLookupIndex", () => import("./Migrations/153_GuestShareLookupIndex.ts")],
+  [154, "RunUpdatedEventIndex", () => import("./Migrations/154_RunUpdatedEventIndex.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

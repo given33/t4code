@@ -2697,7 +2697,16 @@
   "fa8574804caba656": ["Durmiendo en ", ["step"]],
   "2f83677044ff3a39": ["En cola para ", ["pool"]],
   "9857884318f5d36c": ["Ejecuta ", ["run"]],
-  "b587ba15d20394a8": [["count"], " ejecuciones en curso"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución en curso"],
+        "other": [["count"], " ejecuciones en curso"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Esperando",
   "3f4c4394275ba960": ["Esperando a ", ["step"]],
   "96e261ec462ae465": "Finalizada",
@@ -4215,7 +4224,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " y ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " y ", ["last"]],
   "645318050ff9cf71": "Razonamiento",
   "fa44b4c161a9e427": ["Razonamiento (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -9869,19 +9877,20 @@
   "6d81f52fa8882a54": "El texto citado ha cambiado",
   "e6314752a98ebf43": "Se muestra la respuesta original. La cita guardada no cambia.",
   "a64fc1719e73c34e": "Leer desde aquí",
+  "a3a757da09429992": "Trabajo en segundo plano",
+  "a1959ad320a84f28": "Comandos",
+  "923f23c203c37117": "Tareas",
+  "014fa4b777e09303": "Esperando",
+  "d3287679a6193a80": "En ejecución",
   "b4e94c16db1d9373": "subagente",
   "a296bc3c238859b9": "comando",
   "b6ef047cb7b6c0dd": "monitor",
   "c3395b0598ed5d35": "tarea en segundo plano",
   "87d9fff2bd603dde": "Comando",
-  "a1959ad320a84f28": "Comandos",
-  "923f23c203c37117": "Tareas",
-  "014fa4b777e09303": "Esperando",
-  "d3287679a6193a80": "En ejecución",
+  "d95c0ec500affcbd": "Ocultar",
+  "b90e87f4b7125237": "Detalles",
   "c186a804cc67f057": "Abrir aprobación",
   "f7a70ef48552c98f": "Abrir pregunta",
-  "b90e87f4b7125237": "Detalles",
-  "16dc67f5429d8bae": "Trabajo en segundo plano",
   "cd4d7b3556bc9fdf": "La imagen pegada aún no ha terminado de copiarse. Vuelve a pegarla en un momento.",
   "3a630343c380cc91": "La salida de la terminal no se puede añadir a la respuesta de una pregunta.",
   "f18898795b277134": "Responde o descarta primero la pregunta y luego añádelo al chat.",
@@ -10667,6 +10676,7 @@
   "d0caab10e0d663f5": ["Modelo ", ["label"]],
   "fb5da2e7b41533ea": ["Configurar ", ["provider"]],
   "b89a621d9a9fe022": "Abrir la configuración del proveedor",
+  "245c4473a9c5c88f": "Modelos",
   "d410bd202b803e05": "Favoritos",
   "d7ed4bbe19b84933": ["Modelo: ", ["name"]],
   "2ca3de6595dfc9f1": [
@@ -19000,7 +19010,6 @@
   "502e1de56ce98af5": "Etiqueta de la instancia",
   "35ec87449559ba42": "Configuración",
   "7785b9c923092c58": "Entorno de ejecución",
-  "245c4473a9c5c88f": "Modelos",
   "e141c49816ed7a1f": "Anulado para este proyecto",
   "efdd729d1ffcfa07": [
     "Autenticado como",

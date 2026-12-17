@@ -1,7 +1,7 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "7ca58365fb",
+  "lastSyncedUpstreamCommit": "44f7594e0e",
   "lastSyncedAt": "2026-12-17",
   "lockDecisions": [
     {
@@ -695,6 +695,21 @@
       "sha": "b496a986d6",
       "pr": 57292,
       "reason": "Follow-up fix for deferred #35910 Read Aloud (pop-out video pauses Read Aloud)."
+    },
+    {
+      "sha": "37b4d20f80",
+      "pr": 58234,
+      "reason": "Migration 149 (HomeWidgetInlineWorkOutput) optimization follow-up to deferred #56206 Home Screen widgets."
+    },
+    {
+      "sha": "5d7b56d150",
+      "pr": 58170,
+      "reason": "Polish (pl) locale excluded from T4 gt.config.json."
+    },
+    {
+      "sha": "9858e72120",
+      "pr": 58055,
+      "reason": "Follow-up optimization for deferred #35910 Read Aloud (readAloud.ts absent)."
     }
   ],
   "history": [
@@ -881,6 +896,16 @@
       "redlineSkipped": 11,
       "excluded": 2,
       "notes": "Incremental sync of 343/356 upstream commits directly on top of 2026-12-16 sync branch across 4 disjoint workers (W1 Server/OpenCode Kuka-T, W2 Web/Pi seed-serving, W3 Client/Server Kuka-T, W4 Mobile/Shared seed-serving; weights 64.3/64.0/64.0/63.5; 0 markers, 0 TS errors across all 37 workspaces): client-runtime keyed Effect state services (#57503) & shell subscription onComplete EOF recovery, Web/Mobile render-cascade & minute-tick eliminations (#56520/#56904/#57049/#57471/#57796/#57925), SQLite lazy migrations + ActiveThreadGroupIndex/WebhookTaskDueIndex renumbered to 151/152 (#57981/#58020/#57964), Codex/Claude/OpenCode/Antigravity/Pi fixes (85% compaction #57632, rate-limit delegate pacing #56301, file creation/move diff status #57812/#57813/#57851/#57460, CLIProxyAPI 5m background throttle #57820, Pi deferred tool alias filter #58005), CLI lazy loading & unknown project id rejection (#57624), and shared/web usage selection (#57524 preserving T4 hidden provider filtering & Magpie). Kept web half of #57941 project icons (mobile half depends on deferred #49141/#55593). Preserved all T4 locks (#1/#4/#5/#6/#8/#10/#11/#12/#16/#19/#20/#24/#31/#33/#34/#36/#37). Skipped 11 redlines/mobile-nitro, deferred #57982 (migration 149 Home Screen widgets) and #57903/#57292 (Read Aloud)."
+    },
+    {
+      "date": "2026-12-17",
+      "range": "7ca58365fb..44f7594e0e",
+      "commits": 147,
+      "autoApplied": 106,
+      "handPorted": 33,
+      "redlineSkipped": 7,
+      "excluded": 1,
+      "notes": "Pre-release sync of 139/147 upstream commits across 3 balanced disjoint workers (W1 Server/Migrations/Speech Kuka-T, W2 Web/Shared seed-serving, W3 Relay/ACP/Docs/Mobile Kuka-T; weights 16/15.5/15.3; 0 markers, 0 TS errors): Antigravity first-prompt MCP wait cut up to 87% (#58267) + turn-finish/subagent-settle/branch-name fixes (#58146/#58132/#58138), inline background work details under thread status (#57935), Git actions hidden by default & cancelable push (#57973), SQLite migrations 153_GuestShareLookupIndex (#58310) & 154_RunUpdatedEventIndex (#58328) + #58296 ported onto T4 migration 137_RefreshLinkLabelSearchText, relay expired-tunnel deletion queue (#57606 preserving T4 auth/clerkJwtKey), server/web/client-runtime perf sweeps (#58334/#58332/#58318/#58309/#58280/#58253/#58252/#58123/#58049/#58046/#58043/#58042), CJK list punctuation (#58171), ACP heredoc html_render (#58076) & command stdout/stderr fixes, and Mark unread guards (#58177/#58216/#58243 ported to Web Sidebar & Mobile thread-list-v2-items.tsx). Skipped 7 mobile-nitro/redline commits; deferred #58234 (migration 149 Home Screen widgets), #58170 (Polish pl locale), and #58055 (Read Aloud)."
     }
   ]
 }

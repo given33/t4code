@@ -220,6 +220,7 @@ type RawThreadFeedEntry = (
   | {
       readonly type: "sent-message";
       readonly id: string;
+      readonly itemId: TurnItemId;
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly text: string;
@@ -3144,6 +3145,7 @@ export function buildThreadFeed(
       const entry: RawThreadFeedEntry = {
         type: "sent-message",
         id: `sent-message:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
+        itemId: item.id,
         historyEndOrdinal: item.ordinal,
         createdAt,
         runId: item.runId,

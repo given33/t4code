@@ -195,6 +195,7 @@ const makeAntigravityIsolatedRunner = Effect.fn("makeAntigravityIsolatedRunner")
       readonly prompt: string;
       readonly modelSelection: ModelSelection;
       readonly timeoutMs: number;
+      readonly responseTimeout?: TextGenerationOperations.Request<Schema.Top>["responseTimeout"];
       readonly thinkingMode: "saved" | "lowest";
     }) {
       const { operation } = input;
@@ -362,12 +363,25 @@ const makeAntigravityIsolatedRunner = Effect.fn("makeAntigravityIsolatedRunner")
                 },
               ],
             });
-            const result = yield* prompt.pipe(
+            const timedPrompt =
+              input.responseTimeout === undefined
+                ? prompt
+                : prompt.pipe(
+                    Effect.timeoutOrElse({
+                      duration: input.responseTimeout,
+                      orElse: () =>
+                        Effect.fail(
+                          new TextGenerationError({
+                            operation,
+                            detail: `Timed out after ${input.responseTimeout}.`,
+                          }),
+                        ),
+                    }),
+                  );
+            const result = yield* timedPrompt.pipe(
               Effect.onInterrupt(() =>
                 runtime.cancel.pipe(Effect.timeoutOption(2_000), Effect.ignore),
               ),
-              // Cold runtime startup and session-file cleanup can outlast the answer; only it is timed.
-              TextGenerationOperations.timeoutResponse(input),
             );
             if (yield* Deferred.isDone(rejected)) {
               return yield* Deferred.await(rejected);
@@ -448,6 +462,7 @@ export const makeAntigravityTextGeneration = Effect.fn("makeAntigravityTextGener
       prompt: input.prompt,
       modelSelection: input.modelSelection,
       timeoutMs: ANTIGRAVITY_TIMEOUT_MS,
+      responseTimeout: input.responseTimeout,
       thinkingMode: "saved",
     });
     return yield* TextGenerationOperations.decodeJsonReply(input, "Antigravity", rawResult);

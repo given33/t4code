@@ -68,6 +68,7 @@ import * as EnvironmentPublishSignatures from "./environments/EnvironmentPublish
 import * as ManagedEndpointAllocations from "./environments/ManagedEndpointAllocations.ts";
 import * as ManagedEndpointProvider from "./environments/ManagedEndpointProvider.ts";
 import * as ManagedEndpointReaper from "./environments/ManagedEndpointReaper.ts";
+import * as ManagedEndpointReleaseQueue from "./environments/ManagedEndpointReleaseQueue.ts";
 import * as ManagedTunnelLimits from "./environments/ManagedTunnelLimits.ts";
 import * as HeldHooks from "./hooks/HeldHooks.ts";
 import * as HookForwarder from "./hooks/HookForwarder.ts";
@@ -521,8 +522,15 @@ const program = Effect.scoped(
       ? T4RelayAuthService.layer
       : T4RelayAuthService.layerDisabled;
 
+    const layerReleaseQueueSender = Layer.succeed(
+      ManagedEndpointReleaseQueue.ManagedEndpointReleaseQueueSender,
+      ManagedEndpointReleaseQueue.ManagedEndpointReleaseQueueSender.of({
+        sendBatch: () => Effect.void,
+      }),
+    );
+
     const layerRuntimeTier5 = Layer.mergeAll(
-      ManagedEndpointReaper.layer,
+      ManagedEndpointReaper.layer.pipe(Layer.provide(layerReleaseQueueSender)),
       AccountDeletion.layer,
       EnvironmentLinker.layer,
       EnvironmentConnector.layer,

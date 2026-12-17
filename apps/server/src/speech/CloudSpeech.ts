@@ -114,7 +114,9 @@ function customBody(model: string, audio: ArrayBuffer, language: string) {
 export class CloudSpeech extends Context.Service<
   CloudSpeech,
   {
-    readonly configured: Effect.Effect<CloudSpeechKeys, ServerSettingsError>;
+    readonly configured: (
+      warm?: CloudSpeechProvider,
+    ) => Effect.Effect<CloudSpeechKeys, ServerSettingsError>;
     /** OpenRouter's public transcription catalog, cached briefly on this server. */
     readonly models: Effect.Effect<ReadonlyArray<CloudSpeechModel>, CloudSpeechError>;
     readonly setKey: (
@@ -138,17 +140,9 @@ export const layer = Layer.effect(
     const settings = yield* ServerSettings.ServerSettingsService;
     const resolver = yield* SecretResolver.SecretResolver;
     const http = yield* HttpClient.HttpClient;
+    const scope = yield* Effect.scope;
     const credentials = settings.getSettings.pipe(
       Effect.map((value) => value.cloudSpeechCredentials),
-    );
-    const configured = settings.getSettings.pipe(
-      Effect.map((value) => ({
-        openai: Boolean(value.cloudSpeechCredentials.openai),
-        xai: Boolean(value.cloudSpeechCredentials.xai),
-        openrouter: Boolean(value.cloudSpeechCredentials.openrouter),
-        custom: Boolean(value.cloudSpeechCredentials.custom),
-        customEndpoint: value.cloudSpeechCustomBaseUrl,
-      })),
     );
     const execute = (request: HttpClientRequest.HttpClientRequest) =>
       http
@@ -182,6 +176,21 @@ export const layer = Layer.effect(
       ),
       (exit) => (Exit.isSuccess(exit) ? "10 minutes" : 0),
     );
+    const configured = Effect.fn("CloudSpeech.configured")(function* (warm?: CloudSpeechProvider) {
+      const value = yield* settings.getSettings;
+      const keys: CloudSpeechKeys = {
+        openai: Boolean(value.cloudSpeechCredentials.openai),
+        xai: Boolean(value.cloudSpeechCredentials.xai),
+        openrouter: Boolean(value.cloudSpeechCredentials.openrouter),
+        custom: Boolean(value.cloudSpeechCredentials.custom),
+        customEndpoint: value.cloudSpeechCustomBaseUrl,
+      };
+      // Warm the public ZDR catalog while recording so stopping does not wait on a cold fetch.
+      if (warm === "openrouter" && keys.openrouter) {
+        yield* models.pipe(Effect.ignore, Effect.forkIn(scope));
+      }
+      return keys;
+    });
     const setKey = Effect.fn("CloudSpeech.setKey")(function* (
       provider: CloudSpeechProvider,
       key: Redacted.Redacted<string> | SecretReference | null,

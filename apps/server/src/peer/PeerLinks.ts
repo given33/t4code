@@ -676,10 +676,12 @@ const make = Effect.gen(function* () {
         .pipe(Effect.orElseSucceed(() => Option.none()));
       yield* secrets.remove(previous.value.secret_name).pipe(Effect.ignore);
       if (Option.isSome(token)) {
+        const routes = yield* tailnet.view("snapshot-only");
         yield* revokeAtPeer(
           peer.environmentId,
           previous.value.urls_json,
           new TextDecoder().decode(token.value),
+          routes,
         );
       }
     }

@@ -13,18 +13,40 @@ const servers = THREAD_DETAILS_ITEMS.find((item) => item.id === "servers")!;
 
 describe("thread details items", () => {
   it.each([
-    { legacy: false, items: {}, usage: false, context: true, connectors: true },
-    { legacy: true, items: {}, usage: true, context: true, connectors: true },
-    { legacy: true, items: { usage: false }, usage: false, context: true, connectors: true },
     {
       legacy: false,
-      items: { usage: true, context: false, retired: false },
+      items: {},
+      usage: false,
+      context: true,
+      connectors: true,
+      repositories: true,
+    },
+    {
+      legacy: true,
+      items: {},
+      usage: true,
+      context: true,
+      connectors: true,
+      repositories: true,
+    },
+    {
+      legacy: true,
+      items: { usage: false },
+      usage: false,
+      context: true,
+      connectors: true,
+      repositories: true,
+    },
+    {
+      legacy: false,
+      items: { usage: true, context: false, retired: false, gitActions: false },
       usage: true,
       context: false,
       connectors: true,
+      repositories: false,
     },
   ])(
-    "resolves Usage, Context, and Connectors from overrides and the retired Labs flag: %o",
+    "resolves Usage, Context, Connectors, and Repositories from overrides and the retired Labs flag: %o",
     (row) => {
       const visibility = resolveThreadDetailsVisibility({
         threadDetailsItems: row.items,
@@ -34,11 +56,15 @@ describe("thread details items", () => {
       expect(visibility.context).toBe(row.context);
       expect(visibility.connectors).toBe(row.connectors);
       expect(visibility.servers).toBe(true);
+      expect(visibility.gitActions).toBe(false);
+      expect(visibility.branch).toBe(true);
+      expect(visibility.changes).toBe(true);
+      expect(visibility.repositories).toBe(row.repositories);
     },
   );
 
   it.each([
-    { items: { repositories: false }, gitActions: true },
+    { items: { repositories: false }, gitActions: false },
     { items: { gitActions: false }, gitActions: false },
   ])("Repositories follows Git actions unless set on its own: %o", (row) => {
     const visibility = resolveThreadDetailsVisibility({
@@ -49,7 +75,7 @@ describe("thread details items", () => {
     expect(visibility.repositories).toBe(false);
   });
 
-  it.each([{}, { gitActions: false }])(
+  it.each([{}, { gitActions: false }, { gitActions: true, repositories: false }])(
     "keeps Repositories where it was when Git actions changes: %o",
     (items) => {
       const settings = { threadDetailsItems: items, threadDetailsUsageEnabled: false };
