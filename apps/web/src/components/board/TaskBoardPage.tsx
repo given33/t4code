@@ -254,8 +254,8 @@ function SortableTaskBoardColumn({
 function TaskBoardActiveWaitBadge({ scopedKey }: { readonly scopedKey: string }) {
   const messages = useMessages();
   const activeWaits = useAtomValue(threadActiveWaitsAtom(scopedKey));
+  if (activeWaits.length === 0) return null;
   const summary = summarizeThreadActiveWaits(activeWaits);
-  if (!summary) return null;
   return (
     <Badge size="sm" variant={summary.needsAttention ? "warning" : "info"}>
       {formatActiveWaitBadge(summary, messages)}
@@ -868,8 +868,8 @@ export function TaskBoardPage() {
                       )}
                     >
                       {item.column === "attention"
-                        ? gt`Waiting ${{ age: formatRelativeTime(item.thread.updatedAt) }}`
-                        : formatRelativeTime(item.thread.updatedAt)}
+                        ? gt`Waiting ${{ age: formatRelativeTime(item.activityTimestamp) }}`
+                        : formatRelativeTime(item.activityTimestamp)}
                     </span>
                   </div>
                 </div>

@@ -1,6 +1,11 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import { hasUnseenRunFailure } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  resolveSettledThreadTimestamp,
+  resolveThreadActivityTimestamp,
+  toSortableTimestamp,
+} from "@t3tools/client-runtime/state/thread-sort";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { DesktopTrayState, DesktopTrayThreadSummary, EnvironmentId } from "@t3tools/contracts";
@@ -91,6 +96,7 @@ export interface TaskBoardCardItem {
   readonly attentionReason: TaskBoardAttentionReason;
   readonly projectName: string;
   readonly environmentLabel: string;
+  readonly activityTimestamp: string;
 }
 
 export interface TaskBoardColumns {
@@ -150,13 +156,33 @@ export function resolveDockedTaskBoardColumn(
   return columnId;
 }
 
+/**
+ * Stable timestamp used for both board sorting and relative-age display. Avoids raw
+ * streaming `updatedAt` so selecting a running card (which flushes `quietRows` via
+ * `lastVisitedAt`) cannot jump cards to the top.
+ */
+export function resolveTaskBoardCardTimestamp(
+  thread: Pick<
+    EnvironmentThreadShell,
+    "settledAt" | "latestUserMessageAt" | "latestRun" | "updatedAt" | "createdAt"
+  >,
+  column: TaskBoardColumnId,
+): string {
+  const candidate =
+    column === "settled"
+      ? resolveSettledThreadTimestamp(thread)
+      : resolveThreadActivityTimestamp(thread);
+  return candidate ?? thread.updatedAt ?? thread.createdAt;
+}
+
 function compareBoardCards(left: TaskBoardCardItem, right: TaskBoardCardItem): number {
-  const leftPinned = left.thread.pinnedAt !== null ? 1 : 0;
-  const rightPinned = right.thread.pinnedAt !== null ? 1 : 0;
-  if (left.column === "active" && leftPinned !== rightPinned) {
-    return rightPinned - leftPinned;
-  }
-  return right.thread.updatedAt.localeCompare(left.thread.updatedAt);
+  const leftMs = toSortableTimestamp(left.activityTimestamp) ?? Number.NEGATIVE_INFINITY;
+  const rightMs = toSortableTimestamp(right.activityTimestamp) ?? Number.NEGATIVE_INFINITY;
+  if (rightMs !== leftMs) return rightMs - leftMs;
+  const leftCreatedMs = toSortableTimestamp(left.thread.createdAt) ?? Number.NEGATIVE_INFINITY;
+  const rightCreatedMs = toSortableTimestamp(right.thread.createdAt) ?? Number.NEGATIVE_INFINITY;
+  if (rightCreatedMs !== leftCreatedMs) return rightCreatedMs - leftCreatedMs;
+  return left.key.localeCompare(right.key);
 }
 
 export function partitionTaskBoardThreads(input: {
@@ -218,6 +244,7 @@ export function partitionTaskBoardThreads(input: {
       attentionReason,
       projectName,
       environmentLabel,
+      activityTimestamp: resolveTaskBoardCardTimestamp(thread, column),
     };
 
     if (column === "working") working.push(card);

@@ -184,4 +184,82 @@ describe("taskBoard.logic", () => {
     );
     expect(visibleSubset.map((col) => col.id)).toEqual(["working", "active", "attention"]);
   });
+
+  it("sorts every column strictly newest-first by stable activity time instead of volatile streaming updatedAt", () => {
+    const runningOlder = makeThread({
+      id: "t-run-older",
+      runtime: {
+        status: "running",
+        activeRunId: null,
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerName: "Codex",
+        lastError: null,
+        updatedAt: "2026-11-25T12:59:59.000Z",
+      },
+      latestUserMessageAt: "2026-11-25T12:00:00.000Z",
+      // Simulates live streaming updatedAt jumping ahead when visited.
+      updatedAt: "2026-11-25T12:59:59.000Z",
+    });
+    const runningNewer = makeThread({
+      id: "t-run-newer",
+      runtime: {
+        status: "running",
+        activeRunId: null,
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerName: "Codex",
+        lastError: null,
+        updatedAt: "2026-11-25T12:10:00.000Z",
+      },
+      latestUserMessageAt: "2026-11-25T12:10:00.000Z",
+      updatedAt: "2026-11-25T12:10:00.000Z",
+    });
+    const activePinnedOlder = makeThread({
+      id: "t-active-pinned-older",
+      pinnedAt: "2026-11-25T09:00:00.000Z",
+      latestUserMessageAt: "2026-11-25T10:00:00.000Z",
+      updatedAt: "2026-11-25T10:00:00.000Z",
+    });
+    const activeRecent = makeThread({
+      id: "t-active-recent",
+      latestUserMessageAt: "2026-11-25T12:30:00.000Z",
+      updatedAt: "2026-11-25T12:30:00.000Z",
+    });
+    const settledEarlierActivityLaterSettle = makeThread({
+      id: "t-settled-new",
+      settledOverride: "settled",
+      settledAt: "2026-11-25T13:00:00.000Z",
+      latestUserMessageAt: "2026-11-25T08:00:00.000Z",
+    });
+    const settledOlder = makeThread({
+      id: "t-settled-old",
+      settledOverride: "settled",
+      settledAt: "2026-11-25T11:00:00.000Z",
+      latestUserMessageAt: "2026-11-25T10:30:00.000Z",
+    });
+
+    const columns = partitionTaskBoardThreads({
+      threads: [
+        runningOlder,
+        runningNewer,
+        activePinnedOlder,
+        activeRecent,
+        settledEarlierActivityLaterSettle,
+        settledOlder,
+      ],
+      delegatedUnderParent: new Set(),
+      projectNameByScopedKey: new Map(),
+      environmentLabelById: new Map(),
+    });
+
+    expect(columns.working.map((c) => c.thread.id)).toEqual(["t-run-newer", "t-run-older"]);
+    expect(columns.working.map((c) => c.activityTimestamp)).toEqual([
+      "2026-11-25T12:10:00.000Z",
+      "2026-11-25T12:00:00.000Z",
+    ]);
+    expect(columns.active.map((c) => c.thread.id)).toEqual([
+      "t-active-recent",
+      "t-active-pinned-older",
+    ]);
+    expect(columns.settled.map((c) => c.thread.id)).toEqual(["t-settled-new", "t-settled-old"]);
+  });
 });
