@@ -42,12 +42,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const stringOf = (value: unknown) => (typeof value === "string" ? value : undefined);
 
-/** Written values stay behind for the user to enter again; a plain reference comes along. */
+/** Written values stay behind for the user to enter again; a plain reference or "" comes along. */
 function variables(record: unknown, valuesToEnter: Array<string>, label = (name: string) => name) {
   if (!isRecord(record)) return [];
   return Object.entries(record).flatMap(([name, value]) => {
     if (typeof value !== "string") return [];
-    if (REFERENCE.test(value)) return [{ name, value, sensitive: false }];
+    if (value === "" || REFERENCE.test(value)) return [{ name, value, sensitive: false }];
     valuesToEnter.push(label(name));
     return [{ name, value: "", sensitive: true }];
   });
@@ -102,6 +102,8 @@ function jsonEntry(name: string, entry: unknown, project?: string): FoundMcpServ
   const url = stringOf(entry.url) ?? stringOf(entry.serverUrl) ?? stringOf(entry.httpUrl);
   if (url === undefined) return undefined;
   if (entry.type === "sse") return found(name, undefined, { ...common, unsupported: "sse" });
+  // Claude's WebSocket servers aren't HTTP ones, and T3 has no transport for them.
+  if (entry.type === "ws") return undefined;
   const headers = variables(entry.headers, valuesToEnter, (header) => `${header} header`);
   return found(name, { type: "http", url, headers }, common);
 }
@@ -232,7 +234,8 @@ const configFiles = Effect.gen(function* () {
     {
       agent: "Cursor",
       driver: ProviderDriverKind.make("cursor"),
-      path: path.join(dir("CURSOR_CONFIG_DIR", ".cursor"), "mcp.json"),
+      // CURSOR_CONFIG_DIR moves only Cursor's cli-config.json; it loads MCP servers from here.
+      path: path.join(home, ".cursor", "mcp.json"),
       parse: parseMcpServersJson,
     },
     {

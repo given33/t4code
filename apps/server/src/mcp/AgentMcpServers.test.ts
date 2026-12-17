@@ -21,6 +21,7 @@ it("brings references along and leaves written secrets for the user", () => {
             Authorization: "Bearer sk-live-123",
             "X-Team": "${TEAM_ID}",
             "X-Key": "${KEY:-sk-live-456}",
+            "X-Debug": "",
           },
         },
       },
@@ -33,6 +34,7 @@ it("brings references along and leaves written secrets for the user", () => {
       { name: "Authorization", value: "", sensitive: true },
       { name: "X-Team", value: "${TEAM_ID}", sensitive: false },
       { name: "X-Key", value: "", sensitive: true },
+      { name: "X-Debug", value: "", sensitive: false },
     ],
   });
   assert.deepStrictEqual(server?.valuesToEnter, ["Authorization header", "X-Key header"]);
@@ -99,7 +101,13 @@ it.effect("lists a server several agents share once, with each file", () =>
     const notes = { command: "notes-mcp", args: [] };
     yield* fs.writeFileString(
       path.join(home, ".claude.json"),
-      JSON.stringify({ mcpServers: { notes, old: { type: "sse", url: "https://old.example" } } }),
+      JSON.stringify({
+        mcpServers: {
+          notes,
+          old: { type: "sse", url: "https://old.example" },
+          live: { type: "ws", url: "wss://live.example" },
+        },
+      }),
     );
     yield* fs.makeDirectory(path.join(home, ".cursor"));
     // Cursor allows comments.
@@ -110,7 +118,7 @@ it.effect("lists a server several agents share once, with each file", () =>
     const agentServers = yield* AgentMcpServers.AgentMcpServers;
     const { servers } = yield* agentServers.list.pipe(
       Effect.provideService(HostProcess.HomeDirectory, home),
-      Effect.provideService(HostProcess.Environment, {}),
+      Effect.provideService(HostProcess.Environment, { CURSOR_CONFIG_DIR: path.join(home, "cli") }),
     );
     assert.deepStrictEqual(
       servers.map(({ name, unsupported, sources }) => ({ name, unsupported, sources })),

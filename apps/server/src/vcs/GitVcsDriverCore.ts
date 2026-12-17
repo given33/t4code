@@ -116,6 +116,9 @@ const backgroundGitProcesses = Semaphore.makeUnsafe(2);
 // The fetch before `git worktree add` downloads everything the remote gained since
 // the last fetch; on busy repositories that alone outlasts the 30s default.
 const FETCH_REMOTE_TIMEOUT_MS = Duration.toMillis(Duration.minutes(5));
+// Without these, curl waits on a dead HTTP(S) socket until the fetch timeout.
+const FETCH_REMOTE_LOW_SPEED_BYTES_PER_SECOND = "1000";
+const FETCH_REMOTE_LOW_SPEED_SECONDS = "30";
 const WORKTREE_INDEX_REFRESH_TIMEOUT_MS = Duration.toMillis(Duration.minutes(5));
 const DEFAULT_MAX_OUTPUT_BYTES = 1_000_000;
 const REF_SNAPSHOT_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
@@ -366,7 +369,12 @@ function parseReviewNumstatWithMeta(stdout: string): ParsedReviewNumstat {
     const previousPath = match[3] === "" ? fields[++index]! : null;
     const filePath = previousPath !== null ? fields[++index]! : match[3]!;
     const changeType = changeTypes.get(filePath);
-    const binary = match[1] === "-" || isBinaryFormat(filePath);
+    const meta = rawByPath.get(filePath);
+    // A symlink's content is its target path, whatever its name says.
+    const symlink =
+      meta !== undefined &&
+      [meta.oldMode, meta.newMode].every((mode) => mode === "120000" || mode === "000000");
+    const binary = match[1] === "-" || (!symlink && isBinaryFormat(filePath));
     if (binary) binaryPaths.add(filePath);
     files.push({
       path: filePath,
@@ -891,6 +899,17 @@ function isRefLockFailure(stderr: string): boolean {
     .split(/\r?\n/)
     .some((line) =>
       /^(?:(?:error|fatal): cannot lock ref\b|fatal: Unable to create ['"].+\.lock['"]:|error: fetching ref \S+ failed: (?:incorrect old value provided|reference already exists)$)/i.test(
+        line.trim(),
+      ),
+    );
+}
+
+// Covers a stalled or dropped HTTP(S) transfer, not a refused connection or an HTTP status.
+function isHttpTransferFailure(stderr: string): boolean {
+  return stderr
+    .split(/\r?\n/)
+    .some((line) =>
+      /^(?:error: RPC failed; curl \d+ |fatal: unable to access .+: Operation too slow\b)/i.test(
         line.trim(),
       ),
     );
@@ -2292,6 +2311,47 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     }
   });
 
+  // Git looks for an object pack by pack, so the thousands of packs lazy fetches leave in a partial
+  // clone slow every command. A multi-pack index restores one lookup without touching a pack.
+  // A write would drop an existing index's bitmap and lands unused beside an incremental chain.
+  const indexFetchedPacks = Effect.fn("GitVcsDriver.indexFetchedPacks")(function* (
+    gitCommonDir: string,
+    cwd: string,
+    config: string,
+  ) {
+    if ([...config.matchAll(/^core\.multipackindex (.*)$/gm)].at(-1)?.[1] === "false") return;
+    const packDir = path.join(gitCommonDir, "objects", "pack");
+    const names = yield* fileSystem.readDirectory(packDir);
+    // count-objects -v checks every loose object against every pack before the first index exists.
+    const packs = names.filter((name) => name.startsWith("pack-") && name.endsWith(".pack")).length;
+    if (
+      packs <= FETCHED_OBJECTS_PACK_LIMIT ||
+      names.some((name) => name.startsWith("multi-pack-index-") && name.endsWith(".bitmap"))
+    ) {
+      return;
+    }
+    // The header is "MIDX", four one-byte fields, then the big-endian count of packs it lists.
+    const indexed = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const file = yield* fileSystem.open(path.join(packDir, "multi-pack-index"), { flag: "r" });
+        const header = new Uint8Array(12);
+        if (Number(yield* file.read(header)) < header.length) return 0;
+        const view = new DataView(header.buffer);
+        return view.getUint32(0) === 0x4d_49_44_58 ? view.getUint32(8) : 0;
+      }),
+    ).pipe(Effect.orElseSucceed(() => 0));
+    if (packs - indexed <= FETCHED_OBJECTS_PACK_LIMIT) return;
+    // Git leaves the directory behind when it converts a chain to a single index.
+    const chain = path.join(packDir, "multi-pack-index.d", "multi-pack-index-chain");
+    if (yield* fileSystem.exists(chain)) return;
+    yield* runGit(
+      "GitVcsDriver.indexFetchedPacks",
+      cwd,
+      ["--git-dir", gitCommonDir, "multi-pack-index", "write"],
+      { timeoutMs: Duration.toMillis(FETCHED_OBJECTS_REPACK_TIMEOUT), raisesOomScore: true },
+    );
+  });
+
   // T3's Git never starts auto maintenance (`SERVER_GIT_CONFIG`), so nothing else packs what
   // background fetches add. A geometric repack merges loose objects and small packs and leaves
   // a large pack alone, unlike that maintenance's full rewrite. It corrupted repositories before
@@ -2300,6 +2360,36 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     gitCommonDir: string,
   ) {
     const cwd = path.basename(gitCommonDir) === ".git" ? path.dirname(gitCommonDir) : gitCommonDir;
+    if (!(yield* gitAtLeast(cwd, 41))) return;
+    if (!(yield* gitAtLeast(cwd, 53))) {
+      // Only `git config` honors GIT_CONFIG. Read the same settings as repack and multi-pack-index.
+      const env: NodeJS.ProcessEnv = { GIT_CONFIG: undefined };
+      if (hostPlatform === "win32") {
+        for (const key of Object.keys(yield* HostProcess.Environment)) {
+          if (key.toUpperCase() === "GIT_CONFIG") env[key] = undefined;
+        }
+      }
+      const { stdout: config } = yield* executeGit(
+        "GitVcsDriver.repackFetchedObjects.config",
+        cwd,
+        [
+          "--git-dir",
+          gitCommonDir,
+          "config",
+          "--type=bool-or-str",
+          "--get-regexp",
+          "^(extensions\\.partialclone|remote\\..+\\.(promisor|partialclonefilter)|core\\.multipackindex)$",
+        ],
+        { allowNonZeroExit: true, env },
+      );
+      if (
+        /^(extensions\.partialclone .|remote\..+\.(promisor true$|partialclonefilter ))/m.test(
+          config,
+        )
+      ) {
+        return yield* indexFetchedPacks(gitCommonDir, cwd, config);
+      }
+    }
     const counts = yield* runGitStdout("GitVcsDriver.repackFetchedObjects.count", cwd, [
       "--git-dir",
       gitCommonDir,
@@ -2309,7 +2399,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     const packs = Number(/^packs: (\d+)$/m.exec(counts)?.[1] ?? 0);
     const loose = Number(/^count: (\d+)$/m.exec(counts)?.[1] ?? 0);
     if (packs <= FETCHED_OBJECTS_PACK_LIMIT && loose <= FETCHED_OBJECTS_LOOSE_LIMIT) return;
-    if (!(yield* gitAtLeast(cwd, 41))) return;
     yield* runGit(
       "GitVcsDriver.repackFetchedObjects",
       cwd,
@@ -3061,17 +3150,51 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
 
   const readBranchPickerRefs = Effect.fn("GitVcsDriver.readBranchPickerRefs")(
     function* (cwd: string) {
+      // show-ref checks that every object exists, even for private checkpoints we discard.
+      // Git 2.45+ can enumerate HEAD and refs together without opening their objects.
+      const includeRootRefs = yield* gitAtLeast(cwd, 45);
       const result = yield* executeGit(
         "GitVcsDriver.readBranchPickerRefs",
         cwd,
-        ["show-ref", "--head"],
+        includeRootRefs
+          ? [
+              "for-each-ref",
+              "--include-root-refs",
+              "--format=%(objectname) %(refname)",
+              `--exclude=${CHECKPOINT_REFS_PREFIX_SLASH}**`,
+              "HEAD",
+              "refs/",
+            ]
+          : ["show-ref", "--head"],
         {
           allowNonZeroExit: true,
           maxOutputBytes: REF_SNAPSHOT_MAX_OUTPUT_BYTES,
+          // Keep source locations so traces are distinguishable from warnings about skipped refs.
+          env: { GIT_TRACE_BARE: "0", GIT_TRACE2_BRIEF: "0", GIT_TRACE2_PERF_BRIEF: "0" },
         },
       );
-      if (result.exitCode !== 0 || result.stdoutTruncated) return null;
-      const visibleRefs = filterPrivateCheckpointRefs(result.stdout);
+      // Git can warn about skipped refs and still exit zero. Trace diagnostics share stderr.
+      if (
+        result.exitCode !== 0 ||
+        result.stdoutTruncated ||
+        !result.stdout ||
+        result.stderrTruncated ||
+        result.stderr.split(/\r?\n/).some((line) => {
+          if (line === "" || /^\d{2}:\d{2}:\d{2}\.\d+\s+\S+:\d+\s+/.test(line)) return false;
+          if (!line.startsWith("{")) return true;
+          const record = decodeTrace2Record(line);
+          return (
+            Result.isFailure(record) ||
+            typeof record.success.event !== "string" ||
+            typeof record.success.sid !== "string"
+          );
+        })
+      ) {
+        return null;
+      }
+      const visibleRefs = includeRootRefs
+        ? result.stdout
+        : filterPrivateCheckpointRefs(result.stdout);
       const symbolicHead = yield* executeGit(
         "GitVcsDriver.readBranchPickerRefs",
         cwd,
@@ -3091,7 +3214,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     Effect.orElseSucceed(() => null),
   );
 
-  const lastRefSnapshotDigestByCwd = new Map<string, string>();
+  const lastRefSnapshotDigestByCwd = new Map<
+    string,
+    { readonly gitCommonDir: string; digest: string | null }
+  >();
   const readRefSnapshot: GitVcsDriver.GitVcsDriver["Service"]["readRefSnapshot"] = Effect.fn(
     "GitVcsDriver.readRefSnapshot",
   )(
@@ -3110,16 +3236,19 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       // Clients reload the branch list when this changes or is missing, so a coalesced list read
       // before the change must not answer that reload.
       const snapshotDigest = snapshot === null ? null : yield* sha256Hex(snapshot);
-      if (snapshotDigest === null || lastRefSnapshotDigestByCwd.get(cwd) !== snapshotDigest) {
+      const previousDigest = lastRefSnapshotDigestByCwd.get(cwd)?.digest;
+      if (snapshotDigest === null || previousDigest !== snapshotDigest) {
         lastRefSnapshotDigestByCwd.delete(cwd);
-        if (snapshotDigest !== null) lastRefSnapshotDigestByCwd.set(cwd, snapshotDigest);
+        if (snapshotDigest !== null) {
+          lastRefSnapshotDigestByCwd.set(cwd, { gitCommonDir, digest: snapshotDigest });
+        }
         if (lastRefSnapshotDigestByCwd.size > REPOSITORY_PATHS_CACHE_CAPACITY) {
           const oldestCwd = lastRefSnapshotDigestByCwd.keys().next().value;
           if (oldestCwd !== undefined) lastRefSnapshotDigestByCwd.delete(oldestCwd);
         }
         yield* invalidateListRefsSnapshots(gitCommonDir, currentListRefsGeneration(gitCommonDir));
       }
-      return snapshot;
+      return previousDigest === null ? null : snapshot;
     },
     Effect.orElseSucceed(() => null),
   );
@@ -4589,14 +4718,28 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             ? Effect.void
             : fileSystem.remove(directory, { recursive: true, force: true }).pipe(Effect.ignore),
       );
+    // Each reader re-hashes every stat-stale file itself, so the refresh saves the hashes first.
     // diff-index does not read status output, so both spawn together; a non-repository discards it.
-    const [statusResult, numstatResult, [hasPrimaryRemote, defaultBranch]] = yield* withPrivateLfs(
-      (env) =>
+    const [[statusResult, numstatResult], [hasPrimaryRemote, defaultBranch]] =
+      yield* withPrivateLfs((env) =>
         Effect.all(
           [
-            readStatus(env),
-            (includeNumstat ? readWorkingTree(pinnedHead ?? "HEAD", env) : Effect.succeed([])).pipe(
-              Effect.result,
+            (indexPath
+              ? saveIndexRefresh(cwd, path.resolve(cwd, indexPath), env)
+              : Effect.void
+            ).pipe(
+              Effect.andThen(
+                Effect.all(
+                  [
+                    readStatus(env),
+                    (includeNumstat
+                      ? readWorkingTree(pinnedHead ?? "HEAD", env)
+                      : Effect.succeed([])
+                    ).pipe(Effect.result),
+                  ],
+                  { concurrency: "unbounded" },
+                ),
+              ),
             ),
             (statusCacheKey
               ? Cache.get(primaryRemoteExistsCache, statusCacheKey)
@@ -4615,11 +4758,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
                 ),
               ),
             ),
-            indexPath ? saveIndexRefresh(cwd, path.resolve(cwd, indexPath), env) : Effect.void,
           ],
           { concurrency: "unbounded" },
         ),
-    );
+      );
     if (statusResult === null) {
       return NON_REPOSITORY_STATUS_DETAILS;
     }
@@ -8606,6 +8748,17 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             maxOutputBytes: 16 * 1024 * 1024,
             fallbackErrorDetail: "Git ref snapshot enumeration failed.",
           },
+        ).pipe(
+          Effect.tapError((error) =>
+            Effect.sync(() => {
+              // A missing tip can be restored without moving the ref. Every worktree shares
+              // the failed listing, so each needs to reload even if its digest still matches.
+              if (error.exitCode !== 128) return;
+              for (const snapshot of lastRefSnapshotDigestByCwd.values()) {
+                if (snapshot.gitCommonDir === gitCommonDir) snapshot.digest = null;
+              }
+            }),
+          ),
         ),
         executeGit("GitVcsDriver.listRefs.remoteNames", fetchCwd, [...gitDirArgs, "remote"], {
           timeoutMs: 5_000,
@@ -9925,24 +10078,41 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       fallbackErrorDetail: `git fetch ${input.remoteName} failed`,
       timeoutMs: FETCH_REMOTE_TIMEOUT_MS,
     };
-    // Another fetch in the same repository, such as the background status
-    // poll, can win the race for a remote-tracking ref. The loser fails, but
-    // the ref is free again by the time a rerun needs it, so retry once.
+    const hostEnv = yield* HostProcess.Environment;
+    const lowSpeedLimitEnv = gitConfigEnv(
+      { ...hostEnv, ...options.env },
+      "http.lowSpeedLimit",
+      FETCH_REMOTE_LOW_SPEED_BYTES_PER_SECOND,
+      hostPlatform,
+    );
+    const stallBoundedEnv = {
+      ...options.env,
+      ...lowSpeedLimitEnv,
+      ...gitConfigEnv(
+        { ...hostEnv, ...options.env, ...lowSpeedLimitEnv },
+        "http.lowSpeedTime",
+        FETCH_REMOTE_LOW_SPEED_SECONDS,
+        hostPlatform,
+      ),
+    };
     const runFetch = (fetchArgs: readonly string[]) => {
-      const run = executeGitWithStableDiagnostics(
-        "GitVcsDriver.fetchRemote",
-        input.cwd,
-        fetchArgs,
-        {
+      const run = (env: NodeJS.ProcessEnv) =>
+        executeGitWithStableDiagnostics("GitVcsDriver.fetchRemote", input.cwd, fetchArgs, {
           ...options,
+          env,
           allowNonZeroExit: true,
-        },
-      );
-      return run.pipe(
-        Effect.filterOrElse(
-          (result) => !(result.exitCode !== 0 && isRefLockFailure(result.stderr)),
-          (_result) => run,
-        ),
+        });
+      return run(stallBoundedEnv).pipe(
+        Effect.flatMap((result) => {
+          if (result.exitCode === 0) return Effect.succeed(result);
+          // A fetch that lost a ref to another fetch (say, the status poll) or a
+          // stalled socket succeeds on a rerun. The low-speed limit also aborts a
+          // remote that is slow but alive, so the one rerun drops it.
+          if (isRefLockFailure(result.stderr) || isHttpTransferFailure(result.stderr)) {
+            return run(options.env);
+          }
+          return Effect.succeed(result);
+        }),
       );
     };
     const fetchAll = runFetch(args).pipe(
@@ -10717,7 +10887,17 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     statusDetailsLocal,
     statusDetailsRemote,
     readStatusPoll,
-    readStatusRefreshRefs: readBranchPickerRefs,
+    readStatusRefreshRefs: Effect.fnUntraced(function* (cwd) {
+      const refs = yield* readBranchPickerRefs(cwd);
+      // A full refresh skips readRefSnapshot on failure, but the client still reloads the list.
+      if (refs === null) {
+        if (lastRefSnapshotDigestByCwd.get(cwd)?.digest !== null) {
+          lastRefSnapshotDigestByCwd.delete(cwd);
+        }
+        yield* invalidateListRefsSnapshot(cwd).pipe(Effect.ignore);
+      }
+      return refs;
+    }),
     readRefSnapshot,
     prepareCommitContext,
     commit: Effect.fnUntraced(function* (cwd, subject, body, options) {

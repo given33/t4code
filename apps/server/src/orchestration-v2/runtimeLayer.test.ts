@@ -3595,6 +3595,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         ThreadId.make("lifecycle-sleeper-20"),
       )).thread;
       const subagentId = ThreadId.make("lifecycle-sleeper-subagent");
+      const subagentRunId = RunId.make("lifecycle-sleeper-subagent-run");
       yield* (yield* EventSink.EventSinkV2).write({
         events: [
           {
@@ -3614,8 +3615,44 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
               },
             },
           },
+          {
+            id: EventId.make("lifecycle-sleeper-subagent-run"),
+            type: "run.created",
+            threadId: subagentId,
+            runId: subagentRunId,
+            occurredAt: yield* DateTime.now,
+            payload: {
+              id: subagentRunId,
+              threadId: subagentId,
+              ordinal: 1,
+              providerInstanceId: modelSelection.instanceId,
+              modelSelection,
+              providerThreadId: null,
+              userMessageId: MessageId.make("lifecycle-sleeper-subagent-message"),
+              rootNodeId: null,
+              activeAttemptId: null,
+              status: "completed",
+              requestedAt: yield* DateTime.now,
+              startedAt: yield* DateTime.now,
+              completedAt: yield* DateTime.now,
+              checkpointId: null,
+              contextHandoffId: null,
+            },
+          },
         ],
       });
+      // Nor does a fork of it join that stale group.
+      const subagentForkId = ThreadId.make("lifecycle-sleeper-subagent-fork");
+      yield* orchestrator.dispatch({
+        type: "thread.fork",
+        commandId: CommandId.make("lifecycle-sleeper-subagent-fork"),
+        sourceThreadId: subagentId,
+        targetThreadId: subagentForkId,
+        sourcePoint: { type: "run", runId: subagentRunId },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      assert.isNull((yield* orchestrator.getThreadProjection(subagentForkId)).thread.group ?? null);
       const joinerId = ThreadId.make("lifecycle-joiner");
       yield* orchestrator.dispatch({
         ...create,
@@ -5493,6 +5530,81 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
       assert.deepEqual(
         (yield* orchestrator.getThreadShell(threadId))?.pullRequests,
         after?.pullRequests,
+      );
+    }),
+  );
+
+  it.effect("records stoppedAt only on PR watches active when thread.stop runs", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("stop-pr-watch");
+      const key = { host: "github.com", repository: "pingdotgg/t3code" };
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("stop-pr-create"),
+        threadId,
+        projectId: ProjectId.make("stop-pr-project"),
+        title: "Stop PR watch",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      for (const number of [1, 2]) {
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.watch",
+          commandId: CommandId.make(`stop-pr-watch-${number}`),
+          threadId,
+          ...key,
+          number,
+          watching: true,
+          link: { url: `https://github.com/pingdotgg/t3code/pull/${number}`, source: "agent" },
+        });
+      }
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("stop-pr-unwatch-1"),
+        threadId,
+        ...key,
+        number: 1,
+        watching: false,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.stop",
+        commandId: CommandId.make("stop-pr-stop"),
+        threadId,
+      });
+      const stopped = yield* orchestrator.getThreadShell(threadId);
+      const pr1 = stopped?.pullRequests?.find((link) => link.number === 1);
+      const pr2 = stopped?.pullRequests?.find((link) => link.number === 2);
+      assert.isUndefined(pr1?.watch);
+      assert.isUndefined(pr1?.endedWatch?.stoppedAt);
+      assert.isUndefined(pr2?.watch);
+      assert.isDefined(pr2?.endedWatch?.stoppedAt);
+
+      // Re-watching and explicitly unwatching clears the Stop stamp.
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("stop-pr-rewatch-2"),
+        threadId,
+        ...key,
+        number: 2,
+        watching: true,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("stop-pr-unwatch-2"),
+        threadId,
+        ...key,
+        number: 2,
+        watching: false,
+      });
+      const unwatched = yield* orchestrator.getThreadShell(threadId);
+      assert.isUndefined(
+        unwatched?.pullRequests?.find((link) => link.number === 2)?.endedWatch?.stoppedAt,
       );
     }),
   );
