@@ -17,7 +17,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { confirmTerminalClose } from "../lib/terminalCloseConfirm";
 import { focusPanelTerminalAfterClose } from "../lib/terminalFocus";
 import { readLocalApi } from "../localApi";
-import { setActivePreviewTab, useThreadPreviewState } from "../previewStateStore";
+import { readThreadPreviewState, setActivePreviewTab } from "../previewStateStore";
 import {
   selectActiveRightPanelSurface,
   selectThreadRightPanelState,
@@ -50,7 +50,6 @@ export function useRightPanelSurfaceClose(input: {
     threadRef?.environmentId ?? null,
     AuthPreviewOperateScope,
   );
-  const previewState = useThreadPreviewState(threadRef);
   const terminalActions = useThreadTerminalActions(threadRef);
   const knownTerminalSessions = useKnownTerminalSessions({
     environmentId: threadRef?.environmentId ?? null,
@@ -66,7 +65,7 @@ export function useRightPanelSurfaceClose(input: {
     if (canOperatePreview && surface.kind === "preview" && surface.resourceId) {
       void closePreviewSession({
         closePreview,
-        snapshot: previewState.sessions[surface.resourceId] ?? null,
+        snapshot: readThreadPreviewState(ref).sessions[surface.resourceId] ?? null,
         tabId: surface.resourceId,
         threadRef: ref,
       });
@@ -104,9 +103,10 @@ export function useRightPanelSurfaceClose(input: {
     toClose: readonly RightPanelSurface[],
     closeSurfaces: () => void,
   ) => {
+    if (!threadRef) return;
     const message = agentControlledBrowserCloseConfirmation(
       toClose,
-      previewState.desktopByTabId,
+      readThreadPreviewState(threadRef).desktopByTabId,
       m,
     );
     if (!message) {

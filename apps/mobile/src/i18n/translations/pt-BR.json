@@ -3362,6 +3362,9 @@
   "b99d23b1147d1483": "Não há um serviço de autorização do relay disponível para a solicitação ao ambiente.",
   "4e2c7d3a46bfc1a4": "Não foi possível autorizar a solicitação ao ambiente.",
   "a38602a0ece3f34d": "O ambiente rejeitou a autorização da sessão renovada.",
+  "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
+  "da591440b6b0d949": "Não foi possível carregar a atividade anterior.",
+  "716d2957c562c136": "O histórico de trabalho mudou. Tente carregá-lo novamente.",
   "83297c79d5753217": "Este ambiente não está conectado.",
   "e97081b544864b59": "Fazer commit",
   "e7b903477a595cf7": "Fazer push",
@@ -3694,7 +3697,6 @@
   "bea831d808c58a30": "Falha ao atualizar o servidor:",
   "dfc735faa11d5438": "Ferramentas do T4 Code",
   "4794fd5ae2302a97": ["Sempre permitidas: ", ["count"]],
-  "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "1f18ce565b54190e": [
     [
       "count",
@@ -4018,6 +4020,7 @@
       }
     ]
   ],
+  "45fefda8ed839d5d": "Não foi possível sincronizar a thread.",
   "11be6b5769d32470": [["live"], " de ", ["total"], " agentes trabalhando"],
   "fdef871fce25764a": [
     [
@@ -4032,9 +4035,6 @@
   "7ac271fd763812bc": "Mensagem na fila",
   "d01cbbcbbb3545c6": "Mover para cima",
   "020d18c320e5dd3f": "Mover para baixo",
-  "45fefda8ed839d5d": "Não foi possível sincronizar a thread.",
-  "da591440b6b0d949": "Não foi possível carregar a atividade anterior.",
-  "716d2957c562c136": "O histórico de trabalho mudou. Tente carregá-lo novamente.",
   "581c0a331106a4b4": "Não foi possível verificar o acesso desta conexão ao diagnóstico e ao uso.",
   "89e943b7b71b1bef": "Esta conexão não tem acesso ao diagnóstico e ao uso.",
   "ffe2543835965fb9": ["Atualizando ", ["provider"], "…"],
@@ -4116,11 +4116,22 @@
   "9993eae2878cea04": "Compactando o contexto",
   "652d49a870f94e28": ["Contexto compactado de ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Contexto compactado",
+  "5ef0f0c490befdec": ["Recusado · ", ["label"]],
+  "dd7a0e610bf902ea": ["Interrompido · ", ["label"]],
+  "9853fc48123a72bc": ["Falha · ", ["label"]],
   "72161971be7a78f6": "Executando comando",
   "0ab0a23e9ef2d537": "Comando com falha",
   "f1a5c9265c6696b0": "Comando recusado",
   "0e2fac3a29f00795": "Comando interrompido",
   "88a050751d858e0e": "Comando executado",
+  "07376fb60aafbb40": ["Recusado · ", ["path"]],
+  "fab434b13ad60559": ["Interrompido · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Falha ao criar ", ["label"]],
+  "ff98175d9ea0ed3b": ["Falha ao editar ", ["label"]],
+  "2c35be7a859941f0": ["Criando ", ["label"]],
+  "be81ceabbb653b72": ["Editando ", ["label"]],
+  "0f8f5455c3cd666f": ["Criou ", ["label"]],
+  "e33b2780c2056117": ["Editou ", ["label"]],
   "c86bded629290a45": [
     [
       "count",

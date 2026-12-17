@@ -7,7 +7,7 @@ import {
 } from "@t3tools/shared/observability";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 import { parsePersistedServerObservabilitySettings } from "@t3tools/shared/serverSettings";
-import { DesktopBackendBootstrap, PortSchema } from "@t3tools/contracts";
+import { DesktopBackendBootstrap } from "@t3tools/contracts";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -20,7 +20,6 @@ import * as References from "effect/References";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import { Argument, Flag } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 
 import { readBootstrapEnvelope } from "../bootstrap.ts";
@@ -30,132 +29,13 @@ import { expandHomePath, resolveBaseDir } from "../os-jank.ts";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
 import { isServerOwnershipHeld } from "../serverOwnership.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
-
-// Clients send credentials to these and keep only the origin, so a path would name another app.
-const AdvertisedUrlsFromString = Schema.String.pipe(
-  Schema.decodeTo(
-    Schema.Array(Schema.String),
-    SchemaTransformation.transformEffect({
-      decode: (value) => {
-        const origins = new Set<string>();
-        for (const entry of value.split(",").map((part) => part.trim())) {
-          if (entry.length === 0) continue;
-          const url = URL.parse(entry);
-          if (
-            url?.protocol !== "https:" ||
-            url.pathname !== "/" ||
-            url.search !== "" ||
-            url.hash !== "" ||
-            url.username !== "" ||
-            url.password !== ""
-          ) {
-            return Effect.fail(
-              new SchemaIssue.InvalidValue({
-                message:
-                  "An advertised address must be an https origin with no path, query or credentials, such as https://t3.example.com.",
-              }),
-            );
-          }
-          origins.add(`${url.origin}/`);
-        }
-        return Effect.succeed<ReadonlyArray<string>>([...origins]);
-      },
-      encode: (urls) => Effect.succeed(urls.join(",")),
-    }),
-  ),
-);
-
-const modeFlag = Flag.Literals("mode", ServerConfig.RuntimeMode.literals).pipe(
-  Flag.withDescription("Runtime mode. `desktop` keeps loopback defaults unless overridden."),
-  Flag.optional,
-);
-const portFlag = Flag.Int("port").pipe(
-  Flag.withSchema(PortSchema),
-  Flag.withDescription("Port for the HTTP/WebSocket server."),
-  Flag.optional,
-);
-const hostFlag = Flag.String("host").pipe(
-  Flag.withDescription("Host/interface to bind (for example 127.0.0.1, 0.0.0.0, or a Tailnet IP)."),
-  Flag.optional,
-);
-export const baseDirFlag = Flag.String("base-dir").pipe(
-  Flag.withDescription(
-    "Explicit T3 Code data directory; runtime state is stored under userdata (equivalent to T3CODE_HOME).",
-  ),
-  Flag.optional,
-);
-const devUrlFlag = Flag.String("dev-url").pipe(
-  Flag.withSchema(Schema.URLFromString),
-  Flag.withDescription("Dev web URL to proxy/redirect to (equivalent to VITE_DEV_SERVER_URL)."),
-  Flag.optional,
-);
-const noBrowserFlag = Flag.Boolean("no-browser").pipe(
-  Flag.withDescription("Disable automatic browser opening."),
-  Flag.optional,
-);
-const bootstrapFdFlag = Flag.Int("bootstrap-fd").pipe(
-  Flag.withSchema(Schema.Int),
-  Flag.withDescription("Read one-time bootstrap secrets from the given file descriptor."),
-  Flag.optional,
-);
-const autoBootstrapProjectFromCwdFlag = Flag.Boolean("auto-bootstrap-project-from-cwd").pipe(
-  Flag.withDescription(
-    "Create a project for the current working directory on startup when missing.",
-  ),
-  Flag.optional,
-);
-const logWebSocketEventsFlag = Flag.Boolean("log-websocket-events").pipe(
-  Flag.withDescription(
-    "Emit server-side logs for outbound WebSocket push traffic (equivalent to T3CODE_LOG_WS_EVENTS).",
-  ),
-  Flag.withAlias("log-ws-events"),
-  Flag.optional,
-);
-const tailscaleServeFlag = Flag.Boolean("tailscale-serve").pipe(
-  Flag.withDescription(
-    "Configure Tailscale Serve to expose this backend over HTTPS on the Tailnet.",
-  ),
-  Flag.optional,
-);
-const tailscaleServePortFlag = Flag.Int("tailscale-serve-port").pipe(
-  Flag.withSchema(PortSchema),
-  Flag.withDescription("HTTPS port for Tailscale Serve when --tailscale-serve is enabled."),
-  Flag.optional,
-);
-const decodeAdvertisedUrls = Schema.decodeEffect(AdvertisedUrlsFromString);
-const advertiseUrlFlag = Flag.String("advertise-url").pipe(
-  Flag.mapEffect((value) =>
-    decodeAdvertisedUrls(value).pipe(
-      Effect.mapError((error) => new CliError.ValidationError({ message: error.message })),
-    ),
-  ),
-  Flag.withDescription(
-    "HTTPS address that clients and linked environments reach this server at, such as a reverse proxy in front of it. Repeat for several, most preferred first (equivalent to T3CODE_ADVERTISE_URL, comma-separated).",
-  ),
-  Flag.atLeast(0),
-  Flag.map((urls): ReadonlyArray<string> => [...new Set(urls.flat())]),
-);
-/** Tailscale user IDs are int64; keep them as digits. */
-export const TailscaleUserId = Schema.String.check(Schema.isPattern(/^[1-9]\d{0,18}$/));
-const tailscaleSignInFlag = Flag.Boolean("tailscale-sign-in").pipe(
-  Flag.withDescription(
-    "Let Tailscale devices sign in with no pairing code: devices your tailnet policy grants t3.codes/cap/t3code, else the owner's own untagged devices (equivalent to T3CODE_TAILSCALE_SIGN_IN).",
-  ),
-  Flag.optional,
-);
-const tailscaleOwnerFlag = Flag.String("tailscale-owner").pipe(
-  Flag.withSchema(TailscaleUserId),
-  Flag.withDescription(
-    "Tailscale user ID that owns this host when it is tagged (equivalent to T3CODE_TAILSCALE_OWNER). `t3 up` sets it.",
-  ),
-  Flag.optional,
-);
-const lanFlag = Flag.Boolean("lan").pipe(
-  Flag.withDescription(
-    "Accept connections from your local network and tailnet, not only this machine (equivalent to T3CODE_LAN).",
-  ),
-  Flag.optional,
-);
+import {
+  AdvertisedUrlsFromString,
+  baseDirFlag,
+  devUrlFlag,
+  TailscaleUserId,
+} from "./serverFlags.ts";
+export { baseDirFlag, sharedServerCommandFlags } from "./serverFlags.ts";
 
 export const traceFileConfig = Config.String("T3CODE_TRACE_FILE").pipe(
   Config.option,
@@ -308,30 +188,6 @@ export const projectLocationFlags = {
   baseDir: baseDirFlag,
 } as const;
 
-export const sharedServerCommandFlags = {
-  mode: modeFlag,
-  port: portFlag,
-  host: hostFlag,
-  baseDir: baseDirFlag,
-  cwd: Argument.String("cwd").pipe(
-    Argument.withDescription(
-      "Working directory for provider sessions (defaults to the current directory).",
-    ),
-    Argument.optional,
-  ),
-  devUrl: devUrlFlag,
-  noBrowser: noBrowserFlag,
-  bootstrapFd: bootstrapFdFlag,
-  autoBootstrapProjectFromCwd: autoBootstrapProjectFromCwdFlag,
-  logWebSocketEvents: logWebSocketEventsFlag,
-  tailscaleServeEnabled: tailscaleServeFlag,
-  tailscaleServePort: tailscaleServePortFlag,
-  advertisedUrls: advertiseUrlFlag,
-  tailscaleSignInEnabled: tailscaleSignInFlag,
-  tailscaleOwnerUserId: tailscaleOwnerFlag,
-  lan: lanFlag,
-} as const;
-
 const resolveOptionPrecedence = <Value>(
   ...values: ReadonlyArray<Option.Option<Value>>
 ): Option.Option<Value> => Option.firstSomeOf(values);
@@ -345,6 +201,16 @@ const loadPersistedObservabilitySettings = Effect.fn(function* (settingsPath: st
 
   const raw = yield* fs.readFileString(settingsPath).pipe(Effect.orElseSucceed(() => ""));
   return parsePersistedServerObservabilitySettings(raw);
+});
+
+export const normalizeServerCwdArgument = Effect.fn("config.normalizeServerCwdArgument")(function* (
+  argument: string,
+) {
+  const cwd = argument.trimEnd();
+  const trimmed = cwd.trimStart();
+  if (cwd === trimmed || trimmed === "." || trimmed === "..") return trimmed;
+  const path = yield* Path.Path;
+  return path.parse(yield* expandHomePath(trimmed)).root === "" ? cwd : trimmed;
 });
 
 export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(function* (
@@ -416,7 +282,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     ),
   );
   const rawCwd = Option.isSome(normalizedFlags.cwd)
-    ? normalizedFlags.cwd.value.trim()
+    ? yield* normalizeServerCwdArgument(normalizedFlags.cwd.value)
     : process.cwd();
   const cwd = path.resolve(yield* expandHomePath(rawCwd));
   const derivedPaths = yield* ServerConfig.deriveServerPaths(baseDir, devUrl, {

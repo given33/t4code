@@ -10,6 +10,7 @@ import {
 
 const gitlab = "https://gitlab.com/group/repo/-/merge_requests/7";
 const forgejo = "https://codeberg.org/owner/repo/pulls/7";
+const bitbucket = "https://bitbucket.org/workspace/repo/pull-requests/7";
 
 const url = "https://github.com/owner/repo/pull/7";
 const githubDigest = "a".repeat(64);
@@ -124,6 +125,7 @@ it("keeps the commit scope of a PR diff permalink", () => {
   const sha = "a".repeat(40);
   expect(pullRequestLinkCommit(`${url}/commits/${sha}#diff-abcR5`)).toBe(sha);
   expect(pullRequestLinkCommit(`${forgejo}/commits/${sha}#diff-abcR5`)).toBe(sha);
+  expect(pullRequestLinkCommit(`${bitbucket}/commits/${sha}`)).toBe(sha);
   expect(pullRequestLinkCommit(`${url}/files#diff-abcR5`)).toBeNull();
   expect(pullRequestLinkCommit(`${gitlab}/diffs?commit_id=${sha}#${"b".repeat(40)}`)).toBe(sha);
   expect(pullRequestLinkCommit(`${gitlab}/diffs?commit_id=main`)).toBeNull();

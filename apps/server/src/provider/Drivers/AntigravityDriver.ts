@@ -46,13 +46,23 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HttpClient from "effect/http/HttpClient";
 import * as AcpErrors from "effect-acp/errors";
 
+import {
+  makeLazyProviderAdapter,
+  makeLazyProviderTextGeneration,
+} from "@t3tools/provider-core/server/lazyAdapter";
+import { acpSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import {
+  antigravityExpandsSkillsConfigHome,
+  antigravityModelOptions,
+  AntigravityProviderCapabilities,
+  antigravityServesT3Code,
+  antigravitySessionMode,
   isAntigravityTextGenerationAvailable,
-  makeAntigravityPromptSuggestionSampler,
-  makeAntigravityTextGeneration,
-} from "../../textGeneration/AntigravityTextGeneration.ts";
+  legacyAntigravityFamily,
+  OPEN_MODEL_ACCESS_RELEASE,
+} from "../acp/AntigravityConfig.ts";
 import { makeAntigravityAuth, type AntigravityAuth } from "../AntigravityAuth.ts";
 import * as AntigravityInstallation from "../AntigravityInstallation.ts";
 import { isLauncherExecutable } from "../localBinaryProbe.ts";
@@ -71,17 +81,7 @@ import {
   resolveAntigravityInstanceDirectories,
   type AntigravityAuthConfig,
 } from "../antigravityAuthSupport.ts";
-import {
-  antigravityModelOptions,
-  antigravityExpandsSkillsConfigHome,
-  antigravityServesT3Code,
-  antigravitySessionMode,
-  legacyAntigravityFamily,
-  makeAntigravityAcpRuntime,
-  OPEN_MODEL_ACCESS_RELEASE,
-  readAntigravityProfileMcpNames,
-  type AntigravityAcpRuntimeInput,
-} from "../acp/AntigravityAcpSupport.ts";
+import type { AntigravityAcpRuntimeInput } from "../acp/AntigravityAcpSupport.ts";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
 import {
@@ -90,11 +90,7 @@ import {
 } from "../acp/AntigravitySessionFiles.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import {
-  makeAntigravityAdapter,
-  type AntigravityAdapterRuntimeInput,
-} from "../../orchestration-v2/Adapters/AntigravityAdapter.ts";
-import { makeAcpNativeLoggerFactory } from "@t3tools/provider-acp/server/nativeLogging";
+import type { AntigravityAdapterRuntimeInput } from "../../orchestration-v2/Adapters/AntigravityAdapter.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import { makeAntigravityProvider } from "../AntigravityProvider.ts";
 import {
@@ -429,7 +425,6 @@ export const AntigravityDriver: ProviderDriver<
     const modelCatalog = yield* ModelCatalog.ModelCatalog;
     const currentCatalog = modelCatalog.current(DRIVER);
     const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
-    const makeNativeLogger = yield* makeAcpNativeLoggerFactory();
     const settings = { ...config, enabled } satisfies AntigravitySettings;
     const auth: AntigravityAuthConfig = {
       authMethod: settings.authMethod,
@@ -640,6 +635,17 @@ export const AntigravityDriver: ProviderDriver<
         }),
       );
 
+    const loadAcpSupport = Effect.tryPromise({
+      try: () => import("../acp/AntigravityAcpSupport.ts"),
+      catch: (cause) =>
+        new ProviderSetupError({
+          instanceId,
+          operation: "start",
+          detail: "Could not load Antigravity's ACP support.",
+          cause,
+        }),
+    });
+
     const prepareSpawn = Effect.fn("AntigravityDriver.prepareSpawn")(function* (
       cwd: string,
       baseEnv: NodeJS.ProcessEnv,
@@ -701,6 +707,7 @@ export const AntigravityDriver: ProviderDriver<
       const profileMcpLogFile =
         options?.isolateHelperProfile === true ? undefined : options?.profileMcpLogFile;
       // Read after the profile is prepared: on Windows that copies the user's current mcp_config.json.
+      const { readAntigravityProfileMcpNames } = yield* loadAcpSupport;
       const profileMcpNames =
         options?.isolateHelperProfile === true
           ? []
@@ -757,6 +764,7 @@ export const AntigravityDriver: ProviderDriver<
           ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
         },
       );
+      const { makeAntigravityAcpRuntime } = yield* loadAcpSupport;
       const runtime = yield* makeAntigravityAcpRuntime({
         ...runtimeInput,
         authMethod: auth.authMethod,
@@ -1296,41 +1304,80 @@ export const AntigravityDriver: ProviderDriver<
         });
       }),
     };
-    const samplePromptSuggestion =
-      yield* makeAntigravityPromptSuggestionSampler(isolatedHelperOptions);
-    const orchestrationAdapter = yield* makeAntigravityAdapter({
+    const supportsNativeGoals = provider.snapshot.getSnapshot.pipe(
+      Effect.map(
+        (snapshot) => snapshot.slashCommands?.some((command) => command.name === "goal") === true,
+      ),
+    );
+    const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
-      selfInvocation,
-      makeRuntime,
-      withProcess: authFlow.withProcess,
-      defaultModel,
-      samplePromptSuggestion,
-      onAccountRestricted: () => provider.onAccountRestricted,
-      supportsNativeGoals: provider.snapshot.getSnapshot.pipe(
-        Effect.map(
-          (snapshot) => snapshot.slashCommands?.some((command) => command.name === "goal") === true,
+      driver: DRIVER,
+      checksVersionAtHandshake: true,
+      getCapabilities: () =>
+        supportsNativeGoals.pipe(
+          Effect.map((nativeGoals) => ({
+            ...AntigravityProviderCapabilities,
+            turns: {
+              ...AntigravityProviderCapabilities.turns,
+              supportsNativeGoals: nativeGoals,
+            },
+          })),
+        ),
+      planSelectionTransition: (transition) => Effect.succeed(acpSelectionTransition(transition)),
+      loadModule: () =>
+        Promise.all([
+          import("../../orchestration-v2/Adapters/AntigravityAdapter.ts"),
+          import("@t3tools/provider-acp/server/nativeLogging"),
+          import("../../textGeneration/AntigravityTextGeneration.ts"),
+        ]),
+      create: Effect.fn("AntigravityDriver.createAdapter")(function* ([
+        { makeAntigravityAdapter },
+        { makeAcpNativeLoggerFactory },
+        { makeAntigravityPromptSuggestionSampler },
+      ]) {
+        const makeNativeLogger = yield* makeAcpNativeLoggerFactory();
+        const samplePromptSuggestion =
+          yield* makeAntigravityPromptSuggestionSampler(isolatedHelperOptions);
+        return yield* makeAntigravityAdapter({
+          instanceId,
+          selfInvocation,
+          makeRuntime,
+          withProcess: authFlow.withProcess,
+          defaultModel,
+          samplePromptSuggestion,
+          onAccountRestricted: () => provider.onAccountRestricted,
+          supportsNativeGoals,
+          profileDirectory,
+          onSessionStarted: (started, cwd) =>
+            provider
+              .onSessionStarted(started, cwd)
+              .pipe(Effect.andThen(authFlow.onSignedInElsewhere)),
+          onSessionEvent: (event, cwd) => {
+            if (event._tag === "ConfigOptionsUpdated") {
+              return provider.onConfigOptionsUpdated(event.configOptions);
+            }
+            return event._tag === "AvailableCommandsUpdated"
+              ? provider.onAvailableCommands(event.availableCommands, cwd)
+              : Effect.void;
+          },
+          continuationRequests,
+          nativeLogging: (threadId) =>
+            makeNativeLogger({
+              nativeEventLogger: loggers.native,
+              provider: DRIVER,
+              threadId,
+            }),
+        });
+      }),
+    });
+    const textGeneration = yield* makeLazyProviderTextGeneration({
+      driver: DRIVER,
+      load: Effect.promise(() => import("../../textGeneration/AntigravityTextGeneration.ts")).pipe(
+        Effect.flatMap(({ makeAntigravityTextGeneration }) =>
+          makeAntigravityTextGeneration(isolatedHelperOptions),
         ),
       ),
-      profileDirectory,
-      onSessionStarted: (started, cwd) =>
-        provider.onSessionStarted(started, cwd).pipe(Effect.andThen(authFlow.onSignedInElsewhere)),
-      onSessionEvent: (event, cwd) => {
-        if (event._tag === "ConfigOptionsUpdated") {
-          return provider.onConfigOptionsUpdated(event.configOptions);
-        }
-        return event._tag === "AvailableCommandsUpdated"
-          ? provider.onAvailableCommands(event.availableCommands, cwd)
-          : Effect.void;
-      },
-      continuationRequests,
-      nativeLogging: (threadId) =>
-        makeNativeLogger({
-          nativeEventLogger: loggers.native,
-          provider: DRIVER,
-          threadId,
-        }),
     });
-    const textGeneration = yield* makeAntigravityTextGeneration(isolatedHelperOptions);
 
     const refreshModels = Effect.fn("AntigravityDriver.refreshModels")(
       function* () {

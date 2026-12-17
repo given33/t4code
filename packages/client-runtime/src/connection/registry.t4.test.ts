@@ -233,6 +233,7 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
     listDismissed: Effect.succeed([]),
     listRemoved: Ref.get(storedRemoved).pipe(Effect.map((ids) => [...ids])),
     listPinned: Ref.get(storedPinned).pipe(Effect.map((ids) => [...ids])),
+    listLastConnectedRoutes: Effect.succeed(new Map<EnvironmentId, string>()),
   });
   const registrationStore = Persistence.ConnectionRegistrationStore.of({
     register: (registration, routes) =>
@@ -328,6 +329,7 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
         }
         return next;
       }),
+    setLastConnectedRoute: () => Effect.void,
   });
   const cacheStore = Persistence.EnvironmentCacheStore.of({
     loadShell: (environmentId) =>

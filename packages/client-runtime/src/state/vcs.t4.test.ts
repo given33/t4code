@@ -38,6 +38,7 @@ import * as Persistence from "../platform/persistence.ts";
 import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
+import * as VcsStatuses from "./vcsStatuses.ts";
 import { createGitEnvironmentAtoms } from "./git.ts";
 
 import {
@@ -248,22 +249,21 @@ describe("cached VCS refs", () => {
         _environmentId,
         effect,
       ) => Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
-      const runtime = Atom.runtime(
-        Layer.merge(
-          Layer.succeed(
-            EnvironmentRegistry.EnvironmentRegistry,
-            EnvironmentRegistry.EnvironmentRegistry.of({
-              run,
-            } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]),
-          ),
-          Layer.succeed(
-            Persistence.EnvironmentCacheStore,
-            cacheWithRefs(Option.none(), {
-              clearVcsRefs: () => Ref.update(clears, (count) => count + 1),
-            }),
-          ),
+      const baseLayer = Layer.merge(
+        Layer.succeed(
+          EnvironmentRegistry.EnvironmentRegistry,
+          EnvironmentRegistry.EnvironmentRegistry.of({
+            run,
+          } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]),
+        ),
+        Layer.succeed(
+          Persistence.EnvironmentCacheStore,
+          cacheWithRefs(Option.none(), {
+            clearVcsRefs: () => Ref.update(clears, (count) => count + 1),
+          }),
         ),
       );
+      const runtime = Atom.runtime(Layer.provideMerge(VcsStatuses.layer, baseLayer));
       const atoms = createVcsEnvironmentAtoms(runtime);
       const registry = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (registry) =>
         Effect.sync(() => registry.dispose()),

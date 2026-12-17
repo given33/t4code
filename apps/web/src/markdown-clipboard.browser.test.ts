@@ -89,6 +89,18 @@ describe("restoring pasted Markdown links", () => {
       expected:
         "Check [https://t3.codes](https://example.org/other), [https://t3.codes/docs](https://t3.codes/docs/), [http://t3.codes](https://t3.codes/), [https://T3.CODES/docs.](https://t3.codes/docs.), and [https://t3.codes/a b](https://t3.codes/a%20b).",
     },
+    {
+      case: "links inside a numbered list whose plain text writes the numbers",
+      plain: "1. Docs\n2. Site",
+      html: '<ol><li><a href="https://example.com/docs">Docs</a></li><li><a href="https://example.com/site">Site</a></li></ol>',
+      expected: "1. [Docs](https://example.com/docs)\n2. [Site](https://example.com/site)",
+    },
+    {
+      case: "links inside a bulleted list whose plain text writes the bullets",
+      plain: "• Docs\n• Site",
+      html: '<ul><li><a href="https://example.com/docs">Docs</a></li><li><a href="https://example.com/site">Site</a></li></ul>',
+      expected: "• [Docs](https://example.com/docs)\n• [Site](https://example.com/site)",
+    },
   ])("keeps $case", ({ plain, html, expected }) => {
     expect(restorePastedMarkdownLinks(plain, html)).toBe(expected);
   });

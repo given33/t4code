@@ -79,7 +79,7 @@ function isWhitespace(char: string): boolean {
 }
 
 /** A second slash or backslash makes the whole word a path, even when the caret precedes it. */
-export function isPathWord(
+function isPathWord(
   text: string,
   wordStart: number,
   cursor: number,
@@ -135,7 +135,7 @@ const SKILL_TRIGGER_PATTERN = new RegExp(
 const COLON_SKILL_TRIGGER_PATTERN = /^:(?=[\p{L}\p{N}_-]|$)(\S*)$/u;
 
 /** The skill trigger in a word, `null` for a money amount, or `undefined` when the word has none. */
-export function detectComposerSkillTrigger(token: string, tokenStart: number, cursor: number) {
+function detectComposerSkillTrigger(token: string, tokenStart: number, cursor: number) {
   const colonMatch = COLON_SKILL_TRIGGER_PATTERN.exec(token);
   const match = colonMatch ?? SKILL_TRIGGER_PATTERN.exec(token);
   if (!match) return undefined;
@@ -149,7 +149,7 @@ export function detectComposerSkillTrigger(token: string, tokenStart: number, cu
   };
 }
 
-// File chips also start right after full-width punctuation or CJK characters (delegated to t4/cjkComposerTrigger.ts).
+const WHITESPACE_SCAN_CHUNK = 1024;
 
 export function detectComposerTrigger(
   text: string,
@@ -159,6 +159,15 @@ export function detectComposerTrigger(
   const cursor = clampCursor(text, cursorInput);
   const wsCheck = isWhitespaceChar ?? isWhitespace;
   let tokenIdx = cursor - 1;
+  // Pasted blobs can be one huge word; skip whole whitespace-free chunks before the per-character scan.
+  if (!isWhitespaceChar) {
+    while (
+      tokenIdx >= WHITESPACE_SCAN_CHUNK - 1 &&
+      !/\s/.test(text.slice(tokenIdx - WHITESPACE_SCAN_CHUNK + 1, tokenIdx + 1))
+    ) {
+      tokenIdx -= WHITESPACE_SCAN_CHUNK;
+    }
+  }
   while (tokenIdx >= 0 && !wsCheck(text[tokenIdx] ?? "")) {
     tokenIdx -= 1;
   }

@@ -117,20 +117,20 @@ describe("Pi orchestration prompt section", () => {
       assert.isTrue(result!.systemPrompt.startsWith(`${event.systemPrompt}\n\n`));
       assert.include(result!.systemPrompt, "orchestrator_capabilities");
       assert.include(result!.systemPrompt, PULL_REQUEST_LINKING_INSTRUCTIONS);
-      assert.include(result!.systemPrompt, "## T3 Code browser");
+      assert.include(result!.systemPrompt, "## T4 Code browser");
       const withoutBrowser = await loadMcpBridge();
       assert.notInclude(
         (await withoutBrowser.handlers.get("before_agent_start")!(event, {
           ui: { notify: assert.fail },
         }))!.systemPrompt,
-        "## T3 Code browser",
+        "## T4 Code browser",
       );
       const sections = {};
       await hook(
         { systemPrompt: "base", systemPromptOptions: { sections } },
         { ui: { notify: assert.fail } },
       );
-      assert.include(JSON.stringify(sections), "## T3 Code browser");
+      assert.include(JSON.stringify(sections), "## T4 Code browser");
     }
   });
 
@@ -341,10 +341,20 @@ describe("Pi MCP tool exposure", () => {
       activatesOnRegistration: true,
     });
     const event = { systemPrompt: "" };
-    await bridge.handlers.get("session_start")!(event, discoveryContext);
-    assert.notInclude(bridge.getActiveTools(), "mcp__t3_code__delegate_task");
     const gatewayContext = { model: { api: "openai-completions" }, ui: { notify: assert.fail } };
+    await bridge.handlers.get("session_start")!(event, gatewayContext);
+    await bridge.handlers.get("model_select")!(event, discoveryContext);
+    await bridge.handlers.get("before_agent_start")!(event, discoveryContext);
+    assert.notInclude(bridge.declaredTools(), "mcp__t3-code__preview_snapshot");
+    assert.notInclude(bridge.getActiveTools(), "mcp__t3_code__delegate_task");
+    const alias = "mcp__t3_code__preview_snapshot";
+    assert.include(bridge.getActiveTools(), alias);
     await bridge.handlers.get("model_select")!(event, gatewayContext);
+    assert.notInclude(bridge.getActiveTools(), alias);
+    // Pi projects historical additions and removals through the current loadout.
+    assert.deepEqual(bridge.projectDeclarations([alias, "mcp__t3-code__preview_snapshot"]), [
+      "mcp__t3-code__preview_snapshot",
+    ]);
     bridge.restoreActiveTools(["read", "mcp__t3-code__task_status"]);
     await bridge.handlers.get("session_tree")!(event, gatewayContext);
     assert.deepEqual(bridge.getActiveTools(), [

@@ -98,33 +98,29 @@ it.effect("list includes delegated threads across pages and still leaves out sub
       delegatedFrom: { environmentId: "env-1", threadId: "remote", title: "Remote" },
     };
     const subagent = { ...item("child"), parentThreadId: "root", relationshipToParent: "subagent" };
-    using _session = vi.spyOn(McpBridge, "mcpToolSession").mockReturnValue(
-      Effect.succeed({
-        call: (tool, args) => {
-          if (tool === "t3_project_list")
-            return Effect.succeed({
-              structuredContent: {
-                projects: [{ id: projectId, title: "Project", workspaceRoot: baseDir }],
-                nextCursor: null,
-              },
-            });
-          if (tool === "t3_thread_list") {
-            const all = args.includeSubagents ? [root, subagent, delegated] : [root];
-            const cursor = Number(args.cursor);
-            return Effect.succeed({
-              structuredContent: {
-                projectId,
-                currentThreadId: null,
-                threads: all.slice(cursor, cursor + 2),
-                nextCursor: cursor + 2 < all.length ? cursor + 2 : null,
-                total: all.length,
-              },
-            });
-          }
-          return Effect.die(`unexpected ${tool} call`);
-        },
-      }),
-    );
+    const withSession = provideToolSession((tool, args) => {
+      if (tool === "t3_project_list")
+        return Effect.succeed({
+          structuredContent: {
+            projects: [{ id: projectId, title: "Project", workspaceRoot: baseDir }],
+            nextCursor: null,
+          },
+        });
+      if (tool === "t3_thread_list") {
+        const all = args.includeSubagents ? [root, subagent, delegated] : [root];
+        const cursor = Number(args.cursor);
+        return Effect.succeed({
+          structuredContent: {
+            projectId,
+            currentThreadId: null,
+            threads: all.slice(cursor, cursor + 2),
+            nextCursor: cursor + 2 < all.length ? cursor + 2 : null,
+            total: all.length,
+          },
+        });
+      }
+      return Effect.die(`unexpected ${tool} call`);
+    });
     yield* Command.runWith(threadCommand, { version: "0.0.0" })([
       "list",
       "--project",
@@ -132,7 +128,7 @@ it.effect("list includes delegated threads across pages and still leaves out sub
       "--json",
       "--base-dir",
       baseDir,
-    ]);
+    ]).pipe(withSession);
     const listed = JSON.parse(String((yield* TestConsole.logLines).at(-1))) as Array<{
       threadId: string;
     }>;
@@ -487,22 +483,18 @@ it.effect(
           port: 3_773,
         }),
       });
-      using _session = vi.spyOn(McpBridge, "mcpToolSession").mockReturnValue(
-        Effect.succeed({
-          call: (tool, args) => {
-            switch (tool) {
-              case "t3_project_list":
-                return Effect.succeed({ structuredContent: { projects, nextCursor: null } });
-              case "t3_thread_launch":
-                return Effect.succeed({
-                  structuredContent: { threadId, projectId: args.projectId, runId: null },
-                });
-              default:
-                return Effect.die(`unexpected ${tool} call`);
-            }
-          },
-        }),
-      );
+      const withSession = provideToolSession((tool, args) => {
+        switch (tool) {
+          case "t3_project_list":
+            return Effect.succeed({ structuredContent: { projects, nextCursor: null } });
+          case "t3_thread_launch":
+            return Effect.succeed({
+              structuredContent: { threadId, projectId: args.projectId, runId: null },
+            });
+          default:
+            return Effect.die(`unexpected ${tool} call`);
+        }
+      });
 
       for (const [identifier, expectedProjectId] of [
         ["intended-project", "intended-project"],
@@ -523,6 +515,7 @@ it.effect(
           "--base-dir",
           baseDir,
         ]).pipe(
+          withSession,
           Effect.provideService(HostProcess.HomeDirectory, home),
           Effect.provideService(HostProcess.WorkingDirectory, cwd),
         );
@@ -532,6 +525,21 @@ it.effect(
           identifier,
         );
       }
+
+      const unknownIdError = yield* Command.runWith(threadCommand, { version: "0.0.0" })([
+        "start",
+        "00000000-0000-4000-8000-000000000000",
+        "Inspect this project",
+        "--json",
+        "--base-dir",
+        baseDir,
+      ]).pipe(
+        withSession,
+        Effect.provideService(HostProcess.HomeDirectory, home),
+        Effect.provideService(HostProcess.WorkingDirectory, cwd),
+        Effect.flip,
+      );
+      assert.strictEqual(unknownIdError._tag, "ThreadProjectNotFoundError");
     }).pipe(
       Effect.scoped,
       Effect.provide(
@@ -735,27 +743,23 @@ it.effect("configure sets the model, then prints what the thread now uses", () =
     });
     const calls: Array<unknown> = [];
     let modelSelection: unknown = { instanceId: "codex", model: "gpt-5.4" };
-    using _session = vi.spyOn(McpBridge, "mcpToolSession").mockReturnValue(
-      Effect.succeed({
-        call: (tool, args) => {
-          if (tool !== "t3_thread_configure") return Effect.die(`unexpected ${tool} call`);
-          calls.push(args);
-          const input = args as { readonly modelSelection?: unknown };
-          if (input.modelSelection !== undefined) {
-            modelSelection = input.modelSelection;
-            return Effect.succeed({ structuredContent: { sequence: 3 } });
-          }
-          return Effect.succeed({
-            structuredContent: {
-              threadId,
-              modelSelection,
-              runtimeMode: "full-access",
-              interactionMode: "default",
-            },
-          });
+    const withSession = provideToolSession((tool, args) => {
+      if (tool !== "t3_thread_configure") return Effect.die(`unexpected ${tool} call`);
+      calls.push(args);
+      const input = args as { readonly modelSelection?: unknown };
+      if (input.modelSelection !== undefined) {
+        modelSelection = input.modelSelection;
+        return Effect.succeed({ structuredContent: { sequence: 3 } });
+      }
+      return Effect.succeed({
+        structuredContent: {
+          threadId,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
         },
-      }),
-    );
+      });
+    });
     yield* Command.runWith(threadCommand, { version: "0.0.0" })([
       "configure",
       threadId,
@@ -767,7 +771,7 @@ it.effect("configure sets the model, then prints what the thread now uses", () =
       "reasoningEffort=high",
       "--base-dir",
       baseDir,
-    ]);
+    ]).pipe(withSession);
     assert.deepStrictEqual(calls, [
       {
         threadId,

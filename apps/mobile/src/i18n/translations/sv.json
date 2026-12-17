@@ -3351,6 +3351,9 @@
   "b99d23b1147d1483": "Ingen auktoriseringstjänst för reläet finns för miljöbegäran.",
   "4e2c7d3a46bfc1a4": "Kunde inte auktorisera miljöbegäran.",
   "a38602a0ece3f34d": "Miljön avvisade den förnyade sessionsauktoriseringen.",
+  "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
+  "da591440b6b0d949": "Kunde inte läsa in tidigare aktivitet.",
+  "716d2957c562c136": "Arbetshistoriken ändrades. Försök läsa in den igen.",
   "83297c79d5753217": "Den här miljön är inte ansluten.",
   "e97081b544864b59": "Committa",
   "e7b903477a595cf7": "Pusha",
@@ -3663,7 +3666,6 @@
   "bea831d808c58a30": "Serveruppdateringen misslyckades:",
   "dfc735faa11d5438": "T4 Code-verktyg",
   "4794fd5ae2302a97": ["Alltid tillåtna: ", ["count"]],
-  "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
   "1f18ce565b54190e": [
     [
       "count",
@@ -3987,6 +3989,7 @@
       }
     ]
   ],
+  "45fefda8ed839d5d": "Kunde inte synkronisera tråden.",
   "11be6b5769d32470": [["live"], " av ", ["total"], " agenter arbetar"],
   "fdef871fce25764a": [
     [
@@ -4001,9 +4004,6 @@
   "7ac271fd763812bc": "Köat meddelande",
   "d01cbbcbbb3545c6": "Flytta upp",
   "020d18c320e5dd3f": "Flytta ned",
-  "45fefda8ed839d5d": "Kunde inte synkronisera tråden.",
-  "da591440b6b0d949": "Kunde inte läsa in tidigare aktivitet.",
-  "716d2957c562c136": "Arbetshistoriken ändrades. Försök läsa in den igen.",
   "581c0a331106a4b4": "Kunde inte kontrollera den här anslutningens åtkomst till diagnostik och användning.",
   "89e943b7b71b1bef": "Den här anslutningen har inte åtkomst till diagnostik och användning.",
   "ffe2543835965fb9": ["Uppdaterar ", ["provider"], "…"],
@@ -4081,11 +4081,22 @@
   "9993eae2878cea04": "Komprimerar kontext",
   "652d49a870f94e28": ["Kontexten komprimerades ", ["before"], " → ", ["after"], " token"],
   "16c02d4e869171fd": "Kontexten komprimerades",
+  "5ef0f0c490befdec": ["Nekad · ", ["label"]],
+  "dd7a0e610bf902ea": ["Stoppad · ", ["label"]],
+  "9853fc48123a72bc": ["Misslyckades · ", ["label"]],
   "72161971be7a78f6": "Kör kommando",
   "0ab0a23e9ef2d537": "Misslyckat kommando",
   "f1a5c9265c6696b0": "Avböjt kommando",
   "0e2fac3a29f00795": "Stoppat kommando",
   "88a050751d858e0e": "Körde kommando",
+  "07376fb60aafbb40": ["Nekad · ", ["path"]],
+  "fab434b13ad60559": ["Stoppad · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Kunde inte skapa ", ["label"]],
+  "ff98175d9ea0ed3b": ["Kunde inte redigera ", ["label"]],
+  "2c35be7a859941f0": ["Skapar ", ["label"]],
+  "be81ceabbb653b72": ["Redigerar ", ["label"]],
+  "0f8f5455c3cd666f": ["Skapade ", ["label"]],
+  "e33b2780c2056117": ["Redigerade ", ["label"]],
   "c86bded629290a45": [
     [
       "count",

@@ -6,7 +6,7 @@ import type {
 import { commandItemOutput } from "@t3tools/shared/commandOutput";
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
-import { collectToolFilePaths } from "@t3tools/shared/toolActivity";
+import { collectToolFilePaths, isJavaScriptReplTool } from "@t3tools/shared/toolActivity";
 import {
   mcpToolResultOutput,
   toolOutputImageBlocks,
@@ -80,8 +80,42 @@ function parseJson(text: string): unknown {
 
 export function isJsonToolText(text: string): boolean {
   if (parseJson(text) !== undefined) return true;
-  const documents = text.trim().split(/\n\s*\n/);
-  return documents.length > 1 && documents.every((document) => parseJson(document) !== undefined);
+  const trimmed = text.trim();
+  if (!/^[[{"\dntf-]/.test(trimmed)) return false;
+  const documents = trimmed.split(/\n\s*\n/);
+  if (documents.length > 1 && documents.every((document) => parseJson(document) !== undefined)) {
+    return true;
+  }
+  return trimmed
+    .split(/\n\s*/)
+    .every((line) => /^[[{]/.test(line) && parseJson(line) !== undefined);
+}
+
+interface ToolArgument {
+  readonly key: string;
+  readonly text: string;
+  readonly inlineJson: boolean;
+}
+
+export function toolArgumentLanguage(
+  argument: ToolArgument,
+  tool?: Pick<
+    Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }>,
+    "toolName" | "nativeItemRef"
+  >,
+): "html" | "typescript" | "json" | null {
+  const { key, inlineJson } = argument;
+  if (inlineJson) return "json";
+  if (key === "html") return "html";
+  if (
+    key === "code" &&
+    (isJavaScriptReplTool(tool?.toolName) ||
+      (tool?.toolName === "execute" && tool.nativeItemRef?.driver === "opencode"))
+  ) {
+    return "typescript";
+  }
+  const text = argument.text.trim();
+  return (/^[[{]/.test(text) || text.includes("\n")) && isJsonToolText(text) ? "json" : null;
 }
 
 // Strings match whole so numbers inside them are skipped. Scan only parsed JSON: every string closes.

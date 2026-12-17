@@ -40,7 +40,7 @@ import {
 import * as EnvironmentRegistry from "../../src/connection/registry.ts";
 import * as EnvironmentSupervisor from "../../src/connection/supervisor.ts";
 import * as RpcSession from "../../src/rpc/session.ts";
-import { makeEnvironmentServerConfigState } from "../../src/state/server.ts";
+import { makeEnvironmentServerConfigState } from "../../src/state/environmentServers.ts";
 import {
   FakeWebSocket,
   type FakeHost,

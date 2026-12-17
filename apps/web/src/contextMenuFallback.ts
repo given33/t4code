@@ -554,7 +554,7 @@ export function showContextMenuFallback<T extends string>(
       menu.className =
         "dropdown-glass fixed z-[10000] min-w-52 max-w-sm overflow-hidden rounded-2xl bg-clip-padding text-popover-foreground shadow-xl outline-none [-webkit-app-region:no-drag]";
       menu.style.cssText =
-        "position:fixed;z-index:10000;min-width:13rem;max-width:24rem;overflow:hidden;border-radius:1rem;background-clip:padding-box;color:var(--contrast-popover-foreground);box-shadow:0 16px 40px -12px rgb(0 0 0 / 24%),0 2px 10px -2px rgb(0 0 0 / 10%);outline:none;pointer-events:auto;";
+        "position:fixed;z-index:10000;min-width:13rem;max-width:min(24rem, calc(100vw - 0.5rem));overflow:hidden;border-radius:1rem;background-clip:padding-box;color:var(--contrast-popover-foreground);box-shadow:0 16px 40px -12px rgb(0 0 0 / 24%),0 2px 10px -2px rgb(0 0 0 / 10%);outline:none;pointer-events:auto;";
       menu.style.left = `${preferredLeft}px`;
       menu.style.top = `${preferredTop}px`;
       menu.dataset.level = String(level);
@@ -884,7 +884,6 @@ export function showContextMenuFallback<T extends string>(
         }
         // A fixed menu near the right edge shrinks to the space left; measure its real width.
         menu.style.width = "max-content";
-        menu.style.maxWidth = "min(24rem, calc(100vw - 0.5rem))";
         const { width } = menu.getBoundingClientRect();
         const roomLeft = parentTrigger.getBoundingClientRect().left - 4;
         const roomRight = view.innerWidth - preferredLeft;

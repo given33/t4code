@@ -15,6 +15,7 @@ import { useRightPanelSurfaceClose } from "./useRightPanelSurfaceClose";
 const fixture = vi.hoisted(() => ({
   confirm: (_labels: readonly string[]): Promise<boolean> => Promise.resolve(false),
   allowed: new Set<string>(),
+  previewSessions: {} as Record<string, unknown>,
   sessions: new Map<string, string>(),
   knownSessions: null as ReadonlyArray<KnownTerminalSession> | null,
   failClose: false,
@@ -27,7 +28,8 @@ vi.mock("../components/ChatView.logic", () => ({
   agentControlledBrowserCloseConfirmation: () => null,
 }));
 vi.mock("../previewStateStore", () => ({
-  useThreadPreviewState: () => ({ sessions: {}, desktopByTabId: {} }),
+  readThreadPreviewState: () => ({ sessions: fixture.previewSessions, desktopByTabId: {} }),
+  useThreadPreviewState: () => ({ sessions: fixture.previewSessions, desktopByTabId: {} }),
   setActivePreviewTab: () => {},
   beginPreviewSessionClose: () => {},
   cancelPreviewSessionClose: () => {},

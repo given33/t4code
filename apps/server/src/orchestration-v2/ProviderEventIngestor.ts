@@ -1035,33 +1035,41 @@ export const layer: Layer.Layer<
             effect.pipe(
               Effect.tap((storedEvents) =>
                 Effect.gen(function* () {
-                  if (storedEvents.length === 0 || input.event.type !== "turn.terminal") return;
-                  if (input.event.status === "completed") {
-                    if (cooldowns === undefined) return;
-                    const selection = yield* Effect.gen(function* () {
-                      const { runs } =
-                        input.runId === undefined
-                          ? { runs: [] }
-                          : yield* projections.getThreadRecords(input.threadId, ["runs"], {
-                              runIds: [input.runId],
-                            });
-                      return (
-                        runs[0]?.modelSelection ??
-                        (yield* projections.getThread(input.threadId)).modelSelection
-                      );
-                    }).pipe(Effect.orElseSucceed(() => null));
-                    if (selection !== null) {
-                      yield* cooldowns.clear({
-                        instanceId: selection.instanceId,
-                        model: selection.model,
-                      });
+                  if (storedEvents.length === 0) return;
+                  if (input.event.type === "turn.terminal" && input.event.status === "completed") {
+                    if (cooldowns !== undefined) {
+                      const selection = yield* Effect.gen(function* () {
+                        const { runs } =
+                          input.runId === undefined
+                            ? { runs: [] }
+                            : yield* projections.getThreadRecords(input.threadId, ["runs"], {
+                                runIds: [input.runId],
+                              });
+                        return (
+                          runs[0]?.modelSelection ??
+                          (yield* projections.getThread(input.threadId)).modelSelection
+                        );
+                      }).pipe(Effect.orElseSucceed(() => null));
+                      if (selection !== null) {
+                        yield* cooldowns.clear({
+                          instanceId: selection.instanceId,
+                          model: selection.model,
+                        });
+                      }
                     }
                     return;
                   }
-                  if (
-                    input.event.status !== "failed" ||
-                    input.event.failure.class !== "usage_limit"
-                  )
+                  // Native children report their final failure without a root terminal.
+                  const { event } = input;
+                  const terminal =
+                    event.type === "turn_item.updated" &&
+                    event.retryModel &&
+                    event.turnItem.type === "error"
+                      ? event.turnItem
+                      : event.type === "turn.terminal"
+                        ? event
+                        : undefined;
+                  if (terminal?.status !== "failed" || terminal.failure.class !== "usage_limit")
                     return;
                   if (cooldowns !== undefined) {
                     const committedError = storedEvents.findLast(
@@ -1073,7 +1081,7 @@ export const layer: Layer.Layer<
                       committedError?.event.type === "turn-item.updated" &&
                       committedError.event.payload.type === "error"
                         ? (committedError.event.payload.failure.resetAt ?? null)
-                        : (input.event.failure.resetAt ?? null);
+                        : (terminal.failure.resetAt ?? null);
                     const selection = yield* Effect.gen(function* () {
                       const { runs } =
                         input.runId === undefined

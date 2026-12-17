@@ -330,7 +330,11 @@ const make = Effect.gen(function* () {
     );
     // The project's own identity reads blank while its cache is cold.
     const identity =
-      here === undefined ? null : yield* repositoryIdentities.resolve(here.workspaceRoot);
+      here === undefined
+        ? null
+        : yield* repositoryIdentities
+            .resolve(here.workspaceRoot)
+            .pipe(Effect.orElseSucceed(() => null));
     const key = identity === null ? undefined : repositoryGroupingKeyOf(identity);
     if (key === undefined) {
       return {

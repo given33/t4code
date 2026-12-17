@@ -8,11 +8,13 @@ import { hostRightPanel } from "../../rightPanelStore";
 import {
   attachThreadFindTimeline,
   closeThreadFind,
+  closeThreadFindIn,
   findForMessageMatch,
   openThreadFind,
   openThreadFindOnQuery,
   retainThreadFindForRoute,
   setThreadFindQuery,
+  setThreadFindSelection,
   threadFindStoreOf,
   useThreadFindStore,
 } from "./threadFindStore";
@@ -81,10 +83,15 @@ describe("thread find store", () => {
     openThreadFind(threadKey);
     expect(navigate).toHaveBeenCalledTimes(1);
     setThreadFindQuery(threadKey, "needle");
+    setThreadFindSelection(sideChat.threadKey, "side");
     openThreadFind(threadKey);
     expect(readPosition).toHaveBeenLastCalledWith("needle");
     expect(useThreadFindStore.getState().start).toEqual({ entryId: "entry-9", occurrence: 1 });
     expect(sideChat.readPosition).not.toHaveBeenCalled();
+    openThreadFindOnQuery(threadKey, { query: "other" });
+    closeThreadFindIn(threadKey);
+    openThreadFind(sideChat.threadKey);
+    expect(useThreadFindStore.getState()).toMatchObject({ query: "side", seed: null });
     detachSideChat();
     detachMain();
   });
@@ -99,7 +106,10 @@ describe("thread find store", () => {
     retainThreadFindForRoute({ modalPage: false, threadRef: otherRef });
     expect(useThreadFindStore.getState()).toMatchObject({ threadKey: null, query: "" });
 
+    setThreadFindSelection("env-1:thread-2", "unrelated");
     openThreadFindOnQuery(threadKey, { query: "x" });
+    retainThreadFindForRoute({ modalPage: false, threadRef });
+    expect(useThreadFindStore.getState()).toMatchObject({ threadKey, seed: null });
     retainThreadFindForRoute({ modalPage: false, threadRef: null });
     expect(useThreadFindStore.getState().threadKey).toBeNull();
   });
@@ -151,11 +161,19 @@ describe("findForMessageMatch", () => {
     const popout = { key: popoutKey, threadRef: otherRef, window: popoutWindow } as ThreadPopout;
     useThreadPopoutStore.setState({ popouts: [popout] });
     openThreadFindOnQuery(threadKey, { query: "main" });
-    openThreadFindOnQuery(popoutKey, { query: "popout" });
+    setThreadFindSelection(popoutKey, "selected");
+    expect(threadFindStoreOf(popoutWindow).getState().threadKey).toBeNull();
+    openThreadFind(popoutKey);
+    expect(threadFindStoreOf(popoutWindow).getState()).toMatchObject({
+      query: "selected",
+      focusRequestId: 1,
+    });
+    setThreadFindSelection(popoutKey, "popout");
     expect(useThreadFindStore.getState()).toMatchObject({ threadKey, query: "main" });
     expect(threadFindStoreOf(popoutWindow).getState()).toMatchObject({
       threadKey: popoutKey,
       query: "popout",
+      focusRequestId: 1,
     });
 
     // The route is the main window's, so leaving its thread closes its find only.

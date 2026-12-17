@@ -15,7 +15,11 @@ import {
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
-import { antigravityWindowLimitsModel, hubRoutes } from "@t3tools/shared/usageLimits";
+import {
+  antigravityWindowLimitsModel,
+  hubRoutes,
+  windowLimitsModel,
+} from "@t3tools/shared/usageLimits";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -35,7 +39,6 @@ import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretReso
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
-import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
 import { makeCliproxyApi } from "./cliproxyApi.ts";
 import { MAGPIE_AUTO_URL, makeMagpieApi } from "./magpieApi.ts";
 
@@ -180,6 +183,9 @@ function missingManagementKey(config: UsageLimitSourceConfig): string {
     : "Could not read the management key from its secret provider.";
 }
 
+// Each hub read makes management calls for every account, so minute-long health checks read it less often.
+const HUB_AUTOMATIC_READ_INTERVAL_MS = 5 * 60_000;
+
 /** @public */
 export const make = Effect.gen(function* () {
   const api = yield* makeCliproxyApi;
@@ -309,17 +315,27 @@ export const make = Effect.gen(function* () {
 
   // Serialize refreshes so slow old-settings reads cannot resurrect removed sources after newer refreshes.
   const refreshLock = yield* Semaphore.make(1);
-  const runRefresh = Effect.fn("UsageLimitSources.runRefresh")(
-    function* (fresh: boolean) {
+  const refreshSources = Effect.fn("UsageLimitSources.refresh")(
+    function* (automatic: boolean, fresh: boolean) {
       const settings = yield* settingsService.getSettings.pipe(
         Effect.orElseSucceed((): ServerSettings | null => null),
       );
       const entries = Object.entries(settings?.usageLimitSources ?? {}).filter(
         ([, config]) => config.enabled,
       );
+      const previous = yield* Ref.get(stateRef);
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
       const snapshots = yield* Effect.forEach(
         entries,
-        ([id, config]) => readSource(id as UsageLimitSourceId, config, { fresh }),
+        ([id, config]) => {
+          const last =
+            automatic && config.kind === "cliproxy"
+              ? previous.find((source) => source.id === id)
+              : undefined;
+          return last && now - Date.parse(last.checkedAt) < HUB_AUTOMATIC_READ_INTERVAL_MS
+            ? Effect.succeed(last)
+            : readSource(id as UsageLimitSourceId, config, { fresh });
+        },
         { concurrency: "unbounded" },
       );
       yield* publish(keepLastGoodReadings(yield* Ref.get(stateRef), snapshots));
@@ -328,8 +344,9 @@ export const make = Effect.gen(function* () {
     Effect.ignoreCause({ log: true }),
   );
 
-  const refresh = runRefresh(false);
-  const refreshFresh = runRefresh(true);
+  const refresh = refreshSources(false, false);
+  const refreshFresh = refreshSources(false, true);
+  const automaticRefresh = refreshSources(true, false);
 
   const readHistory = Effect.fn("UsageLimitSources.readHistory")(function* (days?: number) {
     const settings = yield* settingsService.getSettings.pipe(
@@ -464,7 +481,7 @@ export const make = Effect.gen(function* () {
           ? backgroundPolicy.shouldRunScopeWork({ type: "provider-status" })
           : Effect.succeed(false),
       ),
-      Effect.flatMap((shouldRun) => (shouldRun ? refresh : Effect.void)),
+      Effect.flatMap((shouldRun) => (shouldRun ? automaticRefresh : Effect.void)),
       Effect.ignoreCause({ log: true }),
     ),
   ).pipe(Effect.forkScoped);

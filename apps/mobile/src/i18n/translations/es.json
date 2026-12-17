@@ -3376,6 +3376,9 @@
   "b99d23b1147d1483": "No hay ningún servicio de autorización del relay disponible para la solicitud al entorno.",
   "4e2c7d3a46bfc1a4": "No se pudo autorizar la solicitud al entorno.",
   "a38602a0ece3f34d": "El entorno rechazó la autorización de sesión renovada.",
+  "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
+  "da591440b6b0d949": "No se pudo cargar la actividad anterior.",
+  "716d2957c562c136": "El historial de trabajo cambió. Vuelve a cargarlo.",
   "83297c79d5753217": "Este entorno no está conectado.",
   "e97081b544864b59": "Hacer commit",
   "e7b903477a595cf7": "Hacer push",
@@ -3696,7 +3699,6 @@
   "bea831d808c58a30": "Falló la actualización del servidor:",
   "dfc735faa11d5438": "Herramientas de T4 Code",
   "4794fd5ae2302a97": ["Siempre permitidas: ", ["count"]],
-  "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
   "1f18ce565b54190e": [
     [
       "count",
@@ -4020,6 +4022,7 @@
       }
     ]
   ],
+  "45fefda8ed839d5d": "No se pudo sincronizar el hilo.",
   "11be6b5769d32470": [["live"], " de ", ["total"], " agentes trabajando"],
   "fdef871fce25764a": [
     [
@@ -4034,9 +4037,6 @@
   "7ac271fd763812bc": "Mensaje en cola",
   "d01cbbcbbb3545c6": "Subir",
   "020d18c320e5dd3f": "Bajar",
-  "45fefda8ed839d5d": "No se pudo sincronizar el hilo.",
-  "da591440b6b0d949": "No se pudo cargar la actividad anterior.",
-  "716d2957c562c136": "El historial de trabajo cambió. Vuelve a cargarlo.",
   "581c0a331106a4b4": "No se pudo comprobar el acceso de esta conexión al diagnóstico y al uso.",
   "89e943b7b71b1bef": "Esta conexión no tiene acceso al diagnóstico ni al uso.",
   "ffe2543835965fb9": ["Actualizando ", ["provider"], "…"],
@@ -4118,11 +4118,22 @@
   "9993eae2878cea04": "Compactando el contexto",
   "652d49a870f94e28": ["Contexto compactado de ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Contexto compactado",
+  "5ef0f0c490befdec": ["Rechazado · ", ["label"]],
+  "dd7a0e610bf902ea": ["Detenido · ", ["label"]],
+  "9853fc48123a72bc": ["Error · ", ["label"]],
   "72161971be7a78f6": "Ejecutando comando",
   "0ab0a23e9ef2d537": "Comando fallido",
   "f1a5c9265c6696b0": "Comando rechazado",
   "0e2fac3a29f00795": "Comando detenido",
   "88a050751d858e0e": "Comando ejecutado",
+  "07376fb60aafbb40": ["Rechazado · ", ["path"]],
+  "fab434b13ad60559": ["Detenido · ", ["path"]],
+  "ab679a5ba95bf9b2": ["No se pudo crear ", ["label"]],
+  "ff98175d9ea0ed3b": ["No se pudo editar ", ["label"]],
+  "2c35be7a859941f0": ["Creando ", ["label"]],
+  "be81ceabbb653b72": ["Editando ", ["label"]],
+  "0f8f5455c3cd666f": ["Se creó ", ["label"]],
+  "e33b2780c2056117": ["Se editó ", ["label"]],
   "c86bded629290a45": [
     [
       "count",

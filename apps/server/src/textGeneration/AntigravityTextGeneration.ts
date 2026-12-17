@@ -27,6 +27,9 @@ import type { AcpPromptSuggestionMessage } from "@t3tools/provider-acp/server/ad
 import { collectSessionConfigOptionValues } from "@t3tools/provider-acp/server/runtimeModel";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 
+import { isAntigravityTextGenerationAvailable } from "../provider/acp/AntigravityConfig.ts";
+export { isAntigravityTextGenerationAvailable };
+
 const ANTIGRAVITY_TIMEOUT_MS = 180_000;
 const ANTIGRAVITY_PROMPT_SUGGESTION_TIMEOUT_MS = 30_000;
 const MAX_OUTPUT_CHARS = 128_000;
@@ -42,9 +45,6 @@ const decodePromptSuggestionOutput = Schema.decodeEffect(
 const isTextGenerationError = Schema.is(TextGenerationError);
 const isProviderSetupError = Schema.is(ProviderSetupError);
 const isNativeSessionId = Schema.is(Schema.String.check(Schema.isUUID(4)));
-const Configuration = Schema.Record(Schema.String, Schema.Unknown);
-const decodeConfiguration = Schema.decodeEffect(Schema.fromJsonString(Configuration));
-const decodeConfigurationObject = Schema.decodeUnknownEffect(Configuration);
 
 type AntigravityTextRuntime = Pick<
   AcpSessionRuntime.AcpSessionRuntime["Service"],
@@ -82,46 +82,6 @@ export interface AntigravityTextGenerationOptions {
     task: Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E | ProviderSetupError, R | Scope.Scope>;
 }
-
-/** Global hooks and MCP servers can run before a helper can deny a tool request. */
-export const isAntigravityTextGenerationAvailable = Effect.fn(
-  "isAntigravityTextGenerationAvailable",
-)(function* (profileDirectory: string, options?: { readonly ignoreMcpConfig?: boolean }) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const files =
-    options?.ignoreMcpConfig === true
-      ? (["hooks.json"] as const)
-      : (["hooks.json", "mcp_config.json"] as const);
-  for (const name of files) {
-    const configurationPath = path.join(profileDirectory, "config", name);
-    if (!(yield* fs.exists(configurationPath))) {
-      continue;
-    }
-    const info = yield* fs.stat(configurationPath);
-    if (info.type !== "File" || info.size > 64_000n) {
-      return false;
-    }
-    // CLI 1.5.8 writes a 0-byte mcp_config.json before any server exists.
-    const empty = yield* fs.readFileString(configurationPath).pipe(
-      Effect.flatMap((text) =>
-        text.trim().length === 0
-          ? Effect.succeed(true)
-          : decodeConfiguration(text).pipe(
-              Effect.flatMap((configuration) =>
-                decodeConfigurationObject(
-                  configuration[name === "hooks.json" ? "hooks" : "mcpServers"] ?? configuration,
-                ),
-              ),
-              Effect.map((configuration) => Object.keys(configuration).length === 0),
-            ),
-      ),
-      Effect.orElseSucceed(() => false),
-    );
-    if (!empty) return false;
-  }
-  return true;
-});
 
 export function selectLowestAntigravityThinkingLevel(
   configOptions: ReadonlyArray<EffectAcpSchema.SessionConfigOption> | null | undefined,

@@ -204,7 +204,7 @@ describe("DocumentText", () => {
       const cases = [
         [
           "symbols-and-hidden",
-          String.raw`{\rtf1\ansi{\fonttbl hidden}Pages 1\endash 5\emdash\lquote left\rquote\ldblquote right\rdblquote\bullet\tab\u945?{\*\secret hidden}}`,
+          String.raw`{\rtf1\ansi{\fonttbl hidden}\tab Pages 1\endash 5\emdash\lquote left\rquote\ldblquote right\rdblquote\bullet\tab\u945?{\*\secret hidden}}`,
           "Pages 1–5—‘left’“right”•\tα",
         ],
         [
@@ -388,6 +388,16 @@ describe("DocumentText", () => {
         ["large fallback", String.raw`{\rtf1\ansi\uc20\u945????????????????????Z}`, "αZ"],
         ["no fallback", String.raw`{\rtf1\ansi\uc0\u945Z}`, "αZ"],
         ["scoped count", String.raw`{\rtf1\ansi{\uc2\u945??}\u946?Z}`, "αβZ"],
+        [
+          "leading-empty-cell",
+          String.raw`{\rtf1\ansi\trowd\cellx2000\cellx4000\cellx6000\pard\intbl\cell Q1\cell Q2\cell\row\trowd\cellx2000\cellx4000\cellx6000\pard\intbl Revenue\cell 100\cell 200\cell\row}`,
+          "\tQ1\tQ2\t\nRevenue\t100\t200",
+        ],
+        [
+          "nested-table",
+          String.raw`{\rtf1\ansi\trowd\cellx4000\cellx8000\pard\intbl\itap2 A\nestcell B\nestcell{\*\nesttableprops\trowd\cellx2000\cellx4000\nestrow}\cell Outer\cell\row\pard Done\par}`,
+          "A B\tOuter\t\nDone",
+        ],
         [
           "placeholder-fields",
           String.raw`{\rtf1\ansi Name: {\field{\*\fldinst MACROBUTTON  None fill me}} {\field{\*\fldinst MACROBUTTON  None caf\u233\'e9 \u1048\'3f\u1084\'3f\u1103\'3f \u21517\'3f\u21069\'3f a \{b\} c\\d}} {\v{\field{\*\fldinst MACROBUTTON  None secret}}}{\field{\*\fldinst MACROBUTTON NoMacro [old]}{\fldrslt [shown]}}{\field{\*\fldinst MACROBUTTON NoMacro}{\fldrslt  once}}\par}`,

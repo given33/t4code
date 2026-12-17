@@ -7,6 +7,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { Atom, AtomRegistry } from "effect/reactivity";
 
+import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import {
   AVAILABLE_CONNECTION_STATE,
   PrimaryConnectionTarget,
@@ -18,6 +19,7 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as Persistence from "../platform/persistence.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
+import * as EnvironmentServers from "./environmentServers.ts";
 import { createServerEnvironmentAtoms } from "./server.ts";
 
 const CONFIG = {
@@ -84,6 +86,9 @@ describe("T4 live host resources cadence", () => {
               retryNow: Effect.void,
             });
             const environments = EnvironmentRegistry.EnvironmentRegistry.of({
+              entries: yield* SubscriptionRef.make<
+                ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>
+              >(new Map()),
               run: (_id, effect) =>
                 Effect.provideService(
                   effect,
@@ -97,14 +102,13 @@ describe("T4 live host resources cadence", () => {
                   supervisor,
                 ),
             } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
-            const runtime = Atom.runtime(
-              Layer.merge(
-                Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
-                Layer.succeed(Persistence.EnvironmentCacheStore, {
-                  loadServerConfig: () => Effect.succeedNone,
-                } as unknown as Persistence.EnvironmentCacheStore["Service"]),
-              ),
+            const baseLayer = Layer.merge(
+              Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
+              Layer.succeed(Persistence.EnvironmentCacheStore, {
+                loadServerConfig: () => Effect.succeedNone,
+              } as unknown as Persistence.EnvironmentCacheStore["Service"]),
             );
+            const runtime = Atom.runtime(Layer.provideMerge(EnvironmentServers.layer(), baseLayer));
             const atoms = createServerEnvironmentAtoms(runtime, {
               initialConfigValueAtom: () => Atom.make(CONFIG),
             });

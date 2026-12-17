@@ -1,3 +1,5 @@
+import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
+
 import {
   ModelSelection,
   NonNegativeInt,
@@ -404,6 +406,9 @@ const listGitCheckouts = Effect.fn("cli.thread.listGitCheckouts")(function* (dir
   });
 });
 
+const PROJECT_ID_PATTERN =
+  /^(?:[a-z][a-z0-9-]*:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * A project id, or a path inside a project's folder (deepest project wins).
  * A path inside a git worktree resolves as the same path in the repository's
@@ -416,6 +421,9 @@ export const resolveProject = Effect.fn("cli.thread.resolveProject")(function* (
   const projects = yield* listAllProjects(tools);
   const byId = projects.find((project) => project.id === identifier);
   if (byId !== undefined) return byId;
+  if (PROJECT_ID_PATTERN.test(identifier)) {
+    return yield* new ThreadProjectNotFoundError({ identifier });
+  }
 
   const path = yield* Path.Path;
   const fileSystem = yield* FileSystem.FileSystem;
@@ -826,8 +834,6 @@ const finishRun = Effect.fn("cli.thread.finishRun")(function* (
   }
 });
 
-const titleGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
 export const titleFromMessage = (message: string) => {
   const firstLine =
     message
@@ -838,7 +844,7 @@ export const titleFromMessage = (message: string) => {
   const kept: string[] = [];
   let length = 0;
   let next = "";
-  for (const { segment } of titleGraphemes.segment(firstLine)) {
+  for (const { segment } of graphemeSegmenter().segment(firstLine)) {
     if (length + segment.length > TITLE_MAX_CHARS - 1) {
       next = segment;
       break;

@@ -32,6 +32,7 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as Persistence from "../platform/persistence.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
+import * as EnvironmentThreads from "./environmentThreads.ts";
 import { createEnvironmentThreadDetailAtoms } from "./threadDetail.ts";
 import { v2Projection, v2ThreadId } from "./orchestrationV2TestFixtures.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
@@ -154,7 +155,7 @@ const makeHarness = Effect.fn("TestThreadAtoms.makeHarness")(function* (options?
       Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
     runStream: (_environmentId, stream) =>
       Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-    followStream: (envId, stream) =>
+    followStream: (envId, stream, streamOptions) =>
       options?.gateByEntries
         ? SubscriptionRef.changes(entries).pipe(
             Stream.map((map) => map.has(envId)),
@@ -166,7 +167,7 @@ const makeHarness = Effect.fn("TestThreadAtoms.makeHarness")(function* (options?
                     EnvironmentSupervisor.EnvironmentSupervisor,
                     supervisor,
                   )
-                : Stream.empty,
+                : (streamOptions?.onRemoved ?? Stream.empty),
             ),
           )
         : Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
@@ -184,56 +185,55 @@ const makeHarness = Effect.fn("TestThreadAtoms.makeHarness")(function* (options?
       return HttpClientResponse.fromWeb(request, Response.json(page));
     }).pipe(Effect.scoped),
   );
-  const runtime = Atom.runtime(
-    Layer.mergeAll(
-      Layer.succeed(ThreadHistoryController.ThreadHistoryController, historyController),
-      Layer.succeed(HttpClient.HttpClient, historyHttpClient),
-      Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
-      Layer.succeed(
-        Persistence.EnvironmentCacheStore,
-        Persistence.EnvironmentCacheStore.of({
-          loadShell: () => Effect.succeedNone,
-          saveShell: () => Effect.void,
-          loadThread: () =>
-            Effect.sync(() => {
-              diskLoads += 1;
-              return Option.none();
-            }),
-          saveThread: () => Effect.void,
-          removeThread: () => Effect.void,
-          loadServerConfig: () => Effect.succeedNone,
-          saveServerConfig: () => Effect.void,
-          loadVcsRefs: () => Effect.succeedNone,
-          saveVcsRefs: () => Effect.void,
-          removeVcsRefs: () => Effect.void,
-          clearVcsRefs: () => Effect.void,
-          clear: () => Effect.void,
-        }),
-      ),
-      Layer.succeed(
-        ThreadSnapshotLoader.ThreadSnapshotLoader,
-        ThreadSnapshotLoader.ThreadSnapshotLoader.of({
-          load: () =>
-            Effect.sync(() => {
-              httpLoads += 1;
-              return {
-                _tag: "present" as const,
-                snapshot,
-                ...(snapshot.historyCursor === undefined
-                  ? {}
-                  : {
-                      history: {
-                        historyCursor: snapshot.historyCursor,
-                        hasMoreHistory: snapshot.hasMoreHistory ?? false,
-                        latestLocalTurnOrdinal: snapshot.latestLocalTurnOrdinal ?? null,
-                      },
-                    }),
-              };
-            }),
-        }),
-      ),
+  const baseLayer = Layer.mergeAll(
+    Layer.succeed(ThreadHistoryController.ThreadHistoryController, historyController),
+    Layer.succeed(HttpClient.HttpClient, historyHttpClient),
+    Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+    Layer.succeed(
+      Persistence.EnvironmentCacheStore,
+      Persistence.EnvironmentCacheStore.of({
+        loadShell: () => Effect.succeedNone,
+        saveShell: () => Effect.void,
+        loadThread: () =>
+          Effect.sync(() => {
+            diskLoads += 1;
+            return Option.none();
+          }),
+        saveThread: () => Effect.void,
+        removeThread: () => Effect.void,
+        loadServerConfig: () => Effect.succeedNone,
+        saveServerConfig: () => Effect.void,
+        loadVcsRefs: () => Effect.succeedNone,
+        saveVcsRefs: () => Effect.void,
+        removeVcsRefs: () => Effect.void,
+        clearVcsRefs: () => Effect.void,
+        clear: () => Effect.void,
+      }),
+    ),
+    Layer.succeed(
+      ThreadSnapshotLoader.ThreadSnapshotLoader,
+      ThreadSnapshotLoader.ThreadSnapshotLoader.of({
+        load: () =>
+          Effect.sync(() => {
+            httpLoads += 1;
+            return {
+              _tag: "present" as const,
+              snapshot,
+              ...(snapshot.historyCursor === undefined
+                ? {}
+                : {
+                    history: {
+                      historyCursor: snapshot.historyCursor,
+                      hasMoreHistory: snapshot.hasMoreHistory ?? false,
+                      latestLocalTurnOrdinal: snapshot.latestLocalTurnOrdinal ?? null,
+                    },
+                  }),
+            };
+          }),
+      }),
     ),
   );
+  const runtime = Atom.runtime(Layer.provideMerge(EnvironmentThreads.layer, baseLayer));
   const raw = createEnvironmentThreadStateAtoms(runtime);
   const details = createEnvironmentThreadDetailAtoms(raw.stateAtom);
   const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };

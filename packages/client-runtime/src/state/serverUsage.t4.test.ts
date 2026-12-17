@@ -24,6 +24,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
+import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import {
   AVAILABLE_CONNECTION_STATE,
   PrimaryConnectionTarget,
@@ -35,6 +36,7 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as Persistence from "../platform/persistence.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
+import * as EnvironmentServers from "./environmentServers.ts";
 import { EnvironmentQueryStore } from "./queryPersistence.ts";
 import { runAtomCommand } from "./runtime.ts";
 import { createServerEnvironmentAtoms } from "./server.ts";
@@ -156,6 +158,9 @@ const makeHarness = Effect.fn("ServerUsageTest.makeHarness")(function* (
     retryNow: Effect.void,
   });
   const environments = EnvironmentRegistry.EnvironmentRegistry.of({
+    entries: yield* SubscriptionRef.make<ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>>(
+      new Map(),
+    ),
     run: (_environmentId, effect) =>
       Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
     followStream: (_environmentId, stream) =>
@@ -175,13 +180,12 @@ const makeHarness = Effect.fn("ServerUsageTest.makeHarness")(function* (
     clearVcsRefs: () => Effect.void,
     clear: () => Effect.void,
   });
-  const runtime = Atom.runtime(
-    Layer.mergeAll(
-      Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
-      Layer.succeed(Persistence.EnvironmentCacheStore, cache),
-      Layer.succeed(EnvironmentQueryStore, queryStore),
-    ),
+  const baseLayer = Layer.mergeAll(
+    Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
+    Layer.succeed(Persistence.EnvironmentCacheStore, cache),
+    Layer.succeed(EnvironmentQueryStore, queryStore),
   );
+  const runtime = Atom.runtime(Layer.provideMerge(EnvironmentServers.layer(), baseLayer));
   const initialConfigValueAtom = Atom.make(CONFIG);
   const atoms = createServerEnvironmentAtoms(runtime, {
     initialConfigValueAtom: () => initialConfigValueAtom,

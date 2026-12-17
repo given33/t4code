@@ -155,6 +155,16 @@ function lowerCaseRemote(value: string, dropSuffix = stripGitSuffix): string {
   return dropSuffix(value.trim().replace(/\/+$/g, "")).toLowerCase();
 }
 
+/** A non-ASCII host in punycode, as `URL` spells it for https; SCP keeps it raw and ssh:// escapes it. */
+function asciiHost(host: string): string {
+  try {
+    const decoded = decodeURIComponent(host);
+    return /[^\p{ASCII}]/u.test(decoded) ? new URL(`https://${decoded}`).hostname : host;
+  } catch {
+    return host;
+  }
+}
+
 /**
  * The host and repository path a remote names, lower case and without a port, or null for a
  * remote that names no host, such as a local path or a helper's `<helper>::<address>`. Most hosts
@@ -177,7 +187,10 @@ export function parseGitRemoteRepository(
         .split("/")
         .filter((segment) => segment.length > 0);
       if (url.hostname && repositorySegments.length > 1) {
-        return { host: url.hostname, path: canonicalRepositoryPath(repositorySegments.join("/")) };
+        return {
+          host: asciiHost(url.hostname),
+          path: canonicalRepositoryPath(repositorySegments.join("/")),
+        };
       }
     } catch {
       return null;
@@ -194,7 +207,7 @@ export function parseGitRemoteRepository(
   const scpPath = scpStyleHostAndPath?.[2];
   if (!scpHost || !scpPath) return null;
   const path = canonicalRepositoryPath(scpPath);
-  if (!scpHost.startsWith("[")) return { host: scpHost, path };
+  if (!scpHost.startsWith("[")) return { host: asciiHost(scpHost), path };
   try {
     // Spell an IPv6 host as the URL branch does, so `[::1]:a/b` and `ssh://[::1]/a/b` share a key.
     return { host: new URL(`ssh://${scpHost}`).hostname, path };

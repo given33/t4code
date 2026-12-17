@@ -107,6 +107,7 @@ const failedThread = (failedAgoMs: number, resetAgoMs: number) => {
       instanceId: ProviderInstanceId.make("claude_work"),
       model: "claude-opus-5-5",
     },
+    providerInstanceId: ProviderInstanceId.make("claudeAgent"),
     status: "failed",
     lastErrorClass: "usage_limit",
     usageLimitResetAt: DateTime.formatIso(DateTime.makeUnsafe(nowMs - resetAgoMs)),
@@ -242,17 +243,22 @@ it.effect("wakes for account exclusion expiry and keeps expired resets excluded"
               Clock.currentTimeMillis.pipe(
                 Effect.flatMap((now) =>
                   Queue.offer(queried, now).pipe(
-                    Effect.as([
-                      now === start
-                        ? first
-                        : now < start + 35_000
-                          ? second
-                          : {
-                              ...first,
-                              id: ThreadId.make("thread:third"),
-                              latestRunId: RunId.make("run:third"),
-                            },
-                    ]),
+                    Effect.as(
+                      [
+                        now === start
+                          ? first
+                          : now < start + 35_000
+                            ? second
+                            : {
+                                ...first,
+                                id: ThreadId.make("thread:third"),
+                                latestRunId: RunId.make("run:third"),
+                              },
+                      ].map((candidate) => ({
+                        ...candidate,
+                        latestRunModel: candidate.modelSelection.model,
+                      })),
+                    ),
                   ),
                 ),
               ),
@@ -360,6 +366,7 @@ describe("fallbackSwitchCommand and fallbackRestoreCommand", () => {
       id: ThreadId.make("thread:agy"),
       projectId: ProjectId.make("project:1"),
       modelSelection: agySelection,
+      providerInstanceId: agySelection.instanceId,
       fallbackOrigin: null,
       status: "failed",
       lastErrorClass: "usage_limit",
@@ -543,6 +550,8 @@ describe("fallbackSwitchCommand and fallbackRestoreCommand", () => {
                           id: ThreadId.make("thread:agy"),
                           projectId: ProjectId.make("project:1"),
                           modelSelection: agySelection,
+                          providerInstanceId: agySelection.instanceId,
+                          latestRunModel: agySelection.model,
                           fallbackOrigin: null,
                           status: "failed",
                           lastErrorClass: "usage_limit",
@@ -642,6 +651,8 @@ describe("fallbackSwitchCommand and fallbackRestoreCommand", () => {
                       id: ThreadId.make("thread:agy-x"),
                       projectId: ProjectId.make("project:1"),
                       modelSelection: agySelection,
+                      providerInstanceId: agySelection.instanceId,
+                      latestRunModel: agySelection.model,
                       currentModelSelection: agySelection,
                       fallbackOrigin: null,
                       status: "failed",
@@ -661,6 +672,8 @@ describe("fallbackSwitchCommand and fallbackRestoreCommand", () => {
                       id: ThreadId.make("thread:claude-y"),
                       projectId: ProjectId.make("project:1"),
                       modelSelection: claudeSelection,
+                      providerInstanceId: claudeSelection.instanceId,
+                      latestRunModel: claudeSelection.model,
                       currentModelSelection: claudeSelection,
                       fallbackOrigin: null,
                       status: "failed",

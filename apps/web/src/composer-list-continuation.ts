@@ -10,7 +10,7 @@ export interface ComposerListEdit {
 
 type ListMarker =
   | { kind: "ordered"; indent: string; numberText: string; delimiter: "." | ")"; space: string }
-  | { kind: "task"; indent: string; space: string }
+  | { kind: "task"; indent: string; bullet: string; space: string }
   | { kind: "bullet"; indent: string; bullet: string; space: string };
 
 interface ParsedListMarker {
@@ -38,13 +38,18 @@ function parseListMarker(line: string): ParsedListMarker | null {
       contentColumn: contentColumn(indent, ordered[1].length + 1, space),
     };
   }
-  // The checkbox is item content, so a task's content starts after "- ".
-  const task = rest.match(/^-(\s)\[[ xX]\]((?:[ \t]+)|\s*$)/);
-  if (task && task[1] !== undefined) {
+  // The checkbox is item content, so a task's content starts after its bullet.
+  const task = rest.match(/^([-*+])([ \t]{1,4})\[[ xX]\]((?:[ \t]+)|\s*$)/);
+  if (
+    task &&
+    task[1] !== undefined &&
+    task[2] !== undefined &&
+    indentWidth(task[2], indentWidth(indent) + 1) <= 4
+  ) {
     return {
-      marker: { kind: "task", indent, space: task[2] ?? "" },
+      marker: { kind: "task", indent, bullet: task[1], space: task[3] ?? "" },
       markerEnd: indent.length + task[0].length,
-      contentColumn: contentColumn(indent, 1, task[1]),
+      contentColumn: contentColumn(indent, 1, task[2]),
     };
   }
   const bullet = rest.match(/^([-*+])((?:[ \t]+)|\s*$)/);
@@ -82,7 +87,7 @@ function nextMarkerText(marker: ListMarker): string {
     return `${marker.indent}${nextOrderedMarkerText(`${marker.numberText}${marker.delimiter}`)} `;
   }
   if (marker.kind === "task") {
-    return `${marker.indent}- [ ] `;
+    return `${marker.indent}${marker.bullet} [ ] `;
   }
   return `${marker.indent}${marker.bullet} `;
 }

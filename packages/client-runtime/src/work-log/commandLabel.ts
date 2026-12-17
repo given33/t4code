@@ -1,6 +1,10 @@
 type CommandWrapper = "env" | "sudo";
 type CommandProgramContext = "exec" | "shell";
 
+// A null result allows alias lookup. An explicit generic label must survive outer shell wrappers.
+const GENERIC_COMMAND = Symbol("generic command");
+type CommandProgram = string | typeof GENERIC_COMMAND | null;
+
 const MAX_COMMAND_SEGMENTS = 64;
 
 const SHELL_PROGRAMS = new Set(["sh", "bash", "zsh", "dash", "ash", "ksh", "fish"]);
@@ -397,11 +401,22 @@ function quotedParamFrame(text: string, braceIndex: number) {
   return QUOTED_DEFAULT_PARAM.test(text) ? '"}' : "}";
 }
 
+type ShellSyntax = {
+  redirections: Map<number, boolean>;
+  tokenEnds?: number[];
+  hasCommandSubstitution: boolean;
+};
+
 // Like bash, `$((`/`((` is arithmetic only when its first inner `)` is directly followed by `)`.
 // Otherwise it is reread as a command substitution or subshell: in place when the arithmetic scan
 // saw no `#` or `<<` (the only syntax read differently), else from that opening, skipping
 // openings already settled inside it so every opening is decided once and the scan stays linear.
-function quotedExpansionEnd(text: string, start: number, quote: ShellQuote | null) {
+function quotedExpansionEnd(
+  text: string,
+  start: number,
+  quote: ShellQuote | null,
+  syntax?: ShellSyntax,
+) {
   const open = quote === '"' && text[start] === "$" ? text[start + 1] : undefined;
   if (open !== "(" && open !== "{") return open === "$" ? start + 1 : start;
   const stack: string[] = [];
@@ -410,6 +425,7 @@ function quotedExpansionEnd(text: string, start: number, quote: ShellQuote | nul
   const arithmetic: { dirty: boolean }[] = [];
   const settledEnd = new Map<number, number>();
   const push = (frame: string, at = -1) => {
+    if (syntax && frame === "$)") syntax.hasCommandSubstitution = true;
     stack.push(frame);
     opens.push(at);
     if (frame === "$)" || frame === "w)") heredocFrames.push([]);
@@ -515,11 +531,8 @@ function quotedExpansionEnd(text: string, start: number, quote: ShellQuote | nul
   return text.length;
 }
 
-function tokenizeShellCommand(
-  command: string,
-  redirections?: Map<number, boolean>,
-  tokenEnds?: number[],
-): string[] | null {
+function tokenizeShellCommand(command: string, syntax?: ShellSyntax): string[] | null {
+  const { redirections, tokenEnds } = syntax ?? {};
   const input = command.trim();
   const tokens: string[] = [];
   let current = "";
@@ -603,11 +616,14 @@ function tokenizeShellCommand(
       tokenStarted = true;
       continue;
     }
+    if (syntax && character === "`" && (quote === null || quote === '"')) {
+      syntax.hasCommandSubstitution = true;
+    }
     if (quote !== null) {
       if (character === (quote === "$'" ? "'" : quote)) {
         quote = null;
       } else {
-        const end = quotedExpansionEnd(input, index, quote);
+        const end = quotedExpansionEnd(input, index, quote, syntax);
         current += end === index ? character : input.slice(index, end + 1);
         index = end;
       }
@@ -644,6 +660,9 @@ function tokenizeShellCommand(
       (character === "$" || (inParameterWord && (character === "<" || character === ">"))) &&
       input[index + 1] === "("
     ) {
+      if (syntax && character === "$" && input[index + 2] !== "(") {
+        syntax.hasCommandSubstitution = true;
+      }
       current += `${character}(`;
       substitutionDepth += 1;
       tokenStarted = true;
@@ -1300,7 +1319,7 @@ function powerShellCallOperatorProgramName(command: string): string | null | und
 
 type PowerShellAssignment = {
   readonly matched: boolean;
-  readonly program: string | null;
+  readonly program: CommandProgram;
 };
 
 function powerShellAssignmentProgramName(
@@ -1348,7 +1367,7 @@ function powerShellAssignmentProgramName(
 
 type WindowsShellPayload = {
   readonly matched: boolean;
-  readonly program: string | null;
+  readonly program: CommandProgram;
 };
 
 // cmd reads the text after /c or /k itself. When that text opens with a doubled
@@ -1379,7 +1398,7 @@ function windowsShellPayloadProgramName(
       depth,
       segmentsRemaining,
     );
-  const parsePayload = (startIndex: number, firstToken = tokens[startIndex]): string | null => {
+  const parsePayload = (startIndex: number, firstToken = tokens[startIndex]): CommandProgram => {
     if (!firstToken) return null;
     return parseScript(
       startIndex + 1 < tokens.length && !hasWordSeparator(firstToken)
@@ -1482,7 +1501,18 @@ function referencedCommandAlias(token: string): string | null {
   return reference?.[1] ?? reference?.[2] ?? null;
 }
 
-function literalCommandAliasProgramName(command: string): string | null {
+function programForSegment(
+  program: CommandProgram,
+  remainingCommand: string | null,
+): CommandProgram {
+  return program === "sleep" &&
+    remainingCommand &&
+    commandWithoutLeadingShellComments(remainingCommand)
+    ? GENERIC_COMMAND
+    : program;
+}
+
+function literalCommandAliasProgramName(command: string): CommandProgram {
   const aliases = new Map<string, string>();
   let remainingCommand: string | null = command;
   let controlFlowDepth = 0;
@@ -1493,7 +1523,8 @@ function literalCommandAliasProgramName(command: string): string | null {
     const commandSplit = splitFirstShellCommand(commandWithoutComments);
     const redirections = new Map<number, boolean>();
     const firstCommand = withoutShellLineContinuations(commandSplit.firstCommand);
-    const tokens = tokenizeShellCommand(firstCommand, redirections);
+    const syntax = { redirections, hasCommandSubstitution: false };
+    const tokens = tokenizeShellCommand(firstCommand, syntax);
     if (tokens === null) return null;
 
     let commandIndex = tokens[0] === "do" || tokens[0] === "then" ? 1 : 0;
@@ -1512,7 +1543,8 @@ function literalCommandAliasProgramName(command: string): string | null {
 
     const aliasName = referencedCommandAlias(tokens[commandIndex] ?? "");
     const aliasedProgram = aliasName ? aliases.get(aliasName) : undefined;
-    if (aliasedProgram) return aliasedProgram;
+    if (aliasedProgram) return programForSegment(aliasedProgram, commandSplit.remainingCommand);
+    if (syntax.hasCommandSubstitution) return null;
 
     const leadingToken = tokens[0];
     if (leadingToken === "fi" || leadingToken === "done" || leadingToken === "esac") {
@@ -1568,7 +1600,7 @@ function wrappedShellCommandProgramName(
   separator: string | null,
   segmentsRemaining: number,
   afterOrGuard: boolean,
-): string | null {
+): CommandProgram {
   let index = start;
   const skipRedirections = (from: number): number | null => {
     let next = from;
@@ -1661,7 +1693,7 @@ function wrappedShellCommandProgramName(
     wrapper === "exec" ? "exec" : "shell",
     segmentsRemaining,
   );
-  if (wrappedProgram !== null) return wrappedProgram;
+  if (wrappedProgram !== null) return programForSegment(wrappedProgram, remainingCommand);
 
   if (
     wrapper !== "exec" &&
@@ -1689,7 +1721,7 @@ function parseCommandProgramName(
   context: CommandProgramContext,
   segmentsRemaining: number,
   afterOrGuard = false,
-): string | null {
+): CommandProgram {
   if (depth >= 8 || segmentsRemaining <= 0) return null;
   const commandWithoutComments = commandWithoutLeadingShellComments(command);
   if (commandWithoutComments === null) return null;
@@ -1735,7 +1767,8 @@ function parseCommandProgramName(
   const redirections = new Map<number, boolean>();
   const commandText = withoutShellLineContinuations(commandSplit.firstCommand).trim();
   const tokenEnds: number[] = [];
-  const tokens = tokenizeShellCommand(commandText, redirections, tokenEnds);
+  const syntax = { redirections, tokenEnds, hasCommandSubstitution: false };
+  const tokens = tokenizeShellCommand(commandText, syntax);
   if (tokens === null) return null;
   if (
     tokens.length === 1 &&
@@ -1898,7 +1931,10 @@ function parseCommandProgramName(
       if (argument !== null) {
         const script = typeof argument === "number" ? tokens[argument] : argument[1];
         return script
-          ? shellPayloadProgram(shellProgram !== "fish", script, depth, segmentsRemaining)
+          ? programForSegment(
+              shellPayloadProgram(shellProgram !== "fish", script, depth, segmentsRemaining),
+              commandSplit.remainingCommand,
+            )
           : null;
       }
     }
@@ -1937,7 +1973,7 @@ function parseCommandProgramName(
       isUnqualifiedToken && tokenProgram === "script" ? scriptWrappedCommand(tokens, index) : null;
     if (typeof scriptPayload === "string") {
       const program = shellPayloadProgram(true, scriptPayload, depth, segmentsRemaining);
-      if (program !== null) return program;
+      if (program !== null) return programForSegment(program, commandSplit.remainingCommand);
     }
     if (isUnqualifiedToken && tokenProgram) {
       const targetIndex = transparentWrapperCommandIndex(tokenProgram, tokens, index);
@@ -1948,7 +1984,9 @@ function parseCommandProgramName(
           "exec",
           segmentsRemaining,
         );
-        if (wrappedProgram !== null) return wrappedProgram;
+        if (wrappedProgram !== null) {
+          return programForSegment(wrappedProgram, commandSplit.remainingCommand);
+        }
       }
     }
     if (isUnqualifiedToken && tokenProgram && SHELL_COMMAND_WRAPPERS.has(tokenProgram)) {
@@ -1980,6 +2018,12 @@ function parseCommandProgramName(
       ) &&
       commandSplit.remainingCommand
     ) {
+      if (
+        syntax.hasCommandSubstitution &&
+        /^(?:declare|export|local|readonly|typeset)$/u.test(tokenProgram)
+      ) {
+        return GENERIC_COMMAND;
+      }
       return commandProgramNameInternal(
         commandSplit.remainingCommand,
         depth,
@@ -2012,10 +2056,11 @@ function parseCommandProgramName(
     ) {
       return null;
     }
-    return tokenProgram || null;
+    return programForSegment(tokenProgram, commandSplit.remainingCommand);
   }
 
   if ((sawAssignment || sawRedirection) && wrapper === null && commandSplit.remainingCommand) {
+    if (sawAssignment && syntax.hasCommandSubstitution) return GENERIC_COMMAND;
     return commandProgramNameInternal(
       commandSplit.remainingCommand,
       depth,
@@ -2033,7 +2078,7 @@ function commandProgramNameInternal(
   context: CommandProgramContext,
   segmentsRemaining = MAX_COMMAND_SEGMENTS,
   afterOrGuard = false,
-): string | null {
+): CommandProgram {
   if (segmentsRemaining <= 0) return null;
   const calledProgram = powerShellCallOperatorProgramName(command);
   if (calledProgram !== undefined) return calledProgram;
@@ -2044,7 +2089,8 @@ function commandProgramNameInternal(
 }
 
 export function commandProgramName(command: string, depth = 0): string | null {
-  return commandProgramNameInternal(command, depth, "shell", MAX_COMMAND_SEGMENTS);
+  const program = commandProgramNameInternal(command, depth, "shell", MAX_COMMAND_SEGMENTS);
+  return program === GENERIC_COMMAND ? null : program;
 }
 
 // Escape bytes and other control characters render as invisible gaps; display

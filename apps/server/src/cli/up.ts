@@ -408,10 +408,14 @@ const setUp = Effect.fn("cli.up")(function* (
     Option.getOrUndefined(flags.tailscale) === false ||
     (interactive && plan.ask.includes("tailscale") && !routes.tailscale);
   const serveOffChosen = Option.getOrUndefined(flags.tailscaleServe) === false;
+  const disconnect = connectHooks.disconnectCloud({
+    baseDir: flags.baseDir,
+    clearAuthorization: false,
+  });
   // Nothing to run in the background, but a route left on still gets turned off.
   if (!before.service.installed && !routes.connect && !routes.lan && !routes.tailscale) {
     if (current.connect || before.connectRevoked) {
-      yield* connectHooks.disconnectCloud({ clearAuthorization: false });
+      yield* disconnect;
     }
     yield* CliService.writeServiceEnv(config.baseDir, {
       ...(current.lan ? { T3CODE_LAN: "false" } : {}),
@@ -573,7 +577,7 @@ const setUp = Effect.fn("cli.up")(function* (
   // A running server unlinks live; when that fails, only a restart stops its tunnel.
   const unlinkFailed =
     !routes.connect && (current.connect || before.connectRevoked)
-      ? (yield* connectHooks.disconnectCloud({ clearAuthorization: false })).status === "failed"
+      ? (yield* disconnect).status === "failed"
       : false;
   // Settings land before the service starts, so it never runs with sign-in half set up.
   // Also with no service manager: the file records the choices that `t3 status` shows.
@@ -591,7 +595,7 @@ const setUp = Effect.fn("cli.up")(function* (
             ? Effect.void
             : priorPublishOnly
               ? CliState.setCliDesiredCloudLink(true, "publish_only")
-              : connectHooks.disconnectCloud({ clearAuthorization: false }).pipe(Effect.asVoid),
+              : disconnect.pipe(Effect.asVoid),
         ),
       )
     : Effect.void;

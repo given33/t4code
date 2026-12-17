@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "5fea272611",
-  "lastSyncedAt": "2026-12-16",
+  "lastSyncedUpstreamCommit": "7ca58365fb",
+  "lastSyncedAt": "2026-12-17",
   "lockDecisions": [
     {
       "lock": 31,
@@ -680,6 +680,21 @@
       "sha": "c03c95b240",
       "pr": 56597,
       "reason": "Add to Home Screen card follow-up to deferred #56206."
+    },
+    {
+      "sha": "24076bc88d",
+      "pr": 57982,
+      "reason": "Migration 149 (HomeWidgetInlineWorkOutput) optimization follow-up to deferred #56206 Home Screen widgets."
+    },
+    {
+      "sha": "b7e235f836",
+      "pr": 57903,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud (quoted sentence endings)."
+    },
+    {
+      "sha": "b496a986d6",
+      "pr": 57292,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud (pop-out video pauses Read Aloud)."
     }
   ],
   "history": [
@@ -856,6 +871,16 @@
       "redlineSkipped": 8,
       "excluded": 9,
       "notes": "Full sync of 456/473 upstream commits across 4 balanced domain workers (W1 Server/ACP Kuka-T, W2 Shared/Client-runtime/Relay seed-serving, W3 Mobile/Desktop/Bitbucket Kuka-T, W4 Web seed-serving; weights 75.8/75.5/74.3/73.8; 0 markers, 0 errors across all 21 workspaces): 79 full-stack performance PRs (36 Web exact-slice re-render fixes, 21 Server incl. ~7.6x faster staged VACUUM INTO #57002, 21 Shared/Client-runtime incl. Markdown/table/math/frontmatter & plain-text tool output fast paths #56634-#56638/#57003/#57305 & subagent paging #56985, 1 Mobile virtualized Agents sheet #56954, 1 Desktop single macOS ONNX Runtime #56849), 21 mobile UX fixes (camera video capture #56216, iOS keyboard send jump #56847, editable dictation composer #56328, Android zoom #56981), turn-jump shortcuts (#57270), download-before-restart updates (#55829), terminal-opened pages in thread browser (#44437), audio-synced minimap (#55355/#57213), and client-runtime/relay real-runtime story migrations (#57011/#56590 with 16 T4 *.t4.test.ts suites preserved; absent backgroundActivity/AccountEmails stories omitted). Preserved all T4 locks (#1/#4/#5/#7/#8/#10/#11/#13/#16/#18/#19/#20/#24/#27/#31/#32/#33/#34/#36/#40). Skipped 8 mobile-nitro redlines, 3 Read Aloud (#56333/#56355/#56980), 3 Home Screen widgets (#56206/#56238/#56597), Axiom telemetry (#56730), mobile 2.6.2 bump (695890a455), and VOUCHED (e56a3f67cb)."
+    },
+    {
+      "date": "2026-12-17",
+      "range": "5fea272611..7ca58365fb",
+      "commits": 356,
+      "autoApplied": 222,
+      "handPorted": 121,
+      "redlineSkipped": 11,
+      "excluded": 2,
+      "notes": "Incremental sync of 343/356 upstream commits directly on top of 2026-12-16 sync branch across 4 disjoint workers (W1 Server/OpenCode Kuka-T, W2 Web/Pi seed-serving, W3 Client/Server Kuka-T, W4 Mobile/Shared seed-serving; weights 64.3/64.0/64.0/63.5; 0 markers, 0 TS errors across all 37 workspaces): client-runtime keyed Effect state services (#57503) & shell subscription onComplete EOF recovery, Web/Mobile render-cascade & minute-tick eliminations (#56520/#56904/#57049/#57471/#57796/#57925), SQLite lazy migrations + ActiveThreadGroupIndex/WebhookTaskDueIndex renumbered to 151/152 (#57981/#58020/#57964), Codex/Claude/OpenCode/Antigravity/Pi fixes (85% compaction #57632, rate-limit delegate pacing #56301, file creation/move diff status #57812/#57813/#57851/#57460, CLIProxyAPI 5m background throttle #57820, Pi deferred tool alias filter #58005), CLI lazy loading & unknown project id rejection (#57624), and shared/web usage selection (#57524 preserving T4 hidden provider filtering & Magpie). Kept web half of #57941 project icons (mobile half depends on deferred #49141/#55593). Preserved all T4 locks (#1/#4/#5/#6/#8/#10/#11/#12/#16/#19/#20/#24/#31/#33/#34/#36/#37). Skipped 11 redlines/mobile-nitro, deferred #57982 (migration 149 Home Screen widgets) and #57903/#57292 (Read Aloud)."
     }
   ]
 }
