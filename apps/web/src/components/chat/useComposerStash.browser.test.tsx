@@ -40,7 +40,7 @@ import { fileContextReference } from "../../lib/composerContextRecords";
 import {
   collectInlineContextIds,
   formatInlineContextReference,
-} from "../../lib/composerContextReferences";
+} from "@t3tools/client-runtime/composer-editor/inline-context-references";
 
 vi.mock(import("../../lib/attachmentUploadQueue"), async (importOriginal) => ({
   ...(await importOriginal()),

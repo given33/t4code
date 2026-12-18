@@ -183,7 +183,11 @@ describe("AcpClientTerminals", () => {
         const created = yield* terminals.create({
           sessionId: "session",
           command: process.execPath,
-          args: ["-e", `process.stdout.write(${JSON.stringify(text)});`],
+          // One write per timer tick so the buffer trims across many chunks.
+          args: [
+            "-e",
+            `const t = ${JSON.stringify(text)}; let i = 0; const w = () => { if (i < t.length) { process.stdout.write(t[i++]); setTimeout(w); } }; w();`,
+          ],
           outputByteLimit: limit,
         });
         yield* terminals.waitForExit({ sessionId: "session", terminalId: created.terminalId });
@@ -196,6 +200,7 @@ describe("AcpClientTerminals", () => {
         expect(output.output.endsWith("TAIL")).toBe(true);
         expect(Buffer.byteLength(output.output)).toBeLessThanOrEqual(limit);
         expect(output.output).not.toContain("\uFFFD");
+        if (/^[\x00-\x7F]+$/.test(text)) expect(output.output).toBe(text.slice(-limit));
       }),
     ),
   );

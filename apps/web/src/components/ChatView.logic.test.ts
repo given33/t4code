@@ -4,13 +4,13 @@ import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-reposito
 import { rewindToMessage } from "./chat/chatViewSend";
 import * as session from "../state/session";
 import {
-  environmentContextRecord,
   environmentContextReference,
   reviewCommentContextRecord,
   terminalContextRecord,
   threadContextReference,
 } from "../lib/composerContextRecords";
 import {
+  environmentContextRecord,
   formatComposerContextReference,
   threadContextRecord,
   toKindScopedComposerContextId,
@@ -25,7 +25,6 @@ import {
   snapshotComposerSend,
   withMessageContext,
   deriveAvailableRevertTurnCounts,
-  deriveThreadPendingBackgroundTasks,
   resolveProactiveTurnDiffAction,
   hasThreadStartCheckpoint,
   resolveProactiveSubagentsOfferRevision,
@@ -34,13 +33,14 @@ import {
   rememberCheckoutIsRepo,
   resolveThreadErrorBanner,
 } from "./ChatView.logic";
+import { deriveThreadPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
 import {
   deriveProactiveSubagentsKey,
   reconcileProjectedSubagent,
 } from "./chat/threadSubagentsPanel.logic";
 import { NodeId, ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
 import { deriveProviderInstanceEntries } from "../providerInstances";
-import { ensureInlineContextReferences } from "../lib/composerContextReferences";
+import { ensureInlineContextReferences } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import {
   responseContextRecord,
   responseContextReference,

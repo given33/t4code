@@ -58,8 +58,23 @@ order of precedence:
 3. [GitHub CLI](https://cli.github.com/) 2.81.0 or newer, signed in with `gh auth login`.
 
 If `gh` is signed in to several accounts or hosts, expand **GitHub** in the same place to pick
-the account each host uses or turn a host off. A saved token or `GH_TOKEN` takes precedence
-over that choice; a host turned off stays off either way.
+the account each host uses or turn a host off. With more than one login on a host, you can also
+pick a login per repository owner (such as your company's organization) there, and per repository
+in a project's **Source control** settings. A repository's choice wins over its owner's, then the
+host's account, then the active `gh` login; a login `gh` no longer holds falls through to the next.
+A saved token or `GH_TOKEN` takes precedence over every choice, and a host turned off stays off
+either way.
+
+The choice covers T4 Code's own GitHub reads and writes and the agents it runs: Codex, Claude,
+Antigravity, OpenCode, Pi, Muse, Kiro, and ACP registry agents receive the chosen login's token as
+`GH_TOKEN` on github.com and GHE.com, so `gh` in their session acts as that account. Cursor and
+external OpenCode servers keep their own credentials, and on GitHub Enterprise Server agents keep
+`gh`'s login for that host. A provider instance that sets its own `GH_TOKEN` or `GITHUB_TOKEN`
+keeps it. Claude picks up a changed choice on its next turn; other agents keep the token they
+started with until their session restarts, so stop the thread or restart the server after changing
+an account. Git clone, fetch, and push keep using Git's own credentials. Update the server and every
+connected client before using these choices, since an older client can drop them when it changes a
+host's account.
 
 For GitHub Enterprise, sign in with `gh auth login --hostname YOUR_HOST`. T4 Code treats a
 custom server name as GitHub once it has a credential for that host.

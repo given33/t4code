@@ -1,5 +1,5 @@
 import type { ComposerFileAttachment } from "../composerDraftStore";
-import { formatInlineContextReference } from "../lib/composerContextReferences";
+import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { fileContextReference } from "../lib/composerContextRecords";
 import {
   reconcileAttachmentContextReferences,
@@ -10,7 +10,7 @@ import {
   clearAllComposerDraftHistory,
   forgetComposerDraftEditorState,
   getOrCreateComposerDraftPayloads,
-} from "./chat/composerDraftHistoryCache";
+} from "@t3tools/client-runtime/composer-editor/draft-history-cache";
 
 import {
   ComposerContextId,

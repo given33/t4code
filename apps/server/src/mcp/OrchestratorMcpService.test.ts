@@ -2389,6 +2389,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
             isNonGitProject: () => Effect.succeed(false),
+            childWorktreeRepositories: () => Effect.undefined,
           }),
           Layer.succeed(GitVcsDriver.GitVcsDriver, git),
         );
@@ -2416,6 +2417,121 @@ describe("OrchestratorMcpService provider resolution", () => {
             GitVcsDriver.layer.pipe(
               Layer.provideMerge(
                 ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-delegate-base-" }),
+              ),
+              Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+            ),
+          ),
+        ),
+        Effect.scoped,
+      ),
+  );
+
+  it.live(
+    "a worktree child of a Git-root project with more than 8 nested repositories gets them",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const git = yield* GitVcsDriver.GitVcsDriver;
+        const workspaceRoot = yield* fileSystem.realPath(
+          yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-mcp-delegate-nested-" }),
+        );
+        for (const args of [
+          ["init", "-b", "main"],
+          ["config", "user.email", "delegate@example.test"],
+          ["config", "user.name", "Delegate"],
+          ["commit", "--allow-empty", "-m", "main"],
+          ["checkout", "-b", "release"],
+          ["commit", "--allow-empty", "-m", "release"],
+        ]) {
+          yield* git.execute({ operation: "delegate-base-test", cwd: workspaceRoot, args });
+        }
+        const nested = Array.from({ length: 9 }, (_, index) => ({
+          path: `${workspaceRoot}/nested${index + 1}`,
+        }));
+        const commands: Array<unknown> = [];
+        const task = {
+          id: taskId,
+          threadId: parentThreadId,
+          origin: "app_owned",
+          childThreadId,
+          providerInstanceId: codexInstanceId,
+          model: "gpt-5.4",
+          status: "running",
+          result: null,
+        };
+        const dependencies = Layer.mergeAll(
+          Layer.mock(ThreadManagementService.ThreadManagementService)({
+            hasReceipt: () => Effect.succeed(false),
+            getThreadRecords: (threadId) =>
+              Effect.succeed(
+                threadId === parentThreadId
+                  ? (() => {
+                      const parent = parentProjection(commands.length > 0 ? [task] : []);
+                      return {
+                        ...parent,
+                        thread: { ...parent.thread, worktreePath: null, branch: "release" },
+                      } as OrchestrationV2ThreadProjection;
+                    })()
+                  : childProjection,
+              ),
+            dispatch: (command) =>
+              Effect.sync(() => {
+                commands.push(command);
+                return {
+                  sequence: 1,
+                  storedEvents: [{ event: { type: "subagent.updated", payload: task } }],
+                } as never;
+              }),
+          }),
+          ServerSettings.layerTest(),
+          providerRegistryLayer([
+            providerSnapshot({
+              instanceId: codexInstanceId,
+              driver: ProviderDriverKind.make("codex"),
+              model: "gpt-5.4",
+            }),
+          ]),
+          adapterRegistryLayer([codexInstanceId]),
+          Layer.mock(ProjectService.ProjectService)({
+            getById: () =>
+              Effect.succeedSome({ id: projectId, title: "parent", workspaceRoot } as never),
+          }),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+          Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            isNonGitProject: () => Effect.succeed(false),
+            childWorktreeRepositories: () => Effect.succeed(nested),
+          }),
+          Layer.succeed(GitVcsDriver.GitVcsDriver, git),
+        );
+        yield* Effect.gen(function* () {
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          const result = yield* service
+            .delegateTask(scope, {
+              task: "List your folder.",
+              isolation: "worktree",
+              mode: "async",
+              clientRequestId: "worktree-git-root-many-nested",
+            })
+            .pipe(Effect.result);
+          if (Result.isFailure(result)) return;
+          const workspaceStrategy = (commands[0] as { workspaceStrategy?: unknown })
+            .workspaceStrategy;
+          assert.deepInclude(
+            workspaceStrategy,
+            { repositories: nested, discoveredOptional: true },
+            `the child launched without the project's nested repositories: ${JSON.stringify(workspaceStrategy)}`,
+          );
+        }).pipe(Effect.provide(OrchestratorMcpService.layer.pipe(Layer.provide(dependencies))));
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            NodeServices.layer,
+            NodeCrypto.layer,
+            GitVcsDriver.layer.pipe(
+              Layer.provideMerge(
+                ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-delegate-nested-" }),
               ),
               Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
             ),
@@ -2577,6 +2693,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           }),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
             isNonGitProject: () => Effect.succeed(false),
+            childWorktreeRepositories: () => Effect.undefined,
           }),
           Layer.mock(GitVcsDriver.GitVcsDriver)({
             resolvePrimaryRemoteName: () => Effect.succeed("upstream"),
@@ -3812,6 +3929,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         Layer.provide(
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
             isNonGitProject: () => Effect.succeed(false),
+            childWorktreeRepositories: () => Effect.undefined,
           }),
         ),
         Layer.provide(
@@ -4045,6 +4163,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         Layer.provide(
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
             isNonGitProject: () => Effect.succeed(false),
+            childWorktreeRepositories: () => Effect.undefined,
           }),
         ),
         Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)(git)),
@@ -4822,7 +4941,7 @@ describe("OrchestratorMcpService thread list", () => {
         ]
       : [],
   });
-  const shells = [
+  const shells: Array<ReturnType<typeof shell>> = [
     shell("thread:a-snoozed", "project:a", true),
     {
       ...shell("thread:a-awake", "project:a", false),
@@ -4850,6 +4969,8 @@ describe("OrchestratorMcpService thread list", () => {
     },
   ];
   const shellRequests: Array<ReadonlyArray<ThreadId>> = [];
+  let activeShells = shells;
+  let activeSnapshotShells = shells;
   const service = layerOrchestratorService.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -4858,17 +4979,17 @@ describe("OrchestratorMcpService thread list", () => {
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           listProjectThreads: (input) =>
             Effect.succeed(
-              shells.filter(
+              activeShells.filter(
                 (thread) =>
                   (input.projectId === undefined || thread.projectId === input.projectId) &&
                   (!input.liveCandidatesOnly || isLiveSubagentShell(thread)),
               ),
             ),
           getShellSnapshot: (options) => {
-            const threadIds = options?.threadIds ?? shells.map((thread) => thread.id);
+            const threadIds = options?.threadIds ?? activeSnapshotShells.map((thread) => thread.id);
             shellRequests.push(threadIds);
             return Effect.succeed({
-              threads: shells.filter((thread) => threadIds.includes(thread.id)),
+              threads: activeSnapshotShells.filter((thread) => threadIds.includes(thread.id)),
             } as never);
           },
         }),
@@ -4970,27 +5091,16 @@ describe("OrchestratorMcpService thread list", () => {
     }).pipe(Effect.provide(service)),
   );
 
-  it.effect("keeps a page within the result budget and resumes at the thread left out", () => {
-    // One page by `limit`, so only the size cap can split it.
-    const threads = Array.from({ length: 100 }, (_, index) =>
-      shell(`thread:paged-${index}`, "project:paged", false),
-    );
-    // The first thread has no shell, so the cursor runs one ahead of the rows listed.
-    const withShells = threads.slice(1);
-    const paged = layerOrchestratorMcp({
-      wrapThreads: (real) =>
-        ThreadManagementService.ThreadManagementService.of({
-          ...real,
-          listProjectThreads: () => Effect.succeed(threads),
-          getShellSnapshot: (options) => {
-            const threadIds = options?.threadIds ?? [];
-            return Effect.succeed(
-              makeShellSnapshot(withShells.filter((thread) => threadIds.includes(thread.id))),
-            );
-          },
-        }),
-    });
-    return Effect.gen(function* () {
+  it.effect("keeps a page within the result budget and resumes at the thread left out", () =>
+    Effect.gen(function* () {
+      // One page by `limit`, so only the size cap can split it.
+      const threads = Array.from({ length: 100 }, (_, index) =>
+        shell(`thread:paged-${index}`, "project:paged", false),
+      );
+      // The first thread has no shell, so the cursor runs one ahead of the rows listed.
+      const withShells = threads.slice(1);
+      activeShells = threads;
+      activeSnapshotShells = withShells;
       const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
       const listed: Array<ThreadId> = [];
       let pages = 0;
@@ -5012,8 +5122,16 @@ describe("OrchestratorMcpService thread list", () => {
         listed,
         withShells.map((thread) => thread.id),
       );
-    }).pipe(Effect.provide(paged));
-  });
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          activeShells = shells;
+          activeSnapshotShells = shells;
+        }),
+      ),
+      Effect.provide(service),
+    ),
+  );
 });
 
 describe("OrchestratorMcpService thread stop", () => {

@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "44f7594e0e",
-  "lastSyncedAt": "2026-12-17",
+  "lastSyncedUpstreamCommit": "07437ce50f",
+  "lastSyncedAt": "2026-12-18",
   "lockDecisions": [
     {
       "lock": 31,
@@ -710,6 +710,41 @@
       "sha": "9858e72120",
       "pr": 58055,
       "reason": "Follow-up optimization for deferred #35910 Read Aloud (readAloud.ts absent)."
+    },
+    {
+      "sha": "3416435926",
+      "pr": 59114,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud (unreferenced Markdown footnotes)."
+    },
+    {
+      "sha": "f07ce912c2",
+      "pr": 58940,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud (Arabic question mark)."
+    },
+    {
+      "sha": "e62b3d65f9",
+      "pr": 58227,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud (speed change replay)."
+    },
+    {
+      "sha": "48387444d7",
+      "pr": 58742,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud (silent emoji spoken word timings)."
+    },
+    {
+      "sha": "b833fec49a",
+      "pr": 58897,
+      "reason": "Follow-up optimization for deferred #35910 Read Aloud (word offsets)."
+    },
+    {
+      "sha": "631e689d32",
+      "pr": 58658,
+      "reason": "Partially ported threadGroupIcons & projectMonogram; mobile ThreadGroupEditSheet UI depends on deferred shared threadList/mobileTheme."
+    },
+    {
+      "sha": "7069244d3e",
+      "pr": 58693,
+      "reason": "Depends on deferred shared threadListLayout.ts."
     }
   ],
   "history": [
@@ -906,6 +941,16 @@
       "redlineSkipped": 7,
       "excluded": 1,
       "notes": "Pre-release sync of 139/147 upstream commits across 3 balanced disjoint workers (W1 Server/Migrations/Speech Kuka-T, W2 Web/Shared seed-serving, W3 Relay/ACP/Docs/Mobile Kuka-T; weights 16/15.5/15.3; 0 markers, 0 TS errors): Antigravity first-prompt MCP wait cut up to 87% (#58267) + turn-finish/subagent-settle/branch-name fixes (#58146/#58132/#58138), inline background work details under thread status (#57935), Git actions hidden by default & cancelable push (#57973), SQLite migrations 153_GuestShareLookupIndex (#58310) & 154_RunUpdatedEventIndex (#58328) + #58296 ported onto T4 migration 137_RefreshLinkLabelSearchText, relay expired-tunnel deletion queue (#57606 preserving T4 auth/clerkJwtKey), server/web/client-runtime perf sweeps (#58334/#58332/#58318/#58309/#58280/#58253/#58252/#58123/#58049/#58046/#58043/#58042), CJK list punctuation (#58171), ACP heredoc html_render (#58076) & command stdout/stderr fixes, and Mark unread guards (#58177/#58216/#58243 ported to Web Sidebar & Mobile thread-list-v2-items.tsx). Skipped 7 mobile-nitro/redline commits; deferred #58234 (migration 149 Home Screen widgets), #58170 (Polish pl locale), and #58055 (Read Aloud)."
+    },
+    {
+      "date": "2026-12-18",
+      "range": "44f7594e0e..07437ce50f",
+      "commits": 495,
+      "autoApplied": 316,
+      "handPorted": 149,
+      "redlineSkipped": 26,
+      "excluded": 3,
+      "notes": "Full pre-release sync of 466/495 upstream commits across 4 balanced workers (W1 Server/Migrations Kuka-T, W2 Web/Forgejo/Bitbucket seed-serving, W3 Mobile/ACP/Shared/Relay Kuka-T, W4 Client/Desktop/Sidebar seed-serving; weights 67.3/67/67/67) + seed-serving Web TS alignment pass (0 markers, 0 TS errors across all 41 workspaces): fixes ThreadSyncError Atom.make null._tag crash (#59290 via Atom.readable), shared client/composer-editor/theme/Ghostty package extraction (#58484 + packages/terminal-ghostty while preserving T4 environmentsMap.logic transport fields & composer-rich-text-doc), /fork command (#56335), sidebar environment filter (#25069 preserving Lock #8), Cohere Transcribe 2 local dictation (#50877), multi-GitHub account routing (#21581/#21582/#21583), SQLite migrations 155-162 (renumbered +1 after T4 154_RunUpdatedEventIndex), Antigravity/usage/SQLite/Web/Terminal perf sweeps (#58393/#58403/#58394/#58958/#59131/#59133/#59291/#59304/#59276/#59232/#59169/#59113/#59092/#59065), macOS update download-attempt backoff (#59130 preserving Lock #10), and mobile iOS keyboard/scroll fixes (#59095/#57759). Skipped 26 mobile-nitro/redline commits; deferred Read Aloud follow-ups (#59114/#58940/#58227/#58742/#58897), partial #58658 mobile ThreadGroupEditSheet UI, and #58693."
     }
   ]
 }

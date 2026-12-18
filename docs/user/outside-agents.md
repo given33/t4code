@@ -101,6 +101,10 @@ T4 Code.
   `projectId` or `threadId`.
 - To list threads across projects, call `t3_thread_list` with
   `allProjects: true`, or use `t3_thread_search`.
+- If a launch reply is lost, call `t3_thread_list` from the same session with
+  the original `clientRequestId`, project and environment. Use `allProjects: true`
+  for Scratch. An empty list can mean the launch is still in flight. Retrying
+  `t3_thread_launch` can start work if the first request never arrived.
 
 ## Claude Code
 

@@ -28,7 +28,11 @@ import * as Schema from "effect/Schema";
 import { useEffect, useMemo, useState } from "react";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import * as Option from "effect/Option";
-import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import {
+  lazyScopedThreadKeySet,
+  parseScopedThreadKey,
+  scopedThreadKey,
+} from "@t3tools/client-runtime/environment";
 import type {
   EnvironmentShellState,
   EnvironmentThreadShell,
@@ -1548,7 +1552,7 @@ function updateComposerDrafts(
         nextDraft.syncPending !== true
       ) {
         if (!copied) {
-          next = { ...next };
+          next = Object.assign({}, next);
           copied = true;
         }
         next[key] = { ...nextDraft, syncPending: true };
@@ -1908,10 +1912,7 @@ export function subscribeComposerDraftModelReconciliation(input: {
     lastModelPicks = nextModelPicks;
     input.registry.set(draftsAtom, nextModelPicks);
   });
-  const threadKeysAtom = Atom.map(
-    input.threadRefsAtom,
-    (refs) => new Set(refs.map(scopedThreadKey)),
-  );
+  const threadKeysAtom = Atom.map(input.threadRefsAtom, lazyScopedThreadKeySet);
   const matchesAtom = Atom.make((get) => {
     const threadKeys = get(threadKeysAtom);
     const matches: Array<readonly [string, ComposerDraft]> = [];

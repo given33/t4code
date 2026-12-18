@@ -12,7 +12,10 @@ import {
   themeColorToHex,
   THEME_FILE_VERSION,
 } from "../../themePalette";
-import { importOpenVsxThemeExtension, type OpenVsxThemeExtension } from "../../openVsxThemes";
+import {
+  importOpenVsxThemeExtension,
+  type OpenVsxThemeExtension,
+} from "@t3tools/shared/openVsxThemes";
 import { AppRouteModal } from "../AppRouteModal";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
 import { ThemeImportDialog } from "./ThemeImportDialog";
@@ -22,7 +25,7 @@ const searchOpenVsxThemes = vi.hoisted(() => vi.fn());
 
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 vi.mock("../../hooks/useEnvironmentTheme", () => ({ useEnvironmentThemeDefinitions: () => [] }));
-vi.mock("../../openVsxThemes", () => ({
+vi.mock("@t3tools/shared/openVsxThemes", () => ({
   searchOpenVsxThemes,
   importOpenVsxThemeExtension: vi.fn(),
 }));

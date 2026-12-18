@@ -24,6 +24,7 @@ import {
   checkCodexProviderStatus,
   codexCustomEndpoint,
   codexRoutesSpendNativeQuota,
+  codexSupportedRuntimeModes,
   makeCodexSkillsProbe,
   mapCodexModelCapabilities,
 } from "./CodexProvider.ts";
@@ -602,3 +603,19 @@ it.effect("inspects CODEX_SQLITE_HOME when the state database lives outside CODE
     assert.strictEqual(isClosed(), true);
   }).pipe(Effect.provide(NodeServices.layer), Effect.provideService(HostProcess.Platform, "linux")),
 );
+
+it("offers only the modes whose sandbox Codex's managed requirements allow", () => {
+  assert.deepStrictEqual(
+    codexSupportedRuntimeModes({
+      requirements: { allowedSandboxModes: ["read-only", "workspace-write"] },
+    }),
+    ["approval-required", "auto-accept-edits", "auto"],
+  );
+  assert.deepStrictEqual(
+    codexSupportedRuntimeModes({ requirements: { allowedSandboxModes: ["workspace-write"] } }),
+    ["auto-accept-edits", "auto"],
+  );
+  assert.strictEqual(codexSupportedRuntimeModes({ requirements: null }), undefined);
+  assert.strictEqual(codexSupportedRuntimeModes({ requirements: {} }), undefined);
+  assert.strictEqual(codexSupportedRuntimeModes(undefined), undefined);
+});

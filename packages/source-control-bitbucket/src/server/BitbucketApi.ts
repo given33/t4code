@@ -15,6 +15,7 @@ import {
   SettingsSecretUnresolvedError,
   SourceControlProviderKind,
   TrimmedNonEmptyString,
+  trimAsciiWhitespace,
   type ServerSettings,
   type SourceControlProviderAuth,
   type SourceControlProviderInfo,
@@ -534,12 +535,11 @@ function defaultChangeRequestTargetBranch(input: {
     return repositoryMainBranch;
   }
 
-  const developmentBranch = development.branch?.name?.trim() ?? development.name?.trim() ?? "";
-  if (developmentBranch.length === 0 || developmentBranch === "null") {
-    return repositoryMainBranch;
-  }
+  const concreteBranch = trimAsciiWhitespace(development.branch?.name ?? "");
+  if (concreteBranch.length > 0) return concreteBranch;
 
-  return developmentBranch;
+  const fallbackName = trimAsciiWhitespace(development.name ?? "");
+  return fallbackName.length === 0 || fallbackName === "null" ? repositoryMainBranch : fallbackName;
 }
 
 function shouldPreferSshRemote(originRemoteUrl: string | null): boolean {

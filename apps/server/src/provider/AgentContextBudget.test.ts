@@ -52,6 +52,7 @@ import { ExternalWatchService } from "../t4/externalWatches/ExternalWatchService
 import { ThreadTaskService } from "../t4/threadTasks/ThreadTaskService.ts";
 import { ProjectTodoService } from "../t4/todo/ProjectTodoService.ts";
 import { PullRequestReviewGuideService } from "../pullRequest/PullRequestReviewGuideService.ts";
+import { PullRequestSyncReactor } from "../orchestration-v2/PullRequestSyncReactor.ts";
 import { PullRequestService } from "../pullRequest/PullRequestService.ts";
 import { ScheduledTaskService } from "../scheduledTasks/ScheduledTaskService.ts";
 import { SecretRequests } from "../secrets/SecretRequests.ts";
@@ -102,6 +103,11 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(ProviderRegistry)({}),
   Layer.mock(HostResources)({}),
   Layer.mock(PullRequestReviewGuideService)({}),
+  Layer.succeed(PullRequestSyncReactor, {
+    start: () => Effect.die("unused"),
+    drain: Effect.void,
+    requestSync: () => Effect.void,
+  }),
   Layer.mock(PullRequestService)({}),
   Layer.mock(GitManager)({}),
   Layer.mock(RemoteDelegation)({}),

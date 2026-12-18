@@ -77,7 +77,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import {
   clearAllComposerDraftHistory,
   getOrCreateComposerDraftPayloads,
-} from "./components/chat/composerDraftHistoryCache";
+} from "@t3tools/client-runtime/composer-editor/draft-history-cache";
 import { createMemoryStorage } from "./lib/storage";
 
 import {
@@ -104,13 +104,12 @@ import {
   DraftId,
 } from "./composerDraftStore";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
-import { insertInlineContextReference } from "./lib/composerContextReferences";
+import { insertInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { buildMessageContext, terminalContextReference } from "./lib/composerContextRecords";
 import {
-  buildMessageContext,
   environmentContextRecord,
-  terminalContextReference,
-} from "./lib/composerContextRecords";
-import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
+  threadContextRecord,
+} from "@t3tools/shared/composerContextReferences";
 import {
   copiedComposerAttachmentFile,
   rememberCopiedComposerAttachments,

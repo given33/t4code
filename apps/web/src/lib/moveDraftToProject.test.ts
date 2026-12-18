@@ -3,6 +3,7 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
+import { pastedSecretReference } from "@t3tools/client-runtime/secret-request";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
@@ -18,6 +19,11 @@ const destinationWorkspace = vi.hoisted(() => ({
   read: null as Promise<{ envMode?: "local" | "worktree" }> | null,
 }));
 const voiceInput = vi.hoisted(() => ({ ownerKey: null as string | null }));
+const pendingKeys = vi.hoisted(() => ({ ownerKey: null as string | null }));
+vi.mock("../components/chat/pendingKeys", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../components/chat/pendingKeys")>()),
+  hasPendingKeys: (ownerKey: string) => pendingKeys.ownerKey === ownerKey,
+}));
 vi.mock("../speech/voiceInputSession", () => ({
   hasActiveVoiceInput: (ownerKey: string) => voiceInput.ownerKey === ownerKey,
 }));
@@ -50,6 +56,7 @@ const addedRef = scopeProjectRef(environmentId, added.id);
 beforeEach(() => {
   destinationWorkspace.read = null;
   voiceInput.ownerKey = null;
+  pendingKeys.ownerKey = null;
   useComposerDraftStore.setState({
     draftsByThreadKey: {},
     draftThreadsByThreadKey: {},
@@ -85,6 +92,26 @@ describe("moveDraftToProject", () => {
     const store = useComposerDraftStore.getState();
     expect(store.getDraftSessionByProjectRef(currentRef)?.draftId).toBe(draftId);
     expect(store.getDraftSessionByProjectRef(addedRef)).toBeNull();
+  });
+
+  it("moves a draft holding only pasted keys that are not saved yet", () => {
+    const store = useComposerDraftStore.getState();
+    pendingKeys.ownerKey = composerTargetKey(draftId);
+
+    expect(moveDraftToProject(draftId, added)).toBe(true);
+    expect(store.getDraftSessionByProjectRef(addedRef)?.draftId).toBe(draftId);
+  });
+
+  it("keeps a saved key on its machine while allowing another local project", () => {
+    const store = useComposerDraftStore.getState();
+    const prompt = pastedSecretReference("API_KEY", `/state/secrets/files/${"a".repeat(32)}`);
+    store.setPrompt(draftId, prompt);
+    const remote = { ...added, environmentId: EnvironmentId.make("environment-remote") };
+
+    expect(moveDraftToProject(draftId, remote)).toBe(false);
+    expect(store.getDraftSessionByProjectRef(currentRef)?.draftId).toBe(draftId);
+    expect(moveDraftToProject(draftId, added)).toBe(true);
+    expect(store.getComposerDraft(draftId)?.prompt).toBe(prompt);
   });
 
   it("keeps the draft's multiple-model selections when the project is on another machine", () => {

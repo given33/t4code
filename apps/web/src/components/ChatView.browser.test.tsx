@@ -39,7 +39,7 @@ import { resetConfirmDialogForTests } from "~/confirmDialog";
 import { selectThreadDiffPanelSelection, useDiffPanelStore } from "~/diffPanelStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import stylesheet from "~/index.css?inline";
-import { environmentContextRecord } from "~/lib/composerContextRecords";
+import { environmentContextRecord } from "@t3tools/shared/composerContextReferences";
 import { startWorkspaceFocus } from "~/lib/workspaceFocus";
 import { usePromptStashStore } from "~/promptStashStore";
 import { reconcilePreviewServerSessions } from "~/previewStateStore";

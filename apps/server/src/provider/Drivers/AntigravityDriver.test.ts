@@ -49,7 +49,6 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { knownProviderFailureMessage } from "@t3tools/provider-core/server/failure";
 import { resolveProviderCompatibility } from "../providerCompatibility.ts";
-import { writeProviderStatusCache } from "../providerStatusCache.ts";
 import { AntigravityDriver } from "./AntigravityDriver.ts";
 import * as ProviderHostLive from "../ProviderHostLive.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
@@ -567,10 +566,34 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
             elicitation: { form: {} },
           },
         ]);
+      }),
+  );
 
+  it.effect.skipIf(windowsHost)(
+    "references linked global skills without widening permissions in any runtime mode",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const userHome = yield* fs.makeTempDirectoryScoped();
+        const skillSource = path.join(userHome, "dotfiles", "skills", "review");
+        const configSkills = path.join(userHome, ".gemini", "config", "skills");
+        yield* fs.makeDirectory(skillSource, { recursive: true });
+        yield* fs.writeFileString(path.join(skillSource, "SKILL.md"), "---\nname: review\n---\n");
+        yield* fs.makeDirectory(configSkills, { recursive: true });
+        yield* fs.symlink(skillSource, path.join(configSkills, "review"));
+        const h = yield* makeHarness({ environment: [{ name: "HOME", value: userHome }] });
+        const workspace = yield* fs.makeTempDirectoryScoped();
+        const modelSelection = { instanceId: h.instance.instanceId, model: "gemini-test-low" };
+        const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
         // The agy CLI rejects `yolo` and `auto_edit`; it stays in `default` and T3 answers its requests.
         h.controls.selected = yield* h.makeExecutable("runtime cli", { initialMode: "auto_edit" });
-        for (const runtimeMode of ["full-access", "auto-accept-edits"] as const) {
+        for (const runtimeMode of [
+          "full-access",
+          "auto-accept-edits",
+          "auto",
+          "approval-required",
+        ] as const) {
           const requestsBefore = (yield* h.readRequests).length;
           const cliThreadId = ThreadId.make(`thread-antigravity-cli-${runtimeMode}`);
           const cliPolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
@@ -589,16 +612,27 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
             modelSelection,
             runtimePolicy: cliPolicy,
           });
+          // agy denies skill reads through profile config links that point outside --gemini-dir.
+          expect(
+            yield* decodeJson(
+              yield* fs.readFileString(path.join(h.profileDirectory, "config", "skills.json")),
+            ),
+          ).toEqual({
+            entries: [{ path: configSkills }],
+          });
+          expect(
+            yield* decodeJson(
+              yield* fs.readFileString(
+                path.join(h.profileDirectory, "antigravity-acp", "settings.json"),
+              ),
+            ),
+          ).not.toHaveProperty("permissions");
           expect(h.launches.at(-1)?.args).toEqual([
             "acp",
             "--gemini-dir",
             h.profileDirectory,
             "--app-data-dir",
             "antigravity-acp",
-            "--log-file",
-            expect.stringContaining(
-              h.path.join(h.profileDirectory, "antigravity-acp", "log", "acp-server-t3-"),
-            ),
           ]);
           expect(
             (yield* h.readRequests)
@@ -884,11 +918,26 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
           config: AntigravityDriver.defaultConfig(),
           environment: [],
         }).pipe(
-          Effect.provideService(
-            AntigravityInstallation.AntigravityInstallation,
-            makeTestInstallation(config.stateDir, {
+          Effect.provide(
+            Layer.mock(AntigravityInstallation.AntigravityInstallation)({
+              managedDirectory: config.stateDir,
+              supported: true,
               state: Effect.succeed(managedBehind),
+              changes: Stream.empty,
               latestVersion: Effect.succeed("1.6.0"),
+              latestVersionChanges: Stream.empty,
+              start: Effect.succeed(managedBehind),
+              checkForUpdate: Effect.void,
+              fetchChannelVersion: Effect.succeed("1.6.0"),
+              invalidateUpdateCheck: Effect.void,
+              compatibility: (version) =>
+                Effect.succeed(
+                  resolveProviderCompatibility(
+                    ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
+                    ProviderDriverKind.make("antigravity"),
+                    version,
+                  ),
+                ),
             }),
           ),
         );

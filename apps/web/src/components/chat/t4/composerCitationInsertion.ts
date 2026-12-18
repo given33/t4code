@@ -1,4 +1,4 @@
-import { leadingBoundary } from "~/lib/composerContextReferences";
+import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 
 /**
  * Lock 27: a citation starts its own line. Trailing spaces before the caret are replaced by the

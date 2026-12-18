@@ -16,7 +16,7 @@ import { AsyncResult } from "effect/reactivity";
 
 import { resetConfirmDialogForTests } from "~/confirmDialog";
 import { imageContextReference } from "~/lib/composerContextRecords";
-import { formatInlineContextReference } from "~/lib/composerContextReferences";
+import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { act, render } from "../../../test/render";
 import {
   type ComposerImageAttachment,
@@ -462,7 +462,9 @@ it.each(["thread", "session"] as const)(
     expect(getPreparingComposerImages(targetKey)).toHaveLength(0);
     expect(useComposerDraftStore.getState().getComposerDraft(target)).toBeNull();
     const undo = vi.mocked(showThreadUndoNotice).mock.calls.at(-1)![0].undo;
-    expect(AsyncResult.isSuccess(await undo())).toBe(true);
+    const undoResult = await undo();
+    if (undoResult._tag === "Refused") throw new Error(`undo was refused: ${undoResult.message}`);
+    expect(AsyncResult.isSuccess(undoResult)).toBe(true);
     const restored = useComposerDraftStore.getState().getComposerDraft(target);
     expect(restored?.prompt).toBe("half-written prompt");
     expect(restored?.images).toEqual([]);
@@ -552,6 +554,53 @@ it("returns focus to the composer editor after confirming removal of a reference
   await userEvent.keyboard("{Tab}{Enter}");
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
   await expect.element(screen.getByRole("textbox", { name: "Composer" })).toHaveFocus();
+});
+
+it("keeps a file whose bytes differ from a held file with the same name, type and size", async () => {
+  const target = DraftId.make("intake-distinct-files");
+  const store = useComposerDraftStore.getState();
+  using _draft = { [Symbol.dispose]: () => store.clearComposerContent(target) };
+  let intake!: Intake;
+  await using _screen = await render(
+    <Harness
+      input={{
+        activeThreadId: ThreadId.make("thread"),
+        activePendingProgress: null,
+        activePendingIsResponding: false,
+        pendingUserInputs: [],
+        supportsQuestionAttachments: false,
+        isLiteralPendingAnswer: false,
+        projectSelectionRequired: false,
+        questionAttachmentTarget: null,
+        attachmentTargetKey: target,
+        attachmentDraftTarget: target,
+        fileStagingLimit: 1024 * 1024,
+        promptRef: { current: "" },
+        composerImagesRef: { current: [] },
+        composerFilesRef: { current: [] },
+        composerEditorRef: { current: null },
+        isRevertingCheckpointRef: { current: false },
+        setThreadError: () => {},
+        countReservedAttachments: () => 0,
+        addComposerImage: (image) => [image.id],
+        addComposerImagesToDraft: () => [],
+        addComposerFilesToDraft: (files, options) => store.addFiles(target, files, options),
+        removeComposerImageFromDraft: () => {},
+        insertAttachmentReferences: () => false,
+      }}
+      ready={(value) => {
+        intake = value;
+      }}
+    />,
+  );
+  const notes = (text: string) => new File([text], "notes.txt", { type: "text/plain" });
+  await act(() => intake.addComposerAttachments([notes("abc")]));
+  await act(() => intake.addComposerAttachments([notes("abc")]));
+  await act(() => intake.addComposerAttachments([notes("xyz")]));
+  await act(() => intake.addComposerAttachments([notes("def"), notes("def")]));
+
+  const files = store.getComposerDraft(target)?.files ?? [];
+  expect(await Promise.all(files.map((file) => file.file?.text()))).toEqual(["abc", "xyz", "def"]);
 });
 
 it("names folded pastes from the draft's current files", async () => {

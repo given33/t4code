@@ -3,7 +3,8 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
 import { AsyncResult } from "effect/reactivity";
 import { type ReactElement } from "react";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { createPortal } from "react-dom";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { commands, page, userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
@@ -190,7 +191,7 @@ import { ChunkedMarkdown } from "./files/ChunkedMarkdown";
 import {
   chatMarkdownClipboardPayload,
   serializeRenderedMarkdownFragment,
-} from "../markdown-clipboard";
+} from "@t3tools/shared/markdownClipboard";
 import { AudioPreview } from "./files/AudioPreview";
 
 it("keeps compact audio playback loaded across signed URL renewals", async () => {
@@ -883,7 +884,6 @@ describe("ChatMarkdown skill chips", () => {
           displayName: "Review",
           description: "Reviews the current branch.",
           path: "/skills/review/SKILL.md",
-          enabled: true,
         },
       ],
     });
@@ -914,7 +914,6 @@ describe("ChatMarkdown skill chips", () => {
           displayName: "Server Ops",
           description: "Manage CN1 cloud servers, Tailscale routing, and DNS guardrails.",
           path: skillPath,
-          enabled: true,
         },
       ],
     });
@@ -2208,4 +2207,30 @@ describe("ChatMarkdown copy of a triple-clicked paragraph", () => {
 
     expect(chatMarkdownClipboardPayload(window.getSelection()!)?.text).toBe("Intro words here");
   });
+});
+
+it("follows a link to a heading in a separate reply in the same pop-out", async () => {
+  setup();
+  const frame = document.body.appendChild(document.createElement("iframe"));
+  onTestFinished(() => frame.remove());
+  const doc = frame.contentDocument!;
+  const mainScroll = vi.fn();
+  const popoutScroll = vi.fn();
+  await using _screen = await render(
+    <>
+      <ChatMarkdown cwd={undefined} text="## Details" />
+      {createPortal(
+        <>
+          <ChatMarkdown cwd={undefined} text="[Go to details](#details)" />
+          <ChatMarkdown cwd={undefined} text="## Details" />
+        </>,
+        doc.body,
+      )}
+    </>,
+  );
+  document.querySelector("h2")!.scrollIntoView = mainScroll;
+  doc.querySelector("h2")!.scrollIntoView = popoutScroll;
+  doc.querySelector("a")!.click();
+  expect(popoutScroll).toHaveBeenCalledOnce();
+  expect(mainScroll).not.toHaveBeenCalled();
 });

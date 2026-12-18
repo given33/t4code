@@ -137,6 +137,13 @@ to the main window. It has no default shortcut; assign one in **Settings → Key
 `thread.previousTurn` and `thread.nextTurn` jump to the previous or next prompt
 in the open thread, like the minimap arrows. Both have no default shortcut.
 
+On desktop, `Ctrl+Tab` (`thread.next`) and `Ctrl+Shift+Tab` (`thread.previous`)
+cycle through threads in sidebar order, the same order as `mod+1` through
+`mod+9`. Browsers reserve these shortcuts for tabs. To switch by visit history,
+assign shortcuts to `thread.recent.next` and `thread.recent.previous` in
+**Settings → Keybindings**. With a Ctrl shortcut, hold Ctrl to see the list, press
+Tab to move, then release Ctrl to open the selected thread. Press Escape to cancel.
+
 `thread.toggleRead` marks the focused thread's latest result read or unread.
 It has no default shortcut.
 

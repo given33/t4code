@@ -48,6 +48,7 @@ import {
   readAntigravityClientTextFile,
   resolveGitWorktreeDirectory,
 } from "../../provider/acp/AntigravityClientFiles.ts";
+import { antigravitySessionBelongsToOtherWorkspace } from "../../provider/acp/AntigravitySessionFiles.ts";
 import { watchAntigravityPromptOutcome } from "../../provider/acp/AntigravityTurnOutcome.ts";
 import {
   antigravityApprovalOptions,
@@ -338,14 +339,32 @@ export function makeAntigravityAcpAdapterFlavor(
             );
           });
         },
-        start: () =>
-          runtime
-            .start()
-            .pipe(
-              Effect.tap(
-                (started) => options.onSessionStarted?.(started, input.cwd) ?? Effect.void,
-              ),
-            ),
+        start: Effect.fn("AntigravityAdapter.start")(
+          function* () {
+            const { resumeSessionId } = input;
+            if (
+              resumeSessionId !== undefined &&
+              profileDirectory !== undefined &&
+              (yield* antigravitySessionBelongsToOtherWorkspace({
+                profileDirectory,
+                sessionId: resumeSessionId,
+                cwd: input.cwd,
+              }).pipe(
+                Effect.provideService(FileSystem.FileSystem, options.fileSystem),
+                Effect.provideService(Path.Path, options.path),
+              ))
+            ) {
+              // A failed resume makes the adapter start a fresh session with the thread's history.
+              return yield* new EffectAcpErrors.AcpRequestError({
+                code: -32602,
+                method: "session/resume",
+                errorMessage: "The Antigravity session belongs to another workspace.",
+              });
+            }
+            return yield* runtime.start();
+          },
+          Effect.tap((started) => options.onSessionStarted?.(started, input.cwd) ?? Effect.void),
+        ),
       } satisfies typeof runtime;
     },
     Effect.provideService(SecureRandom.SecureRandom, options.random),

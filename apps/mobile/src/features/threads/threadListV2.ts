@@ -25,6 +25,7 @@ import {
   adjacentGroupMembers,
   groupRowsEqual,
   placePinnedGroups,
+  threadGroupIcons,
   threadGroupRows,
   type ThreadGroupRow,
 } from "@t3tools/client-runtime/state/thread-groups";
@@ -1295,7 +1296,11 @@ export function buildThreadListV2Items(input: {
   ) => {
     // Like the drag order, idle named groups list above ungrouped threads.
     const gathered = adjacentGroupMembers(threads, section === "idle");
-    const outlines = threadGroupRows(gathered, loaded ?? gathered);
+    const outlines = threadGroupRows(
+      gathered,
+      threadGroupIcons(loaded ?? gathered),
+      loaded ?? gathered,
+    );
     const isSlim = section === "snoozed" || section === "settled";
     for (const thread of gathered) {
       items.push({

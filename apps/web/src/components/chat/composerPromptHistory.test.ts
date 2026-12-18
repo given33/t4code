@@ -12,7 +12,7 @@ import {
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
 import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
-import { environmentContextRecord } from "../../lib/composerContextRecords";
+import { environmentContextRecord } from "@t3tools/shared/composerContextReferences";
 
 const entries = buildComposerPromptHistoryEntries([
   { id: "m1", role: "user", text: "first" },

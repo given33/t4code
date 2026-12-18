@@ -9,9 +9,10 @@ import {
   type ReactNode,
 } from "react";
 
-import { observeResize } from "~/lib/observeResize";
+import type { ThreadSyncPhase } from "@t3tools/client-runtime/state/threads";
 
-import { threadSyncLabel, type ThreadSyncPhase } from "../../threadSync";
+import { observeResize } from "~/lib/observeResize";
+import { threadSyncLabel } from "../../threadSync";
 import { cn } from "~/lib/utils";
 import { useMessages } from "gt-react";
 

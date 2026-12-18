@@ -123,6 +123,7 @@ import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRout
 import { installAppUpdateChecks } from "./features/updates/app-updates";
 import { icloudBackup } from "./persistence/icloud-backup";
 import { installICloudBackupSync } from "./persistence/icloud-sync-runtime";
+import { markLaunchSettled } from "./lib/launchSettled";
 
 import "../global.css";
 
@@ -304,6 +305,10 @@ function LaunchSplashOverlay() {
     if ((!isReady || !nativeOverlayReady) && !waitEnded) return;
     nativeHidden.current = true;
     void SplashScreen.hide();
+    if (Platform.OS === "android") {
+      // hide() lets Android draw. Give the first frame a chance to paint before starting speech.
+      requestAnimationFrame(() => requestAnimationFrame(markLaunchSettled));
+    }
   }, [isReady, nativeOverlayReady, waitEnded]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks Home splash rows settled once launch data is ready

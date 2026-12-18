@@ -2,6 +2,7 @@ import {
   type OrchestrationV2TurnItem,
   type UserInputAttachmentAnswerPayload,
 } from "@t3tools/contracts";
+import { questionAnswerEntries } from "@t3tools/shared/questionAnswers";
 import { composerContextProviderTextForDisplay } from "@t3tools/shared/composerContextReferences";
 import { mSource, msg, type M } from "gt-i18n";
 
@@ -67,24 +68,15 @@ export function getQuestionAnswerHistory(
   questions: ReturnType<typeof userInputRequestQuestions>,
   resolve: M = mSource,
 ) {
-  const ids = new Set([
-    ...Object.keys(answer.questionTextById ?? {}),
-    ...Object.keys(answer.answers),
-    ...Object.keys(answer.attachmentsByQuestionId),
-  ]);
-  const entries = Array.from(ids, (id) => {
-    const question = questions?.find((candidate) => candidate.id === id);
-    const value = answer.answers[id];
-    return {
-      id,
-      question: answer.questionTextById?.[id] || question?.question,
-      text:
-        question?.multiSelect && !question.required && Array.isArray(value) && value.length === 0
-          ? resolve(msg("None selected"))
-          : getQuestionAnswerText(value, question),
-      attachments: answer.attachmentsByQuestionId[id] ?? [],
-    };
-  });
+  const questionById = new Map(
+    (questions ?? []).map((question) => [question.id, question] as const),
+  );
+  const entries = questionAnswerEntries(answer, questions).map(({ noneSelected, ...entry }) => ({
+    ...entry,
+    text: noneSelected
+      ? resolve(msg("None selected"))
+      : getQuestionAnswerText(answer.answers[entry.id], questionById.get(entry.id)),
+  }));
   const preview =
     entries
       .map((entry) => entry.text)

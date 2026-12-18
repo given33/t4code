@@ -1,4 +1,5 @@
-import type { EnvironmentId, ServerProviderSkill } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
+import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import {
   formatProviderSkillDisplayName,
   parseSkillFrontmatter,
@@ -12,7 +13,7 @@ import { WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
 const FALLBACK_ENV_ID = "" as EnvironmentId;
 
 export function SkillFileTooltip(props: {
-  readonly skill: ServerProviderSkill | undefined;
+  readonly skill: ProviderMentionSkill | undefined;
   readonly path: string;
   readonly targetPath: string;
   readonly panelPath: string | null;

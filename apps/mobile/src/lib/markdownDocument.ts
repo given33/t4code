@@ -4,6 +4,8 @@ import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import { fixCjkEmphasisBoundaries } from "@t3tools/shared/markdownCjkEmphasis";
 import { remarkKeepWindowsProsePaths } from "@t3tools/shared/markdownWindowsPaths";
+import { markdownWithNativeAutolinks } from "@t3tools/shared/markdownNativeAutolinks";
+export { markdownWithNativeAutolinks };
 import {
   absoluteFilePathMatches,
   inlineCodeFileLinkRegexFor,
@@ -19,8 +21,12 @@ const parser = unified()
   .use(remarkParse)
   .use(remarkGfm, { singleTilde: false })
   .use(remarkKeepWindowsProsePaths);
-const bareUrlParser = unified().use(remarkParse).use(remarkKeepWindowsProsePaths);
 export type MarkdownNode = Root | RootContent;
+
+/** remark-parse omits one initial BOM from its source offsets, so they index the text after it. */
+export function splitLeadingBom(markdown: string): readonly [bom: string, source: string] {
+  return markdown.startsWith("\uFEFF") ? ["\uFEFF", markdown.slice(1)] : ["", markdown];
+}
 
 // A message usually reaches native unchanged by the HTML pass, so the file link pass after it
 // would parse the same text again (~20 ms for a long reply on Android). These passes only read
@@ -358,6 +364,7 @@ function htmlTagMarkdown(
 
 export function markdownWithHtml(markdown: string): string {
   if (!/<(?:!--|\/?[a-z])/i.test(markdown)) return markdown;
+  const [, source] = splitLeadingBom(markdown);
   const edits: Array<{ start: number; end: number; content: string }> = [];
   const visit = (node: MarkdownNode, inTableCell: boolean, inLink: boolean) => {
     if (!("children" in node)) return;
@@ -742,7 +749,9 @@ function normalizedMarkdown(markdown: string): string {
 }
 
 export function markdownForNativeParsing(markdown: string): string {
-  return fixCjkEmphasisBoundaries(markdownWithImageParagraphs(normalizedMarkdown(markdown)));
+  return fixCjkEmphasisBoundaries(
+    markdownWithImageParagraphs(markdownWithNativeAutolinks(normalizedMarkdown(markdown))),
+  );
 }
 
 export function parseMarkdownDocument(markdown: string): Root {
@@ -790,85 +799,6 @@ function trimBareUrlTrailingPunctuation(rawUrl: string): string {
     break;
   }
   return url;
-}
-
-// md4c links a bare URL only between whitespace and ASCII punctuation; ASCII neighbors it already handles.
-const blocksNativeAutolink = (text: string | undefined) =>
-  text !== undefined && /[^\0-\x7f\s]/u.test(text);
-
-function mayNeedNativeAutolinks(markdown: string): boolean {
-  if (!/[^\0-\x7f]/u.test(markdown)) return false;
-  // A bare URL matches its source and contains no whitespace. Let the parser decide
-  // where it ends if any non-ASCII text follows the scheme before the next space.
-  for (const match of markdown.matchAll(/https?:\/\/\S*/gi)) {
-    if (blocksNativeAutolink(markdown[match.index - 1]) || blocksNativeAutolink(match[0])) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * md4c only autolinks bare URLs bounded by ASCII whitespace or `({[`/`)}].!?,;:*_~'"`<>`, so
- * URLs next to CJK text/punctuation (`中文：https://...`, `（https://...）`, `https://...，请看`)
- * or closing emphasis render as unclickable plain text. Wrap bare http(s) URLs in CommonMark
- * angle-bracket autolinks (`<https://...>`) so md4c always parses them as tappable links.
- */
-export function markdownWithNativeAutolinks(markdown: string): string {
-  if (!mayNeedNativeAutolinks(markdown)) return markdown;
-  const bomOffset = markdown.startsWith("\uFEFF") ? 1 : 0;
-  const source = bomOffset ? markdown.slice(bomOffset) : markdown;
-  const edits: MarkdownEdit[] = [];
-  const visit = (node: MarkdownNode) => {
-    if (node.type === "text") {
-      const start = node.position?.start.offset;
-      const end = node.position?.end.offset;
-      if (start === undefined || end === undefined) return;
-      const raw = source.slice(start, end);
-      if (!/https?:\/\//i.test(raw)) return;
-      const mathRanges: Array<readonly [number, number]> = [];
-      if (raw.includes("$")) {
-        for (const match of raw.matchAll(MATH_SPAN_IN_TEXT)) {
-          if (match.index !== undefined) {
-            mathRanges.push([match.index, match.index + match[0].length]);
-          }
-        }
-      }
-      for (const match of raw.matchAll(BARE_HTTP_URL)) {
-        if (match.index === undefined) continue;
-        const relStart = match.index;
-        const absStart = bomOffset + start + relStart;
-        const prev = absStart > 0 ? markdown[absStart - 1] : undefined;
-        if (prev && (/[A-Za-z0-9+.-]/.test(prev) || prev === "<" || prev === "\\")) continue;
-        if (prev === "(" && absStart > 1 && markdown[absStart - 2] === "]") continue;
-        const url = trimBareUrlTrailingPunctuation(match[0]);
-        if (!/^https?:\/\/[^/\s]+/i.test(url)) continue;
-        const relEnd = relStart + url.length;
-        if (mathRanges.some(([from, to]) => relStart < to && relEnd > from)) continue;
-        edits.push({
-          start: absStart,
-          end: absStart + url.length,
-          content: `<${url}>`,
-        });
-      }
-      return;
-    }
-    if (
-      node.type === "code" ||
-      node.type === "inlineCode" ||
-      node.type === "html" ||
-      node.type === "link" ||
-      node.type === "linkReference" ||
-      node.type === "image" ||
-      node.type === "imageReference" ||
-      node.type === "definition"
-    ) {
-      return;
-    }
-    if ("children" in node) node.children.forEach(visit);
-  };
-  visit(bareUrlParser.parse(source));
-  return applyMarkdownEdits(markdown, edits);
 }
 
 function hasOddPrecedingBackslashes(source: string, index: number): boolean {

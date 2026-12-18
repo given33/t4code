@@ -14,7 +14,7 @@ import {
   parseThemeImport,
   parseVsCodeThemeFile,
   resolveThemeLabelCollisions,
-} from "./vscodeThemeImport";
+} from "@t3tools/shared/vscodeThemeImport";
 
 function asHex(value: string): string {
   const hex = themeColorToHex(value);

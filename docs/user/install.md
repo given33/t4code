@@ -151,7 +151,8 @@ add it again. If you already have another `t3`, it stays as it is.
 Choose a WSL distro in **Settings → Sharing & access** to run agents and projects
 there. Install the provider CLIs inside that distro. T4 Code installs its own
 server runtime there automatically; the first launch after an app update can
-take longer.
+take longer. With **WSL only** on, the `t3` command installs inside that distro,
+where it uses the same server and data as the app.
 
 ### Open a project from a terminal
 

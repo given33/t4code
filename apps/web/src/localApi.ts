@@ -63,11 +63,12 @@ export function createLocalApi(): LocalApi {
         items: readonly ContextMenuItem<T>[],
         position?: { x: number; y: number },
         source?: ContextMenuSource,
+        options?: { minWidth: number },
       ): Promise<T | null> => {
         const m = await getMessages();
         // Render the unified Codex-aligned popover menu across Desktop and Web so icons,
         // spacing, and visual hierarchy stay consistent everywhere.
-        return showContextMenuFallback(items, position, source, m);
+        return showContextMenuFallback(items, position, source, m, options?.minWidth);
       },
       close: async () => {
         dismissContextMenu();

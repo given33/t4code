@@ -2,7 +2,7 @@ import { Extension, InputRule, markInputRule, wrappingInputRule } from "@tiptap/
 import type { MarkType } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
-import { MARKDOWN_SOURCE_MARK } from "~/composer-rich-text";
+import { MARKDOWN_SOURCE_MARK } from "@t3tools/client-runtime/composer-editor/rich-text";
 import { convertBulletItemToTask, serializeSelection } from "~/composer-rich-text-doc";
 
 // CJK letters and CJK/full-width punctuation that stand in for space before inline Markdown marks.

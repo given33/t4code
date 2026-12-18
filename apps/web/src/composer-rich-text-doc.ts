@@ -6,27 +6,17 @@ import {
   type Node as ProseMirrorNode,
   type ResolvedPos,
 } from "@tiptap/pm/model";
-import { Bold, starInputRegex as boldStarInputRegex } from "@tiptap/extension-bold";
-import { Code } from "@tiptap/extension-code";
-import { Blockquote } from "@tiptap/extension-blockquote";
-import { CodeBlock } from "@tiptap/extension-code-block";
-import { Heading } from "@tiptap/extension-heading";
-import { HorizontalRule } from "@tiptap/extension-horizontal-rule";
-import { Italic, starInputRegex } from "@tiptap/extension-italic";
 import {
   combineTransactionSteps,
   getChangedRanges,
   type Command,
   type Editor,
   InputRule,
-  markInputRule,
   mergeAttributes,
 } from "@tiptap/core";
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import { canJoin, findWrapping } from "@tiptap/pm/transform";
 import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list";
-import { Strike, inputRegex as strikeInputRegex } from "@tiptap/extension-strike";
-import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import {
   type EditorState,
@@ -38,6 +28,23 @@ import {
 } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 
+import {
+  ComposerBlockExtensions,
+  ComposerBoldExtension as SharedComposerBoldExtension,
+  ComposerCodeBlockExtension as SharedComposerCodeBlockExtension,
+  ComposerCodeExtension as SharedComposerCodeExtension,
+  ComposerItalicExtension as SharedComposerItalicExtension,
+  ComposerStrikeExtension as SharedComposerStrikeExtension,
+  ComposerTaskItemExtension as SharedComposerTaskItemExtension,
+} from "@t3tools/client-runtime/composer-editor/rich-text-doc";
+
+export {
+  ComposerBlockExtensions,
+  SharedComposerBoldExtension as ComposerBoldExtension,
+  SharedComposerItalicExtension as ComposerItalicExtension,
+  SharedComposerStrikeExtension as ComposerStrikeExtension,
+};
+
 import { splitPromptIntoComposerSegments } from "~/composer-editor-mentions";
 import { contentColumn, indentWidth, nextOrderedMarkerText } from "~/composer-list-continuation";
 import {
@@ -45,8 +52,8 @@ import {
   parseInlineMarkdown,
   RICH_TEXT_DELIMITERS,
   type RichTextMark,
-} from "~/composer-rich-text";
-import { collectInlineContextIds } from "~/lib/composerContextReferences";
+} from "@t3tools/client-runtime/composer-editor/rich-text";
+import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { composerMathRanges } from "@t3tools/shared/composerInlineTokens";
 import { markdownMathRanges } from "~/markdown/wordsHast";
 
@@ -213,7 +220,7 @@ function composedCodePair(tr: Transaction): CodePair | undefined {
  * Tiptap's code mark excludes every other mark, which rejects the `bold+code`
  * spans markdown like `**\`x\`**` parses into and drops the whole insert.
  */
-export const ComposerCodeExtension = Code.extend({
+export const ComposerCodeExtension = SharedComposerCodeExtension.extend({
   excludes: "code",
   // The forward arrow leaves code through the caret stops at styled edges, so
   // the stock exit (inserting a space at the end of a line) is not needed.
@@ -279,32 +286,6 @@ function touchesMarkdownSource(state: EditorState, from: number, to: number): bo
   return [$pos.nodeBefore, $pos.nodeAfter].some((node) => node && type.isInSet(node.marks));
 }
 
-// Code permits nested emphasis, so Tiptap's exclusion check cannot protect literal delimiters.
-function markInputRuleOutsideCode(find: RegExp, type: MarkType) {
-  const rule = markInputRule({ find, type });
-  return new InputRule({
-    find,
-    handler: (props) => {
-      const { state, range, match } = props;
-      const code = state.schema.marks.code;
-      const content = match[match.length - 1] ?? "";
-      const textStart = range.from + match[0].indexOf(content);
-      const textEnd = textStart + content.length;
-      if (touchesMarkdownSource(state, range.from, range.to)) return null;
-      // CommonMark, and pasted text, leave delimiters that touch whitespace inside literal.
-      if (/^\s|\s$/.test(content)) return null;
-      if (
-        code &&
-        (state.doc.rangeHasMark(range.from + match[0].search(/\S/), textStart, code) ||
-          state.doc.rangeHasMark(textEnd, state.selection.from, code))
-      ) {
-        return null;
-      }
-      return rule.handler(props);
-    },
-  });
-}
-
 const SURROUND_MARKS: Record<string, string> = { "`": "code", "*": "italic", _: "italic" };
 
 export function surroundSelectionWithMark(
@@ -345,29 +326,6 @@ export function surroundSelectionWithMark(
 }
 
 /**
- * The composer writes italic and bold as `*text*` and `**text**`, so it keeps
- * only the `*` shortcuts. Tiptap's `_` rules fire on identifiers like
- * `node_modules` or `__init__` and format back to an earlier underscore.
- */
-export const ComposerItalicExtension = Italic.extend({
-  addInputRules() {
-    return [markInputRuleOutsideCode(starInputRegex, this.type)];
-  },
-});
-
-export const ComposerBoldExtension = Bold.extend({
-  addInputRules() {
-    return [markInputRuleOutsideCode(boldStarInputRegex, this.type)];
-  },
-});
-
-export const ComposerStrikeExtension = Strike.extend({
-  addInputRules() {
-    return [markInputRuleOutsideCode(strikeInputRegex, this.type)];
-  },
-});
-
-/**
  * Tiptap's block chords can nest blocks inside quotes that the serializer cannot write,
  * silently dropping their text from stored drafts.
  */
@@ -393,7 +351,7 @@ export const ComposerTaskListExtension = TaskList.extend({
 /** Tiptap's nesting shortcuts leave indent unchanged, so rebuilding the draft undoes them. */
 const LIST_NESTING_KEYS = ["Tab", "Shift-Tab"];
 
-export const ComposerTaskItemExtension = TaskItem.extend({
+export const ComposerTaskItemExtension = SharedComposerTaskItemExtension.extend({
   content: LIST_ITEM_CONTENT,
   addAttributes() {
     return {
@@ -408,7 +366,7 @@ export const ComposerTaskItemExtension = TaskItem.extend({
   },
 }).configure({ nested: true });
 
-export const ComposerCodeBlockExtension = CodeBlock.extend({
+export const ComposerCodeBlockExtension = SharedComposerCodeBlockExtension.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
@@ -522,34 +480,6 @@ export const ComposerListExtensions = [
   ComposerListItemExtension,
 ];
 
-const ComposerBlockquoteExtension = Blockquote.extend({
-  content: "paragraph+",
-  addAttributes() {
-    return { ...this.parent?.(), prefix: { default: "> " } };
-  },
-  addKeyboardShortcuts() {
-    return withoutBlockChords(this.parent?.(), ["Mod-Shift-b"]);
-  },
-});
-
-const ComposerHorizontalRuleExtension = HorizontalRule.extend({
-  addAttributes() {
-    return { ...this.parent?.(), source: { default: "---" } };
-  },
-  addProseMirrorPlugins() {
-    return [
-      ...(this.parent?.() ?? []),
-      new Plugin({
-        appendTransaction: (transactions, _, state) => {
-          if (!transactions.some((tr) => tr.docChanged)) return null;
-          if (state.doc.lastChild?.type.name !== "horizontalRule") return null;
-          return state.tr.insert(state.doc.content.size, state.schema.nodes.paragraph!.create());
-        },
-      }),
-    ];
-  },
-});
-
 function isTrailingLineAfterRule(doc: ProseMirrorNode, index: number): boolean {
   const block = doc.child(index);
   return (
@@ -560,21 +490,6 @@ function isTrailingLineAfterRule(doc: ProseMirrorNode, index: number): boolean {
     doc.child(index - 1).type.name === "horizontalRule"
   );
 }
-
-const ComposerHeadingExtension = Heading.extend({
-  addAttributes() {
-    return { ...this.parent?.(), space: { default: " " } };
-  },
-  addKeyboardShortcuts() {
-    return {};
-  },
-});
-
-export const ComposerBlockExtensions = [
-  ComposerBlockquoteExtension,
-  ComposerHorizontalRuleExtension,
-  ComposerHeadingExtension,
-];
 
 function randomNodeKey(): string {
   return `tiptap-${Math.random().toString(36).slice(2)}`;
@@ -820,6 +735,9 @@ function atomJsonForSegment(
       type: "composer-mention",
       attrs: { path: segment.path, source: segment.source },
     };
+  }
+  if (segment.type === "secret") {
+    return { type: "composer-secret", attrs: { name: segment.name, source: segment.source } };
   }
   if (segment.type === "skill") {
     const meta = chips.skill(segment.name);
@@ -1250,6 +1168,7 @@ export interface RichDocMap {
 function readAtomSource(node: ProseMirrorNode): string {
   const attrs = node.attrs as Record<string, unknown>;
   switch (node.type.name) {
+    case "composer-secret":
     case "composer-mention":
     case "composer-model":
     case "composer-plugin-link":

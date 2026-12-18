@@ -133,7 +133,7 @@ function PendingHandoffRequest(props: {
     suggestedProject !== undefined && rejectedProjectId === suggestedProject;
   const activeSuggestedProject = suggestedRejected ? undefined : suggestedProject;
   const needsProject =
-    toLink !== undefined ||
+    (toLink !== undefined && targets.data?.scratch !== true) ||
     chosen?.projectSelectionRequired === true ||
     (suggestedRejected && chosen?.projectId == null);
   const project = useHandoffProject(

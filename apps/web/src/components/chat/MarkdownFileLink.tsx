@@ -8,12 +8,8 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  ContextMenuSource,
-  EnvironmentId,
-  ScopedThreadRef,
-  ServerProviderSkill,
-} from "@t3tools/contracts";
+import type { ContextMenuSource, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { isSkillMarkdownPath } from "@t3tools/shared/inlineSkills";
 import { memo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useGT, useMessages } from "gt-react";
@@ -45,7 +41,7 @@ import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 interface MarkdownFileLinkProps {
   environmentId: EnvironmentId | null;
   cwd?: string | undefined;
-  skill?: ServerProviderSkill | undefined;
+  skill?: ProviderMentionSkill | undefined;
   href: string;
   targetPath: string;
   iconPath: string;

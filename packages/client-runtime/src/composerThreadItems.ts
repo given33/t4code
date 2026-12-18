@@ -10,7 +10,11 @@ import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/sh
 import { fileBasename } from "@t3tools/shared/path";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
-import { threadSearchSubject, type ThreadSearchShell } from "./state/threadSearch.ts";
+import {
+  threadSearchSubject,
+  type ThreadOpenLedger,
+  type ThreadSearchShell,
+} from "./state/threadSearch.ts";
 import { getThreadSortTimestamp } from "./state/threadSort.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -89,6 +93,8 @@ export function matchComposerThreadItems(
     now: number;
     /** Controls whether threads show on bare `@`, only on search, or never. */
     mode?: MentionCategoryMode;
+    /** This client's own opens, which rank like the palette's. Defaults to the shared ledger. */
+    threadOpens?: ThreadOpenLedger;
   },
   resolve: M = mSource,
 ): ComposerThreadItem[] {
@@ -112,6 +118,7 @@ export function matchComposerThreadItems(
       shell.delegatedFrom == null &&
       (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
   );
+  const subject = input.threadOpens?.subject ?? threadSearchSubject;
   const isCurrentEnvironment = (shell: ComposerThreadCandidate) =>
     shell.environmentId === input.environmentId;
   const matched =
@@ -126,7 +133,7 @@ export function matchComposerThreadItems(
           .slice(0, COMPOSER_THREAD_RESULT_LIMIT)
       : [
           ...rankSearchItems(candidates, (shell, options) =>
-            scoreThreadSearch(query, threadSearchSubject(shell, null), input.now, {
+            scoreThreadSearch(query, subject(shell, null), input.now, {
               ...options,
               picks: false,
             }),
@@ -153,7 +160,7 @@ export function matchComposerThreadItems(
         : input.linkedEnvironments.get(shell.environmentId);
     return {
       id: `thread:${shell.environmentId}:${shell.id}`,
-      type: "thread",
+      type: "thread" as const,
       thread: { environmentId: shell.environmentId, threadId: shell.id },
       label: shell.title,
       description: isOwnSideChat(shell)

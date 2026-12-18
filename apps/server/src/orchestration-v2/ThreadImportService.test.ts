@@ -219,7 +219,7 @@ it.live("a retry finds a pre-upgrade T4 import before preparing a checkout", () 
           runtimeMode: "full-access",
           interactionMode: "default",
           linkOrigin: undefined,
-          workspace: Effect.die("a historical retry must not create another checkout"),
+          workspace: () => Effect.die("a historical retry must not create another checkout"),
         });
         assert.deepEqual(retry, { threadId: legacyId, projectId, created: false, runId: null });
         assert.equal(

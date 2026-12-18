@@ -44,19 +44,24 @@ including some personal Google accounts, do not. Without it, an Antigravity thre
 Muse Code offers no **Auto-accept edits**; its **Auto** uses Muse's own reviewer. A Muse thread
 already set to **Auto-accept edits** runs in **Supervised**.
 
-T3 Code offers no **Auto-accept edits** for fx, and **Full access** only with fx 0.0.14 or later. An fx
+T4 Code offers no **Auto-accept edits** for fx, and **Full access** only with fx 0.0.14 or later. An fx
 thread set to a mode its fx lacks runs in **Supervised**.
 
 Grok offers no **Auto-accept edits**. A Grok thread already set to it runs in **Supervised**. Grok
 file-change approvals offer **Allow all edits this session**. Its command approvals have no
 session-wide choice, because Grok would remember that command for the whole project.
 
-ACP Registry agents run their own tools in their own mode; T3 Code answers their approval requests
+ACP Registry agents run their own tools in their own mode; T4 Code answers their approval requests
 by the permission mode. See [ACP Registry permissions](./providers-acp.md#permissions-and-terminals).
 
 In **Full access**, commands that Codex's dangerous-command check would ask about run without
 asking. Codex still asks before network access its managed network settings don't allow, unless
-you already allowed commands for the session.
+you already allowed commands for the session. Codex offers only the modes your organization's
+`requirements.toml` or device management allows. If it rules out `danger-full-access`, **Full
+access** is unavailable and a thread already set to it runs in **Supervised**; if it also rules
+out `read-only`, pick a mode Codex offers. This covers sandbox requirements only, not
+approval-policy requirements, and when Codex can't report its requirements every mode stays
+offered.
 
 In **Auto**, Claude asks you about the actions its review leaves open. Where Claude's settings turn
 its Auto mode off, or the model has none, a Claude thread set to **Auto** asks like **Supervised**.

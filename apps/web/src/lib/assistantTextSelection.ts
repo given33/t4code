@@ -1,6 +1,6 @@
 import { type AssistantCitation } from "@t3tools/contracts";
 
-import { MARKDOWN_CHROME_SELECTOR, mathWrapperOf } from "../markdown-clipboard";
+import { MARKDOWN_CHROME_SELECTOR, mathWrapperOf } from "@t3tools/shared/markdownClipboard";
 
 export {
   createAssistantTextSelector,
@@ -22,12 +22,16 @@ export type AssistantCitationSourceAnchor =
       source: HTMLElement;
       range: Range;
       viewport: HTMLElement;
+      /** Where Cite was clicked, relative to `source`. */
+      clickedAt?: { x: number; y: number };
     }
   | {
       readonly kind: "image";
       source: HTMLElement;
       element: HTMLElement;
       viewport: HTMLElement;
+      /** Where Cite was clicked, relative to `source`. */
+      clickedAt?: { x: number; y: number };
     };
 
 export function assistantCitationImageIndex(

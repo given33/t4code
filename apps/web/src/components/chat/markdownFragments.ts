@@ -27,19 +27,24 @@ export function renderedMarkdownFragmentId(id: string): string {
 
 function findMarkdownFragmentTarget(anchor: HTMLAnchorElement, href: string): HTMLElement | null {
   const decodedId = decodeMarkdownFragmentId(href);
+  const sanitizedId = `${SANITIZED_FRAGMENT_PREFIX}${decodedId}`;
   const normalizedId = legacyMarkdownFragmentId(decodedId);
   const matchesFragment = (element: HTMLElement) =>
     element.id === decodedId || legacyMarkdownFragmentId(element.id) === normalizedId;
   const markdownRoot = anchor.closest<HTMLElement>(".chat-markdown");
   if (markdownRoot) {
     const localTargets = Array.from(markdownRoot.querySelectorAll<HTMLElement>("[id]"));
-    const localTarget = localTargets.find(matchesFragment);
+    const localTarget =
+      localTargets.find((element) => element.id === sanitizedId) ??
+      localTargets.find(matchesFragment);
     if (localTarget) return localTarget;
   }
 
+  const doc = anchor.ownerDocument;
   return (
-    document.getElementById(decodedId) ??
-    Array.from(document.querySelectorAll<HTMLElement>("[id]")).find(matchesFragment) ??
+    doc.getElementById(sanitizedId) ??
+    doc.getElementById(decodedId) ??
+    Array.from(doc.querySelectorAll<HTMLElement>("[id]")).find(matchesFragment) ??
     null
   );
 }
