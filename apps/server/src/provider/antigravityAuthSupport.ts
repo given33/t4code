@@ -104,6 +104,40 @@ export interface AntigravityProfile {
 
 /** Where agy 1.5.16 keeps a Google sign-in under AGY_CLI_FORCE_FILE_TOKEN_STORAGE. */
 const ANTIGRAVITY_FILE_TOKEN_NAME = "antigravity-oauth-token";
+const ANTIGRAVITY_ACCOUNT_EMAIL_TOKEN_NAMES = [
+  ANTIGRAVITY_FILE_TOKEN_NAME,
+  "acp_token.json",
+] as const;
+
+const AntigravityTokenMetadata = Schema.Struct({
+  id_token_email: Schema.optional(Schema.NullOr(Schema.String)),
+  email: Schema.optional(Schema.NullOr(Schema.String)),
+});
+const decodeAntigravityTokenMetadata = Schema.decodeUnknownOption(
+  Schema.fromJsonString(AntigravityTokenMetadata),
+);
+
+/** Reads the signed-in Google email from agy's isolated token file so cross-machine limits deduplicate. */
+export const readAntigravityAccountEmail = Effect.fn("readAntigravityAccountEmail")(function* (
+  profileDirectory: string,
+): Effect.fn.Return<string | undefined, never, FileSystem.FileSystem | Path.Path> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const acpDirectory = path.join(profileDirectory, "antigravity-acp");
+  for (const fileName of ANTIGRAVITY_ACCOUNT_EMAIL_TOKEN_NAMES) {
+    const email = yield* fileSystem.readFileString(path.join(acpDirectory, fileName)).pipe(
+      Effect.map((contents) =>
+        decodeAntigravityTokenMetadata(contents).pipe(
+          Option.map((parsed) => parsed.id_token_email?.trim() || parsed.email?.trim() || undefined),
+          Option.getOrUndefined,
+        ),
+      ),
+      Effect.orElseSucceed(() => undefined),
+    );
+    if (email !== undefined) return email;
+  }
+  return undefined;
+});
 
 export interface AntigravityAuthConfig {
   readonly authMethod: AntigravityAuthMethod;

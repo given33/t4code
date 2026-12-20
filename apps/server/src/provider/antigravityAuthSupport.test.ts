@@ -29,6 +29,7 @@ import {
   parseAntigravityAuthorizationUrl,
   prepareAntigravityHelperProfile,
   prepareAntigravityProfile,
+  readAntigravityAccountEmail,
 } from "./antigravityAuthSupport.ts";
 
 const authorizationUrl =
@@ -1083,6 +1084,34 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
         auth: { type: "oauth-personal" },
       });
+    }),
+  );
+
+  it.effect("reads signed-in Google email from agy token files for cross-device deduplication", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const profileDirectory = yield* fs.makeTempDirectoryScoped({
+        prefix: "t3-antigravity-email-",
+      });
+      const acpDirectory = path.join(profileDirectory, "antigravity-acp");
+      yield* fs.makeDirectory(acpDirectory, { recursive: true });
+
+      expect(yield* readAntigravityAccountEmail(profileDirectory)).toBeUndefined();
+
+      const legacyTokenPath = path.join(acpDirectory, "acp_token.json");
+      yield* fs.writeFileString(legacyTokenPath, JSON.stringify({ email: " legacy@example.com " }));
+      expect(yield* readAntigravityAccountEmail(profileDirectory)).toBe("legacy@example.com");
+
+      const fileTokenPath = path.join(acpDirectory, "antigravity-oauth-token");
+      yield* fs.writeFileString(
+        fileTokenPath,
+        JSON.stringify({ auth_method: "consumer", id_token_email: " primary@example.com " }),
+      );
+      expect(yield* readAntigravityAccountEmail(profileDirectory)).toBe("primary@example.com");
+
+      yield* fs.writeFileString(fileTokenPath, "not-json");
+      expect(yield* readAntigravityAccountEmail(profileDirectory)).toBe("legacy@example.com");
     }),
   );
 });

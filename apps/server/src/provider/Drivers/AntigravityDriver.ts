@@ -78,6 +78,7 @@ import {
   prepareAntigravityHelperProfile,
   isAntigravitySignInRequiredError,
   prepareAntigravityProfile,
+  readAntigravityAccountEmail,
   resolveAntigravityInstanceDirectories,
   type AntigravityAuthConfig,
 } from "../antigravityAuthSupport.ts";
@@ -1256,6 +1257,14 @@ export const AntigravityDriver: ProviderDriver<
           Effect.provideService(ProviderLatestVersions.ProviderLatestVersions, latestVersions),
         ),
       auth: { type: auth.authMethod, label: antigravityAuthLabel(auth.authMethod) },
+      ...(antigravityAuthUsesBrowser(auth.authMethod)
+        ? {
+            readAccountEmail: readAntigravityAccountEmail(profileDirectory).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, path),
+            ),
+          }
+        : {}),
       ...(rememberedRuntimeModes ? { rememberedRuntimeModes } : {}),
       rememberRuntimeModes: (modes) =>
         writeFileStringAtomically({

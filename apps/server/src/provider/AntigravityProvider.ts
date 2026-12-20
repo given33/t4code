@@ -183,8 +183,28 @@ function isMissingInstallation(error: EffectAcpErrors.AcpError | ProviderSetupEr
 interface AntigravityProviderState {
   readonly draft: ServerProviderDraft;
   readonly authRevision: number;
+  readonly accountRevision: number;
   readonly restricted: boolean;
   readonly supportsAudioInput: boolean;
+}
+
+function hasAccountEmailChanged(
+  previous: string | undefined,
+  next: string | undefined,
+): boolean {
+  return (
+    previous !== undefined &&
+    next !== undefined &&
+    previous.trim().toLowerCase() !== next.trim().toLowerCase()
+  );
+}
+
+function withAccountEmail(
+  auth: ServerProviderDraft["auth"],
+  email: string | undefined,
+): ServerProviderDraft["auth"] {
+  const { email: _previous, ...rest } = auth;
+  return email ? { ...rest, email } : rest;
 }
 
 interface AntigravityProviderOptions {
@@ -209,6 +229,7 @@ interface AntigravityProviderOptions {
   readonly snapshotInputChanges?: Stream.Stream<unknown>;
   readonly canInstall?: boolean;
   readonly auth?: { readonly type: string; readonly label: string };
+  readonly readAccountEmail?: Effect.Effect<string | undefined>;
   /** Modes the last session advertised, saved because initialize alone does not report them. */
   readonly rememberedRuntimeModes?: ReadonlyArray<RuntimeMode>;
   readonly rememberRuntimeModes?: (modes: ReadonlyArray<RuntimeMode>) => Effect.Effect<void>;
@@ -280,6 +301,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
   const metadata = yield* SubscriptionRef.make<AntigravityProviderState>({
     draft: initialDraft,
     authRevision: 0,
+    accountRevision: 0,
     restricted: initiallyRestricted,
     supportsAudioInput: false,
   });
@@ -323,14 +345,18 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       // Status stays unknown until a session starts; agy aborts fast on a sign-in prompt, so only skip known sign-outs.
       authenticated: before.draft.auth.status !== "unauthenticated",
     };
-    const startedAuthRevision = before.authRevision;
+    const startedAccountRevision = before.accountRevision;
     yield* FiberHandle.run(
       usageRead,
       options.probeUsage(context, trigger).pipe(
         Effect.flatMap((probed) => {
           if (probed === undefined) return Effect.succeed(false);
           return SubscriptionRef.modify(metadata, (state) => {
-            if (state.authRevision !== startedAuthRevision) {
+            if (
+              state.restricted ||
+              state.accountRevision !== startedAccountRevision ||
+              state.draft.auth.status === "unauthenticated"
+            ) {
               return [false, state] as const;
             }
             const nextLimits = resolveUsageLimitsAfterProbe({
@@ -433,11 +459,21 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
               : `Antigravity did not respond to its local health check within ${timeoutMs / 1_000} seconds.`;
     const supportsTextGeneration =
       initialized !== undefined ? yield* options.supportsTextGeneration : false;
+    const accountEmail =
+      options.readAccountEmail && !missingInstallation ? yield* options.readAccountEmail : undefined;
     const updatedAt = DateTime.formatIso(yield* DateTime.now);
     const applyCheck = (state: AntigravityProviderState) => {
       if (state.authRevision !== before.authRevision) return state;
       const { message: _previousMessage, ...draft } = state.draft;
       const authenticated = draft.auth.status === "authenticated";
+      const nextAuth =
+        options.readAccountEmail && draft.auth.status !== "unauthenticated"
+          ? withAccountEmail(draft.auth, accountEmail)
+          : draft.auth;
+      const emailChanged =
+        options.readAccountEmail !== undefined &&
+        draft.auth.status !== "unauthenticated" &&
+        hasAccountEmailChanged(draft.auth.email, accountEmail);
       const message =
         errorMessage ??
         (authenticated
@@ -447,14 +483,16 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
             : authUncheckedMessage);
       return {
         ...state,
+        ...(emailChanged ? { accountRevision: state.accountRevision + 1 } : {}),
         draft: {
           ...draft,
+          auth: nextAuth,
           installed: !missingInstallation,
           // Lightweight custom-launcher probes lack versions; preserve the real handshake's version.
           version: version === "unknown" ? draft.version : version || draft.version,
           status: errorMessage ? "error" : authenticated ? "ready" : "warning",
           checkedAt: updatedAt,
-          usageLimits: missingInstallation ? undefined : draft.usageLimits,
+          usageLimits: missingInstallation || emailChanged ? undefined : draft.usageLimits,
           ...(missingInstallation
             ? {
                 models: [],
@@ -554,6 +592,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     observeThinkingLevels(started.sessionSetupResult.configOptions);
     const before = yield* SubscriptionRef.get(metadata);
     const supportsTextGeneration = yield* options.supportsTextGeneration;
+    const accountEmail = options.readAccountEmail ? yield* options.readAccountEmail : undefined;
     const updatedAt = DateTime.formatIso(yield* DateTime.now);
     const supportedRuntimeModes = antigravityRuntimeModes(started.sessionSetupResult);
     const previousModes = yield* SubscriptionRef.modify(metadata, (state) => {
@@ -566,12 +605,18 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       const { message: _previousMessage, ...draft } = state.draft;
       const workspaces = draft.workspaceSnapshots ?? [];
       const workspace = cwd ? workspaces.find((entry) => entry.cwd === cwd) : undefined;
+      const emailChanged = hasAccountEmailChanged(draft.auth.email, accountEmail);
+      const authStatusChanged = draft.auth.status !== "authenticated";
+      // Routine session starts on the same login must not bump accountRevision and discard an in-flight quota probe.
+      const accountChanged = draft.auth.status === "unauthenticated" || emailChanged;
       const next = {
-        authRevision: state.authRevision + 1,
+        authRevision: authStatusChanged || emailChanged ? state.authRevision + 1 : state.authRevision,
+        accountRevision: accountChanged ? state.accountRevision + 1 : state.accountRevision,
         restricted: false,
         supportsAudioInput,
         draft: {
           ...draft,
+          ...(emailChanged ? { usageLimits: undefined } : {}),
           installed: true,
           status: "ready",
           version: started.initializeResult.agentInfo?.version || draft.version,
@@ -579,6 +624,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
             status: "authenticated",
             type: options.auth?.type ?? "oauth-personal",
             label: options.auth?.label ?? "Google account",
+            ...(accountEmail ? { email: accountEmail } : {}),
           },
           checkedAt: updatedAt,
           models: buildAntigravityModelsFromSession(started.sessionSetupResult, thinkingLevels, {
@@ -702,6 +748,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       state.draft.supportedRuntimeModes,
       {
         authRevision: state.authRevision + 1,
+        accountRevision: state.accountRevision + 1,
         restricted: clearQuarantine ? false : state.restricted,
         supportsAudioInput: false,
         draft: {
@@ -778,7 +825,16 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       Effect.andThen(
         SubscriptionRef.update(metadata, (state) => {
           const { usageLimits: _previousAccount, ...draft } = state.draft;
-          return { ...state, restricted: false, draft };
+          return {
+            ...state,
+            authRevision: state.authRevision + 1,
+            accountRevision: state.accountRevision + 1,
+            restricted: false,
+            draft: {
+              ...draft,
+              auth: withAccountEmail(draft.auth, undefined),
+            },
+          };
         }),
       ),
       Effect.andThen(

@@ -137,6 +137,7 @@ type ProbeError = EffectAcpErrors.AcpError | ProviderSetupError;
 const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
   options: {
     readonly auth?: { readonly type: string; readonly label: string };
+    readonly readAccountEmail?: Effect.Effect<string | undefined>;
     readonly enabled?: boolean;
     readonly safe?: boolean;
     readonly probeUsage?: (
@@ -162,6 +163,7 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     {
       stampIdentity: (snapshot) => Effect.succeed({ ...snapshot, instanceId, driver }),
       ...(options.auth ? { auth: options.auth } : {}),
+      ...(options.readAccountEmail ? { readAccountEmail: options.readAccountEmail } : {}),
       ...(options.probeUsage ? { probeUsage: options.probeUsage } : {}),
       ...(options.clearUsage ? { clearUsage: options.clearUsage } : {}),
       ...(options.quarantineUsage ? { quarantineUsage: options.quarantineUsage } : {}),
@@ -697,6 +699,47 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
       yield* Fiber.join(refresh);
       expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toBeUndefined();
     }),
+  );
+
+  it.effect(
+    "retains and publishes a quota read when a session starts on the same login while the probe is in flight",
+    () =>
+      Effect.gen(function* () {
+        const readStarted = yield* Deferred.make<void>();
+        const readResult = yield* Deferred.make<ServerProviderUsageLimits | undefined>();
+        const email = yield* Ref.make<string | undefined>("user@example.com");
+        const harness = yield* makeHarness({
+          readAccountEmail: Ref.get(email),
+          probeUsage: () =>
+            Deferred.succeed(readStarted, undefined).pipe(Effect.andThen(Deferred.await(readResult))),
+        });
+        yield* harness.initialize;
+        expect((yield* harness.provider.snapshot.getSnapshot).auth.email).toBe("user@example.com");
+
+        // Starting the first session ("unknown" -> "authenticated") and another session while authenticated
+        // must not discard an in-flight quota probe for the same account.
+        const firstRefresh = yield* harness.provider.refreshUsage("automatic").pipe(Effect.forkChild);
+        yield* Deferred.await(readStarted);
+        yield* harness.provider.onSessionStarted(started, "/workspace");
+        yield* harness.provider.onSessionStarted(started, "/workspace");
+        const limits: ServerProviderUsageLimits = {
+          checkedAt: "2026-10-09T12:05:00.000Z",
+          windows: [{ id: "gemini-5h", kind: "session", label: "Gemini 5-hour", usedPercent: 18 }],
+        };
+        yield* Deferred.succeed(readResult, limits);
+        yield* Fiber.join(firstRefresh);
+        const snapshot = yield* harness.provider.snapshot.getSnapshot;
+        expect(snapshot.auth.email).toBe("user@example.com");
+        expect(snapshot.usageLimits).toEqual(limits);
+
+        // Switching accounts clears email and limits on sign-out and picks up the new email after sign-in.
+        yield* harness.provider.onSignedOut;
+        expect((yield* harness.provider.snapshot.getSnapshot).auth.email).toBeUndefined();
+        yield* Ref.set(email, "other@example.com");
+        yield* harness.provider.onSignedIn;
+        yield* harness.provider.onSessionStarted(started, "/workspace");
+        expect((yield* harness.provider.snapshot.getSnapshot).auth.email).toBe("other@example.com");
+      }),
   );
 
   it.effect("deduplicates concurrent manual quota refreshes into one single-flight read", () =>
