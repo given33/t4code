@@ -153,9 +153,13 @@ function relativeFolderPath(from: string, to: string): string | undefined {
   );
 }
 
-/** Whether a `/`-separated path from a folder stays inside that folder. */
-export function isRelativePathInsideFolder(relativePath: string): boolean {
-  return relativePath !== ".." && !relativePath.startsWith("../") && !isAbsolutePath(relativePath);
+/** Whether a `/`-separated path from `folder` stays inside it; `folder` decides POSIX or Windows. */
+export function isRelativePathInsideFolder(relativePath: string, folder?: string): boolean {
+  return (
+    relativePath !== ".." &&
+    !relativePath.startsWith("../") &&
+    !(folder?.startsWith("/") ? relativePath.startsWith("/") : isAbsolutePath(relativePath))
+  );
 }
 
 function repositoryScope(

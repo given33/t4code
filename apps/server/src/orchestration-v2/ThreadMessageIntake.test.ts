@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest";
 import {
   ChatAttachmentId,
   CommandId,
+  EventId,
   GuestMessageId,
   MessageId,
   ProjectId,

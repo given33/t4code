@@ -110,7 +110,7 @@ export const servePeer = <E, R, E2 = never, R2 = never, M = never, MR = never>(
       base === undefined
         ? layerEnvironmentAuth("t3-peer-link-peer-")
         : EnvironmentAuth.layer.pipe(
-            Layer.provide(ManagedPolicy.layerTest()),
+            Layer.provideMerge(ManagedPolicy.layerTest()),
             Layer.provideMerge(ServerSettings.layerTest()),
             Layer.provide(Sqlite.layerMemory),
             Layer.provideMerge(ServerEnvironment.layerIdentity),
