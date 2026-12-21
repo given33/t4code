@@ -26,6 +26,11 @@ function textSidecars(path: string): [string, ...string[]] {
   const v3: [string, ...string[]] = [`${base}-v3.txt`, v2, legacy];
   if (extension === ".odt")
     return [
+      `${base}-v22.txt`,
+      `${base}-v21.txt`,
+      `${base}-v20.txt`,
+      `${base}-v19.txt`,
+      `${base}-v18.txt`,
       `${base}-v17.txt`,
       `${base}-v16.txt`,
       `${base}-v15.txt`,
@@ -44,6 +49,7 @@ function textSidecars(path: string): [string, ...string[]] {
     ];
   if (extension === ".ipynb")
     return [
+      `${base}-v10.txt`,
       `${base}-v9.txt`,
       `${base}-v8.txt`,
       `${base}-v7.txt`,
@@ -104,6 +110,7 @@ function textSidecars(path: string): [string, ...string[]] {
     if (extension === ".epub") return [`${base}-v26.txt`, ...v25];
     return extension === ".docx"
       ? [
+          `${base}-v33.txt`,
           `${base}-v32.txt`,
           `${base}-v31.txt`,
           `${base}-v30.txt`,

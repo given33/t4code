@@ -149,11 +149,14 @@ export function useEnrichedLinkVariants(
     for (const url of urls) {
       if (byUrl.has(url)) continue;
       const label = fileHrefs.has(url) ? fileEmbedLabel?.(url, false) : null;
+      const link = label ? resolveMarkdownLinkPresentation(url) : null;
       const value = label
         ? {
             label,
             color: textStyle.fileTextColor,
-            icon: markdownFileIconSource(resolveMarkdownFileIcon(label)),
+            icon: markdownFileIconSource(
+              link?.kind === "file" ? link.icon : resolveMarkdownFileIcon(label),
+            ),
           }
         : inlineCodeUrls?.has(url)
           ? { color: textStyle.inlineCodeColor, plainInline: true }

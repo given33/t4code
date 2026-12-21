@@ -2007,7 +2007,6 @@ export function VoiceSettingsPanel() {
             <SettingsRow
               {...setting("voice-microphone")}
               title={gt`Microphone`}
-              devicePreference
               description={gt`Voice input uses the first connected microphone in this list.`}
               control={
                 <SharedTooltipTrigger

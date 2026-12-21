@@ -13,6 +13,7 @@ import {
   type UploadChatImageAttachment,
 } from "@t3tools/contracts";
 import type { AttachmentUploadStatus } from "@t3tools/client-runtime/state/attachment-uploads";
+import * as Schema from "effect/Schema";
 import type { ImagePickerResult } from "expo-image-picker";
 import type { DocumentPickerResult } from "expo-document-picker";
 import { getMessages, msg } from "gt-react-native";
@@ -52,6 +53,13 @@ export interface DraftComposerImageAttachment extends Omit<UploadChatImageAttach
   readonly uploadedAttachmentId?: string;
   readonly uploadEnvironmentId?: EnvironmentId;
 }
+
+class ComposerFileValidationError extends Schema.TaggedError<ComposerFileValidationError>()(
+  "ComposerFileValidationError",
+  { message: Schema.String },
+) {}
+
+export const isComposerFileValidationError = Schema.is(ComposerFileValidationError);
 
 export interface DraftComposerFileAttachment {
   readonly id: string;
@@ -216,7 +224,9 @@ export async function persistComposerAttachmentFile(
             }
             copiedBytes += chunk.byteLength;
             if (copiedBytes > maxBytes) {
-              throw new Error(fileAttachmentTooLargeMessage(name, maxBytes, m));
+              throw new ComposerFileValidationError({
+                message: fileAttachmentTooLargeMessage(name, maxBytes, m),
+              });
             }
             await writer.writeBytes(chunk);
           }
@@ -236,7 +246,9 @@ export async function persistComposerAttachmentFile(
   }
 
   if (maxBytes !== undefined && sourceSize !== null && sourceSize > maxBytes) {
-    throw new Error(fileAttachmentTooLargeMessage(name, maxBytes, m));
+    throw new ComposerFileValidationError({
+      message: fileAttachmentTooLargeMessage(name, maxBytes, m),
+    });
   }
   try {
     await source.copy(destination);
@@ -261,7 +273,9 @@ export async function persistComposerAttachmentFile(
     } catch (cleanupError) {
       console.warn("[composer-attachments] could not remove an oversized copy", cleanupError);
     }
-    throw new Error(fileAttachmentTooLargeMessage(name, maxBytes, m));
+    throw new ComposerFileValidationError({
+      message: fileAttachmentTooLargeMessage(name, maxBytes, m),
+    });
   }
   return destination.uri;
 }
@@ -322,17 +336,23 @@ export async function createComposerFileAttachment(input: {
 }): Promise<DraftComposerFileAttachment & { readonly fileUri: string }> {
   const m = await getMessages();
   if (input.sizeBytes !== null && input.sizeBytes > input.maxBytes) {
-    throw new Error(fileAttachmentTooLargeMessage(input.name, input.maxBytes, m));
+    throw new ComposerFileValidationError({
+      message: fileAttachmentTooLargeMessage(input.name, input.maxBytes, m),
+    });
   }
   const { File } = await import("expo-file-system");
   const fileUri = await persistComposerAttachmentFile(input.uri, input.name, input.maxBytes);
   try {
     const sizeBytes = new File(fileUri).size ?? input.sizeBytes ?? 0;
     if (sizeBytes <= 0) {
-      throw new Error(m(msg`'${{ name: input.name }}' is empty or could not be read.`));
+      throw new ComposerFileValidationError({
+        message: m(msg`'${{ name: input.name }}' is empty or could not be read.`),
+      });
     }
     if (sizeBytes > input.maxBytes) {
-      throw new Error(fileAttachmentTooLargeMessage(input.name, input.maxBytes, m));
+      throw new ComposerFileValidationError({
+        message: fileAttachmentTooLargeMessage(input.name, input.maxBytes, m),
+      });
     }
     return {
       id: uuidv4(),
