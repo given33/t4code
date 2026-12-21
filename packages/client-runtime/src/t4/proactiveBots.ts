@@ -1,7 +1,12 @@
 import {
+  deriveBotMonogram,
   type EnvironmentId,
+  pickDefaultBotAvatarColor,
+  type ProjectId,
+  T4_BOT_AVATAR_COLORS,
   type T4Bot,
   type T4BotAutonomyLevel,
+  type T4BotAvatarColor,
   type T4BotEvent,
   type T4BotInboxItem,
   type T4BotInboxLevel,
@@ -254,6 +259,103 @@ export function aggregateProactiveBotsAcrossEnvironments(
     undeliveredAlertCount,
     botHeartbeats,
   };
+}
+
+export {
+  deriveBotMonogram,
+  pickDefaultBotAvatarColor,
+  T4_BOT_AVATAR_COLORS,
+  type T4BotAvatarColor,
+};
+
+export function isBotGlobalScope(bot: Pick<T4Bot, "assignedProjectIds">): boolean {
+  return bot.assignedProjectIds.length === 0;
+}
+
+export function botGovernsProject(
+  bot: Pick<T4Bot, "assignedProjectIds">,
+  projectId: ProjectId,
+): boolean {
+  return bot.assignedProjectIds.includes(projectId);
+}
+
+/**
+ * Checks whether a Bot should be visible when filtering by a set of scoped project IDs.
+ * Global Bots (0 assigned projects) stay visible alongside matching single/multi-project Bots.
+ */
+export function botMatchesScopedProjectFilter(
+  bot: Pick<T4Bot, "assignedProjectIds">,
+  scopedProjectIds: ReadonlySet<ProjectId> | null,
+  options?: { readonly includeGlobal?: boolean },
+): boolean {
+  if (scopedProjectIds === null || scopedProjectIds.size === 0) return true;
+  if (bot.assignedProjectIds.length === 0) {
+    return options?.includeGlobal !== false;
+  }
+  return bot.assignedProjectIds.some((projectId) => scopedProjectIds.has(projectId));
+}
+
+export function botContextRelevanceRank(
+  bot: Pick<T4Bot, "assignedProjectIds">,
+  currentProjectId: ProjectId | null | undefined,
+  options?: {
+    readonly currentCanonicalKey?: string | null | undefined;
+    readonly botCanonicalKeys?: ReadonlySet<string> | undefined;
+  },
+): 0 | 1 | 2 {
+  if (currentProjectId && bot.assignedProjectIds.includes(currentProjectId)) {
+    return 0;
+  }
+  if (options?.currentCanonicalKey && options.botCanonicalKeys?.has(options.currentCanonicalKey)) {
+    return 0;
+  }
+  if (bot.assignedProjectIds.length === 0) {
+    return 1;
+  }
+  return 2;
+}
+
+export function resolveBotReachableEnvironmentIds(
+  primaryEnvironmentId: EnvironmentId,
+  bot: Pick<T4Bot, "peerEnvironmentIds">,
+  sameRepoEnvironmentIds: ReadonlyArray<EnvironmentId> = [],
+): ReadonlyArray<EnvironmentId> {
+  return [
+    ...new Set<EnvironmentId>([
+      primaryEnvironmentId,
+      ...bot.peerEnvironmentIds,
+      ...sameRepoEnvironmentIds,
+    ]),
+  ];
+}
+
+export function formatBotMachineBadge(
+  primaryLabel: string,
+  extraLabels: ReadonlyArray<string>,
+): string {
+  const uniqueExtras = extraLabels.filter(
+    (label, index) => label && label !== primaryLabel && extraLabels.indexOf(label) === index,
+  );
+  if (uniqueExtras.length === 0) return primaryLabel;
+  if (uniqueExtras.length === 1) return `${primaryLabel} + ${uniqueExtras[0]}`;
+  return `${primaryLabel} +${uniqueExtras.length}`;
+}
+
+export function formatBotScopeSummary(
+  bot: Pick<T4Bot, "assignedProjectIds">,
+  resolveProjectTitle: (projectId: ProjectId) => string | null | undefined,
+  resolve: M = mSource,
+): string {
+  const titles = bot.assignedProjectIds
+    .map((id) => resolveProjectTitle(id)?.trim() || "")
+    .filter((title) => title.length > 0);
+  if (bot.assignedProjectIds.length === 0 || titles.length === 0) {
+    return resolve(msg("Global"));
+  }
+  if (titles.length === 1) {
+    return titles[0]!;
+  }
+  return `${titles[0]} +${titles.length - 1}`;
 }
 
 export function formatBotAutonomyLabel(level: T4BotAutonomyLevel, resolve: M = mSource): string {

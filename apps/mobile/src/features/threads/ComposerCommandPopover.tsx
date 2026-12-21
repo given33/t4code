@@ -51,6 +51,8 @@ export type ComposerCommandItem =
       readonly thread: ScopedThreadRef;
       readonly label: string;
       readonly description: string;
+      readonly isBot?: boolean;
+      readonly botRole?: string;
     }
   | {
       readonly id: string;
@@ -140,7 +142,7 @@ function itemIcon(item: ComposerCommandItem, m: M): AppSymbolName | null {
     case "model":
       return null;
     case "thread":
-      return "text.bubble";
+      return item.isBot ? "person.2" : "text.bubble";
     case "environment":
       return ENVIRONMENT_MACHINE_SYMBOLS[item.machine];
   }

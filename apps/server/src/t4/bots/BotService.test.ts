@@ -6,6 +6,7 @@ import {
   MessageId,
   OrchestratorMcpFailure,
   planTryBatchReplenishment,
+  ProjectId,
   ProviderThreadId,
   T4_BOT_PLAYBOOKS,
   type ThreadId,
@@ -28,6 +29,7 @@ import * as ThreadManagement from "../../orchestration-v2/ThreadManagementServic
 import * as ProcessRunner from "../../processRunner.ts";
 import * as BotToolkit from "../mcp/BotToolkit.ts";
 import * as ThreadTaskToolkit from "../mcp/ThreadTaskToolkit.ts";
+import * as RealmGate from "../realm/RealmGate.ts";
 import {
   createThread,
   instanceId,
@@ -1074,5 +1076,68 @@ it.effect(
           }),
         ),
       );
+    }),
+);
+
+it.effect(
+  "runs Flagship Bot #3: 5-Gmail Executive Assistant global scope, multi-repo + dual-device scope injection, and RealmGate company/personal isolation",
+  () =>
+    Effect.gen(function* () {
+      const companyProjectId = ProjectId.make("proj-byted-corp");
+      const personalProjectId = ProjectId.make("proj-pinlist");
+      const us4EnvId = EnvironmentId.make("env-us4-vps");
+
+      const customRealmLayer = Layer.succeed(RealmGate.RealmGate, {
+        extraCompanyHosts: [],
+        classifyIdentity: () => "personal",
+        projectRealm: (id) => Effect.succeed(id === companyProjectId ? "company" : "personal"),
+      });
+
+      const prog = Effect.gen(function* () {
+        const gmailPreset = T4_BOT_PLAYBOOKS.find((p) => p.id === "gmail-executive-assistant")!;
+        const gmailThread = yield* createThread("home-gmail-steward", {
+          title: "Gmail 邮件总管",
+        });
+        const bots = yield* BotService.BotService;
+
+        const upserted = yield* bots.upsertBot({
+          threadId: gmailThread.id,
+          assignedProjectIds: [],
+          peerEnvironmentIds: [us4EnvId],
+          name: gmailPreset.defaultBotName,
+          roleSubtitle: gmailPreset.defaultRoleSubtitle,
+          avatarText: gmailPreset.defaultAvatarText,
+          avatarColor: gmailPreset.defaultAvatarColor,
+          autonomyLevel: gmailPreset.autonomyLevel,
+          maxWakesPerHour: gmailPreset.maxWakesPerHour,
+          charterMd: gmailPreset.charterMd,
+          pinboardMd: gmailPreset.pinboardMd,
+        });
+        expect(upserted.bot.assignedProjectIds).toEqual([]);
+        expect(upserted.bot.peerEnvironmentIds).toEqual([us4EnvId]);
+        expect(upserted.bot.avatarText).toBe("GM");
+        expect(upserted.bot.avatarColor).toBe("rose");
+
+        const prepared = yield* bots.prepareBotTurn({
+          threadId: gmailThread.id,
+          userMessageId: MessageId.make("msg-gmail-1"),
+          providerThreadId: ProviderThreadId.make("prov-gmail-1"),
+          nativeThreadId: "native-1",
+          forceRedeliver: false,
+        });
+        expect(prepared.contextText).toContain('<bot_scope kind="global"');
+        expect(prepared.contextText).toContain("env-us4-vps");
+
+        // RealmGate must reject mixing a company repo with a personal repo on one Bot!
+        const mixedExit = yield* Effect.result(
+          bots.upsertBot({
+            threadId: gmailThread.id,
+            assignedProjectIds: [companyProjectId, personalProjectId],
+          }),
+        );
+        expect(mixedExit._tag).toBe("Failure");
+      });
+
+      yield* prog.pipe(Effect.provide(Layer.provideMerge(makeBotTestLayer(), customRealmLayer)));
     }),
 );

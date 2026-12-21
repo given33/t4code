@@ -1,10 +1,18 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { formatBotAutonomyLabel } from "@t3tools/client-runtime/t4/proactive-bots";
+import {
+  formatBotAutonomyLabel,
+  formatBotScopeSummary,
+  summarizeBotHeartbeat,
+  T4_BOT_AVATAR_COLORS,
+  type T4BotAvatarColor,
+} from "@t3tools/client-runtime/t4/proactive-bots";
 import {
   formatBotPlaybookLabel,
+  pickDefaultBotAvatarColor,
   recommendBotPlaybookId,
   T4_BOT_PLAYBOOKS,
   type T4BotPlaybookId,
@@ -12,6 +20,7 @@ import {
 } from "@t3tools/client-runtime/t4/proactive-bot-playbooks";
 import {
   AuthOrchestrationOperateScope,
+  classifyIdentitiesRealm,
   T4_BOT_CHARTER_MAX_BYTES,
   T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
   T4_BOT_PINBOARD_MAX_BYTES,
@@ -24,19 +33,27 @@ import {
   type T4BotTrustLevel,
   type ThreadId,
 } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
   BotIcon,
+  CheckIcon,
   ClockIcon,
+  GlobeIcon,
   PauseIcon,
   PlayIcon,
   PlusIcon,
   RotateCcwIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
   Trash2Icon,
+  XIcon,
   ZapIcon,
 } from "lucide-react";
 import { useState } from "react";
 
+import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
+import { RelativeTimeLabel } from "~/components/sidebar/SidebarThreadRow";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -48,6 +65,16 @@ import {
 } from "~/components/ui/alert-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+} from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import {
@@ -60,6 +87,10 @@ import {
 import { Textarea } from "~/components/ui/textarea";
 import { toastManager } from "~/components/ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { cn, newThreadId } from "~/lib/utils";
+import { resolveProjectDefaultProviderModelSelection } from "~/providerInstances";
+import { useProjects } from "~/state/entities";
+import { useEnvironmentMachines, useEnvironments } from "~/state/environments";
 import {
   proactiveBotsEnvironment,
   useEnvironmentSupportsProactiveBots,
@@ -67,10 +98,226 @@ import {
   useThreadBotOpenInbox,
   useThreadBotSentinels,
 } from "~/state/proactiveBots";
+import { environmentServerConfigsAtom } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
+import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { useOrchestrationCommand } from "~/state/use-orchestration-command";
+import { BotAvatarBadge } from "./BotAvatarBadge";
+import { useBotSheetStore } from "./botSheetStore";
 
 const AUTONOMY_LEVELS: ReadonlyArray<T4BotAutonomyLevel> = ["observe", "bounded", "autonomous"];
+
+const COLOR_SWATCH_DOT_CLASSES: Record<T4BotAvatarColor, string> = {
+  blue: "bg-primary",
+  amber: "bg-warning",
+  rose: "bg-destructive",
+  emerald: "bg-success",
+  violet: "bg-accent-foreground",
+  cyan: "bg-info",
+  slate: "bg-muted-foreground",
+};
+
+function GovernedProjectsPicker(props: {
+  readonly environmentId: EnvironmentId;
+  readonly selectedProjectIds: ReadonlyArray<ProjectId>;
+  readonly disabled: boolean;
+  readonly onChange: (nextIds: ReadonlyArray<ProjectId>) => void;
+}) {
+  const gt = useGT();
+  const allProjects = useProjects();
+  const envProjects = allProjects.filter(
+    (project) =>
+      project.environmentId === props.environmentId &&
+      !project.isScratch &&
+      project.archivedAt === null,
+  );
+
+  const realmById = new Map(
+    envProjects.map((project) => [
+      project.id,
+      classifyIdentitiesRealm([project.repositoryIdentity]),
+    ]),
+  );
+
+  const selectedRealms = props.selectedProjectIds
+    .map((id) => realmById.get(id))
+    .filter((realm): realm is NonNullable<typeof realm> => realm !== undefined);
+  const locksCompanyOnly = selectedRealms.includes("company");
+  const locksNonCompanyOnly = selectedRealms.length > 0 && !locksCompanyOnly;
+  const isGlobal = props.selectedProjectIds.length === 0;
+
+  const toggleProject = (projectId: ProjectId) => {
+    if (props.selectedProjectIds.includes(projectId)) {
+      props.onChange(props.selectedProjectIds.filter((id) => id !== projectId));
+    } else {
+      props.onChange([...props.selectedProjectIds, projectId]);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <Label>
+          <T>Governed scope (0 = Global, 1 = Dedicated, N = Multi-project)</T>
+        </Label>
+        <span className="text-2xs text-muted-foreground">
+          {isGlobal
+            ? gt`Global steward`
+            : gt`${{ count: props.selectedProjectIds.length }} selected`}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <Button
+          type="button"
+          size="xs"
+          variant={isGlobal ? "default" : "outline"}
+          disabled={props.disabled}
+          onClick={() => props.onChange([])}
+        >
+          <GlobeIcon className="size-3" />
+          <span>
+            <T>Global · No repo bound</T>
+          </span>
+        </Button>
+        {envProjects.map((project) => {
+          const isSelected = props.selectedProjectIds.includes(project.id);
+          const isCompany = realmById.get(project.id) === "company";
+          const realmConflict =
+            !isSelected && ((locksCompanyOnly && !isCompany) || (locksNonCompanyOnly && isCompany));
+          return (
+            <Button
+              key={project.id}
+              type="button"
+              size="xs"
+              variant={isSelected ? "default" : "outline"}
+              disabled={props.disabled || realmConflict}
+              title={
+                realmConflict
+                  ? gt`Company-isolated repositories cannot be mixed with personal repositories on the same Bot.`
+                  : project.workspaceRoot
+              }
+              onClick={() => toggleProject(project.id)}
+            >
+              {isSelected ? <CheckIcon className="size-3" /> : null}
+              <span className="max-w-36 truncate">{project.title}</span>
+              {isCompany ? (
+                <Badge variant="outline" size="sm">
+                  <T>Company</T>
+                </Badge>
+              ) : null}
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function PeerEnvironmentsPicker(props: {
+  readonly primaryEnvironmentId: EnvironmentId;
+  readonly selectedProjectIds: ReadonlyArray<ProjectId>;
+  readonly selectedPeerIds: ReadonlyArray<EnvironmentId>;
+  readonly disabled: boolean;
+  readonly onChange: (nextIds: ReadonlyArray<EnvironmentId>) => void;
+}) {
+  const gt = useGT();
+  const { environments } = useEnvironments();
+  const machineById = useEnvironmentMachines();
+  const allProjects = useProjects();
+
+  const candidateEnvs = environments.filter(
+    (env) =>
+      env.environmentId !== props.primaryEnvironmentId &&
+      env.entry?.enabled !== false &&
+      env.entry?.unsupportedReason === undefined,
+  );
+  if (candidateEnvs.length === 0) return null;
+
+  const primaryProjects = allProjects.filter(
+    (p) =>
+      p.environmentId === props.primaryEnvironmentId && props.selectedProjectIds.includes(p.id),
+  );
+  const hasCompanyProject = primaryProjects.some(
+    (p) => classifyIdentitiesRealm([p.repositoryIdentity]) === "company",
+  );
+  const selectedCanonicals = new Set(
+    primaryProjects
+      .map((p) => p.repositoryIdentity?.canonicalKey)
+      .filter((key): key is string => Boolean(key)),
+  );
+
+  const autoLinkedEnvIds = new Set<EnvironmentId>();
+  if (!hasCompanyProject && selectedCanonicals.size > 0) {
+    for (const proj of allProjects) {
+      if (proj.environmentId === props.primaryEnvironmentId || proj.archivedAt !== null) continue;
+      if (
+        proj.repositoryIdentity?.canonicalKey &&
+        selectedCanonicals.has(proj.repositoryIdentity.canonicalKey)
+      ) {
+        autoLinkedEnvIds.add(proj.environmentId);
+      }
+    }
+  }
+
+  const togglePeer = (envId: EnvironmentId) => {
+    if (props.selectedPeerIds.includes(envId)) {
+      props.onChange(props.selectedPeerIds.filter((id) => id !== envId));
+    } else {
+      props.onChange([...props.selectedPeerIds, envId]);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <Label>
+          <T>Co-governed devices (single brain, multi-device reach)</T>
+        </Label>
+        {hasCompanyProject ? (
+          <span className="text-2xs text-muted-foreground">
+            <T>Locked to local machine (Company realm)</T>
+          </span>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {candidateEnvs.map((env) => {
+          const isAuto = autoLinkedEnvIds.has(env.environmentId);
+          const isExplicit = props.selectedPeerIds.includes(env.environmentId);
+          const active = !hasCompanyProject && (isAuto || isExplicit);
+          return (
+            <Button
+              key={env.environmentId}
+              type="button"
+              size="xs"
+              variant={active ? "default" : "outline"}
+              disabled={props.disabled || hasCompanyProject || isAuto}
+              title={
+                isAuto
+                  ? gt`Automatically linked because this repository also exists on this device.`
+                  : undefined
+              }
+              onClick={() => togglePeer(env.environmentId)}
+            >
+              <EnvironmentMachineIcon
+                kind={machineById.get(env.environmentId) ?? "desktop"}
+                className="size-3"
+              />
+              <span>{env.label}</span>
+              {isAuto ? (
+                <Badge variant="secondary" size="sm">
+                  <T>Same repo</T>
+                </Badge>
+              ) : isExplicit ? (
+                <CheckIcon className="size-3" />
+              ) : null}
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 function BotDutyForm(props: {
   readonly environmentId: EnvironmentId;
@@ -85,6 +332,23 @@ function BotDutyForm(props: {
   const gt = useGT();
   const m = useMessages();
   const { bot } = props;
+  const allProjects = useProjects();
+  const { environments } = useEnvironments();
+  const machineById = useEnvironmentMachines();
+  const stationedEnvironmentLabel =
+    environments.find((env) => env.environmentId === props.environmentId)?.label ??
+    props.environmentId;
+  const stationedMachineKind = machineById.get(props.environmentId) ?? "desktop";
+  const currentAnchorProject =
+    allProjects.find(
+      (project) => project.environmentId === props.environmentId && project.id === props.projectId,
+    ) ?? null;
+  const defaultInitialProjectIds: ReadonlyArray<ProjectId> =
+    bot !== null
+      ? bot.assignedProjectIds
+      : props.projectId && !currentAnchorProject?.isScratch
+        ? [props.projectId]
+        : [];
 
   const upsertBot = useAtomCommand(proactiveBotsEnvironment.upsert, { reportFailure: false });
   const demoteBot = useAtomCommand(proactiveBotsEnvironment.demote, { reportFailure: false });
@@ -99,6 +363,11 @@ function BotDutyForm(props: {
   });
 
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftRoleSubtitle, setDraftRoleSubtitle] = useState<string | null>(null);
+  const [draftAvatarText, setDraftAvatarText] = useState<string | null>(null);
+  const [draftAvatarColor, setDraftAvatarColor] = useState<T4BotAvatarColor | null>(null);
+  const [draftProjectIds, setDraftProjectIds] = useState<ReadonlyArray<ProjectId> | null>(null);
+  const [draftPeerEnvIds, setDraftPeerEnvIds] = useState<ReadonlyArray<EnvironmentId> | null>(null);
   const [draftAutonomy, setDraftAutonomy] = useState<T4BotAutonomyLevel | null>(null);
   const [draftCharter, setDraftCharter] = useState<string | null>(null);
   const [draftPinboard, setDraftPinboard] = useState<string | null>(null);
@@ -116,6 +385,16 @@ function BotDutyForm(props: {
   const applyPlaybook = (playbook: T4BotPlaybookPreset) => {
     setSelectedPlaybookId(playbook.id);
     setDraftName(playbook.defaultBotName);
+    setDraftRoleSubtitle(playbook.defaultRoleSubtitle);
+    setDraftAvatarText(playbook.defaultAvatarText);
+    setDraftAvatarColor(playbook.defaultAvatarColor);
+    setDraftProjectIds(
+      playbook.defaultScope === "global"
+        ? []
+        : props.projectId && !currentAnchorProject?.isScratch
+          ? [props.projectId]
+          : [],
+    );
     setDraftAutonomy(playbook.autonomyLevel);
     setDraftMaxWakes(String(playbook.maxWakesPerHour));
     setDraftCharter(playbook.charterMd);
@@ -129,6 +408,11 @@ function BotDutyForm(props: {
   const [probeTrust, setProbeTrust] = useState<T4BotTrustLevel>("trusted");
 
   const name = draftName ?? bot?.name ?? (props.threadTitle || "Proactive Bot");
+  const roleSubtitle = draftRoleSubtitle ?? bot?.roleSubtitle ?? "";
+  const avatarText = draftAvatarText ?? bot?.avatarText ?? "";
+  const avatarColor = draftAvatarColor ?? bot?.avatarColor ?? pickDefaultBotAvatarColor(name);
+  const assignedProjectIds = draftProjectIds ?? defaultInitialProjectIds;
+  const peerEnvironmentIds = draftPeerEnvIds ?? bot?.peerEnvironmentIds ?? [];
   const autonomyLevel = draftAutonomy ?? bot?.autonomyLevel ?? "bounded";
   const charterMd = draftCharter ?? bot?.charterMd ?? "";
   const pinboardMd = draftPinboard ?? bot?.pinboardMd ?? "";
@@ -145,13 +429,20 @@ function BotDutyForm(props: {
       1,
       Math.min(60, Number.parseInt(maxWakesStr, 10) || T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR),
     );
+    const trimmedAvatar = avatarText.trim();
+    const anchorProjectId = assignedProjectIds[0] ?? props.projectId;
     setBusy(true);
     const result = await upsertBot({
       environmentId: props.environmentId,
       input: {
         threadId: props.threadId,
-        ...(props.projectId ? { projectId: props.projectId } : {}),
+        ...(anchorProjectId ? { projectId: anchorProjectId } : {}),
+        assignedProjectIds: [...assignedProjectIds],
+        peerEnvironmentIds: [...peerEnvironmentIds],
         name: name.trim() || "Proactive Bot",
+        roleSubtitle: roleSubtitle.trim(),
+        avatarText: trimmedAvatar.length > 0 ? trimmedAvatar.slice(0, 4) : null,
+        avatarColor,
         enabled: overrideEnabled ?? bot?.enabled ?? true,
         autonomyLevel,
         charterMd,
@@ -197,6 +488,11 @@ function BotDutyForm(props: {
     }
     setBusy(false);
     setDraftName(null);
+    setDraftRoleSubtitle(null);
+    setDraftAvatarText(null);
+    setDraftAvatarColor(null);
+    setDraftProjectIds(null);
+    setDraftPeerEnvIds(null);
     setDraftAutonomy(null);
     setDraftCharter(null);
     setDraftPinboard(null);
@@ -300,15 +596,35 @@ function BotDutyForm(props: {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-6">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card p-3">
-        <div className="flex items-center gap-2">
-          <Badge variant={bot?.enabled ? "success" : "secondary"} size="sm">
-            {bot === null ? gt`Inactive` : bot.enabled ? gt`Active Bot` : gt`Paused`}
-          </Badge>
-          {bot ? (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {gt`Wakes: ${{ used: bot.wakesLastHour }}/${{ cap: bot.maxWakesPerHour }} per hr`}
+        <div className="flex items-center gap-2.5">
+          <BotAvatarBadge
+            name={name}
+            avatarText={avatarText || null}
+            avatarColor={avatarColor}
+            status={bot === null ? null : bot.enabled ? "armed" : "paused"}
+            size="lg"
+          />
+          <div className="flex flex-col gap-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant={bot?.enabled ? "success" : "secondary"} size="sm">
+                {bot === null ? gt`Inactive` : bot.enabled ? gt`Active Bot` : gt`Paused`}
+              </Badge>
+              <Badge variant="outline" size="sm">
+                <EnvironmentMachineIcon kind={stationedMachineKind} className="size-3" />
+                <span>{stationedEnvironmentLabel}</span>
+              </Badge>
+              {bot ? (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {gt`Wakes: ${{ used: bot.wakesLastHour }}/${{ cap: bot.maxWakesPerHour }} per hr`}
+                </span>
+              ) : null}
+            </div>
+            <span className="text-2xs text-muted-foreground">
+              <T>
+                Stationed on <Var>{stationedEnvironmentLabel}</Var> · Permanent 1v1 specialist
+              </T>
             </span>
-          ) : null}
+          </div>
         </div>
         {bot && props.canOperate ? (
           <div className="flex items-center gap-1.5">
@@ -377,7 +693,7 @@ function BotDutyForm(props: {
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_7.5rem]">
+      <div className="grid gap-3 sm:grid-cols-[1fr_5.5rem_6.5rem]">
         <div className="flex flex-col gap-1.5">
           <Label>
             <T>Bot name</T>
@@ -386,12 +702,24 @@ function BotDutyForm(props: {
             value={name}
             disabled={!props.canOperate || busy}
             onChange={(event) => setDraftName(event.currentTarget.value)}
-            placeholder={gt`e.g. T4 Upstream Sync Manager`}
+            placeholder={gt`e.g. Gmail Mail Steward`}
           />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>
-            <T>Max wakes / hr</T>
+            <T>Avatar</T>
+          </Label>
+          <Input
+            maxLength={4}
+            value={avatarText}
+            disabled={!props.canOperate || busy}
+            onChange={(event) => setDraftAvatarText(event.currentTarget.value)}
+            placeholder="GM"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>
+            <T>Wakes / hr</T>
           </Label>
           <Input
             type="number"
@@ -403,6 +731,60 @@ function BotDutyForm(props: {
           />
         </div>
       </div>
+
+      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+        <div className="flex flex-col gap-1.5">
+          <Label>
+            <T>Role subtitle (shown on sidebar card)</T>
+          </Label>
+          <Input
+            maxLength={160}
+            value={roleSubtitle}
+            disabled={!props.canOperate || busy}
+            onChange={(event) => setDraftRoleSubtitle(event.currentTarget.value)}
+            placeholder={gt`e.g. 5 bound Gmail accounts, receipt extraction & draft sign-off`}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>
+            <T>Badge color</T>
+          </Label>
+          <div className="flex h-8 items-center gap-1.5">
+            {T4_BOT_AVATAR_COLORS.map((color) => (
+              <button
+                key={color}
+                type="button"
+                aria-label={color}
+                disabled={!props.canOperate || busy}
+                onClick={() => setDraftAvatarColor(color)}
+                className={cn(
+                  "inline-flex size-6 cursor-pointer items-center justify-center rounded-full border transition-transform",
+                  avatarColor === color
+                    ? "scale-110 border-foreground ring-2 ring-ring/40"
+                    : "border-border opacity-75 hover:opacity-100",
+                )}
+              >
+                <span className={cn("size-3.5 rounded-full", COLOR_SWATCH_DOT_CLASSES[color])} />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <GovernedProjectsPicker
+        environmentId={props.environmentId}
+        selectedProjectIds={assignedProjectIds}
+        disabled={!props.canOperate || busy}
+        onChange={setDraftProjectIds}
+      />
+
+      <PeerEnvironmentsPicker
+        primaryEnvironmentId={props.environmentId}
+        selectedProjectIds={assignedProjectIds}
+        selectedPeerIds={peerEnvironmentIds}
+        disabled={!props.canOperate || busy}
+        onChange={setDraftPeerEnvIds}
+      />
 
       <div className="flex flex-col gap-1.5">
         <Label>
@@ -706,93 +1088,589 @@ export function BotDutyHeaderTrigger(props: {
   readonly threadTitle: string;
 }) {
   const gt = useGT();
-  const [open, setOpen] = useState(false);
+  const m = useMessages();
   const supported = useEnvironmentSupportsProactiveBots(props.environmentId);
   const bot = useThreadBot(props.environmentId, props.threadId);
-  const sentinels = useThreadBotSentinels(props.environmentId, props.threadId);
   const openInbox = useThreadBotOpenInbox(props.environmentId, props.threadId);
-  const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
+  const projects = useProjects();
+  const openDutySheet = useBotSheetStore((state) => state.openDutySheet);
 
   if (!supported) return null;
 
   const urgentCount = openInbox.filter((item) => item.level !== "digest").length;
+  const scopeLabel = bot
+    ? formatBotScopeSummary(
+        bot,
+        (projectId) =>
+          projects.find(
+            (project) => project.environmentId === props.environmentId && project.id === projectId,
+          )?.title,
+        m,
+      )
+    : null;
+
+  const handleOpen = () => {
+    openDutySheet({
+      environmentId: props.environmentId,
+      threadId: props.threadId,
+      projectId: props.projectId,
+      projectHint: props.projectHint ?? null,
+      threadTitle: props.threadTitle,
+    });
+  };
 
   return (
-    <>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            bot ? (
-              <Button
-                type="button"
-                size="xs"
-                variant={
-                  urgentCount > 0 ? "warning-outline" : bot.enabled ? "secondary" : "outline"
-                }
-                aria-label={gt`Proactive Bot Duty`}
-                onClick={() => setOpen(true)}
-              />
-            ) : (
-              <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                aria-label={gt`Promote to Proactive Bot`}
-                onClick={() => setOpen(true)}
-              />
-            )
-          }
-        >
-          <BotIcon className="size-3.5" />
-          {bot ? (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          bot ? (
+            <Button
+              type="button"
+              size="xs"
+              variant={urgentCount > 0 ? "warning-outline" : bot.enabled ? "secondary" : "outline"}
+              aria-label={gt`Proactive Bot Duty`}
+              onClick={handleOpen}
+            />
+          ) : (
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              aria-label={gt`Promote to Proactive Bot`}
+              onClick={handleOpen}
+            />
+          )
+        }
+      >
+        {bot ? (
+          <>
+            <SlidersHorizontalIcon className="size-3" />
             <span>
               {urgentCount > 0
-                ? `${bot.name} (${urgentCount})`
+                ? `${scopeLabel} · ${urgentCount}`
                 : bot.enabled
-                  ? gt`Bot`
+                  ? `${scopeLabel} · v${bot.pinboardRev}`
                   : gt`Bot paused`}
             </span>
-          ) : null}
-        </TooltipTrigger>
-        <TooltipPopup side="bottom">
-          {bot ? (
-            <T>Edit Proactive Bot Charter, PinBoard & sentinels</T>
-          ) : (
-            <T>Promote thread to Proactive Bot</T>
-          )}
-        </TooltipPopup>
-      </Tooltip>
+          </>
+        ) : (
+          <BotIcon className="size-3.5" />
+        )}
+      </TooltipTrigger>
+      <TooltipPopup side="bottom">
+        {bot ? (
+          <T>Open Bot Duty, PinBoard & governed scope</T>
+        ) : (
+          <T>Promote thread to Digital Specialist (Bot)</T>
+        )}
+      </TooltipPopup>
+    </Tooltip>
+  );
+}
 
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetPopup side="right" layer="dialog" className="w-full max-w-lg">
-          <SheetHeader>
-            <SheetTitle>
-              <span className="inline-flex min-w-0 items-center gap-2">
-                <BotIcon className="size-4 shrink-0 text-success-foreground" />
-                <span className="truncate">
-                  <T>Proactive Bot Duty</T>
-                </span>
-              </span>
-            </SheetTitle>
-            <SheetDescription>
+export function BotDutyHudStrip(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+}) {
+  const gt = useGT();
+  const bot = useThreadBot(props.environmentId, props.threadId);
+  const sentinels = useThreadBotSentinels(props.environmentId, props.threadId);
+  const openInbox = useThreadBotOpenInbox(props.environmentId, props.threadId);
+  const openDutySheet = useBotSheetStore((state) => state.openDutySheet);
+  const respondInbox = useAtomCommand(proactiveBotsEnvironment.respondInbox, {
+    reportFailure: false,
+  });
+
+  if (!bot) return null;
+
+  const heartbeat = summarizeBotHeartbeat(props.environmentId, "", bot, sentinels);
+  const hasUntrustedGuard = sentinels.some(
+    (sentinel) => sentinel.state === "active" && sentinel.trustLevel === "untrusted_external",
+  );
+  const latestDigest = openInbox.find((item) => item.level === "digest") ?? null;
+
+  return (
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-4 py-1 text-xs text-muted-foreground">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <span
+          aria-hidden
+          className={cn(
+            "size-1.5 shrink-0 rounded-full",
+            !bot.enabled
+              ? "bg-muted-foreground/50"
+              : heartbeat.failingSentinelCount > 0
+                ? "bg-destructive"
+                : "bg-success",
+          )}
+        />
+        <span className="truncate">
+          {!bot.enabled ? (
+            <T>Bot paused</T>
+          ) : heartbeat.failingSentinelCount > 0 ? (
+            <T>Sentinel probe failing: inspect Duty sheet</T>
+          ) : heartbeat.activeSentinelCount + heartbeat.activeAlarmCount > 0 ? (
+            <>
               <T>
-                Zero-hook session promotion with Prefix-Cache Charter & PinBoard, 0-token sentinels,
-                and snapshot-bound decision cards.
+                <Var>{heartbeat.activeSentinelCount + heartbeat.activeAlarmCount}</Var> active
+                probes
               </T>
-            </SheetDescription>
-          </SheetHeader>
-          <BotDutyForm
-            environmentId={props.environmentId}
-            projectId={props.projectId}
-            projectHint={props.projectHint ?? null}
-            threadId={props.threadId}
-            threadTitle={props.threadTitle}
-            bot={bot}
-            sentinels={sentinels}
-            canOperate={canOperate}
+              {heartbeat.latestCheckedAt ? (
+                <>
+                  {" · "}
+                  <T>checked</T> <RelativeTimeLabel timestamp={heartbeat.latestCheckedAt} />
+                </>
+              ) : null}
+            </>
+          ) : (
+            bot.roleSubtitle || gt`Standing by on 1v1 duty`
+          )}
+        </span>
+        {latestDigest ? (
+          <span className="inline-flex min-w-0 max-w-md items-center gap-1 rounded-full border border-border/70 bg-card px-2 py-0.5 text-2xs text-foreground">
+            <span className="truncate">{latestDigest.title}</span>
+            <button
+              type="button"
+              aria-label={gt`Dismiss digest`}
+              className="inline-flex cursor-pointer items-center text-muted-foreground hover:text-foreground"
+              onClick={() =>
+                void respondInbox({
+                  environmentId: props.environmentId,
+                  input: { inboxId: latestDigest.id, wakeBot: false },
+                })
+              }
+            >
+              <XIcon className="size-3" />
+            </button>
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2">
+        {hasUntrustedGuard ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-2 py-0.5 text-2xs font-medium text-foreground">
+            <ShieldCheckIcon className="size-3 text-success-foreground" />
+            <span>
+              <T>External ingress guard</T>
+            </span>
+          </span>
+        ) : null}
+        <button
+          type="button"
+          onClick={() =>
+            openDutySheet({
+              environmentId: props.environmentId,
+              threadId: props.threadId,
+              projectId: bot.assignedProjectIds[0] ?? bot.projectId,
+              projectHint: null,
+              threadTitle: bot.name,
+            })
+          }
+          className="cursor-pointer rounded-sm text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <T>
+            PinBoard v<Var>{bot.pinboardRev}</Var>
+          </T>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function GlobalBotDutySheetBody(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly projectId: ProjectId | null;
+  readonly projectHint: string | null;
+  readonly threadTitle: string;
+}) {
+  const bot = useThreadBot(props.environmentId, props.threadId);
+  const sentinels = useThreadBotSentinels(props.environmentId, props.threadId);
+  const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
+
+  return (
+    <BotDutyForm
+      environmentId={props.environmentId}
+      projectId={props.projectId}
+      projectHint={props.projectHint}
+      threadId={props.threadId}
+      threadTitle={props.threadTitle}
+      bot={bot}
+      sentinels={sentinels}
+      canOperate={canOperate}
+    />
+  );
+}
+
+export function GlobalBotDutySheetHost() {
+  const target = useBotSheetStore((state) => state.dutyTarget);
+  const closeDutySheet = useBotSheetStore((state) => state.closeDutySheet);
+
+  return (
+    <Sheet open={target !== null} onOpenChange={(open) => !open && closeDutySheet()}>
+      <SheetPopup side="right" layer="dialog" className="w-full max-w-lg">
+        <SheetHeader>
+          <SheetTitle>
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <BotIcon className="size-4 shrink-0 text-success-foreground" />
+              <span className="truncate">
+                <T>Specialist Duty & Charter</T>
+              </span>
+            </span>
+          </SheetTitle>
+          <SheetDescription>
+            <T>
+              Configure avatar identity, 0 / 1 / N governed repositories, Prefix-Cache Charter &
+              PinBoard, and 0-token sentinels.
+            </T>
+          </SheetDescription>
+        </SheetHeader>
+        {target ? (
+          <GlobalBotDutySheetBody
+            key={`${target.environmentId}:${target.threadId}`}
+            environmentId={target.environmentId}
+            threadId={target.threadId}
+            projectId={target.projectId}
+            projectHint={target.projectHint}
+            threadTitle={target.threadTitle}
           />
-        </SheetPopup>
-      </Sheet>
-    </>
+        ) : null}
+      </SheetPopup>
+    </Sheet>
+  );
+}
+
+export function HireBotDialogHost() {
+  const gt = useGT();
+  const m = useMessages();
+  const navigate = useNavigate();
+  const hireOpen = useBotSheetStore((state) => state.hireOpen);
+  const hireEnvironmentId = useBotSheetStore((state) => state.hireEnvironmentId);
+  const closeHireDialog = useBotSheetStore((state) => state.closeHireDialog);
+  const setSidebarBotsOnlyFilter = useBotSheetStore((state) => state.setSidebarBotsOnlyFilter);
+
+  const { environments } = useEnvironments();
+  const machineById = useEnvironmentMachines();
+  const allProjects = useProjects();
+  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
+
+  const createThreadCmd = useOrchestrationCommand(threadEnvironment.create, {
+    reportFailure: false,
+  });
+  const upsertBot = useAtomCommand(proactiveBotsEnvironment.upsert, { reportFailure: false });
+  const upsertSentinel = useAtomCommand(proactiveBotsEnvironment.upsertSentinel, {
+    reportFailure: false,
+  });
+
+  const activeEnvs = environments.filter(
+    (env) =>
+      env.entry?.enabled !== false &&
+      env.entry?.unsupportedReason === undefined &&
+      serverConfigs.get(env.environmentId)?.environment.capabilities.proactiveBots === true,
+  );
+
+  const [selectedEnvId, setSelectedEnvId] = useState<EnvironmentId | null>(null);
+  const effectiveEnvId = selectedEnvId ?? hireEnvironmentId ?? activeEnvs[0]?.environmentId ?? null;
+
+  const initialPreset = T4_BOT_PLAYBOOKS[0]!;
+  const [playbookId, setPlaybookId] = useState<T4BotPlaybookId>(initialPreset.id);
+  const [name, setName] = useState(initialPreset.defaultBotName);
+  const [roleSubtitle, setRoleSubtitle] = useState(initialPreset.defaultRoleSubtitle);
+  const [avatarText, setAvatarText] = useState(initialPreset.defaultAvatarText);
+  const [avatarColor, setAvatarColor] = useState<T4BotAvatarColor>(
+    initialPreset.defaultAvatarColor,
+  );
+  const [assignedProjectIds, setAssignedProjectIds] = useState<ReadonlyArray<ProjectId>>([]);
+  const [peerEnvironmentIds, setPeerEnvironmentIds] = useState<ReadonlyArray<EnvironmentId>>([]);
+  const [busy, setBusy] = useState(false);
+
+  const selectPreset = (preset: T4BotPlaybookPreset) => {
+    setPlaybookId(preset.id);
+    setName(preset.defaultBotName);
+    setRoleSubtitle(preset.defaultRoleSubtitle);
+    setAvatarText(preset.defaultAvatarText);
+    setAvatarColor(preset.defaultAvatarColor);
+    if (preset.defaultScope === "global") {
+      setAssignedProjectIds([]);
+    } else if (effectiveEnvId) {
+      const firstRepo = allProjects.find(
+        (p) => p.environmentId === effectiveEnvId && !p.isScratch && p.archivedAt === null,
+      );
+      setAssignedProjectIds(firstRepo ? [firstRepo.id] : []);
+    }
+  };
+
+  const handleHire = async () => {
+    if (!effectiveEnvId) return;
+    const serverConfig = serverConfigs.get(effectiveEnvId);
+    const envProjects = allProjects.filter((p) => p.environmentId === effectiveEnvId);
+    const scratchOrFirst = envProjects.find((p) => p.isScratch) ?? envProjects[0] ?? null;
+    const anchorProjectId = assignedProjectIds[0] ?? scratchOrFirst?.id ?? null;
+    if (!serverConfig || !anchorProjectId) {
+      toastManager.add({
+        type: "error",
+        title: gt`Cannot hire Bot on this machine yet`,
+        description: gt`Wait for the machine connection and workspace snapshot to load.`,
+      });
+      return;
+    }
+    const modelSelection = resolveProjectDefaultProviderModelSelection(
+      serverConfig.providers,
+      serverConfig.settings,
+      anchorProjectId,
+    );
+    if (!modelSelection) {
+      toastManager.add({
+        type: "error",
+        title: gt`No active AI provider configured on this machine`,
+      });
+      return;
+    }
+
+    const preset = T4_BOT_PLAYBOOKS.find((p) => p.id === playbookId) ?? initialPreset;
+    const threadId = newThreadId();
+    const trimmedName = name.trim() || preset.defaultBotName;
+    setBusy(true);
+
+    const created = await createThreadCmd({
+      environmentId: effectiveEnvId,
+      input: {
+        threadId,
+        projectId: anchorProjectId,
+        title: trimmedName,
+        modelSelection,
+        runtimeMode: "auto",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      },
+    });
+    if (created._tag === "Failure") {
+      setBusy(false);
+      if (isAtomCommandInterrupted(created)) return;
+      const err = squashAtomCommandFailure(created);
+      toastManager.add({
+        type: "error",
+        title: gt`Could not create Bot session`,
+        description: err instanceof Error ? err.message : gt`Try again.`,
+      });
+      return;
+    }
+
+    const promoted = await upsertBot({
+      environmentId: effectiveEnvId,
+      input: {
+        threadId,
+        projectId: anchorProjectId,
+        assignedProjectIds: [...assignedProjectIds],
+        peerEnvironmentIds: [...peerEnvironmentIds],
+        name: trimmedName,
+        roleSubtitle: roleSubtitle.trim(),
+        avatarText: avatarText.trim() ? avatarText.trim().slice(0, 4) : null,
+        avatarColor,
+        enabled: true,
+        autonomyLevel: preset.autonomyLevel,
+        charterMd: preset.charterMd,
+        pinboardMd: preset.pinboardMd,
+        maxWakesPerHour: preset.maxWakesPerHour,
+      },
+    });
+    if (promoted._tag === "Failure") {
+      setBusy(false);
+      if (isAtomCommandInterrupted(promoted)) return;
+      const err = squashAtomCommandFailure(promoted);
+      toastManager.add({
+        type: "error",
+        title: gt`Could not activate Bot Duty`,
+        description: err instanceof Error ? err.message : gt`Try again.`,
+      });
+      return;
+    }
+
+    if (preset.sentinel) {
+      await upsertSentinel({
+        environmentId: effectiveEnvId,
+        input: {
+          botThreadId: threadId,
+          kind: "scheduled_gate",
+          sentinelKey: preset.sentinel.sentinelKey,
+          gateCommand: preset.sentinel.gateCommand,
+          intervalSeconds: preset.sentinel.intervalSeconds,
+          trustLevel: preset.sentinel.trustLevel,
+          state: "active",
+          nextDueAt: new Date(Date.now() + 5_000).toISOString(),
+        },
+      });
+    }
+
+    setBusy(false);
+    closeHireDialog();
+    setSidebarBotsOnlyFilter(true);
+    toastManager.add({
+      type: "success",
+      title: gt`Specialist hired and on duty`,
+    });
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: { environmentId: effectiveEnvId, threadId },
+    });
+  };
+
+  return (
+    <Dialog open={hireOpen} onOpenChange={(open) => !open && closeHireDialog()}>
+      <DialogPopup className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            <T>Hire Digital Specialist (Bot)</T>
+          </DialogTitle>
+          <DialogDescription>
+            <T>
+              Assign a permanent 1v1 specialist to a machine with 0 / 1 / N governed repositories
+              and zero-token sentinel probes.
+            </T>
+          </DialogDescription>
+        </DialogHeader>
+        <DialogPanel>
+          <div className="flex flex-col gap-4">
+            {activeEnvs.length > 1 ? (
+              <div className="flex flex-col gap-1.5">
+                <Label>
+                  <T>Stationed machine</T>
+                </Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeEnvs.map((env) => (
+                    <Button
+                      key={env.environmentId}
+                      type="button"
+                      size="xs"
+                      variant={effectiveEnvId === env.environmentId ? "default" : "outline"}
+                      disabled={busy}
+                      onClick={() => {
+                        setSelectedEnvId(env.environmentId);
+                        setAssignedProjectIds([]);
+                        setPeerEnvironmentIds([]);
+                      }}
+                    >
+                      <EnvironmentMachineIcon
+                        kind={machineById.get(env.environmentId) ?? "desktop"}
+                        className="size-3.5"
+                      />
+                      <span>{env.label}</span>
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex flex-col gap-1.5">
+              <Label>
+                <T>Role template</T>
+              </Label>
+              <div className="flex flex-wrap gap-1.5">
+                {T4_BOT_PLAYBOOKS.map((preset) => (
+                  <Button
+                    key={preset.id}
+                    type="button"
+                    size="xs"
+                    variant={playbookId === preset.id ? "default" : "outline"}
+                    disabled={busy}
+                    onClick={() => selectPreset(preset)}
+                  >
+                    <ZapIcon className="size-3" />
+                    <span>{formatBotPlaybookLabel(preset.id, m)}</span>
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <BotAvatarBadge
+                name={name}
+                avatarText={avatarText || null}
+                avatarColor={avatarColor}
+                status="armed"
+                size="lg"
+              />
+              <div className="grid flex-1 gap-2 sm:grid-cols-[1fr_5rem]">
+                <Input
+                  value={name}
+                  disabled={busy}
+                  onChange={(event) => setName(event.currentTarget.value)}
+                  placeholder={gt`Specialist name`}
+                />
+                <Input
+                  maxLength={4}
+                  value={avatarText}
+                  disabled={busy}
+                  onChange={(event) => setAvatarText(event.currentTarget.value)}
+                  placeholder="GM"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+              <Input
+                maxLength={160}
+                value={roleSubtitle}
+                disabled={busy}
+                onChange={(event) => setRoleSubtitle(event.currentTarget.value)}
+                placeholder={gt`Short duty subtitle`}
+              />
+              <div className="flex items-center gap-1.5">
+                {T4_BOT_AVATAR_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    aria-label={color}
+                    disabled={busy}
+                    onClick={() => setAvatarColor(color)}
+                    className={cn(
+                      "inline-flex size-6 cursor-pointer items-center justify-center rounded-full border",
+                      avatarColor === color
+                        ? "scale-110 border-foreground ring-2 ring-ring/40"
+                        : "border-border opacity-75 hover:opacity-100",
+                    )}
+                  >
+                    <span
+                      className={cn("size-3.5 rounded-full", COLOR_SWATCH_DOT_CLASSES[color])}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {effectiveEnvId ? (
+              <>
+                <GovernedProjectsPicker
+                  environmentId={effectiveEnvId}
+                  selectedProjectIds={assignedProjectIds}
+                  disabled={busy}
+                  onChange={setAssignedProjectIds}
+                />
+                <PeerEnvironmentsPicker
+                  primaryEnvironmentId={effectiveEnvId}
+                  selectedProjectIds={assignedProjectIds}
+                  selectedPeerIds={peerEnvironmentIds}
+                  disabled={busy}
+                  onChange={setPeerEnvironmentIds}
+                />
+              </>
+            ) : null}
+          </div>
+        </DialogPanel>
+        <DialogFooter>
+          <DialogClose render={<Button type="button" variant="outline" size="sm" />}>
+            <T>Cancel</T>
+          </DialogClose>
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy || !effectiveEnvId}
+            onClick={() => void handleHire()}
+          >
+            <T>Hire & Activate</T>
+          </Button>
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
   );
 }

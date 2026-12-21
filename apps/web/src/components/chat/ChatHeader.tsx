@@ -53,6 +53,10 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
+import { useEnvironmentMachines, useEnvironments } from "../../state/environments";
+import { useThreadBot, useThreadBotOpenInbox } from "../../state/proactiveBots";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { BotAvatarBadge } from "../t4/bots/BotAvatarBadge";
 import { BotDutyHeaderTrigger } from "../t4/bots/BotDutySheet";
 import { ProjectTodosHeaderTrigger } from "../t4/todo/ProjectTodosSheet";
 import { GuestShareIndicator } from "./GuestShareControls";
@@ -285,6 +289,16 @@ export const ChatHeader = memo(function ChatHeader({
       closeRename();
     }
   };
+  const activeBot = useThreadBot(activeThreadEnvironmentId, activeThreadId);
+  const activeBotInbox = useThreadBotOpenInbox(activeThreadEnvironmentId, activeThreadId);
+  const { environments } = useEnvironments();
+  const machineById = useEnvironmentMachines();
+  const stationedEnvLabel =
+    environments.find((env) => env.environmentId === activeThreadEnvironmentId)?.label ?? null;
+  const stationedMachineKind = machineById.get(activeThreadEnvironmentId) ?? "desktop";
+  const showProjectBreadcrumb =
+    activeProject !== null && !(activeBot !== null && activeBot.assignedProjectIds.length === 0);
+  const displayHeaderTitle = activeBot ? activeBot.name : activeThreadTitle;
   const projectLabel = activeProject ? (
     <>
       <ProjectFavicon
@@ -313,7 +327,7 @@ export const ChatHeader = memo(function ChatHeader({
         ariaLabel={gt`Thread breadcrumb`}
         className="flex-1 overflow-clip [overflow-clip-margin:2px]"
       >
-        {activeProject ? (
+        {showProjectBreadcrumb ? (
           <>
             <WorkspaceBreadcrumbItem className="shrink">
               {onNewThreadInProject === undefined ? (
@@ -422,9 +436,31 @@ export const ChatHeader = memo(function ChatHeader({
               }
               label={<div dir={textDirection(activeThreadTitle)}>{activeThreadTitle}</div>}
             >
-              <h2 className="min-w-0" dir={textDirection(activeThreadTitle)}>
-                <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
+              {activeBot ? (
+                <BotAvatarBadge
+                  name={activeBot.name}
+                  avatarText={activeBot.avatarText}
+                  avatarColor={activeBot.avatarColor}
+                  status={
+                    !activeBot.enabled
+                      ? "paused"
+                      : activeBotInbox.some((item) => item.level !== "digest")
+                        ? "decision"
+                        : "armed"
+                  }
+                  size="sm"
+                  className="mr-1"
+                />
+              ) : null}
+              <h2 className="min-w-0" dir={textDirection(displayHeaderTitle)}>
+                <WorkspaceBreadcrumbText>{displayHeaderTitle}</WorkspaceBreadcrumbText>
               </h2>
+              {activeBot && stationedEnvLabel ? (
+                <Badge variant="outline" size="sm" className="ml-1 shrink-0">
+                  <EnvironmentMachineIcon kind={stationedMachineKind} className="size-3" />
+                  <span>{stationedEnvLabel}</span>
+                </Badge>
+              ) : null}
               <ChevronDownIcon
                 aria-hidden
                 data-thread-title-chevron

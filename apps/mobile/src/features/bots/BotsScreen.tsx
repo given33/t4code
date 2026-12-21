@@ -1,0 +1,658 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import {
+  deriveBotMonogram,
+  formatBotMachineBadge,
+  formatBotScopeSummary,
+  summarizeBotHeartbeat,
+  T4_BOT_AVATAR_COLORS,
+  type T4BotAvatarColor,
+} from "@t3tools/client-runtime/t4/proactive-bots";
+import {
+  formatBotPlaybookLabel,
+  T4_BOT_PLAYBOOKS,
+  type T4BotPlaybookId,
+  type T4BotPlaybookPreset,
+} from "@t3tools/client-runtime/t4/proactive-bot-playbooks";
+import {
+  classifyIdentitiesRealm,
+  ThreadId,
+  type EnvironmentId,
+  type ModelSelection,
+  type ProjectId,
+  type ServerProvider,
+} from "@t3tools/contracts";
+import { T, useGT, useMessages } from "gt-react-native";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
+
+import { RelativeTime } from "../../components/RelativeTime";
+import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import * as Dialog from "../../components/ui/Dialog";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { FormSection } from "../../components/ui/FormSection";
+import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { Sheet } from "../../components/ui/Sheet";
+import { SheetScrollView } from "../../components/ui/SheetScrollView";
+import { cn } from "../../lib/cn";
+import { uuidv4 } from "../../lib/uuid";
+import { useProjects } from "../../state/entities";
+import {
+  proactiveBotsEnvironment,
+  useMobileScopedBotsIndex,
+  type MobileScopedBotRecord,
+} from "../../state/proactiveBots";
+import { environmentServerConfigsAtom } from "../../state/server";
+import { threadEnvironment } from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+import { MobileBotInboxDecisionCard } from "../threads/t4/BotInboxCard";
+import { useOpenLinkedThread } from "../threads/useOpenLinkedThread";
+
+const AVATAR_SURFACE_CLASSES: Record<T4BotAvatarColor, { surface: string; text: string }> = {
+  blue: { surface: "bg-primary/15 border-primary/25", text: "text-primary" },
+  amber: { surface: "bg-warning/20 border-warning/35", text: "text-warning-foreground" },
+  rose: { surface: "bg-danger/15 border-danger/25", text: "text-danger-foreground" },
+  emerald: { surface: "bg-success/15 border-success/30", text: "text-success-foreground" },
+  violet: { surface: "bg-subtle-strong border-border", text: "text-foreground" },
+  cyan: { surface: "bg-primary/12 border-primary/20", text: "text-primary" },
+  slate: { surface: "bg-subtle-strong border-border", text: "text-foreground-secondary" },
+};
+
+function resolveFirstProviderModelSelection(
+  providers: ReadonlyArray<ServerProvider>,
+): ModelSelection | null {
+  for (const provider of providers) {
+    if (!provider.enabled || provider.models.length === 0) continue;
+    const model = provider.models[0]?.slug;
+    if (model) {
+      return { instanceId: provider.instanceId, model };
+    }
+  }
+  return null;
+}
+
+export function MobileBotAvatar(props: {
+  readonly name: string;
+  readonly avatarText?: string | null | undefined;
+  readonly avatarColor?: T4BotAvatarColor | undefined;
+  readonly statusTone: "decision" | "armed" | "paused";
+}) {
+  const palette = AVATAR_SURFACE_CLASSES[props.avatarColor ?? "blue"];
+  const monogram = deriveBotMonogram(props.name, props.avatarText);
+  const dotClass =
+    props.statusTone === "decision"
+      ? "bg-warning"
+      : props.statusTone === "paused"
+        ? "bg-foreground-muted"
+        : "bg-success";
+
+  return (
+    <View
+      className={cn(
+        "relative h-10 w-10 shrink-0 items-center justify-center rounded-xl border",
+        palette.surface,
+      )}
+    >
+      <Text className={cn("font-t3-bold text-xs", palette.text)}>{monogram}</Text>
+      <View
+        className={cn(
+          "absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-card",
+          dotClass,
+        )}
+      />
+    </View>
+  );
+}
+
+function MobileBotContactRow(props: {
+  readonly record: MobileScopedBotRecord;
+  readonly resolveProjectTitle: (
+    environmentId: EnvironmentId,
+    projectId: ProjectId,
+  ) => string | null | undefined;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { record } = props;
+  const { bot } = record;
+  const heartbeat = summarizeBotHeartbeat(
+    record.environmentId,
+    record.environmentLabel,
+    bot,
+    record.sentinels,
+  );
+  const scopeLabel = formatBotScopeSummary(
+    bot,
+    (projectId) => props.resolveProjectTitle(record.environmentId, projectId),
+    m,
+  );
+  const machineLabel = formatBotMachineBadge(
+    record.environmentLabel,
+    record.extraEnvironmentLabels,
+  );
+  const urgentTop = record.urgentInbox[0] ?? null;
+  const statusTone = !bot.enabled ? "paused" : record.urgentInbox.length > 0 ? "decision" : "armed";
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={props.onPress}
+      className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-3 active:opacity-85"
+    >
+      <MobileBotAvatar
+        name={bot.name}
+        avatarText={bot.avatarText}
+        avatarColor={bot.avatarColor}
+        statusTone={statusTone}
+      />
+      <View className="min-w-0 flex-1 gap-0.5">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text
+            numberOfLines={1}
+            className="min-w-0 flex-1 font-t3-semibold text-sm text-foreground"
+          >
+            {bot.name}
+          </Text>
+          <View className="shrink-0 flex-row items-center gap-1.5">
+            <Text numberOfLines={1} className="text-2xs text-foreground-muted">
+              {`${machineLabel} · ${scopeLabel}`}
+            </Text>
+            {record.urgentInbox.length > 0 ? (
+              <View className="rounded-full bg-warning/20 px-1.5 py-0.5">
+                <Text className="font-t3-bold text-3xs text-warning-foreground">
+                  {String(record.urgentInbox.length)}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+
+        <View className="flex-row items-center gap-1">
+          {urgentTop ? (
+            <Text numberOfLines={1} className="font-t3-medium text-xs text-warning-foreground">
+              {urgentTop.title}
+            </Text>
+          ) : heartbeat.failingSentinelCount > 0 ? (
+            <Text numberOfLines={1} className="text-xs text-danger-foreground">
+              {gt`Sentinel probe needs attention`}
+            </Text>
+          ) : heartbeat.latestCheckedAt ? (
+            <View className="min-w-0 flex-1 flex-row items-center gap-1">
+              <Text className="text-xs text-foreground-muted">
+                <RelativeTime timestamp={heartbeat.latestCheckedAt} />
+              </Text>
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-foreground-muted">
+                {`· ${bot.roleSubtitle || gt`Sentinels normal`}`}
+              </Text>
+            </View>
+          ) : (
+            <Text numberOfLines={1} className="text-xs text-foreground-muted">
+              {bot.roleSubtitle || (bot.enabled ? gt`On duty` : gt`Paused`)}
+            </Text>
+          )}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+function MobileHireBotSheet(props: {
+  readonly defaultEnvironmentId: EnvironmentId | null;
+  readonly onClose: () => void;
+  readonly onHired: (environmentId: EnvironmentId, threadId: ThreadId) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { environments } = useMobileScopedBotsIndex();
+  const allProjects = useProjects();
+  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
+
+  const createThreadCmd = useAtomCommand(threadEnvironment.create, { reportFailure: false });
+  const upsertBot = useAtomCommand(proactiveBotsEnvironment.upsert, { reportFailure: false });
+  const upsertSentinel = useAtomCommand(proactiveBotsEnvironment.upsertSentinel, {
+    reportFailure: false,
+  });
+
+  const [selectedEnvId, setSelectedEnvId] = useState<EnvironmentId | null>(null);
+  const effectiveEnvId =
+    selectedEnvId ?? props.defaultEnvironmentId ?? environments[0]?.environmentId ?? null;
+
+  const firstPreset = T4_BOT_PLAYBOOKS[0]!;
+  const [playbookId, setPlaybookId] = useState<T4BotPlaybookId>(firstPreset.id);
+  const [name, setName] = useState(firstPreset.defaultBotName);
+  const [roleSubtitle, setRoleSubtitle] = useState(firstPreset.defaultRoleSubtitle);
+  const [avatarText, setAvatarText] = useState(firstPreset.defaultAvatarText);
+  const [avatarColor, setAvatarColor] = useState<T4BotAvatarColor>(firstPreset.defaultAvatarColor);
+  const [assignedProjectIds, setAssignedProjectIds] = useState<ReadonlyArray<ProjectId>>([]);
+  const [busy, setBusy] = useState(false);
+
+  const envProjects = allProjects.filter(
+    (p) => p.environmentId === effectiveEnvId && !p.isScratch && p.archivedAt === null,
+  );
+  const realmById = new Map(
+    envProjects.map((p) => [p.id, classifyIdentitiesRealm([p.repositoryIdentity])]),
+  );
+  const selectedRealms = assignedProjectIds
+    .map((id) => realmById.get(id))
+    .filter((r): r is NonNullable<typeof r> => r !== undefined);
+  const locksCompany = selectedRealms.includes("company");
+  const locksNonCompany = selectedRealms.length > 0 && !locksCompany;
+
+  const selectPreset = (preset: T4BotPlaybookPreset) => {
+    setPlaybookId(preset.id);
+    setName(preset.defaultBotName);
+    setRoleSubtitle(preset.defaultRoleSubtitle);
+    setAvatarText(preset.defaultAvatarText);
+    setAvatarColor(preset.defaultAvatarColor);
+    if (preset.defaultScope === "global") {
+      setAssignedProjectIds([]);
+    } else {
+      const firstRepo = envProjects[0];
+      setAssignedProjectIds(firstRepo ? [firstRepo.id] : []);
+    }
+  };
+
+  const toggleProject = (projectId: ProjectId) => {
+    if (assignedProjectIds.includes(projectId)) {
+      setAssignedProjectIds(assignedProjectIds.filter((id) => id !== projectId));
+    } else {
+      setAssignedProjectIds([...assignedProjectIds, projectId]);
+    }
+  };
+
+  const handleHire = async () => {
+    if (!effectiveEnvId) return;
+    const serverConfig = serverConfigs.get(effectiveEnvId);
+    const machineProjects = allProjects.filter((p) => p.environmentId === effectiveEnvId);
+    const anchorProject = machineProjects.find((p) => p.isScratch) ?? machineProjects[0] ?? null;
+    const anchorProjectId = assignedProjectIds[0] ?? anchorProject?.id ?? null;
+    if (!serverConfig || !anchorProjectId) {
+      Dialog.alert(gt`Cannot hire Bot yet`, gt`Wait for machine workspace snapshot to load.`);
+      return;
+    }
+    const modelSelection = resolveFirstProviderModelSelection(serverConfig.providers);
+    if (!modelSelection) {
+      Dialog.alert(gt`No active AI provider configured on this machine`);
+      return;
+    }
+    const preset = T4_BOT_PLAYBOOKS.find((p) => p.id === playbookId) ?? firstPreset;
+    const threadId = ThreadId.make(uuidv4());
+    const trimmedName = name.trim() || preset.defaultBotName;
+    setBusy(true);
+
+    const created = await createThreadCmd({
+      environmentId: effectiveEnvId,
+      input: {
+        threadId,
+        projectId: anchorProjectId,
+        title: trimmedName,
+        modelSelection,
+        runtimeMode: "auto",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        creationSource: "mobile",
+      },
+    });
+    if (created._tag === "Failure") {
+      setBusy(false);
+      if (isAtomCommandInterrupted(created)) return;
+      const err = squashAtomCommandFailure(created);
+      Dialog.alert(gt`Could not create Bot`, err instanceof Error ? err.message : gt`Try again.`);
+      return;
+    }
+
+    const promoted = await upsertBot({
+      environmentId: effectiveEnvId,
+      input: {
+        threadId,
+        projectId: anchorProjectId,
+        assignedProjectIds: [...assignedProjectIds],
+        name: trimmedName,
+        roleSubtitle: roleSubtitle.trim(),
+        avatarText: avatarText.trim() ? avatarText.trim().slice(0, 4) : null,
+        avatarColor,
+        enabled: true,
+        autonomyLevel: preset.autonomyLevel,
+        charterMd: preset.charterMd,
+        pinboardMd: preset.pinboardMd,
+        maxWakesPerHour: preset.maxWakesPerHour,
+      },
+    });
+    if (promoted._tag === "Failure") {
+      setBusy(false);
+      if (isAtomCommandInterrupted(promoted)) return;
+      const err = squashAtomCommandFailure(promoted);
+      Dialog.alert(
+        gt`Could not activate Bot Duty`,
+        err instanceof Error ? err.message : gt`Try again.`,
+      );
+      return;
+    }
+
+    if (preset.sentinel) {
+      await upsertSentinel({
+        environmentId: effectiveEnvId,
+        input: {
+          botThreadId: threadId,
+          kind: "scheduled_gate",
+          sentinelKey: preset.sentinel.sentinelKey,
+          gateCommand: preset.sentinel.gateCommand,
+          intervalSeconds: preset.sentinel.intervalSeconds,
+          trustLevel: preset.sentinel.trustLevel,
+          state: "active",
+          nextDueAt: new Date(Date.now() + 5_000).toISOString(),
+        },
+      });
+    }
+
+    setBusy(false);
+    props.onHired(effectiveEnvId, threadId);
+  };
+
+  return (
+    <Sheet title={gt`Hire Digital Specialist`} dismissDisabled={busy} onClose={props.onClose}>
+      <SheetScrollView
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 12,
+          paddingBottom: 32,
+          gap: 16,
+        }}
+      >
+        {environments.length > 1 ? (
+          <FormSection title={gt`Stationed machine`}>
+            <View className="flex-row flex-wrap gap-1.5">
+              {environments.map((env) => (
+                <Button
+                  key={env.environmentId}
+                  label={env.environmentLabel}
+                  size="compact"
+                  tone={effectiveEnvId === env.environmentId ? "primary" : "secondary"}
+                  disabled={busy}
+                  onPress={() => {
+                    setSelectedEnvId(env.environmentId);
+                    setAssignedProjectIds([]);
+                  }}
+                />
+              ))}
+            </View>
+          </FormSection>
+        ) : null}
+
+        <FormSection title={gt`Role template`}>
+          <View className="flex-row flex-wrap gap-1.5">
+            {T4_BOT_PLAYBOOKS.map((preset) => (
+              <Button
+                key={preset.id}
+                label={formatBotPlaybookLabel(preset.id, m)}
+                icon="bolt.fill"
+                size="compact"
+                tone={playbookId === preset.id ? "primary" : "secondary"}
+                disabled={busy}
+                onPress={() => selectPreset(preset)}
+              />
+            ))}
+          </View>
+        </FormSection>
+
+        <FormSection title={gt`Identity & Avatar`}>
+          <View className="flex-row items-center gap-3">
+            <MobileBotAvatar
+              name={name}
+              avatarText={avatarText || null}
+              avatarColor={avatarColor}
+              statusTone="armed"
+            />
+            <TextInput
+              value={name}
+              editable={!busy}
+              onChangeText={setName}
+              placeholder={gt`Specialist name`}
+              className="flex-1 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+            />
+            <TextInput
+              value={avatarText}
+              editable={!busy}
+              maxLength={4}
+              onChangeText={setAvatarText}
+              placeholder="GM"
+              className="w-16 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-center text-sm text-foreground"
+            />
+          </View>
+          <TextInput
+            value={roleSubtitle}
+            editable={!busy}
+            onChangeText={setRoleSubtitle}
+            placeholder={gt`Short duty subtitle`}
+            className="mt-2 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+          />
+          <View className="mt-2 flex-row flex-wrap gap-2">
+            {T4_BOT_AVATAR_COLORS.map((color) => (
+              <Button
+                key={color}
+                label={color}
+                size="compact"
+                tone={avatarColor === color ? "primary" : "secondary"}
+                disabled={busy}
+                onPress={() => setAvatarColor(color)}
+              />
+            ))}
+          </View>
+        </FormSection>
+
+        <FormSection title={gt`Governed scope (0 = Global, 1 = Dedicated, N = Multi-repo)`}>
+          <View className="flex-row flex-wrap gap-1.5">
+            <Button
+              label={gt`Global · No repo`}
+              size="compact"
+              tone={assignedProjectIds.length === 0 ? "primary" : "secondary"}
+              disabled={busy}
+              onPress={() => setAssignedProjectIds([])}
+            />
+            {envProjects.map((proj) => {
+              const selected = assignedProjectIds.includes(proj.id);
+              const isCompany = realmById.get(proj.id) === "company";
+              const realmConflict =
+                !selected && ((locksCompany && !isCompany) || (locksNonCompany && isCompany));
+              return (
+                <Button
+                  key={proj.id}
+                  label={proj.title}
+                  size="compact"
+                  tone={selected ? "primary" : "secondary"}
+                  disabled={busy || realmConflict}
+                  onPress={() => toggleProject(proj.id)}
+                />
+              );
+            })}
+          </View>
+        </FormSection>
+
+        <Button
+          label={gt`Hire & Activate`}
+          tone="primary"
+          disabled={busy || !effectiveEnvId}
+          onPress={() => void handleHire()}
+        />
+      </SheetScrollView>
+    </Sheet>
+  );
+}
+
+export function BotsScreen() {
+  const gt = useGT();
+  const workspace = useWorkspaceTabs();
+  const openLinkedThread = useOpenLinkedThread();
+  const allProjects = useProjects();
+  const { environments, allBots, actionableInbox } = useMobileScopedBotsIndex();
+
+  const [selectedEnvId, setSelectedEnvId] = useState<EnvironmentId | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [hireOpen, setHireOpen] = useState(false);
+
+  const projectTitleByKey = new Map(
+    allProjects.map((p) => [`${p.environmentId}:${p.id}`, p.title]),
+  );
+  const resolveProjectTitle = (envId: EnvironmentId, projId: ProjectId) =>
+    projectTitleByKey.get(`${envId}:${projId}`);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredBots = allBots.filter((record) => {
+    if (selectedEnvId !== null && !record.reachableEnvironmentIds.includes(selectedEnvId)) {
+      return false;
+    }
+    if (normalizedQuery.length > 0) {
+      const projTitles = record.bot.assignedProjectIds
+        .map((id) => resolveProjectTitle(record.environmentId, id) ?? "")
+        .join(" ");
+      const machines = [record.environmentLabel, ...record.extraEnvironmentLabels].join(" ");
+      const haystack =
+        `${record.bot.name} ${record.bot.roleSubtitle} ${machines} ${projTitles}`.toLowerCase();
+      if (!haystack.includes(normalizedQuery)) return false;
+    }
+    return true;
+  });
+
+  const filteredInbox = actionableInbox.filter(
+    (card) => selectedEnvId === null || card.environmentId === selectedEnvId,
+  );
+  const globalBots = filteredBots.filter((record) => record.bot.assignedProjectIds.length === 0);
+  const projectBots = filteredBots.filter((record) => record.bot.assignedProjectIds.length > 0);
+
+  return (
+    <>
+      <ScreenScrollView
+        contentContainerStyle={{
+          paddingBottom: (workspace?.bottomClearance ?? 88) + 24,
+        }}
+        contentContainerClassName="gap-4 px-4 pt-3"
+      >
+        <View className="flex-row items-center gap-2">
+          <TextInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder={gt`Search specialists, machines, or repos…`}
+            className="flex-1 rounded-2xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground"
+          />
+          <Button
+            label={gt`+ Hire`}
+            size="compact"
+            tone="primary"
+            onPress={() => setHireOpen(true)}
+          />
+        </View>
+
+        {environments.length > 1 ? (
+          <View className="flex-row flex-wrap gap-1.5">
+            <Button
+              label={gt`All`}
+              size="compact"
+              tone={selectedEnvId === null ? "primary" : "secondary"}
+              onPress={() => setSelectedEnvId(null)}
+            />
+            {environments.map((env) => (
+              <Button
+                key={env.environmentId}
+                label={env.environmentLabel}
+                size="compact"
+                tone={selectedEnvId === env.environmentId ? "primary" : "secondary"}
+                onPress={() => setSelectedEnvId(env.environmentId)}
+              />
+            ))}
+          </View>
+        ) : null}
+
+        {filteredInbox.length > 0 ? (
+          <View className="gap-2">
+            <Text className="px-1 font-t3-semibold text-xs text-warning-foreground">
+              <T>Awaiting your decision</T>
+            </Text>
+            {filteredInbox.slice(0, 4).map((card) => (
+              <MobileBotInboxDecisionCard
+                key={`${card.environmentId}:${card.item.id}`}
+                card={card}
+                showEnvironmentLabel={environments.length > 1}
+                onOpenThread={(envId, threadId) =>
+                  openLinkedThread({ environmentId: envId, threadId })
+                }
+              />
+            ))}
+          </View>
+        ) : null}
+
+        {filteredBots.length === 0 ? (
+          <EmptyState
+            title={
+              allBots.length === 0
+                ? gt`No digital specialists on duty yet`
+                : gt`No matching specialists`
+            }
+            detail={gt`Hire a specialist for 5-Gmail mail triage, TRY inventory alerts, or upstream sync.`}
+          />
+        ) : (
+          <>
+            {globalBots.length > 0 ? (
+              <View className="gap-2">
+                <Text className="px-1 font-t3-semibold text-xs text-foreground-muted">
+                  <T>Global Stewards (0 repos)</T>
+                </Text>
+                {globalBots.map((record) => (
+                  <MobileBotContactRow
+                    key={record.threadKey}
+                    record={record}
+                    resolveProjectTitle={resolveProjectTitle}
+                    onPress={() =>
+                      openLinkedThread({
+                        environmentId: record.environmentId,
+                        threadId: record.bot.threadId,
+                      })
+                    }
+                  />
+                ))}
+              </View>
+            ) : null}
+
+            {projectBots.length > 0 ? (
+              <View className="gap-2">
+                <Text className="px-1 font-t3-semibold text-xs text-foreground-muted">
+                  <T>Project & Multi-Repo Specialists</T>
+                </Text>
+                {projectBots.map((record) => (
+                  <MobileBotContactRow
+                    key={record.threadKey}
+                    record={record}
+                    resolveProjectTitle={resolveProjectTitle}
+                    onPress={() =>
+                      openLinkedThread({
+                        environmentId: record.environmentId,
+                        threadId: record.bot.threadId,
+                      })
+                    }
+                  />
+                ))}
+              </View>
+            ) : null}
+          </>
+        )}
+      </ScreenScrollView>
+
+      {hireOpen ? (
+        <MobileHireBotSheet
+          defaultEnvironmentId={selectedEnvId}
+          onClose={() => setHireOpen(false)}
+          onHired={(envId, threadId) => {
+            setHireOpen(false);
+            openLinkedThread({ environmentId: envId, threadId });
+          }}
+        />
+      ) : null}
+    </>
+  );
+}

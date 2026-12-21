@@ -13,7 +13,13 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   aggregateProactiveBotsAcrossEnvironments,
   applyBotEventForEnvironment,
+  botContextRelevanceRank,
+  botMatchesScopedProjectFilter,
+  deriveBotMonogram,
   EMPTY_PROACTIVE_BOTS_STATE,
+  formatBotMachineBadge,
+  formatBotScopeSummary,
+  resolveBotReachableEnvironmentIds,
 } from "./proactiveBots.ts";
 import {
   evaluateTryInventoryRunway,
@@ -22,10 +28,21 @@ import {
   T4_BOT_PLAYBOOKS,
 } from "./proactiveBotPlaybooks.ts";
 
-const makeBot = (threadId: string, name: string, enabled = true): T4Bot => ({
+const makeBot = (
+  threadId: string,
+  name: string,
+  enabled = true,
+  assignedProjectIds: ReadonlyArray<ProjectId> = [ProjectId.make("proj-1")],
+  peerEnvironmentIds: ReadonlyArray<EnvironmentId> = [],
+): T4Bot => ({
   threadId: ThreadId.make(threadId),
   projectId: ProjectId.make("proj-1"),
+  assignedProjectIds: [...assignedProjectIds],
+  peerEnvironmentIds: [...peerEnvironmentIds],
   name,
+  roleSubtitle: "",
+  avatarText: null,
+  avatarColor: "blue",
   enabled,
   autonomyLevel: "autonomous",
   charterMd: "Charter",
@@ -181,11 +198,43 @@ describe("proactiveBots client-runtime aggregation", () => {
   });
 
   it("recommends flagship playbooks and computes bucketed 0-token TRY inventory alerts + exact 100k TRY replenishment", () => {
+    expect(recommendBotPlaybookId("Gmail 邮件总管")).toBe("gmail-executive-assistant");
     expect(recommendBotPlaybookId("github.com/imetn/t4code")).toBe("t4-upstream-release-manager");
     expect(recommendBotPlaybookId("github.com/imetn/appstoreprice")).toBe(
       "shop-try-inventory-sentinel",
     );
-    expect(T4_BOT_PLAYBOOKS).toHaveLength(3);
+    expect(T4_BOT_PLAYBOOKS).toHaveLength(4);
+    expect(deriveBotMonogram("Gmail 邮件总管")).toBe("GM");
+    expect(deriveBotMonogram("TRY 库存管家")).toBe("TR");
+    expect(deriveBotMonogram("发布管理员")).toBe("发");
+
+    const p1 = ProjectId.make("p-calends");
+    const p2 = ProjectId.make("p-pinlist");
+    const p3 = ProjectId.make("p-phote");
+    const globalBot = makeBot("t-gmail", "Gmail 邮件总管", true, []);
+    const multiBot = makeBot("t-ios", "iOS 矩阵发布官", true, [p1, p2, p3]);
+    const titleOf = (id: ProjectId) => (id === p1 ? "Calends" : id === p2 ? "Pinlist" : "Phote");
+    expect(formatBotScopeSummary(globalBot, titleOf)).toBe("Global");
+    expect(formatBotScopeSummary(multiBot, titleOf)).toBe("Calends +2");
+    expect(botMatchesScopedProjectFilter(globalBot, new Set([p2]))).toBe(true);
+    expect(botMatchesScopedProjectFilter(multiBot, new Set([p2]))).toBe(true);
+    expect(botContextRelevanceRank(multiBot, p2)).toBe(0);
+    expect(botContextRelevanceRank(globalBot, p2)).toBe(1);
+
+    const envUs4 = EnvironmentId.make("env-us4");
+    const envHome = EnvironmentId.make("env-home");
+    const dualRepoBot = makeBot("t-dual", "TRY Sentinel", true, [ProjectId.make("us4-shop")]);
+    expect(resolveBotReachableEnvironmentIds(envUs4, dualRepoBot, [envHome])).toEqual([
+      envUs4,
+      envHome,
+    ]);
+    expect(formatBotMachineBadge("US4", ["Home"])).toBe("US4 + Home");
+    expect(
+      botContextRelevanceRank(dualRepoBot, ProjectId.make("home-shop"), {
+        currentCanonicalKey: "github.com/imetn/appstoreprice",
+        botCanonicalKeys: new Set(["github.com/imetn/appstoreprice"]),
+      }),
+    ).toBe(0);
 
     const healthy = evaluateTryInventoryRunway([
       { sku: "500-try", denominationTry: 500, available: 29, soldLast3Days: 12 },

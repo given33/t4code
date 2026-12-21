@@ -1,4 +1,4 @@
-import type { T4BotInboxItem } from "@t3tools/contracts";
+import type { ProjectId, T4BotInboxItem } from "@t3tools/contracts";
 import {
   RelayApi,
   type RelayAgentActivityPublishProofPayload,
@@ -39,6 +39,7 @@ export class BotInboxDelivery extends Context.Service<
     readonly deliver: (
       item: T4BotInboxItem,
       botName: string,
+      assignedProjectIds?: ReadonlyArray<ProjectId>,
     ) => Effect.Effect<BotInboxDeliveryOutcome>;
   }
 >()("t3/t4/bots/BotInboxDelivery") {}
@@ -55,6 +56,7 @@ const makeRelayDelivery = Effect.gen(function* () {
   const deliver = Effect.fn("BotInboxDelivery.deliver")(function* (
     item: T4BotInboxItem,
     botName: string,
+    assignedProjectIds?: ReadonlyArray<ProjectId>,
   ): Effect.fn.Return<BotInboxDeliveryOutcome> {
     if (item.level === "digest") {
       return { delivered: true };
@@ -103,8 +105,13 @@ const makeRelayDelivery = Effect.gen(function* () {
     }
 
     const environmentId = yield* serverEnvironment.value.getEnvironmentId;
-    const realm = yield* realmGate.projectRealm(item.projectId);
-    const isCompany = realm === "company";
+    const candidateProjectIds = [...new Set([item.projectId, ...(assignedProjectIds ?? [])])];
+    const realms = yield* Effect.forEach(
+      candidateProjectIds,
+      (projectId) => realmGate.projectRealm(projectId),
+      { concurrency: 4 },
+    );
+    const isCompany = realms.includes("company");
 
     const projectOpt = Option.isSome(projects)
       ? yield* projects.value
@@ -202,6 +209,10 @@ const makeRelayDelivery = Effect.gen(function* () {
 export const layerRelay = Layer.effect(BotInboxDelivery, makeRelayDelivery);
 
 export const layerTest = (
-  deliverFn: (item: T4BotInboxItem, botName: string) => Effect.Effect<BotInboxDeliveryOutcome>,
+  deliverFn: (
+    item: T4BotInboxItem,
+    botName: string,
+    assignedProjectIds?: ReadonlyArray<ProjectId>,
+  ) => Effect.Effect<BotInboxDeliveryOutcome>,
 ): Layer.Layer<BotInboxDelivery> =>
   Layer.succeed(BotInboxDelivery, BotInboxDelivery.of({ deliver: deliverFn }));

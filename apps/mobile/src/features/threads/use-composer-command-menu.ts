@@ -1,16 +1,18 @@
 import { threadPullRequestKeyOf } from "@t3tools/client-runtime/thread-pull-requests";
 import * as Dialog from "../../components/ui/Dialog";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ServerProvider,
-  ThreadId,
-  ThreadPullRequestLink,
+import {
+  classifyIdentitiesRealm,
+  type EnvironmentId,
+  type ProjectId,
+  type ServerProvider,
+  type ThreadId,
+  type ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import {
   type ComposerEnvironmentCandidate,
   type ComposerProjectCandidate,
   fileMentionQuery,
+  matchComposerBotItems,
   matchComposerEnvironmentItems,
   matchComposerProjectItems,
   matchComposerThreadItems,
@@ -89,6 +91,8 @@ import {
   useComposerPullRequestSearch,
   useThreadSearch,
 } from "../../state/queries";
+import { useProjects } from "../../state/entities";
+import { useMobileScopedBotsIndex } from "../../state/proactiveBots";
 import { threadOpens } from "../../state/threadOpens";
 import type { ModelOption } from "../../lib/modelOptions";
 import { modelFavoriteKey } from "./thread-settings-sheet-state";
@@ -408,6 +412,8 @@ export function useComposerCommandMenu({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const allProjects = useProjects();
+  const { allBots: mobileBots, botsByThreadKey: mobileBotsByKey } = useMobileScopedBotsIndex();
   const [localSelection, setLocalSelection] = useState(() => ({
     ownerKey,
     ...composerSelectionAtEnd(draftMessage),
@@ -647,6 +653,46 @@ export function useComposerCommandMenu({
     }
 
     if (trigger.kind === "path") {
+      const currentProj =
+        allProjects.find(
+          (p) =>
+            p.environmentId === environmentId &&
+            (p.id === pullRequestProjectId ||
+              (projectCwd !== null && p.workspaceRoot === projectCwd)),
+        ) ?? null;
+      const currentIsCompany =
+        currentProj !== null &&
+        classifyIdentitiesRealm([currentProj.repositoryIdentity]) === "company";
+      const botItems = environmentId
+        ? matchComposerBotItems(
+            {
+              bots: mobileBots.map((record) => ({
+                environmentId: record.environmentId,
+                environmentLabel: record.environmentLabel,
+                extraEnvironmentLabels: record.extraEnvironmentLabels,
+                repoCanonicalKeys: record.repoCanonicalKeys,
+                isCompanyRealm: record.bot.assignedProjectIds.some((projId) => {
+                  const proj = allProjects.find(
+                    (p) => p.environmentId === record.environmentId && p.id === projId,
+                  );
+                  return (
+                    proj !== undefined &&
+                    classifyIdentitiesRealm([proj.repositoryIdentity]) === "company"
+                  );
+                }),
+                bot: record.bot,
+              })),
+              environmentId,
+              linkedEnvironments,
+              excludeThreadId: currentThreadId,
+              currentProjectId: currentProj?.id ?? pullRequestProjectId,
+              currentCanonicalKey: currentProj?.repositoryIdentity?.canonicalKey ?? null,
+              currentIsCompanyRealm: currentIsCompany,
+              query: trigger.query,
+            },
+            messages,
+          )
+        : [];
       const threadItems = environmentId
         ? matchComposerThreadItems(
             {
@@ -654,6 +700,7 @@ export function useComposerCommandMenu({
               environmentId,
               linkedEnvironments,
               excludeThreadId: currentThreadId,
+              excludeThreadKeys: new Set(mobileBotsByKey.keys()),
               query: trigger.query,
               now,
               mode: mentionMenu.threads,
@@ -682,6 +729,7 @@ export function useComposerCommandMenu({
             })
           : [];
       return [
+        ...botItems,
         ...threadItems,
         ...environmentItems,
         ...modelItems,
@@ -865,8 +913,12 @@ export function useComposerCommandMenu({
           candidate.environmentId === item.thread.environmentId &&
           candidate.id === item.thread.threadId,
       );
-      if (!shell) return;
-      const record = threadContextRecord(item.thread, shell.title);
+      const resolvedTitle = item.isBot ? item.label : shell?.title;
+      if (!resolvedTitle) return;
+      const record = threadContextRecord(item.thread, resolvedTitle, {
+        ...(item.isBot ? { isBot: true } : {}),
+        ...(item.botRole ? { botRole: item.botRole } : {}),
+      });
       const existing = getComposerDraftSnapshot(ownerKey).context?.records ?? [];
       const alreadyAttached = existing.some((entry) => entry.contextId === record.contextId);
       if (!alreadyAttached && existing.length >= COMPOSER_CONTEXT_MAX_RECORDS) {

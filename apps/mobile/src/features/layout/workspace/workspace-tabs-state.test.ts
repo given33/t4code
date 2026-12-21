@@ -55,7 +55,8 @@ describe("Duo list clearance", () => {
 });
 
 describe("workspace root navigation", () => {
-  it("pairs Settings, chats and pull requests with a detail column, and keeps Usage one page", () => {
+  it("pairs Settings, chats and pull requests with a detail column, and keeps Bots & Usage one page", () => {
+    expect(workspaceUsesColumns("bots")).toBe(false);
     expect(workspaceUsesColumns("usage")).toBe(false);
     expect(workspaceUsesColumns("workflows")).toBe(false);
     expect(workspaceUsesColumns("usage", true)).toBe(true);
@@ -66,6 +67,7 @@ describe("workspace root navigation", () => {
   it("resolves saved custom tab order and fills missing registered tabs", () => {
     expect(resolveWorkspaceTabOrder(undefined)).toEqual([
       "threads",
+      "bots",
       "pullRequests",
       "issues",
       "usage",
@@ -74,6 +76,7 @@ describe("workspace root navigation", () => {
       "usage",
       "issues",
       "threads",
+      "bots",
       "pullRequests",
     ]);
   });

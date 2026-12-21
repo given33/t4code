@@ -2,13 +2,17 @@ import {
   isListedThreadLineage,
   type EnvironmentId,
   type EnvironmentMachineKind,
+  type ProjectId,
   type ScopedThreadRef,
+  type T4Bot,
+  type T4BotAvatarColor,
   type ThreadId,
 } from "@t3tools/contracts";
 import type { MentionCategoryMode } from "@t3tools/contracts/settings";
 import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
 import { fileBasename } from "@t3tools/shared/path";
 
+import { scopedThreadKey } from "./environment/scoped.ts";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
 import {
   threadSearchSubject,
@@ -16,6 +20,7 @@ import {
   type ThreadSearchShell,
 } from "./state/threadSearch.ts";
 import { getThreadSortTimestamp } from "./state/threadSort.ts";
+import { botContextRelevanceRank, formatBotMachineBadge } from "./t4/proactiveBots.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -76,6 +81,116 @@ export interface ComposerThreadItem {
   readonly thread: ScopedThreadRef;
   readonly label: string;
   readonly description: string;
+  readonly isBot?: boolean;
+  readonly botAvatarText?: string | null;
+  readonly botAvatarColor?: T4BotAvatarColor;
+  readonly botRole?: string;
+}
+
+export interface ComposerBotCandidate {
+  readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
+  readonly extraEnvironmentLabels?: ReadonlyArray<string>;
+  readonly repoCanonicalKeys?: ReadonlySet<string>;
+  readonly isCompanyRealm?: boolean;
+  readonly bot: T4Bot;
+}
+
+/**
+ * On-duty T4 Specialist Bots pinned at the top of `@` mentions (even on bare `@` with zero query).
+ * Enforces RealmGate isolation and ranks by current project / shared repo relevance -> global -> other.
+ */
+export function matchComposerBotItems(
+  input: {
+    readonly bots: ReadonlyArray<ComposerBotCandidate>;
+    readonly environmentId: EnvironmentId;
+    readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
+    readonly excludeThreadId: ThreadId | null;
+    readonly currentProjectId?: ProjectId | null;
+    readonly currentCanonicalKey?: string | null;
+    readonly currentIsCompanyRealm?: boolean;
+    readonly query: string;
+  },
+  resolve: M = mSource,
+): ComposerThreadItem[] {
+  const query = foldSearchQuery(input.query);
+  const currentIsCompany = input.currentIsCompanyRealm === true;
+
+  const eligible = input.bots.filter((candidate) => {
+    if (!candidate.bot.enabled) return false;
+    if (
+      candidate.environmentId === input.environmentId &&
+      candidate.bot.threadId === input.excludeThreadId
+    ) {
+      return false;
+    }
+    if (
+      candidate.environmentId !== input.environmentId &&
+      !input.linkedEnvironments.has(candidate.environmentId)
+    ) {
+      return false;
+    }
+    const candidateIsCompany = candidate.isCompanyRealm === true;
+    if (currentIsCompany !== candidateIsCompany) {
+      return false;
+    }
+    if (currentIsCompany && candidate.environmentId !== input.environmentId) {
+      return false;
+    }
+    if (query.length > 0) {
+      const machines = [
+        candidate.environmentLabel,
+        ...(candidate.extraEnvironmentLabels ?? []),
+      ].join(" ");
+      const haystack = foldSearchQuery(
+        `${candidate.bot.name} ${candidate.bot.roleSubtitle} ${machines}`,
+      );
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
+
+  const ranked = [...eligible].sort((left, right) => {
+    const leftRank = botContextRelevanceRank(left.bot, input.currentProjectId, {
+      currentCanonicalKey: input.currentCanonicalKey,
+      botCanonicalKeys: left.repoCanonicalKeys,
+    });
+    const rightRank = botContextRelevanceRank(right.bot, input.currentProjectId, {
+      currentCanonicalKey: input.currentCanonicalKey,
+      botCanonicalKeys: right.repoCanonicalKeys,
+    });
+    if (leftRank !== rightRank) return leftRank - rightRank;
+    const leftSameEnv = left.environmentId === input.environmentId ? 0 : 1;
+    const rightSameEnv = right.environmentId === input.environmentId ? 0 : 1;
+    if (leftSameEnv !== rightSameEnv) return leftSameEnv - rightSameEnv;
+    return right.bot.updatedAt.localeCompare(left.bot.updatedAt);
+  });
+
+  return ranked.slice(0, 6).map((candidate) => {
+    const machineBadge = formatBotMachineBadge(
+      candidate.environmentLabel,
+      candidate.extraEnvironmentLabels ?? [],
+    );
+    const prefix =
+      candidate.environmentId === input.environmentId &&
+      (candidate.extraEnvironmentLabels?.length ?? 0) === 0
+        ? resolve(msg("Specialist"))
+        : `${resolve(msg("Specialist"))} · ${machineBadge}`;
+    const description = candidate.bot.roleSubtitle
+      ? `${prefix} · ${candidate.bot.roleSubtitle}`
+      : prefix;
+    return {
+      id: `bot:${candidate.environmentId}:${candidate.bot.threadId}`,
+      type: "thread" as const,
+      thread: { environmentId: candidate.environmentId, threadId: candidate.bot.threadId },
+      label: candidate.bot.name,
+      description,
+      isBot: true,
+      botAvatarText: candidate.bot.avatarText,
+      botAvatarColor: candidate.bot.avatarColor,
+      botRole: candidate.bot.roleSubtitle,
+    };
+  });
 }
 
 /**
@@ -91,6 +206,7 @@ export function matchComposerThreadItems(
     /** The machines the composer's environment links to, by name. */
     linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
     excludeThreadId: ThreadId | null;
+    excludeThreadKeys?: ReadonlySet<string>;
     query: string;
     /** Recency is measured against this time. */
     now: number;
@@ -116,6 +232,9 @@ export function matchComposerThreadItems(
       (shell.environmentId === input.environmentId ||
         input.linkedEnvironments.has(shell.environmentId)) &&
       !(shell.environmentId === input.environmentId && shell.id === input.excludeThreadId) &&
+      !input.excludeThreadKeys?.has(
+        scopedThreadKey({ environmentId: shell.environmentId, threadId: shell.id }),
+      ) &&
       shell.archivedAt === null &&
       shell.handoff?.state !== "departed" &&
       shell.delegatedFrom == null &&

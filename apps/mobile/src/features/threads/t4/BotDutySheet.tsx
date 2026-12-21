@@ -2,15 +2,21 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { formatBotAutonomyLabel } from "@t3tools/client-runtime/t4/proactive-bots";
+import {
+  formatBotAutonomyLabel,
+  T4_BOT_AVATAR_COLORS,
+  type T4BotAvatarColor,
+} from "@t3tools/client-runtime/t4/proactive-bots";
 import {
   formatBotPlaybookLabel,
+  pickDefaultBotAvatarColor,
   recommendBotPlaybookId,
   T4_BOT_PLAYBOOKS,
   type T4BotPlaybookId,
   type T4BotPlaybookPreset,
 } from "@t3tools/client-runtime/t4/proactive-bot-playbooks";
 import {
+  classifyIdentitiesRealm,
   T4_BOT_CHARTER_MAX_BYTES,
   T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
   T4_BOT_PINBOARD_MAX_BYTES,
@@ -35,8 +41,10 @@ import { ListSection } from "../../../components/ui/ListSection";
 import { SegmentedControl } from "../../../components/ui/SegmentedControl";
 import { Sheet } from "../../../components/ui/Sheet";
 import { SheetScrollView } from "../../../components/ui/SheetScrollView";
+import { useProjects } from "../../../state/entities";
 import {
   proactiveBotsEnvironment,
+  useMobileScopedBotsIndex,
   useThreadBot,
   useThreadBotSentinels,
 } from "../../../state/proactiveBots";
@@ -55,6 +63,20 @@ export function BotDutySheet(props: {
   const m = useMessages();
   const bot = useThreadBot(props.environmentId, props.threadId);
   const sentinels = useThreadBotSentinels(props.environmentId, props.threadId);
+  const allProjects = useProjects();
+  const { environments } = useMobileScopedBotsIndex();
+  const envProjects = allProjects.filter(
+    (p) => p.environmentId === props.environmentId && !p.isScratch && p.archivedAt === null,
+  );
+  const currentAnchorProject =
+    allProjects.find((p) => p.environmentId === props.environmentId && p.id === props.projectId) ??
+    null;
+  const defaultProjectIds: ReadonlyArray<ProjectId> =
+    bot !== null
+      ? bot.assignedProjectIds
+      : props.projectId && !currentAnchorProject?.isScratch
+        ? [props.projectId]
+        : [];
 
   const upsertBot = useAtomCommand(proactiveBotsEnvironment.upsert, { reportFailure: false });
   const demoteBot = useAtomCommand(proactiveBotsEnvironment.demote, { reportFailure: false });
@@ -69,6 +91,11 @@ export function BotDutySheet(props: {
   });
 
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftRoleSubtitle, setDraftRoleSubtitle] = useState<string | null>(null);
+  const [draftAvatarText, setDraftAvatarText] = useState<string | null>(null);
+  const [draftAvatarColor, setDraftAvatarColor] = useState<T4BotAvatarColor | null>(null);
+  const [draftProjectIds, setDraftProjectIds] = useState<ReadonlyArray<ProjectId> | null>(null);
+  const [draftPeerEnvIds, setDraftPeerEnvIds] = useState<ReadonlyArray<EnvironmentId> | null>(null);
   const [draftAutonomy, setDraftAutonomy] = useState<T4BotAutonomyLevel | null>(null);
   const [draftCharter, setDraftCharter] = useState<string | null>(null);
   const [draftPinboard, setDraftPinboard] = useState<string | null>(null);
@@ -85,6 +112,16 @@ export function BotDutySheet(props: {
   const applyPlaybook = (playbook: T4BotPlaybookPreset) => {
     setSelectedPlaybookId(playbook.id);
     setDraftName(playbook.defaultBotName);
+    setDraftRoleSubtitle(playbook.defaultRoleSubtitle);
+    setDraftAvatarText(playbook.defaultAvatarText);
+    setDraftAvatarColor(playbook.defaultAvatarColor);
+    setDraftProjectIds(
+      playbook.defaultScope === "global"
+        ? []
+        : props.projectId && !currentAnchorProject?.isScratch
+          ? [props.projectId]
+          : [],
+    );
     setDraftAutonomy(playbook.autonomyLevel);
     setDraftMaxWakes(String(playbook.maxWakesPerHour));
     setDraftCharter(playbook.charterMd);
@@ -98,6 +135,11 @@ export function BotDutySheet(props: {
   const [probeTrust, setProbeTrust] = useState<T4BotTrustLevel>("trusted");
 
   const name = draftName ?? bot?.name ?? (props.threadTitle || "Proactive Bot");
+  const roleSubtitle = draftRoleSubtitle ?? bot?.roleSubtitle ?? "";
+  const avatarText = draftAvatarText ?? bot?.avatarText ?? "";
+  const avatarColor = draftAvatarColor ?? bot?.avatarColor ?? pickDefaultBotAvatarColor(name);
+  const assignedProjectIds = draftProjectIds ?? defaultProjectIds;
+  const peerEnvironmentIds = draftPeerEnvIds ?? bot?.peerEnvironmentIds ?? [];
   const autonomyLevel = draftAutonomy ?? bot?.autonomyLevel ?? "bounded";
   const charterMd = draftCharter ?? bot?.charterMd ?? "";
   const pinboardMd = draftPinboard ?? bot?.pinboardMd ?? "";
@@ -114,13 +156,19 @@ export function BotDutySheet(props: {
       1,
       Math.min(60, Number.parseInt(maxWakesStr, 10) || T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR),
     );
+    const anchorProjectId = assignedProjectIds[0] ?? props.projectId;
     setBusy(true);
     const result = await upsertBot({
       environmentId: props.environmentId,
       input: {
         threadId: props.threadId,
-        ...(props.projectId ? { projectId: props.projectId } : {}),
+        ...(anchorProjectId ? { projectId: anchorProjectId } : {}),
+        assignedProjectIds: [...assignedProjectIds],
+        peerEnvironmentIds: [...peerEnvironmentIds],
         name: name.trim() || "Proactive Bot",
+        roleSubtitle: roleSubtitle.trim(),
+        avatarText: avatarText.trim() ? avatarText.trim().slice(0, 4) : null,
+        avatarColor,
         enabled: overrideEnabled ?? bot?.enabled ?? true,
         autonomyLevel,
         charterMd,
@@ -165,6 +213,11 @@ export function BotDutySheet(props: {
     }
     setBusy(false);
     setDraftName(null);
+    setDraftRoleSubtitle(null);
+    setDraftAvatarText(null);
+    setDraftAvatarColor(null);
+    setDraftProjectIds(null);
+    setDraftPeerEnvIds(null);
     setDraftAutonomy(null);
     setDraftCharter(null);
     setDraftPinboard(null);
@@ -307,13 +360,42 @@ export function BotDutySheet(props: {
               </Text>
             ) : null}
           </View>
+          <View className="flex-row items-center gap-2">
+            <TextInput
+              value={name}
+              editable={props.canOperate && !busy}
+              onChangeText={setDraftName}
+              placeholder={gt`Bot name`}
+              className="flex-1 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+            />
+            <TextInput
+              value={avatarText}
+              editable={props.canOperate && !busy}
+              maxLength={4}
+              onChangeText={setDraftAvatarText}
+              placeholder="GM"
+              className="w-16 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-center text-sm text-foreground"
+            />
+          </View>
           <TextInput
-            value={name}
+            value={roleSubtitle}
             editable={props.canOperate && !busy}
-            onChangeText={setDraftName}
-            placeholder={gt`Bot name`}
+            onChangeText={setDraftRoleSubtitle}
+            placeholder={gt`Role subtitle (e.g. 5 Gmail accounts & receipts)`}
             className="rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
           />
+          <View className="flex-row flex-wrap gap-1.5">
+            {T4_BOT_AVATAR_COLORS.map((color) => (
+              <Button
+                key={color}
+                label={color}
+                size="compact"
+                tone={avatarColor === color ? "primary" : "secondary"}
+                disabled={!props.canOperate || busy}
+                onPress={() => setDraftAvatarColor(color)}
+              />
+            ))}
+          </View>
           <View className="flex-row items-center justify-between gap-3">
             <Text className="text-xs text-foreground-secondary">{gt`Max wakes / hr`}</Text>
             <TextInput
@@ -338,6 +420,77 @@ export function BotDutySheet(props: {
             ]}
           />
         </FormSection>
+
+        <FormSection title={gt`Governed scope (0 = Global, 1 = Dedicated, N = Multi-repo)`}>
+          <View className="flex-row flex-wrap gap-1.5">
+            <Button
+              label={gt`Global · No repo`}
+              size="compact"
+              tone={assignedProjectIds.length === 0 ? "primary" : "secondary"}
+              disabled={!props.canOperate || busy}
+              onPress={() => setDraftProjectIds([])}
+            />
+            {envProjects.map((proj) => {
+              const selected = assignedProjectIds.includes(proj.id);
+              const isCompany = classifyIdentitiesRealm([proj.repositoryIdentity]) === "company";
+              const selectedHasCompany = assignedProjectIds.some((id) => {
+                const candidate = envProjects.find((item) => item.id === id);
+                return (
+                  candidate !== undefined &&
+                  classifyIdentitiesRealm([candidate.repositoryIdentity]) === "company"
+                );
+              });
+              const conflict =
+                !selected &&
+                assignedProjectIds.length > 0 &&
+                ((selectedHasCompany && !isCompany) || (!selectedHasCompany && isCompany));
+              return (
+                <Button
+                  key={proj.id}
+                  label={proj.title}
+                  size="compact"
+                  tone={selected ? "primary" : "secondary"}
+                  disabled={!props.canOperate || busy || conflict}
+                  onPress={() =>
+                    setDraftProjectIds(
+                      selected
+                        ? assignedProjectIds.filter((id) => id !== proj.id)
+                        : [...assignedProjectIds, proj.id],
+                    )
+                  }
+                />
+              );
+            })}
+          </View>
+        </FormSection>
+
+        {environments.filter((env) => env.environmentId !== props.environmentId).length > 0 ? (
+          <FormSection title={gt`Co-governed devices`}>
+            <View className="flex-row flex-wrap gap-1.5">
+              {environments
+                .filter((env) => env.environmentId !== props.environmentId)
+                .map((env) => {
+                  const selected = peerEnvironmentIds.includes(env.environmentId);
+                  return (
+                    <Button
+                      key={env.environmentId}
+                      label={env.environmentLabel}
+                      size="compact"
+                      tone={selected ? "primary" : "secondary"}
+                      disabled={!props.canOperate || busy}
+                      onPress={() =>
+                        setDraftPeerEnvIds(
+                          selected
+                            ? peerEnvironmentIds.filter((id) => id !== env.environmentId)
+                            : [...peerEnvironmentIds, env.environmentId],
+                        )
+                      }
+                    />
+                  );
+                })}
+            </View>
+          </FormSection>
+        ) : null}
 
         <FormSection title={`${gt`Charter`} (${charterBytes}/${T4_BOT_CHARTER_MAX_BYTES} B)`}>
           <TextInput

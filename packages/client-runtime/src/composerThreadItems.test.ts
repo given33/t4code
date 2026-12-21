@@ -1,7 +1,8 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, type T4Bot, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  matchComposerBotItems,
   matchComposerEnvironmentItems,
   matchComposerProjectItems,
   matchComposerThreadItems,
@@ -464,4 +465,92 @@ it("prefers current-machine threads over linked machines and sorts matches newes
     "newer-active",
     "older-frequent",
   ]);
+});
+
+it("pins Specialist Bots on bare @, ranks shared-repo dual-device Bots first, and enforces RealmGate isolation", () => {
+  const work = EnvironmentId.make("env-work");
+  const home = EnvironmentId.make("env-home");
+  const us4 = EnvironmentId.make("env-us4");
+  const makeTestBot = (
+    threadId: string,
+    name: string,
+    assignedProjectIds: ReadonlyArray<ProjectId>,
+    roleSubtitle = "",
+  ): T4Bot => ({
+    threadId: ThreadId.make(threadId),
+    projectId: ProjectId.make("anchor"),
+    assignedProjectIds: [...assignedProjectIds],
+    peerEnvironmentIds: [],
+    name,
+    roleSubtitle,
+    avatarText: null,
+    avatarColor: "rose",
+    enabled: true,
+    autonomyLevel: "autonomous",
+    charterMd: "",
+    pinboardMd: "",
+    pinboardHistory: [],
+    maxWakesPerHour: 6,
+    wakesLastHour: 0,
+    charterRev: 1,
+    pinboardRev: 1,
+    createdAt: "2026-12-21T08:00:00.000Z",
+    updatedAt: "2026-12-21T09:00:00.000Z",
+  });
+
+  const candidates = [
+    {
+      environmentId: home,
+      environmentLabel: "Home",
+      bot: makeTestBot("bot-gmail", "Gmail 邮件总管", [], "5 账号邮件巡检"),
+    },
+    {
+      environmentId: us4,
+      environmentLabel: "US4",
+      extraEnvironmentLabels: ["Home"],
+      repoCanonicalKeys: new Set(["github.com/imetn/appstoreprice"]),
+      bot: makeTestBot("bot-try", "TRY 库存管家", [ProjectId.make("us4-shop")], "10万批次预警"),
+    },
+    {
+      environmentId: work,
+      environmentLabel: "Work",
+      isCompanyRealm: true,
+      bot: makeTestBot("bot-corp", "内网构建管家", [ProjectId.make("work-office")]),
+    },
+  ];
+
+  const inHomeShop = matchComposerBotItems({
+    bots: candidates,
+    environmentId: home,
+    linkedEnvironments: new Map([
+      [us4, "US4"],
+      [work, "Work"],
+    ]),
+    excludeThreadId: null,
+    currentProjectId: ProjectId.make("home-shop"),
+    currentCanonicalKey: "github.com/imetn/appstoreprice",
+    currentIsCompanyRealm: false,
+    query: "",
+  });
+
+  // Shared-repo dual-device TRY Bot ranks #1, Global Gmail Bot ranks #2, company Bot is excluded!
+  expect(inHomeShop.map((item) => item.label)).toEqual(["TRY 库存管家", "Gmail 邮件总管"]);
+  expect(inHomeShop[0]?.description).toContain("US4 + Home");
+  expect(inHomeShop[0]?.isBot).toBe(true);
+
+  const inCompanyRepo = matchComposerBotItems({
+    bots: candidates,
+    environmentId: work,
+    linkedEnvironments: new Map([
+      [home, "Home"],
+      [us4, "US4"],
+    ]),
+    excludeThreadId: null,
+    currentProjectId: ProjectId.make("work-office"),
+    currentIsCompanyRealm: true,
+    query: "",
+  });
+
+  // Inside a company repo on Work, personal Home/US4 Bots are blocked by RealmGate!
+  expect(inCompanyRepo.map((item) => item.label)).toEqual(["内网构建管家"]);
 });

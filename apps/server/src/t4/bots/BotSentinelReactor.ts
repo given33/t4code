@@ -349,8 +349,13 @@ const make = Effect.gen(function* () {
         const nowMs = yield* Clock.currentTimeMillis;
         const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
 
-        const [row] = yield* sql<BotService.InboxRow & { readonly bot_name: string }>`
-          SELECT i.*, b.name AS bot_name
+        const [row] = yield* sql<
+          BotService.InboxRow & {
+            readonly bot_name: string;
+            readonly assigned_project_ids_json: string;
+          }
+        >`
+          SELECT i.*, b.name AS bot_name, b.assigned_project_ids_json AS assigned_project_ids_json
           FROM t4_bot_inbox i
           JOIN t4_bots b ON b.thread_id = i.bot_thread_id
           WHERE i.id = ${inboxId}
@@ -359,7 +364,11 @@ const make = Effect.gen(function* () {
             AND (i.next_delivery_at IS NULL OR i.next_delivery_at <= ${nowIso})`;
         if (!row) return;
 
-        const outcome = yield* delivery.deliver(BotService.mapInboxRow(row), row.bot_name);
+        const outcome = yield* delivery.deliver(
+          BotService.mapInboxRow(row),
+          row.bot_name,
+          BotService.decodeAssignedProjectIds(row.assigned_project_ids_json),
+        );
         const afterMs = yield* Clock.currentTimeMillis;
         const afterIso = DateTime.formatIso(DateTime.makeUnsafe(afterMs));
         const nextAttempts = row.delivery_attempts + 1;

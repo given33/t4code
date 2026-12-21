@@ -1,10 +1,13 @@
 import {
   CommandId,
+  EnvironmentId,
   MessageId,
   type OrchestrationV2Notification,
-  type ProjectId,
+  pickDefaultBotAvatarColor,
+  ProjectId,
   type ProviderThreadId,
   type RunId,
+  T4_BOT_AVATAR_COLORS,
   T4_BOT_CHARTER_MAX_BYTES,
   T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
   T4_BOT_INBOX_SUMMARY_MAX_BYTES,
@@ -14,6 +17,7 @@ import {
   T4_BOT_SENTINEL_CURSOR_MAX_BYTES,
   type T4Bot,
   type T4BotAutonomyLevel,
+  type T4BotAvatarColor,
   type T4BotDemoteInput,
   type T4BotDemoteResult,
   T4BotError,
@@ -70,6 +74,7 @@ import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
+import * as RealmGate from "../realm/RealmGate.ts";
 import * as BotBus from "./BotBus.ts";
 import * as BotInboxDelivery from "./BotInboxDelivery.ts";
 import * as BotTurnHooks from "./BotTurnHooks.ts";
@@ -104,9 +109,25 @@ const StringArrayJson = Schema.fromJsonString(Schema.Array(Schema.String));
 const encodeStringArray = Schema.encodeEffect(StringArrayJson);
 const decodeStringArray = Schema.decodeUnknownOption(StringArrayJson);
 
+const ProjectIdArrayJson = Schema.fromJsonString(Schema.Array(ProjectId));
+const encodeProjectIdArray = Schema.encodeEffect(ProjectIdArrayJson);
+const decodeProjectIdArray = Schema.decodeUnknownOption(ProjectIdArrayJson);
+
+const EnvironmentIdArrayJson = Schema.fromJsonString(Schema.Array(EnvironmentId));
+const encodeEnvironmentIdArray = Schema.encodeEffect(EnvironmentIdArrayJson);
+const decodeEnvironmentIdArray = Schema.decodeUnknownOption(EnvironmentIdArrayJson);
+
+const VALID_AVATAR_COLORS = new Set<string>(T4_BOT_AVATAR_COLORS);
+const normalizeAvatarColor = (value: string | null | undefined, seed: string): T4BotAvatarColor =>
+  value && VALID_AVATAR_COLORS.has(value)
+    ? (value as T4BotAvatarColor)
+    : pickDefaultBotAvatarColor(seed);
+
 const UntrustedLineageJson = Schema.fromJsonString(Schema.Array(UntrustedLineageEntry));
 const encodeUntrustedLineage = Schema.encodeEffect(UntrustedLineageJson);
-const decodeUntrustedLineage = Schema.decodeUnknownOption(UntrustedLineageJson);
+const decodeUntrustedLineage = Schema.decodeUnknownOption(
+  UntrustedLineageEntry.pipe(Schema.Array, Schema.fromJsonString),
+);
 const isT4BotError = Schema.is(T4BotError);
 const mapBotStorageError = (err: unknown): T4BotError =>
   isT4BotError(err) ? err : storageFailure();
@@ -114,7 +135,12 @@ const mapBotStorageError = (err: unknown): T4BotError =>
 export interface BotRow {
   readonly thread_id: ThreadId;
   readonly project_id: ProjectId;
+  readonly assigned_project_ids_json: string;
+  readonly peer_environment_ids_json: string;
   readonly name: string;
+  readonly role_subtitle: string;
+  readonly avatar_text: string | null;
+  readonly avatar_color: string;
   readonly enabled: number;
   readonly autonomy_level: T4BotAutonomyLevel;
   readonly charter_md: string;
@@ -207,10 +233,25 @@ export const recentWakesInWindow = (
   return parsed.filter((ts) => ts > cutoffIso);
 };
 
+export const decodeAssignedProjectIds = (
+  json: string | null | undefined,
+): ReadonlyArray<ProjectId> =>
+  json ? [...Option.getOrElse(decodeProjectIdArray(json), () => [])] : [];
+
+export const decodePeerEnvironmentIds = (
+  json: string | null | undefined,
+): ReadonlyArray<EnvironmentId> =>
+  json ? [...Option.getOrElse(decodeEnvironmentIdArray(json), () => [])] : [];
+
 export const mapBotRow = (row: BotRow, nowMs: number): T4Bot => ({
   threadId: row.thread_id,
   projectId: row.project_id,
+  assignedProjectIds: [...decodeAssignedProjectIds(row.assigned_project_ids_json)],
+  peerEnvironmentIds: [...decodePeerEnvironmentIds(row.peer_environment_ids_json)],
   name: row.name,
+  roleSubtitle: row.role_subtitle ?? "",
+  avatarText: row.avatar_text ?? null,
+  avatarColor: normalizeAvatarColor(row.avatar_color, row.name),
   enabled: row.enabled === 1,
   autonomyLevel: row.autonomy_level,
   charterMd: row.charter_md,
@@ -355,6 +396,7 @@ const make = Effect.gen(function* () {
   const delivery = yield* BotInboxDelivery.BotInboxDelivery;
   const store = yield* ProjectionStore.ProjectionStoreV2;
   const projectStore = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
+  const realmGate = yield* RealmGate.RealmGate;
   const orch = yield* Effect.serviceOption(Orchestrator.OrchestratorV2);
   const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
   const random = yield* SecureRandom.SecureRandom;
@@ -506,6 +548,24 @@ const make = Effect.gen(function* () {
       }),
     );
 
+  const assertSameRealmAssignment = Effect.fn("BotService.assertSameRealmAssignment")(function* (
+    projectIds: ReadonlyArray<ProjectId>,
+  ) {
+    const unique = [...new Set(projectIds)];
+    if (unique.length <= 1) return unique;
+    const realms = yield* Effect.forEach(unique, (id) => realmGate.projectRealm(id), {
+      concurrency: 4,
+    });
+    const hasCompany = realms.includes("company");
+    const hasNonCompany = realms.some((realm) => realm !== "company");
+    if (hasCompany && hasNonCompany) {
+      return yield* invalidRequest(
+        "Cannot mix company-isolated repositories and personal repositories on the same Bot.",
+      );
+    }
+    return unique;
+  });
+
   const upsertBot = Effect.fn("BotService.upsertBot")(function* (input: T4BotUpsertInput) {
     if (input.charterMd !== undefined) {
       yield* validateMarkdownBudget("charterMd", input.charterMd, T4_BOT_CHARTER_MAX_BYTES);
@@ -513,6 +573,10 @@ const make = Effect.gen(function* () {
     if (input.pinboardMd !== undefined) {
       yield* validateMarkdownBudget("pinboardMd", input.pinboardMd, T4_BOT_PINBOARD_MAX_BYTES);
     }
+    const normalizedAssignedIds =
+      input.assignedProjectIds !== undefined
+        ? yield* assertSameRealmAssignment(input.assignedProjectIds)
+        : undefined;
     const sql = yield* getSql;
     const shell = yield* store
       .getThreadShell(input.threadId)
@@ -527,26 +591,42 @@ const make = Effect.gen(function* () {
           Effect.gen(function* () {
             const existing = yield* loadBotRow(sql, input.threadId);
             if (existing === null) {
-              const projectId = input.projectId ?? shell?.projectId;
+              const projectId = input.projectId ?? normalizedAssignedIds?.[0] ?? shell?.projectId;
               if (projectId === undefined) {
                 return yield* new T4BotError({
                   code: "thread_not_found",
                   message: `Thread '${input.threadId}' was not found; pass projectId or create the thread first.`,
                 });
               }
+              const assignedIds = normalizedAssignedIds ?? [projectId];
+              const assignedJson = yield* encodeProjectIdArray(assignedIds).pipe(
+                Effect.mapError(() => storageFailure()),
+              );
+              const peerEnvIds = [...new Set(input.peerEnvironmentIds ?? [])];
+              const peerEnvJson = yield* encodeEnvironmentIdArray(peerEnvIds).pipe(
+                Effect.mapError(() => storageFailure()),
+              );
               const name =
                 (input.name ?? shell?.title ?? "Proactive Bot").trim() || "Proactive Bot";
+              const roleSubtitle = (input.roleSubtitle ?? "").trim();
+              const avatarText =
+                input.avatarText === undefined || input.avatarText === null
+                  ? null
+                  : input.avatarText.trim() || null;
+              const avatarColor = normalizeAvatarColor(input.avatarColor, name);
               const enabled = input.enabled !== false ? 1 : 0;
               const autonomyLevel = input.autonomyLevel ?? "bounded";
               const charterMd = input.charterMd ?? "";
               const pinboardMd = input.pinboardMd ?? "";
               const maxWakesPerHour = input.maxWakesPerHour ?? T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR;
               yield* sql`INSERT INTO t4_bots (
-                thread_id, project_id, name, enabled, autonomy_level,
+                thread_id, project_id, assigned_project_ids_json, peer_environment_ids_json, name,
+                role_subtitle, avatar_text, avatar_color, enabled, autonomy_level,
                 charter_md, pinboard_md, pinboard_history_json, max_wakes_per_hour,
                 charter_rev, pinboard_rev, created_at, updated_at
               ) VALUES (
-                ${input.threadId}, ${projectId}, ${name}, ${enabled}, ${autonomyLevel},
+                ${input.threadId}, ${projectId}, ${assignedJson}, ${peerEnvJson}, ${name},
+                ${roleSubtitle}, ${avatarText}, ${avatarColor}, ${enabled}, ${autonomyLevel},
                 ${charterMd}, ${pinboardMd}, '[]', ${maxWakesPerHour},
                 1, 1, ${nowIso}, ${nowIso}
               )`;
@@ -579,8 +659,37 @@ const make = Effect.gen(function* () {
               );
             }
 
+            const existingAssignedIds = decodeAssignedProjectIds(
+              existing.assigned_project_ids_json,
+            );
+            const nextAssignedIds = normalizedAssignedIds ?? existingAssignedIds;
+            const assignedJson = yield* encodeProjectIdArray(nextAssignedIds).pipe(
+              Effect.mapError(() => storageFailure()),
+            );
+            const existingPeerEnvIds = decodePeerEnvironmentIds(existing.peer_environment_ids_json);
+            const nextPeerEnvIds =
+              input.peerEnvironmentIds === undefined
+                ? existingPeerEnvIds
+                : [...new Set(input.peerEnvironmentIds)];
+            const peerEnvJson = yield* encodeEnvironmentIdArray(nextPeerEnvIds).pipe(
+              Effect.mapError(() => storageFailure()),
+            );
+            const peerEnvChanged =
+              input.peerEnvironmentIds !== undefined &&
+              (nextPeerEnvIds.length !== existingPeerEnvIds.length ||
+                nextPeerEnvIds.some((id, idx) => id !== existingPeerEnvIds[idx]));
+            const scopeChanged =
+              (normalizedAssignedIds !== undefined &&
+                (normalizedAssignedIds.length !== existingAssignedIds.length ||
+                  normalizedAssignedIds.some((id, idx) => id !== existingAssignedIds[idx]))) ||
+              peerEnvChanged;
+            const roleChanged =
+              input.roleSubtitle !== undefined &&
+              input.roleSubtitle.trim() !== existing.role_subtitle;
             const charterChanged =
-              input.charterMd !== undefined && input.charterMd !== existing.charter_md;
+              (input.charterMd !== undefined && input.charterMd !== existing.charter_md) ||
+              scopeChanged ||
+              roleChanged;
             const pinboardChanged =
               input.pinboardMd !== undefined && input.pinboardMd !== existing.pinboard_md;
             const nextCharterRev = charterChanged ? existing.charter_rev + 1 : existing.charter_rev;
@@ -608,8 +717,21 @@ const make = Effect.gen(function* () {
               );
             }
 
-            const nextProjectId = input.projectId ?? shell?.projectId ?? existing.project_id;
+            const nextProjectId =
+              input.projectId ?? nextAssignedIds[0] ?? shell?.projectId ?? existing.project_id;
             const nextName = input.name ?? existing.name;
+            const nextRoleSubtitle =
+              input.roleSubtitle === undefined ? existing.role_subtitle : input.roleSubtitle.trim();
+            const nextAvatarText =
+              input.avatarText === undefined
+                ? existing.avatar_text
+                : input.avatarText === null
+                  ? null
+                  : input.avatarText.trim() || null;
+            const nextAvatarColor =
+              input.avatarColor === undefined
+                ? normalizeAvatarColor(existing.avatar_color, nextName)
+                : input.avatarColor;
             const nextEnabled =
               input.enabled === undefined ? existing.enabled : input.enabled ? 1 : 0;
             const nextAutonomy = input.autonomyLevel ?? existing.autonomy_level;
@@ -619,7 +741,12 @@ const make = Effect.gen(function* () {
 
             yield* sql`UPDATE t4_bots SET
               project_id = ${nextProjectId},
+              assigned_project_ids_json = ${assignedJson},
+              peer_environment_ids_json = ${peerEnvJson},
               name = ${nextName},
+              role_subtitle = ${nextRoleSubtitle},
+              avatar_text = ${nextAvatarText},
+              avatar_color = ${nextAvatarColor},
               enabled = ${nextEnabled},
               autonomy_level = ${nextAutonomy},
               charter_md = ${nextCharter},
@@ -1425,6 +1552,7 @@ const make = Effect.gen(function* () {
             return {
               row: inserted!,
               botName: bot.name,
+              assignedProjectIds: decodeAssignedProjectIds(bot.assigned_project_ids_json),
               supersededCount,
               alreadyExisted: false,
             };
@@ -1435,7 +1563,11 @@ const make = Effect.gen(function* () {
 
     let finalItem = mapInboxRow(persisted.row);
     if (!persisted.alreadyExisted && requiresPush) {
-      const outcome = yield* delivery.deliver(finalItem, persisted.botName);
+      const outcome = yield* delivery.deliver(
+        finalItem,
+        persisted.botName,
+        persisted.assignedProjectIds,
+      );
       const afterMs = yield* Clock.currentTimeMillis;
       const afterIso = DateTime.formatIso(DateTime.makeUnsafe(afterMs));
       const updatedRows = yield* (
@@ -1643,13 +1775,35 @@ const make = Effect.gen(function* () {
       };
     }
 
+    const assignedIds = decodeAssignedProjectIds(ownBot.assigned_project_ids_json);
+    const peerEnvironmentIds = decodePeerEnvironmentIds(ownBot.peer_environment_ids_json);
+    const scopeProjects = Option.isSome(projectStore)
+      ? (yield* Effect.forEach(
+          assignedIds,
+          (projectId) =>
+            projectStore.value.get(projectId).pipe(Effect.orElseSucceed(() => Option.none())),
+          { concurrency: 4 },
+        )).flatMap((opt) =>
+          Option.isSome(opt)
+            ? [{ title: opt.value.title, workspaceRoot: opt.value.workspaceRoot }]
+            : [],
+        )
+      : undefined;
+
     const contextText = formatT4BotDutyInstructions({
       name: ownBot.name,
+      ...(ownBot.role_subtitle ? { roleSubtitle: ownBot.role_subtitle } : {}),
       autonomyLevel: ownBot.autonomy_level,
       charterRev: ownBot.charter_rev,
       charterMd: ownBot.charter_md,
       pinboardRev: ownBot.pinboard_rev,
       pinboardMd: ownBot.pinboard_md,
+      ...(assignedIds.length === 0
+        ? { scopeProjects: [] }
+        : scopeProjects !== undefined && scopeProjects.length > 0
+          ? { scopeProjects }
+          : {}),
+      ...(peerEnvironmentIds.length > 0 ? { peerEnvironmentIds } : {}),
       ...(untrustedIngress ? { untrustedIngress: true } : {}),
     });
 

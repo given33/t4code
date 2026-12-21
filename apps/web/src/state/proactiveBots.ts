@@ -6,11 +6,13 @@ import {
   EMPTY_BOT_INBOX,
   EMPTY_BOT_SENTINELS,
   EMPTY_PROACTIVE_BOTS_STATE,
+  resolveBotReachableEnvironmentIds,
   type AggregatedProactiveBotsSummary,
   type EnvironmentProactiveBotsState,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
   AuthOrchestrationReadScope,
+  classifyIdentitiesRealm,
   type EnvironmentId,
   type T4Bot,
   type T4BotInboxItem,
@@ -21,6 +23,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { useProjects } from "./entities";
 import { useEnvironments } from "./environments";
 import { environmentServerConfigsAtom } from "./server";
 import { environmentSession, sessionHasScope } from "./session";
@@ -144,4 +147,129 @@ export function useAggregatedProactiveBots(
       state: entry.state,
     })),
   );
+}
+
+export interface ScopedBotRecord {
+  readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
+  readonly reachableEnvironmentIds: ReadonlyArray<EnvironmentId>;
+  readonly extraEnvironmentLabels: ReadonlyArray<string>;
+  readonly repoCanonicalKeys: ReadonlySet<string>;
+  readonly threadKey: string;
+  readonly bot: T4Bot;
+  readonly sentinels: ReadonlyArray<T4BotSentinel>;
+  readonly openInbox: ReadonlyArray<T4BotInboxItem>;
+  readonly urgentInbox: ReadonlyArray<T4BotInboxItem>;
+}
+
+export interface ScopedBotsIndex {
+  readonly botsByThreadKey: ReadonlyMap<string, ScopedBotRecord>;
+  readonly allBots: ReadonlyArray<ScopedBotRecord>;
+  readonly actionableCount: number;
+}
+
+export function useScopedBotsIndex(): ScopedBotsIndex {
+  const { environments } = useEnvironments();
+  const allProjects = useProjects();
+  const activeEnvironments = environments.filter(
+    (env) => env.entry?.enabled !== false && env.entry?.unsupportedReason === undefined,
+  );
+  const filterKey = activeEnvironments.map((env) => env.environmentId).join("\u0000");
+  const states = useAtomValue(multiEnvironmentProactiveBotsAtom(filterKey));
+  const labelById = new Map(activeEnvironments.map((env) => [env.environmentId, env.label]));
+  const enabledEnvIds = new Set(activeEnvironments.map((env) => env.environmentId));
+
+  const projectByScopedKey = new Map(
+    allProjects.map((project) => [`${project.environmentId}:${project.id}`, project]),
+  );
+  const envIdsByCanonicalKey = new Map<string, Set<EnvironmentId>>();
+  for (const project of allProjects) {
+    if (!enabledEnvIds.has(project.environmentId) || project.archivedAt !== null) continue;
+    if (classifyIdentitiesRealm([project.repositoryIdentity]) === "company") continue;
+    const canonicalKey = project.repositoryIdentity?.canonicalKey;
+    if (!canonicalKey) continue;
+    const bucket = envIdsByCanonicalKey.get(canonicalKey);
+    if (bucket) bucket.add(project.environmentId);
+    else envIdsByCanonicalKey.set(canonicalKey, new Set([project.environmentId]));
+  }
+
+  const botsByThreadKey = new Map<string, ScopedBotRecord>();
+  const allBots: ScopedBotRecord[] = [];
+  let actionableCount = 0;
+
+  for (const entry of states) {
+    const environmentLabel = labelById.get(entry.environmentId) ?? entry.environmentId;
+    for (const bot of entry.state.botsByThreadId.values()) {
+      const threadKey = scopedThreadKey({
+        environmentId: entry.environmentId,
+        threadId: bot.threadId,
+      });
+      const sentinels = entry.state.sentinelsByThreadId.get(bot.threadId) ?? EMPTY_BOT_SENTINELS;
+      const openInbox = entry.state.openInboxByThreadId.get(bot.threadId) ?? EMPTY_BOT_INBOX;
+      const urgentInbox = openInbox.filter((item) => item.level !== "digest");
+      actionableCount += urgentInbox.length;
+
+      const repoCanonicalKeys = new Set<string>();
+      const sameRepoEnvIds: EnvironmentId[] = [];
+      let hasCompanyRepo = false;
+      for (const projectId of bot.assignedProjectIds) {
+        const proj = projectByScopedKey.get(`${entry.environmentId}:${projectId}`);
+        if (!proj) continue;
+        if (classifyIdentitiesRealm([proj.repositoryIdentity]) === "company") {
+          hasCompanyRepo = true;
+        }
+        const canonical = proj.repositoryIdentity?.canonicalKey;
+        if (canonical) {
+          repoCanonicalKeys.add(canonical);
+          for (const candidateEnvId of envIdsByCanonicalKey.get(canonical) ?? []) {
+            sameRepoEnvIds.push(candidateEnvId);
+          }
+        }
+      }
+
+      const reachableEnvironmentIds = hasCompanyRepo
+        ? [entry.environmentId]
+        : resolveBotReachableEnvironmentIds(
+            entry.environmentId,
+            {
+              peerEnvironmentIds: bot.peerEnvironmentIds.filter((id) => enabledEnvIds.has(id)),
+            },
+            sameRepoEnvIds,
+          );
+      const extraEnvironmentLabels = reachableEnvironmentIds
+        .filter((id) => id !== entry.environmentId)
+        .map((id) => labelById.get(id) ?? id);
+
+      const record: ScopedBotRecord = {
+        environmentId: entry.environmentId,
+        environmentLabel,
+        reachableEnvironmentIds,
+        extraEnvironmentLabels,
+        repoCanonicalKeys,
+        threadKey,
+        bot,
+        sentinels,
+        openInbox,
+        urgentInbox,
+      };
+      botsByThreadKey.set(threadKey, record);
+      allBots.push(record);
+    }
+  }
+
+  allBots.sort((a, b) => {
+    const aEnabled = a.bot.enabled ? 0 : 1;
+    const bEnabled = b.bot.enabled ? 0 : 1;
+    if (aEnabled !== bEnabled) return aEnabled - bEnabled;
+    if (a.urgentInbox.length !== b.urgentInbox.length) {
+      return b.urgentInbox.length - a.urgentInbox.length;
+    }
+    return b.bot.updatedAt.localeCompare(a.bot.updatedAt);
+  });
+
+  return {
+    botsByThreadKey,
+    allBots,
+    actionableCount,
+  };
 }

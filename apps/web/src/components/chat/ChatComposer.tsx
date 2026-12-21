@@ -2810,8 +2810,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (item.type === "thread") {
       if (trigger.kind !== "path") return;
       const shell = readThreadShell(item.thread);
-      if (!shell) return;
-      const record = threadContextRecord(item.thread, shell.title);
+      const resolvedTitle = item.isBot ? item.label : shell?.title;
+      if (!resolvedTitle) return;
+      const record = threadContextRecord(item.thread, resolvedTitle, {
+        ...(item.isBot ? { isBot: true } : {}),
+        ...(item.botRole ? { botRole: item.botRole } : {}),
+      });
       const replacement = withCjkTriggerLeadingSpace(
         snapshot.value,
         trigger.rangeStart,

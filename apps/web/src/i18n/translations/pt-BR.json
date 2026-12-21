@@ -1,4 +1,5 @@
 {
+  "807a1252a52dae78": "Especialista",
   "58340a699c9ec941": "Chat paralelo",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": [
@@ -8993,9 +8994,11 @@
       }
     ]
   ],
+  "418d28e6c6bc4e89": "Assistente Gmail (5 contas)",
   "fc3d8cbf198409a4": "Upstream e Release T4",
   "f05636f28cae1c17": "Sentinela de estoque TRY",
   "887aacd7bf76acac": "Supervisor geral",
+  "ec88119e5d2dfbe2": "Global",
   "5e275683ed1d0dc4": "Apenas observar",
   "a54f1e4b0c03ce45": "Delimitado",
   "1bb3a5703b1bf1ef": "Autônomo",
@@ -40186,6 +40189,7 @@
       "index"
     ]
   ],
+  "11fa96cad43c86e4": "Especialistas (Bots)",
   "4f46e7ff1e98cfd0": "Threads recentes",
   "ca4c9a2f87404e30": "Máquinas",
   "9c8472dd435adfb1": "Expandir tabela",
@@ -40479,10 +40483,34 @@
   "46762a54d2e352f2": "Mantenha Control pressionado ao rolar para dar zoom na janela. Os atalhos de teclado (Ctrl+, Ctrl−, Ctrl0) continuam disponíveis.",
   "11766a744a63d1c6": "The provider update could not be started.",
   "5fd1464ec1c029ce": "@ mention menu",
+  "49fd8f65950a963a": "Editar função do Bot",
+  "9fab3dce2e9bfb91": "Sentinelas normais",
+  "6e1cf7870eb5af9c": "Pausada",
+  "6128b8f2a2752d8a": "Abrir função e estatuto do Bot",
+  "99e142bdd84934b1": "Cargo",
+  "4ded69266072369e": "Trabalhando…",
+  "93515c6977facb7a": "Sonda sentinela requer atenção",
+  "5418646b976d07c9": "Em serviço",
+  "cfe0fcc17fbc916a": "Nenhum especialista digital em serviço ainda",
+  "c044938a4c79b92d": "Nenhum especialista corresponde ao filtro atual",
+  "c838c867d401c58b": "Contratar especialista",
+  "b32200d55a2f80b4": "Assistentes globais (0 repos)",
+  "0702a9d60d277fd8": "Especialistas de projeto e multi-repo",
   "144c36399c2bc6d0": "Filter by environment",
   "a65ad03dda72be9a": "All",
+  "bc083e3b45ec5551": "Mostrar todas as sessões e Bots",
+  "f6afd7fe1d7d14c0": "Filtrar especialistas (Bots)",
   "31b6579842432f03": "Task board",
   "0abbf2c9b945c872": "Project todos",
+  "f9c426c0187374e1": "Assistente global",
+  "3d4100a88648be13": [
+    [
+      "count"
+    ],
+    " selecionados"
+  ],
+  "a84fe6084c6e705c": "Repositórios corporativos isolados não podem ser misturados com pessoais no mesmo Bot.",
+  "dd4272a69c67b2ed": "Vinculado automaticamente porque este repositório também existe neste dispositivo.",
   "80f03cd530e2a2f6": "Não foi possível salvar a missão do Bot",
   "878ee897d51f7f42": "Missão do Bot atualizada",
   "86e53d24003b97f5": "Tópico promovido a Bot proativo",
@@ -40504,7 +40532,8 @@
     ],
     " por h"
   ],
-  "d2fc7d961dfce5eb": "ex.: Gerente de sync upstream do T4",
+  "fac516d3adaf6257": "ex.: Assistente Gmail",
+  "d6adba88288a73a9": "ex.: 5 contas Gmail, recibos e aprovação de rascunhos",
   "a50c95659a6e68dc": "Defina objetivos da missão, ações rotineiras permitidas sem perguntar e linhas vermelhas (release, pagamento, resposta pública) que exigem um Cartão de Decisão.",
   "1727393110a11af7": "Notas permanentes, bloqueios temporários de release ou limites mantidos com o Bot via CAS.",
   "34b7fd30010f409a": "Salvar missão do Bot",
@@ -40518,10 +40547,37 @@
   "686758464ccb250f": "Excluir sentinela",
   "bb512472cd1a7820": "Missão de Bot proativo",
   "0ef325ad0f0e664c": "Promover a Bot proativo",
+  "126df7a2bc285697": "Em prontidão 1v1",
+  "ab8b7075badb4e70": "Dispensar resumo",
+  "ddf57f7b821989f1": "Ainda não é possível contratar um Bot nesta máquina",
+  "2d4cafce556a2a80": "Aguarde a conexão da máquina e o carregamento do workspace.",
+  "a91b697de4a5c242": "Nenhum provedor de IA ativo configurado nesta máquina",
+  "0619b8e4b3fdea58": "Não foi possível criar a sessão do Bot",
+  "003bdc5f014b9d4d": "Não foi possível ativar a função do Bot",
+  "92217c9fd9cf743e": "Especialista contratado e em serviço",
+  "c0a9dac4f8254095": "Nome do especialista",
+  "bd357e8f03a3a98b": "Subtítulo curto da função",
+  "8fcc52e0fc01d20b": "Escopo (0 = Global, 1 = Dedicado, N = Multiprojeto)",
+  "ad6d180da56b23b7": "Global · Sem repositório",
+  "8686297d8ead4c4a": "Empresa",
+  "7d8a64bde351e36f": "Dispositivos cogerenciados (cérebro único, alcance multidispositivo)",
+  "5c6493e88fc20ca6": "Restrito à máquina local (domínio corporativo)",
+  "0711fa59945ade9a": "Mesmo repo",
+  "ed88f5882f322c77": [
+    "Alocado em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Especialista permanente 1v1"
+  ],
   "6848686ec40ee487": "Pausar",
   "201d08cd54a7c9b6": "Playbooks rápidos (Charter, PinBoard e sonda 0-token em 1 clique)",
   "86028d92f38914c4": "Nome do Bot",
-  "4c0d8adb4a0777cc": "Máx. despertares / h",
+  "f11d8c9f4a9ee220": "Avatar",
+  "02a297e732ded377": "Despertares/h",
+  "88b81d51f28e9bbe": "Subtítulo da função (exibido no cartão lateral)",
+  "bcbfa5289dd7a800": "Cor do emblema",
   "47dcf914d2533386": "Nível de autonomia",
   "e0bcebd72a5f3806": "Carta Charter (Regras e linhas vermelhas exclusivas do usuário)",
   "ebd9f6199f38cf17": "PinBoard (Memória de trabalho do Bot)",
@@ -40550,10 +40606,33 @@
   "bc565c71a39863f6": "Remover a missão de Bot deste tópico?",
   "4eaedab237b5fb75": "Isso retorna o tópico para uma sessão comum e exclui suas sentinelas, alarmes e cartões de entrada. As mensagens da conversa permanecem intactas.",
   "5ca3ba392454c07f": "Remover missão do Bot",
-  "b21a157d68e79909": "Editar Charter, PinBoard e sentinelas do Bot proativo",
-  "3b562cf655bc5f1e": "Promover tópico a Bot proativo",
-  "6557abe91c04c422": "Missão de Bot proativo",
-  "ab7cff971539948f": "Promoção de sessão sem hooks com Charter e PinBoard otimizados para Prefix-Cache, sentinelas 0-token e cartões de decisão vinculados a snapshot.",
+  "4506f0dd4a5e000c": "Abrir função, PinBoard e escopo do Bot",
+  "9b15b545f218a2e8": "Promover conversa a especialista digital (Bot)",
+  "c984e6a1649820a5": "Bot pausado",
+  "f667feebc1ba7a2a": "Sonda sentinela falhando: verifique o painel de serviço",
+  "8b4fbff01756075e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " sondas ativas"
+  ],
+  "4b9b1de5572306f5": "verificado",
+  "dc5c37a3fb5242cc": "Proteção de entrada externa",
+  "214395fb19ea6beb": [
+    "PinBoard v",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "28b14d2e377f043a": "Função e estatuto do especialista",
+  "75bbc775aa717038": "Configure avatar, 0/1/N repositórios, estatuto, PinBoard e sentinelas zero-token.",
+  "0b0a2dad5ecb1d1e": "Contratar especialista digital (Bot)",
+  "4ed8da9df1fd77ac": "Aloque um especialista permanente 1v1 em uma máquina com 0/1/N repositórios e sondas zero-token.",
+  "25930a822b90fd1e": "Máquina alocada",
+  "fa4677516ef852b4": "Modelo de função",
+  "e1359cc13dd2070f": "Contratar e ativar",
   "3ebbac3f0636514e": "Não foi possível enviar a decisão do Bot",
   "0a0db598e9d397b2": "O snapshot mudou antes da aprovação",
   "2187f09404bcaa8a": "O Bot foi despertado com um aviso de divergência para revalidar o estado mais recente antes de agir.",
@@ -40962,6 +41041,12 @@
     ],
     " contas"
   ],
+  "83fdfb40f00056db": [
+    [
+      "count"
+    ],
+    " créditos de redefinição"
+  ],
   "95e7bb99ed0bf082": [
     "Move ",
     [
@@ -40981,12 +41066,6 @@
     [
       "label"
     ]
-  ],
-  "83fdfb40f00056db": [
-    [
-      "count"
-    ],
-    " créditos de redefinição"
   ],
   "6c718c9729445698": "Recolher cartões ocultos",
   "1ed7834abd812cae": [

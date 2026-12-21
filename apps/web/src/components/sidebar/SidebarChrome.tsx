@@ -216,18 +216,25 @@ function SidebarUtilityItem({
   icon,
   label,
   shortcutLabel,
+  isActive,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
-  shortcutLabel?: string | null;
+  shortcutLabel?: string | null | undefined;
+  isActive?: boolean | undefined;
   onClick: () => void;
 }) {
   return (
     <SidebarMenuItem className="shrink-0">
       <SharedTooltipTrigger
         render={
-          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
+          <SidebarMenuButton
+            aria-label={label}
+            {...(isActive !== undefined ? { "aria-pressed": isActive, isActive } : {})}
+            onClick={onClick}
+            size="icon"
+          >
             {icon}
           </SidebarMenuButton>
         }

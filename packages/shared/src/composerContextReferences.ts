@@ -93,8 +93,18 @@ export function sanitizeComposerContextLabel(label: string, kind: ComposerContex
 }
 
 /** One record per thread, so re-attaching a renamed thread reuses its chip. */
-export function threadContextRecord(ref: ScopedThreadRef, title: string): ThreadContextRecord {
+export function threadContextRecord(
+  ref: ScopedThreadRef,
+  title: string,
+  options?: {
+    readonly isBot?: boolean;
+    readonly botRole?: string;
+  },
+): ThreadContextRecord {
   const label = sanitizeComposerContextLabel(title, "thread");
+  const cleanRole = options?.botRole?.trim()
+    ? sanitizeComposerContextLabel(options.botRole, "role")
+    : undefined;
   return {
     version: 1,
     kind: "thread",
@@ -103,6 +113,8 @@ export function threadContextRecord(ref: ScopedThreadRef, title: string): Thread
     environmentId: ref.environmentId,
     threadId: ref.threadId,
     title: label,
+    ...(options?.isBot ? { isBot: true } : {}),
+    ...(cleanRole ? { botRole: cleanRole } : {}),
   };
 }
 
@@ -469,6 +481,16 @@ function formatComposerContextProviderPayload(record: KnownComposerContextRecord
     case "skill":
       return `name: ${record.name}`;
     case "thread":
+      if (record.isBot === true) {
+        return [
+          "specialistBot: true",
+          `title: ${record.title}`,
+          ...(record.botRole ? [`role: ${record.botRole}`] : []),
+          `threadId: ${record.threadId}`,
+          `environmentId: ${record.environmentId}`,
+          `The user mentioned this on-duty T4 Specialist Bot. When the user asks this specialist to perform work, answer a query, or take a handoff: if it is on this machine, dispatch with t4_thread_dispatch(${JSON.stringify({ targetThreadId: record.threadId, message: "<task>" })}) and follow its \`next\` so completion wakes you automatically; if it is on a linked remote machine, send or delegate to that machine with t3_thread_send(${JSON.stringify({ environmentId: record.environmentId, threadId: record.threadId, message: "<task>" })}) or delegate_task(${JSON.stringify({ target: { environmentId: record.environmentId } })}). If the user only asks to inspect its past history, use t3_thread_read(${JSON.stringify({ threadId: record.threadId, environmentId: record.environmentId })}).`,
+        ].join("\n");
+      }
       return [
         `title: ${record.title}`,
         `threadId: ${record.threadId}`,

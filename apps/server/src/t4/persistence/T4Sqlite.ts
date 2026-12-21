@@ -213,7 +213,12 @@ const migrateProactiveBots = Effect.fn("T4Sqlite.migration.006_ProactiveBots")(f
   yield* sql`CREATE TABLE IF NOT EXISTS t4_bots (
     thread_id TEXT PRIMARY KEY,
     project_id TEXT NOT NULL,
+    assigned_project_ids_json TEXT NOT NULL DEFAULT '[]',
+    peer_environment_ids_json TEXT NOT NULL DEFAULT '[]',
     name TEXT NOT NULL,
+    role_subtitle TEXT NOT NULL DEFAULT '',
+    avatar_text TEXT,
+    avatar_color TEXT NOT NULL DEFAULT 'blue',
     enabled INTEGER NOT NULL DEFAULT 1,
     autonomy_level TEXT NOT NULL DEFAULT 'bounded' CHECK (autonomy_level IN ('observe','bounded','autonomous')),
     charter_md TEXT NOT NULL DEFAULT '',
@@ -232,6 +237,23 @@ const migrateProactiveBots = Effect.fn("T4Sqlite.migration.006_ProactiveBots")(f
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`;
+  const botColumns = yield* sql<{ readonly name: string }>`PRAGMA table_info(t4_bots)`;
+  const botColumnNames = new Set(botColumns.map((col) => col.name));
+  if (!botColumnNames.has("assigned_project_ids_json")) {
+    yield* sql`ALTER TABLE t4_bots ADD COLUMN assigned_project_ids_json TEXT NOT NULL DEFAULT '[]'`;
+  }
+  if (!botColumnNames.has("peer_environment_ids_json")) {
+    yield* sql`ALTER TABLE t4_bots ADD COLUMN peer_environment_ids_json TEXT NOT NULL DEFAULT '[]'`;
+  }
+  if (!botColumnNames.has("role_subtitle")) {
+    yield* sql`ALTER TABLE t4_bots ADD COLUMN role_subtitle TEXT NOT NULL DEFAULT ''`;
+  }
+  if (!botColumnNames.has("avatar_text")) {
+    yield* sql`ALTER TABLE t4_bots ADD COLUMN avatar_text TEXT`;
+  }
+  if (!botColumnNames.has("avatar_color")) {
+    yield* sql`ALTER TABLE t4_bots ADD COLUMN avatar_color TEXT NOT NULL DEFAULT 'blue'`;
+  }
   yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bots_project
     ON t4_bots (project_id, enabled, updated_at DESC)`;
 

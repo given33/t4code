@@ -1,6 +1,6 @@
 import { msg, type Msg } from "gt-react-native";
 
-export const NAVIGATION_TAB_ORDER = ["threads", "pullRequests", "issues", "usage"] as const;
+export const NAVIGATION_TAB_ORDER = ["threads", "bots", "pullRequests", "issues", "usage"] as const;
 /** Built, but left out of the tab bar while workflows are a soft launch on web. */
 type UnlistedTab = "workflows";
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number] | UnlistedTab;
@@ -48,6 +48,7 @@ export function navigationCustomizationAvailable(
 
 export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>> = {
   threads: msg({ context: "navigation tab, list of chat threads" })`Threads`,
+  bots: msg({ context: "navigation tab, proactive digital specialists" })`Bots`,
   pullRequests: msg({ context: "navigation tab, pull requests" })`Pulls`,
   issues: msg({ context: "navigation tab, issues from an issue tracker" })`Issues`,
   workflows: msg({ context: "navigation tab, durable workflow runs" })`Workflows`,
@@ -61,7 +62,20 @@ function isNavigationTab(value: unknown): value is NavigationTab {
 /** Complete older preferences without losing their order or retaining removed sections. */
 export function resolveNavigationTabOrder(saved?: readonly unknown[]): readonly NavigationTab[] {
   if (!saved?.length) return NAVIGATION_TAB_ORDER;
-  return [...new Set([...saved.filter(isNavigationTab), ...NAVIGATION_TAB_ORDER])];
+  const recognized = [...new Set(saved.filter(isNavigationTab))];
+  const result: NavigationTab[] = [...recognized];
+  for (const tab of NAVIGATION_TAB_ORDER) {
+    if (result.includes(tab)) continue;
+    if (tab === "bots") {
+      const threadsIndex = result.indexOf("threads");
+      if (threadsIndex >= 0) {
+        result.splice(threadsIndex + 1, 0, "bots");
+        continue;
+      }
+    }
+    result.push(tab);
+  }
+  return result;
 }
 
 export function moveNavigationTab(

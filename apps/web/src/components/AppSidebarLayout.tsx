@@ -44,6 +44,7 @@ import {
   usePanelNavigationSuppression,
 } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
+import { useBotSheetStore } from "./t4/bots/botSheetStore";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
 import ThreadSidebar from "./Sidebar";
@@ -418,6 +419,17 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       ) {
         // The rich-text composer claims Mod+B only to bold selected text;
         // the toggle stays available everywhere else.
+        return;
+      }
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === "b"
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        useBotSheetStore.getState().toggleSidebarBotsOnlyFilter();
         return;
       }
       if (

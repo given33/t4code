@@ -21,9 +21,14 @@ export function useComposerMentionSections(
   );
   return [
     {
+      key: "bot",
+      label: gt`Specialists (Bots)`,
+      items: items.filter((item) => item.type === "thread" && item.isBot === true),
+    },
+    {
       key: "thread",
       label: bareQuery ? gt`Recent threads` : gt`Threads`,
-      items: items.filter((item) => item.type === "thread"),
+      items: items.filter((item) => item.type === "thread" && item.isBot !== true),
     },
     {
       key: "environment",

@@ -1,4 +1,5 @@
 {
+  "807a1252a52dae78": "Specialist",
   "58340a699c9ec941": "Sidochatt",
   "ee478f4526b4ca8f": "Tråd",
   "e059497cb4d3306a": [
@@ -8992,9 +8993,11 @@
       }
     ]
   ],
+  "418d28e6c6bc4e89": "Gmail-postförvaltare (5 konton)",
   "fc3d8cbf198409a4": "T4 Upstream & Release",
   "f05636f28cae1c17": "TRY-lagervakt",
   "887aacd7bf76acac": "Allmän förvaltare",
+  "ec88119e5d2dfbe2": "Global",
   "5e275683ed1d0dc4": "Endast observera",
   "a54f1e4b0c03ce45": "Begränsad",
   "1bb3a5703b1bf1ef": "Autonom",
@@ -40162,6 +40165,7 @@
       "index"
     ]
   ],
+  "11fa96cad43c86e4": "Specialister (Bots)",
   "4f46e7ff1e98cfd0": "Senaste trådar",
   "ca4c9a2f87404e30": "Datorer",
   "9c8472dd435adfb1": "Expandera tabell",
@@ -40454,10 +40458,34 @@
   "46762a54d2e352f2": "Håll ned Control medan du skrollar för att zooma fönstret. Kortkommandon (Ctrl+, Ctrl−, Ctrl0) fungerar fortfarande.",
   "11766a744a63d1c6": "The provider update could not be started.",
   "5fd1464ec1c029ce": "@ mention menu",
+  "49fd8f65950a963a": "Redigera Bot-tjänst",
+  "9fab3dce2e9bfb91": "Väktare normala",
+  "6e1cf7870eb5af9c": "Pausad",
+  "6128b8f2a2752d8a": "Öppna Bot-tjänst och stadga",
+  "99e142bdd84934b1": "Tjänst",
+  "4ded69266072369e": "Arbetar…",
+  "93515c6977facb7a": "Väktarsond kräver uppmärksamhet",
+  "5418646b976d07c9": "I tjänst",
+  "cfe0fcc17fbc916a": "Inga digitala specialister i tjänst ännu",
+  "c044938a4c79b92d": "Inga specialister matchar det aktuella filtret",
+  "c838c867d401c58b": "Anställ specialist",
+  "b32200d55a2f80b4": "Globala förvaltare (0 repon)",
+  "0702a9d60d277fd8": "Projekt- & multirepo-specialister",
   "144c36399c2bc6d0": "Filter by environment",
   "a65ad03dda72be9a": "Alla",
+  "bc083e3b45ec5551": "Visa alla sessioner och Bots",
+  "f6afd7fe1d7d14c0": "Filtrera specialister (Bots)",
   "31b6579842432f03": "Task board",
   "0abbf2c9b945c872": "Project todos",
+  "f9c426c0187374e1": "Global förvaltare",
+  "3d4100a88648be13": [
+    [
+      "count"
+    ],
+    " valda"
+  ],
+  "a84fe6084c6e705c": "Företagsisolerade repon kan inte blandas med personliga på samma Bot.",
+  "dd4272a69c67b2ed": "Automatiskt länkad eftersom detta repo även finns på denna enhet.",
   "80f03cd530e2a2f6": "Kunde inte spara Bot-tjänst",
   "878ee897d51f7f42": "Bot-tjänst uppdaterad",
   "86e53d24003b97f5": "Tråd befordrad till proaktiv Bot",
@@ -40479,7 +40507,8 @@
     ],
     " per tim"
   ],
-  "d2fc7d961dfce5eb": "t.ex. T4 Upstream Sync Manager",
+  "fac516d3adaf6257": "t.ex. Gmail-postförvaltare",
+  "d6adba88288a73a9": "t.ex. 5 Gmail-konton, kvitton och utkastgodkännande",
   "a50c95659a6e68dc": "Definiera uppdragsmål, rutinåtgärder som tillåts utan att fråga samt röda linjer (release, betalning, offentligt svar) som kräver ett beslutskort.",
   "1727393110a11af7": "Stående anteckningar, tillfälliga releasestopp eller tröskelvärden som underhålls med Bot via CAS.",
   "34b7fd30010f409a": "Spara Bot-tjänst",
@@ -40493,10 +40522,37 @@
   "686758464ccb250f": "Ta bort vakt",
   "bb512472cd1a7820": "Proaktiv Bot-tjänst",
   "0ef325ad0f0e664c": "Befordra till proaktiv Bot",
+  "126df7a2bc285697": "Redo i 1v1-tjänst",
+  "ab8b7075badb4e70": "Stäng sammanfattning",
+  "ddf57f7b821989f1": "Kan inte anställa Bot på denna maskin ännu",
+  "2d4cafce556a2a80": "Vänta tills maskinanslutningen och arbetsytan har laddats.",
+  "a91b697de4a5c242": "Ingen aktiv AI-leverantör konfigurerad på denna maskin",
+  "0619b8e4b3fdea58": "Kunde inte skapa Bot-session",
+  "003bdc5f014b9d4d": "Kunde inte aktivera Bot-tjänst",
+  "92217c9fd9cf743e": "Specialist anställd och i tjänst",
+  "c0a9dac4f8254095": "Specialistnamn",
+  "bd357e8f03a3a98b": "Kort rollbeskrivning",
+  "8fcc52e0fc01d20b": "Ansvarsområde (0 = Global, 1 = Dedikerad, N = Multiprojekt)",
+  "ad6d180da56b23b7": "Global · Inget repo bundet",
+  "8686297d8ead4c4a": "Företag",
+  "7d8a64bde351e36f": "Samstyrda enheter (en hjärna, flerenhetsräckvidd)",
+  "5c6493e88fc20ca6": "Låst till lokal maskin (företagsdomän)",
+  "0711fa59945ade9a": "Samma repo",
+  "ed88f5882f322c77": [
+    "Stationerad på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Permanent 1v1-specialist"
+  ],
   "6848686ec40ee487": "Pausa",
   "201d08cd54a7c9b6": "Snabbmallar (1-klicks Charter, PinBoard och 0-token prob)",
   "86028d92f38914c4": "Bot-namn",
-  "4c0d8adb4a0777cc": "Max väckningar / tim",
+  "f11d8c9f4a9ee220": "Avatar",
+  "02a297e732ded377": "Väckningar/tim",
+  "88b81d51f28e9bbe": "Rollundertitel (visas på sidofältskort)",
+  "bcbfa5289dd7a800": "Brickfärg",
   "47dcf914d2533386": "Autonominivå",
   "e0bcebd72a5f3806": "Stadga Charter (användarexklusiva regler och röda linjer)",
   "ebd9f6199f38cf17": "PinBoard (Botens arbetsminne)",
@@ -40525,10 +40581,33 @@
   "bc565c71a39863f6": "Ta bort Bot-tjänst från denna tråd?",
   "4eaedab237b5fb75": "Detta återställer tråden till en vanlig session och tar bort dess vakter, larm och inkorgskort. Konversationsmeddelanden behålls.",
   "5ca3ba392454c07f": "Ta bort Bot-tjänst",
-  "b21a157d68e79909": "Redigera proaktiv Bots stadga, PinBoard och vakter",
-  "3b562cf655bc5f1e": "Befordra tråd till proaktiv Bot",
-  "6557abe91c04c422": "Proaktiv Bot-tjänst",
-  "ab7cff971539948f": "Sessionsbefordran utan hooks med Prefix-Cache-vänlig Charter & PinBoard, 0-token vakter och ögonblicksbildsbundna beslutskort.",
+  "4506f0dd4a5e000c": "Öppna Bot-tjänst, PinBoard och ansvarsområde",
+  "9b15b545f218a2e8": "Befordra tråd till digital specialist (Bot)",
+  "c984e6a1649820a5": "Bot pausad",
+  "f667feebc1ba7a2a": "Sentinelsond misslyckas: kontrollera tjänstepanelen",
+  "8b4fbff01756075e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " aktiva sonder"
+  ],
+  "4b9b1de5572306f5": "kontrollerad",
+  "dc5c37a3fb5242cc": "Externt инmatningsskydd",
+  "214395fb19ea6beb": [
+    "PinBoard v",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "28b14d2e377f043a": "Specialisttjänst & stadga",
+  "75bbc775aa717038": "Konfigurera avatar, 0/1/N styrda repon, stadga, PinBoard och 0-token-väktare.",
+  "0b0a2dad5ecb1d1e": "Anställ digital specialist (Bot)",
+  "4ed8da9df1fd77ac": "Tilldela en permanent 1v1-specialist till en maskin med 0/1/N repon och 0-token-sonder.",
+  "25930a822b90fd1e": "Stationerad maskin",
+  "fa4677516ef852b4": "Rollmall",
+  "e1359cc13dd2070f": "Anställ & aktivera",
   "3ebbac3f0636514e": "Kunde inte skicka Bot-beslut",
   "0a0db598e9d397b2": "Ögonblicksbilden ändrades före godkännande",
   "2187f09404bcaa8a": "Boten väcktes med en avvikelsevarning så att den verifierar det senaste tillståndet innan den agerar.",
@@ -40937,6 +41016,12 @@
     ],
     " konton"
   ],
+  "83fdfb40f00056db": [
+    [
+      "count"
+    ],
+    " återställningskrediter"
+  ],
   "95e7bb99ed0bf082": [
     "Move ",
     [
@@ -40956,12 +41041,6 @@
     [
       "label"
     ]
-  ],
-  "83fdfb40f00056db": [
-    [
-      "count"
-    ],
-    " återställningskrediter"
   ],
   "6c718c9729445698": "Dölj lista med dolda kort",
   "1ed7834abd812cae": [

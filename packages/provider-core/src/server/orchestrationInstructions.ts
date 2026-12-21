@@ -241,13 +241,21 @@ export function t3OrchestrationSystemPrompt(
   return hasT3Mcp ? orchestrationInstructions(hasDeviceTools, hasBrowserTools) : undefined;
 }
 
+export interface T4BotScopeProjectInstruction {
+  readonly title: string;
+  readonly workspaceRoot: string;
+}
+
 export interface T4BotDutyInstructionInput {
   readonly name: string;
+  readonly roleSubtitle?: string;
   readonly autonomyLevel: "observe" | "bounded" | "autonomous";
   readonly charterRev: number;
   readonly charterMd: string;
   readonly pinboardRev: number;
   readonly pinboardMd: string;
+  readonly scopeProjects?: ReadonlyArray<T4BotScopeProjectInstruction>;
+  readonly peerEnvironmentIds?: ReadonlyArray<string>;
   readonly untrustedIngress?: boolean;
 }
 
@@ -267,9 +275,28 @@ const BOT_AUTONOMY_GUIDANCE: Record<T4BotDutyInstructionInput["autonomyLevel"], 
 export function formatT4BotDutyInstructions(input: T4BotDutyInstructionInput): string {
   const charter = input.charterMd.trim() || "(No charter configured yet. Act conservatively.)";
   const pinboard = input.pinboardMd.trim() || "(Empty pinboard.)";
+  const peerAttr =
+    input.peerEnvironmentIds && input.peerEnvironmentIds.length > 0
+      ? ` peer_environments=${JSON.stringify(input.peerEnvironmentIds.join(","))}`
+      : "";
+  const peerLine =
+    input.peerEnvironmentIds && input.peerEnvironmentIds.length > 0
+      ? `\nCo-governed peer environment IDs (reachable via \`delegate_task\` \`target.environmentId\`): ${input.peerEnvironmentIds.join(", ")}`
+      : "";
+  const scopeSection =
+    input.scopeProjects === undefined
+      ? peerLine
+        ? `<bot_scope kind="multi_device"${peerAttr}>${peerLine.trim()}</bot_scope>`
+        : null
+      : input.scopeProjects.length === 0
+        ? `<bot_scope kind="global"${peerAttr}>Global personal/machine steward (0 repositories bound).${peerLine}</bot_scope>`
+        : `<bot_scope kind="projects" count="${input.scopeProjects.length}"${peerAttr}>\n${input.scopeProjects
+            .map((project) => `- ${project.title}: ${project.workspaceRoot}`)
+            .join("\n")}${peerLine}\n</bot_scope>`;
   const sections = [
-    `<t4_bot_duty name=${JSON.stringify(input.name)} autonomy="${input.autonomyLevel}" charter_rev="${input.charterRev}" pinboard_rev="${input.pinboardRev}">`,
+    `<t4_bot_duty name=${JSON.stringify(input.name)}${input.roleSubtitle?.trim() ? ` role=${JSON.stringify(input.roleSubtitle.trim())}` : ""} autonomy="${input.autonomyLevel}" charter_rev="${input.charterRev}" pinboard_rev="${input.pinboardRev}">`,
     BOT_AUTONOMY_GUIDANCE[input.autonomyLevel],
+    ...(scopeSection !== null ? [scopeSection] : []),
     `Tools: \`t4_bot_pin_update\` (update <bot_pinboard> with \`expectedRevision:${input.pinboardRev}\`), \`t4_bot_set_alarm\` (one-shot recheck alarm, overwrites same \`alarmKey\`), \`t4_bot_submit_inbox\` (\`digest\` | \`question\` | \`decision\` | \`critical\`, include \`snapshotFingerprint\` on decisions), \`t4_bot_sentinel_status\` (inspect/update sentinel cursors).`,
     `<bot_charter rev="${input.charterRev}">\n${charter}\n</bot_charter>`,
     `<bot_pinboard rev="${input.pinboardRev}">\n${pinboard}\n</bot_pinboard>`,

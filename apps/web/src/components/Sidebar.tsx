@@ -291,6 +291,10 @@ import {
   SidebarEnvironmentFilter,
   useEnabledEnvironmentLabelById,
 } from "./sidebar/t4/SidebarEnvironmentFilter";
+import { SidebarBotRow } from "./sidebar/t4/SidebarBotRow";
+import { SidebarBotsRosterView } from "./sidebar/t4/SidebarBotsRosterView";
+import { useBotSheetStore } from "./t4/bots/botSheetStore";
+import { useScopedBotsIndex } from "../state/proactiveBots";
 import {
   advanceDraftPromotionRouteState,
   INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
@@ -1365,8 +1369,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     excludedEnvironmentIds.size === 0
       ? allThreads
       : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
+  const sidebarBotsOnlyFilter = useBotSheetStore((state) => state.sidebarBotsOnlyFilter);
+  const openHireDialog = useBotSheetStore((state) => state.openHireDialog);
+  const { botsByThreadKey, allBots: allScopedBots } = useScopedBotsIndex();
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
-  const listedThreads =
+  const baseListedThreads =
     promotingDraftThreadKeys.length === 0
       ? threads
       : threads.map((thread) =>
@@ -1374,6 +1381,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         );
+  // Specialists (Bots) stay permanently on duty and never drop into Settled; global or multi-repo
+  // Bots float in the top pinned area during hybrid session+Bot layout.
+  const listedThreads =
+    botsByThreadKey.size === 0
+      ? baseListedThreads
+      : baseListedThreads.map((thread) => {
+          const botRecord = botsByThreadKey.get(threadShellKey(thread));
+          if (!botRecord || !botRecord.bot.enabled) return thread;
+          const floatsGlobally = botRecord.bot.assignedProjectIds.length !== 1;
+          return {
+            ...thread,
+            title: botRecord.bot.name,
+            settledAt: null,
+            snoozedUntil: null,
+            ...(floatsGlobally && thread.pinnedAt === null
+              ? { pinnedAt: botRecord.bot.createdAt }
+              : {}),
+            ...(botRecord.bot.assignedProjectIds.length === 1
+              ? { projectId: botRecord.bot.assignedProjectIds[0]! }
+              : {}),
+          };
+        });
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
@@ -3970,8 +3999,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   onOpenAddProject={openAddProjectCommandPalette}
                 />
               }
-              onNewThread={handleNewThreadClick}
-              newThreadDisabled={projects.length === 0}
+              onNewThread={(event) => {
+                if (sidebarBotsOnlyFilter) {
+                  openHireDialog(environmentScopeIds[0] ?? primaryEnvironmentId);
+                  return;
+                }
+                handleNewThreadClick(event);
+              }}
+              newThreadDisabled={!sidebarBotsOnlyFilter && projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
               showNewThreadInProjectHint={!canReuseCurrentProject}
@@ -3996,7 +4031,30 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         }
       >
         <SidebarGroup className="flex-1" role="presentation">
-          {showRecentSearches ? (
+          {sidebarBotsOnlyFilter ? (
+            <SidebarBotsRosterView
+              allBots={allScopedBots}
+              threadByKey={threadByKey}
+              routeRowThreadKey={routeRowThreadKey}
+              scopedEnvironmentIds={scopedEnvironmentIds}
+              scopedProjectKeys={scopedProjectKeys}
+              excludedEnvironmentIds={excludedEnvironmentIds}
+              searchQuery={threadSearchQuery}
+              defaultHireEnvironmentId={environmentScopeIds[0] ?? primaryEnvironmentId}
+              environmentMachineById={environmentMachineById}
+              providerEntriesByEnvironment={providerEntriesByEnvironment}
+              resolveProjectTitle={(envId, projId) =>
+                projectDisplayNameByKey.get(`${envId}:${projId}`) ??
+                projectByKey.get(`${envId}:${projId}`)?.title
+              }
+              resolveProjectHint={(envId, projId) => {
+                const proj = projectByKey.get(`${envId}:${projId}`);
+                return proj?.repositoryIdentity?.canonicalKey ?? proj?.title ?? null;
+              }}
+              onActivate={(ref) => navigateToThread(ref)}
+              onContextMenu={handleThreadContextMenu}
+            />
+          ) : showRecentSearches ? (
             <>
               <ul
                 id="sidebar-thread-search-results"
@@ -4157,7 +4215,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             )
           ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
-          {showEmptyState ? (
+          {!sidebarBotsOnlyFilter && showEmptyState ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               {projects.length === 0 ? (
                 <>
@@ -4210,7 +4268,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               )}
             </div>
           ) : null}
-          {showThreadList ? (
+          {!sidebarBotsOnlyFilter && showThreadList ? (
             <DndContext
               sensors={dndSensors}
               autoScroll={isContextDrag ? false : SIDEBAR_AUTO_SCROLL}
@@ -4267,6 +4325,40 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
                       );
+                      const botRecord = botsByThreadKey.get(threadKey);
+                      if (botRecord && botRecord.bot.enabled) {
+                        const primaryProjId =
+                          botRecord.bot.assignedProjectIds[0] ?? botRecord.bot.projectId;
+                        const botProj = projectByKey.get(
+                          `${thread.environmentId}:${primaryProjId}`,
+                        );
+                        return (
+                          <SidebarBotRow
+                            key={threadKey}
+                            record={botRecord}
+                            thread={thread}
+                            isActive={routeRowThreadKey === threadKey}
+                            showEnvironmentLabel
+                            environmentMachine={
+                              environmentMachineById.get(thread.environmentId) ?? "server"
+                            }
+                            providerEntryByInstanceId={
+                              providerEntriesByEnvironment.get(thread.environmentId) ??
+                              EMPTY_PROVIDER_ENTRIES
+                            }
+                            resolveProjectTitle={(envId, projId) =>
+                              projectDisplayNameByKey.get(`${envId}:${projId}`) ??
+                              projectByKey.get(`${envId}:${projId}`)?.title
+                            }
+                            projectHint={
+                              botProj?.repositoryIdentity?.canonicalKey ?? botProj?.title ?? null
+                            }
+                            navigationParent={folderRow}
+                            onActivate={(ref) => navigateToThread(ref)}
+                            onContextMenu={handleThreadContextMenu}
+                          />
+                        );
+                      }
                       const isCard =
                         section === "active" || section === "pinned" || section === "working";
                       const outline = outlines.get(threadKey);
