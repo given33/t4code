@@ -745,6 +745,66 @@
       "sha": "7069244d3e",
       "pr": 58693,
       "reason": "Depends on deferred shared threadListLayout.ts."
+    },
+    {
+      "sha": "704a041d1c",
+      "pr": 61472,
+      "reason": "Whole thread-group pin/settle/snooze depends on the deferred shared threadList/threadGroup foundations; T4 keeps its own ThreadListV2 grouping."
+    },
+    {
+      "sha": "2f5ad6d58b",
+      "pr": 61559,
+      "reason": "Read bare file paths aloud as chips belongs to the deferred Read Aloud stack (readAloud.ts absent in T4)."
+    },
+    {
+      "sha": "666a16d6bc",
+      "pr": 61429,
+      "reason": "Relative-time threadListLayout portion deferred with the shared list; the shared relative-time helper and route usages were ported."
+    },
+    {
+      "sha": "57358fff68",
+      "pr": 61221,
+      "reason": "Transcription model language search UI uses absent ModelCatalogToolbar/ReadAloud settings; the locale-aware filter logic was applied."
+    },
+    {
+      "sha": "c98084f42b",
+      "pr": 59425,
+      "reason": "Delegated-task wake fold behavior depends on deferred client-runtime work-log/threadFeed.ts."
+    },
+    {
+      "sha": "881c369d02",
+      "pr": 61212,
+      "reason": "Project icon search exact-icon ordering depends on deferred client-runtime threadGroupEditor.ts."
+    },
+    {
+      "sha": "5a4a5920ec",
+      "pr": 60673,
+      "reason": "Scratch-move recovery after receiver loses upload ownership needs runtimeLayer handoff wiring not present in T4."
+    },
+    {
+      "sha": "d39a0b1a31",
+      "pr": 59611,
+      "reason": "TanStack source media fetch credential/cache scoping depends on absent tanStackSourceMediaFetch.ts."
+    },
+    {
+      "sha": "30d33dc386",
+      "pr": 61586,
+      "reason": "Mobile streaming markdown prepare-only-open-block perf depends on the T4-divergent nativeMarkdownStream lastParse; pure check exports were restored."
+    },
+    {
+      "sha": "4c66f86f10",
+      "pr": 61400,
+      "reason": "Mobile autolink streaming reparse perf depends on the same deferred lastParse path."
+    },
+    {
+      "sha": "fa4dcc1ff3",
+      "pr": 59984,
+      "reason": "ACP detachedAwaitedToolIds roster not adopted; T4 uses its equivalent expiredHoldCommandIds mechanism (Lock #11)."
+    },
+    {
+      "sha": "d4f95431e4",
+      "pr": 60065,
+      "reason": "ACP roster follow-up for the same detached-tool mechanism T4 replaced."
     }
   ],
   "history": [
@@ -952,5 +1012,10 @@
       "excluded": 3,
       "notes": "Full pre-release sync of 466/495 upstream commits across 4 balanced workers (W1 Server/Migrations Kuka-T, W2 Web/Forgejo/Bitbucket seed-serving, W3 Mobile/ACP/Shared/Relay Kuka-T, W4 Client/Desktop/Sidebar seed-serving; weights 67.3/67/67/67) + seed-serving Web TS alignment pass (0 markers, 0 TS errors across all 41 workspaces): fixes ThreadSyncError Atom.make null._tag crash (#59290 via Atom.readable), shared client/composer-editor/theme/Ghostty package extraction (#58484 + packages/terminal-ghostty while preserving T4 environmentsMap.logic transport fields & composer-rich-text-doc), /fork command (#56335), sidebar environment filter (#25069 preserving Lock #8), Cohere Transcribe 2 local dictation (#50877), multi-GitHub account routing (#21581/#21582/#21583), SQLite migrations 155-162 (renumbered +1 after T4 154_RunUpdatedEventIndex), Antigravity/usage/SQLite/Web/Terminal perf sweeps (#58393/#58403/#58394/#58958/#59131/#59133/#59291/#59304/#59276/#59232/#59169/#59113/#59092/#59065), macOS update download-attempt backoff (#59130 preserving Lock #10), and mobile iOS keyboard/scroll fixes (#59095/#57759). Skipped 26 mobile-nitro/redline commits; deferred Read Aloud follow-ups (#59114/#58940/#58227/#58742/#58897), partial #58658 mobile ThreadGroupEditSheet UI, and #58693."
     }
-  ]
+  ],
+  "rangeNotes": {
+    "syncedRange": "07437ce50f..a824de05e4",
+    "migrationRenumbering": "Upstream migrations 162-173 were renumbered to T4 163-174 to avoid colliding with T4 existing 162_TimelineHistoryReadIndexes (T4 inserts extra migrations earlier; e.g. TurnItemFoldPlanningIndexes is T4 142 vs upstream 139). Registry ids, LONG_MIGRATION_IDS and test boundaries were mapped by name.",
+    "partialServerPorts": "Some Orchestrator/ProjectionStore behavior commits (#60670,#60257,#60515,#59996,#60218,#60016,#61511,#60353,#57956,#60473) had filter/SQL plumbing ported but full Orchestrator-side wiring remains a follow-up; typecheck is 0 new and desktop build passes."
+  }
 }
