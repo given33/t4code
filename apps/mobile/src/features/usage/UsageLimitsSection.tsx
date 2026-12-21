@@ -15,6 +15,7 @@ import {
 } from "@t3tools/contracts";
 import {
   type ResetCreditChoice,
+  isEnvironmentLimitsFailureCovered,
   paceOf,
   paceRemainingPercent,
   remainingPercent,
@@ -390,7 +391,7 @@ export function useRefreshLimits(
   active = false,
 ) {
   const registry = useContext(RegistryContext);
-  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const now = useNowMinuteMs();
   const [refreshing, setRefreshing] = useState(false);
   const refreshingRef = useRef(false);
@@ -398,6 +399,7 @@ export function useRefreshLimits(
     ([environmentId]) =>
       selectedEnvironmentIds === null || selectedEnvironmentIds.has(environmentId),
   );
+  const selectedMap = new Map(selected);
   const connectedIds = selected
     .filter(([, presentation]) => presentation.connection.phase === "connected")
     .map(([environmentId]) => environmentId);
@@ -416,7 +418,11 @@ export function useRefreshLimits(
     ),
   );
   const failedLabels = selected
-    .filter(([environmentId]) => failedIds.has(environmentId))
+    .filter(
+      ([environmentId]) =>
+        failedIds.has(environmentId) &&
+        !isEnvironmentLimitsFailureCovered(selectedMap, environmentId, now),
+    )
     .map(([, presentation]) =>
       resolveEnvironmentLabel(presentation.serverConfig, presentation.entry.target.label),
     );

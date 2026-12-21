@@ -29,11 +29,17 @@ export function modelUsageWindows(provider: ServerProvider | undefined, model: s
     if (window.modelIds && !window.modelIds.includes(model)) return false;
     if (window.providerIds && !window.providerIds.includes(model.split("/")[0] ?? "")) return false;
     switch (provider?.driver) {
-      case "cursor":
+      case "cursor": {
+        const hasSplitBuckets =
+          windows.some((entry) => entry.id === "apiPercentUsed") &&
+          windows.some((entry) => entry.id === "autoPercentUsed");
         return (
           window.id === "apiPercentUsed" ||
+          window.id === "subscription" ||
+          (!hasSplitBuckets && window.id === "totalPercentUsed") ||
           (/^(auto|default|grok|composer)/.test(model) && window.id === "autoPercentUsed")
         );
+      }
       case "antigravity": {
         // A saved default is an alias of the model the instance advertises as its default.
         const slug = provider.models.find((entry) => entry.aliases?.includes(model))?.slug ?? model;

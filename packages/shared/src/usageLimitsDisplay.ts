@@ -414,6 +414,58 @@ function preferenceRichnessScore(prefs: UsageLimitsDisplayPreferences): number {
   return cardCount * 10 + orderBonus;
 }
 
+// Legacy retired `grok` ACP card preferences seamlessly carry over into `cursor` (Grok Build).
+const LEGACY_CARD_KEY_ALIASES: Readonly<Record<string, string>> = {
+  grok: "cursor",
+};
+
+function canonicalCardKey(key: string): string {
+  return LEGACY_CARD_KEY_ALIASES[key] ?? key;
+}
+
+function migrateDisplayPreferences(
+  prefs: UsageLimitsDisplayPreferences,
+): UsageLimitsDisplayPreferences {
+  const hasLegacyOrder = prefs.cardOrder?.some((key) => key in LEGACY_CARD_KEY_ALIASES) ?? false;
+  const hasLegacyCard =
+    prefs.cards !== undefined &&
+    Object.keys(prefs.cards).some((key) => key in LEGACY_CARD_KEY_ALIASES);
+  if (!hasLegacyOrder && !hasLegacyCard) return prefs;
+
+  let nextCardOrder = prefs.cardOrder;
+  if (hasLegacyOrder && prefs.cardOrder) {
+    const deduped: string[] = [];
+    for (const rawKey of prefs.cardOrder) {
+      const key = canonicalCardKey(rawKey);
+      if (!deduped.includes(key)) deduped.push(key);
+    }
+    nextCardOrder = deduped;
+  }
+
+  let nextCards = prefs.cards;
+  if (hasLegacyCard && prefs.cards) {
+    const migrated: Record<string, UsageLimitsCardDisplayPreference> = {};
+    for (const [rawKey, pref] of Object.entries(prefs.cards)) {
+      if (!(rawKey in LEGACY_CARD_KEY_ALIASES)) {
+        migrated[rawKey] = pref;
+      }
+    }
+    for (const [rawKey, pref] of Object.entries(prefs.cards)) {
+      const canonical = LEGACY_CARD_KEY_ALIASES[rawKey];
+      if (canonical && !(canonical in migrated)) {
+        migrated[canonical] = pref;
+      }
+    }
+    nextCards = migrated;
+  }
+
+  return {
+    ...prefs,
+    ...(nextCardOrder !== undefined ? { cardOrder: nextCardOrder } : {}),
+    ...(nextCards !== undefined ? { cards: nextCards } : {}),
+  };
+}
+
 /**
  * Resolves the authoritative `usageLimitsDisplay` across connected environments and local fallback.
  * Prefers the newest `updatedAt` (last-write-wins), preventing stale or older servers from
@@ -450,7 +502,7 @@ export function resolveSyncedUsageLimitsDisplay(
   }
   consider(localFallback);
 
-  return winner ?? {};
+  return winner ? migrateDisplayPreferences(winner) : {};
 }
 
 export function mergeUsageLimitsDisplayPreferences(

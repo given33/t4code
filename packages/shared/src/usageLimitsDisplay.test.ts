@@ -316,4 +316,17 @@ describe("balance split parsing and synced preferences merge", () => {
     expect(resolved.ordered[0]?.displayLabel).toBe("Pro200");
     expect(resolved.ordered[0]?.pref?.hiddenMetrics).toEqual(["primary"]);
   });
+
+  it("migrates legacy grok card order and card preferences into cursor", () => {
+    const resolved = resolveSyncedUsageLimitsDisplay(new Map(), {
+      updatedAt: 100,
+      cardOrder: ["codex", "grok", "claudeAgent"],
+      cards: {
+        grok: { hidden: true },
+      },
+    });
+    expect(resolved.cardOrder).toEqual(["codex", "cursor", "claudeAgent"]);
+    expect(resolved.cards?.cursor).toEqual({ hidden: true });
+    expect(resolved.cards?.grok).toBeUndefined();
+  });
 });

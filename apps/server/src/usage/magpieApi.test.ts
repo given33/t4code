@@ -273,7 +273,8 @@ it.effect(
 
       const cached = yield* api.readQuotas({ url: MAGPIE_AUTO_URL, managementKey: "" });
       expect(cached.origin).toBe("http://127.0.0.1:3100");
-      expect(cached.accounts[0]?.driver).toBe(ProviderDriverKind.make("grok"));
+      expect(cached.accounts[0]?.driver).toBe(ProviderDriverKind.make("cursor"));
+      expect(cached.accounts[0]?.usageLimits.windows[0]?.id).toBe("subscription");
 
       yield* api.readQuotas({ url: MAGPIE_AUTO_URL, managementKey: "", fresh: true });
       expect(requestedUrls).toEqual([
@@ -424,4 +425,41 @@ it("suppresses native limits only when pinned to Magpie", () => {
   expect(suppressed[0]?.usageLimits).toBeUndefined();
   expect(suppressed[1]?.usageLimits?.windows[0]?.usedPercent).toBe(50);
   expect(suppressMagpieManagedNativeLimits([pinnedProvider], [])[0]?.usageLimits).toBeDefined();
+});
+
+it("maps grok and xai to cursor with subscription window id and validates email-shaped users", () => {
+  const mapped = mapMagpieQuotaEntries(
+    [
+      {
+        provider: "grok",
+        name: "Grok",
+        kind: "subscription",
+        user: "dev@example.com",
+        windows: [{ name: "7 days", used: 25, remaining: 75 }],
+      },
+      {
+        provider: "xai",
+        name: "xAI",
+        kind: "subscription",
+        user: "DisplayNameOnly",
+        windows: [{ name: "30 days", used: 40, remaining: 60 }],
+      },
+    ],
+    "2026-12-21T00:00:00.000Z",
+  );
+  expect(mapped.accounts).toHaveLength(2);
+  expect(mapped.accounts[0]).toMatchObject({
+    driver: ProviderDriverKind.make("cursor"),
+    email: "dev@example.com",
+    usageLimits: {
+      windows: [{ id: "subscription", kind: "weekly", label: "Weekly", usedPercent: 25 }],
+    },
+  });
+  expect(mapped.accounts[1]).toMatchObject({
+    driver: ProviderDriverKind.make("cursor"),
+    usageLimits: {
+      windows: [{ id: "subscription", kind: "monthly", label: "Monthly", usedPercent: 40 }],
+    },
+  });
+  expect(mapped.accounts[1]?.email).toBeUndefined();
 });

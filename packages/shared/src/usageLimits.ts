@@ -31,6 +31,21 @@ import {
 export * from "./t4/usageLimits.ts";
 
 const MINUTE = 60_000;
+const MAGPIE_SSOT_GRACE_MS = 10 * MINUTE;
+const LIMIT_COVERAGE_STALE_MS = 60 * MINUTE;
+
+const safeTimestampMs = (iso: string | undefined): number => {
+  if (!iso) return Number.NEGATIVE_INFINITY;
+  const parsed = Date.parse(iso);
+  return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+};
+
+const ACTIONABLE_AUTH_FAILURE_PATTERN =
+  /sign[- ]?in|expired|re-?auth|unauthorized|logged out|add the account again|http 401/i;
+
+export function isActionableAuthLimitFailure(message: string | undefined): boolean {
+  return message !== undefined && ACTIONABLE_AUTH_FAILURE_PATTERN.test(message);
+}
 
 // Seat-based Codex plans spend credits only after their plan windows. An empty
 // credit balance is a hard limit only on plans without those windows.
@@ -135,7 +150,10 @@ export function exhaustedUsageWindow(
         !windows.some(({ id }) => id === "autoPercentUsed")
           ? exhausted.find((window) => window.id === "totalPercentUsed")
           : undefined;
-      return total ?? (/^(auto|default|grok|composer)/.test(model) ? auto && api : api);
+      const subscription = exhausted.find((window) => window.id === "subscription");
+      return (
+        total ?? (/^(auto|default|grok|composer)/.test(model) ? auto && api : api) ?? subscription
+      );
     }
     case "antigravity": {
       // `agy usage` meters Gemini and Claude/GPT ("3p-") models in separate buckets.
@@ -425,7 +443,7 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
       const environmentLabels = seen?.environmentLabels ?? new Set<string>();
       environmentLabels.add(resolveLimitPresentationLabel(presentation));
       const freshest =
-        seen && Date.parse(seen.source.checkedAt) >= Date.parse(source.checkedAt)
+        seen && safeTimestampMs(seen.source.checkedAt) >= safeTimestampMs(source.checkedAt)
           ? seen.source
           : source;
       sources.set(key, { source: freshest, environmentLabels });
@@ -441,52 +459,89 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
   }));
 }
 
+function mergeLimitWindows(
+  driver: ServerProvider["driver"],
+  winner: ServerProviderUsageLimits,
+  loser: ServerProviderUsageLimits,
+): ReadonlyArray<ServerProviderUsageWindow> {
+  if (loser.windows.length === 0) return winner.windows;
+  const winnerMs = safeTimestampMs(winner.checkedAt);
+  const loserMs = safeTimestampMs(loser.checkedAt);
+  // Avoid resurrecting hours-old windows from a disconnected device alongside fresh live data.
+  if (
+    Number.isFinite(winnerMs) &&
+    Number.isFinite(loserMs) &&
+    winnerMs - loserMs > LIMIT_COVERAGE_STALE_MS
+  ) {
+    return winner.windows;
+  }
+  const seen = new Set(winner.windows.map((window) => poolKey(driver, window)));
+  const extras: ServerProviderUsageWindow[] = [];
+  for (const window of loser.windows) {
+    const windowKey = poolKey(driver, window);
+    if (seen.has(windowKey)) continue;
+    seen.add(windowKey);
+    extras.push(window);
+  }
+  return extras.length === 0 ? winner.windows : [...winner.windows, ...extras];
+}
+
 export function collectLimitAccounts(presentations: LimitPresentations): readonly LimitAccount[] {
   const accounts = new Map<string, LimitAccount>();
-  const creditSources = new Map<string, LimitAccount>();
+  const redeemableCreditSources = new Map<string, LimitAccount>();
+  const readonlyCreditSources = new Map<string, LimitAccount>();
   const hubRedeems = new Map<string, LimitAccount>();
   const planSources = new Map<string, LimitAccount>();
-  const magpieKeys = new Set<string>();
+  const magpieState = new Map<string, { readonly checkedAtMs: number }>();
   const merge = (key: string, next: LimitAccount, fromMagpie = false) => {
+    const nextMs = safeTimestampMs(next.limits.checkedAt);
     // Prefer hub redemption to clear its routing cooldown too; displayed balance still follows the freshest read.
     const previousHub = hubRedeems.get(key);
     if (
       next.redeem &&
       "sourceId" in next.redeem.input &&
-      (!previousHub || Date.parse(next.limits.checkedAt) > Date.parse(previousHub.limits.checkedAt))
+      (!previousHub || nextMs > safeTimestampMs(previousHub.limits.checkedAt))
     ) {
       hubRedeems.set(key, next);
     }
-    const previousCredit = creditSources.get(key);
-    if (
-      next.limits.resetCredits &&
-      (!previousCredit ||
-        Date.parse(next.limits.checkedAt) > Date.parse(previousCredit.limits.checkedAt))
-    ) {
-      creditSources.set(key, next);
+    if (next.limits.resetCredits) {
+      // Never let Magpie's read-only reset credit count clobber a clickable native/hub credit.
+      const targetMap = next.redeem !== null ? redeemableCreditSources : readonlyCreditSources;
+      const previousCredit = targetMap.get(key);
+      if (!previousCredit || nextMs > safeTimestampMs(previousCredit.limits.checkedAt)) {
+        targetMap.set(key, next);
+      }
     }
     const previousPlan = planSources.get(key);
-    if (
-      next.plan &&
-      (!previousPlan ||
-        Date.parse(next.limits.checkedAt) > Date.parse(previousPlan.limits.checkedAt))
-    ) {
+    if (next.plan && (!previousPlan || nextMs > safeTimestampMs(previousPlan.limits.checkedAt))) {
       planSources.set(key, next);
     }
     const previous = accounts.get(key);
     if (!previous) {
-      if (fromMagpie) magpieKeys.add(key);
+      if (fromMagpie) magpieState.set(key, { checkedAtMs: nextMs });
       accounts.set(key, next);
       return;
     }
-    // When Magpie reports a readable account for a non-native-pinned driver, prefer Magpie as SSOT.
-    const preferNextAsMagpie = fromMagpie && !magpieKeys.has(key);
-    const keepPreviousAsMagpie = !fromMagpie && magpieKeys.has(key);
-    const fresher =
-      preferNextAsMagpie ||
-      (!keepPreviousAsMagpie &&
-        Date.parse(next.limits.checkedAt) > Date.parse(previous.limits.checkedAt));
-    if (fromMagpie) magpieKeys.add(key);
+    const prevMs = safeTimestampMs(previous.limits.checkedAt);
+    const prevMagpie = magpieState.get(key);
+    const prevIsMagpie = prevMagpie !== undefined;
+    // Prefer Magpie as SSOT while its reading stays within the freshness grace window;
+    // when Magpie is stale/offline past the grace window, let a fresher report take over.
+    let fresher: boolean;
+    if (fromMagpie && !prevIsMagpie) {
+      fresher = nextMs >= prevMs - MAGPIE_SSOT_GRACE_MS;
+    } else if (!fromMagpie && prevIsMagpie) {
+      fresher = nextMs > prevMs + MAGPIE_SSOT_GRACE_MS;
+    } else {
+      fresher = nextMs > prevMs;
+    }
+    if (fromMagpie && (fresher || !prevIsMagpie)) {
+      if (fresher) {
+        magpieState.set(key, { checkedAtMs: nextMs });
+      }
+    } else if (!fromMagpie && fresher) {
+      magpieState.delete(key);
+    }
     const environments = [
       ...previous.environments,
       ...next.environments.filter(
@@ -495,7 +550,9 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
       ),
     ];
     const winner = fresher ? next : previous;
-    const creditSource = creditSources.get(key);
+    const loser = fresher ? previous : next;
+    const redeemableCredit = redeemableCreditSources.get(key);
+    const creditSource = redeemableCredit ?? readonlyCreditSources.get(key);
     // A hub e-mail names the account better than the driver's default instance name.
     const hubEmail = [previous, next].some(
       (account) => account.environments.length === 0 && account.email,
@@ -512,6 +569,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
       !previous.identityKey.startsWith("hub:")
         ? previous.identityKey
         : (next.identityKey ?? previous.identityKey);
+    const mergedWindows = mergeLimitWindows(previous.driver, winner.limits, loser.limits);
     accounts.set(key, {
       ...previous,
       ...(identityKey ? { identityKey } : {}),
@@ -525,6 +583,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
         (creditSource ? creditSource.redeem : (winner.redeem ?? previous.redeem ?? next.redeem)),
       limits: {
         ...winner.limits,
+        windows: mergedWindows,
         ...(creditSource?.limits.resetCredits
           ? { resetCredits: creditSource.limits.resetCredits }
           : { resetCredits: undefined }),
@@ -613,41 +672,240 @@ export interface UnshownFailedHubAccount {
   readonly name: string;
 }
 
-/** Hub accounts whose read failed and that no other report shows as a row, with identity keys and names. */
-export function unshownFailedHubAccountEntries(
-  presentations: LimitPresentations,
-): ReadonlyMap<UsageLimitSourceAccount, UnshownFailedHubAccount> {
+interface HealthyContributor {
+  readonly contributorId: string;
+  readonly environmentId: EnvironmentId;
+  readonly checkedAtMs: number;
+}
+
+export interface LimitCoverageIndex {
+  readonly resolveKey: ReturnType<typeof accountKeyResolver>;
+  readonly nativeOnlyDriversByEnv: ReadonlyMap<
+    EnvironmentId,
+    ReadonlySet<ServerProvider["driver"]>
+  >;
+  readonly isCoveredByOther: (
+    resolvedKey: string | null,
+    selfContributorId: string,
+    now?: number,
+    requireOtherEnvironment?: EnvironmentId,
+  ) => boolean;
+  readonly isHubCovered: (rowKey: string, selfContributorId: string, now?: number) => boolean;
+  readonly isSharedSourceCovered: (
+    environmentId: EnvironmentId,
+    source: UsageLimitSourceSnapshot,
+    now?: number,
+  ) => boolean;
+}
+
+function isFreshForCoverage(checkedAtMs: number, now?: number): boolean {
+  if (now === undefined || !Number.isFinite(now)) return true;
+  return Number.isFinite(checkedAtMs) && now - checkedAtMs <= LIMIT_COVERAGE_STALE_MS;
+}
+
+export function buildLimitCoverageIndex(presentations: LimitPresentations): LimitCoverageIndex {
   const resolveKey = limitAccountKeyResolver(presentations);
-  const shownRows = new Set<string>();
   const nativeOnlyDriversByEnv = new Map<EnvironmentId, Set<ServerProvider["driver"]>>();
+  const healthyByRowKey = new Map<string, HealthyContributor[]>();
+  const healthySharedHubs = new Map<
+    string,
+    Array<{ readonly environmentId: EnvironmentId; readonly checkedAtMs: number }>
+  >();
+
+  const addHealthy = (rowKey: string, entry: HealthyContributor) => {
+    const list = healthyByRowKey.get(rowKey);
+    if (list) list.push(entry);
+    else healthyByRowKey.set(rowKey, [entry]);
+  };
+
   for (const [environmentId, presentation] of presentations) {
     const envProviders = presentation.serverConfig?.providers ?? [];
     const nativeOnly = nativeOnlyDriversForEnvironment(envProviders);
     nativeOnlyDriversByEnv.set(environmentId, nativeOnly);
+    const sources = presentation.serverConfig?.usageLimitSources ?? [];
+    const hasMagpieSource = sources.some((source) => source.kind === "magpie");
+
     for (const provider of providersWithLimits(envProviders)) {
-      if (provider.usageLimits && limitsNotice(provider.usageLimits) === null) {
-        shownRows.add(nativeRowKey(resolveKey, environmentId, provider));
-      }
+      if (hasMagpieSource && provider.usageLimitSource === "magpie") continue;
+      if (!provider.usageLimits || limitsNotice(provider.usageLimits) !== null) continue;
+      addHealthy(nativeRowKey(resolveKey, environmentId, provider), {
+        contributorId: `native:${environmentId}:${provider.instanceId}`,
+        environmentId,
+        checkedAtMs: safeTimestampMs(provider.usageLimits.checkedAt),
+      });
     }
-    for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
+
+    for (const source of sources) {
+      const localIdentity = `${environmentId}:${source.id}`;
+      const identity = hubIdentity(environmentId, source);
+      const isSharedRemote = identity !== localIdentity;
+      const sourceHasHealthyData =
+        !source.error &&
+        (source.kind === "http"
+          ? (source.quotaAccounts?.length ?? 0) > 0
+          : source.kind === "magpie"
+            ? source.accounts.some((account) => limitsNotice(account.usageLimits) === null) ||
+              (source.quotaAccounts?.length ?? 0) > 0 ||
+              (source.balances?.length ?? 0) > 0
+            : source.accounts.some((account) => limitsNotice(account.usageLimits) === null));
+      if (isSharedRemote && sourceHasHealthyData) {
+        const list = healthySharedHubs.get(identity);
+        const entry = { environmentId, checkedAtMs: safeTimestampMs(source.checkedAt) };
+        if (list) list.push(entry);
+        else healthySharedHubs.set(identity, [entry]);
+      }
+
       for (const account of source.accounts) {
         if (source.kind === "magpie" && nativeOnly.has(account.driver)) continue;
-        if (limitsNotice(account.usageLimits) === null) {
-          shownRows.add(hubRowKey(resolveKey, environmentId, source, account));
-        }
+        if (limitsNotice(account.usageLimits) !== null) continue;
+        addHealthy(hubRowKey(resolveKey, environmentId, source, account), {
+          contributorId: `hub:${environmentId}:${source.id}:${account.id}`,
+          environmentId,
+          checkedAtMs: safeTimestampMs(account.usageLimits.checkedAt),
+        });
       }
     }
   }
+
+  return {
+    resolveKey,
+    nativeOnlyDriversByEnv,
+    isCoveredByOther: (resolvedKey, selfContributorId, now, requireOtherEnvironment) => {
+      if (!resolvedKey) return false;
+      const contributors = healthyByRowKey.get(resolvedKey);
+      if (!contributors) return false;
+      return contributors.some(
+        (entry) =>
+          entry.contributorId !== selfContributorId &&
+          (requireOtherEnvironment === undefined ||
+            entry.environmentId !== requireOtherEnvironment) &&
+          isFreshForCoverage(entry.checkedAtMs, now),
+      );
+    },
+    isHubCovered: (rowKey, selfContributorId, now) => {
+      const contributors = healthyByRowKey.get(rowKey);
+      if (!contributors) return false;
+      return contributors.some(
+        (entry) =>
+          entry.contributorId !== selfContributorId && isFreshForCoverage(entry.checkedAtMs, now),
+      );
+    },
+    isSharedSourceCovered: (environmentId, source, now) => {
+      if (presentations.size <= 1) return false;
+      const localIdentity = `${environmentId}:${source.id}`;
+      const identity = hubIdentity(environmentId, source);
+      if (identity === localIdentity) return false;
+      const healthy = healthySharedHubs.get(identity);
+      if (!healthy) return false;
+      return healthy.some(
+        (entry) =>
+          entry.environmentId !== environmentId && isFreshForCoverage(entry.checkedAtMs, now),
+      );
+    },
+  };
+}
+
+/**
+ * Returns true when every limit-reporting account on `environmentId` has a resolved identity
+ * already covered by a fresh healthy reading from another environment.
+ */
+export function isEnvironmentLimitsFailureCovered(
+  presentations: LimitPresentations,
+  environmentId: EnvironmentId,
+  now?: number,
+): boolean {
+  if (presentations.size <= 1) return false;
+  const presentation = presentations.get(environmentId);
+  if (!presentation?.serverConfig) return false;
+  const coverage = buildLimitCoverageIndex(presentations);
+  const envProviders = presentation.serverConfig.providers;
+  const sources = presentation.serverConfig.usageLimitSources ?? [];
+  const hasMagpieSource = sources.some((source) => source.kind === "magpie");
+  const nativeOnly = coverage.nativeOnlyDriversByEnv.get(environmentId);
+
+  let inspectedCount = 0;
+
+  for (const provider of providersWithLimits(envProviders)) {
+    if (hasMagpieSource && provider.usageLimitSource === "magpie") continue;
+    if (
+      provider.usageLimits?.unavailable?.reason === "unsupported" &&
+      !provider.usageLimits.unavailable.message
+    ) {
+      continue;
+    }
+    inspectedCount += 1;
+    const key = coverage.resolveKey(nativeReport(provider));
+    if (
+      !coverage.isCoveredByOther(
+        key,
+        `native:${environmentId}:${provider.instanceId}`,
+        now,
+        environmentId,
+      )
+    ) {
+      return false;
+    }
+  }
+
+  for (const source of sources) {
+    if (source.kind === "http" && source.quotaAccounts?.length) {
+      if (!coverage.isSharedSourceCovered(environmentId, source, now)) return false;
+      inspectedCount += 1;
+      continue;
+    }
+    if (
+      source.kind === "magpie" &&
+      ((source.quotaAccounts?.length ?? 0) > 0 || (source.balances?.length ?? 0) > 0)
+    ) {
+      // Extra Magpie subscriptions/balances may only live on this machine unless shared remotely.
+      if (!coverage.isSharedSourceCovered(environmentId, source, now)) return false;
+    }
+    if (source.accounts.length === 0 && source.error) {
+      if (!coverage.isSharedSourceCovered(environmentId, source, now)) return false;
+      inspectedCount += 1;
+      continue;
+    }
+    for (const account of source.accounts) {
+      if (source.kind === "magpie" && nativeOnly?.has(account.driver)) continue;
+      inspectedCount += 1;
+      const key = coverage.resolveKey(account);
+      if (
+        !coverage.isCoveredByOther(
+          key,
+          `hub:${environmentId}:${source.id}:${account.id}`,
+          now,
+          environmentId,
+        )
+      ) {
+        return false;
+      }
+    }
+  }
+
+  return inspectedCount > 0;
+}
+
+/** Hub accounts whose read failed and that no other fresh report shows as a row, with identity keys and names. */
+export function unshownFailedHubAccountEntries(
+  presentations: LimitPresentations,
+  now?: number,
+): ReadonlyMap<UsageLimitSourceAccount, UnshownFailedHubAccount> {
+  const coverage = buildLimitCoverageIndex(presentations);
   const failed = new Map<UsageLimitSourceAccount, UnshownFailedHubAccount>();
   for (const [environmentId, presentation] of presentations) {
-    const nativeOnly = nativeOnlyDriversByEnv.get(environmentId);
+    const nativeOnly = coverage.nativeOnlyDriversByEnv.get(environmentId);
     for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
       for (const account of source.accounts) {
         if (source.kind === "magpie" && nativeOnly?.has(account.driver)) continue;
         if (account.usageLimits.unavailable?.reason !== "probeFailed") continue;
-        const rowKey = hubRowKey(resolveKey, environmentId, source, account);
-        if (shownRows.has(rowKey)) continue;
-        shownRows.add(rowKey);
+        const rowKey = hubRowKey(coverage.resolveKey, environmentId, source, account);
+        const selfId = `hub:${environmentId}:${source.id}:${account.id}`;
+        if (
+          !isActionableAuthLimitFailure(account.usageLimits.unavailable.message) &&
+          coverage.isHubCovered(rowKey, selfId, now)
+        ) {
+          continue;
+        }
         failed.set(account, {
           rowKey,
           name: account.email ?? hubAccountName(account),
@@ -661,10 +919,14 @@ export function unshownFailedHubAccountEntries(
 /** Hub accounts whose read failed and that no other report shows as a row, keyed to their display name. */
 export function unshownFailedHubAccounts(
   presentations: LimitPresentations,
+  now?: number,
 ): ReadonlyMap<UsageLimitSourceAccount, string> {
-  const entries = unshownFailedHubAccountEntries(presentations);
+  const entries = unshownFailedHubAccountEntries(presentations, now);
+  const seenRowKeys = new Set<string>();
   const failed = new Map<UsageLimitSourceAccount, string>();
   for (const [account, entry] of entries) {
+    if (seenRowKeys.has(entry.rowKey)) continue;
+    seenRowKeys.add(entry.rowKey);
     failed.set(account, entry.name);
   }
   return failed;
@@ -1127,7 +1389,7 @@ export function hasProviderUsageLimits(
     sources.some(
       (source) =>
         source.accounts.some((account) => account.driver === driver) ||
-        (source.error !== undefined && source.accounts.length === 0),
+        (source.kind === "cliproxy" && source.error !== undefined && source.accounts.length === 0),
     )
   );
 }
@@ -1139,7 +1401,7 @@ export function sameUsageLimitCommandCoverage(
   const coverage = (sources: UsageLimitSourceSnapshots) =>
     new Set(
       sources.flatMap((source) =>
-        source.error !== undefined && source.accounts.length === 0
+        source.kind === "cliproxy" && source.error !== undefined && source.accounts.length === 0
           ? ["*"]
           : source.accounts.map((account) => String(account.driver)),
       ),
@@ -1159,7 +1421,8 @@ export function withUsageLimitsCommands(
     ...sources.flatMap((source) => source.accounts.map((account) => account.driver)),
   ]);
   const unreadableSource = sources.some(
-    (source) => source.error !== undefined && source.accounts.length === 0,
+    (source) =>
+      source.kind === "cliproxy" && source.error !== undefined && source.accounts.length === 0,
   );
   return providers.map((provider) => {
     if (!unreadableSource && !supportedDrivers.has(provider.driver)) return provider;

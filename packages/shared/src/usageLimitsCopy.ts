@@ -9,9 +9,12 @@ import { mSource, msg, part, plural, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
+  buildLimitCoverageIndex,
   collectExternalUsageLinks as collectExternalUsageLinksWith,
   cursorUsageWindowDetails as cursorUsageWindowDetailsBase,
+  isActionableAuthLimitFailure,
   type LimitPool,
+  nativeReport,
   resolveLimitPresentationLabel,
   type LimitPresentations,
   providersWithLimits,
@@ -74,16 +77,21 @@ export function limitsNotice(
   return limits.windows.length === 0 ? resolve(msg("No limits reported.")) : null;
 }
 
+const LOCAL_SOURCE_CONFIG_ERROR_PATTERN =
+  /management key|gateway key|token|invalid|not valid|restricted/i;
+
 /** @public */
 export function collectLimitNotices(
   presentations: LimitPresentations,
   resolve: M = mSource,
+  now?: number,
 ): readonly string[] {
   const label = (environmentLabel: string, subject: string) =>
     presentations.size > 1 ? `${environmentLabel} · ${subject}` : subject;
   const notices = new Set<string>();
-  // A failed hub read needs no notice when another report already shows the account's row.
-  const failedAccounts = unshownFailedHubAccountEntries(presentations);
+  const coverage = buildLimitCoverageIndex(presentations);
+  // A failed report needs no notice when another fresh report already shows the account's row.
+  const failedAccounts = unshownFailedHubAccountEntries(presentations, now);
   const groupedFailedAccounts = new Map<
     string,
     {
@@ -93,9 +101,12 @@ export function collectLimitNotices(
       readonly sources: Array<{ readonly environmentLabel: string; readonly sourceLabel: string }>;
     }
   >();
-  for (const presentation of presentations.values()) {
+  for (const [environmentId, presentation] of presentations) {
     const environmentLabel = resolveLimitPresentationLabel(presentation);
+    const sources = presentation.serverConfig?.usageLimitSources ?? [];
+    const hasMagpieSource = sources.some((source) => source.kind === "magpie");
     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+      if (hasMagpieSource && provider.usageLimitSource === "magpie") continue;
       const limits = provider.usageLimits;
       // A bare unsupported means the account has no limits; an external usage link shows its message.
       if (
@@ -105,12 +116,29 @@ export function collectLimitNotices(
         continue;
       }
       const notice = limits ? limitsNotice(limits, resolve) : null;
+      if (!notice) continue;
+      const resolvedKey = coverage.resolveKey(nativeReport(provider));
+      if (
+        !isActionableAuthLimitFailure(limits?.unavailable?.message) &&
+        coverage.isCoveredByOther(
+          resolvedKey,
+          `native:${environmentId}:${provider.instanceId}`,
+          now,
+        )
+      ) {
+        continue;
+      }
       const name = provider.displayName?.trim() || String(provider.driver);
-      if (notice) notices.add(`${label(environmentLabel, name)}: ${notice}`);
+      notices.add(`${label(environmentLabel, name)}: ${notice}`);
     }
-    for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
+    for (const source of sources) {
+      const sourceCoveredRemotely =
+        !LOCAL_SOURCE_CONFIG_ERROR_PATTERN.test(source.error ?? "") &&
+        coverage.isSharedSourceCovered(environmentId, source, now);
       if (source.error) {
-        notices.add(`${label(environmentLabel, source.label)}: ${source.error}`);
+        if (!sourceCoveredRemotely) {
+          notices.add(`${label(environmentLabel, source.label)}: ${source.error}`);
+        }
       } else if (
         (source.kind === "http"
           ? (source.quotaAccounts?.length ?? 0)
@@ -120,9 +148,13 @@ export function collectLimitNotices(
               (source.balances?.length ?? 0)
             : source.accounts.length) === 0
       ) {
-        notices.add(
-          resolve(msg`${{ source: label(environmentLabel, source.label) }}: No accounts reported.`),
-        );
+        if (!sourceCoveredRemotely) {
+          notices.add(
+            resolve(
+              msg`${{ source: label(environmentLabel, source.label) }}: No accounts reported.`,
+            ),
+          );
+        }
       }
       for (const account of source.accounts) {
         const failed = failedAccounts.get(account);

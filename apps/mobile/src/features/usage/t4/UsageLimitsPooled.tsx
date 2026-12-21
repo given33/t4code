@@ -1,7 +1,11 @@
 import { usageLimitsShowUsedAtom } from "../../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, type ServerProviderUsageWindow } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  PROVIDER_DISPLAY_NAMES,
+  type ServerProviderUsageWindow,
+} from "@t3tools/contracts";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
@@ -488,7 +492,7 @@ export function UsageLimitsSection({
   const magpieQuotaGroups = collectMergedMagpieQuotaGroups(selected);
   const mergedBalances = collectMergedUsageLimitBalances(selected);
   const m = useMessages();
-  const notices = collectLimitNotices(selected, m);
+  const notices = collectLimitNotices(selected, m, now);
   const activeNoticeKeys = [
     ...notices,
     ...(failedLabels.length > 0 ? [`refresh-failed:${failedLabels.join(",")}`] : []),
@@ -516,7 +520,10 @@ export function UsageLimitsSection({
       ...pools.map((pool): UnifiedMobileCard => ({
         kind: "native",
         cardKey: nativeUsageLimitCardKey(String(pool.driver)),
-        title: providerClients.get(pool.driver)?.label ?? String(pool.driver),
+        title:
+          providerClients.get(pool.driver)?.label ??
+          PROVIDER_DISPLAY_NAMES[pool.driver] ??
+          String(pool.driver),
         pool,
       })),
       ...magpieQuotaGroups.map((group): UnifiedMobileCard => ({

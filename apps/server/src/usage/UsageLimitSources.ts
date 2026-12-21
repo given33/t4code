@@ -40,7 +40,7 @@ import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
 import { makeCliproxyApi } from "./cliproxyApi.ts";
-import { MAGPIE_AUTO_URL, makeMagpieApi } from "./magpieApi.ts";
+import { MAGPIE_AUTO_URL, makeMagpieApi, normalizeMagpieEndpoint } from "./magpieApi.ts";
 
 const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
 const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResponse")(function* (
@@ -99,6 +99,8 @@ function sourceLabel(id: string, config: UsageLimitSourceConfig): string {
   }
 }
 
+const normalizeEmail = (email: string | undefined) => email?.trim().toLowerCase();
+
 /**
  * A refused read of one account keeps its last good reading, as provider probes keep their bars
  * (see ServerProviderUsageLimits); a reading with none to keep stays listed as unreadable.
@@ -119,13 +121,14 @@ function keepLastGoodReadings(
         if (account.usageLimits.unavailable?.reason !== "probeFailed") return account;
         // Without a listed login, a reused auth file name cannot be told apart from the old one.
         if (account.email === undefined && account.workspaceId === undefined) return account;
+        const accountEmail = normalizeEmail(account.email);
         const last = before.accounts.find(
           (candidate) =>
             candidate.id === account.id &&
             candidate.driver === account.driver &&
             // Fingerprinted Antigravity readings omit the listed identity, so they are never lent.
             candidate.usageLimits.credentialFingerprint === undefined &&
-            candidate.email === account.email &&
+            normalizeEmail(candidate.email) === accountEmail &&
             candidate.workspaceId === account.workspaceId,
         );
         if (!last || last.usageLimits.unavailable) return account;
@@ -213,6 +216,7 @@ export const make = Effect.gen(function* () {
   ) {
     const checkedAt = DateTime.formatIso(yield* DateTime.now);
     const url = URL.parse(config.url);
+    const magpieEndpoint = config.kind === "magpie" ? normalizeMagpieEndpoint(config.url) : null;
     const base = {
       id,
       kind: config.kind,
@@ -221,6 +225,13 @@ export const make = Effect.gen(function* () {
         ? {
             origin: url.origin,
             endpoint: `${url.origin}${url.pathname.replace(/(\/management\.html)?\/*$/i, "")}`,
+          }
+        : {}),
+      // Preserve explicit remote Magpie endpoints on failure too so multi-device notice dedup can match hubIdentity.
+      ...(magpieEndpoint
+        ? {
+            origin: magpieEndpoint.origin,
+            endpoint: magpieEndpoint.endpoint,
           }
         : {}),
       // A token or query can scope the dataset, and neither may reach clients, so only an

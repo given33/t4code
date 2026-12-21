@@ -1,8 +1,9 @@
-import type {
-  ProviderDriverKind,
-  ServerProviderUsageWindow,
-  UsageLimitHistorySeries,
-  UsageLimitsCardDisplayPreference,
+import {
+  PROVIDER_DISPLAY_NAMES,
+  type ProviderDriverKind,
+  type ServerProviderUsageWindow,
+  type UsageLimitHistorySeries,
+  type UsageLimitsCardDisplayPreference,
 } from "@t3tools/contracts";
 import {
   CHATGPT_USAGE_URL,
@@ -881,7 +882,10 @@ function UnifiedNativePoolCard({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
+  const label =
+    providerClients.get(pool.driver)?.label ??
+    PROVIDER_DISPLAY_NAMES[pool.driver] ??
+    String(pool.driver);
   const color = barColor(pool.driver);
 
   const accountInputs = pool.accounts.map((account) => ({
@@ -1327,7 +1331,7 @@ export function UsageLimitsPooled({
   );
   const magpieQuotaGroups = collectMergedMagpieQuotaGroups(presentations);
   const mergedBalances = collectMergedUsageLimitBalances(presentations);
-  const notices = collectLimitNotices(presentations, m);
+  const notices = collectLimitNotices(presentations, m, now);
   const externalLinks = collectExternalUsageLinks(presentations, m);
 
   const effectiveCardOrder = displayPreferences.cardOrder ?? providerOrder;
@@ -1337,7 +1341,10 @@ export function UsageLimitsPooled({
       ...pools.map((pool): UnifiedCardEntry => ({
         kind: "native",
         cardKey: nativeUsageLimitCardKey(String(pool.driver)),
-        title: providerClients.get(pool.driver)?.label ?? String(pool.driver),
+        title:
+          providerClients.get(pool.driver)?.label ??
+          PROVIDER_DISPLAY_NAMES[pool.driver] ??
+          String(pool.driver),
         pool,
       })),
       ...magpieQuotaGroups.map((group): UnifiedCardEntry => ({

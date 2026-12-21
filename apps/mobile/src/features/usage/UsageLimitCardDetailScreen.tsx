@@ -1,6 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, type UsageLimitsCardDisplayPreference } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  PROVIDER_DISPLAY_NAMES,
+  type UsageLimitsCardDisplayPreference,
+} from "@t3tools/contracts";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
@@ -223,7 +227,9 @@ export function UsageLimitCardDetailScreen({ route }: UsageLimitCardDetailScreen
   const [revealedEmails, setRevealedEmails] = useState<Readonly<Record<string, boolean>>>({});
 
   const title = nativePool
-    ? (providerClients.get(nativePool.driver)?.label ?? String(nativePool.driver))
+    ? (providerClients.get(nativePool.driver)?.label ??
+      PROVIDER_DISPLAY_NAMES[nativePool.driver] ??
+      String(nativePool.driver))
     : magpieGroup
       ? magpieGroup.label
       : balanceEntry

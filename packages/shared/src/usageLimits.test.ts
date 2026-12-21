@@ -29,6 +29,7 @@ import {
   exhaustedUsageWindow,
   moveLimitPool,
   orderLimitPools,
+  isEnvironmentLimitsFailureCovered,
   isFallbackOriginRestorable,
   isModelSelectionExhausted,
   paceOf,
@@ -2986,5 +2987,334 @@ describe("cooldown fallback and origin restoration", () => {
     expect(balances[0]?.entry.label).toBe("DeepSeek");
     expect(balances[0]?.entry.balance).toBe("¥42.10");
     expect(balances[0]?.environments).toEqual(["Work", "MBP16"]);
+  });
+
+  it("preserves redeemable Codex reset credits when a newer Magpie snapshot has read-only credits", () => {
+    const codex = ProviderDriverKind.make("codex");
+    const nativeCodex = provider({
+      driver: codex,
+      instanceId: ProviderInstanceId.make("codex"),
+      auth: { status: "authenticated", email: "user@example.com" },
+      usageLimits: {
+        checkedAt: "2026-12-21T10:00:00.000Z",
+        windows: [{ id: "primary", kind: "session", label: "Session", usedPercent: 20 }],
+        resetCredits: {
+          availableCount: 2,
+          nextExpiresAt: "2026-12-30T00:00:00.000Z",
+          options: [
+            {
+              creditId: "reset-1",
+              label: "Session reset",
+              description: "Clears session window",
+              availableCount: 2,
+            },
+          ],
+        },
+      },
+    });
+    const magpieSource = {
+      id: UsageLimitSourceId.make("magpie"),
+      kind: "magpie" as const,
+      label: "Magpie",
+      checkedAt: "2026-12-21T10:02:00.000Z",
+      accounts: [
+        {
+          id: "codex:user@example.com",
+          driver: codex,
+          email: "user@example.com",
+          usageLimits: {
+            checkedAt: "2026-12-21T10:02:00.000Z",
+            windows: [
+              { id: "primary", kind: "session" as const, label: "Session", usedPercent: 25 },
+            ],
+            resetCredits: {
+              availableCount: 2,
+              nextExpiresAt: "2026-12-30T00:00:00.000Z",
+            },
+          },
+        },
+      ],
+    };
+    const [account] = collectLimitAccounts(
+      new Map([
+        [
+          EnvironmentId.make("work"),
+          {
+            entry: { target: { label: "Work" } },
+            serverConfig: { providers: [nativeCodex], usageLimitSources: [magpieSource] },
+          },
+        ],
+      ]),
+    );
+    expect(account?.redeem).toEqual({
+      environmentId: EnvironmentId.make("work"),
+      input: { instanceId: ProviderInstanceId.make("codex") },
+    });
+    expect(account?.limits.resetCredits?.options).toHaveLength(1);
+    expect(account?.limits.windows[0]?.usedPercent).toBe(25);
+  });
+
+  it("unions non-overlapping windows and falls back to fresher native when Magpie is stale beyond grace", () => {
+    const cursor = ProviderDriverKind.make("cursor");
+    const nativeGrokBuild = provider({
+      driver: cursor,
+      instanceId: ProviderInstanceId.make("cursor"),
+      displayName: "Grok Build",
+      auth: { status: "authenticated", email: "user@example.com" },
+      usageLimits: {
+        checkedAt: "2026-12-21T11:00:00.000Z",
+        windows: [
+          { id: "autoPercentUsed", kind: "monthly", label: "Cursor Models", usedPercent: 10 },
+          { id: "apiPercentUsed", kind: "monthly", label: "Other Models", usedPercent: 20 },
+        ],
+      },
+    });
+    const freshMagpieGrok = {
+      id: UsageLimitSourceId.make("magpie"),
+      kind: "magpie" as const,
+      label: "Magpie",
+      checkedAt: "2026-12-21T10:55:00.000Z",
+      accounts: [
+        {
+          id: "grok:user@example.com",
+          driver: cursor,
+          email: "user@example.com",
+          usageLimits: {
+            checkedAt: "2026-12-21T10:55:00.000Z",
+            windows: [
+              { id: "subscription", kind: "weekly" as const, label: "Weekly", usedPercent: 75 },
+            ],
+          },
+        },
+      ],
+    };
+    const [mergedFresh] = collectLimitAccounts(
+      new Map([
+        [
+          EnvironmentId.make("work"),
+          {
+            entry: { target: { label: "Work" } },
+            serverConfig: { providers: [nativeGrokBuild], usageLimitSources: [freshMagpieGrok] },
+          },
+        ],
+      ]),
+    );
+    expect(mergedFresh?.limits.checkedAt).toBe("2026-12-21T10:55:00.000Z");
+    expect(mergedFresh?.limits.windows.map((w) => w.id).sort()).toEqual([
+      "apiPercentUsed",
+      "autoPercentUsed",
+      "subscription",
+    ]);
+
+    // When Magpie is stale (>10m behind native), fresher native wins instead of stale Magpie.
+    const staleMagpieGrok = {
+      ...freshMagpieGrok,
+      checkedAt: "2026-12-21T09:00:00.000Z",
+      accounts: [
+        {
+          ...freshMagpieGrok.accounts[0]!,
+          usageLimits: {
+            ...freshMagpieGrok.accounts[0]!.usageLimits,
+            checkedAt: "2026-12-21T09:00:00.000Z",
+          },
+        },
+      ],
+    };
+    const [mergedStale] = collectLimitAccounts(
+      new Map([
+        [
+          EnvironmentId.make("work"),
+          {
+            entry: { target: { label: "Work" } },
+            serverConfig: { providers: [nativeGrokBuild], usageLimitSources: [staleMagpieGrok] },
+          },
+        ],
+      ]),
+    );
+    expect(mergedStale?.limits.checkedAt).toBe("2026-12-21T11:00:00.000Z");
+    expect(mergedStale?.limits.windows.map((w) => w.id)).toEqual([
+      "autoPercentUsed",
+      "apiPercentUsed",
+    ]);
+  });
+
+  it("suppresses redundant native/shared-source/mobile failures when another device holds fresh data", () => {
+    const checkNow = Date.parse("2026-12-21T11:10:00.000Z");
+    const codex = ProviderDriverKind.make("codex");
+    const muse = ProviderDriverKind.make("muse");
+    const failingNativeCodex = provider({
+      driver: codex,
+      instanceId: ProviderInstanceId.make("codex"),
+      displayName: "Codex",
+      auth: { status: "authenticated", email: "same@example.com" },
+      usageLimits: {
+        checkedAt: "2026-12-21T11:05:00.000Z",
+        windows: [],
+        unavailable: { reason: "probeFailed", message: "Could not read limits." },
+      },
+    });
+    const healthyNativeCodex = provider({
+      driver: codex,
+      instanceId: ProviderInstanceId.make("codex"),
+      displayName: "Codex",
+      auth: { status: "authenticated", email: "same@example.com" },
+      usageLimits: {
+        checkedAt: "2026-12-21T11:08:00.000Z",
+        windows: [{ id: "primary", kind: "session", label: "Session", usedPercent: 30 }],
+      },
+    });
+    const failingMuse = provider({
+      driver: muse,
+      instanceId: ProviderInstanceId.make("muse"),
+      displayName: "Muse Code",
+      auth: { status: "authenticated" },
+      usageLimits: {
+        checkedAt: "2026-12-21T11:05:00.000Z",
+        windows: [],
+        unavailable: { reason: "probeFailed", message: "Could not read limits." },
+      },
+    });
+    const healthyMuse = provider({
+      driver: muse,
+      instanceId: ProviderInstanceId.make("muse"),
+      displayName: "Muse Code",
+      auth: { status: "authenticated" },
+      usageLimits: {
+        checkedAt: "2026-12-21T11:08:00.000Z",
+        windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 10 }],
+      },
+    });
+    const remoteHealthy = {
+      id: UsageLimitSourceId.make("magpie-remote"),
+      kind: "magpie" as const,
+      label: "Magpie",
+      endpoint: "http://100.64.0.2:3100",
+      checkedAt: "2026-12-21T11:08:00.000Z",
+      accounts: [
+        {
+          id: "codex:same@example.com",
+          driver: codex,
+          email: "same@example.com",
+          usageLimits: {
+            checkedAt: "2026-12-21T11:08:00.000Z",
+            windows: [
+              { id: "primary", kind: "session" as const, label: "Session", usedPercent: 30 },
+            ],
+          },
+        },
+      ],
+    };
+    const remoteFailed = {
+      id: UsageLimitSourceId.make("magpie-remote"),
+      kind: "magpie" as const,
+      label: "Magpie",
+      endpoint: "http://100.64.0.2:3100",
+      checkedAt: "2026-12-21T11:09:00.000Z",
+      accounts: [],
+      error: "Magpie gateway is not reachable.",
+    };
+
+    const envA = EnvironmentId.make("work");
+    const envB = EnvironmentId.make("home");
+    const coveredMap = new Map([
+      [
+        envA,
+        {
+          entry: { target: { label: "Work" } },
+          serverConfig: { providers: [healthyNativeCodex], usageLimitSources: [remoteHealthy] },
+        },
+      ],
+      [
+        envB,
+        {
+          entry: { target: { label: "Home" } },
+          serverConfig: { providers: [failingNativeCodex], usageLimitSources: [remoteFailed] },
+        },
+      ],
+    ]);
+    // Both native Codex failure and remote shared Magpie source error are suppressed on Home.
+    expect(collectLimitNotices(coveredMap, undefined, checkNow)).toEqual([]);
+    expect(isEnvironmentLimitsFailureCovered(coveredMap, envB, checkNow)).toBe(true);
+
+    // If Work's reading is stale (>60m old), Home's failure must NOT be suppressed.
+    const staleNow = Date.parse("2026-12-21T14:00:00.000Z");
+    expect(collectLimitNotices(coveredMap, undefined, staleNow).length).toBeGreaterThan(0);
+    expect(isEnvironmentLimitsFailureCovered(coveredMap, envB, staleNow)).toBe(false);
+
+    // Unidentifiable Muse failure is never suppressed even when another device has healthy Muse.
+    const museMap = new Map([
+      [
+        envA,
+        {
+          entry: { target: { label: "Work" } },
+          serverConfig: { providers: [healthyMuse], usageLimitSources: [] },
+        },
+      ],
+      [
+        envB,
+        {
+          entry: { target: { label: "Home" } },
+          serverConfig: { providers: [failingMuse], usageLimitSources: [] },
+        },
+      ],
+    ]);
+    expect(collectLimitNotices(museMap, undefined, checkNow)).toEqual([
+      "Home · Muse Code: Could not read limits.",
+    ]);
+    expect(isEnvironmentLimitsFailureCovered(museMap, envB, checkNow)).toBe(false);
+
+    // Distinct deserialized hub account objects across environments still group properly.
+    const clonedFailA = {
+      id: "codex:bad@example.com",
+      driver: codex,
+      email: "bad@example.com",
+      usageLimits: {
+        checkedAt: "2026-12-21T11:09:00.000Z",
+        windows: [],
+        unavailable: { reason: "probeFailed" as const, message: "HTTP 429" },
+      },
+    };
+    const clonedFailB = structuredClone(clonedFailA);
+    const groupedMap = new Map([
+      [
+        envA,
+        {
+          entry: { target: { label: "Work" } },
+          serverConfig: {
+            providers: [],
+            usageLimitSources: [
+              {
+                id: UsageLimitSourceId.make("m"),
+                kind: "magpie" as const,
+                label: "Magpie",
+                checkedAt: "2026-12-21T11:09:00.000Z",
+                accounts: [clonedFailA],
+              },
+            ],
+          },
+        },
+      ],
+      [
+        envB,
+        {
+          entry: { target: { label: "MBP16" } },
+          serverConfig: {
+            providers: [],
+            usageLimitSources: [
+              {
+                id: UsageLimitSourceId.make("m"),
+                kind: "magpie" as const,
+                label: "Magpie",
+                checkedAt: "2026-12-21T11:09:00.000Z",
+                accounts: [clonedFailB],
+              },
+            ],
+          },
+        },
+      ],
+    ]);
+    expect(collectLimitNotices(groupedMap, undefined, checkNow)).toEqual([
+      "Codex · bad@example.com (Magpie · Work, MBP16): HTTP 429",
+    ]);
   });
 });

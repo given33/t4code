@@ -179,11 +179,11 @@ function slugToken(name: string): string {
     .replace(/^_+|_+$/g, "");
 }
 
-function normalizeBaseUrl(
+export function normalizeMagpieEndpoint(
   raw: string,
 ): { readonly origin: string; readonly endpoint: string } | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!trimmed || trimmed.toLowerCase() === MAGPIE_AUTO_URL) return null;
   const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
   const parsed = URL.parse(withScheme);
   if (!parsed || !/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) {
@@ -194,6 +194,12 @@ function normalizeBaseUrl(
     origin: parsed.origin,
     endpoint: `${parsed.origin}${pathname}`,
   };
+}
+
+function normalizeBaseUrl(
+  raw: string,
+): { readonly origin: string; readonly endpoint: string } | null {
+  return normalizeMagpieEndpoint(raw);
 }
 
 function nodeErrorCode(cause: unknown): string | undefined {
@@ -256,8 +262,9 @@ export function mapMagpieProviderToDriver(provider: string): ProviderDriverKind 
       return ProviderDriverKind.make("claudeAgent");
     case "codex":
       return ProviderDriverKind.make("codex");
+    // Grok Build logins report under the cursor driver; the legacy grok ACP driver is retired.
     case "grok":
-      return ProviderDriverKind.make("grok");
+    case "xai":
     case "cursor":
       return ProviderDriverKind.make("cursor");
     case "opencode":
@@ -309,6 +316,7 @@ export function mapMagpieWindowIdentity(
   rawName: string,
   sinceIso?: string,
   resetsAtIso?: string,
+  rawProvider?: string,
 ): {
   readonly id: string;
   readonly kind: ServerProviderUsageWindow["kind"];
@@ -317,6 +325,7 @@ export function mapMagpieWindowIdentity(
 } {
   const name = rawName.trim();
   const inferred = inferWindowKindAndDuration(name, sinceIso, resetsAtIso);
+  const providerKey = rawProvider?.trim().toLowerCase();
 
   if (driver === "claudeAgent") {
     const scopedMatch = name.match(/^7\s*days?\s*[·•-]\s*(.+)$/i);
@@ -374,7 +383,8 @@ export function mapMagpieWindowIdentity(
     }
   }
 
-  if (driver === "grok" && (inferred.kind === "weekly" || inferred.kind === "monthly")) {
+  const isGrokBilling = providerKey === "grok" || providerKey === "xai" || driver === "grok";
+  if (isGrokBilling && (inferred.kind === "weekly" || inferred.kind === "monthly")) {
     return {
       id: "subscription",
       kind: inferred.kind,
@@ -412,6 +422,16 @@ export function mapMagpieWindowIdentity(
         id: "apiPercentUsed",
         kind: "monthly",
         label: "Other Models",
+        ...(inferred.windowDurationMins !== undefined
+          ? { windowDurationMins: inferred.windowDurationMins }
+          : {}),
+      };
+    }
+    if (inferred.kind === "weekly" || inferred.kind === "monthly") {
+      return {
+        id: "subscription",
+        kind: inferred.kind,
+        label: inferred.kind === "weekly" ? "Weekly" : "Monthly",
         ...(inferred.windowDurationMins !== undefined
           ? { windowDurationMins: inferred.windowDurationMins }
           : {}),
@@ -459,6 +479,7 @@ function mapMagpieResetCredits(
 function mapMagpieWindows(
   driver: ProviderDriverKind | undefined,
   rawWindows: ReadonlyArray<typeof MagpieQuotaWindow.Type> | null | undefined,
+  rawProvider?: string,
 ): ReadonlyArray<ServerProviderUsageWindow> {
   if (!rawWindows || rawWindows.length === 0) return [];
   const usedIds = new Set<string>();
@@ -475,7 +496,13 @@ function mapMagpieWindows(
           : undefined;
     if (rawUsed === undefined) continue;
     const resetsAt = normalizeIsoTimestamp(raw.resetsAt);
-    const identity = mapMagpieWindowIdentity(driver, raw.name, raw.holds?.since, resetsAt);
+    const identity = mapMagpieWindowIdentity(
+      driver,
+      raw.name,
+      raw.holds?.since,
+      resetsAt,
+      rawProvider,
+    );
     let id = identity.id;
     for (let suffix = 2; usedIds.has(id); suffix += 1) {
       id = `${identity.id}_${suffix}`;
@@ -502,10 +529,34 @@ function isAntigravityIntentionalSkip(provider: string, error: string | undefine
   return lowerError.includes("usage not read") || lowerError.includes("account at risk");
 }
 
-function entryIdentity(entry: typeof MagpieQuotaEntry.Type, index: number): string {
+// Only treat `entry.user` as an email identity when it looks like an email address so
+// display names or nicknames cannot falsely merge unrelated accounts across devices.
+function normalizeMagpieEmail(user: string | undefined): string | undefined {
+  const trimmed = user?.trim();
+  if (!trimmed || !trimmed.includes("@") || /\s/.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+function entryIdentity(entry: typeof MagpieQuotaEntry.Type, usedIds: Set<string>): string {
   const base = slugToken(entry.provider) || "provider";
-  const qualifier = entry.user?.trim() || entry.alias?.trim() || entry.name?.trim();
-  return qualifier ? `${base}:${qualifier}` : `${base}:${index}`;
+  const qualifier =
+    entry.user?.trim() ||
+    entry.alias?.trim() ||
+    entry.name?.trim() ||
+    entry.kind?.trim() ||
+    "default";
+  const raw = `${base}:${qualifier}`;
+  if (!usedIds.has(raw)) {
+    usedIds.add(raw);
+    return raw;
+  }
+  for (let suffix = 2; ; suffix += 1) {
+    const candidate = `${raw}:${suffix}`;
+    if (!usedIds.has(candidate)) {
+      usedIds.add(candidate);
+      return candidate;
+    }
+  }
 }
 
 export function mapMagpieQuotaEntries(
@@ -515,14 +566,15 @@ export function mapMagpieQuotaEntries(
   const accounts: UsageLimitSourceAccount[] = [];
   const quotaAccounts: HttpQuotaAccount[] = [];
   const balances: UsageLimitSourceBalance[] = [];
+  const usedIds = new Set<string>();
 
-  for (const [index, entry] of entries.entries()) {
+  for (const entry of entries) {
     const providerKey = entry.provider.trim().toLowerCase();
     if (!providerKey) continue;
 
     const checkedAt =
       normalizeIsoTimestamp(entry.readAt) ?? normalizeIsoTimestamp(entry.asOf) ?? nowIso;
-    const id = entryIdentity(entry, index);
+    const id = entryIdentity(entry, usedIds);
 
     if (entry.balance?.trim()) {
       const split = (entry.balanceSplit ?? [])
@@ -540,13 +592,13 @@ export function mapMagpieQuotaEntries(
     }
 
     const driver = mapMagpieProviderToDriver(providerKey);
-    const windows = mapMagpieWindows(driver, entry.windows);
+    const windows = mapMagpieWindows(driver, entry.windows, providerKey);
 
     if (driver !== undefined) {
       if (windows.length === 0 && isAntigravityIntentionalSkip(providerKey, entry.error)) {
         continue;
       }
-      const email = entry.user?.trim() || undefined;
+      const email = normalizeMagpieEmail(entry.user);
       const plan = mapMagpiePlan(driver, entry.plan);
       const resetCredits = mapMagpieResetCredits(entry.resets);
 
@@ -715,6 +767,7 @@ export function mapMagpieHistoryEntries(
         line.name,
         latest.start,
         normalizeIsoTimestamp(latest.resetsAt),
+        providerKey,
       );
       const downsampled = downsampleHistoryPoints(
         cyclePoints.map((point) => ({ at: point.at, remaining: point.remaining })),
