@@ -765,6 +765,7 @@ function CardHeader({
   providerHint,
   accountCount,
   rightSubtitle,
+  resetCreditsCount,
   sourceBadge,
   canMoveUp,
   canMoveDown,
@@ -777,6 +778,7 @@ function CardHeader({
   readonly providerHint?: string | undefined;
   readonly accountCount?: number | undefined;
   readonly rightSubtitle?: string | undefined;
+  readonly resetCreditsCount?: number | undefined;
   readonly sourceBadge?: string | undefined;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
@@ -809,6 +811,15 @@ function CardHeader({
         {rightSubtitle ? (
           <span className="mr-1 max-w-32 truncate text-2xs text-muted-foreground">
             {rightSubtitle}
+          </span>
+        ) : null}
+        {resetCreditsCount !== undefined && resetCreditsCount > 0 ? (
+          <span
+            className="mr-1 inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums"
+            aria-label={gt`${{ count: resetCreditsCount }} reset credits`}
+          >
+            <TicketIcon className="size-3" aria-hidden="true" />
+            {resetCreditsCount}
           </span>
         ) : null}
         {onMoveUp || onMoveDown ? (
@@ -929,6 +940,9 @@ function UnifiedNativePoolCard({
         singleVisible.displayLabel.toLowerCase() !== label.toLowerCase()))
       ? singleVisible.displayLabel
       : undefined;
+  const singleResetCredits = !showAccountSubHeaders
+    ? (singleVisible?.account.account.limits.resetCredits?.availableCount ?? 0)
+    : 0;
 
   return (
     <section
@@ -943,6 +957,7 @@ function UnifiedNativePoolCard({
           label={label}
           accountCount={visibleAccounts.length}
           rightSubtitle={singleSubtitle}
+          resetCreditsCount={singleResetCredits > 0 ? singleResetCredits : undefined}
           canMoveUp={canMoveUp}
           canMoveDown={canMoveDown}
           onMoveUp={onMoveUp}
@@ -978,32 +993,22 @@ function UnifiedNativePoolCard({
                 <Fragment key={entry.key}>
                   {accountIndex > 0 ? <div className="h-px bg-border/40" /> : null}
                   <div className="flex flex-col gap-2">
-                    {showAccountSubHeaders || credits > 0 ? (
+                    {showAccountSubHeaders ? (
                       <div className="flex items-center justify-between gap-2">
-                        {showAccountSubHeaders ? (
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <AccountBadgeAvatar
-                              label={entry.displayLabel}
-                              hueSeed={account.email ?? account.key}
-                            />
-                            <span className="truncate text-xs font-medium text-foreground">
-                              {entry.displayLabel}
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <AccountBadgeAvatar
+                            label={entry.displayLabel}
+                            hueSeed={account.email ?? account.key}
+                          />
+                          <span className="truncate text-xs font-medium text-foreground">
+                            {entry.displayLabel}
+                          </span>
+                          {account.plan ? (
+                            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-3xs text-muted-foreground">
+                              {account.plan}
                             </span>
-                            {account.plan ? (
-                              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-3xs text-muted-foreground">
-                                {account.plan}
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            {account.plan ? (
-                              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-3xs text-muted-foreground">
-                                {account.plan}
-                              </span>
-                            ) : null}
-                          </div>
-                        )}
+                          ) : null}
+                        </div>
                         {credits > 0 ? (
                           <span
                             className="inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums"
