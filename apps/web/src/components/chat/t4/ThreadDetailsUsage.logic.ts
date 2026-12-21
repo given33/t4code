@@ -15,6 +15,7 @@ import {
   collectProviderUsageLimits,
   displayLimitWindows,
   findMagpieAccountForProvider,
+  hasDuplicateCursorTotalWindows,
   hubRoutes,
   instanceHubs,
   sortUsageWindows,
@@ -66,19 +67,6 @@ function cursorWindowRank(id: string): number {
   return rank < 0 ? CURSOR_WINDOW_ORDER.length : rank;
 }
 
-function hasDuplicateCursorTotalWindow(windows: readonly ServerProviderUsageWindow[]): boolean {
-  if (windows.length !== 2) return false;
-  const total = windows.find((window) => window.id === "totalPercentUsed");
-  const auto = windows.find((window) => window.id === "autoPercentUsed");
-  return (
-    total !== undefined &&
-    auto !== undefined &&
-    total.kind === auto.kind &&
-    total.usedPercent === auto.usedPercent &&
-    total.resetsAt === auto.resetsAt
-  );
-}
-
 function orderInstanceWindows(
   driver: ProviderDriverKind,
   windows: readonly ServerProviderUsageWindow[],
@@ -96,7 +84,7 @@ function orderInstanceWindows(
   if (driver === "cursor") {
     const hasAuto = windows.some((window) => window.id === "autoPercentUsed");
     const hasApi = windows.some((window) => window.id === "apiPercentUsed");
-    const hideTotal = (hasAuto && hasApi) || hasDuplicateCursorTotalWindow(windows);
+    const hideTotal = (hasAuto && hasApi) || hasDuplicateCursorTotalWindows(windows);
     return windows
       .filter((window) => !hideTotal || window.id !== "totalPercentUsed")
       .toSorted((left, right) => cursorWindowRank(left.id) - cursorWindowRank(right.id));

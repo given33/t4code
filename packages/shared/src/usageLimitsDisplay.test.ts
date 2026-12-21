@@ -317,16 +317,28 @@ describe("balance split parsing and synced preferences merge", () => {
     expect(resolved.ordered[0]?.pref?.hiddenMetrics).toEqual(["primary"]);
   });
 
-  it("migrates legacy grok card order and card preferences into cursor", () => {
+  it("migrates legacy grok card order and nested account preferences into cursor", () => {
     const resolved = resolveSyncedUsageLimitsDisplay(new Map(), {
       updatedAt: 100,
       cardOrder: ["codex", "grok", "claudeAgent"],
       cards: {
-        grok: { hidden: true },
+        grok: {
+          hidden: true,
+          accountOrder: ["grok:user@example.com"],
+          accounts: {
+            "grok:user@example.com": { alias: "Main Grok" },
+          },
+        },
       },
     });
     expect(resolved.cardOrder).toEqual(["codex", "cursor", "claudeAgent"]);
-    expect(resolved.cards?.cursor).toEqual({ hidden: true });
+    expect(resolved.cards?.cursor).toEqual({
+      hidden: true,
+      accountOrder: ["cursor:user@example.com"],
+      accounts: {
+        "cursor:user@example.com": { alias: "Main Grok" },
+      },
+    });
     expect(resolved.cards?.grok).toBeUndefined();
   });
 });

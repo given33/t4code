@@ -252,7 +252,8 @@ export function buildChart(
   const paths: StackedSeriesPath[] = [];
 
   for (const { provider, slot, total } of rankedProviders) {
-    if (total <= 0) continue;
+    const loading = loadingProviders.has(provider);
+    if (total <= 0 && !loading) continue;
     const topValues: number[] = [];
     const topPoints: Point[] = [];
     for (let periodIndex = 0; periodIndex < columns.length; periodIndex += 1) {
@@ -261,17 +262,19 @@ export function buildChart(
       runningTotals[periodIndex] = nextTotal;
       topValues.push(nextTotal);
       topPoints.push({
-        x: periodIndex * stepX,
+        x: columns.length === 1 ? VIEW_WIDTH / 2 : periodIndex * stepX,
         y: valueToY(nextTotal, scale.max),
       });
     }
     const topSegments = smoothCurve(topPoints);
     const line = curvePath(topSegments);
-    const area = stackedAreaPath(topSegments, previousTopSegments);
-    previousTopSegments = topSegments;
+    const area = total > 0 ? stackedAreaPath(topSegments, previousTopSegments) : "";
+    if (total > 0 && topSegments.length > 0) {
+      previousTopSegments = topSegments;
+    }
     paths.push({
       provider,
-      loading: loadingProviders.has(provider),
+      loading,
       total,
       topValues,
       topYs: topPoints.map((point) => point.y),
@@ -298,6 +301,10 @@ function UsageChartTooltip({
   readonly loadingProviders: ReadonlySet<UsageProviderKind>;
   readonly format: (value: number) => string;
 }) {
+  const selectedTotal = providers.reduce(
+    (sum, provider) => sum + (column?.bands.find((band) => band.provider === provider)?.value ?? 0),
+    0,
+  );
   const partial = providers.some((provider) => loadingProviders.has(provider));
   return (
     <div
@@ -337,7 +344,7 @@ function UsageChartTooltip({
           <T>Total</T>
         </span>
         <span className={cn("tabular-nums", partial ? "text-muted-foreground" : "text-foreground")}>
-          {format(column?.total ?? 0)}
+          {format(selectedTotal)}
         </span>
       </div>
     </div>
@@ -445,8 +452,8 @@ function UsageChartPlot({
         {children}
         {hoverIndex === null ? null : (
           <line
-            x1={hoverIndex * stepX}
-            x2={hoverIndex * stepX}
+            x1={periods.length === 1 ? VIEW_WIDTH / 2 : hoverIndex * stepX}
+            x2={periods.length === 1 ? VIEW_WIDTH / 2 : hoverIndex * stepX}
             y1={PLOT_TOP}
             y2={VIEW_HEIGHT}
             stroke="currentColor"
@@ -457,19 +464,21 @@ function UsageChartPlot({
         )}
       </svg>
 
-      {hoverIndex === null ? null : (
+      {periods.length === 1 || hoverIndex !== null ? (
         <div className="pointer-events-none absolute inset-0" aria-hidden>
           {paths.map(({ provider, topYs }) => {
-            const y = topYs[hoverIndex];
+            const pointIndex = periods.length === 1 ? 0 : hoverIndex!;
+            const y = topYs[pointIndex];
             const bandValue =
-              columns[hoverIndex]?.bands.find((band) => band.provider === provider)?.value ?? 0;
+              columns[pointIndex]?.bands.find((band) => band.provider === provider)?.value ?? 0;
             if (y === undefined || bandValue <= 0) return null;
+            const x = periods.length === 1 ? VIEW_WIDTH / 2 : pointIndex * stepX;
             return (
               <span
                 key={provider}
                 className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background"
                 style={{
-                  left: `${((hoverIndex * stepX) / VIEW_WIDTH) * 100}%`,
+                  left: `${(x / VIEW_WIDTH) * 100}%`,
                   top: `${(y / VIEW_HEIGHT) * 100}%`,
                   backgroundColor: PROVIDER_PRESENTATION[provider].color,
                 }}
@@ -477,7 +486,7 @@ function UsageChartPlot({
             );
           })}
         </div>
-      )}
+      ) : null}
 
       {hoverIndex === null || hoveredPeriod === undefined ? null : (
         <UsageChartTooltip
@@ -668,7 +677,18 @@ export function UsageProviderChart({
                       {format(column?.bands.find((band) => band.provider === provider)?.value ?? 0)}
                     </td>
                   ))}
-                  {providers.length > 1 ? <td>{format(column?.total ?? 0)}</td> : null}
+                  {providers.length > 1 ? (
+                    <td>
+                      {format(
+                        providers.reduce(
+                          (sum, provider) =>
+                            sum +
+                            (column?.bands.find((band) => band.provider === provider)?.value ?? 0),
+                          0,
+                        ),
+                      )}
+                    </td>
+                  ) : null}
                 </tr>
               );
             })}

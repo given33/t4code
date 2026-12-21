@@ -8,6 +8,7 @@ import type {
 } from "@t3tools/contracts";
 
 import {
+  hasDuplicateCursorTotalWindows,
   isAntigravityThirdPartyWindow,
   type LimitAccount,
   type LimitPresentations,
@@ -95,15 +96,36 @@ export function nativeUsageAccountPreferenceKey(
   return account.key.trim();
 }
 
-/** Legacy environment-prefixed keys previously stored before `identityKey` stabilization. */
+/** Legacy environment-prefixed and retired-driver keys stored before stabilization / migration. */
 export function nativeUsageAccountLegacyKeys(
-  account: Pick<LimitAccount, "key" | "driver" | "environments">,
+  account: Pick<LimitAccount, "key" | "driver" | "environments"> & {
+    readonly email?: string | undefined;
+    readonly identityKey?: string | undefined;
+  },
 ): readonly string[] {
   const keys = new Set<string>();
   const trimmedKey = account.key.trim();
   if (trimmedKey) keys.add(trimmedKey);
   for (const env of account.environments) {
     keys.add(`${env.environmentId}:${account.driver}`);
+    if (account.driver === "cursor") {
+      keys.add(`${env.environmentId}:grok`);
+    }
+  }
+  if (account.driver === "cursor") {
+    const email = account.email?.trim().toLowerCase();
+    if (email) {
+      keys.add(`grok:${email}`);
+      keys.add(`hub:grok:grok:${email}`);
+    }
+    const identity = account.identityKey?.trim();
+    if (identity?.startsWith("cursor:")) {
+      keys.add(`grok:${identity.slice("cursor:".length)}`);
+    } else if (identity?.startsWith("hub:cursor:")) {
+      keys.add(`hub:grok:${identity.slice("hub:cursor:".length)}`);
+    } else if (identity?.startsWith("instance:cursor:")) {
+      keys.add(`instance:grok:${identity.slice("instance:cursor:".length)}`);
+    }
   }
   return [...keys];
 }
@@ -289,15 +311,7 @@ export function sortAccountUsageWindows<
   if (driver === "cursor") {
     const hasAuto = list.some((window) => window.id === "autoPercentUsed");
     const hasApi = list.some((window) => window.id === "apiPercentUsed");
-    const total = list.find((window) => window.id === "totalPercentUsed");
-    const auto = list.find((window) => window.id === "autoPercentUsed");
-    const duplicateTotal =
-      list.length === 2 &&
-      total !== undefined &&
-      auto !== undefined &&
-      total.usedPercent === auto.usedPercent &&
-      total.resetsAt === auto.resetsAt;
-    if ((hasAuto && hasApi) || duplicateTotal) {
+    if ((hasAuto && hasApi) || hasDuplicateCursorTotalWindows(list)) {
       list = list.filter((window) => window.id !== "totalPercentUsed");
     }
   }
@@ -344,6 +358,7 @@ export function resolveVisibleAccountWindows<
       driver &&
       legacyHiddenWindowKeys &&
       (legacyHiddenWindowKeys.has(`${driver}:${window.id}`) ||
+        (driver === "cursor" && legacyHiddenWindowKeys.has(`grok:${window.id}`)) ||
         (driver === "codex" && legacyHiddenWindowKeys.has(`${driver}:${window.kind}`)))
     ) {
       return false;
@@ -423,6 +438,45 @@ function canonicalCardKey(key: string): string {
   return LEGACY_CARD_KEY_ALIASES[key] ?? key;
 }
 
+function migrateLegacyAccountKey(key: string): string {
+  if (key.startsWith("grok:")) return `cursor:${key.slice("grok:".length)}`;
+  if (key.startsWith("hub:grok:")) return `hub:cursor:${key.slice("hub:grok:".length)}`;
+  if (key.startsWith("instance:grok:")) {
+    return `instance:cursor:${key.slice("instance:grok:".length)}`;
+  }
+  return key;
+}
+
+function migrateLegacyCardPreference(
+  pref: UsageLimitsCardDisplayPreference,
+): UsageLimitsCardDisplayPreference {
+  let nextOrder = pref.accountOrder;
+  if (pref.accountOrder?.length) {
+    const deduped: string[] = [];
+    for (const rawKey of pref.accountOrder) {
+      const migratedKey = migrateLegacyAccountKey(rawKey);
+      if (!deduped.includes(migratedKey)) deduped.push(migratedKey);
+    }
+    nextOrder = deduped;
+  }
+  let nextAccounts = pref.accounts;
+  if (pref.accounts) {
+    const migrated: Record<string, UsageLimitsAccountDisplayPreference> = {};
+    for (const [rawKey, accountPref] of Object.entries(pref.accounts)) {
+      const migratedKey = migrateLegacyAccountKey(rawKey);
+      if (migratedKey === rawKey || !(migratedKey in migrated)) {
+        migrated[migratedKey] = accountPref;
+      }
+    }
+    nextAccounts = migrated;
+  }
+  return {
+    ...pref,
+    ...(nextOrder !== undefined ? { accountOrder: nextOrder } : {}),
+    ...(nextAccounts !== undefined ? { accounts: nextAccounts } : {}),
+  };
+}
+
 function migrateDisplayPreferences(
   prefs: UsageLimitsDisplayPreferences,
 ): UsageLimitsDisplayPreferences {
@@ -453,7 +507,7 @@ function migrateDisplayPreferences(
     for (const [rawKey, pref] of Object.entries(prefs.cards)) {
       const canonical = LEGACY_CARD_KEY_ALIASES[rawKey];
       if (canonical && !(canonical in migrated)) {
-        migrated[canonical] = pref;
+        migrated[canonical] = migrateLegacyCardPreference(pref);
       }
     }
     nextCards = migrated;

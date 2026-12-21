@@ -3054,8 +3054,10 @@ describe("cooldown fallback and origin restoration", () => {
     expect(account?.limits.windows[0]?.usedPercent).toBe(25);
   });
 
-  it("unions non-overlapping windows and falls back to fresher native when Magpie is stale beyond grace", () => {
+  it("avoids duplicate Grok Build bars across native buckets and Magpie subscription, unions Claude extra windows, and respects Magpie grace", () => {
     const cursor = ProviderDriverKind.make("cursor");
+    const claude = ProviderDriverKind.make("claudeAgent");
+    const resetsAt = "2026-12-25T02:10:42.000Z";
     const nativeGrokBuild = provider({
       driver: cursor,
       instanceId: ProviderInstanceId.make("cursor"),
@@ -3064,8 +3066,20 @@ describe("cooldown fallback and origin restoration", () => {
       usageLimits: {
         checkedAt: "2026-12-21T11:00:00.000Z",
         windows: [
-          { id: "autoPercentUsed", kind: "monthly", label: "Cursor Models", usedPercent: 10 },
-          { id: "apiPercentUsed", kind: "monthly", label: "Other Models", usedPercent: 20 },
+          {
+            id: "autoPercentUsed",
+            kind: "monthly",
+            label: "Cursor Models",
+            usedPercent: 25,
+            resetsAt,
+          },
+          {
+            id: "totalPercentUsed",
+            kind: "monthly",
+            label: "Overall",
+            usedPercent: 25,
+            resetsAt,
+          },
         ],
       },
     });
@@ -3082,13 +3096,19 @@ describe("cooldown fallback and origin restoration", () => {
           usageLimits: {
             checkedAt: "2026-12-21T10:55:00.000Z",
             windows: [
-              { id: "subscription", kind: "weekly" as const, label: "Weekly", usedPercent: 75 },
+              {
+                id: "subscription",
+                kind: "weekly" as const,
+                label: "Weekly",
+                usedPercent: 25,
+                resetsAt,
+              },
             ],
           },
         },
       ],
     };
-    const [mergedFresh] = collectLimitAccounts(
+    const mergedAccounts = collectLimitAccounts(
       new Map([
         [
           EnvironmentId.make("work"),
@@ -3099,14 +3119,14 @@ describe("cooldown fallback and origin restoration", () => {
         ],
       ]),
     );
-    expect(mergedFresh?.limits.checkedAt).toBe("2026-12-21T10:55:00.000Z");
-    expect(mergedFresh?.limits.windows.map((w) => w.id).sort()).toEqual([
-      "apiPercentUsed",
-      "autoPercentUsed",
-      "subscription",
-    ]);
+    expect(mergedAccounts).toHaveLength(1);
+    expect(mergedAccounts[0]?.limits.checkedAt).toBe("2026-12-21T10:55:00.000Z");
+    // Must show exactly 1 bar (Magpie Weekly subscription), never 2 or 3 duplicate 75% bars.
+    expect(mergedAccounts[0]?.limits.windows.map((w) => w.id)).toEqual(["subscription"]);
+    const [cursorPool] = collectLimitPools(mergedAccounts, Date.parse("2026-12-21T11:00:00.000Z"));
+    expect(displayLimitWindows(cursorPool!).map((w) => w.id)).toEqual(["subscription"]);
 
-    // When Magpie is stale (>10m behind native), fresher native wins instead of stale Magpie.
+    // When Magpie is stale (>10m behind native), fresher native wins and collapses duplicate total+auto to 1 bar.
     const staleMagpieGrok = {
       ...freshMagpieGrok,
       checkedAt: "2026-12-21T09:00:00.000Z",
@@ -3120,7 +3140,7 @@ describe("cooldown fallback and origin restoration", () => {
         },
       ],
     };
-    const [mergedStale] = collectLimitAccounts(
+    const mergedStaleAccounts = collectLimitAccounts(
       new Map([
         [
           EnvironmentId.make("work"),
@@ -3131,11 +3151,57 @@ describe("cooldown fallback and origin restoration", () => {
         ],
       ]),
     );
-    expect(mergedStale?.limits.checkedAt).toBe("2026-12-21T11:00:00.000Z");
-    expect(mergedStale?.limits.windows.map((w) => w.id)).toEqual([
-      "autoPercentUsed",
-      "apiPercentUsed",
-    ]);
+    expect(mergedStaleAccounts[0]?.limits.checkedAt).toBe("2026-12-21T11:00:00.000Z");
+    const [stalePool] = collectLimitPools(
+      mergedStaleAccounts,
+      Date.parse("2026-12-21T11:00:00.000Z"),
+    );
+    expect(displayLimitWindows(stalePool!).map((w) => w.id)).toEqual(["autoPercentUsed"]);
+
+    // Distinct extra windows (such as Claude native monthly_spend) are still preserved when Magpie wins.
+    const nativeClaude = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("claude"),
+      auth: { status: "authenticated", email: "user@example.com" },
+      usageLimits: {
+        checkedAt: "2026-12-21T11:00:00.000Z",
+        windows: [
+          { id: "five_hour", kind: "session", label: "Session", usedPercent: 10 },
+          { id: "monthly_spend", kind: "monthly", label: "Extra usage", usedPercent: 5 },
+        ],
+      },
+    });
+    const magpieClaude = {
+      id: UsageLimitSourceId.make("magpie"),
+      kind: "magpie" as const,
+      label: "Magpie",
+      checkedAt: "2026-12-21T10:58:00.000Z",
+      accounts: [
+        {
+          id: "claude:user@example.com",
+          driver: claude,
+          email: "user@example.com",
+          usageLimits: {
+            checkedAt: "2026-12-21T10:58:00.000Z",
+            windows: [
+              { id: "five_hour", kind: "session" as const, label: "Session", usedPercent: 12 },
+            ],
+          },
+        },
+      ],
+    };
+    const [mergedClaude] = collectLimitAccounts(
+      new Map([
+        [
+          EnvironmentId.make("work"),
+          {
+            entry: { target: { label: "Work" } },
+            serverConfig: { providers: [nativeClaude], usageLimitSources: [magpieClaude] },
+          },
+        ],
+      ]),
+    );
+    expect(mergedClaude?.limits.windows.map((w) => w.id)).toEqual(["five_hour", "monthly_spend"]);
   });
 
   it("suppresses redundant native/shared-source/mobile failures when another device holds fresh data", () => {

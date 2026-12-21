@@ -78,7 +78,7 @@ export function limitsNotice(
 }
 
 const LOCAL_SOURCE_CONFIG_ERROR_PATTERN =
-  /management key|gateway key|token|invalid|not valid|restricted/i;
+  /management key|gateway key|gateway_key_held|not valid|restricted|resolve the .* (?:key|token)|invalid http quota source url/i;
 
 /** @public */
 export function collectLimitNotices(

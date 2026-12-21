@@ -172,7 +172,7 @@ export function SubscriptionUsage(
     },
     {
       driver: "cursor",
-      name: "Cursor",
+      name: "Grok Build",
       // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
       detail: "Open T4 to connect",
       windows: [],

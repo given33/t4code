@@ -549,6 +549,8 @@ export function buildSubscriptionUsageSnapshot(
       const windows = resolveVisibleAccountWindows(
         sortAccountUsageWindows(primary.account.account.windows),
         primary.pref,
+        legacyHiddenSet,
+        cardKey,
       )
         .slice(0, maxWindowsPerProvider)
         .map((window) => {

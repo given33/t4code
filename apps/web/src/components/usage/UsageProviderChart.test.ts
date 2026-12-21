@@ -57,5 +57,11 @@ describe("buildPeriodColumns", () => {
     expect(chart.paths[0]?.area).toContain("L960,260 L0,260 Z");
     expect(chart.paths[1]?.area).not.toContain("L960,260 L0,260 Z");
     expect(chart.paths[1]?.area.endsWith(" Z")).toBe(true);
+
+    // Loading providers with zero data stay in paths so their dimmed placeholder baseline still renders.
+    const loadingChart = buildChart(days, byDay, "cost", ["opencode"], new Set(["opencode"]));
+    expect(loadingChart.paths.map((entry) => entry.provider)).toEqual(["opencode"]);
+    expect(loadingChart.paths[0]?.loading).toBe(true);
+    expect(loadingChart.paths[0]?.area).toBe("");
   });
 });

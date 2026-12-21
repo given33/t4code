@@ -13,8 +13,10 @@ import {
 } from "@t3tools/contracts";
 
 import {
+  CURSOR_NATIVE_BUCKET_IDS,
   accountKeyResolver,
   exhaustedUsageWindow,
+  hasDuplicateCursorTotalWindows,
   type LimitPresentations,
   nativeReport,
   remainingPercent,
@@ -30,13 +32,15 @@ export function modelUsageWindows(provider: ServerProvider | undefined, model: s
     if (window.providerIds && !window.providerIds.includes(model.split("/")[0] ?? "")) return false;
     switch (provider?.driver) {
       case "cursor": {
+        const hasNativeBucket = windows.some((entry) => CURSOR_NATIVE_BUCKET_IDS.has(entry.id));
         const hasSplitBuckets =
           windows.some((entry) => entry.id === "apiPercentUsed") &&
           windows.some((entry) => entry.id === "autoPercentUsed");
+        const hideTotal = hasSplitBuckets || hasDuplicateCursorTotalWindows(windows);
         return (
           window.id === "apiPercentUsed" ||
-          window.id === "subscription" ||
-          (!hasSplitBuckets && window.id === "totalPercentUsed") ||
+          (!hasNativeBucket && window.id === "subscription") ||
+          (!hideTotal && window.id === "totalPercentUsed") ||
           (/^(auto|default|grok|composer)/.test(model) && window.id === "autoPercentUsed")
         );
       }

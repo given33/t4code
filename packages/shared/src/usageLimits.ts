@@ -459,6 +459,41 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
   }));
 }
 
+export const CURSOR_NATIVE_BUCKET_IDS = new Set<string>([
+  "totalPercentUsed",
+  "autoPercentUsed",
+  "apiPercentUsed",
+]);
+
+/** True when Cursor reports only `totalPercentUsed` and `autoPercentUsed` with identical readings. */
+export function hasDuplicateCursorTotalWindows<
+  T extends Pick<ServerProviderUsageWindow, "id" | "kind" | "usedPercent"> & {
+    readonly resetsAt?: string | undefined;
+  },
+>(windows: readonly T[]): boolean {
+  const buckets = windows.filter((window) => CURSOR_NATIVE_BUCKET_IDS.has(window.id));
+  if (buckets.length !== 2) return false;
+  const total = buckets.find((window) => window.id === "totalPercentUsed");
+  const auto = buckets.find((window) => window.id === "autoPercentUsed");
+  return (
+    total !== undefined &&
+    auto !== undefined &&
+    total.kind === auto.kind &&
+    total.usedPercent === auto.usedPercent &&
+    total.resetsAt === auto.resetsAt
+  );
+}
+
+function sameResetMoment(left: string | undefined, right: string | undefined): boolean {
+  if (left === right) return true;
+  if (!left || !right) return false;
+  const leftMs = Date.parse(left);
+  const rightMs = Date.parse(right);
+  return (
+    Number.isFinite(leftMs) && Number.isFinite(rightMs) && Math.abs(leftMs - rightMs) <= 2 * MINUTE
+  );
+}
+
 function mergeLimitWindows(
   driver: ServerProvider["driver"],
   winner: ServerProviderUsageLimits,
@@ -475,11 +510,33 @@ function mergeLimitWindows(
   ) {
     return winner.windows;
   }
+  const winnerHasCursorNative =
+    driver === "cursor" && winner.windows.some((window) => CURSOR_NATIVE_BUCKET_IDS.has(window.id));
+  const winnerHasCursorSubscription =
+    driver === "cursor" && winner.windows.some((window) => window.id === "subscription");
   const seen = new Set(winner.windows.map((window) => poolKey(driver, window)));
   const extras: ServerProviderUsageWindow[] = [];
   for (const window of loser.windows) {
+    // Cursor dashboard buckets (auto/api/total) and Grok billing (`subscription`) represent the
+    // same Grok Build subscription quota from two endpoints; keep only the winning representation.
+    if (
+      driver === "cursor" &&
+      ((winnerHasCursorNative && window.id === "subscription") ||
+        (winnerHasCursorSubscription && CURSOR_NATIVE_BUCKET_IDS.has(window.id)))
+    ) {
+      continue;
+    }
     const windowKey = poolKey(driver, window);
     if (seen.has(windowKey)) continue;
+    // Guard against cross-source window ID drift (e.g. Magpie slugToken vs native IDs):
+    // never duplicate a window with the same kind, usedPercent, and reset timestamp.
+    const semanticallyDuplicate = winner.windows.some(
+      (existing) =>
+        existing.kind === window.kind &&
+        Math.round(existing.usedPercent) === Math.round(window.usedPercent) &&
+        sameResetMoment(existing.resetsAt, window.resetsAt),
+    );
+    if (semanticallyDuplicate) continue;
     seen.add(windowKey);
     extras.push(window);
   }
@@ -963,9 +1020,10 @@ export interface LimitPool {
 }
 
 function hasDuplicateCursorTotal(pool: LimitPool): boolean {
-  if (pool.windows.length !== 2) return false;
-  const total = pool.windows.find((window) => window.id === "totalPercentUsed");
-  const auto = pool.windows.find((window) => window.id === "autoPercentUsed");
+  const buckets = pool.windows.filter((window) => CURSOR_NATIVE_BUCKET_IDS.has(window.id));
+  if (buckets.length !== 2) return false;
+  const total = buckets.find((window) => window.id === "totalPercentUsed");
+  const auto = buckets.find((window) => window.id === "autoPercentUsed");
   return (
     total !== undefined &&
     auto !== undefined &&
