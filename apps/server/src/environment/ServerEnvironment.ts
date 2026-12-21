@@ -251,6 +251,7 @@ export const make = Effect.gen(function* () {
       activeWaits: true,
       threadSafeKill: true,
       plugins: true,
+      proactiveBots: true,
       linkedThreadRefreshes: true,
       issueLinkedThreads: true,
       gitLabIssueSummaries: true,

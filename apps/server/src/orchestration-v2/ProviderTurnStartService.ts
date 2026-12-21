@@ -108,6 +108,7 @@ import {
   makeProviderFailure,
 } from "@t3tools/provider-core/server/failure";
 import * as RunExecutionService from "./RunExecutionService.ts";
+import * as BotTurnHooks from "../t4/bots/BotTurnHooks.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 import {
@@ -452,6 +453,7 @@ export const layer: Layer.Layer<
     const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+    const botTurnHooks = yield* BotTurnHooks.BotTurnHooks;
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
     const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;
@@ -1460,7 +1462,16 @@ export const layer: Layer.Layer<
         });
         return;
       }
-      const resolvedRuntimePolicy = resolvedPolicy.success;
+      const initialBotTurn = yield* botTurnHooks.prepareBotTurn({
+        threadId: projection.thread.id,
+        userMessageId: run.userMessageId,
+        providerThreadId: providerThread.id,
+        nativeThreadId: providerThread.nativeThreadRef?.nativeId ?? undefined,
+        forceRedeliver: false,
+      });
+      const resolvedRuntimePolicy = initialBotTurn.clampRuntimeModeToApprovalRequired
+        ? { ...resolvedPolicy.success, runtimeMode: "approval-required" as const }
+        : resolvedPolicy.success;
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,
@@ -3264,7 +3275,16 @@ export const layer: Layer.Layer<
             ),
             ...(pendingSideChatHandoff === undefined ? [] : [pendingSideChatHandoff]),
           ];
-          const context = [delivery.context, sideChatContext, turnContext]
+          const botTurn = yield* botTurnHooks.prepareBotTurn({
+            threadId: projection.thread.id,
+            userMessageId: run.userMessageId,
+            providerThreadId: targetThread.id,
+            nativeThreadId: targetThread.nativeThreadRef?.nativeId ?? undefined,
+            forceRedeliver: delivery.context !== "" || sideChatContext !== "",
+          });
+          const deferBotContext = compact || slashCommand;
+          const botContext = deferBotContext ? "" : botTurn.contextText;
+          const context = [botContext, delivery.context, sideChatContext, turnContext]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
@@ -3336,6 +3356,9 @@ export const layer: Layer.Layer<
               const nativeThreadId = targetThread.nativeThreadRef?.nativeId;
               yield* Effect.forEach(
                 [
+                  ...(botContext === ""
+                    ? []
+                    : [botTurn.markDelivered(nativeThreadId ?? undefined)]),
                   delivery.delivered,
                   ...(deferSideChatContext && redeliveredSideChatHandoff !== undefined
                     ? [persistHandoff(redeliveredSideChatHandoff)]

@@ -1,0 +1,349 @@
+import * as Schema from "effect/Schema";
+
+import {
+  IsoDateTime,
+  NonNegativeInt,
+  PositiveInt,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "../baseSchemas.ts";
+import { OrchestratorMcpFailure } from "../orchestratorMcp.ts";
+
+export const T4_BOT_CHARTER_MAX_BYTES = 2 * 1024;
+export const T4_BOT_PINBOARD_MAX_BYTES = 3 * 1024;
+export const T4_BOT_PINBOARD_HISTORY_LIMIT = 10;
+export const T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR = 6;
+export const T4_BOT_MAX_WAKES_PER_HOUR_LIMIT = 60;
+export const T4_BOT_MAX_ACTIVE_ALARMS = 8;
+export const T4_BOT_MIN_ALARM_DELAY_SECONDS = 30;
+export const T4_BOT_MAX_ALARM_DELAY_SECONDS = 30 * 24 * 60 * 60;
+export const T4_BOT_MIN_GATE_INTERVAL_SECONDS = 30;
+export const T4_BOT_SENTINEL_CURSOR_MAX_BYTES = 4 * 1024;
+export const T4_BOT_INBOX_SUMMARY_MAX_BYTES = 8 * 1024;
+
+export const T4BotSentinelId = TrimmedNonEmptyString.pipe(Schema.brand("T4BotSentinelId"));
+export type T4BotSentinelId = typeof T4BotSentinelId.Type;
+
+export const T4BotInboxId = TrimmedNonEmptyString.pipe(Schema.brand("T4BotInboxId"));
+export type T4BotInboxId = typeof T4BotInboxId.Type;
+
+export const T4BotAutonomyLevel = Schema.Literals(["observe", "bounded", "autonomous"]);
+export type T4BotAutonomyLevel = typeof T4BotAutonomyLevel.Type;
+
+export const T4BotSentinelKind = Schema.Literals(["scheduled_gate", "webhook", "alarm"]);
+export type T4BotSentinelKind = typeof T4BotSentinelKind.Type;
+
+export const T4BotTrustLevel = Schema.Literals(["trusted", "untrusted_external"]);
+export type T4BotTrustLevel = typeof T4BotTrustLevel.Type;
+
+export const T4BotSentinelState = Schema.Literals(["active", "paused", "fired", "cancelled"]);
+export type T4BotSentinelState = typeof T4BotSentinelState.Type;
+
+export const T4BotInboxLevel = Schema.Literals(["digest", "question", "decision", "critical"]);
+export type T4BotInboxLevel = typeof T4BotInboxLevel.Type;
+
+export const T4BotInboxDeliveryStatus = Schema.Literals([
+  "pending",
+  "delivered",
+  "failed_retrying",
+]);
+export type T4BotInboxDeliveryStatus = typeof T4BotInboxDeliveryStatus.Type;
+
+export const T4BotInboxResolutionStatus = Schema.Literals([
+  "open",
+  "answered",
+  "superseded",
+  "expired",
+]);
+export type T4BotInboxResolutionStatus = typeof T4BotInboxResolutionStatus.Type;
+
+export const T4BotSnapshotStatus = Schema.Literals(["matched", "drifted", "unverified"]);
+export type T4BotSnapshotStatus = typeof T4BotSnapshotStatus.Type;
+
+export const T4BotPinboardRevisionEntry = Schema.Struct({
+  rev: NonNegativeInt,
+  pinboardMd: Schema.String,
+  updatedBy: Schema.Literals(["user", "bot"]),
+  reason: Schema.NullOr(Schema.String),
+  updatedAt: IsoDateTime,
+});
+export type T4BotPinboardRevisionEntry = typeof T4BotPinboardRevisionEntry.Type;
+
+export const T4Bot = Schema.Struct({
+  threadId: ThreadId,
+  projectId: ProjectId,
+  name: TrimmedNonEmptyString,
+  enabled: Schema.Boolean,
+  autonomyLevel: T4BotAutonomyLevel,
+  charterMd: Schema.String,
+  pinboardMd: Schema.String,
+  pinboardHistory: Schema.Array(T4BotPinboardRevisionEntry),
+  maxWakesPerHour: PositiveInt,
+  wakesLastHour: NonNegativeInt,
+  charterRev: NonNegativeInt,
+  pinboardRev: NonNegativeInt,
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type T4Bot = typeof T4Bot.Type;
+
+export const T4BotSentinel = Schema.Struct({
+  id: T4BotSentinelId,
+  botThreadId: ThreadId,
+  kind: T4BotSentinelKind,
+  sentinelKey: TrimmedNonEmptyString,
+  scheduledTaskId: Schema.NullOr(Schema.String),
+  trustLevel: T4BotTrustLevel,
+  state: T4BotSentinelState,
+  gateCommand: Schema.NullOr(Schema.String),
+  intervalSeconds: Schema.NullOr(PositiveInt),
+  cursorValue: Schema.NullOr(Schema.String),
+  activeIncidentKey: Schema.NullOr(Schema.String),
+  consecutiveFailures: NonNegativeInt,
+  lastError: Schema.NullOr(Schema.String),
+  lastCheckedAt: Schema.NullOr(IsoDateTime),
+  lastTriggeredAt: Schema.NullOr(IsoDateTime),
+  nextDueAt: Schema.NullOr(IsoDateTime),
+  alarmReason: Schema.NullOr(Schema.String),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type T4BotSentinel = typeof T4BotSentinel.Type;
+
+export const T4BotInboxOption = Schema.Struct({
+  id: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
+  label: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
+  description: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(400))),
+  destructive: Schema.optional(Schema.Boolean),
+});
+export type T4BotInboxOption = typeof T4BotInboxOption.Type;
+
+export const T4BotInboxItem = Schema.Struct({
+  id: T4BotInboxId,
+  botThreadId: ThreadId,
+  projectId: ProjectId,
+  level: T4BotInboxLevel,
+  title: TrimmedNonEmptyString,
+  summaryMd: Schema.String,
+  options: Schema.Array(T4BotInboxOption),
+  snapshotFingerprint: Schema.NullOr(Schema.String),
+  dedupeKey: Schema.NullOr(Schema.String),
+  untrustedOrigin: Schema.Boolean,
+  deliveryStatus: T4BotInboxDeliveryStatus,
+  deliveryAttempts: NonNegativeInt,
+  deliveryError: Schema.NullOr(Schema.String),
+  nextDeliveryAt: Schema.NullOr(IsoDateTime),
+  deliveredAt: Schema.NullOr(IsoDateTime),
+  resolutionStatus: T4BotInboxResolutionStatus,
+  selectedOptionId: Schema.NullOr(Schema.String),
+  answerNote: Schema.NullOr(Schema.String),
+  answeredAt: Schema.NullOr(IsoDateTime),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type T4BotInboxItem = typeof T4BotInboxItem.Type;
+
+export class T4BotError extends Schema.TaggedError<T4BotError>()("T4BotError", {
+  code: OrchestratorMcpFailure.fields.code,
+  message: Schema.String,
+  expectedRevision: Schema.optional(NonNegativeInt),
+  actualRevision: Schema.optional(NonNegativeInt),
+}) {}
+
+export const T4BotPinUpdateInput = Schema.Struct({
+  pinboardMd: Schema.String,
+  expectedRevision: NonNegativeInt,
+  reason: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
+});
+export type T4BotPinUpdateInput = typeof T4BotPinUpdateInput.Type;
+
+export const T4BotPinUpdateResult = Schema.Struct({
+  threadId: ThreadId,
+  pinboardRev: NonNegativeInt,
+  pinboardMd: Schema.String,
+  updatedAt: IsoDateTime,
+});
+export type T4BotPinUpdateResult = typeof T4BotPinUpdateResult.Type;
+
+export const T4BotSetAlarmInput = Schema.Struct({
+  alarmKey: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(80))),
+  delaySeconds: Schema.optional(
+    PositiveInt.check(Schema.isGreaterThanOrEqualTo(T4_BOT_MIN_ALARM_DELAY_SECONDS)).check(
+      Schema.isLessThanOrEqualTo(T4_BOT_MAX_ALARM_DELAY_SECONDS),
+    ),
+  ),
+  dueAt: Schema.optional(IsoDateTime),
+  reason: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(500))),
+  cursorValue: Schema.optional(Schema.String),
+  cancel: Schema.optional(Schema.Boolean),
+});
+export type T4BotSetAlarmInput = typeof T4BotSetAlarmInput.Type;
+
+export const T4BotSetAlarmResult = Schema.Struct({
+  sentinel: T4BotSentinel,
+});
+export type T4BotSetAlarmResult = typeof T4BotSetAlarmResult.Type;
+
+export const T4BotSubmitInboxInput = Schema.Struct({
+  level: T4BotInboxLevel,
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  summaryMd: TrimmedNonEmptyString,
+  options: Schema.optional(Schema.Array(T4BotInboxOption)),
+  snapshotFingerprint: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(300))),
+  dedupeKey: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(120))),
+});
+export type T4BotSubmitInboxInput = typeof T4BotSubmitInboxInput.Type;
+
+export const T4BotSubmitInboxResult = Schema.Struct({
+  item: T4BotInboxItem,
+  supersededCount: NonNegativeInt,
+});
+export type T4BotSubmitInboxResult = typeof T4BotSubmitInboxResult.Type;
+
+export const T4BotSentinelStatusInput = Schema.Struct({
+  sentinelKey: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(80))),
+  cursorValue: Schema.optional(Schema.NullOr(Schema.String)),
+  activeIncidentKey: Schema.optional(
+    Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(120))),
+  ),
+});
+export type T4BotSentinelStatusInput = typeof T4BotSentinelStatusInput.Type;
+
+export const T4BotSentinelStatusResult = Schema.Struct({
+  bot: Schema.Struct({
+    threadId: ThreadId,
+    name: TrimmedNonEmptyString,
+    enabled: Schema.Boolean,
+    autonomyLevel: T4BotAutonomyLevel,
+    charterRev: NonNegativeInt,
+    pinboardRev: NonNegativeInt,
+    maxWakesPerHour: PositiveInt,
+    wakesLastHour: NonNegativeInt,
+  }),
+  sentinels: Schema.Array(T4BotSentinel),
+});
+export type T4BotSentinelStatusResult = typeof T4BotSentinelStatusResult.Type;
+
+export const T4BotRegistrySnapshot = Schema.Struct({
+  bots: Schema.Array(T4Bot),
+  sentinels: Schema.Array(T4BotSentinel),
+  inbox: Schema.Array(T4BotInboxItem),
+});
+export type T4BotRegistrySnapshot = typeof T4BotRegistrySnapshot.Type;
+
+export const T4BotEvent = Schema.Struct({
+  type: Schema.Literals(["snapshot", "updated"]),
+  snapshot: T4BotRegistrySnapshot,
+});
+export type T4BotEvent = typeof T4BotEvent.Type;
+
+export const T4BotUpsertInput = Schema.Struct({
+  threadId: ThreadId,
+  projectId: Schema.optional(ProjectId),
+  name: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(120))),
+  enabled: Schema.optional(Schema.Boolean),
+  autonomyLevel: Schema.optional(T4BotAutonomyLevel),
+  charterMd: Schema.optional(Schema.String),
+  pinboardMd: Schema.optional(Schema.String),
+  maxWakesPerHour: Schema.optional(
+    PositiveInt.check(Schema.isLessThanOrEqualTo(T4_BOT_MAX_WAKES_PER_HOUR_LIMIT)),
+  ),
+  expectedCharterRev: Schema.optional(NonNegativeInt),
+  expectedPinboardRev: Schema.optional(NonNegativeInt),
+});
+export type T4BotUpsertInput = typeof T4BotUpsertInput.Type;
+
+export const T4BotUpsertResult = Schema.Struct({
+  bot: T4Bot,
+});
+export type T4BotUpsertResult = typeof T4BotUpsertResult.Type;
+
+export const T4BotDemoteInput = Schema.Struct({
+  threadId: ThreadId,
+  remove: Schema.optional(Schema.Boolean),
+});
+export type T4BotDemoteInput = typeof T4BotDemoteInput.Type;
+
+export const T4BotDemoteResult = Schema.Struct({
+  demoted: Schema.Boolean,
+  removed: Schema.Boolean,
+});
+export type T4BotDemoteResult = typeof T4BotDemoteResult.Type;
+
+export const T4BotUndoPinboardInput = Schema.Struct({
+  threadId: ThreadId,
+  targetRevision: Schema.optional(NonNegativeInt),
+  expectedPinboardRev: Schema.optional(NonNegativeInt),
+});
+export type T4BotUndoPinboardInput = typeof T4BotUndoPinboardInput.Type;
+
+export const T4BotUndoPinboardResult = Schema.Struct({
+  bot: T4Bot,
+});
+export type T4BotUndoPinboardResult = typeof T4BotUndoPinboardResult.Type;
+
+export const T4BotSentinelUpsertInput = Schema.Struct({
+  botThreadId: ThreadId,
+  kind: T4BotSentinelKind,
+  sentinelKey: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
+  scheduledTaskId: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  trustLevel: Schema.optional(T4BotTrustLevel),
+  state: Schema.optional(T4BotSentinelState),
+  gateCommand: Schema.optional(
+    Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(2000))),
+  ),
+  intervalSeconds: Schema.optional(
+    Schema.NullOr(
+      PositiveInt.check(Schema.isGreaterThanOrEqualTo(T4_BOT_MIN_GATE_INTERVAL_SECONDS)),
+    ),
+  ),
+  cursorValue: Schema.optional(Schema.NullOr(Schema.String)),
+  alarmReason: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(500)))),
+  nextDueAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+});
+export type T4BotSentinelUpsertInput = typeof T4BotSentinelUpsertInput.Type;
+
+export const T4BotSentinelUpsertResult = Schema.Struct({
+  sentinel: T4BotSentinel,
+});
+export type T4BotSentinelUpsertResult = typeof T4BotSentinelUpsertResult.Type;
+
+export const T4BotSentinelRemoveInput = Schema.Struct({
+  botThreadId: ThreadId,
+  sentinelId: T4BotSentinelId,
+});
+export type T4BotSentinelRemoveInput = typeof T4BotSentinelRemoveInput.Type;
+
+export const T4BotSentinelRemoveResult = Schema.Struct({
+  removed: Schema.Boolean,
+});
+export type T4BotSentinelRemoveResult = typeof T4BotSentinelRemoveResult.Type;
+
+export const T4BotInboxRespondInput = Schema.Struct({
+  inboxId: T4BotInboxId,
+  selectedOptionId: Schema.optional(
+    Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(80))),
+  ),
+  answerNote: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(1000)))),
+  wakeBot: Schema.optional(Schema.Boolean),
+});
+export type T4BotInboxRespondInput = typeof T4BotInboxRespondInput.Type;
+
+export const T4BotInboxRespondResult = Schema.Struct({
+  item: T4BotInboxItem,
+  wokeBot: Schema.Boolean,
+  snapshotStatus: T4BotSnapshotStatus,
+  currentSnapshotFingerprint: Schema.NullOr(Schema.String),
+});
+export type T4BotInboxRespondResult = typeof T4BotInboxRespondResult.Type;
+
+export const T4BotInboxAckDeliveryInput = Schema.Struct({
+  inboxIds: Schema.Array(T4BotInboxId),
+});
+export type T4BotInboxAckDeliveryInput = typeof T4BotInboxAckDeliveryInput.Type;
+
+export const T4BotInboxAckDeliveryResult = Schema.Struct({
+  acknowledgedCount: NonNegativeInt,
+});
+export type T4BotInboxAckDeliveryResult = typeof T4BotInboxAckDeliveryResult.Type;

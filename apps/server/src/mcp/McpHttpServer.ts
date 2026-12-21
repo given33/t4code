@@ -113,6 +113,7 @@ import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 import { PullRequestsToolkit } from "./toolkits/pullRequests/tools.ts";
 import * as IssuesHandlers from "./toolkits/issues/handlers.ts";
 import { IssuesToolkit } from "./toolkits/issues/tools.ts";
+import * as BotToolkit from "../t4/mcp/BotToolkit.ts";
 import * as ExternalWatchToolkit from "../t4/mcp/ExternalWatchToolkit.ts";
 import * as ThreadTaskToolkit from "../t4/mcp/ThreadTaskToolkit.ts";
 import * as ProjectTodoToolkit from "../t4/mcp/ProjectTodoToolkit.ts";
@@ -1719,6 +1720,7 @@ export const layerTools = Layer.mergeAll(
   toolkitRegistration(ProjectTodoToolkit.ProjectTodoToolkit, ProjectTodoToolkit.layer),
   toolkitRegistration(ThreadTaskToolkit.ThreadTaskToolkit, ThreadTaskToolkit.layer),
   toolkitRegistration(ExternalWatchToolkit.ExternalWatchToolkit, ExternalWatchToolkit.layer),
+  toolkitRegistration(BotToolkit.BotToolkit, BotToolkit.layer),
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,

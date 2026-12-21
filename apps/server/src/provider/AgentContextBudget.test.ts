@@ -49,6 +49,7 @@ import { HostResources } from "../resourceTelemetry/HostResources.ts";
 import { ProjectSetupScriptRunner } from "../project/ProjectSetupScriptRunner.ts";
 import { IssueService } from "../issue/IssueService.ts";
 import { ExternalWatchService } from "../t4/externalWatches/ExternalWatchService.ts";
+import { BotService } from "../t4/bots/BotService.ts";
 import { ThreadTaskService } from "../t4/threadTasks/ThreadTaskService.ts";
 import { ProjectTodoService } from "../t4/todo/ProjectTodoService.ts";
 import { PullRequestReviewGuideService } from "../pullRequest/PullRequestReviewGuideService.ts";
@@ -85,6 +86,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(ThreadTaskService)({}),
   Layer.mock(ExternalWatchService)({ hasActiveWatch: () => false }),
   Layer.mock(ProjectTodoService)({}),
+  Layer.mock(BotService)({}),
   Layer.mock(ManagedProjectFolders)({ namedProjectsRoot: "" }),
   Layer.mock(McpProviderSessions)({}),
   ThreadViewers.layer,

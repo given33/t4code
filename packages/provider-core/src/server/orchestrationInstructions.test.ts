@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import {
+  formatT4BotDutyInstructions,
   stripT3PromptInstructions,
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
@@ -232,5 +233,40 @@ describe("T3 device instructions", () => {
 
     const prose = "Why does <t3_code_instructions> show up in chat?";
     assert.equal(stripT3PromptInstructions(prose), prose);
+  });
+
+  it("formats prefix-cache-friendly Bot Charter + PinBoard instructions and untrusted ingress warnings", () => {
+    const trusted = formatT4BotDutyInstructions({
+      name: "Upstream Sync Manager",
+      autonomyLevel: "autonomous",
+      charterRev: 2,
+      charterMd: "Port non-redline upstream fixes; ask before cutting a release.",
+      pinboardRev: 5,
+      pinboardMd: "Hold release until mobile OTA finishes.",
+    });
+    assert.include(
+      trusted,
+      '<t4_bot_duty name="Upstream Sync Manager" autonomy="autonomous" charter_rev="2" pinboard_rev="5">',
+    );
+    assert.include(trusted, "Mode: autonomous.");
+    assert.include(trusted, '<bot_charter rev="2">');
+    assert.include(trusted, "Port non-redline upstream fixes");
+    assert.include(trusted, '<bot_pinboard rev="5">');
+    assert.include(trusted, "expectedRevision:5");
+    assert.notInclude(trusted, "<untrusted_ingress_guard>");
+
+    const untrusted = formatT4BotDutyInstructions({
+      name: "Issue Triage Bot",
+      autonomyLevel: "bounded",
+      charterRev: 1,
+      charterMd: "Triage incoming issues.",
+      pinboardRev: 1,
+      pinboardMd: "",
+      untrustedIngress: true,
+    });
+    assert.include(untrusted, "Mode: bounded.");
+    assert.include(untrusted, "(Empty pinboard.)");
+    assert.include(untrusted, "<untrusted_ingress_guard>");
+    assert.include(untrusted, "t4_bot_submit_inbox");
   });
 });

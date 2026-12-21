@@ -69,6 +69,13 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.magpieDetect]: AuthProvidersManageScope,
   [WS_METHODS.pluginsResolveLinks]: AuthOrchestrationReadScope,
   [WS_METHODS.pluginsCommand]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.botsUpsert]: AuthOrchestrationOperateScope,
+  [WS_METHODS.botsDemote]: AuthOrchestrationOperateScope,
+  [WS_METHODS.botsUndoPinboard]: AuthOrchestrationOperateScope,
+  [WS_METHODS.botsUpsertSentinel]: AuthOrchestrationOperateScope,
+  [WS_METHODS.botsRemoveSentinel]: AuthOrchestrationOperateScope,
+  [WS_METHODS.botsRespondInbox]: AuthOrchestrationOperateScope,
+  [WS_METHODS.botsAckInboxDelivery]: AuthOrchestrationOperateScope,
   // A tracker credential and a project's binding are settings, saved under the same grant.
   [WS_METHODS.issueTrackersConnect]: AuthSettingsWriteScope,
   [WS_METHODS.issueTrackersBindProject]: AuthSettingsWriteScope,

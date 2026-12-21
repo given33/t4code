@@ -70,6 +70,7 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as RealmGate from "../t4/realm/RealmGate.ts";
+import * as BotTurnHooks from "../t4/bots/BotTurnHooks.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
@@ -564,6 +565,7 @@ export const layer = Layer.effect(
     const readWebhookOrigin = yield* ScheduledTaskWebhookOrigin;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
     const realmGate = yield* RealmGate.RealmGate;
+    const botTurnHooks = yield* BotTurnHooks.BotTurnHooks;
     const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
     // Scratch, and a plain folder holding no repository, cannot hold a worktree; a plain
     // folder that holds repositories gets a task folder, as a hand-started thread does.
@@ -1527,6 +1529,13 @@ export const layer = Layer.effect(
         // Run now and webhook deliveries are explicit requests, so only timed runs check first.
         if (trigger === "scheduled" && active.gateScript !== undefined) {
           const gate = yield* checkGate(active, active.gateScript);
+          if (active.threadId !== null) {
+            yield* botTurnHooks.recordScheduledGateCheck({
+              botThreadId: ThreadId.make(active.threadId),
+              scheduledTaskId: active.id,
+              outcome: gate === "passed" || gate === "skipped" ? gate : { error: gate },
+            });
+          }
           if (gate !== "passed") {
             yield* rescheduleMissedRun(
               active,
@@ -1688,6 +1697,14 @@ export const layer = Layer.effect(
             : Exit.succeed({ threadId: receipt.aggregate_id, queued: false });
         const runSucceeded = result._tag === "Success";
         if (webhook !== undefined && runSucceeded) yield* Ref.set(webhook.dispatched, true);
+        if (runSucceeded && result.value.threadId !== null) {
+          yield* botTurnHooks.recordScheduledWake({
+            botThreadId: result.value.threadId,
+            scheduledTaskId: active.id,
+            messageId,
+            isWebhook: webhook !== undefined,
+          });
+        }
         const completedAt = yield* localNow;
         const lastRunStatus = runSucceeded ? ("succeeded" as const) : ("failed" as const);
         const lastRunError = runSucceeded ? null : dispatchErrorMessage(result.cause);

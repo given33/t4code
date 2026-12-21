@@ -34,6 +34,24 @@ import {
   T4ActiveWaitUnwatchResult,
 } from "./activeWait.ts";
 import {
+  T4BotDemoteInput,
+  T4BotDemoteResult,
+  T4BotError,
+  T4BotEvent,
+  T4BotInboxAckDeliveryInput,
+  T4BotInboxAckDeliveryResult,
+  T4BotInboxRespondInput,
+  T4BotInboxRespondResult,
+  T4BotSentinelRemoveInput,
+  T4BotSentinelRemoveResult,
+  T4BotSentinelUpsertInput,
+  T4BotSentinelUpsertResult,
+  T4BotUndoPinboardInput,
+  T4BotUndoPinboardResult,
+  T4BotUpsertInput,
+  T4BotUpsertResult,
+} from "./bot.ts";
+import {
   T4PluginCommandInput,
   T4PluginCommandResult,
   T4PluginError,
@@ -108,6 +126,14 @@ export const T4_WS_METHODS = {
   pluginsSubscribe: "t4.plugins.subscribe",
   pluginsResolveLinks: "t4.plugins.resolveLinks",
   pluginsCommand: "t4.plugins.command",
+  botsSubscribe: "t4.bots.subscribe",
+  botsUpsert: "t4.bots.upsert",
+  botsDemote: "t4.bots.demote",
+  botsUndoPinboard: "t4.bots.undoPinboard",
+  botsUpsertSentinel: "t4.bots.upsertSentinel",
+  botsRemoveSentinel: "t4.bots.removeSentinel",
+  botsRespondInbox: "t4.bots.respondInbox",
+  botsAckInboxDelivery: "t4.bots.ackInboxDelivery",
 } as const;
 
 const M = T4_WS_METHODS;
@@ -116,6 +142,7 @@ const ProjectTodoRpcError = Schema.Union([ProjectTodoError, EnvironmentAuthoriza
 const SyncedDraftRpcError = Schema.Union([SyncedDraftError, EnvironmentAuthorizationError]);
 const ActiveWaitRpcError = Schema.Union([T4ActiveWaitError, EnvironmentAuthorizationError]);
 const PluginRpcError = Schema.Union([T4PluginError, EnvironmentAuthorizationError]);
+const BotRpcError = Schema.Union([T4BotError, EnvironmentAuthorizationError]);
 const T4LifecycleRpcError = Schema.Union([T4LifecycleError, EnvironmentAuthorizationError]);
 const TailnetRpcError = Schema.Union([TailnetAccessError, EnvironmentAuthorizationError]);
 const ProviderMcpRpcError = Schema.Union([ProviderMcpControlError, EnvironmentAuthorizationError]);
@@ -263,5 +290,45 @@ export const T4WsRpcs = [
     payload: T4PluginCommandInput,
     success: T4PluginCommandResult,
     error: PluginRpcError,
+  }),
+  Rpc.make(M.botsSubscribe, {
+    success: T4BotEvent,
+    error: BotRpcError,
+    stream: true,
+  }),
+  Rpc.make(M.botsUpsert, {
+    payload: T4BotUpsertInput,
+    success: T4BotUpsertResult,
+    error: BotRpcError,
+  }),
+  Rpc.make(M.botsDemote, {
+    payload: T4BotDemoteInput,
+    success: T4BotDemoteResult,
+    error: BotRpcError,
+  }),
+  Rpc.make(M.botsUndoPinboard, {
+    payload: T4BotUndoPinboardInput,
+    success: T4BotUndoPinboardResult,
+    error: BotRpcError,
+  }),
+  Rpc.make(M.botsUpsertSentinel, {
+    payload: T4BotSentinelUpsertInput,
+    success: T4BotSentinelUpsertResult,
+    error: BotRpcError,
+  }),
+  Rpc.make(M.botsRemoveSentinel, {
+    payload: T4BotSentinelRemoveInput,
+    success: T4BotSentinelRemoveResult,
+    error: BotRpcError,
+  }),
+  Rpc.make(M.botsRespondInbox, {
+    payload: T4BotInboxRespondInput,
+    success: T4BotInboxRespondResult,
+    error: BotRpcError,
+  }),
+  Rpc.make(M.botsAckInboxDelivery, {
+    payload: T4BotInboxAckDeliveryInput,
+    success: T4BotInboxAckDeliveryResult,
+    error: BotRpcError,
   }),
 ] as const;

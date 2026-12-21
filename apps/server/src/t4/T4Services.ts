@@ -3,6 +3,10 @@ import * as Layer from "effect/Layer";
 import * as ProjectionStoreV2 from "../orchestration-v2/ProjectionStore.ts";
 import * as ActiveWaitBus from "./activeWaits/ActiveWaitBus.ts";
 import * as ActiveWaitService from "./activeWaits/ActiveWaitService.ts";
+import * as BotBus from "./bots/BotBus.ts";
+import * as BotInboxDelivery from "./bots/BotInboxDelivery.ts";
+import * as BotSentinelReactor from "./bots/BotSentinelReactor.ts";
+import * as BotService from "./bots/BotService.ts";
 import * as SyncedDraftService from "./drafts/SyncedDraftService.ts";
 import * as ExternalWatchReactor from "./externalWatches/ExternalWatchReactor.ts";
 import * as ExternalWatchService from "./externalWatches/ExternalWatchService.ts";
@@ -16,12 +20,18 @@ const layerExternalWatchReactor = ExternalWatchReactor.layer.pipe(
   Layer.provide(ProjectionStoreV2.layer),
 );
 const layerThreadTaskReactor = ThreadTaskReactor.layer.pipe(Layer.provide(ProjectionStoreV2.layer));
+const layerBots = BotSentinelReactor.layer.pipe(
+  Layer.provideMerge(BotService.layer),
+  Layer.provideMerge(BotInboxDelivery.layerRelay),
+  Layer.provideMerge(BotBus.layer),
+);
 
 export const makeLayer = <E, R>(database: Layer.Layer<T4Sqlite.T4Sqlite, E, R>) =>
   Layer.mergeAll(
     ProjectTodoService.layer,
     SyncedDraftService.layer,
     T4PluginService.layer,
+    layerBots,
     ActiveWaitService.layer.pipe(
       Layer.provideMerge(Layer.merge(ThreadTaskService.layer, ExternalWatchService.layer)),
     ),

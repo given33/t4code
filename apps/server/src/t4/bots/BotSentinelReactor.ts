@@ -1,0 +1,484 @@
+import {
+  CommandId,
+  MessageId,
+  type OrchestrationV2Notification,
+  type T4BotInboxId,
+  type T4BotSentinelId,
+} from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
+import type * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
+
+import { DispatchModeLimit } from "../../orchestration-v2/DispatchModeLimit.ts";
+import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ProcessRunner from "../../processRunner.ts";
+import * as T4Sqlite from "../persistence/T4Sqlite.ts";
+import * as BotBus from "./BotBus.ts";
+import * as BotInboxDelivery from "./BotInboxDelivery.ts";
+import * as BotService from "./BotService.ts";
+
+const PROBE_FAILURE_ALERT_THRESHOLD = 3;
+const PROBE_TIMEOUT = "15 seconds";
+const BUSY_POLL_INTERVAL = "15 seconds";
+const IDLE_WAIT_INTERVAL = "2 minutes";
+
+const observeError = (error: unknown) =>
+  Effect.logWarning("Bot sentinel reactor sweep will retry.", { error });
+
+const quoteAttr = (value: string) =>
+  `"${value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}"`;
+
+const make = Effect.gen(function* () {
+  const db = yield* T4Sqlite.T4Sqlite;
+  const botService = yield* BotService.BotService;
+  const bus = yield* BotBus.BotBus;
+  const delivery = yield* BotInboxDelivery.BotInboxDelivery;
+  const store = yield* ProjectionStore.ProjectionStoreV2;
+  const projectStore = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
+  const orch = yield* Orchestrator.OrchestratorV2;
+  const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
+  const sentinelLock = yield* KeyedLock.make<T4BotSentinelId>();
+  const inboxLock = yield* KeyedLock.make<T4BotInboxId>();
+
+  const dispatchBotWake = Effect.fn("BotSentinelReactor.dispatchBotWake")(function* (input: {
+    readonly row: BotService.SentinelRow;
+    readonly wakeTag: string;
+    readonly payloadText: string;
+    readonly summary: string;
+  }) {
+    const shell = yield* store
+      .getThreadShell(input.row.bot_thread_id)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (shell === null || shell.deletedAt !== null || shell.archivedAt !== null) {
+      return { outcome: "unavailable" as const };
+    }
+
+    const messageId = MessageId.make(`message:t4-bot-wake:${input.wakeTag}`);
+    const commandId = CommandId.make(`server:t4-bot-wake:${input.wakeTag}`);
+
+    const reservation = yield* botService
+      .reserveWakeSlot({
+        botThreadId: input.row.bot_thread_id,
+        messageId,
+        sentinelId: input.row.id,
+        trustLevel: input.row.trust_level,
+      })
+      .pipe(
+        Effect.orElseSucceed(() => ({
+          allowed: false as const,
+          retryAtIso: "",
+        })),
+      );
+
+    if (!reservation.allowed) {
+      return {
+        outcome: "rate_limited" as const,
+        retryAtIso: reservation.retryAtIso,
+      };
+    }
+
+    const notification: OrchestrationV2Notification = {
+      source: { kind: "system" },
+      outcome: "updated",
+      summary: input.summary,
+    };
+
+    const result = yield* orch
+      .dispatch({
+        type: "message.dispatch",
+        threadId: input.row.bot_thread_id,
+        commandId,
+        messageId,
+        dispatchMode: { type: "queue_after_active" },
+        text: input.payloadText,
+        attachments: [],
+        createdBy: "agent",
+        creationSource: "server",
+        notification,
+      })
+      .pipe(Effect.provideService(DispatchModeLimit, undefined), Effect.result);
+
+    return result._tag === "Success"
+      ? { outcome: "dispatched" as const }
+      : { outcome: "failed" as const };
+  });
+
+  const evaluateDueSentinel = Effect.fn("BotSentinelReactor.evaluateDueSentinel")(function* (
+    sentinelId: T4BotSentinelId,
+  ) {
+    yield* sentinelLock.withLock(
+      sentinelId,
+      Effect.gen(function* () {
+        const sql = yield* db.getClient;
+        const nowMs = yield* Clock.currentTimeMillis;
+        const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+
+        const [row] = yield* sql<BotService.SentinelRow>`
+          SELECT s.* FROM t4_bot_sentinels s
+          JOIN t4_bots b ON b.thread_id = s.bot_thread_id
+          WHERE s.id = ${sentinelId}
+            AND s.state = 'active'
+            AND b.enabled = 1
+            AND s.next_due_at IS NOT NULL
+            AND s.next_due_at <= ${nowIso}`;
+        if (!row) return;
+
+        if (row.kind === "alarm") {
+          const payload = [
+            `<t4_bot_alarm_wake key=${quoteAttr(row.sentinel_key)} scheduled_for="${row.next_due_at}">`,
+            `Alarm reason: ${row.alarm_reason ?? "(unspecified)"}`,
+            ...(row.cursor_value ? [`Baseline cursor: ${row.cursor_value}`] : []),
+            `</t4_bot_alarm_wake>`,
+          ].join("\n");
+
+          const wake = yield* dispatchBotWake({
+            row,
+            wakeTag: `${row.id}:${row.updated_at}`,
+            payloadText: payload,
+            summary: `Bot alarm "${row.sentinel_key}" fired.`,
+          });
+
+          if (wake.outcome === "rate_limited" && wake.retryAtIso) {
+            yield* sql`UPDATE t4_bot_sentinels SET
+              next_due_at = ${wake.retryAtIso},
+              updated_at = ${nowIso}
+            WHERE id = ${row.id} AND state = 'active'`;
+          } else if (wake.outcome === "dispatched" || wake.outcome === "unavailable") {
+            yield* sql`UPDATE t4_bot_sentinels SET
+              state = ${wake.outcome === "dispatched" ? "fired" : "cancelled"},
+              last_checked_at = ${nowIso},
+              last_triggered_at = ${wake.outcome === "dispatched" ? nowIso : row.last_triggered_at},
+              next_due_at = NULL,
+              updated_at = ${nowIso}
+            WHERE id = ${row.id} AND state = 'active'`;
+          }
+          yield* bus.notify;
+          return;
+        }
+
+        if (row.kind === "scheduled_gate" && row.gate_command !== null) {
+          const intervalSec = row.interval_seconds ?? 300;
+          const nextScheduledIso = DateTime.formatIso(
+            DateTime.makeUnsafe(nowMs + intervalSec * 1_000),
+          );
+
+          if (Option.isNone(processRunner)) {
+            yield* sql`UPDATE t4_bot_sentinels SET
+              last_checked_at = ${nowIso},
+              consecutive_failures = consecutive_failures + 1,
+              last_error = 'ProcessRunner unavailable on this server.',
+              next_due_at = ${nextScheduledIso},
+              updated_at = ${nowIso}
+            WHERE id = ${row.id}`;
+            return;
+          }
+
+          const [bot] = yield* sql<BotService.BotRow>`
+            SELECT * FROM t4_bots WHERE thread_id = ${row.bot_thread_id}`;
+          if (!bot) return;
+          const shell = yield* store
+            .getThreadShell(row.bot_thread_id)
+            .pipe(Effect.orElseSucceed(() => null));
+          const projectOpt = Option.isSome(projectStore)
+            ? yield* projectStore.value
+                .get(bot.project_id)
+                .pipe(Effect.orElseSucceed(() => Option.none()))
+            : Option.none();
+          const cwd = shell?.worktreePath ?? Option.getOrUndefined(projectOpt)?.workspaceRoot;
+          const shellBin = (yield* HostProcess.isWindows) ? "cmd.exe" : "/bin/sh";
+
+          const runExit = yield* processRunner.value
+            .run({
+              command: shellBin,
+              args: [row.gate_command],
+              shell: true,
+              ...(cwd ? { cwd } : {}),
+              timeout: PROBE_TIMEOUT,
+              timeoutBehavior: "timedOutResult",
+              maxOutputBytes: 4096,
+              outputMode: "truncate",
+            })
+            .pipe(Effect.result);
+
+          const checkNowMs = yield* Clock.currentTimeMillis;
+          const checkNowIso = DateTime.formatIso(DateTime.makeUnsafe(checkNowMs));
+          const checkNextIso = DateTime.formatIso(
+            DateTime.makeUnsafe(checkNowMs + intervalSec * 1_000),
+          );
+
+          if (Result.isFailure(runExit) || runExit.success.timedOut || runExit.success.code !== 0) {
+            const errDetail = Result.isFailure(runExit)
+              ? runExit.failure.message
+              : runExit.success.timedOut
+                ? `Probe timed out after ${PROBE_TIMEOUT}.`
+                : runExit.success.stderr.trim() ||
+                  `Probe exited with code ${runExit.success.code}.`;
+            const nextFailures = row.consecutive_failures + 1;
+
+            if (
+              nextFailures >= PROBE_FAILURE_ALERT_THRESHOLD &&
+              row.active_incident_key !== "probe_failure"
+            ) {
+              const wake = yield* dispatchBotWake({
+                row,
+                wakeTag: `${row.id}:probe-fail:${checkNowIso}`,
+                payloadText: [
+                  `<t4_bot_sentinel_probe_failure key=${quoteAttr(row.sentinel_key)} consecutive_failures="${nextFailures}">`,
+                  `Probe error: ${errDetail.slice(0, 500)}`,
+                  `Inspect the probe health or clear activeIncidentKey with t4_bot_sentinel_status once resolved.`,
+                  `</t4_bot_sentinel_probe_failure>`,
+                ].join("\n"),
+                summary: `Bot sentinel "${row.sentinel_key}" failed ${nextFailures} times in a row.`,
+              });
+              yield* sql`UPDATE t4_bot_sentinels SET
+                last_checked_at = ${checkNowIso},
+                last_triggered_at = ${wake.outcome === "dispatched" ? checkNowIso : row.last_triggered_at},
+                consecutive_failures = ${nextFailures},
+                active_incident_key = ${wake.outcome === "dispatched" ? "probe_failure" : row.active_incident_key},
+                last_error = ${errDetail.slice(0, 500)},
+                next_due_at = ${checkNextIso},
+                updated_at = ${checkNowIso}
+              WHERE id = ${row.id}`;
+            } else {
+              yield* sql`UPDATE t4_bot_sentinels SET
+                last_checked_at = ${checkNowIso},
+                consecutive_failures = ${nextFailures},
+                last_error = ${errDetail.slice(0, 500)},
+                next_due_at = ${checkNextIso},
+                updated_at = ${checkNowIso}
+              WHERE id = ${row.id}`;
+            }
+            yield* bus.notify;
+            return;
+          }
+
+          const rawStdout = runExit.success.stdout.trim();
+          const forceWake = rawStdout.startsWith("WAKE:");
+          const nextCursor = forceWake ? rawStdout.slice("WAKE:".length).trim() : rawStdout;
+          const recoverIncident =
+            row.active_incident_key === "probe_failure" ? null : row.active_incident_key;
+
+          // Zero-token steady state: initialize baseline silently (unless prefixed with WAKE:) or skip unchanged fingerprint.
+          if (
+            !forceWake &&
+            (nextCursor === "" || row.cursor_value === null || nextCursor === row.cursor_value)
+          ) {
+            const savedCursor = nextCursor === "" ? row.cursor_value : nextCursor;
+            yield* sql`UPDATE t4_bot_sentinels SET
+              cursor_value = ${savedCursor},
+              active_incident_key = ${recoverIncident},
+              consecutive_failures = 0,
+              last_error = NULL,
+              last_checked_at = ${checkNowIso},
+              next_due_at = ${checkNextIso},
+              updated_at = ${checkNowIso}
+            WHERE id = ${row.id}`;
+            yield* bus.notify;
+            return;
+          }
+
+          const wake = yield* dispatchBotWake({
+            row,
+            wakeTag: `${row.id}:cursor:${checkNowIso}`,
+            payloadText: [
+              `<t4_bot_sentinel_wake key=${quoteAttr(row.sentinel_key)} trust="${row.trust_level}">`,
+              `Previous cursor: ${row.cursor_value ?? "(none)"}`,
+              `Detected cursor: ${nextCursor}`,
+              `</t4_bot_sentinel_wake>`,
+            ].join("\n"),
+            summary: `Bot sentinel "${row.sentinel_key}" detected a new state change.`,
+          });
+
+          if (wake.outcome === "rate_limited" && wake.retryAtIso) {
+            // Keep previous cursor_value so the deferred wake still sees the delta once hourly quota resets.
+            yield* sql`UPDATE t4_bot_sentinels SET
+              last_checked_at = ${checkNowIso},
+              consecutive_failures = 0,
+              last_error = NULL,
+              next_due_at = ${wake.retryAtIso},
+              updated_at = ${checkNowIso}
+            WHERE id = ${row.id}`;
+          } else if (wake.outcome === "dispatched") {
+            yield* sql`UPDATE t4_bot_sentinels SET
+              cursor_value = ${nextCursor},
+              active_incident_key = ${recoverIncident},
+              consecutive_failures = 0,
+              last_error = NULL,
+              last_checked_at = ${checkNowIso},
+              last_triggered_at = ${checkNowIso},
+              next_due_at = ${checkNextIso},
+              updated_at = ${checkNowIso}
+            WHERE id = ${row.id}`;
+          } else {
+            yield* sql`UPDATE t4_bot_sentinels SET
+              last_checked_at = ${checkNowIso},
+              next_due_at = ${checkNextIso},
+              updated_at = ${checkNowIso}
+            WHERE id = ${row.id}`;
+          }
+          yield* bus.notify;
+        }
+      }),
+    );
+  });
+
+  const retryDueInboxItem = Effect.fn("BotSentinelReactor.retryDueInboxItem")(function* (
+    inboxId: T4BotInboxId,
+  ) {
+    yield* inboxLock.withLock(
+      inboxId,
+      Effect.gen(function* () {
+        const sql = yield* db.getClient;
+        const nowMs = yield* Clock.currentTimeMillis;
+        const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+
+        const [row] = yield* sql<BotService.InboxRow & { readonly bot_name: string }>`
+          SELECT i.*, b.name AS bot_name
+          FROM t4_bot_inbox i
+          JOIN t4_bots b ON b.thread_id = i.bot_thread_id
+          WHERE i.id = ${inboxId}
+            AND i.resolution_status = 'open'
+            AND i.delivery_status IN ('pending', 'failed_retrying')
+            AND (i.next_delivery_at IS NULL OR i.next_delivery_at <= ${nowIso})`;
+        if (!row) return;
+
+        const outcome = yield* delivery.deliver(BotService.mapInboxRow(row), row.bot_name);
+        const afterMs = yield* Clock.currentTimeMillis;
+        const afterIso = DateTime.formatIso(DateTime.makeUnsafe(afterMs));
+        const nextAttempts = row.delivery_attempts + 1;
+
+        if (outcome.delivered) {
+          yield* sql`UPDATE t4_bot_inbox SET
+            delivery_status = 'delivered',
+            delivery_attempts = ${nextAttempts},
+            delivery_error = NULL,
+            next_delivery_at = NULL,
+            delivered_at = ${afterIso},
+            updated_at = ${afterIso}
+          WHERE id = ${inboxId} AND delivery_status IN ('pending', 'failed_retrying')`;
+        } else {
+          yield* sql`UPDATE t4_bot_inbox SET
+            delivery_status = 'failed_retrying',
+            delivery_attempts = ${nextAttempts},
+            delivery_error = ${outcome.error ?? "Delivery receipt not confirmed."},
+            next_delivery_at = ${BotService.nextInboxRetryAt(afterMs, nextAttempts)},
+            updated_at = ${afterIso}
+          WHERE id = ${inboxId} AND delivery_status IN ('pending', 'failed_retrying')`;
+        }
+        yield* bus.notify;
+      }),
+    );
+  });
+
+  const sweep = Effect.fn("BotSentinelReactor.sweep")(function* () {
+    const sql = yield* db.getClient;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+
+    const dueSentinels = yield* sql<{ readonly id: T4BotSentinelId }>`
+      SELECT s.id FROM t4_bot_sentinels s
+      JOIN t4_bots b ON b.thread_id = s.bot_thread_id
+      WHERE s.state = 'active'
+        AND b.enabled = 1
+        AND s.next_due_at IS NOT NULL
+        AND s.next_due_at <= ${nowIso}
+      ORDER BY s.next_due_at ASC LIMIT 20`;
+
+    yield* Effect.forEach(
+      dueSentinels,
+      ({ id }) => evaluateDueSentinel(id).pipe(Effect.catchCause(observeError)),
+      { concurrency: 4, discard: true },
+    );
+
+    const dueInbox = yield* sql<{ readonly id: T4BotInboxId }>`
+      SELECT id FROM t4_bot_inbox
+      WHERE resolution_status = 'open'
+        AND delivery_status IN ('pending', 'failed_retrying')
+        AND (next_delivery_at IS NULL OR next_delivery_at <= ${nowIso})
+      ORDER BY next_delivery_at ASC LIMIT 20`;
+
+    yield* Effect.forEach(
+      dueInbox,
+      ({ id }) => retryDueInboxItem(id).pipe(Effect.catchCause(observeError)),
+      { concurrency: 4, discard: true },
+    );
+  }, Effect.catchCause(observeError));
+
+  // Untraced so an idle server records zero spans.
+  const hasPendingWork = Effect.gen(function* () {
+    const sql = yield* db.getClient;
+    const rows = yield* sql`SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM t4_bot_sentinels s
+        JOIN t4_bots b ON b.thread_id = s.bot_thread_id
+        WHERE s.state = 'active' AND b.enabled = 1 AND s.next_due_at IS NOT NULL
+      )
+      OR EXISTS (
+        SELECT 1 FROM t4_bot_inbox
+        WHERE resolution_status = 'open' AND delivery_status IN ('pending', 'failed_retrying')
+      )`;
+    return rows.length > 0;
+  }).pipe(
+    Effect.withTracerEnabled(false),
+    Effect.orElseSucceed(() => false),
+  );
+
+  const backgroundStep = Effect.gen(function* () {
+    bus.workArrived.closeUnsafe();
+    if (yield* hasPendingWork) {
+      yield* Effect.sleep(BUSY_POLL_INTERVAL);
+      yield* sweep();
+      return;
+    }
+    yield* bus.workArrived.await.pipe(Effect.timeoutOption(IDLE_WAIT_INTERVAL));
+    if (yield* hasPendingWork) {
+      yield* sweep();
+    }
+  }).pipe(Effect.catchCause(observeError));
+
+  const start = Effect.fn("BotSentinelReactor.start")(function* () {
+    const sequence = yield* orch.getLatestEventSequence();
+    yield* orch.streamDomainEvents.pipe(
+      Stream.provideService(Orchestrator.DomainEventStartSequence, sequence),
+      Stream.runForEach((event) =>
+        event.type === "thread.archived" || event.type === "thread.deleted"
+          ? botService
+              .demoteBot({
+                threadId: event.threadId,
+                remove: event.type === "thread.deleted",
+              })
+              .pipe(Effect.ignore)
+          : Effect.void,
+      ),
+      Effect.catchCause(observeError),
+      Effect.forkScoped,
+    );
+    yield* sweep();
+    yield* Effect.forever(backgroundStep).pipe(Effect.forkScoped);
+  }, Effect.catchCause(observeError));
+
+  return {
+    sweep,
+    start,
+  };
+});
+
+export class BotSentinelReactor extends Context.Service<
+  BotSentinelReactor,
+  {
+    readonly sweep: () => Effect.Effect<void>;
+    readonly start: () => Effect.Effect<void, never, Scope.Scope>;
+  }
+>()("t3/t4/bots/BotSentinelReactor") {}
+
+export const layer = Layer.effect(BotSentinelReactor, make);

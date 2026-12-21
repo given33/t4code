@@ -318,6 +318,14 @@ const RPC_AGGREGATES = {
   [WS_METHODS.pluginsSubscribe]: "plugins",
   [WS_METHODS.pluginsResolveLinks]: "plugins",
   [WS_METHODS.pluginsCommand]: "plugins",
+  [WS_METHODS.botsSubscribe]: "proactiveBots",
+  [WS_METHODS.botsUpsert]: "proactiveBots",
+  [WS_METHODS.botsDemote]: "proactiveBots",
+  [WS_METHODS.botsUndoPinboard]: "proactiveBots",
+  [WS_METHODS.botsUpsertSentinel]: "proactiveBots",
+  [WS_METHODS.botsRemoveSentinel]: "proactiveBots",
+  [WS_METHODS.botsRespondInbox]: "proactiveBots",
+  [WS_METHODS.botsAckInboxDelivery]: "proactiveBots",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

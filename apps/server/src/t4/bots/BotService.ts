@@ -1,0 +1,1912 @@
+import {
+  CommandId,
+  MessageId,
+  type OrchestrationV2Notification,
+  type ProjectId,
+  type ProviderThreadId,
+  type RunId,
+  T4_BOT_CHARTER_MAX_BYTES,
+  T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
+  T4_BOT_INBOX_SUMMARY_MAX_BYTES,
+  T4_BOT_MAX_ACTIVE_ALARMS,
+  T4_BOT_PINBOARD_HISTORY_LIMIT,
+  T4_BOT_PINBOARD_MAX_BYTES,
+  T4_BOT_SENTINEL_CURSOR_MAX_BYTES,
+  type T4Bot,
+  type T4BotAutonomyLevel,
+  type T4BotDemoteInput,
+  type T4BotDemoteResult,
+  T4BotError,
+  type T4BotEvent,
+  type T4BotInboxAckDeliveryInput,
+  type T4BotInboxAckDeliveryResult,
+  T4BotInboxId,
+  type T4BotInboxItem,
+  T4BotInboxOption,
+  type T4BotInboxRespondInput,
+  type T4BotInboxRespondResult,
+  type T4BotPinUpdateInput,
+  type T4BotPinUpdateResult,
+  T4BotPinboardRevisionEntry,
+  type T4BotRegistrySnapshot,
+  T4BotSentinelId,
+  type T4BotSentinel,
+  type T4BotSentinelRemoveInput,
+  type T4BotSentinelRemoveResult,
+  type T4BotSentinelStatusInput,
+  type T4BotSentinelStatusResult,
+  type T4BotSentinelUpsertInput,
+  type T4BotSentinelUpsertResult,
+  type T4BotSetAlarmInput,
+  type T4BotSetAlarmResult,
+  type T4BotSnapshotStatus,
+  type T4BotSubmitInboxInput,
+  type T4BotSubmitInboxResult,
+  type T4BotTrustLevel,
+  type T4BotUndoPinboardInput,
+  type T4BotUndoPinboardResult,
+  type T4BotUpsertInput,
+  type T4BotUpsertResult,
+  type ThreadId,
+  utf8ByteLength,
+} from "@t3tools/contracts";
+import { formatT4BotDutyInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import type * as SqlClient from "effect/sql/SqlClient";
+
+import { DispatchModeLimit } from "../../orchestration-v2/DispatchModeLimit.ts";
+import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ProcessRunner from "../../processRunner.ts";
+import * as T4Sqlite from "../persistence/T4Sqlite.ts";
+import * as BotBus from "./BotBus.ts";
+import * as BotInboxDelivery from "./BotInboxDelivery.ts";
+import * as BotTurnHooks from "./BotTurnHooks.ts";
+import {
+  UntrustedIngressGuard,
+  untrustedIngressDenied,
+  type UntrustedIngressGuardService,
+} from "./UntrustedIngressGuard.ts";
+
+const HOUR_MS = 60 * 60 * 1_000;
+const SEVEN_DAYS_MS = 7 * 24 * HOUR_MS;
+const MAX_STORED_WAKE_TIMESTAMPS = 64;
+const MAX_UNTRUSTED_LINEAGE_ENTRIES = 48;
+export const INBOX_RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 300_000, 900_000] as const;
+
+const UntrustedLineageEntry = Schema.Struct({
+  messageId: MessageId,
+  sentinelId: Schema.NullOr(Schema.String),
+  createdAt: Schema.String,
+});
+type UntrustedLineageEntry = typeof UntrustedLineageEntry.Type;
+
+const PinboardHistoryJson = Schema.fromJsonString(Schema.Array(T4BotPinboardRevisionEntry));
+const encodePinboardHistory = Schema.encodeEffect(PinboardHistoryJson);
+const decodePinboardHistory = Schema.decodeUnknownOption(PinboardHistoryJson);
+
+const InboxOptionsJson = Schema.fromJsonString(Schema.Array(T4BotInboxOption));
+const encodeInboxOptions = Schema.encodeEffect(InboxOptionsJson);
+const decodeInboxOptions = Schema.decodeUnknownOption(InboxOptionsJson);
+
+const StringArrayJson = Schema.fromJsonString(Schema.Array(Schema.String));
+const encodeStringArray = Schema.encodeEffect(StringArrayJson);
+const decodeStringArray = Schema.decodeUnknownOption(StringArrayJson);
+
+const UntrustedLineageJson = Schema.fromJsonString(Schema.Array(UntrustedLineageEntry));
+const encodeUntrustedLineage = Schema.encodeEffect(UntrustedLineageJson);
+const decodeUntrustedLineage = Schema.decodeUnknownOption(UntrustedLineageJson);
+const isT4BotError = Schema.is(T4BotError);
+const mapBotStorageError = (err: unknown): T4BotError =>
+  isT4BotError(err) ? err : storageFailure();
+
+export interface BotRow {
+  readonly thread_id: ThreadId;
+  readonly project_id: ProjectId;
+  readonly name: string;
+  readonly enabled: number;
+  readonly autonomy_level: T4BotAutonomyLevel;
+  readonly charter_md: string;
+  readonly pinboard_md: string;
+  readonly pinboard_history_json: string;
+  readonly max_wakes_per_hour: number;
+  readonly charter_rev: number;
+  readonly pinboard_rev: number;
+  readonly recent_wakes_json: string;
+  readonly untrusted_lineage_json: string;
+  readonly delivered_provider_thread_id: string | null;
+  readonly delivered_native_thread_id: string | null;
+  readonly delivered_charter_rev: number | null;
+  readonly delivered_pinboard_rev: number | null;
+  readonly delivered_autonomy_level: string | null;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+export interface SentinelRow {
+  readonly id: T4BotSentinelId;
+  readonly bot_thread_id: ThreadId;
+  readonly kind: T4BotSentinel["kind"];
+  readonly sentinel_key: string;
+  readonly scheduled_task_id: string | null;
+  readonly trust_level: T4BotTrustLevel;
+  readonly state: T4BotSentinel["state"];
+  readonly gate_command: string | null;
+  readonly interval_seconds: number | null;
+  readonly cursor_value: string | null;
+  readonly active_incident_key: string | null;
+  readonly consecutive_failures: number;
+  readonly last_error: string | null;
+  readonly last_checked_at: string | null;
+  readonly last_triggered_at: string | null;
+  readonly next_due_at: string | null;
+  readonly alarm_reason: string | null;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+export interface InboxRow {
+  readonly id: T4BotInboxId;
+  readonly bot_thread_id: ThreadId;
+  readonly project_id: ProjectId;
+  readonly level: T4BotInboxItem["level"];
+  readonly title: string;
+  readonly summary_md: string;
+  readonly options_json: string;
+  readonly snapshot_fingerprint: string | null;
+  readonly dedupe_key: string | null;
+  readonly untrusted_origin: number;
+  readonly delivery_status: T4BotInboxItem["deliveryStatus"];
+  readonly delivery_attempts: number;
+  readonly delivery_error: string | null;
+  readonly next_delivery_at: string | null;
+  readonly delivered_at: string | null;
+  readonly resolution_status: T4BotInboxItem["resolutionStatus"];
+  readonly selected_option_id: string | null;
+  readonly answer_note: string | null;
+  readonly answered_at: string | null;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+export type PreparedBotTurn = BotTurnHooks.PreparedBotTurn;
+
+const storageFailure = () =>
+  new T4BotError({
+    code: "orchestration_error",
+    message: "Proactive bot persistence operation failed.",
+  });
+
+const invalidRequest = (
+  message: string,
+  revisions?: { readonly expectedRevision: number; readonly actualRevision: number },
+) =>
+  new T4BotError({
+    code: "invalid_request",
+    message,
+    ...revisions,
+  });
+
+export const recentWakesInWindow = (
+  recentWakesJson: string,
+  nowMs: number,
+): ReadonlyArray<string> => {
+  const cutoffIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs - HOUR_MS));
+  const parsed = Option.getOrElse(decodeStringArray(recentWakesJson), () => []);
+  return parsed.filter((ts) => ts > cutoffIso);
+};
+
+export const mapBotRow = (row: BotRow, nowMs: number): T4Bot => ({
+  threadId: row.thread_id,
+  projectId: row.project_id,
+  name: row.name,
+  enabled: row.enabled === 1,
+  autonomyLevel: row.autonomy_level,
+  charterMd: row.charter_md,
+  pinboardMd: row.pinboard_md,
+  pinboardHistory: [
+    ...Option.getOrElse(decodePinboardHistory(row.pinboard_history_json), () => []),
+  ],
+  maxWakesPerHour: row.max_wakes_per_hour,
+  wakesLastHour: recentWakesInWindow(row.recent_wakes_json, nowMs).length,
+  charterRev: row.charter_rev,
+  pinboardRev: row.pinboard_rev,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+export const mapSentinelRow = (row: SentinelRow): T4BotSentinel => ({
+  id: row.id,
+  botThreadId: row.bot_thread_id,
+  kind: row.kind,
+  sentinelKey: row.sentinel_key,
+  scheduledTaskId: row.scheduled_task_id,
+  trustLevel: row.trust_level,
+  state: row.state,
+  gateCommand: row.gate_command,
+  intervalSeconds: row.interval_seconds,
+  cursorValue: row.cursor_value,
+  activeIncidentKey: row.active_incident_key,
+  consecutiveFailures: row.consecutive_failures,
+  lastError: row.last_error,
+  lastCheckedAt: row.last_checked_at,
+  lastTriggeredAt: row.last_triggered_at,
+  nextDueAt: row.next_due_at,
+  alarmReason: row.alarm_reason,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+export const mapInboxRow = (row: InboxRow): T4BotInboxItem => ({
+  id: row.id,
+  botThreadId: row.bot_thread_id,
+  projectId: row.project_id,
+  level: row.level,
+  title: row.title,
+  summaryMd: row.summary_md,
+  options: [...Option.getOrElse(decodeInboxOptions(row.options_json), () => [])],
+  snapshotFingerprint: row.snapshot_fingerprint,
+  dedupeKey: row.dedupe_key,
+  untrustedOrigin: row.untrusted_origin === 1,
+  deliveryStatus: row.delivery_status,
+  deliveryAttempts: row.delivery_attempts,
+  deliveryError: row.delivery_error,
+  nextDeliveryAt: row.next_delivery_at,
+  deliveredAt: row.delivered_at,
+  resolutionStatus: row.resolution_status,
+  selectedOptionId: row.selected_option_id,
+  answerNote: row.answer_note,
+  answeredAt: row.answered_at,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+export const nextInboxRetryAt = (nowMs: number, completedAttempts: number): string => {
+  const index = Math.min(Math.max(0, completedAttempts - 1), INBOX_RETRY_DELAYS_MS.length - 1);
+  return DateTime.formatIso(DateTime.makeUnsafe(nowMs + INBOX_RETRY_DELAYS_MS[index]!));
+};
+
+export class BotService extends Context.Service<
+  BotService,
+  {
+    readonly getBot: (threadId: ThreadId) => Effect.Effect<T4Bot | null, T4BotError>;
+    readonly getSnapshot: () => Effect.Effect<T4BotRegistrySnapshot, T4BotError>;
+    readonly subscribe: () => Stream.Stream<T4BotEvent, T4BotError>;
+    readonly upsertBot: (input: T4BotUpsertInput) => Effect.Effect<T4BotUpsertResult, T4BotError>;
+    readonly demoteBot: (input: T4BotDemoteInput) => Effect.Effect<T4BotDemoteResult, T4BotError>;
+    readonly undoPinboard: (
+      input: T4BotUndoPinboardInput,
+    ) => Effect.Effect<T4BotUndoPinboardResult, T4BotError>;
+    readonly upsertSentinel: (
+      input: T4BotSentinelUpsertInput,
+    ) => Effect.Effect<T4BotSentinelUpsertResult, T4BotError>;
+    readonly removeSentinel: (
+      input: T4BotSentinelRemoveInput,
+    ) => Effect.Effect<T4BotSentinelRemoveResult, T4BotError>;
+    readonly respondInbox: (
+      input: T4BotInboxRespondInput,
+    ) => Effect.Effect<T4BotInboxRespondResult, T4BotError>;
+    readonly ackInboxDelivery: (
+      input: T4BotInboxAckDeliveryInput,
+    ) => Effect.Effect<T4BotInboxAckDeliveryResult, T4BotError>;
+    readonly updatePinboardAsBot: (
+      callerThreadId: ThreadId,
+      activeRunId: RunId | null,
+      input: T4BotPinUpdateInput,
+    ) => Effect.Effect<T4BotPinUpdateResult, T4BotError>;
+    readonly setAlarmAsBot: (
+      callerThreadId: ThreadId,
+      input: T4BotSetAlarmInput,
+    ) => Effect.Effect<T4BotSetAlarmResult, T4BotError>;
+    readonly submitInboxAsBot: (
+      callerThreadId: ThreadId,
+      activeRunId: RunId | null,
+      input: T4BotSubmitInboxInput,
+    ) => Effect.Effect<T4BotSubmitInboxResult, T4BotError>;
+    readonly sentinelStatusAsBot: (
+      callerThreadId: ThreadId,
+      activeRunId: RunId | null,
+      input: T4BotSentinelStatusInput,
+    ) => Effect.Effect<T4BotSentinelStatusResult, T4BotError>;
+    readonly prepareBotTurn: (input: {
+      readonly threadId: ThreadId;
+      readonly userMessageId: MessageId;
+      readonly providerThreadId: ProviderThreadId;
+      readonly nativeThreadId: string | undefined;
+      readonly forceRedeliver: boolean;
+    }) => Effect.Effect<PreparedBotTurn>;
+    readonly recordScheduledGateCheck: (input: {
+      readonly botThreadId: ThreadId;
+      readonly scheduledTaskId: string;
+      readonly outcome: "passed" | "skipped" | { readonly error: string };
+    }) => Effect.Effect<void>;
+    readonly recordScheduledWake: (input: {
+      readonly botThreadId: ThreadId;
+      readonly scheduledTaskId: string;
+      readonly messageId: MessageId;
+      readonly isWebhook: boolean;
+    }) => Effect.Effect<void>;
+    readonly reserveWakeSlot: (input: {
+      readonly botThreadId: ThreadId;
+      readonly messageId: MessageId;
+      readonly sentinelId: string | null;
+      readonly trustLevel: T4BotTrustLevel;
+    }) => Effect.Effect<
+      { readonly allowed: true } | { readonly allowed: false; readonly retryAtIso: string },
+      T4BotError
+    >;
+  }
+>()("t3/t4/bots/BotService") {}
+
+const make = Effect.gen(function* () {
+  const db = yield* T4Sqlite.T4Sqlite;
+  const bus = yield* BotBus.BotBus;
+  const delivery = yield* BotInboxDelivery.BotInboxDelivery;
+  const store = yield* ProjectionStore.ProjectionStoreV2;
+  const projectStore = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
+  const orch = yield* Effect.serviceOption(Orchestrator.OrchestratorV2);
+  const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
+  const random = yield* SecureRandom.SecureRandom;
+  const lock = yield* KeyedLock.make<ThreadId>();
+
+  const getSql = db.getClient.pipe(Effect.mapError(() => storageFailure()));
+
+  const validateMarkdownBudget = (label: string, text: string, maxBytes: number) => {
+    const actual = utf8ByteLength(text);
+    return actual <= maxBytes
+      ? Effect.void
+      : Effect.fail(
+          invalidRequest(`${label} exceeds the ${maxBytes}-byte UTF-8 limit (${actual} bytes).`),
+        );
+  };
+
+  const loadBotRow = (sql: SqlClient.SqlClient, threadId: ThreadId) =>
+    sql<BotRow>`SELECT * FROM t4_bots WHERE thread_id = ${threadId}`.pipe(
+      Effect.map((rows) => rows[0] ?? null),
+      Effect.mapError(() => storageFailure()),
+    );
+
+  const loadActiveBotRow = Effect.fn("BotService.loadActiveBotRow")(function* (
+    sql: SqlClient.SqlClient,
+    threadId: ThreadId,
+  ) {
+    const row = yield* loadBotRow(sql, threadId);
+    if (row === null) {
+      return yield* new T4BotError({
+        code: "capability_denied",
+        message:
+          "This thread is not configured as a T4 Bot. Promote the thread to Bot Duty before calling t4_bot_* tools.",
+      });
+    }
+    if (row.enabled !== 1) {
+      return yield* new T4BotError({
+        code: "capability_denied",
+        message: "Bot Duty is currently paused on this thread.",
+      });
+    }
+    return row;
+  });
+
+  const isMessageUntrustedOnBot = (row: BotRow, messageId: MessageId): boolean => {
+    const entries = Option.getOrElse(decodeUntrustedLineage(row.untrusted_lineage_json), () => []);
+    return entries.some((entry) => entry.messageId === messageId);
+  };
+
+  const resolveRootAndActiveMessage = Effect.fn("BotService.resolveRootAndActiveMessage")(
+    function* (threadId: ThreadId, activeRunId: RunId | null) {
+      const shell = yield* store.getThreadShell(threadId).pipe(Effect.orElseSucceed(() => null));
+      if (shell === null) {
+        return { rootThreadId: threadId, rootRunUserMessageId: null as MessageId | null };
+      }
+      const rootThreadId = shell.lineage.rootThreadId;
+      const rootShell =
+        rootThreadId === threadId
+          ? shell
+          : yield* store.getThreadShell(rootThreadId).pipe(Effect.orElseSucceed(() => null));
+      const effectiveRunId =
+        rootThreadId === threadId
+          ? (activeRunId ?? shell.activeRunId)
+          : (rootShell?.activeRunId ?? rootShell?.latestRunId ?? null);
+      if (effectiveRunId === null) {
+        return { rootThreadId, rootRunUserMessageId: null as MessageId | null };
+      }
+      const records = yield* store
+        .getThreadRecords(rootThreadId, ["runs"], { runIds: [effectiveRunId] })
+        .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
+      return {
+        rootThreadId,
+        rootRunUserMessageId: records.runs[0]?.userMessageId ?? null,
+      };
+    },
+  );
+
+  const isUntrustedCaller = Effect.fn("BotService.isUntrustedCaller")(function* (input: {
+    readonly threadId: ThreadId | undefined;
+    readonly activeRunId: RunId | null;
+  }) {
+    if (input.threadId === undefined) return false;
+    const sqlOpt = yield* Effect.option(getSql);
+    if (Option.isNone(sqlOpt)) return false;
+    const { rootThreadId, rootRunUserMessageId } = yield* resolveRootAndActiveMessage(
+      input.threadId,
+      input.activeRunId,
+    );
+    if (rootRunUserMessageId === null) return false;
+    const botRow = yield* loadBotRow(sqlOpt.value, rootThreadId).pipe(
+      Effect.orElseSucceed(() => null),
+    );
+    if (botRow === null) return false;
+    return isMessageUntrustedOnBot(botRow, rootRunUserMessageId);
+  });
+
+  const guard: UntrustedIngressGuardService = {
+    isUntrustedCaller,
+    assertTrustedWrite: (input) =>
+      isUntrustedCaller(input).pipe(
+        Effect.flatMap((untrusted) =>
+          untrusted ? Effect.fail(untrustedIngressDenied(input.action)) : Effect.void,
+        ),
+      ),
+  };
+
+  const getBot = Effect.fn("BotService.getBot")(function* (threadId: ThreadId) {
+    const sql = yield* getSql;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const row = yield* loadBotRow(sql, threadId);
+    return row === null ? null : mapBotRow(row, nowMs);
+  });
+
+  const getSnapshot = Effect.fn("BotService.getSnapshot")(function* () {
+    const sql = yield* getSql;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const [botRows, sentinelRows, inboxRows] = yield* Effect.all([
+      sql<BotRow>`SELECT * FROM t4_bots ORDER BY enabled DESC, updated_at DESC`,
+      sql<SentinelRow>`SELECT * FROM t4_bot_sentinels ORDER BY updated_at DESC`,
+      sql<InboxRow>`SELECT * FROM t4_bot_inbox
+        WHERE resolution_status = 'open' OR updated_at >= ${DateTime.formatIso(DateTime.makeUnsafe(nowMs - SEVEN_DAYS_MS))}
+        ORDER BY CASE resolution_status WHEN 'open' THEN 0 ELSE 1 END, created_at DESC
+        LIMIT 100`,
+    ]).pipe(Effect.mapError(() => storageFailure()));
+
+    return {
+      bots: botRows.map((row) => mapBotRow(row, nowMs)),
+      sentinels: sentinelRows.map(mapSentinelRow),
+      inbox: inboxRows.map(mapInboxRow),
+    } satisfies T4BotRegistrySnapshot;
+  });
+
+  const subscribe = () =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const updates = yield* bus.subscribe;
+        const initial = Stream.fromEffect(
+          getSnapshot().pipe(
+            Effect.map((snapshot): T4BotEvent => ({ type: "snapshot", snapshot })),
+          ),
+        );
+        const live = Stream.fromSubscription(updates).pipe(
+          Stream.mapEffect(() =>
+            getSnapshot().pipe(
+              Effect.map((snapshot): T4BotEvent => ({ type: "updated", snapshot })),
+            ),
+          ),
+        );
+        return Stream.concat(initial, live);
+      }),
+    );
+
+  const upsertBot = Effect.fn("BotService.upsertBot")(function* (input: T4BotUpsertInput) {
+    if (input.charterMd !== undefined) {
+      yield* validateMarkdownBudget("charterMd", input.charterMd, T4_BOT_CHARTER_MAX_BYTES);
+    }
+    if (input.pinboardMd !== undefined) {
+      yield* validateMarkdownBudget("pinboardMd", input.pinboardMd, T4_BOT_PINBOARD_MAX_BYTES);
+    }
+    const sql = yield* getSql;
+    const shell = yield* store
+      .getThreadShell(input.threadId)
+      .pipe(Effect.orElseSucceed(() => null));
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+
+    const updated = yield* lock.withLock(
+      input.threadId,
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const existing = yield* loadBotRow(sql, input.threadId);
+            if (existing === null) {
+              const projectId = input.projectId ?? shell?.projectId;
+              if (projectId === undefined) {
+                return yield* new T4BotError({
+                  code: "thread_not_found",
+                  message: `Thread '${input.threadId}' was not found; pass projectId or create the thread first.`,
+                });
+              }
+              const name =
+                (input.name ?? shell?.title ?? "Proactive Bot").trim() || "Proactive Bot";
+              const enabled = input.enabled !== false ? 1 : 0;
+              const autonomyLevel = input.autonomyLevel ?? "bounded";
+              const charterMd = input.charterMd ?? "";
+              const pinboardMd = input.pinboardMd ?? "";
+              const maxWakesPerHour = input.maxWakesPerHour ?? T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR;
+              yield* sql`INSERT INTO t4_bots (
+                thread_id, project_id, name, enabled, autonomy_level,
+                charter_md, pinboard_md, pinboard_history_json, max_wakes_per_hour,
+                charter_rev, pinboard_rev, created_at, updated_at
+              ) VALUES (
+                ${input.threadId}, ${projectId}, ${name}, ${enabled}, ${autonomyLevel},
+                ${charterMd}, ${pinboardMd}, '[]', ${maxWakesPerHour},
+                1, 1, ${nowIso}, ${nowIso}
+              )`;
+              const created = yield* loadBotRow(sql, input.threadId);
+              return created!;
+            }
+
+            if (
+              input.expectedCharterRev !== undefined &&
+              input.expectedCharterRev !== existing.charter_rev
+            ) {
+              return yield* invalidRequest(
+                `Charter changed concurrently (expected revision ${input.expectedCharterRev}, actual ${existing.charter_rev}).`,
+                {
+                  expectedRevision: input.expectedCharterRev,
+                  actualRevision: existing.charter_rev,
+                },
+              );
+            }
+            if (
+              input.expectedPinboardRev !== undefined &&
+              input.expectedPinboardRev !== existing.pinboard_rev
+            ) {
+              return yield* invalidRequest(
+                `PinBoard changed concurrently (expected revision ${input.expectedPinboardRev}, actual ${existing.pinboard_rev}).`,
+                {
+                  expectedRevision: input.expectedPinboardRev,
+                  actualRevision: existing.pinboard_rev,
+                },
+              );
+            }
+
+            const charterChanged =
+              input.charterMd !== undefined && input.charterMd !== existing.charter_md;
+            const pinboardChanged =
+              input.pinboardMd !== undefined && input.pinboardMd !== existing.pinboard_md;
+            const nextCharterRev = charterChanged ? existing.charter_rev + 1 : existing.charter_rev;
+            const nextPinboardRev = pinboardChanged
+              ? existing.pinboard_rev + 1
+              : existing.pinboard_rev;
+
+            let nextHistoryJson = existing.pinboard_history_json;
+            if (pinboardChanged) {
+              const history = [
+                ...Option.getOrElse(
+                  decodePinboardHistory(existing.pinboard_history_json),
+                  () => [],
+                ),
+                {
+                  rev: existing.pinboard_rev,
+                  pinboardMd: existing.pinboard_md,
+                  updatedBy: "user" as const,
+                  reason: "Edited by user",
+                  updatedAt: existing.updated_at,
+                },
+              ].slice(-T4_BOT_PINBOARD_HISTORY_LIMIT);
+              nextHistoryJson = yield* encodePinboardHistory(history).pipe(
+                Effect.mapError(() => storageFailure()),
+              );
+            }
+
+            const nextProjectId = input.projectId ?? shell?.projectId ?? existing.project_id;
+            const nextName = input.name ?? existing.name;
+            const nextEnabled =
+              input.enabled === undefined ? existing.enabled : input.enabled ? 1 : 0;
+            const nextAutonomy = input.autonomyLevel ?? existing.autonomy_level;
+            const nextCharter = input.charterMd ?? existing.charter_md;
+            const nextPinboard = input.pinboardMd ?? existing.pinboard_md;
+            const nextMaxWakes = input.maxWakesPerHour ?? existing.max_wakes_per_hour;
+
+            yield* sql`UPDATE t4_bots SET
+              project_id = ${nextProjectId},
+              name = ${nextName},
+              enabled = ${nextEnabled},
+              autonomy_level = ${nextAutonomy},
+              charter_md = ${nextCharter},
+              pinboard_md = ${nextPinboard},
+              pinboard_history_json = ${nextHistoryJson},
+              max_wakes_per_hour = ${nextMaxWakes},
+              charter_rev = ${nextCharterRev},
+              pinboard_rev = ${nextPinboardRev},
+              updated_at = ${nowIso}
+            WHERE thread_id = ${input.threadId}`;
+
+            const reloaded = yield* loadBotRow(sql, input.threadId);
+            return reloaded!;
+          }),
+        )
+        .pipe(Effect.mapError(mapBotStorageError)),
+    );
+
+    yield* bus.notify;
+    return { bot: mapBotRow(updated, nowMs) } satisfies T4BotUpsertResult;
+  });
+
+  const demoteBot = Effect.fn("BotService.demoteBot")(function* (input: T4BotDemoteInput) {
+    const sql = yield* getSql;
+    const nowIso = DateTime.formatIso(yield* DateTime.now);
+    const outcome = yield* lock.withLock(
+      input.threadId,
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const existing = yield* loadBotRow(sql, input.threadId);
+            if (existing === null) {
+              return { demoted: false, removed: false } satisfies T4BotDemoteResult;
+            }
+            if (input.remove === true) {
+              yield* sql`DELETE FROM t4_bots WHERE thread_id = ${input.threadId}`;
+              return { demoted: true, removed: true } satisfies T4BotDemoteResult;
+            }
+            yield* sql`UPDATE t4_bots SET enabled = 0, updated_at = ${nowIso} WHERE thread_id = ${input.threadId}`;
+            yield* sql`UPDATE t4_bot_sentinels SET state = 'cancelled', next_due_at = NULL, updated_at = ${nowIso}
+              WHERE bot_thread_id = ${input.threadId} AND kind = 'alarm' AND state = 'active'`;
+            return { demoted: true, removed: false } satisfies T4BotDemoteResult;
+          }),
+        )
+        .pipe(Effect.mapError(mapBotStorageError)),
+    );
+    if (outcome.demoted) yield* bus.notify;
+    return outcome;
+  });
+
+  const undoPinboard = Effect.fn("BotService.undoPinboard")(function* (
+    input: T4BotUndoPinboardInput,
+  ) {
+    const sql = yield* getSql;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+
+    const updated = yield* lock.withLock(
+      input.threadId,
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const existing = yield* loadBotRow(sql, input.threadId);
+            if (existing === null) {
+              return yield* new T4BotError({
+                code: "thread_not_found",
+                message: `Bot '${input.threadId}' was not found.`,
+              });
+            }
+            if (
+              input.expectedPinboardRev !== undefined &&
+              input.expectedPinboardRev !== existing.pinboard_rev
+            ) {
+              return yield* invalidRequest(
+                `PinBoard changed concurrently (expected revision ${input.expectedPinboardRev}, actual ${existing.pinboard_rev}).`,
+                {
+                  expectedRevision: input.expectedPinboardRev,
+                  actualRevision: existing.pinboard_rev,
+                },
+              );
+            }
+            const history = [
+              ...Option.getOrElse(decodePinboardHistory(existing.pinboard_history_json), () => []),
+            ];
+            if (history.length === 0) {
+              return yield* invalidRequest("No previous PinBoard revisions are available to undo.");
+            }
+            const targetIndex =
+              input.targetRevision === undefined
+                ? history.length - 1
+                : history.findLastIndex((entry) => entry.rev === input.targetRevision);
+            if (targetIndex === -1) {
+              return yield* invalidRequest(
+                `PinBoard revision ${input.targetRevision} is no longer in the undo history.`,
+              );
+            }
+            const target = history[targetIndex]!;
+            const remainingHistory = [
+              ...history.slice(0, targetIndex),
+              {
+                rev: existing.pinboard_rev,
+                pinboardMd: existing.pinboard_md,
+                updatedBy: "user" as const,
+                reason: `Reverted to revision ${target.rev}`,
+                updatedAt: existing.updated_at,
+              },
+            ].slice(-T4_BOT_PINBOARD_HISTORY_LIMIT);
+            const nextHistoryJson = yield* encodePinboardHistory(remainingHistory).pipe(
+              Effect.mapError(() => storageFailure()),
+            );
+            const nextRev = existing.pinboard_rev + 1;
+            yield* sql`UPDATE t4_bots SET
+              pinboard_md = ${target.pinboardMd},
+              pinboard_history_json = ${nextHistoryJson},
+              pinboard_rev = ${nextRev},
+              updated_at = ${nowIso}
+            WHERE thread_id = ${input.threadId}`;
+            return (yield* loadBotRow(sql, input.threadId))!;
+          }),
+        )
+        .pipe(Effect.mapError(mapBotStorageError)),
+    );
+
+    yield* bus.notify;
+    return { bot: mapBotRow(updated, nowMs) } satisfies T4BotUndoPinboardResult;
+  });
+
+  const upsertSentinel = Effect.fn("BotService.upsertSentinel")(function* (
+    input: T4BotSentinelUpsertInput,
+  ) {
+    if (input.cursorValue != null) {
+      yield* validateMarkdownBudget(
+        "cursorValue",
+        input.cursorValue,
+        T4_BOT_SENTINEL_CURSOR_MAX_BYTES,
+      );
+    }
+    const sql = yield* getSql;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+    const newId = T4BotSentinelId.make(`sentinel_${yield* random.uuidV4()}`);
+
+    const saved = yield* lock.withLock(
+      input.botThreadId,
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const bot = yield* loadBotRow(sql, input.botThreadId);
+            if (bot === null) {
+              return yield* new T4BotError({
+                code: "thread_not_found",
+                message: `Bot '${input.botThreadId}' was not found.`,
+              });
+            }
+            const [existing] = yield* sql<SentinelRow>`
+              SELECT * FROM t4_bot_sentinels
+              WHERE bot_thread_id = ${input.botThreadId}
+                AND kind = ${input.kind}
+                AND sentinel_key = ${input.sentinelKey}`;
+
+            const nextState = input.state ?? existing?.state ?? "active";
+            const nextTrust = input.trustLevel ?? existing?.trust_level ?? "trusted";
+            const nextTaskId =
+              input.scheduledTaskId === undefined
+                ? (existing?.scheduled_task_id ?? null)
+                : input.scheduledTaskId;
+            const nextGateCmd =
+              input.gateCommand === undefined
+                ? (existing?.gate_command ?? null)
+                : input.gateCommand;
+            const nextInterval =
+              input.intervalSeconds === undefined
+                ? (existing?.interval_seconds ?? null)
+                : input.intervalSeconds;
+            const nextCursor =
+              input.cursorValue === undefined
+                ? (existing?.cursor_value ?? null)
+                : input.cursorValue;
+            const nextReason =
+              input.alarmReason === undefined
+                ? (existing?.alarm_reason ?? null)
+                : input.alarmReason;
+            const computedDueAt =
+              input.nextDueAt !== undefined
+                ? input.nextDueAt
+                : nextState !== "active"
+                  ? null
+                  : existing?.next_due_at !== undefined && existing.next_due_at !== null
+                    ? existing.next_due_at
+                    : nextGateCmd !== null && nextInterval !== null
+                      ? DateTime.formatIso(DateTime.makeUnsafe(nowMs + nextInterval * 1_000))
+                      : null;
+
+            if (!existing) {
+              yield* sql`INSERT INTO t4_bot_sentinels (
+                id, bot_thread_id, kind, sentinel_key, scheduled_task_id,
+                trust_level, state, gate_command, interval_seconds, cursor_value,
+                next_due_at, alarm_reason, created_at, updated_at
+              ) VALUES (
+                ${newId}, ${input.botThreadId}, ${input.kind}, ${input.sentinelKey}, ${nextTaskId},
+                ${nextTrust}, ${nextState}, ${nextGateCmd}, ${nextInterval}, ${nextCursor},
+                ${computedDueAt}, ${nextReason}, ${nowIso}, ${nowIso}
+              )`;
+            } else {
+              yield* sql`UPDATE t4_bot_sentinels SET
+                scheduled_task_id = ${nextTaskId},
+                trust_level = ${nextTrust},
+                state = ${nextState},
+                gate_command = ${nextGateCmd},
+                interval_seconds = ${nextInterval},
+                cursor_value = ${nextCursor},
+                next_due_at = ${computedDueAt},
+                alarm_reason = ${nextReason},
+                updated_at = ${nowIso}
+              WHERE id = ${existing.id}`;
+            }
+
+            const [reloaded] = yield* sql<SentinelRow>`
+              SELECT * FROM t4_bot_sentinels
+              WHERE bot_thread_id = ${input.botThreadId}
+                AND kind = ${input.kind}
+                AND sentinel_key = ${input.sentinelKey}`;
+            return reloaded!;
+          }),
+        )
+        .pipe(Effect.mapError(mapBotStorageError)),
+    );
+
+    yield* bus.notify;
+    return { sentinel: mapSentinelRow(saved) } satisfies T4BotSentinelUpsertResult;
+  });
+
+  const removeSentinel = Effect.fn("BotService.removeSentinel")(function* (
+    input: T4BotSentinelRemoveInput,
+  ) {
+    const sql = yield* getSql;
+    const deleted = yield* lock.withLock(
+      input.botThreadId,
+      sql<{ id: T4BotSentinelId }>`
+        DELETE FROM t4_bot_sentinels
+        WHERE id = ${input.sentinelId} AND bot_thread_id = ${input.botThreadId}
+        RETURNING id`.pipe(Effect.mapError(() => storageFailure())),
+    );
+    if (deleted.length > 0) yield* bus.notify;
+    return { removed: deleted.length > 0 } satisfies T4BotSentinelRemoveResult;
+  });
+
+  const verifySnapshotFingerprint = Effect.fn("BotService.verifySnapshotFingerprint")(function* (
+    sql: SqlClient.SqlClient,
+    botThreadId: ThreadId,
+    projectId: ProjectId,
+    fingerprint: string | null,
+  ): Effect.fn.Return<{
+    readonly status: T4BotSnapshotStatus;
+    readonly current: string | null;
+  }> {
+    if (fingerprint === null || fingerprint.trim() === "") {
+      return { status: "unverified", current: null };
+    }
+    const trimmed = fingerprint.trim();
+    if (trimmed.startsWith("sentinel:")) {
+      const rest = trimmed.slice("sentinel:".length);
+      const eq = rest.indexOf("=");
+      if (eq > 0) {
+        const key = rest.slice(0, eq).trim();
+        const expected = rest.slice(eq + 1);
+        const rows = yield* sql<{ readonly cursor_value: string | null }>`
+          SELECT cursor_value FROM t4_bot_sentinels
+          WHERE bot_thread_id = ${botThreadId} AND sentinel_key = ${key}
+          ORDER BY updated_at DESC LIMIT 1`.pipe(Effect.orElseSucceed(() => []));
+        if (rows.length === 0) return { status: "unverified", current: null };
+        const actualVal = rows[0]!.cursor_value ?? "";
+        const current = `sentinel:${key}=${actualVal}`;
+        return {
+          status: actualVal === expected ? "matched" : "drifted",
+          current,
+        };
+      }
+    }
+
+    // Git snapshot fingerprint: `<branch>@<sha>`, `git:<sha>`, or bare `<sha>`.
+    const gitMatch = /^(?:git:|([^@\s]+)@)?([0-9a-f]{7,40})$/iu.exec(trimmed);
+    if (!gitMatch || Option.isNone(processRunner)) {
+      return { status: "unverified", current: null };
+    }
+    const expectedBranch = gitMatch[1];
+    const expectedSha = gitMatch[2]!.toLowerCase();
+
+    const shell = yield* store.getThreadShell(botThreadId).pipe(Effect.orElseSucceed(() => null));
+    const projectOpt = Option.isSome(projectStore)
+      ? yield* projectStore.value.get(projectId).pipe(Effect.orElseSucceed(() => Option.none()))
+      : Option.none();
+    const cwd = shell?.worktreePath ?? Option.getOrUndefined(projectOpt)?.workspaceRoot;
+    if (!cwd) return { status: "unverified", current: null };
+
+    const headExit = yield* processRunner.value
+      .run({
+        command: "git",
+        args: ["rev-parse", "--abbrev-ref", "HEAD", "HEAD"],
+        cwd,
+        timeout: "5 seconds",
+        timeoutBehavior: "timedOutResult",
+        maxOutputBytes: 512,
+        outputMode: "truncate",
+      })
+      .pipe(Effect.result);
+    if (Result.isFailure(headExit) || headExit.success.timedOut || headExit.success.code !== 0) {
+      return { status: "unverified", current: null };
+    }
+    const lines = headExit.success.stdout
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    if (lines.length < 2) return { status: "unverified", current: null };
+    const actualBranch = lines[0]!;
+    const actualSha = lines[1]!.toLowerCase();
+    const shortSha = actualSha.slice(0, Math.max(7, Math.min(expectedSha.length, 12)));
+    const current = expectedBranch ? `${actualBranch}@${shortSha}` : shortSha;
+    const shaMatches = actualSha.startsWith(expectedSha) || expectedSha.startsWith(actualSha);
+    const branchMatches = expectedBranch === undefined || actualBranch === expectedBranch;
+    return {
+      status: shaMatches && branchMatches ? "matched" : "drifted",
+      current,
+    };
+  });
+
+  const respondInbox = Effect.fn("BotService.respondInbox")(function* (
+    input: T4BotInboxRespondInput,
+  ) {
+    const sql = yield* getSql;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+
+    const [initial] = yield* sql<InboxRow>`
+      SELECT * FROM t4_bot_inbox WHERE id = ${input.inboxId}`.pipe(
+      Effect.mapError(() => storageFailure()),
+    );
+    if (!initial) {
+      return yield* new T4BotError({
+        code: "task_not_found",
+        message: `Bot inbox item '${input.inboxId}' was not found.`,
+      });
+    }
+
+    const mappedInitial = mapInboxRow(initial);
+    const selectedOptionId = input.selectedOptionId ?? null;
+    const answerNote = input.answerNote ?? null;
+
+    if (
+      mappedInitial.resolutionStatus === "answered" &&
+      mappedInitial.selectedOptionId === selectedOptionId
+    ) {
+      return {
+        item: mappedInitial,
+        wokeBot: false,
+        snapshotStatus: "unverified",
+        currentSnapshotFingerprint: null,
+      } satisfies T4BotInboxRespondResult;
+    }
+    if (mappedInitial.resolutionStatus !== "open") {
+      return yield* invalidRequest(
+        `Inbox item '${input.inboxId}' is already ${mappedInitial.resolutionStatus}.`,
+      );
+    }
+
+    const chosenOption =
+      selectedOptionId === null
+        ? undefined
+        : mappedInitial.options.find((opt) => opt.id === selectedOptionId);
+    if (selectedOptionId !== null && mappedInitial.options.length > 0 && !chosenOption) {
+      return yield* invalidRequest(
+        `Option '${selectedOptionId}' is not among the valid options for inbox item '${input.inboxId}'.`,
+      );
+    }
+
+    const snapshotCheck = yield* verifySnapshotFingerprint(
+      sql,
+      initial.bot_thread_id,
+      initial.project_id,
+      initial.snapshot_fingerprint,
+    );
+
+    const updatedRow = yield* lock.withLock(
+      initial.bot_thread_id,
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const deliveredAt = initial.delivered_at ?? nowIso;
+            const rows = yield* sql<InboxRow>`UPDATE t4_bot_inbox SET
+              resolution_status = 'answered',
+              selected_option_id = ${selectedOptionId},
+              answer_note = ${answerNote},
+              answered_at = ${nowIso},
+              delivery_status = 'delivered',
+              delivered_at = ${deliveredAt},
+              delivery_error = NULL,
+              next_delivery_at = NULL,
+              updated_at = ${nowIso}
+            WHERE id = ${input.inboxId} AND resolution_status = 'open'
+            RETURNING *`;
+            if (rows.length === 0) {
+              return yield* invalidRequest(
+                `Inbox item '${input.inboxId}' was resolved concurrently.`,
+              );
+            }
+            return rows[0]!;
+          }),
+        )
+        .pipe(Effect.mapError(mapBotStorageError)),
+    );
+
+    yield* bus.notify;
+
+    const shouldWake =
+      input.wakeBot ??
+      (mappedInitial.level === "decision" ||
+        mappedInitial.level === "question" ||
+        selectedOptionId !== null ||
+        answerNote !== null);
+
+    let wokeBot = false;
+    if (shouldWake && Option.isSome(orch)) {
+      const shell = yield* store
+        .getThreadShell(initial.bot_thread_id)
+        .pipe(Effect.orElseSucceed(() => null));
+      if (shell !== null && shell.deletedAt === null && shell.archivedAt === null) {
+        const snapshotLine =
+          initial.snapshot_fingerprint === null
+            ? "Snapshot: none recorded."
+            : snapshotCheck.status === "matched"
+              ? `Snapshot: SNAPSHOT_MATCHED (${initial.snapshot_fingerprint} == ${snapshotCheck.current}). Safe to execute the approved action.`
+              : snapshotCheck.status === "drifted"
+                ? `Snapshot: SNAPSHOT_DRIFT_DETECTED (card recorded '${initial.snapshot_fingerprint}', current state is '${snapshotCheck.current}'). Re-verify the diff/state before applying destructive or irreversible steps!`
+                : `Snapshot: SNAPSHOT_UNVERIFIED (recorded '${initial.snapshot_fingerprint}'). Verify current state before acting.`;
+
+        const payload = [
+          `<t4_bot_inbox_response id="${initial.id}" level="${initial.level}" snapshot_status="${snapshotCheck.status}">`,
+          `Card title: ${initial.title}`,
+          ...(chosenOption
+            ? [`Selected option: ${chosenOption.label} (id: ${chosenOption.id})`]
+            : selectedOptionId
+              ? [`Selected option id: ${selectedOptionId}`]
+              : ["User acknowledged the card."]),
+          ...(answerNote ? [`User note: ${answerNote}`] : []),
+          snapshotLine,
+          `</t4_bot_inbox_response>`,
+        ].join("\n");
+
+        const notification: OrchestrationV2Notification = {
+          source: { kind: "system" },
+          outcome: "updated",
+          summary: `User answered Bot card "${initial.title}".`,
+        };
+        const dispatchExit = yield* orch.value
+          .dispatch({
+            type: "message.dispatch",
+            threadId: initial.bot_thread_id,
+            commandId: CommandId.make(`server:t4-bot-inbox-answer:${initial.id}`),
+            messageId: MessageId.make(`message:t4-bot-inbox-answer:${initial.id}`),
+            dispatchMode: { type: "queue_after_active" },
+            text: payload,
+            attachments: [],
+            createdBy: "agent",
+            creationSource: "server",
+            notification,
+          })
+          .pipe(Effect.provideService(DispatchModeLimit, undefined), Effect.result);
+        wokeBot = dispatchExit._tag === "Success";
+      }
+    }
+
+    return {
+      item: mapInboxRow(updatedRow),
+      wokeBot,
+      snapshotStatus: snapshotCheck.status,
+      currentSnapshotFingerprint: snapshotCheck.current,
+    } satisfies T4BotInboxRespondResult;
+  });
+
+  const ackInboxDelivery = Effect.fn("BotService.ackInboxDelivery")(function* (
+    input: T4BotInboxAckDeliveryInput,
+  ) {
+    if (input.inboxIds.length === 0) {
+      return { acknowledgedCount: 0 } satisfies T4BotInboxAckDeliveryResult;
+    }
+    const sql = yield* getSql;
+    const nowIso = DateTime.formatIso(yield* DateTime.now);
+    const updated = yield* sql<{ id: T4BotInboxId }>`
+      UPDATE t4_bot_inbox SET
+        delivery_status = 'delivered',
+        delivered_at = COALESCE(delivered_at, ${nowIso}),
+        delivery_error = NULL,
+        next_delivery_at = NULL,
+        updated_at = ${nowIso}
+      WHERE id IN ${sql.in(input.inboxIds)}
+        AND delivery_status IN ('pending', 'failed_retrying')
+      RETURNING id`.pipe(Effect.mapError(() => storageFailure()));
+    if (updated.length > 0) yield* bus.notify;
+    return { acknowledgedCount: updated.length } satisfies T4BotInboxAckDeliveryResult;
+  });
+
+  const updatePinboardAsBot = Effect.fn("BotService.updatePinboardAsBot")(function* (
+    callerThreadId: ThreadId,
+    activeRunId: RunId | null,
+    input: T4BotPinUpdateInput,
+  ) {
+    if (yield* isUntrustedCaller({ threadId: callerThreadId, activeRunId })) {
+      return yield* new T4BotError({
+        code: "capability_denied",
+        message: untrustedIngressDenied("t4_bot_pin_update").message,
+      });
+    }
+    yield* validateMarkdownBudget("pinboardMd", input.pinboardMd, T4_BOT_PINBOARD_MAX_BYTES);
+    const sql = yield* getSql;
+    const nowIso = DateTime.formatIso(yield* DateTime.now);
+
+    const activeProviderThreadId =
+      activeRunId === null
+        ? null
+        : yield* store.getThreadRecords(callerThreadId, ["runs"], { runIds: [activeRunId] }).pipe(
+            Effect.map((r) => r.runs[0]?.providerThreadId ?? null),
+            Effect.orElseSucceed(() => null),
+          );
+
+    const result = yield* lock.withLock(
+      callerThreadId,
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const bot = yield* loadActiveBotRow(sql, callerThreadId);
+            if (bot.pinboard_rev !== input.expectedRevision) {
+              return yield* invalidRequest(
+                `PinBoard revision conflict: expected ${input.expectedRevision}, actual ${bot.pinboard_rev}. Read the latest PinBoard state before retrying.`,
+                {
+                  expectedRevision: input.expectedRevision,
+                  actualRevision: bot.pinboard_rev,
+                },
+              );
+            }
+            if (bot.pinboard_md === input.pinboardMd) {
+              return {
+                threadId: callerThreadId,
+                pinboardRev: bot.pinboard_rev,
+                pinboardMd: bot.pinboard_md,
+                updatedAt: bot.updated_at,
+              } satisfies T4BotPinUpdateResult;
+            }
+
+            const history = [
+              ...Option.getOrElse(decodePinboardHistory(bot.pinboard_history_json), () => []),
+              {
+                rev: bot.pinboard_rev,
+                pinboardMd: bot.pinboard_md,
+                updatedBy: "bot" as const,
+                reason: input.reason ?? null,
+                updatedAt: bot.updated_at,
+              },
+            ].slice(-T4_BOT_PINBOARD_HISTORY_LIMIT);
+            const nextHistoryJson = yield* encodePinboardHistory(history).pipe(
+              Effect.mapError(() => storageFailure()),
+            );
+            const nextRev = bot.pinboard_rev + 1;
+            const sameDeliveredSession =
+              activeProviderThreadId !== null &&
+              bot.delivered_provider_thread_id === activeProviderThreadId &&
+              bot.delivered_charter_rev === bot.charter_rev;
+            const nextDeliveredPinRev = sameDeliveredSession ? nextRev : bot.delivered_pinboard_rev;
+
+            yield* sql`UPDATE t4_bots SET
+              pinboard_md = ${input.pinboardMd},
+              pinboard_history_json = ${nextHistoryJson},
+              pinboard_rev = ${nextRev},
+              delivered_pinboard_rev = ${nextDeliveredPinRev},
+              updated_at = ${nowIso}
+            WHERE thread_id = ${callerThreadId}`;
+
+            return {
+              threadId: callerThreadId,
+              pinboardRev: nextRev,
+              pinboardMd: input.pinboardMd,
+              updatedAt: nowIso,
+            } satisfies T4BotPinUpdateResult;
+          }),
+        )
+        .pipe(Effect.mapError(mapBotStorageError)),
+    );
+
+    yield* bus.notify;
+    return result;
+  });
+
+  const setAlarmAsBot = Effect.fn("BotService.setAlarmAsBot")(function* (
+    callerThreadId: ThreadId,
+    input: T4BotSetAlarmInput,
+  ) {
+    if (input.cursorValue !== undefined) {
+      yield* validateMarkdownBudget(
+        "cursorValue",
+        input.cursorValue,
+        T4_BOT_SENTINEL_CURSOR_MAX_BYTES,
+      );
+    }
+    const alarmKey = input.alarmKey ?? "default";
+    const sql = yield* getSql;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+    const newId = T4BotSentinelId.make(`sentinel_${yield* random.uuidV4()}`);
+
+    if (input.cancel !== true) {
+      if (input.delaySeconds === undefined && input.dueAt === undefined) {
+        return yield* invalidRequest(
+          "Pass delaySeconds or dueAt when scheduling an alarm (or cancel=true to cancel).",
+        );
+      }
+      if (!input.reason) {
+        return yield* invalidRequest("Pass reason explaining what this alarm should recheck.");
+      }
+    }
+
+    const nextDueAt =
+      input.cancel === true
+        ? null
+        : input.dueAt !== undefined
+          ? input.dueAt
+          : DateTime.formatIso(DateTime.makeUnsafe(nowMs + input.delaySeconds! * 1_000));
+
+    const saved = yield* lock.withLock(
+      callerThreadId,
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            yield* loadActiveBotRow(sql, callerThreadId);
+            const [existing] = yield* sql<SentinelRow>`
+              SELECT * FROM t4_bot_sentinels
+              WHERE bot_thread_id = ${callerThreadId}
+                AND kind = 'alarm'
+                AND sentinel_key = ${alarmKey}`;
+
+            if (input.cancel === true) {
+              if (!existing) {
+                yield* sql`INSERT INTO t4_bot_sentinels (
+                  id, bot_thread_id, kind, sentinel_key, trust_level, state,
+                  next_due_at, alarm_reason, created_at, updated_at
+                ) VALUES (
+                  ${newId}, ${callerThreadId}, 'alarm', ${alarmKey}, 'trusted', 'cancelled',
+                  NULL, ${input.reason ?? null}, ${nowIso}, ${nowIso}
+                )`;
+              } else {
+                yield* sql`UPDATE t4_bot_sentinels SET
+                  state = 'cancelled',
+                  next_due_at = NULL,
+                  updated_at = ${nowIso}
+                WHERE id = ${existing.id}`;
+              }
+            } else {
+              if (!existing || existing.state !== "active") {
+                const [activeCount] = yield* sql<{ readonly n: number }>`
+                  SELECT COUNT(*) AS n FROM t4_bot_sentinels
+                  WHERE bot_thread_id = ${callerThreadId}
+                    AND kind = 'alarm'
+                    AND state = 'active'
+                    AND sentinel_key != ${alarmKey}`;
+                if ((activeCount?.n ?? 0) >= T4_BOT_MAX_ACTIVE_ALARMS) {
+                  return yield* invalidRequest(
+                    `Bot already has ${T4_BOT_MAX_ACTIVE_ALARMS} distinct active alarms. Reuse an existing alarmKey or cancel a stale alarm first.`,
+                  );
+                }
+              }
+              if (!existing) {
+                yield* sql`INSERT INTO t4_bot_sentinels (
+                  id, bot_thread_id, kind, sentinel_key, trust_level, state,
+                  cursor_value, next_due_at, alarm_reason, created_at, updated_at
+                ) VALUES (
+                  ${newId}, ${callerThreadId}, 'alarm', ${alarmKey}, 'trusted', 'active',
+                  ${input.cursorValue ?? null}, ${nextDueAt}, ${input.reason!}, ${nowIso}, ${nowIso}
+                )`;
+              } else {
+                const nextCursor =
+                  input.cursorValue === undefined ? existing.cursor_value : input.cursorValue;
+                yield* sql`UPDATE t4_bot_sentinels SET
+                  state = 'active',
+                  cursor_value = ${nextCursor},
+                  next_due_at = ${nextDueAt},
+                  alarm_reason = ${input.reason!},
+                  consecutive_failures = 0,
+                  last_error = NULL,
+                  updated_at = ${nowIso}
+                WHERE id = ${existing.id}`;
+              }
+            }
+
+            const [reloaded] = yield* sql<SentinelRow>`
+              SELECT * FROM t4_bot_sentinels
+              WHERE bot_thread_id = ${callerThreadId}
+                AND kind = 'alarm'
+                AND sentinel_key = ${alarmKey}`;
+            return reloaded!;
+          }),
+        )
+        .pipe(Effect.mapError(mapBotStorageError)),
+    );
+
+    yield* bus.notify;
+    return { sentinel: mapSentinelRow(saved) } satisfies T4BotSetAlarmResult;
+  });
+
+  const submitInboxAsBot = Effect.fn("BotService.submitInboxAsBot")(function* (
+    callerThreadId: ThreadId,
+    activeRunId: RunId | null,
+    input: T4BotSubmitInboxInput,
+  ) {
+    yield* validateMarkdownBudget("summaryMd", input.summaryMd, T4_BOT_INBOX_SUMMARY_MAX_BYTES);
+    const options = input.options ?? [];
+    if (input.level === "decision" && (options.length < 2 || options.length > 4)) {
+      return yield* invalidRequest(
+        'Decision cards (`level: "decision"`) require 2 to 4 explicit options.',
+      );
+    }
+    if (options.length > 4) {
+      return yield* invalidRequest("Inbox cards accept at most 4 options.");
+    }
+    const optionIds = new Set(options.map((opt) => opt.id));
+    if (optionIds.size !== options.length) {
+      return yield* invalidRequest("Inbox option ids must be distinct.");
+    }
+
+    const untrustedOrigin = yield* isUntrustedCaller({
+      threadId: callerThreadId,
+      activeRunId,
+    });
+    const sql = yield* getSql;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+    const inboxId = T4BotInboxId.make(`inbox_${yield* random.uuidV4()}`);
+    const optionsJson = yield* encodeInboxOptions(options).pipe(
+      Effect.mapError(() => storageFailure()),
+    );
+    const snapshotFp = input.snapshotFingerprint ?? null;
+    const dedupeKey = input.dedupeKey ?? null;
+    const requiresPush = input.level !== "digest";
+
+    const persisted = yield* lock.withLock(
+      callerThreadId,
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const bot = yield* loadActiveBotRow(sql, callerThreadId);
+            let supersededCount = 0;
+            if (dedupeKey !== null) {
+              const openMatches = yield* sql<InboxRow>`
+                SELECT * FROM t4_bot_inbox
+                WHERE bot_thread_id = ${callerThreadId}
+                  AND dedupe_key = ${dedupeKey}
+                  AND resolution_status = 'open'
+                ORDER BY created_at DESC`;
+              const latestOpen = openMatches[0];
+              if (
+                latestOpen &&
+                latestOpen.level === input.level &&
+                latestOpen.title === input.title &&
+                latestOpen.summary_md === input.summaryMd &&
+                latestOpen.snapshot_fingerprint === snapshotFp &&
+                latestOpen.options_json === optionsJson
+              ) {
+                return {
+                  row: latestOpen,
+                  botName: bot.name,
+                  supersededCount: 0,
+                  alreadyExisted: true,
+                };
+              }
+              if (openMatches.length > 0) {
+                yield* sql`UPDATE t4_bot_inbox SET
+                  resolution_status = 'superseded',
+                  next_delivery_at = NULL,
+                  updated_at = ${nowIso}
+                WHERE bot_thread_id = ${callerThreadId}
+                  AND dedupe_key = ${dedupeKey}
+                  AND resolution_status = 'open'`;
+                supersededCount = openMatches.length;
+              }
+            }
+
+            const initialDeliveryStatus = requiresPush ? "pending" : "delivered";
+            const initialDeliveredAt = requiresPush ? null : nowIso;
+            const initialNextDelivery = requiresPush ? nowIso : null;
+
+            yield* sql`INSERT INTO t4_bot_inbox (
+              id, bot_thread_id, project_id, level, title, summary_md, options_json,
+              snapshot_fingerprint, dedupe_key, untrusted_origin,
+              delivery_status, delivery_attempts, next_delivery_at, delivered_at,
+              resolution_status, created_at, updated_at
+            ) VALUES (
+              ${inboxId}, ${callerThreadId}, ${bot.project_id}, ${input.level},
+              ${input.title}, ${input.summaryMd}, ${optionsJson},
+              ${snapshotFp}, ${dedupeKey}, ${untrustedOrigin ? 1 : 0},
+              ${initialDeliveryStatus}, 0, ${initialNextDelivery}, ${initialDeliveredAt},
+              'open', ${nowIso}, ${nowIso}
+            )`;
+
+            const [inserted] = yield* sql<InboxRow>`
+              SELECT * FROM t4_bot_inbox WHERE id = ${inboxId}`;
+            return {
+              row: inserted!,
+              botName: bot.name,
+              supersededCount,
+              alreadyExisted: false,
+            };
+          }),
+        )
+        .pipe(Effect.mapError(mapBotStorageError)),
+    );
+
+    let finalItem = mapInboxRow(persisted.row);
+    if (!persisted.alreadyExisted && requiresPush) {
+      const outcome = yield* delivery.deliver(finalItem, persisted.botName);
+      const afterMs = yield* Clock.currentTimeMillis;
+      const afterIso = DateTime.formatIso(DateTime.makeUnsafe(afterMs));
+      const updatedRows = yield* (
+        outcome.delivered
+          ? sql<InboxRow>`UPDATE t4_bot_inbox SET
+              delivery_status = 'delivered',
+              delivery_attempts = delivery_attempts + 1,
+              delivery_error = NULL,
+              next_delivery_at = NULL,
+              delivered_at = ${afterIso},
+              updated_at = ${afterIso}
+            WHERE id = ${finalItem.id} AND delivery_status = 'pending'
+            RETURNING *`
+          : sql<InboxRow>`UPDATE t4_bot_inbox SET
+              delivery_status = 'failed_retrying',
+              delivery_attempts = delivery_attempts + 1,
+              delivery_error = ${outcome.error ?? "Delivery receipt not confirmed."},
+              next_delivery_at = ${nextInboxRetryAt(afterMs, 1)},
+              updated_at = ${afterIso}
+            WHERE id = ${finalItem.id} AND delivery_status = 'pending'
+            RETURNING *`
+      ).pipe(Effect.mapError(() => storageFailure()));
+      if (updatedRows[0]) finalItem = mapInboxRow(updatedRows[0]);
+    }
+
+    yield* bus.notify;
+    return {
+      item: finalItem,
+      supersededCount: persisted.supersededCount,
+    } satisfies T4BotSubmitInboxResult;
+  });
+
+  const sentinelStatusAsBot = Effect.fn("BotService.sentinelStatusAsBot")(function* (
+    callerThreadId: ThreadId,
+    activeRunId: RunId | null,
+    input: T4BotSentinelStatusInput,
+  ) {
+    const wantsMutation = input.cursorValue !== undefined || input.activeIncidentKey !== undefined;
+    if (wantsMutation) {
+      if (yield* isUntrustedCaller({ threadId: callerThreadId, activeRunId })) {
+        return yield* new T4BotError({
+          code: "capability_denied",
+          message: untrustedIngressDenied("t4_bot_sentinel_status").message,
+        });
+      }
+      if (!input.sentinelKey) {
+        return yield* invalidRequest(
+          "Pass sentinelKey when updating cursorValue or activeIncidentKey.",
+        );
+      }
+      if (input.cursorValue != null) {
+        yield* validateMarkdownBudget(
+          "cursorValue",
+          input.cursorValue,
+          T4_BOT_SENTINEL_CURSOR_MAX_BYTES,
+        );
+      }
+    }
+
+    const sql = yield* getSql;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+    const fallbackId = T4BotSentinelId.make(`sentinel_${yield* random.uuidV4()}`);
+
+    const result = yield* lock.withLock(
+      callerThreadId,
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const bot = yield* loadActiveBotRow(sql, callerThreadId);
+            if (wantsMutation && input.sentinelKey !== undefined) {
+              const existing = yield* sql<SentinelRow>`
+                SELECT * FROM t4_bot_sentinels
+                WHERE bot_thread_id = ${callerThreadId}
+                  AND sentinel_key = ${input.sentinelKey}
+                ORDER BY updated_at DESC`;
+              if (existing.length === 0) {
+                yield* sql`INSERT INTO t4_bot_sentinels (
+                  id, bot_thread_id, kind, sentinel_key, trust_level, state,
+                  cursor_value, active_incident_key, last_checked_at, created_at, updated_at
+                ) VALUES (
+                  ${fallbackId}, ${callerThreadId}, 'scheduled_gate', ${input.sentinelKey},
+                  'trusted', 'active',
+                  ${input.cursorValue ?? null}, ${input.activeIncidentKey ?? null},
+                  ${nowIso}, ${nowIso}, ${nowIso}
+                )`;
+              } else {
+                const target = existing[0]!;
+                const nextCursor =
+                  input.cursorValue === undefined ? target.cursor_value : input.cursorValue;
+                const nextIncident =
+                  input.activeIncidentKey === undefined
+                    ? target.active_incident_key
+                    : input.activeIncidentKey;
+                yield* sql`UPDATE t4_bot_sentinels SET
+                  cursor_value = ${nextCursor},
+                  active_incident_key = ${nextIncident},
+                  updated_at = ${nowIso}
+                WHERE id = ${target.id}`;
+              }
+            }
+
+            const rows =
+              input.sentinelKey === undefined
+                ? yield* sql<SentinelRow>`
+                    SELECT * FROM t4_bot_sentinels
+                    WHERE bot_thread_id = ${callerThreadId}
+                    ORDER BY updated_at DESC`
+                : yield* sql<SentinelRow>`
+                    SELECT * FROM t4_bot_sentinels
+                    WHERE bot_thread_id = ${callerThreadId}
+                      AND sentinel_key = ${input.sentinelKey}
+                    ORDER BY updated_at DESC`;
+
+            return {
+              bot,
+              rows,
+            };
+          }),
+        )
+        .pipe(Effect.mapError(mapBotStorageError)),
+    );
+
+    if (wantsMutation) yield* bus.notify;
+    const mappedBot = mapBotRow(result.bot, nowMs);
+    return {
+      bot: {
+        threadId: mappedBot.threadId,
+        name: mappedBot.name,
+        enabled: mappedBot.enabled,
+        autonomyLevel: mappedBot.autonomyLevel,
+        charterRev: mappedBot.charterRev,
+        pinboardRev: mappedBot.pinboardRev,
+        maxWakesPerHour: mappedBot.maxWakesPerHour,
+        wakesLastHour: mappedBot.wakesLastHour,
+      },
+      sentinels: result.rows.map(mapSentinelRow),
+    } satisfies T4BotSentinelStatusResult;
+  });
+
+  const prepareBotTurn = Effect.fn("BotService.prepareBotTurn")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly userMessageId: MessageId;
+    readonly providerThreadId: ProviderThreadId;
+    readonly nativeThreadId: string | undefined;
+    readonly forceRedeliver: boolean;
+  }): Effect.fn.Return<PreparedBotTurn> {
+    const noop: PreparedBotTurn = {
+      contextText: "",
+      clampRuntimeModeToApprovalRequired: false,
+      untrustedIngress: false,
+      markDelivered: () => Effect.void,
+    };
+    const sqlOpt = yield* Effect.option(getSql);
+    if (Option.isNone(sqlOpt)) return noop;
+    const sql = sqlOpt.value;
+
+    // Check both this thread and any ancestor Bot thread (for delegated subagent runtime clamping).
+    const ownBot = yield* loadBotRow(sql, input.threadId).pipe(Effect.orElseSucceed(() => null));
+    if (ownBot === null) {
+      const untrustedAncestor = yield* isUntrustedCaller({
+        threadId: input.threadId,
+        activeRunId: null,
+      });
+      return untrustedAncestor
+        ? {
+            ...noop,
+            clampRuntimeModeToApprovalRequired: true,
+            untrustedIngress: true,
+          }
+        : noop;
+    }
+
+    const untrustedIngress = isMessageUntrustedOnBot(ownBot, input.userMessageId);
+    const clampRuntimeModeToApprovalRequired =
+      untrustedIngress || (ownBot.enabled === 1 && ownBot.autonomy_level === "observe");
+
+    if (ownBot.enabled !== 1) {
+      return {
+        ...noop,
+        clampRuntimeModeToApprovalRequired,
+        untrustedIngress,
+      };
+    }
+
+    const nativeMatches =
+      input.nativeThreadId === undefined ||
+      ownBot.delivered_native_thread_id === null ||
+      ownBot.delivered_native_thread_id === input.nativeThreadId;
+    const alreadyDelivered =
+      !input.forceRedeliver &&
+      !untrustedIngress &&
+      ownBot.delivered_provider_thread_id === input.providerThreadId &&
+      nativeMatches &&
+      ownBot.delivered_charter_rev === ownBot.charter_rev &&
+      ownBot.delivered_pinboard_rev === ownBot.pinboard_rev &&
+      ownBot.delivered_autonomy_level === ownBot.autonomy_level;
+
+    if (alreadyDelivered) {
+      return {
+        contextText: "",
+        clampRuntimeModeToApprovalRequired,
+        untrustedIngress: false,
+        markDelivered: () => Effect.void,
+      };
+    }
+
+    const contextText = formatT4BotDutyInstructions({
+      name: ownBot.name,
+      autonomyLevel: ownBot.autonomy_level,
+      charterRev: ownBot.charter_rev,
+      charterMd: ownBot.charter_md,
+      pinboardRev: ownBot.pinboard_rev,
+      pinboardMd: ownBot.pinboard_md,
+      ...(untrustedIngress ? { untrustedIngress: true } : {}),
+    });
+
+    const capturedCharterRev = ownBot.charter_rev;
+    const capturedPinboardRev = ownBot.pinboard_rev;
+    const capturedAutonomy = ownBot.autonomy_level;
+
+    const markDelivered = (nativeThreadId: string | undefined) =>
+      untrustedIngress
+        ? Effect.void
+        : lock
+            .withLock(
+              input.threadId,
+              sql`UPDATE t4_bots SET
+                delivered_provider_thread_id = ${input.providerThreadId},
+                delivered_native_thread_id = ${nativeThreadId ?? input.nativeThreadId ?? null},
+                delivered_charter_rev = ${capturedCharterRev},
+                delivered_pinboard_rev = ${capturedPinboardRev},
+                delivered_autonomy_level = ${capturedAutonomy}
+              WHERE thread_id = ${input.threadId}`,
+            )
+            .pipe(Effect.ignore);
+
+    return {
+      contextText,
+      clampRuntimeModeToApprovalRequired,
+      untrustedIngress,
+      markDelivered,
+    };
+  });
+
+  const reserveWakeSlot = Effect.fn("BotService.reserveWakeSlot")(function* (input: {
+    readonly botThreadId: ThreadId;
+    readonly messageId: MessageId;
+    readonly sentinelId: string | null;
+    readonly trustLevel: T4BotTrustLevel;
+  }) {
+    const sql = yield* getSql;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+    const sevenDaysAgoIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs - SEVEN_DAYS_MS));
+
+    return yield* lock.withLock(
+      input.botThreadId,
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const bot = yield* loadBotRow(sql, input.botThreadId);
+            if (bot === null || bot.enabled !== 1) {
+              return {
+                allowed: false as const,
+                retryAtIso: DateTime.formatIso(DateTime.makeUnsafe(nowMs + HOUR_MS)),
+              };
+            }
+            const windowWakes = [...recentWakesInWindow(bot.recent_wakes_json, nowMs)].toSorted();
+            if (windowWakes.length >= bot.max_wakes_per_hour) {
+              const oldestMs = Date.parse(windowWakes[0]!);
+              const retryAtMs = Number.isFinite(oldestMs)
+                ? oldestMs + HOUR_MS + 1_000
+                : nowMs + HOUR_MS;
+              return {
+                allowed: false as const,
+                retryAtIso: DateTime.formatIso(DateTime.makeUnsafe(retryAtMs)),
+              };
+            }
+            const nextWakes = [...windowWakes, nowIso].slice(-MAX_STORED_WAKE_TIMESTAMPS);
+            const nextWakesJson = yield* encodeStringArray(nextWakes).pipe(
+              Effect.mapError(() => storageFailure()),
+            );
+
+            let nextLineageJson = bot.untrusted_lineage_json;
+            if (input.trustLevel === "untrusted_external") {
+              const existingLineage = Option.getOrElse(
+                decodeUntrustedLineage(bot.untrusted_lineage_json),
+                () => [],
+              ).filter((entry) => entry.createdAt >= sevenDaysAgoIso);
+              const nextLineage = [
+                ...existingLineage,
+                {
+                  messageId: input.messageId,
+                  sentinelId: input.sentinelId,
+                  createdAt: nowIso,
+                },
+              ].slice(-MAX_UNTRUSTED_LINEAGE_ENTRIES);
+              nextLineageJson = yield* encodeUntrustedLineage(nextLineage).pipe(
+                Effect.mapError(() => storageFailure()),
+              );
+            }
+
+            yield* sql`UPDATE t4_bots SET
+              recent_wakes_json = ${nextWakesJson},
+              untrusted_lineage_json = ${nextLineageJson},
+              updated_at = ${nowIso}
+            WHERE thread_id = ${input.botThreadId}`;
+
+            return { allowed: true as const };
+          }),
+        )
+        .pipe(Effect.mapError(mapBotStorageError)),
+    );
+  });
+
+  const recordScheduledGateCheck = Effect.fn("BotService.recordScheduledGateCheck")(
+    function* (input: {
+      readonly botThreadId: ThreadId;
+      readonly scheduledTaskId: string;
+      readonly outcome: "passed" | "skipped" | { readonly error: string };
+    }) {
+      const sqlOpt = yield* Effect.option(getSql);
+      if (Option.isNone(sqlOpt)) return;
+      const sql = sqlOpt.value;
+      const nowIso = DateTime.formatIso(yield* DateTime.now);
+      const bot = yield* loadBotRow(sql, input.botThreadId).pipe(Effect.orElseSucceed(() => null));
+      if (bot === null) return;
+
+      const changed = yield* lock
+        .withLock(
+          input.botThreadId,
+          Effect.gen(function* () {
+            const rows = yield* sql<SentinelRow>`
+            SELECT * FROM t4_bot_sentinels
+            WHERE bot_thread_id = ${input.botThreadId}
+              AND scheduled_task_id = ${input.scheduledTaskId}`;
+            if (rows.length === 0) return false;
+            if (input.outcome === "passed" || input.outcome === "skipped") {
+              yield* sql`UPDATE t4_bot_sentinels SET
+              last_checked_at = ${nowIso},
+              consecutive_failures = 0,
+              last_error = NULL,
+              updated_at = ${nowIso}
+            WHERE bot_thread_id = ${input.botThreadId}
+              AND scheduled_task_id = ${input.scheduledTaskId}`;
+            } else {
+              yield* sql`UPDATE t4_bot_sentinels SET
+              last_checked_at = ${nowIso},
+              consecutive_failures = consecutive_failures + 1,
+              last_error = ${input.outcome.error.slice(0, 500)},
+              updated_at = ${nowIso}
+            WHERE bot_thread_id = ${input.botThreadId}
+              AND scheduled_task_id = ${input.scheduledTaskId}`;
+            }
+            return true;
+          }),
+        )
+        .pipe(Effect.orElseSucceed(() => false));
+      if (changed) yield* bus.notify;
+    },
+  );
+
+  const recordScheduledWake = Effect.fn("BotService.recordScheduledWake")(function* (input: {
+    readonly botThreadId: ThreadId;
+    readonly scheduledTaskId: string;
+    readonly messageId: MessageId;
+    readonly isWebhook: boolean;
+  }) {
+    const sqlOpt = yield* Effect.option(getSql);
+    if (Option.isNone(sqlOpt)) return;
+    const sql = sqlOpt.value;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+    const sevenDaysAgoIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs - SEVEN_DAYS_MS));
+
+    const updated = yield* lock
+      .withLock(
+        input.botThreadId,
+        sql.withTransaction(
+          Effect.gen(function* () {
+            const bot = yield* loadBotRow(sql, input.botThreadId);
+            if (bot === null) return false;
+            const sentinels = yield* sql<SentinelRow>`
+              SELECT * FROM t4_bot_sentinels
+              WHERE bot_thread_id = ${input.botThreadId}
+                AND scheduled_task_id = ${input.scheduledTaskId}`;
+            const matched = sentinels[0];
+            if (matched) {
+              yield* sql`UPDATE t4_bot_sentinels SET
+                last_checked_at = ${nowIso},
+                last_triggered_at = ${nowIso},
+                consecutive_failures = 0,
+                last_error = NULL,
+                updated_at = ${nowIso}
+              WHERE id = ${matched.id}`;
+            }
+            const trustLevel: T4BotTrustLevel = matched
+              ? matched.trust_level
+              : input.isWebhook
+                ? "untrusted_external"
+                : "trusted";
+
+            const windowWakes = [
+              ...recentWakesInWindow(bot.recent_wakes_json, nowMs),
+              nowIso,
+            ].slice(-MAX_STORED_WAKE_TIMESTAMPS);
+            const nextWakesJson = yield* encodeStringArray(windowWakes);
+            let nextLineageJson = bot.untrusted_lineage_json;
+            if (trustLevel === "untrusted_external") {
+              const existingLineage = Option.getOrElse(
+                decodeUntrustedLineage(bot.untrusted_lineage_json),
+                () => [],
+              ).filter((entry) => entry.createdAt >= sevenDaysAgoIso);
+              nextLineageJson = yield* encodeUntrustedLineage(
+                [
+                  ...existingLineage,
+                  {
+                    messageId: input.messageId,
+                    sentinelId: matched?.id ?? input.scheduledTaskId,
+                    createdAt: nowIso,
+                  },
+                ].slice(-MAX_UNTRUSTED_LINEAGE_ENTRIES),
+              );
+            }
+            yield* sql`UPDATE t4_bots SET
+              recent_wakes_json = ${nextWakesJson},
+              untrusted_lineage_json = ${nextLineageJson},
+              updated_at = ${nowIso}
+            WHERE thread_id = ${input.botThreadId}`;
+            return true;
+          }),
+        ),
+      )
+      .pipe(Effect.orElseSucceed(() => false));
+    if (updated) yield* bus.notify;
+  });
+
+  const turnHooks = yield* BotTurnHooks.BotTurnHooks;
+  yield* turnHooks.register({
+    prepareBotTurn,
+    recordScheduledGateCheck,
+    recordScheduledWake,
+  });
+
+  const service = BotService.of({
+    getBot,
+    getSnapshot,
+    subscribe,
+    upsertBot,
+    demoteBot,
+    undoPinboard,
+    upsertSentinel,
+    removeSentinel,
+    respondInbox,
+    ackInboxDelivery,
+    updatePinboardAsBot,
+    setAlarmAsBot,
+    submitInboxAsBot,
+    sentinelStatusAsBot,
+    prepareBotTurn,
+    recordScheduledGateCheck,
+    recordScheduledWake,
+    reserveWakeSlot,
+  });
+
+  return { service, guard };
+});
+
+export const layer = Layer.unwrap(
+  Effect.map(make, ({ service, guard }) =>
+    Layer.merge(Layer.succeed(BotService, service), Layer.succeed(UntrustedIngressGuard, guard)),
+  ),
+);

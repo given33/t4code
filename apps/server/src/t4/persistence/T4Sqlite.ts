@@ -207,6 +207,96 @@ const migrateProjectTodoDueDate = Effect.fn("T4Sqlite.migration.005_ProjectTodoD
   `;
 });
 
+const migrateProactiveBots = Effect.fn("T4Sqlite.migration.006_ProactiveBots")(function* (
+  sql: SqlClient.SqlClient,
+) {
+  yield* sql`CREATE TABLE IF NOT EXISTS t4_bots (
+    thread_id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    autonomy_level TEXT NOT NULL DEFAULT 'bounded' CHECK (autonomy_level IN ('observe','bounded','autonomous')),
+    charter_md TEXT NOT NULL DEFAULT '',
+    pinboard_md TEXT NOT NULL DEFAULT '',
+    pinboard_history_json TEXT NOT NULL DEFAULT '[]',
+    max_wakes_per_hour INTEGER NOT NULL DEFAULT 6,
+    charter_rev INTEGER NOT NULL DEFAULT 1,
+    pinboard_rev INTEGER NOT NULL DEFAULT 1,
+    recent_wakes_json TEXT NOT NULL DEFAULT '[]',
+    untrusted_lineage_json TEXT NOT NULL DEFAULT '[]',
+    delivered_provider_thread_id TEXT,
+    delivered_native_thread_id TEXT,
+    delivered_charter_rev INTEGER,
+    delivered_pinboard_rev INTEGER,
+    delivered_autonomy_level TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`;
+  yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bots_project
+    ON t4_bots (project_id, enabled, updated_at DESC)`;
+
+  yield* sql`CREATE TABLE IF NOT EXISTS t4_bot_sentinels (
+    id TEXT PRIMARY KEY,
+    bot_thread_id TEXT NOT NULL REFERENCES t4_bots(thread_id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('scheduled_gate','webhook','alarm')),
+    sentinel_key TEXT NOT NULL,
+    scheduled_task_id TEXT,
+    trust_level TEXT NOT NULL DEFAULT 'trusted' CHECK (trust_level IN ('trusted','untrusted_external')),
+    state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active','paused','fired','cancelled')),
+    gate_command TEXT,
+    interval_seconds INTEGER,
+    cursor_value TEXT,
+    active_incident_key TEXT,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    last_checked_at TEXT,
+    last_triggered_at TEXT,
+    next_due_at TEXT,
+    alarm_reason TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (bot_thread_id, kind, sentinel_key)
+  )`;
+  yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bot_sentinels_due
+    ON t4_bot_sentinels (next_due_at)
+    WHERE state = 'active' AND next_due_at IS NOT NULL`;
+  yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bot_sentinels_scheduled_task
+    ON t4_bot_sentinels (scheduled_task_id)
+    WHERE scheduled_task_id IS NOT NULL`;
+
+  yield* sql`CREATE TABLE IF NOT EXISTS t4_bot_inbox (
+    id TEXT PRIMARY KEY,
+    bot_thread_id TEXT NOT NULL REFERENCES t4_bots(thread_id) ON DELETE CASCADE,
+    project_id TEXT NOT NULL,
+    level TEXT NOT NULL CHECK (level IN ('digest','question','decision','critical')),
+    title TEXT NOT NULL,
+    summary_md TEXT NOT NULL,
+    options_json TEXT NOT NULL DEFAULT '[]',
+    snapshot_fingerprint TEXT,
+    dedupe_key TEXT,
+    untrusted_origin INTEGER NOT NULL DEFAULT 0,
+    delivery_status TEXT NOT NULL CHECK (delivery_status IN ('pending','delivered','failed_retrying')),
+    delivery_attempts INTEGER NOT NULL DEFAULT 0,
+    delivery_error TEXT,
+    next_delivery_at TEXT,
+    delivered_at TEXT,
+    resolution_status TEXT NOT NULL DEFAULT 'open' CHECK (resolution_status IN ('open','answered','superseded','expired')),
+    selected_option_id TEXT,
+    answer_note TEXT,
+    answered_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`;
+  yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bot_inbox_open
+    ON t4_bot_inbox (resolution_status, level, created_at DESC)`;
+  yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bot_inbox_delivery
+    ON t4_bot_inbox (delivery_status, next_delivery_at)
+    WHERE delivery_status IN ('pending','failed_retrying')`;
+  yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bot_inbox_dedupe
+    ON t4_bot_inbox (bot_thread_id, dedupe_key, resolution_status)
+    WHERE dedupe_key IS NOT NULL`;
+});
+
 const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   {
     id: 1,
@@ -221,6 +311,7 @@ const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   { id: 3, name: "003_ThreadTasks", up: migrateThreadTasks },
   { id: 4, name: "004_ExternalWatches", up: migrateExternalWatches },
   { id: 5, name: "005_ProjectTodoDueDate", up: migrateProjectTodoDueDate },
+  { id: 6, name: "006_ProactiveBots", up: migrateProactiveBots },
 ];
 
 export class T4Sqlite extends Context.Service<
