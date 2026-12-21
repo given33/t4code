@@ -116,6 +116,7 @@ function commandPaletteRowsAreEqual(previous: CommandPaletteRow, next: CommandPa
 interface CommandPaletteVirtualizedResultsProps extends Omit<CommandPaletteResultsProps, "groups"> {
   rows: ReadonlyArray<CommandPaletteRow>;
   listRef: RefObject<LegendListRef | null>;
+  onHoverItem?: (value: string) => void;
 }
 
 /** Pass flat items with virtualized to Command, scroll highlights via listRef, and handle Enter for
@@ -124,6 +125,7 @@ export function CommandPaletteVirtualizedResults(props: CommandPaletteVirtualize
   const { listRef } = props;
   // The palette rebuilds its handler every render; a stable one keeps rows from re-rendering.
   const onExecuteItem = useStableCallback(props.onExecuteItem);
+  const onHoverItem = useStableCallback((value: string) => props.onHoverItem?.(value));
   const [scrollFade, setScrollFade] = useState({ top: false, bottom: false });
   const updateScrollFade = () => {
     const metrics = listRef.current?.getState();
@@ -169,6 +171,7 @@ export function CommandPaletteVirtualizedResults(props: CommandPaletteVirtualize
               keybindings={props.keybindings}
               isActive={props.highlightedItemValue === row.item.value}
               onExecuteItem={onExecuteItem}
+              onHoverItem={onHoverItem}
             />
           )
         }
@@ -290,6 +293,7 @@ const CommandPaletteResultRow = memo(function CommandPaletteResultRow(props: {
   isActive: boolean;
   keybindings: ResolvedKeybindingsConfig;
   onExecuteItem: (item: CommandPaletteActionItem | CommandPaletteSubmenuItem) => void;
+  onHoverItem?: (value: string) => void;
 }) {
   const shortcutLabel = props.item.shortcutCommand
     ? shortcutLabelForCommand(
@@ -316,6 +320,10 @@ const CommandPaletteResultRow = memo(function CommandPaletteResultRow(props: {
               (typeof props.item.title === "string" ? props.item.title : "Thread"),
           );
         }
+      }}
+      // Base UI reports no hover on the row it already highlights, which can differ from the active row.
+      onMouseMove={() => {
+        if (!props.isActive) props.onHoverItem?.(props.item.value);
       }}
       onMouseDown={(event) => {
         event.preventDefault();

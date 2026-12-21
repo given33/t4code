@@ -53,6 +53,7 @@ import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
+import { shortcutLabelForCommand } from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { CheckIcon, FolderIcon, SlidersHorizontalIcon } from "lucide-react";
 import { StartTruncatedPath } from "../StartTruncatedPath";
@@ -307,7 +308,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           openIn: show.openIn ? (
             <OpenInPicker
-              keybindings={props.keybindings}
+              openFavoriteEditorShortcutLabel={shortcutLabelForCommand(
+                props.keybindings,
+                "editor.openFavorite",
+              )}
               environmentId={props.environmentId}
               availableEditors={props.availableEditors}
               openInCwd={props.gitCwd}
