@@ -1,4 +1,5 @@
 import type { EnvironmentSpeechStatus } from "@t3tools/contracts";
+import { speechLanguageLabel } from "@t3tools/client-runtime/speech-model-search";
 import { effectiveSpeechLanguage } from "@t3tools/shared/speech";
 import { useGT, useLocale } from "gt-react";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
@@ -14,6 +15,12 @@ export function languageLabel(code: string, locale = "en"): string {
   return languageNames.of(code) ?? code;
 }
 
+export function compareLanguageLabels(left: string, right: string, locale: string): number {
+  return speechLanguageLabel(left, locale).localeCompare(
+    speechLanguageLabel(right, locale),
+    locale,
+  );
+}
 type ModelLanguages = Pick<
   Extract<EnvironmentSpeechStatus, { supported: true }>,
   "languages" | "supportsLanguageDetection"
@@ -37,10 +44,12 @@ export function SpeechLanguageSelect({
       )
     : preference;
   const effectiveLabel =
-    resolved === "auto" ? (automaticLabel ?? gt`Auto-detect`) : languageLabel(resolved, locale);
+    resolved === "auto"
+      ? (automaticLabel ?? gt`Auto-detect`)
+      : speechLanguageLabel(resolved, locale);
   const unavailable =
     preference !== "auto" && preference !== resolved
-      ? gt`${{ language: languageLabel(preference, locale) }} unavailable`
+      ? gt`${{ language: speechLanguageLabel(preference, locale) }} unavailable`
       : null;
   const label = unavailable
     ? gt`${{ language: effectiveLabel }} (${{ unavailable }})`
@@ -73,7 +82,7 @@ export function SpeechLanguageSelect({
           )
           .map((code) => (
             <SelectItem key={code} value={code}>
-              {languageLabel(code, locale)}
+              {speechLanguageLabel(code, locale)}
             </SelectItem>
           ))}
       </SelectPopup>

@@ -18,11 +18,11 @@ which is off unless you turn it on.
 
 Agent feedback lets agents tell the T3 team about T3 Code: a T3 tool or `t3` command that did not
 do what they expected, a confusing instruction, or a missing capability. Choose a mode in
-**Agent feedback** in **Settings > Labs**:
+**Agent feedback** in **Settings > Maintenance**:
 
-- **Off**, the default: agents do not see the feedback tools, and `t3 feedback` stops with a
-  message pointing to Labs.
-- **When I ask**: agents send a report only when you ask them to, about anything in T3 Code.
+- **When I ask**, the default: agents send a report only when you ask them to, about anything in T3 Code.
+- **Off**: agents do not see the feedback tools, and `t3 feedback` stops with a
+  message pointing to Maintenance.
 - **Automatic**: agents also report T3 Code problems they hit on their own, such as a T3 tool that
   failed and made them find another way. These go out without asking you, so they carry only the
   kind of problem and the tool or command it concerns, with no agent-written text, outline, or
@@ -88,7 +88,7 @@ the hosted web app or mobile clients.
 The desktop app reads `T3CODE_TELEMETRY_ENABLED` and `DO_NOT_TRACK` from your shell profile (for example `~/.zshrc`) on macOS and
 Linux, so export them there and restart the app. On Windows, set them as user environment variables.
 
-A browser opened from a T3 Code server sends relay traces only while connected and allowed by that
+A browser opened from a T4 Code server sends relay traces only while connected and allowed by that
 server's policy. The hosted web app sends relay traces when configured and has no tracing toggle.
 
 ## Mobile app diagnostics

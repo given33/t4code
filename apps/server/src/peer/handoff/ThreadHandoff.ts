@@ -1429,13 +1429,15 @@ const make = Effect.gen(function* () {
           (threadId) => settle(threadId).pipe(Effect.forkIn(handoffs)),
           { discard: true },
         );
-        yield* threads.streamStoredEventsFrom({ afterSequence, eventType: "run.updated" }).pipe(
+        yield* threads.streamStoredEventsFrom({ afterSequence }).pipe(
           Stream.filter(
             (stored) =>
-              stored.event.type === "run.updated" &&
-              ["completed", "failed", "cancelled", "interrupted", "rolled_back"].includes(
-                stored.event.payload.status,
-              ),
+              (stored.event.type === "run.updated" &&
+                ["completed", "failed", "cancelled", "interrupted", "rolled_back"].includes(
+                  stored.event.payload.status,
+                )) ||
+              // The sweep above skips archived threads, so their moves resume once unarchived.
+              stored.event.type === "thread.unarchived",
           ),
           Stream.map((stored) => stored.event.threadId),
           Stream.merge(

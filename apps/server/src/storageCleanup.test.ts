@@ -35,6 +35,7 @@ import * as GitManager from "./git/GitManager.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as Settings from "./serverSettings.ts";
 import * as PendingSettleScripts from "./orchestration-v2/PendingSettleScripts.ts";
+import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
@@ -227,6 +228,21 @@ describe("V2 storage cleanup eligibility", () => {
       resetIn: DAY_MS,
       idle: true,
     },
+    ...(["missing", "expired"] as const).flatMap((providerReset) => [
+      {
+        name: `with the provider reset ${providerReset} and an armed retry`,
+        providerReset,
+        autoResume: true,
+        resetIn: 120_000,
+        idle: false,
+      },
+      {
+        name: `with the provider reset ${providerReset} and a cancelled retry`,
+        providerReset,
+        resetIn: 120_000,
+        idle: true,
+      },
+    ]),
   ])(
     "treats a usage-limited thread $name as idle: $idle",
     ({
@@ -236,8 +252,19 @@ describe("V2 storage cleanup eligibility", () => {
       autoResumeSetting = false,
       settled,
       settingsOff,
+      providerReset,
       resetIn,
       idle,
+    }: {
+      autoResume?: boolean;
+      snooze?: boolean;
+      armed?: boolean;
+      autoResumeSetting?: boolean;
+      settled?: boolean;
+      settingsOff?: boolean;
+      providerReset?: "missing" | "expired";
+      resetIn: number;
+      idle: boolean;
     }) => {
       const runId = RunId.make("run-1");
       const resetAt = DateTime.formatIso(at(resetIn));
@@ -247,7 +274,12 @@ describe("V2 storage cleanup eligibility", () => {
             ...candidateWithStatus("failed"),
             latestRunId: runId,
             lastErrorClass: "usage_limit",
-            usageLimitResetAt: resetAt,
+            usageLimitResetAt:
+              providerReset === "missing"
+                ? null
+                : providerReset === "expired"
+                  ? DateTime.formatIso(at(-11 * DAY_MS))
+                  : resetAt,
             settledOverride: settled ? "settled" : null,
             limitRecovery: armed ? { runId, resetAt, autoResume, snooze } : null,
           },
@@ -385,6 +417,7 @@ const cleanupFixture = (
       remove: () => Effect.succeed({ removed: [], kept: [] }),
     };
     let events: Stream.Stream<OrchestrationV2DomainEvent> = Stream.empty;
+    const threadCommands = yield* ThreadCommandExecutor.make;
     const activated = yield* Deferred.make<void>();
     let activeWaitThreadIds = new Set<string>();
     let pendingSettleThreadIds: ReadonlyArray<string> = [];
@@ -487,7 +520,7 @@ const cleanupFixture = (
           }).pipe(Effect.tap(() => Effect.suspend(() => onLiveCheck))),
       } as unknown as ProviderSessionManager.ProviderSessionManagerV2["Service"]),
       Effect.provideService(Orchestrator.OrchestratorV2, {
-        streamDomainEvents: Stream.suspend(() => events),
+        streamReactorEvents: () => Stream.suspend(() => events),
       } as unknown as Orchestrator.OrchestratorV2["Service"]),
       Effect.provideService(
         SqlClient.SqlClient,
@@ -570,6 +603,7 @@ const cleanupFixture = (
         settle: () => Effect.void,
         isPersisted: () => Effect.succeed(false),
       }),
+      Effect.provideService(ThreadCommandExecutor.ThreadCommandExecutor, threadCommands),
       Effect.provideService(ServerActivation, Deferred.await(activated)),
       Effect.provideService(TaskFolders.TaskFolders, {
         find: (target: string) => taskFolders.find(target),
@@ -751,10 +785,11 @@ const legacyCheckpointRef = (threadId: string, turn: number) =>
 
 const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(function* (
   sqlOverride?: SqlClient.SqlClient,
+  storageCleanup: StorageCleanupSettings = DEFAULT_SERVER_SETTINGS.storageCleanup,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const git = yield* GitVcsDriver.GitVcsDriver;
-  const fixture = yield* cleanupFixture(DEFAULT_SERVER_SETTINGS.storageCleanup, sqlOverride ?? sql);
+  const fixture = yield* cleanupFixture(storageCleanup, sqlOverride ?? sql);
   const { repo, worktree, command } = fixture;
   const timestamp = DateTime.formatIso(at(0));
   yield* sql`INSERT INTO projection_projects ${sql.insert({
@@ -803,6 +838,7 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
       : [
           yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 0 }),
           yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 1 }),
+          `${yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 2 })}-start`,
           legacyCheckpointRef(id, 0),
         ];
     for (const ref of refs) yield* command(repo, ["update-ref", ref, "HEAD"]);
@@ -1013,6 +1049,42 @@ describe("checkpoint ref cleanup", () => {
           text.includes("DELETE FROM orchestration_v2_projection_checkpoint_scopes"),
         );
         expect(batchDelete).not.toMatch(/SCAN orchestration_v2_projection_threads/);
+      }).pipe(Effect.provide(Sqlite.layerMemory)),
+    ),
+  );
+
+  it.live("reads only deleted threads that still have a worktree, by index", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const statements: Array<Statement.Statement<unknown>> = [];
+        const { service, addThread } = yield* checkpointCleanupFixture(
+          new Proxy(sql, {
+            apply(target, thisArg, args) {
+              const statement = Reflect.apply(target, thisArg, args);
+              if (Array.isArray(args[0])) statements.push(statement);
+              return statement;
+            },
+          }),
+          { ...DEFAULT_SERVER_SETTINGS.storageCleanup, worktreeOnDelete: true },
+        );
+        yield* addThread("active");
+        yield* addThread("deleted", { deleted: true });
+        yield* service.runNow;
+        const statement = statements.find((candidate) => {
+          const text = candidate.compile()[0];
+          return (
+            text.includes('SELECT t.payload_json, p.workspace_root AS "workspaceRoot"') &&
+            text.includes("t.deleted_at IS NOT NULL")
+          );
+        });
+        expect(statement).toBeDefined();
+        const [text, params] = statement!.compile();
+        const plan = yield* sql
+          .unsafe<{ detail: string }>(`EXPLAIN QUERY PLAN ${text}`, params)
+          .pipe(Effect.map((rows) => rows.map((row) => row.detail)));
+        // A bare SCAN reads and decodes every live thread and worktree-less tombstone.
+        expect(plan).not.toContain("SCAN t");
       }).pipe(Effect.provide(Sqlite.layerMemory)),
     ),
   );

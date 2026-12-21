@@ -161,6 +161,7 @@ import {
   codexHomeLaunchArgs,
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
+  withCodexSqliteHome,
 } from "../../provider/Drivers/CodexHomeLayout.ts";
 import {
   boundProviderEventForLogging,
@@ -2359,9 +2360,12 @@ export const createCodexAdapter = Effect.fn("CodexAdapter.createCodexAdapter")(f
     launchArgs: codexHomeLaunchArgs(path, homeLayout, config.launchArgs),
   } satisfies CodexSettings;
 
-  const agentEnvironment = yield* mergeAgentProviderEnvironment(environment, hostEnvironment, {
-    shimDir: path.join(serverConfig.stateDir, "agent-bin"),
-  });
+  const agentEnvironment = withCodexSqliteHome(
+    homeLayout,
+    yield* mergeAgentProviderEnvironment(environment, hostEnvironment, {
+      shimDir: path.join(serverConfig.stateDir, "agent-bin"),
+    }),
+  );
   return yield* makeCodexAdapter({
     instanceId,
     settings,
@@ -4713,13 +4717,21 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           } satisfies CodexSchema.V2TurnStartParams__UserInput;
         });
 
+        const codexEncodedAudioBudget = 50 * 1024 * 1024;
+
         // A queued message can outlive the original file size.
         const nativeAudioBytes = Effect.fn("CodexAdapter.nativeAudioBytes")(
-          function* (path: string, extension: string) {
+          function* (path: string, extension: string, remainingEncodedBytes: number) {
             const file = yield* fileSystem.open(path);
             const size = Number((yield* file.stat).size);
             if (!(yield* isCodexAudio(file, extension, size))) return undefined;
-            return { size, decoded: yield* codexDecodedAudioBytes(file, extension, size) };
+            return {
+              size,
+              decoded:
+                size > remainingEncodedBytes
+                  ? size
+                  : yield* codexDecodedAudioBytes(file, extension, size),
+            };
           },
           Effect.scoped,
           Effect.orElseSucceed(() => undefined),
@@ -4769,14 +4781,24 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               attachment,
             });
             if (path === null) continue;
-            const audio = yield* nativeAudioBytes(path, extension);
+            if (
+              audioBytes > codexEncodedAudioBudget ||
+              decodedAudioBytes > codexDecodedAudioBudget
+            ) {
+              continue;
+            }
+            const audio = yield* nativeAudioBytes(
+              path,
+              extension,
+              codexEncodedAudioBudget - audioBytes,
+            );
             if (audio === undefined) continue;
             audioBytes += audio.size;
             decodedAudioBytes += audio.decoded;
             inputItems.push({ type: "localAudio", path });
           }
           // Codex limits each local audio file to 50 MiB. Bound each request to that budget.
-          if (audioBytes > 50 * 1024 * 1024 || decodedAudioBytes > codexDecodedAudioBudget) {
+          if (audioBytes > codexEncodedAudioBudget || decodedAudioBytes > codexDecodedAudioBudget) {
             return inputItems.filter((item) => item.type !== "localAudio");
           }
           if (inputItems.length === 0) {
@@ -10088,6 +10110,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           resumeTurn: (input) => runtime.startTurn(ProviderAdapter.resumeTurnInput(input)),
           prefersMessageReferences: true,
           supportsRestartSteerReceipts: () => supportsRestartSteerReceipts,
+          reportsSteerAcceptance: true,
           startTurn: (turnInput) => {
             const continuation =
               turnInput.restartContinuationOfRunId !== undefined || turnInput.resume === true;
@@ -10205,7 +10228,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 messageId: turnInput.message.messageId,
                 status: "pending",
               } satisfies CodexSteerUpdate;
-              pendingSteers.set(clientUserMessageId, pendingSteer);
+              pendingSteers.set(clientUserMessageId, {
+                update: pendingSteer,
+                message: turnInput.message,
+              });
               yield* emitProviderEvent(pendingSteer);
               yield* client
                 .request("turn/steer", {
@@ -10221,10 +10247,14 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   threadId,
                 })
                 .pipe(
-                  // A steer Codex did not take is not waiting to be read; the caller handles the failure.
+                  // A steer Codex did not take is not waiting to be read; the caller handles the
+                  // failure. One the orchestrator requeues is reported unread instead.
                   Effect.onError(() =>
                     pendingSteers.delete(clientUserMessageId)
-                      ? emitProviderEvent({ ...pendingSteer, status: "completed" })
+                      ? emitProviderEvent({
+                          ...pendingSteer,
+                          status: turnInput.requeuedIfUnread === true ? "cancelled" : "completed",
+                        })
                       : Effect.void,
                   ),
                 );

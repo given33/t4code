@@ -565,6 +565,12 @@ export function useEnvironmentProviderInstanceOrder(
   return resolveEffectiveProviderInstanceOrder(serverSettings?.providerInstanceOrder, localOrder);
 }
 
+export function readEnvironmentSettings(environmentId: EnvironmentId): UnifiedSettings {
+  const serverSettings =
+    appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId)) ??
+    DEFAULT_SERVER_SETTINGS;
+  return mergeEnvironmentSettings(serverSettings, getClientSettings());
+}
 export function useEnvironmentSettings<T = UnifiedSettings>(
   environmentId: EnvironmentId,
   selector?: (settings: UnifiedSettings) => T,

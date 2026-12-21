@@ -1336,9 +1336,11 @@ function deriveFoldRetainedAssistantEntryIds(
   for (const group of groupsByRunId.values()) {
     if (turnGroupIsStreaming(group)) continue;
     const steerIndexes = new Set(group.steerSegments.map((segment) => segment.startIndex));
+    const wakeIndexes = new Set(group.wakeSegments.map((segment) => segment.startIndex));
     const replies: TurnFoldReplyEntry[] = [];
     for (let index = 0; index <= group.entries.length; index += 1) {
       if (steerIndexes.has(index)) replies.push({ kind: "steer" });
+      if (wakeIndexes.has(index)) replies.push({ kind: "wake" });
       const entry = group.entries[index];
       const reply = entry === undefined ? null : timelineEntryToTurnFoldReplyEntry(entry);
       if (reply !== null) replies.push(reply);
@@ -1970,6 +1972,23 @@ export function deriveMessagesTimelineRows(
   },
   resolve: MessageResolver = mSource,
 ): MessagesTimelineRow[] {
+  // A pending steer hasn't started a reply yet. Keep the current tools and live
+  // thinking row together until the provider places the steer in the transcript.
+  const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
+  const isPendingSteer = (
+    entry: TimelineEntry,
+  ): entry is Extract<TimelineEntry, { kind: "message" }> =>
+    entry.kind === "message" &&
+    (entry.optimistic === true ||
+      (entry.projectedItem?.item.status === "pending" && entry.message.runId === unsettledRunId)) &&
+    timelineEntryIsSteer(entry);
+  const pendingSteers = input.timelineEntries.filter(isPendingSteer);
+  if (pendingSteers.length) {
+    input = {
+      ...input,
+      timelineEntries: input.timelineEntries.filter((entry) => !isPendingSteer(entry)),
+    };
+  }
   const timelineEntries = timelineRowEntries(input);
   const embeddedResultRunIds = new Set<RunId>();
   for (const entry of timelineEntries) {
@@ -1984,7 +2003,6 @@ export function deriveMessagesTimelineRows(
       input.pendingApprovalRequestIds?.has(item.requestId) === true
     );
   };
-  const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
   const revertTurnCountByUserMessageId = input.supportsConversationRollback
     ? deriveRevertTurnCountByUserMessageId({
         timelineEntries: input.timelineEntries,
@@ -2929,6 +2947,15 @@ export function deriveMessagesTimelineRows(
     }
   }
 
+  for (const steer of pendingSteers) {
+    nextRows.push({
+      ...steer,
+      showAssistantMeta: false,
+      showAssistantCopyButton: false,
+      assistantCopyStreaming: false,
+      revertTurnCount: revertTurnCountByUserMessageId.get(steer.message.id),
+    });
+  }
   const result = attachTrailingToolGroupsToAssistant(
     attachCreatedThreadSummaries(nextRows, timelineEntries, collapsedFoldMemberIds),
   );

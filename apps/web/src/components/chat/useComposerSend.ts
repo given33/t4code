@@ -147,6 +147,7 @@ import {
   watchComposerSendEdits,
 } from "./preparingComposerImages";
 import {
+  composerImageDedupKey,
   environmentFileAttachmentBytes,
   fileAttachmentCapabilityBlockReason,
 } from "./composerAttachmentFiles";
@@ -772,6 +773,10 @@ export function useComposerSend(input: ComposerSendInput) {
         const attachmentIds = boundAttachmentIds(attachments, snapshot.attachments);
         return onSideChat({
           attachments,
+          // In-place image edits retain the draft id but change the cached byte fingerprint.
+          draftAttachments: snapshot.attachments.map((attachment) =>
+            attachment.type === "image" ? { id: composerImageDedupKey(attachment) } : attachment,
+          ),
           ...withMessageContext({
             text: snapshot.messageText || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
             context: buildMessageContext({
@@ -2033,6 +2038,13 @@ export function useComposerSend(input: ComposerSendInput) {
       );
     }
     return { result, draftReady: draftStatus === "ready", sameRoute };
+  };
+  const reportDraftChangedBeforeSend = () => {
+    if (currentRouteThreadKeyRef.current !== routeThreadKey || !activeThread) return;
+    setThreadError(
+      activeThread.id,
+      m(msg("Draft changed while preparing this message. Review it and send again.")),
+    );
   };
   const sendWithEnvironmentRefresh = async (...args: Parameters<typeof onSend>) => {
     const refresh =

@@ -202,7 +202,7 @@ import {
   isUndeliveredMailboxSteer,
   pendingDelegatedCompletionWake,
 } from "./NotificationMailbox.ts";
-import { EventSinkV2 } from "./EventSink.ts";
+import { EventSinkV2, type ReactorEventStream } from "./EventSink.ts";
 import {
   decideGuestMessageSend,
   guestShareAfterCancelledSend,
@@ -701,6 +701,11 @@ export interface OrchestratorV2Shape {
   /** Unbounded like `streamDomainEvents`, replaying from `afterSequence` first. */
   readonly streamDomainEventsFrom: (
     afterSequence: number,
+  ) => Stream.Stream<OrchestrationV2DomainEvent, OrchestratorV2Error>;
+  /** `streamDomainEvents` for background reactors, without the streaming progress they skip. */
+  readonly streamReactorEvents: (
+    reactor: ReactorEventStream,
+    afterSequence?: number,
   ) => Stream.Stream<OrchestrationV2DomainEvent, OrchestratorV2Error>;
 }
 
@@ -5700,6 +5705,34 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.type !== "thread.settle" &&
       liveSessions.length > 0
     ) {
+      // Detaching ends a started turn, which may never report completion. Only a workspace
+      // handoff (compare-and-set or continuation) ends its own caller's turn on purpose.
+      const activeTurnBlocks =
+        command.type === "thread.runtime-mode.set"
+          ? "change the runtime mode"
+          : command.type === "thread.metadata.update" &&
+              command.expectedWorktreePath === undefined &&
+              command.continuation === undefined
+            ? "switch worktrees"
+            : undefined;
+      // A thread can keep another provider's idle session bound; only the active run's own matters.
+      if (
+        activeTurnBlocks !== undefined &&
+        (yield* loadProjectionForCommand(command, ["runs"], { turnItemTypes: [] })).runs.some(
+          (run) =>
+            (run.status === "starting" || run.status === "running") &&
+            (command.type !== "thread.runtime-mode.set" ||
+              liveSessions.some(
+                (session) => session.providerInstanceId === run.providerInstanceId,
+              )),
+        )
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Thread ${command.threadId} has an active turn. Stop the current turn to ${activeTurnBlocks}.`,
+        });
+      }
       // The provider context holds only the active and target provider threads; a session kept
       // busy by an earlier queued hand-off owns neither, so probe every thread of this one.
       const { providerThreads } = yield* projectionStore
@@ -19252,7 +19285,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         const rotateCommandId = yield* idAllocator.allocate
           .command({ fixtureName: "usage-limit-recovery", commandName: "rotate-archive" })
           .pipe(mapDispatchError(command));
-        yield* dispatchCommandWithReceipt({
+        yield* dispatchWithReceipt({
           type: "thread.metadata.update",
           commandId: rotateCommandId,
           threadId: command.threadId,
@@ -20463,10 +20496,22 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const shellProjectionError = (cause: unknown) =>
     new OrchestratorProjectionError({ threadId: ThreadId.make("thread:shell"), cause });
 
-  const streamDomainEventsFrom: OrchestratorV2Shape["streamDomainEventsFrom"] = (afterSequence) =>
-    eventSink.stream({ afterSequence }).pipe(
+  const domainEventsFrom = (afterSequence: number, reactor?: ReactorEventStream) =>
+    eventSink.stream(
+      reactor === undefined ? { afterSequence } : { afterSequence, reactor },
+    ).pipe(
       Stream.map((stored) => stored.event),
       Stream.mapError((cause) => new OrchestratorDomainEventStreamError({ cause })),
+    );
+  const streamDomainEventsFrom: OrchestratorV2Shape["streamDomainEventsFrom"] = (afterSequence) =>
+    domainEventsFrom(afterSequence);
+  // Background reactors need no historical replay; start at the latest sequence.
+  const domainEventsFromLatest = (reactor?: ReactorEventStream) =>
+    Stream.unwrap(
+      eventSink.latestSequence().pipe(
+        Effect.map((afterSequence) => domainEventsFrom(afterSequence, reactor)),
+        Effect.mapError((cause) => new OrchestratorDomainEventStreamError({ cause })),
+      ),
     );
 
   return OrchestratorV2.of({
@@ -20804,6 +20849,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }).pipe(Effect.mapError((cause) => new OrchestratorDomainEventStreamError({ cause }))),
     ),
     streamDomainEventsFrom,
+    streamReactorEvents: (reactor, afterSequence) =>
+      afterSequence === undefined
+        ? domainEventsFromLatest(reactor)
+        : domainEventsFrom(afterSequence, reactor),
   });
 });
 

@@ -61,6 +61,7 @@ import { agent, ask, settleTurn } from "./workflowAgent.ts";
 import * as Workflows from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import type { WorkflowRun, WorkflowRunStatus } from "./WorkflowStore.ts";
+import * as ServerSettings from "../serverSettings.ts";
 
 const once = { retry: { times: 0 } } as const;
 
@@ -2927,6 +2928,79 @@ it.effect("a daily schedule written another way after a restart keeps its next t
       key,
       `trigger:standup/daily:9:00:all:${dayAfter}`,
     ]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it("a daily schedule keeps its weekdays when the caller's array changes", () => {
+  const weekdays = [3, 1, 1];
+  const trigger = daily("09:00", { weekdays });
+  weekdays.splice(0, weekdays.length, 0);
+  assert.deepStrictEqual(trigger, {
+    kind: "schedule",
+    id: "daily:09:00:1,3",
+    schedule: { type: "fixed_time", timeOfDay: "09:00", weekdays: [1, 3] },
+  });
+});
+
+it("an issue trigger keeps its labels when the caller's array changes", () => {
+  const labels = ["bug", "urgent"];
+  const trigger = issues.opened({ project: PROJECT, labels });
+  labels.splice(0, labels.length, "docs");
+  assert.deepStrictEqual(trigger, {
+    kind: "issues",
+    id: JSON.stringify(["issues", PROJECT, ["bug", "urgent"], ""]),
+    project: PROJECT,
+    labels: ["bug", "urgent"],
+  });
+});
+
+it.effect("does not run an issue trigger again after its skipped run is pruned", () =>
+  Effect.gen(function* () {
+    const definition = workflow(
+      "skip-issue",
+      { version: 1, payload: Issue, triggers: [issues.opened({ project: PROJECT })] },
+      (issue) =>
+        Effect.gen(function* () {
+          yield* step("comment", { returns: Schema.Void }, issues.comment(issue, "Checking."));
+          return yield* skip("does not need work");
+        }),
+    );
+    const { boot, forge } = yield* harness();
+    yield* Effect.gen(function* () {
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          yield* workflows.sweep;
+          forge.open.push(issueAt("1", "1970-01-01T00:01:00Z"));
+          yield* TestClock.adjust("2 minutes");
+          yield* workflows.sweep;
+          const [run] = yield* workflows.list();
+          yield* workflows.waitFor(run!.runId, status("skipped"));
+          // An empty poll leaves the cursor behind the run, and the sweep prunes it.
+          forge.open.length = 0;
+          yield* TestClock.adjust("2 hours");
+          yield* workflows.sweep;
+          assert.lengthOf(yield* workflows.list(), 0);
+        }),
+        [definition],
+      );
+      forge.open.push(issueAt("1", "1970-01-01T00:01:00Z"), issueAt("2", "1970-01-01T00:01:00Z"));
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          yield* workflows.sweep;
+          const runs = yield* workflows.list();
+          assert.lengthOf(runs, 1);
+          yield* workflows.waitFor(runs[0]!.runId, status("skipped"));
+          assert.deepStrictEqual(forge.comments, ["1: Checking.", "2: Checking."]);
+        }),
+        [definition],
+      );
+    }).pipe(
+      Effect.provide(
+        ServerSettings.ServerSettingsService.layerTest({ workflowSkippedRunsKept: 0 }),
+      ),
+    );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 

@@ -901,6 +901,14 @@
     "./composer-editor/markdown-math": {
       "types": "./src/composerEditor/markdownMath.ts",
       "default": "./src/composerEditor/markdownMath.ts"
+    },
+    "./state/workspace": {
+      "types": "./src/state/workspace.ts",
+      "default": "./src/state/workspace.ts"
+    },
+    "./state/home-project-scopes": {
+      "types": "./src/state/homeProjectScopes.ts",
+      "default": "./src/state/homeProjectScopes.ts"
     }
   },
   "scripts": {

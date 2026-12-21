@@ -4,12 +4,37 @@ import {
   diffFileSection,
   parseDiffFilePaths,
   parseDiffFileRevisions,
+  truncateLongDiffLines,
 } from "./diffFileRevisions.ts";
 
 function patchOf(...lines: ReadonlyArray<string>): string {
   return `${lines.join("\n")}\n`;
 }
 
+describe("truncateLongDiffLines", () => {
+  it.each(["\n"])("keeps emoji whole and counts omitted content with %j", (ending) => {
+    const header = patchOf("diff --git a/a.txt b/a.txt", "@@ -1,3 +1,3 @@");
+    const lines = ["+", "-", " "].map((prefix) => `${prefix}${"a".repeat(999)}😀z${ending}`);
+    const truncated = truncateLongDiffLines(header + lines.join(""), 1000);
+
+    assert.isTrue(truncated.isWellFormed());
+    assert.strictEqual(
+      truncated,
+      header +
+        ["+", "-", " "]
+          .map((prefix) => `${prefix}${"a".repeat(999)} …[3 more characters]${ending}`)
+          .join(""),
+    );
+  });
+
+  it("returns a patch whose lines all fit unchanged and still cuts a long last line", () => {
+    const fits = patchOf("diff --git a/a.txt b/a.txt", "@@ -1,2 +1,2 @@", `+${"a".repeat(15)}`);
+    assert.strictEqual(truncateLongDiffLines(fits, 15), fits);
+
+    const truncated = truncateLongDiffLines(`${fits}-${"b".repeat(17)}`, 15);
+    assert.strictEqual(truncated, `${fits}-${"b".repeat(15)} …[2 more characters]`);
+  });
+});
 describe("parseDiffFileRevisions", () => {
   it("reads the head id of a changed file off its index line", () => {
     const revisions = parseDiffFileRevisions(

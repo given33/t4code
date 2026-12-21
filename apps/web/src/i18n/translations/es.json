@@ -992,6 +992,334 @@
   ],
   "282ea8ade30077e7": "Tú",
   "fdd298e5952bda51": "Responde a la pregunta para editar los mensajes en cola",
+  "e91952ce5869d80c": "ahora",
+  "a97d902d2ae15d65": [
+    [
+      "count"
+    ],
+    " min"
+  ],
+  "0cb3ef0a31d378bd": [
+    [
+      "count"
+    ],
+    " h"
+  ],
+  "1c5bbc27975de5fd": [
+    [
+      "count"
+    ],
+    " d"
+  ],
+  "b14f3ea04823081f": "ahora mismo",
+  "e8218ab1e3f848fe": [
+    "hace ",
+    [
+      "count"
+    ],
+    " min"
+  ],
+  "2ca22ce96f00d9a1": [
+    "hace ",
+    [
+      "count"
+    ],
+    " h"
+  ],
+  "fa500368c74b6c98": [
+    "hace ",
+    [
+      "count"
+    ],
+    " d"
+  ],
+  "72cd46bcad05b934": "atrás",
+  "9f42ea1a264a99bd": [
+    "Abierto ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          "hace ",
+          [
+            "count"
+          ],
+          " h"
+        ],
+        "minutes": [
+          "hace ",
+          [
+            "count"
+          ],
+          " min"
+        ],
+        "now": "ahora mismo",
+        "other": [
+          "hace ",
+          [
+            "count"
+          ],
+          " d"
+        ]
+      }
+    ]
+  ],
+  "dd64ea6549b72a54": [
+    "Cerrado ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          "hace ",
+          [
+            "count"
+          ],
+          " h"
+        ],
+        "minutes": [
+          "hace ",
+          [
+            "count"
+          ],
+          " min"
+        ],
+        "now": "ahora mismo",
+        "other": [
+          "hace ",
+          [
+            "count"
+          ],
+          " d"
+        ]
+      }
+    ]
+  ],
+  "0ae5631a48a3f69f": [
+    "Actualizado ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          "hace ",
+          [
+            "count"
+          ],
+          " h"
+        ],
+        "minutes": [
+          "hace ",
+          [
+            "count"
+          ],
+          " min"
+        ],
+        "now": "ahora mismo",
+        "other": [
+          "hace ",
+          [
+            "count"
+          ],
+          " d"
+        ]
+      }
+    ]
+  ],
+  "9da2c420fd6b4f71": [
+    "Solicitado ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          "hace ",
+          [
+            "count"
+          ],
+          " h"
+        ],
+        "minutes": [
+          "hace ",
+          [
+            "count"
+          ],
+          " min"
+        ],
+        "now": "ahora mismo",
+        "other": [
+          "hace ",
+          [
+            "count"
+          ],
+          " d"
+        ]
+      }
+    ]
+  ],
+  "6788f89a9d8b676d": [
+    "preguntado ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          "hace ",
+          [
+            "count"
+          ],
+          " h"
+        ],
+        "minutes": [
+          "hace ",
+          [
+            "count"
+          ],
+          " min"
+        ],
+        "now": "ahora mismo",
+        "other": [
+          "hace ",
+          [
+            "count"
+          ],
+          " d"
+        ]
+      }
+    ]
+  ],
+  "82db057fe2984d62": [
+    "respondido ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          "hace ",
+          [
+            "count"
+          ],
+          " h"
+        ],
+        "minutes": [
+          "hace ",
+          [
+            "count"
+          ],
+          " min"
+        ],
+        "now": "ahora mismo",
+        "other": [
+          "hace ",
+          [
+            "count"
+          ],
+          " d"
+        ]
+      }
+    ]
+  ],
+  "87b26e723e2264c4": [
+    "por ti, ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          "hace ",
+          [
+            "count"
+          ],
+          " h"
+        ],
+        "minutes": [
+          "hace ",
+          [
+            "count"
+          ],
+          " min"
+        ],
+        "now": "ahora mismo",
+        "other": [
+          "hace ",
+          [
+            "count"
+          ],
+          " d"
+        ]
+      }
+    ]
+  ],
+  "f1acf6250b2122a1": [
+    "por ",
+    [
+      "who"
+    ],
+    ", ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          "hace ",
+          [
+            "count"
+          ],
+          " h"
+        ],
+        "minutes": [
+          "hace ",
+          [
+            "count"
+          ],
+          " min"
+        ],
+        "now": "ahora mismo",
+        "other": [
+          "hace ",
+          [
+            "count"
+          ],
+          " d"
+        ]
+      }
+    ]
+  ],
+  "0423fedc1a75d222": [
+    [
+      "workflow"
+    ],
+    " · iniciado ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          "hace ",
+          [
+            "count"
+          ],
+          " h"
+        ],
+        "minutes": [
+          "hace ",
+          [
+            "count"
+          ],
+          " min"
+        ],
+        "now": "ahora mismo",
+        "other": [
+          "hace ",
+          [
+            "count"
+          ],
+          " d"
+        ]
+      }
+    ]
+  ],
   "84207cfdd492fd97": "Contexto, sin código",
   "79ffc779b271fe0b": [
     [
@@ -1026,6 +1354,15 @@
   "a49146194dd37d55": "Espera a que termine el turno actual y luego inicia un turno nuevo.",
   "db00c929f2ff47c0": "Redirigir o iniciar",
   "8f978068b714399f": "Redirige el turno actual cuando puede recibir nuevas instrucciones. Si no, funciona como «En cola», que inicia un turno nuevo cuando el hilo está inactivo.",
+  "e28153207f21dbf5": "Todos los días a las 02:00",
+  "c7ad0565a997b609": "Comprobación nocturna de dependencias",
+  "a9578aef80c2bf95": "Actualiza las dependencias desactualizadas y abre una PR si pasan las pruebas.",
+  "e8026bc1ecebaeb9": "Días laborables a las 09:30",
+  "6e3e60deba762662": "Clasificar issues nuevas",
+  "4d9fd9a664938601": "Etiqueta y resume las issues abiertas desde ayer.",
+  "3a213909e52af774": "Cada 6 horas",
+  "6cb54d08789d796f": "Vigilar pruebas inestables",
+  "0b56144cfba079e9": "Vuelve a ejecutar la suite inestable e informa de las pruebas que fallaron dos veces.",
   "e72bf3694ce42fdd": "es igual a",
   "128f0ff976464016": "no es igual a",
   "5b87f053a6eade85": "es uno de",
@@ -5766,6 +6103,9 @@
   "bbb06b41a032f146": "Subagentes en ejecución",
   "62d0b7045746d0a3": "Hora y estado",
   "064952735a6b1186": "Espaciador",
+  "d6064ab3de2ceb9b": "¿Olvidar este intento de envío?",
+  "95f6e6eb39eb739a": "No se ha confirmado la entrega. El mensaje original aún podría llegar.",
+  "5862b59a59f2ffb3": "Tu borrador se conservará aquí. Si olvidas este intento, al volver a enviar se iniciará un chat lateral aparte.",
   "df4fdf30955a7955": "Compactando antes de que caduque la caché…",
   "01072a167f10eb08": "Compactando…",
   "cd7b04b6cf312a8e": "Compactado automáticamente antes de que caducara la caché",
@@ -8552,6 +8892,51 @@
     ],
     "..."
   ],
+  "710b4429b8e77959": "Estás sin conexión",
+  "73ae933280f91012": "Sincronizando hilos...",
+  "4b1d10bc052bf149": "Cargando hilos...",
+  "b657e8b493467eb8": [
+    "Reconectando con ",
+    [
+      "environment"
+    ]
+  ],
+  "d4efac8239be04b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Reconectando ",
+          [
+            "count"
+          ],
+          " entorno"
+        ],
+        "other": [
+          "Reconectando ",
+          [
+            "count"
+          ],
+          " entornos"
+        ]
+      }
+    ]
+  ],
+  "db330a304b3c7a17": "Sin conexión",
+  "5bd53cc3c8ecec50": "Cargando entornos",
+  "06a6837ef2355d03": "Comprobando los entornos guardados en este dispositivo.",
+  "476fd625ccf17b09": "No hay entornos conectados",
+  "e5739bec88e46560": "Añade un entorno para cargar proyectos e iniciar sesiones de código.",
+  "b0a2aea74890dbd9": "Entorno no disponible",
+  "a1b1ad7638c27b05": "El entorno guardado está sin conexión. Revisa la URL o inicia el entorno y vuelve a intentarlo.",
+  "4232ec1946495fe2": "Cargando hilos",
+  "45309e4e87cd56db": "Conectando con el entorno",
+  "552e6bb504844616": "Cargando proyectos e hilos del entorno guardado.",
+  "78ae0b1006dcefe8": "No se encontraron proyectos",
+  "f5fc4bc69775b43d": "El entorno conectado no informó de ningún proyecto.",
+  "2451a27fb2dd15e8": "Aún no hay hilos",
+  "7c2012f984145017": "Crea una tarea para iniciar un nuevo entorno de código en uno de tus proyectos conectados.",
   "0c384f5e637183da": [
     "Peer blocked: ",
     [
@@ -11398,6 +11783,13 @@
       "path"
     ]
   ],
+  "15166c1be00d83be": "No disponible",
+  "9934be8a15d616f3": [
+    [
+      "amount"
+    ],
+    " (parcial)"
+  ],
   "730cbd27813906fc": [
     [
       "count",
@@ -11915,47 +12307,6 @@
     ],
     " s"
   ],
-  "a97d902d2ae15d65": [
-    [
-      "count"
-    ],
-    " min"
-  ],
-  "0cb3ef0a31d378bd": [
-    [
-      "count"
-    ],
-    " h"
-  ],
-  "1c5bbc27975de5fd": [
-    [
-      "count"
-    ],
-    " d"
-  ],
-  "b14f3ea04823081f": "ahora mismo",
-  "e8218ab1e3f848fe": [
-    "hace ",
-    [
-      "count"
-    ],
-    " min"
-  ],
-  "2ca22ce96f00d9a1": [
-    "hace ",
-    [
-      "count"
-    ],
-    " h"
-  ],
-  "fa500368c74b6c98": [
-    "hace ",
-    [
-      "count"
-    ],
-    " d"
-  ],
-  "72cd46bcad05b934": "atrás",
   "3b920b9d4a91546f": "Caducado",
   "8cdd7f00d12998d9": "Caduca en un momento",
   "6d29eb163aa86dc7": [
@@ -12283,7 +12634,9 @@
   ],
   "3d57efc5e941cd4b": "Hilos",
   "9ca05b5fe661652d": "Buscar refs...",
+  "707019ccc7785f68": "Cargando refs...",
   "ed84bc1fcb047d58": "Iniciar el worktree desde el remoto",
+  "8dfc8635a4ea9bc3": "Cargando más refs...",
   "abe09be0859888d6": "actual",
   "35305496295eb206": "worktree",
   "741ff4e0a092e805": "remota",
@@ -12353,8 +12706,6 @@
   "7c2184e604649f63": "Detén el turno actual para cambiar de worktree.",
   "780bf019846f3721": "La API del portapapeles no está disponible al copiar el nombre de la rama.",
   "3dad39d8368e9841": "No se pudo copiar el nombre de la rama al portapapeles.",
-  "707019ccc7785f68": "Cargando refs...",
-  "8dfc8635a4ea9bc3": "Cargando más refs...",
   "669c523c18fcea29": [
     [
       "total",
@@ -12620,6 +12971,7 @@
   "1d71de619ed453a1": "Preparando el worktree",
   "14e47f82040ceff1": "La API del portapapeles no está disponible al copiar el comando.",
   "fe23c9028563a843": "No se pudo copiar el comando al portapapeles.",
+  "f0f10661820bdfea": "Copiado",
   "53aa3165c34a2082": "Copiar comando",
   "d35e15e79ab8b8eb": "Hilo sin título",
   "0c4dbea074aef39c": "Hilo vinculado",
@@ -12677,7 +13029,6 @@
   ],
   "7de91e99c8908488": "Abre Ajustes -> Control de versiones e issues para configurar este proveedor.",
   "98192642bb3e48bc": "Orígenes",
-  "b0a2aea74890dbd9": "Entorno no disponible",
   "caa7eab3d2b45bf3": [
     [
       "environment"
@@ -13068,7 +13419,6 @@
     }
   ],
   "de57709b5c104ab0": "Necesita un proyecto y el proveedor Replay (dev), que inician los servidores de desarrollo.",
-  "f0f10661820bdfea": "Copiado",
   "ee3d9f83f7b1f447": "Copiar ruta del archivo",
   "3ca50086601d8df1": "Copiar ruta",
   "9698567b5b6edd9d": [
@@ -13701,6 +14051,7 @@
   "f1f3d81d2a97f0ed": "Inicializando...",
   "463a465f7da99e88": "Inicializar Git",
   "f138b297bd462725": "Opciones de acciones de Git",
+  "2f138fe15b316411": "Cargando totales",
   "52a49c91029053f0": "Carpeta",
   "49ab62abc64e7594": "Rama predeterminada",
   "105f99a4e5b6c362": "Archivos",
@@ -14730,6 +15081,8 @@
   ],
   "6392f9e0f61ae70c": "Aún no hay proyectos",
   "19df05d390e2c3ae": "Mostrar todos los proyectos",
+  "2c9a9539e606d4fd": "No hay hilos en los entornos seleccionados",
+  "067beea7d8f6e2c9": "Mostrar todos los entornos",
   "84fa7d3765db7e84": "Aún no hay hilos",
   "5a1318ba39deca58": [
     {
@@ -16691,6 +17044,29 @@
     "\"?"
   ],
   "a7c968e6e1d16e87": "Esto sacará los hilos del grupo de tu sección de fijados.",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "¿Desfijar ",
+          [
+            "count"
+          ],
+          " hilo?"
+        ],
+        "other": [
+          "¿Desfijar ",
+          [
+            "count"
+          ],
+          " hilos?"
+        ]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "Esto sacará estos hilos de tu sección de fijados.",
   "d1b05dce314d9c1e": "¿Desfijar el hilo \"este hilo\"?",
   "d76787f796274a3c": [
     "¿Desfijar el hilo \"",
@@ -16747,7 +17123,6 @@
   "a00152beb1dfb9b0": "Tipo de imagen no compatible",
   "945fc37af717d8d2": "El archivo original ya no está disponible",
   "9b2c37550a7641c3": "No se pudo iniciar la subida",
-  "db330a304b3c7a17": "Sin conexión",
   "387850e113c7c8fc": [
     [
       "reason"
@@ -17118,6 +17493,7 @@
   ],
   "5ac1024352ce36a5": "Contenido de los ajustes",
   "dc06ede61ff5d1cc": "Restaurar los valores predeterminados del dispositivo",
+  "5a0125dd9241cdec": "Cargando…",
   "dc82afec0b71a847": [
     "Vuelve a conectar ",
     {
@@ -17525,6 +17901,12 @@
   ],
   "c1e424b1544bf550": "Detalles",
   "41ba2dcd26818206": "Could not stop watching",
+  "8d152cc8a5489b5d": "Valor",
+  "34aabf4a37fed1e5": "Añadir un secreto",
+  "cabc718fa1a5c436": "Valor",
+  "706af922fb7e59d9": "Este mensaje ya tiene una clave con ese nombre.",
+  "27418c5d14b935cf": "Usa letras, dígitos y guiones bajos, empezando por una letra o un guion bajo.",
+  "b2df1f5aabfaddb7": "Añadir al mensaje",
   "4ece402ab42212cd": [
     [
       "seconds"
@@ -17899,11 +18281,13 @@
   ],
   "a13e3bbafd7c8946": "Adjuntar archivos",
   "0ebf9046d78c81e0": "Adjuntar archivos o una carpeta",
+  "e5c66582b2bd9e12": "Adjuntar archivos o un secreto",
+  "6b9a9acebe42c1e4": "Adjuntar",
   "3e04fb123bbf31b4": "No se pudo guardar localmente el adjunto del borrador y puede perderse al navegar.",
   "81709882b9996586": "Adjuntar archivos",
-  "4b560e8031503fc3": "Adjuntar archivos o una carpeta",
   "5f1018e6ac1d0b37": "Archivos…",
   "5170ee5a3814cc69": "Carpeta…",
+  "faa1b39d65f7cb62": "Secreto…",
   "7f8baa751c911108": "Detalles del aviso",
   "40a8b4e2270637a2": [
     "Mostrar el título completo: ",
@@ -18969,28 +19353,9 @@
   "af6bc7ae73374c91": "Cargando el historial de trabajo",
   "015a485547489ae6": "Aún no hay mensajes",
   "70267e0b78c1df51": "Envía un mensaje para empezar la conversación.",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " tokens"
-  ],
-  "1ef62b9636671aea": [
-    "Contexto compactado ",
+  "34cd7ecdba15034c": "Contexto compactado",
+  "6e66ea25a61c51a4": [
+    "(",
     {
       "i": 1,
       "v": "v"
@@ -19003,7 +19368,7 @@
       "i": 3,
       "v": "v"
     },
-    " tokens"
+    " tokens)"
   ],
   "5e304d3afa0b58f1": "Cortado por una redirección",
   "a060187e70ab99ff": "Modelo nuevo",
@@ -19124,7 +19489,6 @@
   "c2c58c0234355f79": "Subagente",
   "d567966a45ff32be": "Trabajo del subagente",
   "4740c38b2edd194d": "Solo lectura. Estos subagentes no pueden recibir mensajes.",
-  "5a0125dd9241cdec": "Cargando…",
   "292cccd1075abd6e": "El proveedor no tiene registro de qué subagentes inició esta llamada.",
   "893bb44a7b9c9094": "Actualizar",
   "9c1ae7fa9c9b2d0d": "No se muestran los pasos anteriores.",
@@ -20032,7 +20396,6 @@
   "8c4d63afc3ec27fc": "Poco espacio en disco",
   "6db1a671fe0d556c": "Carga del equipo",
   "a249c54a2e2de3b4": "CPU",
-  "15166c1be00d83be": "No disponible",
   "9086c514bf648d6b": [
     [
       "count",
@@ -21130,6 +21493,7 @@
       }
     }
   ],
+  "08e4f118ba567126": "Esperando para volver a intentarlo",
   "46119b67f9a0235a": [
     "Se reanuda ",
     [
@@ -21765,6 +22129,7 @@
     " Quita el chip o vuelve a adjuntar el archivo."
   ],
   "9b9e4718603d7ee4": "Cambiar el modelo de respuesta de este hilo",
+  "d081e3732b61a373": "Añadir una clave o contraseña, fuera del chat",
   "7622fc5f36567f48": "Hacer una pregunta aparte en un chat lateral nuevo",
   "fc03ea4f0b8998b7": "Igual que /side",
   "18617c48ad63b6fb": "Bifurcar desde la última respuesta",
@@ -23696,6 +24061,7 @@
     "' no existe."
   ],
   "889dc706634b035f": "No se puede cargar la carpeta.",
+  "fd0322cdd77dacec": "Preparando la descarga del archivo…",
   "5b1c5de444b1e917": "No se pudo descargar el archivo",
   "d498e8e9a32fe62b": "No se pudo acceder al servidor.",
   "0f6d03b1323bca27": "Algo salió mal. Vuelve a intentarlo.",
@@ -23921,6 +24287,8 @@
   "29d8b88c443dab1f": "Actualizadas recientemente",
   "b09ad1ea73a1d76c": "Más recientes",
   "ee07a37a7d4fa36f": "No se pudo cargar la página siguiente.",
+  "8077d6efcae6cf94": "Cargando issues",
+  "cd87cdd348f8dc82": "No se pudieron cargar las issues",
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -24704,7 +25072,6 @@
       }
     ]
   ],
-  "e91952ce5869d80c": "ahora",
   "3ea437f214bc0c1d": "Volver",
   "216ab7514aea1d61": "Empezar sin agente",
   "f77d000c0710f066": "Activar",
@@ -24912,7 +25279,6 @@
   "fd70fd2901ce4695": "Adjuntar al chat",
   "f5c8b08a9b00899b": "No se puede copiar la ruta de la captura de pantalla",
   "a46a40ee11ab130e": "No se puede copiar la ruta de la grabación",
-  "b0f0eb1ac68d5dc8": "La API del portapapeles no está disponible.",
   "409b7b3fddc75973": "No se puede detener la grabación",
   "cb25da6e6a0ee47f": "No se puede iniciar la grabación",
   "51c6114e19228270": "No se puede capturar la pantalla",
@@ -27715,8 +28081,8 @@
     ]
   ],
   "3f7cc599f76d9a2b": "Comprobando el acceso a los archivos…",
-  "1dba319be363366f": "No se encontraron resultados.",
   "c1e21a2592faaa88": "Escribe para buscar en tu proyecto.",
+  "1dba319be363366f": "No se encontraron resultados.",
   "87cdf1594c1d940e": "Buscando…",
   "131f2af2717d2232": "Expresión regular no válida",
   "c9da72a875e4c67b": "La API del portapapeles no está disponible al copiar la versión.",
@@ -29671,6 +30037,7 @@
   "3b20ef0670ae4b0b": "Máquina por SSH",
   "121ccffacb6b8c6d": "Simuladores de Expo",
   "130b55a1410a8030": "Pool de Simlock (alfa)",
+  "613ad09677b05c45": "Ajuste de todo el entorno. Selecciona Todos los proyectos para cambiarlo.",
   "1936a63ac805b25d": "La API del portapapeles no está disponible al copiar el ID de traza.",
   "03820481d442c134": "No se pudo copiar el ID de traza al portapapeles.",
   "72a07b3f7c9cb16d": "Subproceso",
@@ -30842,6 +31209,8 @@
   "f5293dc1049d47c1": "Cuadro de mensaje",
   "356ea4cc1804d63c": "Vista previa y diff",
   "4b286598d9c558e5": "Otros",
+  "5cc061b32f25fe0a": "Sin asignar",
+  "f6000f71c73b475d": "Siempre",
   "4a8e8711b4bc9801": "Cuadro de mensaje: acción contraria a poner en cola o redirigir",
   "e576e5296c0e150a": "Cuadro de mensaje: iniciar en segundo plano",
   "306462f7543ee037": "Cuadro de mensaje: enviar e iniciar un hilo nuevo",
@@ -30995,7 +31364,6 @@
   "fdcca0534c6be5cc": "Condición",
   "4ca899fc9f087a9e": "Grupo",
   "a8719ef28bc70f35": "Cuándo",
-  "f6000f71c73b475d": "Siempre",
   "43f352fb68f0096a": "Expresión when",
   "9ccdc3db777ed5db": [
     "Editar atajo de ",
@@ -31007,7 +31375,6 @@
       "shortcut"
     ]
   ],
-  "5cc061b32f25fe0a": "Sin asignar",
   "8ef4d5c2e49aae58": [
     "Atajo de teclado de ",
     [
@@ -31042,6 +31409,7 @@
   "7654e172ff3b2511": "No se pudo quitar el atajo de teclado",
   "f8c163a469780599": "No se quitó el atajo de teclado.",
   "0d1271defa812dae": "Abrir keybindings.json",
+  "7baeba88b961ec4c": "Ajuste de todo el entorno. Selecciona Todos los proyectos para cambiarlo.",
   "ba861fd9cbf4595e": "Conecta un entorno para cambiar los atajos de teclado.",
   "d2579ef5c9a5da83": "Esta conexión puede ver los atajos de teclado, pero no cambiarlos.",
   "610b135f6a7dae66": "T4 Code aún no reconoce esta condición. Se puede guardar, pero puede que no coincida a menos que el runtime la proporcione.",
@@ -31052,12 +31420,6 @@
   "d3866ead082d14e5": "Añadir atajo de teclado",
   "d4345c90894a3220": "Abrir keybindings.json",
   "e56a8d51219efaa0": "Ningún atajo de teclado coincide con tu búsqueda.",
-  "30744965b7824336": "Desactivado",
-  "67b629d0f2dcabdb": "Cuando lo pida",
-  "7649181bd2173f19": "Automático",
-  "a0027242afc82925": "Los agentes no envían comentarios al equipo de T3.",
-  "1d1aede043386046": "Cuando lo pides, los agentes te muestran un breve informe sobre T4 Code y lo envían al equipo de T3 si lo apruebas.",
-  "6baac24044c7fff0": "Los agentes también informan por su cuenta de los problemas que encuentran en T4 Code, como una herramienta de T3 que falla.",
   "7fb7ec3e37bcad13": "No se pudo guardar. Inténtalo de nuevo.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
@@ -31086,8 +31448,6 @@
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "852caba091be79ab": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de T3 en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
-  "c883c4e2a030429c": "Las máquinas seleccionadas usan distintos modos de comentarios de agentes.",
-  "81db114dcfa23e26": "Comentarios de agentes",
   "6a1d62b29c4562f0": "Las funciones de Labs no son estables",
   "d35a2f7b216acf35": "Todo lo que hay en Labs sigue en desarrollo. Estas funciones pueden cambiar, fallar o desaparecer en cualquier actualización, y algunas actúan sobre tus hilos y máquinas.",
   "66825eec862c9c1c": "Activa solo lo que quieras probar. Puedes desactivar cualquiera de ellas aquí más adelante.",
@@ -31831,6 +32191,7 @@
   "1381f649a54865d2": "Nombre",
   "82b10d50406f35b8": "El nombre compartido de este grupo de proyectos en la barra lateral y en las listas de hilos.",
   "5c0bce378e4ca231": "Restablecer el nombre del proyecto al valor predeterminado",
+  "7649181bd2173f19": "Automático",
   "6776ca527dd2a19f": "Restablecer el icono del proyecto al valor predeterminado",
   "5529e66f8d55eb10": "Elige un icono para el proyecto",
   "93e0eb836924340b": "Elige un archivo de icono para el proyecto",
@@ -31902,7 +32263,6 @@
   "fcb5f3c4d4753326": "Esta conexión no puede aprobar comandos. Usa un cliente que pueda usar el terminal.",
   "8e312c92e9aaa529": "Elige un proyecto para gestionar su nombre, icono, checkouts y acciones.",
   "1fc8349c3ff7e61a": "Tus proyectos",
-  "067beea7d8f6e2c9": "Mostrar todos los entornos",
   "eb576a5feda7b535": "Abrir",
   "e134599f9e75ef5e": "Tono del color de acento",
   "340fc68974240080": "Color de acento hexadecimal personalizado",
@@ -32270,7 +32630,6 @@
   "7c0e3a0fe7374213": "Every 1 hour (recommended)",
   "e113540e3568fced": "Every 2 hours",
   "d42125309694d44f": "Every 4 hours",
-  "3a213909e52af774": "Cada 6 horas",
   "4c761a11342ce119": "Every 12 hours",
   "1e2e16f60afec4cb": "Every 24 hours",
   "100e50358fc96dc1": "Comando local",
@@ -32985,14 +33344,6 @@
       "environments"
     ]
   ],
-  "e28153207f21dbf5": "Todos los días a las 02:00",
-  "c7ad0565a997b609": "Comprobación nocturna de dependencias",
-  "a9578aef80c2bf95": "Actualiza las dependencias desactualizadas y abre una PR si pasan las pruebas.",
-  "e8026bc1ecebaeb9": "Días laborables a las 09:30",
-  "6e3e60deba762662": "Clasificar issues nuevas",
-  "4d9fd9a664938601": "Etiqueta y resume las issues abiertas desde ayer.",
-  "6cb54d08789d796f": "Vigilar pruebas inestables",
-  "0b56144cfba079e9": "Vuelve a ejecutar la suite inestable e informa de las pruebas que fallaron dos veces.",
   "c234d189cb320d47": "Nunca ejecutada",
   "fc52382a95ac165d": "En ejecución",
   "5ff891d376a6312e": "Completada",
@@ -33376,7 +33727,6 @@
     " para gestionar sus proveedores de secretos."
   ],
   "13d4f258e93f1dc1": "Conecta un entorno para gestionar los proveedores de secretos de los que leen sus variables de proveedor.",
-  "88466f5a03be2419": "Ajuste de todo el entorno. Selecciona un entorno para cambiarlo.",
   "086f5a6d6476d383": [
     "¿Quitar ",
     {
@@ -33408,6 +33758,8 @@
   "26fa470bd81ee396": "Estos permisos se aplican a la conexión actual de este cliente.",
   "1782dacf498be3dc": "Convenciones del repositorio",
   "06365705636b0fb8": "Conventional Commits",
+  "30744965b7824336": "Desactivado",
+  "67b629d0f2dcabdb": "Cuando lo pida",
   "f9f3f5a213e56730": "Nunca",
   "747a2a601e144c99": "Modelo de generación de texto",
   "a0eb7688cfcce321": "Modelo de escritura para el control de versiones",
@@ -33506,6 +33858,9 @@
   "f3941fb9826ff5bc": "Estado y mensajes",
   "a6256e93c82bea1a": "Todo",
   "44f0287ad13c4ac1": "Nunca",
+  "7589b57146df06b8": "Agents send no feedback to the T4 team.",
+  "487f67f83b217943": "When you ask, agents show you a short report about T4 Code and send it to the T4 team if you approve.",
+  "be6be6f6d7744960": "Agents also report T4 Code problems they hit on their own, such as a T4 tool that failed.",
   "3bd99f4244a51051": "Falló la búsqueda de actualizaciones.",
   "4785cb44c3a35f8c": "Actualizado",
   "93a0de7f3ff8287b": "Buscar actualizaciones",
@@ -33562,6 +33917,7 @@
   "4289aa2fe13992f5": "Idioma",
   "c3a48b9bbe9004ae": "Mostrar uso consumido",
   "3ac964c639e5b2de": "Formato de hora",
+  "652e3e4292197762": "Solo cuando un hilo te necesita",
   "6a994710fa6038b8": "Notificaciones en la app",
   "34e6a30e96e3a25c": "Agrupación de proyectos",
   "c1ad7ceaf68ebad5": "Orden de proyectos",
@@ -33754,6 +34110,8 @@
   "05747a6c1e5a21d8": "No se guardó el modelo de generación de texto",
   "cd3bbca43f9ed096": "Los destinos seleccionados usan modos de streaming distintos.",
   "8875da1dd20012e8": "Restablecer el streaming de respuestas al valor predeterminado",
+  "c883c4e2a030429c": "Las máquinas seleccionadas usan distintos modos de comentarios de agentes.",
+  "81db114dcfa23e26": "Comentarios de agentes",
   "474db3fce8eb73f9": "Actualizaciones",
   "c509b1f3f867965e": "Busca versiones más recientes de las CLI de proveedores instaladas y descarga las actualizaciones del catálogo de modelos. Si está desactivado, puede que no aparezcan modelos nuevos.",
   "0f07e21a024523ec": "Restablecer la comprobación de actualizaciones de proveedores al valor predeterminado",
@@ -33783,6 +34141,7 @@
   "7c0512387c3a42ea": "Estable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Última",
+  "80a5a5cada75eaa6": "Aprobaciones, preguntas y fallos. Los turnos terminados no avisan.",
   "cbf6a6bbc17e75e1": "Muestra un aviso cuando otro hilo termina, falla o necesita una respuesta o aprobación mientras la app está en primer plano.",
   "83ca942c7163904f": "Combina los repositorios coincidentes de distintos entornos.",
   "609da998ca13521e": "Orden de los proyectos en el selector de la barra lateral y en la paleta de comandos.",
@@ -36942,7 +37301,6 @@
   "ddc3377ea8cd893d": "Valor predeterminado integrado",
   "ee3a7b625ec7399d": "Esta conexión no tiene permiso para cambiar los ajustes del entorno principal.",
   "68449937bfdab97c": "Vuelve a conectar el entorno seleccionado para cambiar este ajuste.",
-  "2e31de228d8d4aa6": "Ajuste de todo el entorno. Selecciona un entorno para cambiarlo.",
   "ef28651b439c7ef2": "Guardado en este dispositivo. Selecciona Todos los proyectos para cambiarlo.",
   "1ae0f59f32d82ff4": "Restablecer al valor predeterminado",
   "2275c11955885196": "Selecciona un proyecto para elegir uno de sus checkouts.",
@@ -37077,6 +37435,7 @@
   "6481013eafb34fdb": "pull request inactividad resolución automática fusionar cerrar barra lateral",
   "f1c5283ef348ebb4": "hilo tiempo de espera actividad barra lateral",
   "06fc34ffaa476b64": "notificación sonido alerta finalización respuesta aprobación escritorio",
+  "0aa70bdc67e51816": "notificación sonido silencio finalización terminado aprobación respuesta fallo",
   "e53926e46882fb86": "notificación aviso emergente finalización respuesta aprobación error",
   "5ac8ffe5a0115823": "locale traducción english inglés deutsch alemán español spanish français francés português portugués brasil brasileño chino 中文 japonés 日本語 coreano 한국어 ruso русский sueco swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c63e9a5eafa16acb": "uso límites barras dirección usado restante cuota porcentaje",

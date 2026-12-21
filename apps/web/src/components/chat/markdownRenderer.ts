@@ -8,8 +8,12 @@ import { wordsHast, type WordsHastOptions } from "../../markdown/wordsHast";
 
 export type MarkdownUrlTransform = (url: string, key: string, node: Element) => string;
 
+export interface MarkdownParseOptions extends WordsHastOptions {
+  readonly speechOffsets?: boolean;
+}
+
 interface MarkdownRendererOptions {
-  readonly markdown: WordsHastOptions;
+  readonly markdown: MarkdownParseOptions;
   readonly components: Partial<Components>;
   readonly urlTransform: MarkdownUrlTransform;
 }

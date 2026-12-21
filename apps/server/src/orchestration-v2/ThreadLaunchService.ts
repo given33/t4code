@@ -29,7 +29,6 @@ import {
   type RuntimeMode,
   type ScheduledTaskId,
   type GitCommandError,
-  type GitManagerServiceError,
   TaskFolderError,
   ThreadId,
 } from "@t3tools/contracts";
@@ -754,27 +753,20 @@ const make = Effect.gen(function* () {
                   yield* providerRegistry.getProviders,
                   input.projectId,
                 );
-          return yield* textGeneration
-            .generateBranchName({
-              naming: {
-                mode: settings.branchNamingMode,
-                prefix: settings.branchNamePrefix,
-                instructions: settings.branchNameInstructions,
-              },
-              cwd,
-              message: message.text,
-              attachments: message.attachments,
-              ...(message.context ? { context: message.context } : {}),
-              modelSelection,
-              projectId: input.projectId,
-              responseTimeout: BRANCH_NAME_TIMEOUT,
-            })
-            .pipe(
-              Effect.map((result) => ({
-                branch: result.branch,
-                exactName: settings.branchNamingMode === "custom",
-              })),
-            );
+          return yield* textGeneration.generateBranchName({
+            naming: {
+              mode: settings.branchNamingMode,
+              prefix: settings.branchNamePrefix,
+              instructions: settings.branchNameInstructions,
+            },
+            cwd,
+            message: message.text,
+            attachments: message.attachments,
+            ...(message.context ? { context: message.context } : {}),
+            modelSelection,
+            projectId: input.projectId,
+            responseTimeout: BRANCH_NAME_TIMEOUT,
+          });
         },
       );
 
@@ -1097,37 +1089,39 @@ const make = Effect.gen(function* () {
             ? generateBranchNameFor(worktreeCwd, initialMessage)
             : Fiber.join(branchName);
         branchRename = yield* generatedName.pipe(
-          Effect.flatMap(({ branch: newBranch, exactName }) =>
-            Effect.suspend(
-              (): Effect.Effect<
-                { readonly branch: string },
-                GitManagerServiceError | TaskFolderError
-              > =>
-                createdTaskFolder === null
-                  ? git.renameBranch({
-                      cwd: worktreeCwd,
-                      oldBranch,
-                      newBranch,
-                      ...(exactName ? { exactName: true } : {}),
-                    })
-                  : taskFolders.renameBranch({
-                      root: createdTaskFolder,
-                      oldBranch,
-                      newBranch,
-                      ...(exactName ? { exactName: true } : {}),
-                    }),
-            ).pipe(
-              // A cancel must see the renamed branch, or its cleanup deletes the old name.
-              Effect.tap((renamed) =>
-                Effect.sync(() => {
-                  createdBranch = renamed.branch;
-                }),
-              ),
-              Effect.uninterruptible,
-            ),
-          ),
-          Effect.flatMap((renamed) =>
+          Effect.flatMap(({ branch: newBranch }) =>
             Effect.gen(function* () {
+              // Finish the rename and all shared thread updates before cleanup or retry.
+              // A reused task folder renames as a whole only when the thread owns all of it.
+              const existingFolder =
+                createdTaskFolder === null && input.workspaceStrategy.type === "existing_worktree"
+                  ? yield* taskFolders
+                      .find(worktreeCwd)
+                      .pipe(
+                        Effect.map((taskFolder) =>
+                          taskFolder !== null &&
+                          path.resolve(taskFolder.projectPath) === path.resolve(worktreeCwd)
+                            ? taskFolder
+                            : null,
+                        ),
+                      )
+                  : null;
+              const taskFolderRoot = createdTaskFolder ?? existingFolder?.root ?? null;
+              const renamed =
+                taskFolderRoot === null
+                  ? yield* git.renameBranch({ cwd: worktreeCwd, oldBranch, newBranch })
+                  : yield* taskFolders.renameBranch({
+                      root: taskFolderRoot,
+                      oldBranch,
+                      newBranch,
+                    });
+              const sharedPaths = [
+                worktreeCwd,
+                ...(existingFolder?.repositories ?? [])
+                  .map((repository) => repository.worktreePath)
+                  .filter((checkout) => checkout !== worktreeCwd),
+              ];
+              createdBranch = renamed.branch;
               yield* threads
                 .dispatch({
                   type: "thread.metadata.update",
@@ -1149,10 +1143,12 @@ const make = Effect.gen(function* () {
               // Update parents first so children inherit names; reread each pass for newly updated descendants.
               const visited = new Set([threadId]);
               while (true) {
-                const snapshot = yield* threads.getShellSnapshot({ worktreePath: worktreeCwd });
-                const sharing = [...snapshot.threads, ...snapshot.archivedThreads].filter(
-                  (thread) => !visited.has(thread.id) && thread.branch === oldBranch,
+                const snapshots = yield* Effect.forEach(sharedPaths, (worktreePath) =>
+                  threads.getShellSnapshot({ worktreePath }),
                 );
+                const sharing = snapshots
+                  .flatMap((snapshot) => [...snapshot.threads, ...snapshot.archivedThreads])
+                  .filter((thread) => !visited.has(thread.id) && thread.branch === oldBranch);
                 if (sharing.length === 0) break;
                 for (const thread of sharing) {
                   visited.add(thread.id);
@@ -1163,7 +1159,7 @@ const make = Effect.gen(function* () {
                       threadId: thread.id,
                       branch: renamed.branch,
                       expectedBranch: oldBranch,
-                      expectedWorktreePath: worktreeCwd,
+                      expectedWorktreePath: thread.worktreePath,
                     })
                     .pipe(
                       Effect.catchCause((cause) =>
@@ -1175,7 +1171,7 @@ const make = Effect.gen(function* () {
                     );
                 }
               }
-            }),
+            }).pipe(Effect.uninterruptible),
           ),
           Effect.catchCause((cause) =>
             Effect.logWarning("Thread worktree branch rename failed", {
@@ -1318,8 +1314,9 @@ const make = Effect.gen(function* () {
       Effect.onError((cause) =>
         Effect.gen(function* () {
           const cancelled = Cause.hasInterruptsOnly(cause);
-          // Not yet handed to a rename, so nothing will use the name.
-          if (branchRename === null) yield* stopBranchName;
+          // Stop any in-flight branch name generation or rename before settling or retrying.
+          yield* stopBranchName;
+          if (branchRename !== null) yield* Fiber.interrupt(branchRename);
           yield* setupTracker.finish(
             threadId,
             cancelled ? "cancelled" : "failed",
@@ -1334,8 +1331,6 @@ const make = Effect.gen(function* () {
             createdWorktreePath &&
             ((cancelled && !workspaceReleased) || !workspaceRecorded)
           ) {
-            if (branchRename !== null) yield* Fiber.interrupt(branchRename);
-            yield* stopBranchName;
             const removedPath = createdWorktreePath;
             const removedBranch = createdBranch;
             const removedTaskFolder = createdTaskFolder;

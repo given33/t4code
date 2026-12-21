@@ -365,6 +365,8 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
       readonly attachments?: ProviderAdapter.ProviderAdapterTurnMessage["attachments"];
       readonly modelSelection?: ModelSelection;
       readonly appContext?: ProviderAdapter.ProviderAdapterTurnInput["appContext"];
+      readonly creationSource?: ProviderAdapter.ProviderAdapterTurnMessage["creationSource"];
+      readonly requeuedIfUnread?: boolean;
     } = {},
   ) =>
     harness.session.steerTurn({
@@ -375,9 +377,10 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
         driver: ClaudeAdapter.CLAUDE_PROVIDER,
         nativeTurnId: `turn:${turn.attemptId}`,
       }),
+      ...(opts.requeuedIfUnread === undefined ? {} : { requeuedIfUnread: opts.requeuedIfUnread }),
       message: {
         createdBy: "user",
-        creationSource: "web",
+        creationSource: opts.creationSource ?? "web",
         messageId:
           opts.messageId ??
           MessageId.make(`steer-${turn.attemptId}-${fake.controller.offers().length}`),
@@ -3939,11 +3942,22 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
   it.effect("sends a leading path as literal text without disabling slash commands", () =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness({ modelSelection: CLAUDE_TEST_RESTART_MODEL_SELECTION });
-      const turn = yield* h.startTurn("Find the trace files.");
       const path = "/private/var/tmp/traces";
-      yield* h.steerTurn(turn, path);
+      const appContext = [{ key: "mcp_app_item-1", text: "Look at trace 42" }];
+      yield* h.startTurn(`/review ${path}`, { appContext });
+      assert.equal(h.claude.offers()[0]?.message.content, `/review ${path}`);
+      yield* h.finishTurn();
+      const turn = yield* h.startTurn(path, { appContext });
+      assert.deepEqual(h.claude.offers()[1]?.message.content, [
+        {
+          type: "text",
+          text: "<external_mcp_app_item-1>Look at trace 42</external_mcp_app_item-1>",
+        },
+        { type: "text", text: path },
+      ]);
+      yield* h.steerTurn(turn, path, { appContext });
       yield* h.steerTurn(turn, `/review ${path}`);
-      const [, steer, command] = h.claude.offers();
+      const [, , steer, command] = h.claude.offers();
       assert.equal(steer?.message.content, path);
       assert.equal(steer?.priority, "next");
       assert.isTrue(steer?.client_composed);
@@ -3958,6 +3972,17 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
       title: "warns that a steer Claude never read before Stop was not delivered",
     },
     {
+      // A person's answer to a retained question is sent by the server on their behalf.
+      readBy: "none",
+      creationSource: "server",
+      title: "warns about an unread answer the server sent for a person",
+    },
+    {
+      readBy: "none",
+      requeuedIfUnread: true,
+      title: "asks nobody to resend an unread steer the orchestrator requeues",
+    },
+    {
       readBy: "started",
       title: "leaves a command alone once Claude has read the steer",
     },
@@ -3965,8 +3990,9 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
       readBy: "assistant",
       title: "lets Claude read a steer after moving its foreground command to the background",
     },
-  ] as const)("$title", ({ readBy }) =>
+  ] as const)("$title", ({ readBy, ...row }) =>
     Effect.gen(function* () {
+      const requeued = "requeuedIfUnread" in row;
       const toolUseId = "toolu-unread-steer-bash";
       const moves: Array<string> = [];
       const h = yield* makeClaudeHarness({
@@ -3990,7 +4016,10 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         ),
       );
       yield* TestClock.adjust("2 seconds");
-      yield* h.steerTurn(turn, "Codeword: PELICAN. Remember it, I will ask for it later.");
+      yield* h.steerTurn(turn, "Codeword: PELICAN. Remember it, I will ask for it later.", {
+        ...("creationSource" in row ? { creationSource: row.creationSource } : {}),
+        ...(requeued ? { requeuedIfUnread: true } : {}),
+      });
       const steerUuid = h.claude.promptUuid(1);
       assert.equal(h.claude.offers()[1]?.priority, "next");
       yield* TestClock.adjust(999);
@@ -4040,8 +4069,10 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
       const undelivered = notices.find((m) =>
         /not (have )?(been )?delivered|never (reached|delivered)/i.test(m ?? ""),
       );
-      if (readBy !== "none") {
+      if (readBy !== "none" || requeued) {
         assert.isUndefined(undelivered);
+        // The orchestrator requeues the unread notice from this receipt.
+        if (requeued) assert.equal(h.harness.eventsOf("steer.updated").at(-1)?.status, "cancelled");
         return;
       }
       assert.isDefined(undelivered);
@@ -6358,6 +6389,40 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("only changes Claude prompt suggestions when the query can safely resume", () =>
+    Effect.gen(function* () {
+      const closing = yield* Deferred.make<void>();
+      const h = yield* makeClaudeHarness({
+        promptSuggestions: true,
+        query: {
+          closeEndsStream: (index) => index !== 0,
+          onClose: () => Deferred.succeed(closing, undefined).pipe(Effect.asVoid),
+        },
+      });
+      const agent = { createdBy: "agent", creationSource: "mcp" } as const;
+      yield* h.startTurn("Review this change.", agent);
+      yield* h.finishTurn();
+      assert.isFalse(h.claude.latestOptions()?.promptSuggestions);
+
+      const reply = yield* h.startTurn("Run the tests.").pipe(Effect.forkScoped);
+      yield* Deferred.await(closing);
+      assert.equal(h.claude.processCount(), 1);
+      yield* h.claude.endProcess(0);
+      yield* Fiber.join(reply);
+      const resumed = h.claude.latestOptions();
+      assert.isTrue(resumed?.promptSuggestions);
+      assert.equal(resumed?.resume, NATIVE_SESSION);
+      yield* h.claude.emitAndWait(wakeTaskStarted);
+      yield* h.finishTurn();
+
+      yield* h.startTurn("Check the build.", agent);
+      assert.strictEqual(h.claude.latestOptions(), resumed);
+      yield* h.finishTurn();
+      yield* h.claude.emitAndWait(F.promptSuggestion("Check the logs"));
+      assert.isEmpty(h.harness.eventsOf("prompt_suggestion.updated"));
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect.each(["root", "mcp", "subagent", "remote"] as const)(
     "asks Claude for prompt suggestions only on user-driven threads (%s)",
     (lineage) =>
@@ -8084,9 +8149,9 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  it.effect(
-    "a pending session cron reported by the Stop hook keeps the idle Claude session alive",
-    () =>
+  it.effect.each([{ exitsDuringTurn: false }, { exitsDuringTurn: true }] as const)(
+    "a pending session cron keeps the idle Claude session alive and is listed until its process ends (exitsDuringTurn=$exitsDuringTurn)",
+    ({ exitsDuringTurn }) =>
       Effect.gen(function* () {
         const h = yield* makeClaudeHarness();
         yield* h.startTurn("Run this at 00:13.");
@@ -8117,6 +8182,28 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         );
         yield* h.finishTurn("Scheduled.");
         assert.isTrue(yield* h.hasPendingBackgroundWork);
+        assert.lengthOf(h.publishedRoster(), 1);
+        assert.isFalse(backgroundWorkHoldsCompletion(h.publishedRoster()));
+
+        if (exitsDuringTurn) {
+          yield* h.startTurn("Anything else?", { providerTurnOrdinal: 2 });
+          yield* h.claude.endStream;
+          yield* h.awaitTerminal(2);
+        } else {
+          yield* h.runtime.interruptTurn({
+            providerThread: h.lastProviderThread(),
+            providerTurnId: h.harness.terminals()[0]!.providerTurnId,
+            requestRuntimeRestart: true,
+          });
+        }
+        yield* h.harness.awaitEventOf(
+          "provider_thread.updated",
+          (e) =>
+            e.providerThread.status === "idle" &&
+            (e.providerThread.pendingBackgroundTasks?.length ?? 0) === 0,
+        );
+        assert.deepEqual(h.publishedRoster(), []);
+        assert.isFalse(yield* h.hasPendingBackgroundWork);
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
@@ -9101,6 +9188,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         const settingsPath = NodePath.join(directory, "settings.json");
         yield* fileSystem.writeFileString(settingsPath, "{}");
         const h = yield* makeClaudeHarness({
+          promptSuggestions: true,
           settings: { ...DEFAULT_CLAUDE_SETTINGS, launchArgs: `--settings "${settingsPath}"` },
         });
 

@@ -263,6 +263,56 @@ it.effect(
     }),
 );
 
+it.effect.each([
+  { label: "a reused checkpoint", source: 2, copy: true, calls: ["copy"] },
+  {
+    label: "a copy in a shared checkout",
+    source: 2,
+    copy: true,
+    shared: true,
+    calls: ["copy", "snapshot"],
+  },
+  { label: "a declined copy", source: 2, copy: false, calls: ["copy", "snapshot"] },
+])("baselines a turn after steered queued messages with $label", (row) =>
+  Effect.gen(function* () {
+    const scope = scopeFor("queue-gap", "/repo/queue-gap");
+    const calls = yield* Ref.make<ReadonlyArray<string>>([]);
+    const record = (call: string) => Ref.update(calls, (current) => [...current, call]);
+    const layerTest = CheckpointService.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          layerNoTrackedFolders,
+          checkpointStoreTestLayer({
+            isGitRepository: () => Effect.succeed(true),
+            hasCheckpointRef: () => Effect.succeed(false),
+            copyCheckpointRefIfUnchanged: () => record("copy").pipe(Effect.as(row.copy)),
+            captureCheckpoint: () => record("snapshot").pipe(Effect.as(null)),
+          }),
+        ),
+      ),
+      Layer.provideMerge(NodeCrypto.layer),
+    );
+
+    yield* Effect.gen(function* () {
+      const checkpoints = yield* CheckpointService.CheckpointServiceV2;
+      const baseline = yield* checkpoints
+        .captureBaseline({
+          scope,
+          ordinalWithinScope: 4,
+          sourceOrdinalWithinScope: row.source,
+          ...(row.shared
+            ? { thread: { projectId: ProjectId.make("project:queue-gap"), worktreePath: null } }
+            : {}),
+        })
+        .pipe(Effect.forkChild);
+      yield* TestClock.adjust("5 seconds");
+      yield* Fiber.join(baseline);
+      assert.deepEqual(yield* Ref.get(calls), row.calls);
+    }).pipe(Effect.provide(layerTest));
+  }),
+);
+
 it.effect(
   "asks Git about a tracked repository once a turn and snapshots it only when changed",
   () =>

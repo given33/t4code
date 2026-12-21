@@ -1,4 +1,5 @@
 import { ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { routineSpan } from "@t3tools/shared/observability";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -82,6 +83,11 @@ const tokenFromBytes = (bytes: Uint8Array): string => Buffer.from(bytes).toStrin
 const idleMs = (since: AliveMark, now: AliveMark): number =>
   Math.max(now.wallMs - since.wallMs, now.monotonicMs - since.monotonicMs);
 
+const latestAliveMark = (previous: AliveMark, next: AliveMark): AliveMark => ({
+  wallMs: next.wallMs,
+  monotonicMs: Math.max(previous.monotonicMs, next.monotonicMs),
+});
+
 const getHttpMcpEndpointHost = (address: NetAddress.IpAddress): string =>
   NetAddress.isUnspecified(address)
     ? "127.0.0.1"
@@ -164,38 +170,46 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
     },
   );
 
-  const resolve: McpSessionRegistryShape["resolve"] = Effect.fn("McpSessionRegistry.resolve")(
-    function* (rawToken) {
-      if (rawToken.length === 0) return undefined;
-      const tokenHash = yield* hashToken(rawToken);
-      const alive = yield* currentAliveMark;
-      return yield* SynchronizedRef.modify(state, ({ records }) => {
+  const resolve: McpSessionRegistryShape["resolve"] = Effect.fn("McpSessionRegistry.resolve", {
+    attributes: routineSpan,
+  })(function* (rawToken) {
+    if (rawToken.length === 0) return undefined;
+    const tokenHash = yield* hashToken(rawToken);
+    return yield* SynchronizedRef.modifyEffect(state, ({ records }) =>
+      Effect.gen(function* () {
         const record = records.get(tokenHash);
         if (!record || record.expired) return [undefined, { records }] as const;
+        const alive = yield* currentAliveMark;
         if (idleMs(record.lastAlive, alive) > livenessWindowMs) {
           const next = new Map(records);
           next.set(tokenHash, { ...record, expired: true });
           return [undefined, { records: next }] as const;
         }
         const next = new Map(records);
-        next.set(tokenHash, { ...record, lastAlive: alive });
+        next.set(tokenHash, { ...record, lastAlive: latestAliveMark(record.lastAlive, alive) });
         return [record.scope, { records: next }] as const;
-      });
-    },
-  );
+      }),
+    );
+  });
 
   const touch: McpSessionRegistryShape["touch"] = Effect.fn("McpSessionRegistry.touch")(
     function* (threadId) {
-      const alive = yield* currentAliveMark;
-      yield* SynchronizedRef.update(state, ({ records }) => {
-        const next = new Map(records);
-        for (const [tokenHash, record] of records) {
-          if (record.scope.thread.threadId === threadId) {
-            next.set(tokenHash, { ...record, lastAlive: alive, expired: false });
+      yield* SynchronizedRef.updateEffect(state, ({ records }) =>
+        Effect.gen(function* () {
+          const alive = yield* currentAliveMark;
+          const next = new Map(records);
+          for (const [tokenHash, record] of records) {
+            if (record.scope.thread.threadId === threadId) {
+              next.set(tokenHash, {
+                ...record,
+                lastAlive: latestAliveMark(record.lastAlive, alive),
+                expired: false,
+              });
+            }
           }
-        }
-        return { records: next };
-      });
+          return { records: next };
+        }),
+      );
     },
   );
 

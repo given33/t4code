@@ -196,6 +196,7 @@ describe("browser API CORS", () => {
       expect(allowedHeaders.has("range")).toBe(true);
       expect(allowedHeaders.has("if-none-match")).toBe(true);
       expect(allowedHeaders.has("if-modified-since")).toBe(true);
+      expect(allowedHeaders.has("range")).toBe(true);
 
       const getResponse = await handler(
         new Request("https://backend.example/api/environment", {
@@ -203,13 +204,11 @@ describe("browser API CORS", () => {
           headers: { origin: "https://app.t3.codes", range: "bytes=-512" },
         }),
       );
-      const exposedHeaders = new Set(
-        (getResponse.headers.get("access-control-expose-headers") ?? "")
-          .split(",")
-          .map((header) => header.trim().toLowerCase()),
-      );
-      expect(exposedHeaders.has("content-range")).toBe(true);
-      expect(exposedHeaders.has("etag")).toBe(true);
+      const exposedHeaders = getResponse.headers
+        .get("access-control-expose-headers")
+        ?.toLowerCase();
+      expect(exposedHeaders).toContain("etag");
+      expect(exposedHeaders).toContain("content-range");
     } finally {
       await dispose();
     }

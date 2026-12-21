@@ -43,6 +43,7 @@ export class AntigravityUsage extends Context.Service<
     readonly scan: (input: {
       readonly instances: ReadonlyArray<ProviderUsageInstance<AntigravitySettings>>;
       readonly windowStartMs: number;
+      readonly retentionCutoffMs: number;
       readonly fromMemory?: boolean;
       readonly maxStaleMs?: number;
     }) => Effect.Effect<ReadonlyArray<ProviderUsageScan>, UsageReadError>;
@@ -194,6 +195,7 @@ const make = Effect.gen(function* () {
   const scan: AntigravityUsage["Service"]["scan"] = Effect.fn("AntigravityUsage.scan")(function* ({
     instances,
     windowStartMs,
+    retentionCutoffMs,
     fromMemory = false,
     maxStaleMs,
   }) {
@@ -282,7 +284,12 @@ const make = Effect.gen(function* () {
           ).pipe(Effect.provideService(Path.Path, path));
           return buildScanned(dirs, cachedResult, false);
         }
-        const result = yield* readAntigravityUsage(dirs, windowStartMs, cache).pipe(
+        const result = yield* readAntigravityUsage(
+          dirs,
+          windowStartMs,
+          cache,
+          retentionCutoffMs,
+        ).pipe(
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
         );
@@ -304,12 +311,13 @@ export const antigravityUsageReader: ProviderUsageReader<AntigravitySettings, An
   provider: "antigravity",
   rateModel: antigravityRateModel,
   awaitPersisted: () => AntigravityUsage.pipe(Effect.flatMap((usage) => usage.awaitPersisted)),
-  scan: ({ instances, windowStartMs, fromMemory, maxStaleMs }) =>
+  scan: ({ instances, windowStartMs, retentionCutoffMs, fromMemory, maxStaleMs }) =>
     AntigravityUsage.pipe(
       Effect.flatMap((usage) =>
         usage.scan({
           instances,
           windowStartMs,
+          retentionCutoffMs,
           ...(fromMemory === undefined ? {} : { fromMemory }),
           ...(maxStaleMs === undefined ? {} : { maxStaleMs }),
         }),

@@ -18,8 +18,10 @@ describe("resolveEffortGlyph", () => {
 
   const codex = descriptor(["low", "medium", "high", "xhigh", "max", "ultra", "persistent"]);
 
+  const fx = descriptor(["auto", "low", "medium", "high", "xhigh", "max"]);
+
   it("fills bars up to the current level and leaves max and workflow levels off the scale", () => {
-    for (const model of [claude, codex]) {
+    for (const model of [claude, codex, fx]) {
       expect(resolveEffortGlyph(model, "xhigh")).toEqual({
         count: 4,
         filled: 4,
@@ -82,4 +84,13 @@ describe("effortBarHeights", () => {
       expect(Number.isInteger(step) && step! > 0).toBe(true);
     },
   );
+
+  it("names Auto instead of filling a bar for it", () => {
+    expect(resolveEffortGlyph(fx, "auto")).toEqual({
+      count: 4,
+      filled: 4,
+      special: "Auto",
+      label: "Auto",
+    });
+  });
 });

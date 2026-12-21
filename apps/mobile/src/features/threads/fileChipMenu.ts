@@ -93,6 +93,8 @@ export function fileChipMenu(
   resolve: MessageResolver = mSource,
   skillOrResolveLibraryKind?: SkillChipMenuInfo | ((mimeType: string) => "image" | "video" | null),
   resolveLibraryKindArg?: (mimeType: string) => "image" | "video" | null,
+  /** Whether a turn of the thread changed the file, so its diff can open at it. */
+  canOpenInDiff = false,
 ): MarkdownFileContextMenu {
   const skill =
     typeof skillOrResolveLibraryKind === "function" ? undefined : skillOrResolveLibraryKind;
@@ -105,6 +107,7 @@ export function fileChipMenu(
   return {
     title: skill ? formatSkillChipMenuTitle(skill) : (target.fullPath ?? target.relativePath ?? ""),
     actions: [
+      ...(canOpenInDiff ? [{ id: "open-in-diff", title: resolve(msg("Open diff")) }] : []),
       ...(target.fullPath ? [{ id: "copy-full-path", title: resolve(msg("Copy full path")) }] : []),
       ...(target.relativePath
         ? [{ id: "copy-relative-path", title: resolve(msg("Copy relative path")) }]

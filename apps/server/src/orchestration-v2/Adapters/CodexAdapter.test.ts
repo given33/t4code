@@ -1470,18 +1470,28 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
     { codex: "records it", recorded: true, rejected: false, end: "completed" as const },
     { codex: "drops it on Stop", recorded: false, rejected: false, end: "interrupted" as const },
     { codex: "rejects it", recorded: false, rejected: true, end: "completed" as const },
+    // The orchestrator requeues this one, so it must see it as unread.
+    {
+      codex: "rejects a requeued notice",
+      recorded: false,
+      rejected: true,
+      requeuedIfUnread: true,
+      end: "completed" as const,
+    },
   ])("a steer stays pending until Codex records it: Codex $codex", (scenario) =>
     Effect.gen(function* () {
       const steerMessageId = MessageId.make("message-steer-delivery");
       const release = yield* Deferred.make<void>();
       const { harness, thread } = yield* openCodexHarness({
         scenario: `steer-delivery-${scenario.end}-${scenario.recorded}`,
+        promptSuggestions: Effect.succeed(true),
         client: {
           onTurnStart: ({ threadId, turnId, controller }) =>
             Deferred.await(release).pipe(
               Effect.andThen(controller.completeTurn({ threadId, turnId, status: scenario.end })),
             ),
           onRequest: (method, params, ctrl, fallback) => {
+            if (method === "thread/sample") return Effect.succeed({ text: "Run tests" });
             if (method !== "turn/steer") return fallback();
             const { threadId, expectedTurnId } = params as {
               readonly threadId: string;
@@ -1520,13 +1530,20 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           },
         },
       });
-      const turn = yield* thread.startTurn("Work.");
+      const turn = yield* thread.startTurn("Work.", { createdBy: "agent", creationSource: "mcp" });
       yield* turn.awaitStarted();
       const steered = yield* turn
-        .steer("Use the smaller change.", { messageId: steerMessageId })
+        .steer("Use the smaller change.", {
+          messageId: steerMessageId,
+          ...("requeuedIfUnread" in scenario ? { requeuedIfUnread: true } : {}),
+        })
         .pipe(Effect.exit);
       assert.equal(Exit.isFailure(steered), scenario.rejected);
       assert.equal((yield* turn.awaitTerminal()).status, scenario.end);
+      if (scenario.recorded) {
+        const suggestion = yield* harness.awaitEventOf("prompt_suggestion.updated");
+        assert.equal(suggestion.runId, turn.runId);
+      }
       assert.deepEqual(
         harness.eventsOf("steer.updated").map((event) => ({
           messageId: event.messageId,
@@ -1536,7 +1553,13 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         [
           { messageId: steerMessageId, status: "pending", runId: turn.runId },
           ...(scenario.rejected || scenario.recorded
-            ? [{ messageId: steerMessageId, status: "completed", runId: turn.runId }]
+            ? [
+                {
+                  messageId: steerMessageId,
+                  status: "requeuedIfUnread" in scenario ? "cancelled" : "completed",
+                  runId: turn.runId,
+                },
+              ]
             : []),
         ],
       );
@@ -2222,13 +2245,16 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           },
         },
       );
-      const { turn: first } = yield* thread.turn("Add a subtract function.");
+      yield* thread.turn("Review this change.", { createdBy: "agent", creationSource: "mcp" });
+      const { turn: human } = yield* thread.turn("Add a subtract function.", {
+        creationSource: "mobile",
+      });
       const suggestion = yield* harness.awaitEventOf("prompt_suggestion.updated");
       assert.deepEqual(suggestion, {
         type: "prompt_suggestion.updated",
         driver: CODEX_DRIVER_KIND,
         threadId: thread.threadId,
-        runId: first.runId,
+        runId: human.runId,
         text: "add tests for subtract",
       });
 
@@ -2240,6 +2266,8 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       assert.include(receipt, '"cached_input_tokens":11264');
       assert.notInclude(receipt, "add tests for subtract");
 
+      yield* thread.turn("Check CI.", { scheduledTaskId: ScheduledTaskId.make("check-ci") });
+      yield* thread.turn("/compact");
       yield* Ref.set(enabled, false);
       yield* thread.turn("Continue the task.");
       const sampleRequests = controller
@@ -3150,17 +3178,21 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
   );
 
   // regression: #60027 five 16 kHz recordings fit in 50 MiB on disk but not Codex's decoded budget
-  it.effect("keeps a batch over Codex's decoded audio budget out of native audio", () =>
+  it.effect.each(["wav", "mp3"])("skips over-budget native audio (%s)", (format) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const attachmentsDir = yield* fs.makeTempDirectoryScoped();
       const dataBytes = 288 * 16_000 * 2;
+      // 12,000 silent MPEG-1 Layer III frames at 48 kHz, 128 kbps, 1,152 samples each.
+      const frame = Buffer.alloc(384);
+      frame.writeUInt32BE(0xfffb94c0);
+      const mp3 = Buffer.alloc(12_000 * frame.length, frame);
       const clips = Array.from({ length: 5 }, (_, index) => ({
         type: "file" as const,
         id: `voice-${index}`,
-        name: `voice-${index}.wav`,
-        mimeType: "audio/wav",
-        sizeBytes: dataBytes + 44,
+        name: `voice-${index}.${format}`,
+        mimeType: format === "wav" ? "audio/wav" : "audio/mpeg",
+        sizeBytes: format === "wav" ? dataBytes + 44 : mp3.length,
       }));
       const header = Buffer.from(
         "524946460000000057415645666d74201000000001000100803e0000007d0000020010006461746100000000",
@@ -3170,11 +3202,15 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
       header.writeUInt32LE(dataBytes, 40);
       for (const clip of clips) {
         const path = resolveAttachmentPath({ attachmentsDir, attachment: clip })!;
-        yield* fs.writeFile(path, header);
-        yield* fs.truncate(path, dataBytes + 44);
+        if (format === "mp3") {
+          yield* fs.writeFile(path, mp3);
+        } else {
+          yield* fs.writeFile(path, header);
+          yield* fs.truncate(path, dataBytes + 44);
+        }
       }
       const { thread, controller } = yield* openCodexHarness({
-        scenario: "codex-wav-decoded-budget",
+        scenario: `codex-${format}-decoded-budget`,
         attachmentsDir,
         models: Effect.succeed([
           {

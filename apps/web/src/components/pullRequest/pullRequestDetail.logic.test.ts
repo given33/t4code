@@ -1,6 +1,7 @@
 import { mSource } from "gt-react";
 import { SourceControlProviderKind } from "@t3tools/contracts";
 import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
+import { canPerformPullRequestAction } from "@t3tools/client-runtime/pull-request-actions";
 import {
   GitCommandError,
   IssueOperationError,
@@ -35,7 +36,6 @@ import {
   resolveThreadPanelPullRequestAction,
   buildPullRequestCommentContext,
   buildFixFindingHandoff,
-  canDeletePullRequestBranch,
   buildFixFindingsHandoff,
   groupPullRequestTimelineConversations,
   filterPullRequestConversationItems,
@@ -455,7 +455,7 @@ describe("pull request timeline", () => {
     expect(titles("gitlab")).toEqual(["Merge request closed", "opened this merge request"]);
   });
 
-  it("keeps source order at equal instants with different UTC offsets", () => {
+  it("puts the later-listed event first at equal instants with different UTC offsets", () => {
     const commit = TIMELINE_SOURCE.commits[0]!;
     const events = buildPullRequestTimeline({
       ...TIMELINE_SOURCE,
@@ -466,7 +466,7 @@ describe("pull request timeline", () => {
         { ...commit, oid: "c", committedDate: "2026-07-02T00:01:00Z" },
       ],
     });
-    expect(events.map((e) => e.id)).toEqual(["c", "a", "b", "created"]);
+    expect(events.map((e) => e.id)).toEqual(["c", "b", "a", "created"]);
   });
   it("groups conversation sections without crossing commits or PR updates", () => {
     const events = buildPullRequestTimeline({
@@ -1616,13 +1616,20 @@ describe("how the branch stands against its base", () => {
   const detail = (overrides: Record<string, unknown> = {}) =>
     ({
       state: "open",
+      isDraft: false,
       mergeability: "mergeable",
       baseComparison: "behind",
       behindBy: 12,
-      capabilities: { updateMethods: ["merge", "rebase"] },
-      viewerPermissions: { updateMethods: ["merge", "rebase"] },
+      capabilities: {
+        actions: ["update-branch", "merge", "enable-auto-merge"],
+        updateMethods: ["merge", "rebase"],
+      },
+      viewerPermissions: {
+        actions: ["update-branch", "merge", "enable-auto-merge"],
+        updateMethods: ["merge", "rebase"],
+      },
       ...overrides,
-    }) as Parameters<typeof resolveBaseFreshness>[0];
+    }) as unknown as Parameters<typeof resolveBaseFreshness>[0];
 
   it("says nothing where the host could not compare, rather than claiming it is current", () => {
     expect(resolveBaseFreshness(detail({ baseComparison: "unknown" }))).toBeNull();
@@ -1631,7 +1638,9 @@ describe("how the branch stands against its base", () => {
 
   it("narrows to what this reader may actually take", () => {
     expect(
-      resolveBaseFreshness(detail({ viewerPermissions: { updateMethods: ["merge"] } }))?.methods,
+      resolveBaseFreshness(
+        detail({ viewerPermissions: { actions: ["update-branch"], updateMethods: ["merge"] } }),
+      )?.methods,
     ).toEqual(["merge"]);
   });
 });
@@ -1800,6 +1809,8 @@ describe("when the source branch can be deleted", () => {
     overrides: { deleteBranch?: boolean; allowed?: boolean } = {},
   ) => ({
     state,
+    isDraft: false,
+    mergeability: "mergeable",
     capabilities: {
       deleteBranch: overrides.deleteBranch ?? true,
       actions: ["delete-branch" as const],
@@ -1807,11 +1818,11 @@ describe("when the source branch can be deleted", () => {
     viewerPermissions: {
       actions: overrides.allowed === false ? [] : (["delete-branch"] as const),
     },
-  });
+  }) as unknown as Parameters<typeof canPerformPullRequestAction>[0];
 
   it("needs both the host capability and the viewer's permission", () => {
-    expect(canDeletePullRequestBranch(branchDetail("merged", { deleteBranch: false }))).toBe(false);
-    expect(canDeletePullRequestBranch(branchDetail("merged", { allowed: false }))).toBe(false);
+    expect(canPerformPullRequestAction(branchDetail("merged", { deleteBranch: false }), "delete-branch")).toBe(false);
+    expect(canPerformPullRequestAction(branchDetail("merged", { allowed: false }), "delete-branch")).toBe(false);
   });
 });
 

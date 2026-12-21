@@ -5132,6 +5132,35 @@ describe("OrchestratorMcpService thread list", () => {
       Effect.provide(service),
     ),
   );
+
+  it.effect("keeps a page within the result budget when one row's background command is long", () =>
+    Effect.gen(function* () {
+      const longThread = {
+        ...shell("thread:long-command", "project:long", false),
+        pendingBackgroundTasks: [
+          { taskId: "shell-1", kind: "command" as const, description: "x".repeat(40_000) },
+        ],
+      };
+      const afterThread = shell("thread:after-long-command", "project:long", false);
+      activeShells = [longThread, afterThread];
+      activeSnapshotShells = [longThread, afterThread];
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const page = yield* mcp.listThreads(client, { allProjects: true, limit: 1 });
+      assert.deepStrictEqual(
+        [page.threads.map((thread) => thread.threadId), page.nextCursor],
+        [["thread:long-command"], 1],
+      );
+      assert.isAtMost(Buffer.byteLength(JSON.stringify(page), "utf8"), 30_000);
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          activeShells = shells;
+          activeSnapshotShells = shells;
+        }),
+      ),
+      Effect.provide(service),
+    ),
+  );
 });
 
 describe("OrchestratorMcpService thread stop", () => {

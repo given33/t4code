@@ -69,6 +69,8 @@ export interface ImportedWorkspace {
   readonly worktreePath: string;
   readonly branch: string | null;
   readonly undo: Effect.Effect<void>;
+  /** Spends resources (such as a pending upload) only after the thread is durably written. */
+  readonly commit?: Effect.Effect<void>;
 }
 
 /**
@@ -109,14 +111,14 @@ export const importedThreadIdForSource = (
       Effect.orDie,
     );
 
+/** Upstream name for the same deterministic import id; T4 keeps the JSON-tuple hash. */
+export const importedThreadId = importedThreadIdForSource;
+
 const make = Effect.gen(function* () {
   const sink = yield* EventSink.EventSinkV2;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const crypto = yield* Digest.Digest;
   const imports = yield* KeyedLock.make<ThreadId>();
-
-  const importedThreadId = (source: OrchestratorMcpThreadImportInput["source"]) =>
-    importedThreadIdForSource(crypto, source);
 
   const historyEvents = (
     threadId: ThreadId,
@@ -134,7 +136,7 @@ const make = Effect.gen(function* () {
   const importThread: ThreadImportService["Service"]["importThread"] = Effect.fn(
     "ThreadImportService.importThread",
   )(function* (input) {
-    const threadId = yield* importedThreadId(input.source);
+    const threadId = yield* importedThreadId(crypto, input.source);
     const created = yield* imports.withLock(
       threadId,
       Effect.gen(function* () {
@@ -142,9 +144,9 @@ const make = Effect.gen(function* () {
           .getThreadShell(threadId)
           .pipe(Effect.mapError((cause) => new ThreadImportWriteError({ threadId, cause })));
         let landed = existing;
+        let workspace: ImportedWorkspace | undefined;
         if (existing === null) {
-          const workspace =
-            input.workspace === undefined ? undefined : yield* input.workspace(threadId);
+          workspace = input.workspace === undefined ? undefined : yield* input.workspace(threadId);
           const now = yield* DateTime.now;
           const thread: OrchestrationV2AppThread = {
             createdBy: "agent",
@@ -216,7 +218,9 @@ const make = Effect.gen(function* () {
               Effect.onInterrupt(() =>
                 threads.getThreadShell(threadId).pipe(
                   Effect.flatMap((written) =>
-                    written === null ? (workspace?.undo ?? Effect.void) : Effect.void,
+                    written === null
+                      ? (workspace?.undo ?? Effect.void)
+                      : (workspace?.commit ?? Effect.void),
                   ),
                   // A lookup that fails says nothing about the write: keep the checkout.
                   Effect.ignore,
@@ -236,6 +240,9 @@ const make = Effect.gen(function* () {
           if (landed.linkOrigin?.sessionId !== input.linkOrigin?.sessionId) {
             return yield* new ThreadImportOtherLinkError({ threadId });
           }
+        }
+        if (workspace?.commit !== undefined) {
+          yield* workspace.commit;
         }
         return landed === null;
       }),

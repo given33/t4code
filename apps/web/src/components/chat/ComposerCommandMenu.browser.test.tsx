@@ -4,7 +4,7 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@t3tools/contracts";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -23,10 +23,12 @@ const items: ComposerCommandItem[] = Array.from({ length: 30 }, (_, index) => ({
 }));
 
 function Menu(props: { activeItemId: string | null; loading?: boolean }) {
+  const composerFormRef = useRef<HTMLFormElement>(null);
   return (
     <div className="w-80">
       <ComposerCommandMenu
         listId="suggestions"
+        composerFormRef={composerFormRef}
         items={props.loading ? [] : items}
         resolvedTheme="light"
         isLoading={props.loading ?? false}
@@ -34,6 +36,7 @@ function Menu(props: { activeItemId: string | null; loading?: boolean }) {
         activeItemId={props.activeItemId}
         onHighlightedItemChange={() => {}}
         onSelect={() => {}}
+        onDismiss={() => {}}
       />
     </div>
   );
@@ -113,6 +116,7 @@ function HoverMenu(props: { activeItemId?: string }) {
       <div className="w-80 **:data-[slot=scroll-area-viewport]:max-h-68" data-testid="menu-host">
         <ComposerCommandMenu
           listId="suggestions"
+          composerFormRef={{ current: null }}
           items={items}
           resolvedTheme="light"
           isLoading={false}
@@ -120,6 +124,7 @@ function HoverMenu(props: { activeItemId?: string }) {
           activeItemId={props.activeItemId ?? activeItemId}
           onHighlightedItemChange={setActiveItemId}
           onSelect={() => {}}
+          onDismiss={() => {}}
         />
       </div>
     </>
@@ -245,6 +250,8 @@ it("renders categorized section headers for @ mentions on bare and searched quer
         activeItemId="thread:env:t1"
         onHighlightedItemChange={() => {}}
         onSelect={() => {}}
+        composerFormRef={{ current: null }}
+        onDismiss={() => {}}
       />
     </div>,
   );
@@ -265,10 +272,54 @@ it("renders categorized section headers for @ mentions on bare and searched quer
         activeItemId="model:codex:gpt-6.2-astra"
         onHighlightedItemChange={() => {}}
         onSelect={() => {}}
+        composerFormRef={{ current: null }}
+        onDismiss={() => {}}
       />
     </div>,
   );
 
   expect(screen.container.textContent).toContain("Threads");
   expect(screen.container.textContent).toContain("Models");
+});
+
+const UNAVAILABLE = "Pull requests are not available for this project.";
+
+function OutsideClickComposer() {
+  const composerFormRef = useRef<HTMLFormElement>(null);
+  const [open, setOpen] = useState(true);
+  return (
+    <div>
+      <button type="button">Conversation</button>
+      <form ref={composerFormRef}>
+        <textarea aria-label="Message" defaultValue="#" />
+      </form>
+      {open && (
+        <ComposerCommandMenu
+          listId="composer-suggestions"
+          composerFormRef={composerFormRef}
+          items={[]}
+          resolvedTheme="light"
+          isLoading={false}
+          triggerKind="pull-request"
+          emptyStateText={UNAVAILABLE}
+          activeItemId={null}
+          onHighlightedItemChange={() => {}}
+          onSelect={() => {}}
+          onDismiss={() => setOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+it("closes on a click outside the drawer and the composer, and stays open on clicks inside them", async () => {
+  await using screen = await render(<OutsideClickComposer />);
+  const notice = screen.getByText(UNAVAILABLE);
+
+  await userEvent.click(notice);
+  await userEvent.click(screen.getByRole("textbox", { name: "Message" }));
+  await expect.element(notice).toBeVisible();
+
+  await userEvent.click(screen.getByRole("button", { name: "Conversation" }));
+  await expect.element(notice).not.toBeInTheDocument();
 });

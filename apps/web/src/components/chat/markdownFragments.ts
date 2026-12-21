@@ -1,4 +1,5 @@
 import type { MouseEvent as ReactMouseEvent } from "react";
+import { githubHeadingSlug } from "@t3tools/shared/markdownStreamBlocks";
 
 export const SANITIZED_FRAGMENT_PREFIX = "user-content-";
 
@@ -77,14 +78,6 @@ type HeadingHastNode = {
   properties?: Record<string, unknown>;
   children?: HeadingHastNode[];
 };
-
-export function githubHeadingSlug(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
-    .replace(/ /g, "-");
-}
 
 // Math counts as its TeX source, as on GitHub, not as the glyphs its SVG draws.
 function headingText(node: HeadingHastNode): string {

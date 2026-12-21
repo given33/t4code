@@ -95,7 +95,7 @@ function isPathWord(
 // News style writes millions, billions and trillions as `$40mn`, `£1.2bn` and `$3tn`.
 const AMOUNT = String.raw`[0-9][0-9,._]*(?:[kK]|[mMbBtT]n?|[eE][0-9]+)?`;
 const CURRENCY_AMOUNT_QUERY = new RegExp(
-  String.raw`^\.?${AMOUNT}(?:[-–]\p{Sc}?(?:${AMOUNT})?)?(?:\+[A-Za-z]*|%)?(?:\/(?:[0-9]+(?:\.[0-9]+)?)?[A-Za-z]*)*[.,;:!?)*~"'«“‘‹’”»›…]*$`,
+  String.raw`^\.?${AMOUNT}(?:[-–]\p{Sc}?(?:${AMOUNT})?)?(?:\+[A-Za-z]*|%)?(?:\/(?:[0-9]+(?:\.[0-9]+)?)?[A-Za-z]*)*[.,;:!?\p{Pe}*~"'«“‘‹’”»›…]*$`,
   "u",
 );
 
@@ -112,9 +112,16 @@ export function detectComposerPathTrigger(token: string, tokenStart: number, cur
   return detectCjkComposerPathTrigger(token, tokenStart, cursor);
 }
 
+// Pull request chips also start right after full-width punctuation, as in `请看，#123`.
+const PULL_REQUEST_TRIGGER_PATTERN = new RegExp(
+  String.raw`(?:^|\p{Ps}|${SCRIPT_PUNCTUATION.source})#([\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*)?$`,
+  "u",
+);
+
 export function detectComposerPullRequestTrigger(token: string, cursor: number) {
+  // Full-width @ starts a mention, even when followed by `#123`.
   if (/^[@＠\p{Sc}]/u.test(token)) return null;
-  const match = /(?:^|\p{Ps})#([\p{L}\p{N}][\p{L}\p{N}_-]*)?$/u.exec(token);
+  const match = PULL_REQUEST_TRIGGER_PATTERN.exec(token);
   if (!match) return null;
   const query = match[1] ?? "";
   return {

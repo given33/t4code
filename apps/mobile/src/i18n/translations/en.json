@@ -984,6 +984,304 @@
   ],
   "282ea8ade30077e7": "You",
   "fdd298e5952bda51": "Answer the question to edit queued messages",
+  "e91952ce5869d80c": "now",
+  "a97d902d2ae15d65": [
+    [
+      "count"
+    ],
+    "m"
+  ],
+  "0cb3ef0a31d378bd": [
+    [
+      "count"
+    ],
+    "h"
+  ],
+  "1c5bbc27975de5fd": [
+    [
+      "count"
+    ],
+    "d"
+  ],
+  "b14f3ea04823081f": "just now",
+  "e8218ab1e3f848fe": [
+    [
+      "count"
+    ],
+    "m ago"
+  ],
+  "2ca22ce96f00d9a1": [
+    [
+      "count"
+    ],
+    "h ago"
+  ],
+  "fa500368c74b6c98": [
+    [
+      "count"
+    ],
+    "d ago"
+  ],
+  "72cd46bcad05b934": "ago",
+  "9f42ea1a264a99bd": [
+    "Opened ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "dd64ea6549b72a54": [
+    "Closed ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "0ae5631a48a3f69f": [
+    "Updated ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "9da2c420fd6b4f71": [
+    "Requested ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "6788f89a9d8b676d": [
+    "asked ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "82db057fe2984d62": [
+    "answered ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "87b26e723e2264c4": [
+    "by you, ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "f1acf6250b2122a1": [
+    "by ",
+    [
+      "who"
+    ],
+    ", ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "0423fedc1a75d222": [
+    [
+      "workflow"
+    ],
+    " · started ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
   "84207cfdd492fd97": "Context, no code",
   "79ffc779b271fe0b": [
     [
@@ -1018,6 +1316,15 @@
   "a49146194dd37d55": "Waits for the current turn to finish, then starts a new turn.",
   "db00c929f2ff47c0": "Steer or start",
   "8f978068b714399f": "Steers the current turn when it can take new input. Otherwise works like Queue, which starts a new turn when the thread is idle.",
+  "e28153207f21dbf5": "Daily at 02:00",
+  "c7ad0565a997b609": "Nightly dependency check",
+  "a9578aef80c2bf95": "Update outdated dependencies and open a PR if tests pass.",
+  "e8026bc1ecebaeb9": "Weekdays at 09:30",
+  "6e3e60deba762662": "Triage new issues",
+  "4d9fd9a664938601": "Label and summarize issues opened since yesterday.",
+  "3a213909e52af774": "Every 6 hours",
+  "6cb54d08789d796f": "Watch flaky tests",
+  "0b56144cfba079e9": "Rerun the flaky suite and report tests that failed twice.",
   "e72bf3694ce42fdd": "equals",
   "128f0ff976464016": "does not equal",
   "5b87f053a6eade85": "is one of",
@@ -5756,6 +6063,9 @@
   "bbb06b41a032f146": "Running subagents",
   "62d0b7045746d0a3": "Time and status",
   "064952735a6b1186": "Spacer",
+  "d6064ab3de2ceb9b": "Forget this send attempt?",
+  "95f6e6eb39eb739a": "Delivery is unconfirmed. The original message may still arrive.",
+  "5862b59a59f2ffb3": "Your draft will stay here. If you forget this attempt, sending again starts a separate side chat.",
   "df4fdf30955a7955": "Compacting before the cache expires…",
   "01072a167f10eb08": "Compacting…",
   "cd7b04b6cf312a8e": "Auto-compacted before cache expiry",
@@ -8546,6 +8856,51 @@
     ],
     "..."
   ],
+  "710b4429b8e77959": "You are offline",
+  "73ae933280f91012": "Syncing threads...",
+  "4b1d10bc052bf149": "Loading threads...",
+  "b657e8b493467eb8": [
+    "Reconnecting to ",
+    [
+      "environment"
+    ]
+  ],
+  "d4efac8239be04b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Reconnecting ",
+          [
+            "count"
+          ],
+          " environment"
+        ],
+        "other": [
+          "Reconnecting ",
+          [
+            "count"
+          ],
+          " environments"
+        ]
+      }
+    ]
+  ],
+  "db330a304b3c7a17": "Not connected",
+  "5bd53cc3c8ecec50": "Loading environments",
+  "06a6837ef2355d03": "Checking saved environments on this device.",
+  "476fd625ccf17b09": "No environments connected",
+  "e5739bec88e46560": "Add an environment to load projects and start coding sessions.",
+  "b0a2aea74890dbd9": "Environment unavailable",
+  "a1b1ad7638c27b05": "The saved environment is offline. Check the URL or start the environment, then retry.",
+  "4232ec1946495fe2": "Loading threads",
+  "45309e4e87cd56db": "Connecting to environment",
+  "552e6bb504844616": "Loading projects and threads from the saved environment.",
+  "78ae0b1006dcefe8": "No projects found",
+  "f5fc4bc69775b43d": "The connected environment did not report any projects.",
+  "2451a27fb2dd15e8": "No threads yet",
+  "7c2012f984145017": "Create a task to start a new coding runtime in one of your connected projects.",
   "0c384f5e637183da": [
     "Peer blocked: ",
     [
@@ -11393,6 +11748,13 @@
       "path"
     ]
   ],
+  "15166c1be00d83be": "Unavailable",
+  "9934be8a15d616f3": [
+    [
+      "amount"
+    ],
+    " (partial)"
+  ],
   "730cbd27813906fc": [
     [
       "count",
@@ -13584,12 +13946,6 @@
       "observed"
     ]
   ],
-  "ae12614ead202764": [
-    "Requested ",
-    [
-      "time"
-    ]
-  ],
   "f574e91662aef3a8": "Reject",
   "01a419e11bbdf6df": "Add machine",
   "53d86c6c1d6bd54c": "Add it only if the machine shows this code.",
@@ -14002,7 +14358,6 @@
     ],
     " to approve this device"
   ],
-  "710b4429b8e77959": "You are offline",
   "cb9df5ba8a245f8d": [
     "Connecting to ",
     [
@@ -14769,7 +15124,6 @@
   ],
   "474b1f525959ccda": "Choose another project or create a new task.",
   "ab2bc227a65b87d3": "Choose another environment or create a new task.",
-  "2451a27fb2dd15e8": "No threads yet",
   "d9f2653c30769c69": "Create a task to start a new coding session.",
   "48fd5559566d388a": "Dismiss notice",
   "0f504cbe523e5f00": "Until it clears",
@@ -14853,18 +15207,6 @@
   "01d4c303ea0528cd": "Unpinned thread",
   "c9d86f68f5e2e61f": "Undo",
   "f046283284b14165": "Opens environment settings",
-  "5bd53cc3c8ecec50": "Loading environments",
-  "06a6837ef2355d03": "Checking saved environments on this device.",
-  "476fd625ccf17b09": "No environments connected",
-  "e5739bec88e46560": "Add an environment to load projects and start coding sessions.",
-  "b0a2aea74890dbd9": "Environment unavailable",
-  "a1b1ad7638c27b05": "The saved environment is offline. Check the URL or start the environment, then retry.",
-  "4232ec1946495fe2": "Loading threads",
-  "45309e4e87cd56db": "Connecting to environment",
-  "552e6bb504844616": "Loading projects and threads from the saved environment.",
-  "78ae0b1006dcefe8": "No projects found",
-  "f5fc4bc69775b43d": "The connected environment did not report any projects.",
-  "7c2012f984145017": "Create a task to start a new coding runtime in one of your connected projects.",
   "e5680bbaf9f83c44": "Project",
   "a1edf94d75c0ecce": "Sort by",
   "a71dbfe78544267d": [
@@ -14957,37 +15299,6 @@
   "97be0bc26acbaf9b": "Could not move thread",
   "81e765a9d8205e0d": "This environment's server does not support reordering these threads. Update the server to arrange them.",
   "a43197fc01c3931b": "The thread could not be moved.",
-  "73ae933280f91012": "Syncing threads...",
-  "4b1d10bc052bf149": "Loading threads...",
-  "b657e8b493467eb8": [
-    "Reconnecting to ",
-    [
-      "environment"
-    ]
-  ],
-  "d4efac8239be04b7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Reconnecting ",
-          [
-            "count"
-          ],
-          " environment"
-        ],
-        "other": [
-          "Reconnecting ",
-          [
-            "count"
-          ],
-          " environments"
-        ]
-      }
-    ]
-  ],
-  "db330a304b3c7a17": "Not connected",
   "bc34dd4771eb7472": "Couldn't change assignees",
   "d37430d49c7b81e2": "Assignees",
   "6c153c606975ca7d": "Changing assignees needs triage access on this tracker.",
@@ -15125,26 +15436,6 @@
   ],
   "3a02a2fef4bc8115": "Activity",
   "ba3fa151a0d1cbad": "Load older comments",
-  "dd9fcfe87ea82d44": [
-    "Closed",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "ago"
-  ],
-  "a2660cb34c30e67d": [
-    "Opened",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "ago"
-  ],
   "115e0df4e8da2704": "Assignees",
   "7dd58ad67a6de5ba": "none",
   "325276a3fe4e9d12": "Linked pull requests",
@@ -16446,16 +16737,6 @@
   ],
   "14ef7f4326f2df8f": "Retry loading remaining files",
   "129a5cce3c991555": "No activity matches these filters.",
-  "eee7d2e73ea2c1eb": [
-    "Updated",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "ago"
-  ],
   "624da266e73f125b": "Select a current line, then choose “Move draft to this line” from its menu.",
   "8731a3896978fa9f": "The branch changed. Reload before adding line comments.",
   "099f09dc56979b98": "Loading more files…",
@@ -18053,7 +18334,6 @@
   "75f4602ae39c42bb": "Delete Backup",
   "f9f3f5a213e56730": "Never",
   "bf7a6f69446c2dde": "iCloud status",
-  "15166c1be00d83be": "Unavailable",
   "6576b36306077078": "Last backup",
   "6ed025ef07035b36": "Included in backup",
   "abc2cf86c5130b64": "App settings",
@@ -18419,6 +18699,7 @@
     " on the sign-in page."
   ],
   "b10ae6065e6c2f3f": "Unavailable on this platform",
+  "fcac476519a8afec": "agent feedback",
   "776b57ff6b80a04d": "Search settings",
   "851798a4c85015c2": "Checking",
   "bbb8016621935a1b": "T4 Account",
@@ -18661,6 +18942,7 @@
       "title"
     ]
   ],
+  "3b3e92c2b7d50036": "Use template",
   "8dcb8bfee463ca18": [
     "Filter ",
     {
@@ -18688,6 +18970,7 @@
       "v": "v"
     }
   ],
+  "a36c546f930bd744": "Start from an example",
   "ad3fe30b154b130f": "Threads",
   "e6535d88f90039cc": "Inherit",
   "daf7725a67ee91fe": "Use the repository's t3.json, or initialize recursively.",
@@ -18715,8 +18998,12 @@
   "8ef52dfb6285131a": "Every 30 minutes",
   "ea11cc4b2e5853c4": "Every hour",
   "e113540e3568fced": "Every 2 hours",
-  "3a213909e52af774": "Every 6 hours",
   "1aba15d288267a0f": "Daily",
+  "a0027242afc82925": "Agents send no feedback to the T3 team.",
+  "67b629d0f2dcabdb": "When I ask",
+  "0c642bfe7530bfda": "When you ask, you see a short report and send it if you approve.",
+  "7649181bd2173f19": "Automatic",
+  "f71260adceb36f3d": "Agents also report T4 Code problems they hit on their own.",
   "9a37cdfacc43fef7": [
     [
       "subtitle"
@@ -18731,6 +19018,8 @@
   "8a0d63098b57730b": "Default workspace",
   "87116d3aa4641da2": "Default permissions",
   "6e01051c277edcf0": "Response streaming",
+  "ab8c13ed56c1c28b": "Suggest next prompt",
+  "8c876bf61f962449": "Show a predicted next message in the empty composer after a turn, for providers that support it. Tab uses it on web and desktop, Space on mobile. Each is an extra cached request on your plan. Open threads may need a restart to pick up a change.",
   "080216bcb7953282": "Preview browser",
   "cc274ca68179cb42": "Agent browser access",
   "f10b70ce3d236ea6": "Allow agents to use the in-app preview browser.",
@@ -18779,8 +19068,23 @@
   "229d88d269d89a31": "Wait for active terminals",
   "15af0688728fe60c": "Postpone automatic server restarts while a terminal is running a command.",
   "8692b3e125042907": "Server update check frequency",
+  "81db114dcfa23e26": "Agent feedback",
+  "84629ebbe25ce4a5": [
+    "Agent feedback · ",
+    [
+      "label"
+    ]
+  ],
+  "004b2b37fbbf025e": [
+    "Managed by ",
+    [
+      "organization"
+    ],
+    "."
+  ],
   "5debd2174f396089": "Selected project checkouts use different values",
   "2e07ac73a545eb58": "Selected environments use different values",
+  "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "3c65f5fcf5915911": "Mixed",
   "373a91e6afc23b7b": [
     "Some settings are managed by ",
@@ -19006,6 +19310,8 @@
   "eaa192350a5a77de": "Fast worktree checkout",
   "852caba091be79ab": "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "bfe8496c33b2169d": "Background compaction",
+  "889c35cc22f62748": "MCP gateway",
+  "58cfafa8067cb6fe": "Agents reach HTTP MCP servers through T4 Code, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
   "053874d81eaeaa89": "Usage limits",
   "0b9bf3c26e587da8": "Resume after usage limits",
   "537b13fd9a0e132a": "Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.",
@@ -19023,35 +19329,15 @@
   "bd96d1be6b0a3e4e": "New threads",
   "9b342b6e545956b2": "Use last project",
   "79f104850584367f": "Start new threads in the last project you used on this device.",
-  "115808deb6cce3ae": "Beta: Agent feedback",
-  "0679c5c182b11ff5": [
-    "Beta: Agent feedback · ",
-    [
-      "label"
-    ]
-  ],
-  "004b2b37fbbf025e": [
-    "Managed by ",
-    [
-      "organization"
-    ],
-    "."
-  ],
   "7f4410b72f4ab572": [
     "Beta: ",
     [
       "feature"
     ]
   ],
-  "a0027242afc82925": "Agents send no feedback to the T3 team.",
-  "67b629d0f2dcabdb": "When I ask",
-  "0c642bfe7530bfda": "When you ask, you see a short report and send it if you approve.",
-  "7649181bd2173f19": "Automatic",
-  "f71260adceb36f3d": "Agents also report T4 Code problems they hit on their own.",
   "c8c52fccfab3ed12": "Inactive days",
   "bd1801b4c1402c9f": "Auto-settle defaults differ",
   "a39859173ceced06": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
-  "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "dd96626316161779": [
     "Download ",
     [
@@ -19073,6 +19359,7 @@
   "75aebd806f505fd2": "Could not download the model",
   "2a1064967909956d": "Could not select the model",
   "d3d4ee48c1a1c271": "Could not cancel the download",
+  "eeb001ea5e6cefc8": "Could not unload the model",
   "43585b71a2f6edd2": "Verifying download…",
   "97e8846a95676d83": [
     [
@@ -19123,6 +19410,11 @@
       "environment"
     ]
   ],
+  "dc6f407ba5e69d41": "Model memory",
+  "4e571ddcd370f1fc": "Unload now",
+  "64b7380f4187297c": "The speech engine is busy.",
+  "0f9626425493a0bf": "No speech model is loaded.",
+  "7a04546cd84a02fd": "The model reloads the next time you transcribe.",
   "9915f362476c5c3d": [
     "Ready on ",
     [
@@ -19549,6 +19841,9 @@
   "be92b27f88d00bca": "response streaming",
   "42fe2a15ae1a545c": "preview browser",
   "1bc077d73c9484de": "browser access",
+  "df8a013dbb54d56e": "suggest next prompt",
+  "a68b70b8c6e78dfc": "tab complete",
+  "04e194d3cc7ae81e": "autocomplete",
   "9ee8326c8132871d": "auto-settle",
   "04999b7c7a17727c": "settle",
   "fdd539ba2fe4dd04": "snooze",
@@ -19586,7 +19881,6 @@
   "ff10e831e3611536": "fast worktree checkout",
   "1760c55a7a195c2c": "clone cache",
   "356b52cd742988fa": "background compaction",
-  "fcac476519a8afec": "agent feedback",
   "a4dd217a098e5fe2": "plugins",
   "a54c97c41794513a": "plugin center",
   "b3bf34a73f0abc7a": "extensions",
@@ -19811,7 +20105,22 @@
   ],
   "43c5fbd02c6f330a": "Show less",
   "918cd5477d0c0e9b": "Show full message",
+  "045c9363e47784ef": "Could not save the secret. Try again.",
+  "701a74d85479226f": "Add a secret",
+  "8d152cc8a5489b5d": "Value",
+  "3dc0cbed875782b8": "Value",
+  "69b9a667f6add019": [
+    "Reference in ",
+    [
+      "source"
+    ]
+  ],
+  "2006d0a0a9f8ebcb": "Name",
+  "6ea1dcffff0db492": "This message already has a key with that name.",
+  "f5a4f5ff72463432": "Use letters, digits and underscores, starting with a letter or underscore.",
+  "8952c7b5414527c2": "Add to message",
   "56ef974c72b05473": "Take Photo",
+  "bb79a7ca8beeecaf": "Add Secret",
   "cfa7bb72203c70a8": "Add attachment",
   "48a6fa34da982072": "Allow microphone access in Settings to record video with sound.",
   "140118abcfb24271": "Recording video",
@@ -20539,7 +20848,6 @@
       "host"
     ]
   ],
-  "3dc0cbed875782b8": "Value",
   "1c8c9e70a08b4a49": "Saved on this machine",
   "b52d5696e3dd83ca": "Enter manually",
   "fe2704928c9f0189": "Forget",
@@ -20797,10 +21105,10 @@
     ]
   ],
   "da53e8b2e6b0f117": "Opens this turn's subagents",
+  "de5331276861cb54": "Copy message",
   "c2cd1abeed1da46d": "Context compaction",
   "c88d9980da77dd4c": "Sent by T4 Code",
   "c37f986818531665": "Edit pending message",
-  "de5331276861cb54": "Copy message",
   "5280dada1f877583": "Share response",
   "da64789fe051c23a": "File",
   "bd1803359fc85c16": "The attachment could not be opened.",
@@ -20810,7 +21118,6 @@
       "name"
     ]
   ],
-  "3b3e92c2b7d50036": "Use template",
   "e67d305ddecc3b56": [
     "Use ",
     [
@@ -21406,6 +21713,7 @@
   "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
   "6837963e9a802a65": "Current folder",
+  "f583165987358d39": "Waiting to retry.",
   "d78f456d2f703d4b": [
     "Resumes ",
     [
@@ -21436,6 +21744,7 @@
   "7d916906b652735a": "Request copied. Send it to your workspace admin.",
   "f67e08a6379e5113": "You've reached your workspace's limit for using your ChatGPT plan in other apps. Copy a request to ask your workspace admin for increased usage limits.",
   "b152a7ea4ea18e5b": "Review your usage settings in ChatGPT.",
+  "248c22f54b1a8665": "Usage limit reached. Waiting to retry.",
   "b67b773912cc66c3": [
     "Usage limit reached. Resumes ",
     [
@@ -21470,6 +21779,7 @@
   "106be1e8dc6f2be8": "Steer",
   "c09ec4b564598a2f": "Restart",
   "1c536540feb64924": "Update queued message",
+  "0a669d9783403000": "Open diff",
   "3d99040e64e890ed": "Shows the full Pi status",
   "c213d6fbe5b87893": [
     [
@@ -21969,6 +22279,7 @@
   "2dc9aa6d357cd5bd": "Remove queued message",
   "34a59f5a86403a52": "Could not turn thread into a project",
   "4dd0ee6dfdf759be": "Switch model",
+  "d081e3732b61a373": "Add a key or password, kept out of chat",
   "7622fc5f36567f48": "Ask a side question in a new side chat",
   "fc03ea4f0b8998b7": "Same as /side",
   "18617c48ad63b6fb": "Fork from the last response",
@@ -22038,6 +22349,23 @@
   "4b45e056cfaefaf6": "Dismiss from thread",
   "3891abbe6d922b98": "Unlink from thread",
   "4f605ca23f5b9a99": "Couldn't change watching",
+  "be8d454af1a073e6": "The key was taken out of your draft. Paste it again to retry.",
+  "cc40fa7b1a0a2f5b": "Save this key privately?",
+  "2cb9e12025a5b275": "Save these keys privately?",
+  "be73d131bed13c80": [
+    [
+      "names"
+    ],
+    " looks like an API key. Save it to a private file and the chat shows only its name. The agent's commands can read it for 24 hours."
+  ],
+  "fc14e544fd463669": [
+    [
+      "names"
+    ],
+    " look like API keys. Save them to private files and the chat shows only their names. The agent's commands can read them for 24 hours."
+  ],
+  "3e18133e696d7e8c": "Paste as text",
+  "f68ff0d3f701cb10": "Save privately",
   "5763c826957910cf": "The side chat was created, but it did not reach this device.",
   "e83195b8efce45d6": "The side chat is no longer available.",
   "9f2c6d51d49ab51c": "Could not set the side chat's permission mode.",
@@ -22799,14 +23127,6 @@
   "a8ee96b0bd7d584c": "One moment.",
   "0f06b04571a97324": "This run is not in the list",
   "38913777e08a3d12": "It may be older than the runs this server still lists.",
-  "5609160185fd6322": [
-    "asked",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "15cf3d003cde7ed7": [
     {
       "i": 1,
@@ -22815,18 +23135,6 @@
     " needs a reason."
   ],
   "9de4e24c9273b496": "This connection can read runs but not answer them.",
-  "de0fac3298075778": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · started",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "7f9ba1635ae9dda1": "Workflow runs",
   "b44898ac71701021": "Working",
   "aaf400e28af2acba": "Failed",
@@ -22867,35 +23175,6 @@
   "5cf1711f75abaf49": "Watch live",
   "f7fe8b092bcd2ed7": "Transcript",
   "dbd3febb5f3e109a": "Open run",
-  "4706e84535c91ec9": [
-    "by you,",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "182751b6ee839a4a": [
-    "answered",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9697d26849df3c8d": [
-    "by ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ",",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "7dfd2f1c373f0024": "Loading the step…",
   "f93922a9de93c2fb": "working",
   "788d0566160636f0": "sleeping",
@@ -22993,6 +23272,12 @@
   "ae256243ff39801c": "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one on your computer, under Workflows, then Definitions.",
   "4a5656545d7afcc7": "All kinds",
   "4ac409f8bf70ce6e": "Other",
+  "ae12614ead202764": [
+    "Requested ",
+    [
+      "time"
+    ]
+  ],
   "b19b13c6d10dfde0": "Google sign-in failed.",
   "968d5bcece16dcf9": "Enter a valid HTTPS relay URL.",
   "b872962a2a349b56": [

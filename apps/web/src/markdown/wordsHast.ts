@@ -572,7 +572,22 @@ const windowsPath = (url: string) => {
   return /^[A-Za-z]:[\\/]/.test(path) ? path : undefined;
 };
 
-const driveFileUrl = (path: string) => `file:///${path.replaceAll("\\", "/")}`;
+const normalizeDriveSegment = (value: string) => {
+  const escaped = value.replace(/%(?![0-9A-Fa-f]{2})/g, "%25");
+  try {
+    decodeURIComponent(escaped);
+    return normalizeUri(escaped);
+  } catch {
+    return normalizeUri(value.replaceAll("%", "%25"));
+  }
+};
+
+const driveFileUrl = (path: string) =>
+  `file:///${path
+    .replaceAll("\\", "/")
+    .split(/([?#])/)
+    .map(normalizeDriveSegment)
+    .join("")}`;
 
 const isElement = (node: unknown, tagName?: string): node is Element =>
   (node as Element | undefined)?.type === "element" &&
@@ -1228,6 +1243,8 @@ function mathWrapper(svg: Element): Element {
     tagName: "span",
     properties: display
       ? {
+          // An inherited rtl direction misplaces and clips the SVG's glyphs.
+          dir: "ltr",
           className: ["chat-markdown-math-display", "block", "px-0.5", ...MATH_SCROLL],
           dataMarkdownMath: "display",
           dataMarkdownCopy: `\\[\n${tex}\n\\]\n\n`,
@@ -1577,8 +1594,9 @@ export function wordsHast(text: string, options: WordsHastOptions): Root {
   const mathEnabled = options.math && !extensions.userMessage;
   const renderOptions: RenderOptions = {
     math: mathEnabled,
-    // llm-math's `\(…\)` and `\[…\]`, which agents write as often as `$`.
-    texDelimiters: mathEnabled,
+    // llm-math's `\(…\)` and `\[…\]`, which agents write as often as `$`. Forges read them as
+    // escaped brackets, so change request bodies keep them as text.
+    texDelimiters: mathEnabled && !extensions.changeRequest,
     autolinkBoundaries: true,
     singleTilde: !extensions.userMessage,
     leadingWhitespace: extensions.leadingWhitespace === true,

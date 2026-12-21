@@ -78,10 +78,7 @@ import {
 } from "~/lib/composerContextRecords";
 import {
   collectComposerContextReferences,
-  formatComposerContextHref,
   formatComposerContextReference,
-  markdownLinkExclusionRanges,
-  toComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
@@ -103,7 +100,7 @@ import {
   OwnerMessageAuthorContext,
   TimelineRowTimestamp,
 } from "./TimelineRowParts";
-import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
+import { linkPastedSecretReferences } from "@t3tools/client-runtime/secret-request";
 import { SavedSecretChip } from "./SavedSecretChip";
 import { UserMessageContextReferenceChip } from "./UserMessageContextChips";
 import {
@@ -596,11 +593,14 @@ export function FoldedMessageHeader(props: {
           "shrink-0 text-muted-foreground",
           props.fitLabel !== true && "max-w-1/2 truncate",
         )}
+        dir={props.fitLabel === true ? undefined : textDirection(props.label)}
       >
         {props.label}
       </span>
       {/* Mentioned macOS paths can be NFD; compose them like the chips in the body. */}
-      <span className="min-w-0 flex-1 truncate">{props.summary.normalize("NFC")}</span>
+      <span className="min-w-0 flex-1 truncate" dir={textDirection(props.summary)}>
+        {props.summary.normalize("NFC")}
+      </span>
       <ChevronDownIcon
         className={cn(
           "size-3.5 shrink-0 text-muted-foreground transition-transform",
@@ -856,11 +856,12 @@ function UserTimelineRow({
   };
   const onBodyCopyCapture = (event: React.ClipboardEvent<HTMLDivElement>) => {
     if (resolvedContext.records.length === 0 || !event.clipboardData) return;
-    const selection = window.getSelection();
+    const ownerDocument = event.currentTarget.ownerDocument;
+    const selection = ownerDocument.getSelection();
     if (!selection || selection.isCollapsed) return;
     const copiedMarkdown: string[] = [];
     for (let index = 0; index < selection.rangeCount; index += 1) {
-      const container = document.createElement("div");
+      const container = ownerDocument.createElement("div");
       container.appendChild(selection.getRangeAt(index).cloneContents());
       // Diagram source is copied text, not authority to export context records.
       for (const element of container.querySelectorAll(
@@ -1560,15 +1561,7 @@ const UserMessageBody = memo(function UserMessageBody(props: {
     return null;
   }
   // Only the display copy uses context links. The actual prompt keeps its full file references.
-  const secrets = pastedSecretReferenceFiles(props.text);
-  const excluded = secrets.length ? markdownLinkExclusionRanges(props.text) : [];
-  let text = props.text;
-  for (let index = secrets.length - 1; index >= 0; index--) {
-    const { name, start, end } = secrets[index]!;
-    if (excluded.some((range) => range.start <= start && start < range.end)) continue;
-    const href = formatComposerContextHref("secret", toComposerContextId(String(index)));
-    text = text.slice(0, start) + `[${name}](${href})` + text.slice(end);
-  }
+  const { text, secrets } = linkPastedSecretReferences(props.text);
   const renderReference = (reference: ChatMarkdownContextReference) => {
     if (reference.kind === "secret") {
       const secret = secrets[Number(reference.contextId)];

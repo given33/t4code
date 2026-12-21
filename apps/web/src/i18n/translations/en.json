@@ -984,6 +984,304 @@
   ],
   "282ea8ade30077e7": "You",
   "fdd298e5952bda51": "Answer the question to edit queued messages",
+  "e91952ce5869d80c": "now",
+  "a97d902d2ae15d65": [
+    [
+      "count"
+    ],
+    "m"
+  ],
+  "0cb3ef0a31d378bd": [
+    [
+      "count"
+    ],
+    "h"
+  ],
+  "1c5bbc27975de5fd": [
+    [
+      "count"
+    ],
+    "d"
+  ],
+  "b14f3ea04823081f": "just now",
+  "e8218ab1e3f848fe": [
+    [
+      "count"
+    ],
+    "m ago"
+  ],
+  "2ca22ce96f00d9a1": [
+    [
+      "count"
+    ],
+    "h ago"
+  ],
+  "fa500368c74b6c98": [
+    [
+      "count"
+    ],
+    "d ago"
+  ],
+  "72cd46bcad05b934": "ago",
+  "9f42ea1a264a99bd": [
+    "Opened ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "dd64ea6549b72a54": [
+    "Closed ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "0ae5631a48a3f69f": [
+    "Updated ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "9da2c420fd6b4f71": [
+    "Requested ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "6788f89a9d8b676d": [
+    "asked ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "82db057fe2984d62": [
+    "answered ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "87b26e723e2264c4": [
+    "by you, ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "f1acf6250b2122a1": [
+    "by ",
+    [
+      "who"
+    ],
+    ", ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
+  "0423fedc1a75d222": [
+    [
+      "workflow"
+    ],
+    " · started ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [
+          [
+            "count"
+          ],
+          "h ago"
+        ],
+        "minutes": [
+          [
+            "count"
+          ],
+          "m ago"
+        ],
+        "now": "just now",
+        "other": [
+          [
+            "count"
+          ],
+          "d ago"
+        ]
+      }
+    ]
+  ],
   "84207cfdd492fd97": "Context, no code",
   "79ffc779b271fe0b": [
     [
@@ -1018,6 +1316,15 @@
   "a49146194dd37d55": "Waits for the current turn to finish, then starts a new turn.",
   "db00c929f2ff47c0": "Steer or start",
   "8f978068b714399f": "Steers the current turn when it can take new input. Otherwise works like Queue, which starts a new turn when the thread is idle.",
+  "e28153207f21dbf5": "Daily at 02:00",
+  "c7ad0565a997b609": "Nightly dependency check",
+  "a9578aef80c2bf95": "Update outdated dependencies and open a PR if tests pass.",
+  "e8026bc1ecebaeb9": "Weekdays at 09:30",
+  "6e3e60deba762662": "Triage new issues",
+  "4d9fd9a664938601": "Label and summarize issues opened since yesterday.",
+  "3a213909e52af774": "Every 6 hours",
+  "6cb54d08789d796f": "Watch flaky tests",
+  "0b56144cfba079e9": "Rerun the flaky suite and report tests that failed twice.",
   "e72bf3694ce42fdd": "equals",
   "128f0ff976464016": "does not equal",
   "5b87f053a6eade85": "is one of",
@@ -5756,6 +6063,9 @@
   "bbb06b41a032f146": "Running subagents",
   "62d0b7045746d0a3": "Time and status",
   "064952735a6b1186": "Spacer",
+  "d6064ab3de2ceb9b": "Forget this send attempt?",
+  "95f6e6eb39eb739a": "Delivery is unconfirmed. The original message may still arrive.",
+  "5862b59a59f2ffb3": "Your draft will stay here. If you forget this attempt, sending again starts a separate side chat.",
   "df4fdf30955a7955": "Compacting before the cache expires…",
   "01072a167f10eb08": "Compacting…",
   "cd7b04b6cf312a8e": "Auto-compacted before cache expiry",
@@ -8546,6 +8856,51 @@
     ],
     "..."
   ],
+  "710b4429b8e77959": "You are offline",
+  "73ae933280f91012": "Syncing threads...",
+  "4b1d10bc052bf149": "Loading threads...",
+  "b657e8b493467eb8": [
+    "Reconnecting to ",
+    [
+      "environment"
+    ]
+  ],
+  "d4efac8239be04b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Reconnecting ",
+          [
+            "count"
+          ],
+          " environment"
+        ],
+        "other": [
+          "Reconnecting ",
+          [
+            "count"
+          ],
+          " environments"
+        ]
+      }
+    ]
+  ],
+  "db330a304b3c7a17": "Not connected",
+  "5bd53cc3c8ecec50": "Loading environments",
+  "06a6837ef2355d03": "Checking saved environments on this device.",
+  "476fd625ccf17b09": "No environments connected",
+  "e5739bec88e46560": "Add an environment to load projects and start coding sessions.",
+  "b0a2aea74890dbd9": "Environment unavailable",
+  "a1b1ad7638c27b05": "The saved environment is offline. Check the URL or start the environment, then retry.",
+  "4232ec1946495fe2": "Loading threads",
+  "45309e4e87cd56db": "Connecting to environment",
+  "552e6bb504844616": "Loading projects and threads from the saved environment.",
+  "78ae0b1006dcefe8": "No projects found",
+  "f5fc4bc69775b43d": "The connected environment did not report any projects.",
+  "2451a27fb2dd15e8": "No threads yet",
+  "7c2012f984145017": "Create a task to start a new coding runtime in one of your connected projects.",
   "0c384f5e637183da": [
     "Peer blocked: ",
     [
@@ -11393,6 +11748,13 @@
       "path"
     ]
   ],
+  "15166c1be00d83be": "Unavailable",
+  "9934be8a15d616f3": [
+    [
+      "amount"
+    ],
+    " (partial)"
+  ],
   "730cbd27813906fc": [
     [
       "count",
@@ -11909,44 +12271,6 @@
     ],
     "s"
   ],
-  "a97d902d2ae15d65": [
-    [
-      "count"
-    ],
-    "m"
-  ],
-  "0cb3ef0a31d378bd": [
-    [
-      "count"
-    ],
-    "h"
-  ],
-  "1c5bbc27975de5fd": [
-    [
-      "count"
-    ],
-    "d"
-  ],
-  "b14f3ea04823081f": "just now",
-  "e8218ab1e3f848fe": [
-    [
-      "count"
-    ],
-    "m ago"
-  ],
-  "2ca22ce96f00d9a1": [
-    [
-      "count"
-    ],
-    "h ago"
-  ],
-  "fa500368c74b6c98": [
-    [
-      "count"
-    ],
-    "d ago"
-  ],
-  "72cd46bcad05b934": "ago",
   "3b920b9d4a91546f": "Expired",
   "8cdd7f00d12998d9": "Expires in a moment",
   "6d29eb163aa86dc7": [
@@ -12274,7 +12598,9 @@
   ],
   "3d57efc5e941cd4b": "Threads",
   "9ca05b5fe661652d": "Search refs...",
+  "707019ccc7785f68": "Loading refs...",
   "ed84bc1fcb047d58": "Start worktree from remote",
+  "8dfc8635a4ea9bc3": "Loading more refs...",
   "abe09be0859888d6": "current",
   "35305496295eb206": "worktree",
   "741ff4e0a092e805": "remote",
@@ -12344,8 +12670,6 @@
   "7c2184e604649f63": "Stop the current turn to switch worktrees.",
   "780bf019846f3721": "Clipboard API is unavailable while copying branch name.",
   "3dad39d8368e9841": "Failed to copy branch name to the clipboard.",
-  "707019ccc7785f68": "Loading refs...",
-  "8dfc8635a4ea9bc3": "Loading more refs...",
   "669c523c18fcea29": [
     [
       "total",
@@ -12612,6 +12936,7 @@
   "1d71de619ed453a1": "Preparing worktree",
   "14e47f82040ceff1": "Clipboard API is unavailable while copying command.",
   "fe23c9028563a843": "Failed to copy command to the clipboard.",
+  "f0f10661820bdfea": "Copied",
   "53aa3165c34a2082": "Copy command",
   "d35e15e79ab8b8eb": "Untitled thread",
   "0c4dbea074aef39c": "Linked thread",
@@ -12669,7 +12994,6 @@
   ],
   "7de91e99c8908488": "Open Settings -> Source control & issues to configure this provider.",
   "98192642bb3e48bc": "Sources",
-  "b0a2aea74890dbd9": "Environment unavailable",
   "caa7eab3d2b45bf3": [
     [
       "environment"
@@ -13060,7 +13384,6 @@
     }
   ],
   "de57709b5c104ab0": "Needs a project and the Replay (dev) provider, which dev servers start.",
-  "f0f10661820bdfea": "Copied",
   "ee3d9f83f7b1f447": "Copy file path",
   "3ca50086601d8df1": "Copy path",
   "9698567b5b6edd9d": [
@@ -13693,6 +14016,7 @@
   "f1f3d81d2a97f0ed": "Initializing...",
   "463a465f7da99e88": "Initialize Git",
   "f138b297bd462725": "Git action options",
+  "2f138fe15b316411": "Loading totals",
   "52a49c91029053f0": "Folder",
   "49ab62abc64e7594": "Default branch",
   "105f99a4e5b6c362": "Files",
@@ -14714,6 +15038,8 @@
   ],
   "6392f9e0f61ae70c": "No projects yet",
   "19df05d390e2c3ae": "Show all projects",
+  "2c9a9539e606d4fd": "No threads in the selected environments",
+  "067beea7d8f6e2c9": "Show all environments",
   "84fa7d3765db7e84": "No threads yet",
   "5a1318ba39deca58": [
     {
@@ -16666,6 +16992,29 @@
     "\"?"
   ],
   "a7c968e6e1d16e87": "This will move the group's threads out of your pinned section.",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Unpin ",
+          [
+            "count"
+          ],
+          " thread?"
+        ],
+        "other": [
+          "Unpin ",
+          [
+            "count"
+          ],
+          " threads?"
+        ]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "This will move these threads out of your pinned section.",
   "d1b05dce314d9c1e": "Unpin thread \"this thread\"?",
   "d76787f796274a3c": [
     "Unpin thread \"",
@@ -16721,7 +17070,6 @@
   "a00152beb1dfb9b0": "Unsupported image type",
   "945fc37af717d8d2": "Original file is no longer available",
   "9b2c37550a7641c3": "Upload could not start",
-  "db330a304b3c7a17": "Not connected",
   "387850e113c7c8fc": [
     [
       "reason"
@@ -17094,6 +17442,7 @@
   ],
   "5ac1024352ce36a5": "Settings content",
   "dc06ede61ff5d1cc": "Restore device defaults",
+  "5a0125dd9241cdec": "Loading…",
   "dc82afec0b71a847": [
     "Reconnect ",
     {
@@ -17501,6 +17850,12 @@
   ],
   "c1e424b1544bf550": "Details",
   "41ba2dcd26818206": "Could not stop watching",
+  "8d152cc8a5489b5d": "Value",
+  "34aabf4a37fed1e5": "Add a secret",
+  "cabc718fa1a5c436": "Value",
+  "706af922fb7e59d9": "This message already has a key with that name.",
+  "27418c5d14b935cf": "Use letters, digits and underscores, starting with a letter or underscore.",
+  "b2df1f5aabfaddb7": "Add to message",
   "4ece402ab42212cd": [
     [
       "seconds"
@@ -17875,11 +18230,13 @@
   ],
   "a13e3bbafd7c8946": "Attach files",
   "0ebf9046d78c81e0": "Attach files or a folder",
+  "e5c66582b2bd9e12": "Attach files or a secret",
+  "6b9a9acebe42c1e4": "Attach",
   "3e04fb123bbf31b4": "Draft attachment could not be saved locally and may be lost on navigation.",
   "81709882b9996586": "Attach files",
-  "4b560e8031503fc3": "Attach files or a folder",
   "5f1018e6ac1d0b37": "Files…",
   "5170ee5a3814cc69": "Folder…",
+  "faa1b39d65f7cb62": "Secret…",
   "7f8baa751c911108": "Notice details",
   "40a8b4e2270637a2": [
     "Show full title: ",
@@ -18948,28 +19305,9 @@
   "af6bc7ae73374c91": "Loading work history",
   "015a485547489ae6": "No messages yet",
   "70267e0b78c1df51": "Send a message to start the conversation.",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " tokens"
-  ],
-  "1ef62b9636671aea": [
-    "Context compacted ",
+  "34cd7ecdba15034c": "Context compacted",
+  "6e66ea25a61c51a4": [
+    "(",
     {
       "i": 1,
       "v": "v"
@@ -18982,7 +19320,7 @@
       "i": 3,
       "v": "v"
     },
-    " tokens"
+    " tokens)"
   ],
   "5e304d3afa0b58f1": "Cut off by a steer",
   "a060187e70ab99ff": "New model",
@@ -19103,7 +19441,6 @@
   "c2c58c0234355f79": "Subagent",
   "d567966a45ff32be": "Subagent work",
   "4740c38b2edd194d": "Read only. These subagents cannot take messages.",
-  "5a0125dd9241cdec": "Loading…",
   "292cccd1075abd6e": "The provider has no record of which subagents this call started.",
   "893bb44a7b9c9094": "Refresh",
   "9c1ae7fa9c9b2d0d": "Earlier steps are not shown.",
@@ -20014,7 +20351,6 @@
   "8c4d63afc3ec27fc": "Running low on disk space",
   "6db1a671fe0d556c": "Machine load",
   "a249c54a2e2de3b4": "CPU",
-  "15166c1be00d83be": "Unavailable",
   "9086c514bf648d6b": [
     [
       "count",
@@ -21113,6 +21449,7 @@
       }
     }
   ],
+  "08e4f118ba567126": "Waiting to retry",
   "46119b67f9a0235a": [
     "Resumes ",
     [
@@ -21745,6 +22082,7 @@
     " Remove the chip or attach the file again."
   ],
   "9b9e4718603d7ee4": "Switch response model for this thread",
+  "d081e3732b61a373": "Add a key or password, kept out of chat",
   "7622fc5f36567f48": "Ask a side question in a new side chat",
   "fc03ea4f0b8998b7": "Same as /side",
   "18617c48ad63b6fb": "Fork from the last response",
@@ -23678,6 +24016,7 @@
     "' does not exist."
   ],
   "889dc706634b035f": "Unable to load folder.",
+  "fd0322cdd77dacec": "Preparing file download…",
   "5b1c5de444b1e917": "Could not download file",
   "d498e8e9a32fe62b": "Could not reach the server.",
   "0f6d03b1323bca27": "Something went wrong. Try again.",
@@ -23901,6 +24240,8 @@
   "29d8b88c443dab1f": "Recently updated",
   "b09ad1ea73a1d76c": "Newest",
   "ee07a37a7d4fa36f": "The next page failed.",
+  "8077d6efcae6cf94": "Loading issues",
+  "cd87cdd348f8dc82": "Could not load issues",
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -24681,7 +25022,6 @@
       }
     ]
   ],
-  "e91952ce5869d80c": "now",
   "3ea437f214bc0c1d": "Back",
   "216ab7514aea1d61": "Start without an agent",
   "f77d000c0710f066": "Turn on",
@@ -24891,7 +25231,6 @@
   "fd70fd2901ce4695": "Attach to chat",
   "f5c8b08a9b00899b": "Unable to copy screenshot path",
   "a46a40ee11ab130e": "Unable to copy recording path",
-  "b0f0eb1ac68d5dc8": "Clipboard API unavailable.",
   "409b7b3fddc75973": "Unable to stop recording",
   "cb25da6e6a0ee47f": "Unable to start recording",
   "51c6114e19228270": "Unable to capture screenshot",
@@ -27707,8 +28046,8 @@
     ]
   ],
   "3f7cc599f76d9a2b": "Checking file access…",
-  "1dba319be363366f": "No results found.",
   "c1e21a2592faaa88": "Type to search across your project.",
+  "1dba319be363366f": "No results found.",
   "87cdf1594c1d940e": "Searching…",
   "131f2af2717d2232": "Invalid regular expression",
   "c9da72a875e4c67b": "Clipboard API is unavailable while copying version.",
@@ -29649,6 +29988,7 @@
   "3b20ef0670ae4b0b": "Machine over SSH",
   "121ccffacb6b8c6d": "Expo Simulators",
   "130b55a1410a8030": "Simlock pool (alpha)",
+  "613ad09677b05c45": "Environment-wide setting. Select All projects to change it.",
   "1936a63ac805b25d": "Clipboard API is unavailable while copying trace ID.",
   "03820481d442c134": "Failed to copy trace ID to the clipboard.",
   "72a07b3f7c9cb16d": "Subprocess",
@@ -30824,6 +31164,8 @@
   "f5293dc1049d47c1": "Composer",
   "356ea4cc1804d63c": "Preview & diff",
   "4b286598d9c558e5": "Other",
+  "5cc061b32f25fe0a": "Unassigned",
+  "f6000f71c73b475d": "Always",
   "4a8e8711b4bc9801": "Composer: Opposite Queue or Steer Action",
   "e576e5296c0e150a": "Composer: Start in Background",
   "306462f7543ee037": "Composer: Send and Start New Thread",
@@ -30977,7 +31319,6 @@
   "fdcca0534c6be5cc": "Condition",
   "4ca899fc9f087a9e": "Group",
   "a8719ef28bc70f35": "When",
-  "f6000f71c73b475d": "Always",
   "43f352fb68f0096a": "When expression",
   "9ccdc3db777ed5db": [
     "Edit shortcut for ",
@@ -30989,7 +31330,6 @@
       "shortcut"
     ]
   ],
-  "5cc061b32f25fe0a": "Unassigned",
   "8ef4d5c2e49aae58": [
     "Keybinding for ",
     [
@@ -31024,6 +31364,7 @@
   "7654e172ff3b2511": "Unable to remove keybinding",
   "f8c163a469780599": "The keybinding was not removed.",
   "0d1271defa812dae": "Open keybindings.json",
+  "7baeba88b961ec4c": "Environment-wide setting. Select All projects to change it.",
   "ba861fd9cbf4595e": "Connect an environment to change keybindings.",
   "d2579ef5c9a5da83": "This connection can view keybindings but cannot change them.",
   "610b135f6a7dae66": "T4 Code does not recognize this condition yet. It can still be saved, but it may not match unless the runtime provides it.",
@@ -31034,12 +31375,6 @@
   "d3866ead082d14e5": "Add keybinding",
   "d4345c90894a3220": "Open keybindings.json",
   "e56a8d51219efaa0": "No keybindings match your search.",
-  "30744965b7824336": "Off",
-  "67b629d0f2dcabdb": "When I ask",
-  "7649181bd2173f19": "Automatic",
-  "a0027242afc82925": "Agents send no feedback to the T3 team.",
-  "1d1aede043386046": "When you ask, agents show you a short report about T4 Code and send it to the T3 team if you approve.",
-  "6baac24044c7fff0": "Agents also report T4 Code problems they hit on their own, such as a T3 tool that failed.",
   "7fb7ec3e37bcad13": "Couldn't save. Try again.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
@@ -31068,8 +31403,6 @@
   "a9a30551ce8c448f": "Simlock device hosts",
   "852caba091be79ab": "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "eaa192350a5a77de": "Fast worktree checkout",
-  "c883c4e2a030429c": "The selected machines use different agent feedback modes.",
-  "81db114dcfa23e26": "Agent feedback",
   "6a1d62b29c4562f0": "Labs features are not stable",
   "d35a2f7b216acf35": "Everything in Labs is still being built. Features here can change, break, or go away in any update, and some act on your threads and machines.",
   "66825eec862c9c1c": "Turn on only what you want to try. You can turn any of them off here later.",
@@ -31814,6 +32147,7 @@
   "1381f649a54865d2": "Name",
   "82b10d50406f35b8": "The shared name for this project group in the sidebar and thread lists.",
   "5c0bce378e4ca231": "Reset project name to default",
+  "7649181bd2173f19": "Automatic",
   "6776ca527dd2a19f": "Reset project icon to default",
   "5529e66f8d55eb10": "Choose a project icon",
   "93e0eb836924340b": "Choose a project icon file",
@@ -31886,7 +32220,6 @@
   "fcb5f3c4d4753326": "This connection cannot approve commands. Use a client that can use the terminal.",
   "8e312c92e9aaa529": "Choose a project to manage its name, icon, checkouts and actions.",
   "1fc8349c3ff7e61a": "Your projects",
-  "067beea7d8f6e2c9": "Show all environments",
   "eb576a5feda7b535": "Open",
   "e134599f9e75ef5e": "Accent color hue",
   "340fc68974240080": "Custom hex accent color",
@@ -32248,7 +32581,6 @@
   "7c0e3a0fe7374213": "Every 1 hour (recommended)",
   "e113540e3568fced": "Every 2 hours",
   "d42125309694d44f": "Every 4 hours",
-  "3a213909e52af774": "Every 6 hours",
   "4c761a11342ce119": "Every 12 hours",
   "1e2e16f60afec4cb": "Every 24 hours",
   "100e50358fc96dc1": "Local command",
@@ -32964,14 +33296,6 @@
       "environments"
     ]
   ],
-  "e28153207f21dbf5": "Daily at 02:00",
-  "c7ad0565a997b609": "Nightly dependency check",
-  "a9578aef80c2bf95": "Update outdated dependencies and open a PR if tests pass.",
-  "e8026bc1ecebaeb9": "Weekdays at 09:30",
-  "6e3e60deba762662": "Triage new issues",
-  "4d9fd9a664938601": "Label and summarize issues opened since yesterday.",
-  "6cb54d08789d796f": "Watch flaky tests",
-  "0b56144cfba079e9": "Rerun the flaky suite and report tests that failed twice.",
   "c234d189cb320d47": "Never run",
   "fc52382a95ac165d": "Running",
   "5ff891d376a6312e": "Succeeded",
@@ -33358,7 +33682,6 @@
     " to manage its secret providers."
   ],
   "13d4f258e93f1dc1": "Connect an environment to manage the secret providers its provider variables read from.",
-  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
   "086f5a6d6476d383": [
     "Remove ",
     {
@@ -33390,6 +33713,8 @@
   "26fa470bd81ee396": "These permissions apply to this client’s current connection.",
   "1782dacf498be3dc": "Repository conventions",
   "06365705636b0fb8": "Conventional Commits",
+  "30744965b7824336": "Off",
+  "67b629d0f2dcabdb": "When I ask",
   "f9f3f5a213e56730": "Never",
   "747a2a601e144c99": "Text generation model",
   "a0eb7688cfcce321": "Source control writer model",
@@ -33488,6 +33813,9 @@
   "f3941fb9826ff5bc": "Status and messages",
   "a6256e93c82bea1a": "Everything",
   "44f0287ad13c4ac1": "Never",
+  "7589b57146df06b8": "Agents send no feedback to the T4 team.",
+  "487f67f83b217943": "When you ask, agents show you a short report about T4 Code and send it to the T4 team if you approve.",
+  "be6be6f6d7744960": "Agents also report T4 Code problems they hit on their own, such as a T4 tool that failed.",
   "3bd99f4244a51051": "Update check failed.",
   "4785cb44c3a35f8c": "Up to Date",
   "93a0de7f3ff8287b": "Check for Updates",
@@ -33544,6 +33872,7 @@
   "4289aa2fe13992f5": "Language",
   "c3a48b9bbe9004ae": "Show usage consumed",
   "3ac964c639e5b2de": "Time format",
+  "652e3e4292197762": "Only when a thread needs you",
   "6a994710fa6038b8": "In-app notifications",
   "34e6a30e96e3a25c": "Project Grouping",
   "c1ad7ceaf68ebad5": "Project order",
@@ -33736,6 +34065,8 @@
   "05747a6c1e5a21d8": "Text generation model not saved",
   "cd3bbca43f9ed096": "The selected targets use different streaming modes.",
   "8875da1dd20012e8": "Reset response streaming to default",
+  "c883c4e2a030429c": "The selected machines use different agent feedback modes.",
+  "81db114dcfa23e26": "Agent feedback",
   "474db3fce8eb73f9": "Updates",
   "c509b1f3f867965e": "Check installed provider CLIs for newer available versions and fetch model catalog updates. When off, new models may not appear.",
   "0f07e21a024523ec": "Reset provider update checks to default",
@@ -33765,6 +34096,7 @@
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Latest",
+  "80a5a5cada75eaa6": "Approvals, questions and failures. Finished turns stay quiet.",
   "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",
   "83ca942c7163904f": "Combine matching repositories across environments.",
   "609da998ca13521e": "Order of projects in the sidebar project picker and command palette.",
@@ -36939,7 +37271,6 @@
   "ddc3377ea8cd893d": "Built-in default",
   "ee3a7b625ec7399d": "This connection lacks permission to change settings on the primary environment.",
   "68449937bfdab97c": "Reconnect the selected environment to change this setting.",
-  "2e31de228d8d4aa6": "Environment-wide setting. Select an environment to change it.",
   "ef28651b439c7ef2": "Saved on this device. Select All projects to change it.",
   "1ae0f59f32d82ff4": "Reset to default",
   "2275c11955885196": "Select a project to choose one of its checkouts.",
@@ -37074,6 +37405,7 @@
   "6481013eafb34fdb": "pull request inactivity auto-settle merge close sidebar",
   "f1c5283ef348ebb4": "thread timeout activity sidebar",
   "06fc34ffaa476b64": "notification sound alert completion input approval desktop",
+  "0aa70bdc67e51816": "notification sound quiet completion finished approval input failure",
   "e53926e46882fb86": "notification toast popup completion input approval failure",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c63e9a5eafa16acb": "usage limits bars direction used remaining quota percent",

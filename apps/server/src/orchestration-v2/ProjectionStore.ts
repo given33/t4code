@@ -134,6 +134,10 @@ import {
 } from "./deferredCommandMessage.ts";
 import { cjkSearchPairs, readableSearchText } from "./messageSearchIndex.ts";
 import {
+  OPEN_REMOTE_DELEGATED_TASK,
+  REMOTE_DELEGATED_TASK_CONDITION,
+} from "./remoteDelegatedTask.ts";
+import {
   isFoldableTurnItemCandidate,
   isFoldableWorkItem,
   isThreadHistoryHumanUserMessage,
@@ -253,7 +257,6 @@ export type ProjectionLimitRecoveryCandidate = Pick<
   | "updatedAt"
   | "limitRecovery"
   | "snoozedUntil"
-<<<<<<< T4 (ours)
 > & {
   readonly projectId?: ProjectId | undefined;
   /** The model selection of the failed run (not a later manual thread selection). */
@@ -261,6 +264,8 @@ export type ProjectionLimitRecoveryCandidate = Pick<
   /** The thread's current model selection, so recovery avoids overriding manual switches. */
   readonly currentModelSelection?: ModelSelection | undefined;
   readonly fallbackOrigin?: OrchestrationV2FallbackOrigin | null | undefined;
+  /** Set when the latest run is a continuation the provider refused with no later reset. */
+  readonly refusedContinuationOfRunId?: RunId;
 };
 
 export interface ProjectionFallbackRestoreCandidate {
@@ -269,14 +274,6 @@ export interface ProjectionFallbackRestoreCandidate {
   readonly modelSelection: ModelSelection;
   readonly fallbackOrigin: OrchestrationV2FallbackOrigin;
 }
-||||||| upstream-base (089d7b931f^)
->;
-=======
-> & {
-  /** Set when the latest run is a continuation the provider refused with no later reset. */
-  readonly refusedContinuationOfRunId?: RunId;
-};
->>>>>>> upstream (089d7b931f)
 
 type LimitRecoveryRow = ProjectionLimitRecoveryCandidate & { readonly latestRunModel: string };
 
@@ -6764,13 +6761,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
           readonly run_model: string;
           readonly last_error: string | null;
         }>`
-<<<<<<< T4 (ours)
-          SELECT t.payload_json, r.run_id, r.payload_json AS run_payload_json, r.completed_at,
-||||||| upstream-base (089d7b931f^)
-          SELECT t.payload_json, r.run_id, r.completed_at,
-=======
-          SELECT t.payload_json, r.run_id, r.completed_at, r.requested_at,
->>>>>>> upstream (089d7b931f)
+          SELECT t.payload_json, r.run_id, r.payload_json AS run_payload_json, r.completed_at, r.requested_at,
             json_extract(r.payload_json, '$.modelSelection.model') AS run_model,
             item.payload_json AS failure_payload_json,
             json_extract(r.payload_json, '$.usageLimitContinuationOfRunId') AS continuation_of_run_id,
@@ -6836,19 +6827,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                 ? sql`(julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(${DateTime.formatIso(options.now)})
                   OR (json_extract(item.payload_json, '$.failure.resetAt') IS NULL
                       AND julianday(r.completed_at) > julianday(${DateTime.formatIso(options.now)}, '-7 days')))`
-<<<<<<< T4 (ours)
                 : sql`t.archived_at IS NULL
-||||||| upstream-base (089d7b931f^)
-                : sql`julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(COALESCE(r.completed_at, json_extract(t.payload_json, '$.updatedAt')))
-            AND t.archived_at IS NULL
-=======
-                : sql`(${laterReset} OR (${refusedContinuation} AND c3.run_id IS NULL))
-            AND t.archived_at IS NULL
->>>>>>> upstream (089d7b931f)
             AND json_extract(t.payload_json, '$.settledOverride') IS NOT 'settled'
             AND (
               (
-<<<<<<< T4 (ours)
                 ${booleanInt(options.switchAccountsSince !== undefined)}
                 AND julianday(COALESCE(r.completed_at, json_extract(t.payload_json, '$.updatedAt'))) >= julianday(${DateTime.formatIso(options.switchAccountsSince ?? options.now)})
                 AND (
@@ -6867,29 +6849,25 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                 )
               )
               OR (
-                json_extract(item.payload_json, '$.failure.resetAt') IS NOT NULL
-                AND julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(COALESCE(r.completed_at, json_extract(t.payload_json, '$.updatedAt')))
-||||||| upstream-base (089d7b931f^)
-                json_extract(t.payload_json, '$.limitRecovery.runId') IS r.run_id
-                AND json_extract(t.payload_json, '$.limitRecovery.resetAt') IS json_extract(item.payload_json, '$.failure.resetAt')
-                AND json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
-=======
-                json_extract(t.payload_json, '$.limitRecovery.runId') IS r.run_id
-                AND (
-                  json_extract(t.payload_json, '$.limitRecovery.resetAt') IS json_extract(item.payload_json, '$.failure.resetAt')
-                  OR NOT ${laterReset}
+                (
+                  (
+                    json_extract(item.payload_json, '$.failure.resetAt') IS NOT NULL
+                    AND julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(COALESCE(r.completed_at, json_extract(t.payload_json, '$.updatedAt')))
+                  )
+                  OR (${refusedContinuation} AND c3.run_id IS NULL)
                 )
-                AND json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
->>>>>>> upstream (089d7b931f)
                 AND (
                   (
                     json_extract(t.payload_json, '$.limitRecovery.runId') IS r.run_id
-                    AND json_extract(t.payload_json, '$.limitRecovery.resetAt') IS json_extract(item.payload_json, '$.failure.resetAt')
+                    AND (
+                      json_extract(t.payload_json, '$.limitRecovery.resetAt') IS json_extract(item.payload_json, '$.failure.resetAt')
+                      OR NOT ${laterReset}
+                    )
                     AND json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
                     AND (
                       ${booleanInt(options.includePendingResumes === true)}
                       OR (
-                        julianday(json_extract(item.payload_json, '$.failure.resetAt')) <= julianday(${DateTime.formatIso(options.now)})
+                        julianday(json_extract(t.payload_json, '$.limitRecovery.resetAt')) <= julianday(${DateTime.formatIso(options.now)})
                         AND (
                           json_extract(t.payload_json, '$.snoozedUntil') IS NULL
                           OR julianday(json_extract(t.payload_json, '$.snoozedUntil')) <= julianday(${DateTime.formatIso(options.now)})
@@ -6898,16 +6876,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                     )
                   )
                   OR (
-<<<<<<< T4 (ours)
                     (
                       json_extract(t.payload_json, '$.limitRecovery.runId') IS NOT r.run_id
-                      OR json_extract(t.payload_json, '$.limitRecovery.resetAt') IS NOT json_extract(item.payload_json, '$.failure.resetAt')
+                      OR (
+                        json_extract(t.payload_json, '$.limitRecovery.resetAt') IS NOT json_extract(item.payload_json, '$.failure.resetAt')
+                        AND ${laterReset}
+                      )
                     )
-||||||| upstream-base (089d7b931f^)
-                    julianday(json_extract(item.payload_json, '$.failure.resetAt')) <= julianday(${DateTime.formatIso(options.now)})
-=======
-                    julianday(json_extract(t.payload_json, '$.limitRecovery.resetAt')) <= julianday(${DateTime.formatIso(options.now)})
->>>>>>> upstream (089d7b931f)
                     AND (
                       CASE
                         WHEN t.project_id IN (SELECT value FROM json_each(${encodeIdList(options.autoResumeDisabledProjectIds ?? [])})) THEN 0
@@ -6915,6 +6890,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                         ELSE ${booleanInt(options.autoResume)}
                       END
                       OR (${booleanInt(options.snooze)} AND julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(${DateTime.formatIso(options.now)}))
+                      -- A per-thread resume of the run a refused continuation retries carries over.
+                      OR (
+                        ${refusedContinuation}
+                        AND json_extract(t.payload_json, '$.limitRecovery.runId') IS json_extract(r.payload_json, '$.usageLimitContinuationOfRunId')
+                        AND json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
+                      )
                     )
                     -- A subagent of a settled, archived or deleted parent is abandoned work.
                     AND NOT EXISTS (
@@ -6931,39 +6912,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                 )
               )
               OR (
-<<<<<<< T4 (ours)
                 ${booleanInt(options.fallbackOnUsageLimit === true)}
-||||||| upstream-base (089d7b931f^)
-                (
-                  json_extract(t.payload_json, '$.limitRecovery.runId') IS NOT r.run_id
-                  OR json_extract(t.payload_json, '$.limitRecovery.resetAt') IS NOT json_extract(item.payload_json, '$.failure.resetAt')
-                )
-=======
-                (
-                  json_extract(t.payload_json, '$.limitRecovery.runId') IS NOT r.run_id
-                  OR (
-                    json_extract(t.payload_json, '$.limitRecovery.resetAt') IS NOT json_extract(item.payload_json, '$.failure.resetAt')
-                    AND ${laterReset}
-                  )
-                )
->>>>>>> upstream (089d7b931f)
                 AND (
-<<<<<<< T4 (ours)
                   ${booleanInt(options.fallbackSwitchSince === undefined)}
                   OR julianday(COALESCE(r.completed_at, json_extract(t.payload_json, '$.updatedAt'))) >= julianday(${DateTime.formatIso(options.fallbackSwitchSince ?? options.now)})
-||||||| upstream-base (089d7b931f^)
-                  ${booleanInt(options.autoResume)}
-                  OR (${booleanInt(options.snooze)} AND julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(${DateTime.formatIso(options.now)}))
-=======
-                  ${booleanInt(options.autoResume)}
-                  OR (${booleanInt(options.snooze)} AND julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(${DateTime.formatIso(options.now)}))
-                  -- A per-thread resume of the run a refused continuation retries carries over.
-                  OR (
-                    ${refusedContinuation}
-                    AND json_extract(t.payload_json, '$.limitRecovery.runId') IS json_extract(r.payload_json, '$.usageLimitContinuationOfRunId')
-                    AND json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
-                  )
->>>>>>> upstream (089d7b931f)
                 )
                 AND NOT EXISTS (
                   SELECT 1 FROM orchestration_v2_projection_threads parent
@@ -12803,17 +12755,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
       readonly subagent_id: string;
     }>`
       SELECT thread_id, subagent_id FROM orchestration_v2_projection_subagents
-      WHERE origin = 'app_owned'
-        AND child_thread_id IS NULL
-        AND json_type(payload_json, '$.remoteChild') = 'object'
-        AND (
-          json_type(payload_json, '$.result') = 'null'
-          OR (
-            json_extract(payload_json, '$.status') IN ('cancelled', 'interrupted')
-            AND json_type(payload_json, '$.remoteChild.stoppedThere') IS NOT 'true'
-          )
-          OR json_type(payload_json, '$.remoteChild.stoppedThere') = 'false'
-        )
+        INDEXED BY orchestration_v2_projection_subagents_remote_idx
+      WHERE ${sql.literal(REMOTE_DELEGATED_TASK_CONDITION)}
+        AND ${sql.literal(OPEN_REMOTE_DELEGATED_TASK)} = 1
     `.pipe(
       Effect.map((rows) =>
         rows.map((row) => ({
@@ -13587,13 +13531,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
           -- and pending background work. Each source is one list for the whole read, found
           -- through its partial index, so finished threads cost no lookups.
           (${mayBeLiveSql}) AS may_be_live,
-          -- One list for the whole read, found through the child_thread_id index. A lookup per
-          -- thread would parse the payload of every subagent row.
+          -- One list for the whole read, from the partial index alone. Pinned: SQLite otherwise
+          -- picks child_thread_idx and parses every remote task's payload.
           t.thread_id IN (
-            SELECT subagent.thread_id FROM orchestration_v2_projection_subagents subagent
-            WHERE subagent.origin = 'app_owned'
-              AND subagent.child_thread_id IS NULL
-              AND json_type(subagent.payload_json, '$.remoteChild') = 'object'
+            SELECT thread_id FROM orchestration_v2_projection_subagents
+              INDEXED BY orchestration_v2_projection_subagents_remote_idx
+            WHERE ${sql.literal(REMOTE_DELEGATED_TASK_CONDITION)}
           ) AS has_remote_tasks
         FROM orchestration_v2_projection_threads t
         WHERE t.deleted_at IS NULL

@@ -1,18 +1,22 @@
 import { assert, describe, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import {
+  ForgejoCommit,
   ForgejoComment,
   ForgejoPullRequest,
   ForgejoReview,
   forgejoChangeRequest,
   forgejoComment,
+  forgejoCommit,
   forgejoReview,
 } from "./forgejoPullRequestJson.ts";
 
 const decodeForgejoComment = Schema.decodeSync(ForgejoComment);
 const decodeForgejoPullRequest = Schema.decodeSync(ForgejoPullRequest);
 const decodeForgejoReview = Schema.decodeSync(ForgejoReview);
+const decodeForgejoCommit = Schema.decodeUnknownEffect(ForgejoCommit);
 
 describe("forgejoComment", () => {
   const createdAt = "2026-10-10T19:52:40Z";
@@ -82,6 +86,48 @@ describe("forgejoChangeRequest", () => {
   it("keeps the ref when the server sends no label", () => {
     assert.strictEqual(headBranch({ ref: "feature", repo: null }), "feature");
   });
+
+  it("ignores null entries in requested_reviewers", () => {
+    const pr = decodeForgejoPullRequest({
+      number: 209,
+      title: "WIP: example",
+      body: "",
+      html_url: "https://forge.example/owner/repo/pulls/209",
+      user: { login: "alice" },
+      state: "open",
+      merged: false,
+      head: { ref: "feat", sha: "head-sha", repo: null },
+      base: { ref: "main", sha: "base-sha", repo: null },
+      created_at: "2026-12-16T00:00:00Z",
+      updated_at: "2026-12-16T23:45:07Z",
+      closed_at: null,
+      merged_at: null,
+      labels: [],
+      requested_reviewers: [null, { login: "bob" }],
+    });
+    assert.deepEqual(forgejoChangeRequest(pr).reviewRequestLogins, ["bob"]);
+  });
+});
+
+describe("forgejoCommit", () => {
+  it.effect("keeps the Git author of a commit with no linked Forgejo account", () =>
+    Effect.gen(function* () {
+      const commit = yield* decodeForgejoCommit({
+        sha: "abc123",
+        author: null,
+        commit: {
+          message: "Greeting\n\nBody",
+          author: { name: "  CommitAuthor  " },
+          committer: { date: "2026-01-02T03:04:05Z" },
+        },
+        parents: [],
+      });
+
+      assert.deepEqual(forgejoCommit(commit).authors, [
+        { login: "CommitAuthor", name: "CommitAuthor", avatarUrl: null },
+      ]);
+    }),
+  );
 });
 
 describe("forgejoReview", () => {

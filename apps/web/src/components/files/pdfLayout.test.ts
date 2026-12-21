@@ -184,8 +184,9 @@ describe("pdfFindMatchRuns", () => {
   });
 
   it("finds a typeset hyphen typed as a plain one, as pdf.js does", () => {
-    expect(pdfFindIncludes("COVID‐19 cases rose", "covid-19 cases")).toBe(true);
-    expect(pdfFindMatchRuns(["the post‐", "war years"], "post-war")).toEqual([true, true]);
+    expect(pdfFindIncludes("COVID\u201019 cases rose", "covid-19 cases")).toBe(true);
+    expect(pdfFindMatchRuns(["the post\u2010", "war years"], "post-war")).toEqual([true, true]);
+    expect(pdfFindIncludes("Wi\u2011Fi only", "wi-fi")).toBe(true);
   });
 
   it("matches straight quotes typed for typeset curly ones", () => {

@@ -30,7 +30,7 @@ import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { Sheet } from "../../components/ui/Sheet";
 import { cn } from "../../lib/cn";
-import { relativeTime } from "../../lib/time";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { presentThreadPr } from "../../state/thread-pr-presentation";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -99,7 +99,11 @@ function useSampleContent() {
       nameLabel: null,
     },
     subagents: 2,
-    timeLabel: relativeTime(new Date(SAMPLE_NOW - 3 * HOUR).toISOString(), SAMPLE_NOW, m),
+    timeLabel: formatCompactRelativeTime(
+      new Date(SAMPLE_NOW - 3 * HOUR).toISOString(),
+      m,
+      SAMPLE_NOW,
+    ),
     metrics,
     tone: {
       text: "text-foreground-tertiary",
@@ -118,7 +122,11 @@ function useSampleContent() {
     environmentLabel: null,
     agents: null,
     subagents: 0,
-    timeLabel: relativeTime(new Date(SAMPLE_NOW - 48 * HOUR).toISOString(), SAMPLE_NOW, m),
+    timeLabel: formatCompactRelativeTime(
+      new Date(SAMPLE_NOW - 48 * HOUR).toISOString(),
+      m,
+      SAMPLE_NOW,
+    ),
   };
   const done: ThreadRowItemContent = {
     ...full,
@@ -126,7 +134,11 @@ function useSampleContent() {
     issues: undefined,
     pr: null,
     subagents: 0,
-    timeLabel: relativeTime(new Date(SAMPLE_NOW - 26 * HOUR).toISOString(), SAMPLE_NOW, m),
+    timeLabel: formatCompactRelativeTime(
+      new Date(SAMPLE_NOW - 26 * HOUR).toISOString(),
+      m,
+      SAMPLE_NOW,
+    ),
   };
   const statusOf = (
     status: "working" | "ready",

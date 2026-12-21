@@ -63,6 +63,10 @@ export function getQuestionAnswerText(
   return nested ? getQuestionAnswerText(nested.answers, question) : "";
 }
 
+export function noneSelectedLabel(resolve: M = mSource) {
+  return resolve(msg("None selected"));
+}
+
 export function getQuestionAnswerHistory(
   answer: UserInputAttachmentAnswerPayload,
   questions: ReturnType<typeof userInputRequestQuestions>,
@@ -74,7 +78,7 @@ export function getQuestionAnswerHistory(
   const entries = questionAnswerEntries(answer, questions).map(({ noneSelected, ...entry }) => ({
     ...entry,
     text: noneSelected
-      ? resolve(msg("None selected"))
+      ? noneSelectedLabel(resolve)
       : getQuestionAnswerText(answer.answers[entry.id], questionById.get(entry.id)),
   }));
   const preview =

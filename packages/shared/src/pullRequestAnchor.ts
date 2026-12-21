@@ -39,6 +39,8 @@ function normalizePullRequestCommentAnchor(anchor: string): string {
   );
 }
 
+const COMMIT_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
+
 // GitHub pull request tabs and their GitLab merge request equivalents. Forgejo and Gitea spell the
 // path `/pulls/`.
 function pullRequestPathTab(pathname: string): PullRequestAnchor | null {
@@ -218,8 +220,10 @@ export function pullRequestLinkCommit(url: string | null | undefined): string | 
     const { pathname, searchParams } = new URL(url);
     const commit = /\/-\/merge_requests\/\d+\/diffs\/?$/i.test(pathname)
       ? searchParams.get("commit_id")
-      : /\/(?:pulls?|pull-requests)\/\d+\/commits\/([a-f0-9]{40})\/?$/i.exec(pathname)?.[1];
-    return commit && /^[a-f0-9]{40}$/i.test(commit) ? commit : null;
+      : /\/(?:(?:pulls?|pull-requests)\/\d+\/commits|pull\/\d+\/changes)\/([a-f0-9]+)\/?$/i.exec(
+          pathname,
+        )?.[1];
+    return commit && COMMIT_ID.test(commit) ? commit.toLowerCase() : null;
   } catch {
     return null;
   }

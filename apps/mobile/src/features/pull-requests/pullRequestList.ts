@@ -265,7 +265,17 @@ export function mergePullRequestListEntries(
     const held = entries.get(key);
     if (!held || (entry.observedAt ?? 0) >= (held.observedAt ?? 0)) entries.set(key, entry);
   }
-  return [...entries.values()].sort((a, b) => compareTimestamps(b.updatedAt, a.updatedAt));
+  return sortByUpdatedAtDescOnce([...entries.values()]);
+}
+
+/** Sort by updatedAt descending, parsing each row's timestamp once. */
+function sortByUpdatedAtDescOnce<T extends Pick<PullRequestListEntry, "updatedAt">>(
+  entries: readonly T[],
+): T[] {
+  return entries
+    .map((entry) => ({ entry, updatedAtMs: Date.parse(entry.updatedAt) || 0 }))
+    .sort((left, right) => right.updatedAtMs - left.updatedAtMs)
+    .map(({ entry }) => entry);
 }
 
 export interface PullRequestListPages {

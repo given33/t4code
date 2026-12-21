@@ -207,6 +207,27 @@ it.effect("runs at most two release lookups at once", () =>
   }),
 );
 
+it.effect("retries a failed lookup instead of caching the failure", () =>
+  Effect.gen(function* () {
+    let calls = 0;
+    const service = yield* makeService((request) => {
+      calls += 1;
+      return calls === 1
+        ? Effect.succeed(HttpClientResponse.fromWeb(request, new Response("{}", { status: 500 })))
+        : Effect.succeed(
+            HttpClientResponse.fromWeb(
+              request,
+              new Response(JSON.stringify([{ tag_name: `v${stableVersion}`, draft: false }])),
+            ),
+          );
+    });
+    const first = yield* service.get({ spec: "latest" }).pipe(Effect.result);
+    expect(Result.isFailure(first)).toBe(true);
+    expect(yield* service.get({ spec: "latest" })).toEqual({ version: stableVersion });
+    expect(calls).toBe(2);
+  }),
+);
+
 it.effect.each(["--registry=https://example.com", "../other", "other-package@latest", "*", ""])(
   "rejects invalid release specs before making HTTP requests: %s",
   (spec) =>

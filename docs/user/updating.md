@@ -143,6 +143,25 @@ Only one server can use a T3 home directory at a time. If startup reports that
 another server owns it, stop that server before retrying, or use a separate home
 directory and pair with the running server.
 
+### Update refused because the database upgrade may time out
+
+A background service last started by an older version can roll an update back when
+its database upgrade takes long. After an earlier timeout, or with a large database,
+the server refuses the update from the app and keeps running. Update on the host once
+instead, in a terminal outside T4 Code, since stopping the service closes T4 Code's
+terminals. The command has no time limit but makes no backup, and the server is down
+until the upgrade ends. On Linux:
+
+1. Stop the service: `systemctl --user stop t3code`.
+2. Copy the database file the message names, with any `-wal` and `-shm` files beside it.
+   For the default T3 home: `mkdir -m 700 ~/t3-backup && cp ~/.t3/userdata/statev2.sqlite* ~/t3-backup/`.
+   Versions before 0.1.0 use `state.sqlite` instead of `statev2.sqlite`.
+3. Run the command from the message (`t3 update --yes --base-dir <T3 home>`). It returns
+   right away and the service finishes the upgrade; follow "Upgrading database (N of M)"
+   in `userdata/logs/boot-service.log` in that T3 home. If the upgrade is interrupted,
+   finished steps are kept and only the interrupted one starts over. Later updates can
+   run from the app again, however long the database upgrade takes.
+
 ### macOS app does not reopen after an Alpha update
 
 Updating an older **T4 Code (Alpha)** installation can replace it with

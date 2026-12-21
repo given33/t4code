@@ -112,10 +112,13 @@ glab auth login
 Open **Settings → Source control & issues**, expand **Bitbucket**, and enter one of:
 
 - **Access token**: a token created for one repository, project, or workspace. It can only reach
-  what it was created for.
+  what it was created for. Give it read and write access to repositories and pull requests; add
+  read access to Pipelines to let agents read failed pipeline logs and write access to re-run them.
 - **Atlassian account email** and **API token**: an Atlassian API token for your account. It can
   reach every repository you can. Give it read/write access to repositories and pull requests, plus
   user read access (`read:user:bitbucket`) and workspace read access (`read:workspace:bitbucket`).
+  Add `read:pipeline:bitbucket` and `write:pipeline:bitbucket` for pipeline logs and re-runs;
+  a token without them keeps working for everything else.
 
 A field saves when you leave it, and applies right away. The access token wins when both are saved.
 Credentials are saved on the environment's server, so select a remote environment to configure
@@ -412,7 +415,8 @@ review is terminal. An open or unsynced link keeps it active.
 Ask the agent to watch, monitor, or babysit a pull request and it calls `watch_pull_request`. While
 the thread is active, the server checks the pull request every two minutes and wakes the agent when a
 check fails or waits for a maintainer's approval, the required checks pass, the other checks finish after a failure, someone else comments or reviews, or the branch starts to
-conflict. On github.com it also wakes the agent, with GitHub's reason, when the merge queue drops
+conflict. On hosts like Forgejo that report separate check results but offer no live updates, it also
+polls running checks every 30 seconds. On github.com it also wakes the agent, with GitHub's reason, when the merge queue drops
 the pull request without merging it. Threads in a project that watch the same pull request share one check. On GitHub, a check
 first asks whether anything changed and reads the pull request only when it did, which keeps
 watching inside GitHub's rate limit. Comments from your own account do not wake it. When the pull

@@ -317,6 +317,8 @@ type ThreadFeedEntryContent =
       readonly providerStartingLabel?: string;
       /** The starting provider's driver, whose logo replaces the thinking icon. */
       readonly providerStartingDriver?: string;
+      /** A subagent is still running; the row uses the bot icon while waiting. */
+      readonly waitingOnSubagents?: boolean;
     };
 
 export interface ThreadFeedLatestRun {
@@ -2451,6 +2453,7 @@ export function deriveThreadFeedPresentation(
               : null,
           providerStartingLabel,
           latestRun?.providerStarting?.driver,
+          waitingOn > 0,
         ),
       );
     }
@@ -2589,13 +2592,15 @@ function thinkingRow(
   label: string | null,
   providerStartingLabel: string | undefined,
   providerStartingDriver: string | undefined,
+  waitingOnSubagents: boolean,
 ) {
   if (
     cachedThinkingRow?.createdAt !== createdAt ||
     cachedThinkingRow.runId !== runId ||
     (cachedThinkingRow.label ?? null) !== label ||
     cachedThinkingRow.providerStartingLabel !== providerStartingLabel ||
-    cachedThinkingRow.providerStartingDriver !== providerStartingDriver
+    cachedThinkingRow.providerStartingDriver !== providerStartingDriver ||
+    (cachedThinkingRow.waitingOnSubagents ?? false) !== waitingOnSubagents
   ) {
     cachedThinkingRow = {
       type: "thinking",
@@ -2607,6 +2612,7 @@ function thinkingRow(
       ...(providerStartingLabel === undefined || providerStartingDriver === undefined
         ? {}
         : { providerStartingDriver }),
+      ...(waitingOnSubagents ? { waitingOnSubagents: true } : {}),
     };
   }
   return cachedThinkingRow;

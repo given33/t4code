@@ -54,6 +54,7 @@ import {
   type RichTextMark,
 } from "@t3tools/client-runtime/composer-editor/rich-text";
 import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerMathRanges } from "@t3tools/shared/composerInlineTokens";
 import { markdownMathRanges } from "~/markdown/wordsHast";
 
@@ -1163,6 +1164,7 @@ export interface RichDocMap {
   readonly runs: ReadonlyArray<Readonly<RichRun>>;
   readonly docLength: number;
   readonly contextIds: ReadonlyArray<string>;
+  readonly contextReferences: ReadonlyArray<ReturnType<typeof collectComposerContextReferences>[number]>;
 }
 
 function readAtomSource(node: ProseMirrorNode): string {
@@ -1833,6 +1835,7 @@ function serializeDoc(doc: ProseMirrorNode): RichDocMap {
     runs: acc.runs,
     docLength: acc.flat,
     contextIds: Array.from(new Set(collectInlineContextIds(acc.value))),
+    contextReferences: collectComposerContextReferences(acc.value),
   };
 }
 

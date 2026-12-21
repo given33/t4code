@@ -33,6 +33,7 @@ import {
 import { BackgroundThreadContext } from "./backgroundThread";
 import { ComposerCodeBlockLanguagePicker } from "./ComposerCodeBlockLanguagePicker";
 import { useChatShortcuts } from "./useChatShortcuts";
+import { readVoiceRecording, saveVoiceRecording } from "../../lib/voiceRecordingStore";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { ToastProvider, toastManager } from "../ui/toast";
 import { type QueuedMessageStashMove, useComposerStash } from "./useComposerStash";
@@ -1313,4 +1314,59 @@ it("leaves a preparing image its attachment slot when restoring a stashed file",
     expect(usePromptStashStore.getState().entries).toEqual([]);
   });
   expect(store.getComposerDraft(target)!.files).toEqual([]);
+});
+
+function DeleteHarness({ input }: { input: StashInput }) {
+  const { deleteStashEntryStable, stashQueue } = useComposerStash(input);
+  return (
+    <button type="button" onClick={() => deleteStashEntryStable(stashQueue[0]!)}>
+      Delete
+    </button>
+  );
+}
+
+it("deletes a stashed voice recording's saved bytes with its stash entry", async () => {
+  const target = DraftId.make("stash-delete-recording");
+  using _stash = {
+    [Symbol.dispose]: () => {
+      writePromptStashStorageForTest("");
+      removeLocalStorageItem(PROMPT_STASH_STORAGE_KEY);
+    },
+  };
+  const recording = new File([new Uint8Array([1, 2, 3, 4])], "recording-59964.wav", {
+    type: "audio/wav",
+  });
+  const saved = { name: recording.name, sizeBytes: recording.size };
+  saveVoiceRecording(recording);
+  await vi.waitFor(async () => expect(await readVoiceRecording(saved)).not.toBeNull());
+  usePromptStashStore.getState().stashEntry({
+    id: "stash-recording",
+    createdAt: "2026-12-19T00:00:00.000Z",
+    prompt: "Listen to this",
+    attachments: [],
+    droppedImageNames: [],
+    files: [
+      {
+        id: "recording",
+        name: recording.name,
+        mimeType: recording.type,
+        sizeBytes: recording.size,
+        attachmentId: "pending-recording-wav",
+        environmentId: EnvironmentId.make("stash-env"),
+      },
+    ],
+  });
+  const promptRef = { current: "" };
+  await using screen = await render(
+    <ToastProvider timeout={0}>
+      <DeleteHarness input={queuedEditInput(target, promptRef)} />
+    </ToastProvider>,
+  );
+
+  await act(() => {
+    screen.container.querySelector("button")!.click();
+  });
+
+  expect(usePromptStashStore.getState().entries).toEqual([]);
+  await vi.waitFor(async () => expect(await readVoiceRecording(saved)).toBeNull());
 });

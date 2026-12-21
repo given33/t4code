@@ -14,6 +14,7 @@ import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
@@ -179,15 +180,17 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
     return toServerRelease(version, entry);
   });
 
-  const cache = yield* Cache.make({
-    capacity: 32,
-    timeToLive: Duration.minutes(1),
-    lookup: Effect.fn("NpmRelease.lookup")(function* (spec: string) {
+  const cache = yield* Cache.makeWith(
+    Effect.fn("NpmRelease.lookup")(function* (spec: string) {
       if (spec === "latest") return yield* lookupChannel("stable");
       if (spec === "nightly") return yield* lookupChannel("nightly");
       return yield* lookupExactVersion(spec);
     }),
-  });
+    {
+      capacity: 32,
+      timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.minutes(1) : Duration.zero),
+    },
+  );
 
   return NpmRelease.of({
     get: Effect.fn("NpmRelease.get")(function* (input) {

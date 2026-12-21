@@ -19,6 +19,8 @@ export function ComposerAttachmentButton(props: {
   readonly children?: ReactElement<{ accessibilityLabel: string; onPress: () => void }>;
   readonly onPickMedia: (source: ComposerMediaSource) => Promise<void>;
   readonly onPickFiles?: () => Promise<void>;
+  /** Present when the environment can keep a key out of chat. */
+  readonly onAddSecret?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -27,7 +29,7 @@ export function ComposerAttachmentButton(props: {
   const { camera, captureMedia } = useComposerCamera();
   const preferences = useAtomValue(mobilePreferencesAtom);
   const settings = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
-  const actions = COMPOSER_ATTACHMENT_ACTIONS.filter(
+  const attachmentActions = COMPOSER_ATTACHMENT_ACTIONS.filter(
     ({ id, preference }) =>
       settings?.[preference] !== false &&
       (id !== "files" || (props.supportsFiles && props.onPickFiles)),
@@ -36,6 +38,12 @@ export function ComposerAttachmentButton(props: {
     title: m(id === "camera" && !props.supportsFiles ? msg("Take Photo") : title),
     image,
   }));
+  const actions = props.onAddSecret
+    ? [
+        ...attachmentActions,
+        { id: "secret" as const, title: msg("Add Secret"), image: "lock" as const },
+      ]
+    : attachmentActions;
   if (actions.length === 0) {
     // Leave the text inset inside the rounded edge when the + button is absent.
     return props.children ? null : <View className={isCompact ? "w-2.5" : "w-3"} />;
@@ -45,6 +53,7 @@ export function ComposerAttachmentButton(props: {
     if (id === "camera") void props.onPickMedia({ captureMedia });
     else if (id === "photos") void props.onPickMedia("library");
     else if (id === "files") void props.onPickFiles?.();
+    else if (id === "secret") props.onAddSecret?.();
   };
   const single = actions.length === 1 ? actions[0] : undefined;
   const label = single?.title ?? (props.children ? gt`Add image` : gt`Add attachment`);

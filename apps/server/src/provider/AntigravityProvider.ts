@@ -352,10 +352,14 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
         Effect.flatMap((probed) => {
           if (probed === undefined) return Effect.succeed(false);
           return SubscriptionRef.modify(metadata, (state) => {
+            // After sign-out an in-flight read must not restore account windows. A pure
+            // capability signal (e.g. unsupported) carries no account data and still publishes.
+            const signedOutWithAccountWindows =
+              state.draft.auth.status === "unauthenticated" && probed.windows.length > 0;
             if (
               state.restricted ||
               state.accountRevision !== startedAccountRevision ||
-              state.draft.auth.status === "unauthenticated"
+              signedOutWithAccountWindows
             ) {
               return [false, state] as const;
             }

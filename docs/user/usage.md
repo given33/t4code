@@ -23,6 +23,10 @@ record are missing from the totals.
 Text generation (thread titles, commit messages, PR text, branch names and review guides) is not in
 the totals for Codex or Claude Code 2.0.63 and newer, because those runs save no session history.
 
+Cache savings compare the price of cached input with the full input price. A provider can report the
+total charge even when those rates are missing; Usage then shows **Unavailable** for savings. A
+partial amount covers only the cached input with known rates.
+
 The server keeps scanned usage history for 182 days by default. Claude Code deletes its own
 transcripts after 30 days, so for older Claude usage this history is the only record left. To keep
 it longer, set `usageHistoryRetentionDays` in `<T3 home>/userdata/settings.json` to a number of days
@@ -66,6 +70,28 @@ saved totals first, then updates them when Cursor's API responds.
 
 If recent work is missing or a new model shows no cost, refresh to rescan session history and
 update model pricing.
+
+## Read usage from the CLI
+
+Run these commands on the machine hosting your T4 Code server. Each prints one JSON object for the
+running local environment. Use `--base-dir /path/to/t3-home` or `T3CODE_HOME` to select another
+local server.
+
+```sh
+t3 usage limits
+t3 usage tokens
+t3 usage cost --since 2026-09-01 --until 2026-09-26
+```
+
+`limits` reads cached quotas, counts duplicate accounts once, and reports remaining percentages,
+reset times, and when each account was checked. HTTP quotas appear under `quotaSources`. Check
+`notices` for failed readings. The command never refreshes providers or spends reset credits.
+
+`tokens` and `cost` report daily totals by model. Each date defaults to today in UTC. Both dates are
+inclusive. Token totals count reasoning tokens once. Costs estimate what the same usage would cost
+at API rates. In `cost`, check `cacheSavingsStatus` before using `cacheSavingsUsd`. Check
+`unpricedRecords` for records with no known price and `accessRequests` for providers awaiting usage
+access in the app.
 
 ## Set custom model prices
 
