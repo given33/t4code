@@ -1,5 +1,6 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentConnectionSummary } from "@t3tools/client-runtime/state/presentation";
+import { repositoryGroupingKeyOf, repositoryIdentityKeysOf } from "@t3tools/contracts";
 
 export type PullRequestEnvironmentTarget = {
   readonly environmentId: string;
@@ -36,14 +37,18 @@ export function pullRequestFallbackEnvironment(
   const own = projects.find(
     (project) => project.environmentId === target.environmentId && project.id === target.projectId,
   );
-  const host = target.host ?? own?.repositoryIdentity?.canonicalKey.split("/")[0];
+  const host =
+    target.host ??
+    (own?.repositoryIdentity
+      ? repositoryGroupingKeyOf(own.repositoryIdentity).split("/")[0]
+      : undefined);
   if (!host) return null;
   const key = `${host}/${target.repository}`.toLowerCase();
   const copy = projects.find(
     (project) =>
       project.environmentId !== target.environmentId &&
       connectedEnvironmentIds.has(project.environmentId) &&
-      project.repositoryIdentity?.canonicalKey.toLowerCase() === key,
+      repositoryIdentityKeysOf(project.repositoryIdentity).includes(key),
   );
   return copy ? { environmentId: String(copy.environmentId), projectId: String(copy.id) } : null;
 }

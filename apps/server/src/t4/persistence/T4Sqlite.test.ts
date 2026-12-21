@@ -14,6 +14,7 @@ it.effect("migrates thread tasks after existing T4 data and prunes all four tabl
       "002_SyncedComposerDrafts",
       "003_ThreadTasks",
       "004_ExternalWatches",
+      "005_ProjectTodoDueDate",
     ]);
     yield* sql`INSERT INTO t4_thread_tasks(id,subscriber_thread_id,subscriber_project_id,target_thread_id,target_project_id,state,created_at,updated_at,expires_at) VALUES ('t','a','p','b','p','completed','a','a','b')`;
     yield* sql`INSERT INTO t4_thread_task_rounds(task_id,round,subscriber_thread_id,target_thread_id,request_key,request_fingerprint,target_command_id,target_message_id,state,created_at,updated_at) VALUES ('t',1,'a','b','key','fingerprint','command','message','completed','a','a')`;

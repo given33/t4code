@@ -108,6 +108,8 @@ export interface ResolvedPeerLink {
 export interface ResolvePeerLinkOptions {
   /** Candidate origins already known to have failed before request dispatch. */
   readonly excludeUrls?: ReadonlySet<string>;
+  /** Restrict resolution strictly to Tailscale, RFC 1918 LAN, or loopback routes (no public/tunnel endpoints). */
+  readonly directOnly?: boolean | undefined;
 }
 
 /** What a link's session is called in the peer's Connections, before this environment's label. */
@@ -882,12 +884,15 @@ const make = Effect.gen(function* () {
             Effect.flatMap(Effect.fromOption),
             Effect.filterOrFail(linkLimitsHold, () => (sawIncompatible = true)),
           ),
-        { excludeUrls: options?.excludeUrls },
+        { excludeUrls: options?.excludeUrls, directOnly: options?.directOnly },
       );
       if (Option.isNone(answered) && !sawIncompatible) {
         return yield* new PeerLinkError({
           reason: "unreachable",
-          message: `${link.label} did not answer at ${link.urls.join(", ")}.`,
+          message:
+            options?.directOnly === true
+              ? `${link.label} has no reachable direct Tailscale or LAN route required for company-isolated projects.`
+              : `${link.label} did not answer at ${link.urls.join(", ")}.`,
         });
       }
       // A link made before the peer had to fence linked work, or a peer moved

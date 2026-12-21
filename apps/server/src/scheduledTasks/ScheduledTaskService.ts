@@ -69,6 +69,7 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
+import * as RealmGate from "../t4/realm/RealmGate.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
@@ -562,6 +563,7 @@ export const layer = Layer.effect(
     const scheduler = yield* Scheduler.Scheduler;
     const readWebhookOrigin = yield* ScheduledTaskWebhookOrigin;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+    const realmGate = yield* RealmGate.RealmGate;
     const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
     // Scratch, and a plain folder holding no repository, cannot hold a worktree; a plain
     // folder that holds repositories gets a task folder, as a hand-started thread does.
@@ -589,6 +591,15 @@ export const layer = Layer.effect(
       webhookPolicyBlock !== undefined && task.schedule.type === "webhook"
         ? { ...task, blockedByPolicy: webhookPolicyBlock }
         : task;
+    const withProjectRealmPolicy = Effect.fnUntraced(function* (task: ScheduledTask) {
+      const policyTask = withPolicy(task);
+      if (policyTask.schedule.type !== "webhook" || policyTask.webhook === undefined) {
+        return policyTask;
+      }
+      return (yield* realmGate.projectRealm(policyTask.projectId)) === "company"
+        ? { ...policyTask, webhook: { ...policyTask.webhook, url: null } }
+        : policyTask;
+    });
     const webhookPermits = yield* Ref.make<ReadonlyMap<ScheduledTaskId, Semaphore.Semaphore>>(
       new Map(),
     );
@@ -657,7 +668,7 @@ export const layer = Layer.effect(
       const origin = yield* readWebhookOrigin;
       return yield* Effect.forEach(
         rows,
-        (row) => decodeRow(row, origin).pipe(Effect.map(withPolicy)),
+        (row) => decodeRow(row, origin).pipe(Effect.flatMap(withProjectRealmPolicy)),
         { concurrency: 1 },
       );
     });
@@ -708,7 +719,7 @@ export const layer = Layer.effect(
       const row = rows[0];
       if (row === undefined) return null;
       return {
-        task: withPolicy(
+        task: yield* withProjectRealmPolicy(
           yield* decodeRow(row, origin === undefined ? yield* readWebhookOrigin : origin),
         ),
         pendingMessageId: row.pending_outcome_message_id,
@@ -2933,6 +2944,15 @@ export const layer = Layer.effect(
       yield* Effect.annotateCurrentSpan({ "scheduled_task.id": task.id });
       const schedule = task.schedule;
       if (schedule.type !== "webhook") return yield* notFound;
+      if (
+        (request.relayDeliveryId !== undefined ||
+          request.headers["x-t3-relay-delivery-id"] !== undefined) &&
+        (yield* realmGate.projectRealm(task.projectId)) === "company"
+      ) {
+        return yield* observeDelivery(request, "blocked_by_policy", undefined, undefined).pipe(
+          Effect.as({ _tag: "blocked_by_policy" as const }),
+        );
+      }
 
       const now = yield* localNow;
       // Anyone can reach the tunnel directly and set the relay's header, so

@@ -265,6 +265,7 @@ function buildRepositoryIdentity(input: {
   readonly keyUrl: string;
   readonly originUrl: string | undefined;
   readonly originKeyUrl: string | undefined;
+  readonly extraKeyUrls: ReadonlyArray<string>;
   readonly rootPath: string;
 }): RepositoryIdentity {
   const canonicalKey = sourceControlDefinitions.repositoryKeyFromRemote(input.keyUrl);
@@ -274,6 +275,23 @@ function buildRepositoryIdentity(input: {
   const [owner] = repositoryPathSegments;
   const repositoryName = repositoryPathSegments.at(-1);
   const origin = buildRepositoryOrigin(input.originUrl, input.originKeyUrl, canonicalKey);
+  const coveredKeys = new Set(
+    [canonicalKey, origin?.canonicalKey]
+      .filter((entry): entry is string => entry !== undefined)
+      .map((entry) => entry.toLowerCase()),
+  );
+  const remoteKeys = [
+    ...new Set(
+      input.extraKeyUrls
+        .map((url) => sourceControlDefinitions.repositoryKeyFromRemote(url))
+        .filter((key) => {
+          const lower = key.toLowerCase();
+          if (coveredKeys.has(lower)) return false;
+          coveredKeys.add(lower);
+          return true;
+        }),
+    ),
+  ].toSorted((left, right) => left.localeCompare(right));
 
   return {
     canonicalKey,
@@ -288,6 +306,7 @@ function buildRepositoryIdentity(input: {
     ...(owner ? { owner } : {}),
     ...(repositoryName ? { name: repositoryName } : {}),
     ...(origin ? { origin } : {}),
+    ...(remoteKeys.length > 0 ? { remoteKeys } : {}),
   };
 }
 
@@ -452,16 +471,29 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
     return new Unresolved({ stamp: stampCoversConfig ? configStamp : undefined });
   }
   const originUrl = remotes.get("origin");
-  const keyUrl = yield* sshResolvedRemoteUrl(remote.remoteUrl);
-  const originKeyUrl =
-    originUrl === undefined || originUrl === remote.remoteUrl
-      ? keyUrl
-      : yield* sshResolvedRemoteUrl(originUrl);
+  const distinctExtraUrls = [
+    ...new Set(
+      [...remotes.values()].filter((url) => url !== remote.remoteUrl && url !== originUrl),
+    ),
+  ];
+  const [keyUrl, originKeyUrl, extraKeyUrls] = yield* Effect.all(
+    [
+      sshResolvedRemoteUrl(remote.remoteUrl),
+      originUrl === undefined
+        ? Effect.undefined
+        : originUrl === remote.remoteUrl
+          ? sshResolvedRemoteUrl(remote.remoteUrl)
+          : sshResolvedRemoteUrl(originUrl),
+      Effect.forEach(distinctExtraUrls, sshResolvedRemoteUrl, { concurrency: "unbounded" }),
+    ],
+    { concurrency: "unbounded" },
+  );
   return buildRepositoryIdentity({
     ...remote,
     keyUrl,
     originUrl,
     originKeyUrl,
+    extraKeyUrls,
     rootPath: cacheKey.rootPath,
   });
 });

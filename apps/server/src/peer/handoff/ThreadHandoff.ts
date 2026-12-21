@@ -1,6 +1,7 @@
 import {
   CommandId,
   type EnvironmentId,
+  isDirectPeerTransport,
   isMovedThreadId,
   linkOriginIsFenced,
   MessageId,
@@ -11,7 +12,8 @@ import {
   type OrchestrationV2ThreadHandoff,
   type OrchestratorMcpImportedMessage,
   type ProjectId,
-  type RepositoryIdentity,
+  matchProjectsByRepositoryIdentity,
+  type RepositoryIdentityMatchable,
   repositoryGroupingKeyOf,
   type RuntimeMode,
   type ThreadGroup,
@@ -49,6 +51,7 @@ import * as ManagedProjectFolders from "../../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../../serverActivation.ts";
+import * as RealmGate from "../../t4/realm/RealmGate.ts";
 import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { projectFolders } from "../../workspace/WorkspaceFolders.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
@@ -208,6 +211,7 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+  const realmGate = yield* RealmGate.RealmGate;
   const forwarding = yield* PeerForwarding.PeerForwarding;
   const links = yield* PeerLinks.PeerLinks;
   const git = yield* HandoffGit.HandoffGit;
@@ -352,16 +356,18 @@ const make = Effect.gen(function* () {
         reason: "Choose the destination project for this thread.",
       } as const;
     }
-    const matchesById = new Map<ProjectId, ThreadHandoffProjectChoice>();
+    const candidatesById = new Map<
+      ProjectId,
+      ThreadHandoffProjectChoice & {
+        readonly repositoryIdentity?: RepositoryIdentityMatchable | null | undefined;
+      }
+    >();
     let cursor: number | null = 0;
     for (let pageIndex = 0; cursor !== null && pageIndex < 20; pageIndex += 1) {
       const page: {
         readonly projects: ReadonlyArray<
           ThreadHandoffProjectChoice & {
-            readonly repositoryIdentity?:
-              | Pick<RepositoryIdentity, "canonicalKey" | "origin">
-              | null
-              | undefined;
+            readonly repositoryIdentity?: RepositoryIdentityMatchable | null | undefined;
           }
         >;
         readonly nextCursor: number | null;
@@ -369,13 +375,13 @@ const make = Effect.gen(function* () {
         .call(scope, ProjectToolkit.tools.t3_project_list, environmentId, { limit: 100, cursor })
         .pipe(Effect.mapError(fromRemote));
       for (const { id, title, workspaceRoot, repositoryIdentity } of page.projects) {
-        if (repositoryIdentity != null && repositoryGroupingKeyOf(repositoryIdentity) === key) {
-          matchesById.set(id, { id, title, workspaceRoot });
-        }
+        candidatesById.set(id, { id, title, workspaceRoot, repositoryIdentity });
       }
       cursor = page.nextCursor;
     }
-    const matches = [...matchesById.values()];
+    const matches = matchProjectsByRepositoryIdentity(identity, [...candidatesById.values()]).map(
+      ({ id, title, workspaceRoot }) => ({ id, title, workspaceRoot }),
+    );
     if (cursor !== null) {
       return {
         projectId: null,
@@ -403,13 +409,53 @@ const make = Effect.gen(function* () {
     thread: OrchestrationV2AppThread,
     requested: ProjectId | undefined,
   ) {
+    const isCompany = (yield* realmGate.projectRealm(thread.projectId)) === "company";
     if (
       thread.worktreePath !== null &&
       (yield* managedFolders.isScratchProject(thread.projectId)) &&
       !(yield* git.canPack(thread.worktreePath))
-    )
+    ) {
+      if (isCompany) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Company-isolated projects cannot move to a scratch folder on another machine.",
+        });
+      }
       return undefined;
+    }
     if (requested !== undefined) {
+      if (isCompany) {
+        let cursor: number | null = 0;
+        let foundRealm: string | null = null;
+        for (let pageIndex = 0; cursor !== null && pageIndex < 20; pageIndex += 1) {
+          const page: {
+            readonly projects: ReadonlyArray<{
+              readonly id: ProjectId;
+              readonly repositoryIdentity?: RepositoryIdentityMatchable | null | undefined;
+            }>;
+            readonly nextCursor: number | null;
+          } = yield* forwarding
+            .call(scope, ProjectToolkit.tools.t3_project_list, environmentId, {
+              limit: 100,
+              cursor,
+            })
+            .pipe(Effect.mapError(fromRemote));
+          const target = page.projects.find((project) => project.id === requested);
+          if (target !== undefined) {
+            foundRealm = realmGate.classifyIdentity(target.repositoryIdentity);
+            break;
+          }
+          cursor = page.nextCursor;
+        }
+        if (foundRealm !== "company") {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message:
+              "Company-isolated projects can only move to a company-realm project on a directly connected machine.",
+          });
+        }
+        return requested;
+      }
       const verified = yield* Effect.result(
         forwarding.call(scope, ProjectToolkit.tools.t3_project_read, environmentId, {
           projectId: requested,
@@ -594,6 +640,7 @@ const make = Effect.gen(function* () {
     packed: Pick<HandoffGit.HandoffPackage, "bundlePath" | "bundleBytes"> & {
       readonly snapshot?: string;
     },
+    directOnly?: boolean,
   ) {
     const mimeType =
       packed.snapshot === undefined ? "application/x-tar" : "application/x-git-bundle";
@@ -611,7 +658,7 @@ const make = Effect.gen(function* () {
       })
       .pipe(Effect.mapError(fromRemote));
     const resolved = yield* links
-      .resolve(environmentId)
+      .resolve(environmentId, { directOnly })
       .pipe(
         Effect.mapError(
           (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
@@ -776,6 +823,7 @@ const make = Effect.gen(function* () {
       // A retry still confirms the import it sent when the checkout is gone since.
       const orSentBundle = <E>(error: E) =>
         handoff.sentBundle === undefined ? Effect.fail(error) : Effect.undefined;
+      const isCompanyThread = (yield* realmGate.projectRealm(thread.projectId)) === "company";
       let scratch = handoff.sentScratch;
       if (projectId === undefined && scratch === undefined) {
         if (!project) {
@@ -792,7 +840,7 @@ const make = Effect.gen(function* () {
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
         );
-        scratch = yield* upload(scope, handoff.environmentId, archive);
+        scratch = yield* upload(scope, handoff.environmentId, archive, isCompanyThread);
       }
       const packed =
         projectId === undefined || cwd === undefined
@@ -815,7 +863,7 @@ const make = Effect.gen(function* () {
       const uploaded =
         packed === undefined
           ? undefined
-          : yield* upload(scope, handoff.environmentId, packed).pipe(
+          : yield* upload(scope, handoff.environmentId, packed, isCompanyThread).pipe(
               Effect.map((attachmentId) => ({
                 attachmentId,
                 branch: packed.branch,
@@ -989,6 +1037,7 @@ const make = Effect.gen(function* () {
         notGit &&
         records.thread.worktreePath !== null &&
         (yield* managedFolders.isScratchProject(records.thread.projectId));
+      const isCompany = (yield* realmGate.projectRealm(records.thread.projectId)) === "company";
       const options = yield* Effect.forEach(
         listed,
         (link) =>
@@ -1006,7 +1055,24 @@ const make = Effect.gen(function* () {
                       : "This link is read-only, so nothing can be moved over it.",
               };
             }
-            if (scratch) return { ...destination, projectId: null, reason: null };
+            if (isCompany && !isDirectPeerTransport(link.activeTransport)) {
+              return {
+                ...destination,
+                projectId: null,
+                reason:
+                  "Company-isolated projects require a direct Tailscale or LAN connection (cannot route via public tunnel or relay).",
+              };
+            }
+            if (scratch) {
+              return isCompany
+                ? {
+                    ...destination,
+                    projectId: null,
+                    reason:
+                      "Company-isolated projects cannot move to a scratch folder on another machine.",
+                  }
+                : { ...destination, projectId: null, reason: null };
+            }
             if (notGit) {
               return {
                 ...destination,

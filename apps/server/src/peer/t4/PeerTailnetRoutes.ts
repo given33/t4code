@@ -349,6 +349,17 @@ export const makePeerTailnetRoutes = Effect.fn("PeerTailnetRoutes.make")(functio
    * Admits pinned-TLS `https://100.x:<port>` only after fail-closed verification of secret_name,
    * stableNodeId, certSha256, and local Tailscale IP. Backed-off origins stay in a fallback list.
    */
+  const isDirectOriginUrl = (url: string): boolean => {
+    if (isTailnetTlsOrigin(url)) return true;
+    const parsed = URL.parse(url);
+    if (parsed === null) return false;
+    return (
+      isLocalLoopbackHost(parsed.hostname) ||
+      isTailnetHost(parsed.hostname) ||
+      isRfc1918LanAddress(parsed.hostname)
+    );
+  };
+
   const eligibleCandidatesFor = (input: {
     readonly environmentId: EnvironmentId;
     readonly urls: ReadonlyArray<string>;
@@ -356,6 +367,7 @@ export const makePeerTailnetRoutes = Effect.fn("PeerTailnetRoutes.make")(functio
     readonly status: TailscaleStatus | null;
     readonly nowMs: number;
     readonly excludeUrls?: ReadonlySet<string> | undefined;
+    readonly directOnly?: boolean | undefined;
   }) => {
     const interfaces = readNetworkInterfaces();
     const row = input.row;
@@ -381,6 +393,7 @@ export const makePeerTailnetRoutes = Effect.fn("PeerTailnetRoutes.make")(functio
     for (const url of rawUrls) {
       if (seen.has(url) || input.excludeUrls?.has(url) === true) continue;
       seen.add(url);
+      if (input.directOnly === true && !isDirectOriginUrl(url)) continue;
       let pending: PendingCandidate;
       if (isTailnetTlsOrigin(url)) {
         const verified = verifyOutboundTailnetRoute({
@@ -506,6 +519,7 @@ export const makePeerTailnetRoutes = Effect.fn("PeerTailnetRoutes.make")(functio
       options?: {
         readonly timeout?: Duration.Duration;
         readonly excludeUrls?: ReadonlySet<string> | undefined;
+        readonly directOnly?: boolean | undefined;
       },
     ): Effect.fn.Return<Option.Option<PeerRouteWin<A>>, never, R> {
       const { active, backedOff } = eligibleCandidatesFor({
@@ -515,6 +529,7 @@ export const makePeerTailnetRoutes = Effect.fn("PeerTailnetRoutes.make")(functio
         status: tailscaleStatus,
         nowMs,
         excludeUrls: options?.excludeUrls,
+        directOnly: options?.directOnly,
       });
       const attemptTimed = (candidate: PeerRouteCandidate) => {
         const startedAt = performance.now();

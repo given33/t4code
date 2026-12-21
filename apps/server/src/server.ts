@@ -73,6 +73,7 @@ import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
 import * as T4Sqlite from "./t4/persistence/T4Sqlite.ts";
 import * as T4Services from "./t4/T4Services.ts";
+import * as RealmGate from "./t4/realm/RealmGate.ts";
 import * as ThreadLifecycleService from "./t4/lifecycle/ThreadLifecycleService.ts";
 import * as ExternalWatchReactor from "./t4/externalWatches/ExternalWatchReactor.ts";
 import * as ThreadTaskReactor from "./t4/threadTasks/ThreadTaskReactor.ts";
@@ -1037,6 +1038,7 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   Layer.provideMerge(ProjectEnrichmentService.layer),
   Layer.provideMerge(Layer.mergeAll(NativeAppIconResolver.layer, layerProjectFaviconResolver)),
   Layer.provideMerge(layerRepositoryIdentityResolver),
+  Layer.provideMerge(RealmGate.layer.pipe(Layer.provide(ProjectStore.layer))),
   Layer.provideMerge(CodexManagedTokenBroker.layer),
   Layer.provideMerge(layerServerEnvironment),
   Layer.provideMerge(layerAuth),

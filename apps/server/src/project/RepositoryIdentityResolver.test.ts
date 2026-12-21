@@ -487,4 +487,27 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
         ).toBe(false);
       }).pipe(Effect.provide(ProcessRunner.layer)),
   );
+
+  it.effect(
+    "records extra canonical remoteKeys beyond primary and origin for renamed or fork remotes",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const cwd = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-repository-identity-extra-remotes-test-",
+        });
+
+        yield* git(cwd, ["init"]);
+        yield* git(cwd, ["remote", "add", "origin", "https://github.com/imetn/t4code.git"]);
+        yield* git(cwd, ["remote", "add", "upstream", "https://github.com/pingdotgg/t3code.git"]);
+        yield* git(cwd, ["remote", "add", "legacy", "git@github.com:imetn/t4code-legacy.git"]);
+
+        const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+        const identity = yield* resolver.resolve(cwd);
+
+        expect(identity?.canonicalKey).toBe("github.com/pingdotgg/t3code");
+        expect(identity?.origin?.canonicalKey).toBe("github.com/imetn/t4code");
+        expect(identity?.remoteKeys).toEqual(["github.com/imetn/t4code-legacy"]);
+      }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+  );
 });

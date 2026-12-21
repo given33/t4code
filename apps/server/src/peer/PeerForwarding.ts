@@ -1,5 +1,6 @@
 import {
   type EnvironmentId,
+  isDirectPeerTransport,
   OrchestratorMcpFailure,
   type OrchestratorMcpEnvironmentLinksResult,
   OrchestratorMcpThreadInterruptInput,
@@ -32,6 +33,7 @@ import {
   validateThreadWaitTimeoutMs,
 } from "../mcp/threadAccess.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as RealmGate from "../t4/realm/RealmGate.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
 
@@ -120,6 +122,7 @@ const make = Effect.gen(function* () {
   const links = yield* PeerLinks.PeerLinks;
   const crypto = yield* Digest.Digest;
   const threads = yield* ThreadManagement.ThreadManagementService;
+  const realmGate = yield* RealmGate.RealmGate;
 
   /**
    * The caller's own limits and thread, which travel with every forwarded call: the peer sees only the
@@ -178,6 +181,15 @@ const make = Effect.gen(function* () {
     questionCursor?: string,
   ) {
     const { caller, limits } = yield* forwardingCaller(scope);
+    const callerIsCompany =
+      caller !== undefined && (yield* realmGate.projectRealm(caller.projectId)) === "company";
+    if (callerIsCompany && (toolName === "t3_project_clone" || toolName === "t3_project_create")) {
+      return yield* new OrchestratorMcpFailure({
+        code: "capability_denied",
+        message:
+          "Company-isolated projects cannot clone or register repositories on another machine.",
+      });
+    }
     const encoded = (yield* Schema.encodeUnknownEffect(parameters as Schema.Encoder<unknown>)(
       params,
     ).pipe(Effect.mapError(unavailable))) as Record<string, unknown>;
@@ -209,6 +221,7 @@ const make = Effect.gen(function* () {
       arguments: args,
       limits,
       ...(sender === undefined ? {} : { sender }),
+      ...(callerIsCompany ? { directOnly: true } : {}),
       success: success as Schema.Decoder<A>,
     });
   });
@@ -306,19 +319,29 @@ const make = Effect.gen(function* () {
 
   const listLinks: PeerForwarding["Service"]["links"] = Effect.fn("PeerForwarding.listLinks")(
     function* (scope) {
-      yield* forwardingCaller(scope);
+      const { caller } = yield* forwardingCaller(scope);
       yield* requireEnabled;
+      const callerIsCompany =
+        caller !== undefined && (yield* realmGate.projectRealm(caller.projectId)) === "company";
       const listed = yield* links.list.pipe(Effect.mapError(linkStorageFailure));
       return {
         environmentId: scope.environmentId,
-        links: listed.map((link) => ({
-          environmentId: link.environmentId,
-          label: link.label,
-          status: link.status,
-          access: link.access,
-          expiresAt: DateTime.formatIso(link.expiresAt),
-          lastError: link.lastError,
-        })),
+        links: listed.map((link) => {
+          const blockedByRealm =
+            callerIsCompany &&
+            link.status === "reachable" &&
+            !isDirectPeerTransport(link.activeTransport);
+          return {
+            environmentId: link.environmentId,
+            label: link.label,
+            status: blockedByRealm ? "unreachable" : link.status,
+            access: link.access,
+            expiresAt: DateTime.formatIso(link.expiresAt),
+            lastError: blockedByRealm
+              ? "Blocked by company RealmGate (requires direct Tailscale or LAN route)."
+              : link.lastError,
+          };
+        }),
         notListed: NOT_LISTED,
       };
     },

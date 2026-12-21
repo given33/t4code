@@ -88,4 +88,5 @@ export * from "./t4/activeWait.ts";
 export * from "./t4/threadLifecycle.ts";
 export * from "./t4/plugin.ts";
 export * from "./t4/rememberedSecret.ts";
+export * from "./t4/realm.ts";
 export * from "./clientRpcPermissions.ts";

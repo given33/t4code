@@ -940,6 +940,22 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 
 ---
 
+### 49. Multi-Remote Cross-Environment Repository Matching & Company `RealmGate` Isolation
+
+<!-- t4-lock: realm-gate-and-repo-set-matching -->
+
+- **Status**: `Locked`
+- **Surfaces**: Contracts, Server (`project`, `peer`, `scheduledTasks`, `t4/realm`), Web/Desktop, Mobile
+- **Protected Paths**:
+  - `packages/contracts/src/t4/realm.ts`
+  - `apps/server/src/t4/realm/RealmGate.ts`
+  - `apps/server/src/t4/realm/RealmGate.test.ts`
+- **Non-Negotiable Invariants**:
+  - `RepositoryIdentityResolver` populates optional `RepositoryIdentity.remoteKeys` for any extra configured non-local fetch remotes beyond `canonicalKey` and `origin`, and `matchProjectsByRepositoryIdentity` (shared across `RemoteDelegation`, `ThreadHandoff`, Web `useHandoffProject`, Mobile `useHandoffProject`, and Mobile `pullRequestEnvironmentFallback` via `repositoryIdentityKeysOf`) matches exact `repositoryGroupingKeyOf` first (preventing false ambiguity when a machine hosts both an upstream repo and its fork) before falling back to full remote-key set intersection across custom or renamed remotes.
+  - `RealmGate` scans `[project.workspaceRoot, ...project.trackedFolders]` fail-closed so multi-repo umbrella folders containing any company git host (`code.byted.org`, `*.byted.org`, `*.bytedance.*`, `*.feishu.cn`, `*.larksuite.com`, `*.volces.com`, plus `T4_COMPANY_GIT_HOSTS`) classify as `"company"`. Company-realm projects strip public Relay `webhook.url` exposure and reject Relay-forwarded webhook deliveries (`blocked_by_policy`), restrict outbound peer resolution (`PeerLinks.resolve({ directOnly: true })`) strictly to pinned-TLS Tailscale / RFC 1918 LAN / loopback routes, and refuse cross-machine cloning, remote delegation, or thread handoffs into scratch or non-company destination projects.
+
+---
+
 ## Retired Customizations
 
 Reverted to upstream because upstream now covers the need (keep these out of future ports):

@@ -61,6 +61,7 @@ export class PeerMcpClient extends Context.Service<
       readonly questionCursor?: string | undefined;
       /** The thread here the call is made for, sent as `T3-Sender-Thread`. */
       readonly sender?: OrchestrationV2LinkedSender;
+      readonly directOnly?: boolean | undefined;
       readonly success: S;
     }) => Effect.Effect<S["Type"], OrchestratorMcpFailure>;
   }
@@ -310,7 +311,7 @@ const make = Effect.gen(function* () {
 
   const call: PeerMcpClient["Service"]["call"] = Effect.fn("PeerMcpClient.call")(
     function* (input) {
-      let resolved = yield* links.resolve(input.environmentId);
+      let resolved = yield* links.resolve(input.environmentId, { directOnly: input.directOnly });
       const limitHeader = {
         [McpInvocationContext.MODE_LIMIT_HEADER]: `${input.limits.runtimeMode}/${input.limits.interactionMode}`,
       };
@@ -376,7 +377,10 @@ const make = Effect.gen(function* () {
         }
         if (failed.hasAlternateUrls !== true) return Option.none<PeerLinks.ResolvedPeerLink>();
         return yield* links
-          .resolve(input.environmentId, { excludeUrls: new Set([failed.url]) })
+          .resolve(input.environmentId, {
+            excludeUrls: new Set([failed.url]),
+            directOnly: input.directOnly,
+          })
           .pipe(Effect.option);
       });
 

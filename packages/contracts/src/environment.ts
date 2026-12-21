@@ -333,13 +333,56 @@ export const RepositoryIdentity = Schema.Struct({
   owner: Schema.optionalKey(TrimmedNonEmptyString),
   name: Schema.optionalKey(TrimmedNonEmptyString),
   origin: Schema.optionalKey(RepositoryOrigin),
+  /** Extra canonical keys from additional configured fetch remotes beyond `canonicalKey` and `origin`. */
+  remoteKeys: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
 });
 export type RepositoryIdentity = typeof RepositoryIdentity.Type;
 
-export function repositoryGroupingKeyOf(
-  identity: Pick<RepositoryIdentity, "canonicalKey" | "origin">,
-): string {
+export type RepositoryIdentityMatchable = Pick<RepositoryIdentity, "canonicalKey"> & {
+  readonly origin?: Pick<RepositoryOrigin, "canonicalKey"> | undefined;
+  readonly remoteKeys?: ReadonlyArray<string> | undefined;
+};
+
+export function repositoryGroupingKeyOf(identity: RepositoryIdentityMatchable): string {
   return identity.origin?.canonicalKey ?? identity.canonicalKey;
+}
+
+export function repositoryIdentityKeysOf(
+  identity: RepositoryIdentityMatchable | null | undefined,
+): ReadonlyArray<string> {
+  if (!identity) return [];
+  const seen = new Set<string>();
+  const keys: Array<string> = [];
+  for (const raw of [
+    identity.origin?.canonicalKey,
+    identity.canonicalKey,
+    ...(identity.remoteKeys ?? []),
+  ]) {
+    const normalized = raw?.trim().toLowerCase();
+    if (normalized && !seen.has(normalized)) {
+      seen.add(normalized);
+      keys.push(normalized);
+    }
+  }
+  return keys;
+}
+
+export function matchProjectsByRepositoryIdentity<
+  T extends { readonly repositoryIdentity?: RepositoryIdentityMatchable | null | undefined },
+>(source: RepositoryIdentityMatchable | null | undefined, candidates: ReadonlyArray<T>): Array<T> {
+  if (!source) return [];
+  const primaryKey = repositoryGroupingKeyOf(source).trim().toLowerCase();
+  const exactMatches = candidates.filter(
+    (candidate) =>
+      candidate.repositoryIdentity != null &&
+      repositoryGroupingKeyOf(candidate.repositoryIdentity).trim().toLowerCase() === primaryKey,
+  );
+  if (exactMatches.length > 0) return exactMatches;
+  const sourceKeys = new Set(repositoryIdentityKeysOf(source));
+  if (sourceKeys.size === 0) return [];
+  return candidates.filter((candidate) =>
+    repositoryIdentityKeysOf(candidate.repositoryIdentity).some((key) => sourceKeys.has(key)),
+  );
 }
 
 export function repositoryGroupingDisplayNameOf(identity: RepositoryIdentity): string | undefined {

@@ -19,6 +19,7 @@ import {
   type ProjectId,
   type ProviderInstanceId,
   ProviderDriverKind,
+  matchProjectsByRepositoryIdentity,
   repositoryGroupingKeyOf,
   type RunId,
   type ThreadId,
@@ -54,6 +55,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
+import * as RealmGate from "../t4/realm/RealmGate.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import {
@@ -175,6 +177,7 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectService.ProjectService;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+  const realmGate = yield* RealmGate.RealmGate;
   const random = yield* SecureRandom.SecureRandom;
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
@@ -199,7 +202,40 @@ const make = Effect.gen(function* () {
     parentProjectId: ProjectId,
     requested: ProjectId | undefined,
   ) {
-    if (requested !== undefined) return requested;
+    const callerIsCompany = (yield* realmGate.projectRealm(parentProjectId)) === "company";
+    const listRemoteProjects = Effect.gen(function* () {
+      const candidates: Array<{
+        readonly id: ProjectId;
+        readonly title: string;
+        readonly repositoryIdentity?: Tool.Success<
+          typeof ProjectToolkit.tools.t3_project_list
+        >["projects"][number]["repositoryIdentity"];
+      }> = [];
+      let cursor: number | null = 0;
+      while (cursor !== null) {
+        const listed: Tool.Success<typeof ProjectToolkit.tools.t3_project_list> =
+          yield* forwarding.call(scope, ProjectToolkit.tools.t3_project_list, environmentId, {
+            cursor,
+            limit: 100,
+          });
+        candidates.push(...listed.projects);
+        cursor = listed.nextCursor;
+      }
+      return candidates;
+    });
+    if (requested !== undefined) {
+      if (callerIsCompany) {
+        const target = (yield* listRemoteProjects).find((project) => project.id === requested);
+        if (!target || realmGate.classifyIdentity(target.repositoryIdentity) !== "company") {
+          return yield* new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message:
+              "Company-isolated projects can only delegate work to a company-realm project on a directly connected machine.",
+          });
+        }
+      }
+      return requested;
+    }
     const here = yield* projects.getById(parentProjectId).pipe(
       Effect.map(Option.getOrUndefined),
       Effect.orElseSucceed(() => undefined),
@@ -219,24 +255,21 @@ const make = Effect.gen(function* () {
         message: "Pass target.projectId: this thread's project has no repository to match there.",
       });
     }
-    const matches: Array<{ readonly id: ProjectId; readonly title: string }> = [];
-    let cursor: number | null = 0;
-    while (cursor !== null) {
-      const listed: Tool.Success<typeof ProjectToolkit.tools.t3_project_list> =
-        yield* forwarding.call(scope, ProjectToolkit.tools.t3_project_list, environmentId, {
-          cursor,
-          limit: 100,
+    const candidates = yield* listRemoteProjects;
+    const matches = matchProjectsByRepositoryIdentity(identity, candidates);
+    if (matches.length === 1) {
+      if (
+        callerIsCompany &&
+        realmGate.classifyIdentity(matches[0]!.repositoryIdentity) !== "company"
+      ) {
+        return yield* new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message:
+            "Company-isolated projects can only delegate work to a company-realm project on a directly connected machine.",
         });
-      matches.push(
-        ...listed.projects.filter(
-          (project) =>
-            project.repositoryIdentity != null &&
-            repositoryGroupingKeyOf(project.repositoryIdentity) === key,
-        ),
-      );
-      cursor = listed.nextCursor;
+      }
+      return matches[0]!.id;
     }
-    if (matches.length === 1) return matches[0]!.id;
     return yield* new OrchestratorMcpFailure({
       code: "invalid_request",
       message:
