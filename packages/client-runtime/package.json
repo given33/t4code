@@ -30,6 +30,10 @@
       "types": "./src/t4/proactiveBots.ts",
       "default": "./src/t4/proactiveBots.ts"
     },
+    "./t4/proactive-bot-playbooks": {
+      "types": "./src/t4/proactiveBotPlaybooks.ts",
+      "default": "./src/t4/proactiveBotPlaybooks.ts"
+    },
     "./t4/auth": {
       "types": "./src/t4/auth/index.ts",
       "default": "./src/t4/auth/index.ts"

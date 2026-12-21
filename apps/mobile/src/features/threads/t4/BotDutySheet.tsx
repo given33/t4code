@@ -4,6 +4,13 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { formatBotAutonomyLabel } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
+  formatBotPlaybookLabel,
+  recommendBotPlaybookId,
+  T4_BOT_PLAYBOOKS,
+  type T4BotPlaybookId,
+  type T4BotPlaybookPreset,
+} from "@t3tools/client-runtime/t4/proactive-bot-playbooks";
+import {
   T4_BOT_CHARTER_MAX_BYTES,
   T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
   T4_BOT_PINBOARD_MAX_BYTES,
@@ -38,6 +45,7 @@ import { useAtomCommand } from "../../../state/use-atom-command";
 export function BotDutySheet(props: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId | null;
+  readonly projectHint?: string | null;
   readonly threadId: ThreadId;
   readonly threadTitle: string;
   readonly canOperate: boolean;
@@ -65,7 +73,23 @@ export function BotDutySheet(props: {
   const [draftCharter, setDraftCharter] = useState<string | null>(null);
   const [draftPinboard, setDraftPinboard] = useState<string | null>(null);
   const [draftMaxWakes, setDraftMaxWakes] = useState<string | null>(null);
+  const [selectedPlaybookId, setSelectedPlaybookId] = useState<T4BotPlaybookId | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const recommendedPlaybookId = recommendBotPlaybookId(props.projectHint ?? props.threadTitle);
+  const selectedPlaybook =
+    selectedPlaybookId === null
+      ? null
+      : (T4_BOT_PLAYBOOKS.find((item) => item.id === selectedPlaybookId) ?? null);
+
+  const applyPlaybook = (playbook: T4BotPlaybookPreset) => {
+    setSelectedPlaybookId(playbook.id);
+    setDraftName(playbook.defaultBotName);
+    setDraftAutonomy(playbook.autonomyLevel);
+    setDraftMaxWakes(String(playbook.maxWakesPerHour));
+    setDraftCharter(playbook.charterMd);
+    setDraftPinboard(playbook.pinboardMd);
+  };
 
   const [addingProbe, setAddingProbe] = useState(false);
   const [probeKey, setProbeKey] = useState("upstream-head");
@@ -107,8 +131,8 @@ export function BotDutySheet(props: {
           : {}),
       },
     });
-    setBusy(false);
     if (result._tag === "Failure") {
+      setBusy(false);
       if (isAtomCommandInterrupted(result)) return;
       const failure = squashAtomCommandFailure(result);
       Dialog.alert(
@@ -117,11 +141,35 @@ export function BotDutySheet(props: {
       );
       return;
     }
+    if (
+      selectedPlaybook?.sentinel &&
+      !sentinels.some(
+        (existing) =>
+          existing.kind === "scheduled_gate" &&
+          existing.sentinelKey === selectedPlaybook.sentinel?.sentinelKey,
+      )
+    ) {
+      await upsertSentinel({
+        environmentId: props.environmentId,
+        input: {
+          botThreadId: props.threadId,
+          kind: "scheduled_gate",
+          sentinelKey: selectedPlaybook.sentinel.sentinelKey,
+          gateCommand: selectedPlaybook.sentinel.gateCommand,
+          intervalSeconds: selectedPlaybook.sentinel.intervalSeconds,
+          trustLevel: selectedPlaybook.sentinel.trustLevel,
+          state: "active",
+          nextDueAt: new Date(Date.now() + 5_000).toISOString(),
+        },
+      });
+    }
+    setBusy(false);
     setDraftName(null);
     setDraftAutonomy(null);
     setDraftCharter(null);
     setDraftPinboard(null);
     setDraftMaxWakes(null);
+    setSelectedPlaybookId(null);
   };
 
   const handleUndoPinboard = async () => {
@@ -226,6 +274,28 @@ export function BotDutySheet(props: {
           gap: 16,
         }}
       >
+        {props.canOperate ? (
+          <FormSection title={gt`Quick playbooks`}>
+            <View className="flex-row flex-wrap gap-2">
+              {T4_BOT_PLAYBOOKS.map((playbook) => (
+                <Button
+                  key={playbook.id}
+                  label={formatBotPlaybookLabel(playbook.id, m)}
+                  icon="bolt.fill"
+                  size="compact"
+                  tone={
+                    selectedPlaybookId === playbook.id || recommendedPlaybookId === playbook.id
+                      ? "primary"
+                      : "secondary"
+                  }
+                  disabled={busy}
+                  onPress={() => applyPlaybook(playbook)}
+                />
+              ))}
+            </View>
+          </FormSection>
+        ) : null}
+
         <FormSection title={gt`Status & Identity`}>
           <View className="flex-row items-center justify-between gap-2">
             <Text className="text-sm font-t3-bold text-foreground">

@@ -15,6 +15,12 @@ import {
   applyBotEventForEnvironment,
   EMPTY_PROACTIVE_BOTS_STATE,
 } from "./proactiveBots.ts";
+import {
+  evaluateTryInventoryRunway,
+  planTryBatchReplenishment,
+  recommendBotPlaybookId,
+  T4_BOT_PLAYBOOKS,
+} from "./proactiveBotPlaybooks.ts";
 
 const makeBot = (threadId: string, name: string, enabled = true): T4Bot => ({
   threadId: ThreadId.make(threadId),
@@ -172,5 +178,49 @@ describe("proactiveBots client-runtime aggregation", () => {
       activeAlarmCount: 1,
       latestCheckedAt: "2026-12-21T09:00:00.000Z",
     });
+  });
+
+  it("recommends flagship playbooks and computes bucketed 0-token TRY inventory alerts + exact 100k TRY replenishment", () => {
+    expect(recommendBotPlaybookId("github.com/imetn/t4code")).toBe("t4-upstream-release-manager");
+    expect(recommendBotPlaybookId("github.com/imetn/appstoreprice")).toBe(
+      "shop-try-inventory-sentinel",
+    );
+    expect(T4_BOT_PLAYBOOKS).toHaveLength(3);
+
+    const healthy = evaluateTryInventoryRunway([
+      { sku: "500-try", denominationTry: 500, available: 29, soldLast3Days: 12 },
+      { sku: "1000-try", denominationTry: 1000, available: 31, soldLast3Days: 9 },
+      { sku: "2000-try", denominationTry: 2000, available: 21, soldLast3Days: 3 },
+    ]);
+    expect(healthy.status).toBe("healthy");
+    expect(healthy.sentinelStdout).toBe("SILENT:HEALTHY");
+
+    const healthyAfterMinorSales = evaluateTryInventoryRunway([
+      { sku: "500-try", denominationTry: 500, available: 25, soldLast3Days: 12 },
+      { sku: "1000-try", denominationTry: 1000, available: 29, soldLast3Days: 9 },
+      { sku: "2000-try", denominationTry: 2000, available: 20, soldLast3Days: 3 },
+    ]);
+    expect(healthyAfterMinorSales.sentinelStdout).toBe("SILENT:HEALTHY");
+
+    const warning = evaluateTryInventoryRunway([
+      { sku: "500-try", denominationTry: 500, available: 22, soldLast3Days: 12 },
+      { sku: "1000-try", denominationTry: 1000, available: 25, soldLast3Days: 9 },
+      { sku: "2000-try", denominationTry: 2000, available: 8, soldLast3Days: 15 },
+    ]);
+    expect(warning.status).toBe("warning");
+    expect(warning.sentinelStdout).toBe("WAKE:ALERT|WARN|2000:warn_48h:le48h");
+
+    const plan = planTryBatchReplenishment(warning.skus, 100_000);
+    expect(plan.totalTry).toBe(100_000);
+    const line2000 = plan.lines.find((l) => l.denominationTry === 2000);
+    expect((line2000?.subtotalTry ?? 0) >= 50_000).toBe(true);
+
+    const stockout = evaluateTryInventoryRunway([
+      { sku: "500-try", denominationTry: 500, available: 18, soldLast3Days: 12 },
+      { sku: "1000-try", denominationTry: 1000, available: 20, soldLast3Days: 9 },
+      { sku: "2000-try", denominationTry: 2000, available: 0, soldLast3Days: 15 },
+    ]);
+    expect(stockout.status).toBe("critical");
+    expect(stockout.sentinelStdout).toBe("WAKE:ALERT|CRITICAL|2000:stockout:0h");
   });
 });

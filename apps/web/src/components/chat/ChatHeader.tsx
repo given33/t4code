@@ -479,6 +479,9 @@ export const ChatHeader = memo(function ChatHeader({
         <BotDutyHeaderTrigger
           environmentId={activeThreadEnvironmentId}
           projectId={activeProject?.id ?? null}
+          projectHint={
+            activeProject?.repositoryIdentity?.canonicalKey ?? activeProject?.title ?? null
+          }
           threadId={activeThreadId}
           threadTitle={activeThreadTitle}
         />

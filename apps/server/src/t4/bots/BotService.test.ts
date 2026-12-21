@@ -1,11 +1,15 @@
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
+  evaluateTryInventoryRunway,
   EventId,
   MessageId,
   OrchestratorMcpFailure,
+  planTryBatchReplenishment,
   ProviderThreadId,
+  T4_BOT_PLAYBOOKS,
   type ThreadId,
+  type TrySkuSnapshotInput,
 } from "@t3tools/contracts";
 import { Tool, Toolkit } from "effect/ai";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -708,4 +712,367 @@ it.effect(
       });
       expect(safeAlarm.isFailure).toBe(false);
     }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect(
+  "runs Flagship Bot #1 end-to-end: T4 Upstream Sync & Release Manager (0-token steady state, deduped WAKE:AHEAD, snapshot-bound release approval -> t4_thread_dispatch)",
+  () =>
+    Effect.gen(function* () {
+      let lastSyncedSha = "a824de05e4";
+      let upstreamMainSha = "a824de05e4999999999999999999999999999999";
+      let localMainSha = "f0bee1c258111111111111111111111111111111";
+      let pushCalls = 0;
+
+      const runProcess: ProcessRunner.ProcessRunner["Service"]["run"] = (input) => {
+        if (input.command === "git") {
+          return Effect.succeed({
+            stdout: `main\n${localMainSha}\n`,
+            stderr: "",
+            code: ChildProcessSpawner.ExitCode(0),
+            timedOut: false,
+            stdoutTruncated: false,
+            stderrTruncated: false,
+            stdoutInvalidUtf8: false,
+            stderrInvalidUtf8: false,
+          });
+        }
+        const out = upstreamMainSha.startsWith(lastSyncedSha)
+          ? `SILENT:SYNCED:${upstreamMainSha}\n`
+          : `WAKE:AHEAD:${lastSyncedSha}..${upstreamMainSha}\n`;
+        return Effect.succeed({
+          stdout: out,
+          stderr: "",
+          code: ChildProcessSpawner.ExitCode(0),
+          timedOut: false,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+          stdoutInvalidUtf8: false,
+          stderrInvalidUtf8: false,
+        });
+      };
+
+      const prog = Effect.gen(function* () {
+        const playbook = T4_BOT_PLAYBOOKS.find((p) => p.id === "t4-upstream-release-manager")!;
+        const syncThread = yield* createThread("t4-sync-steward", {
+          title: "T4Code｜定期移植上游高价值改进",
+        });
+        const releaseAdmin = yield* createThread("t4-release-admin", {
+          title: "T4 Code｜发布管理员",
+        });
+
+        const doc = yield* (yield* ProjectionStore.ProjectionStoreV2).getThread(syncThread.id);
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            {
+              id: EventId.make("t4-sync-steward-worktree"),
+              type: "thread.metadata-updated",
+              threadId: syncThread.id,
+              providerInstanceId: instanceId,
+              occurredAt: yield* DateTime.now,
+              payload: { ...doc, worktreePath: "/Users/Ethan/Projects/t4code" },
+            },
+          ],
+        });
+
+        const bots = yield* BotService.BotService;
+        const reactor = yield* BotSentinelReactor.BotSentinelReactor;
+
+        yield* bots.upsertBot({
+          threadId: syncThread.id,
+          name: playbook.defaultBotName,
+          autonomyLevel: playbook.autonomyLevel,
+          maxWakesPerHour: playbook.maxWakesPerHour,
+          charterMd: playbook.charterMd,
+          pinboardMd: playbook.pinboardMd,
+        });
+        const now = yield* DateTime.now;
+        yield* bots.upsertSentinel({
+          botThreadId: syncThread.id,
+          kind: "scheduled_gate",
+          sentinelKey: playbook.sentinel!.sentinelKey,
+          gateCommand: playbook.sentinel!.gateCommand,
+          intervalSeconds: playbook.sentinel!.intervalSeconds,
+          trustLevel: playbook.sentinel!.trustLevel,
+          state: "active",
+          nextDueAt: DateTime.formatIso(now),
+        });
+
+        // 1) Steady state: upstream matches .t4-upstream-sync.json -> SILENT:SYNCED -> 0 LLM wakes!
+        yield* reactor.sweep();
+        expect(yield* wakeMessages(syncThread.id)).toHaveLength(0);
+        const snap1 = yield* bots.getSnapshot();
+        expect(snap1.sentinels[0]?.cursorValue).toBe(`SYNCED:${upstreamMainSha}`);
+        expect(snap1.sentinels[0]?.lastCheckedAt).not.toBeNull();
+
+        // 2) Upstream advances -> WAKE:AHEAD wakes Bot once; repeat tick before sync finishes does NOT re-wake!
+        upstreamMainSha = "c771122334999999999999999999999999999999";
+        yield* TestClock.adjust("1801 seconds");
+        yield* reactor.sweep();
+        expect(yield* wakeMessages(syncThread.id)).toHaveLength(1);
+        expect((yield* wakeMessages(syncThread.id))[0]?.text).toContain(
+          "AHEAD:a824de05e4..c771122334",
+        );
+
+        yield* TestClock.adjust("1801 seconds");
+        yield* reactor.sweep();
+        expect(yield* wakeMessages(syncThread.id)).toHaveLength(1);
+
+        // 3) Bot finishes clean worktree port, records PinBoard + silent digest (0 push calls), then posts release Decision Card.
+        yield* sendMessage(syncThread.id, "bot-sync-turn");
+        const digestRes = yield* callBotTool(syncThread.id, "t4_bot_submit_inbox", {
+          level: "digest",
+          title: "已静默预同步 3 个无冲突上游提交",
+          summaryMd: "全部门禁与构建通过，已快进合入本地 main。",
+        });
+        expect(digestRes.isFailure).toBe(false);
+        expect(pushCalls).toBe(0);
+
+        const releaseCard = yield* callBotTool(syncThread.id, "t4_bot_submit_inbox", {
+          level: "decision",
+          title: "是否切发 v0.1.16-t4.51（macOS + iOS）？",
+          summaryMd: "含主动型 Bot 全家桶与 3 项上游修复，静态与单测全绿。",
+          dedupeKey: "t4-release-gate",
+          snapshotFingerprint: "main@f0bee1c258",
+          options: [
+            { id: "ship_release", label: "派发发布管理员双端发版" },
+            { id: "hold_local", label: "仅保留本地 main" },
+          ],
+        });
+        expect(releaseCard.isFailure).toBe(false);
+        expect(pushCalls).toBe(1);
+
+        // 4) User taps "派发发布管理员双端发版" on iPhone -> SNAPSHOT_MATCHED -> Bot dispatches peer Release Admin!
+        const approval = yield* bots.respondInbox({
+          inboxId: releaseCard.result.item.id,
+          selectedOptionId: "ship_release",
+        });
+        expect(approval.snapshotStatus).toBe("matched");
+        expect(approval.wokeBot).toBe(true);
+
+        const dispatchRes = yield* withCallerScope(
+          syncThread.id,
+          Effect.gen(function* () {
+            const tk = yield* ThreadTaskToolkit.ThreadTaskToolkit;
+            const res = yield* tk
+              .handle("t4_thread_dispatch", {
+                targetThreadId: releaseAdmin.id,
+                message:
+                  "请基于最新 main (f0bee1c258) 打包并发布 macOS Desktop 与 iOS OTA/TestFlight。",
+                resumeHint: "回报最终版本号与 CI 产物状态",
+              })
+              .pipe(Stream.unwrap, Stream.runCollect);
+            return res.at(-1)!;
+          }),
+        );
+        expect(dispatchRes.isFailure).toBe(false);
+
+        // Sync ledger caught up -> next sentinel tick silently returns to SYNCED baseline with 0 wakes!
+        lastSyncedSha = "c771122334";
+        const wakesBeforeSteady = (yield* wakeMessages(syncThread.id)).length;
+        yield* TestClock.adjust("1801 seconds");
+        yield* reactor.sweep();
+        expect((yield* wakeMessages(syncThread.id)).length).toBe(wakesBeforeSteady);
+        expect((yield* bots.getSnapshot()).sentinels[0]?.cursorValue).toBe(
+          `SYNCED:${upstreamMainSha}`,
+        );
+      });
+
+      yield* prog.pipe(
+        Effect.provide(
+          makeBotTestLayer({
+            runProcess,
+            deliverPush: () =>
+              Effect.sync(() => {
+                pushCalls += 1;
+                return { delivered: true };
+              }),
+          }),
+        ),
+      );
+    }),
+);
+
+it.effect(
+  "runs Flagship Bot #2 end-to-end: Home Mac Shop TRY Inventory & Velocity Sentinel (0-token healthy sales, <48h 100k TRY plan + 4h alarm, critical stockout retry & restock reset)",
+  () =>
+    Effect.gen(function* () {
+      let relayOnline = true;
+      let liveSkus: ReadonlyArray<TrySkuSnapshotInput> = [
+        { sku: "zfhnisao", denominationTry: 500, available: 29, soldLast3Days: 12 },
+        { sku: "ovloqqt1", denominationTry: 1000, available: 31, soldLast3Days: 9 },
+        { sku: "yc7jprul", denominationTry: 2000, available: 21, soldLast3Days: 3 },
+      ];
+
+      const runProcess: ProcessRunner.ProcessRunner["Service"]["run"] = () =>
+        Effect.succeed({
+          stdout: `${evaluateTryInventoryRunway(liveSkus).sentinelStdout}\n`,
+          stderr: "",
+          code: ChildProcessSpawner.ExitCode(0),
+          timedOut: false,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+          stdoutInvalidUtf8: false,
+          stderrInvalidUtf8: false,
+        });
+
+      const prog = Effect.gen(function* () {
+        const playbook = T4_BOT_PLAYBOOKS.find((p) => p.id === "shop-try-inventory-sentinel")!;
+        const shopBot = yield* createThread("home-try-sentinel", {
+          title: "商城｜TRY 库存与流速哨兵",
+        });
+
+        const bots = yield* BotService.BotService;
+        const reactor = yield* BotSentinelReactor.BotSentinelReactor;
+
+        yield* bots.upsertBot({
+          threadId: shopBot.id,
+          name: playbook.defaultBotName,
+          autonomyLevel: playbook.autonomyLevel,
+          maxWakesPerHour: playbook.maxWakesPerHour,
+          charterMd: playbook.charterMd,
+          pinboardMd: playbook.pinboardMd,
+        });
+        const now = yield* DateTime.now;
+        yield* bots.upsertSentinel({
+          botThreadId: shopBot.id,
+          kind: "scheduled_gate",
+          sentinelKey: playbook.sentinel!.sentinelKey,
+          gateCommand: playbook.sentinel!.gateCommand,
+          intervalSeconds: playbook.sentinel!.intervalSeconds,
+          trustLevel: playbook.sentinel!.trustLevel,
+          state: "active",
+          nextDueAt: DateTime.formatIso(now),
+        });
+
+        // 1) Initial healthy stock + routine customer purchases above 48h runway -> 0 LLM wakes!
+        yield* reactor.sweep();
+        expect(yield* wakeMessages(shopBot.id)).toHaveLength(0);
+
+        liveSkus = [
+          { sku: "zfhnisao", denominationTry: 500, available: 24, soldLast3Days: 12 },
+          { sku: "ovloqqt1", denominationTry: 1000, available: 29, soldLast3Days: 9 },
+          { sku: "yc7jprul", denominationTry: 2000, available: 19, soldLast3Days: 3 },
+        ];
+        yield* TestClock.adjust("901 seconds");
+        yield* reactor.sweep();
+        expect(yield* wakeMessages(shopBot.id)).toHaveLength(0);
+
+        // 2) 2,000 TRY velocity spikes (15 sold in 3d, 8 left => ~38h runway) -> WAKE:ALERT|WARN wakes Bot!
+        liveSkus = [
+          { sku: "zfhnisao", denominationTry: 500, available: 22, soldLast3Days: 12 },
+          { sku: "ovloqqt1", denominationTry: 1000, available: 26, soldLast3Days: 9 },
+          { sku: "yc7jprul", denominationTry: 2000, available: 8, soldLast3Days: 15 },
+        ];
+        yield* TestClock.adjust("901 seconds");
+        yield* reactor.sweep();
+        expect(yield* wakeMessages(shopBot.id)).toHaveLength(1);
+        expect((yield* wakeMessages(shopBot.id))[0]?.text).toContain(
+          "ALERT|WARN|2000:warn_48h:le48h",
+        );
+
+        // Repeat 15m tick within same le48h bucket (8 -> 7 cards) stays 0-token deduped!
+        liveSkus = [
+          { sku: "zfhnisao", denominationTry: 500, available: 22, soldLast3Days: 12 },
+          { sku: "ovloqqt1", denominationTry: 1000, available: 26, soldLast3Days: 9 },
+          { sku: "yc7jprul", denominationTry: 2000, available: 7, soldLast3Days: 15 },
+        ];
+        yield* TestClock.adjust("901 seconds");
+        yield* reactor.sweep();
+        expect(yield* wakeMessages(shopBot.id)).toHaveLength(1);
+
+        // Bot computes exact 100,000 TRY batch split, posts Decision Card + arms 4h follow-up alarm.
+        yield* sendMessage(shopBot.id, "bot-restock-analysis");
+        const evalWarn = evaluateTryInventoryRunway(liveSkus);
+        const batchPlan = planTryBatchReplenishment(evalWarn.skus, 100_000);
+        expect(batchPlan.totalTry).toBe(100_000);
+
+        const decisionCard = yield* callBotTool(shopBot.id, "t4_bot_submit_inbox", {
+          level: "decision",
+          title: "2,000 TRY 预计 34h 售罄，建议补货 100,000 TRY",
+          summaryMd: batchPlan.lines
+            .map((l) => `${l.denominationTry} TRY: ${l.addCards} 张 (${l.subtotalTry} TRY)`)
+            .join(" · "),
+          dedupeKey: "try-restock-plan",
+          snapshotFingerprint: "sentinel:try-inventory-runway",
+          options: [
+            { id: "approve_100k", label: "按 100,000 TRY 配比采购" },
+            { id: "approve_50k", label: "先补半量 50,000 TRY" },
+            { id: "snooze_12h", label: "暂缓 12 小时" },
+          ],
+        });
+        expect(decisionCard.isFailure).toBe(false);
+
+        const alarm1 = yield* callBotTool(shopBot.id, "t4_bot_set_alarm", {
+          alarmKey: "recheck-try-runway",
+          delaySeconds: 4 * 3600,
+          reason: "4h 后复核 2,000 TRY 是否已补货或继续跌破 24h",
+        });
+        expect(alarm1.isFailure).toBe(false);
+
+        // 3) 4 hours pass -> dynamic alarm fires once!
+        yield* TestClock.adjust("14401 seconds");
+        yield* reactor.sweep();
+        expect(yield* wakeMessages(shopBot.id)).toHaveLength(2);
+        expect((yield* wakeMessages(shopBot.id))[1]?.text).toContain("recheck-try-runway");
+
+        // 4) 2,000 TRY hits 0 (STOCKOUT) while APNs relay temporarily drops -> critical alert retries until delivered!
+        relayOnline = false;
+        liveSkus = [
+          { sku: "zfhnisao", denominationTry: 500, available: 18, soldLast3Days: 12 },
+          { sku: "ovloqqt1", denominationTry: 1000, available: 21, soldLast3Days: 9 },
+          { sku: "yc7jprul", denominationTry: 2000, available: 0, soldLast3Days: 15 },
+        ];
+        yield* TestClock.adjust("901 seconds");
+        yield* reactor.sweep();
+        expect(yield* wakeMessages(shopBot.id)).toHaveLength(3);
+        expect((yield* wakeMessages(shopBot.id))[2]?.text).toContain(
+          "ALERT|CRITICAL|2000:stockout:0h",
+        );
+
+        const criticalAlert = yield* callBotTool(shopBot.id, "t4_bot_submit_inbox", {
+          level: "critical",
+          title: "紧急断货：2,000 TRY 可售库存已归零",
+          summaryMd: "2,000 TRY 已售罄，请立即处理补货。",
+          dedupeKey: "try-restock-plan",
+          snapshotFingerprint: "sentinel:try-inventory-runway",
+        });
+        expect(criticalAlert.isFailure).toBe(false);
+        expect(criticalAlert.result.supersededCount).toBe(1);
+        expect(criticalAlert.result.item.deliveryStatus).toBe("failed_retrying");
+
+        relayOnline = true;
+        yield* TestClock.adjust("6 seconds");
+        yield* reactor.sweep();
+        expect(
+          (yield* bots.getSnapshot()).inbox.find((i) => i.id === criticalAlert.result.item.id)
+            ?.deliveryStatus,
+        ).toBe("delivered");
+
+        // 5) User imports 100k TRY batch -> probe emits SILENT:HEALTHY -> resets cursor silently with 0 wasted wakes!
+        liveSkus = [
+          { sku: "zfhnisao", denominationTry: 500, available: 38, soldLast3Days: 12 },
+          { sku: "ovloqqt1", denominationTry: 1000, available: 55, soldLast3Days: 9 },
+          { sku: "yc7jprul", denominationTry: 2000, available: 30, soldLast3Days: 15 },
+        ];
+        yield* TestClock.adjust("901 seconds");
+        yield* reactor.sweep();
+        expect(yield* wakeMessages(shopBot.id)).toHaveLength(3);
+        const gateSentinel = (yield* bots.getSnapshot()).sentinels.find(
+          (s) => s.sentinelKey === "try-inventory-runway",
+        );
+        expect(gateSentinel?.cursorValue).toBe("HEALTHY");
+      });
+
+      yield* prog.pipe(
+        Effect.provide(
+          makeBotTestLayer({
+            runProcess,
+            deliverPush: () =>
+              Effect.succeed(
+                relayOnline ? { delivered: true } : { delivered: false, error: "APNs unreachable" },
+              ),
+          }),
+        ),
+      );
+    }),
 );

@@ -8965,6 +8965,9 @@
       }
     ]
   ],
+  "fc3d8cbf198409a4": "T4 Upstream & Release",
+  "f05636f28cae1c17": "TRY Inventory Sentinel",
+  "887aacd7bf76acac": "General Steward",
   "5e275683ed1d0dc4": "Observe only",
   "a54f1e4b0c03ce45": "Bounded",
   "1bb3a5703b1bf1ef": "Autonomous",
@@ -40544,6 +40547,7 @@
   "bb512472cd1a7820": "Proactive Bot Duty",
   "0ef325ad0f0e664c": "Promote to Proactive Bot",
   "6848686ec40ee487": "Pause",
+  "201d08cd54a7c9b6": "Quick playbooks (1-click Charter, PinBoard & 0-token probe)",
   "86028d92f38914c4": "Bot name",
   "4c0d8adb4a0777cc": "Max wakes / hr",
   "47dcf914d2533386": "Autonomy level",

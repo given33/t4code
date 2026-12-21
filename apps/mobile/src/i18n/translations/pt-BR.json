@@ -8993,6 +8993,9 @@
       }
     ]
   ],
+  "fc3d8cbf198409a4": "Upstream e Release T4",
+  "f05636f28cae1c17": "Sentinela de estoque TRY",
+  "887aacd7bf76acac": "Supervisor geral",
   "5e275683ed1d0dc4": "Apenas observar",
   "a54f1e4b0c03ce45": "Delimitado",
   "1bb3a5703b1bf1ef": "Autônomo",
@@ -24385,6 +24388,7 @@
   "6719cea724b53568": "Não foi possível remover a missão do Bot",
   "7426c0b592841190": "Não foi possível salvar a sonda sentinela",
   "bb512472cd1a7820": "Missão de Bot proativo",
+  "b5b18a7470312cf2": "Playbooks rápidos",
   "adc1cb4eae7b83be": "Status e identidade",
   "5c38d867a92d1716": "Inativo",
   "1e51dc750541ea0e": "Bot ativo",

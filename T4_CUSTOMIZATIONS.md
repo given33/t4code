@@ -964,6 +964,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Surfaces**: Contracts (`t4/bot`, `t4/rpc`), Client Runtime (`t4/proactiveBots`), Provider Core (`orchestrationInstructions`), Server (`t4/bots`, `t4/mcp/BotToolkit`, `t4/persistence/T4Sqlite`, `mcp/McpToolAccess`, `orchestration-v2/ProviderTurnStartService`, `scheduledTasks/ScheduledTaskService`, `t4/ws/T4WsRpc`), Web/Desktop (`state/proactiveBots`, `components/t4/bots`, `ChatHeader`, `ChatView`, `TaskBoardPage`, `DesktopTrayCoordinator`), Mobile (`state/proactiveBots`, `features/threads/t4`, `HomeScreen`, `ThreadDetailScreen`, `ThreadRouteScreen`)
 - **Protected Paths**:
   - `packages/contracts/src/t4/bot.ts`
+  - `packages/client-runtime/src/t4/proactiveBotPlaybooks.ts`
   - `packages/client-runtime/src/t4/proactiveBots.ts`
   - `packages/client-runtime/src/t4/proactiveBots.test.ts`
   - `apps/server/src/t4/bots/BotBus.ts`

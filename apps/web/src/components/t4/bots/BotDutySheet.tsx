@@ -4,6 +4,13 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { formatBotAutonomyLabel } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
+  formatBotPlaybookLabel,
+  recommendBotPlaybookId,
+  T4_BOT_PLAYBOOKS,
+  type T4BotPlaybookId,
+  type T4BotPlaybookPreset,
+} from "@t3tools/client-runtime/t4/proactive-bot-playbooks";
+import {
   AuthOrchestrationOperateScope,
   T4_BOT_CHARTER_MAX_BYTES,
   T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
@@ -26,6 +33,7 @@ import {
   PlusIcon,
   RotateCcwIcon,
   Trash2Icon,
+  ZapIcon,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -67,6 +75,7 @@ const AUTONOMY_LEVELS: ReadonlyArray<T4BotAutonomyLevel> = ["observe", "bounded"
 function BotDutyForm(props: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId | null;
+  readonly projectHint: string | null;
   readonly threadId: ThreadId;
   readonly threadTitle: string;
   readonly bot: T4Bot | null;
@@ -94,8 +103,24 @@ function BotDutyForm(props: {
   const [draftCharter, setDraftCharter] = useState<string | null>(null);
   const [draftPinboard, setDraftPinboard] = useState<string | null>(null);
   const [draftMaxWakes, setDraftMaxWakes] = useState<string | null>(null);
+  const [selectedPlaybookId, setSelectedPlaybookId] = useState<T4BotPlaybookId | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+
+  const recommendedPlaybookId = recommendBotPlaybookId(props.projectHint ?? props.threadTitle);
+  const selectedPlaybook =
+    selectedPlaybookId === null
+      ? null
+      : (T4_BOT_PLAYBOOKS.find((item) => item.id === selectedPlaybookId) ?? null);
+
+  const applyPlaybook = (playbook: T4BotPlaybookPreset) => {
+    setSelectedPlaybookId(playbook.id);
+    setDraftName(playbook.defaultBotName);
+    setDraftAutonomy(playbook.autonomyLevel);
+    setDraftMaxWakes(String(playbook.maxWakesPerHour));
+    setDraftCharter(playbook.charterMd);
+    setDraftPinboard(playbook.pinboardMd);
+  };
 
   const [addingProbe, setAddingProbe] = useState(false);
   const [probeKey, setProbeKey] = useState("upstream-head");
@@ -137,8 +162,8 @@ function BotDutyForm(props: {
           : {}),
       },
     });
-    setBusy(false);
     if (result._tag === "Failure") {
+      setBusy(false);
       if (isAtomCommandInterrupted(result)) return;
       const err = squashAtomCommandFailure(result);
       toastManager.add({
@@ -148,11 +173,35 @@ function BotDutyForm(props: {
       });
       return;
     }
+    if (
+      selectedPlaybook?.sentinel &&
+      !props.sentinels.some(
+        (existing) =>
+          existing.kind === "scheduled_gate" &&
+          existing.sentinelKey === selectedPlaybook.sentinel?.sentinelKey,
+      )
+    ) {
+      await upsertSentinel({
+        environmentId: props.environmentId,
+        input: {
+          botThreadId: props.threadId,
+          kind: "scheduled_gate",
+          sentinelKey: selectedPlaybook.sentinel.sentinelKey,
+          gateCommand: selectedPlaybook.sentinel.gateCommand,
+          intervalSeconds: selectedPlaybook.sentinel.intervalSeconds,
+          trustLevel: selectedPlaybook.sentinel.trustLevel,
+          state: "active",
+          nextDueAt: new Date(Date.now() + 5_000).toISOString(),
+        },
+      });
+    }
+    setBusy(false);
     setDraftName(null);
     setDraftAutonomy(null);
     setDraftCharter(null);
     setDraftPinboard(null);
     setDraftMaxWakes(null);
+    setSelectedPlaybookId(null);
     toastManager.add({
       type: "success",
       title: bot ? gt`Bot Duty updated` : gt`Promoted thread to Proactive Bot`,
@@ -298,6 +347,35 @@ function BotDutyForm(props: {
           </div>
         ) : null}
       </div>
+
+      {props.canOperate ? (
+        <div className="flex flex-col gap-1.5">
+          <Label>
+            <T>Quick playbooks (1-click Charter, PinBoard & 0-token probe)</T>
+          </Label>
+          <div className="flex flex-wrap gap-1.5">
+            {T4_BOT_PLAYBOOKS.map((playbook) => (
+              <Button
+                key={playbook.id}
+                type="button"
+                size="xs"
+                variant={
+                  selectedPlaybookId === playbook.id
+                    ? "default"
+                    : recommendedPlaybookId === playbook.id
+                      ? "secondary"
+                      : "outline"
+                }
+                disabled={busy}
+                onClick={() => applyPlaybook(playbook)}
+              >
+                <ZapIcon className="size-3" />
+                <span>{formatBotPlaybookLabel(playbook.id, m)}</span>
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-[1fr_7.5rem]">
         <div className="flex flex-col gap-1.5">
@@ -623,6 +701,7 @@ function BotDutyForm(props: {
 export function BotDutyHeaderTrigger(props: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId | null;
+  readonly projectHint?: string | null;
   readonly threadId: ThreadId;
   readonly threadTitle: string;
 }) {
@@ -705,6 +784,7 @@ export function BotDutyHeaderTrigger(props: {
           <BotDutyForm
             environmentId={props.environmentId}
             projectId={props.projectId}
+            projectHint={props.projectHint ?? null}
             threadId={props.threadId}
             threadTitle={props.threadTitle}
             bot={bot}

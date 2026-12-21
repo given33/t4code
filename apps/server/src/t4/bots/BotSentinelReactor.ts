@@ -263,15 +263,22 @@ const make = Effect.gen(function* () {
           }
 
           const rawStdout = runExit.success.stdout.trim();
-          const forceWake = rawStdout.startsWith("WAKE:");
-          const nextCursor = forceWake ? rawStdout.slice("WAKE:".length).trim() : rawStdout;
+          const forceSilent = rawStdout.startsWith("SILENT:");
+          const forceWake = !forceSilent && rawStdout.startsWith("WAKE:");
+          const nextCursor = forceSilent
+            ? rawStdout.slice("SILENT:".length).trim()
+            : forceWake
+              ? rawStdout.slice("WAKE:".length).trim()
+              : rawStdout;
           const recoverIncident =
             row.active_incident_key === "probe_failure" ? null : row.active_incident_key;
 
-          // Zero-token steady state: initialize baseline silently (unless prefixed with WAKE:) or skip unchanged fingerprint.
+          // Zero-token steady state: SILENT: always refreshes without waking; WAKE: wakes even on initial baseline while still deduplicating identical consecutive fingerprints.
           if (
-            !forceWake &&
-            (nextCursor === "" || row.cursor_value === null || nextCursor === row.cursor_value)
+            forceSilent ||
+            nextCursor === "" ||
+            nextCursor === row.cursor_value ||
+            (!forceWake && row.cursor_value === null)
           ) {
             const savedCursor = nextCursor === "" ? row.cursor_value : nextCursor;
             yield* sql`UPDATE t4_bot_sentinels SET

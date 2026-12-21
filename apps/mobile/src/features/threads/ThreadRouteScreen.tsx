@@ -1858,6 +1858,11 @@ function ThreadRouteContent(
         <BotDutySheet
           environmentId={selectedThread.environmentId}
           projectId={selectedThread.projectId}
+          projectHint={
+            selectedThreadProject?.repositoryIdentity?.canonicalKey ??
+            selectedThreadProject?.title ??
+            null
+          }
           threadId={selectedThread.id}
           threadTitle={selectedThread.title}
           canOperate={canOperateThread}

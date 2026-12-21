@@ -8992,6 +8992,9 @@
       }
     ]
   ],
+  "fc3d8cbf198409a4": "T4 Upstream & Release",
+  "f05636f28cae1c17": "TRY-lagervakt",
+  "887aacd7bf76acac": "Allmän förvaltare",
   "5e275683ed1d0dc4": "Endast observera",
   "a54f1e4b0c03ce45": "Begränsad",
   "1bb3a5703b1bf1ef": "Autonom",
@@ -40491,6 +40494,7 @@
   "bb512472cd1a7820": "Proaktiv Bot-tjänst",
   "0ef325ad0f0e664c": "Befordra till proaktiv Bot",
   "6848686ec40ee487": "Pausa",
+  "201d08cd54a7c9b6": "Snabbmallar (1-klicks Charter, PinBoard och 0-token prob)",
   "86028d92f38914c4": "Bot-namn",
   "4c0d8adb4a0777cc": "Max väckningar / tim",
   "47dcf914d2533386": "Autonominivå",
