@@ -29,17 +29,7 @@ import {
   formatCacheSavings,
   usageSourceMessages,
 } from "@t3tools/shared/usageFormatCopy";
-import {
-  msg,
-  T,
-  useGT,
-  useLocale,
-  useMessages,
-  Var,
-  plural,
-  part,
-  type Msg,
-} from "gt-react-native";
+import { msg, T, useGT, useLocale, useMessages, plural, part, type Msg } from "gt-react-native";
 import { use, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
@@ -353,14 +343,6 @@ function UsageScreen(props: {
                       size="compact"
                     />
                   )}
-                  {merged.duplicateSources.length > 0 ? (
-                    <Text className="text-sm text-foreground-muted">
-                      <T>
-                        Counted once across environments sharing a transcript directory:{" "}
-                        <Var>{merged.duplicateSources.join(", ")}</Var>
-                      </T>
-                    </Text>
-                  ) : null}
                   {isPending ? (
                     <Text className="py-16 text-center text-base text-foreground-muted">
                       <T>Scanning provider transcripts…</T>

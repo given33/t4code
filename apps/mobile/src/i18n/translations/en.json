@@ -23077,14 +23077,6 @@
     ],
     " premium"
   ],
-  "6ae2efb2b48d3ff6": [
-    "Counted once across environments sharing a transcript directory:",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "d1c32e217a2344a5": "Scanning provider transcripts…",
   "49c4cd88ca4d260a": "No activity in this window.",
   "e530f384a0d19632": "Cancel dictation",
