@@ -23,8 +23,7 @@ struct SubscriptionUsageProviderQuery: EntityQuery {
     SubscriptionUsageProviderEntity(id: "codex", name: "Codex"),
     SubscriptionUsageProviderEntity(id: "claudeAgent", name: "Claude"),
     SubscriptionUsageProviderEntity(id: "antigravity", name: "Antigravity"),
-    SubscriptionUsageProviderEntity(id: "cursor", name: "Cursor"),
-    SubscriptionUsageProviderEntity(id: "grok", name: "Grok"),
+    SubscriptionUsageProviderEntity(id: "cursor", name: "Grok Build"),
   ]
 
   private func loadAvailableProviders() -> [SubscriptionUsageProviderEntity] {

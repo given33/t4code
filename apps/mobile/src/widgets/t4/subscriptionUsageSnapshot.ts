@@ -110,7 +110,7 @@ export interface SubscriptionUsageSnapshotOptions {
 }
 
 // Core subscription providers prioritized in the widget when the user has not customized order.
-const CORE_WIDGET_DRIVERS = ["codex", "claudeAgent", "antigravity", "cursor", "grok"] as const;
+const CORE_WIDGET_DRIVERS = ["codex", "claudeAgent", "antigravity", "cursor"] as const;
 
 const WIDGET_PROVIDER_NAMES: Readonly<Record<string, string>> = {
   codex: "Codex",
@@ -451,6 +451,11 @@ export function buildSubscriptionUsageSnapshot(
   resolve: MessageResolver = mSource,
   options: SubscriptionUsageSnapshotOptions = {},
 ): SubscriptionUsageSnapshot {
+  const cards = options.displayPreferences?.cards;
+  const legacyHiddenSet = new Set(options.hiddenWindowKeys ?? []);
+  const antigravityOwnModelsOnly = options.antigravityOwnModelsOnly ?? true;
+  const isCardHidden = (cardKey: string) =>
+    cards?.[cardKey]?.hidden === true || (cardKey === "cursor" && cards?.grok?.hidden === true);
   const configuredDrivers = new Set(
     [...presentations.values()].flatMap((presentation) =>
       (presentation.serverConfig?.providers ?? [])
@@ -459,19 +464,15 @@ export function buildSubscriptionUsageSnapshot(
           (provider) =>
             provider.enabled &&
             provider.installed &&
-            provider.usageLimits?.unavailable?.reason !== "unsupported",
+            provider.usageLimits?.unavailable?.reason !== "unsupported" &&
+            !isCardHidden(String(provider.driver)),
         )
         .map((provider) => String(provider.driver)),
     ),
   );
   const effectiveOrder = options.displayPreferences?.cardOrder ?? options.providerOrder;
   const rawAccounts = collectLimitAccounts(presentations);
-  const filteredAccounts = rawAccounts.filter((account) => {
-    const cardPref = options.displayPreferences?.cards?.[String(account.driver)];
-    if (!cardPref) return true;
-    if (cardPref.hidden === true) return false;
-    return cardPref.accounts?.[account.key]?.hidden !== true;
-  });
+  const filteredAccounts = rawAccounts.filter((account) => !isCardHidden(String(account.driver)));
   const scopedAccounts = (() => {
     const byDriver = new Map<string, LimitAccount[]>();
     for (const account of filteredAccounts) {
@@ -482,7 +483,7 @@ export function buildSubscriptionUsageSnapshot(
     }
     const result: LimitAccount[] = [];
     for (const [driverKey, driverAccounts] of byDriver) {
-      const cardPref = options.displayPreferences?.cards?.[driverKey];
+      const cardPref = cards?.[driverKey] ?? (driverKey === "cursor" ? cards?.grok : undefined);
       const resolved = resolveUsageCardAccounts(
         driverAccounts.map((account) => ({
           key: nativeUsageAccountPreferenceKey(account),
@@ -494,9 +495,16 @@ export function buildSubscriptionUsageSnapshot(
       );
       for (const entry of resolved.visible) {
         const accountPref = entry.pref;
-        const visibleWindows = resolveVisibleAccountWindows(
+        const sortedWindows = sortAccountUsageWindows(
           entry.account.account.limits.windows,
+          driverKey,
+          { antigravityOwnModelsOnly },
+        );
+        const visibleWindows = resolveVisibleAccountWindows(
+          sortedWindows,
           accountPref,
+          legacyHiddenSet,
+          driverKey,
         );
         result.push({
           ...entry.account.account,
@@ -524,13 +532,10 @@ export function buildSubscriptionUsageSnapshot(
   );
   const magpieGroups = collectMergedMagpieQuotaGroups(presentations);
   const magpieProviders: SubscriptionUsageSnapshot["providers"] = magpieGroups
-    .filter(
-      (group) =>
-        options.displayPreferences?.cards?.[magpieUsageLimitCardKey(group.key)]?.hidden !== true,
-    )
-    .map((group) => {
+    .filter((group) => !isCardHidden(magpieUsageLimitCardKey(group.key)))
+    .flatMap((group) => {
       const cardKey = magpieUsageLimitCardKey(group.key);
-      const cardPref = options.displayPreferences?.cards?.[cardKey];
+      const cardPref = cards?.[cardKey];
       const resolvedAccounts = resolveUsageCardAccounts(
         group.accounts.map((account) => ({
           key: account.key,
@@ -540,34 +545,36 @@ export function buildSubscriptionUsageSnapshot(
         cardPref,
       );
       const primary = resolvedAccounts.visible[0];
-      const windows = primary
-        ? resolveVisibleAccountWindows(
-            sortAccountUsageWindows(primary.account.account.windows),
-            cardPref?.accounts?.[primary.key],
-          )
-            .slice(0, maxWindowsPerProvider)
-            .map((window) => {
-              const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
-              const hasReset = Number.isFinite(resetsAt);
-              return {
-                id: window.id,
-                kind: window.kind,
-                label: window.label,
-                remaining: remainingPercent(window),
-                reset: "",
-                ...(hasReset ? { resetsAt, expiresAt: resetsAt } : {}),
-              };
-            })
-        : [];
-      return {
-        driver: cardKey,
-        name: group.label,
-        colors: { light: "#52525b", dark: "#a1a1aa" },
-        detail: primary?.displayLabel ?? resolve(msg("Subscription remaining")),
-        expiresAt: Math.max(0, ...windows.map((window) => window.expiresAt ?? 0)),
-        totalWindows: windows.length,
-        windows,
-      };
+      if (!primary) return [];
+      const windows = resolveVisibleAccountWindows(
+        sortAccountUsageWindows(primary.account.account.windows),
+        primary.pref,
+      )
+        .slice(0, maxWindowsPerProvider)
+        .map((window) => {
+          const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
+          const hasReset = Number.isFinite(resetsAt);
+          return {
+            id: window.id,
+            kind: window.kind,
+            label: window.label,
+            remaining: remainingPercent(window),
+            reset: "",
+            ...(hasReset ? { resetsAt, expiresAt: resetsAt } : {}),
+          };
+        });
+      if (windows.length === 0) return [];
+      return [
+        {
+          driver: cardKey,
+          name: group.label,
+          colors: { light: "#52525b", dark: "#a1a1aa" },
+          detail: primary.displayLabel || resolve(msg("Subscription remaining")),
+          expiresAt: Math.max(0, ...windows.map((window) => window.expiresAt ?? 0)),
+          totalWindows: windows.length,
+          windows,
+        },
+      ];
     });
 
   const combinedProviders = orderUsageLimitCards(

@@ -190,22 +190,30 @@ export function SubscriptionUsage(
   const selectedProviderFilter = widgetEnvironment.configuration?.provider ?? "all";
   const period = widgetEnvironment.configuration?.period ?? "auto";
 
+  // Legacy widget configs that picked retired `grok` seamlessly resolve to `cursor` (Grok Build).
+  const normalizeSelectedDriver = (id: string) => (id === "grok" ? "cursor" : id);
+  const normalizedSelectedFilter =
+    selectedProviderFilter === "all" ? "all" : normalizeSelectedDriver(selectedProviderFilter);
+
   const filteredProviders =
     selectedProviders.length > 0
       ? (() => {
           const seen: Record<string, boolean> = {};
           const ordered: typeof rawProviders = [];
-          for (const id of selectedProviders) {
+          for (const rawId of selectedProviders) {
+            const id = normalizeSelectedDriver(rawId);
             if (seen[id]) continue;
             seen[id] = true;
-            const match = rawProviders.find((p) => p.driver === id);
+            const match = rawProviders.find((p) => p.driver === id || p.driver === rawId);
             if (match) ordered.push(match);
           }
           return ordered;
         })()
-      : selectedProviderFilter === "all"
+      : normalizedSelectedFilter === "all"
         ? rawProviders
-        : rawProviders.filter((p) => p.driver === selectedProviderFilter);
+        : rawProviders.filter(
+            (p) => p.driver === normalizedSelectedFilter || p.driver === selectedProviderFilter,
+          );
 
   const maxProviders = accessory ? 2 : small || medium ? 4 : family === "systemExtraLarge" ? 6 : 4;
   const visibleProviders = filteredProviders.slice(0, maxProviders);

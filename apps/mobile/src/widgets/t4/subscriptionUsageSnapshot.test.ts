@@ -508,6 +508,66 @@ describe("subscription widget expiry", () => {
       });
     },
   );
+
+  it("omits hidden native cards and hidden Magpie groups without leaving empty placeholders", () => {
+    const input = new Map([
+      [
+        EnvironmentId.make("env"),
+        {
+          entry: { target: { label: "Work" } },
+          serverConfig: {
+            providers: [
+              provider(),
+              provider({
+                instanceId: ProviderInstanceId.make("cursor"),
+                driver: ProviderDriverKind.make("cursor"),
+                auth: { status: "authenticated", email: "dev@example.com" },
+                usageLimits: {
+                  checkedAt,
+                  windows: [
+                    { id: "subscription", kind: "weekly", label: "Weekly", usedPercent: 25 },
+                  ],
+                },
+              }),
+            ],
+            usageLimitSources: [
+              {
+                id: UsageLimitSourceId.make("magpie"),
+                kind: "magpie" as const,
+                label: "Magpie",
+                checkedAt,
+                accounts: [],
+                quotaAccounts: [
+                  {
+                    id: "factory:dev@example.com",
+                    label: "Factory · dev@example.com",
+                    windows: [
+                      { id: "7_days", kind: "weekly" as const, label: "7 days", usedPercent: 30 },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    ]);
+
+    const snapshot = buildSubscriptionUsageSnapshot(input, deepLink, 6, undefined, {
+      displayPreferences: {
+        cards: {
+          codex: { hidden: true },
+          "magpie:factory": {
+            accounts: {
+              "factory:dev@example.com": { hidden: true },
+            },
+          },
+        },
+      },
+    });
+    expect(snapshot.providers.map((entry) => entry.driver)).toEqual(["cursor"]);
+    expect(snapshot.providers[0]?.name).toBe("Grok Build");
+  });
 });
 
 describe("widget refresh probes", () => {

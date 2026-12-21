@@ -41,7 +41,11 @@ import {
   sortAccountUsageWindows,
 } from "@t3tools/shared/usageLimitsDisplay";
 import { AsyncResult } from "effect/reactivity";
-import { collectLimitNotices, cursorUsageWindowDetails } from "@t3tools/shared/usageLimitsCopy";
+import {
+  collectExternalUsageLinks,
+  collectLimitNotices,
+  cursorUsageWindowDetails,
+} from "@t3tools/shared/usageLimitsCopy";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useLocale, useMessages, Var, part, plural } from "gt-react-native";
 import { Fragment, type ReactNode, useEffectEvent, useId, useRef, useState } from "react";
@@ -56,6 +60,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { ProviderIcon } from "../../../components/ProviderIcon";
+import { tryOpenExternalUrl } from "../../../lib/openExternalUrl";
 import { SettingsScreen } from "../../settings/components/SettingsScreen";
 import { environmentPresentations } from "../../../state/presentation";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../state/preferences";
@@ -493,6 +498,7 @@ export function UsageLimitsSection({
   const mergedBalances = collectMergedUsageLimitBalances(selected);
   const m = useMessages();
   const notices = collectLimitNotices(selected, m, now);
+  const externalLinks = collectExternalUsageLinks(selected, m);
   const activeNoticeKeys = [
     ...notices,
     ...(failedLabels.length > 0 ? [`refresh-failed:${failedLabels.join(",")}`] : []),
@@ -983,6 +989,7 @@ export function UsageLimitsSection({
       {allCards.length === 0 &&
       notices.length === 0 &&
       failedLabels.length === 0 &&
+      externalLinks.length === 0 &&
       httpQuotaSources.length === 0 ? (
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
@@ -1114,6 +1121,40 @@ export function UsageLimitsSection({
               })}
             </View>
           ))}
+        </View>
+      ))}
+
+      {externalLinks.map((link) => (
+        <View
+          key={`${link.driver}:${link.url}`}
+          className={
+            detailedWide
+              ? "gap-2.5 rounded-[24px] border-continuous bg-grouped-card p-4"
+              : "gap-2 rounded-2xl border-continuous bg-grouped-card px-3.5 py-3"
+          }
+        >
+          <Text
+            className={
+              detailedWide
+                ? "text-base font-t3-medium text-foreground"
+                : "text-sm font-t3-semibold text-foreground"
+            }
+          >
+            {link.label}
+          </Text>
+          <Text className="text-xs text-foreground-muted">{link.accounts.join(", ")}</Text>
+          {link.message ? (
+            <Text className="text-xs text-foreground-muted">{link.message}</Text>
+          ) : null}
+          <Pressable
+            accessibilityRole="link"
+            className="min-h-10 justify-center self-start active:opacity-70"
+            onPress={() => void tryOpenExternalUrl(link.url)}
+          >
+            <Text className="text-sm font-t3-medium text-primary">
+              <T>Manage usage</T>
+            </Text>
+          </Pressable>
         </View>
       ))}
 
@@ -1489,6 +1530,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                   <Text numberOfLines={1} className="shrink text-lg font-t3-bold text-foreground">
                     {account.displayName ??
                       providerClients.get(account.driver)?.label ??
+                      PROVIDER_DISPLAY_NAMES[account.driver] ??
                       account.driver}
                   </Text>
                   {account.plan ? (
@@ -1556,7 +1598,9 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                       >
                         {defaultNativeAccountLabel(
                           candidate,
-                          providerClients.get(candidate.driver)?.label ?? String(candidate.driver),
+                          providerClients.get(candidate.driver)?.label ??
+                            PROVIDER_DISPLAY_NAMES[candidate.driver] ??
+                            String(candidate.driver),
                         )}
                       </Text>
                     </Pressable>

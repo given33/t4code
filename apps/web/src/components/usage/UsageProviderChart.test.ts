@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildPeriodColumns } from "./UsageProviderChart";
+import { buildChart, buildPeriodColumns } from "./UsageProviderChart";
 
 describe("buildPeriodColumns", () => {
   const days = ["2026-08-01", "2026-08-02", "2026-08-03"];
@@ -43,5 +43,19 @@ describe("buildPeriodColumns", () => {
       { provider: "pi", value: 5 },
       { provider: "muse", value: 7 },
     ]);
+  });
+
+  it("stacks active providers largest-first with scale fitted to the stacked total", () => {
+    const chart = buildChart(days, byDay, "cost", ["codex", "claude", "pi", "muse"], new Set());
+
+    // Stacked peak on 2026-08-01 is 10 + 20 + 5 + 7 = 42, so niceScale exceeds 42 (not 20).
+    expect(chart.scale.max).toBeGreaterThanOrEqual(42);
+    // Largest total sits on the bottom, smallest on top.
+    expect(chart.paths.map((entry) => entry.provider)).toEqual(["claude", "codex", "muse", "pi"]);
+    expect(chart.paths.map((entry) => entry.topValues[0])).toEqual([20, 30, 37, 42]);
+    // Upper ribbons close along the previous layer's reversed curve rather than dropping to VIEW_HEIGHT.
+    expect(chart.paths[0]?.area).toContain("L960,260 L0,260 Z");
+    expect(chart.paths[1]?.area).not.toContain("L960,260 L0,260 Z");
+    expect(chart.paths[1]?.area.endsWith(" Z")).toBe(true);
   });
 });

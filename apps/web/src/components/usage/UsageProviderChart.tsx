@@ -152,8 +152,30 @@ function curvePath(segments: readonly CurveSegment[]): string {
   return path;
 }
 
-function areaPath(line: string) {
-  return line === "" ? "" : `${line} L${VIEW_WIDTH},${VIEW_HEIGHT} L0,${VIEW_HEIGHT} Z`;
+function reversedCurveSegments(segments: readonly CurveSegment[]): string {
+  let path = "";
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const segment = segments[index];
+    if (segment === undefined) continue;
+    path += ` C${segment.c2.x.toFixed(2)},${segment.c2.y.toFixed(2)} ${segment.c1.x.toFixed(2)},${segment.c1.y.toFixed(2)} ${segment.from.x.toFixed(2)},${segment.from.y.toFixed(2)}`;
+  }
+  return path;
+}
+
+function stackedAreaPath(
+  topSegments: readonly CurveSegment[],
+  bottomSegments: readonly CurveSegment[] | null,
+): string {
+  const topLine = curvePath(topSegments);
+  if (topLine === "") return "";
+  if (bottomSegments === null || bottomSegments.length === 0) {
+    return `${topLine} L${VIEW_WIDTH},${VIEW_HEIGHT} L0,${VIEW_HEIGHT} Z`;
+  }
+  const lastBottom = bottomSegments[bottomSegments.length - 1]?.to;
+  if (lastBottom === undefined) {
+    return `${topLine} L${VIEW_WIDTH},${VIEW_HEIGHT} L0,${VIEW_HEIGHT} Z`;
+  }
+  return `${topLine} L${lastBottom.x.toFixed(2)},${lastBottom.y.toFixed(2)}${reversedCurveSegments(bottomSegments)} Z`;
 }
 
 function niceScale(peak: number, count: number): { max: number; ticks: readonly number[] } {
@@ -174,11 +196,16 @@ const PLACEHOLDER_TICKS = Array.from({ length: TICK_COUNT + 1 }, (_, index) => i
 
 function chartScale(
   columns: readonly DayColumn[],
+  providers: readonly UsageProviderKind[],
   loadingProviders: ReadonlySet<UsageProviderKind>,
 ) {
-  // Layered series each start at zero; summing peaks would waste plot height.
+  const activeSlots = providers.map((provider) => PROVIDER_ORDER.indexOf(provider));
   const peak = columns.reduce(
-    (max, column) => column.bands.reduce((inner, band) => Math.max(inner, band.value), max),
+    (max, column) =>
+      Math.max(
+        max,
+        activeSlots.reduce((sum, slot) => sum + (column.bands[slot]?.value ?? 0), 0),
+      ),
     0,
   );
   return peak === 0 && loadingProviders.size > 0
@@ -190,7 +217,17 @@ function valueToY(value: number, max: number) {
   return max === 0 ? VIEW_HEIGHT : VIEW_HEIGHT - (value / max) * (VIEW_HEIGHT - PLOT_TOP);
 }
 
-function buildChart(
+export interface StackedSeriesPath {
+  readonly provider: UsageProviderKind;
+  readonly loading: boolean;
+  readonly total: number;
+  readonly topValues: readonly number[];
+  readonly topYs: readonly number[];
+  readonly line: string;
+  readonly area: string;
+}
+
+export function buildChart(
   periods: readonly string[],
   byPeriod: ReadonlyMap<string, DailyTotals | HourlyTotals>,
   metric: UsageChartMetric,
@@ -198,28 +235,52 @@ function buildChart(
   loadingProviders: ReadonlySet<UsageProviderKind>,
 ) {
   const columns = buildPeriodColumns(periods, byPeriod, metric);
-  const scale = chartScale(columns, loadingProviders);
+  const scale = chartScale(columns, providers, loadingProviders);
   const stepX = periods.length < 2 ? 0 : VIEW_WIDTH / (periods.length - 1);
-  const paths = providers.map((provider) => {
-    const slot = PROVIDER_ORDER.indexOf(provider);
-    const line = curvePath(
-      smoothCurve(
-        columns.map((column, periodIndex) => ({
-          x: periodIndex * stepX,
-          y: valueToY(column.bands[slot]?.value ?? 0, scale.max),
-        })),
-      ),
-    );
-    return {
+
+  // Stack largest providers at the bottom for visual stability; smaller bands sit cleanly on top.
+  const rankedProviders = providers
+    .map((provider, index) => {
+      const slot = PROVIDER_ORDER.indexOf(provider);
+      const total = columns.reduce((sum, column) => sum + (column.bands[slot]?.value ?? 0), 0);
+      return { provider, slot, total, index };
+    })
+    .toSorted((left, right) => right.total - left.total || left.index - right.index);
+
+  const runningTotals = Array.from({ length: columns.length }, () => 0);
+  let previousTopSegments: readonly CurveSegment[] | null = null;
+  const paths: StackedSeriesPath[] = [];
+
+  for (const { provider, slot, total } of rankedProviders) {
+    if (total <= 0) continue;
+    const topValues: number[] = [];
+    const topPoints: Point[] = [];
+    for (let periodIndex = 0; periodIndex < columns.length; periodIndex += 1) {
+      const value = columns[periodIndex]?.bands[slot]?.value ?? 0;
+      const nextTotal = (runningTotals[periodIndex] ?? 0) + value;
+      runningTotals[periodIndex] = nextTotal;
+      topValues.push(nextTotal);
+      topPoints.push({
+        x: periodIndex * stepX,
+        y: valueToY(nextTotal, scale.max),
+      });
+    }
+    const topSegments = smoothCurve(topPoints);
+    const line = curvePath(topSegments);
+    const area = stackedAreaPath(topSegments, previousTopSegments);
+    previousTopSegments = topSegments;
+    paths.push({
       provider,
       loading: loadingProviders.has(provider),
-      total: columns.reduce((sum, column) => sum + (column.bands[slot]?.value ?? 0), 0),
+      total,
+      topValues,
+      topYs: topPoints.map((point) => point.y),
       line,
-      area: areaPath(line),
-    };
-  });
+      area,
+    });
+  }
 
-  return { columns, scale, stepX, paths: paths.toSorted((a, b) => b.total - a.total) };
+  return { columns, scale, stepX, paths };
 }
 
 function UsageChartTooltip({
@@ -286,6 +347,7 @@ function UsageChartTooltip({
 function UsageChartPlot({
   periods,
   columns,
+  paths,
   stepX,
   providers,
   loadingProviders,
@@ -295,6 +357,7 @@ function UsageChartPlot({
 }: {
   readonly periods: readonly string[];
   readonly columns: readonly DayColumn[];
+  readonly paths: readonly StackedSeriesPath[];
   readonly stepX: number;
   readonly providers: readonly UsageProviderKind[];
   readonly loadingProviders: ReadonlySet<UsageProviderKind>;
@@ -394,12 +457,43 @@ function UsageChartPlot({
         )}
       </svg>
 
+      {hoverIndex === null ? null : (
+        <div className="pointer-events-none absolute inset-0" aria-hidden>
+          {paths.map(({ provider, topYs }) => {
+            const y = topYs[hoverIndex];
+            const bandValue =
+              columns[hoverIndex]?.bands.find((band) => band.provider === provider)?.value ?? 0;
+            if (y === undefined || bandValue <= 0) return null;
+            return (
+              <span
+                key={provider}
+                className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background"
+                style={{
+                  left: `${((hoverIndex * stepX) / VIEW_WIDTH) * 100}%`,
+                  top: `${(y / VIEW_HEIGHT) * 100}%`,
+                  backgroundColor: PROVIDER_PRESENTATION[provider].color,
+                }}
+              />
+            );
+          })}
+        </div>
+      )}
+
       {hoverIndex === null || hoveredPeriod === undefined ? null : (
         <UsageChartTooltip
           tooltipRef={tooltipRef}
           label={formatTooltipPeriod(hoveredPeriod)}
           column={columns[hoverIndex]}
-          providers={providers}
+          providers={
+            paths.length > 0
+              ? [
+                  ...paths.map((entry) => entry.provider).toReversed(),
+                  ...providers.filter(
+                    (provider) => !paths.some((entry) => entry.provider === provider),
+                  ),
+                ]
+              : providers
+          }
           loadingProviders={loadingProviders}
           format={format}
         />
@@ -471,6 +565,7 @@ export function UsageProviderChart({
         <UsageChartPlot
           periods={periods}
           columns={columns}
+          paths={paths}
           stepX={stepX}
           providers={providers}
           loadingProviders={loadingProviders}
@@ -500,7 +595,7 @@ export function UsageProviderChart({
               d={area}
               className={seriesClassName(loading)}
               fill={PROVIDER_PRESENTATION[provider].color}
-              fillOpacity={0.12}
+              fillOpacity={0.28}
             />
           ))}
           {paths.map(({ provider, loading, line }) => (
@@ -510,7 +605,7 @@ export function UsageProviderChart({
               className={seriesClassName(loading)}
               fill="none"
               stroke={PROVIDER_PRESENTATION[provider].color}
-              strokeWidth={2}
+              strokeWidth={1.75}
               vectorEffect="non-scaling-stroke"
             />
           ))}
