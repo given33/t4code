@@ -648,6 +648,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/chat/t4/sideChatGrouping.ts`
 - **Non-Negotiable Invariants**:
   - In `ThreadDetailsPanel`, side chats share the unified `Lineage` section, grouped by `t4/sideChatGrouping.ts`, and the single-item `...` (`Disconnect agent session`) overflow menu is hidden from the `Lineage` header so only `Open subagents in panel` renders when subagents exist.
+  - Historical failed subagents in `Previous agents` (`isPreviousAgentFailureStale` in `t4/sideChatGrouping.ts`) stay red only while still actionable: they fade out of the red `N failed` header count and soften to calm muted row styling once the child thread is archived/deleted (or confirmed deleted on a connected remote environment), the parent thread is settled, the user sends a newer message in the parent thread after the failure, or 24 hours have elapsed.
   - The assistant-text selection toolbar is upstream's (`Ask in side chat` always forks a new side chat with the quote as an unsent draft); T4's `Add to side chat` variant was retired on 2026-12-11. Its visual chrome (along with `FileSelectionToolbar`) is unified as a frosted-glass pill (`dropdown-glass` surface, `17px` pill radius, `26px` concentric inner buttons, and hairline vertical dividers) strictly via `apps/web/src/t4-overrides.css` with zero upstream TSX diffs.
 
 ### 32. Remove Hosted `app.t3.codes` Prompt Link Copy Actions

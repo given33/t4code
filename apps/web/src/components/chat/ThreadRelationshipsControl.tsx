@@ -62,7 +62,13 @@ import { memo, useRef, useState, type ComponentProps, type ReactNode } from "rea
 import type { MessageResolver } from "~/i18n/messages";
 
 import { useUiStateStore } from "../../uiStateStore";
-import { partitionSideChats, unifiedLineageGroups } from "./t4/sideChatGrouping";
+import {
+  createPreviousFailurePolicy,
+  isPreviousAgentFailureStale,
+  partitionSideChats,
+  resolveSubagentFailureAt,
+  unifiedLineageGroups,
+} from "./t4/sideChatGrouping";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
@@ -194,6 +200,7 @@ function ThreadLineageGroup<Row extends LineageRow>(props: {
   readonly icon?: ReactNode;
   readonly rows: ReadonlyArray<Row>;
   readonly expanded: boolean;
+  readonly failedCount?: number;
   readonly onExpandedChange?: ((expanded: boolean) => void) | undefined;
   readonly children: (rows: ReadonlyArray<Row>) => ReactNode;
 }) {
@@ -201,10 +208,12 @@ function ThreadLineageGroup<Row extends LineageRow>(props: {
   const expanded = props.onExpandedChange ? props.expanded : uncontrolledExpanded;
   const [visibleCount, setVisibleCount] = useState(THREAD_LINEAGE_INITIAL_COUNT);
   const { visibleRows, hiddenCount } = resolveThreadLineageWindow(props.rows, visibleCount);
-  const failedCount = props.rows.filter((row) => {
-    const status = lineageRowStatus(row);
-    return status === "failed" || status === "error";
-  }).length;
+  const failedCount =
+    props.failedCount ??
+    props.rows.filter((row) => {
+      const status = lineageRowStatus(row);
+      return status === "failed" || status === "error";
+    }).length;
   if (props.rows.length === 0) return null;
   return (
     <div>
@@ -339,6 +348,7 @@ function RemoteSubagentRow(props: {
   readonly parentRef: ScopedThreadRef;
   readonly provider: ServerProvider | undefined;
   readonly anyInstanceBadge: boolean;
+  readonly mutedFailure?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -356,6 +366,12 @@ function RemoteSubagentRow(props: {
   );
   const status = props.agent.status;
   const failed = status === "failed";
+  const deletedRemote =
+    connected &&
+    childTitle === null &&
+    titles.isSuccess &&
+    titles.data?.[childRef.threadId] === undefined;
+  const highlightFailure = failed && !props.mutedFailure && !deletedRemote;
   const timing = {
     status,
     startedAt: props.agent.startedAt ? DateTime.formatIso(props.agent.startedAt) : null,
@@ -388,7 +404,7 @@ function RemoteSubagentRow(props: {
             provider={props.provider}
             anyInstanceBadge={props.anyInstanceBadge}
             fallbackIcon={BotIcon}
-            status={status}
+            status={failed && !highlightFailure ? "idle" : status}
           />
           <span className="min-w-0 flex-1">
             <span
@@ -399,7 +415,7 @@ function RemoteSubagentRow(props: {
             </span>
           </span>
           <span
-            className={`flex max-w-1/2 shrink-0 gap-1 text-xs ${failed ? "text-destructive" : "text-muted-foreground"}`}
+            className={`flex max-w-1/2 shrink-0 gap-1 text-xs ${highlightFailure ? "text-destructive" : "text-muted-foreground"}`}
           >
             <span className="truncate">
               <T>
@@ -825,14 +841,28 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   );
   const totalRunningCount =
     (lineageVisible ? runningCount : 0) + (sideChatsVisible ? runningSideChats : 0);
+  const currentShell =
+    relationshipShells.find((thread) => thread.id === props.threadId) ??
+    archivedShells?.find((thread) => thread.id === props.threadId) ??
+    null;
+  const previousFailurePolicy = createPreviousFailurePolicy({
+    parentThread: currentShell,
+    getChildThread: (id) =>
+      (liveShellIds.has(id) ? graph.nodes.get(id)?.thread : familyShellById.get(id)) ??
+      graph.nodes.get(id)?.thread ??
+      null,
+    getSubagent: (id) => subagentsByThreadId.get(id),
+  });
+  const previousRows = [...previous, ...remotePrevious];
   const groups = unifiedLineageGroups({
     lineageVisible,
     sideChatsVisible,
     related,
     active: [...active, ...remoteActive],
-    previous: [...previous, ...remotePrevious],
+    previous: previousRows,
     previousExpanded,
     previousLabel: gt`Previous agents`,
+    previousFailedCount: previousFailurePolicy.countActiveFailures(previousRows),
     activeSideChats,
     previousSideChats,
     sideChatsExpanded,
@@ -963,6 +993,18 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       ? projectedAgent
       : (reconcileProjectedSubagent(projectedAgent, childThread) ?? undefined);
     const failed = rowStatus === "failed" || rowStatus === "error";
+    const highlightFailure =
+      failed &&
+      !(
+        isSubagent &&
+        !isParent &&
+        isPreviousAgentFailureStale({
+          status: rowStatus,
+          failedAt: resolveSubagentFailureAt({ agent, childThread }),
+          childThread,
+          parentThread: currentShell,
+        })
+      );
     // A parked agent is idle but alive; it reads as waiting instead of its finished time.
     const parked = projectedAgent?.parked === true;
     const canStop =
@@ -1039,7 +1081,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           providerEntries={providerEntries}
           fallbackIcon={RelationshipIcon}
           compactFallback={isSideChatRow}
-          status={rowStatus}
+          status={failed && !highlightFailure ? "idle" : rowStatus}
         />
         <span className="min-w-0 flex-1">
           <span
@@ -1066,7 +1108,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
             className={
               workflowGroup
                 ? "sr-only"
-                : `shrink-0 text-xs ${failed ? "text-destructive" : "text-muted-foreground"} ${trailingVisibilityClass}`
+                : `shrink-0 text-xs ${highlightFailure ? "text-destructive" : "text-muted-foreground"} ${trailingVisibilityClass}`
             }
           >
             {threadRelationshipStatusLabel(parked ? "waiting" : rowStatus, m)}
@@ -1298,6 +1340,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                         .get(row.remote.remoteChild.environmentId)
                         ?.find((entry) => entry.instanceId === row.remote.providerInstanceId)}
                       anyInstanceBadge={hasInstanceBadge(providerEntries)}
+                      mutedFailure={previousFailurePolicy.isRowStale(row)}
                     />
                   ) : (
                     renderRelationshipRow(row)
