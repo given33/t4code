@@ -464,6 +464,38 @@ const migrationEntries = [
     "TimelineHistoryReadIndexes",
     () => import("./Migrations/162_TimelineHistoryReadIndexes.ts"),
   ],
+  [
+    163,
+    "LegacyCommandReceiptsIndex",
+    () => import("./Migrations/163_LegacyCommandReceiptsIndex.ts"),
+  ],
+  [164, "ThreadMessageCjkSearch", () => import("./Migrations/164_ThreadMessageCjkSearch.ts")],
+  [
+    165,
+    "ProviderThreadNativeIdIndex",
+    () => import("./Migrations/165_ProviderThreadNativeIdIndex.ts"),
+  ],
+  [166, "ProviderTurnUsageIndex", () => import("./Migrations/166_ProviderTurnUsageIndex.ts")],
+  [
+    167,
+    "PendingMergeBackTransferIndex",
+    () => import("./Migrations/167_PendingMergeBackTransferIndex.ts"),
+  ],
+  [168, "RemoteDelegatedTaskIndex", () => import("./Migrations/168_RemoteDelegatedTaskIndex.ts")],
+  [169, "TurnPlanningIndexes", () => import("./Migrations/169_TurnPlanningIndexes.ts")],
+  [170, "LiveWindowReadIndexes", () => import("./Migrations/170_LiveWindowReadIndexes.ts")],
+  [171, "TaskFolderBaseBranch", () => import("./Migrations/171_TaskFolderBaseBranch.ts")],
+  [
+    172,
+    "DeletedThreadWorktreeIndex",
+    () => import("./Migrations/172_DeletedThreadWorktreeIndex.ts"),
+  ],
+  [
+    173,
+    "PullRequestWatchCandidateIndex",
+    () => import("./Migrations/173_PullRequestWatchCandidateIndex.ts"),
+  ],
+  [174, "RemoteResultIndex", () => import("./Migrations/174_RemoteResultIndex.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -471,6 +503,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // Startup screens warn before steps that scan or rewrite every turn item, event, or message.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   60, 62, 64, 66, 68, 69, 72, 73, 81, 82, 85, 86, 88, 92, 94, 95, 99, 130, 133, 137, 142, 154, 162,
+  164, 166, 169,
 ]);
 
 // SQLite skips overflow pages during index builds, defeating filesystem read-ahead.
