@@ -58,6 +58,7 @@ export const layerAddressedGitHubProject = (input: {
   readonly name: string;
 }) =>
   Layer.mock(PullRequestService.PullRequestService)({
+    pollsChecks: () => false,
     addressedProject: (projectId: ProjectId) =>
       Effect.succeed({
         projectId,

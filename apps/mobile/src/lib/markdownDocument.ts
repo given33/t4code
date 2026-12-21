@@ -402,8 +402,18 @@ function htmlTagMarkdown(
   return "";
 }
 
+const MAY_HOLD_HTML = /<(?:!--|\/?[a-z])/i;
+
+/** Whether `markdownWithHtml` has raw HTML to rewrite: a tag or comment outside code. */
+export function markdownHasHtml(markdown: string): boolean {
+  if (!MAY_HOLD_HTML.test(markdown)) return false;
+  const holdsHtml = (node: MarkdownNode): boolean =>
+    node.type === "html" || ("children" in node && node.children.some(holdsHtml));
+  return holdsHtml(parse(markdown));
+}
+
 export function markdownWithHtml(markdown: string): string {
-  if (!/<(?:!--|\/?[a-z])/i.test(markdown)) return markdown;
+  if (!MAY_HOLD_HTML.test(markdown)) return markdown;
   const [, source] = splitLeadingBom(markdown);
   const edits: Array<{ start: number; end: number; content: string }> = [];
   const visit = (node: MarkdownNode, inTableCell: boolean, inLink: boolean) => {
@@ -509,9 +519,38 @@ const INLINE_CODE_SPAN = /(?<!`)`+([^`]+)(?=`)/g;
 const INLINE_CODE_LINE_ENDING = /\r\n|[\r\n]/g;
 const INLINE_CODE_SOURCE_CONTINUATION = /(?:\r\n|[\r\n])(?:[ \t]*>[ \t]?)*/g;
 
+/**
+ * Whether inline code and prose may hold file paths to link. Each is one check of the whole text
+ * that decides for all of it, so text prepared in pieces passes every piece the document's.
+ */
+export interface FileLinkChecks {
+  readonly inlineCode: boolean;
+  readonly prose: boolean;
+}
+
+/** `markdown` is as `markdownForNativeParsing` returns it. */
+export function fileLinkChecks(markdown: string, fileLink: RegExp): FileLinkChecks {
+  let inlineCode = false;
+  for (const [, code] of markdown.matchAll(INLINE_CODE_SPAN)) {
+    if (
+      isInlineCodeFileLink(code!.replace(INLINE_CODE_SOURCE_CONTINUATION, " ").trim(), fileLink)
+    ) {
+      inlineCode = true;
+      break;
+    }
+  }
+  // The host's drive path capability is in which inline code pattern the caller chose.
+  const drivePaths = fileLink !== inlineCodeFileLinkRegexFor(false);
+  return { inlineCode, prose: absoluteFilePathMatches(markdown, drivePaths).length > 0 };
+}
+
 /** Links file paths, and writes bare URLs as `<url>` for md4c (see markdownNativeAutolinks). */
-export function markdownWithInlineFileLinks(markdown: string, fileLink: RegExp): string {
-  return transformNativeMarkdown(markdown, fileLink, false, true);
+export function markdownWithInlineFileLinks(
+  markdown: string,
+  fileLink: RegExp,
+  documentChecks?: FileLinkChecks,
+): string {
+  return transformNativeMarkdown(markdown, fileLink, false, true, documentChecks);
 }
 
 function transformNativeMarkdown(
@@ -519,6 +558,7 @@ function transformNativeMarkdown(
   fileLink: RegExp | undefined,
   tableBreaks: boolean,
   autolinks: boolean,
+  documentChecks?: FileLinkChecks,
 ): string {
   // Wrapping URLs in the tree the other edits use saves a parse; only CJK text needs its own.
   const ownAutolinkParse = autolinks && needsOwnAutolinkParse(input);
@@ -532,10 +572,15 @@ function transformNativeMarkdown(
       linkFiles = true;
     }
   }
+  // Text prepared in pieces receives the whole document's checks so a block whose own scan
+  // misses a path still links it; the per-node guards in `visit` keep the output exact.
+  if (fileLink !== undefined && documentChecks?.inlineCode === true) linkFiles = true;
   // The host's drive path capability is in which inline code pattern the caller chose.
   const drivePaths = fileLink !== inlineCodeFileLinkRegexFor(false);
   const linkProseFiles =
-    fileLink !== undefined && absoluteFilePathMatches(markdown, drivePaths).length > 0;
+    fileLink !== undefined &&
+    (absoluteFilePathMatches(markdown, drivePaths).length > 0 ||
+      documentChecks?.prose === true);
   if (!linkFiles && !linkProseFiles && !breakTables && !linkUrls) return markdown;
   const [, source] = splitLeadingBom(markdown);
   const edits: MarkdownEdit[] = [];
@@ -808,8 +853,18 @@ export function parseMarkdownDocument(markdown: string): Root {
   return parser.parse(normalizedMarkdown(markdown));
 }
 
-export function markdownForNativeRendering(markdown: string, fileLink: RegExp): string {
-  return transformNativeMarkdown(markdownForNativeParsing(markdown), fileLink, true, true);
+export function markdownForNativeRendering(
+  markdown: string,
+  fileLink: RegExp,
+  documentChecks?: FileLinkChecks,
+): string {
+  return transformNativeMarkdown(
+    markdownForNativeParsing(markdown),
+    fileLink,
+    true,
+    true,
+    documentChecks,
+  );
 }
 
 const MATH_SPAN_IN_TEXT = /\$\$[\s\S]*?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+(?<!\s)\$/g;

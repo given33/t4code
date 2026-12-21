@@ -900,6 +900,11 @@ it("adds a pasted file whose held match was removed while a path fallback ran", 
   const store = useComposerDraftStore.getState();
   using _draft = { [Symbol.dispose]: () => store.clearComposerContent(target) };
   const limit = 1024 * 1024;
+  const oversizedFile = (name: string, sizeBytes: number, type = "application/x-7z-compressed") => {
+    const file = new File(["x"], name, { type });
+    Object.defineProperty(file, "size", { value: sizeBytes });
+    return file;
+  };
   const fallbackStarted = deferred<void>();
   const fallback = deferred<{ insertedCount: number; failedEntries: [] }>();
   const archive = oversizedFile("archive.7z", limit + 1);

@@ -1736,7 +1736,7 @@ describe("Working shelf (beta)", () => {
         const changed = resolveSidebarReorderableThreadKeys({
           threads: [online, offline],
           connectedEnvironmentIds: [onlineEnvironmentId, offlineEnvironmentId],
-          serverConfigs: new Map([[onlineEnvironmentId, config(onlineEnvironmentId)]]),
+          serverConfigs: new Set([onlineEnvironmentId]),
         });
         expect([...changed]).toEqual([keyOf(online)]);
       });

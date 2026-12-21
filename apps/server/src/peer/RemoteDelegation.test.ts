@@ -270,9 +270,9 @@ const boxToolkitLayer = (thread: BoxThread) => {
         ...(linkOrigin === null ? {} : { linkOrigin }),
       };
     });
-  const runOf = (status: OrchestrationV2Run["status"]) =>
+  const runOf = (status: OrchestrationV2Run["status"], id: RunId = runId) =>
     ({
-      id: runId,
+      id,
       threadId: ThreadId.make("thread:box"),
       ordinal: 1,
       status,

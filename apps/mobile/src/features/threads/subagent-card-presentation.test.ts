@@ -10,15 +10,27 @@ describe("subagent card", () => {
 
   it("counts live work but never uses a settled agent's age as its duration", () => {
     const unfinished = { ...done, completedAt: null };
-    expect(subagentCardElapsed([unfinished], DateTime.toEpochMillis(later))).toBeNull();
     expect(
-      subagentCardElapsed([{ ...unfinished, status: "running" }], DateTime.toEpochMillis(later)),
-    ).toBe("2m 0s");
-    expect(
-      subagentCardElapsed([{ ...unfinished, status: "idle" }], DateTime.toEpochMillis(later)),
+      subagentCardElapsed([unfinished], DateTime.toEpochMillis(later), undefined, undefined),
     ).toBeNull();
     expect(
-      subagentCardElapsed([{ ...done, startedAt: null }], DateTime.toEpochMillis(later)),
+      subagentCardElapsed(
+        [{ ...unfinished, status: "running" }],
+        DateTime.toEpochMillis(later),
+        undefined,
+        undefined,
+      ),
+    ).toBe("2m 0s");
+    expect(
+      subagentCardElapsed(
+        [{ ...unfinished, status: "idle" }],
+        DateTime.toEpochMillis(later),
+        undefined,
+        undefined,
+      ),
+    ).toBeNull();
+    expect(
+      subagentCardElapsed([{ ...done, startedAt: null }], DateTime.toEpochMillis(later), undefined, undefined),
     ).toBeNull();
   });
 });

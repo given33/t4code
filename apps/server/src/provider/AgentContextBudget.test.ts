@@ -108,7 +108,7 @@ const toolHandlerServices = Layer.mergeAll(
     drain: Effect.void,
     requestSync: () => Effect.void,
   }),
-  Layer.mock(PullRequestService)({}),
+  Layer.mock(PullRequestService)({ pollsChecks: () => false }),
   Layer.mock(GitManager)({}),
   Layer.mock(RemoteDelegation)({}),
   Layer.mock(ScheduledTaskService)({}),

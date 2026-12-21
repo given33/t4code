@@ -57,6 +57,7 @@ export type OrderRow = Pick<
   | "createdAt"
   | "unsettledAt"
   | "pinnedAt"
+  | "group"
 >;
 
 export interface PendingThreadOrder {

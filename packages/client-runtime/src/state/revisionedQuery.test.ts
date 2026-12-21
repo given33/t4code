@@ -10,12 +10,12 @@ import {
 } from "./revisionedQuery.ts";
 
 const decodeStatus = Schema.decodeSync(VcsStatusResult);
-const status = (insertions: number, headSha = "sha-a") =>
+const status = (insertions: number, headSha = "sha-a", refName = "dev") =>
   decodeStatus({
     isRepo: true,
     hasPrimaryRemote: true,
     isDefaultRef: false,
-    refName: "dev",
+    refName,
     headSha,
     hasWorkingTreeChanges: insertions > 0,
     workingTree: {

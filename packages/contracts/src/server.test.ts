@@ -20,7 +20,6 @@ import {
   expandSnapshotUnchangedConfig,
   resolveEnvironmentMachineKind,
   ServerConfig,
-  type ServerConfig,
   ServerConfigProviderStatusDeltasPayload,
   ServerConfigStreamEvent,
   ServerObservability,

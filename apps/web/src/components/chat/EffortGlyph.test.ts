@@ -86,7 +86,9 @@ describe("effortBarHeights", () => {
   );
 
   it("names Auto instead of filling a bar for it", () => {
-    expect(resolveEffortGlyph(fx, "auto")).toEqual({
+    expect(
+      resolveEffortGlyph(descriptor(["auto", "low", "medium", "high", "xhigh", "max"]), "auto"),
+    ).toEqual({
       count: 4,
       filled: 4,
       special: "Auto",

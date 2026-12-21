@@ -4920,7 +4920,7 @@ describe("OrchestratorMcpService thread list", () => {
     snoozed: boolean,
     waiting = false,
     pinned = false,
-  ) => ({
+  ): OrchestrationV2ThreadShell => ({
     ...liveThreadShell(ThreadId.make(id)),
     projectId: ProjectId.make(projectId),
     status: "completed" as const,

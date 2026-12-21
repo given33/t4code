@@ -434,7 +434,12 @@ it("closes an open theme variant radial picker on Escape before closing Settings
   await expect.element(settings).not.toBeInTheDocument();
 });
 
-function themeFile(fileName: string, name: string, type: "light" | "dark", background: string) {
+function githubThemeFile(
+  fileName: string,
+  name: string,
+  type: "light" | "dark",
+  background: string,
+) {
   return new File(
     [JSON.stringify({ name, type, colors: { "editor.background": background }, tokenColors: [] })],
     fileName,
@@ -443,9 +448,9 @@ function themeFile(fileName: string, name: string, type: "light" | "dark", backg
 }
 
 const githubBatch = [
-  themeFile("github-dark.json", "GitHub Dark", "dark", "#0d1117"),
-  themeFile("github-light.json", "GitHub Light", "light", "#ffffff"),
-  themeFile("github.json", "GitHub", "dark", "#111827"),
+  githubThemeFile("github-dark.json", "GitHub Dark", "dark", "#0d1117"),
+  githubThemeFile("github-light.json", "GitHub Light", "light", "#ffffff"),
+  githubThemeFile("github.json", "GitHub", "dark", "#111827"),
 ];
 
 describe("ThemeImportDialog batch imports", () => {

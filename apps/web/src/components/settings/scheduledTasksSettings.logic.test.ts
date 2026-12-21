@@ -16,9 +16,8 @@ import type {
 } from "../../sidebarProjectGrouping";
 import { resolveSettingsScope, type SettingsScopeSearch } from "./settingsScope";
 
-import { deriveProviderInstanceEntries } from "../../providerInstances";
+import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
 import {
-  scheduledTaskDefaultModel,
   defaultScheduledTaskProjectId,
   changeDraftProject,
   matchesScheduledTaskScope,
@@ -436,9 +435,8 @@ describe("scheduled task model defaults", () => {
     project: { id: typeof projectId; defaultModelSelection?: typeof projectSelection } | null,
   ) =>
     scheduledTaskDefaultModel(
-      value.settings,
+      { settings: value.settings, providers: value.providers },
       project,
-      deriveProviderInstanceEntries(value.providers),
     );
   it("uses the advertised default instead of catalog order when no default is configured", () => {
     expect(

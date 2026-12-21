@@ -64,7 +64,12 @@ describe("useStartSideChat", () => {
       environmentId: EnvironmentId.make("environment"),
       threadId: ThreadId.make("parent"),
     };
-    const message = { text: "What should we check?", attachments: [], titleSeed: "Check" };
+    const message = {
+      text: "What should we check?",
+      attachments: [],
+      titleSeed: "Check",
+      draftAttachments: [],
+    };
     const settings = {
       runtimeMode: "full-access",
       modelSelection: { instanceId: "replay", model: "replay" },

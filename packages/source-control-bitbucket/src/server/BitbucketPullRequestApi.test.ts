@@ -484,10 +484,12 @@ layer("BitbucketPullRequestApi.layer", (it) => {
       const api = yield* BitbucketPullRequestApi.BitbucketPullRequestApi;
 
       const error = yield* Effect.flip(api.getRepositoryPermission({ repository: "acme/web" }));
-      assert.strictEqual(error._tag, "BitbucketResponseError");
-      if (error._tag === "BitbucketResponseError") {
-        assert.strictEqual(error.status, status);
-      }
+      // Upstream classifies a 401 as an authentication error; 500 stays a response error.
+      assert.strictEqual(
+        error._tag,
+        status === 401 ? "BitbucketAuthenticationError" : "BitbucketResponseError",
+      );
+      assert.strictEqual(error.status, status);
     }),
   );
 

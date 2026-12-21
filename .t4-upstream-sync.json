@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "07437ce50f",
-  "lastSyncedAt": "2026-12-18",
+  "lastSyncedUpstreamCommit": "a824de05e42e47cb4a9cbe109ce4b30976a2446f",
+  "lastSyncedAt": "2026-12-21",
   "lockDecisions": [
     {
       "lock": 31,

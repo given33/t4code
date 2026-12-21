@@ -15,7 +15,6 @@ import {
   formatDurationSeconds,
   formatSamplingStatus,
   visibleResourceTelemetryProcesses,
-  formatSamplingStatus,
 } from "./ResourceTelemetryDiagnostics.logic";
 
 const runtime = vi.hoisted(() => ({ formattingLocale: "en" as string | undefined }));

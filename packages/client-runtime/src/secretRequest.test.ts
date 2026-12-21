@@ -232,12 +232,11 @@ describe("configuredSecretSources", () => {
     },
   };
 
-  it("offers configured providers only when the server accepts reference answers", () => {
-    expect(secretRequestSources({ secretRequestReferences: true }, providers)).toMatchObject([
+  it("offers configured providers whose kind this build knows", () => {
+    expect(configuredSecretSources(providers)).toMatchObject([
       { id: onePassword, label: "1Password" },
     ]);
-    expect(secretRequestSources({}, providers)).toEqual([]);
-    expect(secretRequestSources({ secretRequestReferences: true }, {})).toEqual([]);
+    expect(configuredSecretSources({})).toEqual([]);
   });
 
   it("answers with a reference only in the provider's syntax", () => {
