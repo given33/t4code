@@ -8993,6 +8993,13 @@
       }
     ]
   ],
+  "5e275683ed1d0dc4": "Apenas observar",
+  "a54f1e4b0c03ce45": "Delimitado",
+  "1bb3a5703b1bf1ef": "Autônomo",
+  "fdaf1d1de0dbf627": "Crítico",
+  "2105740b46cddc71": "Needs decision",
+  "cd510d9826cff631": "Pergunta",
+  "4d15f46c70066ddd": "Resumo",
   "693b52d94887fcc3": "É necessário acesso ao microfone para a entrada de voz. Permita o acesso nas configurações do navegador ou do sistema e tente novamente.",
   "32797e6594b78e39": "A transcrição de voz ainda está terminando. Tente novamente em instantes.",
   "e0296e22375fb2af": "A transcrição de voz não está disponível para este idioma.",
@@ -15245,7 +15252,6 @@
   "83ac269de476fb65": "Ordem dos grupos",
   "a6da657dc4b4d865": "Ir para Ajustes",
   "4cd343414fdf5bba": "Ordenar conversas",
-  "2105740b46cddc71": "Needs decision",
   "c93e8a47d94e1241": "Filter threads needing a decision",
   "c4664e872a13bbbb": "Filtrar threads por ambiente",
   "52df2c66071357de": "Filtrar threads por projeto",
@@ -21629,6 +21635,9 @@
     "?"
   ],
   "dbdf2bf688ab29ef": "Parar",
+  "83af782b656b194f": "Bot proativo (Ativo)",
+  "e24799d382739023": "Bot proativo (Pausado)",
+  "0ef325ad0f0e664c": "Promover a Bot proativo",
   "aaefb2f83f151149": "Padrão",
   "0487e070e5500e83": "Legado",
   "d034ec1ac1e1d7ae": "Oculto",
@@ -24368,6 +24377,73 @@
       }
     ]
   ],
+  "80f03cd530e2a2f6": "Não foi possível salvar a missão do Bot",
+  "c126b4da27d5578c": "Não foi possível desfazer o PinBoard",
+  "e3c5d7bc36bd9b63": "Remover a missão de Bot deste tópico?",
+  "eb5383957c9ed2a7": "Isso retorna o tópico para uma sessão comum e exclui suas sentinelas, alarmes e cartões de entrada. As mensagens da conversa permanecem intactas.",
+  "97bba6babf5e30aa": "Remover missão do Bot",
+  "6719cea724b53568": "Não foi possível remover a missão do Bot",
+  "7426c0b592841190": "Não foi possível salvar a sonda sentinela",
+  "bb512472cd1a7820": "Missão de Bot proativo",
+  "adc1cb4eae7b83be": "Status e identidade",
+  "5c38d867a92d1716": "Inativo",
+  "1e51dc750541ea0e": "Bot ativo",
+  "fe12bd5e67723437": [
+    "Despertares: ",
+    [
+      "used"
+    ],
+    "/",
+    [
+      "cap"
+    ],
+    " por h"
+  ],
+  "70c4276eea57cad1": "Nome do Bot",
+  "1c4235a5604b79dc": "Máx. despertares / h",
+  "992e1ae700a9a5a5": "Carta (Charter)",
+  "7763424472f8484b": "Objetivos, ações rotineiras sem perguntar e linhas vermelhas com Cartão de Decisão.",
+  "4a52b9dfd48bb14d": "PinBoard",
+  "a5e3baf6ae5e4690": "Notas permanentes, bloqueios de release ou limites mantidos via CAS.",
+  "dffa28583fab1056": "Desfazer PinBoard",
+  "34b7fd30010f409a": "Salvar missão do Bot",
+  "c4b7664f125b6a89": "Ativar missão do Bot",
+  "49baed4fcdbd282b": "Sentinelas 0-token e alarmes dinâmicos",
+  "b3f08e0a34d8c222": "Nenhuma sentinela ou alarme ainda.",
+  "16244ee203443fb5": "Chave (ex.: upstream-head)",
+  "5839c57ddee3b282": "Intervalo em segundos (ex.: 900)",
+  "fe7c360e29366008": "Comando de fingerprint 0-token",
+  "0e3da438861111a1": "Confiável",
+  "71a8327043053002": "Externo não confiável",
+  "9f4d2305bd3f8ea3": "Salvar sonda",
+  "e0c0550880188bf6": "Adicionar sonda",
+  "d585935cf496cd7e": "Pausar missão do Bot",
+  "5f6b6320fe3465b5": "Retomar missão do Bot",
+  "3ebbac3f0636514e": "Não foi possível enviar a decisão do Bot",
+  "0a0db598e9d397b2": "O snapshot mudou antes da aprovação",
+  "2187f09404bcaa8a": "O Bot foi despertado com um aviso de divergência para revalidar o estado mais recente antes de agir.",
+  "b28b91f53389dae9": "Confirmar alerta",
+  "e9c2003216e4dd4d": "Abrir Bot",
+  "a72f441b774b0f55": "Gatilho externo",
+  "5742369cde28328b": "Nota opcional para o Bot...",
+  "c8f99ceed69bfa90": "Ocultar nota",
+  "0f1cf0d6e93cc59d": "Adicionar nota",
+  "b928f9e7d4f7df1f": "Bots proativos",
+  "fd3acffd3179c00a": [
+    "· ",
+    [
+      "count"
+    ],
+    " aguardando"
+  ],
+  "dabb4c85080aa872": [
+    "· ",
+    [
+      "count"
+    ],
+    " alerta repetindo"
+  ],
+  "9fe82cc5ff72fe82": "Recolher",
   "91e78e82f416ed29": [
     "Dispensar aviso de login de ",
     [

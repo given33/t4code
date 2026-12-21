@@ -37,6 +37,7 @@ import { T, useGT, useMessages } from "gt-react";
 import {
   AlertCircleIcon,
   ArchiveXIcon,
+  BotIcon,
   CheckCircle2Icon,
   ChevronDownIcon,
   CircleDotIcon,
@@ -73,9 +74,15 @@ import {
 } from "../../state/entities";
 import { shouldShowInstanceBadge } from "../../providerInstances";
 import { threadActiveWaitsAtom } from "../../state/activeWaits";
+import {
+  threadBotAtom,
+  threadBotOpenInboxAtom,
+  useAggregatedProactiveBots,
+} from "../../state/proactiveBots";
 import { useEnvironments } from "../../state/environments";
 import { environmentSession, sessionHasScope } from "../../state/session";
 import { environmentSupportsSafeKillAtom } from "../../state/threadLifecycle";
+import { TaskBoardProactiveBotsStrip } from "../t4/bots/BotInboxCard";
 import { SafeKillDialog, type SafeKillDialogTarget } from "../t4/lifecycle/SafeKillDialog";
 import { registerCommands } from "../../shortcuts/dispatcher";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -152,6 +159,8 @@ function attentionReasonLabel(
       return gt`Subagent waiting`;
     case "guest":
       return gt`Guest message`;
+    case "bot_decision":
+      return gt`Bot decision`;
     case "failed":
       return gt`Failed`;
     case null:
@@ -259,6 +268,26 @@ function TaskBoardActiveWaitBadge({ scopedKey }: { readonly scopedKey: string })
   return (
     <Badge size="sm" variant={summary.needsAttention ? "warning" : "info"}>
       {formatActiveWaitBadge(summary, messages)}
+    </Badge>
+  );
+}
+
+function TaskBoardBotDutyBadge({ scopedKey }: { readonly scopedKey: string }) {
+  const gt = useGT();
+  const bot = useAtomValue(threadBotAtom(scopedKey));
+  const openInbox = useAtomValue(threadBotOpenInboxAtom(scopedKey));
+  if (bot === null && openInbox.length === 0) return null;
+  const urgentCount = openInbox.filter((item) => item.level !== "digest").length;
+  return (
+    <Badge size="sm" variant={urgentCount > 0 ? "warning" : bot?.enabled ? "success" : "secondary"}>
+      <BotIcon className="size-2.5" />
+      <span>
+        {urgentCount > 0
+          ? gt`Bot (${{ count: urgentCount }})`
+          : bot?.enabled
+            ? gt`Bot`
+            : gt`Bot paused`}
+      </span>
     </Badge>
   );
 }
@@ -480,6 +509,7 @@ export function TaskBoardPage() {
       (selectedEnvironmentId === null || project.environmentId === selectedEnvironmentId),
   );
 
+  const proactiveBotsSummary = useAggregatedProactiveBots(selectedEnvironmentId);
   const columns = partitionTaskBoardThreads({
     threads,
     delegatedUnderParent,
@@ -487,6 +517,7 @@ export function TaskBoardPage() {
     environmentLabelById,
     environmentIds: selectedEnvironmentId ? new Set([selectedEnvironmentId]) : null,
     projectScopedKeys: selectedProjectScopedKey ? new Set([selectedProjectScopedKey]) : null,
+    actionableBotThreadKeys: proactiveBotsSummary.actionableThreadKeys,
     searchQuery,
   });
 
@@ -847,6 +878,7 @@ export function TaskBoardPage() {
                         </Badge>
                       ) : null}
                       <TaskBoardActiveWaitBadge scopedKey={scopedThreadKey(threadRef)} />
+                      <TaskBoardBotDutyBadge scopedKey={scopedThreadKey(threadRef)} />
                       {item.thread.branch ? (
                         <span className="inline-flex max-w-32 items-center gap-1 truncate rounded bg-muted/60 px-1.5 py-0.5 font-mono text-3xs">
                           <GitBranchIcon className="size-2.5 shrink-0" />
@@ -1117,6 +1149,14 @@ export function TaskBoardPage() {
       </WorkspacePageHeader>
 
       <div ref={boardBodyRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <TaskBoardProactiveBotsStrip
+          selectedEnvironmentId={selectedEnvironmentId}
+          showEnvironmentLabel={showEnvironmentFilter}
+          onOpenThread={(ref) => {
+            pendingFocusRef.current = { kind: "pane" };
+            setSelectedThreadRef(ref);
+          }}
+        />
         {selectedThreadRef !== null ? (
           <div
             data-testid="task-board-split-view"

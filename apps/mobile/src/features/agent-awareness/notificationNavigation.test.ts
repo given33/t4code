@@ -86,6 +86,20 @@ describe("extractAgentNotificationDeepLink", () => {
     ).toBe("/threads/env/thread");
   });
 
+  it("routes Proactive Bot inbox APNs payloads directly to the Bot thread", () => {
+    expect(
+      extractAgentNotificationDeepLink(
+        responseWithData({
+          eventType: "t4.bot.inbox",
+          inboxId: "inbox-stock-1",
+          deepLink: "/threads/env-home/bot-stock",
+          environmentId: "env-home",
+          threadId: "bot-stock",
+        }),
+      ),
+    ).toBe("/threads/env-home/bot-stock");
+  });
+
   it("falls back to the thread route from environment and thread ids", () => {
     expect(
       extractAgentNotificationDeepLink(

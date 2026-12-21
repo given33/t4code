@@ -151,6 +151,10 @@ describe("taskBoard.logic", () => {
       column: "settled",
       attentionReason: null,
     });
+    expect(classifyTaskBoardColumn(settled, { hasBotDecision: true })).toEqual({
+      column: "attention",
+      attentionReason: "bot_decision",
+    });
     expect(resolveDockedTaskBoardColumn("settled", true)).toBe("settled");
     expect(resolveDockedTaskBoardColumn("settled", false)).toBe("working");
     expect(resolveDockedTaskBoardColumn("active", false)).toBe("active");

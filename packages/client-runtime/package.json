@@ -26,6 +26,10 @@
       "types": "./src/t4/plugins.ts",
       "default": "./src/t4/plugins.ts"
     },
+    "./t4/proactive-bots": {
+      "types": "./src/t4/proactiveBots.ts",
+      "default": "./src/t4/proactiveBots.ts"
+    },
     "./t4/auth": {
       "types": "./src/t4/auth/index.ts",
       "default": "./src/t4/auth/index.ts"

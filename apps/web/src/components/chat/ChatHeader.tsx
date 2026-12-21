@@ -53,6 +53,7 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
+import { BotDutyHeaderTrigger } from "../t4/bots/BotDutySheet";
 import { ProjectTodosHeaderTrigger } from "../t4/todo/ProjectTodosSheet";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -474,6 +475,14 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      {isServerThread && parentThreadLink === null ? (
+        <BotDutyHeaderTrigger
+          environmentId={activeThreadEnvironmentId}
+          projectId={activeProject?.id ?? null}
+          threadId={activeThreadId}
+          threadTitle={activeThreadTitle}
+        />
+      ) : null}
       {activeProject !== null && !activeProject.isScratch ? (
         <ProjectTodosHeaderTrigger
           environmentId={activeThreadEnvironmentId}

@@ -63,6 +63,8 @@ import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-cr
 import { recoverFailedThreadDraft } from "../../state/recover-failed-thread-draft";
 import { useEnvironmentQuery } from "../../state/query";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
+import { threadBotAtom, useEnvironmentSupportsProactiveBots } from "../../state/proactiveBots";
+import { BotDutySheet } from "./t4/BotDutySheet";
 import { vcsEnvironment } from "../../state/vcs";
 import { LoadingScreen } from "../../components/LoadingScreen";
 import { Platform, Pressable, View } from "react-native";
@@ -1627,7 +1629,31 @@ function ThreadRouteContent(
   const hasSubagents = useThreadHasSubagents(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
+  const supportsProactiveBots = useEnvironmentSupportsProactiveBots(environmentId ?? null);
+  const activeThreadBot = useAtomValue(
+    threadBotAtom(selectedThread ? `${selectedThread.environmentId}:${selectedThread.id}` : ""),
+  );
+  const [botDutyThreadKey, setBotDutyThreadKey] = useState<string | null>(null);
+  const canConfigureBotDuty =
+    supportsProactiveBots &&
+    !props.inspectorPresentation &&
+    selectedThread !== null &&
+    !isProviderNativeSubagentThread(selectedThread.source) &&
+    selectedThread.lineage === null;
   const activityItems: AppBarMenuItem[] = [];
+  if (canConfigureBotDuty) {
+    activityItems.push({
+      id: "thread-bot-duty",
+      title: activeThreadBot
+        ? activeThreadBot.enabled
+          ? gt`Proactive Bot Duty (Active)`
+          : gt`Proactive Bot Duty (Paused)`
+        : gt`Promote to Proactive Bot`,
+      icon: "bolt.fill",
+      selected: botDutyThreadKey === routeThreadIdentity && routeThreadIdentity !== null,
+      onPress: () => setBotDutyThreadKey(routeThreadIdentity),
+    });
+  }
   if (hasSubagents && !props.inspectorPresentation) {
     activityItems.push({
       id: "thread-agents",
@@ -1825,6 +1851,19 @@ function ThreadRouteContent(
         />
       ) : null}
       {renderThreadRouteBody()}
+      {canConfigureBotDuty &&
+      selectedThread !== null &&
+      routeThreadIdentity !== null &&
+      botDutyThreadKey === routeThreadIdentity ? (
+        <BotDutySheet
+          environmentId={selectedThread.environmentId}
+          projectId={selectedThread.projectId}
+          threadId={selectedThread.id}
+          threadTitle={selectedThread.title}
+          canOperate={canOperateThread}
+          onClose={() => setBotDutyThreadKey(null)}
+        />
+      ) : null}
     </>
   );
 }

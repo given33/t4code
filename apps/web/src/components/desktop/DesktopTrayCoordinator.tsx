@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
+import { useAggregatedProactiveBots } from "../../state/proactiveBots";
 import { buildDesktopTrayState, partitionTaskBoardThreads } from "../board/taskBoard.logic";
 
 export function DesktopTrayCoordinator() {
@@ -21,11 +22,14 @@ export function DesktopTrayCoordinator() {
     environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
 
+  const proactiveBotsSummary = useAggregatedProactiveBots(null);
+
   const columns = partitionTaskBoardThreads({
     threads,
     delegatedUnderParent,
     projectNameByScopedKey,
     environmentLabelById,
+    actionableBotThreadKeys: proactiveBotsSummary.actionableThreadKeys,
   });
 
   const trayState = buildDesktopTrayState({

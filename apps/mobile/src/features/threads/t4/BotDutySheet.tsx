@@ -1,0 +1,448 @@
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import { formatBotAutonomyLabel } from "@t3tools/client-runtime/t4/proactive-bots";
+import {
+  T4_BOT_CHARTER_MAX_BYTES,
+  T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
+  T4_BOT_PINBOARD_MAX_BYTES,
+  utf8ByteLength,
+  type EnvironmentId,
+  type ProjectId,
+  type T4BotAutonomyLevel,
+  type T4BotSentinel,
+  type T4BotTrustLevel,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { useGT, useMessages } from "gt-react-native";
+import { useState } from "react";
+import { View } from "react-native";
+
+import { AppText as Text, AppTextInput as TextInput } from "../../../components/ui/AppText";
+import { Button } from "../../../components/ui/Button";
+import * as Dialog from "../../../components/ui/Dialog";
+import { FormSection } from "../../../components/ui/FormSection";
+import { ListActionRow } from "../../../components/ui/ListActionRow";
+import { ListSection } from "../../../components/ui/ListSection";
+import { SegmentedControl } from "../../../components/ui/SegmentedControl";
+import { Sheet } from "../../../components/ui/Sheet";
+import { SheetScrollView } from "../../../components/ui/SheetScrollView";
+import {
+  proactiveBotsEnvironment,
+  useThreadBot,
+  useThreadBotSentinels,
+} from "../../../state/proactiveBots";
+import { useAtomCommand } from "../../../state/use-atom-command";
+
+export function BotDutySheet(props: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId | null;
+  readonly threadId: ThreadId;
+  readonly threadTitle: string;
+  readonly canOperate: boolean;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const bot = useThreadBot(props.environmentId, props.threadId);
+  const sentinels = useThreadBotSentinels(props.environmentId, props.threadId);
+
+  const upsertBot = useAtomCommand(proactiveBotsEnvironment.upsert, { reportFailure: false });
+  const demoteBot = useAtomCommand(proactiveBotsEnvironment.demote, { reportFailure: false });
+  const undoPinboard = useAtomCommand(proactiveBotsEnvironment.undoPinboard, {
+    reportFailure: false,
+  });
+  const upsertSentinel = useAtomCommand(proactiveBotsEnvironment.upsertSentinel, {
+    reportFailure: false,
+  });
+  const removeSentinel = useAtomCommand(proactiveBotsEnvironment.removeSentinel, {
+    reportFailure: false,
+  });
+
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftAutonomy, setDraftAutonomy] = useState<T4BotAutonomyLevel | null>(null);
+  const [draftCharter, setDraftCharter] = useState<string | null>(null);
+  const [draftPinboard, setDraftPinboard] = useState<string | null>(null);
+  const [draftMaxWakes, setDraftMaxWakes] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [addingProbe, setAddingProbe] = useState(false);
+  const [probeKey, setProbeKey] = useState("upstream-head");
+  const [probeCommand, setProbeCommand] = useState("");
+  const [probeIntervalSec, setProbeIntervalSec] = useState("900");
+  const [probeTrust, setProbeTrust] = useState<T4BotTrustLevel>("trusted");
+
+  const name = draftName ?? bot?.name ?? (props.threadTitle || "Proactive Bot");
+  const autonomyLevel = draftAutonomy ?? bot?.autonomyLevel ?? "bounded";
+  const charterMd = draftCharter ?? bot?.charterMd ?? "";
+  const pinboardMd = draftPinboard ?? bot?.pinboardMd ?? "";
+  const maxWakesStr =
+    draftMaxWakes ?? String(bot?.maxWakesPerHour ?? T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR);
+
+  const charterBytes = utf8ByteLength(charterMd);
+  const pinboardBytes = utf8ByteLength(pinboardMd);
+  const overBudget =
+    charterBytes > T4_BOT_CHARTER_MAX_BYTES || pinboardBytes > T4_BOT_PINBOARD_MAX_BYTES;
+
+  const handleSave = async (overrideEnabled?: boolean) => {
+    const parsedMaxWakes = Math.max(
+      1,
+      Math.min(60, Number.parseInt(maxWakesStr, 10) || T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR),
+    );
+    setBusy(true);
+    const result = await upsertBot({
+      environmentId: props.environmentId,
+      input: {
+        threadId: props.threadId,
+        ...(props.projectId ? { projectId: props.projectId } : {}),
+        name: name.trim() || "Proactive Bot",
+        enabled: overrideEnabled ?? bot?.enabled ?? true,
+        autonomyLevel,
+        charterMd,
+        pinboardMd,
+        maxWakesPerHour: parsedMaxWakes,
+        ...(bot
+          ? { expectedCharterRev: bot.charterRev, expectedPinboardRev: bot.pinboardRev }
+          : {}),
+      },
+    });
+    setBusy(false);
+    if (result._tag === "Failure") {
+      if (isAtomCommandInterrupted(result)) return;
+      const failure = squashAtomCommandFailure(result);
+      Dialog.alert(
+        gt`Could not save Bot Duty`,
+        failure instanceof Error ? failure.message : gt`Try again.`,
+      );
+      return;
+    }
+    setDraftName(null);
+    setDraftAutonomy(null);
+    setDraftCharter(null);
+    setDraftPinboard(null);
+    setDraftMaxWakes(null);
+  };
+
+  const handleUndoPinboard = async () => {
+    if (!bot) return;
+    setBusy(true);
+    const result = await undoPinboard({
+      environmentId: props.environmentId,
+      input: {
+        threadId: props.threadId,
+        expectedPinboardRev: bot.pinboardRev,
+      },
+    });
+    setBusy(false);
+    if (result._tag === "Failure") {
+      if (isAtomCommandInterrupted(result)) return;
+      const failure = squashAtomCommandFailure(result);
+      Dialog.alert(
+        gt`Could not undo PinBoard`,
+        failure instanceof Error ? failure.message : gt`Try again.`,
+      );
+      return;
+    }
+    setDraftPinboard(null);
+  };
+
+  const confirmRemoveBot = () =>
+    Dialog.confirm({
+      title: gt`Remove Bot Duty from this thread?`,
+      message: gt`This returns the thread to an ordinary session and deletes its sentinels, alarms, and inbox cards. Conversation messages stay intact.`,
+      confirmText: gt`Remove Bot Duty`,
+      destructive: true,
+      onConfirm: () => {
+        void (async () => {
+          setBusy(true);
+          const result = await demoteBot({
+            environmentId: props.environmentId,
+            input: { threadId: props.threadId, remove: true },
+          });
+          setBusy(false);
+          if (result._tag === "Failure") {
+            if (isAtomCommandInterrupted(result)) return;
+            const failure = squashAtomCommandFailure(result);
+            Dialog.alert(
+              gt`Could not remove Bot Duty`,
+              failure instanceof Error ? failure.message : gt`Try again.`,
+            );
+            return;
+          }
+          props.onClose();
+        })();
+      },
+    });
+
+  const handleAddProbe = async () => {
+    const trimmedKey = probeKey.trim();
+    const trimmedCmd = probeCommand.trim();
+    const interval = Math.max(30, Number.parseInt(probeIntervalSec, 10) || 900);
+    if (!trimmedKey || !trimmedCmd) return;
+    setBusy(true);
+    const result = await upsertSentinel({
+      environmentId: props.environmentId,
+      input: {
+        botThreadId: props.threadId,
+        kind: "scheduled_gate",
+        sentinelKey: trimmedKey,
+        gateCommand: trimmedCmd,
+        intervalSeconds: interval,
+        trustLevel: probeTrust,
+        state: "active",
+        nextDueAt: new Date(Date.now() + 5_000).toISOString(),
+      },
+    });
+    setBusy(false);
+    if (result._tag === "Failure") {
+      if (isAtomCommandInterrupted(result)) return;
+      const failure = squashAtomCommandFailure(result);
+      Dialog.alert(
+        gt`Could not save sentinel probe`,
+        failure instanceof Error ? failure.message : gt`Try again.`,
+      );
+      return;
+    }
+    setProbeCommand("");
+    setAddingProbe(false);
+  };
+
+  const handleDeleteSentinel = async (sentinel: T4BotSentinel) => {
+    setBusy(true);
+    await removeSentinel({
+      environmentId: props.environmentId,
+      input: { botThreadId: props.threadId, sentinelId: sentinel.id },
+    });
+    setBusy(false);
+  };
+
+  return (
+    <Sheet title={gt`Proactive Bot Duty`} dismissDisabled={busy} onClose={props.onClose}>
+      <SheetScrollView
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 12,
+          gap: 16,
+        }}
+      >
+        <FormSection title={gt`Status & Identity`}>
+          <View className="flex-row items-center justify-between gap-2">
+            <Text className="text-sm font-t3-bold text-foreground">
+              {bot === null ? gt`Inactive` : bot.enabled ? gt`Active Bot` : gt`Paused`}
+            </Text>
+            {bot ? (
+              <Text className="text-xs text-foreground-secondary tabular-nums">
+                {gt`Wakes: ${{ used: bot.wakesLastHour }}/${{ cap: bot.maxWakesPerHour }} per hr`}
+              </Text>
+            ) : null}
+          </View>
+          <TextInput
+            value={name}
+            editable={props.canOperate && !busy}
+            onChangeText={setDraftName}
+            placeholder={gt`Bot name`}
+            className="rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+          />
+          <View className="flex-row items-center justify-between gap-3">
+            <Text className="text-xs text-foreground-secondary">{gt`Max wakes / hr`}</Text>
+            <TextInput
+              value={maxWakesStr}
+              editable={props.canOperate && !busy}
+              keyboardType="number-pad"
+              onChangeText={setDraftMaxWakes}
+              className="w-20 rounded-xl border border-border-subtle bg-screen px-3 py-2 text-center text-sm text-foreground tabular-nums"
+            />
+          </View>
+          <SegmentedControl
+            variant="card"
+            size="compact"
+            selected={autonomyLevel}
+            onSelect={(value) => {
+              if (props.canOperate && !busy) setDraftAutonomy(value);
+            }}
+            options={[
+              { value: "observe", label: formatBotAutonomyLabel("observe", m) },
+              { value: "bounded", label: formatBotAutonomyLabel("bounded", m) },
+              { value: "autonomous", label: formatBotAutonomyLabel("autonomous", m) },
+            ]}
+          />
+        </FormSection>
+
+        <FormSection title={`${gt`Charter`} (${charterBytes}/${T4_BOT_CHARTER_MAX_BYTES} B)`}>
+          <TextInput
+            multiline
+            value={charterMd}
+            editable={props.canOperate && !busy}
+            onChangeText={setDraftCharter}
+            placeholder={gt`Mission goals, routine actions allowed without asking, and redlines requiring a Decision Card.`}
+            className="min-h-24 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+            textAlignVertical="top"
+          />
+        </FormSection>
+
+        <FormSection
+          title={
+            bot
+              ? `${gt`PinBoard`} v${bot.pinboardRev} (${pinboardBytes}/${T4_BOT_PINBOARD_MAX_BYTES} B)`
+              : `${gt`PinBoard`} (${pinboardBytes}/${T4_BOT_PINBOARD_MAX_BYTES} B)`
+          }
+        >
+          <TextInput
+            multiline
+            value={pinboardMd}
+            editable={props.canOperate && !busy}
+            onChangeText={setDraftPinboard}
+            placeholder={gt`Standing notes, release holds, or thresholds maintained via CAS.`}
+            className="min-h-20 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+            textAlignVertical="top"
+          />
+          {bot && bot.pinboardHistory.length > 0 && props.canOperate ? (
+            <Button
+              label={gt`Undo PinBoard`}
+              icon="arrow.uturn.backward"
+              size="compact"
+              tone="text"
+              disabled={busy}
+              onPress={() => void handleUndoPinboard()}
+            />
+          ) : null}
+        </FormSection>
+
+        {props.canOperate ? (
+          <Button
+            label={bot ? gt`Save Bot Duty` : gt`Enable Bot Duty`}
+            tone="primary"
+            fullWidth
+            loading={busy}
+            disabled={busy || overBudget}
+            onPress={() => void handleSave()}
+          />
+        ) : null}
+
+        {bot ? (
+          <FormSection title={gt`Zero-Token Sentinels & Dynamic Alarms`}>
+            {sentinels.length === 0 ? (
+              <Text className="text-xs text-foreground-secondary">
+                {gt`No sentinels or alarms yet.`}
+              </Text>
+            ) : (
+              <View className="gap-2">
+                {sentinels.map((sentinel) => (
+                  <View
+                    key={sentinel.id}
+                    className="flex-row items-start justify-between gap-2 rounded-xl border border-border-subtle bg-screen p-2.5"
+                  >
+                    <View className="min-w-0 flex-1 gap-0.5">
+                      <Text className="text-xs font-t3-bold text-foreground">
+                        {`${sentinel.sentinelKey} · ${sentinel.kind} (${sentinel.state})`}
+                      </Text>
+                      {sentinel.gateCommand ? (
+                        <Text className="text-2xs text-foreground-muted" numberOfLines={2}>
+                          {sentinel.gateCommand}
+                        </Text>
+                      ) : null}
+                      {sentinel.alarmReason ? (
+                        <Text className="text-2xs text-foreground-secondary">
+                          {sentinel.alarmReason}
+                        </Text>
+                      ) : null}
+                    </View>
+                    {props.canOperate ? (
+                      <Button
+                        label={gt`Delete`}
+                        size="compact"
+                        tone="text"
+                        disabled={busy}
+                        onPress={() => void handleDeleteSentinel(sentinel)}
+                      />
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {props.canOperate ? (
+              addingProbe ? (
+                <View className="gap-2 pt-1">
+                  <TextInput
+                    value={probeKey}
+                    onChangeText={setProbeKey}
+                    placeholder={gt`Key (e.g. upstream-head)`}
+                    className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground"
+                  />
+                  <TextInput
+                    value={probeIntervalSec}
+                    keyboardType="number-pad"
+                    onChangeText={setProbeIntervalSec}
+                    placeholder={gt`Interval seconds (e.g. 900)`}
+                    className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground tabular-nums"
+                  />
+                  <TextInput
+                    value={probeCommand}
+                    onChangeText={setProbeCommand}
+                    placeholder={gt`0-token fingerprint command`}
+                    className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground"
+                  />
+                  <SegmentedControl
+                    variant="card"
+                    size="compact"
+                    selected={probeTrust}
+                    onSelect={setProbeTrust}
+                    options={[
+                      { value: "trusted", label: gt`Trusted` },
+                      { value: "untrusted_external", label: gt`Untrusted external` },
+                    ]}
+                  />
+                  <View className="flex-row items-center gap-2">
+                    <Button
+                      label={gt`Save probe`}
+                      size="compact"
+                      tone="primary"
+                      disabled={busy || !probeKey.trim() || !probeCommand.trim()}
+                      onPress={() => void handleAddProbe()}
+                    />
+                    <Button
+                      label={gt`Cancel`}
+                      size="compact"
+                      tone="text"
+                      disabled={busy}
+                      onPress={() => setAddingProbe(false)}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <Button
+                  label={gt`Add probe`}
+                  icon="plus"
+                  size="compact"
+                  tone="secondary"
+                  disabled={busy}
+                  onPress={() => setAddingProbe(true)}
+                />
+              )
+            ) : null}
+          </FormSection>
+        ) : null}
+
+        {bot && props.canOperate ? (
+          <ListSection>
+            <ListActionRow
+              icon={bot.enabled ? "pause" : "play"}
+              label={bot.enabled ? gt`Pause Bot Duty` : gt`Resume Bot Duty`}
+              disabled={busy}
+              onPress={() => void handleSave(!bot.enabled)}
+            />
+            <ListActionRow
+              icon="trash"
+              label={gt`Remove Bot Duty`}
+              tone="danger"
+              disabled={busy}
+              onPress={confirmRemoveBot}
+            />
+          </ListSection>
+        ) : null}
+      </SheetScrollView>
+    </Sheet>
+  );
+}

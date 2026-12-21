@@ -392,6 +392,7 @@ import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
+import { ThreadBotInboxStack } from "./t4/bots/BotInboxCard";
 import { useSideChat } from "./chat/useSideChat";
 import { useSideChatCitations } from "./chat/t4/useSideChatCitations";
 import { useComposerMediaCitations } from "./chat/t4/useComposerMediaCitations";
@@ -4602,6 +4603,12 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {isServerThread ? (
+                      <ThreadBotInboxStack
+                        environmentId={activeThread.environmentId}
+                        threadId={activeThread.id}
+                      />
+                    ) : null}
                     <ChildThreadApprovals
                       threadRef={activeThreadRef}
                       onOpenThread={onOpenRelatedThreadStable}

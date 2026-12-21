@@ -8965,6 +8965,13 @@
       }
     ]
   ],
+  "5e275683ed1d0dc4": "Observe only",
+  "a54f1e4b0c03ce45": "Bounded",
+  "1bb3a5703b1bf1ef": "Autonomous",
+  "fdaf1d1de0dbf627": "Critical",
+  "2105740b46cddc71": "Needs decision",
+  "cd510d9826cff631": "Question",
+  "4d15f46c70066ddd": "Digest",
   "693b52d94887fcc3": "Microphone access is required for voice input. Allow access in your browser or system settings and try again.",
   "32797e6594b78e39": "Voice transcription is still finishing. Try again shortly.",
   "e0296e22375fb2af": "Voice transcription is not available for this language.",
@@ -17765,6 +17772,15 @@
   "984c25ffcae69300": "Add backend",
   "08570ee0982df89d": "Pairing...",
   "3bbae7c96b6cbfc3": "Open app",
+  "99cda495851d1af3": [
+    "Bot (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "fdb07d6509f37d90": "Bot",
+  "7f0026e387d84f14": "Bot paused",
   "683282887d6d47b5": "Stop & clean thread",
   "969c6dfdfacd5f51": "Needs attention",
   "0325345a208bc875": "Active",
@@ -17809,6 +17825,7 @@
   "2d84f2abd5fe5225": "Plan ready",
   "cf1deab87ce46a07": "Subagent waiting",
   "d7384fe73b0435f6": "Guest message",
+  "77b86451f6e1022e": "Bot decision",
   "9e2db062d7ba7b8b": "No tasks here",
   "19ce31f7b584450a": "Task board",
   "a964a25433605739": "All columns",
@@ -40491,6 +40508,112 @@
   "a65ad03dda72be9a": "All",
   "31b6579842432f03": "Task board",
   "0abbf2c9b945c872": "Project todos",
+  "80f03cd530e2a2f6": "Could not save Bot Duty",
+  "878ee897d51f7f42": "Bot Duty updated",
+  "86e53d24003b97f5": "Promoted thread to Proactive Bot",
+  "c126b4da27d5578c": "Could not undo PinBoard",
+  "e43a36634df64086": "Reverted PinBoard to previous revision",
+  "6719cea724b53568": "Could not remove Bot Duty",
+  "92c64ded29717c79": "Returned thread to normal session",
+  "7426c0b592841190": "Could not save sentinel probe",
+  "5c38d867a92d1716": "Inactive",
+  "1e51dc750541ea0e": "Active Bot",
+  "fe12bd5e67723437": [
+    "Wakes: ",
+    [
+      "used"
+    ],
+    "/",
+    [
+      "cap"
+    ],
+    " per hr"
+  ],
+  "d2fc7d961dfce5eb": "e.g. T4 Upstream Sync Manager",
+  "a50c95659a6e68dc": "Define mission goals, routine actions allowed without asking, and redlines (release, payment, public reply) that require a Decision Card.",
+  "1727393110a11af7": "Standing notes, temporary release holds, or domain thresholds maintained with the Bot via CAS.",
+  "34b7fd30010f409a": "Save Bot Duty",
+  "c4b7664f125b6a89": "Enable Bot Duty",
+  "16244ee203443fb5": "Key (e.g. upstream-head)",
+  "c3dece0e2bec56f3": "Sentinel key",
+  "5839c57ddee3b282": "Interval seconds (e.g. 900)",
+  "e97456d499b38300": "Probe interval in seconds",
+  "b327246c122a35a2": "0-token fingerprint command (e.g. git ls-remote upstream refs/heads/main)",
+  "7469d6bdbbb2190d": "Probe command",
+  "686758464ccb250f": "Delete sentinel",
+  "bb512472cd1a7820": "Proactive Bot Duty",
+  "0ef325ad0f0e664c": "Promote to Proactive Bot",
+  "6848686ec40ee487": "Pause",
+  "86028d92f38914c4": "Bot name",
+  "4c0d8adb4a0777cc": "Max wakes / hr",
+  "47dcf914d2533386": "Autonomy level",
+  "e0bcebd72a5f3806": "Charter (User-only rules & redlines)",
+  "ebd9f6199f38cf17": "PinBoard (Bot working memory)",
+  "f510356291976f4f": "Undo",
+  "cb62947ed8a5aec5": "Zero-Token Sentinels & Dynamic Alarms",
+  "e3e6d4a02c85350a": "Add probe",
+  "026c4d6835cb9fd8": "Trusted",
+  "b8b21c0719caf5d5": "Untrusted external",
+  "45ac21290a2ce463": "Save probe",
+  "45908073387a5528": "No sentinels or alarms yet. Add a 0-token probe above, or let the Bot schedule dynamic follow-up alarms with t4_bot_set_alarm.",
+  "13b6e6dd3288325b": "Untrusted",
+  "53c550b4b79d566b": [
+    "Checked",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d24803bada989a6e": [
+    "Next ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "bc565c71a39863f6": "Remove Bot Duty from this thread?",
+  "4eaedab237b5fb75": "This returns the thread to an ordinary session and deletes its sentinels, alarms, and inbox cards. Conversation messages stay intact.",
+  "5ca3ba392454c07f": "Remove Bot Duty",
+  "b21a157d68e79909": "Edit Proactive Bot Charter, PinBoard & sentinels",
+  "3b562cf655bc5f1e": "Promote thread to Proactive Bot",
+  "6557abe91c04c422": "Proactive Bot Duty",
+  "ab7cff971539948f": "Zero-hook session promotion with Prefix-Cache Charter & PinBoard, 0-token sentinels, and snapshot-bound decision cards.",
+  "3ebbac3f0636514e": "Could not submit Bot decision",
+  "0a0db598e9d397b2": "Snapshot drifted before approval",
+  "2187f09404bcaa8a": "The Bot was woken with a drift warning so it re-verifies the latest state before acting.",
+  "5742369cde28328b": "Optional note for the Bot...",
+  "28664d4271fa43e1": "Optional note for the Bot",
+  "c8f99ceed69bfa90": "Hide note",
+  "0f1cf0d6e93cc59d": "Add note",
+  "257f59720169f813": "External trigger",
+  "0304d4b932f10278": "Push retrying",
+  "5f0f65aa4a9749fb": "Ack alert",
+  "87239018303f7bdb": "Open Bot",
+  "a4ccf67c77362156": "Proactive Bots",
+  "79f129ff0ef55bdd": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " waiting for decision"
+  ],
+  "2e7bae40e239451a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " undelivered push alert"
+  ],
+  "34c0171649f945c8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " digest"
+  ],
+  "85dce58cc95211df": "Show",
+  "2418e32afde270c2": "Collapse",
   "e3c437551a964a7d": "Could not inspect thread state.",
   "4fcca15c74e24685": "Could not archive and clean thread",
   "aaf8d3347f250eb2": "Could not delete thread",

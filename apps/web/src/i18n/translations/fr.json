@@ -8896,6 +8896,13 @@
       }
     ]
   ],
+  "5e275683ed1d0dc4": "Observation seule",
+  "a54f1e4b0c03ce45": "Encadré",
+  "1bb3a5703b1bf1ef": "Autonome",
+  "fdaf1d1de0dbf627": "Critique",
+  "2105740b46cddc71": "Décision requise",
+  "cd510d9826cff631": "Question",
+  "4d15f46c70066ddd": "Résumé",
   "693b52d94887fcc3": "L’accès au micro est nécessaire pour la saisie vocale. Autorisez-le dans les paramètres de votre navigateur ou de votre système, puis réessayez.",
   "32797e6594b78e39": "La transcription vocale n’est pas encore terminée. Réessayez dans un instant.",
   "e0296e22375fb2af": "La transcription vocale n’est pas disponible pour cette langue.",
@@ -17653,6 +17660,15 @@
   "984c25ffcae69300": "Ajouter le backend",
   "08570ee0982df89d": "Appairage...",
   "3bbae7c96b6cbfc3": "Ouvrir l’app",
+  "99cda495851d1af3": [
+    "Bot (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "fdb07d6509f37d90": "Bot",
+  "7f0026e387d84f14": "Bot en pause",
   "683282887d6d47b5": "Stop & clean thread",
   "969c6dfdfacd5f51": "Requiert votre attention",
   "0325345a208bc875": "Actifs",
@@ -17697,6 +17713,7 @@
   "2d84f2abd5fe5225": "Plan ready",
   "cf1deab87ce46a07": "Sous-agent en attente",
   "d7384fe73b0435f6": "Guest message",
+  "77b86451f6e1022e": "Décision Bot",
   "9e2db062d7ba7b8b": "No tasks here",
   "19ce31f7b584450a": "Task board",
   "a964a25433605739": "Toutes les colonnes",
@@ -40300,6 +40317,111 @@
   "a65ad03dda72be9a": "All",
   "31b6579842432f03": "Task board",
   "0abbf2c9b945c872": "Project todos",
+  "80f03cd530e2a2f6": "Impossible d’enregistrer la mission du Bot",
+  "878ee897d51f7f42": "Mission du Bot mise à jour",
+  "86e53d24003b97f5": "Fil promu en Bot proactif",
+  "c126b4da27d5578c": "Impossible d’annuler le PinBoard",
+  "e43a36634df64086": "PinBoard restauré à la révision précédente",
+  "6719cea724b53568": "Impossible de retirer la mission du Bot",
+  "92c64ded29717c79": "Fil rétabli en session normale",
+  "7426c0b592841190": "Impossible d’enregistrer la sonde sentinelle",
+  "5c38d867a92d1716": "Inactif",
+  "1e51dc750541ea0e": "Bot actif",
+  "fe12bd5e67723437": [
+    "Réveils : ",
+    [
+      "used"
+    ],
+    "/",
+    [
+      "cap"
+    ],
+    " par h"
+  ],
+  "d2fc7d961dfce5eb": "ex. Responsable synchro upstream T4",
+  "a50c95659a6e68dc": "Définissez les objectifs, les actions courantes autorisées sans confirmation et les lignes rouges (release, paiement, réponse publique) exigeant une carte de décision.",
+  "1727393110a11af7": "Notes permanentes, gels temporaires de version ou seuils métier maintenus avec le Bot via CAS.",
+  "34b7fd30010f409a": "Enregistrer la mission Bot",
+  "c4b7664f125b6a89": "Activer la mission Bot",
+  "16244ee203443fb5": "Clé (ex. upstream-head)",
+  "c3dece0e2bec56f3": "Clé de sentinelle",
+  "5839c57ddee3b282": "Intervalle en secondes (ex. 900)",
+  "e97456d499b38300": "Intervalle de sonde en secondes",
+  "b327246c122a35a2": "Commande d’empreinte 0-token (ex. git ls-remote upstream refs/heads/main)",
+  "7469d6bdbbb2190d": "Commande de sonde",
+  "686758464ccb250f": "Supprimer la sentinelle",
+  "bb512472cd1a7820": "Mission de Bot proactif",
+  "0ef325ad0f0e664c": "Promouvoir en Bot proactif",
+  "6848686ec40ee487": "Pause",
+  "86028d92f38914c4": "Nom du Bot",
+  "4c0d8adb4a0777cc": "Réveils max / h",
+  "47dcf914d2533386": "Niveau d’autonomie",
+  "e0bcebd72a5f3806": "Charte (Règles et lignes rouges réservées à l’utilisateur)",
+  "ebd9f6199f38cf17": "PinBoard (Mémoire de travail du Bot)",
+  "f510356291976f4f": "Annuler",
+  "cb62947ed8a5aec5": "Sentinelles 0-token et alarmes dynamiques",
+  "e3e6d4a02c85350a": "Ajouter une sonde",
+  "026c4d6835cb9fd8": "Fiable",
+  "b8b21c0719caf5d5": "Externe non fiable",
+  "45ac21290a2ce463": "Enregistrer la sonde",
+  "45908073387a5528": "Aucune sentinelle ni alarme pour le moment. Ajoutez une sonde 0-token ci-dessus ou laissez le Bot planifier des alarmes dynamiques via t4_bot_set_alarm.",
+  "13b6e6dd3288325b": "Non fiable",
+  "53c550b4b79d566b": [
+    "Vérifié ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d24803bada989a6e": [
+    "Suivant ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "bc565c71a39863f6": "Retirer la mission Bot de ce fil ?",
+  "4eaedab237b5fb75": "Cela rétablit le fil en session ordinaire et supprime ses sentinelles, alarmes et cartes de boîte de réception. L’historique des messages reste intact.",
+  "5ca3ba392454c07f": "Retirer la mission Bot",
+  "b21a157d68e79909": "Modifier la Charte, le PinBoard et les sentinelles du Bot proactif",
+  "3b562cf655bc5f1e": "Promouvoir ce fil en Bot proactif",
+  "6557abe91c04c422": "Mission de Bot proactif",
+  "ab7cff971539948f": "Promotion de session sans hook avec Charte et PinBoard optimisés Prefix-Cache, sentinelles 0-token et cartes de décision liées à un instantané.",
+  "3ebbac3f0636514e": "Impossible d’envoyer la décision au Bot",
+  "0a0db598e9d397b2": "L’instantané a dérivé avant l’approbation",
+  "2187f09404bcaa8a": "Le Bot a été réveillé avec un avertissement de dérive afin de revérifier l’état actuel avant d’agir.",
+  "5742369cde28328b": "Note facultative pour le Bot...",
+  "28664d4271fa43e1": "Note facultative pour le Bot",
+  "c8f99ceed69bfa90": "Masquer la note",
+  "0f1cf0d6e93cc59d": "Ajouter une note",
+  "257f59720169f813": "Déclencheur externe",
+  "0304d4b932f10278": "Nouvel essai push",
+  "5f0f65aa4a9749fb": "Acquitter l’alerte",
+  "87239018303f7bdb": "Ouvrir le Bot",
+  "a4ccf67c77362156": "Bots proactifs",
+  "79f129ff0ef55bdd": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " en attente de décision"
+  ],
+  "2e7bae40e239451a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " alerte push non distribuée"
+  ],
+  "34c0171649f945c8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " résumé"
+  ],
+  "85dce58cc95211df": "Afficher",
+  "2418e32afde270c2": "Replier",
   "e3c437551a964a7d": "Could not inspect thread state.",
   "4fcca15c74e24685": "Could not archive and clean thread",
   "aaf8d3347f250eb2": "Could not delete thread",

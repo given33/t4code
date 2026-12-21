@@ -956,14 +956,16 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 
 ---
 
-### 50. Zero-Hook Proactive Bots Kernel (`006_ProactiveBots`)
+### 50. Zero-Hook Proactive Bots Kernel & Cross-Device Decision Inbox (`006_ProactiveBots`)
 
 <!-- t4-lock: proactive-bots-kernel -->
 
 - **Status**: `Locked`
-- **Surfaces**: Contracts (`t4/bot`, `t4/rpc`), Provider Core (`orchestrationInstructions`), Server (`t4/bots`, `t4/mcp/BotToolkit`, `t4/persistence/T4Sqlite`, `mcp/McpToolAccess`, `orchestration-v2/ProviderTurnStartService`, `scheduledTasks/ScheduledTaskService`, `t4/ws/T4WsRpc`)
+- **Surfaces**: Contracts (`t4/bot`, `t4/rpc`), Client Runtime (`t4/proactiveBots`), Provider Core (`orchestrationInstructions`), Server (`t4/bots`, `t4/mcp/BotToolkit`, `t4/persistence/T4Sqlite`, `mcp/McpToolAccess`, `orchestration-v2/ProviderTurnStartService`, `scheduledTasks/ScheduledTaskService`, `t4/ws/T4WsRpc`), Web/Desktop (`state/proactiveBots`, `components/t4/bots`, `ChatHeader`, `ChatView`, `TaskBoardPage`, `DesktopTrayCoordinator`), Mobile (`state/proactiveBots`, `features/threads/t4`, `HomeScreen`, `ThreadDetailScreen`, `ThreadRouteScreen`)
 - **Protected Paths**:
   - `packages/contracts/src/t4/bot.ts`
+  - `packages/client-runtime/src/t4/proactiveBots.ts`
+  - `packages/client-runtime/src/t4/proactiveBots.test.ts`
   - `apps/server/src/t4/bots/BotBus.ts`
   - `apps/server/src/t4/bots/BotInboxDelivery.ts`
   - `apps/server/src/t4/bots/BotSentinelReactor.ts`
@@ -972,12 +974,19 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/server/src/t4/bots/BotTurnHooks.ts`
   - `apps/server/src/t4/bots/UntrustedIngressGuard.ts`
   - `apps/server/src/t4/mcp/BotToolkit.ts`
+  - `apps/web/src/state/proactiveBots.ts`
+  - `apps/web/src/components/t4/bots/BotDutySheet.tsx`
+  - `apps/web/src/components/t4/bots/BotInboxCard.tsx`
+  - `apps/mobile/src/state/proactiveBots.ts`
+  - `apps/mobile/src/features/threads/t4/BotDutySheet.tsx`
+  - `apps/mobile/src/features/threads/t4/BotInboxCard.tsx`
 - **Non-Negotiable Invariants**:
   - Zero host/repo hook pollution: never mutate `~/.claude/*`, `~/.codex/*`, `.git/hooks`, or business repo roots. All Bot memory, sentinel probes, dynamic alarms, and inbox cards persist in `T4Sqlite` migration `006_ProactiveBots` (`t4_bots`, `t4_bot_sentinels`, `t4_bot_inbox`).
   - Prefix-cache-friendly `<t4_bot_duty>` injection (`BotTurnHooks` + `ProviderTurnStartService` + `formatT4BotDutyInstructions`) delivers `Charter` (`<=2KB`, user-only) and `PinBoard` (`<=3KB`, Bot CAS `t4_bot_pin_update` + 10-entry Undo history) inline only on a fresh provider session, context compaction/handoff, revision bump, or untrusted wake—keeping subsequent turns in the same active session 0-byte overhead and preserving ordinary non-Bot system prompts untouched.
   - Zero-token `BotSentinelReactor` probes and `ScheduledTaskService` gate heartbeats update `last_checked_at` without waking any model when fingerprints match, escalate probe errors only after 3 consecutive failures, overwrite named `t4_bot_set_alarm` entries in place (`UNIQUE(bot_thread_id, kind, sentinel_key)`), and defer wakes when `max_wakes_per_hour` is saturated.
   - `t4_bot_submit_inbox` requires confirmed push/client delivery receipts (`pending` -> `delivered` | `failed_retrying` with exponential backoff and `RealmGate` company title/detail redaction) and `respondInbox` verifies `snapshotFingerprint` (`sentinel:` cursors and Git `HEAD` commits) to flag `SNAPSHOT_MATCHED` vs `SNAPSHOT_DRIFT_DETECTED`.
   - `UntrustedIngressGuard` fail-closes external webhook and `untrusted_external` sentinel wakes (including delegated child subagent lineage), clamping `runtimeMode` to `"approval-required"` and blocking persistent `PinBoard`/cursor poisoning, peer-thread dispatches, environment writes, and external forge mutations at `McpToolAccess` while keeping `t4_bot_submit_inbox` Decision Cards and `t4_bot_set_alarm` open.
+  - Cross-device UI parity: `aggregateProactiveBotsAcrossEnvironments` drives `/board` (`TaskBoardProactiveBotsStrip`, `TaskBoardBotDutyBadge`, and `"bot_decision"` promotion into `Needs Attention` + Desktop Tray), Web Chat (`BotDutyHeaderTrigger` + composer-stack `ThreadBotInboxStack`), and Mobile (`HomeProactiveBotsSection`, `useNeedsDecisionFilter` inclusion, `ThreadRouteScreen` `BotDutySheet`, and push-deep-linked `BotInboxThreadCard` above the thread composer).
 
 ---
 

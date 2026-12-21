@@ -8993,6 +8993,13 @@
       }
     ]
   ],
+  "5e275683ed1d0dc4": "Apenas observar",
+  "a54f1e4b0c03ce45": "Delimitado",
+  "1bb3a5703b1bf1ef": "Autônomo",
+  "fdaf1d1de0dbf627": "Crítico",
+  "2105740b46cddc71": "Requer decisão",
+  "cd510d9826cff631": "Pergunta",
+  "4d15f46c70066ddd": "Resumo",
   "693b52d94887fcc3": "É necessário acesso ao microfone para a entrada de voz. Permita o acesso nas configurações do navegador ou do sistema e tente novamente.",
   "32797e6594b78e39": "A transcrição de voz ainda está terminando. Tente novamente em instantes.",
   "e0296e22375fb2af": "A transcrição de voz não está disponível para este idioma.",
@@ -17794,6 +17801,15 @@
   "984c25ffcae69300": "Adicionar backend",
   "08570ee0982df89d": "Pareando...",
   "3bbae7c96b6cbfc3": "Abrir app",
+  "99cda495851d1af3": [
+    "Bot (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "fdb07d6509f37d90": "Bot",
+  "7f0026e387d84f14": "Bot pausado",
   "683282887d6d47b5": "Stop & clean thread",
   "969c6dfdfacd5f51": "Precisa de atenção",
   "0325345a208bc875": "Ativos",
@@ -17838,6 +17854,7 @@
   "2d84f2abd5fe5225": "Plan ready",
   "cf1deab87ce46a07": "Subagente aguardando",
   "d7384fe73b0435f6": "Guest message",
+  "77b86451f6e1022e": "Decisão do Bot",
   "9e2db062d7ba7b8b": "No tasks here",
   "19ce31f7b584450a": "Task board",
   "a964a25433605739": "Todas as colunas",
@@ -40463,6 +40480,111 @@
   "a65ad03dda72be9a": "All",
   "31b6579842432f03": "Task board",
   "0abbf2c9b945c872": "Project todos",
+  "80f03cd530e2a2f6": "Não foi possível salvar a missão do Bot",
+  "878ee897d51f7f42": "Missão do Bot atualizada",
+  "86e53d24003b97f5": "Tópico promovido a Bot proativo",
+  "c126b4da27d5578c": "Não foi possível desfazer o PinBoard",
+  "e43a36634df64086": "PinBoard revertido para a revisão anterior",
+  "6719cea724b53568": "Não foi possível remover a missão do Bot",
+  "92c64ded29717c79": "Tópico revertido para sessão normal",
+  "7426c0b592841190": "Não foi possível salvar a sonda sentinela",
+  "5c38d867a92d1716": "Inativo",
+  "1e51dc750541ea0e": "Bot ativo",
+  "fe12bd5e67723437": [
+    "Despertares: ",
+    [
+      "used"
+    ],
+    "/",
+    [
+      "cap"
+    ],
+    " por h"
+  ],
+  "d2fc7d961dfce5eb": "ex.: Gerente de sync upstream do T4",
+  "a50c95659a6e68dc": "Defina objetivos da missão, ações rotineiras permitidas sem perguntar e linhas vermelhas (release, pagamento, resposta pública) que exigem um Cartão de Decisão.",
+  "1727393110a11af7": "Notas permanentes, bloqueios temporários de release ou limites mantidos com o Bot via CAS.",
+  "34b7fd30010f409a": "Salvar missão do Bot",
+  "c4b7664f125b6a89": "Ativar missão do Bot",
+  "16244ee203443fb5": "Chave (ex.: upstream-head)",
+  "c3dece0e2bec56f3": "Chave da sentinela",
+  "5839c57ddee3b282": "Intervalo em segundos (ex.: 900)",
+  "e97456d499b38300": "Intervalo da sonda em segundos",
+  "b327246c122a35a2": "Comando de fingerprint 0-token (ex.: git ls-remote upstream refs/heads/main)",
+  "7469d6bdbbb2190d": "Comando da sonda",
+  "686758464ccb250f": "Excluir sentinela",
+  "bb512472cd1a7820": "Missão de Bot proativo",
+  "0ef325ad0f0e664c": "Promover a Bot proativo",
+  "6848686ec40ee487": "Pausar",
+  "86028d92f38914c4": "Nome do Bot",
+  "4c0d8adb4a0777cc": "Máx. despertares / h",
+  "47dcf914d2533386": "Nível de autonomia",
+  "e0bcebd72a5f3806": "Carta Charter (Regras e linhas vermelhas exclusivas do usuário)",
+  "ebd9f6199f38cf17": "PinBoard (Memória de trabalho do Bot)",
+  "f510356291976f4f": "Desfazer",
+  "cb62947ed8a5aec5": "Sentinelas 0-token e alarmes dinâmicos",
+  "e3e6d4a02c85350a": "Adicionar sonda",
+  "026c4d6835cb9fd8": "Confiável",
+  "b8b21c0719caf5d5": "Externo não confiável",
+  "45ac21290a2ce463": "Salvar sonda",
+  "45908073387a5528": "Nenhuma sentinela ou alarme ainda. Adicione uma sonda 0-token acima ou deixe o Bot agendar alarmes dinâmicos com t4_bot_set_alarm.",
+  "13b6e6dd3288325b": "Não confiável",
+  "53c550b4b79d566b": [
+    "Verificado ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d24803bada989a6e": [
+    "Próxima ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "bc565c71a39863f6": "Remover a missão de Bot deste tópico?",
+  "4eaedab237b5fb75": "Isso retorna o tópico para uma sessão comum e exclui suas sentinelas, alarmes e cartões de entrada. As mensagens da conversa permanecem intactas.",
+  "5ca3ba392454c07f": "Remover missão do Bot",
+  "b21a157d68e79909": "Editar Charter, PinBoard e sentinelas do Bot proativo",
+  "3b562cf655bc5f1e": "Promover tópico a Bot proativo",
+  "6557abe91c04c422": "Missão de Bot proativo",
+  "ab7cff971539948f": "Promoção de sessão sem hooks com Charter e PinBoard otimizados para Prefix-Cache, sentinelas 0-token e cartões de decisão vinculados a snapshot.",
+  "3ebbac3f0636514e": "Não foi possível enviar a decisão do Bot",
+  "0a0db598e9d397b2": "O snapshot mudou antes da aprovação",
+  "2187f09404bcaa8a": "O Bot foi despertado com um aviso de divergência para revalidar o estado mais recente antes de agir.",
+  "5742369cde28328b": "Nota opcional para o Bot...",
+  "28664d4271fa43e1": "Nota opcional para o Bot",
+  "c8f99ceed69bfa90": "Ocultar nota",
+  "0f1cf0d6e93cc59d": "Adicionar nota",
+  "257f59720169f813": "Gatilho externo",
+  "0304d4b932f10278": "Repetindo push",
+  "5f0f65aa4a9749fb": "Confirmar alerta",
+  "87239018303f7bdb": "Abrir Bot",
+  "a4ccf67c77362156": "Bots proativos",
+  "79f129ff0ef55bdd": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " aguardando decisão"
+  ],
+  "2e7bae40e239451a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " alerta push não entregue"
+  ],
+  "34c0171649f945c8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " resumo"
+  ],
+  "85dce58cc95211df": "Mostrar",
+  "2418e32afde270c2": "Recolher",
   "e3c437551a964a7d": "Could not inspect thread state.",
   "4fcca15c74e24685": "Could not archive and clean thread",
   "aaf8d3347f250eb2": "Could not delete thread",

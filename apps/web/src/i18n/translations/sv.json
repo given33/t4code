@@ -8992,6 +8992,13 @@
       }
     ]
   ],
+  "5e275683ed1d0dc4": "Endast observera",
+  "a54f1e4b0c03ce45": "Begränsad",
+  "1bb3a5703b1bf1ef": "Autonom",
+  "fdaf1d1de0dbf627": "Kritisk",
+  "2105740b46cddc71": "Kräver beslut",
+  "cd510d9826cff631": "Fråga",
+  "4d15f46c70066ddd": "Sammanfattning",
   "693b52d94887fcc3": "Mikrofonåtkomst krävs för röstinmatning. Tillåt åtkomst i webbläsarens eller systemets inställningar och försök igen.",
   "32797e6594b78e39": "Rösttranskriberingen håller fortfarande på att slutföras. Försök igen snart.",
   "e0296e22375fb2af": "Rösttranskribering är inte tillgänglig för det här språket.",
@@ -17778,6 +17785,15 @@
   "984c25ffcae69300": "Lägg till backend",
   "08570ee0982df89d": "Parkopplar...",
   "3bbae7c96b6cbfc3": "Öppna app",
+  "99cda495851d1af3": [
+    "Bot (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "fdb07d6509f37d90": "Bot",
+  "7f0026e387d84f14": "Bot pausad",
   "683282887d6d47b5": "Stop & clean thread",
   "969c6dfdfacd5f51": "Behöver åtgärdas",
   "0325345a208bc875": "Aktiva",
@@ -17822,6 +17838,7 @@
   "2d84f2abd5fe5225": "Plan ready",
   "cf1deab87ce46a07": "Subagent väntar",
   "d7384fe73b0435f6": "Guest message",
+  "77b86451f6e1022e": "Bot-beslut",
   "9e2db062d7ba7b8b": "No tasks here",
   "19ce31f7b584450a": "Task board",
   "a964a25433605739": "Alla kolumner",
@@ -40438,6 +40455,111 @@
   "a65ad03dda72be9a": "Alla",
   "31b6579842432f03": "Task board",
   "0abbf2c9b945c872": "Project todos",
+  "80f03cd530e2a2f6": "Kunde inte spara Bot-tjänst",
+  "878ee897d51f7f42": "Bot-tjänst uppdaterad",
+  "86e53d24003b97f5": "Tråd befordrad till proaktiv Bot",
+  "c126b4da27d5578c": "Kunde inte ångra PinBoard",
+  "e43a36634df64086": "PinBoard återställd till föregående version",
+  "6719cea724b53568": "Kunde inte ta bort Bot-tjänst",
+  "92c64ded29717c79": "Tråd återställd till vanlig session",
+  "7426c0b592841190": "Kunde inte spara vaktprob",
+  "5c38d867a92d1716": "Inaktiv",
+  "1e51dc750541ea0e": "Aktiv Bot",
+  "fe12bd5e67723437": [
+    "Väckningar: ",
+    [
+      "used"
+    ],
+    "/",
+    [
+      "cap"
+    ],
+    " per tim"
+  ],
+  "d2fc7d961dfce5eb": "t.ex. T4 Upstream Sync Manager",
+  "a50c95659a6e68dc": "Definiera uppdragsmål, rutinåtgärder som tillåts utan att fråga samt röda linjer (release, betalning, offentligt svar) som kräver ett beslutskort.",
+  "1727393110a11af7": "Stående anteckningar, tillfälliga releasestopp eller tröskelvärden som underhålls med Bot via CAS.",
+  "34b7fd30010f409a": "Spara Bot-tjänst",
+  "c4b7664f125b6a89": "Aktivera Bot-tjänst",
+  "16244ee203443fb5": "Nyckel (t.ex. upstream-head)",
+  "c3dece0e2bec56f3": "Vaktnyckel",
+  "5839c57ddee3b282": "Intervall i sekunder (t.ex. 900)",
+  "e97456d499b38300": "Probintervall i sekunder",
+  "b327246c122a35a2": "0-token fingeravtryckskommando (t.ex. git ls-remote upstream refs/heads/main)",
+  "7469d6bdbbb2190d": "Probkommando",
+  "686758464ccb250f": "Ta bort vakt",
+  "bb512472cd1a7820": "Proaktiv Bot-tjänst",
+  "0ef325ad0f0e664c": "Befordra till proaktiv Bot",
+  "6848686ec40ee487": "Pausa",
+  "86028d92f38914c4": "Bot-namn",
+  "4c0d8adb4a0777cc": "Max väckningar / tim",
+  "47dcf914d2533386": "Autonominivå",
+  "e0bcebd72a5f3806": "Stadga Charter (användarexklusiva regler och röda linjer)",
+  "ebd9f6199f38cf17": "PinBoard (Botens arbetsminne)",
+  "f510356291976f4f": "Ångra",
+  "cb62947ed8a5aec5": "0-token vakter och dynamiska larm",
+  "e3e6d4a02c85350a": "Lägg till prob",
+  "026c4d6835cb9fd8": "Betrodd",
+  "b8b21c0719caf5d5": "Obetrodd extern",
+  "45ac21290a2ce463": "Spara prob",
+  "45908073387a5528": "Inga vakter eller larm ännu. Lägg till en 0-token prob ovan eller låt Boten schemalägga dynamiska larm med t4_bot_set_alarm.",
+  "13b6e6dd3288325b": "Obetrodd",
+  "53c550b4b79d566b": [
+    "Kontrollerad ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d24803bada989a6e": [
+    "Nästa ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "bc565c71a39863f6": "Ta bort Bot-tjänst från denna tråd?",
+  "4eaedab237b5fb75": "Detta återställer tråden till en vanlig session och tar bort dess vakter, larm och inkorgskort. Konversationsmeddelanden behålls.",
+  "5ca3ba392454c07f": "Ta bort Bot-tjänst",
+  "b21a157d68e79909": "Redigera proaktiv Bots stadga, PinBoard och vakter",
+  "3b562cf655bc5f1e": "Befordra tråd till proaktiv Bot",
+  "6557abe91c04c422": "Proaktiv Bot-tjänst",
+  "ab7cff971539948f": "Sessionsbefordran utan hooks med Prefix-Cache-vänlig Charter & PinBoard, 0-token vakter och ögonblicksbildsbundna beslutskort.",
+  "3ebbac3f0636514e": "Kunde inte skicka Bot-beslut",
+  "0a0db598e9d397b2": "Ögonblicksbilden ändrades före godkännande",
+  "2187f09404bcaa8a": "Boten väcktes med en avvikelsevarning så att den verifierar det senaste tillståndet innan den agerar.",
+  "5742369cde28328b": "Valfri anteckning till Boten...",
+  "28664d4271fa43e1": "Valfri anteckning till Boten",
+  "c8f99ceed69bfa90": "Dölj anteckning",
+  "0f1cf0d6e93cc59d": "Lägg till anteckning",
+  "257f59720169f813": "Extern utlösare",
+  "0304d4b932f10278": "Försöker push igen",
+  "5f0f65aa4a9749fb": "Bekräfta larm",
+  "87239018303f7bdb": "Öppna Bot",
+  "a4ccf67c77362156": "Proaktiva Bots",
+  "79f129ff0ef55bdd": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " väntar på beslut"
+  ],
+  "2e7bae40e239451a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " olevererat push-larm"
+  ],
+  "34c0171649f945c8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " sammanfattning"
+  ],
+  "85dce58cc95211df": "Visa",
+  "2418e32afde270c2": "Fäll ihop",
   "e3c437551a964a7d": "Could not inspect thread state.",
   "4fcca15c74e24685": "Could not archive and clean thread",
   "aaf8d3347f250eb2": "Could not delete thread",
