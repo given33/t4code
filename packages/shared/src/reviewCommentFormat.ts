@@ -174,9 +174,12 @@ export function relocateReviewComment<
   const found = findDiffExcerpt(lines, comment.diff, comment.startIndex);
   if (!found) return null;
   const target = { sectionId: "", sectionTitle: "", filePath: "", lines, ...found };
-  const diff = formatDiffExcerpt(getSelectedReviewCommentLines(target));
+  const diff = clampReviewCommentText(
+    formatDiffExcerpt(getSelectedReviewCommentLines(target)),
+    COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
+  );
   if (diff === comment.diff && found.startIndex === comment.startIndex) return null;
-  const rangeLabel = formatReviewSelectedRangeLabel(target);
+  const rangeLabel = clampReviewCommentShortString(formatReviewSelectedRangeLabel(target));
   const suffix = ` ${comment.rangeLabel}`;
   return {
     ...comment,
@@ -184,7 +187,12 @@ export function relocateReviewComment<
     rangeLabel,
     diff,
     ...(comment.label?.endsWith(suffix)
-      ? { label: `${comment.label.slice(0, -suffix.length)} ${rangeLabel}` }
+      ? {
+          label: sanitizeComposerContextLabel(
+            `${comment.label.slice(0, -suffix.length)} ${rangeLabel}`,
+            "review-comment",
+          ),
+        }
       : {}),
   };
 }
@@ -195,6 +203,22 @@ function escapeReviewCommentAttribute(value: string): string {
     .replace(/"/g, "&quot;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+/** Past the limit the shared truncator needs only one more code unit to add its marker. */
+function fileQuote(lines: ReadonlyArray<ReviewCommentLine>): string {
+  const parts: string[] = [];
+  let remaining = COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS + 1;
+  for (const { content } of lines) {
+    if (parts.length > 0) remaining -= 1;
+    if (content.length >= remaining) {
+      parts.push(content.slice(0, remaining));
+      break;
+    }
+    parts.push(content);
+    remaining -= content.length;
+  }
+  return parts.join("\n");
 }
 
 function buildReviewCommentFields<Line extends ReviewCommentLine>(
@@ -214,9 +238,7 @@ function buildReviewCommentFields<Line extends ReviewCommentLine>(
   const filePath = clampReviewCommentShortString(target.filePath);
   const rangeLabel = clampReviewCommentShortString(formatReviewSelectedRangeLabel(target));
   const selectedLines = getSelectedReviewCommentLines(target);
-  const rawDiff = isFile
-    ? selectedLines.map((line) => line.content).join("\n")
-    : formatDiffExcerpt(selectedLines);
+  const rawDiff = isFile ? fileQuote(selectedLines) : formatDiffExcerpt(selectedLines);
   const diff = clampReviewCommentText(rawDiff, COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS);
   const fenceLanguage = isFile
     ? clampReviewCommentFenceLanguage(inferReviewCommentFenceLanguage(target.filePath))

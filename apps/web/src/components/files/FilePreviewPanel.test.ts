@@ -434,6 +434,51 @@ Third}`;
     );
   });
 
+  it("shows the chosen entry of an RTF drop-down form field that caches no result", () => {
+    const field = (form: string, result: string) =>
+      String.raw`{\field{\*\fldinst { FORMDROPDOWN {\*\formfield{\fftype2${form}}}}}{\fldrslt ${result}}}`;
+    const html = (source: string) => {
+      const result = openRtf(bytes(String.raw`{\rtf1\ansi ${source}\par}`));
+      if (result.type !== "document") throw new Error("Expected document");
+      return result.pages[0]!.html;
+    };
+    expect(
+      html(
+        [
+          `Colour ${field(String.raw`\ffhaslistbox1\ffres1{\*\ffl Red}{\*\ffl Gr\'fcn}`, "{}")}`,
+          `size ${field(String.raw`\ffres25\ffdefres1{\*\ffl Small}{\*\ffl Large}`, "")}`,
+          `cached ${field(String.raw`\ffres0{\*\ffl Old}{\*\ffl New}`, String.raw`{\b New}`)}`,
+          `hidden {\\v${field(String.raw`\ffres0{\*\ffl secret}`, "")}}end`,
+        ].join(", "),
+      ),
+    ).toBe(
+      "<p data-rtf-whitespace>Colour Grün, size Large, cached <strong>New</strong>, hidden end<br></p>",
+    );
+    // A damaged length in the cached result is reported, as it is outside a drop-down field.
+    expect(() => html(field(String.raw`\ffres0{\*\ffl Red}`, String.raw`\bin-6 `))).toThrow(
+      expect.objectContaining({ code: "rtf-binary-data" }),
+    );
+  });
+
+  it("shows RTF runs that star their character style unless the style hides them", () => {
+    const html = (source: string) => {
+      const result = openRtf(bytes(source));
+      if (result.type !== "document") throw new Error("Expected document");
+      return result.pages[0]!.html;
+    };
+    // OpenOffice and StarWriter write `\*\csN` inside a text run, not only in the stylesheet.
+    expect(
+      html(
+        String.raw`{\rtf1\ansi{\stylesheet{\*\cs7\b Strong;}}\pard\plain Payment due {\loch\i0\b0\*\cs7\cf0 within 14 days}.{\*\csother skipped}\par}`,
+      ),
+    ).toBe("<p data-rtf-whitespace>Payment due within 14 days.<br></p>");
+    expect(
+      html(
+        String.raw`{\rtf1\ansi{\stylesheet{\*\cs8\v Hidden;}{\*\cs9\deleted Deleted;}{\*\cs10\sbasedon8 Based;}{\*\cs11\sbasedon8\v0 Shown;}}Total: {\*\cs8 draft }{\*\cs9 $500 }{\*\cs10 note }{\cs8\v0 $700}{\*\cs11  net}\cs8{ gone}\cs7 .}`,
+      ),
+    ).toBe("<p data-rtf-whitespace>Total: $700 net.</p>");
+  });
+
   it("decodes Mac Cyrillic RTF text with the Microsoft CP10007 mapping", () => {
     const macCyrillic = String.raw`\'8f\'f0\'e8 \'a2\'b6\'ff`;
     for (const source of [
@@ -453,6 +498,21 @@ Third}`;
       [String.raw`{\rtf1\ansi{\fonttbl{\f0\cpg20866 K;}}\f0 \'f0\'d2\'c9}`, "При"],
       [String.raw`{\rtf1\ansi\ansicpg21866 \'a6\'a7}`, "ії"],
       [String.raw`{\rtf1\ansi{\fonttbl{\f0\cpg21866 K;}}\f0 \'a6\'a7}`, "ії"],
+    ] as const) {
+      const result = openRtf(bytes(source));
+      if (result.type !== "document") throw new Error("Expected document");
+      expect(result.pages[0]!.html).toBe(`<p data-rtf-whitespace>${text}</p>`);
+    }
+  });
+
+  it("decodes DOS PC-8 (437) and PC-850 RTF text like LibreOffice", () => {
+    const dos = String.raw`R\'82sum\'82: Price 10\'9b`;
+    for (const [source, text] of [
+      [String.raw`{\rtf1\pc ${dos}}`, "Résumé: Price 10¢"],
+      [String.raw`{\rtf1\ansi\ansicpg437 ${dos}}`, "Résumé: Price 10¢"],
+      [String.raw`{\rtf1\pca ${dos}}`, "Résumé: Price 10ø"],
+      [String.raw`{\rtf1\ansi\ansicpg850 ${dos}}`, "Résumé: Price 10ø"],
+      [String.raw`{\rtf1\ansi{\fonttbl{\f0\cpg850 D;}}\f0 ${dos}}`, "Résumé: Price 10ø"],
     ] as const) {
       const result = openRtf(bytes(source));
       if (result.type !== "document") throw new Error("Expected document");
@@ -974,6 +1034,19 @@ Third}`;
     if (result.type !== "document") throw new Error("Expected document");
     expect(result.pages[0]!.html).toBe(
       "<p>Dear team,</p><p><br></p><p><br></p><p><br></p><p><br></p><p></p><p>Thanks</p><h1><br></h1>",
+    );
+  });
+
+  it("keeps the blank line after a line break that ends an ODT paragraph", async () => {
+    // Writer lays out a paragraph ending in Shift+Enter with one more, empty line; a <br> that ends a block draws nothing.
+    const archive = new JSZip().file(
+      "content.xml",
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:automatic-styles><style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style></office:automatic-styles><office:body><office:text><text:p>Title<text:line-break/></text:p><text:p>Mid<text:line-break/>dle</text:p><text:p><text:span text:style-name="T1">Bold<text:line-break/></text:span></text:p><text:p><text:line-break/></text:p><text:p>A<draw:frame><draw:text-box><text:p>B<text:line-break/></text:p></draw:text-box></draw:frame></text:p></office:text></office:body></office:document-content>',
+    );
+    const result = await openDocument(archive, "odt");
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p>Title<br><br></p><p>Mid<br>dle</p><p><span><strong>Bold<br></strong></span><br></p><p><br><br></p><p>A<p>B<br><br></p></p>",
     );
   });
 

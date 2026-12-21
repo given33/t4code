@@ -50,6 +50,7 @@ import * as Schema from "effect/Schema";
 import * as Tracer from "effect/Tracer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
+import { historicalMessage, limitCommandOutput } from "@t3tools/provider-core/server/handoffBudget";
 import { projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 
@@ -12458,6 +12459,20 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         limit: expectedNestedIds.length + 1,
       });
       assert.deepEqual(nestedForward.items, fullNested.visibleTurnItems);
+      const prContext = yield* projectionStore.getPullRequestThreadContext(nestedThreadId);
+      const digest = (items: ReadonlyArray<OrchestrationV2TurnItem>) =>
+        items.flatMap((item) => historicalMessage(limitCommandOutput(item)) ?? []);
+      assert.deepEqual(
+        digest(prContext.history),
+        digest(fullNested.visibleTurnItems.map(({ item }) => item)),
+      );
+      assert.deepEqual(
+        prContext.visibleItems,
+        fullNested.visibleTurnItems.map(({ item }) => ({
+          threadId: item.threadId,
+          runId: item.runId,
+        })),
+      );
       const messagePage = yield* projectionStore.getTimelinePage(nestedThreadId, {
         view: "messages",
         limit: 2,
@@ -17540,9 +17555,16 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
               ordinal: cursorRun * 1_000_000 + cursorOffset,
             });
             const traced = traceSqlStatements();
+            const bound: Array<readonly [string, ReadonlyArray<unknown>]> = [];
             const page = yield* store
               .getThreadHistoryPage(threadId, cursor, undefined, false, "deferred-turns")
-              .pipe(Effect.withTracer(traced.tracer));
+              .pipe(
+                Effect.withTracer(traced.tracer),
+                Effect.provideService(Statement.CurrentTransformer, (statement) => {
+                  bound.push(statement.compile());
+                  return Effect.succeed(statement);
+                }),
+              );
             assert.isAbove(page.items.length, 0);
             assert.isTrue(page.hasMoreHistory);
 
@@ -17609,6 +17631,32 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
               nodePlan,
               "USING COVERING INDEX orchestration_v2_projection_nodes_root_idx (node_id=?)",
             );
+
+            // The window read found each row; its size and payload are read by that rowid,
+            // not by a second seek through the text key.
+            for (const select of [
+              "octet_length(item.payload_json) AS bytes",
+              "SELECT item.thread_id, item.turn_item_id, item.payload_json",
+            ]) {
+              const rowQuery = traced.statements.find((statement) => statement.includes(select));
+              assert.isDefined(rowQuery);
+              const rowPlan = (yield* sql.unsafe<{ readonly detail: string }>(
+                `EXPLAIN QUERY PLAN ${rowQuery}`,
+              ))
+                .map((row) => row.detail)
+                .join("\n");
+              assert.include(rowPlan, "SEARCH item USING INTEGER PRIMARY KEY (rowid=?)");
+              const sources = bound
+                .filter(([query]) => query.includes(select))
+                .flatMap(([, params]) => params)
+                .flatMap((param) =>
+                  typeof param === "string" && param.startsWith("[{")
+                    ? (JSON.parse(param) as ReadonlyArray<{ readonly rowid?: number }>)
+                    : [],
+                );
+              assert.isNotEmpty(sources);
+              assert.isTrue(sources.every((source) => typeof source.rowid === "number"));
+            }
 
             return { page, bucketCountQuery: bucketCountQuery! };
           });

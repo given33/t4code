@@ -167,6 +167,14 @@ describe("detectComposerTrigger", () => {
       rangeEnd: text.length,
     });
     expect(detectComposerTrigger("价格，$5", "价格，$5".length)).toBeNull();
+    const colon = "请用，:review";
+    expect(detectComposerTrigger(colon, colon.length)).toEqual({
+      kind: "skill",
+      query: "review",
+      rangeStart: "请用，".length,
+      rangeEnd: colon.length,
+    });
+    expect(detectComposerTrigger("请用，:review，再看", "请用，:review，再看".length)).toBeNull();
   });
 
   it("detects a path right after full-width punctuation", () => {
@@ -347,6 +355,8 @@ describe("parseSideChatCommand", () => {
       prompt: "why does this fail?\nline two",
     });
     expect(parseSideChatCommand("/btw check @src/a.ts")).toEqual({ prompt: "check @src/a.ts" });
+    expect(parseSideChatCommand("/btw /BTW why?")).toEqual({ prompt: "why?" });
+    expect(parseSideChatCommand("/side /btw returns 404")).toEqual({ prompt: "/btw returns 404" });
   });
 
   it("ignores other commands and inline mentions", () => {

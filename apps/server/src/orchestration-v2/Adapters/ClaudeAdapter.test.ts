@@ -114,6 +114,7 @@ import {
   claudePreparedCompactionTail,
   CLAUDE_COMPACTION_TITLE,
   isUnusedClaudeCompaction,
+  readClaudeTranscriptText,
 } from "./claudePreparedCompaction.ts";
 
 const layerAdapterTest = AdapterHarness.testLayer();
@@ -2213,6 +2214,29 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
           CLAUDE_CODE_ENABLE_CFC: "1",
         });
         assert.deepStrictEqual(sharedEnv, { PATH: "/usr/bin" });
+
+        const reading = yield* Deferred.make<void>();
+        const release = yield* Deferred.make<void>();
+        const stalled = yield* opened().pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fileSystem,
+            readDirectoryEntries: (root) =>
+              root === path.join(home, ".config/google-chrome")
+                ? Deferred.succeed(reading, undefined).pipe(
+                    Effect.andThen(Deferred.await(release)),
+                    Effect.as([]),
+                  )
+                : fileSystem.readDirectoryEntries(root),
+          }),
+          Effect.forkScoped,
+        );
+        yield* Deferred.await(reading);
+        yield* TestClock.adjust("1 second");
+        const fallback = yield* Fiber.join(stalled).pipe(
+          Effect.ensuring(Deferred.succeed(release, undefined)),
+        );
+        assert.isUndefined(fallback.env?.CLAUDE_CODE_ENABLE_CFC);
+
         assert.isUndefined((yield* opened({ browserAccess: false })).env?.CLAUDE_CODE_ENABLE_CFC);
         const optedOut = yield* opened({ launchArgs: "--no-chrome" });
         assert.isUndefined(optedOut.env?.CLAUDE_CODE_ENABLE_CFC);
@@ -2994,6 +3018,8 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       ]
         .map((row) => encodeJsonString(row))
         .join("\n");
+    const isUnused = (text: string, interruptedCut?: string) =>
+      isUnusedClaudeCompaction(readClaudeTranscriptText(text).entries, interruptedCut);
     const unlabelled = { type: "queue-operation", operation: "enqueue", sessionId: "copy" };
     const command = {
       type: "user",
@@ -3001,31 +3027,29 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       rowSource: "local",
       message: { role: "user", content: "<command-name>/compact</command-name>\n" },
     };
-    assert.isTrue(isUnusedClaudeCompaction(copy(unlabelled, command)));
-    assert.isTrue(isUnusedClaudeCompaction(copy(unlabelled, command), "s1"));
-    assert.isFalse(isUnusedClaudeCompaction(copy(unlabelled), "s1"));
-    assert.isFalse(isUnusedClaudeCompaction(copy(unlabelled, { ...command, forkedFrom: {} })));
-    assert.isFalse(isUnusedClaudeCompaction(copy(unlabelled, { ...command, sessionId: "other" })));
-    assert.isFalse(isUnusedClaudeCompaction(copy(unlabelled, command, unlabelled), "s1"));
-    assert.isFalse(isUnusedClaudeCompaction(copy(enqueue("/compact"), command, unlabelled)));
+    assert.isTrue(isUnused(copy(unlabelled, command)));
+    assert.isTrue(isUnused(copy(unlabelled, command), "s1"));
+    assert.isFalse(isUnused(copy(unlabelled), "s1"));
+    assert.isFalse(isUnused(copy(unlabelled, { ...command, forkedFrom: {} })));
+    assert.isFalse(isUnused(copy(unlabelled, { ...command, sessionId: "other" })));
+    assert.isFalse(isUnused(copy(unlabelled, command, unlabelled), "s1"));
+    assert.isFalse(isUnused(copy(enqueue("/compact"), command, unlabelled)));
 
     const notified = copy(enqueue(notification), enqueue("/compact"), system);
-    assert.isTrue(isUnusedClaudeCompaction(notified, "s1"));
+    assert.isTrue(isUnused(notified, "s1"));
     // Applying the copy still refuses it; only cleanup accepts the notification.
-    assert.isFalse(isUnusedClaudeCompaction(notified));
+    assert.isFalse(isUnused(notified));
     const prompt = `${notification}\nWhat causes this message?`;
-    assert.isFalse(isUnusedClaudeCompaction(copy(enqueue(prompt), enqueue("/compact")), "s1"));
+    assert.isFalse(isUnused(copy(enqueue(prompt), enqueue("/compact")), "s1"));
     assert.isFalse(
-      isUnusedClaudeCompaction(
+      isUnused(
         copy(enqueue(notification), enqueue("/compact"), system, enqueue(notification)),
         "s1",
       ),
     );
     // A notification copied from the source does not account for a new enqueue in the copy.
     const inherited = { ...system, uuid: "n0", forkedFrom: { messageUuid: "s0" } };
-    assert.isFalse(
-      isUnusedClaudeCompaction(copy(inherited, enqueue(notification), enqueue("/compact")), "s1"),
-    );
+    assert.isFalse(isUnused(copy(inherited, enqueue(notification), enqueue("/compact")), "s1"));
   });
 
   it("cuts compaction only where every tool call has its result and copies a self-contained tail", () => {
@@ -3063,8 +3087,10 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       line("r2", "r1", "user", [res("tool-b")]),
       line("a2", "r2", "assistant", [{ type: "text", text: "Both ran" }], "end_turn"),
     ];
-    assert.equal(claudeCompactionCutPoint(parallel.join("\n")), "a0");
-    assert.equal(claudeCompactionCutPoint(finished.join("\n")), "a2");
+    const cutOf = (text: string) =>
+      claudeCompactionCutPoint(readClaudeTranscriptText(text, { live: true }).entries);
+    assert.equal(cutOf(parallel.join("\n")), "a0");
+    assert.equal(cutOf(finished.join("\n")), "a2");
 
     const copyAt = (cutPoint: string) => [
       { type: "user", uuid: "c0", parentUuid: null, sessionId: copySessionId },
@@ -3094,7 +3120,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
     const tail = (source: ReadonlyArray<string>, cutPoint: string, settledCursor?: string) =>
       claudePreparedCompactionTail({
         settledCursor,
-        source: source.join("\n"),
+        source: readClaudeTranscriptText(source.join("\n"), { keepAfter: cutPoint }).entries,
         copy: copyAt(cutPoint),
         sourceSessionId: sessionId,
         copySessionId,
@@ -3134,12 +3160,9 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       (tail(source, "a0") ?? []).map((entry) => JSON.parse(entry).forkedFrom.messageUuid);
     assert.deepEqual(copied(branched), ["u1", "b1", "b2", "b3", "rd", "re", "rc", "a3"]);
     const [rd, re, rc] = branched.slice(6, 9);
-    assert.equal(claudeCompactionCutPoint([...branched.slice(0, 6), rc!].join("\n")), "a0");
-    assert.equal(
-      claudeCompactionCutPoint([...branched.slice(0, 6), rc!, rd!, re!].join("\n")),
-      "a0",
-    );
-    assert.equal(claudeCompactionCutPoint(branched.join("\n")), "a3");
+    assert.equal(cutOf([...branched.slice(0, 6), rc!].join("\n")), "a0");
+    assert.equal(cutOf([...branched.slice(0, 6), rc!, rd!, re!].join("\n")), "a0");
+    assert.equal(cutOf(branched.join("\n")), "a3");
     assert.deepEqual(
       copied([
         ...parallel.slice(0, 3),
@@ -4027,6 +4050,33 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  // regression: #60307 Claude Code starts the next call of a batch as soon as one moves to the background
+  it.effect("keeps a foreground command in place while later calls in its batch wait on it", () =>
+    Effect.gen(function* () {
+      const moves: Array<string> = [];
+      const h = yield* makeClaudeHarness({
+        query: { onBackgroundTasks: (id) => Effect.sync(() => (moves.push(id), true)) },
+      });
+      const turn = yield* h.startTurn("Write result.txt, then read it.");
+      yield* h.claude.emitAndWait(
+        F.assistantToolUse(
+          [
+            {
+              id: "toolu-batch-write",
+              name: "Bash",
+              input: { command: "sh slow-writer.sh result.txt 'NEW: blue bird'" },
+            },
+            { id: "toolu-batch-read", name: "Read", input: { file_path: "result.txt" } },
+          ],
+          { userMessageUuids: [h.claude.promptUuid(0)] },
+        ),
+      );
+      yield* h.steerTurn(turn, "hi");
+      yield* TestClock.adjust("10 seconds");
+      assert.deepEqual(moves, []);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   // regression: #23948 steers stay pending until command_lifecycle: started and keep the turn open
   it.effect("keeps a steer pending until Claude starts it", () =>
     Effect.gen(function* () {
@@ -4150,6 +4200,17 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         yield* h.startTurn("Five", { modelSelection: sel("claude-haiku-6") });
         assert.deepEqual(pins(), [undefined, undefined]);
       }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("keeps a running turn's catalog for a steer after a catalog refresh", () =>
+    Effect.gen(function* () {
+      const modelCatalog = yield* Ref.make(BUNDLED_CLAUDE_MODEL_CATALOG);
+      const h = yield* makeClaudeHarness({ modelCatalog: Ref.get(modelCatalog) });
+      const turn = yield* h.startTurn("Hello");
+      yield* Ref.set(modelCatalog, { models: [] });
+      yield* h.steerTurn(turn, "Keep going");
+      assert.equal(h.claude.offers()[1]?.message.content, "Ultrathink:\nKeep going");
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect(
@@ -5394,6 +5455,142 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect.each([
+    "streamed retry",
+    "non-streaming fallback",
+    "stopped before the retry shows text",
+  ] as const)("withdraws the partial replies of attempts Claude abandoned: %s", (recovery) =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Say gw-ok");
+      const droppedAttempt = (id: string) => [
+        F.streamDelta({ type: "message_start", message: { id } }),
+        F.streamDelta({
+          type: "content_block_start",
+          index: 0,
+          content_block: { type: "text", text: "" },
+        }),
+        F.streamDelta({
+          type: "content_block_delta",
+          index: 0,
+          delta: { type: "text_delta", text: "gw-ok " },
+        }),
+        F.streamDelta({ type: "content_block_stop", index: 0 }),
+        F.streamDelta({ type: "message_stop" }),
+      ];
+      const retryText = F.streamDelta({
+        type: "content_block_delta",
+        index: 0,
+        delta: { type: "text_delta", text: "gw-ok done" },
+      });
+      const frames = {
+        "streamed retry": () => [
+          ...droppedAttempt("msg_16"),
+          F.apiRetry({ attempt: 1, errorStatus: null, error: "unknown" }),
+          F.streamDelta({ type: "message_start", message: { id: "msg_17" } }),
+          F.streamDelta({
+            type: "content_block_start",
+            index: 0,
+            content_block: { type: "text", text: "" },
+          }),
+          retryText,
+          F.assistantText("gw-ok done", { messageId: "msg_17" }),
+          F.streamDelta({ type: "content_block_stop", index: 0 }),
+          F.streamDelta({ type: "message_stop" }),
+          F.result({ result: "gw-ok done" }),
+        ],
+        // msg_39 is cut before any text, so msg_38's partial must still be withdrawn.
+        "non-streaming fallback": () => [
+          ...droppedAttempt("msg_38"),
+          F.apiRetry({ attempt: 1, errorStatus: null, error: "unknown" }),
+          F.streamDelta({ type: "message_start", message: { id: "msg_39" } }),
+          F.streamDelta({
+            type: "content_block_start",
+            index: 0,
+            content_block: { type: "thinking", thinking: "" },
+          }),
+          F.streamDelta({
+            type: "content_block_delta",
+            index: 0,
+            delta: { type: "thinking_delta", thinking: "Retrying" },
+          }),
+          F.streamDelta({ type: "content_block_stop", index: 0 }),
+          F.streamDelta({ type: "message_stop" }),
+          F.apiRetry({ attempt: 2, errorStatus: null, error: "unknown" }),
+          F.assistantText("gw-ok done", { messageId: "msg_41" }),
+          F.result({ result: "gw-ok done" }),
+        ],
+        "stopped before the retry shows text": () => [
+          ...droppedAttempt("msg_16"),
+          F.apiRetry({ attempt: 1, errorStatus: null, error: "unknown" }),
+          F.streamDelta({ type: "message_start", message: { id: "msg_17" } }),
+          F.streamDelta({
+            type: "content_block_start",
+            index: 0,
+            content_block: { type: "thinking", thinking: "" },
+          }),
+          F.streamDelta({
+            type: "content_block_delta",
+            index: 0,
+            delta: { type: "thinking_delta", thinking: "Retrying" },
+          }),
+          // Whitespace alone is not replacement text.
+          F.streamDelta({
+            type: "content_block_start",
+            index: 1,
+            content_block: { type: "text", text: "" },
+          }),
+          F.streamDelta({
+            type: "content_block_delta",
+            index: 1,
+            delta: { type: "text_delta", text: " " },
+          }),
+          F.assistantText("", {
+            messageId: "msg_17",
+            content: [{ type: "thinking", thinking: "Retrying", signature: "sig" }],
+          }),
+          F.streamDelta({ type: "content_block_stop", index: 0 }),
+          F.result({ result: "", terminalReason: "aborted_streaming" }),
+        ],
+      }[recovery]();
+      const withdrawn = () =>
+        h.harness
+          .turnItems()
+          .filter((i) => i.type === "assistant_message" && i.status === "cancelled")
+          .map((i) => [i.nativeItemRef?.nativeId, i.type === "assistant_message" && i.text]);
+      const expectedWithdrawn = {
+        "streamed retry": ["msg_16"],
+        "non-streaming fallback": ["msg_38"],
+        "stopped before the retry shows text": [],
+      }[recovery].map((id) => [`${id}:text:0`, ""]);
+      const textAt = frames.indexOf(retryText);
+      if (textAt >= 0) {
+        yield* h.claude.emitAll(frames.slice(0, textAt));
+        yield* h.claude.emitAndWait(retryText);
+        yield* TestClock.adjust("50 millis");
+        yield* h.harness.awaitEventOf(
+          "turn_item.updated",
+          (e) => e.turnItem.nativeItemRef?.nativeId === "msg_17:text:0",
+        );
+        // The partial is withdrawn before the retry's text shows, not at its snapshot.
+        assert.deepEqual(withdrawn(), expectedWithdrawn);
+      }
+      yield* h.claude.emitAll(frames.slice(textAt + 1));
+      const stopped = recovery === "stopped before the retry shows text";
+      assert.equal((yield* h.awaitTerminal(1)).status, stopped ? "interrupted" : "completed");
+      assert.deepEqual(withdrawn(), expectedWithdrawn);
+      const kept = h.harness
+        .turnItems()
+        .filter((i) => i.type === "assistant_message" && i.status !== "cancelled");
+      assert.deepEqual(
+        kept.map((i) => i.type === "assistant_message" && i.text),
+        stopped ? ["gw-ok ", " "] : ["gw-ok done"],
+      );
+      // A cut-off partial's status is not settled here; only its text must survive.
+      if (!stopped) assert.equal(kept[0]?.status, "completed");
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   // regression: #15892 #53514 tool non-execution metadata, failed web_search error text, Edit/Write diffs
   it.effect(
     "preserves tool non-execution metadata, WebSearch errors, and Edit/Write diff patches",
@@ -5539,12 +5736,14 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
   );
 
   it.effect.each([
-    { terminalReason: "aborted_streaming" as const, steered: false, queryExits: false },
-    { terminalReason: "aborted_streaming" as const, steered: true, queryExits: false },
-    { terminalReason: "aborted_tools" as const, steered: true, queryExits: true },
-  ])(
-    "handles $terminalReason (steered=$steered, exits=$queryExits)",
-    ({ terminalReason, steered, queryExits }) =>
+    { terminalReason: "aborted_streaming", steered: false, queryExits: false, streamed: false },
+    { terminalReason: "aborted_streaming", steered: true, queryExits: false, streamed: false },
+    // Text cut off with no SDK snapshot stays when the steered follow-up message starts.
+    { terminalReason: "aborted_streaming", steered: true, queryExits: false, streamed: true },
+    { terminalReason: "aborted_tools", steered: true, queryExits: true, streamed: false },
+  ] as const)(
+    "handles $terminalReason (steered=$steered, exits=$queryExits, streamed=$streamed)",
+    ({ terminalReason, steered, queryExits, streamed }) =>
       Effect.gen(function* () {
         const h = yield* makeClaudeHarness();
         const turn = yield* h.startTurn("Audit the settings pages.");
@@ -5566,7 +5765,22 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
               index: 0,
               delta: { type: "thinking_delta", thinking: "Weighing the mock" },
             }),
-            F.assistantText(partialText),
+            ...(streamed
+              ? [
+                  F.streamDelta({
+                    type: "content_block_start",
+                    index: 1,
+                    content_block: { type: "text", text: "" },
+                  }),
+                  F.streamDelta({
+                    type: "content_block_delta",
+                    index: 1,
+                    delta: { type: "text_delta", text: partialText },
+                  }),
+                  F.streamDelta({ type: "content_block_stop", index: 1 }),
+                  F.streamDelta({ type: "message_stop" }),
+                ]
+              : [F.assistantText(partialText)]),
           ]);
         }
         yield* h.claude.emitAndWait(
@@ -5613,7 +5827,8 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
             const partial = h.harness
               .turnItems()
               .find((i) => i.type === "assistant_message" && i.text === partialText);
-            assert.equal(partial?.status, "interrupted");
+            assert.exists(partial);
+            if (!streamed) assert.equal(partial?.status, "interrupted");
           }
         }
         if (steered) {
@@ -8041,6 +8256,97 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           }),
         );
       }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each([false, true])("keeps both notices pending (later: %s)", (later) =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      const commandTaskId = "bxcazk1gd";
+      const commandToolUseId = "toolu_command_after_monitor";
+      const commandNotice = F.taskNotification({
+        taskId: commandTaskId,
+        toolUseId: commandToolUseId,
+        summary: 'Background command "Echo the token" completed (exit code 0)',
+        runId: "run-command",
+      });
+      yield* h.startTurn("Watch the monitor, run the command in background, then reply.");
+      yield* h.claude.emitAll([
+        F.taskStarted({
+          taskId: WAKE_TASK_ID,
+          toolUseId: WAKE_TOOL_USE_ID,
+          description: WAKE_TASK_DESCRIPTION,
+          isBackgrounded: true,
+          taskType: "local_bash",
+          runId: "run-monitor",
+        }),
+        F.taskStarted({
+          taskId: commandTaskId,
+          toolUseId: commandToolUseId,
+          description: "Echo the token",
+          isBackgrounded: true,
+          taskType: "local_bash",
+          runId: "run-command",
+        }),
+        F.taskNotification({
+          taskId: WAKE_TASK_ID,
+          toolUseId: WAKE_TOOL_USE_ID,
+          summary: WAKE_SUMMARY,
+          runId: "run-monitor",
+        }),
+        ...(later ? [] : [commandNotice]),
+        F.assistantText("one\ntwo\nthree"),
+        turnOneResult,
+      ]);
+      yield* h.awaitTerminal(1);
+      assert.isTrue(yield* h.hasPendingBackgroundWork);
+
+      // Claude Code answers queued items one turn each; Monitor events name no run.
+      for (const ordinal of [2, 3]) {
+        yield* h.claude.emitAndWait(wakeTurnInit);
+        yield* h.claude.emitAndWait(F.assistantText("event"));
+        yield* h.awaitContinuation(ordinal - 1);
+        yield* h.startWakeTurn("Background task completed.", { providerTurnOrdinal: ordinal });
+        if (later && ordinal === 2) yield* h.claude.emitAndWait(commandNotice);
+        yield* h.claude.emitAndWait(
+          F.result({ result: "event", origin: { kind: "task-notification" } }),
+        );
+        yield* h.awaitTerminal(ordinal);
+        assert.sameMembers(
+          h.publishedRoster().map((task) => task.taskId),
+          [WAKE_TASK_ID, commandTaskId],
+        );
+        assert.isTrue(
+          yield* h.hasPendingBackgroundWork,
+          "a Monitor event turn answers no held notice",
+        );
+      }
+
+      // The Monitor's own notice ends with an empty lifecycle result naming its run.
+      yield* h.claude.emitAndWait(
+        F.result({
+          result: "",
+          numTurns: 0,
+          origin: { kind: "task-notification", runId: "run-monitor" },
+        }),
+      );
+      assert.isTrue(
+        yield* h.hasPendingBackgroundWork,
+        "the command's notice has not had its wake turn yet",
+      );
+
+      yield* h.claude.emitAndWait(wakeTurnInit);
+      yield* h.claude.emitAndWait(F.assistantText("SUB-TOKEN"));
+      yield* h.awaitContinuation(3);
+      yield* h.startWakeTurn("Background task completed.", { providerTurnOrdinal: 4 });
+      yield* h.claude.emitAndWait(
+        F.result({
+          result: "SUB-TOKEN",
+          origin: { kind: "task-notification", runId: "run-command" },
+        }),
+      );
+      yield* h.awaitTerminal(4);
+      assert.isFalse(yield* h.hasPendingBackgroundWork);
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect(
@@ -10775,6 +11081,36 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
             }),
           );
         }).pipe(Effect.provide(layerAdapterTest)),
+    );
+
+    it.effect("keeps /goal active when Claude's Stop-hook block cap ends the turn", () =>
+      Effect.gen(function* () {
+        const condition = "The file never.txt exists";
+        const h = yield* makeClaudeHarness();
+        yield* h.startTurn(`/goal ${condition}`);
+        yield* h.claude.emitAll([
+          syntheticFrame(`Goal set: ${condition}`),
+          F.assistantText("The file does not exist."),
+          stopHookFeedback("goal-check-1", condition, "The file is missing."),
+          F.assistantText("The file is still missing."),
+          stopHookFeedback("goal-check-2", condition, "The file is still missing."),
+          F.raw({
+            type: "system",
+            subtype: "notification",
+            key: "stop-hook-block-cap",
+            text: "A hook blocked the turn from ending 2 consecutive times — overriding and ending turn.",
+            priority: "high",
+            color: "warning",
+            uuid: "stop-hook-block-cap-1",
+          }),
+          F.result({ result: "The file is still missing." }),
+        ]);
+        assert.equal((yield* h.awaitTerminal(1)).status, "completed");
+        const goals = h.harness
+          .eventsOf("provider_thread.updated")
+          .flatMap((e) => (e.providerThread.goal != null ? [e.providerThread.goal] : []));
+        assert.equal(goals.at(-1)?.status, "active");
+      }).pipe(Effect.provide(layerAdapterTest)),
     );
   });
 });

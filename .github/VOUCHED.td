@@ -46,6 +46,7 @@ github:jamesx0416
 github:jappyjan
 github:jasonLaster
 github:JoeEverest
+github:joelhooks
 github:jschachter
 github:justsomelegs
 github:kridaydave
@@ -69,6 +70,7 @@ github:nexxeln
 github:nmggithub
 github:Noojuno
 github:notkainoa
+github:only21mil
 github:PatrickBauer
 github:pc-style
 github:PixPMusic
@@ -77,6 +79,7 @@ github:RakshithBhat03
 github:realAhmedRoach
 github:Rishet11
 github:ryanrhughes
+github:sabrehagen
 github:saphid
 github:scratchyone
 github:sethwebster

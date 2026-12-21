@@ -262,6 +262,7 @@ it.layer(layerTest)("ThreadSearch", (it) => {
         readonly opcode: string;
         readonly p1: number;
         readonly p3: number;
+        readonly p4: string | null;
       }>`EXPLAIN ${ThreadSearch.olderSettledTitleCandidatesQuery(sql, { before: "2026-06-01T00:00:00.000Z", projectIds: null })}`;
       const seekIndex = olderSettled.findIndex((row) => row.opcode === "DeferredSeek");
       assert.isAtLeast(seekIndex, 0);
@@ -273,6 +274,11 @@ it.layer(layerTest)("ThreadSearch", (it) => {
         .slice(seekIndex + 1, tableReadIndex)
         .filter((row) => row.opcode === "Column" && row.p1 === seek.p1);
       assert.isAtLeast(indexReadsBeforeTable.length, 4);
+      // The scored fields come from one multi-path extract, not one parse of payload_json each.
+      const payloadExtracts = olderSettled.filter(
+        (row) => row.opcode.includes("Function") && row.p4?.startsWith("json_extract("),
+      );
+      assert.isAtMost(payloadExtracts.length, 3);
     }),
   );
 
@@ -850,6 +856,26 @@ it.layer(layerTest)("ThreadSearch.searchOlderSettled", (it) => {
         }),
         id("note"),
       );
+      assert.notInclude(
+        yield* search.searchOlderSettled({
+          query: "laptop unrelated",
+          before,
+          messageThreadIds: [],
+        }),
+        id("note"),
+      );
+      // A renamed thread is scored by its new title on the next search.
+      yield* projections.apply(
+        thread(id("note"), project, { title: "Kestrel feathers", settledAt: old }),
+      );
+      assert.notInclude(
+        yield* search.searchOlderSettled({ query: "unrelated", before, messageThreadIds: [] }),
+        id("note"),
+      );
+      assert.include(
+        yield* search.searchOlderSettled({ query: "feathers", before, messageThreadIds: [] }),
+        id("note"),
+      );
       // A thread linked to the issue a query names comes before one that only mentions it.
       yield* Effect.forEach(
         [
@@ -1084,6 +1110,12 @@ it.effect("starts snippets a few words before the match so one line shows it", (
       ThreadSearch.buildSearchSnippet("```py\nf(**kwargs)\n```\n\n**/a and **b**", 0),
       "py f(**kwargs) **/a and b",
     );
+    // An unpaired backtick is literal text; an unclosed fence opening a line still goes.
+    assert.equal(
+      ThreadSearch.buildSearchSnippet("Press ` then ``` to open the console", 0),
+      "Press ` then ``` to open the console",
+    );
+    assert.equal(ThreadSearch.buildSearchSnippet("Run:\n   ```sh\nls -la", 0), "Run: sh ls -la");
     // A bold span reaching past either end of the excerpt still loses its marks.
     const longBold = `**needle ${"important text ".repeat(40)}end**`;
     assert.match(snippet(longBold, "needle"), /^needle important text /);
