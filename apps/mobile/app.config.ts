@@ -420,7 +420,8 @@ const config: ExpoConfig = {
     [
       "expo-image-picker",
       {
-        photosPermission: false,
+        photosPermission:
+          "Allow T4 Code to display your recent photos and videos so you can quickly attach them to messages.",
         // `false` makes this plugin add RECORD_AUDIO to blockedPermissions, breaking Android dictation.
         microphonePermission,
       },
