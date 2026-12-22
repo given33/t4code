@@ -1039,8 +1039,13 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   Layer.provideMerge(layerWorkspace),
   Layer.provideMerge(ProjectEnrichmentService.layer),
   Layer.provideMerge(Layer.mergeAll(NativeAppIconResolver.layer, layerProjectFaviconResolver)),
+  Layer.provideMerge(
+    RealmGate.layer.pipe(
+      Layer.provide(ProjectStore.layer),
+      Layer.provide(layerRepositoryIdentityResolver),
+    ),
+  ),
   Layer.provideMerge(layerRepositoryIdentityResolver),
-  Layer.provideMerge(RealmGate.layer.pipe(Layer.provide(ProjectStore.layer))),
   Layer.provideMerge(BotTurnHooks.layer),
   Layer.provideMerge(CodexManagedTokenBroker.layer),
   Layer.provideMerge(layerServerEnvironment),
