@@ -54,6 +54,10 @@
       "types": "./src/highlightingExtensions.ts",
       "default": "./src/highlightingExtensions.ts"
     },
+    "./xml-document": {
+      "types": "./src/xmlDocument.ts",
+      "default": "./src/xmlDocument.ts"
+    },
     "./zip/bounded-zip": {
       "types": "./src/zip/boundedZip.ts",
       "default": "./src/zip/boundedZip.ts"
@@ -69,6 +73,10 @@
     "./zip/error-messages": {
       "types": "./src/zip/zipErrorMessages.ts",
       "default": "./src/zip/zipErrorMessages.ts"
+    },
+    "./zip/tree": {
+      "types": "./src/zip/zipTree.ts",
+      "default": "./src/zip/zipTree.ts"
     },
     "./workspace-basename-lookup": {
       "types": "./src/workspaceBasenameLookup.ts",
@@ -101,6 +109,10 @@
     "./contract-labels": {
       "types": "./src/contractLabels.ts",
       "default": "./src/contractLabels.ts"
+    },
+    "./tools-settings": {
+      "types": "./src/toolsSettings.ts",
+      "default": "./src/toolsSettings.ts"
     },
     "./workflows": {
       "types": "./src/workflows.ts",
@@ -250,6 +262,10 @@
       "types": "./src/connectDeviceNotices.ts",
       "default": "./src/connectDeviceNotices.ts"
     },
+    "./host-storage": {
+      "types": "./src/hostStorage.ts",
+      "default": "./src/hostStorage.ts"
+    },
     "./environment": {
       "types": "./src/environment/index.ts",
       "default": "./src/environment/index.ts"
@@ -321,6 +337,10 @@
     "./state/auth": {
       "types": "./src/state/auth.ts",
       "default": "./src/state/auth.ts"
+    },
+    "./state/asset-image-cache-key": {
+      "types": "./src/state/assetImageCacheKey.ts",
+      "default": "./src/state/assetImageCacheKey.ts"
     },
     "./state/assets": {
       "types": "./src/state/assets.ts",
@@ -964,6 +984,7 @@
     "effect": "catalog:",
     "emoji-regex": "10.6.0",
     "emojibase-data": "18.0.0",
+    "entities": "8.1.0",
     "gt-i18n": "12.0.0-samsara.21",
     "jszip": "3.10.1",
     "lucide": "0.564.0",
