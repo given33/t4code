@@ -1,5 +1,13 @@
 import { resolveTimelineMinimapPreview, type TimelineMinimapItem } from "./timelineMinimapItems";
-import { useImperativeHandle, useRef, useState, type MouseEvent, type Ref } from "react";
+import {
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+  type MouseEvent,
+  type Ref,
+  type SyntheticEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
@@ -7,6 +15,8 @@ import { Button } from "../ui/button";
 import {
   resolveTimelineMinimapHeightStyle,
   resolveTimelineMinimapIndexFromPointer,
+  resolveTimelineMinimapMarkCount,
+  resolveTimelineMinimapMarkIndex,
   resolveTimelineMinimapNavigationInteractive,
   resolveTimelineMinimapTopPercent,
   TIMELINE_MINIMAP_MIN_ITEMS,
@@ -32,6 +42,8 @@ function onMouseButtonsReleased(target: HTMLElement, onRelease: () => void): () 
   view.addEventListener("mousemove", check);
   return stop;
 }
+
+type MinimapControl = "rail" | "previous" | "next";
 
 export function TimelineMinimap({
   ref,
@@ -60,15 +72,34 @@ export function TimelineMinimap({
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
   const [atEnd, setAtEnd] = useState(false);
 
-  const pressedOnStripRef = useRef(false);
-  const [passThrough, setPassThrough] = useState(false);
-  const [, setRailHeight] = useState(0);
+  const [railHeight, setRailHeight] = useState(0);
   const railRef = (node: HTMLDivElement | null) => {
     if (!node) return;
     setRailHeight(node.getBoundingClientRect().height);
     return observeResize(node, ([entry]) => {
       if (entry) setRailHeight(entry.contentRect.height);
     });
+  };
+
+  const pressedOnStripRef = useRef(false);
+  const [passThrough, setPassThrough] = useState(false);
+  // The painted layer is not a descendant of the hit targets, so CSS :hover and :focus can't reach it.
+  const [hoveredControl, setHoveredControl] = useState<MinimapControl | null>(null);
+  const [focus, setFocus] = useState<{ control: MinimapControl; visible: boolean } | null>(null);
+  const trackControl = (control: MinimapControl) => {
+    const updateFocus = (event: SyntheticEvent<HTMLElement>) =>
+      setFocus({
+        control,
+        visible: event.currentTarget.matches(":focus-visible, :has(:focus-visible)"),
+      });
+    return {
+      onMouseEnter: () => setHoveredControl(control),
+      onMouseLeave: () => setHoveredControl(null),
+      onFocus: updateFocus,
+      // A key press makes a mouse-focused control :focus-visible without another focus event.
+      onKeyDown: updateFocus,
+      onBlur: () => setFocus(null),
+    };
   };
 
   const resolvedActiveIndex =
@@ -88,6 +119,13 @@ export function TimelineMinimap({
     resolvedCurrentIndex === null ? null : (items[resolvedCurrentIndex - 1] ?? null);
   const nextItem =
     resolvedCurrentIndex === null || atEnd ? null : (items[resolvedCurrentIndex + 1] ?? null);
+  // A focused button that becomes disabled loses focus without a blur event.
+  if (
+    (focus?.control === "previous" && previousItem === null) ||
+    (focus?.control === "next" && nextItem === null)
+  ) {
+    setFocus(null);
+  }
   useImperativeHandle(ref, () => ({
     setCurrentIndex,
     setAtEnd,
@@ -97,6 +135,18 @@ export function TimelineMinimap({
       return item !== null;
     },
   }));
+
+  // A rail too short for every item groups neighbours onto one strip; the pointer and
+  // keyboard still resolve single items.
+  const markCount = resolveTimelineMinimapMarkCount(items.length, railHeight);
+  const marks: TimelineMinimapItem[][] = Array.from({ length: markCount }, () => []);
+  for (const [index, item] of items.entries()) {
+    marks[resolveTimelineMinimapMarkIndex(index, items.length, markCount)]?.push(item);
+  }
+  const activeMarkIndex =
+    resolvedActiveIndex === null
+      ? null
+      : resolveTimelineMinimapMarkIndex(resolvedActiveIndex, items.length, markCount);
 
   const resolveActiveIndexFromPointer = (event: MouseEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -124,26 +174,25 @@ export function TimelineMinimap({
     return null;
   }
 
-  const minimap = (
+  const railControl = trackControl("rail");
+  const hitArea = (
     <div
       className={cn(
-        "group/minimap pointer-events-none absolute bottom-0 h-[calc(100cqh+var(--chat-header-height,0px))] w-18",
+        "pointer-events-none absolute bottom-0 h-[calc(100cqh+var(--chat-header-height,0px))] w-18",
         // Align to the viewport edge even when the scroller's lane insets differ.
         "left-[calc(50%-50cqw+(var(--chat-lane-inset-end,0px)-var(--chat-lane-inset-start,0px))/2)]",
-        hasPersistentGutter
-          ? "opacity-100"
-          : "hidden opacity-0 transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100 [@media(pointer:fine)]:block",
+        !hasPersistentGutter && "hidden [@media(pointer:fine)]:block",
       )}
       data-testid="timeline-minimap"
       data-persistent-gutter={hasPersistentGutter ? "true" : "false"}
     >
       <div className="relative h-full w-full select-none">
         <div
-          ref={railRef}
           className={cn(
             "absolute top-1/2 -translate-y-1/2",
             hitStripWidth > 0 && !passThrough ? "pointer-events-auto" : "pointer-events-none",
           )}
+          ref={railRef}
           onMouseDown={(event) => {
             if (pressedOnStripRef.current) return;
             pressedOnStripRef.current = true;
@@ -165,6 +214,7 @@ export function TimelineMinimap({
           <TimelineMinimapNavigationButton
             direction="previous"
             disabled={previousItem === null}
+            controlProps={trackControl("previous")}
             interactive={navigationInteractive}
             onClick={() => {
               if (previousItem) onSelect(previousItem);
@@ -172,8 +222,11 @@ export function TimelineMinimap({
           />
           <button
             aria-label={gt`Jump to message: ${{ text: activeItem?.userText ?? gt`User message` }}`}
-            className="absolute inset-y-0 left-0 w-full cursor-pointer bg-transparent before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-            onBlur={() => setActiveIndex(null)}
+            className="absolute inset-y-0 left-0 w-full cursor-pointer bg-transparent before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none"
+            onBlur={() => {
+              railControl.onBlur();
+              setActiveIndex(null);
+            }}
             onClick={(event) => {
               const withoutPointer = event.detail === 0;
               const nextIndex = withoutPointer
@@ -185,7 +238,10 @@ export function TimelineMinimap({
               }
               if (!withoutPointer) event.currentTarget.blur();
             }}
-            onFocus={() => setActiveIndex((current) => current ?? resolvedCurrentIndex ?? 0)}
+            onFocus={(event) => {
+              railControl.onFocus(event);
+              setActiveIndex((current) => current ?? resolvedCurrentIndex ?? 0);
+            }}
             // Capture so Escape dismisses the preview before embedded side-chat bubble listeners.
             onKeyDownCapture={(event) => {
               if (event.key !== "Escape" || activeItem === null || event.defaultPrevented) return;
@@ -209,54 +265,22 @@ export function TimelineMinimap({
                 setActiveIndex(items.length - 1);
               }
             }}
-            onMouseLeave={() => setActiveIndex(null)}
+            onMouseEnter={railControl.onMouseEnter}
+            onMouseLeave={() => {
+              railControl.onMouseLeave();
+              setActiveIndex(null);
+            }}
             onMouseMove={(event) => {
               if (event.buttons !== 0 && !pressedOnStripRef.current) return;
               updateActiveIndexFromPointer(event);
             }}
             onMouseDown={(event) => event.preventDefault()}
             type="button"
-          >
-            {items.map((item, index) => {
-              const top = `${resolveTimelineMinimapTopPercent(index, items.length)}%`;
-              const activeDistance =
-                resolvedActiveIndex === null ? null : Math.abs(index - resolvedActiveIndex);
-              return (
-                // Compositor-friendly on purpose: in-view state and the hover
-                // fisheye animate constantly (every scroll tick and streaming
-                // update flips a band of strips), so the strip animates only
-                // transform and opacity.
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "pointer-events-none absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 rounded-full transition-transform duration-150 after:absolute after:inset-0 after:rounded-full after:bg-foreground/55 after:opacity-0 after:transition-opacity after:duration-150 data-[in-view=true]:after:opacity-100",
-                    activeDistance === 0 ? "bg-muted-foreground/60" : "bg-muted-foreground/25",
-                    activeDistance === 0
-                      ? "scale-x-100"
-                      : activeDistance === 1
-                        ? "scale-x-[0.667]"
-                        : activeDistance === 2
-                          ? "scale-x-[0.417]"
-                          : "scale-x-[0.333]",
-                  )}
-                  data-in-view="false"
-                  data-minimap-strip
-                  key={item.id}
-                  ref={(node) => {
-                    if (node) {
-                      stripMap.set(item.id, node);
-                    } else {
-                      stripMap.delete(item.id);
-                    }
-                  }}
-                  style={{ top }}
-                />
-              );
-            })}
-          </button>
+          />
           <TimelineMinimapNavigationButton
             direction="next"
             disabled={nextItem === null}
+            controlProps={trackControl("next")}
             interactive={navigationInteractive}
             onClick={() => {
               if (nextItem) onSelect(nextItem);
@@ -269,24 +293,81 @@ export function TimelineMinimap({
   return (
     <>
       {createPortal(
-        <div className="pointer-events-none visible sticky bottom-0 z-40 h-0">{minimap}</div>,
+        <div className="pointer-events-none visible sticky bottom-0 z-40 h-0">{hitArea}</div>,
         scrollNode,
       )}
-      {activeItem ? (
-        // Display-only: it overlaps the message column, and the strip keeps tracking beneath it.
+      {/* Everything visible is painted outside the scroller, or macOS scroll bounce drags it with the messages. */}
+      <div
+        className={cn(
+          "pointer-events-none absolute bottom-0 left-0 top-[calc(-1*var(--chat-header-height,0px))] z-40 select-none",
+          !hasPersistentGutter &&
+            "hidden transition-opacity duration-150 [@media(pointer:fine)]:block",
+          !hasPersistentGutter && hoveredControl === null && focus === null && "opacity-0",
+        )}
+      >
         <div
-          className={cn(
-            "pointer-events-none absolute bottom-0 left-0 top-[calc(-1*var(--chat-header-height,0px))] z-40 select-none",
-            !hasPersistentGutter && "transition-opacity duration-150 starting:opacity-0",
-          )}
+          className="absolute top-1/2 -translate-y-1/2"
+          style={{
+            height: resolveTimelineMinimapHeightStyle(items.length),
+            left: hitStripLeft,
+          }}
         >
-          <div
-            className="absolute top-1/2 -translate-y-1/2"
-            style={{
-              height: resolveTimelineMinimapHeightStyle(items.length),
-              left: hitStripLeft,
-            }}
-          >
+          {focus?.control === "rail" && focus.visible ? (
+            <span
+              className="absolute inset-y-0 left-0 ring-2 ring-inset ring-ring/70"
+              style={{ width: hitStripWidth }}
+            />
+          ) : null}
+          {(["previous", "next"] as const).map((direction) => (
+            <TimelineMinimapNavigationIcon
+              key={direction}
+              direction={direction}
+              disabled={(direction === "previous" ? previousItem : nextItem) === null}
+              hovered={hoveredControl === direction}
+              focused={focus?.control === direction}
+              focusVisible={focus?.control === direction && focus.visible}
+            />
+          ))}
+          {marks.map((markItems, index) => {
+            const top = `${resolveTimelineMinimapTopPercent(index, markCount)}%`;
+            const activeDistance =
+              activeMarkIndex === null ? null : Math.abs(index - activeMarkIndex);
+            return (
+              // Compositor-friendly on purpose: in-view state and the hover
+              // fisheye animate constantly (every scroll tick and streaming
+              // update flips a band of strips), so the strip animates only
+              // transform and opacity.
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 rounded-full transition-transform duration-150 after:absolute after:inset-0 after:rounded-full after:bg-foreground/55 after:opacity-0 after:transition-opacity after:duration-150 data-[in-view=true]:after:opacity-100",
+                  activeDistance === 0 ? "bg-muted-foreground/60" : "bg-muted-foreground/25",
+                  activeDistance === 0
+                    ? "scale-x-100"
+                    : activeDistance === 1
+                      ? "scale-x-[0.667]"
+                      : activeDistance === 2
+                        ? "scale-x-[0.417]"
+                        : "scale-x-[0.333]",
+                )}
+                data-in-view="false"
+                data-minimap-strip
+                key={markItems[0]?.id ?? index}
+                ref={(node) => {
+                  if (!node) return;
+                  for (const item of markItems) stripMap.set(item.id, node);
+                  return () => {
+                    for (const item of markItems) {
+                      if (stripMap.get(item.id) === node) stripMap.delete(item.id);
+                    }
+                  };
+                }}
+                style={{ top }}
+              />
+            );
+          })}
+          {activeItem ? (
+            // Display-only: it overlaps the message column, and the strip keeps tracking beneath it.
             <span
               className="absolute left-8 w-80 -translate-y-1/2"
               style={{ top: `${activeTopPercent}%` }}
@@ -309,38 +390,46 @@ export function TimelineMinimap({
                 ) : null}
               </span>
             </span>
-          </div>
+          ) : null}
         </div>
-      ) : null}
+      </div>
     </>
   );
 }
 
+const NAVIGATION_PLACEMENT = {
+  previous: "absolute left-1 z-10 inline-flex -translate-x-1/2 bottom-[calc(100%+6px)]",
+  next: "absolute left-1 z-10 inline-flex -translate-x-1/2 top-[calc(100%+6px)]",
+};
+
+/** The invisible hit target; `TimelineMinimapNavigationIcon` paints it. */
 function TimelineMinimapNavigationButton({
   direction,
   disabled,
   interactive,
+  controlProps,
   onClick,
 }: {
   direction: "previous" | "next";
   disabled: boolean;
   interactive: boolean;
+  controlProps: ComponentProps<"span">;
   onClick: () => void;
 }) {
   const gt = useGT();
   const previous = direction === "previous";
   const label = previous ? gt`Previous turn` : gt`Next turn`;
-  const Icon = previous ? ChevronUpIcon : ChevronDownIcon;
 
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <span
+            {...controlProps}
             className={cn(
-              "absolute left-1 z-10 inline-flex -translate-x-1/2 opacity-0 transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100",
+              NAVIGATION_PLACEMENT[direction],
+              "opacity-0",
               interactive ? "pointer-events-auto" : "pointer-events-none",
-              previous ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]",
             )}
           />
         }
@@ -352,11 +441,47 @@ function TimelineMinimapNavigationButton({
           size="icon-micro"
           type="button"
           variant="ghost-muted"
-        >
-          <Icon className="size-4 text-foreground/90" />
-        </Button>
+        />
       </TooltipTrigger>
       <TooltipPopup side={previous ? "top" : "bottom"}>{label}</TooltipPopup>
     </Tooltip>
+  );
+}
+
+function TimelineMinimapNavigationIcon({
+  direction,
+  disabled,
+  hovered,
+  focused,
+  focusVisible,
+}: {
+  direction: "previous" | "next";
+  disabled: boolean;
+  hovered: boolean;
+  focused: boolean;
+  focusVisible: boolean;
+}) {
+  const Icon = direction === "previous" ? ChevronUpIcon : ChevronDownIcon;
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        NAVIGATION_PLACEMENT[direction],
+        "rounded-sm transition-opacity duration-150",
+        focusVisible && "ring-2 ring-inset ring-ring",
+        hovered || focused ? "opacity-100" : "opacity-0",
+      )}
+      data-minimap-navigation-icon={direction}
+    >
+      <Button
+        aria-disabled={disabled}
+        data-pressed={hovered && !disabled ? "" : undefined}
+        render={<span />}
+        size="icon-micro"
+        variant="ghost-muted"
+      >
+        <Icon className="size-4 text-foreground/90" />
+      </Button>
+    </span>
   );
 }

@@ -991,6 +991,40 @@
     " reagiu com o emoji de olhos"
   ],
   "282ea8ade30077e7": "Você",
+  "f9365a94ba556723": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "label"
+          ],
+          ", ",
+          [
+            "count"
+          ],
+          " camada da pilha até #",
+          [
+            "number"
+          ]
+        ],
+        "other": [
+          [
+            "label"
+          ],
+          ", ",
+          [
+            "count"
+          ],
+          " camadas da pilha até #",
+          [
+            "number"
+          ]
+        ]
+      }
+    ]
+  ],
   "fdd298e5952bda51": "Responda à pergunta para editar as mensagens na fila",
   "e91952ce5869d80c": "agora",
   "a97d902d2ae15d65": [
@@ -6099,6 +6133,31 @@
   "bbb06b41a032f146": "Subagentes em execução",
   "62d0b7045746d0a3": "Tempo e status",
   "064952735a6b1186": "Espaçador",
+  "cbf47c59b0ae22c4": "Conectado",
+  "a41f942a5d5544d7": "Precisa de login",
+  "c7b3ae5f93e6f973": "Outros servidores",
+  "e68dd637d9cfef4e": "O Gateway MCP está desativado, então você não pode fazer login aqui.",
+  "ebdbdde697bb064d": "O Gateway MCP está desativado, então os agentes não usam estes logins.",
+  "8fe865d8891b046f": "O Gateway MCP está desativado. Ative-o em Labs para usar logins aqui.",
+  "62f675cebd956a18": "Desativado",
+  "252a69beb81ec9d8": "Desativado nas configurações. O T4 Code ainda mantém o login.",
+  "0462bb0803bc46c8": "Local",
+  "2c5cc3b97be06959": "Roda nesta máquina. O T4 Code ainda mantém o login.",
+  "4fb23f60717d69d3": "HTTP simples",
+  "d5445e4e188b2715": "HTTP sem criptografia para outra máquina; o T4 Code não envia login para ele. O T4 Code ainda mantém o login.",
+  "500ee9f256ddaf2f": "Certificado não confiável",
+  "19751f73cb44cd05": "O T4 Code não conseguiu verificar o certificado TLS do servidor MCP ao consultar as opções de login. Se você usa uma autoridade certificadora privada, defina NODE_EXTRA_CA_CERTS com o caminho do arquivo PEM dessa autoridade e reinicie o servidor do T4 Code.",
+  "eb18941d08cbd941": "Inacessível",
+  "56f2dbd498ad43c7": "Não foi possível acessá-lo para verificar se pede login.",
+  "6e26e63dc5feafca": "Usa cabeçalhos",
+  "2c61b7165fa9c4bb": "Usa os cabeçalhos definidos aqui. Todo agente deste projeto o recebe.",
+  "f32721eb9465ffc3": "Usa os cabeçalhos definidos aqui. Todo agente o recebe.",
+  "599789f783e8fee1": "Sem login",
+  "c81395b5770debd2": "Não precisa de login. Todo agente deste projeto o recebe.",
+  "9eac33b5dfe37339": "Não precisa de login. Todo agente o recebe.",
+  "ad480c858a398334": "É executado nesta máquina.",
+  "73e984479ea1b38e": "HTTP sem criptografia para outra máquina; o T4 Code não envia login para ele.",
+  "87f474254f5564fe": "Desativado nas configurações.",
   "d6064ab3de2ceb9b": "Esquecer esta tentativa de envio?",
   "95f6e6eb39eb739a": "A entrega não foi confirmada. A mensagem original ainda pode chegar.",
   "5862b59a59f2ffb3": "Seu rascunho ficará aqui. Se você esquecer esta tentativa, o próximo envio iniciará outro chat lateral.",
@@ -7413,6 +7472,7 @@
   ],
   "e64a058cde21bcdc": "Atualize o cliente e o servidor para versões compatíveis.",
   "2682ac8c9cb59733": "Falha no envio. Toque para tentar novamente.",
+  "80f2e896f90df81a": "O ambiente não está conectado.",
   "e8e07f50232cd188": "0 bytes",
   "355422b3b11276a5": [
     [
@@ -7469,6 +7529,36 @@
     ],
     "."
   ],
+  "b065e74a73366da9": [
+    "'",
+    [
+      "name"
+    ],
+    "' excede o limite de anexo de ",
+    [
+      "limit"
+    ],
+    " MB pelo T4 Connect. Conecte-se por LAN ou Tailscale para anexar arquivos de até ",
+    [
+      "directLimit"
+    ],
+    " GB."
+  ],
+  "41bbc658cf19dbe0": [
+    "'",
+    [
+      "name"
+    ],
+    "' excede o limite de anexo de ",
+    [
+      "limit"
+    ],
+    " MB nesta conexão. Conecte-se por LAN ou Tailscale para anexar arquivos de até ",
+    [
+      "directLimit"
+    ],
+    " GB."
+  ],
   "b4761d662bed1fc9": "Não é possível criar um fork a partir da última resposta.",
   "b3def70f5256c994": "Não foi possível acessar esse ambiente pelo T4 Connect com esta conta.",
   "2cab5cc58b8bf952": "As versões das ferramentas de dispositivo não foram verificadas.",
@@ -7513,7 +7603,6 @@
   "6f99299bcc321604": "O servidor T3 deste ambiente escolhe as versões das ferramentas de dispositivo para si e para seus hosts SSH. Atualize esse servidor para receber versões mais novas; atualizar só o navegador ou o app móvel não atualiza um servidor remoto.",
   "eb6ece736b73c30b": "Não há um assinante DPoP disponível para autorizar a solicitação ao ambiente.",
   "1cc3606699b32265": "Não foi possível criar a prova de autorização da solicitação ao ambiente.",
-  "80f2e896f90df81a": "O ambiente não está conectado.",
   "b99d23b1147d1483": "Não há um serviço de autorização do relay disponível para a solicitação ao ambiente.",
   "4e2c7d3a46bfc1a4": "Não foi possível autorizar a solicitação ao ambiente.",
   "a38602a0ece3f34d": "O ambiente rejeitou a autorização da sessão renovada.",
@@ -7874,7 +7963,6 @@
     ],
     " min"
   ],
-  "16fdda75ed209332": "O ambiente não tem sessão.",
   "73697a9ce78c8797": "O ambiente de origem não está conectado.",
   "47f608f11adc7779": [
     "Moving to ",
@@ -8240,6 +8328,7 @@
   "0a85b907cb9dc873": "Concluído",
   "7648cd8201317d85": "Falhou",
   "cfc3f175863ddf0f": "Parado",
+  "24d9cbd49d4a3685": "A conexão caiu antes de isto terminar.",
   "914c456caa0095e0": [
     "Carregando plugins do ",
     [
@@ -8487,6 +8576,7 @@
     ]
   ],
   "5b5ed7a7a3fd3c62": "Objetivo definido",
+  "16fdda75ed209332": "O ambiente não tem sessão.",
   "50a7302620702fd1": "Enviando feedback para a OpenAI...",
   "56b08973f1be2a25": "Feedback enviado para a OpenAI",
   "46192a8d0101dc1d": [
@@ -9046,6 +9136,102 @@
     " tokens"
   ],
   "16c02d4e869171fd": "Contexto compactado",
+  "499d4cb718be8538": "Limite de uso atingido",
+  "257edec5a125ff6e": "Erro do provedor",
+  "8d7d4c2cb1e435e6": [
+    "Tentando o provedor novamente (",
+    [
+      "progress"
+    ],
+    ")"
+  ],
+  "263afa19a3ef31de": [
+    [
+      "attempt",
+      "plural",
+      {
+        "one": [
+          "Provedor recuperado (",
+          [
+            "progress"
+          ],
+          " tentativa)"
+        ],
+        "other": [
+          "Provedor recuperado (",
+          [
+            "progress"
+          ],
+          " tentativas)"
+        ]
+      }
+    ]
+  ],
+  "52d574b7f1eaf3ce": [
+    [
+      "attempt",
+      "plural",
+      {
+        "one": [
+          "Limite de uso atingido após ",
+          [
+            "progress"
+          ],
+          " tentativa"
+        ],
+        "other": [
+          "Limite de uso atingido após ",
+          [
+            "progress"
+          ],
+          " tentativas"
+        ]
+      }
+    ]
+  ],
+  "a0b431fe56ba143a": [
+    [
+      "attempt",
+      "plural",
+      {
+        "one": [
+          "Erro do provedor após ",
+          [
+            "progress"
+          ],
+          " tentativa"
+        ],
+        "other": [
+          "Erro do provedor após ",
+          [
+            "progress"
+          ],
+          " tentativas"
+        ]
+      }
+    ]
+  ],
+  "aa136a6a72e0aa8b": [
+    "Novas tentativas no provedor interrompidas (",
+    [
+      "progress"
+    ],
+    ")"
+  ],
+  "e30ed48a0b98a0ca": [
+    "Tentando novamente em ",
+    [
+      "delay"
+    ],
+    "ms."
+  ],
+  "6a566abbb26c0730": [
+    "Tentando novamente em ",
+    [
+      "delay"
+    ],
+    "s."
+  ],
   "5ef0f0c490befdec": [
     "Recusado · ",
     [
@@ -12017,6 +12203,7 @@
   "caba0d2991f8a230": "Avançado",
   "16da8b4d8924a6a2": "Chat",
   "c1d65ff684515b18": "Tarefas agendadas",
+  "6d094f19f872ffda": "Ferramentas",
   "323911d52a848a99": "Nova tarefa agendada",
   "e16a5f04ad34bea6": "Editar tarefa agendada",
   "53bd5713144c647c": "Branch base",
@@ -12508,8 +12695,6 @@
   "8ddb4a77c3d05bb4": "Checkpoint capturado",
   "e2927f34730718d0": "Interrupção solicitada",
   "bd4f319919f61b8c": "Execução interrompida",
-  "499d4cb718be8538": "Limite de uso atingido",
-  "257edec5a125ff6e": "Erro do provedor",
   "dd4c9171aa1932db": "Contexto transferido",
   "93518930036bf744": "Thread ramificada",
   "680804065f42e3a9": "Thread criada",
@@ -12798,7 +12983,6 @@
   ],
   "e08b80d1dd34d864": "Falha ao carregar as refs.",
   "ee22957b5fbb641a": "Esta conexão não pode pesquisar arquivos do host.",
-  "24d9cbd49d4a3685": "A conexão caiu antes de isto terminar.",
   "78d84dfb70888176": "A solicitação ao ambiente falhou.",
   "7ecfc36e54bf413d": "Essa mensagem já começou. Sua edição voltou para o editor de mensagens.",
   "0bb45e49433354bd": "Essa mensagem já começou, então a edição foi descartada.",
@@ -14968,6 +15152,7 @@
   "4d8592f80d61f581": "Nenhum arquivo encontrado",
   "a8241e5e113bd569": "Selecionar linha",
   "3febc68d653d9a80": "Selecionar intervalo de linhas",
+  "9e0d01a5e08c6f0a": "Esta linha é longa demais para leitores de tela. Desative a quebra de linha para lê-la.",
   "0894d32c42fe7e31": "Texto simples",
   "0b303b3ba7026e1f": "Arquivos",
   "3e7ac644de5ef747": "Pesquisar arquivos",
@@ -15594,6 +15779,7 @@
   "c0a2d58ea50122a3": "O rastreador recusou.",
   "255cee0e782b345c": "Nova thread em…",
   "03bc8a7318d5c286": "Gerenciar ambientes",
+  "66029954dc3532cb": "Servidores MCP",
   "6c6f3fe0e66aed59": "Uso",
   "36cb362e5532a52c": "Desativar a barra lateral sem graça",
   "2538540e3b2f58ed": "Ativar a barra lateral sem graça",
@@ -18768,6 +18954,7 @@
   "46537f0d9f731ba8": "Não foi possível abrir a página de login.",
   "f40cc9d7837350f8": "Oculta o e-mail da conta",
   "0adc7b8dee7ac46e": "Mostra o e-mail da conta",
+  "5a0125dd9241cdec": "Carregando…",
   "16bc6f6dc21e6167": "Selecione um ambiente conectado.",
   "229961ee1c32a532": "Permissões limitadas",
   "7cc151a4ae532ee7": "Configure um provedor com login no app nas Configurações da web ou do desktop.",
@@ -19230,6 +19417,76 @@
       "item"
     ]
   ],
+  "44b60fcd0e8fdf12": "Esta conexão não tem permissão para alterar configurações no ambiente selecionado.",
+  "a9a28873cfcc18bd": "Estes servidores se aplicam a todo o ambiente. Selecione Todos os projetos para alterá-los.",
+  "737cf82c622fa96f": "Iniciar a cada sessão do Claude",
+  "b8b32c36a22b96b2": [
+    [
+      "title"
+    ],
+    " · ",
+    [
+      "label"
+    ]
+  ],
+  "ed16b7112186fcee": "Encontrados nos seus agentes",
+  "8459848bb2b3b3ec": "Verificando seus servidores MCP…",
+  "01d3bf21b276a7dc": "Não foi possível verificar seus servidores MCP",
+  "ab2634e4754978dc": "Nenhum servidor MCP",
+  "474caea13d8fc842": "Nenhum servidor MCP configurado neste ambiente.",
+  "68175de4e6df4d1d": [
+    "Remover ",
+    [
+      "server"
+    ],
+    "?"
+  ],
+  "01a9fa18ab35bb84": "O T4 Code encerra a sessão, a menos que outra configuração a utilize.",
+  "7af1e75718e821a9": "Os agentes deixam de recebê-lo do T4 Code.",
+  "3945df5ce3096fc9": [
+    "Sair de ",
+    [
+      "server"
+    ]
+  ],
+  "247271111f0b1553": [
+    "Entrar em ",
+    [
+      "server"
+    ]
+  ],
+  "82bae19370780d87": "Verificar novamente",
+  "ca1bdac0c5379462": [
+    "Verificar ",
+    [
+      "server"
+    ],
+    " de novo"
+  ],
+  "0019e97b2f3494a0": "Ativar",
+  "bf6e83c6e194ceff": [
+    "Reativar ",
+    [
+      "server"
+    ],
+    " para os agentes no T4 Code"
+  ],
+  "3f95fd304a4cbe64": [
+    "Remover ",
+    [
+      "server"
+    ],
+    " do T4 Code"
+  ],
+  "94348c30dcc64a25": "Servidores das configurações próprias dos seus agentes. Adicione um ao T4 Code pela web ou pelo desktop.",
+  "9f91196ac3d30cab": "Lendo as configurações dos seus agentes…",
+  "8deba54eb5e045d1": "Não foi possível ler as configurações dos seus agentes",
+  "c0de756bfd28035a": "Nenhum servidor MCP encontrado",
+  "db6d9be9e4adf903": "Nem Claude, Codex, Grok Build, Kiro, Antigravity nem fx citam algum na configuração.",
+  "5b58929ccaaf1135": "Transporte SSE",
+  "e24849f4b9104688": "Adicionado",
+  "cef1b6a90a93731d": "Sem suporte",
+  "4167f1bf8f061fad": "Não foi possível salvar as configurações.",
   "51193c00b6c7443c": "Este ambiente",
   "fe315230bfb476ef": "Modelos de transcrição",
   "8fad9df87dfc16db": "Pesquisar modelos ou idiomas",
@@ -19392,7 +19649,7 @@
   "852caba091be79ab": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta T3 home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
   "bfe8496c33b2169d": "Compactação em segundo plano",
   "889c35cc22f62748": "Gateway MCP",
-  "58cfafa8067cb6fe": "Os agentes acessam servidores MCP HTTP pelo T4 Code, que faz o login neles e mantém o login fora da configuração do agente. Servidores conectados em outro lugar fazem login de novo aqui. Threads abertas mudam quando o agente reinicia.",
+  "d50e5f700627000d": "O T4 Code gerencia o login nos servidores MCP HTTP. Se você entrou em outro lugar, entre novamente aqui. Assim que o T4 Code identifica as ferramentas, o Claude inicia os servidores de comandos no primeiro uso. Para iniciar um servidor em todas as sessões, acesse Configurações → Ferramentas. As alterações entram em vigor quando o agente é reiniciado.",
   "053874d81eaeaa89": "Limites de uso",
   "0b9bf3c26e587da8": "Retomar após limites de uso",
   "537b13fd9a0e132a": "Retoma as threads automaticamente quando os limites de uso delas forem redefinidos. Você pode cancelar a retomada automática em cada thread.",
@@ -19891,6 +20148,9 @@
   "4caa6ffee1092bb4": "ler em voz alta",
   "546215171deda60b": "texto para fala",
   "2146c98fa97a90de": "provedor de voz",
+  "ee8e6f38359d106a": "Servidores MCP",
+  "5eaae12d8b0208db": "gateway",
+  "57f61620a52a9a16": "conector",
   "e3e59889b55da4b1": "automações",
   "d1b6ae22b856c2b1": "agendamento",
   "2a2660f4ff5ab85f": "recorrente",
@@ -20621,12 +20881,6 @@
     }
   ],
   "73d44d409110de05": "Não foi possível continuar o login. Tente novamente.",
-  "247271111f0b1553": [
-    "Entrar em ",
-    [
-      "server"
-    ]
-  ],
   "22061afc7cad5f74": "Endereço da página que o navegador abriu",
   "08ace06c89b1257e": "Concluir login",
   "688280f8a1e75025": "Desativar",
@@ -20642,7 +20896,6 @@
   "84b2622c626d0b01": "Trabalho de subagentes",
   "91d4bb5c268624f3": "Atualizar",
   "4740c38b2edd194d": "Somente leitura. Estes subagentes não aceitam mensagens.",
-  "5a0125dd9241cdec": "Carregando…",
   "292cccd1075abd6e": "O provedor não tem registro de quais subagentes esta chamada iniciou.",
   "9c1ae7fa9c9b2d0d": "As etapas anteriores não são mostradas.",
   "19074843c7d134dc": "Nenhuma transcrição ainda.",
@@ -21799,7 +22052,6 @@
   "ad759f5617a56aad": "A thread dele ainda não está disponível",
   "16b4c53c12aac779": "Escolher pasta",
   "73ec94623d406aa9": "Continuar sem projeto",
-  "82bae19370780d87": "Verificar novamente",
   "498701a5b08b60f0": "Mover conversa para projeto",
   "fcd156036dc2d6e9": "Não foi possível alterar o espaço de trabalho.",
   "6984eaf8ef935d1e": "Mover conversa",
@@ -23872,7 +24124,6 @@
       "provider"
     ]
   ],
-  "4167f1bf8f061fad": "Não foi possível salvar as configurações.",
   "6e0ac92f285866e9": [
     "Indisponível neste servidor: ",
     [

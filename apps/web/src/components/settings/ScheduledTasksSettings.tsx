@@ -13,6 +13,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
+import { isServerConfigPending } from "@t3tools/client-runtime/state/shared-settings";
 import { scheduledTaskDestinationRows } from "@t3tools/client-runtime/scheduled-task-destination";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { AsyncResult } from "effect/reactivity";
@@ -55,6 +56,7 @@ import {
   parseWebhookFilterDrafts,
   removeWebhookFilterDraft,
   WEBHOOK_FILTER_OPS,
+  webhookFilterDraftsChanged,
   type WebhookFilterDraft,
   cannotInheritWebhookSettings,
 } from "@t3tools/client-runtime/scheduled-task-webhook";
@@ -147,7 +149,6 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { EnvironmentRow, useEnvironmentTransportLabel } from "./EnvironmentRow";
 import { SettingsGroup } from "./SettingsGroup";
 import { settingsScopeEnvironmentLabel, settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
-import { isConfigPending } from "./scopedSettings";
 import {
   WEBHOOK_SIGNATURE_DEFAULTS,
   changeDraftProject,
@@ -622,7 +623,7 @@ function ScheduledTaskEnvironmentList({
     return {
       environment,
       connected: index >= 0,
-      pending: isConfigPending(environment),
+      pending: isServerConfigPending(environment),
       timeZone: data?.timeZone,
       allTasks: data?.tasks,
       hasAnyTask: (data?.tasks.length ?? 0) > 0,
@@ -804,7 +805,7 @@ function ScheduledTaskEnvironmentSection({
           />
         }
       >
-        {isConfigPending(environment) ? (
+        {isServerConfigPending(environment) ? (
           <ScheduledTaskRowsSkeleton />
         ) : !connected ? (
           <SettingsRow
@@ -1954,16 +1955,21 @@ function ScheduledTaskEditorForm({
       reportFailure(gt`Scheduled task is incomplete`, gt`Add a title, prompt, project, and model.`);
       return;
     }
-    const parsedFilters = parseWebhookFilterDrafts(draft.filters, messages);
-    if (draft.scheduleMode === "webhook" && "error" in parsedFilters) {
-      reportFailure(gt`Invalid filter`, parsedFilters.error);
-      return;
-    }
-    const schedule = scheduleFromDraft(
-      draft,
-      messages,
-      cannotInheritWebhookSettings(task?.schedule.type, liveTask?.schedule.type),
+    const sendWebhookSettings = cannotInheritWebhookSettings(
+      task?.schedule.type,
+      liveTask?.schedule.type,
     );
+    if (
+      draft.scheduleMode === "webhook" &&
+      (sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters))
+    ) {
+      const parsedFilters = parseWebhookFilterDrafts(draft.filters, messages);
+      if ("error" in parsedFilters) {
+        reportFailure(gt`Invalid filter`, parsedFilters.error);
+        return;
+      }
+    }
+    const schedule = scheduleFromDraft(draft, messages, sendWebhookSettings);
     if (schedule === null) {
       for (const error of scheduleDraftErrors(draft, messages))
         reportFailure(error.title, error.description);

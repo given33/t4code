@@ -999,6 +999,40 @@
     " hat mit „Augen“ reagiert"
   ],
   "282ea8ade30077e7": "Du",
+  "f9365a94ba556723": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "label"
+          ],
+          ", ",
+          [
+            "count"
+          ],
+          " Stack-Ebene bis #",
+          [
+            "number"
+          ]
+        ],
+        "other": [
+          [
+            "label"
+          ],
+          ", ",
+          [
+            "count"
+          ],
+          " Stack-Ebenen bis #",
+          [
+            "number"
+          ]
+        ]
+      }
+    ]
+  ],
   "fdd298e5952bda51": "Beantworte die Frage, um Nachrichten in der Warteschlange zu bearbeiten",
   "e91952ce5869d80c": "jetzt",
   "a97d902d2ae15d65": [
@@ -6007,6 +6041,31 @@
   "bbb06b41a032f146": "Laufende Subagenten",
   "62d0b7045746d0a3": "Zeit und Status",
   "064952735a6b1186": "Abstand",
+  "cbf47c59b0ae22c4": "Angemeldet",
+  "a41f942a5d5544d7": "Anmeldung erforderlich",
+  "c7b3ae5f93e6f973": "Weitere Server",
+  "e68dd637d9cfef4e": "Das MCP-Gateway ist aus, daher kannst du dich hier nicht anmelden.",
+  "ebdbdde697bb064d": "Das MCP-Gateway ist aus, daher nutzen Agenten diese Anmeldungen nicht.",
+  "8fe865d8891b046f": "Das MCP-Gateway ist aus. Schalte es unter Labs ein, um Anmeldungen hier zu nutzen.",
+  "62f675cebd956a18": "Deaktiviert",
+  "252a69beb81ec9d8": "In den Einstellungen deaktiviert. T4 Code ist weiterhin angemeldet.",
+  "0462bb0803bc46c8": "Lokal",
+  "2c5cc3b97be06959": "Läuft auf diesem Rechner. T4 Code ist weiterhin angemeldet.",
+  "4fb23f60717d69d3": "Nur HTTP",
+  "d5445e4e188b2715": "Unverschlüsseltes HTTP zu einem anderen Rechner; T4 Code sendet keine Anmeldung dorthin. T4 Code ist weiterhin angemeldet.",
+  "500ee9f256ddaf2f": "Nicht vertrauenswürdiges Zertifikat",
+  "19751f73cb44cd05": "T4 Code konnte das TLS-Zertifikat des MCP-Servers beim Prüfen der Anmeldeoptionen nicht verifizieren. Wenn du eine private Zertifizierungsstelle verwendest, setze NODE_EXTRA_CA_CERTS auf den Pfad zu ihrer PEM-Datei und starte den T4 Code-Server neu.",
+  "eb18941d08cbd941": "Nicht erreichbar",
+  "56f2dbd498ad43c7": "Konnte ihn nicht erreichen, um eine Anmeldung zu prüfen.",
+  "6e26e63dc5feafca": "Nutzt Header",
+  "2c61b7165fa9c4bb": "Nutzt die hier gesetzten Header. Jeder Agent in diesem Projekt erhält ihn.",
+  "f32721eb9465ffc3": "Nutzt die hier gesetzten Header. Jeder Agent erhält ihn.",
+  "599789f783e8fee1": "Keine Anmeldung",
+  "c81395b5770debd2": "Braucht keine Anmeldung. Jeder Agent in diesem Projekt erhält ihn.",
+  "9eac33b5dfe37339": "Braucht keine Anmeldung. Jeder Agent erhält ihn.",
+  "ad480c858a398334": "Läuft auf diesem Computer.",
+  "73e984479ea1b38e": "Unverschlüsseltes HTTP zu einem anderen Rechner; T4 Code sendet keine Anmeldung dorthin.",
+  "87f474254f5564fe": "In den Einstellungen deaktiviert.",
   "d6064ab3de2ceb9b": "Diesen Sendeversuch vergessen?",
   "95f6e6eb39eb739a": "Die Zustellung wurde nicht bestätigt. Die ursprüngliche Nachricht kann noch ankommen.",
   "5862b59a59f2ffb3": "Dein Entwurf bleibt hier. Wenn du diesen Versuch vergisst, startet ein erneutes Senden einen separaten Nebenchat.",
@@ -7326,6 +7385,7 @@
   ],
   "e64a058cde21bcdc": "Aktualisiere Client und Server auf kompatible Versionen.",
   "2682ac8c9cb59733": "Upload fehlgeschlagen. Zum Wiederholen tippen.",
+  "80f2e896f90df81a": "Die Umgebung ist nicht verbunden.",
   "e8e07f50232cd188": "0 Byte",
   "355422b3b11276a5": [
     [
@@ -7382,6 +7442,36 @@
     ],
     "."
   ],
+  "b065e74a73366da9": [
+    "„",
+    [
+      "name"
+    ],
+    "“ überschreitet das Anhanglimit von ",
+    [
+      "limit"
+    ],
+    " MB über T4 Connect. Verbinde dich über LAN oder Tailscale, um Dateien bis zu ",
+    [
+      "directLimit"
+    ],
+    " GB anzuhängen."
+  ],
+  "41bbc658cf19dbe0": [
+    "„",
+    [
+      "name"
+    ],
+    "“ überschreitet das Anhanglimit von ",
+    [
+      "limit"
+    ],
+    " MB für diese Verbindung. Verbinde dich über LAN oder Tailscale, um Dateien bis zu ",
+    [
+      "directLimit"
+    ],
+    " GB anzuhängen."
+  ],
   "b4761d662bed1fc9": "Ab der letzten Antwort kann kein Fork erstellt werden.",
   "b3def70f5256c994": "Diese Umgebung war mit diesem Konto über T4 Connect nicht erreichbar.",
   "2cab5cc58b8bf952": "Die Versionen der Geräte-Tools wurden nicht geprüft.",
@@ -7426,7 +7516,6 @@
   "6f99299bcc321604": "Der T3-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
   "eb6ece736b73c30b": "Kein DPoP-Signierer verfügbar, um die Anfrage an die Umgebung zu autorisieren.",
   "1cc3606699b32265": "Der Autorisierungsnachweis für die Anfrage an die Umgebung konnte nicht erstellt werden.",
-  "80f2e896f90df81a": "Die Umgebung ist nicht verbunden.",
   "b99d23b1147d1483": "Kein Relay-Autorisierungsdienst für die Anfrage an die Umgebung verfügbar.",
   "4e2c7d3a46bfc1a4": "Die Anfrage an die Umgebung konnte nicht autorisiert werden.",
   "a38602a0ece3f34d": "Die Umgebung hat die erneuerte Sitzungsautorisierung abgelehnt.",
@@ -7789,7 +7878,6 @@
     ],
     " Min."
   ],
-  "16fdda75ed209332": "Die Umgebung hat keine Sitzung.",
   "73697a9ce78c8797": "Die Quellumgebung ist nicht verbunden.",
   "47f608f11adc7779": [
     "Moving to ",
@@ -8155,6 +8243,7 @@
   "0a85b907cb9dc873": "Fertig",
   "7648cd8201317d85": "Fehlgeschlagen",
   "cfc3f175863ddf0f": "Gestoppt",
+  "24d9cbd49d4a3685": "Die Verbindung brach ab, bevor dies fertig war.",
   "914c456caa0095e0": [
     [
       "provider"
@@ -8405,6 +8494,7 @@
     ]
   ],
   "5b5ed7a7a3fd3c62": "Ziel festgelegt",
+  "16fdda75ed209332": "Die Umgebung hat keine Sitzung.",
   "50a7302620702fd1": "Feedback wird an OpenAI gesendet...",
   "56b08973f1be2a25": "Feedback an OpenAI gesendet",
   "46192a8d0101dc1d": [
@@ -8960,6 +9050,102 @@
     " Tokens"
   ],
   "16c02d4e869171fd": "Kontext komprimiert",
+  "499d4cb718be8538": "Nutzungslimit erreicht",
+  "257edec5a125ff6e": "Anbieterfehler",
+  "8d7d4c2cb1e435e6": [
+    "Anbieter wird erneut versucht (",
+    [
+      "progress"
+    ],
+    ")"
+  ],
+  "263afa19a3ef31de": [
+    [
+      "attempt",
+      "plural",
+      {
+        "one": [
+          "Anbieter wiederhergestellt (",
+          [
+            "progress"
+          ],
+          " Versuch)"
+        ],
+        "other": [
+          "Anbieter wiederhergestellt (",
+          [
+            "progress"
+          ],
+          " Versuche)"
+        ]
+      }
+    ]
+  ],
+  "52d574b7f1eaf3ce": [
+    [
+      "attempt",
+      "plural",
+      {
+        "one": [
+          "Nutzungslimit nach ",
+          [
+            "progress"
+          ],
+          " Versuch erreicht"
+        ],
+        "other": [
+          "Nutzungslimit nach ",
+          [
+            "progress"
+          ],
+          " Versuchen erreicht"
+        ]
+      }
+    ]
+  ],
+  "a0b431fe56ba143a": [
+    [
+      "attempt",
+      "plural",
+      {
+        "one": [
+          "Anbieterfehler nach ",
+          [
+            "progress"
+          ],
+          " Versuch"
+        ],
+        "other": [
+          "Anbieterfehler nach ",
+          [
+            "progress"
+          ],
+          " Versuchen"
+        ]
+      }
+    ]
+  ],
+  "aa136a6a72e0aa8b": [
+    "Wiederholung beim Anbieter gestoppt (",
+    [
+      "progress"
+    ],
+    ")"
+  ],
+  "e30ed48a0b98a0ca": [
+    "Neuer Versuch in ",
+    [
+      "delay"
+    ],
+    " ms."
+  ],
+  "6a566abbb26c0730": [
+    "Neuer Versuch in ",
+    [
+      "delay"
+    ],
+    " s."
+  ],
   "5ef0f0c490befdec": [
     "Abgelehnt · ",
     [
@@ -11937,6 +12123,7 @@
   "caba0d2991f8a230": "Erweitert",
   "16da8b4d8924a6a2": "Chat",
   "c1d65ff684515b18": "Geplante Aufgaben",
+  "6d094f19f872ffda": "Werkzeuge",
   "323911d52a848a99": "Neue geplante Aufgabe",
   "e16a5f04ad34bea6": "Geplante Aufgabe bearbeiten",
   "53bd5713144c647c": "Basis-Branch",
@@ -12424,8 +12611,6 @@
   "8ddb4a77c3d05bb4": "Checkpoint erstellt",
   "e2927f34730718d0": "Unterbrechung angefordert",
   "bd4f319919f61b8c": "Lauf unterbrochen",
-  "499d4cb718be8538": "Nutzungslimit erreicht",
-  "257edec5a125ff6e": "Anbieterfehler",
   "dd4c9171aa1932db": "Kontext übergeben",
   "93518930036bf744": "Thread geforkt",
   "680804065f42e3a9": "Thread erstellt",
@@ -12715,7 +12900,6 @@
   ],
   "e08b80d1dd34d864": "Refs konnten nicht geladen werden.",
   "ee22957b5fbb641a": "Diese Verbindung kann keine Host-Dateien durchsuchen.",
-  "24d9cbd49d4a3685": "Die Verbindung brach ab, bevor dies fertig war.",
   "78d84dfb70888176": "Die Anfrage an die Umgebung ist fehlgeschlagen.",
   "7ecfc36e54bf413d": "Diese Nachricht wurde bereits gestartet. Deine Bearbeitung ist wieder im Eingabefeld.",
   "0bb45e49433354bd": "Diese Nachricht wurde bereits gestartet, daher wurde die Bearbeitung verworfen.",
@@ -14869,6 +15053,7 @@
   "4d8592f80d61f581": "Keine Dateien gefunden",
   "a8241e5e113bd569": "Zeile auswählen",
   "3febc68d653d9a80": "Zeilenbereich auswählen",
+  "9e0d01a5e08c6f0a": "Diese Zeile ist zu lang für Screenreader. Deaktiviere den Zeilenumbruch, um sie zu lesen.",
   "0894d32c42fe7e31": "Nur Text",
   "0b303b3ba7026e1f": "Dateien",
   "3e7ac644de5ef747": "Dateien durchsuchen",
@@ -15494,6 +15679,7 @@
   "c0a2d58ea50122a3": "Der Tracker hat es abgelehnt.",
   "255cee0e782b345c": "Neuer Thread in…",
   "03bc8a7318d5c286": "Umgebungen verwalten",
+  "66029954dc3532cb": "MCP-Server",
   "6c6f3fe0e66aed59": "Nutzung",
   "36cb362e5532a52c": "Schlichte Seitenleiste ausschalten",
   "2538540e3b2f58ed": "Schlichte Seitenleiste einschalten",
@@ -18647,6 +18833,7 @@
   "46537f0d9f731ba8": "Die Anmeldeseite konnte nicht geöffnet werden.",
   "f40cc9d7837350f8": "Blendet die Konto-E-Mail aus",
   "0adc7b8dee7ac46e": "Zeigt die Konto-E-Mail an",
+  "5a0125dd9241cdec": "Wird geladen…",
   "16bc6f6dc21e6167": "Wähle eine verbundene Umgebung.",
   "229961ee1c32a532": "Eingeschränkte Berechtigungen",
   "7cc151a4ae532ee7": "Konfiguriere einen Anbieter mit In-App-Anmeldung in den Einstellungen im Web oder auf dem Desktop.",
@@ -19110,6 +19297,73 @@
     ],
     " ausblenden"
   ],
+  "44b60fcd0e8fdf12": "Dieser Verbindung fehlt die Berechtigung, Einstellungen in der ausgewählten Umgebung zu ändern.",
+  "a9a28873cfcc18bd": "Diese Server gelten für die gesamte Umgebung. Wähle „Alle Projekte“, um sie zu ändern.",
+  "737cf82c622fa96f": "Mit jeder Claude-Sitzung starten",
+  "b8b32c36a22b96b2": [
+    [
+      "title"
+    ],
+    " · ",
+    [
+      "label"
+    ]
+  ],
+  "ed16b7112186fcee": "In deinen Agenten gefunden",
+  "8459848bb2b3b3ec": "MCP-Server werden geprüft …",
+  "01d3bf21b276a7dc": "MCP-Server konnten nicht geprüft werden",
+  "ab2634e4754978dc": "Keine MCP-Server",
+  "474caea13d8fc842": "In dieser Umgebung sind keine MCP-Server konfiguriert.",
+  "68175de4e6df4d1d": [
+    [
+      "server"
+    ],
+    " entfernen?"
+  ],
+  "01a9fa18ab35bb84": "T4 Code meldet dich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
+  "7af1e75718e821a9": "Agenten erhalten ihn nicht mehr über T4 Code.",
+  "3945df5ce3096fc9": [
+    "Abmelden von ",
+    [
+      "server"
+    ]
+  ],
+  "247271111f0b1553": [
+    "Bei ",
+    [
+      "server"
+    ],
+    " anmelden"
+  ],
+  "82bae19370780d87": "Erneut prüfen",
+  "ca1bdac0c5379462": [
+    [
+      "server"
+    ],
+    " erneut prüfen"
+  ],
+  "0019e97b2f3494a0": "Aktivieren",
+  "bf6e83c6e194ceff": [
+    [
+      "server"
+    ],
+    " für Agenten in T4 Code wieder aktivieren"
+  ],
+  "3f95fd304a4cbe64": [
+    [
+      "server"
+    ],
+    " aus T4 Code entfernen"
+  ],
+  "94348c30dcc64a25": "Server aus den eigenen Konfigurationen deiner Agenten. Füge einen im Web oder auf dem Desktop zu T4 Code hinzu.",
+  "9f91196ac3d30cab": "Konfigurationen deiner Agenten werden gelesen …",
+  "8deba54eb5e045d1": "Konfigurationen deiner Agenten konnten nicht gelesen werden",
+  "c0de756bfd28035a": "Keine MCP-Server gefunden",
+  "db6d9be9e4adf903": "Weder Claude, Codex, Grok Build, Kiro, Antigravity noch fx nennt einen in seiner Konfiguration.",
+  "5b58929ccaaf1135": "SSE-Transport",
+  "e24849f4b9104688": "Hinzugefügt",
+  "cef1b6a90a93731d": "Nicht unterstützt",
+  "4167f1bf8f061fad": "Die Einstellungen konnten nicht gespeichert werden.",
   "51193c00b6c7443c": "Diese Umgebung",
   "fe315230bfb476ef": "Transkriptionsmodelle",
   "8fad9df87dfc16db": "Modelle oder Sprachen suchen",
@@ -19270,7 +19524,7 @@
   "852caba091be79ab": "Auf einem Mac neue Worktrees aus einem im T3-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "bfe8496c33b2169d": "Komprimierung im Hintergrund",
   "889c35cc22f62748": "MCP-Gateway",
-  "58cfafa8067cb6fe": "Agenten erreichen HTTP-MCP-Server über T4 Code, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
+  "d50e5f700627000d": "T4 Code übernimmt die Anmeldung bei HTTP-MCP-Servern. Wenn du dich anderswo angemeldet hast, melde dich hier erneut an. Sobald T4 Code die Tools kennt, startet Claude Befehlsserver bei der ersten Nutzung. Soll ein Server bei jeder Sitzung starten, wähle ihn unter Einstellungen → Tools aus. Änderungen gelten nach dem Neustart des Agenten.",
   "053874d81eaeaa89": "Nutzungslimits",
   "0b9bf3c26e587da8": "Nach Nutzungslimits fortsetzen",
   "537b13fd9a0e132a": "Threads automatisch fortsetzen, wenn ihre Nutzungslimits zurückgesetzt werden. Du kannst das automatische Fortsetzen in jedem Thread abbrechen.",
@@ -19767,6 +20021,9 @@
   "4caa6ffee1092bb4": "vorlesen",
   "546215171deda60b": "sprachausgabe",
   "2146c98fa97a90de": "sprachanbieter",
+  "ee8e6f38359d106a": "MCP-Server",
+  "5eaae12d8b0208db": "Gateway",
+  "57f61620a52a9a16": "Connector",
   "e3e59889b55da4b1": "automatisierungen",
   "d1b6ae22b856c2b1": "zeitplan",
   "2a2660f4ff5ab85f": "wiederkehrend",
@@ -20509,13 +20766,6 @@
     " kann nicht geladen werden"
   ],
   "73d44d409110de05": "Die Anmeldung konnte nicht fortgesetzt werden. Versuche es erneut.",
-  "247271111f0b1553": [
-    "Bei ",
-    [
-      "server"
-    ],
-    " anmelden"
-  ],
   "22061afc7cad5f74": "Adresse der Seite, die dein Browser geöffnet hat",
   "08ace06c89b1257e": "Anmeldung abschließen",
   "688280f8a1e75025": "Deaktivieren",
@@ -20530,7 +20780,6 @@
   "84b2622c626d0b01": "Arbeit der Subagenten",
   "91d4bb5c268624f3": "Aktualisieren",
   "4740c38b2edd194d": "Nur lesen. Diese Subagenten können keine Nachrichten annehmen.",
-  "5a0125dd9241cdec": "Wird geladen…",
   "292cccd1075abd6e": "Der Anbieter hat keine Aufzeichnung darüber, welche Subagenten dieser Aufruf gestartet hat.",
   "9c1ae7fa9c9b2d0d": "Frühere Schritte werden nicht angezeigt.",
   "19074843c7d134dc": "Noch kein Transkript.",
@@ -21709,7 +21958,6 @@
   "ad759f5617a56aad": "Sein Thread ist noch nicht verfügbar",
   "16b4c53c12aac779": "Ordner auswählen",
   "73ec94623d406aa9": "Ohne Projekt fortfahren",
-  "82bae19370780d87": "Erneut prüfen",
   "498701a5b08b60f0": "Thread in ein Projekt verschieben",
   "fcd156036dc2d6e9": "Der Arbeitsordner konnte nicht geändert werden.",
   "6984eaf8ef935d1e": "Thread verschieben",
@@ -23783,7 +24031,6 @@
     ],
     " verwalten"
   ],
-  "4167f1bf8f061fad": "Die Einstellungen konnten nicht gespeichert werden.",
   "6e0ac92f285866e9": [
     "Auf diesem Server nicht verfügbar: ",
     [
