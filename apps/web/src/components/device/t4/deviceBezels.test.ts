@@ -36,6 +36,9 @@ describe("resolveAppleDeviceBezelId & resolveDeviceBezel", () => {
     if (pixel?.kind === "synthetic") {
       expect(pixel.spec.variant).toBe("android-phone");
       expect(pixel.spec.screenWidth / pixel.spec.screenHeight).toBeCloseTo(9 / 20, 2);
+      expect(pixel.spec.bezelX).toBe(pixel.spec.bezelY);
+      expect(pixel.spec.screenRx).toBeLessThan(40);
+      expect(pixel.screen.radiusRatio).toBeLessThan(0.09);
     }
 
     const tab = resolveDeviceBezel("android", "Pixel Tablet", 0.65);
