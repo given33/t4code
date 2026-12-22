@@ -694,7 +694,7 @@ function BotDutyForm(props: {
         <div
           role="tablist"
           aria-label={gt`Bot configuration sections`}
-          className="grid grid-cols-3 rounded-lg bg-muted/60 p-0.5"
+          className="grid grid-cols-3 rounded-lg border border-border/60 bg-muted p-0.5"
         >
           {(
             [

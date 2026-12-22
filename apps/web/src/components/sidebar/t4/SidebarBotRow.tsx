@@ -206,7 +206,7 @@ export function SidebarBotRow(props: {
                     type="button"
                     aria-label={gt`Edit Bot Duty`}
                     onClick={handleOpenDuty}
-                    className="pointer-events-none absolute right-0 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 py-0.5 text-xs text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:static focus-visible:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100"
+                    className="pointer-events-none absolute right-0 inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md bg-transparent px-1.5 py-0.5 text-xs text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:static focus-visible:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100"
                   />
                 }
                 label={
@@ -215,7 +215,7 @@ export function SidebarBotRow(props: {
                   </>
                 }
               >
-                <SlidersHorizontalIcon className="size-3" />
+                <SlidersHorizontalIcon className="size-3 shrink-0" />
                 <span>
                   <T>Settings</T>
                 </span>
