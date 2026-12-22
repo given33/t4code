@@ -1,4 +1,8 @@
 import { ProviderDriverKind } from "@t3tools/contracts";
+import {
+  localAcpBrandIconUrlForCommandPath,
+  resolveLocalAcpBrandIcon,
+} from "@t3tools/shared/providerBrandIcons";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -66,5 +70,25 @@ describe("localAcpPresets", () => {
         DEEPSEEK_HARNESS_LOCAL_ACP_PRESET,
       ),
     ).toBe(false);
+  });
+
+  it("resolves the bundled DeepSeek brand icon for dsh local ACP commands and labels", () => {
+    expect(localAcpBrandIconUrlForCommandPath("dsh")).toBe("t4-brand:deepseek");
+    expect(localAcpBrandIconUrlForCommandPath("/Users/Ethan/.local/bin/dsh")).toBe(
+      "t4-brand:deepseek",
+    );
+    expect(localAcpBrandIconUrlForCommandPath("C:\\tools\\DSH.EXE")).toBe("t4-brand:deepseek");
+    expect(localAcpBrandIconUrlForCommandPath("other-acp")).toBeNull();
+
+    expect(resolveLocalAcpBrandIcon({ iconUrl: "t4-brand:deepseek" })?.id).toBe("deepseek");
+    expect(resolveLocalAcpBrandIcon({ commandPath: "/opt/homebrew/bin/dsh" })?.id).toBe("deepseek");
+    expect(resolveLocalAcpBrandIcon({ displayName: "DeepSeek Harness" })?.id).toBe("deepseek");
+    expect(resolveLocalAcpBrandIcon({ displayName: "DSH Work" })?.id).toBe("deepseek");
+    expect(
+      resolveLocalAcpBrandIcon({
+        iconUrl: "https://cdn.agentclientprotocol.com/registry/v1/latest/kilo.svg",
+        displayName: "Custom Local ACP",
+      }),
+    ).toBeNull();
   });
 });

@@ -25,6 +25,7 @@ describe("modelChipIcon", () => {
     for (const iconUrl of [
       "https://cdn.agentclientprotocol.com/registry/v1/latest/devin.svg",
       "https://x.test/icon.SVG?v=2",
+      "t4-brand:deepseek",
     ]) {
       expect(modelChipIcon({ driver: "acpRegistry", iconUrl })).toEqual({
         source: "bot.png",

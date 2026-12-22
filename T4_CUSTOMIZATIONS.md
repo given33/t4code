@@ -1014,6 +1014,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Non-Negotiable Invariants**:
   - Keep preset definitions and UI isolated under `apps/web/src/components/settings/t4/` with minimal hook points in `AddProviderInstanceDialog.tsx` and `AcpRegistrySearchStep.tsx`.
   - Provide a one-click **DeepSeek Harness (`dsh`)** quick-fill entry both beside `Show more` on Step 0 (when `acpRegistry` is allowed by managed policy) and inside `AcpRegistrySearchStep` (matched offline against `deepseek` / `dsh` queries so searching never falls into an empty-state dead end), pre-filling `{ source: "local", commandPath: "dsh", commandArgs: ["--profile", "acp"] }` and label `"DeepSeek Harness"`.
+  - Render the bundled DeepSeek brand logo (`PROVIDER_BRAND_ICONS.deepseek` via `localAcpBrandIconUrlForCommandPath` / `resolveLocalAcpBrandIcon`) for `dsh` local ACP instances across the quick-fill button, preset card, Web/Desktop `ProviderInstanceIcon` / `ProviderInstanceCard`, server `acpRegistry` snapshots (`t4-brand:deepseek`), and Mobile `ProviderIcon` (without relaxing `resolveOfficialAcpRegistryIconUrl` or breaking native raster chip decoding in `contextChipIconSource.ts`).
 
 ---
 

@@ -1,4 +1,8 @@
 import { ProviderDriverKind, type ProviderInstanceConfig } from "@t3tools/contracts";
+import {
+  localAcpBrandIconUrlForCommandPath,
+  resolveLocalAcpBrandIcon,
+} from "@t3tools/shared/providerBrandIcons";
 import { useGT, useMessages } from "gt-react";
 import { TerminalIcon } from "lucide-react";
 
@@ -21,22 +25,37 @@ export function LocalAcpQuickPresetButtons({
   const gt = useGT();
   return (
     <>
-      {LOCAL_ACP_PRESETS.map((preset) => (
-        <Button
-          key={preset.id}
-          type="button"
-          variant="ghost-muted"
-          size="xs"
-          disabled={disabled}
-          onClick={() => onSelect(preset)}
-          aria-label={gt`Quick-fill ${{ name: preset.name }} (${{ command: preset.commandPath }})`}
-        >
-          <TerminalIcon aria-hidden className="size-3.5" />
-          <span>
-            {preset.name} ({preset.commandPath})
-          </span>
-        </Button>
-      ))}
+      {LOCAL_ACP_PRESETS.map((preset) => {
+        const brandIcon = resolveLocalAcpBrandIcon({
+          commandPath: preset.commandPath,
+          displayName: preset.name,
+        });
+        return (
+          <Button
+            key={preset.id}
+            type="button"
+            variant="ghost-muted"
+            size="xs"
+            disabled={disabled}
+            onClick={() => onSelect(preset)}
+            aria-label={gt`Quick-fill ${{ name: preset.name }} (${{ command: preset.commandPath }})`}
+          >
+            {brandIcon ? (
+              <img
+                src={brandIcon.dataUri}
+                alt=""
+                aria-hidden
+                className="size-3.5 shrink-0 object-contain"
+              />
+            ) : (
+              <TerminalIcon aria-hidden className="size-3.5" />
+            )}
+            <span>
+              {preset.name} ({preset.commandPath})
+            </span>
+          </Button>
+        );
+      })}
     </>
   );
 }
@@ -67,6 +86,9 @@ export function LocalAcpPresetSection({
                 <ProviderInstanceIcon
                   driverKind={ProviderDriverKind.make("acpRegistry")}
                   displayName={preset.name}
+                  acpRegistryIconUrl={
+                    localAcpBrandIconUrlForCommandPath(preset.commandPath) ?? undefined
+                  }
                   iconClassName="size-6 rounded-md text-muted-foreground"
                 />
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">

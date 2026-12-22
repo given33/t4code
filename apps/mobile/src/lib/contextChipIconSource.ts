@@ -1,3 +1,4 @@
+import { T4_BRAND_ICON_URL_PREFIX } from "@t3tools/shared/providerBrandIcons";
 import type { ContextChipIconRef } from "./composerChipPresentation";
 import { CONTEXT_CHIP_ICON_SOURCES, PROVIDER_CHIP_ICONS } from "./contextChipIcons.generated";
 import { markdownFileIconSource, markdownIconAssetUri } from "./markdownFileIcons";
@@ -12,9 +13,12 @@ export function contextChipIconUri(icon: ContextChipIconRef): string | null {
   return markdownIconAssetUri(contextChipIconSource(icon)) ?? null;
 }
 
-// ACP registry icons are SVG, which native chips cannot decode.
+// ACP registry icons are SVG (and bundled T4 brand markers are non-raster), which native chips cannot decode.
 const isRasterIconUrl = (url: string | undefined): url is string =>
-  url !== undefined && url !== "" && !/\.svg(?:$|[?#])/iu.test(url);
+  url !== undefined &&
+  url !== "" &&
+  !url.startsWith(T4_BRAND_ICON_URL_PREFIX) &&
+  !/\.svg(?:$|[?#])/iu.test(url);
 
 /** A provider's own raster image, else its bundled logo, else a generic glyph; colored logos carry an accent. */
 export function modelChipIcon(model: {

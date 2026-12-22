@@ -172,3 +172,49 @@ export function resolveProviderBrandIcon(input: string): ProviderBrandIconAsset 
   const id = matchProviderBrandIconId(input);
   return id ? PROVIDER_BRAND_ICONS[id] : null;
 }
+
+export const T4_BRAND_ICON_URL_PREFIX = "t4-brand:";
+
+const LOCAL_ACP_BRAND_BY_COMMAND: Readonly<Record<string, ProviderBrandIconId>> = {
+  dsh: "deepseek",
+};
+
+function normalizeLocalAcpCommandBasename(commandPath: string): string {
+  const leaf = commandPath.trim().split(/[\\/]/u).at(-1) ?? "";
+  return leaf.replace(/\.(?:cmd|exe|bat)$/iu, "").toLowerCase();
+}
+
+export function localAcpBrandIconUrlForCommandPath(
+  commandPath: string | null | undefined,
+): string | null {
+  if (!commandPath) return null;
+  const basename = normalizeLocalAcpCommandBasename(commandPath);
+  const iconId = Object.hasOwn(LOCAL_ACP_BRAND_BY_COMMAND, basename)
+    ? LOCAL_ACP_BRAND_BY_COMMAND[basename]
+    : undefined;
+  return iconId ? `${T4_BRAND_ICON_URL_PREFIX}${iconId}` : null;
+}
+
+export function resolveLocalAcpBrandIcon(input: {
+  readonly iconUrl?: string | null | undefined;
+  readonly commandPath?: string | null | undefined;
+  readonly displayName?: string | null | undefined;
+}): ProviderBrandIconAsset | null {
+  const rawUrl = input.iconUrl?.trim() ?? "";
+  if (rawUrl.startsWith(T4_BRAND_ICON_URL_PREFIX)) {
+    const id = rawUrl.slice(T4_BRAND_ICON_URL_PREFIX.length);
+    if (Object.hasOwn(PROVIDER_BRAND_ICONS, id)) {
+      return PROVIDER_BRAND_ICONS[id as ProviderBrandIconId];
+    }
+  }
+  const fromCommand = localAcpBrandIconUrlForCommandPath(input.commandPath);
+  if (fromCommand) {
+    const id = fromCommand.slice(T4_BRAND_ICON_URL_PREFIX.length) as ProviderBrandIconId;
+    return PROVIDER_BRAND_ICONS[id];
+  }
+  const name = input.displayName?.trim() ?? "";
+  if (/\b(?:deepseek|dsh)\b|深度求索/i.test(name)) {
+    return PROVIDER_BRAND_ICONS.deepseek;
+  }
+  return null;
+}

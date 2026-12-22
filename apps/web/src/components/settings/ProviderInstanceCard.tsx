@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { localAcpBrandIconUrlForCommandPath } from "@t3tools/shared/providerBrandIcons";
 import { Spinner } from "~/components/ui/spinner";
 
 import {
@@ -1071,7 +1072,8 @@ export function ProviderInstanceCard({
       }
       acpRegistryIconUrl={
         readConfigString(instance.config, "source") === "local"
-          ? undefined
+          ? (localAcpBrandIconUrlForCommandPath(readConfigString(instance.config, "commandPath")) ??
+            undefined)
           : (readConfigString(instance.config, "registryIconUrl") ?? undefined)
       }
       showBadge={Boolean(accentColor)}

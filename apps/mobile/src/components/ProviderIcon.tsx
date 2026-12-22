@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { Defs, LinearGradient, Path, Stop, Svg } from "react-native-svg";
+import { Defs, LinearGradient, Path, Stop, Svg, SvgXml } from "react-native-svg";
 import { View } from "react-native";
 import {
   normalizeProviderAccentColor,
@@ -9,6 +9,7 @@ import {
 } from "@t3tools/client-runtime/state/provider-instance-display";
 import { useId, useState } from "react";
 import { resolveOfficialAcpRegistryIconUrl } from "@t3tools/contracts";
+import { resolveLocalAcpBrandIcon } from "@t3tools/shared/providerBrandIcons";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { AppText as Text } from "./ui/AppText";
 import {
@@ -20,6 +21,7 @@ import {
 type ProviderIconProps = {
   readonly provider: string | null | undefined;
   readonly iconUrl?: string | null | undefined;
+  readonly displayName?: string | null | undefined;
   readonly size?: number;
 };
 
@@ -37,15 +39,31 @@ function AcpRegistryFallbackIcon(props: { readonly color: string; readonly size:
 function AcpRegistryProviderIcon(props: {
   readonly color: string;
   readonly iconUrl: string | null | undefined;
+  readonly displayName?: string | null | undefined;
   readonly size: number;
 }) {
   const iconUrl = resolveOfficialAcpRegistryIconUrl(props.iconUrl);
+  const localBrandIcon =
+    iconUrl === null
+      ? resolveLocalAcpBrandIcon({ iconUrl: props.iconUrl, displayName: props.displayName })
+      : null;
   const [image, setImage] = useState<{
     readonly iconUrl: string;
     readonly status: "loaded" | "failed";
   } | null>(null);
   const currentImage = image?.iconUrl === iconUrl ? image : null;
   const loaded = currentImage?.status === "loaded";
+
+  if (localBrandIcon !== null) {
+    return (
+      <SvgXml
+        xml={localBrandIcon.svg}
+        width={props.size}
+        height={props.size}
+        color={localBrandIcon.monochrome ? props.color : undefined}
+      />
+    );
+  }
 
   return (
     <View style={{ width: props.size, height: props.size }}>
@@ -89,7 +107,14 @@ export function ProviderIcon(props: ProviderIconProps) {
     );
   }
   if (props.provider === "acpRegistry") {
-    return <AcpRegistryProviderIcon color={mono} iconUrl={props.iconUrl} size={size} />;
+    return (
+      <AcpRegistryProviderIcon
+        color={mono}
+        iconUrl={props.iconUrl}
+        displayName={props.displayName}
+        size={size}
+      />
+    );
   }
 
   if (props.provider === "claudeAgent") {
@@ -170,7 +195,8 @@ export function providerInstanceNameLabel(props: {
 }): string | null {
   return props.showBadge &&
     props.provider === "acpRegistry" &&
-    resolveOfficialAcpRegistryIconUrl(props.iconUrl) === null
+    resolveOfficialAcpRegistryIconUrl(props.iconUrl) === null &&
+    resolveLocalAcpBrandIcon({ iconUrl: props.iconUrl, displayName: props.displayName }) === null
     ? props.displayName
     : null;
 }
@@ -231,7 +257,12 @@ export function ProviderInstanceIcon(props: {
   ) : null;
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
-      <ProviderIcon iconUrl={props.iconUrl} provider={props.provider} size={size} />
+      <ProviderIcon
+        iconUrl={props.iconUrl}
+        displayName={props.displayName}
+        provider={props.provider}
+        size={size}
+      />
       {corner && badge ? (
         // An absolute view is capped at the logo width, so a wider anchor holds the tab.
         <View
