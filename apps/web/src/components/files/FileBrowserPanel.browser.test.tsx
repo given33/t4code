@@ -361,6 +361,39 @@ describe("FileBrowserPanel", () => {
     await vi.waitFor(() => expect(downloadFile).toHaveBeenCalledWith("/repo-tilde", "README.md"));
   });
 
+  it("downloads a file under a folder literally named ~ as a workspace-relative path", async () => {
+    using _listing = withDirectoryListing([
+      { path: "~", kind: "directory" },
+      { path: "~/notes.txt", kind: "file" },
+      { path: "README.md", kind: "file" },
+    ]);
+    using _choice = chooseContextMenuItem("download");
+    downloadFile.mockClear();
+    await using _screen = await render(
+      <FileBrowserPanel
+        environmentId={EnvironmentId.make("env-files-tilde-download")}
+        cwd="/repo-tilde"
+        projectName="repo"
+        selectedPath={null}
+        selectedPathRevealId={0}
+        onOpenFile={() => {}}
+        workspaceMutationId={null}
+      />,
+    );
+    const search = page.getByRole("searchbox", { name: "Search repo files" });
+    await userEvent.type(search, "notes");
+    await vi.waitFor(() => expect(findTreeRow("~/notes.txt")).not.toBeNull());
+    openContextMenu(findTreeRow("~/notes.txt")!);
+    await vi.waitFor(() =>
+      expect(downloadFile).toHaveBeenCalledWith("/repo-tilde", "./~/notes.txt"),
+    );
+
+    await userEvent.fill(search, "README");
+    await vi.waitFor(() => expect(findTreeRow("README.md")).not.toBeNull());
+    openContextMenu(findTreeRow("README.md")!);
+    await vi.waitFor(() => expect(downloadFile).toHaveBeenCalledWith("/repo-tilde", "README.md"));
+  });
+
   it("search keeps typed spaces and casing while filtering", async () => {
     using _listing = withDirectoryListing([...entries, { path: "my notes.md", kind: "file" }]);
     await using _screen = await render(
