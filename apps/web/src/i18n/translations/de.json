@@ -450,7 +450,6 @@
     }
   ],
   "029dbda77aea8039": "Ergebnis der Veröffentlichung nicht verfügbar.",
-  "02a297e732ded377": "Weckrufe/Std.",
   "5d98c5c3f5e12ff1": "Rollenbeschreibung",
   "02a653303ed085cc": "wacht gleich auf",
   "02a9a9ff42e37247": "einer verknüpften Umgebung",
@@ -3567,7 +3566,6 @@
     "“ entfernen?"
   ],
   "171d2bd28d10fcc1": "Eine Ansicht mit diesem Namen existiert bereits.",
-  "1727393110a11af7": "Laufende Notizen, temporäre Release-Sperren oder Schwellenwerte, die gemeinsam mit dem Bot per CAS gepflegt werden.",
   "172d26ad9ab3c6e3": [
     [
       "path"
@@ -4514,7 +4512,6 @@
     ],
     " laufen"
   ],
-  "1e51dc750541ea0e": "Aktiver Bot",
   "1e6116e85bb1f518": "Release auf GitHub ansehen",
   "1e665270ce85b8a5": "Vom Remote starten",
   "1e69f6a7c7aabdb9": "Personen werden gesucht...",
@@ -5003,6 +5000,7 @@
       "v": "v"
     }
   ],
+  "48682b53bc6255d8": "Bot-Einstellungen",
   "2154e532c4f5d9e7": "Einordnung wird gestartet…",
   "2156eb3d75251633": "Its Tailscale sessions here end now, and it cannot sign in through Tailscale until you unblock it. Sessions it made with a pairing code stay until you revoke them in Settings > Sharing & access. A device that rejoins Tailscale gets a new ID, so block it again or remove it from your tailnet.",
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
@@ -6239,7 +6237,6 @@
     ],
     " teilweise verfügbar"
   ],
-  "28b14d2e377f043a": "Spezialisten-Dienst & Charta",
   "da47fc421880d097": "Konfiguriere Identität, verknüpfte Repositories, Anweisungen, Notizen und geplante Prüfungen.",
   "208afafacb86b5ef": "Erstelle einen dedizierten Assistenten-Thread, der Repositories überwacht, geplante Prüfungen ausführt und vor wichtigen Aktionen um Freigabe bittet.",
   "ec020314296737aa": "Host-Gerät",
@@ -7966,7 +7963,6 @@
   ],
   "34aabf4a37fed1e5": "Secret hinzufügen",
   "34b2fc1931b046b5": "Die Schriftart konnte nicht decodiert werden.",
-  "34b7fd30010f409a": "Bot-Dienst speichern",
   "34bb5bc6948a02bf": [
     "Aktivität für ",
     [
@@ -9366,14 +9362,6 @@
   "3c6d1caef66f3135": "Remote",
   "3c7763243445b28d": "Server stoppen",
   "3c857a9759c68dc6": "Wird neu erzeugt…",
-  "3c86f43528542ac3": [
-    "Stationiert auf ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " / Permanenter 1:1-Spezialist"
-  ],
   "3c8915c9260b5385": "Text der Bedienelemente der Werkzeugleiste",
   "3c8a9de1773bb67a": "Kommentar verwerfen?",
   "3c8d7447f0ca2b4e": [
@@ -11483,6 +11471,8 @@
   "47d6ece51d3ebbb2": "Abmelden vom ACP-Agenten fehlgeschlagen",
   "47d7e9df6c3317f4": "Pull-Request-Pfad",
   "47dcf914d2533386": "Autonomiestufe",
+  "d4b3fe97dd0501a8": "Anweisungen",
+  "68d085a63cf24e5c": "Arbeitsnotizen",
   "47e24e1cc965deb3": "Automatisches Fortsetzen konnte nicht geändert werden",
   "47e2d0d316fcb8fe": [
     "Die CPU ist überlastet (Last ",
@@ -12482,6 +12472,7 @@
     ]
   ],
   "4ded69266072369e": "Wird ausgeführt…",
+  "2f4f9ce6fb16a2b4": "Prüfung fehlgeschlagen",
   "4dfea773d58f15a8": [
     "Eingabe: ",
     [
@@ -13444,6 +13435,14 @@
       "v": "v"
     }
   ],
+  "752646704ca9c9db": [
+    "Nächste",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "53d25c6a8148e181": "t3 konnte nicht entfernt werden",
   "53d86c6c1d6bd54c": "Füge ihn nur hinzu, wenn der Rechner diesen Code anzeigt.",
   "53df0600313b6fc3": [
@@ -13518,6 +13517,8 @@
   "5416332145a621cd": "Gerät wird geöffnet…",
   "54183d72b6a26615": "Warte, bis die Anmeldung bei T4 Connect geladen ist.",
   "5418646b976d07c9": "Im Dienst",
+  "c47e100d40764599": "Bot-Einstellungen öffnen",
+  "8a135e63b19b5636": "Einstellungen",
   "541e21fa1e96b792": "Geplante Aufgabe ist unvollständig",
   "542b6cc324265cb6": "Über",
   "542baa54b45658a5": "Plugin updated from source",
@@ -14806,7 +14807,6 @@
     ]
   ],
   "5c38d73cf458df9c": "Hält den Standard-Branch dieses Projekts aktuell, wenn der Checkout keine lokalen Änderungen oder Commits hat.",
-  "5c38d867a92d1716": "Inaktiv",
   "5c3e33c17a1c7cf2": "Aufwecken",
   "5c40f1cc9782862d": "Klicken, um das Konto anzuzeigen",
   "5c45e4a749201072": "Verknüpfung einer Umgebung anfragen",
@@ -15413,7 +15413,6 @@
   "610ce77f05bd78b8": "Die Pull Requests dieses Projekts konnten nicht gelesen werden.",
   "6122526b8479a6bd": "Aktionen nicht gespeichert",
   "6127c8cf5b30f592": "Aufgabe nicht verfügbar",
-  "6128b8f2a2752d8a": "Bot-Dienst & Charta öffnen",
   "612cd1682e2c6ea7": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des T3-Home dieses Servers aus. Öffne sie über die Befehlspalette. Solange es aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
   "613383a88d730855": "Mehrere Umgebungen verknüpfen",
   "61387b1a11ef4210": "Anwenden auf",
@@ -17694,6 +17693,13 @@
   ],
   "6e121d73fc197357": "Größe des Datei-Explorers ändern",
   "6e1cf7870eb5af9c": "Pausiert",
+  "f1fedc98dad705f4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ausstehend"
+  ],
   "6e213186f9f6f071": "Übergeordnetes Element öffnen",
   "6e22cbe17bed242f": "Zelt-Ständer",
   "6e23c5cd99081fc7": "hat jemanden zugewiesen",
@@ -18744,6 +18750,14 @@
     ]
   ],
   "7426c0b592841190": "Sentinel-Probe konnte nicht gespeichert werden",
+  "2b0e5e065f4ec6b8": "Folgealarm",
+  "3465c0586aae0134": "Geplante Prüfung",
+  "51ee23bd33d228f4": "Fehlerhaft",
+  "84b3ce0c4b15fd18": "Nicht aktiviert",
+  "97bba6babf5e30aa": "Bot-Aufgabe entfernen",
+  "15dbe90e9f962b9d": "Bot-Konfigurationsbereiche",
+  "400332c710cab6ac": "Prüfungen",
+  "063404cd5a667474": "Profil",
   "74285ef9addd8e87": [
     "Neustart in ",
     [
@@ -23824,7 +23838,6 @@
     ],
     " beenden"
   ],
-  "93515c6977facb7a": "Wächtersonde erfordert Aufmerksamkeit",
   "93534927253ca362": "Capture idea or todo, press Enter...",
   "9361a5a94ab1a281": [
     [
@@ -24949,7 +24962,6 @@
   ],
   "99d8416db9c14812": "Rahmen anzeigen",
   "99e00c68ff416064": "Wird installiert...",
-  "99e142bdd84934b1": "Dienst",
   "99fa02dff9a66a37": "Programmdatei in dieser Umgebung. Bei Registry-Agenten ersetzt sie die Programmdatei der Distribution, behält aber deren Argumente und Umgebung bei.",
   "9a0dec0467a9d35e": [
     "Verbindung zu ",
@@ -25795,7 +25807,6 @@
       "v": "v"
     }
   ],
-  "9fab3dce2e9bfb91": "Wächter normal",
   "9fb0b1b5ec96a578": "Flache Ansicht",
   "9fb429fda3b1ce10": "Prompt-Schrift auf Standard zurücksetzen",
   "9fb98cdaf4b1fde3": "Video wird geladen",
@@ -26725,6 +26736,17 @@
   ],
   "a50be788ea7f39dd": "Dieses Tabellenblatt enthält Werte jenseits der angezeigten Spalten.",
   "a50c95659a6e68dc": "Definieren Sie Missionsziele, ohne Rückfrage erlaubte Routineaktionen sowie rote Linien (Release, Zahlung, öffentliche Antwort), die eine Entscheidungskarte erfordern.",
+  "ba151f683b4a6a56": "Dauerhafte Notizen, vorübergehende Sperren oder Schwellenwerte zwischen dir und dem Bot.",
+  "d19c79e389b717d6": [
+    "Diese Stunde genutzt: ",
+    [
+      "used"
+    ],
+    " / ",
+    [
+      "cap"
+    ]
+  ],
   "a50d607b7b8b5313": "sprache spracheingabe transkript bereinigung anbieter modell nachbearbeitung",
   "a50ebf873ed7e8af": [
     [
@@ -31916,7 +31938,6 @@
       }
     ]
   ],
-  "c4b7664f125b6a89": "Bot-Dienst aktivieren",
   "4909c311bd55d583": "Schlüssel (z. B. ci-status)",
   "c4c0a742fff35d79": [
     [
@@ -34359,13 +34380,7 @@
   "d239ed7c6e542da6": "Nur WSL",
   "d23f1cc8495348b1": "Quick capture project todo",
   "d242afd73b05e328": "No open todos linked to active threads.",
-  "d24803bada989a6e": [
-    "Nächste ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "c319bf88e0c53d41": "Aktiviere diesen Bot zuerst, um geplante Prüfungen oder Folgealarme hinzuzufügen.",
   "d24bd290598ff8dc": "Diese Verbindung kann keine Projektaktionen ändern.",
   "d256f9f183698353": "Das entpackte Dokument ist zu groß für eine sichere Vorschau.",
   "d2579ef5c9a5da83": "Diese Verbindung kann Tastenkürzel anzeigen, aber nicht ändern.",
@@ -36620,7 +36635,6 @@
     ]
   ],
   "e0bb6906c1845d91": "Erweiterte Hintergrundaktivität konfigurieren",
-  "e0bcebd72a5f3806": "Charta (Nur vom Nutzer änderbare Regeln & rote Linien)",
   "e0cbb5c79ac6b295": "Worktree konnte nicht gelöscht werden",
   "e0d06d92d5a2e942": "Wenn die Anmeldung nicht zu T4 Code zurückkehrt, füge die URL der letzten localhost-Seite ein.",
   "e0d076c5eb27f9e9": "Das Einrichtungsterminal konnte nicht geöffnet werden.",
@@ -38394,7 +38408,6 @@
   ],
   "ebd8fcabd21bedb9": "Schreibgeschützt. Bis zu 50 Spalten und 1.024 Zeichen pro Zelle. Blob-Inhalte werden ausgelassen.",
   "ebd94c10fe47bfb1": "T4 Connect ist nicht erreichbar. Prüfe dein Netzwerk.",
-  "ebd9f6199f38cf17": "PinBoard (Arbeitsgedächtnis des Bots)",
   "ebdbdde697bb064d": "Das MCP-Gateway ist aus, daher nutzen Agenten diese Anmeldungen nicht.",
   "ebdd71014586f7fa": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy. Verknüpfe T4 Connect für eine öffentliche URL.",
   "ebe3d7c09c1fc470": [
@@ -39835,6 +39848,7 @@
   "f507d41f66760d83": "Anbieterstandard",
   "f50dec606ae09c8d": "Diffs sind nur für Server-Threads in Git-Repositorys verfügbar.",
   "f510356291976f4f": "Rückgängig",
+  "d912565e8a935048": "Stündliches Aktivierungslimit",
   "0489f0110c0040ee": "Geplante Prüfungen & Erinnerungen",
   "151172a2a766c4b7": "Prüfung hinzufügen",
   "f51ea2facbb51ec2": [
@@ -41116,19 +41130,10 @@
   ],
   "fdfb7966ab932a7c": "Eingabe nötig",
   "fe07417ad744e88c": "Agentenzugriff",
-  "fe12bd5e67723437": [
-    "Aufwachvorgänge: ",
-    [
-      "used"
-    ],
-    "/",
-    [
-      "cap"
-    ],
-    " pro Std."
-  ],
   "07a372172b1c6196": "z. B. Release-Assistent",
   "f8d50087101b0523": "z. B. CI-Status überwachen, Updates zusammenfassen und Antworten entwerfen",
+  "334caa35b28edcb2": "Anweisungen oder Notizen überschreiten das Größenlimit",
+  "1f95832ba43ac6e8": "Bot aktivieren",
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
   "fe1fbe68bd6d5208": "Neustart nach den Servern",
   "fe215b38cb1b07f6": "Rot & Grün",

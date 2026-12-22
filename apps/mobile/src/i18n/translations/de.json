@@ -2328,7 +2328,6 @@
     ],
     " an, um diese Umgebung zu verbinden."
   ],
-  "1c4235a5604b79dc": "Max. Aufwachen / Std.",
   "59a437d29aa186a2": "Verknüpfte Geräte",
   "1c536540feb64924": "Nachricht in der Warteschlange aktualisieren",
   "1c56b4b9364b22d4": [
@@ -2542,7 +2541,6 @@
   "1e214b4c22f50149": "Agentenarbeit abgeschlossen",
   "1e238b283c385d38": "Schalte nur ein, was du ausprobieren möchtest. Du kannst alles hier später wieder ausschalten.",
   "1e2bc318e2c6a87e": "Tatsächlich passiert",
-  "1e51dc750541ea0e": "Aktiver Bot",
   "1e665270ce85b8a5": "Vom Remote starten",
   "1e69f6a7c7aabdb9": "Personen werden gesucht...",
   "1e7a1f072211edcf": [
@@ -4625,7 +4623,6 @@
     "' konnte nicht ermittelt werden."
   ],
   "34a59f5a86403a52": "Thread konnte nicht in ein Projekt umgewandelt werden",
-  "34b7fd30010f409a": "Bot-Dienst speichern",
   "34bb3200495d37ad": "Pull Requests filtern",
   "34cee2928e7ad757": "Transkriptionsmodelle werden geladen…",
   "34d3e322be10a349": "Filter zurücksetzen",
@@ -5487,7 +5484,6 @@
       }
     ]
   ],
-  "3cedb91619ab0842": "Wächtersonde erfordert Aufmerksamkeit",
   "3cf5edff32d8b019": "Nutzungslimits ausblenden",
   "3cfa4620b84de811": "Client nicht unterstützt",
   "3cfe94b56a7f1e0a": "Keine geänderten Dateien zum Committen.",
@@ -6807,7 +6803,6 @@
       }
     ]
   ],
-  "4a52b9dfd48bb14d": "PinBoard",
   "4a5322248e3eb6a1": "Update erforderlich",
   "4a5656545d7afcc7": "Alle Arten",
   "4a5edce8eacf5f5a": "Unvollständige Verbindung entfernen",
@@ -7421,7 +7416,7 @@
       }
     ]
   ],
-  "51ee23bd33d228f4": "Fehlgeschlagen",
+  "51ee23bd33d228f4": "Fehlerhaft",
   "5200d1e06ba2b6af": "Kein Verschlüsselungsschlüssel in deinem Schlüsselbund. Melde dich einmal in diesem Browser an und versuche es dann erneut.",
   "52057c74d550af7f": "Open-Source-Lizenzen",
   "5209de45d9f417c8": "Als gelöst markieren",
@@ -8341,7 +8336,6 @@
   ],
   "5c1d2b6a4c2adc66": "Checks erfolgreich",
   "5c29fd4f1c06394c": "Ozean",
-  "5c38d867a92d1716": "Inaktiv",
   "5c45e4a749201072": "Verknüpfung einer Umgebung anfragen",
   "5c596848e31e0797": "Standards für automatisches Erledigen anwenden",
   "5c8950f0d328c8dd": "Stattdessen getan",
@@ -8512,6 +8506,7 @@
   "5f4b5c713e83e97f": "Laufende Terminals",
   "5f6a1e43c1257d01": "Fertige Aufnahmen an diese Umgebung senden.",
   "5f6b6320fe3465b5": "Bot-Dienst fortsetzen",
+  "1f95832ba43ac6e8": "Bot aktivieren",
   "5f7cdfa5949922cf": [
     [
       "machine"
@@ -10613,6 +10608,12 @@
     ]
   ],
   "7426c0b592841190": "Sentinel-Probe konnte nicht gespeichert werden",
+  "2b0e5e065f4ec6b8": "Folgealarm",
+  "3465c0586aae0134": "Geplante Prüfung",
+  "dc68db7541d8e0a7": "Bot-Einstellungen",
+  "0e41d5b23fff4d46": "Anweisungen",
+  "400332c710cab6ac": "Prüfungen",
+  "063404cd5a667474": "Profil",
   "7428cee66ea1309a": [
     "Nächster Verbindungsversuch um ",
     {
@@ -10900,6 +10901,21 @@
   "775c4a4f12684201": "Braucht deine Eingabe",
   "7761fa9716fb211b": "Der eingefügte Text ist zu groß für diese Nachricht",
   "7763424472f8484b": "Missionsziele, erlaubte Routineaktionen ohne Rückfrage und rote Linien mit Entscheidungskarte.",
+  "ae4d77c81b02454e": "Arbeitsnotizen",
+  "ba151f683b4a6a56": "Dauerhafte Notizen, vorübergehende Sperren oder Schwellenwerte zwischen dir und dem Bot.",
+  "0d4d108cfd9d4be8": "Notizen rückgängig machen",
+  "d70d02fbd27c96f9": "Stündliches Aktivierungslimit",
+  "d19c79e389b717d6": [
+    "Diese Stunde genutzt: ",
+    [
+      "used"
+    ],
+    " / ",
+    [
+      "cap"
+    ]
+  ],
+  "17ace8b6b661e2da": "Max. automatische Aktivierungen pro Stunde",
   "7766a956419c9155": "Labels schließen",
   "776aa8e1314f266d": "Dieser Arbeitsbereich ist kein Git-Repository.",
   "776b57ff6b80a04d": "Einstellungen durchsuchen",
@@ -14099,6 +14115,13 @@
   ],
   "93eb8ae0bf209025": "Absturzprotokoll wird gelesen…",
   "93efe2d31392f93f": "Pausiert",
+  "d64c0657fcce691c": [
+    [
+      "count"
+    ],
+    " ausstehend"
+  ],
+  "11d1bcee559817f3": "Prüfung fehlgeschlagen",
   "94085cbbb38a0351": "Bereich verbreitern",
   "942cf8575f9f220f": "Übersprungen",
   "94348c30dcc64a25": "Server aus den eigenen Konfigurationen deiner Agenten. Füge einen im Web oder auf dem Desktop zu T4 Code hinzu.",
@@ -14517,7 +14540,7 @@
     ],
     " % des Zeitfensters übrig"
   ],
-  "97bba6babf5e30aa": "Bot-Dienst entfernen",
+  "97bba6babf5e30aa": "Bot-Aufgabe entfernen",
   "97bbd19475dc182c": [
     "Der Prompt kann ",
     [
@@ -14794,7 +14817,6 @@
   "99176868269d7231": "Mehr",
   "99203222db28dd1c": "Diese Kopie ist schreibgeschützt.",
   "9928b8d47dd6995d": "Gestagte, nicht gestagte und nicht versionierte Dateien",
-  "992e1ae700a9a5a5": "Charta",
   "993aae06fd910ae5": "Wähle ein Projekt für das geteilte Bild",
   "993cd6be4bbfd191": [
     [
@@ -15570,7 +15592,6 @@
   ],
   "9f91196ac3d30cab": "Konfigurationen deiner Agenten werden gelesen …",
   "9fa1f2b28f48c18f": "Auto-Merge deaktivieren?",
-  "9fab3dce2e9bfb91": "Wächter normal",
   "9fb5b0ab2b41bf4d": "Nutzungsbalken von 0 % bis 100 % Verbrauch füllen, statt die verbleibende Menge zu leeren.",
   "9fb98cdaf4b1fde3": "Video wird geladen",
   "9fbedce24b1cdb36": "Entferne einige Kontextelemente aus dem Entwurf, bevor du weitere einfügst.",
@@ -16230,7 +16251,6 @@
     ],
     " · Archiviert"
   ],
-  "a5e3baf6ae5e4690": "Laufende Notizen, Release-Sperren oder per CAS gepflegte Schwellenwerte.",
   "a5f1381358ff85c4": "Wenig Arbeitsspeicher",
   "a5f8407d3022c4c2": "Code",
   "a5f87c8cf33a6fcb": "Kein Mikrofon gefunden.",
@@ -16921,7 +16941,6 @@
     " für ausgewählte Umgebungen ausschalten"
   ],
   "adc1435d48c7bf60": "HTML-Seite rendern",
-  "adc1cb4eae7b83be": "Status & Identität",
   "adc6158b841d1e4a": "Review-Leitfaden lesen",
   "adcd37a924a1963c": "Tour starten",
   "add9fe899cdbb545": "Connect to this environment to rename it.",
@@ -18199,8 +18218,8 @@
   ],
   "bb45f1f3e73b1a88": "Gemischt",
   "bb48cde32e9806cb": "Inspektor schließen",
-  "bb512472cd1a7820": "Proaktiver Bot-Dienst",
   "26b18aa862eed7a1": "Startvorlagen",
+  "69a7cf4d6c9e284f": "Autonomiestufe",
   "bb53479ab88146fa": "Der Viewport konnte nicht geändert werden",
   "bb53c53d1ef3df5f": "Diese Ausführung abbrechen?",
   "bb54c41bcdcd711b": [
@@ -19094,7 +19113,6 @@
       }
     ]
   ],
-  "c4b7664f125b6a89": "Bot-Dienst aktivieren",
   "ab2d19d5e9571528": "Geplante Prüfungen & Erinnerungen",
   "e2538d5793c7f09c": "Noch keine Prüfungen oder Erinnerungen.",
   "4909c311bd55d583": "Schlüssel (z. B. ci-status)",
@@ -22011,7 +22029,6 @@
   "dfe4a75c3fdd310a": "Benachrichtigungen wurden für diese App verweigert. Öffne die Einstellungen, um sie zu aktivieren.",
   "dfed99393c514126": "Diese Umgebungssitzung ist abgelaufen. Lade die Seite neu oder kopple dieses Gerät erneut.",
   "dfee3fb99d0ae924": "Erstellen",
-  "dffa28583fab1056": "PinBoard rückgängig machen",
   "dffc5fdf9ef947ab": "Letzte 7 Tage",
   "e0024a2eaf9b5531": [
     "Seiten auf dem localhost von ",
@@ -24691,17 +24708,6 @@
       "host"
     ],
     " nicht aktiviert"
-  ],
-  "fe12bd5e67723437": [
-    "Aufwachvorgänge: ",
-    [
-      "used"
-    ],
-    "/",
-    [
-      "cap"
-    ],
-    " pro Std."
   ],
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
   "fe2704928c9f0189": "Vergessen",

@@ -453,7 +453,6 @@
     }
   ],
   "029dbda77aea8039": "Publiceringsresultatet är inte tillgängligt.",
-  "02a297e732ded377": "Väckningar/tim",
   "5d98c5c3f5e12ff1": "Rollbeskrivning",
   "02a653303ed085cc": "vaknar strax",
   "02a9a9ff42e37247": "en länkad miljö",
@@ -3532,7 +3531,6 @@
     "”?"
   ],
   "171d2bd28d10fcc1": "Det finns redan en vy med det här namnet.",
-  "1727393110a11af7": "Stående anteckningar, tillfälliga releasestopp eller tröskelvärden som underhålls med Bot via CAS.",
   "172d26ad9ab3c6e3": [
     "Kunde inte ta bort ",
     [
@@ -4485,7 +4483,6 @@
     ],
     " körs"
   ],
-  "1e51dc750541ea0e": "Aktiv Bot",
   "1e6116e85bb1f518": "Visa versionen på GitHub",
   "1e665270ce85b8a5": "Starta från fjärrgrenen",
   "1e69f6a7c7aabdb9": "Söker användare...",
@@ -4985,6 +4982,7 @@
       "v": "v"
     }
   ],
+  "48682b53bc6255d8": "Botinställningar",
   "2154e532c4f5d9e7": "Startar felsökning…",
   "2156eb3d75251633": "Its Tailscale sessions here end now, and it cannot sign in through Tailscale until you unblock it. Sessions it made with a pairing code stay until you revoke them in Settings > Sharing & access. A device that rejoins Tailscale gets a new ID, so block it again or remove it from your tailnet.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
@@ -6197,7 +6195,6 @@
     ],
     " tillgänglig på vissa"
   ],
-  "28b14d2e377f043a": "Specialisttjänst & stadga",
   "da47fc421880d097": "Konfigurera identitet, länkade repon, instruktioner, anteckningar och schemalagda kontroller.",
   "208afafacb86b5ef": "Skapa en dedikerad assistenttråd som bevakar repon, kör schemalagda kontroller och ber om godkännande före viktiga åtgärder.",
   "ec020314296737aa": "Värdenhet",
@@ -7937,7 +7934,6 @@
   ],
   "34aabf4a37fed1e5": "Lägg till en hemlighet",
   "34b2fc1931b046b5": "Teckensnittet kunde inte avkodas.",
-  "34b7fd30010f409a": "Spara Bot-tjänst",
   "34bb5bc6948a02bf": [
     "Kunde inte läsa in aktivitet för ",
     [
@@ -9340,14 +9336,6 @@
   "3c6d1caef66f3135": "Remote",
   "3c7763243445b28d": "Stoppa server",
   "3c857a9759c68dc6": "Genererar om…",
-  "3c86f43528542ac3": [
-    "Stationerad på ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " / Permanent 1v1-specialist"
-  ],
   "3c8915c9260b5385": "Text i verktygsfältets kontroll",
   "3c8a9de1773bb67a": "Kasta din kommentar?",
   "3c8d7447f0ca2b4e": [
@@ -11461,6 +11449,8 @@
   "47d6ece51d3ebbb2": "Kunde inte logga ut från ACP-agenten",
   "47d7e9df6c3317f4": "Sökväg för pull requests",
   "47dcf914d2533386": "Autonominivå",
+  "d4b3fe97dd0501a8": "Instruktioner",
+  "68d085a63cf24e5c": "Arbetsanteckningar",
   "47e24e1cc965deb3": "Kunde inte ändra automatisk återupptagning",
   "47e2d0d316fcb8fe": [
     "Processorn är överbelastad (belastning ",
@@ -12464,6 +12454,7 @@
     " hittills"
   ],
   "4ded69266072369e": "Arbetar…",
+  "2f4f9ce6fb16a2b4": "Kontroll misslyckades",
   "4dfea773d58f15a8": [
     "Indata: ",
     [
@@ -13431,6 +13422,14 @@
       "v": "v"
     }
   ],
+  "752646704ca9c9db": [
+    "Nästa",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "53d25c6a8148e181": "Kunde inte ta bort t3",
   "53d86c6c1d6bd54c": "Lägg bara till den om datorn visar den här koden.",
   "53df0600313b6fc3": [
@@ -13507,6 +13506,8 @@
   "5416332145a621cd": "Öppnar enhet…",
   "54183d72b6a26615": "Väntar på att inloggningen till T4 Connect ska laddas.",
   "5418646b976d07c9": "I tjänst",
+  "c47e100d40764599": "Öppna botinställningar",
+  "8a135e63b19b5636": "Inställningar",
   "541e21fa1e96b792": "Den schemalagda uppgiften är ofullständig",
   "542b6cc324265cb6": "Via",
   "542baa54b45658a5": "Plugin updated from source",
@@ -14802,7 +14803,6 @@
     ]
   ],
   "5c38d73cf458df9c": "Håller projektets standardgren aktuell när utcheckningen inte har några lokala ändringar eller commits.",
-  "5c38d867a92d1716": "Inaktiv",
   "5c3e33c17a1c7cf2": "Väck",
   "5c40f1cc9782862d": "Klicka för att visa kontot",
   "5c45e4a749201072": "Be om att länka en miljö",
@@ -15397,7 +15397,6 @@
   "610ce77f05bd78b8": "Pull requests kunde inte läsas för det här projektet.",
   "6122526b8479a6bd": "Åtgärderna sparades inte",
   "6127c8cf5b30f592": "Uppgiften är inte tillgänglig",
-  "6128b8f2a2752d8a": "Öppna Bot-tjänst och stadga",
   "612cd1682e2c6ea7": "Kör arbetsflöden i flera steg från filer i mappen workflows i serverns T3-hemkatalog. Öppna dem från kommandopaletten. När det är av körs inget i mappen; körningar väntar tills det slås på igen.",
   "613383a88d730855": "Länka flera miljöer",
   "61387b1a11ef4210": "Tillämpa på",
@@ -17655,6 +17654,13 @@
   ],
   "6e121d73fc197357": "Ändra storlek på filutforskaren",
   "6e1cf7870eb5af9c": "Pausad",
+  "f1fedc98dad705f4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " väntar"
+  ],
   "6e213186f9f6f071": "Öppna överordnad",
   "6e22cbe17bed242f": "Tältställ",
   "6e23c5cd99081fc7": "tilldelade någon",
@@ -18701,6 +18707,14 @@
     ]
   ],
   "7426c0b592841190": "Kunde inte spara vaktprob",
+  "2b0e5e065f4ec6b8": "Uppföljningslarm",
+  "3465c0586aae0134": "Schemalagd kontroll",
+  "51ee23bd33d228f4": "Misslyckas",
+  "84b3ce0c4b15fd18": "Inte aktiverad",
+  "97bba6babf5e30aa": "Ta bort botuppdrag",
+  "15dbe90e9f962b9d": "Botkonfigurationsavsnitt",
+  "400332c710cab6ac": "Kontroller",
+  "063404cd5a667474": "Profil",
   "74285ef9addd8e87": [
     "startar om om ",
     [
@@ -23786,7 +23800,6 @@
       "port"
     ]
   ],
-  "93515c6977facb7a": "Väktarsond kräver uppmärksamhet",
   "93534927253ca362": "Capture idea or todo, press Enter...",
   "9361a5a94ab1a281": [
     [
@@ -24911,7 +24924,6 @@
   ],
   "99d8416db9c14812": "Visa kantlinjer",
   "99e00c68ff416064": "Installerar...",
-  "99e142bdd84934b1": "Tjänst",
   "99fa02dff9a66a37": "Körbar fil i den här miljön. För agenter från registret åsidosätter den distributionens körbara fil men behåller dess argument och miljö.",
   "9a0dec0467a9d35e": [
     "Kunde inte ansluta till ",
@@ -25773,7 +25785,6 @@
       "v": "v"
     }
   ],
-  "9fab3dce2e9bfb91": "Väktare normala",
   "9fb0b1b5ec96a578": "Platt vy",
   "9fb429fda3b1ce10": "Återställ promptens typsnitt till standard",
   "9fb98cdaf4b1fde3": "Läser in video",
@@ -26686,6 +26697,18 @@
   ],
   "a50be788ea7f39dd": "Det här bladet har värden utanför kolumnerna i förhandsvisningen.",
   "a50c95659a6e68dc": "Definiera uppdragsmål, rutinåtgärder som tillåts utan att fråga samt röda linjer (release, betalning, offentligt svar) som kräver ett beslutskort.",
+  "ba151f683b4a6a56": "Stående anteckningar, tillfälliga spärrar eller tröskelvärden delade mellan dig och boten.",
+  "d19c79e389b717d6": [
+    "Använt ",
+    [
+      "used"
+    ],
+    " / ",
+    [
+      "cap"
+    ],
+    " denna timme"
+  ],
   "a50d607b7b8b5313": "tal röst transkription rensning leverantör modell efterbearbetning",
   "a50ebf873ed7e8af": [
     [
@@ -31857,7 +31880,6 @@
       }
     ]
   ],
-  "c4b7664f125b6a89": "Aktivera Bot-tjänst",
   "4909c311bd55d583": "Nyckel (t.ex. ci-status)",
   "c4c0a742fff35d79": [
     [
@@ -34277,13 +34299,7 @@
   "d239ed7c6e542da6": "Endast WSL",
   "d23f1cc8495348b1": "Quick capture project todo",
   "d242afd73b05e328": "No open todos linked to active threads.",
-  "d24803bada989a6e": [
-    "Nästa ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "c319bf88e0c53d41": "Aktivera denna bot först för att lägga till schemalagda kontroller eller uppföljningslarm.",
   "d24bd290598ff8dc": "Den här anslutningen kan inte ändra projektåtgärder.",
   "d256f9f183698353": "Det uppackade dokumentet är för stort för att förhandsvisas säkert.",
   "d2579ef5c9a5da83": "Den här anslutningen kan visa kortkommandon men inte ändra dem.",
@@ -36545,7 +36561,6 @@
     ]
   ],
   "e0bb6906c1845d91": "Konfigurera avancerad bakgrundsaktivitet",
-  "e0bcebd72a5f3806": "Stadga Charter (användarexklusiva regler och röda linjer)",
   "e0cbb5c79ac6b295": "Det gick inte att ta bort worktree:n",
   "e0d06d92d5a2e942": "Om inloggningen inte återvänder till T4 Code, klistra in URL:en från den sista localhost-sidan.",
   "e0d076c5eb27f9e9": "Kunde inte öppna konfigurationsterminalen.",
@@ -38316,7 +38331,6 @@
   ],
   "ebd8fcabd21bedb9": "Skrivskyddad. Upp till 50 kolumner och 1 024 tecken per cell. Blob-innehåll utelämnas.",
   "ebd94c10fe47bfb1": "Kunde inte nå T4 Connect. Kontrollera nätverket.",
-  "ebd9f6199f38cf17": "PinBoard (Botens arbetsminne)",
   "ebdbdde697bb064d": "MCP-gatewayen är avstängd, så agenter använder inte de här inloggningarna.",
   "ebdd71014586f7fa": "Fungerar där den här miljöns adress kan nås, till exempel via Tailscale eller din egen proxy. Länka T4 Connect för en publik URL.",
   "ebe3d7c09c1fc470": [
@@ -39762,6 +39776,7 @@
   "f507d41f66760d83": "Leverantörens standard",
   "f50dec606ae09c8d": "Diff är bara tillgänglig för servertrådar i Git-repon.",
   "f510356291976f4f": "Ångra",
+  "d912565e8a935048": "Väckningsgräns per timme",
   "0489f0110c0040ee": "Schemalagda kontroller och larm",
   "151172a2a766c4b7": "Lägg till kontroll",
   "f51ea2facbb51ec2": [
@@ -41038,19 +41053,10 @@
   ],
   "fdfb7966ab932a7c": "Input behövs",
   "fe07417ad744e88c": "Agentåtkomst",
-  "fe12bd5e67723437": [
-    "Väckningar: ",
-    [
-      "used"
-    ],
-    "/",
-    [
-      "cap"
-    ],
-    " per tim"
-  ],
   "07a372172b1c6196": "t.ex. Release-assistent",
   "f8d50087101b0523": "t.ex. Bevaka CI, sammanfatta uppdateringar och skriva utkast",
+  "334caa35b28edcb2": "Instruktioner eller anteckningar överskrider storleksgränsen",
+  "1f95832ba43ac6e8": "Aktivera bot",
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
   "fe1fbe68bd6d5208": "startar om efter servrarna",
   "fe215b38cb1b07f6": "Rött och grönt",

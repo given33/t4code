@@ -13,7 +13,7 @@ import type {
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { SlidersHorizontalIcon } from "lucide-react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
 
@@ -21,7 +21,6 @@ import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
 import { ProviderInstanceIcon } from "~/components/chat/ProviderInstanceIcon";
 import { BotAvatarBadge, type BotLiveStatusKind } from "~/components/t4/bots/BotAvatarBadge";
 import { useBotSheetStore } from "~/components/t4/bots/botSheetStore";
-import { Badge } from "~/components/ui/badge";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { cn } from "~/lib/utils";
@@ -91,8 +90,6 @@ export function SidebarBotRow(props: {
     ? props.providerEntryByInstanceId.get(currentProviderId)
     : undefined;
 
-  const urgentTop = record.urgentInbox[0] ?? null;
-
   const handleRowClick = (event: ReactMouseEvent) => {
     if ((event.target as HTMLElement).closest("button")) return;
     props.onActivate(threadRef, event);
@@ -160,38 +157,46 @@ export function SidebarBotRow(props: {
         />
 
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="flex h-5 min-w-0 items-center justify-between gap-1.5">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              <span
-                className="min-w-0 truncate text-sm font-medium text-sidebar-foreground"
-                dir={textDirection(bot.name)}
-              >
-                {bot.name}
-              </span>
-              {!bot.enabled ? (
-                <Badge variant="secondary" size="sm">
-                  <T>Paused</T>
-                </Badge>
-              ) : null}
-            </div>
+          <div className="flex h-5 min-w-0 items-center justify-between gap-2">
+            <span
+              className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground"
+              dir={textDirection(bot.name)}
+            >
+              {bot.name}
+            </span>
 
             <div className="relative flex shrink-0 items-center justify-end gap-1.5">
-              <span className="inline-flex items-center gap-1 text-2xs text-secondary-label group-any-hover/sidebar-row:opacity-0 group-has-[:focus-visible]/sidebar-row:opacity-0">
-                <span className="inline-flex items-center gap-1">
-                  <EnvironmentMachineIcon
-                    aria-hidden
-                    kind={props.environmentMachine}
-                    className="size-3 shrink-0 text-icon-muted"
-                  />
-                  <span className="max-w-24 truncate">{machineBadgeLabel}</span>
-                </span>
-                <span aria-hidden>·</span>
-                <span className="max-w-20 truncate">{scopeLabel}</span>
-                {record.urgentInbox.length > 0 ? (
-                  <span className="inline-flex items-center rounded-full bg-warning/15 px-1.5 py-0.5 text-2xs font-semibold text-warning-foreground tabular-nums">
-                    {record.urgentInbox.length}
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 text-2xs whitespace-nowrap group-any-hover/sidebar-row:opacity-0 group-has-[:focus-visible]/sidebar-row:opacity-0",
+                  !bot.enabled
+                    ? "text-secondary-label"
+                    : record.urgentInbox.length > 0
+                      ? "font-medium text-warning-foreground"
+                      : liveStatus === "working"
+                        ? "font-medium text-info"
+                        : heartbeat.failingSentinelCount > 0
+                          ? "font-medium text-destructive"
+                          : "text-secondary-label",
+                )}
+              >
+                {!bot.enabled ? (
+                  <T>Paused</T>
+                ) : record.urgentInbox.length > 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-1.5 py-0.5 text-2xs font-semibold text-warning-foreground tabular-nums">
+                    <T>
+                      <Var>{record.urgentInbox.length}</Var> pending
+                    </T>
                   </span>
-                ) : null}
+                ) : liveStatus === "working" ? (
+                  <T>Working…</T>
+                ) : heartbeat.failingSentinelCount > 0 ? (
+                  <T>Check failed</T>
+                ) : heartbeat.latestCheckedAt ? (
+                  <RelativeTimeLabel timestamp={heartbeat.latestCheckedAt} />
+                ) : (
+                  <T>On duty</T>
+                )}
               </span>
 
               <SharedTooltipTrigger
@@ -206,49 +211,30 @@ export function SidebarBotRow(props: {
                 }
                 label={
                   <>
-                    <T>Open Bot Duty & Charter</T>
+                    <T>Open Bot Settings</T>
                   </>
                 }
               >
                 <SlidersHorizontalIcon className="size-3" />
                 <span>
-                  <T>Duty</T>
+                  <T>Settings</T>
                 </span>
               </SharedTooltipTrigger>
             </div>
           </div>
 
-          <div className="flex h-4.5 min-w-0 items-center justify-between gap-1.5">
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate text-xs",
-                urgentTop
-                  ? "font-medium text-warning-foreground"
-                  : liveStatus === "working"
-                    ? "font-medium text-info"
-                    : heartbeat.failingSentinelCount > 0
-                      ? "text-destructive"
-                      : "text-secondary-label",
-              )}
-            >
-              {urgentTop ? (
-                urgentTop.title
-              ) : liveStatus === "working" ? (
-                <T>Working…</T>
-              ) : heartbeat.failingSentinelCount > 0 ? (
-                <T>Sentinel probe needs attention</T>
-              ) : heartbeat.latestCheckedAt ? (
-                <>
-                  <RelativeTimeLabel timestamp={heartbeat.latestCheckedAt} />
-                  {" · "}
-                  {bot.roleSubtitle || gt`Sentinels normal`}
-                </>
-              ) : bot.roleSubtitle ? (
-                bot.roleSubtitle
-              ) : (
-                <T>On duty</T>
-              )}
-            </span>
+          <div className="flex h-4.5 min-w-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-secondary-label">
+              <span className="inline-flex min-w-0 shrink items-center gap-1">
+                <EnvironmentMachineIcon
+                  aria-hidden
+                  kind={props.environmentMachine}
+                  className="size-3 shrink-0 text-icon-muted"
+                />
+                <span className="truncate">{machineBadgeLabel}</span>
+              </span>
+              <span className="min-w-0 truncate text-secondary-label/80">{scopeLabel}</span>
+            </div>
 
             {providerEntry ? (
               <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center">

@@ -420,6 +420,9 @@ function BotDutyForm(props: {
   const [probeCommand, setProbeCommand] = useState("");
   const [probeIntervalSec, setProbeIntervalSec] = useState("900");
   const [probeTrust, setProbeTrust] = useState<T4BotTrustLevel>("trusted");
+  const [activeTab, setActiveTab] = useState<"instructions" | "checks" | "settings">(
+    bot === null ? "settings" : "instructions",
+  );
 
   const name = draftName ?? bot?.name ?? (props.threadTitle || "Proactive Bot");
   const roleSubtitle = draftRoleSubtitle ?? bot?.roleSubtitle ?? "";
@@ -607,457 +610,536 @@ function BotDutyForm(props: {
     setBusy(false);
   };
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card p-3">
-        <div className="flex items-center gap-2.5">
-          <BotAvatarBadge
-            name={name}
-            avatarText={avatarText || null}
-            avatarColor={avatarColor}
-            status={bot === null ? null : bot.enabled ? "armed" : "paused"}
-            size="lg"
-          />
-          <div className="flex flex-col gap-0.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant={bot?.enabled ? "success" : "secondary"} size="sm">
-                {bot === null ? gt`Inactive` : bot.enabled ? gt`Active Bot` : gt`Paused`}
-              </Badge>
-              <Badge variant="outline" size="sm">
-                <EnvironmentMachineIcon kind={stationedMachineKind} className="size-3" />
-                <span>{stationedEnvironmentLabel}</span>
-              </Badge>
-              {bot ? (
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {gt`Wakes: ${{ used: bot.wakesLastHour }}/${{ cap: bot.maxWakesPerHour }} per hr`}
-                </span>
-              ) : null}
-            </div>
-            <span className="text-2xs text-muted-foreground">
-              <T>
-                Stationed on <Var>{stationedEnvironmentLabel}</Var> / Permanent 1v1 specialist
-              </T>
-            </span>
-          </div>
-        </div>
-        {bot && props.canOperate ? (
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void handleSave(!bot.enabled)}
-            >
-              {bot.enabled ? (
-                <>
-                  <PauseIcon className="size-3" />
-                  <span>
-                    <T>Pause</T>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <PlayIcon className="size-3" />
-                  <span>
-                    <T>Resume</T>
-                  </span>
-                </>
-              )}
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => setConfirmRemoveOpen(true)}
-            >
-              <Trash2Icon className="size-3.5" />
-            </Button>
-          </div>
-        ) : null}
-      </div>
+  const formatSentinelKind = (kind: T4BotSentinel["kind"]) =>
+    kind === "alarm" ? gt`Follow-up alarm` : gt`Scheduled check`;
 
-      {props.canOperate ? (
-        <div className="flex flex-col gap-1.5">
-          <Label>
-            <T>Starter templates</T>
-          </Label>
-          <div className="flex flex-wrap gap-1.5">
-            {T4_BOT_PLAYBOOKS.map((playbook) => (
+  const formatSentinelState = (sentinel: T4BotSentinel) => {
+    if (sentinel.consecutiveFailures > 0) return gt`Failing`;
+    switch (sentinel.state) {
+      case "active":
+        return gt`Active`;
+      case "paused":
+        return gt`Paused`;
+      case "fired":
+        return gt`Completed`;
+      case "cancelled":
+        return gt`Cancelled`;
+    }
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 flex-col gap-3 border-b border-border/60 px-4 pb-3">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <BotAvatarBadge
+              name={name}
+              avatarText={avatarText || null}
+              avatarColor={avatarColor}
+              status={bot === null ? null : bot.enabled ? "armed" : "paused"}
+              size="md"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="truncate text-sm font-semibold text-foreground">{name}</span>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1">
+                  <EnvironmentMachineIcon kind={stationedMachineKind} className="size-3" />
+                  <span>{stationedEnvironmentLabel}</span>
+                </span>
+                <Badge variant={bot?.enabled ? "success" : "secondary"} size="sm">
+                  {bot === null ? gt`Not enabled` : bot.enabled ? gt`Active` : gt`Paused`}
+                </Badge>
+              </div>
+            </div>
+          </div>
+          {bot && props.canOperate ? (
+            <div className="flex shrink-0 items-center gap-1">
               <Button
-                key={playbook.id}
                 type="button"
                 size="xs"
-                variant={
-                  selectedPlaybookId === playbook.id
-                    ? "default"
-                    : recommendedPlaybookId === playbook.id
-                      ? "secondary"
-                      : "outline"
-                }
+                variant="outline"
                 disabled={busy}
-                onClick={() => applyPlaybook(playbook)}
+                onClick={() => void handleSave(!bot.enabled)}
               >
-                <ZapIcon className="size-3" />
-                <span>{formatBotPlaybookLabel(playbook.id, m)}</span>
-              </Button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      <div className="grid gap-3 sm:grid-cols-[1fr_5.5rem_6.5rem]">
-        <div className="flex flex-col gap-1.5">
-          <Label>
-            <T>Bot name</T>
-          </Label>
-          <Input
-            value={name}
-            disabled={!props.canOperate || busy}
-            onChange={(event) => setDraftName(event.currentTarget.value)}
-            placeholder={gt`e.g. Release Assistant`}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>
-            <T>Avatar</T>
-          </Label>
-          <Input
-            maxLength={4}
-            value={avatarText}
-            disabled={!props.canOperate || busy}
-            onChange={(event) => setDraftAvatarText(event.currentTarget.value)}
-            placeholder="AI"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>
-            <T>Wakes / hr</T>
-          </Label>
-          <Input
-            type="number"
-            min={1}
-            max={60}
-            value={maxWakesStr}
-            disabled={!props.canOperate || busy}
-            onChange={(event) => setDraftMaxWakes(event.currentTarget.value)}
-          />
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-        <div className="flex flex-col gap-1.5">
-          <Label>
-            <T>Role subtitle</T>
-          </Label>
-          <Input
-            maxLength={160}
-            value={roleSubtitle}
-            disabled={!props.canOperate || busy}
-            onChange={(event) => setDraftRoleSubtitle(event.currentTarget.value)}
-            placeholder={gt`e.g. Watch CI checks, summarize updates & draft replies`}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>
-            <T>Badge color</T>
-          </Label>
-          <div className="flex h-8 items-center gap-1.5">
-            {T4_BOT_AVATAR_COLORS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                aria-label={color}
-                disabled={!props.canOperate || busy}
-                onClick={() => setDraftAvatarColor(color)}
-                className={cn(
-                  "inline-flex size-6 cursor-pointer items-center justify-center rounded-full border transition-transform",
-                  avatarColor === color
-                    ? "scale-110 border-foreground ring-2 ring-ring/40"
-                    : "border-border opacity-75 hover:opacity-100",
+                {bot.enabled ? (
+                  <>
+                    <PauseIcon className="size-3" />
+                    <span>
+                      <T>Pause</T>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <PlayIcon className="size-3" />
+                    <span>
+                      <T>Resume</T>
+                    </span>
+                  </>
                 )}
+              </Button>
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                aria-label={gt`Remove Bot Duty`}
+                disabled={busy}
+                onClick={() => setConfirmRemoveOpen(true)}
               >
-                <span className={cn("size-3.5 rounded-full", COLOR_SWATCH_DOT_CLASSES[color])} />
-              </button>
-            ))}
-          </div>
+                <Trash2Icon className="size-3.5" />
+              </Button>
+            </div>
+          ) : null}
         </div>
-      </div>
 
-      <GovernedProjectsPicker
-        environmentId={props.environmentId}
-        selectedProjectIds={assignedProjectIds}
-        disabled={!props.canOperate || busy}
-        onChange={setDraftProjectIds}
-      />
-
-      <PeerEnvironmentsPicker
-        primaryEnvironmentId={props.environmentId}
-        selectedProjectIds={assignedProjectIds}
-        selectedPeerIds={peerEnvironmentIds}
-        disabled={!props.canOperate || busy}
-        onChange={setDraftPeerEnvIds}
-      />
-
-      <div className="flex flex-col gap-1.5">
-        <Label>
-          <T>Autonomy level</T>
-        </Label>
-        <div className="flex flex-wrap gap-1.5">
-          {AUTONOMY_LEVELS.map((level) => (
-            <Button
-              key={level}
+        <div
+          role="tablist"
+          aria-label={gt`Bot configuration sections`}
+          className="grid grid-cols-3 rounded-lg bg-muted/60 p-0.5"
+        >
+          {(
+            [
+              { id: "instructions", label: gt`Instructions` },
+              {
+                id: "checks",
+                label:
+                  props.sentinels.length > 0
+                    ? `${gt`Checks`} (${props.sentinels.length})`
+                    : gt`Checks`,
+              },
+              { id: "settings", label: gt`Profile` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
               type="button"
-              size="xs"
-              variant={autonomyLevel === level ? "default" : "outline"}
-              disabled={!props.canOperate || busy}
-              onClick={() => setDraftAutonomy(level)}
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                activeTab === tab.id
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
             >
-              {formatBotAutonomyLabel(level, m)}
-            </Button>
+              {tab.label}
+            </button>
           ))}
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <Label>
-            <T>Charter (User-only rules & redlines)</T>
-          </Label>
-          <span className="font-mono text-2xs text-muted-foreground tabular-nums">
-            {`${charterBytes} / ${T4_BOT_CHARTER_MAX_BYTES} B`}
-          </span>
-        </div>
-        <Textarea
-          rows={5}
-          value={charterMd}
-          disabled={!props.canOperate || busy}
-          onChange={(event) => setDraftCharter(event.currentTarget.value)}
-          placeholder={gt`Define mission goals, routine actions allowed without asking, and redlines (release, payment, public reply) that require a Decision Card.`}
-        />
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
+        {bot === null && props.canOperate ? (
+          <div className="flex flex-col gap-1.5">
             <Label>
-              <T>PinBoard (Bot working memory)</T>
+              <T>Starter templates</T>
             </Label>
-            {bot ? (
-              <Badge variant="outline" size="sm">
-                {`v${bot.pinboardRev}`}
-              </Badge>
-            ) : null}
+            <div className="flex flex-wrap gap-1.5">
+              {T4_BOT_PLAYBOOKS.map((playbook) => (
+                <Button
+                  key={playbook.id}
+                  type="button"
+                  size="xs"
+                  variant={
+                    selectedPlaybookId === playbook.id
+                      ? "default"
+                      : recommendedPlaybookId === playbook.id
+                        ? "secondary"
+                        : "outline"
+                  }
+                  disabled={busy}
+                  onClick={() => applyPlaybook(playbook)}
+                >
+                  <ZapIcon className="size-3" />
+                  <span>{formatBotPlaybookLabel(playbook.id, m)}</span>
+                </Button>
+              ))}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            {bot && bot.pinboardHistory.length > 0 && props.canOperate ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => void handleUndoPinboard()}
-              >
-                <RotateCcwIcon className="size-3" />
-                <span>
-                  <T>Undo</T>
+        ) : null}
+
+        {activeTab === "instructions" ? (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <Label>
+                <T>Autonomy level</T>
+              </Label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {AUTONOMY_LEVELS.map((level) => (
+                  <Button
+                    key={level}
+                    type="button"
+                    size="xs"
+                    variant={autonomyLevel === level ? "default" : "outline"}
+                    disabled={!props.canOperate || busy}
+                    onClick={() => setDraftAutonomy(level)}
+                  >
+                    {formatBotAutonomyLabel(level, m)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label>
+                  <T>Instructions</T>
+                </Label>
+                <span className="font-mono text-2xs text-muted-foreground tabular-nums">
+                  {`${charterBytes} / ${T4_BOT_CHARTER_MAX_BYTES} B`}
                 </span>
-              </Button>
-            ) : null}
-            <span className="font-mono text-2xs text-muted-foreground tabular-nums">
-              {`${pinboardBytes} / ${T4_BOT_PINBOARD_MAX_BYTES} B`}
-            </span>
-          </div>
-        </div>
-        <Textarea
-          rows={4}
-          value={pinboardMd}
-          disabled={!props.canOperate || busy}
-          onChange={(event) => setDraftPinboard(event.currentTarget.value)}
-          placeholder={gt`Standing notes, temporary release holds, or domain thresholds maintained with the Bot via CAS.`}
-        />
+              </div>
+              <Textarea
+                rows={7}
+                value={charterMd}
+                disabled={!props.canOperate || busy}
+                onChange={(event) => setDraftCharter(event.currentTarget.value)}
+                placeholder={gt`Define mission goals, routine actions allowed without asking, and redlines (release, payment, public reply) that require a Decision Card.`}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Label>
+                    <T>Working notes</T>
+                  </Label>
+                  {bot ? (
+                    <Badge variant="outline" size="sm">
+                      {`v${bot.pinboardRev}`}
+                    </Badge>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-2">
+                  {bot && bot.pinboardHistory.length > 0 && props.canOperate ? (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => void handleUndoPinboard()}
+                    >
+                      <RotateCcwIcon className="size-3" />
+                      <span>
+                        <T>Undo</T>
+                      </span>
+                    </Button>
+                  ) : null}
+                  <span className="font-mono text-2xs text-muted-foreground tabular-nums">
+                    {`${pinboardBytes} / ${T4_BOT_PINBOARD_MAX_BYTES} B`}
+                  </span>
+                </div>
+              </div>
+              <Textarea
+                rows={5}
+                value={pinboardMd}
+                disabled={!props.canOperate || busy}
+                onChange={(event) => setDraftPinboard(event.currentTarget.value)}
+                placeholder={gt`Standing notes, temporary holds, or thresholds shared between you and the bot.`}
+              />
+            </div>
+          </>
+        ) : null}
+
+        {activeTab === "checks" ? (
+          <>
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-card px-3 py-2.5">
+              <div className="flex flex-col gap-0.5">
+                <Label>
+                  <T>Hourly wake limit</T>
+                </Label>
+                {bot ? (
+                  <span className="text-2xs text-muted-foreground tabular-nums">
+                    {gt`Used ${{ used: bot.wakesLastHour }} / ${{ cap: bot.maxWakesPerHour }} this hour`}
+                  </span>
+                ) : null}
+              </div>
+              <Input
+                type="number"
+                size="sm"
+                min={1}
+                max={60}
+                value={maxWakesStr}
+                disabled={!props.canOperate || busy}
+                onChange={(event) => setDraftMaxWakes(event.currentTarget.value)}
+                className="w-20"
+              />
+            </div>
+
+            {bot ? (
+              <div className="flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-foreground">
+                    <T>Scheduled Checks & Alarms</T>
+                  </span>
+                  {props.canOperate ? (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setAddingProbe((current) => !current)}
+                    >
+                      <PlusIcon className="size-3" />
+                      <span>
+                        <T>Add check</T>
+                      </span>
+                    </Button>
+                  ) : null}
+                </div>
+
+                {addingProbe && props.canOperate ? (
+                  <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <Input
+                        size="sm"
+                        value={probeKey}
+                        onChange={(event) => setProbeKey(event.currentTarget.value)}
+                        placeholder={gt`Key (e.g. ci-status)`}
+                        aria-label={gt`Sentinel key`}
+                      />
+                      <Input
+                        size="sm"
+                        type="number"
+                        min={30}
+                        value={probeIntervalSec}
+                        onChange={(event) => setProbeIntervalSec(event.currentTarget.value)}
+                        placeholder={gt`Interval seconds (e.g. 900)`}
+                        aria-label={gt`Probe interval in seconds`}
+                      />
+                    </div>
+                    <Input
+                      size="sm"
+                      value={probeCommand}
+                      onChange={(event) => setProbeCommand(event.currentTarget.value)}
+                      placeholder={gt`Check command (e.g. git status --short)`}
+                      aria-label={gt`Probe command`}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant={probeTrust === "trusted" ? "secondary" : "outline"}
+                          onClick={() => setProbeTrust("trusted")}
+                        >
+                          <T>Trusted</T>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant={
+                            probeTrust === "untrusted_external" ? "warning-outline" : "outline"
+                          }
+                          onClick={() => setProbeTrust("untrusted_external")}
+                        >
+                          <T>Untrusted external</T>
+                        </Button>
+                      </div>
+                      <Button
+                        type="button"
+                        size="xs"
+                        disabled={busy || !probeKey.trim() || !probeCommand.trim()}
+                        onClick={() => void handleAddProbe()}
+                      >
+                        <T>Save check</T>
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {props.sentinels.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-border/70 px-3 py-5 text-center text-xs text-muted-foreground">
+                    <T>
+                      No checks or alarms yet. Add a scheduled check command above, or let the bot
+                      set follow-up alarms automatically.
+                    </T>
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {props.sentinels.map((sentinel) => (
+                      <div
+                        key={sentinel.id}
+                        className="flex items-start justify-between gap-2 rounded-lg border border-border/70 bg-card p-3 text-xs"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-medium text-foreground">
+                              {sentinel.sentinelKey}
+                            </span>
+                            <Badge variant="outline" size="sm">
+                              {formatSentinelKind(sentinel.kind)}
+                            </Badge>
+                            <Badge
+                              variant={
+                                sentinel.consecutiveFailures > 0
+                                  ? "destructive"
+                                  : sentinel.state === "active"
+                                    ? "success"
+                                    : "secondary"
+                              }
+                              size="sm"
+                            >
+                              {formatSentinelState(sentinel)}
+                            </Badge>
+                            {sentinel.trustLevel === "untrusted_external" ? (
+                              <Badge variant="warning" size="sm">
+                                <T>Untrusted</T>
+                              </Badge>
+                            ) : null}
+                          </div>
+                          {sentinel.gateCommand ? (
+                            <p className="mt-1.5 truncate font-mono text-2xs text-muted-foreground">
+                              {sentinel.gateCommand}
+                            </p>
+                          ) : null}
+                          {sentinel.alarmReason ? (
+                            <p className="mt-1 text-muted-foreground">{sentinel.alarmReason}</p>
+                          ) : null}
+                          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-2xs text-muted-foreground">
+                            {sentinel.lastCheckedAt ? (
+                              <span className="inline-flex items-center gap-1">
+                                <ClockIcon className="size-3" />
+                                <T>
+                                  Checked{" "}
+                                  <Var>{new Date(sentinel.lastCheckedAt).toLocaleTimeString()}</Var>
+                                </T>
+                              </span>
+                            ) : null}
+                            {sentinel.nextDueAt && sentinel.state === "active" ? (
+                              <span>
+                                <T>
+                                  Next{" "}
+                                  <Var>{new Date(sentinel.nextDueAt).toLocaleTimeString()}</Var>
+                                </T>
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                        {props.canOperate ? (
+                          <Button
+                            type="button"
+                            size="icon-xs"
+                            variant="ghost"
+                            aria-label={gt`Delete sentinel`}
+                            disabled={busy}
+                            onClick={() => void handleDeleteSentinel(sentinel)}
+                          >
+                            <Trash2Icon className="size-3.5" />
+                          </Button>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="rounded-lg border border-dashed border-border/70 px-3 py-5 text-center text-xs text-muted-foreground">
+                <T>Enable this bot first to add scheduled checks or follow-up alarms.</T>
+              </p>
+            )}
+          </>
+        ) : null}
+
+        {activeTab === "settings" ? (
+          <>
+            <div className="grid gap-3 sm:grid-cols-[1fr_5.5rem]">
+              <div className="flex flex-col gap-1.5">
+                <Label>
+                  <T>Bot name</T>
+                </Label>
+                <Input
+                  value={name}
+                  disabled={!props.canOperate || busy}
+                  onChange={(event) => setDraftName(event.currentTarget.value)}
+                  placeholder={gt`e.g. Release Assistant`}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>
+                  <T>Avatar</T>
+                </Label>
+                <Input
+                  maxLength={4}
+                  value={avatarText}
+                  disabled={!props.canOperate || busy}
+                  onChange={(event) => setDraftAvatarText(event.currentTarget.value)}
+                  placeholder="AI"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>
+                <T>Role subtitle</T>
+              </Label>
+              <Input
+                maxLength={160}
+                value={roleSubtitle}
+                disabled={!props.canOperate || busy}
+                onChange={(event) => setDraftRoleSubtitle(event.currentTarget.value)}
+                placeholder={gt`e.g. Watch CI checks, summarize updates & draft replies`}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>
+                <T>Badge color</T>
+              </Label>
+              <div className="flex items-center gap-2">
+                {T4_BOT_AVATAR_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    aria-label={color}
+                    disabled={!props.canOperate || busy}
+                    onClick={() => setDraftAvatarColor(color)}
+                    className={cn(
+                      "inline-flex size-6 cursor-pointer items-center justify-center rounded-full border transition-transform",
+                      avatarColor === color
+                        ? "scale-110 border-foreground ring-2 ring-ring/40"
+                        : "border-border opacity-75 hover:opacity-100",
+                    )}
+                  >
+                    <span
+                      className={cn("size-3.5 rounded-full", COLOR_SWATCH_DOT_CLASSES[color])}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <GovernedProjectsPicker
+              environmentId={props.environmentId}
+              selectedProjectIds={assignedProjectIds}
+              disabled={!props.canOperate || busy}
+              onChange={setDraftProjectIds}
+            />
+
+            <PeerEnvironmentsPicker
+              primaryEnvironmentId={props.environmentId}
+              selectedProjectIds={assignedProjectIds}
+              selectedPeerIds={peerEnvironmentIds}
+              disabled={!props.canOperate || busy}
+              onChange={setDraftPeerEnvIds}
+            />
+          </>
+        ) : null}
       </div>
 
       {props.canOperate ? (
-        <div className="flex justify-end">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 bg-background px-4 py-3">
+          <span className="text-2xs text-muted-foreground">
+            {overBudget ? gt`Instructions or notes exceed size limit` : ""}
+          </span>
           <Button
             type="button"
             size="sm"
             disabled={busy || overBudget}
             onClick={() => void handleSave()}
           >
-            <span>{bot ? gt`Save Bot Duty` : gt`Enable Bot Duty`}</span>
+            <span>{bot ? gt`Save changes` : gt`Enable Bot`}</span>
           </Button>
-        </div>
-      ) : null}
-
-      {bot ? (
-        <div className="flex flex-col gap-2 border-t border-border pt-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-foreground">
-              <T>Scheduled Checks & Alarms</T>
-            </span>
-            {props.canOperate ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setAddingProbe((current) => !current)}
-              >
-                <PlusIcon className="size-3" />
-                <span>
-                  <T>Add check</T>
-                </span>
-              </Button>
-            ) : null}
-          </div>
-
-          {addingProbe && props.canOperate ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Input
-                  size="sm"
-                  value={probeKey}
-                  onChange={(event) => setProbeKey(event.currentTarget.value)}
-                  placeholder={gt`Key (e.g. ci-status)`}
-                  aria-label={gt`Sentinel key`}
-                />
-                <Input
-                  size="sm"
-                  type="number"
-                  min={30}
-                  value={probeIntervalSec}
-                  onChange={(event) => setProbeIntervalSec(event.currentTarget.value)}
-                  placeholder={gt`Interval seconds (e.g. 900)`}
-                  aria-label={gt`Probe interval in seconds`}
-                />
-              </div>
-              <Input
-                size="sm"
-                value={probeCommand}
-                onChange={(event) => setProbeCommand(event.currentTarget.value)}
-                placeholder={gt`Check command (e.g. git status --short)`}
-                aria-label={gt`Probe command`}
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant={probeTrust === "trusted" ? "secondary" : "outline"}
-                    onClick={() => setProbeTrust("trusted")}
-                  >
-                    <T>Trusted</T>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant={probeTrust === "untrusted_external" ? "warning-outline" : "outline"}
-                    onClick={() => setProbeTrust("untrusted_external")}
-                  >
-                    <T>Untrusted external</T>
-                  </Button>
-                </div>
-                <Button
-                  type="button"
-                  size="xs"
-                  disabled={busy || !probeKey.trim() || !probeCommand.trim()}
-                  onClick={() => void handleAddProbe()}
-                >
-                  <T>Save check</T>
-                </Button>
-              </div>
-            </div>
-          ) : null}
-
-          {props.sentinels.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              <T>
-                No checks or alarms yet. Add a scheduled check command above, or let the bot set
-                follow-up alarms automatically.
-              </T>
-            </p>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {props.sentinels.map((sentinel) => (
-                <div
-                  key={sentinel.id}
-                  className="flex items-start justify-between gap-2 rounded-lg border border-border/70 bg-card p-2.5 text-xs"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-medium text-foreground">{sentinel.sentinelKey}</span>
-                      <Badge variant="outline" size="sm">
-                        {sentinel.kind}
-                      </Badge>
-                      <Badge
-                        variant={
-                          sentinel.consecutiveFailures > 0
-                            ? "destructive"
-                            : sentinel.state === "active"
-                              ? "success"
-                              : "secondary"
-                        }
-                        size="sm"
-                      >
-                        {sentinel.state}
-                      </Badge>
-                      {sentinel.trustLevel === "untrusted_external" ? (
-                        <Badge variant="warning" size="sm">
-                          <T>Untrusted</T>
-                        </Badge>
-                      ) : null}
-                    </div>
-                    {sentinel.gateCommand ? (
-                      <p className="mt-1 truncate font-mono text-2xs text-muted-foreground">
-                        {sentinel.gateCommand}
-                      </p>
-                    ) : null}
-                    {sentinel.alarmReason ? (
-                      <p className="mt-1 text-muted-foreground">{sentinel.alarmReason}</p>
-                    ) : null}
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
-                      {sentinel.cursorValue ? (
-                        <span className="max-w-48 truncate font-mono">
-                          {`cursor: ${sentinel.cursorValue}`}
-                        </span>
-                      ) : null}
-                      {sentinel.lastCheckedAt ? (
-                        <span className="inline-flex items-center gap-1">
-                          <ClockIcon className="size-3" />
-                          <T>
-                            Checked{" "}
-                            <Var>{new Date(sentinel.lastCheckedAt).toLocaleTimeString()}</Var>
-                          </T>
-                        </span>
-                      ) : null}
-                      {sentinel.nextDueAt && sentinel.state === "active" ? (
-                        <span>
-                          <T>
-                            Next <Var>{new Date(sentinel.nextDueAt).toLocaleTimeString()}</Var>
-                          </T>
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                  {props.canOperate ? (
-                    <Button
-                      type="button"
-                      size="icon-xs"
-                      variant="ghost"
-                      aria-label={gt`Delete sentinel`}
-                      disabled={busy}
-                      onClick={() => void handleDeleteSentinel(sentinel)}
-                    >
-                      <Trash2Icon className="size-3.5" />
-                    </Button>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       ) : null}
 
@@ -1555,7 +1637,7 @@ export function GlobalBotDutySheetHost() {
             <span className="inline-flex min-w-0 items-center gap-2">
               <BotIcon className="size-4 shrink-0 text-success-foreground" />
               <span className="truncate">
-                <T>Specialist Duty & Charter</T>
+                <T>Bot Settings</T>
               </span>
             </span>
           </SheetTitle>

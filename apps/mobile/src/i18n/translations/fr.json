@@ -2333,7 +2333,6 @@
     ],
     " pour connecter cet environnement."
   ],
-  "1c4235a5604b79dc": "Réveils max / h",
   "59a437d29aa186a2": "Appareils associés",
   "1c536540feb64924": "Mettre à jour le message en file d’attente",
   "1c56b4b9364b22d4": [
@@ -2550,7 +2549,6 @@
   "1e214b4c22f50149": "Travail de l’agent terminé",
   "1e238b283c385d38": "N’activez que ce que vous voulez essayer. Vous pourrez les désactiver ici plus tard.",
   "1e2bc318e2c6a87e": "Résultat obtenu",
-  "1e51dc750541ea0e": "Bot actif",
   "1e665270ce85b8a5": "Partir du remote",
   "1e69f6a7c7aabdb9": "Recherche d’utilisateurs...",
   "1e7a1f072211edcf": [
@@ -4616,7 +4614,6 @@
     " » n’a pas pu être déterminée."
   ],
   "34a59f5a86403a52": "Impossible de transformer le fil en projet",
-  "34b7fd30010f409a": "Enregistrer la mission Bot",
   "34bb3200495d37ad": "Filtrer les pull requests",
   "34cee2928e7ad757": "Chargement des modèles de transcription…",
   "34d3e322be10a349": "Réinitialiser les filtres",
@@ -5481,7 +5478,6 @@
       }
     ]
   ],
-  "3cedb91619ab0842": "La sonde sentinelle requiert attention",
   "3cf5edff32d8b019": "Masquer les limites d’utilisation",
   "3cfa4620b84de811": "Client non pris en charge",
   "3cfe94b56a7f1e0a": "Aucun fichier modifié à commiter.",
@@ -6797,7 +6793,6 @@
       }
     ]
   ],
-  "4a52b9dfd48bb14d": "PinBoard",
   "4a5322248e3eb6a1": "Mise à jour requise",
   "4a5656545d7afcc7": "Tous les types",
   "4a5edce8eacf5f5a": "Supprimer la connexion incomplète",
@@ -8334,7 +8329,6 @@
   ],
   "5c1d2b6a4c2adc66": "Vérifications réussies",
   "5c29fd4f1c06394c": "Océan",
-  "5c38d867a92d1716": "Inactif",
   "5c45e4a749201072": "Demander l’association d’un environnement",
   "5c596848e31e0797": "Appliquer les valeurs par défaut de clôture automatique",
   "5c8950f0d328c8dd": "Solution de repli",
@@ -8504,6 +8498,7 @@
   "5f4b5c713e83e97f": "Terminaux en cours",
   "5f6a1e43c1257d01": "Envoie les enregistrements terminés à cet environnement.",
   "5f6b6320fe3465b5": "Reprendre la mission du Bot",
+  "1f95832ba43ac6e8": "Activer le bot",
   "5f7cdfa5949922cf": [
     [
       "machine"
@@ -10608,6 +10603,12 @@
     ]
   ],
   "7426c0b592841190": "Impossible d’enregistrer la sonde sentinelle",
+  "2b0e5e065f4ec6b8": "Alarme de suivi",
+  "3465c0586aae0134": "Vérification planifiée",
+  "dc68db7541d8e0a7": "Paramètres du bot",
+  "0e41d5b23fff4d46": "Instructions",
+  "400332c710cab6ac": "Vérifications",
+  "063404cd5a667474": "Profil",
   "7428cee66ea1309a": [
     "Prochaine reconnexion à ",
     {
@@ -10898,6 +10899,22 @@
   "775c4a4f12684201": "Attend votre réponse",
   "7761fa9716fb211b": "Le texte collé est trop long pour ce message",
   "7763424472f8484b": "Objectifs, actions courantes sans confirmation et lignes rouges avec carte de décision.",
+  "ae4d77c81b02454e": "Notes de travail",
+  "ba151f683b4a6a56": "Notes permanentes, blocages temporaires ou seuils partagés entre vous et le bot.",
+  "0d4d108cfd9d4be8": "Annuler les notes",
+  "d70d02fbd27c96f9": "Limite de réveils par heure",
+  "d19c79e389b717d6": [
+    "Utilisé ",
+    [
+      "used"
+    ],
+    " / ",
+    [
+      "cap"
+    ],
+    " cette heure"
+  ],
+  "17ace8b6b661e2da": "Réveils automatiques max. par heure",
   "7766a956419c9155": "Fermer les libellés",
   "776aa8e1314f266d": "Cet espace de travail n’est pas un dépôt git.",
   "776b57ff6b80a04d": "Rechercher dans les paramètres",
@@ -14089,6 +14106,13 @@
   ],
   "93eb8ae0bf209025": "Lecture du journal des plantages…",
   "93efe2d31392f93f": "En pause",
+  "d64c0657fcce691c": [
+    [
+      "count"
+    ],
+    " en attente"
+  ],
+  "11d1bcee559817f3": "Vérification échouée",
   "94085cbbb38a0351": "Élargir le volet",
   "942cf8575f9f220f": "Ignorée",
   "94348c30dcc64a25": "Serveurs issus des configurations propres à vos agents. Ajoutez-en un à T4 Code depuis le web ou l'ordinateur.",
@@ -14510,7 +14534,7 @@
     ],
     " % de la fenêtre restant"
   ],
-  "97bba6babf5e30aa": "Retirer la mission Bot",
+  "97bba6babf5e30aa": "Retirer le rôle de bot",
   "97bbd19475dc182c": [
     "Le prompt peut utiliser ",
     [
@@ -14791,7 +14815,6 @@
   "99176868269d7231": "Plus",
   "99203222db28dd1c": "Cette copie est en lecture seule.",
   "9928b8d47dd6995d": "Fichiers indexés, non indexés et non suivis",
-  "992e1ae700a9a5a5": "Charte",
   "993aae06fd910ae5": "Choisissez un projet pour l’image que vous avez partagée",
   "993cd6be4bbfd191": [
     "App ",
@@ -15574,7 +15597,6 @@
   ],
   "9f91196ac3d30cab": "Lecture des configurations de vos agents…",
   "9fa1f2b28f48c18f": "Désactiver la fusion automatique ?",
-  "9fab3dce2e9bfb91": "Sentinelles normales",
   "9fb5b0ab2b41bf4d": "Remplir les barres de limites de 0 % à 100 % utilisés au lieu de vider le quota restant.",
   "9fb98cdaf4b1fde3": "Chargement de la vidéo",
   "9fbedce24b1cdb36": "Retirez des éléments de contexte du brouillon avant d’en coller d’autres.",
@@ -16228,7 +16250,6 @@
     ],
     " · Archivé"
   ],
-  "a5e3baf6ae5e4690": "Notes permanentes, gels de release ou seuils maintenus via CAS.",
   "a5f1381358ff85c4": "Mémoire insuffisante",
   "a5f8407d3022c4c2": "Code",
   "a5f87c8cf33a6fcb": "Aucun microphone trouvé.",
@@ -16917,7 +16938,6 @@
     " pour les environnements sélectionnés"
   ],
   "adc1435d48c7bf60": "Rendre une page HTML",
-  "adc1cb4eae7b83be": "Statut et identité",
   "adc6158b841d1e4a": "Lire un guide de revue",
   "adcd37a924a1963c": "Commencer la visite",
   "add9fe899cdbb545": "Connect to this environment to rename it.",
@@ -18199,8 +18219,8 @@
   ],
   "bb45f1f3e73b1a88": "Mixte",
   "bb48cde32e9806cb": "Fermer l’inspecteur",
-  "bb512472cd1a7820": "Mission de Bot proactif",
   "26b18aa862eed7a1": "Modèles de départ",
+  "69a7cf4d6c9e284f": "Niveau d’autonomie",
   "bb53479ab88146fa": "Impossible de modifier la fenêtre d’affichage",
   "bb53c53d1ef3df5f": "Annuler cette exécution ?",
   "bb54c41bcdcd711b": [
@@ -19090,7 +19110,6 @@
       }
     ]
   ],
-  "c4b7664f125b6a89": "Activer la mission Bot",
   "ab2d19d5e9571528": "Contrôles planifiés et alarmes",
   "e2538d5793c7f09c": "Aucun contrôle ni alarme pour le moment.",
   "4909c311bd55d583": "Clé (ex. ci-status)",
@@ -21999,7 +22018,6 @@
   "dfe4a75c3fdd310a": "Les notifications ont été refusées pour cette app. Ouvrez les Réglages pour les activer.",
   "dfed99393c514126": "Cette session d’environnement a expiré. Actualisez la page ou appairez cet appareil à nouveau.",
   "dfee3fb99d0ae924": "En créer un",
-  "dffa28583fab1056": "Annuler PinBoard",
   "dffc5fdf9ef947ab": "7 derniers jours",
   "e0024a2eaf9b5531": [
     "Les pages du localhost de ",
@@ -24670,17 +24688,6 @@
     [
       "host"
     ]
-  ],
-  "fe12bd5e67723437": [
-    "Réveils : ",
-    [
-      "used"
-    ],
-    "/",
-    [
-      "cap"
-    ],
-    " par h"
   ],
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
   "fe2704928c9f0189": "Oublier",

@@ -153,7 +153,7 @@ function MobileBotContactRow(props: {
         avatarColor={bot.avatarColor}
         statusTone={statusTone}
       />
-      <View className="min-w-0 flex-1 gap-0.5">
+      <View className="min-w-0 flex-1 gap-1">
         <View className="flex-row items-center justify-between gap-2">
           <Text
             numberOfLines={1}
@@ -162,42 +162,45 @@ function MobileBotContactRow(props: {
             {bot.name}
           </Text>
           <View className="shrink-0 flex-row items-center gap-1.5">
-            <Text numberOfLines={1} className="text-2xs text-foreground-muted">
-              {`${machineLabel} / ${scopeLabel}`}
-            </Text>
-            {record.urgentInbox.length > 0 ? (
+            {!bot.enabled ? (
+              <Text className="text-2xs text-foreground-muted">{gt`Paused`}</Text>
+            ) : record.urgentInbox.length > 0 ? (
               <View className="rounded-full bg-warning/20 px-1.5 py-0.5">
                 <Text className="font-t3-bold text-3xs text-warning-foreground">
-                  {String(record.urgentInbox.length)}
+                  {gt`${{ count: record.urgentInbox.length }} pending`}
                 </Text>
               </View>
-            ) : null}
+            ) : heartbeat.failingSentinelCount > 0 ? (
+              <Text className="font-t3-medium text-2xs text-danger-foreground">
+                {gt`Check failed`}
+              </Text>
+            ) : heartbeat.latestCheckedAt ? (
+              <Text className="text-2xs text-foreground-muted">
+                <RelativeTime timestamp={heartbeat.latestCheckedAt} />
+              </Text>
+            ) : (
+              <Text className="text-2xs text-foreground-muted">{gt`On duty`}</Text>
+            )}
           </View>
         </View>
 
-        <View className="flex-row items-center gap-1">
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="min-w-0 flex-1 flex-row items-center gap-2">
+            <Text numberOfLines={1} className="text-xs text-foreground-muted">
+              {machineLabel}
+            </Text>
+            <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-foreground-secondary">
+              {scopeLabel}
+            </Text>
+          </View>
           {urgentTop ? (
-            <Text numberOfLines={1} className="font-t3-medium text-xs text-warning-foreground">
+            <Text
+              numberOfLines={1}
+              className="max-w-36 shrink-0 font-t3-medium text-2xs text-warning-foreground"
+            >
               {urgentTop.title}
             </Text>
-          ) : heartbeat.failingSentinelCount > 0 ? (
-            <Text numberOfLines={1} className="text-xs text-danger-foreground">
-              {gt`Sentinel probe needs attention`}
-            </Text>
-          ) : heartbeat.latestCheckedAt ? (
-            <View className="min-w-0 flex-1 flex-row items-center gap-1">
-              <Text className="text-xs text-foreground-muted">
-                <RelativeTime timestamp={heartbeat.latestCheckedAt} />
-              </Text>
-              <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-foreground-muted">
-                {`/ ${bot.roleSubtitle || gt`Sentinels normal`}`}
-              </Text>
-            </View>
-          ) : (
-            <Text numberOfLines={1} className="text-xs text-foreground-muted">
-              {bot.roleSubtitle || (bot.enabled ? gt`On duty` : gt`Paused`)}
-            </Text>
-          )}
+          ) : null}
         </View>
       </View>
     </Pressable>

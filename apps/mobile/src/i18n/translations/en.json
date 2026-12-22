@@ -13894,10 +13894,15 @@
   "e15dec65e9af7991": "No archived threads",
   "ef5fd3138f95f318": "Could not load every archive",
   "26a8e439cedbce61": "Loading archive...",
-  "3cedb91619ab0842": "Sentinel probe needs attention",
-  "9fab3dce2e9bfb91": "Sentinels normal",
   "b5904515ba46f491": "On duty",
   "93efe2d31392f93f": "Paused",
+  "d64c0657fcce691c": [
+    [
+      "count"
+    ],
+    " pending"
+  ],
+  "11d1bcee559817f3": "Check failed",
   "c953bd63f355745d": "Cannot hire Bot yet",
   "ab94e5bc74d06a99": "Wait for machine workspace snapshot to load.",
   "a91b697de4a5c242": "No active AI provider configured on this machine",
@@ -24608,33 +24613,34 @@
   "97bba6babf5e30aa": "Remove Bot Duty",
   "6719cea724b53568": "Could not remove Bot Duty",
   "7426c0b592841190": "Could not save sentinel probe",
-  "bb512472cd1a7820": "Proactive Bot Duty",
+  "2b0e5e065f4ec6b8": "Follow-up alarm",
+  "3465c0586aae0134": "Scheduled check",
+  "dc68db7541d8e0a7": "Bot Settings",
+  "0e41d5b23fff4d46": "Instructions",
+  "400332c710cab6ac": "Checks",
+  "063404cd5a667474": "Profile",
   "26b18aa862eed7a1": "Starter templates",
-  "adc1cb4eae7b83be": "Status & Identity",
-  "5c38d867a92d1716": "Inactive",
-  "1e51dc750541ea0e": "Active Bot",
-  "fe12bd5e67723437": [
-    "Wakes: ",
+  "69a7cf4d6c9e284f": "Autonomy level",
+  "70c4276eea57cad1": "Bot name",
+  "e1adf73731756158": "Role subtitle (e.g. CI checks & release summaries)",
+  "59a437d29aa186a2": "Linked devices",
+  "7763424472f8484b": "Mission goals, routine actions allowed without asking, and redlines requiring a Decision Card.",
+  "ae4d77c81b02454e": "Working notes",
+  "ba151f683b4a6a56": "Standing notes, temporary holds, or thresholds shared between you and the bot.",
+  "0d4d108cfd9d4be8": "Undo notes",
+  "d70d02fbd27c96f9": "Hourly wake limit",
+  "d19c79e389b717d6": [
+    "Used ",
     [
       "used"
     ],
-    "/",
+    " / ",
     [
       "cap"
     ],
-    " per hr"
+    " this hour"
   ],
-  "70c4276eea57cad1": "Bot name",
-  "e1adf73731756158": "Role subtitle (e.g. CI checks & release summaries)",
-  "1c4235a5604b79dc": "Max wakes / hr",
-  "59a437d29aa186a2": "Linked devices",
-  "992e1ae700a9a5a5": "Charter",
-  "7763424472f8484b": "Mission goals, routine actions allowed without asking, and redlines requiring a Decision Card.",
-  "4a52b9dfd48bb14d": "PinBoard",
-  "a5e3baf6ae5e4690": "Standing notes, release holds, or thresholds maintained via CAS.",
-  "dffa28583fab1056": "Undo PinBoard",
-  "34b7fd30010f409a": "Save Bot Duty",
-  "c4b7664f125b6a89": "Enable Bot Duty",
+  "17ace8b6b661e2da": "Max automated wakes per hour",
   "ab2d19d5e9571528": "Scheduled Checks & Alarms",
   "e2538d5793c7f09c": "No checks or alarms yet.",
   "4909c311bd55d583": "Key (e.g. ci-status)",
@@ -24646,6 +24652,7 @@
   "3a2d43defe4a9c81": "Add check",
   "d585935cf496cd7e": "Pause Bot Duty",
   "5f6b6320fe3465b5": "Resume Bot Duty",
+  "1f95832ba43ac6e8": "Enable Bot",
   "3ebbac3f0636514e": "Could not submit Bot decision",
   "0a0db598e9d397b2": "Snapshot drifted before approval",
   "90eaf99d766eb82a": [

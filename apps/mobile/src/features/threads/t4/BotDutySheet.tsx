@@ -137,6 +137,9 @@ export function BotDutySheet(props: {
   const [probeCommand, setProbeCommand] = useState("");
   const [probeIntervalSec, setProbeIntervalSec] = useState("900");
   const [probeTrust, setProbeTrust] = useState<T4BotTrustLevel>("trusted");
+  const [activeTab, setActiveTab] = useState<"instructions" | "checks" | "settings">(
+    bot === null ? "settings" : "instructions",
+  );
 
   const name = draftName ?? bot?.name ?? (props.threadTitle || "Proactive Bot");
   const roleSubtitle = draftRoleSubtitle ?? bot?.roleSubtitle ?? "";
@@ -329,16 +332,49 @@ export function BotDutySheet(props: {
     setBusy(false);
   };
 
+  const formatSentinelKind = (kind: T4BotSentinel["kind"]) =>
+    kind === "alarm" ? gt`Follow-up alarm` : gt`Scheduled check`;
+
+  const formatSentinelState = (sentinel: T4BotSentinel) => {
+    if (sentinel.consecutiveFailures > 0) return gt`Failing`;
+    switch (sentinel.state) {
+      case "active":
+        return gt`Active`;
+      case "paused":
+        return gt`Paused`;
+      case "fired":
+        return gt`Completed`;
+      case "cancelled":
+        return gt`Cancelled`;
+    }
+  };
+
   return (
-    <Sheet title={gt`Proactive Bot Duty`} dismissDisabled={busy} onClose={props.onClose}>
+    <Sheet title={gt`Bot Settings`} dismissDisabled={busy} onClose={props.onClose}>
       <SheetScrollView
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingTop: 12,
+          paddingBottom: 32,
           gap: 16,
         }}
       >
-        {props.canOperate ? (
+        <SegmentedControl
+          variant="card"
+          size="compact"
+          selected={activeTab}
+          onSelect={setActiveTab}
+          options={[
+            { value: "instructions", label: gt`Instructions` },
+            {
+              value: "checks",
+              label: sentinels.length > 0 ? `${gt`Checks`} (${sentinels.length})` : gt`Checks`,
+            },
+            { value: "settings", label: gt`Profile` },
+          ]}
+        />
+
+        {bot === null && props.canOperate ? (
           <FormSection title={gt`Starter templates`}>
             <View className="flex-row flex-wrap gap-2">
               {T4_BOT_PLAYBOOKS.map((playbook) => (
@@ -360,321 +396,336 @@ export function BotDutySheet(props: {
           </FormSection>
         ) : null}
 
-        <FormSection title={gt`Status & Identity`}>
-          <View className="flex-row items-center justify-between gap-2">
-            <Text className="text-sm font-t3-bold text-foreground">
-              {bot === null ? gt`Inactive` : bot.enabled ? gt`Active Bot` : gt`Paused`}
-            </Text>
-            {bot ? (
-              <Text className="text-xs text-foreground-secondary tabular-nums">
-                {gt`Wakes: ${{ used: bot.wakesLastHour }}/${{ cap: bot.maxWakesPerHour }} per hr`}
-              </Text>
-            ) : null}
-          </View>
-          <View className="flex-row items-center gap-2">
-            <TextInput
-              value={name}
-              editable={props.canOperate && !busy}
-              onChangeText={setDraftName}
-              placeholder={gt`Bot name`}
-              className="flex-1 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
-            />
-            <TextInput
-              value={avatarText}
-              editable={props.canOperate && !busy}
-              maxLength={4}
-              onChangeText={setDraftAvatarText}
-              placeholder="AI"
-              className="w-16 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-center text-sm text-foreground"
-            />
-          </View>
-          <TextInput
-            value={roleSubtitle}
-            editable={props.canOperate && !busy}
-            onChangeText={setDraftRoleSubtitle}
-            placeholder={gt`Role subtitle (e.g. CI checks & release summaries)`}
-            className="rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
-          />
-          <View className="flex-row flex-wrap gap-1.5">
-            {T4_BOT_AVATAR_COLORS.map((color) => (
-              <Button
-                key={color}
-                label={color}
+        {activeTab === "instructions" ? (
+          <>
+            <FormSection title={gt`Autonomy level`}>
+              <SegmentedControl
+                variant="card"
                 size="compact"
-                tone={avatarColor === color ? "primary" : "secondary"}
-                disabled={!props.canOperate || busy}
-                onPress={() => setDraftAvatarColor(color)}
+                selected={autonomyLevel}
+                onSelect={(value) => {
+                  if (props.canOperate && !busy) setDraftAutonomy(value);
+                }}
+                options={[
+                  { value: "observe", label: formatBotAutonomyLabel("observe", m) },
+                  { value: "bounded", label: formatBotAutonomyLabel("bounded", m) },
+                  { value: "autonomous", label: formatBotAutonomyLabel("autonomous", m) },
+                ]}
               />
-            ))}
-          </View>
-          <View className="flex-row items-center justify-between gap-3">
-            <Text className="text-xs text-foreground-secondary">{gt`Max wakes / hr`}</Text>
-            <TextInput
-              value={maxWakesStr}
-              editable={props.canOperate && !busy}
-              keyboardType="number-pad"
-              onChangeText={setDraftMaxWakes}
-              className="w-20 rounded-xl border border-border-subtle bg-screen px-3 py-2 text-center text-sm text-foreground tabular-nums"
-            />
-          </View>
-          <SegmentedControl
-            variant="card"
-            size="compact"
-            selected={autonomyLevel}
-            onSelect={(value) => {
-              if (props.canOperate && !busy) setDraftAutonomy(value);
-            }}
-            options={[
-              { value: "observe", label: formatBotAutonomyLabel("observe", m) },
-              { value: "bounded", label: formatBotAutonomyLabel("bounded", m) },
-              { value: "autonomous", label: formatBotAutonomyLabel("autonomous", m) },
-            ]}
-          />
-        </FormSection>
+            </FormSection>
 
-        <FormSection title={gt`Workspace scope`}>
-          <View className="flex-row flex-wrap gap-1.5">
-            <Button
-              label={gt`Global`}
-              size="compact"
-              tone={assignedProjectIds.length === 0 ? "primary" : "secondary"}
-              disabled={!props.canOperate || busy}
-              onPress={() => setDraftProjectIds([])}
-            />
-            {envProjects.map((proj) => {
-              const selected = assignedProjectIds.includes(proj.id);
-              const isCompany = classifyIdentitiesRealm([proj.repositoryIdentity]) === "company";
-              const selectedHasCompany = assignedProjectIds.some((id) => {
-                const candidate = envProjects.find((item) => item.id === id);
-                return (
-                  candidate !== undefined &&
-                  classifyIdentitiesRealm([candidate.repositoryIdentity]) === "company"
-                );
-              });
-              const conflict =
-                !selected &&
-                assignedProjectIds.length > 0 &&
-                ((selectedHasCompany && !isCompany) || (!selectedHasCompany && isCompany));
-              return (
+            <FormSection
+              title={`${gt`Instructions`} (${charterBytes}/${T4_BOT_CHARTER_MAX_BYTES} B)`}
+            >
+              <TextInput
+                multiline
+                value={charterMd}
+                editable={props.canOperate && !busy}
+                onChangeText={setDraftCharter}
+                placeholder={gt`Mission goals, routine actions allowed without asking, and redlines requiring a Decision Card.`}
+                className="min-h-28 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+                textAlignVertical="top"
+              />
+            </FormSection>
+
+            <FormSection
+              title={
+                bot
+                  ? `${gt`Working notes`} v${bot.pinboardRev} (${pinboardBytes}/${T4_BOT_PINBOARD_MAX_BYTES} B)`
+                  : `${gt`Working notes`} (${pinboardBytes}/${T4_BOT_PINBOARD_MAX_BYTES} B)`
+              }
+            >
+              <TextInput
+                multiline
+                value={pinboardMd}
+                editable={props.canOperate && !busy}
+                onChangeText={setDraftPinboard}
+                placeholder={gt`Standing notes, temporary holds, or thresholds shared between you and the bot.`}
+                className="min-h-24 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+                textAlignVertical="top"
+              />
+              {bot && bot.pinboardHistory.length > 0 && props.canOperate ? (
                 <Button
-                  key={proj.id}
-                  label={proj.title}
+                  label={gt`Undo notes`}
+                  icon="arrow.uturn.backward"
                   size="compact"
-                  tone={selected ? "primary" : "secondary"}
-                  disabled={!props.canOperate || busy || conflict}
-                  onPress={() =>
-                    setDraftProjectIds(
-                      selected
-                        ? assignedProjectIds.filter((id) => id !== proj.id)
-                        : [...assignedProjectIds, proj.id],
-                    )
-                  }
+                  tone="text"
+                  disabled={busy}
+                  onPress={() => void handleUndoPinboard()}
                 />
-              );
-            })}
-          </View>
-        </FormSection>
+              ) : null}
+            </FormSection>
+          </>
+        ) : null}
 
-        {environments.filter((env) => env.environmentId !== props.environmentId).length > 0 ? (
-          <FormSection title={gt`Linked devices`}>
-            <View className="flex-row flex-wrap gap-1.5">
-              {environments
-                .filter((env) => env.environmentId !== props.environmentId)
-                .map((env) => {
-                  const selected = peerEnvironmentIds.includes(env.environmentId);
+        {activeTab === "checks" ? (
+          <>
+            <FormSection title={gt`Hourly wake limit`}>
+              <View className="flex-row items-center justify-between gap-3">
+                <Text className="text-xs text-foreground-secondary tabular-nums">
+                  {bot
+                    ? gt`Used ${{ used: bot.wakesLastHour }} / ${{ cap: bot.maxWakesPerHour }} this hour`
+                    : gt`Max automated wakes per hour`}
+                </Text>
+                <TextInput
+                  value={maxWakesStr}
+                  editable={props.canOperate && !busy}
+                  keyboardType="number-pad"
+                  onChangeText={setDraftMaxWakes}
+                  className="w-20 rounded-xl border border-border-subtle bg-screen px-3 py-2 text-center text-sm text-foreground tabular-nums"
+                />
+              </View>
+            </FormSection>
+
+            {bot ? (
+              <FormSection title={gt`Scheduled Checks & Alarms`}>
+                {sentinels.length === 0 ? (
+                  <Text className="text-xs text-foreground-secondary">
+                    {gt`No checks or alarms yet.`}
+                  </Text>
+                ) : (
+                  <View className="gap-2">
+                    {sentinels.map((sentinel) => (
+                      <View
+                        key={sentinel.id}
+                        className="flex-row items-start justify-between gap-2 rounded-xl border border-border-subtle bg-screen p-2.5"
+                      >
+                        <View className="min-w-0 flex-1 gap-0.5">
+                          <Text className="text-xs font-t3-bold text-foreground">
+                            {`${sentinel.sentinelKey}  ${formatSentinelKind(sentinel.kind)} (${formatSentinelState(sentinel)})`}
+                          </Text>
+                          {sentinel.gateCommand ? (
+                            <Text className="text-2xs text-foreground-muted" numberOfLines={2}>
+                              {sentinel.gateCommand}
+                            </Text>
+                          ) : null}
+                          {sentinel.alarmReason ? (
+                            <Text className="text-2xs text-foreground-secondary">
+                              {sentinel.alarmReason}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {props.canOperate ? (
+                          <Button
+                            label={gt`Delete`}
+                            size="compact"
+                            tone="text"
+                            disabled={busy}
+                            onPress={() => void handleDeleteSentinel(sentinel)}
+                          />
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {props.canOperate ? (
+                  addingProbe ? (
+                    <View className="gap-2 pt-1">
+                      <TextInput
+                        value={probeKey}
+                        onChangeText={setProbeKey}
+                        placeholder={gt`Key (e.g. ci-status)`}
+                        className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground"
+                      />
+                      <TextInput
+                        value={probeIntervalSec}
+                        keyboardType="number-pad"
+                        onChangeText={setProbeIntervalSec}
+                        placeholder={gt`Interval seconds (e.g. 900)`}
+                        className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground tabular-nums"
+                      />
+                      <TextInput
+                        value={probeCommand}
+                        onChangeText={setProbeCommand}
+                        placeholder={gt`Check command (e.g. git status --short)`}
+                        className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground"
+                      />
+                      <SegmentedControl
+                        variant="card"
+                        size="compact"
+                        selected={probeTrust}
+                        onSelect={setProbeTrust}
+                        options={[
+                          { value: "trusted", label: gt`Trusted` },
+                          { value: "untrusted_external", label: gt`Untrusted external` },
+                        ]}
+                      />
+                      <View className="flex-row items-center gap-2">
+                        <Button
+                          label={gt`Save check`}
+                          size="compact"
+                          tone="primary"
+                          disabled={busy || !probeKey.trim() || !probeCommand.trim()}
+                          onPress={() => void handleAddProbe()}
+                        />
+                        <Button
+                          label={gt`Cancel`}
+                          size="compact"
+                          tone="text"
+                          disabled={busy}
+                          onPress={() => setAddingProbe(false)}
+                        />
+                      </View>
+                    </View>
+                  ) : (
+                    <Button
+                      label={gt`Add check`}
+                      icon="plus"
+                      size="compact"
+                      tone="secondary"
+                      disabled={busy}
+                      onPress={() => setAddingProbe(true)}
+                    />
+                  )
+                ) : null}
+              </FormSection>
+            ) : null}
+          </>
+        ) : null}
+
+        {activeTab === "settings" ? (
+          <>
+            <FormSection title={gt`Identity & Avatar`}>
+              <View className="flex-row items-center gap-2">
+                <TextInput
+                  value={name}
+                  editable={props.canOperate && !busy}
+                  onChangeText={setDraftName}
+                  placeholder={gt`Bot name`}
+                  className="flex-1 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+                />
+                <TextInput
+                  value={avatarText}
+                  editable={props.canOperate && !busy}
+                  maxLength={4}
+                  onChangeText={setDraftAvatarText}
+                  placeholder="AI"
+                  className="w-16 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-center text-sm text-foreground"
+                />
+              </View>
+              <TextInput
+                value={roleSubtitle}
+                editable={props.canOperate && !busy}
+                onChangeText={setDraftRoleSubtitle}
+                placeholder={gt`Role subtitle (e.g. CI checks & release summaries)`}
+                className="rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+              />
+              <View className="flex-row flex-wrap gap-1.5">
+                {T4_BOT_AVATAR_COLORS.map((color) => (
+                  <Button
+                    key={color}
+                    label={color}
+                    size="compact"
+                    tone={avatarColor === color ? "primary" : "secondary"}
+                    disabled={!props.canOperate || busy}
+                    onPress={() => setDraftAvatarColor(color)}
+                  />
+                ))}
+              </View>
+            </FormSection>
+
+            <FormSection title={gt`Workspace scope`}>
+              <View className="flex-row flex-wrap gap-1.5">
+                <Button
+                  label={gt`Global`}
+                  size="compact"
+                  tone={assignedProjectIds.length === 0 ? "primary" : "secondary"}
+                  disabled={!props.canOperate || busy}
+                  onPress={() => setDraftProjectIds([])}
+                />
+                {envProjects.map((proj) => {
+                  const selected = assignedProjectIds.includes(proj.id);
+                  const isCompany =
+                    classifyIdentitiesRealm([proj.repositoryIdentity]) === "company";
+                  const selectedHasCompany = assignedProjectIds.some((id) => {
+                    const candidate = envProjects.find((item) => item.id === id);
+                    return (
+                      candidate !== undefined &&
+                      classifyIdentitiesRealm([candidate.repositoryIdentity]) === "company"
+                    );
+                  });
+                  const conflict =
+                    !selected &&
+                    assignedProjectIds.length > 0 &&
+                    ((selectedHasCompany && !isCompany) || (!selectedHasCompany && isCompany));
                   return (
                     <Button
-                      key={env.environmentId}
-                      label={env.environmentLabel}
+                      key={proj.id}
+                      label={proj.title}
                       size="compact"
                       tone={selected ? "primary" : "secondary"}
-                      disabled={!props.canOperate || busy}
+                      disabled={!props.canOperate || busy || conflict}
                       onPress={() =>
-                        setDraftPeerEnvIds(
+                        setDraftProjectIds(
                           selected
-                            ? peerEnvironmentIds.filter((id) => id !== env.environmentId)
-                            : [...peerEnvironmentIds, env.environmentId],
+                            ? assignedProjectIds.filter((id) => id !== proj.id)
+                            : [...assignedProjectIds, proj.id],
                         )
                       }
                     />
                   );
                 })}
-            </View>
-          </FormSection>
+              </View>
+            </FormSection>
+
+            {environments.filter((env) => env.environmentId !== props.environmentId).length > 0 ? (
+              <FormSection title={gt`Linked devices`}>
+                <View className="flex-row flex-wrap gap-1.5">
+                  {environments
+                    .filter((env) => env.environmentId !== props.environmentId)
+                    .map((env) => {
+                      const selected = peerEnvironmentIds.includes(env.environmentId);
+                      return (
+                        <Button
+                          key={env.environmentId}
+                          label={env.environmentLabel}
+                          size="compact"
+                          tone={selected ? "primary" : "secondary"}
+                          disabled={!props.canOperate || busy}
+                          onPress={() =>
+                            setDraftPeerEnvIds(
+                              selected
+                                ? peerEnvironmentIds.filter((id) => id !== env.environmentId)
+                                : [...peerEnvironmentIds, env.environmentId],
+                            )
+                          }
+                        />
+                      );
+                    })}
+                </View>
+              </FormSection>
+            ) : null}
+
+            {bot && props.canOperate ? (
+              <ListSection>
+                <ListActionRow
+                  icon={bot.enabled ? "pause" : "play"}
+                  label={bot.enabled ? gt`Pause Bot Duty` : gt`Resume Bot Duty`}
+                  disabled={busy}
+                  onPress={() => void handleSave(!bot.enabled)}
+                />
+                <ListActionRow
+                  icon="trash"
+                  label={gt`Remove Bot Duty`}
+                  tone="danger"
+                  disabled={busy}
+                  onPress={confirmRemoveBot}
+                />
+              </ListSection>
+            ) : null}
+          </>
         ) : null}
-
-        <FormSection title={`${gt`Charter`} (${charterBytes}/${T4_BOT_CHARTER_MAX_BYTES} B)`}>
-          <TextInput
-            multiline
-            value={charterMd}
-            editable={props.canOperate && !busy}
-            onChangeText={setDraftCharter}
-            placeholder={gt`Mission goals, routine actions allowed without asking, and redlines requiring a Decision Card.`}
-            className="min-h-24 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
-            textAlignVertical="top"
-          />
-        </FormSection>
-
-        <FormSection
-          title={
-            bot
-              ? `${gt`PinBoard`} v${bot.pinboardRev} (${pinboardBytes}/${T4_BOT_PINBOARD_MAX_BYTES} B)`
-              : `${gt`PinBoard`} (${pinboardBytes}/${T4_BOT_PINBOARD_MAX_BYTES} B)`
-          }
-        >
-          <TextInput
-            multiline
-            value={pinboardMd}
-            editable={props.canOperate && !busy}
-            onChangeText={setDraftPinboard}
-            placeholder={gt`Standing notes, release holds, or thresholds maintained via CAS.`}
-            className="min-h-20 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
-            textAlignVertical="top"
-          />
-          {bot && bot.pinboardHistory.length > 0 && props.canOperate ? (
-            <Button
-              label={gt`Undo PinBoard`}
-              icon="arrow.uturn.backward"
-              size="compact"
-              tone="text"
-              disabled={busy}
-              onPress={() => void handleUndoPinboard()}
-            />
-          ) : null}
-        </FormSection>
 
         {props.canOperate ? (
           <Button
-            label={bot ? gt`Save Bot Duty` : gt`Enable Bot Duty`}
+            label={bot ? gt`Save changes` : gt`Enable Bot`}
             tone="primary"
             fullWidth
             loading={busy}
             disabled={busy || overBudget}
             onPress={() => void handleSave()}
           />
-        ) : null}
-
-        {bot ? (
-          <FormSection title={gt`Scheduled Checks & Alarms`}>
-            {sentinels.length === 0 ? (
-              <Text className="text-xs text-foreground-secondary">
-                {gt`No checks or alarms yet.`}
-              </Text>
-            ) : (
-              <View className="gap-2">
-                {sentinels.map((sentinel) => (
-                  <View
-                    key={sentinel.id}
-                    className="flex-row items-start justify-between gap-2 rounded-xl border border-border-subtle bg-screen p-2.5"
-                  >
-                    <View className="min-w-0 flex-1 gap-0.5">
-                      <Text className="text-xs font-t3-bold text-foreground">
-                        {`${sentinel.sentinelKey} / ${sentinel.kind} (${sentinel.state})`}
-                      </Text>
-                      {sentinel.gateCommand ? (
-                        <Text className="text-2xs text-foreground-muted" numberOfLines={2}>
-                          {sentinel.gateCommand}
-                        </Text>
-                      ) : null}
-                      {sentinel.alarmReason ? (
-                        <Text className="text-2xs text-foreground-secondary">
-                          {sentinel.alarmReason}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {props.canOperate ? (
-                      <Button
-                        label={gt`Delete`}
-                        size="compact"
-                        tone="text"
-                        disabled={busy}
-                        onPress={() => void handleDeleteSentinel(sentinel)}
-                      />
-                    ) : null}
-                  </View>
-                ))}
-              </View>
-            )}
-
-            {props.canOperate ? (
-              addingProbe ? (
-                <View className="gap-2 pt-1">
-                  <TextInput
-                    value={probeKey}
-                    onChangeText={setProbeKey}
-                    placeholder={gt`Key (e.g. ci-status)`}
-                    className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground"
-                  />
-                  <TextInput
-                    value={probeIntervalSec}
-                    keyboardType="number-pad"
-                    onChangeText={setProbeIntervalSec}
-                    placeholder={gt`Interval seconds (e.g. 900)`}
-                    className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground tabular-nums"
-                  />
-                  <TextInput
-                    value={probeCommand}
-                    onChangeText={setProbeCommand}
-                    placeholder={gt`Check command (e.g. git status --short)`}
-                    className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground"
-                  />
-                  <SegmentedControl
-                    variant="card"
-                    size="compact"
-                    selected={probeTrust}
-                    onSelect={setProbeTrust}
-                    options={[
-                      { value: "trusted", label: gt`Trusted` },
-                      { value: "untrusted_external", label: gt`Untrusted external` },
-                    ]}
-                  />
-                  <View className="flex-row items-center gap-2">
-                    <Button
-                      label={gt`Save check`}
-                      size="compact"
-                      tone="primary"
-                      disabled={busy || !probeKey.trim() || !probeCommand.trim()}
-                      onPress={() => void handleAddProbe()}
-                    />
-                    <Button
-                      label={gt`Cancel`}
-                      size="compact"
-                      tone="text"
-                      disabled={busy}
-                      onPress={() => setAddingProbe(false)}
-                    />
-                  </View>
-                </View>
-              ) : (
-                <Button
-                  label={gt`Add check`}
-                  icon="plus"
-                  size="compact"
-                  tone="secondary"
-                  disabled={busy}
-                  onPress={() => setAddingProbe(true)}
-                />
-              )
-            ) : null}
-          </FormSection>
-        ) : null}
-
-        {bot && props.canOperate ? (
-          <ListSection>
-            <ListActionRow
-              icon={bot.enabled ? "pause" : "play"}
-              label={bot.enabled ? gt`Pause Bot Duty` : gt`Resume Bot Duty`}
-              disabled={busy}
-              onPress={() => void handleSave(!bot.enabled)}
-            />
-            <ListActionRow
-              icon="trash"
-              label={gt`Remove Bot Duty`}
-              tone="danger"
-              disabled={busy}
-              onPress={confirmRemoveBot}
-            />
-          </ListSection>
         ) : null}
       </SheetScrollView>
     </Sheet>

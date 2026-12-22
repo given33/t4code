@@ -40670,13 +40670,19 @@
   "11766a744a63d1c6": "The provider update could not be started.",
   "5fd1464ec1c029ce": "@ mention menu",
   "49fd8f65950a963a": "Edit Bot Duty",
-  "9fab3dce2e9bfb91": "Sentinels normal",
   "6e1cf7870eb5af9c": "Paused",
-  "6128b8f2a2752d8a": "Open Bot Duty & Charter",
-  "99e142bdd84934b1": "Duty",
+  "f1fedc98dad705f4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pending"
+  ],
   "4ded69266072369e": "Working…",
-  "93515c6977facb7a": "Sentinel probe needs attention",
+  "2f4f9ce6fb16a2b4": "Check failed",
   "5418646b976d07c9": "On duty",
+  "c47e100d40764599": "Open Bot Settings",
+  "8a135e63b19b5636": "Settings",
   "cfe0fcc17fbc916a": "No digital specialists on duty yet",
   "c044938a4c79b92d": "No specialists match the current device or project filter",
   "35ba446b79347ddf": "New Bot",
@@ -40704,25 +40710,31 @@
   "6719cea724b53568": "Could not remove Bot Duty",
   "92c64ded29717c79": "Returned thread to normal session",
   "7426c0b592841190": "Could not save sentinel probe",
-  "5c38d867a92d1716": "Inactive",
-  "1e51dc750541ea0e": "Active Bot",
-  "fe12bd5e67723437": [
-    "Wakes: ",
+  "2b0e5e065f4ec6b8": "Follow-up alarm",
+  "3465c0586aae0134": "Scheduled check",
+  "51ee23bd33d228f4": "Failing",
+  "84b3ce0c4b15fd18": "Not enabled",
+  "97bba6babf5e30aa": "Remove Bot Duty",
+  "15dbe90e9f962b9d": "Bot configuration sections",
+  "400332c710cab6ac": "Checks",
+  "063404cd5a667474": "Profile",
+  "07a372172b1c6196": "e.g. Release Assistant",
+  "f8d50087101b0523": "e.g. Watch CI checks, summarize updates & draft replies",
+  "334caa35b28edcb2": "Instructions or notes exceed size limit",
+  "1f95832ba43ac6e8": "Enable Bot",
+  "a50c95659a6e68dc": "Define mission goals, routine actions allowed without asking, and redlines (release, payment, public reply) that require a Decision Card.",
+  "ba151f683b4a6a56": "Standing notes, temporary holds, or thresholds shared between you and the bot.",
+  "d19c79e389b717d6": [
+    "Used ",
     [
       "used"
     ],
-    "/",
+    " / ",
     [
       "cap"
     ],
-    " per hr"
+    " this hour"
   ],
-  "07a372172b1c6196": "e.g. Release Assistant",
-  "f8d50087101b0523": "e.g. Watch CI checks, summarize updates & draft replies",
-  "a50c95659a6e68dc": "Define mission goals, routine actions allowed without asking, and redlines (release, payment, public reply) that require a Decision Card.",
-  "1727393110a11af7": "Standing notes, temporary release holds, or domain thresholds maintained with the Bot via CAS.",
-  "34b7fd30010f409a": "Save Bot Duty",
-  "c4b7664f125b6a89": "Enable Bot Duty",
   "4909c311bd55d583": "Key (e.g. ci-status)",
   "c3dece0e2bec56f3": "Sentinel key",
   "5839c57ddee3b282": "Interval seconds (e.g. 900)",
@@ -40749,25 +40761,17 @@
   "25bed95776433c1b": "Linked devices",
   "5c6493e88fc20ca6": "Locked to local machine (Company realm)",
   "0711fa59945ade9a": "Same repo",
-  "3c86f43528542ac3": [
-    "Stationed on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " / Permanent 1v1 specialist"
-  ],
   "6848686ec40ee487": "Pause",
   "639d6064639cf986": "Starter templates",
   "86028d92f38914c4": "Bot name",
   "f11d8c9f4a9ee220": "Avatar",
-  "02a297e732ded377": "Wakes / hr",
   "5d98c5c3f5e12ff1": "Role subtitle",
   "bcbfa5289dd7a800": "Badge color",
   "47dcf914d2533386": "Autonomy level",
-  "e0bcebd72a5f3806": "Charter (User-only rules & redlines)",
-  "ebd9f6199f38cf17": "PinBoard (Bot working memory)",
+  "d4b3fe97dd0501a8": "Instructions",
+  "68d085a63cf24e5c": "Working notes",
   "f510356291976f4f": "Undo",
+  "d912565e8a935048": "Hourly wake limit",
   "0489f0110c0040ee": "Scheduled Checks & Alarms",
   "151172a2a766c4b7": "Add check",
   "026c4d6835cb9fd8": "Trusted",
@@ -40783,13 +40787,15 @@
       "v": "v"
     }
   ],
-  "d24803bada989a6e": [
-    "Next ",
+  "752646704ca9c9db": [
+    "Next",
+    " ",
     {
       "i": 1,
       "v": "v"
     }
   ],
+  "c319bf88e0c53d41": "Enable this bot first to add scheduled checks or follow-up alarms.",
   "bc565c71a39863f6": "Remove Bot Duty from this thread?",
   "4eaedab237b5fb75": "This returns the thread to an ordinary session and deletes its sentinels, alarms, and inbox cards. Conversation messages stay intact.",
   "5ca3ba392454c07f": "Remove Bot Duty",
@@ -40854,7 +40860,7 @@
       "v": "v"
     }
   ],
-  "28b14d2e377f043a": "Specialist Duty & Charter",
+  "48682b53bc6255d8": "Bot Settings",
   "da47fc421880d097": "Configure identity, linked repositories, instructions, working notes, and scheduled checks.",
   "208afafacb86b5ef": "Create a dedicated assistant thread that can watch repositories, run scheduled checks, and ask for approval before key actions.",
   "ec020314296737aa": "Host device",

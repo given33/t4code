@@ -2338,7 +2338,6 @@
     ],
     " för att ansluta den här miljön."
   ],
-  "1c4235a5604b79dc": "Max väckningar / tim",
   "59a437d29aa186a2": "Länkade enheter",
   "1c536540feb64924": "Uppdatera köat meddelande",
   "1c56b4b9364b22d4": [
@@ -2555,7 +2554,6 @@
   "1e214b4c22f50149": "Agentens arbete slutfördes",
   "1e238b283c385d38": "Slå bara på det du vill prova. Du kan stänga av dem här senare.",
   "1e2bc318e2c6a87e": "Vad som hände",
-  "1e51dc750541ea0e": "Aktiv Bot",
   "1e665270ce85b8a5": "Starta från fjärrgrenen",
   "1e69f6a7c7aabdb9": "Söker användare...",
   "1e7a1f072211edcf": [
@@ -4639,7 +4637,6 @@
     "' kunde inte fastställas."
   ],
   "34a59f5a86403a52": "Kunde inte göra om tråden till ett projekt",
-  "34b7fd30010f409a": "Spara Bot-tjänst",
   "34bb3200495d37ad": "Filtrera pull requests",
   "34cee2928e7ad757": "Läser in transkriberingsmodeller…",
   "34d3e322be10a349": "Återställ filter",
@@ -5508,7 +5505,6 @@
       }
     ]
   ],
-  "3cedb91619ab0842": "Väktarsond kräver uppmärksamhet",
   "3cf5edff32d8b019": "Stäng användningsgränser",
   "3cfa4620b84de811": "Klienten stöds inte",
   "3cfe94b56a7f1e0a": "Inga ändrade filer att committa.",
@@ -6831,7 +6827,6 @@
       }
     ]
   ],
-  "4a52b9dfd48bb14d": "PinBoard",
   "4a5322248e3eb6a1": "Uppdatering krävs",
   "4a5656545d7afcc7": "Alla typer",
   "4a5edce8eacf5f5a": "Ta bort ofullständig anslutning",
@@ -7452,7 +7447,7 @@
       }
     ]
   ],
-  "51ee23bd33d228f4": "Misslyckade",
+  "51ee23bd33d228f4": "Misslyckas",
   "5200d1e06ba2b6af": "Ingen krypteringsnyckel i nyckelringen. Logga in i webbläsaren en gång och försök sedan igen.",
   "52057c74d550af7f": "Licenser för öppen källkod",
   "5209de45d9f417c8": "Lös",
@@ -8377,7 +8372,6 @@
   ],
   "5c1d2b6a4c2adc66": "Kontroller godkända",
   "5c29fd4f1c06394c": "Hav",
-  "5c38d867a92d1716": "Inaktiv",
   "5c45e4a749201072": "Be om att länka en miljö",
   "5c596848e31e0797": "Tillämpa standardvärden för automatisk markering som klar",
   "5c8950f0d328c8dd": "Gjorde i stället",
@@ -8549,6 +8543,7 @@
   "5f4b5c713e83e97f": "Körande terminaler",
   "5f6a1e43c1257d01": "Skicka färdiga inspelningar till den här miljön.",
   "5f6b6320fe3465b5": "Återuppta Bot-tjänst",
+  "1f95832ba43ac6e8": "Aktivera bot",
   "5f7cdfa5949922cf": [
     [
       "machine"
@@ -10662,6 +10657,12 @@
     ]
   ],
   "7426c0b592841190": "Kunde inte spara vaktprob",
+  "2b0e5e065f4ec6b8": "Uppföljningslarm",
+  "3465c0586aae0134": "Schemalagd kontroll",
+  "dc68db7541d8e0a7": "Botinställningar",
+  "0e41d5b23fff4d46": "Instruktioner",
+  "400332c710cab6ac": "Kontroller",
+  "063404cd5a667474": "Profil",
   "7428cee66ea1309a": [
     "Nästa återanslutning kl. ",
     {
@@ -10954,6 +10955,22 @@
   "775c4a4f12684201": "Behöver din input",
   "7761fa9716fb211b": "Den inklistrade texten är för stor för det här meddelandet",
   "7763424472f8484b": "Uppdragsmål, rutinåtgärder utan fråga och röda linjer som kräver beslutskort.",
+  "ae4d77c81b02454e": "Arbetsanteckningar",
+  "ba151f683b4a6a56": "Stående anteckningar, tillfälliga spärrar eller tröskelvärden delade mellan dig och boten.",
+  "0d4d108cfd9d4be8": "Ångra anteckningar",
+  "d70d02fbd27c96f9": "Väckningsgräns per timme",
+  "d19c79e389b717d6": [
+    "Använt ",
+    [
+      "used"
+    ],
+    " / ",
+    [
+      "cap"
+    ],
+    " denna timme"
+  ],
+  "17ace8b6b661e2da": "Max automatiska väckningar per timme",
   "7766a956419c9155": "Stäng etiketter",
   "776aa8e1314f266d": "Arbetsytan är inte ett Git-repo.",
   "776b57ff6b80a04d": "Sök i inställningar",
@@ -14167,6 +14184,13 @@
   ],
   "93eb8ae0bf209025": "Läser kraschloggen…",
   "93efe2d31392f93f": "Pausad",
+  "d64c0657fcce691c": [
+    [
+      "count"
+    ],
+    " väntar"
+  ],
+  "11d1bcee559817f3": "Kontroll misslyckades",
   "94085cbbb38a0351": "Gör panelen bredare",
   "942cf8575f9f220f": "Överhoppad",
   "94348c30dcc64a25": "Servrar från dina agenters egna konfigurationer. Lägg till en i T4 Code från webben eller datorn.",
@@ -14587,7 +14611,7 @@
     ],
     " % av fönstret kvar"
   ],
-  "97bba6babf5e30aa": "Ta bort Bot-tjänst",
+  "97bba6babf5e30aa": "Ta bort botuppdrag",
   "97bbd19475dc182c": [
     "Prompten kan använda ",
     [
@@ -14868,7 +14892,6 @@
   "99176868269d7231": "Mer",
   "99203222db28dd1c": "Den här kopian är skrivskyddad.",
   "9928b8d47dd6995d": "Köade, ej köade och ospårade filer",
-  "992e1ae700a9a5a5": "Stadga (Charter)",
   "993aae06fd910ae5": "Välj ett projekt för bilden du delade",
   "993cd6be4bbfd191": [
     "Appen ",
@@ -15651,7 +15674,6 @@
   ],
   "9f91196ac3d30cab": "Läser dina agenters konfigurationer …",
   "9fa1f2b28f48c18f": "Inaktivera automatisk merge?",
-  "9fab3dce2e9bfb91": "Väktare normala",
   "9fb5b0ab2b41bf4d": "Fyll gränsstaplarna från 0 % till 100 % använt i stället för att tömma den återstående kvoten.",
   "9fb98cdaf4b1fde3": "Läser in video",
   "9fbedce24b1cdb36": "Ta bort några kontextobjekt från utkastet innan du klistrar in mer.",
@@ -16309,7 +16331,6 @@
     ],
     " · Arkiverat"
   ],
-  "a5e3baf6ae5e4690": "Stående anteckningar, releasestopp eller tröskelvärden via CAS.",
   "a5f1381358ff85c4": "Ont om minne",
   "a5f8407d3022c4c2": "Kod",
   "a5f87c8cf33a6fcb": "Ingen mikrofon hittades.",
@@ -17002,7 +17023,6 @@
     " för valda miljöer"
   ],
   "adc1435d48c7bf60": "Rendera en HTML-sida",
-  "adc1cb4eae7b83be": "Status och identitet",
   "adc6158b841d1e4a": "Läs en granskningsguide",
   "adcd37a924a1963c": "Starta rundturen",
   "add9fe899cdbb545": "Connect to this environment to rename it.",
@@ -18284,8 +18304,8 @@
   ],
   "bb45f1f3e73b1a88": "Blandat",
   "bb48cde32e9806cb": "Stäng granskaren",
-  "bb512472cd1a7820": "Proaktiv Bot-tjänst",
   "26b18aa862eed7a1": "Startmallar",
+  "69a7cf4d6c9e284f": "Autonominivå",
   "bb53479ab88146fa": "Kunde inte ändra visningsytan",
   "bb53c53d1ef3df5f": "Avbryta den här körningen?",
   "bb54c41bcdcd711b": [
@@ -19181,7 +19201,6 @@
       }
     ]
   ],
-  "c4b7664f125b6a89": "Aktivera Bot-tjänst",
   "ab2d19d5e9571528": "Schemalagda kontroller och larm",
   "e2538d5793c7f09c": "Inga kontroller eller larm ännu.",
   "4909c311bd55d583": "Nyckel (t.ex. ci-status)",
@@ -22123,7 +22142,6 @@
   "dfe4a75c3fdd310a": "Aviseringar nekades för den här appen. Öppna Inställningar för att aktivera dem.",
   "dfed99393c514126": "Den här miljösessionen har gått ut. Uppdatera sidan eller parkoppla den här enheten igen.",
   "dfee3fb99d0ae924": "Skapa en",
-  "dffa28583fab1056": "Ångra PinBoard",
   "dffc5fdf9ef947ab": "Senaste 7 dagarna",
   "e0024a2eaf9b5531": [
     "Sidor på localhost i ",
@@ -24800,17 +24818,6 @@
     [
       "host"
     ]
-  ],
-  "fe12bd5e67723437": [
-    "Väckningar: ",
-    [
-      "used"
-    ],
-    "/",
-    [
-      "cap"
-    ],
-    " per tim"
   ],
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
   "fe2704928c9f0189": "Glöm",
