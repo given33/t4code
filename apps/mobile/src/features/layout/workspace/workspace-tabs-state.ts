@@ -83,7 +83,7 @@ export function workspaceTabsReducer(
           selectionRevision: state.selectionRevision + 1,
         };
   const tab = action.tab ?? state.selectedTab;
-  if (tab === "usage" || tab === "workflows" || tab === "bots") return state;
+  if (tab === "usage" || tab === "workflows") return state;
   const current = state.tabs[tab];
   let next: WorkspaceTabState;
   switch (action.type) {

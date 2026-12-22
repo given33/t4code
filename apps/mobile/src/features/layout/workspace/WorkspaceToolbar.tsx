@@ -67,11 +67,7 @@ export function WorkspaceToolbar(props: {
   const selectedTab = workspace.settingsOpen ? "settings" : workspace.state.selectedTab;
   const tab = workspace.state.tabs[selectedTab];
   const searchLabel = m(
-    SEARCH_LABELS[
-      selectedTab === "usage" || selectedTab === "workflows" || selectedTab === "bots"
-        ? "threads"
-        : selectedTab
-    ],
+    SEARCH_LABELS[selectedTab === "usage" || selectedTab === "workflows" ? "threads" : selectedTab],
   );
   const { isTabActive: isListTabActive } = workspace;
   // A retained tab slot stays mounted while another is shown.
@@ -164,7 +160,7 @@ export function WorkspaceToolbar(props: {
     <Toolbar.Button
       identifier="workspace-compose"
       accessibilityLabel={compose?.label}
-      icon="square.and.pencil"
+      icon={compose?.icon ?? "square.and.pencil"}
       onPress={compose?.onPress}
       separateBackground
     />
@@ -249,7 +245,7 @@ export function WorkspaceToolbar(props: {
             <Toolbar.Button
               identifier="workspace-compose"
               accessibilityLabel={compose.label}
-              icon="square.and.pencil"
+              icon={compose.icon}
               onPress={compose.onPress}
             />
           ) : null}

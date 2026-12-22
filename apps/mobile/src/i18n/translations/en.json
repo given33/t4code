@@ -13917,12 +13917,18 @@
   "694a0a4d9edc1b90": "Short role description (optional)",
   "e9c4c3d028af2ffb": "Workspace scope",
   "42ce9bb96b73aca1": "Create & Start",
-  "b9fb9c1c75900410": "Search specialists, machines, or repos…",
-  "a5899a50a6f7fedc": "+ New",
   "cc61c0e08d01bcfe": "All",
   "f639d85cc9fed48b": "No bots on duty yet",
   "e000613916a6a3ec": "No matching bots",
+  "9bdbea8bf24bf450": [
+    "No bots matching \"",
+    [
+      "query"
+    ],
+    "\"."
+  ],
   "2c7c84597e5584b4": "Create a bot to watch repositories, summarize updates, or run scheduled health checks.",
+  "a95c11f836f3f968": "Try clearing your filters or switching environments.",
   "8e9fac01bf77c0da": "Awaiting your decision",
   "f809264e08dbdbe2": "Global",
   "b31dec8344ccab3f": "Workspace Bots",
@@ -15416,6 +15422,10 @@
     ],
     " environments"
   ],
+  "c78cedf4dcf332c7": "Workspace Bots",
+  "f1d76aa6d6ca22e1": "All scopes",
+  "ad8ff85bd24d7eb8": "T4 Code, Bots",
+  "22bce906cfb793b2": "New bot",
   "b80b9f86f2172c46": "All projects",
   "c1231b32f9415bee": [
     [
@@ -23785,6 +23795,10 @@
   ],
   "a959d634705a5dc5": "New chat",
   "2a456efbe0797ffa": "Search specialists",
+  "cead0ae04f6089b2": "Filter bots by environment",
+  "8d9ee0cc07a03027": "Filter bots by scope",
+  "d0a5e5c79927b9f7": "Filter bots needing a decision",
+  "baa4c1e318c71171": "Reset bot filters",
   "d818bb7d6e141dec": "Threads",
   "1d55a47b484dc5d7": "Bots",
   "266afba0a5935799": "Pulls",

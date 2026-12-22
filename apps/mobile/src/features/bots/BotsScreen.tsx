@@ -1,4 +1,5 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -27,13 +28,21 @@ import {
   type ProjectId,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { GlassView } from "expo-glass-effect";
 import { T, useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { use, useMemo, useState } from "react";
+import { Platform, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { withUniwind } from "uniwind";
 
+import { CompactBrandTitle } from "../../components/CompactBrandTitle";
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { RelativeTime } from "../../components/RelativeTime";
+import { AppBar } from "../../components/ui/AppBar";
+import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { Chip } from "../../components/ui/Chip";
 import * as Dialog from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FormSection } from "../../components/ui/FormSection";
@@ -42,8 +51,12 @@ import { Sheet } from "../../components/ui/Sheet";
 import { SheetScrollView } from "../../components/ui/SheetScrollView";
 import { cn } from "../../lib/cn";
 import { uuidv4 } from "../../lib/uuid";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
+import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useProjects } from "../../state/entities";
+import { threadListEnvironmentsAtom } from "../../state/presentation";
 import {
+  mobileHireBotSheetOpenAtom,
   proactiveBotsEnvironment,
   useMobileScopedBotsIndex,
   type MobileScopedBotRecord,
@@ -51,9 +64,22 @@ import {
 import { environmentServerConfigsAtom } from "../../state/server";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { environmentOrderAtom } from "../../state/use-environment-order";
+import { formatMultiSelectFilterLabel } from "../home/home-list-filter-menu";
+import { WorkspaceConnectionTitle } from "../home/WorkspaceConnectionTitle";
+import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { openSettings } from "../settings/settings-navigation";
 import { MobileBotInboxDecisionCard } from "../threads/t4/BotInboxCard";
 import { useOpenLinkedThread } from "../threads/useOpenLinkedThread";
+
+const FilterResetGlass = withUniwind(GlassView, {
+  style: { fromClassName: "className" },
+});
+
+type BotScopeFilter = "all" | "global" | "workspace";
+type BotFilterMenuId = "environment" | "scope";
 
 const AVATAR_SURFACE_CLASSES: Record<T4BotAvatarColor, { surface: string; text: string }> = {
   blue: { surface: "bg-primary/15 border-primary/25", text: "text-primary" },
@@ -506,14 +532,90 @@ function MobileHireBotSheet(props: {
 
 export function BotsScreen() {
   const gt = useGT();
+  const navigation = useNavigation();
+  const registry = use(RegistryContext);
   const workspace = useWorkspaceTabs();
+  const insets = useSafeAreaInsets();
+  const columnSafeBottom = useNativeColumnLayoutMetrics()?.safeArea.bottom;
+  const bottomSafeArea =
+    Platform.OS === "ios" ? (columnSafeBottom ?? insets.bottom) : insets.bottom;
+  const { themeAppearance } = useAppearancePreferences();
   const openLinkedThread = useOpenLinkedThread();
   const allProjects = useProjects();
-  const { environments, allBots, actionableInbox } = useMobileScopedBotsIndex();
+  const machines = useAtomValue(
+    threadListEnvironmentsAtom,
+    (state) => state.machineByEnvironmentId,
+  );
+  const environmentOrder = useAtomValue(environmentOrderAtom);
+  const { environments: rawEnvironments, allBots, actionableInbox } = useMobileScopedBotsIndex();
+  const hireOpen = useAtomValue(mobileHireBotSheetOpenAtom);
+  const setHireOpen = (open: boolean) => registry.set(mobileHireBotSheetOpenAtom, open);
 
-  const [selectedEnvId, setSelectedEnvId] = useState<EnvironmentId | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [hireOpen, setHireOpen] = useState(false);
+  const environments = useMemo(() => {
+    const orderIndex = new Map(environmentOrder.map((id, index) => [id, index]));
+    return [...rawEnvironments]
+      .sort((left, right) => {
+        const leftOrder = orderIndex.get(left.environmentId) ?? Number.MAX_SAFE_INTEGER;
+        const rightOrder = orderIndex.get(right.environmentId) ?? Number.MAX_SAFE_INTEGER;
+        if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+        return left.environmentLabel.localeCompare(right.environmentLabel);
+      })
+      .map((env) => ({
+        ...env,
+        machineKind: machines.get(env.environmentId) ?? null,
+      }));
+  }, [rawEnvironments, environmentOrder, machines]);
+
+  const [selectedEnvironmentIds, setSelectedEnvironmentIds] = useState<
+    ReadonlyArray<EnvironmentId>
+  >([]);
+  const [scopeFilter, setScopeFilter] = useState<BotScopeFilter>("all");
+  const [needsDecisionOnly, setNeedsDecisionOnly] = useState(false);
+  const [frozenBar, setFrozenBar] = useState<{
+    readonly menuId: BotFilterMenuId;
+    readonly environmentLabel: string;
+    readonly environmentIcon: AppSymbolName | undefined;
+    readonly environmentActive: boolean;
+    readonly scopeLabel: string;
+    readonly scopeActive: boolean;
+    readonly showReset: boolean;
+  } | null>(null);
+
+  const botTab = workspace?.state.tabs.bots;
+  const searchQuery = botTab?.query ?? "";
+  const searching = botTab !== undefined && botTab.searchMode !== "resting";
+
+  const availableEnvironmentIdSet = useMemo(
+    () => new Set(environments.map((env) => env.environmentId)),
+    [environments],
+  );
+  const effectiveSelectedEnvironmentIds = useMemo(
+    () => selectedEnvironmentIds.filter((id) => availableEnvironmentIdSet.has(id)),
+    [selectedEnvironmentIds, availableEnvironmentIdSet],
+  );
+  const selectedEnvironmentIdSet = useMemo(
+    () =>
+      effectiveSelectedEnvironmentIds.length === 0
+        ? null
+        : new Set(effectiveSelectedEnvironmentIds),
+    [effectiveSelectedEnvironmentIds],
+  );
+  const selectedEnvironments = environments.filter(
+    (env) => selectedEnvironmentIdSet !== null && selectedEnvironmentIdSet.has(env.environmentId),
+  );
+
+  const toggleEnvironmentId = (environmentId: EnvironmentId) => {
+    setSelectedEnvironmentIds((current) => {
+      const valid = current.filter((id) => availableEnvironmentIdSet.has(id));
+      const next = valid.includes(environmentId)
+        ? valid.filter((id) => id !== environmentId)
+        : [...valid, environmentId];
+      if (environments.length > 0 && next.length >= environments.length) {
+        return [];
+      }
+      return next;
+    });
+  };
 
   const projectTitleByKey = new Map(
     allProjects.map((p) => [`${p.environmentId}:${p.id}`, p.title]),
@@ -522,144 +624,384 @@ export function BotsScreen() {
     projectTitleByKey.get(`${envId}:${projId}`);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredInbox = actionableInbox.filter(
+    (card) => selectedEnvironmentIdSet === null || selectedEnvironmentIdSet.has(card.environmentId),
+  );
+  const needsDecisionCount = filteredInbox.length;
+
   const filteredBots = allBots.filter((record) => {
-    if (selectedEnvId !== null && !record.reachableEnvironmentIds.includes(selectedEnvId)) {
+    if (
+      selectedEnvironmentIdSet !== null &&
+      !record.reachableEnvironmentIds.some((id) => selectedEnvironmentIdSet.has(id))
+    ) {
+      return false;
+    }
+    if (scopeFilter === "global" && record.bot.assignedProjectIds.length > 0) {
+      return false;
+    }
+    if (scopeFilter === "workspace" && record.bot.assignedProjectIds.length === 0) {
+      return false;
+    }
+    if (needsDecisionOnly && record.urgentInbox.length === 0) {
       return false;
     }
     if (normalizedQuery.length > 0) {
       const projTitles = record.bot.assignedProjectIds
         .map((id) => resolveProjectTitle(record.environmentId, id) ?? "")
         .join(" ");
-      const machines = [record.environmentLabel, ...record.extraEnvironmentLabels].join(" ");
+      const envLabels = [record.environmentLabel, ...record.extraEnvironmentLabels].join(" ");
       const haystack =
-        `${record.bot.name} ${record.bot.roleSubtitle} ${machines} ${projTitles}`.toLowerCase();
+        `${record.bot.name} ${record.bot.roleSubtitle} ${envLabels} ${projTitles}`.toLowerCase();
       if (!haystack.includes(normalizedQuery)) return false;
     }
     return true;
   });
 
-  const filteredInbox = actionableInbox.filter(
-    (card) => selectedEnvId === null || card.environmentId === selectedEnvId,
-  );
   const globalBots = filteredBots.filter((record) => record.bot.assignedProjectIds.length === 0);
   const projectBots = filteredBots.filter((record) => record.bot.assignedProjectIds.length > 0);
 
+  const environmentFilterLabel = formatMultiSelectFilterLabel(
+    selectedEnvironments.map((env) => env.environmentLabel),
+    {
+      all: gt`All environments`,
+      count: (count) => gt`${{ count }} environments`,
+    },
+  );
+  const environmentActive = selectedEnvironments.length > 0;
+  const environmentIcon: AppSymbolName | undefined =
+    selectedEnvironments.length === 1
+      ? selectedEnvironments[0]!.machineKind
+        ? ENVIRONMENT_MACHINE_SYMBOLS[selectedEnvironments[0]!.machineKind]
+        : "desktopcomputer"
+      : undefined;
+
+  const scopeLabel =
+    scopeFilter === "global"
+      ? gt`Global`
+      : scopeFilter === "workspace"
+        ? gt`Workspace Bots`
+        : gt`All scopes`;
+  const scopeActive = scopeFilter !== "all";
+  const showNeedsDecision = needsDecisionCount > 0 || needsDecisionOnly;
+  const showReset = environmentActive || scopeActive || needsDecisionOnly;
+
+  const displayedEnvironmentLabel = frozenBar?.environmentLabel ?? environmentFilterLabel;
+  const displayedEnvironmentIcon = frozenBar ? frozenBar.environmentIcon : environmentIcon;
+  const displayedEnvironmentActive = frozenBar?.environmentActive ?? environmentActive;
+  const displayedScopeLabel = frozenBar?.scopeLabel ?? scopeLabel;
+  const displayedScopeActive = frozenBar?.scopeActive ?? scopeActive;
+  const displayedShowReset = frozenBar?.showReset ?? showReset;
+
+  const freezeBarForMenu = (menuId: BotFilterMenuId) => {
+    if (Platform.OS !== "ios") return;
+    setFrozenBar({
+      menuId,
+      environmentLabel: environmentFilterLabel,
+      environmentIcon,
+      environmentActive,
+      scopeLabel,
+      scopeActive,
+      showReset,
+    });
+  };
+  const unfreezeBarForMenu = (menuId: BotFilterMenuId) => {
+    setFrozenBar((current) => (current?.menuId === menuId ? null : current));
+  };
+
+  const resetFilters = () => {
+    setSelectedEnvironmentIds([]);
+    setScopeFilter("all");
+    setNeedsDecisionOnly(false);
+  };
+
+  const defaultHireEnvironmentId =
+    effectiveSelectedEnvironmentIds.length === 1 ? effectiveSelectedEnvironmentIds[0]! : null;
+
   return (
-    <>
-      <ScreenScrollView
-        contentContainerStyle={{
-          paddingBottom: (workspace?.bottomClearance ?? 88) + 24,
-        }}
-        contentContainerClassName="gap-4 px-4 pt-3"
-      >
-        <View className="flex-row items-center gap-2">
-          <TextInput
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder={gt`Search specialists, machines, or repos…`}
-            className="flex-1 rounded-2xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground"
-          />
-          <Button
-            label={gt`+ New`}
-            size="compact"
-            tone="primary"
-            onPress={() => setHireOpen(true)}
-          />
-        </View>
-
-        {environments.length > 1 ? (
-          <View className="flex-row flex-wrap gap-1.5">
-            <Button
-              label={gt`All`}
-              size="compact"
-              tone={selectedEnvId === null ? "primary" : "secondary"}
-              onPress={() => setSelectedEnvId(null)}
+    <View className="flex-1 bg-screen">
+      {Platform.OS === "android" ? (
+        <AppBar
+          title="T4 Code"
+          titleContent={
+            <WorkspaceConnectionTitle
+              grow
+              onPress={() => openSettings(navigation, "SettingsEnvironments")}
+              brand={<CompactBrandTitle accessibilityLabel={gt`T4 Code, Bots`} fit />}
             />
-            {environments.map((env) => (
-              <Button
-                key={env.environmentId}
-                label={env.environmentLabel}
-                size="compact"
-                tone={selectedEnvId === env.environmentId ? "primary" : "secondary"}
-                onPress={() => setSelectedEnvId(env.environmentId)}
-              />
-            ))}
-          </View>
-        ) : null}
-
-        {filteredInbox.length > 0 ? (
-          <View className="gap-2">
-            <Text className="px-1 font-t3-semibold text-xs text-warning-foreground">
-              <T>Awaiting your decision</T>
-            </Text>
-            {filteredInbox.slice(0, 4).map((card) => (
-              <MobileBotInboxDecisionCard
-                key={`${card.environmentId}:${card.item.id}`}
-                card={card}
-                showEnvironmentLabel={environments.length > 1}
-                onOpenThread={(envId, threadId) =>
-                  openLinkedThread({ environmentId: envId, threadId })
+          }
+          actions={[
+            {
+              accessibilityLabel: gt`New bot`,
+              icon: "plus",
+              onPress: () => setHireOpen(true),
+            },
+          ]}
+          search={
+            workspace
+              ? {
+                  value: searchQuery,
+                  onChangeText: (query) =>
+                    workspace.dispatch({ type: "query", tab: "bots", query }),
+                  placeholder: gt`Search specialists`,
+                  active: searching,
+                  onOpen: () => workspace.dispatch({ type: "search", tab: "bots" }),
+                  onClose: () => workspace.cancelSearch("bots"),
                 }
-              />
-            ))}
-          </View>
-        ) : null}
+              : undefined
+          }
+        />
+      ) : null}
 
-        {filteredBots.length === 0 ? (
-          <EmptyState
-            title={allBots.length === 0 ? gt`No bots on duty yet` : gt`No matching bots`}
-            detail={gt`Create a bot to watch repositories, summarize updates, or run scheduled health checks.`}
+      <ScreenScrollView
+        className="flex-1 bg-screen"
+        contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          paddingBottom:
+            Platform.OS === "ios"
+              ? Math.max(Math.max(bottomSafeArea, 18) + 18, workspace?.bottomClearance ?? 0) -
+                bottomSafeArea
+              : Math.max(Math.max(insets.bottom, 18) + 18, workspace?.bottomClearance ?? 0),
+        }}
+      >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ overflow: "visible" }}
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 2,
+            paddingBottom: 10,
+            gap: 8,
+            alignItems: "center",
+          }}
+        >
+          <ListFilterMenu
+            label={displayedEnvironmentLabel}
+            selectionIcon={displayedEnvironmentIcon}
+            accessibilityLabel={gt`Filter bots by environment`}
+            active={displayedEnvironmentActive}
+            onOpenMenu={() => freezeBarForMenu("environment")}
+            onCloseMenu={() => unfreezeBarForMenu("environment")}
+            actions={[
+              {
+                id: "all",
+                title: gt`All environments`,
+                image: "square.stack",
+                state: selectedEnvironments.length === 0 ? "on" : "off",
+              },
+              ...environments.map((env) => ({
+                id: JSON.stringify(env.environmentId),
+                title: env.environmentLabel,
+                image: env.machineKind
+                  ? ENVIRONMENT_MACHINE_SYMBOLS[env.machineKind]
+                  : "desktopcomputer",
+                state:
+                  selectedEnvironmentIdSet !== null &&
+                  selectedEnvironmentIdSet.has(env.environmentId)
+                    ? ("on" as const)
+                    : ("off" as const),
+                ...(Platform.OS === "ios" ? { attributes: { keepsMenuPresented: true } } : {}),
+              })),
+            ]}
+            onSelect={(id) => {
+              if (id === "all") {
+                setSelectedEnvironmentIds([]);
+              } else {
+                const env = environments.find(
+                  (candidate) => JSON.stringify(candidate.environmentId) === id,
+                );
+                if (env) toggleEnvironmentId(env.environmentId);
+              }
+            }}
           />
-        ) : (
-          <>
-            {globalBots.length > 0 ? (
-              <View className="gap-2">
-                <Text className="px-1 font-t3-semibold text-xs text-foreground-muted">
-                  <T>Global</T>
-                </Text>
-                {globalBots.map((record) => (
-                  <MobileBotContactRow
-                    key={record.threadKey}
-                    record={record}
-                    resolveProjectTitle={resolveProjectTitle}
-                    onPress={() =>
-                      openLinkedThread({
-                        environmentId: record.environmentId,
-                        threadId: record.bot.threadId,
-                      })
-                    }
-                  />
-                ))}
-              </View>
-            ) : null}
 
-            {projectBots.length > 0 ? (
-              <View className="gap-2">
-                <Text className="px-1 font-t3-semibold text-xs text-foreground-muted">
-                  <T>Workspace Bots</T>
-                </Text>
-                {projectBots.map((record) => (
-                  <MobileBotContactRow
-                    key={record.threadKey}
-                    record={record}
-                    resolveProjectTitle={resolveProjectTitle}
-                    onPress={() =>
-                      openLinkedThread({
-                        environmentId: record.environmentId,
-                        threadId: record.bot.threadId,
-                      })
-                    }
+          <ListFilterMenu
+            label={displayedScopeLabel}
+            accessibilityLabel={gt`Filter bots by scope`}
+            active={displayedScopeActive}
+            onOpenMenu={() => freezeBarForMenu("scope")}
+            onCloseMenu={() => unfreezeBarForMenu("scope")}
+            actions={[
+              {
+                id: "all",
+                title: gt`All scopes`,
+                image: "square.grid.2x2",
+                state: scopeFilter === "all" ? "on" : "off",
+              },
+              {
+                id: "global",
+                title: gt`Global`,
+                image: "globe",
+                state: scopeFilter === "global" ? "on" : "off",
+              },
+              {
+                id: "workspace",
+                title: gt`Workspace Bots`,
+                image: "folder",
+                state: scopeFilter === "workspace" ? "on" : "off",
+              },
+            ]}
+            onSelect={(id) => {
+              if (id === "all" || id === "global" || id === "workspace") {
+                setScopeFilter(id);
+              }
+            }}
+          />
+
+          {showNeedsDecision ? (
+            <Chip
+              label={gt`Needs decision`}
+              accessibilityLabel={gt`Filter bots needing a decision`}
+              trailingText={needsDecisionCount >= 2 ? String(needsDecisionCount) : undefined}
+              trailingIcon={needsDecisionCount === 1 ? "hand.raised" : undefined}
+              trailingIconSize={13}
+              selected={needsDecisionOnly}
+              glass
+              onPress={() => setNeedsDecisionOnly((current) => !current)}
+            />
+          ) : null}
+
+          {displayedShowReset ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Reset bot filters`}
+              hitSlop={6}
+              className="active:opacity-70"
+              onPress={resetFilters}
+            >
+              {NATIVE_LIQUID_GLASS_SUPPORTED ? (
+                <FilterResetGlass
+                  glassEffectStyle="regular"
+                  isInteractive
+                  colorScheme={themeAppearance}
+                  className="size-8 items-center justify-center rounded-full"
+                  style={{ borderRadius: 9999 }}
+                >
+                  <SymbolView
+                    name="xmark"
+                    size={13}
+                    weight="semibold"
+                    tintColorClassName="accent-icon-muted"
                   />
-                ))}
-              </View>
-            ) : null}
-          </>
-        )}
+                </FilterResetGlass>
+              ) : (
+                <View className="size-8 items-center justify-center rounded-full bg-subtle">
+                  <SymbolView
+                    name="xmark"
+                    size={13}
+                    weight="semibold"
+                    tintColorClassName="accent-icon-muted"
+                  />
+                </View>
+              )}
+            </Pressable>
+          ) : null}
+        </ScrollView>
+
+        <View className="gap-4 px-5 pt-1">
+          {filteredInbox.length > 0 ? (
+            <View className="gap-2">
+              <Text className="px-1 font-t3-semibold text-xs text-warning-foreground">
+                <T>Awaiting your decision</T>
+              </Text>
+              {filteredInbox.slice(0, 4).map((card) => (
+                <MobileBotInboxDecisionCard
+                  key={`${card.environmentId}:${card.item.id}`}
+                  card={card}
+                  showEnvironmentLabel={environments.length > 1}
+                  onOpenThread={(envId, threadId) =>
+                    openLinkedThread({ environmentId: envId, threadId })
+                  }
+                />
+              ))}
+            </View>
+          ) : null}
+
+          {filteredBots.length === 0 ? (
+            <EmptyState
+              title={
+                normalizedQuery.length > 0
+                  ? gt`No results`
+                  : allBots.length === 0
+                    ? gt`No bots on duty yet`
+                    : gt`No matching bots`
+              }
+              detail={
+                normalizedQuery.length > 0
+                  ? gt`No bots matching "${{ query: searchQuery.trim() }}".`
+                  : allBots.length === 0
+                    ? gt`Create a bot to watch repositories, summarize updates, or run scheduled health checks.`
+                    : gt`Try clearing your filters or switching environments.`
+              }
+              actionLabel={
+                allBots.length === 0 && normalizedQuery.length === 0
+                  ? gt`New bot`
+                  : showReset
+                    ? gt`Reset filters`
+                    : undefined
+              }
+              onAction={
+                allBots.length === 0 && normalizedQuery.length === 0
+                  ? () => setHireOpen(true)
+                  : showReset
+                    ? resetFilters
+                    : undefined
+              }
+            />
+          ) : (
+            <>
+              {globalBots.length > 0 ? (
+                <View className="gap-2">
+                  <Text className="px-1 font-t3-semibold text-xs text-foreground-muted">
+                    <T>Global</T>
+                  </Text>
+                  {globalBots.map((record) => (
+                    <MobileBotContactRow
+                      key={record.threadKey}
+                      record={record}
+                      resolveProjectTitle={resolveProjectTitle}
+                      onPress={() =>
+                        openLinkedThread({
+                          environmentId: record.environmentId,
+                          threadId: record.bot.threadId,
+                        })
+                      }
+                    />
+                  ))}
+                </View>
+              ) : null}
+
+              {projectBots.length > 0 ? (
+                <View className="gap-2">
+                  <Text className="px-1 font-t3-semibold text-xs text-foreground-muted">
+                    <T>Workspace Bots</T>
+                  </Text>
+                  {projectBots.map((record) => (
+                    <MobileBotContactRow
+                      key={record.threadKey}
+                      record={record}
+                      resolveProjectTitle={resolveProjectTitle}
+                      onPress={() =>
+                        openLinkedThread({
+                          environmentId: record.environmentId,
+                          threadId: record.bot.threadId,
+                        })
+                      }
+                    />
+                  ))}
+                </View>
+              ) : null}
+            </>
+          )}
+        </View>
       </ScreenScrollView>
 
       {hireOpen ? (
         <MobileHireBotSheet
-          defaultEnvironmentId={selectedEnvId}
+          defaultEnvironmentId={defaultHireEnvironmentId}
           onClose={() => setHireOpen(false)}
           onHired={(envId, threadId) => {
             setHireOpen(false);
@@ -667,6 +1009,6 @@ export function BotsScreen() {
           }}
         />
       ) : null}
-    </>
+    </View>
   );
 }

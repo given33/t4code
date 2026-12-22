@@ -13944,12 +13944,18 @@
   "694a0a4d9edc1b90": "Kort rollbeskrivning (valfritt)",
   "e9c4c3d028af2ffb": "Projektomfattning",
   "42ce9bb96b73aca1": "Skapa och starta",
-  "b9fb9c1c75900410": "Sök specialister, maskiner eller repon…",
-  "a5899a50a6f7fedc": "+ Ny",
   "cc61c0e08d01bcfe": "Alla",
   "f639d85cc9fed48b": "Inga aktiva botar ännu",
   "e000613916a6a3ec": "Inga matchande botar",
+  "9bdbea8bf24bf450": [
+    "Inga botar matchar \"",
+    [
+      "query"
+    ],
+    "\"."
+  ],
   "2c7c84597e5584b4": "Skapa en bot för att bevaka repon, sammanfatta uppdateringar eller köra schemalagda kontroller.",
+  "a95c11f836f3f968": "Prova att rensa filtren eller byta miljö.",
   "8e9fac01bf77c0da": "Väntar på ditt beslut",
   "f809264e08dbdbe2": "Global",
   "b31dec8344ccab3f": "Projektbotar",
@@ -15464,6 +15470,10 @@
     ],
     " miljöer"
   ],
+  "c78cedf4dcf332c7": "Arbetsytebotar",
+  "f1d76aa6d6ca22e1": "Alla omfattningar",
+  "ad8ff85bd24d7eb8": "T4 Code, Botar",
+  "22bce906cfb793b2": "Ny bot",
   "b80b9f86f2172c46": "Alla projekt",
   "c1231b32f9415bee": [
     [
@@ -23864,6 +23874,10 @@
   ],
   "a959d634705a5dc5": "Ny chatt",
   "2a456efbe0797ffa": "Sök specialister",
+  "cead0ae04f6089b2": "Filtrera botar efter miljö",
+  "8d9ee0cc07a03027": "Filtrera botar efter omfattning",
+  "d0a5e5c79927b9f7": "Filtrera botar som kräver beslut",
+  "baa4c1e318c71171": "Återställ botfilter",
   "d818bb7d6e141dec": "Trådar",
   "1d55a47b484dc5d7": "Bots",
   "266afba0a5935799": "PR",

@@ -7,16 +7,13 @@ import { WorkflowsScreen } from "../../workflows/WorkflowsScreen";
 export function WorkspaceExtraTab(props: {
   tab: Extract<NavigationTab, "bots" | "usage" | "workflows">;
 }) {
+  if (props.tab === "bots") {
+    return <BotsScreen />;
+  }
   return (
     <>
       <NativeStackScreenOptions options={{ headerSearchBarOptions: undefined }} />
-      {props.tab === "bots" ? (
-        <BotsScreen />
-      ) : props.tab === "workflows" ? (
-        <WorkflowsScreen />
-      ) : (
-        <UsageRouteScreen workspace />
-      )}
+      {props.tab === "workflows" ? <WorkflowsScreen /> : <UsageRouteScreen workspace />}
     </>
   );
 }

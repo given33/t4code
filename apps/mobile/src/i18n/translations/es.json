@@ -13959,12 +13959,18 @@
   "694a0a4d9edc1b90": "Descripción breve del rol (opcional)",
   "e9c4c3d028af2ffb": "Ámbito de proyectos",
   "42ce9bb96b73aca1": "Crear e iniciar",
-  "b9fb9c1c75900410": "Buscar especialistas, equipos o repos…",
-  "a5899a50a6f7fedc": "+ Nuevo",
   "cc61c0e08d01bcfe": "Todas",
   "f639d85cc9fed48b": "Aún no hay bots activos",
   "e000613916a6a3ec": "No hay bots coincidentes",
+  "9bdbea8bf24bf450": [
+    "No hay bots que coincidan con «",
+    [
+      "query"
+    ],
+    "»."
+  ],
   "2c7c84597e5584b4": "Crea un bot para vigilar repositorios, resumir novedades o ejecutar comprobaciones programadas.",
+  "a95c11f836f3f968": "Prueba a limpiar los filtros o cambiar de entorno.",
   "8e9fac01bf77c0da": "Esperando su decisión",
   "f809264e08dbdbe2": "Global",
   "b31dec8344ccab3f": "Bots de proyecto",
@@ -15479,6 +15485,10 @@
     ],
     " entornos"
   ],
+  "c78cedf4dcf332c7": "Bots de espacio de trabajo",
+  "f1d76aa6d6ca22e1": "Todos los ámbitos",
+  "ad8ff85bd24d7eb8": "T4 Code, Bots",
+  "22bce906cfb793b2": "Nuevo bot",
   "b80b9f86f2172c46": "Todos los proyectos",
   "c1231b32f9415bee": [
     [
@@ -23867,6 +23877,10 @@
   ],
   "a959d634705a5dc5": "Nuevo chat",
   "2a456efbe0797ffa": "Buscar especialistas",
+  "cead0ae04f6089b2": "Filtrar bots por entorno",
+  "8d9ee0cc07a03027": "Filtrar bots por ámbito",
+  "d0a5e5c79927b9f7": "Filtrar bots que necesitan una decisión",
+  "baa4c1e318c71171": "Restablecer filtros de bots",
   "d818bb7d6e141dec": "Hilos",
   "1d55a47b484dc5d7": "Bots",
   "266afba0a5935799": "PR",

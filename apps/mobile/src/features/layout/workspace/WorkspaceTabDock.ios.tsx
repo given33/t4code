@@ -40,6 +40,10 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   const { colors, colorScheme } = useControlTheme();
   // Keep the bottom tab dock permanently centered without a dynamic compose circle; New Chat lives in the top header.
   const compact = useFloatingWorkspaceTabs();
+  const compactPhoneWidth =
+    props.placement === "window" && compact && deviceType !== "pad" && !layout.usesSplitView
+      ? Math.min(windowWidth, tabs.length * 62 + 54)
+      : undefined;
   const width =
     props.placement === "column"
       ? undefined
@@ -47,7 +51,9 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
         ? Math.min(280, windowWidth)
         : layout.usesSplitView
           ? nativeSidebarColumnWidth(layout)
-          : windowWidth;
+          : (compactPhoneWidth ?? windowWidth);
+  const left =
+    compactPhoneWidth !== undefined ? Math.round((windowWidth - compactPhoneWidth) / 2) : 0;
   // UIKit loses accessible names when updating nil-titled items in place.
   const tabBarKey = tabs.join(":");
   return (
@@ -55,9 +61,10 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
       pointerEvents="box-none"
       style={{
         position: "absolute",
-        left: 0,
+        left,
         bottom: 0,
         height: 128,
+        overflow: "visible",
         ...(width === undefined ? { right: 0 } : { width }),
       }}
     >

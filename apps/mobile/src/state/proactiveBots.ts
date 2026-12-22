@@ -44,6 +44,10 @@ export const pendingBotDutyThreadKeyAtom = Atom.make<string | null>(null).pipe(
   Atom.withLabel("mobile:pending-bot-duty-thread-key"),
 );
 
+export const mobileHireBotSheetOpenAtom = Atom.make<boolean>(false).pipe(
+  Atom.withLabel("mobile:hire-bot-sheet-open"),
+);
+
 export const proactiveBotsEnvironment = createProactiveBotsEnvironmentAtoms(connectionAtomRuntime);
 
 export const environmentSupportsProactiveBotsAtom = Atom.family(

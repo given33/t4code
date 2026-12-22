@@ -110,6 +110,12 @@ describe("workspace root navigation", () => {
       scrollOffset: 240,
       searchMode: "active",
     });
+    state = workspaceTabsReducer(state, { type: "select", tab: "bots" });
+    state = workspaceTabsReducer(state, { type: "search" });
+    state = workspaceTabsReducer(state, { type: "query", query: "gmail" });
+    expect(state.tabs.bots).toMatchObject({ query: "gmail", searchMode: "active" });
+    state = workspaceTabsReducer(state, { type: "cancel" });
+    expect(state.tabs.bots).toMatchObject({ query: "", searchMode: "resting" });
   });
 
   it("clear keeps search active without losing the position cancel restores", () => {

@@ -167,7 +167,9 @@ function WorkspaceRootContent() {
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
             headerTitle:
-              sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
+              sidebarNavigation ||
+              (!settingsOpen &&
+                (workspaceUsesColumns(state.selectedTab) || state.selectedTab === "bots"))
                 ? renderHeaderTitle
                 : undefined,
           }}
@@ -192,7 +194,8 @@ function WorkspaceRootContent() {
           <WorkspaceTabDock placement="column" />
         ) : null}
         {enabled.length === 0 && !settingsOpen ? null : settingsOpen ||
-          workspaceUsesColumns(state.selectedTab) ? (
+          workspaceUsesColumns(state.selectedTab) ||
+          state.selectedTab === "bots" ? (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
         ) : (
           <WorkspaceSectionToolbar onNewTask={startNewTask} showCompose={false} />

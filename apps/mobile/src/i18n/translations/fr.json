@@ -13840,12 +13840,18 @@
   "694a0a4d9edc1b90": "Brève description du rôle (facultatif)",
   "e9c4c3d028af2ffb": "Projets associés",
   "42ce9bb96b73aca1": "Créer et activer",
-  "b9fb9c1c75900410": "Rechercher spécialistes, machines ou dépôts…",
-  "a5899a50a6f7fedc": "+ Nouveau",
   "cc61c0e08d01bcfe": "Toutes",
   "f639d85cc9fed48b": "Aucun bot actif pour le moment",
   "e000613916a6a3ec": "Aucun bot correspondant",
+  "9bdbea8bf24bf450": [
+    "Aucun bot ne correspond à « ",
+    [
+      "query"
+    ],
+    " »."
+  ],
   "2c7c84597e5584b4": "Créez un bot pour surveiller des dépôts, résumer les mises à jour ou exécuter des contrôles planifiés.",
+  "a95c11f836f3f968": "Essayez d’effacer vos filtres ou de changer d’environnement.",
   "8e9fac01bf77c0da": "En attente de votre décision",
   "f809264e08dbdbe2": "Global",
   "b31dec8344ccab3f": "Bots de projet",
@@ -15355,6 +15361,10 @@
     ],
     " environnements"
   ],
+  "c78cedf4dcf332c7": "Bots d’espace de travail",
+  "f1d76aa6d6ca22e1": "Toutes les portées",
+  "ad8ff85bd24d7eb8": "T4 Code, Bots",
+  "22bce906cfb793b2": "Nouveau bot",
   "b80b9f86f2172c46": "Tous les projets",
   "c1231b32f9415bee": [
     [
@@ -23734,6 +23744,10 @@
   ],
   "a959d634705a5dc5": "Nouvelle discussion",
   "2a456efbe0797ffa": "Rechercher des spécialistes",
+  "cead0ae04f6089b2": "Filtrer les bots par environnement",
+  "8d9ee0cc07a03027": "Filtrer les bots par portée",
+  "d0a5e5c79927b9f7": "Filtrer les bots en attente de décision",
+  "baa4c1e318c71171": "Réinitialiser les filtres des bots",
   "d818bb7d6e141dec": "Conversations",
   "1d55a47b484dc5d7": "Bots",
   "266afba0a5935799": "PR",
