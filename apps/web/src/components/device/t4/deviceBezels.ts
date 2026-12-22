@@ -76,7 +76,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: iphone18ProUrl,
     width: 584,
     height: 1200,
-    screen: { left: 0.0439, top: 0.0184, width: 0.9123, height: 0.9636, radiusRatio: 0.13 },
+    screen: { left: 0.0411, top: 0.0167, width: 0.9178, height: 0.9667, radiusRatio: 0.13 },
   },
   "iphone-18-pro-max": {
     kind: "apple-image",
@@ -84,7 +84,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: iphone18ProMaxUrl,
     width: 580,
     height: 1200,
-    screen: { left: 0.0391, top: 0.0162, width: 0.9218, height: 0.9679, radiusRatio: 0.12 },
+    screen: { left: 0.0362, top: 0.0142, width: 0.9276, height: 0.9717, radiusRatio: 0.12 },
   },
   "iphone-17-pro": {
     kind: "apple-image",
@@ -92,7 +92,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: iphone17ProUrl,
     width: 584,
     height: 1200,
-    screen: { left: 0.0439, top: 0.0184, width: 0.9123, height: 0.9636, radiusRatio: 0.13 },
+    screen: { left: 0.0411, top: 0.0167, width: 0.9178, height: 0.9667, radiusRatio: 0.13 },
   },
   "iphone-17-pro-max": {
     kind: "apple-image",
@@ -100,7 +100,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: iphone17ProMaxUrl,
     width: 580,
     height: 1200,
-    screen: { left: 0.0391, top: 0.0162, width: 0.9218, height: 0.9679, radiusRatio: 0.12 },
+    screen: { left: 0.0362, top: 0.0142, width: 0.9276, height: 0.9717, radiusRatio: 0.12 },
   },
   "iphone-17": {
     kind: "apple-image",
@@ -108,7 +108,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: iphone17Url,
     width: 582,
     height: 1200,
-    screen: { left: 0.0418, top: 0.0166, width: 0.9171, height: 0.9668, radiusRatio: 0.13 },
+    screen: { left: 0.0378, top: 0.015, width: 0.9244, height: 0.97, radiusRatio: 0.13 },
   },
   "iphone-air": {
     kind: "apple-image",
@@ -116,7 +116,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: iphoneAirUrl,
     width: 582,
     height: 1200,
-    screen: { left: 0.0415, top: 0.0173, width: 0.917, height: 0.9658, radiusRatio: 0.124 },
+    screen: { left: 0.0378, top: 0.0158, width: 0.9244, height: 0.9692, radiusRatio: 0.124 },
   },
   "ipad-pro-13": {
     kind: "apple-image",
@@ -124,7 +124,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: ipadPro13Url,
     width: 920,
     height: 1200,
-    screen: { left: 0.0408, top: 0.0327, width: 0.9161, height: 0.9361, radiusRatio: 0.023 },
+    screen: { left: 0.0391, top: 0.0308, width: 0.9196, height: 0.9392, radiusRatio: 0.023 },
   },
   "ipad-pro-11": {
     kind: "apple-image",
@@ -132,7 +132,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: ipadPro11Url,
     width: 854,
     height: 1200,
-    screen: { left: 0.0501, top: 0.0372, width: 0.8977, height: 0.9272, radiusRatio: 0.028 },
+    screen: { left: 0.048, top: 0.0358, width: 0.9016, height: 0.93, radiusRatio: 0.028 },
   },
   "ipad-air-13": {
     kind: "apple-image",
@@ -140,7 +140,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: ipadAir13Url,
     width: 920,
     height: 1200,
-    screen: { left: 0.0436, top: 0.0348, width: 0.911, height: 0.9318, radiusRatio: 0.013 },
+    screen: { left: 0.0413, top: 0.0333, width: 0.9152, height: 0.935, radiusRatio: 0.013 },
   },
   "ipad-air-11": {
     kind: "apple-image",
@@ -148,7 +148,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: ipadAir11Url,
     width: 866,
     height: 1200,
-    screen: { left: 0.06, top: 0.0448, width: 0.8779, height: 0.9119, radiusRatio: 0.018 },
+    screen: { left: 0.0577, top: 0.0433, width: 0.8822, height: 0.915, radiusRatio: 0.018 },
   },
   "ipad-mini": {
     kind: "apple-image",
@@ -156,7 +156,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: ipadMiniUrl,
     width: 814,
     height: 1200,
-    screen: { left: 0.0558, top: 0.0402, width: 0.8884, height: 0.9216, radiusRatio: 0.05 },
+    screen: { left: 0.0528, top: 0.0383, width: 0.8943, height: 0.925, radiusRatio: 0.05 },
   },
   "ipad-a16": {
     kind: "apple-image",
@@ -164,7 +164,7 @@ const APPLE_BEZELS: Readonly<Record<AppleBezelId, AppleImageBezel>> = {
     url: ipadA16Url,
     width: 868,
     height: 1200,
-    screen: { left: 0.0623, top: 0.0466, width: 0.8733, height: 0.9087, radiusRatio: 0.023 },
+    screen: { left: 0.0599, top: 0.045, width: 0.8779, height: 0.9117, radiusRatio: 0.023 },
   },
 };
 

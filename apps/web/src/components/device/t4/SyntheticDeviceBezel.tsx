@@ -23,6 +23,9 @@ export function SyntheticDeviceBezel(props: {
   const isTablet = variant === "android-tablet" || variant === "ios-tablet";
   const isAndroidPhone = variant === "android-phone";
   const isIosPhone = variant === "ios-phone";
+  // Slightly inset the mask cutout so the opaque black bezel overlaps the screen box
+  // and prevents 1px light-mode background bleed from subpixel CSS/SVG rounding.
+  const cutoutOverlap = 1.5;
 
   const bodyInsetX = isAndroidPhone ? 2.5 : 3;
   const bodyInsetY = isAndroidPhone ? 2.5 : 2;
@@ -107,11 +110,11 @@ export function SyntheticDeviceBezel(props: {
         <mask id={cutoutId}>
           <rect x={0} y={0} width={width} height={height} fill="white" />
           <rect
-            x={bezelX}
-            y={bezelY}
-            width={screenWidth}
-            height={screenHeight}
-            rx={screenRx}
+            x={bezelX + cutoutOverlap}
+            y={bezelY + cutoutOverlap}
+            width={screenWidth - cutoutOverlap * 2}
+            height={screenHeight - cutoutOverlap * 2}
+            rx={Math.max(1, screenRx - cutoutOverlap)}
             fill="black"
           />
         </mask>
@@ -319,16 +322,6 @@ export function SyntheticDeviceBezel(props: {
           fill="none"
           stroke="rgba(255,255,255,0.12)"
           strokeWidth={0.85}
-        />
-        <rect
-          x={bezelX - 0.5}
-          y={bezelY - 0.5}
-          width={screenWidth + 1}
-          height={screenHeight + 1}
-          rx={screenRx + 0.5}
-          fill="none"
-          stroke="rgba(255,255,255,0.08)"
-          strokeWidth={0.9}
         />
         {!isTablet ? (
           <rect
