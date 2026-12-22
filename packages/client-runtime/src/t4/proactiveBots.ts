@@ -4,12 +4,15 @@ import {
   pickDefaultBotAvatarColor,
   type ProjectId,
   T4_BOT_AVATAR_COLORS,
+  T4_BOT_DISPATCHED_TASKS_LIMIT,
   type T4Bot,
   type T4BotAutonomyLevel,
   type T4BotAvatarColor,
+  type T4BotDispatchedPeerTask,
   type T4BotEvent,
   type T4BotInboxItem,
   type T4BotInboxLevel,
+  type T4BotQuietCheck,
   type T4BotSentinel,
   type ThreadId,
   WS_METHODS,
@@ -21,25 +24,33 @@ import type { M } from "gt-i18n";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { scopedThreadKey } from "../environment/scoped.ts";
+import type { EnvironmentThreadShell } from "../state/models.ts";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "../state/runtime.ts";
+import { isThreadWorking } from "../state/threadInbox.ts";
 
 export interface EnvironmentProactiveBotsState {
   readonly botsByThreadId: ReadonlyMap<ThreadId, T4Bot>;
   readonly sentinelsByThreadId: ReadonlyMap<ThreadId, ReadonlyArray<T4BotSentinel>>;
   readonly openInboxByThreadId: ReadonlyMap<ThreadId, ReadonlyArray<T4BotInboxItem>>;
   readonly openInbox: ReadonlyArray<T4BotInboxItem>;
+  readonly quietChecksByThreadId: ReadonlyMap<ThreadId, ReadonlyArray<T4BotQuietCheck>>;
+  readonly dispatchedTasksByThreadId: ReadonlyMap<ThreadId, ReadonlyArray<T4BotDispatchedPeerTask>>;
 }
 
 export const EMPTY_BOT_SENTINELS: ReadonlyArray<T4BotSentinel> = [];
 export const EMPTY_BOT_INBOX: ReadonlyArray<T4BotInboxItem> = [];
+export const EMPTY_BOT_QUIET_CHECKS: ReadonlyArray<T4BotQuietCheck> = [];
+export const EMPTY_BOT_DISPATCHED_TASKS: ReadonlyArray<T4BotDispatchedPeerTask> = [];
 export const EMPTY_PROACTIVE_BOTS_STATE: EnvironmentProactiveBotsState = {
   botsByThreadId: new Map(),
   sentinelsByThreadId: new Map(),
   openInboxByThreadId: new Map(),
   openInbox: EMPTY_BOT_INBOX,
+  quietChecksByThreadId: new Map(),
+  dispatchedTasksByThreadId: new Map(),
 };
 
 const INBOX_LEVEL_PRIORITY: Record<T4BotInboxLevel, number> = {
@@ -63,7 +74,15 @@ export function applyBotEventForEnvironment(
   event: T4BotEvent,
 ): EnvironmentProactiveBotsState {
   const { bots, sentinels, inbox } = event.snapshot;
-  if (bots.length === 0 && sentinels.length === 0 && inbox.length === 0) {
+  const quietChecks = event.snapshot.quietChecks ?? EMPTY_BOT_QUIET_CHECKS;
+  const dispatchedTasks = event.snapshot.dispatchedTasks ?? EMPTY_BOT_DISPATCHED_TASKS;
+  if (
+    bots.length === 0 &&
+    sentinels.length === 0 &&
+    inbox.length === 0 &&
+    quietChecks.length === 0 &&
+    dispatchedTasks.length === 0
+  ) {
     return EMPTY_PROACTIVE_BOTS_STATE;
   }
 
@@ -89,11 +108,27 @@ export function applyBotEventForEnvironment(
     else inboxGrouped.set(item.botThreadId, [item]);
   }
 
+  const quietGrouped = new Map<ThreadId, T4BotQuietCheck[]>();
+  for (const check of quietChecks) {
+    const list = quietGrouped.get(check.botThreadId);
+    if (list) list.push(check);
+    else quietGrouped.set(check.botThreadId, [check]);
+  }
+
+  const dispatchedGrouped = new Map<ThreadId, T4BotDispatchedPeerTask[]>();
+  for (const task of dispatchedTasks) {
+    const list = dispatchedGrouped.get(task.botThreadId);
+    if (list) list.push(task);
+    else dispatchedGrouped.set(task.botThreadId, [task]);
+  }
+
   return {
     botsByThreadId,
     sentinelsByThreadId: sentinelsGrouped,
     openInboxByThreadId: inboxGrouped,
     openInbox,
+    quietChecksByThreadId: quietGrouped,
+    dispatchedTasksByThreadId: dispatchedGrouped,
   };
 }
 
@@ -380,4 +415,417 @@ export function formatBotInboxLevelLabel(level: T4BotInboxLevel, resolve: M = mS
     case "digest":
       return resolve(msg("Digest"));
   }
+}
+
+export interface QuietBotTimelineFilter {
+  readonly quietRunIds: ReadonlySet<string>;
+  readonly quietUserMessageIds: ReadonlySet<string>;
+}
+
+export function collectQuietBotRunAndMessageIds(
+  quietChecks: ReadonlyArray<T4BotQuietCheck>,
+): QuietBotTimelineFilter {
+  const quietRunIds = new Set<string>();
+  const quietUserMessageIds = new Set<string>();
+  for (const check of quietChecks) {
+    if (check.runId) quietRunIds.add(check.runId);
+    if (check.userMessageId) quietUserMessageIds.add(check.userMessageId);
+  }
+  return { quietRunIds, quietUserMessageIds };
+}
+
+export function isBotNoUpdateToolName(toolName: string | null | undefined): boolean {
+  if (!toolName) return false;
+  const trimmed = toolName.trim().toLowerCase();
+  return (
+    trimmed === "t4_bot_no_update" ||
+    (trimmed.length > 16 &&
+      trimmed.endsWith("t4_bot_no_update") &&
+      "_-.:/ ".includes(trimmed[trimmed.length - 17]!))
+  );
+}
+
+function isVisibleReplyToolName(toolName: string | null | undefined): boolean {
+  if (!toolName) return false;
+  const trimmed = toolName.trim().toLowerCase();
+  for (const suffix of ["send_to_user", "html_render", "t4_bot_submit_inbox", "delegate_task"]) {
+    if (trimmed === suffix) return true;
+    if (
+      trimmed.length > suffix.length &&
+      trimmed.endsWith(suffix) &&
+      "_-.:/ ".includes(trimmed[trimmed.length - suffix.length - 1]!)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export interface QuietTimelineTurnItemView {
+  readonly runId?: string | null | undefined;
+  readonly type: string;
+  readonly status?: string | undefined;
+  readonly toolName?: string | null | undefined;
+  readonly output?: unknown;
+}
+
+export interface QuietTimelineInspectedEntry {
+  readonly id: string;
+  readonly runId: string | null;
+  readonly isAnchorRow: boolean;
+  readonly isErrorEntry?: boolean | undefined;
+  readonly message?:
+    | {
+        readonly id: string;
+        readonly role: "user" | "assistant" | "system";
+        readonly streaming?: boolean | undefined;
+        readonly hasAttachments?: boolean | undefined;
+        readonly isScheduledOrBotWakePrompt: boolean;
+      }
+    | undefined;
+}
+
+export interface QuietBotTimelineFoldResult<TEntry> {
+  readonly entries: ReadonlyArray<TEntry>;
+  readonly foldedSeamsByBeforeId: ReadonlyMap<string, number>;
+  readonly tailFoldedCount: number;
+  readonly totalQuietRunCount: number;
+}
+
+const EMPTY_FOLD_SEAMS: ReadonlyMap<string, number> = new Map();
+
+/**
+ * Projection-driven quiet Bot wake folding shared by Web and Mobile timelines.
+ * Resolves quiet runs from projected turn items (so folding never resurrects past
+ * the 50-row quietChecks history cap) while refusing to fold direct user prompts,
+ * user-steered runs, streaming/failed runs, attachments, or visible tool replies.
+ */
+export function foldQuietBotTimelineEntries<TEntry>(input: {
+  readonly entries: ReadonlyArray<TEntry>;
+  readonly turnItems: ReadonlyArray<{ readonly item: QuietTimelineTurnItemView }>;
+  readonly quietChecks: ReadonlyArray<T4BotQuietCheck>;
+  readonly nonCompletedRunIds?: ReadonlySet<string> | undefined;
+  readonly revealQuiet: boolean;
+  readonly inspectEntry: (entry: TEntry) => QuietTimelineInspectedEntry;
+}): QuietBotTimelineFoldResult<TEntry> {
+  if (input.entries.length === 0) {
+    return {
+      entries: input.entries,
+      foldedSeamsByBeforeId: EMPTY_FOLD_SEAMS,
+      tailFoldedCount: 0,
+      totalQuietRunCount: 0,
+    };
+  }
+
+  const projectedNoUpdateRunIds = new Set<string>();
+  const disqualifiedRunIds = new Set<string>(input.nonCompletedRunIds ?? []);
+
+  for (const projected of input.turnItems) {
+    const { item } = projected;
+    if (!item.runId) continue;
+    if (item.type === "dynamic_tool") {
+      const isError =
+        item.status === "failed" ||
+        (typeof item.output === "object" &&
+          item.output !== null &&
+          "isError" in item.output &&
+          (item.output as { readonly isError?: unknown }).isError === true);
+      if (isError) {
+        disqualifiedRunIds.add(item.runId);
+        continue;
+      }
+      if (item.status === "completed") {
+        if (isBotNoUpdateToolName(item.toolName)) {
+          projectedNoUpdateRunIds.add(item.runId);
+        }
+        if (isVisibleReplyToolName(item.toolName)) {
+          disqualifiedRunIds.add(item.runId);
+        }
+      }
+    }
+  }
+
+  const { quietRunIds: checkRunIds } = collectQuietBotRunAndMessageIds(input.quietChecks);
+  if (projectedNoUpdateRunIds.size === 0 && checkRunIds.size === 0) {
+    return {
+      entries: input.entries,
+      foldedSeamsByBeforeId: EMPTY_FOLD_SEAMS,
+      tailFoldedCount: 0,
+      totalQuietRunCount: 0,
+    };
+  }
+
+  const inspected = input.entries.map((entry) => ({
+    entry,
+    info: input.inspectEntry(entry),
+  }));
+
+  const wakePromptRunIds = new Set<string>();
+  for (const { info } of inspected) {
+    if (!info.runId) continue;
+    if (info.isErrorEntry) {
+      disqualifiedRunIds.add(info.runId);
+    }
+    if (info.message) {
+      if (info.message.streaming || info.message.hasAttachments) {
+        disqualifiedRunIds.add(info.runId);
+      }
+      if (info.message.role === "user") {
+        if (info.message.isScheduledOrBotWakePrompt) {
+          wakePromptRunIds.add(info.runId);
+        } else {
+          disqualifiedRunIds.add(info.runId);
+        }
+      }
+    }
+  }
+
+  const verifiedQuietRunIds = new Set<string>();
+  for (const runId of wakePromptRunIds) {
+    if (disqualifiedRunIds.has(runId)) continue;
+    if (projectedNoUpdateRunIds.has(runId) || checkRunIds.has(runId)) {
+      verifiedQuietRunIds.add(runId);
+    }
+  }
+
+  const totalQuietRunCount = verifiedQuietRunIds.size;
+  if (totalQuietRunCount === 0 || input.revealQuiet) {
+    return {
+      entries: input.entries,
+      foldedSeamsByBeforeId: EMPTY_FOLD_SEAMS,
+      tailFoldedCount: 0,
+      totalQuietRunCount,
+    };
+  }
+
+  const visibleEntries: TEntry[] = [];
+  const foldedSeamsByBeforeId = new Map<string, number>();
+  const pendingFoldedRuns = new Set<string>();
+
+  for (const { entry, info } of inspected) {
+    if (info.runId !== null && verifiedQuietRunIds.has(info.runId)) {
+      pendingFoldedRuns.add(info.runId);
+      continue;
+    }
+    if (pendingFoldedRuns.size > 0 && info.isAnchorRow) {
+      foldedSeamsByBeforeId.set(
+        info.id,
+        (foldedSeamsByBeforeId.get(info.id) ?? 0) + pendingFoldedRuns.size,
+      );
+      pendingFoldedRuns.clear();
+    }
+    visibleEntries.push(entry);
+  }
+
+  return {
+    entries: visibleEntries,
+    foldedSeamsByBeforeId,
+    tailFoldedCount: pendingFoldedRuns.size,
+    totalQuietRunCount,
+  };
+}
+
+export type BotDispatchedTaskKind = "subagent" | "remote_delegate" | "peer_dispatch";
+export type BotDispatchedTaskStatus = "working" | "blocked" | "completed" | "failed" | "cancelled";
+
+export interface UnifiedBotDispatchedTask {
+  readonly key: string;
+  readonly targetEnvironmentId: EnvironmentId;
+  readonly targetEnvironmentLabel: string;
+  readonly targetThreadId: ThreadId;
+  readonly title: string;
+  readonly kind: BotDispatchedTaskKind;
+  readonly status: BotDispatchedTaskStatus;
+  readonly round: number | null;
+  readonly resumeHint: string | null;
+  readonly updatedAt: string;
+}
+
+type ThreadShellForDispatchedTasks = Pick<
+  EnvironmentThreadShell,
+  | "id"
+  | "environmentId"
+  | "title"
+  | "lineage"
+  | "archivedAt"
+  | "hasPendingApprovals"
+  | "hasPendingUserInput"
+  | "pendingSubagentRequest"
+  | "runtime"
+  | "remoteWorking"
+  | "latestRun"
+  | "updatedAt"
+> & {
+  readonly delegatedFrom?: EnvironmentThreadShell["delegatedFrom"] | undefined;
+  readonly interactionMode?: EnvironmentThreadShell["interactionMode"] | undefined;
+  readonly hasActionableProposedPlan?: boolean | undefined;
+  readonly pendingGuestMessageCount?: number | undefined;
+};
+
+function deriveShellTaskStatus(shell: ThreadShellForDispatchedTasks): BotDispatchedTaskStatus {
+  if (
+    shell.hasPendingApprovals ||
+    shell.hasPendingUserInput ||
+    shell.pendingSubagentRequest !== null
+  ) {
+    return "blocked";
+  }
+  if (
+    isThreadWorking({
+      ...shell,
+      interactionMode: shell.interactionMode ?? "default",
+      hasActionableProposedPlan: shell.hasActionableProposedPlan ?? false,
+      pendingGuestMessageCount: shell.pendingGuestMessageCount ?? 0,
+    })
+  ) {
+    return "working";
+  }
+  if (shell.runtime?.status === "failed" || shell.latestRun?.status === "failed") {
+    return "failed";
+  }
+  if (shell.latestRun?.status === "cancelled" || shell.latestRun?.status === "interrupted") {
+    return "cancelled";
+  }
+  return "completed";
+}
+
+function mapPeerTaskState(state: T4BotDispatchedPeerTask["state"]): BotDispatchedTaskStatus {
+  switch (state) {
+    case "dispatching":
+    case "working":
+      return "working";
+    case "blocked":
+      return "blocked";
+    case "completed":
+      return "completed";
+    case "failed":
+    case "dispatch_refused":
+    case "expired":
+      return "failed";
+    case "cancelled":
+    case "redirected":
+      return "cancelled";
+  }
+}
+
+function statusSortRank(status: BotDispatchedTaskStatus): number {
+  switch (status) {
+    case "blocked":
+      return 0;
+    case "working":
+      return 1;
+    case "failed":
+      return 2;
+    case "completed":
+      return 3;
+    case "cancelled":
+      return 4;
+  }
+}
+
+function isSubagentDescendantOfBot(
+  shell: ThreadShellForDispatchedTasks,
+  botThreadId: ThreadId,
+  localShellsById: ReadonlyMap<ThreadId, ThreadShellForDispatchedTasks>,
+): boolean {
+  let current: ThreadShellForDispatchedTasks | undefined = shell;
+  for (let hop = 0; hop < 8 && current !== undefined; hop++) {
+    if (
+      current.lineage.relationshipToParent !== "subagent" ||
+      current.lineage.parentThreadId === null ||
+      current.lineage.sideChat === true
+    ) {
+      return false;
+    }
+    if (current.lineage.parentThreadId === botThreadId) {
+      return true;
+    }
+    current = localShellsById.get(current.lineage.parentThreadId);
+  }
+  return false;
+}
+
+export function collectBotDispatchedTasks(input: {
+  readonly botEnvironmentId: EnvironmentId;
+  readonly botThreadId: ThreadId;
+  readonly peerTasks: ReadonlyArray<T4BotDispatchedPeerTask>;
+  readonly threadShells: Iterable<ThreadShellForDispatchedTasks>;
+  readonly resolveEnvironmentLabel: (environmentId: EnvironmentId) => string;
+}): ReadonlyArray<UnifiedBotDispatchedTask> {
+  const allShells = [...input.threadShells];
+  const localShellsById = new Map<ThreadId, ThreadShellForDispatchedTasks>();
+  for (const shell of allShells) {
+    if (shell.environmentId === input.botEnvironmentId) {
+      localShellsById.set(shell.id, shell);
+    }
+  }
+
+  const byScopedTarget = new Map<string, UnifiedBotDispatchedTask>();
+
+  for (const shell of allShells) {
+    if (shell.archivedAt !== null) continue;
+    if (shell.environmentId === input.botEnvironmentId && shell.id === input.botThreadId) {
+      continue;
+    }
+    const isLocalChild =
+      shell.environmentId === input.botEnvironmentId &&
+      isSubagentDescendantOfBot(shell, input.botThreadId, localShellsById);
+    const isRemoteChild =
+      shell.delegatedFrom != null &&
+      shell.delegatedFrom.environmentId === input.botEnvironmentId &&
+      shell.delegatedFrom.threadId === input.botThreadId;
+    if (!isLocalChild && !isRemoteChild) continue;
+
+    const key = scopedThreadKey({ environmentId: shell.environmentId, threadId: shell.id });
+    byScopedTarget.set(key, {
+      key,
+      targetEnvironmentId: shell.environmentId,
+      targetEnvironmentLabel: input.resolveEnvironmentLabel(shell.environmentId),
+      targetThreadId: shell.id,
+      title: shell.title,
+      kind:
+        isRemoteChild && shell.environmentId !== input.botEnvironmentId
+          ? "remote_delegate"
+          : "subagent",
+      status: deriveShellTaskStatus(shell),
+      round: null,
+      resumeHint: null,
+      updatedAt: shell.latestRun?.completedAt ?? shell.updatedAt,
+    });
+  }
+
+  for (const task of input.peerTasks) {
+    if (task.botThreadId !== input.botThreadId) continue;
+    const key = scopedThreadKey({
+      environmentId: input.botEnvironmentId,
+      threadId: task.targetThreadId,
+    });
+    const existing = byScopedTarget.get(key);
+    const peerStatus = mapPeerTaskState(task.state);
+    const mergedStatus =
+      existing && statusSortRank(existing.status) < statusSortRank(peerStatus)
+        ? existing.status
+        : peerStatus;
+    byScopedTarget.set(key, {
+      key,
+      targetEnvironmentId: input.botEnvironmentId,
+      targetEnvironmentLabel: input.resolveEnvironmentLabel(input.botEnvironmentId),
+      targetThreadId: task.targetThreadId,
+      title: task.targetTitle ?? existing?.title ?? task.targetThreadId,
+      kind: "peer_dispatch",
+      status: mergedStatus,
+      round: task.round,
+      resumeHint: task.resumeHint,
+      updatedAt:
+        existing && existing.updatedAt > task.updatedAt ? existing.updatedAt : task.updatedAt,
+    });
+  }
+
+  return [...byScopedTarget.values()]
+    .sort((left, right) => {
+      const rankDiff = statusSortRank(left.status) - statusSortRank(right.status);
+      if (rankDiff !== 0) return rankDiff;
+      return right.updatedAt.localeCompare(left.updatedAt);
+    })
+    .slice(0, T4_BOT_DISPATCHED_TASKS_LIMIT);
 }

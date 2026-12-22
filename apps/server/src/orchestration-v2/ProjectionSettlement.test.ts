@@ -601,3 +601,249 @@ it.effect("sql: settlement candidate sweep walks active shell index without temp
     );
   }).pipe(Effect.provide(layerSql)),
 );
+
+it.effect(
+  "sql and memory match latestRunQuiet on t4_bot_no_update wakes, ToolSearch false-positives, user steers, and direct user turns",
+  () => {
+    const runScenario = Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+
+      const seedBotCase = (input: {
+        readonly name: string;
+        readonly promptMessageId: string;
+        readonly toolName: string;
+        readonly toolPayloadInput?: unknown;
+        readonly extraErrorTool?: boolean;
+        readonly assistantText: string;
+        readonly addUserSteer?: boolean;
+      }) =>
+        Effect.gen(function* () {
+          const threadId = yield* createThread(input.name);
+          const runId = RunId.make(`run:${threadId}:1`);
+          const promptId = MessageId.make(input.promptMessageId);
+          yield* store.apply({
+            id: EventId.make(`event:msg:prompt:${input.name}`),
+            type: "message.updated",
+            threadId,
+            occurredAt: old,
+            payload: {
+              createdBy: input.promptMessageId.startsWith("message:t4-bot-wake:")
+                ? "agent"
+                : "user",
+              creationSource: "server",
+              id: promptId,
+              threadId,
+              runId,
+              nodeId: null,
+              role: "user",
+              text: "Wake check",
+              attachments: [],
+              streaming: false,
+              createdAt: old,
+              updatedAt: old,
+            },
+          });
+          yield* store.apply({
+            id: EventId.make(`event:run:${input.name}`),
+            type: "run.created",
+            threadId,
+            occurredAt: old,
+            payload: {
+              id: runId,
+              threadId,
+              ordinal: 1,
+              providerInstanceId,
+              modelSelection,
+              providerThreadId: null,
+              userMessageId: promptId,
+              rootNodeId: null,
+              activeAttemptId: null,
+              status: "completed",
+              requestedAt: old,
+              startedAt: old,
+              completedAt: old,
+              checkpointId: null,
+              contextHandoffId: null,
+            },
+          });
+          yield* store.apply({
+            id: EventId.make(`event:tool:${input.name}`),
+            type: "turn-item.updated",
+            threadId,
+            occurredAt: old,
+            payload: {
+              id: TurnItemId.make(`item:tool:${input.name}`),
+              threadId,
+              runId,
+              nodeId: null,
+              providerThreadId: null,
+              providerTurnId: null,
+              nativeItemRef: null,
+              parentItemId: null,
+              ordinal: 1,
+              type: "dynamic_tool",
+              status: "completed",
+              title: null,
+              startedAt: old,
+              completedAt: old,
+              updatedAt: old,
+              toolName: input.toolName,
+              input: input.toolPayloadInput ?? null,
+              output: { isError: false },
+            },
+          });
+          if (input.extraErrorTool) {
+            yield* store.apply({
+              id: EventId.make(`event:tool:err:${input.name}`),
+              type: "turn-item.updated",
+              threadId,
+              occurredAt: old,
+              payload: {
+                id: TurnItemId.make(`item:tool:err:${input.name}`),
+                threadId,
+                runId,
+                nodeId: null,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: 2,
+                type: "dynamic_tool",
+                status: "completed",
+                title: null,
+                startedAt: old,
+                completedAt: old,
+                updatedAt: old,
+                toolName: "schedule_task",
+                input: null,
+                output: { isError: true },
+              },
+            });
+          }
+          if (input.addUserSteer) {
+            yield* store.apply({
+              id: EventId.make(`event:steer:${input.name}`),
+              type: "message.updated",
+              threadId,
+              occurredAt: old,
+              payload: {
+                createdBy: "user",
+                creationSource: "web",
+                id: MessageId.make(`message:steer:${input.name}`),
+                threadId,
+                runId,
+                nodeId: null,
+                role: "user",
+                text: "Wait, tell me about that invoice!",
+                attachments: [],
+                streaming: false,
+                createdAt: old,
+                updatedAt: old,
+              },
+            });
+          }
+          yield* store.apply({
+            id: EventId.make(`event:reply:${input.name}`),
+            type: "message.updated",
+            threadId,
+            occurredAt: old,
+            payload: {
+              createdBy: "agent",
+              creationSource: "server",
+              id: MessageId.make(`message:reply:${input.name}`),
+              threadId,
+              runId,
+              nodeId: null,
+              role: "assistant",
+              text: input.assistantText,
+              attachments: [],
+              streaming: false,
+              createdAt: old,
+              updatedAt: old,
+            },
+          });
+          return threadId;
+        });
+
+      const quietWake = yield* seedBotCase({
+        name: "bot-quiet-wake",
+        promptMessageId: "message:t4-bot-wake:gmail-1",
+        toolName: "mcp__t3-code__t4_bot_no_update",
+        assistantText: "Checked 3 promo emails, nothing urgent.",
+      });
+      const toolSearchLoud = yield* seedBotCase({
+        name: "bot-toolsearch-loud",
+        promptMessageId: "message:t4-bot-wake:gmail-2",
+        toolName: "ToolSearch",
+        toolPayloadInput: { query: "select:mcp__t3-code__t4_bot_no_update" },
+        assistantText: "Urgent invoice found: $1,200 due today!",
+      });
+      const steeredLoud = yield* seedBotCase({
+        name: "bot-steered-loud",
+        promptMessageId: "message:t4-bot-wake:gmail-3",
+        toolName: "t4_bot_no_update",
+        assistantText: "Here are the details you steered in for.",
+        addUserSteer: true,
+      });
+      const directUserLoud = yield* seedBotCase({
+        name: "bot-direct-user-loud",
+        promptMessageId: "message:user-direct-ask-1",
+        toolName: "t4_bot_no_update",
+        assistantText: "No urgent emails right now.",
+      });
+      const deniedActionLoud = yield* seedBotCase({
+        name: "bot-denied-action-loud",
+        promptMessageId: "message:t4-bot-wake:gmail-4",
+        toolName: "t4_bot_no_update",
+        extraErrorTool: true,
+        assistantText: "Tried schedule_task (blocked), then tried hiding via no_update.",
+      });
+
+      const snapshot = yield* store.getShellSnapshot({ location: "active" });
+      const sqlById = new Map(snapshot.threads.map((t) => [t.id, t.latestRunQuiet === true]));
+      const sqlResult = {
+        quietWake: sqlById.get(quietWake),
+        toolSearchLoud: sqlById.get(toolSearchLoud),
+        steeredLoud: sqlById.get(steeredLoud),
+        directUserLoud: sqlById.get(directUserLoud),
+        deniedActionLoud: sqlById.get(deniedActionLoud),
+      };
+
+      const memEntries = yield* Effect.forEach(
+        [quietWake, toolSearchLoud, steeredLoud, directUserLoud, deniedActionLoud] as const,
+        (id) =>
+          store
+            .getThreadSnapshot(id)
+            .pipe(
+              Effect.map(
+                (proj) =>
+                  [
+                    id,
+                    ProjectionStore.threadShellFromProjection(proj.projection).latestRunQuiet ===
+                      true,
+                  ] as const,
+              ),
+            ),
+      );
+      const memById = new Map(memEntries);
+      const memResult = {
+        quietWake: memById.get(quietWake),
+        toolSearchLoud: memById.get(toolSearchLoud),
+        steeredLoud: memById.get(steeredLoud),
+        directUserLoud: memById.get(directUserLoud),
+        deniedActionLoud: memById.get(deniedActionLoud),
+      };
+
+      assert.deepEqual(sqlResult, {
+        quietWake: true,
+        toolSearchLoud: false,
+        steeredLoud: false,
+        directUserLoud: false,
+        deniedActionLoud: false,
+      });
+      assert.deepEqual(memResult, sqlResult);
+    });
+
+    return runScenario.pipe(Effect.provide(layerSql));
+  },
+);

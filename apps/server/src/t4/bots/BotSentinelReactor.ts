@@ -1,3 +1,5 @@
+import * as NodeOS from "node:os";
+
 import {
   CommandId,
   MessageId,
@@ -22,6 +24,7 @@ import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProcessRunner from "../../processRunner.ts";
+import * as ActiveWaitBus from "../activeWaits/ActiveWaitBus.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
 import * as BotBus from "./BotBus.ts";
 import * as BotInboxDelivery from "./BotInboxDelivery.ts";
@@ -47,6 +50,7 @@ const make = Effect.gen(function* () {
   const projectStore = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
   const orch = yield* Orchestrator.OrchestratorV2;
   const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
+  const activeWaitBus = yield* Effect.serviceOption(ActiveWaitBus.ActiveWaitBus);
   const sentinelLock = yield* KeyedLock.make<T4BotSentinelId>();
   const inboxLock = yield* KeyedLock.make<T4BotInboxId>();
 
@@ -135,9 +139,10 @@ const make = Effect.gen(function* () {
 
         if (row.kind === "alarm") {
           const payload = [
-            `<t4_bot_alarm_wake key=${quoteAttr(row.sentinel_key)} scheduled_for="${row.next_due_at}">`,
+            `<t4_bot_alarm_wake key=${quoteAttr(row.sentinel_key)} trust="${row.trust_level}" scheduled_for="${row.next_due_at}">`,
             `Alarm reason: ${row.alarm_reason ?? "(unspecified)"}`,
             ...(row.cursor_value ? [`Baseline cursor: ${row.cursor_value}`] : []),
+            `If nothing requires user attention or action, call t4_bot_no_update with a brief summary to fold this check silently.`,
             `</t4_bot_alarm_wake>`,
           ].join("\n");
 
@@ -148,9 +153,11 @@ const make = Effect.gen(function* () {
             summary: `Bot alarm "${row.sentinel_key}" fired.`,
           });
 
-          if (wake.outcome === "rate_limited" && wake.retryAtIso) {
+          if (wake.outcome === "rate_limited") {
+            const retryIso =
+              wake.retryAtIso || DateTime.formatIso(DateTime.makeUnsafe(nowMs + 60_000));
             yield* sql`UPDATE t4_bot_sentinels SET
-              next_due_at = ${wake.retryAtIso},
+              next_due_at = ${retryIso},
               updated_at = ${nowIso}
             WHERE id = ${row.id} AND state = 'active'`;
           } else if (wake.outcome === "dispatched" || wake.outcome === "unavailable") {
@@ -159,6 +166,16 @@ const make = Effect.gen(function* () {
               last_checked_at = ${nowIso},
               last_triggered_at = ${wake.outcome === "dispatched" ? nowIso : row.last_triggered_at},
               next_due_at = NULL,
+              updated_at = ${nowIso}
+            WHERE id = ${row.id} AND state = 'active'`;
+          } else {
+            const nextFailures = row.consecutive_failures + 1;
+            const backoffSec = Math.min(3_600, 60 * Math.pow(2, Math.min(nextFailures, 5)));
+            const retryIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs + backoffSec * 1_000));
+            yield* sql`UPDATE t4_bot_sentinels SET
+              consecutive_failures = ${nextFailures},
+              last_error = 'Failed to dispatch alarm wake.',
+              next_due_at = ${retryIso},
               updated_at = ${nowIso}
             WHERE id = ${row.id} AND state = 'active'`;
           }
@@ -194,7 +211,10 @@ const make = Effect.gen(function* () {
                 .get(bot.project_id)
                 .pipe(Effect.orElseSucceed(() => Option.none()))
             : Option.none();
-          const cwd = shell?.worktreePath ?? Option.getOrUndefined(projectOpt)?.workspaceRoot;
+          const cwd =
+            shell?.worktreePath ??
+            Option.getOrUndefined(projectOpt)?.workspaceRoot ??
+            NodeOS.homedir();
           const shellBin = (yield* HostProcess.isWindows) ? "cmd.exe" : "/bin/sh";
 
           const runExit = yield* processRunner.value
@@ -202,7 +222,7 @@ const make = Effect.gen(function* () {
               command: shellBin,
               args: [row.gate_command],
               shell: true,
-              ...(cwd ? { cwd } : {}),
+              cwd,
               timeout: PROBE_TIMEOUT,
               timeoutBehavior: "timedOutResult",
               maxOutputBytes: 4096,
@@ -224,6 +244,13 @@ const make = Effect.gen(function* () {
                 : runExit.success.stderr.trim() ||
                   `Probe exited with code ${runExit.success.code}.`;
             const nextFailures = row.consecutive_failures + 1;
+            const backoffSec = Math.min(
+              3_600,
+              intervalSec * Math.pow(2, Math.min(nextFailures, 5)),
+            );
+            const backoffNextIso = DateTime.formatIso(
+              DateTime.makeUnsafe(checkNowMs + backoffSec * 1_000),
+            );
 
             if (
               nextFailures >= PROBE_FAILURE_ALERT_THRESHOLD &&
@@ -233,7 +260,7 @@ const make = Effect.gen(function* () {
                 row,
                 wakeTag: `${row.id}:probe-fail:${checkNowIso}`,
                 payloadText: [
-                  `<t4_bot_sentinel_probe_failure key=${quoteAttr(row.sentinel_key)} consecutive_failures="${nextFailures}">`,
+                  `<t4_bot_sentinel_probe_failure key=${quoteAttr(row.sentinel_key)} trust="${row.trust_level}" consecutive_failures="${nextFailures}">`,
                   `Probe error: ${errDetail.slice(0, 500)}`,
                   `Inspect the probe health or clear activeIncidentKey with t4_bot_sentinel_status once resolved.`,
                   `</t4_bot_sentinel_probe_failure>`,
@@ -246,7 +273,7 @@ const make = Effect.gen(function* () {
                 consecutive_failures = ${nextFailures},
                 active_incident_key = ${wake.outcome === "dispatched" ? "probe_failure" : row.active_incident_key},
                 last_error = ${errDetail.slice(0, 500)},
-                next_due_at = ${checkNextIso},
+                next_due_at = ${backoffNextIso},
                 updated_at = ${checkNowIso}
               WHERE id = ${row.id}`;
             } else {
@@ -254,7 +281,7 @@ const make = Effect.gen(function* () {
                 last_checked_at = ${checkNowIso},
                 consecutive_failures = ${nextFailures},
                 last_error = ${errDetail.slice(0, 500)},
-                next_due_at = ${checkNextIso},
+                next_due_at = ${backoffNextIso},
                 updated_at = ${checkNowIso}
               WHERE id = ${row.id}`;
             }
@@ -301,6 +328,7 @@ const make = Effect.gen(function* () {
               `<t4_bot_sentinel_wake key=${quoteAttr(row.sentinel_key)} trust="${row.trust_level}">`,
               `Previous cursor: ${row.cursor_value ?? "(none)"}`,
               `Detected cursor: ${nextCursor}`,
+              `If nothing requires user attention or action, call t4_bot_no_update with a brief summary to fold this check silently.`,
               `</t4_bot_sentinel_wake>`,
             ].join("\n"),
             summary: `Bot sentinel "${row.sentinel_key}" detected a new state change.`,
@@ -359,6 +387,7 @@ const make = Effect.gen(function* () {
           FROM t4_bot_inbox i
           JOIN t4_bots b ON b.thread_id = i.bot_thread_id
           WHERE i.id = ${inboxId}
+            AND b.enabled = 1
             AND i.resolution_status = 'open'
             AND i.delivery_status IN ('pending', 'failed_retrying')
             AND (i.next_delivery_at IS NULL OR i.next_delivery_at <= ${nowIso})`;
@@ -417,11 +446,13 @@ const make = Effect.gen(function* () {
     );
 
     const dueInbox = yield* sql<{ readonly id: T4BotInboxId }>`
-      SELECT id FROM t4_bot_inbox
-      WHERE resolution_status = 'open'
-        AND delivery_status IN ('pending', 'failed_retrying')
-        AND (next_delivery_at IS NULL OR next_delivery_at <= ${nowIso})
-      ORDER BY next_delivery_at ASC LIMIT 20`;
+      SELECT i.id FROM t4_bot_inbox i
+      JOIN t4_bots b ON b.thread_id = i.bot_thread_id
+      WHERE b.enabled = 1
+        AND i.resolution_status = 'open'
+        AND i.delivery_status IN ('pending', 'failed_retrying')
+        AND (i.next_delivery_at IS NULL OR i.next_delivery_at <= ${nowIso})
+      ORDER BY i.next_delivery_at ASC LIMIT 20`;
 
     yield* Effect.forEach(
       dueInbox,
@@ -440,8 +471,9 @@ const make = Effect.gen(function* () {
         WHERE s.state = 'active' AND b.enabled = 1 AND s.next_due_at IS NOT NULL
       )
       OR EXISTS (
-        SELECT 1 FROM t4_bot_inbox
-        WHERE resolution_status = 'open' AND delivery_status IN ('pending', 'failed_retrying')
+        SELECT 1 FROM t4_bot_inbox i
+        JOIN t4_bots b ON b.thread_id = i.bot_thread_id
+        WHERE b.enabled = 1 AND i.resolution_status = 'open' AND i.delivery_status IN ('pending', 'failed_retrying')
       )`;
     return rows.length > 0;
   }).pipe(
@@ -462,23 +494,58 @@ const make = Effect.gen(function* () {
     }
   }).pipe(Effect.catchCause(observeError));
 
+  const hasBotDispatchedTasks = Effect.gen(function* () {
+    const sql = yield* db.getClient;
+    const rows = yield* sql`
+      SELECT 1 FROM t4_thread_tasks tt
+      JOIN t4_bots b ON b.thread_id = tt.subscriber_thread_id
+      WHERE tt.state IN ('dispatching', 'working', 'blocked')
+      LIMIT 1`;
+    return rows.length > 0;
+  }).pipe(
+    Effect.withTracerEnabled(false),
+    Effect.orElseSucceed(() => false),
+  );
+
   const start = Effect.fn("BotSentinelReactor.start")(function* () {
+    yield* botService.reconcileArchivedBots().pipe(Effect.ignore);
     const sequence = yield* orch.getLatestEventSequence();
     yield* orch.streamDomainEvents.pipe(
       Stream.provideService(Orchestrator.DomainEventStartSequence, sequence),
-      Stream.runForEach((event) =>
-        event.type === "thread.archived" || event.type === "thread.deleted"
-          ? botService
-              .demoteBot({
-                threadId: event.threadId,
-                remove: event.type === "thread.deleted",
-              })
-              .pipe(Effect.ignore)
-          : Effect.void,
-      ),
+      Stream.runForEach((event) => {
+        if (event.type === "thread.deleted") {
+          return botService
+            .demoteBot({ threadId: event.threadId, remove: true })
+            .pipe(Effect.ignore);
+        }
+        if (event.type === "thread.archived") {
+          return botService
+            .setThreadArchiveState({ threadId: event.threadId, archived: true })
+            .pipe(Effect.ignore);
+        }
+        if (event.type === "thread.unarchived") {
+          return botService
+            .setThreadArchiveState({ threadId: event.threadId, archived: false })
+            .pipe(Effect.ignore);
+        }
+        return Effect.void;
+      }),
       Effect.catchCause(observeError),
       Effect.forkScoped,
     );
+    if (Option.isSome(activeWaitBus)) {
+      const waitUpdates = yield* activeWaitBus.value.subscribe;
+      yield* Stream.fromSubscription(waitUpdates).pipe(
+        Stream.chunks,
+        Stream.runForEach(() =>
+          hasBotDispatchedTasks.pipe(
+            Effect.flatMap((hasAny) => (hasAny ? bus.notifySubscribersOnly : Effect.void)),
+          ),
+        ),
+        Effect.catchCause(observeError),
+        Effect.forkScoped,
+      );
+    }
     yield* sweep();
     yield* Effect.forever(backgroundStep).pipe(Effect.forkScoped);
   }, Effect.catchCause(observeError));

@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -9,6 +10,7 @@ import {
   summarizeBotHeartbeat,
   T4_BOT_AVATAR_COLORS,
   type T4BotAvatarColor,
+  type UnifiedBotDispatchedTask,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
   formatBotPlaybookLabel,
@@ -29,6 +31,7 @@ import {
   type ProjectId,
   type T4Bot,
   type T4BotAutonomyLevel,
+  type T4BotQuietCheck,
   type T4BotSentinel,
   type T4BotTrustLevel,
   type ThreadId,
@@ -36,9 +39,14 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
+  ArrowUpRightIcon,
   BotIcon,
+  CheckCircle2Icon,
   CheckIcon,
   ClockIcon,
+  EyeIcon,
+  EyeOffIcon,
+  GitBranchIcon,
   GlobeIcon,
   PauseIcon,
   PlayIcon,
@@ -77,6 +85,7 @@ import {
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import {
   Sheet,
   SheetDescription,
@@ -95,7 +104,9 @@ import {
   proactiveBotsEnvironment,
   useEnvironmentSupportsProactiveBots,
   useThreadBot,
+  useThreadBotDispatchedTasks,
   useThreadBotOpenInbox,
+  useThreadBotQuietChecks,
   useThreadBotSentinels,
 } from "~/state/proactiveBots";
 import { environmentServerConfigsAtom } from "~/state/server";
@@ -103,6 +114,7 @@ import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
+import { buildThreadRouteParams } from "~/threadRoutes";
 import { BotAvatarBadge } from "./BotAvatarBadge";
 import { useBotSheetStore } from "./botSheetStore";
 
@@ -177,7 +189,7 @@ function GovernedProjectsPicker(props: {
         >
           <GlobeIcon className="size-3" />
           <span>
-            <T>Global · No repo bound</T>
+            <T>Global (no repo bound)</T>
           </span>
         </Button>
         {envProjects.map((project) => {
@@ -621,7 +633,7 @@ function BotDutyForm(props: {
             </div>
             <span className="text-2xs text-muted-foreground">
               <T>
-                Stationed on <Var>{stationedEnvironmentLabel}</Var> · Permanent 1v1 specialist
+                Stationed on <Var>{stationedEnvironmentLabel}</Var> / Permanent 1v1 specialist
               </T>
             </span>
           </div>
@@ -1147,9 +1159,9 @@ export function BotDutyHeaderTrigger(props: {
             <SlidersHorizontalIcon className="size-3" />
             <span>
               {urgentCount > 0
-                ? `${scopeLabel} · ${urgentCount}`
+                ? `${scopeLabel} (${urgentCount})`
                 : bot.enabled
-                  ? `${scopeLabel} · v${bot.pinboardRev}`
+                  ? `${scopeLabel} / v${bot.pinboardRev}`
                   : gt`Bot paused`}
             </span>
           </>
@@ -1168,6 +1180,219 @@ export function BotDutyHeaderTrigger(props: {
   );
 }
 
+function dispatchedTaskStatusDotClass(status: UnifiedBotDispatchedTask["status"]): string {
+  switch (status) {
+    case "blocked":
+      return "bg-warning";
+    case "working":
+      return "bg-info";
+    case "failed":
+      return "bg-destructive";
+    case "completed":
+      return "bg-success";
+    case "cancelled":
+      return "bg-muted-foreground/45";
+  }
+}
+
+function BotQuietChecksPopover(props: {
+  readonly threadKey: string;
+  readonly quietChecks: ReadonlyArray<T4BotQuietCheck>;
+}) {
+  const revealQuiet = useBotSheetStore((state) =>
+    state.revealedQuietThreadKeys.has(props.threadKey),
+  );
+  const toggleReveal = useBotSheetStore((state) => state.toggleRevealQuietChecks);
+  const latest = props.quietChecks[0];
+  if (!latest) return null;
+
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            className="inline-flex min-w-0 max-w-xs cursor-pointer items-center gap-1 rounded-full border border-border/70 bg-card px-2 py-0.5 text-2xs text-muted-foreground transition-colors hover:text-foreground"
+          />
+        }
+      >
+        <CheckCircle2Icon className="size-3 shrink-0 text-success-foreground" />
+        <span className="shrink-0 font-medium text-foreground tabular-nums">
+          <T>
+            <Var>{props.quietChecks.length}</Var> silent checks
+          </T>
+        </span>
+        <span aria-hidden>/</span>
+        <span className="truncate">{latest.summary}</span>
+      </PopoverTrigger>
+      <PopoverPopup width="lg" padding="compact" align="start">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5">
+            <span className="text-xs font-semibold text-foreground">
+              <T>Silent Check Footprints</T>
+            </span>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              onClick={() => toggleReveal(props.threadKey)}
+            >
+              {revealQuiet ? (
+                <>
+                  <EyeOffIcon className="size-3" />
+                  <T>Fold in chat</T>
+                </>
+              ) : (
+                <>
+                  <EyeIcon className="size-3" />
+                  <T>Show raw turns</T>
+                </>
+              )}
+            </Button>
+          </div>
+          <div className="flex max-h-60 flex-col gap-1.5 overflow-y-auto pr-0.5">
+            {props.quietChecks.slice(0, 20).map((check) => (
+              <div
+                key={check.id}
+                className="flex flex-col gap-0.5 rounded-md border border-border/50 bg-muted/25 px-2.5 py-1.5 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-2xs text-muted-foreground">
+                    {check.sentinelKey ?? "sentinel"}
+                  </span>
+                  <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+                    <RelativeTimeLabel timestamp={check.createdAt} />
+                  </span>
+                </div>
+                <span className="text-xs text-foreground">{check.summary}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
+function BotDispatchedTasksPopover(props: {
+  readonly botEnvironmentId: EnvironmentId;
+  readonly tasks: ReadonlyArray<UnifiedBotDispatchedTask>;
+}) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  if (props.tasks.length === 0) return null;
+
+  const blockedCount = props.tasks.filter((task) => task.status === "blocked").length;
+  const workingCount = props.tasks.filter((task) => task.status === "working").length;
+  const activeCount = blockedCount + workingCount;
+
+  const pillToneClass =
+    blockedCount > 0
+      ? "border-warning/40 bg-warning/10 text-warning-foreground"
+      : workingCount > 0
+        ? "border-info/35 bg-info/10 text-info"
+        : "border-border/70 bg-card text-foreground";
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            className={cn(
+              "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium transition-opacity hover:opacity-90",
+              pillToneClass,
+            )}
+          />
+        }
+      >
+        <GitBranchIcon className="size-3 shrink-0" />
+        <span className="tabular-nums">
+          {activeCount > 0 ? (
+            <T>
+              <Var>{activeCount}</Var> active / <Var>{props.tasks.length}</Var> tasks
+            </T>
+          ) : (
+            <T>
+              <Var>{props.tasks.length}</Var> dispatched tasks
+            </T>
+          )}
+        </span>
+      </PopoverTrigger>
+      <PopoverPopup width="lg" padding="compact" align="end">
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col border-b border-border/60 pb-1.5">
+            <span className="text-xs font-semibold text-foreground">
+              <T>Dispatched Tasks</T>
+            </span>
+            <span className="text-2xs text-muted-foreground">
+              <T>Child and peer work sessions dispatched by this specialist</T>
+            </span>
+          </div>
+          <div className="flex max-h-72 flex-col gap-1 overflow-y-auto pr-0.5">
+            {props.tasks.map((task) => (
+              <button
+                key={task.key}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  void navigate({
+                    to: "/$environmentId/$threadId",
+                    params: buildThreadRouteParams({
+                      environmentId: task.targetEnvironmentId,
+                      threadId: task.targetThreadId,
+                    }),
+                  });
+                }}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-border/50 bg-card px-2.5 py-2 text-left transition-colors hover:bg-accent/50"
+              >
+                <div className="flex min-w-0 flex-1 items-start gap-2">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "mt-1 size-2 shrink-0 rounded-full",
+                      dispatchedTaskStatusDotClass(task.status),
+                    )}
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate text-xs font-medium text-foreground">
+                      {task.title}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
+                      {task.targetEnvironmentId !== props.botEnvironmentId ? (
+                        <>
+                          <span className="font-medium text-foreground/80">
+                            {task.targetEnvironmentLabel}
+                          </span>
+                          <span aria-hidden>/</span>
+                        </>
+                      ) : null}
+                      <span>
+                        {task.kind === "remote_delegate" ? (
+                          <T>Cross-machine delegate</T>
+                        ) : task.kind === "peer_dispatch" ? (
+                          <T>
+                            Peer task (round <Var>{task.round ?? 1}</Var>)
+                          </T>
+                        ) : (
+                          <T>Subagent</T>
+                        )}
+                      </span>
+                      <span aria-hidden>/</span>
+                      <RelativeTimeLabel timestamp={task.updatedAt} />
+                    </div>
+                  </div>
+                </div>
+                <ArrowUpRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
 export function BotDutyHudStrip(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -1176,6 +1401,8 @@ export function BotDutyHudStrip(props: {
   const bot = useThreadBot(props.environmentId, props.threadId);
   const sentinels = useThreadBotSentinels(props.environmentId, props.threadId);
   const openInbox = useThreadBotOpenInbox(props.environmentId, props.threadId);
+  const quietChecks = useThreadBotQuietChecks(props.environmentId, props.threadId);
+  const dispatchedTasks = useThreadBotDispatchedTasks(props.environmentId, props.threadId);
   const openDutySheet = useBotSheetStore((state) => state.openDutySheet);
   const respondInbox = useAtomCommand(proactiveBotsEnvironment.respondInbox, {
     reportFailure: false,
@@ -1183,6 +1410,10 @@ export function BotDutyHudStrip(props: {
 
   if (!bot) return null;
 
+  const threadKey = scopedThreadKey({
+    environmentId: props.environmentId,
+    threadId: props.threadId,
+  });
   const heartbeat = summarizeBotHeartbeat(props.environmentId, "", bot, sentinels);
   const hasUntrustedGuard = sentinels.some(
     (sentinel) => sentinel.state === "active" && sentinel.trustLevel === "untrusted_external",
@@ -1216,7 +1447,7 @@ export function BotDutyHudStrip(props: {
               </T>
               {heartbeat.latestCheckedAt ? (
                 <>
-                  {" · "}
+                  {" / "}
                   <T>checked</T> <RelativeTimeLabel timestamp={heartbeat.latestCheckedAt} />
                 </>
               ) : null}
@@ -1225,6 +1456,9 @@ export function BotDutyHudStrip(props: {
             bot.roleSubtitle || gt`Standing by on 1v1 duty`
           )}
         </span>
+        {quietChecks.length > 0 ? (
+          <BotQuietChecksPopover threadKey={threadKey} quietChecks={quietChecks} />
+        ) : null}
         {latestDigest ? (
           <span className="inline-flex min-w-0 max-w-md items-center gap-1 rounded-full border border-border/70 bg-card px-2 py-0.5 text-2xs text-foreground">
             <span className="truncate">{latestDigest.title}</span>
@@ -1246,6 +1480,12 @@ export function BotDutyHudStrip(props: {
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        {dispatchedTasks.length > 0 ? (
+          <BotDispatchedTasksPopover
+            botEnvironmentId={props.environmentId}
+            tasks={dispatchedTasks}
+          />
+        ) : null}
         {hasUntrustedGuard ? (
           <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-2 py-0.5 text-2xs font-medium text-foreground">
             <ShieldCheckIcon className="size-3 text-success-foreground" />

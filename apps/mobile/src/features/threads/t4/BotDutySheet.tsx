@@ -424,7 +424,7 @@ export function BotDutySheet(props: {
         <FormSection title={gt`Governed scope (0 = Global, 1 = Dedicated, N = Multi-repo)`}>
           <View className="flex-row flex-wrap gap-1.5">
             <Button
-              label={gt`Global · No repo`}
+              label={gt`Global (no repo)`}
               size="compact"
               tone={assignedProjectIds.length === 0 ? "primary" : "secondary"}
               disabled={!props.canOperate || busy}
@@ -558,7 +558,7 @@ export function BotDutySheet(props: {
                   >
                     <View className="min-w-0 flex-1 gap-0.5">
                       <Text className="text-xs font-t3-bold text-foreground">
-                        {`${sentinel.sentinelKey} · ${sentinel.kind} (${sentinel.state})`}
+                        {`${sentinel.sentinelKey} / ${sentinel.kind} (${sentinel.state})`}
                       </Text>
                       {sentinel.gateCommand ? (
                         <Text className="text-2xs text-foreground-muted" numberOfLines={2}>

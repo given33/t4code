@@ -33,6 +33,7 @@ import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import { mutateProjectWithClone } from "../../../project/ProjectMutation.ts";
+import { UntrustedIngressGuard } from "../../../t4/bots/UntrustedIngressGuard.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as Repositories from "../../../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
@@ -326,6 +327,11 @@ const launchesThread = McpToolAccess.startsThreads(
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const context = yield* readCaller();
       const { caller } = context;
+      yield* (yield* UntrustedIngressGuard).assertTrustedWrite({
+        threadId: caller?.id ?? scope.thread?.threadId,
+        activeRunId: caller?.activeRunId ?? null,
+        action: "thread_launch",
+      });
       if (input.reviewPullRequest !== undefined && !scope.capabilities.has("pull-requests")) {
         return yield* new OrchestratorMcpFailure({
           code: "capability_denied",
@@ -774,6 +780,12 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       Effect.gen(function* () {
         // The receiving half of a move, which only arrives over a link.
         const scope = yield* McpInvocationContext.McpInvocationContext;
+        const { caller } = yield* readCaller();
+        yield* (yield* UntrustedIngressGuard).assertTrustedWrite({
+          threadId: caller?.id ?? scope.thread?.threadId,
+          activeRunId: caller?.activeRunId ?? null,
+          action: "thread_import",
+        });
         if (scope.client?.linked !== true)
           return yield* new OrchestratorMcpFailure({
             code: "capability_denied",

@@ -5,16 +5,19 @@ import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 
 const make = Effect.gen(function* () {
-  const pubsub = yield* PubSub.unbounded<"updated">();
+  const pubsub = yield* PubSub.sliding<"updated">(1);
   const workArrived = yield* Latch.make(false);
+
+  const notifySubscribersOnly = PubSub.publish(pubsub, "updated").pipe(Effect.asVoid);
 
   const notify = Effect.gen(function* () {
     yield* workArrived.open;
-    yield* PubSub.publish(pubsub, "updated");
+    yield* notifySubscribersOnly;
   }).pipe(Effect.asVoid);
 
   return {
     notify,
+    notifySubscribersOnly,
     subscribe: PubSub.subscribe(pubsub),
     workArrived,
   };

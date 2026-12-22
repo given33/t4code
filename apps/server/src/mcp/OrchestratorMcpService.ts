@@ -242,6 +242,10 @@ export interface OrchestratorMcpServiceShape {
   readonly scheduleTask: (
     scope: McpInvocationScope,
     input: OrchestratorMcpScheduleTaskInput,
+    modes?: {
+      readonly runtimeMode: RuntimeMode;
+      readonly interactionMode: ProviderInteractionMode;
+    },
   ) => Effect.Effect<OrchestratorMcpScheduleTaskResult, OrchestratorMcpFailure>;
   readonly listScheduledTasks: (
     scope: McpInvocationScope,
@@ -2785,7 +2789,7 @@ const make = Effect.gen(function* () {
   });
 
   return OrchestratorMcpService.of({
-    scheduleTask: Effect.fn("OrchestratorMcpService.scheduleTask")(function* (scope, input) {
+    scheduleTask: Effect.fn("OrchestratorMcpService.scheduleTask")(function* (scope, input, modes) {
       const { parent, limits } = yield* loadCaller(scope, ["runs"]);
       const projectId = yield* resolveProjectTarget(parent, input.projectId);
       yield* assertLiveCallerForOtherProject(scope, parent, projectId);
@@ -2830,8 +2834,8 @@ const make = Effect.gen(function* () {
             : "new_thread",
         workspaceStrategy: yield* scheduledTaskWorkspaceStrategy(bindToCurrentThread, projectId),
         modelSelection,
-        runtimeMode: limits.runtimeMode,
-        interactionMode: limits.interactionMode,
+        runtimeMode: modes?.runtimeMode ?? limits.runtimeMode,
+        interactionMode: modes?.interactionMode ?? limits.interactionMode,
         ...(input.sendMode === undefined ? {} : { sendMode: input.sendMode }),
         createdBy: "agent",
         creationSource: "mcp",

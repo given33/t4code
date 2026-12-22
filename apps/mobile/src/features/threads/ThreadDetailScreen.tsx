@@ -42,7 +42,17 @@ import {
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
 import { ActiveWaitsCard } from "./ActiveWaitsCard";
-import { BotInboxThreadCard } from "./t4/BotInboxCard";
+import { foldQuietBotTimelineEntries } from "@t3tools/client-runtime/t4/proactive-bots";
+import {
+  BotInboxThreadCard,
+  MobileBotDutyHudBar,
+  MobileBotQuietFoldDivider,
+} from "./t4/BotInboxCard";
+import {
+  toggleMobileRevealQuietBotTurns,
+  useIsBotQuietTurnsRevealed,
+  useThreadBotQuietChecks,
+} from "../../state/proactiveBots";
 import { THREAD_PULL_DEFAULT_ACTION, useThreadPullActions } from "./useThreadPullActions";
 import type { WorktreeSetupCardProps } from "./worktree-setup-card";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
@@ -529,7 +539,97 @@ function ThreadTimelineFeed(
     pendingAcknowledgments,
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
-  return <ThreadFeed {...feedProps} feed={feed} />;
+  const quietChecks = useThreadBotQuietChecks(feedProps.environmentId, feedProps.threadId);
+  const revealQuiet = useIsBotQuietTurnsRevealed(threadKey);
+  const nonCompletedRunIds = (() => {
+    const ids = new Set<string>();
+    if (feedProps.latestRun && feedProps.latestRun.status !== "completed") {
+      ids.add(feedProps.latestRun.runId);
+    }
+    return ids;
+  })();
+  const foldResult = foldQuietBotTimelineEntries({
+    entries: feed,
+    turnItems: timelineVisibleTurnItems,
+    quietChecks,
+    nonCompletedRunIds,
+    revealQuiet,
+    inspectEntry: (entry) => {
+      if (entry.type === "message") {
+        const msg = entry.message;
+        const isWakePrompt =
+          msg.role === "user" &&
+          (msg.id.startsWith("message:t4-bot-wake:") || msg.scheduledTaskId !== undefined);
+        return {
+          id: entry.id,
+          runId: msg.runId,
+          isAnchorRow: true,
+          message: {
+            id: msg.id,
+            role: msg.role,
+            streaming: msg.streaming,
+            hasAttachments: msg.attachments.length > 0,
+            isScheduledOrBotWakePrompt: isWakePrompt,
+          },
+        };
+      }
+      if (entry.type === "activity-group") {
+        return {
+          id: entry.id,
+          runId: entry.runId,
+          isAnchorRow: false,
+          isErrorEntry: entry.activities.some((act) => act.projectedItem.item.type === "error"),
+        };
+      }
+      return {
+        id: entry.id,
+        runId: entry.runId,
+        isAnchorRow: true,
+      };
+    },
+  });
+  const renderBeforeRow =
+    foldResult.foldedSeamsByBeforeId.size > 0
+      ? (rowId: string) => {
+          const count = foldResult.foldedSeamsByBeforeId.get(rowId);
+          return count ? (
+            <MobileBotQuietFoldDivider
+              count={count}
+              expanded={false}
+              onToggle={() => toggleMobileRevealQuietBotTurns(threadKey)}
+            />
+          ) : null;
+        }
+      : undefined;
+  const quietTailDivider =
+    !revealQuiet && foldResult.tailFoldedCount > 0 ? (
+      <MobileBotQuietFoldDivider
+        count={foldResult.tailFoldedCount}
+        expanded={false}
+        onToggle={() => toggleMobileRevealQuietBotTurns(threadKey)}
+      />
+    ) : revealQuiet && foldResult.totalQuietRunCount > 0 ? (
+      <MobileBotQuietFoldDivider
+        count={foldResult.totalQuietRunCount}
+        expanded
+        onToggle={() => toggleMobileRevealQuietBotTurns(threadKey)}
+      />
+    ) : null;
+  const mergedFooter =
+    quietTailDivider !== null || feedProps.footer != null ? (
+      <>
+        {quietTailDivider}
+        {feedProps.footer}
+      </>
+    ) : undefined;
+  return (
+    <ThreadFeed
+      {...feedProps}
+      feed={foldResult.entries}
+      renderBeforeRow={renderBeforeRow}
+      footer={mergedFooter}
+    />
+  );
 }
 
 // Anchors, the submitted message, follow state and pending scrolls belong to
@@ -2211,6 +2311,7 @@ function ThreadDetailBody(
                       }
                     >
                       <ThreadHandoffCard thread={props.selectedThread} />
+                      <MobileBotDutyHudBar thread={props.selectedThread} />
                       <BotInboxThreadCard thread={props.selectedThread} />
                       <ActiveWaitsCard thread={props.selectedThread} />
                     </View>

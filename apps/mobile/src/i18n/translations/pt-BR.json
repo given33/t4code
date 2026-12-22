@@ -13756,7 +13756,7 @@
   "c0a9dac4f8254095": "Nome do especialista",
   "bd357e8f03a3a98b": "Subtítulo curto da função",
   "a236579476507d29": "Escopo (0 = Global, 1 = Dedicado, N = Multi-repo)",
-  "7326f273d45ebb23": "Global · Sem repo",
+  "eb1c02271bdb2ab3": "Global (sem repo)",
   "885c8d597b7ab4f2": "Contratar e ativar",
   "b9fb9c1c75900410": "Buscar especialistas, máquinas ou repos…",
   "8e97d62fd5f451cf": "+ Contratar",
@@ -24457,29 +24457,86 @@
   "5f6b6320fe3465b5": "Retomar missão do Bot",
   "3ebbac3f0636514e": "Não foi possível enviar a decisão do Bot",
   "0a0db598e9d397b2": "O snapshot mudou antes da aprovação",
-  "2187f09404bcaa8a": "O Bot foi despertado com um aviso de divergência para revalidar o estado mais recente antes de agir.",
+  "90eaf99d766eb82a": [
+    "O estado mudou desde a criação deste cartão (agora ",
+    [
+      "currentFp"
+    ],
+    "). Aprovar mesmo assim?"
+  ],
+  "7073059e053f92af": "Confirmar mesmo com mudança",
   "b28b91f53389dae9": "Confirmar alerta",
   "e9c2003216e4dd4d": "Abrir Bot",
   "a72f441b774b0f55": "Gatilho externo",
   "5742369cde28328b": "Nota opcional para o Bot...",
   "c8f99ceed69bfa90": "Ocultar nota",
   "0f1cf0d6e93cc59d": "Adicionar nota",
+  "53a6c16cfe3c7402": [
+    "Mostrando ",
+    [
+      "count"
+    ],
+    " verificações silenciosas"
+  ],
+  "389d00a21a09cea2": [
+    [
+      "count"
+    ],
+    " verificações silenciosas recolhidas"
+  ],
+  "38e758e253c73f97": "Recolher",
+  "73e8b461a9d43596": "Expandir",
+  "d9c2c2b579a9607f": [
+    [
+      "count"
+    ],
+    " verificações silenciosas"
+  ],
+  "535169a513152ea0": [
+    [
+      "active"
+    ],
+    "/",
+    [
+      "total"
+    ],
+    " tarefas"
+  ],
+  "ee267b92262e525f": [
+    [
+      "count"
+    ],
+    " tarefas"
+  ],
+  "15cccd9966c3c572": "Registros de verificação silenciosa",
+  "e4afa195b7afb9b7": "Recolher no chat",
+  "bacf85f757d30017": "Mostrar turnos originais",
+  "70ec31e3eb072815": "Tarefas despachadas",
+  "ab4330775121c943": "Delegação entre máquinas",
+  "4bbb6416f8b16cf2": [
+    "Tarefa de par (rodada ",
+    [
+      "round"
+    ],
+    ")"
+  ],
   "b928f9e7d4f7df1f": "Bots proativos",
-  "fd3acffd3179c00a": [
-    "· ",
+  "8ad60b8762e0621e": [
+    "/ ",
     [
       "count"
     ],
     " aguardando"
   ],
-  "dabb4c85080aa872": [
-    "· ",
+  "3b9d514e1d67f838": [
+    "/ ",
     [
       "count"
     ],
-    " alerta repetindo"
+    " alerta tentando novamente"
   ],
   "9fe82cc5ff72fe82": "Recolher",
+  "6eb2bb9019964617": "Sessões filhas e de pares despachadas por este especialista",
   "91e78e82f416ed29": [
     "Dispensar aviso de login de ",
     [

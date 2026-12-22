@@ -3,9 +3,11 @@ import * as Schema from "effect/Schema";
 import {
   EnvironmentId,
   IsoDateTime,
+  MessageId,
   NonNegativeInt,
   PositiveInt,
   ProjectId,
+  RunId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "../baseSchemas.ts";
@@ -14,6 +16,8 @@ import { OrchestratorMcpFailure } from "../orchestratorMcp.ts";
 export const T4_BOT_CHARTER_MAX_BYTES = 2 * 1024;
 export const T4_BOT_PINBOARD_MAX_BYTES = 3 * 1024;
 export const T4_BOT_PINBOARD_HISTORY_LIMIT = 10;
+export const T4_BOT_QUIET_CHECKS_HISTORY_LIMIT = 50;
+export const T4_BOT_DISPATCHED_TASKS_LIMIT = 40;
 export const T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR = 6;
 export const T4_BOT_MAX_WAKES_PER_HOUR_LIMIT = 60;
 export const T4_BOT_MAX_ACTIVE_ALARMS = 8;
@@ -286,10 +290,63 @@ export const T4BotSentinelStatusResult = Schema.Struct({
 });
 export type T4BotSentinelStatusResult = typeof T4BotSentinelStatusResult.Type;
 
+export const T4BotQuietCheckId = TrimmedNonEmptyString.pipe(Schema.brand("T4BotQuietCheckId"));
+export type T4BotQuietCheckId = typeof T4BotQuietCheckId.Type;
+
+export const T4BotQuietCheck = Schema.Struct({
+  id: T4BotQuietCheckId,
+  botThreadId: ThreadId,
+  runId: Schema.NullOr(RunId),
+  userMessageId: Schema.NullOr(MessageId),
+  sentinelKey: Schema.NullOr(Schema.String),
+  summary: TrimmedNonEmptyString,
+  createdAt: IsoDateTime,
+});
+export type T4BotQuietCheck = typeof T4BotQuietCheck.Type;
+
+export const T4BotNoUpdateInput = Schema.Struct({
+  summary: TrimmedNonEmptyString.check(Schema.isMaxLength(240)),
+  sentinelKey: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(80))),
+});
+export type T4BotNoUpdateInput = typeof T4BotNoUpdateInput.Type;
+
+export const T4BotNoUpdateResult = Schema.Struct({
+  quietCheck: T4BotQuietCheck,
+});
+export type T4BotNoUpdateResult = typeof T4BotNoUpdateResult.Type;
+
+export const T4BotDispatchedPeerTaskState = Schema.Literals([
+  "dispatching",
+  "dispatch_refused",
+  "working",
+  "blocked",
+  "completed",
+  "failed",
+  "redirected",
+  "cancelled",
+  "expired",
+]);
+export type T4BotDispatchedPeerTaskState = typeof T4BotDispatchedPeerTaskState.Type;
+
+export const T4BotDispatchedPeerTask = Schema.Struct({
+  taskId: TrimmedNonEmptyString,
+  botThreadId: ThreadId,
+  targetThreadId: ThreadId,
+  targetTitle: Schema.NullOr(Schema.String),
+  round: PositiveInt,
+  state: T4BotDispatchedPeerTaskState,
+  resumeHint: Schema.NullOr(Schema.String),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type T4BotDispatchedPeerTask = typeof T4BotDispatchedPeerTask.Type;
+
 export const T4BotRegistrySnapshot = Schema.Struct({
   bots: Schema.Array(T4Bot),
   sentinels: Schema.Array(T4BotSentinel),
   inbox: Schema.Array(T4BotInboxItem),
+  quietChecks: Schema.optional(Schema.Array(T4BotQuietCheck)),
+  dispatchedTasks: Schema.optional(Schema.Array(T4BotDispatchedPeerTask)),
 });
 export type T4BotRegistrySnapshot = typeof T4BotRegistrySnapshot.Type;
 
@@ -393,6 +450,7 @@ export const T4BotInboxRespondInput = Schema.Struct({
   ),
   answerNote: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(1000)))),
   wakeBot: Schema.optional(Schema.Boolean),
+  acknowledgeDrift: Schema.optional(Schema.Boolean),
 });
 export type T4BotInboxRespondInput = typeof T4BotInboxRespondInput.Type;
 
@@ -401,6 +459,7 @@ export const T4BotInboxRespondResult = Schema.Struct({
   wokeBot: Schema.Boolean,
   snapshotStatus: T4BotSnapshotStatus,
   currentSnapshotFingerprint: Schema.NullOr(Schema.String),
+  requiresDriftConfirmation: Schema.optional(Schema.Boolean),
 });
 export type T4BotInboxRespondResult = typeof T4BotInboxRespondResult.Type;
 
@@ -463,7 +522,7 @@ export const T4_BOT_PLAYBOOKS: ReadonlyArray<T4BotPlaybookPreset> = [
       "- 全局托管本机已绑定的 5 个个人 Gmail 账号，执行零 Token 增量巡检、账单水单归集、审核通知分级与拟稿回信。",
       "",
       "## 免问直干范围",
-      "- 促销广告与常规系统回执静默归档或打标，不打扰用户。",
+      "- 被哨兵或闹钟自动唤醒后，若来信仅为促销广告与常规系统回执，直接调用 `t4_bot_no_update` 静默结案（折叠巡检脚印，零未读打扰）；用户在聊天中主动提问时正常直接作答，不调 `t4_bot_no_update`。",
       "- 收到 Apple App Store 审核通知、PayTR / Oyunfor 渠道收据或服务器账单时，提取关键金额与单号更新钉板，并投递一条 `digest` 简报（必要时可同域转交财务或对应 App 专员）。",
       "",
       "## 红线拍板动作（外部邮件强制启用防钓鱼护栏，必须调 `t4_bot_submit_inbox`）",

@@ -16,6 +16,7 @@ import {
 import { PeerLinkLinkPairingInput } from "./peerLink.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS } from "./rpc.ts";
+import { T4BotSentinelUpsertInput } from "./t4/bot.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
@@ -148,11 +149,22 @@ export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThreadInput);
 const decodeStackedAction = Schema.decodeUnknownSync(GitRunStackedActionInput);
 const decodeLinkPairing = Schema.decodeUnknownSync(PeerLinkLinkPairingInput);
+const decodeBotSentinelUpsert = Schema.decodeUnknownSync(T4BotSentinelUpsertInput);
 
 export function clientRpcRequiredScopes(
   method: string,
   input: unknown,
 ): readonly AuthEnvironmentScope[] {
+  // Configuring or activating a shell gate command executes arbitrary commands on the host, matching terminal scope.
+  if (method === WS_METHODS.botsUpsertSentinel && input !== undefined) {
+    const payload = decodeBotSentinelUpsert(input);
+    if (
+      payload.kind === "scheduled_gate" ||
+      (payload.gateCommand !== undefined && payload.gateCommand !== null)
+    ) {
+      return [AuthOrchestrationOperateScope, AuthTerminalOperateScope];
+    }
+  }
   if (method === WS_METHODS.gitPreparePullRequestThread && input !== undefined) {
     const payload = decodePrepareThread(input);
     if (payload.mode === "worktree" && payload.threadId !== undefined)

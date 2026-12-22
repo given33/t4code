@@ -16,12 +16,14 @@ it.effect("migrates thread tasks after existing T4 data and prunes all four tabl
       "004_ExternalWatches",
       "005_ProjectTodoDueDate",
       "006_ProactiveBots",
+      "007_BotQuietChecks",
     ]);
     yield* sql`INSERT INTO t4_bots(thread_id,project_id,name,created_at,updated_at) VALUES ('bot_1','p','Sync Bot','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
     yield* sql`INSERT INTO t4_bot_sentinels(id,bot_thread_id,kind,sentinel_key,created_at,updated_at) VALUES ('sent_1','bot_1','alarm','default','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
     yield* sql`INSERT INTO t4_bot_inbox(id,bot_thread_id,project_id,level,title,summary_md,delivery_status,created_at,updated_at) VALUES ('inb_1','bot_1','p','decision','Sync?','Body','pending','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
+    yield* sql`INSERT INTO t4_bot_quiet_checks(id,bot_thread_id,run_id,user_message_id,sentinel_key,summary,created_at) VALUES ('qc_1','bot_1','run_1','msg_1','gmail','3 promos skipped','2026-12-21T00:00:00.000Z')`;
     yield* sql`DELETE FROM t4_bots WHERE thread_id='bot_1'`;
-    for (const table of ["t4_bots", "t4_bot_sentinels", "t4_bot_inbox"]) {
+    for (const table of ["t4_bots", "t4_bot_sentinels", "t4_bot_inbox", "t4_bot_quiet_checks"]) {
       expect(yield* sql`SELECT * FROM ${sql(table)}`).toEqual([]);
     }
     yield* sql`INSERT INTO t4_thread_tasks(id,subscriber_thread_id,subscriber_project_id,target_thread_id,target_project_id,state,created_at,updated_at,expires_at) VALUES ('t','a','p','b','p','completed','a','a','b')`;

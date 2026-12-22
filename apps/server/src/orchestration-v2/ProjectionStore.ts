@@ -2663,33 +2663,109 @@ function isBackgroundWakeRunForShell(
   );
 }
 
+function matchesMcpToolSuffix(toolName: string | null | undefined, suffix: string): boolean {
+  if (!toolName) return false;
+  const trimmed = toolName.trim().toLowerCase();
+  return (
+    trimmed === suffix ||
+    (trimmed.length > suffix.length &&
+      trimmed.endsWith(suffix) &&
+      "_-.:/ ".includes(trimmed[trimmed.length - suffix.length - 1]!))
+  );
+}
+
+function isBotNoUpdateToolName(toolName: string | null | undefined): boolean {
+  return matchesMcpToolSuffix(toolName, "t4_bot_no_update");
+}
+
+function isDisqualifyingQuietWakeToolItem(item: {
+  readonly status: string;
+  readonly toolName: string | null;
+  readonly output?: unknown;
+}): boolean {
+  if (item.status === "failed") return true;
+  if (
+    typeof item.output === "object" &&
+    item.output !== null &&
+    "isError" in item.output &&
+    (item.output as { readonly isError?: unknown }).isError === true
+  ) {
+    return true;
+  }
+  return (
+    matchesMcpToolSuffix(item.toolName, "t4_bot_submit_inbox") ||
+    matchesMcpToolSuffix(item.toolName, "delegate_task")
+  );
+}
+
+function isBotNoUpdateToolItem(item: {
+  readonly toolName: string | null;
+  readonly output?: unknown;
+}): boolean {
+  if (!isBotNoUpdateToolName(item.toolName)) return false;
+  if (typeof item.output === "object" && item.output !== null && "isError" in item.output) {
+    return (item.output as { readonly isError?: unknown }).isError !== true;
+  }
+  return true;
+}
+
 /**
- * A scheduled task run that completed and said nothing: no text, attachment, steer, output,
- * sent message or rendered page.
+ * A scheduled task run that completed and said nothing, or a Bot sentinel/alarm wake run
+ * explicitly concluded via `t4_bot_no_update` without user steers, attachments, or visible tool replies.
  */
 function isQuietRunForShell(
   run: OrchestrationV2ThreadProjection["runs"][number],
   projection: Pick<OrchestrationV2ThreadProjection, "messages" | "turnItems">,
 ): boolean {
-  return (
-    run.status === "completed" &&
-    run.output === undefined &&
-    projection.messages.some(
-      (message) => message.id === run.userMessageId && message.scheduledTaskId !== undefined,
-    ) &&
-    !projection.messages.some(
-      (message) =>
-        message.runId === run.id &&
-        message.id !== run.userMessageId &&
-        (message.text.trim() !== "" || message.attachments.length > 0),
-    ) &&
-    !projection.turnItems.some(
+  if (run.status !== "completed" || run.output !== undefined) return false;
+  const isWakePrompt = projection.messages.some(
+    (message) =>
+      message.id === run.userMessageId &&
+      (message.scheduledTaskId !== undefined || message.id.startsWith("message:t4-bot-wake:")),
+  );
+  if (!isWakePrompt) return false;
+  const hasUserSteer = projection.messages.some(
+    (message) =>
+      message.runId === run.id &&
+      message.id !== run.userMessageId &&
+      (message.role === "user" || message.createdBy === "user"),
+  );
+  if (hasUserSteer) return false;
+  const hasAttachments = projection.messages.some(
+    (message) =>
+      message.runId === run.id &&
+      message.id !== run.userMessageId &&
+      message.attachments.length > 0,
+  );
+  if (hasAttachments) return false;
+  const hasExplicitBotNoUpdate = projection.turnItems.some(
+    (item) =>
+      item.runId === run.id &&
+      item.type === "dynamic_tool" &&
+      item.status === "completed" &&
+      isBotNoUpdateToolItem(item),
+  );
+  if (hasExplicitBotNoUpdate) {
+    const hasDisqualifyingTool = projection.turnItems.some(
       (item) =>
         item.runId === run.id &&
         item.type === "dynamic_tool" &&
-        item.status === "completed" &&
-        isToolReply(item),
-    )
+        isDisqualifyingQuietWakeToolItem(item),
+    );
+    if (hasDisqualifyingTool) return false;
+  } else {
+    const hasNonEmptyReply = projection.messages.some(
+      (message) =>
+        message.runId === run.id && message.id !== run.userMessageId && message.text.trim() !== "",
+    );
+    if (hasNonEmptyReply) return false;
+  }
+  return !projection.turnItems.some(
+    (item) =>
+      item.runId === run.id &&
+      item.type === "dynamic_tool" &&
+      item.status === "completed" &&
+      isToolReply(item),
   );
 }
 
@@ -12095,17 +12171,68 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
           AND EXISTS (
             SELECT 1 FROM orchestration_v2_projection_messages prompt
             WHERE prompt.message_id = json_extract(${run}.payload_json, '$.userMessageId')
-              AND json_extract(prompt.payload_json, '$.scheduledTaskId') IS NOT NULL
+              AND (
+                json_extract(prompt.payload_json, '$.scheduledTaskId') IS NOT NULL
+                OR prompt.message_id LIKE 'message:t4-bot-wake:%'
+              )
           )
+        ) THEN NULL
+        WHEN EXISTS (
+          SELECT 1 FROM orchestration_v2_projection_messages steered
+          WHERE steered.run_id = ${run}.run_id
+            AND steered.message_id <> json_extract(${run}.payload_json, '$.userMessageId')
+            AND (
+              json_extract(steered.payload_json, '$.role') = 'user'
+              OR json_extract(steered.payload_json, '$.createdBy') = 'user'
+            )
         ) THEN NULL
         WHEN EXISTS (
           SELECT 1 FROM orchestration_v2_projection_messages said
           WHERE said.run_id = ${run}.run_id
             AND said.message_id <> json_extract(${run}.payload_json, '$.userMessageId')
-            AND (
-              ${trimmedMessageText("said")} <> ''
-              OR coalesce(json_array_length(said.payload_json, '$.attachments'), 0) > 0
-            )
+            AND coalesce(json_array_length(said.payload_json, '$.attachments'), 0) > 0
+        ) THEN NULL
+        WHEN NOT (
+          EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_turn_items q
+            WHERE q.run_id = ${run}.run_id
+              AND q.type = 'dynamic_tool'
+              AND q.status = 'completed'
+              AND (
+                lower(trim(coalesce(json_extract(q.payload_json, '$.toolName'), ''))) = 't4_bot_no_update'
+                OR (
+                  length(trim(coalesce(json_extract(q.payload_json, '$.toolName'), ''))) > 16
+                  AND lower(substr(trim(json_extract(q.payload_json, '$.toolName')), -16)) = 't4_bot_no_update'
+                  AND substr(trim(json_extract(q.payload_json, '$.toolName')), -17, 1) IN ('_', '-', '.', ':', '/', ' ')
+                )
+              )
+              AND coalesce(json_extract(q.payload_json, '$.output.isError'), 0) != 1
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_turn_items dq
+            WHERE dq.run_id = ${run}.run_id
+              AND dq.type = 'dynamic_tool'
+              AND (
+                dq.status = 'failed'
+                OR coalesce(json_extract(dq.payload_json, '$.output.isError'), 0) = 1
+                OR lower(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) IN ('t4_bot_submit_inbox', 'delegate_task')
+                OR (
+                  length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 19
+                  AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -19)) = 't4_bot_submit_inbox'
+                  AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -20, 1) IN ('_', '-', '.', ':', '/', ' ')
+                )
+                OR (
+                  length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 13
+                  AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -13)) = 'delegate_task'
+                  AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -14, 1) IN ('_', '-', '.', ':', '/', ' ')
+                )
+              )
+          )
+        ) AND EXISTS (
+          SELECT 1 FROM orchestration_v2_projection_messages said
+          WHERE said.run_id = ${run}.run_id
+            AND said.message_id <> json_extract(${run}.payload_json, '$.userMessageId')
+            AND ${trimmedMessageText("said")} <> ''
         ) THEN NULL
         ELSE (
           SELECT json_group_array(json_object(

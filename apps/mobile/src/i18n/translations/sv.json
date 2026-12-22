@@ -13754,7 +13754,7 @@
   "c0a9dac4f8254095": "Specialistnamn",
   "bd357e8f03a3a98b": "Kort rollbeskrivning",
   "a236579476507d29": "Ansvarsområde (0 = Global, 1 = Dedikerad, N = Multirepo)",
-  "7326f273d45ebb23": "Global · Inget repo",
+  "eb1c02271bdb2ab3": "Global (inget repo)",
   "885c8d597b7ab4f2": "Anställ & aktivera",
   "b9fb9c1c75900410": "Sök specialister, maskiner eller repon…",
   "8e97d62fd5f451cf": "+ Anställ",
@@ -24470,29 +24470,86 @@
   "5f6b6320fe3465b5": "Återuppta Bot-tjänst",
   "3ebbac3f0636514e": "Kunde inte skicka Bot-beslut",
   "0a0db598e9d397b2": "Ögonblicksbilden ändrades före godkännande",
-  "2187f09404bcaa8a": "Boten väcktes med en avvikelsevarning så att den verifierar det senaste tillståndet innan den agerar.",
+  "90eaf99d766eb82a": [
+    "Tillståndet har ändrats sedan kortet skapades (nu ",
+    [
+      "currentFp"
+    ],
+    "). Godkänn ändå?"
+  ],
+  "7073059e053f92af": "Bekräfta trots avvikelse",
   "b28b91f53389dae9": "Bekräfta larm",
   "e9c2003216e4dd4d": "Öppna Bot",
   "a72f441b774b0f55": "Extern utlösare",
   "5742369cde28328b": "Valfri anteckning till Boten...",
   "c8f99ceed69bfa90": "Dölj anteckning",
   "0f1cf0d6e93cc59d": "Lägg till anteckning",
+  "53a6c16cfe3c7402": [
+    "Visar ",
+    [
+      "count"
+    ],
+    " tysta kontroller"
+  ],
+  "389d00a21a09cea2": [
+    [
+      "count"
+    ],
+    " tysta kontroller ihopfällda"
+  ],
+  "38e758e253c73f97": "Fäll ihop",
+  "73e8b461a9d43596": "Expandera",
+  "d9c2c2b579a9607f": [
+    [
+      "count"
+    ],
+    " tysta kontroller"
+  ],
+  "535169a513152ea0": [
+    [
+      "active"
+    ],
+    "/",
+    [
+      "total"
+    ],
+    " uppgifter"
+  ],
+  "ee267b92262e525f": [
+    [
+      "count"
+    ],
+    " uppgifter"
+  ],
+  "15cccd9966c3c572": "Tysta kontrollspår",
+  "e4afa195b7afb9b7": "Fäll ihop i chatten",
+  "bacf85f757d30017": "Visa råa rundor",
+  "70ec31e3eb072815": "Utskickade uppgifter",
+  "ab4330775121c943": "Maskinöverskridande delegering",
+  "4bbb6416f8b16cf2": [
+    "Kollegauppgift (omgång ",
+    [
+      "round"
+    ],
+    ")"
+  ],
   "b928f9e7d4f7df1f": "Proaktiva Bots",
-  "fd3acffd3179c00a": [
-    "· ",
+  "8ad60b8762e0621e": [
+    "/ ",
     [
       "count"
     ],
     " väntar"
   ],
-  "dabb4c85080aa872": [
-    "· ",
+  "3b9d514e1d67f838": [
+    "/ ",
     [
       "count"
     ],
-    " larm försöker igen"
+    " varning försöker igen"
   ],
   "9fe82cc5ff72fe82": "Fäll ihop",
+  "6eb2bb9019964617": "Under- och kollegasessioner som skickats ut av denna specialist",
   "91e78e82f416ed29": [
     "Stäng inloggningsmeddelande för ",
     [

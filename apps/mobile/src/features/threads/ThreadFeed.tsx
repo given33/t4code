@@ -507,6 +507,7 @@ export interface ThreadFeedProps {
   /** Thread states that close the feed: background work, then snooze or settle. */
   readonly statusLines?: ReadonlyArray<ThreadStatusLineModel>;
   readonly footer?: ReactNode;
+  readonly renderBeforeRow?: ((rowId: string) => ReactNode) | undefined;
   readonly contentPresentation: ThreadContentPresentation;
   readonly latestRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
@@ -2970,9 +2971,7 @@ function renderFeedEntry(
     return (
       <Animated.View
         className={cn(
-          showAssistantMeta && !entry.failedRun
-            ? "mb-5 px-1"
-            : "mb-1 px-1",
+          showAssistantMeta && !entry.failedRun ? "mb-5 px-1" : "mb-1 px-1",
           hasWideBlock && "w-full",
         )}
         {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
@@ -4579,7 +4578,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     () =>
       groupFeed(presentedFeed, {
         workflowOpeningMessageId: workflowOpening?.messageId,
-        setupAnchorIndex: props.worktreeSetup || props.preparingWorktree ? setupAnchorIndex : undefined,
+        setupAnchorIndex:
+          props.worktreeSetup || props.preparingWorktree ? setupAnchorIndex : undefined,
         unfoldedFeed: props.feed,
         failedRunIds,
       }),
@@ -4617,6 +4617,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     setupFoldRowId,
     gapRowsKey,
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
+    renderBeforeRow: props.renderBeforeRow,
   };
   const onLoadGap = props.historyControls?.onLoadGap;
   const gapControls = (rowId: string | null) =>
@@ -5309,6 +5310,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           setRetainedRowId={setRetainedMediaRowId}
         >
           {gapControls(info.item.id)}
+          {props.renderBeforeRow?.(info.item.id)}
           {info.item.type === "message" &&
           info.item.message.projectedItem?.item.type === "user_message" &&
           info.item.message.projectedItem.item.freshContext ? (
@@ -5553,6 +5555,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           />
         </T3ScrollPull>
         {presentedFeed.length === 0 &&
+        !props.footer &&
         !props.worktreeSetup &&
         props.activeWorkStartedAt === null &&
         props.contentPresentation.kind === "ready" ? (

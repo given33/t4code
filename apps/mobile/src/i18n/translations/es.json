@@ -13769,7 +13769,7 @@
   "c0a9dac4f8254095": "Nombre del especialista",
   "bd357e8f03a3a98b": "Subtítulo breve de función",
   "a236579476507d29": "Ámbito (0 = Global, 1 = Dedicado, N = Multi-repo)",
-  "7326f273d45ebb23": "Global · Sin repo",
+  "eb1c02271bdb2ab3": "Global (sin repo)",
   "885c8d597b7ab4f2": "Contratar y activar",
   "b9fb9c1c75900410": "Buscar especialistas, equipos o repos…",
   "8e97d62fd5f451cf": "+ Contratar",
@@ -24472,29 +24472,86 @@
   "5f6b6320fe3465b5": "Reanudar Bot",
   "3ebbac3f0636514e": "No se pudo enviar la decisión al Bot",
   "0a0db598e9d397b2": "La instantánea cambió antes de la aprobación",
-  "2187f09404bcaa8a": "Se despertó al Bot con una advertencia de cambio para que vuelva a verificar el estado actual antes de actuar.",
+  "90eaf99d766eb82a": [
+    "El estado cambió desde que se creó esta tarjeta (ahora ",
+    [
+      "currentFp"
+    ],
+    "). ¿Aprobar de todos modos?"
+  ],
+  "7073059e053f92af": "Confirmar pese al cambio",
   "b28b91f53389dae9": "Confirmar alerta",
   "e9c2003216e4dd4d": "Abrir Bot",
   "a72f441b774b0f55": "Disparador externo",
   "5742369cde28328b": "Nota opcional para el Bot...",
   "c8f99ceed69bfa90": "Ocultar nota",
   "0f1cf0d6e93cc59d": "Añadir nota",
-  "b928f9e7d4f7df1f": "Bots proactivos",
-  "fd3acffd3179c00a": [
-    "· ",
+  "53a6c16cfe3c7402": [
+    "Mostrando ",
     [
       "count"
     ],
-    " en espera"
+    " revisiones silenciosas"
   ],
-  "dabb4c85080aa872": [
-    "· ",
+  "389d00a21a09cea2": [
+    [
+      "count"
+    ],
+    " revisiones silenciosas plegadas"
+  ],
+  "38e758e253c73f97": "Plegar",
+  "73e8b461a9d43596": "Expandir",
+  "d9c2c2b579a9607f": [
+    [
+      "count"
+    ],
+    " revisiones silenciosas"
+  ],
+  "535169a513152ea0": [
+    [
+      "active"
+    ],
+    "/",
+    [
+      "total"
+    ],
+    " tareas"
+  ],
+  "ee267b92262e525f": [
+    [
+      "count"
+    ],
+    " tareas"
+  ],
+  "15cccd9966c3c572": "Registros de revisión silenciosa",
+  "e4afa195b7afb9b7": "Plegar en el chat",
+  "bacf85f757d30017": "Mostrar turnos originales",
+  "70ec31e3eb072815": "Tareas delegadas",
+  "ab4330775121c943": "Delegación entre equipos",
+  "4bbb6416f8b16cf2": [
+    "Tarea entre pares (ronda ",
+    [
+      "round"
+    ],
+    ")"
+  ],
+  "b928f9e7d4f7df1f": "Bots proactivos",
+  "8ad60b8762e0621e": [
+    "/ ",
+    [
+      "count"
+    ],
+    " pendientes"
+  ],
+  "3b9d514e1d67f838": [
+    "/ ",
     [
       "count"
     ],
     " alerta reintentando"
   ],
   "9fe82cc5ff72fe82": "Contraer",
+  "6eb2bb9019964617": "Sesiones secundarias y entre pares enviadas por este especialista",
   "91e78e82f416ed29": [
     "Descartar aviso de inicio de sesión de ",
     [

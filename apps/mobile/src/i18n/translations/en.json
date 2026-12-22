@@ -13727,7 +13727,7 @@
   "c0a9dac4f8254095": "Specialist name",
   "bd357e8f03a3a98b": "Short duty subtitle",
   "a236579476507d29": "Governed scope (0 = Global, 1 = Dedicated, N = Multi-repo)",
-  "7326f273d45ebb23": "Global · No repo",
+  "eb1c02271bdb2ab3": "Global (no repo)",
   "885c8d597b7ab4f2": "Hire & Activate",
   "b9fb9c1c75900410": "Search specialists, machines, or repos…",
   "8e97d62fd5f451cf": "+ Hire",
@@ -24391,29 +24391,86 @@
   "5f6b6320fe3465b5": "Resume Bot Duty",
   "3ebbac3f0636514e": "Could not submit Bot decision",
   "0a0db598e9d397b2": "Snapshot drifted before approval",
-  "2187f09404bcaa8a": "The Bot was woken with a drift warning so it re-verifies the latest state before acting.",
+  "90eaf99d766eb82a": [
+    "State changed since this card was created (now ",
+    [
+      "currentFp"
+    ],
+    "). Approve anyway?"
+  ],
+  "7073059e053f92af": "Confirm despite drift",
   "b28b91f53389dae9": "Ack alert",
   "e9c2003216e4dd4d": "Open Bot",
   "a72f441b774b0f55": "External trigger",
   "5742369cde28328b": "Optional note for the Bot...",
   "c8f99ceed69bfa90": "Hide note",
   "0f1cf0d6e93cc59d": "Add note",
+  "53a6c16cfe3c7402": [
+    "Showing ",
+    [
+      "count"
+    ],
+    " silent checks"
+  ],
+  "389d00a21a09cea2": [
+    [
+      "count"
+    ],
+    " silent checks folded"
+  ],
+  "38e758e253c73f97": "Fold",
+  "73e8b461a9d43596": "Expand",
+  "d9c2c2b579a9607f": [
+    [
+      "count"
+    ],
+    " silent checks"
+  ],
+  "535169a513152ea0": [
+    [
+      "active"
+    ],
+    "/",
+    [
+      "total"
+    ],
+    " tasks"
+  ],
+  "ee267b92262e525f": [
+    [
+      "count"
+    ],
+    " tasks"
+  ],
+  "15cccd9966c3c572": "Silent Check Footprints",
+  "e4afa195b7afb9b7": "Fold in chat",
+  "bacf85f757d30017": "Show raw turns",
+  "70ec31e3eb072815": "Dispatched Tasks",
+  "ab4330775121c943": "Cross-machine delegate",
+  "4bbb6416f8b16cf2": [
+    "Peer task (round ",
+    [
+      "round"
+    ],
+    ")"
+  ],
   "b928f9e7d4f7df1f": "Proactive Bots",
-  "fd3acffd3179c00a": [
-    "· ",
+  "8ad60b8762e0621e": [
+    "/ ",
     [
       "count"
     ],
     " waiting"
   ],
-  "dabb4c85080aa872": [
-    "· ",
+  "3b9d514e1d67f838": [
+    "/ ",
     [
       "count"
     ],
     " alert retrying"
   ],
   "9fe82cc5ff72fe82": "Collapse",
+  "6eb2bb9019964617": "Child and peer work sessions dispatched by this specialist",
   "91e78e82f416ed29": [
     "Dismiss ",
     [

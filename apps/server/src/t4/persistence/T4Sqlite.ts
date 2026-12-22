@@ -319,6 +319,35 @@ const migrateProactiveBots = Effect.fn("T4Sqlite.migration.006_ProactiveBots")(f
     WHERE dedupe_key IS NOT NULL`;
 });
 
+const migrateBotQuietChecks = Effect.fn("T4Sqlite.migration.007_BotQuietChecks")(function* (
+  sql: SqlClient.SqlClient,
+) {
+  const botColumns = yield* sql<{ readonly name: string }>`PRAGMA table_info(t4_bots)`;
+  const botColumnNames = new Set(botColumns.map((col) => col.name));
+  if (!botColumnNames.has("delivered_at")) {
+    yield* sql`ALTER TABLE t4_bots ADD COLUMN delivered_at TEXT`;
+  }
+  if (!botColumnNames.has("archived_paused")) {
+    yield* sql`ALTER TABLE t4_bots ADD COLUMN archived_paused INTEGER NOT NULL DEFAULT 0`;
+  }
+
+  yield* sql`CREATE TABLE IF NOT EXISTS t4_bot_quiet_checks (
+    id TEXT PRIMARY KEY,
+    bot_thread_id TEXT NOT NULL REFERENCES t4_bots(thread_id) ON DELETE CASCADE,
+    run_id TEXT,
+    user_message_id TEXT,
+    sentinel_key TEXT,
+    summary TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`;
+  yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bot_quiet_checks_thread
+    ON t4_bot_quiet_checks (bot_thread_id, created_at DESC)`;
+  yield* sql`DROP INDEX IF EXISTS idx_t4_bot_quiet_checks_run`;
+  yield* sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_t4_bot_quiet_checks_run
+    ON t4_bot_quiet_checks (bot_thread_id, run_id)
+    WHERE run_id IS NOT NULL`;
+});
+
 const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   {
     id: 1,
@@ -334,6 +363,7 @@ const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   { id: 4, name: "004_ExternalWatches", up: migrateExternalWatches },
   { id: 5, name: "005_ProjectTodoDueDate", up: migrateProjectTodoDueDate },
   { id: 6, name: "006_ProactiveBots", up: migrateProactiveBots },
+  { id: 7, name: "007_BotQuietChecks", up: migrateBotQuietChecks },
 ];
 
 export class T4Sqlite extends Context.Service<

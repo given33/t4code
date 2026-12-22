@@ -21157,6 +21157,23 @@
   "ab3eb29c2afd79f9": "Behöver svar",
   "bb587c71ad619254": "Kunde inte läsa in subagenter",
   "56a3cb02e961194c": "Inga subagenter ännu",
+  "8843bf6d25e1adf2": [
+    "Visar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " tysta kontroller"
+  ],
+  "4f43fd81d0de88d8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " tysta kontroller ihopfällda"
+  ],
+  "bf109d7c6cf64ffe": "Fäll ihop",
+  "9d09a11ff4697af5": "Visa",
   "98221e86b713e652": "Kontrollerar…",
   "82bae19370780d87": "Kontrollera igen",
   "16a8dea865f34121": "Målprojekt",
@@ -40533,18 +40550,18 @@
   "c0a9dac4f8254095": "Specialistnamn",
   "bd357e8f03a3a98b": "Kort rollbeskrivning",
   "8fcc52e0fc01d20b": "Ansvarsområde (0 = Global, 1 = Dedikerad, N = Multiprojekt)",
-  "ad6d180da56b23b7": "Global · Inget repo bundet",
+  "b6447efa23b06b3a": "Global (inget repo bundet)",
   "8686297d8ead4c4a": "Företag",
   "7d8a64bde351e36f": "Samstyrda enheter (en hjärna, flerenhetsräckvidd)",
   "5c6493e88fc20ca6": "Låst till lokal maskin (företagsdomän)",
   "0711fa59945ade9a": "Samma repo",
-  "ed88f5882f322c77": [
+  "3c86f43528542ac3": [
     "Stationerad på ",
     {
       "i": 1,
       "v": "v"
     },
-    " · Permanent 1v1-specialist"
+    " / Permanent 1v1-specialist"
   ],
   "6848686ec40ee487": "Pausa",
   "201d08cd54a7c9b6": "Snabbmallar (1-klicks Charter, PinBoard och 0-token prob)",
@@ -40583,6 +40600,47 @@
   "5ca3ba392454c07f": "Ta bort Bot-tjänst",
   "4506f0dd4a5e000c": "Öppna Bot-tjänst, PinBoard och ansvarsområde",
   "9b15b545f218a2e8": "Befordra tråd till digital specialist (Bot)",
+  "a8b9bf11b4cda128": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " tysta kontroller"
+  ],
+  "8a34037e889b8594": "Tysta kontrollspår",
+  "bd789ea249588233": "Fäll ihop i chatten",
+  "ba0ea89f656d50c3": "Visa råa rundor",
+  "023183c5c38588c9": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " aktiva / ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " uppgifter"
+  ],
+  "b303438fe2bb495c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " utskickade uppgifter"
+  ],
+  "f65eaa21642bb1cb": "Utskickade uppgifter",
+  "6eb2bb9019964617": "Under- och kollegasessioner som skickats ut av denna specialist",
+  "ec2aa214b2db9970": "Maskinöverskridande delegering",
+  "1af047531d0c9c2e": [
+    "Kollegauppgift (omgång ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "145d8127cf4b5d26": "Subagent",
   "c984e6a1649820a5": "Bot pausad",
   "f667feebc1ba7a2a": "Sentinelsond misslyckas: kontrollera tjänstepanelen",
   "8b4fbff01756075e": [
@@ -40609,8 +40667,6 @@
   "fa4677516ef852b4": "Rollmall",
   "e1359cc13dd2070f": "Anställ & aktivera",
   "3ebbac3f0636514e": "Kunde inte skicka Bot-beslut",
-  "0a0db598e9d397b2": "Ögonblicksbilden ändrades före godkännande",
-  "2187f09404bcaa8a": "Boten väcktes med en avvikelsevarning så att den verifierar det senaste tillståndet innan den agerar.",
   "5742369cde28328b": "Valfri anteckning till Boten...",
   "28664d4271fa43e1": "Valfri anteckning till Boten",
   "c8f99ceed69bfa90": "Dölj anteckning",
@@ -40619,6 +40675,15 @@
   "0304d4b932f10278": "Försöker push igen",
   "5f0f65aa4a9749fb": "Bekräfta larm",
   "87239018303f7bdb": "Öppna Bot",
+  "f0468473ac5dfeee": [
+    "Tillståndet har ändrats sedan kortet skapades (nu ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "). Godkänn ändå?"
+  ],
+  "321c3a22a3470eb8": "Bekräfta trots avvikelse",
   "a4ccf67c77362156": "Proaktiva Bots",
   "79f129ff0ef55bdd": [
     {

@@ -40,6 +40,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as ActiveWaitService from "../t4/activeWaits/ActiveWaitService.ts";
+import * as BotTurnHooks from "../t4/bots/BotTurnHooks.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import { makeForegroundWorkTracker } from "./foregroundWork.ts";
@@ -402,6 +403,7 @@ export const make = Effect.gen(function* () {
     activeWaits === undefined
       ? Effect.succeed(false)
       : activeWaits.hasActiveWait(id).pipe(Effect.orElseSucceed(() => true));
+  const botTurnHooks = yield* BotTurnHooks.BotTurnHooks;
   const projectScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   // Repeated thread.settled retains settledAt; run the action only once per settlement.
   // After a slot timeout several shells can cover the same settlement. Zero means completed.
@@ -449,6 +451,7 @@ export const make = Effect.gen(function* () {
           if (isSnoozed(thread, nowMs)) return null;
           if (yield* terminals.hasActiveSubprocess({ threadId: thread.id })) return null;
           if (yield* hasActiveWait(thread.id)) return null;
+          if (yield* botTurnHooks.isOnDutyBot(thread.id)) return null;
           // The store returns a subagent once its parent is done, or once its own run ended and
           // the parent holds its result. A task delegated from a linked environment has no parent
           // here, so it settles once its own work is done. Neither runs its own lookup.
@@ -479,6 +482,7 @@ export const make = Effect.gen(function* () {
         // A terminal still running a program keeps its thread open; a later sweep settles it.
         if (yield* terminals.hasActiveSubprocess({ threadId: thread.id })) return null;
         if (yield* hasActiveWait(thread.id)) return null;
+        if (yield* botTurnHooks.isOnDutyBot(thread.id)) return null;
         const uuid = yield* random.uuidV4();
         yield* orchestrator.dispatch({
           type: "thread.auto-settle",

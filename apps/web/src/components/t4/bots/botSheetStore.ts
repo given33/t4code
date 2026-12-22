@@ -14,12 +14,14 @@ interface BotSheetStoreState {
   hireEnvironmentId: EnvironmentId | null;
   hireOpen: boolean;
   sidebarBotsOnlyFilter: boolean;
+  revealedQuietThreadKeys: ReadonlySet<string>;
   openDutySheet: (target: BotDutySheetTarget) => void;
   closeDutySheet: () => void;
   openHireDialog: (environmentId?: EnvironmentId | null) => void;
   closeHireDialog: () => void;
   setSidebarBotsOnlyFilter: (enabled: boolean) => void;
   toggleSidebarBotsOnlyFilter: () => void;
+  toggleRevealQuietChecks: (threadKey: string) => void;
 }
 
 export const useBotSheetStore = create<BotSheetStoreState>((set) => ({
@@ -27,6 +29,7 @@ export const useBotSheetStore = create<BotSheetStoreState>((set) => ({
   hireEnvironmentId: null,
   hireOpen: false,
   sidebarBotsOnlyFilter: false,
+  revealedQuietThreadKeys: new Set<string>(),
   openDutySheet: (target) => set({ dutyTarget: target }),
   closeDutySheet: () => set({ dutyTarget: null }),
   openHireDialog: (environmentId = null) =>
@@ -35,4 +38,11 @@ export const useBotSheetStore = create<BotSheetStoreState>((set) => ({
   setSidebarBotsOnlyFilter: (enabled) => set({ sidebarBotsOnlyFilter: enabled }),
   toggleSidebarBotsOnlyFilter: () =>
     set((state) => ({ sidebarBotsOnlyFilter: !state.sidebarBotsOnlyFilter })),
+  toggleRevealQuietChecks: (threadKey) =>
+    set((state) => {
+      const next = new Set(state.revealedQuietThreadKeys);
+      if (next.has(threadKey)) next.delete(threadKey);
+      else next.add(threadKey);
+      return { revealedQuietThreadKeys: next };
+    }),
 }));

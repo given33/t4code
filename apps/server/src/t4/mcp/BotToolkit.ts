@@ -1,6 +1,8 @@
 import {
   OrchestratorMcpFailure,
   type T4BotError,
+  T4BotNoUpdateInput,
+  T4BotNoUpdateResult,
   T4BotPinUpdateInput,
   T4BotPinUpdateResult,
   T4BotSentinelStatusInput,
@@ -60,6 +62,13 @@ export const BotToolkit = Toolkit.make(
     parameters: T4BotSentinelStatusInput,
     success: T4BotSentinelStatusResult,
   }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
+  Tool.make("t4_bot_no_update", {
+    ...shared,
+    description:
+      "Conclude a sentinel or alarm wake silently when inspection finds only benign noise (e.g. promotional emails or routine fluctuations) that needs no user notification. Folds the check into a silent footprint and suppresses unread badges.",
+    parameters: T4BotNoUpdateInput,
+    success: T4BotNoUpdateResult,
+  }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
 );
 
 const localBotCaller = Effect.fn("BotToolkit.localBotCaller")(function* () {
@@ -94,9 +103,11 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
     }),
   ),
   t4_bot_set_alarm: McpToolAccess.actsAsCaller(
-    Effect.fn("BotToolkit.setAlarm")(function* (params) {
+    Effect.fn("BotToolkit.setAlarm")(function* (params, activeRunId) {
       const { caller, service } = yield* localBotCaller();
-      return yield* service.setAlarmAsBot(caller.id, params).pipe(Effect.mapError(failure));
+      return yield* service
+        .setAlarmAsBot(caller.id, activeRunId, params)
+        .pipe(Effect.mapError(failure));
     }),
   ),
   t4_bot_submit_inbox: McpToolAccess.actsAsCaller(
@@ -112,6 +123,14 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
       const { caller, service } = yield* localBotCaller();
       return yield* service
         .sentinelStatusAsBot(caller.id, activeRunId, params)
+        .pipe(Effect.mapError(failure));
+    }),
+  ),
+  t4_bot_no_update: McpToolAccess.actsAsCaller(
+    Effect.fn("BotToolkit.noUpdate")(function* (params, activeRunId) {
+      const { caller, service } = yield* localBotCaller();
+      return yield* service
+        .recordNoUpdateAsBot(caller.id, activeRunId, params)
         .pipe(Effect.mapError(failure));
     }),
   ),

@@ -3289,6 +3289,7 @@ export const layer: Layer.Layer<
             providerThreadId: targetThread.id,
             nativeThreadId: targetThread.nativeThreadRef?.nativeId ?? undefined,
             forceRedeliver: delivery.context !== "" || sideChatContext !== "",
+            isCompactionTurn: compact,
           });
           const deferBotContext = compact || slashCommand;
           const botContext = deferBotContext ? "" : botTurn.contextText;

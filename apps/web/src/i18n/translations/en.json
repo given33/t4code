@@ -21154,6 +21154,23 @@
   "ab3eb29c2afd79f9": "Needs input",
   "bb587c71ad619254": "Could not load subagents",
   "56a3cb02e961194c": "No subagents yet",
+  "8843bf6d25e1adf2": [
+    "Showing ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " silent checks"
+  ],
+  "4f43fd81d0de88d8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " silent checks folded"
+  ],
+  "bf109d7c6cf64ffe": "Fold",
+  "9d09a11ff4697af5": "Expand",
   "98221e86b713e652": "Checking…",
   "82bae19370780d87": "Check again",
   "16a8dea865f34121": "Destination project",
@@ -40586,18 +40603,18 @@
   "c0a9dac4f8254095": "Specialist name",
   "bd357e8f03a3a98b": "Short duty subtitle",
   "8fcc52e0fc01d20b": "Governed scope (0 = Global, 1 = Dedicated, N = Multi-project)",
-  "ad6d180da56b23b7": "Global · No repo bound",
+  "b6447efa23b06b3a": "Global (no repo bound)",
   "8686297d8ead4c4a": "Company",
   "7d8a64bde351e36f": "Co-governed devices (single brain, multi-device reach)",
   "5c6493e88fc20ca6": "Locked to local machine (Company realm)",
   "0711fa59945ade9a": "Same repo",
-  "ed88f5882f322c77": [
+  "3c86f43528542ac3": [
     "Stationed on ",
     {
       "i": 1,
       "v": "v"
     },
-    " · Permanent 1v1 specialist"
+    " / Permanent 1v1 specialist"
   ],
   "6848686ec40ee487": "Pause",
   "201d08cd54a7c9b6": "Quick playbooks (1-click Charter, PinBoard & 0-token probe)",
@@ -40637,6 +40654,47 @@
   "5ca3ba392454c07f": "Remove Bot Duty",
   "4506f0dd4a5e000c": "Open Bot Duty, PinBoard & governed scope",
   "9b15b545f218a2e8": "Promote thread to Digital Specialist (Bot)",
+  "a8b9bf11b4cda128": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " silent checks"
+  ],
+  "8a34037e889b8594": "Silent Check Footprints",
+  "bd789ea249588233": "Fold in chat",
+  "ba0ea89f656d50c3": "Show raw turns",
+  "023183c5c38588c9": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " active / ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " tasks"
+  ],
+  "b303438fe2bb495c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dispatched tasks"
+  ],
+  "f65eaa21642bb1cb": "Dispatched Tasks",
+  "6eb2bb9019964617": "Child and peer work sessions dispatched by this specialist",
+  "ec2aa214b2db9970": "Cross-machine delegate",
+  "1af047531d0c9c2e": [
+    "Peer task (round ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "145d8127cf4b5d26": "Subagent",
   "c984e6a1649820a5": "Bot paused",
   "f667feebc1ba7a2a": "Sentinel probe failing: inspect Duty sheet",
   "8b4fbff01756075e": [
@@ -40663,8 +40721,6 @@
   "fa4677516ef852b4": "Role template",
   "e1359cc13dd2070f": "Hire & Activate",
   "3ebbac3f0636514e": "Could not submit Bot decision",
-  "0a0db598e9d397b2": "Snapshot drifted before approval",
-  "2187f09404bcaa8a": "The Bot was woken with a drift warning so it re-verifies the latest state before acting.",
   "5742369cde28328b": "Optional note for the Bot...",
   "28664d4271fa43e1": "Optional note for the Bot",
   "c8f99ceed69bfa90": "Hide note",
@@ -40673,6 +40729,16 @@
   "0304d4b932f10278": "Push retrying",
   "5f0f65aa4a9749fb": "Ack alert",
   "87239018303f7bdb": "Open Bot",
+  "f0468473ac5dfeee": [
+    "Snapshot changed since this card was created (now",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "). Approve anyway?"
+  ],
+  "321c3a22a3470eb8": "Confirm despite drift",
   "a4ccf67c77362156": "Proactive Bots",
   "79f129ff0ef55bdd": [
     {

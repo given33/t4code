@@ -72,8 +72,12 @@ export function BotInboxDecisionCard(props: {
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [busyOptionId, setBusyOptionId] = useState<string | null>(null);
+  const [pendingDriftConfirmation, setPendingDriftConfirmation] = useState<{
+    readonly selectedOptionId: string | null;
+    readonly currentFingerprint: string | null;
+  } | null>(null);
 
-  const submitAnswer = async (selectedOptionId: string | null) => {
+  const submitAnswer = async (selectedOptionId: string | null, acknowledgeDrift = false) => {
     setBusyOptionId(selectedOptionId ?? "__ack__");
     const trimmedNote = note.trim();
     const result = await respond({
@@ -82,6 +86,7 @@ export function BotInboxDecisionCard(props: {
         inboxId: item.id,
         selectedOptionId,
         ...(trimmedNote.length > 0 ? { answerNote: trimmedNote } : {}),
+        ...(acknowledgeDrift ? { acknowledgeDrift: true } : {}),
       },
     });
     setBusyOptionId(null);
@@ -95,13 +100,14 @@ export function BotInboxDecisionCard(props: {
       });
       return;
     }
-    if (result.value.snapshotStatus === "drifted") {
-      toastManager.add({
-        type: "warning",
-        title: gt`Snapshot drifted before approval`,
-        description: gt`The Bot was woken with a drift warning so it re-verifies the latest state before acting.`,
+    if (result.value.requiresDriftConfirmation) {
+      setPendingDriftConfirmation({
+        selectedOptionId,
+        currentFingerprint: result.value.currentSnapshotFingerprint,
       });
+      return;
     }
+    setPendingDriftConfirmation(null);
   };
 
   const confirmPushReceipt = async () => {
@@ -133,7 +139,7 @@ export function BotInboxDecisionCard(props: {
             <BotIcon className="size-3.5 shrink-0" />
             <span className="truncate">
               {props.showEnvironmentLabel
-                ? `${card.environmentLabel} · ${card.botName}`
+                ? `${card.environmentLabel} / ${card.botName}`
                 : card.botName}
             </span>
           </span>
@@ -198,6 +204,36 @@ export function BotInboxDecisionCard(props: {
 
       {canRespond ? (
         <div className="flex flex-col gap-2">
+          {pendingDriftConfirmation ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/45 bg-warning/10 px-2.5 py-2 text-xs">
+              <span className="min-w-0 flex-1 text-foreground">
+                <T>
+                  Snapshot changed since this card was created (now{" "}
+                  <Var>{pendingDriftConfirmation.currentFingerprint ?? "updated"}</Var>). Approve
+                  anyway?
+                </T>
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={busyOptionId !== null}
+                  onClick={() => setPendingDriftConfirmation(null)}
+                >
+                  <T>Cancel</T>
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  disabled={busyOptionId !== null}
+                  onClick={() => void submitAnswer(pendingDriftConfirmation.selectedOptionId, true)}
+                >
+                  <T>Confirm despite drift</T>
+                </Button>
+              </div>
+            </div>
+          ) : null}
           {showNote ? (
             <div className="flex items-center gap-1.5">
               <div className="min-w-0 flex-1">
@@ -301,14 +337,14 @@ function HeartbeatPill(props: {
       />
       <span className="max-w-44 truncate font-medium text-foreground">
         {props.showEnvironmentLabel
-          ? `${summary.environmentLabel} · ${summary.bot.name}`
+          ? `${summary.environmentLabel} / ${summary.bot.name}`
           : summary.bot.name}
       </span>
-      <span>·</span>
+      <span>/</span>
       <span>{formatBotAutonomyLabel(summary.bot.autonomyLevel, m)}</span>
       {checkedTime ? (
         <>
-          <span>·</span>
+          <span>/</span>
           <span className="inline-flex items-center gap-1 tabular-nums">
             <ClockIcon className="size-3" />
             {checkedTime}

@@ -21204,6 +21204,22 @@
   "ab3eb29c2afd79f9": "Eingabe erforderlich",
   "bb587c71ad619254": "Subagenten konnten nicht geladen werden",
   "56a3cb02e961194c": "Noch keine Subagenten",
+  "8843bf6d25e1adf2": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " stille Prüfungen eingeblendet"
+  ],
+  "4f43fd81d0de88d8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " stille Prüfungen eingeklappt"
+  ],
+  "bf109d7c6cf64ffe": "Einklappen",
+  "9d09a11ff4697af5": "Ausklappen",
   "98221e86b713e652": "Wird geprüft…",
   "82bae19370780d87": "Erneut prüfen",
   "16a8dea865f34121": "Zielprojekt",
@@ -40611,18 +40627,18 @@
   "c0a9dac4f8254095": "Name des Spezialisten",
   "bd357e8f03a3a98b": "Kurzer Dienst-Untertitel",
   "8fcc52e0fc01d20b": "Zuständigkeit (0 = Global, 1 = Dediziert, N = Multi-Projekt)",
-  "ad6d180da56b23b7": "Global · Kein Repo gebunden",
+  "b6447efa23b06b3a": "Global (kein Repo gebunden)",
   "8686297d8ead4c4a": "Firma",
   "7d8a64bde351e36f": "Mitverwaltete Geräte (ein Gehirn, Multi-Geräte-Zugriff)",
   "5c6493e88fc20ca6": "Auf lokales Gerät beschränkt (Firmenbereich)",
   "0711fa59945ade9a": "Gleiches Repo",
-  "ed88f5882f322c77": [
+  "3c86f43528542ac3": [
     "Stationiert auf ",
     {
       "i": 1,
       "v": "v"
     },
-    " · Permanenter 1:1-Spezialist"
+    " / Permanenter 1:1-Spezialist"
   ],
   "6848686ec40ee487": "Pausieren",
   "201d08cd54a7c9b6": "Schnellvorlagen (1-Klick-Charta, PinBoard & 0-Token-Probe)",
@@ -40661,6 +40677,47 @@
   "5ca3ba392454c07f": "Bot-Dienst entfernen",
   "4506f0dd4a5e000c": "Bot-Dienst, PinBoard & Zuständigkeit öffnen",
   "9b15b545f218a2e8": "Thread zum digitalen Spezialisten (Bot) hochstufen",
+  "a8b9bf11b4cda128": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " stille Prüfungen"
+  ],
+  "8a34037e889b8594": "Stille Prüfprotokolle",
+  "bd789ea249588233": "Im Chat einklappen",
+  "ba0ea89f656d50c3": "Roh-Durchläufe anzeigen",
+  "023183c5c38588c9": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " aktiv / ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " Aufgaben"
+  ],
+  "b303438fe2bb495c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " delegierte Aufgaben"
+  ],
+  "f65eaa21642bb1cb": "Delegierte Aufgaben",
+  "6eb2bb9019964617": "Von diesem Spezialisten gestartete Kind- und Peer-Arbeitssitzungen",
+  "ec2aa214b2db9970": "Rechnerübergreifend delegiert",
+  "1af047531d0c9c2e": [
+    "Peer-Aufgabe (Runde ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "145d8127cf4b5d26": "Subagent",
   "c984e6a1649820a5": "Bot pausiert",
   "f667feebc1ba7a2a": "Sentinel-Sonde schlägt fehl: Dienstblatt prüfen",
   "8b4fbff01756075e": [
@@ -40687,8 +40744,6 @@
   "fa4677516ef852b4": "Rollenvorlage",
   "e1359cc13dd2070f": "Einstellen & aktivieren",
   "3ebbac3f0636514e": "Bot-Entscheidung konnte nicht gesendet werden",
-  "0a0db598e9d397b2": "Snapshot hat sich vor der Freigabe geändert",
-  "2187f09404bcaa8a": "Der Bot wurde mit einer Drift-Warnung geweckt, damit er vor dem Handeln den aktuellen Zustand neu prüft.",
   "5742369cde28328b": "Optionale Notiz für den Bot...",
   "28664d4271fa43e1": "Optionale Notiz für den Bot",
   "c8f99ceed69bfa90": "Notiz ausblenden",
@@ -40697,6 +40752,15 @@
   "0304d4b932f10278": "Push wird wiederholt",
   "5f0f65aa4a9749fb": "Alarm bestätigen",
   "87239018303f7bdb": "Bot öffnen",
+  "f0468473ac5dfeee": [
+    "Zustand hat sich seit Erstellung der Karte geändert (jetzt ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "). Trotzdem freigeben?"
+  ],
+  "321c3a22a3470eb8": "Trotz Abweichung bestätigen",
   "a4ccf67c77362156": "Proaktive Bots",
   "79f129ff0ef55bdd": [
     {

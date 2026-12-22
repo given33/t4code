@@ -21027,6 +21027,22 @@
   "ab3eb29c2afd79f9": "Réponse requise",
   "bb587c71ad619254": "Impossible de charger les sous-agents",
   "56a3cb02e961194c": "Aucun sous-agent pour le moment",
+  "8843bf6d25e1adf2": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " contrôles silencieux affichés"
+  ],
+  "4f43fd81d0de88d8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " contrôles silencieux repliés"
+  ],
+  "bf109d7c6cf64ffe": "Replier",
+  "9d09a11ff4697af5": "Déplier",
   "98221e86b713e652": "Vérification…",
   "82bae19370780d87": "Vérifier à nouveau",
   "16a8dea865f34121": "Projet de destination",
@@ -40395,18 +40411,18 @@
   "c0a9dac4f8254095": "Nom du spécialiste",
   "bd357e8f03a3a98b": "Sous-titre court de mission",
   "8fcc52e0fc01d20b": "Périmètre (0 = Global, 1 = Dédié, N = Multi-projets)",
-  "ad6d180da56b23b7": "Global · Sans dépôt lié",
+  "b6447efa23b06b3a": "Global (aucun dépôt lié)",
   "8686297d8ead4c4a": "Entreprise",
   "7d8a64bde351e36f": "Appareils co-gérés (cerveau unique, portée multi-appareils)",
   "5c6493e88fc20ca6": "Verrouillé sur la machine locale (domaine entreprise)",
   "0711fa59945ade9a": "Même dépôt",
-  "ed88f5882f322c77": [
+  "3c86f43528542ac3": [
     "Posté sur ",
     {
       "i": 1,
       "v": "v"
     },
-    " · Spécialiste permanent 1v1"
+    " / Spécialiste 1v1 permanent"
   ],
   "6848686ec40ee487": "Pause",
   "201d08cd54a7c9b6": "Modèles rapides (Charte, PinBoard et sonde 0-token en 1 clic)",
@@ -40445,6 +40461,47 @@
   "5ca3ba392454c07f": "Retirer la mission Bot",
   "4506f0dd4a5e000c": "Ouvrir mission, PinBoard et périmètre du Bot",
   "9b15b545f218a2e8": "Promouvoir la discussion en spécialiste numérique (Bot)",
+  "a8b9bf11b4cda128": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " contrôles silencieux"
+  ],
+  "8a34037e889b8594": "Traces de contrôle silencieux",
+  "bd789ea249588233": "Replier dans le chat",
+  "ba0ea89f656d50c3": "Afficher les tours bruts",
+  "023183c5c38588c9": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " actives / ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " tâches"
+  ],
+  "b303438fe2bb495c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " tâches déléguées"
+  ],
+  "f65eaa21642bb1cb": "Tâches déléguées",
+  "6eb2bb9019964617": "Sessions enfants et paires déléguées par ce spécialiste",
+  "ec2aa214b2db9970": "Délégation inter-machines",
+  "1af047531d0c9c2e": [
+    "Tâche paire (tour ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "145d8127cf4b5d26": "Sous-agent",
   "c984e6a1649820a5": "Bot en pause",
   "f667feebc1ba7a2a": "Échec de la sonde sentinelle : vérifiez le panneau de service",
   "8b4fbff01756075e": [
@@ -40471,8 +40528,6 @@
   "fa4677516ef852b4": "Modèle de poste",
   "e1359cc13dd2070f": "Recruter et activer",
   "3ebbac3f0636514e": "Impossible d’envoyer la décision au Bot",
-  "0a0db598e9d397b2": "L’instantané a dérivé avant l’approbation",
-  "2187f09404bcaa8a": "Le Bot a été réveillé avec un avertissement de dérive afin de revérifier l’état actuel avant d’agir.",
   "5742369cde28328b": "Note facultative pour le Bot...",
   "28664d4271fa43e1": "Note facultative pour le Bot",
   "c8f99ceed69bfa90": "Masquer la note",
@@ -40481,6 +40536,15 @@
   "0304d4b932f10278": "Nouvel essai push",
   "5f0f65aa4a9749fb": "Acquitter l’alerte",
   "87239018303f7bdb": "Ouvrir le Bot",
+  "f0468473ac5dfeee": [
+    "L’état a changé depuis la création de cette carte (maintenant ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "). Approuver ?"
+  ],
+  "321c3a22a3470eb8": "Confirmer malgré l’écart",
   "a4ccf67c77362156": "Bots proactifs",
   "79f129ff0ef55bdd": [
     {

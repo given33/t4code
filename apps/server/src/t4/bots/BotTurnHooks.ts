@@ -19,12 +19,14 @@ export const noopPreparedBotTurn: PreparedBotTurn = {
 };
 
 export interface BotTurnHooksImpl {
+  readonly isOnDutyBot: (threadId: ThreadId) => Effect.Effect<boolean>;
   readonly prepareBotTurn: (input: {
     readonly threadId: ThreadId;
     readonly userMessageId: MessageId;
     readonly providerThreadId: ProviderThreadId;
     readonly nativeThreadId: string | undefined;
     readonly forceRedeliver: boolean;
+    readonly isCompactionTurn?: boolean | undefined;
   }) => Effect.Effect<PreparedBotTurn>;
   readonly recordScheduledGateCheck: (input: {
     readonly botThreadId: ThreadId;
@@ -44,6 +46,7 @@ export interface BotTurnHooksService extends BotTurnHooksImpl {
 }
 
 const noopImpl: BotTurnHooksImpl = {
+  isOnDutyBot: () => Effect.succeed(false),
   prepareBotTurn: () => Effect.succeed(noopPreparedBotTurn),
   recordScheduledGateCheck: () => Effect.void,
   recordScheduledWake: () => Effect.void,
@@ -64,6 +67,8 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const ref = yield* Ref.make<BotTurnHooksImpl>(noopImpl);
     return {
+      isOnDutyBot: (threadId) =>
+        Ref.get(ref).pipe(Effect.flatMap((impl) => impl.isOnDutyBot(threadId))),
       prepareBotTurn: (input) =>
         Ref.get(ref).pipe(Effect.flatMap((impl) => impl.prepareBotTurn(input))),
       recordScheduledGateCheck: (input) =>

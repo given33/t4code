@@ -161,7 +161,7 @@ function MobileBotContactRow(props: {
           </Text>
           <View className="shrink-0 flex-row items-center gap-1.5">
             <Text numberOfLines={1} className="text-2xs text-foreground-muted">
-              {`${machineLabel} · ${scopeLabel}`}
+              {`${machineLabel} / ${scopeLabel}`}
             </Text>
             {record.urgentInbox.length > 0 ? (
               <View className="rounded-full bg-warning/20 px-1.5 py-0.5">
@@ -188,7 +188,7 @@ function MobileBotContactRow(props: {
                 <RelativeTime timestamp={heartbeat.latestCheckedAt} />
               </Text>
               <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-foreground-muted">
-                {`· ${bot.roleSubtitle || gt`Sentinels normal`}`}
+                {`/ ${bot.roleSubtitle || gt`Sentinels normal`}`}
               </Text>
             </View>
           ) : (
@@ -450,7 +450,7 @@ function MobileHireBotSheet(props: {
         <FormSection title={gt`Governed scope (0 = Global, 1 = Dedicated, N = Multi-repo)`}>
           <View className="flex-row flex-wrap gap-1.5">
             <Button
-              label={gt`Global · No repo`}
+              label={gt`Global (no repo)`}
               size="compact"
               tone={assignedProjectIds.length === 0 ? "primary" : "secondary"}
               disabled={busy}

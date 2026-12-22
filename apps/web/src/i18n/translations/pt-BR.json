@@ -21162,6 +21162,23 @@
   "ab3eb29c2afd79f9": "Precisa de resposta",
   "bb587c71ad619254": "Não foi possível carregar os subagentes",
   "56a3cb02e961194c": "Nenhum subagente ainda",
+  "8843bf6d25e1adf2": [
+    "Mostrando ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " verificações silenciosas"
+  ],
+  "4f43fd81d0de88d8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " verificações silenciosas recolhidas"
+  ],
+  "bf109d7c6cf64ffe": "Recolher",
+  "9d09a11ff4697af5": "Expandir",
   "98221e86b713e652": "Verificando…",
   "82bae19370780d87": "Verificar novamente",
   "16a8dea865f34121": "Projeto de destino",
@@ -40558,18 +40575,18 @@
   "c0a9dac4f8254095": "Nome do especialista",
   "bd357e8f03a3a98b": "Subtítulo curto da função",
   "8fcc52e0fc01d20b": "Escopo (0 = Global, 1 = Dedicado, N = Multiprojeto)",
-  "ad6d180da56b23b7": "Global · Sem repositório",
+  "b6447efa23b06b3a": "Global (sem repositório vinculado)",
   "8686297d8ead4c4a": "Empresa",
   "7d8a64bde351e36f": "Dispositivos cogerenciados (cérebro único, alcance multidispositivo)",
   "5c6493e88fc20ca6": "Restrito à máquina local (domínio corporativo)",
   "0711fa59945ade9a": "Mesmo repo",
-  "ed88f5882f322c77": [
+  "3c86f43528542ac3": [
     "Alocado em ",
     {
       "i": 1,
       "v": "v"
     },
-    " · Especialista permanente 1v1"
+    " / Especialista 1v1 permanente"
   ],
   "6848686ec40ee487": "Pausar",
   "201d08cd54a7c9b6": "Playbooks rápidos (Charter, PinBoard e sonda 0-token em 1 clique)",
@@ -40608,6 +40625,47 @@
   "5ca3ba392454c07f": "Remover missão do Bot",
   "4506f0dd4a5e000c": "Abrir função, PinBoard e escopo do Bot",
   "9b15b545f218a2e8": "Promover conversa a especialista digital (Bot)",
+  "a8b9bf11b4cda128": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " verificações silenciosas"
+  ],
+  "8a34037e889b8594": "Registros de verificação silenciosa",
+  "bd789ea249588233": "Recolher no chat",
+  "ba0ea89f656d50c3": "Mostrar turnos originais",
+  "023183c5c38588c9": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ativas / ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " tarefas"
+  ],
+  "b303438fe2bb495c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " tarefas despachadas"
+  ],
+  "f65eaa21642bb1cb": "Tarefas despachadas",
+  "6eb2bb9019964617": "Sessões filhas e de pares despachadas por este especialista",
+  "ec2aa214b2db9970": "Delegação entre máquinas",
+  "1af047531d0c9c2e": [
+    "Tarefa de par (rodada ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "145d8127cf4b5d26": "Subagente",
   "c984e6a1649820a5": "Bot pausado",
   "f667feebc1ba7a2a": "Sonda sentinela falhando: verifique o painel de serviço",
   "8b4fbff01756075e": [
@@ -40634,8 +40692,6 @@
   "fa4677516ef852b4": "Modelo de função",
   "e1359cc13dd2070f": "Contratar e ativar",
   "3ebbac3f0636514e": "Não foi possível enviar a decisão do Bot",
-  "0a0db598e9d397b2": "O snapshot mudou antes da aprovação",
-  "2187f09404bcaa8a": "O Bot foi despertado com um aviso de divergência para revalidar o estado mais recente antes de agir.",
   "5742369cde28328b": "Nota opcional para o Bot...",
   "28664d4271fa43e1": "Nota opcional para o Bot",
   "c8f99ceed69bfa90": "Ocultar nota",
@@ -40644,6 +40700,15 @@
   "0304d4b932f10278": "Repetindo push",
   "5f0f65aa4a9749fb": "Confirmar alerta",
   "87239018303f7bdb": "Abrir Bot",
+  "f0468473ac5dfeee": [
+    "O estado mudou desde a criação deste cartão (agora ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "). Aprovar mesmo assim?"
+  ],
+  "321c3a22a3470eb8": "Confirmar mesmo com mudança",
   "a4ccf67c77362156": "Bots proativos",
   "79f129ff0ef55bdd": [
     {

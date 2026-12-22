@@ -1,15 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
 import {
   aggregateProactiveBotsAcrossEnvironments,
+  collectBotDispatchedTasks,
   createProactiveBotsEnvironmentAtoms,
+  EMPTY_BOT_DISPATCHED_TASKS,
   EMPTY_BOT_INBOX,
+  EMPTY_BOT_QUIET_CHECKS,
   EMPTY_BOT_SENTINELS,
   EMPTY_PROACTIVE_BOTS_STATE,
   resolveBotReachableEnvironmentIds,
   type AggregatedProactiveBotsSummary,
   type EnvironmentProactiveBotsState,
   type ScopedBotInboxCard,
+  type UnifiedBotDispatchedTask,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
   AuthOrchestrationReadScope,
@@ -17,17 +22,23 @@ import {
   resolveEnvironmentLabel,
   type EnvironmentId,
   type T4Bot,
+  type T4BotDispatchedPeerTask,
   type T4BotInboxItem,
+  type T4BotQuietCheck,
   type T4BotSentinel,
   type ThreadId,
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { useSyncExternalStore } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useProjects } from "./entities";
 import { environmentServerConfigsAtom } from "./server";
 import { environmentSession, sessionHasScope } from "./session";
+import { environmentThreadShells } from "./threads";
 import { workspaceConnections } from "./workspace";
+
+const quietBotThreadShellsAtom = quietThreadShellList(environmentThreadShells.threadShellsAtom);
 
 export const proactiveBotsEnvironment = createProactiveBotsEnvironmentAtoms(connectionAtomRuntime);
 
@@ -103,6 +114,30 @@ export const threadBotOpenInboxAtom = Atom.family((scopedKey: string) => {
   }).pipe(Atom.withLabel(`mobile:thread-bot-open-inbox:${scopedKey}`));
 });
 
+export const threadBotQuietChecksAtom = Atom.family((scopedKey: string) => {
+  const ref = parseScopedThreadKey(scopedKey);
+  return Atom.make((get): ReadonlyArray<T4BotQuietCheck> => {
+    if (ref === null) return EMPTY_BOT_QUIET_CHECKS;
+    return (
+      get(environmentProactiveBotsAtom(ref.environmentId)).quietChecksByThreadId.get(
+        ref.threadId,
+      ) ?? EMPTY_BOT_QUIET_CHECKS
+    );
+  }).pipe(Atom.withLabel(`mobile:thread-bot-quiet-checks:${scopedKey}`));
+});
+
+export const threadBotDispatchedPeerTasksAtom = Atom.family((scopedKey: string) => {
+  const ref = parseScopedThreadKey(scopedKey);
+  return Atom.make((get): ReadonlyArray<T4BotDispatchedPeerTask> => {
+    if (ref === null) return EMPTY_BOT_DISPATCHED_TASKS;
+    return (
+      get(environmentProactiveBotsAtom(ref.environmentId)).dispatchedTasksByThreadId.get(
+        ref.threadId,
+      ) ?? EMPTY_BOT_DISPATCHED_TASKS
+    );
+  }).pipe(Atom.withLabel(`mobile:thread-bot-dispatched-tasks:${scopedKey}`));
+});
+
 export function useThreadBot(environmentId: EnvironmentId, threadId: ThreadId): T4Bot | null {
   return useAtomValue(threadBotAtom(scopedThreadKey({ environmentId, threadId })));
 }
@@ -119,6 +154,63 @@ export function useThreadBotOpenInbox(
   threadId: ThreadId,
 ): ReadonlyArray<T4BotInboxItem> {
   return useAtomValue(threadBotOpenInboxAtom(scopedThreadKey({ environmentId, threadId })));
+}
+
+export function useThreadBotQuietChecks(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+): ReadonlyArray<T4BotQuietCheck> {
+  return useAtomValue(threadBotQuietChecksAtom(scopedThreadKey({ environmentId, threadId })));
+}
+
+export function useThreadBotDispatchedTasks(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+): ReadonlyArray<UnifiedBotDispatchedTask> {
+  const peerTasks = useAtomValue(
+    threadBotDispatchedPeerTasksAtom(scopedThreadKey({ environmentId, threadId })),
+  );
+  const allShells = useAtomValue(quietBotThreadShellsAtom);
+  const connected = useAtomValue(workspaceConnections.environmentsAtom);
+  const configs = useAtomValue(environmentServerConfigsAtom);
+  const labelById = new Map(
+    connected.map((env) => [
+      env.environmentId,
+      resolveEnvironmentLabel(configs.get(env.environmentId) ?? null, env.environmentLabel),
+    ]),
+  );
+  return collectBotDispatchedTasks({
+    botEnvironmentId: environmentId,
+    botThreadId: threadId,
+    peerTasks,
+    threadShells: allShells,
+    resolveEnvironmentLabel: (envId) => labelById.get(envId) ?? envId,
+  });
+}
+
+let mobileRevealedQuietThreadKeys: ReadonlySet<string> = new Set<string>();
+const mobileRevealedQuietListeners = new Set<() => void>();
+
+function subscribeMobileRevealedQuiet(listener: () => void): () => void {
+  mobileRevealedQuietListeners.add(listener);
+  return () => mobileRevealedQuietListeners.delete(listener);
+}
+
+export function toggleMobileRevealQuietBotTurns(threadKey: string): void {
+  const next = new Set(mobileRevealedQuietThreadKeys);
+  if (next.has(threadKey)) next.delete(threadKey);
+  else next.add(threadKey);
+  mobileRevealedQuietThreadKeys = next;
+  for (const listener of mobileRevealedQuietListeners) listener();
+}
+
+export function useIsBotQuietTurnsRevealed(threadKey: string): boolean {
+  const set = useSyncExternalStore(
+    subscribeMobileRevealedQuiet,
+    () => mobileRevealedQuietThreadKeys,
+    () => mobileRevealedQuietThreadKeys,
+  );
+  return threadKey !== "" && set.has(threadKey);
 }
 
 const multiEnvironmentProactiveBotsAtom = Atom.family((filterKey: string) =>

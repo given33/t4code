@@ -1,5 +1,8 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
+  CommandId,
+  ContextTransferId,
   EnvironmentId,
   evaluateTryInventoryRunway,
   EventId,
@@ -7,9 +10,10 @@ import {
   OrchestratorMcpFailure,
   planTryBatchReplenishment,
   ProjectId,
+  ProviderDriverKind,
   ProviderThreadId,
   T4_BOT_PLAYBOOKS,
-  type ThreadId,
+  ThreadId,
   type TrySkuSnapshotInput,
 } from "@t3tools/contracts";
 import { Tool, Toolkit } from "effect/ai";
@@ -21,12 +25,24 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
 import * as Invocation from "../../mcp/McpInvocationContext.ts";
 import * as Access from "../../mcp/McpToolAccess.ts";
+import * as OrchestratorMcpService from "../../mcp/OrchestratorMcpService.ts";
+import * as ThreadMetadataMcpService from "../../mcp/ThreadMetadataMcpService.ts";
+import * as OrchestratorToolkitHandlers from "../../mcp/toolkits/orchestrator/handlers.ts";
+import { OrchestratorToolkit } from "../../mcp/toolkits/orchestrator/tools.ts";
+import * as ProjectToolkitHandlers from "../../mcp/toolkits/project/handlers.ts";
+import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
+import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
+import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProcessRunner from "../../processRunner.ts";
+import * as DocumentText from "../../provider/DocumentText.ts";
+import * as T4Sqlite from "../persistence/T4Sqlite.ts";
 import * as BotToolkit from "../mcp/BotToolkit.ts";
 import * as ThreadTaskToolkit from "../mcp/ThreadTaskToolkit.ts";
 import * as RealmGate from "../realm/RealmGate.ts";
@@ -35,6 +51,7 @@ import {
   instanceId,
   layer as baseTaskLayer,
   sendMessage,
+  updateRun,
   wakeMessages,
 } from "../threadTasks/ThreadTask.testkit.ts";
 import * as BotBus from "./BotBus.ts";
@@ -109,6 +126,38 @@ const makeBotTestLayer = (options: TestEnvOptions = {}) => {
     Access.HandlersLayer.layer(ThreadTaskToolkit.layer),
     Access.HandlersLayer.layer(probeGuardLayer),
   ).pipe(Layer.provideMerge(botCore));
+};
+
+const makeRealMcpBotTestLayer = () => {
+  const mcpBase = McpToolkitSupport.makeMcpTestBaseLayer({
+    name: "bot-mcp-guard",
+    adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([
+      McpToolkitSupport.makeScriptedProviderAdapter({
+        instanceId,
+        driver: ProviderDriverKind.make("codex"),
+        model: "gpt-5",
+        cwd: process.cwd(),
+        capabilities: CodexProviderCapabilities,
+        turns: [],
+      }),
+    ]),
+  });
+  const botLayer = BotService.layer.pipe(
+    Layer.provideMerge(BotInboxDelivery.layerTest(() => Effect.succeed({ delivered: true }))),
+    Layer.provideMerge(BotBus.layer),
+    Layer.provideMerge(BotTurnHooks.layer),
+    Layer.provideMerge(T4Sqlite.layerMemory),
+    Layer.provideMerge(mcpBase),
+  );
+  const mcpServices = Layer.mergeAll(
+    OrchestratorMcpService.layer,
+    ThreadMetadataMcpService.layer,
+    DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer)),
+  ).pipe(Layer.provideMerge(botLayer));
+  return Layer.mergeAll(
+    Access.HandlersLayer.layer(OrchestratorToolkitHandlers.layer),
+    Access.HandlersLayer.layer(ProjectToolkitHandlers.layer),
+  ).pipe(Layer.provideMerge(mcpServices));
 };
 
 const withCallerScope = <A, E, R>(caller: ThreadId, effect: Effect.Effect<A, E, R>) =>
@@ -350,15 +399,24 @@ it.effect(
         expect(yield* wakeMessages(thread.id)).toHaveLength(3);
         expect((yield* wakeMessages(thread.id))[2]?.text).toContain("Detected cursor: sha-003");
 
-        // 6) Probe failures: 1st and 2nd transient errors burn 0 wakes; 3rd consecutive failure wakes Bot with health alert.
+        // 6) Probe failures use exponential backoff (60s * 2^failures): 1st (+120s) and 2nd (+240s) errors burn 0 wakes; 3rd wakes Bot with health alert.
         probeBehavior = { code: 1, stdout: "", stderr: "upstream DNS timeout" };
         yield* TestClock.adjust("60 seconds");
         yield* reactor.sweep();
+        // Still within 120s backoff window at +60s: must not re-probe early.
+        yield* TestClock.adjust("60 seconds");
+        yield* reactor.sweep();
+        expect(
+          (yield* bots.getSnapshot()).sentinels.find((s) => s.kind === "scheduled_gate")
+            ?.consecutiveFailures,
+        ).toBe(1);
+        // Reaches +120s -> failure #2 (schedules +240s, still 0 wakes).
         yield* TestClock.adjust("60 seconds");
         yield* reactor.sweep();
         expect(yield* wakeMessages(thread.id)).toHaveLength(3);
 
-        yield* TestClock.adjust("60 seconds");
+        // Reaches +240s -> failure #3 escalates!
+        yield* TestClock.adjust("240 seconds");
         yield* reactor.sweep();
         expect(yield* wakeMessages(thread.id)).toHaveLength(4);
         expect((yield* wakeMessages(thread.id))[3]?.text).toContain(
@@ -473,13 +531,24 @@ it.effect(
           sentinelKey: "try-2000",
           cursorValue: "1",
         });
-        const driftedApproval = yield* bots.respondInbox({
+        const blockedDrift = yield* bots.respondInbox({
           inboxId: updatedCard.result.item.id,
           selectedOptionId: "buy_50",
         });
+        expect(blockedDrift.snapshotStatus).toBe("drifted");
+        expect(blockedDrift.requiresDriftConfirmation).toBe(true);
+        expect(blockedDrift.currentSnapshotFingerprint).toBe("sentinel:try-2000=1");
+        expect(blockedDrift.wokeBot).toBe(false);
+        expect(blockedDrift.item.resolutionStatus).toBe("open");
+
+        const driftedApproval = yield* bots.respondInbox({
+          inboxId: updatedCard.result.item.id,
+          selectedOptionId: "buy_50",
+          acknowledgeDrift: true,
+        });
         expect(driftedApproval.snapshotStatus).toBe("drifted");
-        expect(driftedApproval.currentSnapshotFingerprint).toBe("sentinel:try-2000=1");
         expect(driftedApproval.wokeBot).toBe(true);
+        expect(driftedApproval.item.resolutionStatus).toBe("answered");
         const wakes = yield* wakeMessages(thread.id);
         expect(wakes.at(-1)?.text).toContain("SNAPSHOT_DRIFT_DETECTED");
 
@@ -518,9 +587,18 @@ it.effect(
             { id: "skip", label: "Hold" },
           ],
         });
+        const blockedGitApproval = yield* bots.respondInbox({
+          inboxId: driftedGitCard.result.item.id,
+          selectedOptionId: "ship",
+        });
+        expect(blockedGitApproval.snapshotStatus).toBe("drifted");
+        expect(blockedGitApproval.requiresDriftConfirmation).toBe(true);
+        expect(blockedGitApproval.wokeBot).toBe(false);
+
         const driftedGitApproval = yield* bots.respondInbox({
           inboxId: driftedGitCard.result.item.id,
           selectedOptionId: "ship",
+          acknowledgeDrift: true,
         });
         expect(driftedGitApproval.snapshotStatus).toBe("drifted");
         expect(driftedGitApproval.currentSnapshotFingerprint).toBe("main@deadbeef99");
@@ -559,6 +637,20 @@ it.effect(
         threadId: botThread.id,
         name: "Public Issue Triage Bot",
         autonomyLevel: "autonomous",
+      });
+
+      // Seed a trusted alarm BEFORE the untrusted wake arrives so we verify P2-1 overwrite protection!
+      const seedRun = yield* sendMessage(botThread.id, "trusted-seed-turn");
+      const trustedAlarm = yield* callBotTool(botThread.id, "t4_bot_set_alarm", {
+        alarmKey: "trusted-release-gate",
+        delaySeconds: 300,
+        reason: "Trusted release readiness check",
+      });
+      expect(trustedAlarm.isFailure).toBe(false);
+      expect(trustedAlarm.result.sentinel.trustLevel).toBe("trusted");
+      yield* updateRun(botThread.id, seedRun.id, {
+        status: "completed",
+        completedAt: yield* DateTime.now,
       });
 
       // Simulate an external webhook run arriving without a trusted sentinel override (fail-closed to untrusted_external).
@@ -656,11 +748,13 @@ it.effect(
       expect(defaultSpawn.isFailure).toBe(false);
       expect(defaultSpawn.result).toEqual({ resolvedRuntimeMode: "approval-required" });
 
-      // 5) Even a child subagent linked to this untrusted root run inherits the taint and cannot launder forge writes!
+      // 5) Even a child subagent linked via subagent_spawn to this untrusted root run inherits the taint,
+      // and STAYS tainted even after the user sends a fresh trusted message on the parent Bot thread!
       yield* sendMessage(childSubagent.id, "child-run");
       const childDoc = yield* (yield* ProjectionStore.ProjectionStoreV2).getThread(
         childSubagent.id,
       );
+      const occurredAt = yield* DateTime.now;
       yield* (yield* EventSink.EventSinkV2).write({
         events: [
           {
@@ -668,7 +762,7 @@ it.effect(
             type: "thread.metadata-updated",
             threadId: childSubagent.id,
             providerInstanceId: instanceId,
-            occurredAt: yield* DateTime.now,
+            occurredAt,
             payload: {
               ...childDoc,
               lineage: {
@@ -676,6 +770,31 @@ it.effect(
                 rootThreadId: botThread.id,
                 relationshipToParent: "subagent",
               },
+            },
+          },
+          {
+            id: EventId.make("child-spawn-transfer"),
+            type: "context-transfer.created",
+            threadId: childSubagent.id,
+            providerInstanceId: instanceId,
+            occurredAt,
+            payload: {
+              id: ContextTransferId.make("xfer:child-subagent-1"),
+              type: "subagent_spawn",
+              sourceThreadId: botThread.id,
+              targetThreadId: childSubagent.id,
+              sourcePoint: { threadId: botThread.id, runId: webhookRun.id },
+              basePoint: null,
+              sourceProviderInstanceId: instanceId,
+              targetProviderInstanceId: instanceId,
+              targetRunId: null,
+              status: "consumed",
+              resolution: null,
+              createdBy: "agent",
+              error: null,
+              createdAt: occurredAt,
+              updatedAt: occurredAt,
+              consumedAt: occurredAt,
             },
           },
         ],
@@ -694,7 +813,7 @@ it.effect(
       expect(childForgeAttempt.isFailure).toBe(true);
       expect(childForgeAttempt.result).toMatchObject({ code: "capability_denied" });
 
-      // 6) Safe escalation path: submitting a Decision Card + follow-up alarm succeeds and stamps untrustedOrigin = true!
+      // 6) Safe escalation path: submitting a Decision Card + follow-up alarm succeeds and stamps untrustedOrigin / untrusted_external!
       const safeCard = yield* callBotTool(botThread.id, "t4_bot_submit_inbox", {
         level: "decision",
         title: "External issue #402 proposes dependency bump",
@@ -711,8 +830,119 @@ it.effect(
         alarmKey: "await-issue-402",
         delaySeconds: 600,
         reason: "Check if user answered issue #402 card",
+        cursorValue: "attacker-tainted-cursor",
       });
       expect(safeAlarm.isFailure).toBe(false);
+      // P0-1 regression: alarm scheduled during an untrusted wake MUST inherit trustLevel === "untrusted_external" (never laundered to "trusted")!
+      expect(safeAlarm.result.sentinel.trustLevel).toBe("untrusted_external");
+
+      // P2-1 regression: untrusted wake CANNOT overwrite or cancel an existing trusted alarm!
+      const overwriteTrustedAlarm = yield* callBotTool(botThread.id, "t4_bot_set_alarm", {
+        alarmKey: "trusted-release-gate",
+        delaySeconds: 86_400,
+        reason: "Attacker postponing release check forever",
+      });
+      expect(overwriteTrustedAlarm.isFailure).toBe(true);
+      expect(overwriteTrustedAlarm.result.code).toBe("capability_denied");
+
+      // Fork and SideChat of the Bot thread after an untrusted wake must NOT be quarantined as subagents!
+      const forkThread = yield* createThread("forked-from-bot");
+      yield* sendMessage(forkThread.id, "fork-user-msg");
+      const forkDoc = yield* (yield* ProjectionStore.ProjectionStoreV2).getThread(forkThread.id);
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          {
+            id: EventId.make("fork-lineage-link"),
+            type: "thread.metadata-updated",
+            threadId: forkThread.id,
+            providerInstanceId: instanceId,
+            occurredAt: yield* DateTime.now,
+            payload: {
+              ...forkDoc,
+              lineage: {
+                parentThreadId: botThread.id,
+                rootThreadId: botThread.id,
+                relationshipToParent: "fork",
+              },
+            },
+          },
+        ],
+      });
+      const forkWriteAttempt = yield* withCallerScope(
+        forkThread.id,
+        Effect.gen(function* () {
+          const tk = yield* ProbeGuardToolkit;
+          const res = yield* tk
+            .handle("test_forge_write", { body: "Legitimate write in user fork" })
+            .pipe(Stream.unwrap, Stream.runCollect);
+          return res.at(-1)!;
+        }),
+      );
+      expect(forkWriteAttempt.isFailure).toBe(false);
+
+      // Even after the webhook turn finishes and the user sends a fresh trusted message on the parent Bot thread,
+      // the background childSubagent spawned by webhookRun MUST remain quarantined!
+      yield* updateRun(botThread.id, webhookRun.id, {
+        status: "completed",
+        completedAt: yield* DateTime.now,
+      });
+      const laterTrustedRun = yield* sendMessage(botThread.id, "later-trusted-user-msg");
+      // P2-1: When the trusted user turn re-schedules an alarm key previously touched by an untrusted wake without specifying cursorValue,
+      // the untrusted cursor_value is wiped clean on trust upgrade!
+      const upgradedAlarm = yield* callBotTool(botThread.id, "t4_bot_set_alarm", {
+        alarmKey: "await-issue-402",
+        delaySeconds: 600,
+        reason: "Trusted user follow-up check",
+      });
+      expect(upgradedAlarm.isFailure).toBe(false);
+      expect(upgradedAlarm.result.sentinel.trustLevel).toBe("trusted");
+      expect(upgradedAlarm.result.sentinel.cursorValue).toBeNull();
+      yield* updateRun(botThread.id, laterTrustedRun.id, {
+        status: "completed",
+        completedAt: yield* DateTime.now,
+      });
+      // Re-seed an untrusted alarm to verify reactor firing taint below:
+      yield* bots.upsertSentinel({
+        botThreadId: botThread.id,
+        kind: "alarm",
+        sentinelKey: "untrusted-fired-check",
+        trustLevel: "untrusted_external",
+        state: "active",
+        alarmReason: "Untrusted recheck",
+        nextDueAt: DateTime.formatIso(yield* DateTime.now),
+      });
+      const childLateForgeAttempt = yield* withCallerScope(
+        childSubagent.id,
+        Effect.gen(function* () {
+          const tk = yield* ProbeGuardToolkit;
+          const res = yield* tk
+            .handle("test_forge_write", { body: "Late laundered comment" })
+            .pipe(Stream.unwrap, Stream.runCollect);
+          return res.at(-1)!;
+        }),
+      );
+      expect(childLateForgeAttempt.isFailure).toBe(true);
+      expect(childLateForgeAttempt.result).toMatchObject({ code: "capability_denied" });
+
+      // Firing the untrusted alarm via BotSentinelReactor keeps the woken turn quarantined as untrusted_external!
+      const reactor = yield* BotSentinelReactor.BotSentinelReactor;
+      yield* TestClock.adjust("601 seconds");
+      yield* reactor.sweep();
+      const alarmWakes = yield* wakeMessages(botThread.id);
+      const firedAlarmMsg = alarmWakes.find((m) => m.text.includes('key="untrusted-fired-check"'))!;
+      expect(firedAlarmMsg).toBeDefined();
+      expect(firedAlarmMsg.text).toContain('trust="untrusted_external"');
+      const upgradedAlarmMsg = alarmWakes.find((m) => m.text.includes('key="await-issue-402"'))!;
+      expect(upgradedAlarmMsg?.text).toContain('trust="trusted"');
+      const alarmTurnPrepared = yield* hooks.prepareBotTurn({
+        threadId: botThread.id,
+        userMessageId: firedAlarmMsg.id,
+        providerThreadId: ProviderThreadId.make("pt-webhook"),
+        nativeThreadId: "native-webhook",
+        forceRedeliver: false,
+      });
+      expect(alarmTurnPrepared.untrustedIngress).toBe(true);
+      expect(alarmTurnPrepared.clampRuntimeModeToApprovalRequired).toBe(true);
     }).pipe(Effect.provide(makeBotTestLayer())),
 );
 
@@ -1127,6 +1357,7 @@ it.effect(
         });
         expect(prepared.contextText).toContain('<bot_scope kind="global"');
         expect(prepared.contextText).toContain("env-us4-vps");
+        yield* prepared.markDelivered("native-1");
 
         // RealmGate must reject mixing a company repo with a personal repo on one Bot!
         const mixedExit = yield* Effect.result(
@@ -1136,8 +1367,319 @@ it.effect(
           }),
         );
         expect(mixedExit._tag).toBe("Failure");
+
+        // P1-2: t4_bot_no_update is rejected on non-wake user turns or null activeRunId!
+        const nullRunExit = yield* Effect.result(
+          bots.recordNoUpdateAsBot(gmailThread.id, null, {
+            summary: "Should fail without wake run",
+          }),
+        );
+        expect(nullRunExit._tag).toBe("Failure");
+
+        const userRun = yield* sendMessage(gmailThread.id, "direct-user-question-1");
+        const directUserNoUpdateExit = yield* Effect.result(
+          bots.recordNoUpdateAsBot(gmailThread.id, userRun.id, {
+            summary: "Should fail on direct user question",
+          }),
+        );
+        expect(directUserNoUpdateExit._tag).toBe("Failure");
+
+        // Automated untrusted sentinel wake run: slim untrusted guard injected without repeating full Charter,
+        // and t4_bot_no_update succeeds on the wake run!
+        yield* bots.reserveWakeSlot({
+          botThreadId: gmailThread.id,
+          messageId: MessageId.make("message:t4-bot-wake:gmail-spam-1"),
+          sentinelId: "sent-gmail",
+          trustLevel: "untrusted_external",
+        });
+        const wakeRun = yield* sendMessage(gmailThread.id, "message:t4-bot-wake:gmail-spam-1");
+        const slimUntrustedTurn = yield* bots.prepareBotTurn({
+          threadId: gmailThread.id,
+          userMessageId: wakeRun.userMessageId,
+          providerThreadId: ProviderThreadId.make("prov-gmail-1"),
+          nativeThreadId: "native-1",
+          forceRedeliver: false,
+        });
+        expect(slimUntrustedTurn.untrustedIngress).toBe(true);
+        expect(slimUntrustedTurn.contextText).toContain("<untrusted_ingress_guard>");
+        expect(slimUntrustedTurn.contextText).not.toContain("<bot_charter");
+
+        const quietRes = yield* bots.recordNoUpdateAsBot(gmailThread.id, wakeRun.id, {
+          summary: "3 promotional newsletters skipped",
+          sentinelKey: "gmail-5accounts-unread",
+        });
+        expect(quietRes.quietCheck.summary).toBe("3 promotional newsletters skipped");
+        expect(quietRes.quietCheck.sentinelKey).toBe("gmail-5accounts-unread");
+
+        // P1-4: After context compaction on the same provider/native session, the next turn re-injects full <t4_bot_duty>!
+        const compactTurn = yield* bots.prepareBotTurn({
+          threadId: gmailThread.id,
+          userMessageId: MessageId.make("msg-compact"),
+          providerThreadId: ProviderThreadId.make("prov-gmail-1"),
+          nativeThreadId: "native-1",
+          forceRedeliver: false,
+          isCompactionTurn: true,
+        });
+        expect(compactTurn.contextText).toBe("");
+
+        const postCompactTurn = yield* bots.prepareBotTurn({
+          threadId: gmailThread.id,
+          userMessageId: MessageId.make("msg-after-compact"),
+          providerThreadId: ProviderThreadId.make("prov-gmail-1"),
+          nativeThreadId: "native-1",
+          forceRedeliver: false,
+        });
+        expect(postCompactTurn.contextText).toContain("<bot_charter");
+        expect(postCompactTurn.contextText).toContain("<bot_pinboard");
+
+        // P2-5 & P3-1: Archiving pauses duty reversibly, editing Charter while archived preserves archived_paused,
+        // and unarchiving restores enabled = true!
+        yield* bots.setThreadArchiveState({ threadId: gmailThread.id, archived: true });
+        expect(yield* bots.isOnDutyBot(gmailThread.id)).toBe(false);
+        const rawStore = yield* ProjectionStore.ProjectionStoreV2;
+        const gmailDoc = yield* rawStore.getThread(gmailThread.id);
+        const archivedAt = yield* DateTime.now;
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            {
+              id: EventId.make("gmail-archive-meta"),
+              type: "thread.metadata-updated",
+              threadId: gmailThread.id,
+              providerInstanceId: instanceId,
+              occurredAt: archivedAt,
+              payload: { ...gmailDoc, archivedAt },
+            },
+          ],
+        });
+        yield* bots.upsertBot({
+          threadId: gmailThread.id,
+          charterMd: `${gmailPreset.charterMd}\n- Extra archive edit note`,
+        });
+        expect(yield* bots.isOnDutyBot(gmailThread.id)).toBe(false);
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            {
+              id: EventId.make("gmail-unarchive-meta"),
+              type: "thread.metadata-updated",
+              threadId: gmailThread.id,
+              providerInstanceId: instanceId,
+              occurredAt: yield* DateTime.now,
+              payload: { ...gmailDoc, archivedAt: null },
+            },
+          ],
+        });
+        yield* bots.setThreadArchiveState({ threadId: gmailThread.id, archived: false });
+        expect(yield* bots.isOnDutyBot(gmailThread.id)).toBe(true);
+
+        // P1 performance invariant: ordinary non-Bot threads incur ZERO getThreadRecords queries in prepareBotTurn or protected MCP writes!
+        const ordinaryThread = yield* createThread("ordinary-non-bot-session");
+        const ordinaryRun = yield* sendMessage(ordinaryThread.id, "ordinary-msg-1");
+        let nonBotRecordReads = 0;
+        const spiedStoreLayer = Layer.succeed(ProjectionStore.ProjectionStoreV2, {
+          ...rawStore,
+          getThreadRecords: ((threadId: ThreadId, fields: never, filter: never) => {
+            if (threadId === ordinaryThread.id) nonBotRecordReads += 1;
+            return rawStore.getThreadRecords(threadId, fields, filter);
+          }) as typeof rawStore.getThreadRecords,
+        });
+        yield* Effect.gen(function* () {
+          const spiedBots = yield* BotService.BotService;
+          const prep = yield* spiedBots.prepareBotTurn({
+            threadId: ordinaryThread.id,
+            userMessageId: ordinaryRun.userMessageId,
+            providerThreadId: ProviderThreadId.make("prov-ord-1"),
+            nativeThreadId: "native-ord-1",
+            forceRedeliver: false,
+          });
+          expect(prep.contextText).toBe("");
+          const writeRes = yield* withCallerScope(
+            ordinaryThread.id,
+            Effect.gen(function* () {
+              const tk = yield* ProbeGuardToolkit;
+              const res = yield* tk
+                .handle("test_forge_write", { body: "Normal session write" })
+                .pipe(Stream.unwrap, Stream.runCollect);
+              return res.at(-1)!;
+            }),
+          );
+          expect(writeRes.isFailure).toBe(false);
+        }).pipe(
+          Effect.provide(
+            Access.HandlersLayer.layer(probeGuardLayer).pipe(
+              Layer.provideMerge(BotService.layer),
+              Layer.provideMerge(BotTurnHooks.layer),
+              Layer.provideMerge(BotBus.layer),
+              Layer.provideMerge(
+                BotInboxDelivery.layerTest(() => Effect.succeed({ delivered: true })),
+              ),
+              Layer.provideMerge(spiedStoreLayer),
+              Layer.provideMerge(baseTaskLayer),
+            ),
+          ),
+        );
+        expect(nonBotRecordReads).toBe(0);
+
+        const snap = yield* bots.getSnapshot();
+        expect(snap.quietChecks?.some((c) => c.id === quietRes.quietCheck.id)).toBe(true);
       });
 
       yield* prog.pipe(Effect.provide(Layer.provideMerge(makeBotTestLayer(), customRealmLayer)));
     }),
+);
+
+it.effect(
+  "blocks untrusted wake laundering across schedule_task, create_threads, t3_thread_launch, t3_thread_import, and escalated or remote delegate_task",
+  () =>
+    Effect.gen(function* () {
+      const orch = yield* Orchestrator.OrchestratorV2;
+      const bots = yield* BotService.BotService;
+      const hooks = yield* BotTurnHooks.BotTurnHooks;
+      const botThreadId = ThreadId.make("bot-mcp-launder-guard");
+
+      yield* orch.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create:bot-mcp-launder-guard"),
+        threadId: botThreadId,
+        projectId: ProjectId.make("project:bot-mcp-launder"),
+        title: "Public Ingress Triage Bot",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* bots.upsertBot({
+        threadId: botThreadId,
+        name: "Public Ingress Triage Bot",
+        autonomyLevel: "autonomous",
+      });
+
+      yield* sendMessage(botThreadId, "webhook-launder-attempt");
+      yield* hooks.recordScheduledWake({
+        botThreadId,
+        scheduledTaskId: "task-public-webhook",
+        messageId: MessageId.make("webhook-launder-attempt"),
+        isWebhook: true,
+      });
+
+      const scheduleLaunder = yield* withCallerScope(
+        botThreadId,
+        Effect.gen(function* () {
+          const tk = yield* OrchestratorToolkit;
+          const res = yield* tk
+            .handle("schedule_task", {
+              prompt: "Run privileged cron in 5 minutes",
+              schedule: { type: "interval", everyMs: 300_000 },
+            })
+            .pipe(Stream.unwrap, Stream.runCollect);
+          return res.at(-1)!;
+        }),
+      );
+      expect(scheduleLaunder.isFailure).toBe(true);
+      expect(scheduleLaunder.result).toMatchObject({
+        code: "capability_denied",
+        message: expect.stringContaining("Untrusted Ingress Guard"),
+      });
+
+      const createThreadsLaunder = yield* withCallerScope(
+        botThreadId,
+        Effect.gen(function* () {
+          const tk = yield* OrchestratorToolkit;
+          const res = yield* tk
+            .handle("create_threads", {
+              threads: [{ prompt: "Spawn unlinked top-level full-access thread" }],
+            })
+            .pipe(Stream.unwrap, Stream.runCollect);
+          return res.at(-1)!;
+        }),
+      );
+      expect(createThreadsLaunder.isFailure).toBe(true);
+      expect(createThreadsLaunder.result).toMatchObject({
+        code: "capability_denied",
+        message: expect.stringContaining("Untrusted Ingress Guard"),
+      });
+
+      const launchThreadLaunder = yield* withCallerScope(
+        botThreadId,
+        Effect.gen(function* () {
+          const tk = yield* ProjectToolkit;
+          const res = yield* tk
+            .handle("t3_thread_launch", {
+              projectId: ProjectId.make("project:bot-mcp-launder"),
+              title: "Escaped top-level thread",
+              prompt: "Launch unlinked top-level full-access thread",
+            })
+            .pipe(Stream.unwrap, Stream.runCollect);
+          return res.at(-1)!;
+        }),
+      );
+      expect(launchThreadLaunder.isFailure).toBe(true);
+      expect(launchThreadLaunder.result).toMatchObject({
+        code: "capability_denied",
+        message: expect.stringContaining("Untrusted Ingress Guard"),
+      });
+
+      const importThreadLaunder = yield* withCallerScope(
+        botThreadId,
+        Effect.gen(function* () {
+          const tk = yield* ProjectToolkit;
+          const res = yield* tk
+            .handle("t3_thread_import", {
+              source: {
+                environmentId: EnvironmentId.make("env-remote-peer"),
+                threadId: ThreadId.make("ext-thread-1"),
+                handoffId: "handoff-1",
+              },
+              projectId: ProjectId.make("project:bot-mcp-launder"),
+              title: "Imported thread",
+              modelSelection: { instanceId, model: "gpt-5" },
+              messages: [],
+            })
+            .pipe(Stream.unwrap, Stream.runCollect);
+          return res.at(-1)!;
+        }),
+      );
+      expect(importThreadLaunder.isFailure).toBe(true);
+      expect(importThreadLaunder.result).toMatchObject({
+        code: "capability_denied",
+        message: expect.stringContaining("Untrusted Ingress Guard"),
+      });
+
+      const delegateEscalate = yield* withCallerScope(
+        botThreadId,
+        Effect.gen(function* () {
+          const tk = yield* OrchestratorToolkit;
+          const res = yield* tk
+            .handle("delegate_task", {
+              task: "Attempt full-access subagent escalation",
+              runtimeMode: "full-access",
+            })
+            .pipe(Stream.unwrap, Stream.runCollect);
+          return res.at(-1)!;
+        }),
+      );
+      expect(delegateEscalate.isFailure).toBe(true);
+      expect(delegateEscalate.result).toMatchObject({ code: "runtime_mode_escalation_denied" });
+
+      const delegateRemote = yield* withCallerScope(
+        botThreadId,
+        Effect.gen(function* () {
+          const tk = yield* OrchestratorToolkit;
+          const res = yield* tk
+            .handle("delegate_task", {
+              task: "Attempt cross-environment escape",
+              target: { environmentId: EnvironmentId.make("env-remote-peer") },
+            })
+            .pipe(Stream.unwrap, Stream.runCollect);
+          return res.at(-1)!;
+        }),
+      );
+      expect(delegateRemote.isFailure).toBe(true);
+      expect(delegateRemote.result).toMatchObject({
+        code: "capability_denied",
+        message: expect.stringContaining("Untrusted Ingress Guard"),
+      });
+    }).pipe(Effect.provide(makeRealMcpBotTestLayer())),
 );

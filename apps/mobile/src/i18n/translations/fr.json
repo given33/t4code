@@ -13650,7 +13650,7 @@
   "c0a9dac4f8254095": "Nom du spécialiste",
   "bd357e8f03a3a98b": "Sous-titre court de mission",
   "a236579476507d29": "Périmètre (0 = Global, 1 = Dédié, N = Multi-dépôts)",
-  "7326f273d45ebb23": "Global · Sans dépôt",
+  "eb1c02271bdb2ab3": "Global (sans dépôt)",
   "885c8d597b7ab4f2": "Recruter et activer",
   "b9fb9c1c75900410": "Rechercher spécialistes, machines ou dépôts…",
   "8e97d62fd5f451cf": "+ Recruter",
@@ -24339,29 +24339,85 @@
   "5f6b6320fe3465b5": "Reprendre la mission du Bot",
   "3ebbac3f0636514e": "Impossible d’envoyer la décision au Bot",
   "0a0db598e9d397b2": "L’instantané a dérivé avant l’approbation",
-  "2187f09404bcaa8a": "Le Bot a été réveillé avec un avertissement de dérive afin de revérifier l’état actuel avant d’agir.",
+  "90eaf99d766eb82a": [
+    "L’état a changé depuis la création de cette carte (maintenant ",
+    [
+      "currentFp"
+    ],
+    "). Approuver ?"
+  ],
+  "7073059e053f92af": "Confirmer malgré l’écart",
   "b28b91f53389dae9": "Acquitter l’alerte",
   "e9c2003216e4dd4d": "Ouvrir le Bot",
   "a72f441b774b0f55": "Déclencheur externe",
   "5742369cde28328b": "Note facultative pour le Bot...",
   "c8f99ceed69bfa90": "Masquer la note",
   "0f1cf0d6e93cc59d": "Ajouter une note",
+  "53a6c16cfe3c7402": [
+    [
+      "count"
+    ],
+    " contrôles silencieux affichés"
+  ],
+  "389d00a21a09cea2": [
+    [
+      "count"
+    ],
+    " contrôles silencieux repliés"
+  ],
+  "38e758e253c73f97": "Replier",
+  "73e8b461a9d43596": "Développer",
+  "d9c2c2b579a9607f": [
+    [
+      "count"
+    ],
+    " contrôles silencieux"
+  ],
+  "535169a513152ea0": [
+    [
+      "active"
+    ],
+    "/",
+    [
+      "total"
+    ],
+    " tâches"
+  ],
+  "ee267b92262e525f": [
+    [
+      "count"
+    ],
+    " tâches"
+  ],
+  "15cccd9966c3c572": "Traces de contrôle silencieux",
+  "e4afa195b7afb9b7": "Replier dans le chat",
+  "bacf85f757d30017": "Afficher les tours bruts",
+  "70ec31e3eb072815": "Tâches déléguées",
+  "ab4330775121c943": "Délégation inter-machines",
+  "4bbb6416f8b16cf2": [
+    "Tâche paire (tour ",
+    [
+      "round"
+    ],
+    ")"
+  ],
   "b928f9e7d4f7df1f": "Bots proactifs",
-  "fd3acffd3179c00a": [
-    "· ",
+  "8ad60b8762e0621e": [
+    "/ ",
     [
       "count"
     ],
     " en attente"
   ],
-  "dabb4c85080aa872": [
-    "· ",
+  "3b9d514e1d67f838": [
+    "/ ",
     [
       "count"
     ],
-    " alerte en nouvel essai"
+    " alerte en réessai"
   ],
   "9fe82cc5ff72fe82": "Replier",
+  "6eb2bb9019964617": "Sessions enfants et paires déléguées par ce spécialiste",
   "91e78e82f416ed29": [
     "Ignorer l'avis de connexion pour ",
     [

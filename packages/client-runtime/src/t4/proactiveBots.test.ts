@@ -1,12 +1,19 @@
 import {
+  AuthOrchestrationOperateScope,
+  AuthTerminalOperateScope,
+  clientRpcRequiredScopes,
   EnvironmentId,
+  MessageId,
   ProjectId,
+  RunId,
   T4BotInboxId,
+  T4BotQuietCheckId,
   T4BotSentinelId,
   type T4Bot,
   type T4BotInboxItem,
   type T4BotSentinel,
   ThreadId,
+  WS_METHODS,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -15,8 +22,11 @@ import {
   applyBotEventForEnvironment,
   botContextRelevanceRank,
   botMatchesScopedProjectFilter,
+  collectBotDispatchedTasks,
+  collectQuietBotRunAndMessageIds,
   deriveBotMonogram,
   EMPTY_PROACTIVE_BOTS_STATE,
+  foldQuietBotTimelineEntries,
   formatBotMachineBadge,
   formatBotScopeSummary,
   resolveBotReachableEnvironmentIds,
@@ -271,5 +281,293 @@ describe("proactiveBots client-runtime aggregation", () => {
     ]);
     expect(stockout.status).toBe("critical");
     expect(stockout.sentinelStdout).toBe("WAKE:ALERT|CRITICAL|2000:stockout:0h");
+  });
+
+  it("collects quiet run filters and merges local subagents, cross-machine delegates, and peer dispatches", () => {
+    const envWork = EnvironmentId.make("env-work");
+    const envUs4 = EnvironmentId.make("env-us4");
+    const botThread = ThreadId.make("bot-main");
+    const localChild = ThreadId.make("sub-worktree-1");
+    const remoteChild = ThreadId.make("sub-us4-1");
+    const peerTarget = ThreadId.make("peer-release-1");
+
+    const quietFilter = collectQuietBotRunAndMessageIds([
+      {
+        id: T4BotQuietCheckId.make("qchk-1"),
+        botThreadId: botThread,
+        runId: RunId.make("run-quiet-1"),
+        userMessageId: MessageId.make("message:t4-bot-wake:1"),
+        sentinelKey: "gmail-5accounts-unread",
+        summary: "3 promotional emails skipped",
+        createdAt: "2026-12-22T01:00:00.000Z",
+      },
+    ]);
+    expect([...quietFilter.quietRunIds]).toEqual(["run-quiet-1"]);
+    expect([...quietFilter.quietUserMessageIds]).toEqual(["message:t4-bot-wake:1"]);
+
+    const tasks = collectBotDispatchedTasks({
+      botEnvironmentId: envWork,
+      botThreadId: botThread,
+      peerTasks: [
+        {
+          taskId: "tt-1",
+          botThreadId: botThread,
+          targetThreadId: peerTarget,
+          targetTitle: "Cut macOS & iOS release",
+          round: 2,
+          state: "blocked",
+          resumeHint: "Awaiting signing approval",
+          createdAt: "2026-12-22T01:01:00.000Z",
+          updatedAt: "2026-12-22T01:04:00.000Z",
+        },
+      ],
+      threadShells: [
+        {
+          id: localChild,
+          environmentId: envWork,
+          title: "Port upstream PR #1620",
+          lineage: {
+            rootThreadId: botThread,
+            parentThreadId: botThread,
+            relationshipToParent: "subagent",
+          },
+          archivedAt: null,
+          hasPendingApprovals: false,
+          hasPendingUserInput: false,
+          pendingSubagentRequest: null,
+          runtime: null,
+          remoteWorking: false,
+          latestRun: {
+            runId: RunId.make("r-sub"),
+            status: "completed",
+            requestedAt: "2026-12-22T01:00:00.000Z",
+            startedAt: "2026-12-22T01:00:00.000Z",
+            completedAt: "2026-12-22T01:02:00.000Z",
+            assistantMessageId: null,
+          },
+          updatedAt: "2026-12-22T01:02:00.000Z",
+        },
+        {
+          id: remoteChild,
+          environmentId: envUs4,
+          title: "Verify US4 TRY inventory cache",
+          lineage: {
+            rootThreadId: remoteChild,
+            parentThreadId: null,
+            relationshipToParent: null,
+          },
+          delegatedFrom: {
+            environmentId: envWork,
+            threadId: botThread,
+            title: "T4 Steward",
+          },
+          archivedAt: null,
+          hasPendingApprovals: false,
+          hasPendingUserInput: false,
+          pendingSubagentRequest: null,
+          runtime: {
+            providerInstanceId: "codex" as never,
+            providerName: "codex",
+            status: "running",
+            activeRunId: null,
+            lastError: null,
+            updatedAt: "2026-12-22T01:03:00.000Z",
+          },
+          remoteWorking: true,
+          latestRun: null,
+          updatedAt: "2026-12-22T01:03:00.000Z",
+        },
+        {
+          id: ThreadId.make("fork-of-bot"),
+          environmentId: envWork,
+          title: "User Fork of Bot (must not appear as subagent)",
+          lineage: {
+            rootThreadId: botThread,
+            parentThreadId: botThread,
+            relationshipToParent: "fork",
+          },
+          archivedAt: null,
+          hasPendingApprovals: false,
+          hasPendingUserInput: false,
+          pendingSubagentRequest: null,
+          runtime: null,
+          remoteWorking: false,
+          latestRun: null,
+          updatedAt: "2026-12-22T01:05:00.000Z",
+        },
+        {
+          id: ThreadId.make("sidechat-of-bot"),
+          environmentId: envWork,
+          title: "Side chat on Bot (must not appear as subagent)",
+          lineage: {
+            rootThreadId: botThread,
+            parentThreadId: botThread,
+            relationshipToParent: "subagent",
+            sideChat: true,
+          },
+          archivedAt: null,
+          hasPendingApprovals: false,
+          hasPendingUserInput: false,
+          pendingSubagentRequest: null,
+          runtime: null,
+          remoteWorking: false,
+          latestRun: null,
+          updatedAt: "2026-12-22T01:06:00.000Z",
+        },
+        {
+          id: ThreadId.make("archived-subagent"),
+          environmentId: envWork,
+          title: "Archived old subagent",
+          lineage: {
+            rootThreadId: botThread,
+            parentThreadId: botThread,
+            relationshipToParent: "subagent",
+          },
+          archivedAt: "2026-12-21T00:00:00.000Z",
+          hasPendingApprovals: false,
+          hasPendingUserInput: false,
+          pendingSubagentRequest: null,
+          runtime: null,
+          remoteWorking: false,
+          latestRun: null,
+          updatedAt: "2026-12-21T00:00:00.000Z",
+        },
+      ],
+      resolveEnvironmentLabel: (id) => (id === envUs4 ? "US4" : "Work"),
+    });
+
+    expect(tasks.map((t) => [t.title, t.kind, t.status, t.targetEnvironmentLabel])).toEqual([
+      ["Cut macOS & iOS release", "peer_dispatch", "blocked", "Work"],
+      ["Verify US4 TRY inventory cache", "remote_delegate", "working", "US4"],
+      ["Port upstream PR #1620", "subagent", "completed", "Work"],
+    ]);
+  });
+
+  it("folds >50 projected quiet wake runs with inline seam counts, rejects non-wake/steered/failed runs, and enforces terminal:operate on sentinel gateCommand", () => {
+    expect(
+      clientRpcRequiredScopes(WS_METHODS.botsUpsertSentinel, {
+        botThreadId: "thread-1",
+        kind: "scheduled_gate",
+        sentinelKey: "upstream",
+        state: "active",
+      }),
+    ).toEqual([AuthOrchestrationOperateScope, AuthTerminalOperateScope]);
+
+    expect(
+      clientRpcRequiredScopes(WS_METHODS.botsUpsertSentinel, {
+        botThreadId: "thread-1",
+        kind: "alarm",
+        sentinelKey: "recheck",
+      }),
+    ).toEqual([AuthOrchestrationOperateScope]);
+
+    type MockRow = {
+      readonly id: string;
+      readonly runId: string;
+      readonly role: "user" | "assistant";
+      readonly wake: boolean;
+      readonly error?: boolean;
+    };
+    const rows: MockRow[] = [];
+    const turnItems: Array<{
+      readonly item: {
+        readonly runId: string;
+        readonly type: string;
+        readonly status: string;
+        readonly toolName: string;
+      };
+    }> = [];
+
+    // 55 silent wake runs before a real user conversation (proving run #1 never resurrects past 50!).
+    for (let i = 1; i <= 55; i++) {
+      const runId = `run-wake-${i}`;
+      rows.push(
+        { id: `message:t4-bot-wake:${i}`, runId, role: "user", wake: true },
+        { id: `reply-${i}`, runId, role: "assistant", wake: false },
+      );
+      turnItems.push({
+        item: {
+          runId,
+          type: "dynamic_tool",
+          status: "completed",
+          toolName: "mcp__t3-code__t4_bot_no_update",
+        },
+      });
+    }
+
+    // A direct user question where the LLM mistakenly called no_update (MUST NOT fold!).
+    rows.push(
+      { id: "msg-user-ask", runId: "run-direct", role: "user", wake: false },
+      { id: "msg-user-reply", runId: "run-direct", role: "assistant", wake: false },
+    );
+    turnItems.push({
+      item: {
+        runId: "run-direct",
+        type: "dynamic_tool",
+        status: "completed",
+        toolName: "t4_bot_no_update",
+      },
+    });
+
+    // A wake run that the user steered into mid-turn (MUST NOT fold!).
+    rows.push(
+      { id: "message:t4-bot-wake:steered", runId: "run-steered", role: "user", wake: true },
+      { id: "msg-user-steer", runId: "run-steered", role: "user", wake: false },
+      { id: "msg-steered-reply", runId: "run-steered", role: "assistant", wake: false },
+    );
+    turnItems.push({
+      item: {
+        runId: "run-steered",
+        type: "dynamic_tool",
+        status: "completed",
+        toolName: "t4_bot_no_update",
+      },
+    });
+
+    // 2 trailing quiet checks at the bottom of the chat.
+    for (const k of [56, 57]) {
+      const runId = `run-wake-${k}`;
+      rows.push(
+        { id: `message:t4-bot-wake:${k}`, runId, role: "user", wake: true },
+        { id: `reply-${k}`, runId, role: "assistant", wake: false },
+      );
+      turnItems.push({
+        item: {
+          runId,
+          type: "dynamic_tool",
+          status: "completed",
+          toolName: "t4_bot_no_update",
+        },
+      });
+    }
+
+    const folded = foldQuietBotTimelineEntries({
+      entries: rows,
+      turnItems,
+      quietChecks: [],
+      revealQuiet: false,
+      inspectEntry: (row) => ({
+        id: row.id,
+        runId: row.runId,
+        isAnchorRow: true,
+        isErrorEntry: row.error,
+        message: {
+          id: row.id,
+          role: row.role,
+          isScheduledOrBotWakePrompt: row.wake,
+        },
+      }),
+    });
+
+    expect(folded.totalQuietRunCount).toBe(57);
+    expect(folded.foldedSeamsByBeforeId.get("msg-user-ask")).toBe(55);
+    expect(folded.tailFoldedCount).toBe(2);
+    expect(folded.entries.map((r) => r.id)).toEqual([
+      "msg-user-ask",
+      "msg-user-reply",
+      "message:t4-bot-wake:steered",
+      "msg-user-steer",
+      "msg-steered-reply",
+    ]);
   });
 });
