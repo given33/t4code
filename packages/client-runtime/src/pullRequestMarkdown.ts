@@ -1,5 +1,7 @@
 import { markdownFlowLineLookup } from "@t3tools/shared/markdownChunks";
 import { markdownLinkDestinationScanner } from "@t3tools/shared/markdownLinks";
+import * as Effect from "effect/Effect";
+import { Atom } from "effect/reactivity";
 import { GITHUB_EMOJI_ALIASES } from "./githubEmojiAliases.ts";
 import { sourceControlClients } from "./sourceControlClients.ts";
 
@@ -20,6 +22,7 @@ export type PullRequestBodySegment =
       readonly kind: "attachment";
       readonly url: string;
       readonly media: "video" | "image" | "unknown";
+      readonly label?: string;
     }
   | {
       readonly id: string;
@@ -55,17 +58,35 @@ const VIDEO_TAG_MAX_LINES = 8;
 
 // A tab after up to three spaces still reaches the fourth column.
 const INDENTED_CODE_PATTERN = /^(?: {4}| {0,3}\t)/u;
+const HTML_COMMENT_START_PATTERN = /^ {0,3}<!--/u;
 const HTML_PRE_START_PATTERN = /^ {0,3}<pre(?=[ \t>]|\r?$)/iu;
 const HTML_PRE_END_PATTERN = /<\/pre>/iu;
 const BARE_URL_PATTERN = /^<?(https?:\/\/\S+?)>?$/u;
 const IMAGE_EXTENSION_PATTERN = /\.(?:png|jpe?g|gif|webp|avif|heic|heif|svg)$/iu;
-const MARKDOWN_LINK_PATTERN = /^\[[^\]]*\]\((https?:\/\/[^\s)]+)\)$/u;
+// A destination unescapes backslashed ASCII punctuation and decodes character references
+// (`&amp;`); a link with a reference stays Markdown so its parser decodes it.
+const MARKDOWN_DESTINATION_TOKEN_PATTERN =
+  /\\([!-/:-@[-`{-~])|&(?:#\d{1,7}|#[xX][\da-fA-F]{1,6}|[A-Za-z][A-Za-z\d]{1,31});/gu;
 const VIDEO_EXTENSION_PATTERN = /\.(?:mp4|webm|mov|m4v|ogv)$/iu;
 
-// Stops at the next `<`, so matching stays linear in the length of the line.
-const VIDEO_TAG_SRC_PATTERN = /<(?:video|source)\b[^<>]*\bsrc\s*=\s*["']([^"']+)["']/iu;
-// A commented-out <source> must not win over a live one; an unclosed comment consumes the block.
-const HTML_COMMENT_BLOCK_PATTERN = /<!--.*?(?:-->|$)/gsu;
+// Consume comments as a unit so a disabled <source> cannot win over a live one.
+// An unclosed comment consumes the rest of the bounded video block in one pass.
+const VIDEO_SOURCE_TAG_PATTERN =
+  /<!--.*?(?:-->|$)|<(?:video|source)(?=[\s/>])((?:[^<>"']|"[^"]*"|'[^']*')*)>/gisu;
+const HTML_ATTRIBUTE_PATTERN = /([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`]+)))?/gu;
+const HTML_AMPERSAND_REFERENCE_PATTERN = /&(?:amp|AMP|#0*38|#[xX]0*26);/gu;
+
+function videoTagSource(html: string): string | undefined {
+  for (const tag of html.matchAll(VIDEO_SOURCE_TAG_PATTERN)) {
+    if (tag[1] === undefined) continue;
+    for (const attribute of tag[1].matchAll(HTML_ATTRIBUTE_PATTERN)) {
+      if (attribute[1]!.toLowerCase() !== "src") continue;
+      const value = attribute[2] ?? attribute[3] ?? attribute[4];
+      if (value) return value.replace(HTML_AMPERSAND_REFERENCE_PATTERN, "&");
+    }
+  }
+  return undefined;
+}
 
 const STANDALONE_VIDEO_TAG_PATTERN = /^\s*<video\b/iu;
 const VIDEO_TAG_END_PATTERN = /<\/video>\s*$/iu;
@@ -93,6 +114,23 @@ function webUrl(url: string): URL | null {
   } catch {
     return null;
   }
+}
+
+/** Index just past the code span opened at `start`, or past the backtick run when none closes it. */
+function codeSpanEnd(text: string, start: number): number {
+  let open = start;
+  while (text[open] === "`") open += 1;
+  for (let index = open; index < text.length;) {
+    if (text[index] !== "`") {
+      index += 1;
+      continue;
+    }
+    let close = index;
+    while (text[close] === "`") close += 1;
+    if (close - index === open - start) return close;
+    index = close;
+  }
+  return open;
 }
 
 /**
@@ -190,31 +228,79 @@ function declarationScanFits(source: string): boolean {
   }
   return true;
 }
+
+function standaloneMarkdownLink(trimmed: string): { label: string; url: string } | null {
+  if (!trimmed.startsWith("[")) return null;
+  // A label may nest balanced brackets; an escaped `\]` or one inside a code span never closes it.
+  let closeBracket = -1;
+  for (let index = 1, depth = 0; index < trimmed.length && closeBracket < 0; index += 1) {
+    const character = trimmed[index];
+    if (character === "\\") index += 1;
+    else if (character === "`") index = codeSpanEnd(trimmed, index) - 1;
+    else if (character === "[") depth += 1;
+    else if (character === "]" && depth-- === 0) closeBracket = index;
+  }
+  if (closeBracket < 0 || trimmed[closeBracket + 1] !== "(") return null;
+  const destination = markdownLinkDestinationScanner(trimmed)(closeBracket + 1);
+  if (destination === null || destination.end !== trimmed.length) return null;
+  let hasCharacterReference = false;
+  const url = trimmed
+    .slice(destination.hrefStart, destination.hrefEnd)
+    .replace(MARKDOWN_DESTINATION_TOKEN_PATTERN, (token, escaped: string | undefined) => {
+      if (escaped !== undefined) return escaped;
+      hasCharacterReference = true;
+      return token;
+    });
+  return url && !hasCharacterReference ? { label: trimmed.slice(1, closeBracket), url } : null;
+}
+
 function attachmentFromLine(
   line: string,
   resolveUrl: ((url: string) => string) | undefined,
-): { url: string; media: "video" | "image" | "unknown" } | null {
+): Omit<Extract<PullRequestBodySegment, { kind: "attachment" }>, "id" | "kind"> | null {
   const trimmed = line.trim();
   const isImage = resolveUrl !== undefined && trimmed.startsWith("![");
-  const source =
-    BARE_URL_PATTERN.exec(trimmed)?.[1] ??
-    MARKDOWN_LINK_PATTERN.exec(isImage ? trimmed.slice(1) : trimmed)?.[1];
+  const link = standaloneMarkdownLink(isImage ? trimmed.slice(1) : trimmed);
+  const source = link?.url ?? BARE_URL_PATTERN.exec(trimmed)?.[1];
   if (source === undefined) return null;
   const url = resolveUrl?.(source) ?? source;
   // Only the path names the file: `report?file=demo.mp4` is a page, not a video.
   const path = webUrl(url)?.pathname;
   if (path === undefined) return null;
-  if (
-    VIDEO_EXTENSION_PATTERN.test(path) ||
-    sourceControlClients.mediaUrl(url)?.kind === "video"
-  ) {
-    return { url, media: "video" };
-  }
-  // Embedded `![]()` images render through the Markdown view; only a video written as an image
-  // (GitLab uploads) is lifted here so the player can play it.
-  if (isImage) return null;
-  if (IMAGE_EXTENSION_PATTERN.test(path)) return { url, media: "image" };
-  return null;
+  const media = VIDEO_EXTENSION_PATTERN.test(path)
+    ? "video"
+    : IMAGE_EXTENSION_PATTERN.test(path)
+      ? "image"
+      : sourceControlClients.mediaUrl(url)?.kind;
+  if (media === undefined || (isImage && media !== "video")) return null;
+  const label = link?.label.trim();
+  return label ? { url, media, label } : { url, media };
+}
+
+export function makePullRequestMediaKindAtom(
+  fetchMedia: (
+    url: string,
+    options: { headers: Record<string, string>; signal: AbortSignal },
+  ) => Promise<Pick<Response, "ok" | "headers" | "body">>,
+) {
+  return Atom.family((url: string | null) =>
+    Atom.make(
+      Effect.promise(async (signal) => {
+        if (url === null) return null;
+        try {
+          const response = await fetchMedia(url, { headers: { Range: "bytes=0-0" }, signal });
+          void response.body?.cancel().catch(() => undefined);
+          if (!response.ok) return null;
+          const type = response.headers.get("content-type")?.trim().toLowerCase();
+          if (type?.startsWith("image/")) return "image" as const;
+          if (type?.startsWith("video/")) return "video" as const;
+          return null;
+        } catch {
+          return null;
+        }
+      }),
+    ),
+  );
 }
 
 type TableRows = ReadonlyArray<ReadonlyArray<PullRequestBodyTableCell>>;
@@ -394,8 +480,10 @@ function splitBodyAt(
   let openFence: {
     readonly marker: string;
     readonly flushLeft: boolean;
+    /** Columns of a list item the fence opened in; a less indented line ends the item and fence. */
     readonly itemIndent: number;
   } | null = null;
+  let openComment = false;
   let openPre = false;
   // Whether the paragraph so far ends in a `<!--` that nothing closed yet: a comment only if the
   // parse says so, as a code span, an escape or a block that ends the paragraph can undo it.
@@ -438,7 +526,19 @@ function splitBodyAt(
       markdown.push(line);
       continue;
     }
-    if (openFence?.itemIndent && line.trim() && indentColumns(line) < openFence.itemIndent) {
+    if (openComment) {
+      if (line.includes("-->")) {
+        openComment = false;
+      }
+      markdown.push(line);
+      continue;
+    }
+    if (
+      openFence !== null &&
+      openFence.itemIndent > 0 &&
+      line.trim() &&
+      indentColumns(line) < openFence.itemIndent
+    ) {
       openFence = null;
     }
     // In a list item a closer may sit four or more columns in; only the parse can tell.
@@ -510,6 +610,11 @@ function splitBodyAt(
       markdown.push(line);
       continue;
     }
+    if (HTML_COMMENT_START_PATTERN.test(line)) {
+      openComment = !line.includes("-->");
+      markdown.push(line);
+      continue;
+    }
     if (HTML_PRE_START_PATTERN.test(index === 0 ? line.replace(/^\uFEFF/u, "") : line)) {
       openPre = !HTML_PRE_END_PATTERN.test(line);
       markdown.push(line);
@@ -564,12 +669,8 @@ function splitBodyAt(
     while (cursor < lastCandidate && !VIDEO_TAG_CLOSE_PATTERN.test(lines[cursor]!)) {
       cursor += 1;
     }
-    const videoBlock = lines
-      .slice(index, cursor + 1)
-      .join("\n")
-      .replace(HTML_COMMENT_BLOCK_PATTERN, "");
     const source = VIDEO_TAG_END_PATTERN.test(lines[cursor]!)
-      ? VIDEO_TAG_SRC_PATTERN.exec(videoBlock)?.[1]
+      ? videoTagSource(lines.slice(index, cursor + 1).join("\n"))
       : undefined;
     if (source !== undefined && webUrl(source) !== null) {
       flushMarkdown();
