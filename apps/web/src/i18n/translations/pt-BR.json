@@ -11158,6 +11158,7 @@
   ],
   "466fedece1f482ae": "Modelo",
   "46762a54d2e352f2": "Mantenha Control pressionado ao rolar para dar zoom na janela. Os atalhos de teclado (Ctrl+, Ctrl−, Ctrl0) continuam disponíveis.",
+  "6f5bfe04ffa0bc77": "Preenche automaticamente o comando ACP local do DeepSeek Harness.",
   "467875da50db85b7": "nova thread projeto provedor esforço de raciocínio",
   "467c8192b9726ba6": "Reabrir thread",
   "4680723b6d1db669": [
@@ -39161,6 +39162,24 @@
   "f1026d907399cab9": "Abrir subagente",
   "f1057208d1899124": "adiar predefinições horários mais tarde hoje à noite amanhã próxima semana lembrar",
   "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "a8bc86bccd132861": [
+    "Preencher rápido ",
+    [
+      "name"
+    ],
+    " (",
+    [
+      "command"
+    ],
+    ")"
+  ],
+  "096381c4d0360f1e": [
+    "Preencher ",
+    [
+      "name"
+    ]
+  ],
+  "921657839f047fa9": "Preencher",
   "f106196e1bc1a00a": "Não foi possível destacar a pré-visualização",
   "f10b3c4292c41962": "Despertar agora",
   "f1163af4ee00a757": [

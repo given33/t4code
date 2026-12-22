@@ -11154,6 +11154,7 @@
   ],
   "466fedece1f482ae": "Modell",
   "46762a54d2e352f2": "Håll ned Control medan du skrollar för att zooma fönstret. Kortkommandon (Ctrl+, Ctrl−, Ctrl0) fungerar fortfarande.",
+  "6f5bfe04ffa0bc77": "Förifyller det lokala ACP-kommandot för DeepSeek Harness.",
   "467875da50db85b7": "ny tråd projekt leverantör resonemang ansträngning reasoning effort",
   "467c8192b9726ba6": "Markera tråden som ej klar",
   "4680723b6d1db669": [
@@ -39135,6 +39136,24 @@
   "f1026d907399cab9": "Öppna subagent",
   "f1057208d1899124": "snooza förval tider senare i kväll i morgon nästa vecka påminn snooze",
   "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "a8bc86bccd132861": [
+    "Snabbfyll ",
+    [
+      "name"
+    ],
+    " (",
+    [
+      "command"
+    ],
+    ")"
+  ],
+  "096381c4d0360f1e": [
+    "Förifyll ",
+    [
+      "name"
+    ]
+  ],
+  "921657839f047fa9": "Förifyll",
   "f106196e1bc1a00a": "Det gick inte att bryta ut förhandsvisningen",
   "f10b3c4292c41962": "Väck nu",
   "f1163af4ee00a757": [

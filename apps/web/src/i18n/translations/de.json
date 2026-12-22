@@ -11184,6 +11184,7 @@
   ],
   "466fedece1f482ae": "Modell",
   "46762a54d2e352f2": "Halte Control beim Scrollen gedrückt, um das Fenster zu zoomen. Tastenkürzel (Ctrl+, Ctrl−, Ctrl0) bleiben verfügbar.",
+  "6f5bfe04ffa0bc77": "Füllt den lokalen ACP-Befehl für DeepSeek Harness vorab aus.",
   "467875da50db85b7": "neuer thread projekt anbieter reasoning aufwand",
   "467c8192b9726ba6": "Erledigt aufheben",
   "4680723b6d1db669": [
@@ -39208,6 +39209,24 @@
   "f1026d907399cab9": "Subagent öffnen",
   "f1057208d1899124": "zurückstellen vorlagen zeiten später heute abend morgen nächste woche erinnern",
   "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "a8bc86bccd132861": [
+    "Schnell ausfüllen: ",
+    [
+      "name"
+    ],
+    " (",
+    [
+      "command"
+    ],
+    ")"
+  ],
+  "096381c4d0360f1e": [
+    [
+      "name"
+    ],
+    " vorausfüllen"
+  ],
+  "921657839f047fa9": "Vorausfüllen",
   "f106196e1bc1a00a": "Vorschau kann nicht ausgelagert werden",
   "f10b3c4292c41962": "Jetzt wecken",
   "f1163af4ee00a757": [

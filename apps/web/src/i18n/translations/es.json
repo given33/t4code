@@ -11166,6 +11166,7 @@
   ],
   "466fedece1f482ae": "Modelo",
   "46762a54d2e352f2": "Mantén pulsado Control al desplazarte para hacer zoom en la ventana. Los atajos de teclado (Ctrl+, Ctrl−, Ctrl0) siguen disponibles.",
+  "6f5bfe04ffa0bc77": "Rellena automáticamente el comando ACP local de DeepSeek Harness.",
   "467875da50db85b7": "hilo nuevo proyecto proveedor esfuerzo de razonamiento",
   "467c8192b9726ba6": "Quitar hilo de resueltos",
   "4680723b6d1db669": [
@@ -39206,6 +39207,24 @@
   "f1026d907399cab9": "Abrir subagente",
   "f1057208d1899124": "posponer valores predefinidos horas más tarde esta noche mañana la próxima semana recordar",
   "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "a8bc86bccd132861": [
+    "Rellenar rápido ",
+    [
+      "name"
+    ],
+    " (",
+    [
+      "command"
+    ],
+    ")"
+  ],
+  "096381c4d0360f1e": [
+    "Rellenar ",
+    [
+      "name"
+    ]
+  ],
+  "921657839f047fa9": "Rellenar",
   "f106196e1bc1a00a": "No se puede separar la vista previa",
   "f10b3c4292c41962": "Reactivar ahora",
   "f1163af4ee00a757": [

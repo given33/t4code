@@ -64,6 +64,8 @@ import { AddManagedCodexAccountDialog } from "./CodexSetupSection";
 import { MultipleAccountsNote } from "./MultipleAccountsNote";
 import { ProviderEnvironmentSection } from "./ProviderInstanceCard";
 import { useSecretSources } from "./SecretSourceInput";
+import { buildLocalAcpPresetConfig, type LocalAcpPreset } from "./t4/localAcpPresets";
+import { LocalAcpQuickPresetButtons } from "./t4/LocalAcpPresetCards";
 
 const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
 const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
@@ -386,6 +388,25 @@ export function AddProviderInstanceDialog({
     setHasAttemptedSubmit(false);
   };
 
+  const handleLocalAcpPreset = (preset: LocalAcpPreset) => {
+    setShowMoreProviders(true);
+    setDriver(ACP_REGISTRY_DRIVER_KIND);
+    setSelectedAcp(null);
+    setIsManualAcpConfiguration(true);
+    setConfigByDriver((existing) => ({
+      ...existing,
+      [ACP_REGISTRY_DRIVER_KIND]: buildLocalAcpPresetConfig(preset),
+    }));
+    setIdentityByDriver((existing) =>
+      updateProviderIdentityDraft(existing, ACP_REGISTRY_DRIVER_KIND, {
+        label: preset.name,
+        instanceIdOverride: null,
+      }),
+    );
+    setLocalEnvironment([]);
+    setHasAttemptedSubmit(false);
+  };
+
   // A policy that owns this driver's launch settings also rules out ChatGPT's own runtime.
   const driverLocks = managedInstanceLocks(managedPolicy, driver, m);
 
@@ -527,7 +548,7 @@ export function AddProviderInstanceDialog({
 
               {wizardStep === 0 && (moreDriverOptions.length > 0 || acpRegistryAllowed) ? (
                 <Collapsible open={showMoreProviders} onOpenChange={setShowMoreProviders}>
-                  <div className="flex pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2">
                     <CollapsibleTrigger render={<Button variant="ghost-muted" size="xs" />}>
                       {showMoreProviders ? gt`Show less` : gt`Show more`}
                       <ChevronDownIcon
@@ -535,6 +556,12 @@ export function AddProviderInstanceDialog({
                         className={cn("transition-transform", showMoreProviders && "rotate-180")}
                       />
                     </CollapsibleTrigger>
+                    {!showMoreProviders && acpRegistryAllowed ? (
+                      <LocalAcpQuickPresetButtons
+                        disabled={isPreparingRegistryAgent}
+                        onSelect={handleLocalAcpPreset}
+                      />
+                    ) : null}
                   </div>
                   {/* WizardPanel already animates its height, so the fold opens without its own. */}
                   <CollapsiblePanel animate={false}>
@@ -612,6 +639,7 @@ export function AddProviderInstanceDialog({
                             onPrepared={handleAcpPrepared}
                             onManualConfiguration={handleManualAcpConfiguration}
                             onLocalConfiguration={handleLocalAcpConfiguration}
+                            onLocalPreset={handleLocalAcpPreset}
                           />
                           {isAcpRegistry && hasAttemptedSubmit && acpSelectionError ? (
                             <p role="alert" className="mt-2 text-2xs text-destructive">

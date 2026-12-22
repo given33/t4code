@@ -11121,6 +11121,7 @@
   ],
   "466fedece1f482ae": "Modèle",
   "46762a54d2e352f2": "Maintenez Contrôle en faisant défiler pour zoomer la fenêtre. Les raccourcis clavier (Ctrl+, Ctrl−, Ctrl0) restent disponibles.",
+  "6f5bfe04ffa0bc77": "Préremplit la commande ACP locale de DeepSeek Harness.",
   "467875da50db85b7": "nouveau fil projet fournisseur effort de raisonnement",
   "467c8192b9726ba6": "Rouvrir le fil",
   "4680723b6d1db669": [
@@ -39002,6 +39003,24 @@
   "f1026d907399cab9": "Ouvrir le sous-agent",
   "f1057208d1899124": "reporter préréglages heures plus tard ce soir demain semaine prochaine rappel",
   "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "a8bc86bccd132861": [
+    "Préremplir ",
+    [
+      "name"
+    ],
+    " (",
+    [
+      "command"
+    ],
+    ")"
+  ],
+  "096381c4d0360f1e": [
+    "Préremplir ",
+    [
+      "name"
+    ]
+  ],
+  "921657839f047fa9": "Préremplir",
   "f106196e1bc1a00a": "Impossible de détacher l’aperçu",
   "f10b3c4292c41962": "Réveiller maintenant",
   "f1163af4ee00a757": [

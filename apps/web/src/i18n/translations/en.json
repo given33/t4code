@@ -40612,6 +40612,24 @@
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
   "f105ebba00bd4f07": "Could not start a review guide",
+  "a8bc86bccd132861": [
+    "Quick-fill ",
+    [
+      "name"
+    ],
+    " (",
+    [
+      "command"
+    ],
+    ")"
+  ],
+  "096381c4d0360f1e": [
+    "Pre-fill ",
+    [
+      "name"
+    ]
+  ],
+  "921657839f047fa9": "Pre-fill",
   "6998418d4df68e62": "Usage limits source",
   "4e5062ee07628835": "Auto prefers Magpie when available. Magpie only skips native quota checks for this provider.",
   "948d1109c4f74870": "Magpie only",
@@ -40646,6 +40664,7 @@
   "7abcb8005c471e4f": "Swipe horizontally with two fingers on a trackpad to go back or forward.",
   "1e8e07b9fc5b69a2": "Hold Command or Control while scrolling to zoom the window. Keyboard shortcuts (⌘+, ⌘−, ⌘0) stay available.",
   "46762a54d2e352f2": "Hold Control while scrolling to zoom the window. Keyboard shortcuts (Ctrl+, Ctrl−, Ctrl0) stay available.",
+  "6f5bfe04ffa0bc77": "Pre-fills the local DeepSeek Harness ACP command.",
   "11766a744a63d1c6": "The provider update could not be started.",
   "5fd1464ec1c029ce": "@ mention menu",
   "49fd8f65950a963a": "Edit Bot Duty",

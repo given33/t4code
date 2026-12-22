@@ -1001,6 +1001,22 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 
 ---
 
+### 51. Local ACP Quick-Fill Presets (`DeepSeek Harness / dsh`)
+
+<!-- t4-lock: local-acp-presets -->
+
+- **Status**: `Locked`
+- **Surfaces**: Web / Desktop (`AddProviderInstanceDialog`, `AcpRegistrySearchStep`, and all callers including Settings → Providers, Composer `+ Add provider`, and Welcome)
+- **Protected Paths**:
+  - `apps/web/src/components/settings/t4/localAcpPresets.ts`
+  - `apps/web/src/components/settings/t4/LocalAcpPresetCards.tsx`
+  - `apps/web/src/components/settings/t4/localAcpPresets.test.ts`
+- **Non-Negotiable Invariants**:
+  - Keep preset definitions and UI isolated under `apps/web/src/components/settings/t4/` with minimal hook points in `AddProviderInstanceDialog.tsx` and `AcpRegistrySearchStep.tsx`.
+  - Provide a one-click **DeepSeek Harness (`dsh`)** quick-fill entry both beside `Show more` on Step 0 (when `acpRegistry` is allowed by managed policy) and inside `AcpRegistrySearchStep` (matched offline against `deepseek` / `dsh` queries so searching never falls into an empty-state dead end), pre-filling `{ source: "local", commandPath: "dsh", commandArgs: ["--profile", "acp"] }` and label `"DeepSeek Harness"`.
+
+---
+
 ## Retired Customizations
 
 Reverted to upstream because upstream now covers the need (keep these out of future ports):

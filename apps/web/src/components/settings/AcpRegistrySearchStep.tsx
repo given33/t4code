@@ -31,6 +31,8 @@ import { isConfiguredAcpRegistryAgent } from "./AddProviderInstanceDialog.logic"
 import { ProviderDriverKind } from "@t3tools/contracts";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "./providerDriverMeta";
+import { matchingLocalAcpPresets, type LocalAcpPreset } from "./t4/localAcpPresets";
+import { LocalAcpPresetSection } from "./t4/LocalAcpPresetCards";
 
 function errorMessage(error: unknown, m: M): string {
   return error instanceof Error && error.message.trim()
@@ -137,6 +139,7 @@ interface AcpRegistrySearchStepProps {
   readonly onPrepared: (agent: AcpRegistrySearchAgent) => void;
   readonly onManualConfiguration: () => void;
   readonly onLocalConfiguration?: () => void;
+  readonly onLocalPreset?: (preset: LocalAcpPreset) => void;
 }
 
 export function AcpRegistrySearchStep({
@@ -146,6 +149,7 @@ export function AcpRegistrySearchStep({
   onPrepared,
   onManualConfiguration,
   onLocalConfiguration,
+  onLocalPreset,
 }: AcpRegistrySearchStepProps) {
   const gt = useGT();
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
@@ -162,9 +166,10 @@ export function AcpRegistrySearchStep({
 
   const results =
     search.data?.agents.filter((agent) => !FIRST_CLASS_REGISTRY_AGENT_IDS.has(agent.id)) ?? null;
+  const localPresets = onLocalPreset ? matchingLocalAcpPresets(query) : [];
   const isInitialSearch = search.isPending && results === null;
   const isRefreshing = search.isPending && results !== null;
-  const resultCount = results?.length ?? 0;
+  const resultCount = (results?.length ?? 0) + localPresets.length;
 
   return (
     <section className="grid gap-3" aria-labelledby="acp-registry-search-heading">
@@ -239,6 +244,15 @@ export function AcpRegistrySearchStep({
         </Alert>
       ) : null}
 
+      {onLocalPreset ? (
+        <LocalAcpPresetSection
+          presets={localPresets}
+          providerInstances={providerInstances}
+          disabled={preparingId !== null}
+          onSelect={onLocalPreset}
+        />
+      ) : null}
+
       {isInitialSearch ? (
         <div className="flex min-h-20 items-center justify-center text-sm text-muted-foreground">
           <T>Searching the registry...</T>
@@ -247,14 +261,16 @@ export function AcpRegistrySearchStep({
 
       {results ? (
         results.length === 0 ? (
-          <div className="flex min-h-28 flex-col items-center justify-center rounded-2xl border border-dashed px-4 text-center">
-            <p className="text-sm font-medium">
-              <T>No compatible agents found</T>
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              <T>Try a broader search.</T>
-            </p>
-          </div>
+          localPresets.length > 0 ? null : (
+            <div className="flex min-h-28 flex-col items-center justify-center rounded-2xl border border-dashed px-4 text-center">
+              <p className="text-sm font-medium">
+                <T>No compatible agents found</T>
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                <T>Try a broader search.</T>
+              </p>
+            </div>
+          )
         ) : (
           <ScrollArea scrollFade className="max-h-64">
             <div className="pr-2.5">
