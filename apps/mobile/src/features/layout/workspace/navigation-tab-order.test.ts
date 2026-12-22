@@ -88,6 +88,9 @@ describe("navigation tab order", () => {
       "issues",
     ]);
     expect(toggleNavigationTabVisibility(hidden, "usage")).toEqual([]);
+    const hiddenBots = toggleNavigationTabVisibility(["pullRequests", "issues"], "bots");
+    expect(visibleNavigationTabs(undefined, hiddenBots)).toEqual(["threads", "usage"]);
+    expect(toggleNavigationTabVisibility(hiddenBots, "bots")).toEqual(["pullRequests", "issues"]);
     expect(visibleNavigationTabs(order, [], 5)).toEqual(order);
     expect(enabledNavigationTabs(undefined, ["home", "inbox", "settings"])).toEqual(
       NAVIGATION_TAB_ORDER,
