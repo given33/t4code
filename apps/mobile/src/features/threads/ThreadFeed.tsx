@@ -2607,7 +2607,7 @@ function renderFeedEntry(
           {intentBadge.label}
           {intentBadge.problemLabel ? (
             <>
-              {intentBadge.label ? " · " : null}
+              {intentBadge.label ? " / " : null}
               <Text className="font-t3-medium text-xs text-danger-foreground">
                 {intentBadge.problemLabel}
               </Text>

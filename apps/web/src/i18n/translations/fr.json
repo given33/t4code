@@ -21199,7 +21199,9 @@
     ],
     " (invité)"
   ],
+  "70e007bc58648755": "Annulé",
   "2f61fd8d7d7dc60d": "En attente de lecture par l’agent. Il lit les réorientations entre deux étapes, une fois la commande en cours terminée.",
+  "c200964be0b383bb": "Arrêté avant que l’agent ne confirme la lecture. Le message n’a peut-être pas été remis.",
   "90005ecaf617a07c": "Initialement en file d’attente, puis promu pour réorienter le tour actif",
   "ad7ed8b0d622f0f2": "A réorienté le tour actif",
   "5661986afecc9e5e": "Réorientation · en attente de lecture",
@@ -40971,7 +40973,7 @@
   "066217798e6896ad": "Agent",
   "ff1728d6a7065373": "En cours",
   "946196e49bad6204": "Clos",
-  "8dd0e7b79df436bd": "Source thread",
+  "8dd0e7b79df436bd": "Fil source",
   "bf0839704ed2585c": "Draft in new thread",
   "d49ee9f7be32b94b": "Edit & link thread",
   "35f03276bbe3bb40": "Project todos & memory",

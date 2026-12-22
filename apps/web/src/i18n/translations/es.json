@@ -21371,7 +21371,9 @@
     ],
     " (invitado)"
   ],
+  "70e007bc58648755": "Cancelado",
   "2f61fd8d7d7dc60d": "Esperando a que el agente lea esto. Lee las redirecciones entre pasos, cuando termina un comando en ejecución.",
+  "c200964be0b383bb": "Se detuvo antes de que el agente confirmara la lectura. Es posible que el mensaje no se haya entregado.",
   "90005ecaf617a07c": "Se puso en cola y luego se promovió para redirigir el turno activo",
   "ad7ed8b0d622f0f2": "Redirigió el turno activo",
   "5661986afecc9e5e": "Redirección · esperando a que se lea",
@@ -41190,7 +41192,7 @@
   "066217798e6896ad": "Agente",
   "ff1728d6a7065373": "Working",
   "946196e49bad6204": "Settled",
-  "8dd0e7b79df436bd": "Source thread",
+  "8dd0e7b79df436bd": "Hilo de origen",
   "bf0839704ed2585c": "Draft in new thread",
   "d49ee9f7be32b94b": "Edit & link thread",
   "35f03276bbe3bb40": "Project todos & memory",

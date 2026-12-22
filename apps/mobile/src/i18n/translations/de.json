@@ -13858,7 +13858,22 @@
   "694a0a4d9edc1b90": "Kurze Rollenbeschreibung (optional)",
   "e9c4c3d028af2ffb": "Projektbereich",
   "42ce9bb96b73aca1": "Erstellen & starten",
-  "cc61c0e08d01bcfe": "Alle",
+  "e22df4bd8772007b": [
+    [
+      "count"
+    ],
+    " Umgebungen"
+  ],
+  "c78cedf4dcf332c7": "Workspace-Bots",
+  "f1d76aa6d6ca22e1": "Alle Bereiche",
+  "ad8ff85bd24d7eb8": "T4 Code, Bots",
+  "22bce906cfb793b2": "Neuer Bot",
+  "2a456efbe0797ffa": "Spezialisten suchen",
+  "cead0ae04f6089b2": "Bots nach Umgebung filtern",
+  "8d9ee0cc07a03027": "Bots nach Bereich filtern",
+  "d0a5e5c79927b9f7": "Bots mit ausstehender Entscheidung filtern",
+  "baa4c1e318c71171": "Bot-Filter zurücksetzen",
+  "5b7a10450b9b39b8": "Keine Ergebnisse",
   "f639d85cc9fed48b": "Noch keine aktiven Bots",
   "e000613916a6a3ec": "Keine passenden Bots",
   "9bdbea8bf24bf450": [
@@ -13870,6 +13885,7 @@
   ],
   "2c7c84597e5584b4": "Erstelle einen Bot, um Repositories zu überwachen, Updates zusammenzufassen oder geplante Prüfungen auszuführen.",
   "a95c11f836f3f968": "Setze die Filter zurück oder wechsle die Umgebung.",
+  "34d3e322be10a349": "Filter zurücksetzen",
   "8e9fac01bf77c0da": "Wartet auf Ihre Entscheidung",
   "f809264e08dbdbe2": "Global",
   "b31dec8344ccab3f": "Projekt-Bots",
@@ -15288,7 +15304,6 @@
     ],
     "“ durchsucht werden. Ändere die Suche, um es erneut zu versuchen."
   ],
-  "5b7a10450b9b39b8": "Keine Ergebnisse",
   "18472ab165b6dce3": [
     "Keine Threads für „",
     [
@@ -15364,16 +15379,6 @@
   ],
   "ec7b0cdfbad3781b": "Letzte Suchanfragen",
   "864ca44018ff0359": "Suchverlauf löschen",
-  "e22df4bd8772007b": [
-    [
-      "count"
-    ],
-    " Umgebungen"
-  ],
-  "c78cedf4dcf332c7": "Workspace-Bots",
-  "f1d76aa6d6ca22e1": "Alle Bereiche",
-  "ad8ff85bd24d7eb8": "T4 Code, Bots",
-  "22bce906cfb793b2": "Neuer Bot",
   "b80b9f86f2172c46": "Alle Projekte",
   "c1231b32f9415bee": [
     [
@@ -15662,7 +15667,6 @@
     "…"
   ],
   "bc35c6ff2b81f3f4": "Sortierung",
-  "34d3e322be10a349": "Filter zurücksetzen",
   "5e187b57c02408b8": "Mir zugewiesene Issues",
   "4414a8cc89aee2a4": "Nach Status filtern",
   "f2fd6e03515d9abc": "Nach Beteiligung filtern",
@@ -18443,6 +18447,7 @@
   "f6000f71c73b475d": "Always",
   "cb1e18bfadfee412": "Search only",
   "30744965b7824336": "Aus",
+  "cc61c0e08d01bcfe": "Alle",
   "d410bd202b803e05": "Favoriten",
   "c6b68b5251170cac": "Während der Agent läuft",
   "3b2d9ef9d4799c03": "Threads öffnen",
@@ -22709,11 +22714,13 @@
     " werden gestoppt."
   ],
   "1e01e7ee94404b0a": "New",
+  "f79d0bbc0cdc88f6": "Umlenkung",
+  "70e007bc58648755": "Abgebrochen",
+  "c200964be0b383bb": "Gestoppt, bevor der Agent das Lesen bestätigt hat. Die Nachricht wurde möglicherweise nicht zugestellt.",
   "5661986afecc9e5e": "Umlenkung · wartet darauf, gelesen zu werden",
   "270bc6ec122a3a2f": "Umlenkung wartet darauf, dass der Agent sie nach Ende des laufenden Befehls liest",
-  "f79d0bbc0cdc88f6": "Umlenkung",
-  "ad7ed8b0d622f0f2": "Hat die aktive Runde umgelenkt",
   "90005ecaf617a07c": "Zuerst eingereiht, dann zum Umlenken der aktiven Runde vorgezogen",
+  "ad7ed8b0d622f0f2": "Hat die aktive Runde umgelenkt",
   "60ba55c0bc79472b": "ausstehend",
   "b2f422561edac144": "läuft",
   "9c33342ba974af10": "fertig",
@@ -23769,11 +23776,6 @@
     ]
   ],
   "a959d634705a5dc5": "Neuer Chat",
-  "2a456efbe0797ffa": "Spezialisten suchen",
-  "cead0ae04f6089b2": "Bots nach Umgebung filtern",
-  "8d9ee0cc07a03027": "Bots nach Bereich filtern",
-  "d0a5e5c79927b9f7": "Bots mit ausstehender Entscheidung filtern",
-  "baa4c1e318c71171": "Bot-Filter zurücksetzen",
   "d818bb7d6e141dec": "Threads",
   "1d55a47b484dc5d7": "Bots",
   "266afba0a5935799": "Pulls",

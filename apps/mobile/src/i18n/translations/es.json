@@ -13959,7 +13959,22 @@
   "694a0a4d9edc1b90": "Descripción breve del rol (opcional)",
   "e9c4c3d028af2ffb": "Ámbito de proyectos",
   "42ce9bb96b73aca1": "Crear e iniciar",
-  "cc61c0e08d01bcfe": "Todas",
+  "e22df4bd8772007b": [
+    [
+      "count"
+    ],
+    " entornos"
+  ],
+  "c78cedf4dcf332c7": "Bots de espacio de trabajo",
+  "f1d76aa6d6ca22e1": "Todos los ámbitos",
+  "ad8ff85bd24d7eb8": "T4 Code, Bots",
+  "22bce906cfb793b2": "Nuevo bot",
+  "2a456efbe0797ffa": "Buscar especialistas",
+  "cead0ae04f6089b2": "Filtrar bots por entorno",
+  "8d9ee0cc07a03027": "Filtrar bots por ámbito",
+  "d0a5e5c79927b9f7": "Filtrar bots que necesitan una decisión",
+  "baa4c1e318c71171": "Restablecer filtros de bots",
+  "5b7a10450b9b39b8": "Sin resultados",
   "f639d85cc9fed48b": "Aún no hay bots activos",
   "e000613916a6a3ec": "No hay bots coincidentes",
   "9bdbea8bf24bf450": [
@@ -13971,6 +13986,7 @@
   ],
   "2c7c84597e5584b4": "Crea un bot para vigilar repositorios, resumir novedades o ejecutar comprobaciones programadas.",
   "a95c11f836f3f968": "Prueba a limpiar los filtros o cambiar de entorno.",
+  "34d3e322be10a349": "Restablecer filtros",
   "8e9fac01bf77c0da": "Esperando su decisión",
   "f809264e08dbdbe2": "Global",
   "b31dec8344ccab3f": "Bots de proyecto",
@@ -15403,7 +15419,6 @@
     ],
     "\" en los mensajes. Cambia la búsqueda para volver a intentarlo."
   ],
-  "5b7a10450b9b39b8": "Sin resultados",
   "18472ab165b6dce3": [
     "Ningún hilo coincide con \"",
     [
@@ -15479,16 +15494,6 @@
   ],
   "ec7b0cdfbad3781b": "Búsquedas recientes",
   "864ca44018ff0359": "Borrar historial de búsqueda",
-  "e22df4bd8772007b": [
-    [
-      "count"
-    ],
-    " entornos"
-  ],
-  "c78cedf4dcf332c7": "Bots de espacio de trabajo",
-  "f1d76aa6d6ca22e1": "Todos los ámbitos",
-  "ad8ff85bd24d7eb8": "T4 Code, Bots",
-  "22bce906cfb793b2": "Nuevo bot",
   "b80b9f86f2172c46": "Todos los proyectos",
   "c1231b32f9415bee": [
     [
@@ -15777,7 +15782,6 @@
     "…"
   ],
   "bc35c6ff2b81f3f4": "Orden",
-  "34d3e322be10a349": "Restablecer filtros",
   "5e187b57c02408b8": "Issues asignadas a mí",
   "4414a8cc89aee2a4": "Filtrar por estado",
   "f2fd6e03515d9abc": "Filtrar por participación",
@@ -18586,6 +18590,7 @@
   "f6000f71c73b475d": "Always",
   "cb1e18bfadfee412": "Search only",
   "30744965b7824336": "Desactivado",
+  "cc61c0e08d01bcfe": "Todas",
   "d410bd202b803e05": "Favoritos",
   "c6b68b5251170cac": "Mientras el agente trabaja",
   "3b2d9ef9d4799c03": "Abrir hilos",
@@ -22815,11 +22820,13 @@
     "."
   ],
   "1e01e7ee94404b0a": "New",
+  "f79d0bbc0cdc88f6": "Redirigido",
+  "70e007bc58648755": "Cancelado",
+  "c200964be0b383bb": "Se detuvo antes de que el agente confirmara la lectura. Es posible que el mensaje no se haya entregado.",
   "5661986afecc9e5e": "Redirección · esperando a que se lea",
   "270bc6ec122a3a2f": "Redirección esperando a que el agente la lea cuando termine el comando en ejecución",
-  "f79d0bbc0cdc88f6": "Redirigido",
-  "ad7ed8b0d622f0f2": "Redirigió el turno activo",
   "90005ecaf617a07c": "Se puso en cola y luego se promovió para redirigir el turno activo",
+  "ad7ed8b0d622f0f2": "Redirigió el turno activo",
   "60ba55c0bc79472b": "pendiente",
   "b2f422561edac144": "en ejecución",
   "9c33342ba974af10": "hecho",
@@ -23876,11 +23883,6 @@
     ]
   ],
   "a959d634705a5dc5": "Nuevo chat",
-  "2a456efbe0797ffa": "Buscar especialistas",
-  "cead0ae04f6089b2": "Filtrar bots por entorno",
-  "8d9ee0cc07a03027": "Filtrar bots por ámbito",
-  "d0a5e5c79927b9f7": "Filtrar bots que necesitan una decisión",
-  "baa4c1e318c71171": "Restablecer filtros de bots",
   "d818bb7d6e141dec": "Hilos",
   "1d55a47b484dc5d7": "Bots",
   "266afba0a5935799": "PR",

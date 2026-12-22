@@ -6143,9 +6143,9 @@
   "19751f73cb44cd05": "T4 Code kunde inte verifiera MCP-serverns TLS-certifikat när inloggningsalternativen kontrollerades. Om du använder en privat certifikatutfärdare anger du sökvägen till dess PEM-fil i NODE_EXTRA_CA_CERTS och startar om T4 Code-servern.",
   "eb18941d08cbd941": "Inte nåbar",
   "56f2dbd498ad43c7": "Kunde inte nå den för att kontrollera inloggning.",
-  "6e26e63dc5feafca": "Använder HTTP-huvuden",
-  "2c61b7165fa9c4bb": "Använder HTTP-huvudena som anges här. Alla agenter i det här projektet får den.",
-  "f32721eb9465ffc3": "Använder HTTP-huvudena som anges här. Alla agenter får den.",
+  "6e26e63dc5feafca": "Använder HTTP-headers",
+  "2c61b7165fa9c4bb": "Använder de HTTP-headers som anges här. Alla agenter i det här projektet får den.",
+  "f32721eb9465ffc3": "Använder de HTTP-headers som anges här. Alla agenter får den.",
   "599789f783e8fee1": "Ingen inloggning",
   "c81395b5770debd2": "Behöver ingen inloggning. Alla agenter i det här projektet får den.",
   "9eac33b5dfe37339": "Behöver ingen inloggning. Alla agenter får den.",
@@ -6544,7 +6544,7 @@
     [
       "host"
     ],
-    " tar bort Authorization-huvudet, eller parkoppla den här enheten igen med en ny parkopplingslänk från ",
+    " tar bort Authorization-headern, eller parkoppla den här enheten igen med en ny parkopplingslänk från ",
     [
       "host"
     ],
@@ -13944,7 +13944,22 @@
   "694a0a4d9edc1b90": "Kort rollbeskrivning (valfritt)",
   "e9c4c3d028af2ffb": "Projektomfattning",
   "42ce9bb96b73aca1": "Skapa och starta",
-  "cc61c0e08d01bcfe": "Alla",
+  "e22df4bd8772007b": [
+    [
+      "count"
+    ],
+    " miljöer"
+  ],
+  "c78cedf4dcf332c7": "Arbetsytebotar",
+  "f1d76aa6d6ca22e1": "Alla omfattningar",
+  "ad8ff85bd24d7eb8": "T4 Code, Botar",
+  "22bce906cfb793b2": "Ny bot",
+  "2a456efbe0797ffa": "Sök specialister",
+  "cead0ae04f6089b2": "Filtrera botar efter miljö",
+  "8d9ee0cc07a03027": "Filtrera botar efter omfattning",
+  "d0a5e5c79927b9f7": "Filtrera botar som kräver beslut",
+  "baa4c1e318c71171": "Återställ botfilter",
+  "5b7a10450b9b39b8": "Inga resultat",
   "f639d85cc9fed48b": "Inga aktiva botar ännu",
   "e000613916a6a3ec": "Inga matchande botar",
   "9bdbea8bf24bf450": [
@@ -13956,6 +13971,7 @@
   ],
   "2c7c84597e5584b4": "Skapa en bot för att bevaka repon, sammanfatta uppdateringar eller köra schemalagda kontroller.",
   "a95c11f836f3f968": "Prova att rensa filtren eller byta miljö.",
+  "34d3e322be10a349": "Återställ filter",
   "8e9fac01bf77c0da": "Väntar på ditt beslut",
   "f809264e08dbdbe2": "Global",
   "b31dec8344ccab3f": "Projektbotar",
@@ -15388,7 +15404,6 @@
     ],
     "” i meddelanden. Ändra sökningen för att försöka igen."
   ],
-  "5b7a10450b9b39b8": "Inga resultat",
   "18472ab165b6dce3": [
     "Inga trådar matchar ”",
     [
@@ -15464,16 +15479,6 @@
   ],
   "ec7b0cdfbad3781b": "Senaste sökningar",
   "864ca44018ff0359": "Rensa sökhistorik",
-  "e22df4bd8772007b": [
-    [
-      "count"
-    ],
-    " miljöer"
-  ],
-  "c78cedf4dcf332c7": "Arbetsytebotar",
-  "f1d76aa6d6ca22e1": "Alla omfattningar",
-  "ad8ff85bd24d7eb8": "T4 Code, Botar",
-  "22bce906cfb793b2": "Ny bot",
   "b80b9f86f2172c46": "Alla projekt",
   "c1231b32f9415bee": [
     [
@@ -15761,7 +15766,6 @@
     "…"
   ],
   "bc35c6ff2b81f3f4": "Sortering",
-  "34d3e322be10a349": "Återställ filter",
   "5e187b57c02408b8": "Ärenden tilldelade till mig",
   "4414a8cc89aee2a4": "Filtrera efter status",
   "f2fd6e03515d9abc": "Filtrera efter inblandning",
@@ -18573,6 +18577,7 @@
   "f6000f71c73b475d": "Always",
   "cb1e18bfadfee412": "Search only",
   "30744965b7824336": "Av",
+  "cc61c0e08d01bcfe": "Alla",
   "d410bd202b803e05": "Favoriter",
   "c6b68b5251170cac": "Medan agenten körs",
   "3b2d9ef9d4799c03": "Öppna trådar",
@@ -22811,11 +22816,13 @@
     " stoppas."
   ],
   "1e01e7ee94404b0a": "New",
+  "f79d0bbc0cdc88f6": "Styr om",
+  "70e007bc58648755": "Avbrutet",
+  "c200964be0b383bb": "Stoppades innan agenten bekräftade att den läst detta. Meddelandet kanske inte levererades.",
   "5661986afecc9e5e": "Omstyrning · väntar på att läsas",
   "270bc6ec122a3a2f": "Styr om väntar på att agenten läser den när det pågående kommandot är klart",
-  "f79d0bbc0cdc88f6": "Styr om",
-  "ad7ed8b0d622f0f2": "Styrde om den aktiva omgången",
   "90005ecaf617a07c": "Köades först och flyttades sedan upp för att styra om den aktiva omgången",
+  "ad7ed8b0d622f0f2": "Styrde om den aktiva omgången",
   "60ba55c0bc79472b": "väntar",
   "b2f422561edac144": "körs",
   "9c33342ba974af10": "klar",
@@ -23873,11 +23880,6 @@
     ]
   ],
   "a959d634705a5dc5": "Ny chatt",
-  "2a456efbe0797ffa": "Sök specialister",
-  "cead0ae04f6089b2": "Filtrera botar efter miljö",
-  "8d9ee0cc07a03027": "Filtrera botar efter omfattning",
-  "d0a5e5c79927b9f7": "Filtrera botar som kräver beslut",
-  "baa4c1e318c71171": "Återställ botfilter",
   "d818bb7d6e141dec": "Trådar",
   "1d55a47b484dc5d7": "Bots",
   "266afba0a5935799": "PR",

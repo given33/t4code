@@ -13946,7 +13946,22 @@
   "694a0a4d9edc1b90": "Descrição breve da função (opcional)",
   "e9c4c3d028af2ffb": "Projetos vinculados",
   "42ce9bb96b73aca1": "Criar e iniciar",
-  "cc61c0e08d01bcfe": "Todas",
+  "e22df4bd8772007b": [
+    [
+      "count"
+    ],
+    " ambientes"
+  ],
+  "c78cedf4dcf332c7": "Bots do workspace",
+  "f1d76aa6d6ca22e1": "Todos os escopos",
+  "ad8ff85bd24d7eb8": "T4 Code, Bots",
+  "22bce906cfb793b2": "Novo bot",
+  "2a456efbe0797ffa": "Buscar especialistas",
+  "cead0ae04f6089b2": "Filtrar bots por ambiente",
+  "8d9ee0cc07a03027": "Filtrar bots por escopo",
+  "d0a5e5c79927b9f7": "Filtrar bots aguardando decisão",
+  "baa4c1e318c71171": "Redefinir filtros de bots",
+  "5b7a10450b9b39b8": "Nenhum resultado",
   "f639d85cc9fed48b": "Nenhum bot ativo ainda",
   "e000613916a6a3ec": "Nenhum bot correspondente",
   "9bdbea8bf24bf450": [
@@ -13958,6 +13973,7 @@
   ],
   "2c7c84597e5584b4": "Crie um bot para monitorar repositórios, resumir atualizações ou executar verificações agendadas.",
   "a95c11f836f3f968": "Tente limpar os filtros ou trocar de ambiente.",
+  "34d3e322be10a349": "Redefinir filtros",
   "8e9fac01bf77c0da": "Aguardando sua decisão",
   "f809264e08dbdbe2": "Global",
   "b31dec8344ccab3f": "Bots de projeto",
@@ -15388,7 +15404,6 @@
     ],
     "\" nas mensagens. Altere a pesquisa para tentar novamente."
   ],
-  "5b7a10450b9b39b8": "Nenhum resultado",
   "18472ab165b6dce3": [
     "Nenhuma thread corresponde a \"",
     [
@@ -15464,16 +15479,6 @@
   ],
   "ec7b0cdfbad3781b": "Pesquisas recentes",
   "864ca44018ff0359": "Limpar histórico de pesquisa",
-  "e22df4bd8772007b": [
-    [
-      "count"
-    ],
-    " ambientes"
-  ],
-  "c78cedf4dcf332c7": "Bots do workspace",
-  "f1d76aa6d6ca22e1": "Todos os escopos",
-  "ad8ff85bd24d7eb8": "T4 Code, Bots",
-  "22bce906cfb793b2": "Novo bot",
   "b80b9f86f2172c46": "Todos os projetos",
   "c1231b32f9415bee": [
     [
@@ -15762,7 +15767,6 @@
     "…"
   ],
   "bc35c6ff2b81f3f4": "Ordenação",
-  "34d3e322be10a349": "Redefinir filtros",
   "5e187b57c02408b8": "Issues atribuídas a mim",
   "4414a8cc89aee2a4": "Filtrar por estado",
   "f2fd6e03515d9abc": "Filtrar por envolvimento",
@@ -18572,6 +18576,7 @@
   "f6000f71c73b475d": "Always",
   "cb1e18bfadfee412": "Search only",
   "30744965b7824336": "Desativado",
+  "cc61c0e08d01bcfe": "Todas",
   "d410bd202b803e05": "Favoritos",
   "c6b68b5251170cac": "Enquanto o agente está em execução",
   "3b2d9ef9d4799c03": "Abrir conversas",
@@ -22799,11 +22804,13 @@
     " param."
   ],
   "1e01e7ee94404b0a": "New",
+  "f79d0bbc0cdc88f6": "Direcionada",
+  "70e007bc58648755": "Cancelado",
+  "c200964be0b383bb": "Interrompido antes de o agente confirmar a leitura. A mensagem pode não ter sido entregue.",
   "5661986afecc9e5e": "Direcionamento · aguardando leitura",
   "270bc6ec122a3a2f": "Direcionamento aguardando o agente lê-lo depois que o comando em execução terminar",
-  "f79d0bbc0cdc88f6": "Direcionada",
-  "ad7ed8b0d622f0f2": "Direcionou o turno ativo",
   "90005ecaf617a07c": "Estava na fila e depois foi promovido para direcionar o turno ativo",
+  "ad7ed8b0d622f0f2": "Direcionou o turno ativo",
   "60ba55c0bc79472b": "pendente",
   "b2f422561edac144": "em execução",
   "9c33342ba974af10": "concluída",
@@ -23860,11 +23867,6 @@
     ]
   ],
   "a959d634705a5dc5": "Novo chat",
-  "2a456efbe0797ffa": "Buscar especialistas",
-  "cead0ae04f6089b2": "Filtrar bots por ambiente",
-  "8d9ee0cc07a03027": "Filtrar bots por escopo",
-  "d0a5e5c79927b9f7": "Filtrar bots aguardando decisão",
-  "baa4c1e318c71171": "Redefinir filtros de bots",
   "d818bb7d6e141dec": "Threads",
   "1d55a47b484dc5d7": "Bots",
   "266afba0a5935799": "PRs",

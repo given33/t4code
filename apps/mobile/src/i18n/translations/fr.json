@@ -13840,7 +13840,22 @@
   "694a0a4d9edc1b90": "Brève description du rôle (facultatif)",
   "e9c4c3d028af2ffb": "Projets associés",
   "42ce9bb96b73aca1": "Créer et activer",
-  "cc61c0e08d01bcfe": "Toutes",
+  "e22df4bd8772007b": [
+    [
+      "count"
+    ],
+    " environnements"
+  ],
+  "c78cedf4dcf332c7": "Bots d’espace de travail",
+  "f1d76aa6d6ca22e1": "Toutes les portées",
+  "ad8ff85bd24d7eb8": "T4 Code, Bots",
+  "22bce906cfb793b2": "Nouveau bot",
+  "2a456efbe0797ffa": "Rechercher des spécialistes",
+  "cead0ae04f6089b2": "Filtrer les bots par environnement",
+  "8d9ee0cc07a03027": "Filtrer les bots par portée",
+  "d0a5e5c79927b9f7": "Filtrer les bots en attente de décision",
+  "baa4c1e318c71171": "Réinitialiser les filtres des bots",
+  "5b7a10450b9b39b8": "Aucun résultat",
   "f639d85cc9fed48b": "Aucun bot actif pour le moment",
   "e000613916a6a3ec": "Aucun bot correspondant",
   "9bdbea8bf24bf450": [
@@ -13852,6 +13867,7 @@
   ],
   "2c7c84597e5584b4": "Créez un bot pour surveiller des dépôts, résumer les mises à jour ou exécuter des contrôles planifiés.",
   "a95c11f836f3f968": "Essayez d’effacer vos filtres ou de changer d’environnement.",
+  "34d3e322be10a349": "Réinitialiser les filtres",
   "8e9fac01bf77c0da": "En attente de votre décision",
   "f809264e08dbdbe2": "Global",
   "b31dec8344ccab3f": "Bots de projet",
@@ -15279,7 +15295,6 @@
     ],
     " » dans les messages. Modifiez la recherche pour réessayer."
   ],
-  "5b7a10450b9b39b8": "Aucun résultat",
   "18472ab165b6dce3": [
     "Aucun fil ne correspond à « ",
     [
@@ -15355,16 +15370,6 @@
   ],
   "ec7b0cdfbad3781b": "Recherches récentes",
   "864ca44018ff0359": "Effacer l'historique de recherche",
-  "e22df4bd8772007b": [
-    [
-      "count"
-    ],
-    " environnements"
-  ],
-  "c78cedf4dcf332c7": "Bots d’espace de travail",
-  "f1d76aa6d6ca22e1": "Toutes les portées",
-  "ad8ff85bd24d7eb8": "T4 Code, Bots",
-  "22bce906cfb793b2": "Nouveau bot",
   "b80b9f86f2172c46": "Tous les projets",
   "c1231b32f9415bee": [
     [
@@ -15653,7 +15658,6 @@
     "…"
   ],
   "bc35c6ff2b81f3f4": "Tri",
-  "34d3e322be10a349": "Réinitialiser les filtres",
   "5e187b57c02408b8": "Tickets qui me sont assignés",
   "4414a8cc89aee2a4": "Filtrer par état",
   "f2fd6e03515d9abc": "Filtrer par participation",
@@ -18455,6 +18459,7 @@
   "f6000f71c73b475d": "Always",
   "cb1e18bfadfee412": "Search only",
   "30744965b7824336": "Désactivé",
+  "cc61c0e08d01bcfe": "Toutes",
   "d410bd202b803e05": "Favoris",
   "c6b68b5251170cac": "Pendant que l’agent travaille",
   "3b2d9ef9d4799c03": "Ouverture des fils",
@@ -22683,11 +22688,13 @@
     " s’arrêtent."
   ],
   "1e01e7ee94404b0a": "New",
+  "f79d0bbc0cdc88f6": "Réorientation",
+  "70e007bc58648755": "Annulé",
+  "c200964be0b383bb": "Arrêté avant que l’agent ne confirme la lecture. Le message n’a peut-être pas été remis.",
   "5661986afecc9e5e": "Réorientation · en attente de lecture",
   "270bc6ec122a3a2f": "Réorientation en attente : l’agent la lira une fois la commande en cours terminée",
-  "f79d0bbc0cdc88f6": "Réorientation",
-  "ad7ed8b0d622f0f2": "A réorienté le tour actif",
   "90005ecaf617a07c": "Initialement en file d’attente, puis promu pour réorienter le tour actif",
+  "ad7ed8b0d622f0f2": "A réorienté le tour actif",
   "60ba55c0bc79472b": "en attente",
   "b2f422561edac144": "en cours",
   "9c33342ba974af10": "terminé",
@@ -23743,11 +23750,6 @@
     ]
   ],
   "a959d634705a5dc5": "Nouvelle discussion",
-  "2a456efbe0797ffa": "Rechercher des spécialistes",
-  "cead0ae04f6089b2": "Filtrer les bots par environnement",
-  "8d9ee0cc07a03027": "Filtrer les bots par portée",
-  "d0a5e5c79927b9f7": "Filtrer les bots en attente de décision",
-  "baa4c1e318c71171": "Réinitialiser les filtres des bots",
   "d818bb7d6e141dec": "Conversations",
   "1d55a47b484dc5d7": "Bots",
   "266afba0a5935799": "PR",

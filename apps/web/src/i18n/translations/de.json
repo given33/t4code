@@ -21376,7 +21376,9 @@
     ],
     " (Gast)"
   ],
+  "70e007bc58648755": "Abgebrochen",
   "2f61fd8d7d7dc60d": "Wartet darauf, dass der Agent dies liest. Er liest Umlenkungen zwischen Schritten, nachdem ein laufender Befehl beendet ist.",
+  "c200964be0b383bb": "Gestoppt, bevor der Agent das Lesen bestätigt hat. Die Nachricht wurde möglicherweise nicht zugestellt.",
   "90005ecaf617a07c": "Zuerst eingereiht, dann zum Umlenken der aktiven Runde vorgezogen",
   "ad7ed8b0d622f0f2": "Hat die aktive Runde umgelenkt",
   "5661986afecc9e5e": "Umlenkung · wartet darauf, gelesen zu werden",
@@ -41187,7 +41189,7 @@
   "066217798e6896ad": "Agent",
   "ff1728d6a7065373": "Working",
   "946196e49bad6204": "Erledigt",
-  "8dd0e7b79df436bd": "Source thread",
+  "8dd0e7b79df436bd": "Quell-Thread",
   "bf0839704ed2585c": "Draft in new thread",
   "d49ee9f7be32b94b": "Edit & link thread",
   "35f03276bbe3bb40": "Project todos & memory",

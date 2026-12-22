@@ -6143,9 +6143,9 @@
   "19751f73cb44cd05": "T4 Code kunde inte verifiera MCP-serverns TLS-certifikat när inloggningsalternativen kontrollerades. Om du använder en privat certifikatutfärdare anger du sökvägen till dess PEM-fil i NODE_EXTRA_CA_CERTS och startar om T4 Code-servern.",
   "eb18941d08cbd941": "Nåddes inte",
   "56f2dbd498ad43c7": "Kunde inte nå den för att kontrollera inloggning.",
-  "6e26e63dc5feafca": "Använder HTTP-huvuden",
-  "2c61b7165fa9c4bb": "Använder HTTP-huvudena som anges här. Alla agenter i det här projektet får den.",
-  "f32721eb9465ffc3": "Använder HTTP-huvudena som anges här. Alla agenter får den.",
+  "6e26e63dc5feafca": "Använder HTTP-headers",
+  "2c61b7165fa9c4bb": "Använder de HTTP-headers som anges här. Alla agenter i det här projektet får den.",
+  "f32721eb9465ffc3": "Använder de HTTP-headers som anges här. Alla agenter får den.",
   "599789f783e8fee1": "Ingen inloggning",
   "c81395b5770debd2": "Behöver ingen inloggning. Alla agenter i det här projektet får den.",
   "9eac33b5dfe37339": "Behöver ingen inloggning. Alla agenter får den.",
@@ -6544,7 +6544,7 @@
     [
       "host"
     ],
-    " tar bort Authorization-huvudet, eller parkoppla den här enheten igen med en ny parkopplingslänk från ",
+    " tar bort Authorization-headern, eller parkoppla den här enheten igen med en ny parkopplingslänk från ",
     [
       "host"
     ],
@@ -21330,7 +21330,9 @@
     ],
     " (gäst)"
   ],
+  "70e007bc58648755": "Avbrutet",
   "2f61fd8d7d7dc60d": "Väntar på att agenten ska läsa det här. Den läser omstyrningar mellan stegen, efter att ett körande kommando är klart.",
+  "c200964be0b383bb": "Stoppades innan agenten bekräftade att den läst detta. Meddelandet kanske inte levererades.",
   "90005ecaf617a07c": "Köades först och flyttades sedan upp för att styra om den aktiva omgången",
   "ad7ed8b0d622f0f2": "Styrde om den aktiva omgången",
   "5661986afecc9e5e": "Omstyrning · väntar på att läsas",
@@ -31934,11 +31936,11 @@
     ],
     "."
   ],
-  "be21b2f58d2e4c60": "Huvudnamn",
+  "be21b2f58d2e4c60": "Headernamn",
   "1894118c5ac15892": "Variabelnamn",
   "3bcdb4aa83c99ebf": "Värde",
   "427ae6ae4b00ea39": [
-    "Värde för huvudet ",
+    "Värde för headern ",
     [
       "name"
     ]
@@ -31949,15 +31951,15 @@
       "name"
     ]
   ],
-  "305dbd9eab931373": "Ta bort huvud",
+  "305dbd9eab931373": "Ta bort header",
   "a8f1086a51ee475d": "Ta bort variabel",
   "1fc1ddeeb39b308f": "Alla agenter får den från T4 Code. Agentens egen konfiguration förblir som den är.",
   "c6441dec648218e1": "Alla agenter i den här miljön får den.",
   "dc634d8a4725cea7": "URL",
   "4b38d6d240fa28ea": "Argument, ett per rad",
-  "6447d18e36447191": "HTTP-huvuden",
+  "6447d18e36447191": "HTTP-headers",
   "9cdd790f59a62a8e": "Miljövariabler",
-  "c9ecf66bcd100d79": "Lägg till huvud",
+  "c9ecf66bcd100d79": "Lägg till header",
   "68a76cecbc1e0b6d": "Lägg till variabel",
   "51084dc8b78ed141": [
     "Skriv ",
@@ -33583,7 +33585,7 @@
       "fields"
     ]
   ],
-  "35acdd5b785b9f56": "HTTP-huvuden",
+  "35acdd5b785b9f56": "HTTP-headers",
   "c4a5007af7ea4eb1": "Fråga",
   "87735bb456317f47": "Brödtext (avkortad)",
   "d713a16db5371d65": "Brödtext",
@@ -33634,7 +33636,7 @@
   "e27927a14d0cbb8a": "Lägg till en titel, prompt, ett projekt och en modell.",
   "a401b88ac0ef40f3": "Ogiltigt filter",
   "c41d78e668dd462a": "Signeringshemlighet krävs",
-  "7d244941d6f1de30": "Ange signaturhuvudet och hemligheten.",
+  "7d244941d6f1de30": "Ange signaturheadern och hemligheten.",
   "4f24fa4f183c947d": "Ogiltigt intervall",
   "20ff7cde5d7004c3": "Ange ett intervall på minst en minut.",
   "5e234c337a1af33b": "En gång är inte tillgängligt här",
@@ -33689,7 +33691,7 @@
   "bd129acbdbfac7e9": "Sammanslagningsnyckel",
   "3c4ed51259b1f89a": "Sammanslagningsfönster",
   "f05dae4f9e2093dd": "sekunder, 10–3600",
-  "9db33b41d0c1c895": "HTTP-huvud",
+  "9db33b41d0c1c895": "HTTP-header",
   "4d1ce2c25d0cde77": "Prefix",
   "cfee91ca237c457d": "Kodning",
   "d8506254b2ca66a2": "Hemlighet",
@@ -41110,7 +41112,7 @@
   "066217798e6896ad": "Agent",
   "ff1728d6a7065373": "Arbetar",
   "946196e49bad6204": "Settled",
-  "8dd0e7b79df436bd": "Source thread",
+  "8dd0e7b79df436bd": "Källtråd",
   "bf0839704ed2585c": "Draft in new thread",
   "d49ee9f7be32b94b": "Edit & link thread",
   "35f03276bbe3bb40": "Project todos & memory",

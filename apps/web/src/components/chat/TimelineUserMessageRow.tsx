@@ -1409,7 +1409,7 @@ function UserMessageDeliveryMarker({ row }: { row: Extract<TimelineRow, { kind: 
       {unread
         ? gt`Steer · waiting to be read`
         : gt({ context: "noun, a message that steers the running turn" })`Steer`}
-      {problem ? <span aria-hidden="true">·</span> : null}
+      {problem ? <span aria-hidden="true">/</span> : null}
       {problem}
     </SharedTooltipTrigger>
   );
