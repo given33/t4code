@@ -219,14 +219,16 @@ export function createSyntheticDeviceBezel(
 ): SyntheticDeviceBezelModel {
   const safeAspect = Math.min(0.95, Math.max(0.38, portraitAspect || 9 / 20));
   const isTablet = variant === "android-tablet" || variant === "ios-tablet";
-  const screenHeight = isTablet ? 856 : 911;
+  const isAndroidPhone = variant === "android-phone";
+  const screenHeight = isTablet ? 856 : isAndroidPhone ? 920 : 911;
   const screenWidth = Math.round(screenHeight * safeAspect);
-  const bezelX = isTablet ? 32 : 20;
-  const bezelY = isTablet ? 33 : 18.5;
+  const bezelX = isTablet ? 32 : isAndroidPhone ? 14 : 20;
+  const bezelY = isTablet ? 33 : isAndroidPhone ? 14 : 18.5;
   const width = screenWidth + bezelX * 2;
   const height = screenHeight + bezelY * 2;
-  const screenRx = isTablet ? 22 : 56;
-  const bodyRx = isTablet ? 42 : 71;
+  const screenRx = isTablet ? 22 : isAndroidPhone ? 34 : 56;
+  // Keep outer frame radius concentric with screenRx + bezel thickness.
+  const bodyRx = isTablet ? 42 : isAndroidPhone ? 45 : 71;
   return {
     kind: "synthetic",
     spec: {
@@ -247,7 +249,8 @@ export function createSyntheticDeviceBezel(
       top: bezelY / height,
       width: screenWidth / width,
       height: screenHeight / height,
-      radiusRatio: (screenRx * 0.96) / Math.min(screenWidth, screenHeight),
+      radiusRatio:
+        (screenRx * (isAndroidPhone ? 0.98 : 0.96)) / Math.min(screenWidth, screenHeight),
     },
   };
 }

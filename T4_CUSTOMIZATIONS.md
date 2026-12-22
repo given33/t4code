@@ -756,7 +756,8 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Non-Negotiable Invariants**:
   - `parseUsageModelDisplay` formats raw model IDs into human-friendly display names (`gemini-4-neon` → `Gemini 4 Neon`, `claude-opus-5-5` → `Claude Opus 5.5`, `gpt-6.2-sol` → `GPT-6.2-Sol`, `group/auto-claude-haiku-5-5` → `Claude Haiku 5.5` with muted monospace `routePrefix: "group/auto"`) and matches the vendor brand icon against the **model family** first (so e.g. `gemini-4-neon` invoked via Claude Code still displays the Gemini logo).
   - Model vendor icons (`UsageModelVendorIcon`) render **bare** (no gray background tile/box), matching `ProviderIcon` across the rest of T4 Code, with monochrome icons inheriting `text-foreground` / `dark:invert` and falling back to the harness provider icon when unrecognized.
-  - Usage → Breakdown → Model rows clearly separate the two concepts—**Model** (left bare vendor icon + top-line friendly name + optional monospace route prefix) vs **Harness** (second line `● <Harness Name> · <Share>` + slim relative progress bar tinted with the harness provider color)—with aligned model cell + dialog title presentation on Web/Desktop (`usage/t4/UsageBreakdownT4.tsx`). Mobile's Usage route screen is upstream's again; only bare vendor icons (`UsageBrandIcon`) remain.
+  - Usage → Breakdown → Model rows clearly separate the two concepts—**Model** (left bare vendor icon + top-line friendly name + optional monospace route prefix) vs **Harness** (second line `● <Harness Name> · <Share>` + slim relative progress bar tinted with the harness provider color)—with aligned model cell + dialog title presentation on Web/Desktop (`usage/t4/UsageBreakdownT4.tsx`).
+  - Mobile Usage cards (`UsageRouteScreen.tsx` & `UsageBreakdown.tsx`) keep strict outer-over-inner spacing hierarchy (`intra-item 2–6px < inter-row/col 12–14px < card outer padding 16–18px < section gap 24px`) by owning outer padding on the card wrapper rather than doubling per-row `p-4` padding; both Web and Mobile place `(partial)` in the `Cache savings (partial)` label (`formatCacheSavingsLabel` / `formatCacheSavingsValue`) so the KPI amount never wraps mid-token.
 
 ### 38. Server-Atomic Safe Kill, ActiveWait Protection & Cross-Surface Needs Decision (`T4 Thread Lifecycle`)
 
@@ -886,7 +887,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/device/t4/bezels/`
 - **Non-Negotiable Invariants**:
   - Bundles 12 trimmed, 1200px 2x WebP official Apple Product Bezels (`~115 KB` total across iPhone 17/17 Pro/17 Pro Max/Air, iPhone 18 Pro/18 Pro Max, iPad Pro 11"/13", iPad Air 11"/13", iPad mini, and iPad A16; older Dynamic Island iPhones reuse matching iPhone 17 series bezels) with pixel-measured transparent screen opening coordinates and inner squircle clip ratios.
-  - Android phones, Android tablets, and non-Dynamic-Island iOS devices render a zero-asset, aspect-ratio-adaptive studio vector hardware frame (`SyntheticDeviceBezel`: slim metallic titanium bezel, side buttons, subtle earpiece slit, and punch-hole / rim camera) instead of the chunky procedural 3D gray fallback.
+  - Android phones render a zero-asset, aspect-ratio-adaptive Xiaomi 18 Pro–style flagship studio vector hardware frame (`SyntheticDeviceBezel`: ultra-slim four-equal-width bezel, tighter concentric screen/body corners, brushed flat-edge titanium rail, upper volume rocker + lower power key, subtle top-edge earpiece slit, and no in-screen camera cutout), while Android tablets and non-Dynamic-Island iOS devices keep matching studio frames instead of the chunky procedural 3D gray fallback.
   - In `DeviceStreamView` (when `allowPhoneView` is true; compact floating mini-player and raw flat tests remain bezel-free), all non-Duo / non-actively-folded devices default to this crisp 2D real-hardware bezel view (while keeping the 3D `<Box />` rail toggle available), rotating accurately across portrait, upside-down, `landscape_left`, and `landscape_right` orientations without breaking screen touch hit-testing, focus, or accessibility overlays.
 
 ### 46. Chinese / CJK-Friendly Composer Markdown & Direct `@` Mentions
@@ -922,21 +923,25 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 
 ---
 
-### 48. Mobile Chat Input Controls
+### 48. Mobile Chat Input Controls & Quick Photo Sheet
 
 <!-- t4-lock: mobile-chat-input-controls -->
 
 - **Status**: `Locked`
 - **Surfaces**: Mobile
 - **Protected Paths**:
+  - `apps/mobile/modules/t3-native-controls/ios/T3NativePhotoSheet.swift`
+  - `apps/mobile/src/native/nativePhotoSheet.ts`
   - `apps/mobile/src/features/threads/t4/composerControls.ts`
+  - `apps/mobile/src/features/threads/t4/composerControls.test.ts`
   - `apps/mobile/src/features/threads/ComposerAttachmentButton.tsx`
   - `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx`
   - `apps/mobile/src/features/settings/SettingsFollowUpRouteScreen.tsx`
   - `apps/mobile/src/persistence/mobile-preferences.ts`
 - **Non-Negotiable Invariants**:
   - Chat settings hide the voice input button by default without disabling dictation or removing stop and cancel controls during recording.
-  - Camera, photo library and files default on and can be toggled independently. After filtering unsupported actions, the plus button opens a single picker directly, shows a menu for multiple actions and disappears for none.
+  - Photo library, files, camera, and add-secret actions default on and can be toggled independently in Settings → Chat → Plus menu (`showPhotoLibraryAction`, `showFilesAction`, `showCameraAction`, `showSecretAction`).
+  - On iOS, when Photo Library is enabled, tapping `+` opens the Telegram-style half-sheet photo picker (`T3NativePhotoSheet.swift`, expandable to full-screen) directly for 2-tap instant single-photo attachment (tapping a photo body attaches immediately; tapping the top-right badge enters numbered multi-select with a floating confirm pill), with enabled & supported secondary actions (`files`, `camera`, `secret`) tucked into a top-right glass capsule on the same row as the close button and album dropdown (`Recents ⌄`). When Photo Library is disabled (or on Android), the plus button falls back to direct-launch for 1 action, menu for 2+ actions, and hidden for 0 actions.
 
 ---
 

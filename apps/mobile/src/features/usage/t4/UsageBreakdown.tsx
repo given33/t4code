@@ -176,8 +176,8 @@ function EnvironmentShareBar(props: {
   if (visible.length === 0 || total <= 0) return null;
 
   return (
-    <View className="gap-3 p-4">
-      <Text className="text-sm text-foreground-muted">{props.label}</Text>
+    <View className="gap-2.5 px-4 py-[18px]">
+      <Text className="text-[13px] text-foreground-muted">{props.label}</Text>
       <View className="h-2 flex-row gap-0.5">
         {visible.map((segment) => (
           <View
@@ -191,12 +191,12 @@ function EnvironmentShareBar(props: {
       <View className="flex-row flex-wrap gap-x-4 gap-y-1.5">
         {visible.map((segment) => (
           <View key={segment.key} className="flex-row items-center gap-1.5">
-            <View className="size-2 rounded-sm" style={{ backgroundColor: segment.color }} />
-            <Text className="text-sm text-foreground-muted">{segment.label}</Text>
-            <Text className="text-sm tabular-nums text-foreground">
+            <View className="size-2 rounded-full" style={{ backgroundColor: segment.color }} />
+            <Text className="text-[13px] text-foreground-muted">{segment.label}</Text>
+            <Text className="text-[13px] tabular-nums text-foreground">
               {props.format(segment.value)}
             </Text>
-            <Text className="text-sm tabular-nums text-foreground-muted">
+            <Text className="text-[13px] tabular-nums text-foreground-muted">
               {formatPercent(segment.value / total, undefined, locale)}
             </Text>
           </View>
@@ -204,6 +204,15 @@ function EnvironmentShareBar(props: {
       </View>
     </View>
   );
+}
+
+function chunkRows<T>(items: readonly T[], columns: 1 | 2): readonly (readonly T[])[] {
+  if (columns === 1) return items.map((item) => [item]);
+  const rows: (readonly T[])[] = [];
+  for (let index = 0; index < items.length; index += columns) {
+    rows.push(items.slice(index, index + columns));
+  }
+  return rows;
 }
 
 export function UsageBreakdownSection(props: {
@@ -273,119 +282,132 @@ export function UsageBreakdownSection(props: {
           columns={props.columns}
         />
       ) : (
-        <View className="flex-row flex-wrap">
-          {ordered.map((model, index) => {
-            const presentation = parseUsageModelDisplay(model.model, model.provider);
-            const unknown = isModelCostUnknown(model);
-            const harnessLabel = PROVIDER_LABEL[model.provider];
-            const harnessColor = colors[model.provider];
-            const share = metric === "tokens" ? model.tokenShare : unknown ? null : model.costShare;
-            const magnitude = metric === "tokens" ? model.totalTokens : unknown ? 0 : model.costUsd;
-            const barPercent =
-              magnitude > 0 && peak > 0 ? Math.max(2, (magnitude / peak) * 100) : 0;
-            const primaryValue =
-              metric === "tokens"
-                ? formatTokens(model.totalTokens, locale)
-                : unknown
-                  ? unpricedLabel
-                  : formatUsd(model.costUsd, locale);
-            const secondaryValue =
-              metric === "tokens"
-                ? unknown
-                  ? unpricedLabel
-                  : formatUsd(model.costUsd, locale)
-                : formatTokens(model.totalTokens, locale);
-            const subtitle =
-              share !== null
-                ? `${harnessLabel} · ${formatPercent(share, undefined, locale)}`
-                : harnessLabel;
-            const accessibilityLabel = [
-              presentation.displayName,
-              presentation.routePrefix,
-              subtitle,
-              primaryValue,
-              secondaryValue,
-            ]
-              .filter((part): part is string => part !== null && part.length > 0)
-              .join(", ");
+        <View className="gap-3.5 px-4 py-[18px]">
+          {chunkRows(ordered, props.columns).map((row) => (
+            <View
+              key={row.map((model) => `${model.provider}:${model.model}`).join("|")}
+              className={props.columns === 2 ? "flex-row gap-4" : undefined}
+            >
+              {row.map((model) => {
+                const presentation = parseUsageModelDisplay(model.model, model.provider);
+                const unknown = isModelCostUnknown(model);
+                const harnessLabel = PROVIDER_LABEL[model.provider];
+                const harnessColor = colors[model.provider];
+                const share =
+                  metric === "tokens" ? model.tokenShare : unknown ? null : model.costShare;
+                const magnitude =
+                  metric === "tokens" ? model.totalTokens : unknown ? 0 : model.costUsd;
+                const barPercent =
+                  magnitude > 0 && peak > 0 ? Math.max(2, (magnitude / peak) * 100) : 0;
+                const primaryValue =
+                  metric === "tokens"
+                    ? formatTokens(model.totalTokens, locale)
+                    : unknown
+                      ? unpricedLabel
+                      : formatUsd(model.costUsd, locale);
+                const secondaryValue =
+                  metric === "tokens"
+                    ? unknown
+                      ? unpricedLabel
+                      : formatUsd(model.costUsd, locale)
+                    : formatTokens(model.totalTokens, locale);
+                const subtitle =
+                  share !== null
+                    ? `${harnessLabel} · ${formatPercent(share, undefined, locale)}`
+                    : harnessLabel;
+                const accessibilityLabel = [
+                  presentation.displayName,
+                  presentation.routePrefix,
+                  subtitle,
+                  primaryValue,
+                  secondaryValue,
+                ]
+                  .filter((part): part is string => part !== null && part.length > 0)
+                  .join(", ");
 
-            return (
-              <View
-                key={`${model.provider}:${model.model}`}
-                accessible
-                accessibilityLabel={accessibilityLabel}
-                className={cn(
-                  "flex-row items-center gap-3 px-4 py-3.5",
-                  index >= props.columns && "border-t border-border-subtle",
-                  props.columns === 2 && index % 2 === 1 && "border-l border-border-subtle",
-                )}
-                style={{ width: `${100 / props.columns}%` }}
-              >
-                <View className="shrink-0 items-center justify-center">
-                  <UsageModelVendorIcon
-                    brandIconId={presentation.brandIconId}
-                    provider={model.provider}
-                    size={props.columns === 2 ? 20 : 19}
-                  />
-                </View>
-                <View className="min-w-0 flex-1 gap-1">
-                  <View className="min-w-0 flex-row items-baseline gap-1.5">
-                    <Text
-                      className="shrink text-[15px] font-t3-medium text-foreground"
-                      numberOfLines={1}
-                    >
-                      {presentation.displayName}
-                    </Text>
-                    {presentation.routePrefix !== null ? (
+                return (
+                  <View
+                    key={`${model.provider}:${model.model}`}
+                    accessible
+                    accessibilityLabel={accessibilityLabel}
+                    className={
+                      props.columns === 2
+                        ? "min-w-0 flex-1 flex-row items-center gap-3"
+                        : "flex-row items-center gap-3"
+                    }
+                  >
+                    <View className="shrink-0 items-center justify-center">
+                      <UsageModelVendorIcon
+                        brandIconId={presentation.brandIconId}
+                        provider={model.provider}
+                        size={props.columns === 2 ? 20 : 19}
+                      />
+                    </View>
+                    <View className="min-w-0 flex-1 gap-1">
+                      <View className="min-w-0 flex-row items-baseline gap-1.5">
+                        <Text
+                          className="shrink text-[15px] font-t3-medium text-foreground"
+                          numberOfLines={1}
+                        >
+                          {presentation.displayName}
+                        </Text>
+                        {presentation.routePrefix !== null ? (
+                          <Text
+                            className="max-w-[42%] shrink-0 font-mono text-[11px] text-foreground-tertiary"
+                            numberOfLines={1}
+                          >
+                            {presentation.routePrefix}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <View className="flex-row items-center gap-1.5">
+                        <View
+                          className="size-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: harnessColor }}
+                        />
+                        <Text
+                          className="min-w-0 flex-1 text-xs tabular-nums text-foreground-muted"
+                          numberOfLines={1}
+                        >
+                          {subtitle}
+                        </Text>
+                      </View>
+                      <View className="mt-0.5 h-[3.5px] overflow-hidden rounded-full bg-border-subtle">
+                        {barPercent > 0 ? (
+                          <View
+                            className="h-full rounded-full"
+                            style={{ width: `${barPercent}%`, backgroundColor: harnessColor }}
+                          />
+                        ) : null}
+                      </View>
+                    </View>
+                    <View className="shrink-0 items-end justify-center gap-0.5 pl-1">
                       <Text
-                        className="max-w-[42%] shrink-0 font-mono text-[11px] text-foreground-tertiary"
+                        className={cn(
+                          "text-[15px] font-t3-semibold tabular-nums",
+                          metric === "cost" && unknown
+                            ? "text-foreground-muted"
+                            : "text-foreground",
+                        )}
                         numberOfLines={1}
                       >
-                        {presentation.routePrefix}
+                        {primaryValue}
                       </Text>
-                    ) : null}
+                      <Text
+                        className="text-xs tabular-nums text-foreground-muted"
+                        numberOfLines={1}
+                      >
+                        {secondaryValue}
+                      </Text>
+                    </View>
                   </View>
-                  <View className="flex-row items-center gap-1.5">
-                    <View
-                      className="size-1.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: harnessColor }}
-                    />
-                    <Text
-                      className="min-w-0 flex-1 text-xs tabular-nums text-foreground-muted"
-                      numberOfLines={1}
-                    >
-                      {subtitle}
-                    </Text>
-                  </View>
-                  <View className="mt-0.5 h-[3.5px] overflow-hidden rounded-full bg-border-subtle">
-                    {barPercent > 0 ? (
-                      <View
-                        className="h-full rounded-full"
-                        style={{ width: `${barPercent}%`, backgroundColor: harnessColor }}
-                      />
-                    ) : null}
-                  </View>
-                </View>
-                <View className="shrink-0 items-end justify-center gap-0.5 pl-1">
-                  <Text
-                    className={cn(
-                      "text-[15px] font-t3-semibold tabular-nums",
-                      metric === "cost" && unknown ? "text-foreground-muted" : "text-foreground",
-                    )}
-                    numberOfLines={1}
-                  >
-                    {primaryValue}
-                  </Text>
-                  <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
-                    {secondaryValue}
-                  </Text>
-                </View>
-              </View>
-            );
-          })}
-          {props.columns === 2 && ordered.length > 2 && ordered.length % 2 === 1 ? (
-            <View aria-hidden className="border-t border-border-subtle" style={{ width: "50%" }} />
-          ) : null}
+                );
+              })}
+              {props.columns === 2 && row.length === 1 ? (
+                <View aria-hidden className="flex-1" />
+              ) : null}
+            </View>
+          ))}
         </View>
       )}
     </SettingsSection>
@@ -415,69 +437,83 @@ function ProjectRows(props: {
         : ordered[0].costUsd;
 
   return (
-    <View className="flex-row flex-wrap">
-      {ordered.map((project, index) => {
-        const unknown = isModelCostUnknown(project);
-        const magnitude = metric === "tokens" ? project.totalTokens : project.costUsd;
-        const label = project.kind === "project" ? project.title : gt`No project`;
-        const value =
-          metric === "tokens"
-            ? formatTokens(project.totalTokens, locale)
-            : unknown
-              ? gt({ context: "model with no known price" })`Unpriced`
-              : formatUsd(project.costUsd, locale);
-        const detail = [
-          project.kind === "project" && props.showEnvironment ? project.environmentLabel : null,
-          project.duplicateTitleId !== null ? gt`ID ${{ id: project.duplicateTitleId }}` : null,
-          metric === "tokens"
-            ? unknown
-              ? gt`${{ share: formatPercent(project.tokenShare, undefined, locale) }} of tokens · no known rates`
-              : gt`${{ share: formatPercent(project.tokenShare, undefined, locale) }} of tokens · ${{ cost: formatUsd(project.costUsd, locale) }}`
-            : unknown
-              ? gt`no known rates · ${{ tokens: formatTokens(project.totalTokens, locale) }} tokens`
-              : gt`${{ share: formatPercent(project.costShare, undefined, locale) }} of cost · ${{ tokens: formatTokens(project.totalTokens, locale) }} tokens`,
-          !unknown && project.unpricedRecords > 0 ? gt`Some unpriced` : null,
-        ]
-          .filter((part) => part !== null)
-          .join(" · ");
+    <View className="gap-3.5 px-4 py-[18px]">
+      {chunkRows(ordered, props.columns).map((row) => (
+        <View
+          key={row.map((project) => project.key).join("|")}
+          className={props.columns === 2 ? "flex-row gap-4" : undefined}
+        >
+          {row.map((project) => {
+            const unknown = isModelCostUnknown(project);
+            const magnitude = metric === "tokens" ? project.totalTokens : project.costUsd;
+            const label = project.kind === "project" ? project.title : gt`No project`;
+            const value =
+              metric === "tokens"
+                ? formatTokens(project.totalTokens, locale)
+                : unknown
+                  ? gt({ context: "model with no known price" })`Unpriced`
+                  : formatUsd(project.costUsd, locale);
+            const detail = [
+              project.kind === "project" && props.showEnvironment ? project.environmentLabel : null,
+              project.duplicateTitleId !== null ? gt`ID ${{ id: project.duplicateTitleId }}` : null,
+              metric === "tokens"
+                ? unknown
+                  ? gt`${{ share: formatPercent(project.tokenShare, undefined, locale) }} of tokens · no known rates`
+                  : gt`${{ share: formatPercent(project.tokenShare, undefined, locale) }} of tokens · ${{ cost: formatUsd(project.costUsd, locale) }}`
+                : unknown
+                  ? gt`no known rates · ${{ tokens: formatTokens(project.totalTokens, locale) }} tokens`
+                  : gt`${{ share: formatPercent(project.costShare, undefined, locale) }} of cost · ${{ tokens: formatTokens(project.totalTokens, locale) }} tokens`,
+              !unknown && project.unpricedRecords > 0 ? gt`Some unpriced` : null,
+            ]
+              .filter((part) => part !== null)
+              .join(" · ");
 
-        return (
-          <View
-            key={project.key}
-            accessible
-            accessibilityLabel={`${label}, ${value}, ${detail}`}
-            className={cn(
-              "flex-row items-center gap-3 p-4",
-              index >= props.columns && "border-t border-border-subtle",
-              index % props.columns === 1 && "border-l border-border-subtle",
-            )}
-            style={{ width: `${100 / props.columns}%` }}
-          >
-            <View className="min-w-0 flex-1 gap-0.5">
-              <Text
+            return (
+              <View
+                key={project.key}
+                accessible
+                accessibilityLabel={`${label}, ${value}, ${detail}`}
                 className={
-                  project.kind === "project"
-                    ? "text-base text-foreground"
-                    : "text-base text-foreground-muted"
+                  props.columns === 2
+                    ? "min-w-0 flex-1 flex-row items-center gap-3"
+                    : "flex-row items-center gap-3"
                 }
-                numberOfLines={2}
               >
-                {label}
-              </Text>
-              <Text className="text-sm text-foreground-muted">{detail}</Text>
-              {magnitude > 0 && peak > 0 ? (
-                <View className="mt-1 h-1 overflow-hidden rounded-full bg-border-subtle">
-                  <View
-                    className="h-full rounded-full bg-foreground-muted"
-                    style={{ width: `${(magnitude / peak) * 100}%` }}
-                  />
+                <View className="min-w-0 flex-1 gap-1">
+                  <Text
+                    className={
+                      project.kind === "project"
+                        ? "text-[15px] font-t3-medium text-foreground"
+                        : "text-[15px] font-t3-medium text-foreground-muted"
+                    }
+                    numberOfLines={1}
+                  >
+                    {label}
+                  </Text>
+                  <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
+                    {detail}
+                  </Text>
+                  {magnitude > 0 && peak > 0 ? (
+                    <View className="mt-0.5 h-[3.5px] overflow-hidden rounded-full bg-border-subtle">
+                      <View
+                        className="h-full rounded-full bg-foreground-muted"
+                        style={{ width: `${(magnitude / peak) * 100}%` }}
+                      />
+                    </View>
+                  ) : null}
                 </View>
-              ) : null}
-            </View>
-            <Text className="text-base tabular-nums text-foreground">{value}</Text>
-          </View>
-        );
-      })}
+                <Text
+                  className="shrink-0 text-[15px] font-t3-semibold tabular-nums text-foreground"
+                  numberOfLines={1}
+                >
+                  {value}
+                </Text>
+              </View>
+            );
+          })}
+          {props.columns === 2 && row.length === 1 ? <View aria-hidden className="flex-1" /> : null}
+        </View>
+      ))}
     </View>
   );
 }
@@ -504,61 +540,75 @@ function EnvironmentRows(props: {
         : ordered[0].costUsd;
 
   return (
-    <View className="flex-row flex-wrap">
-      {ordered.map((environment, index) => {
-        const unknown = isModelCostUnknown(environment);
-        const magnitude = metric === "tokens" ? environment.totalTokens : environment.costUsd;
-        const value =
-          metric === "tokens"
-            ? formatTokens(environment.totalTokens, locale)
-            : unknown
-              ? gt({ context: "model with no known price" })`Unpriced`
-              : formatUsd(environment.costUsd, locale);
-        const sessionLabel = gt`${plural({ count: environment.sessions }, { one: part`${{ formatted: formatCount(environment.sessions, locale) }} session`, other: part`${{ formatted: formatCount(environment.sessions, locale) }} sessions` })}`;
-        const detail = [
-          sessionLabel,
-          metric === "tokens"
-            ? unknown
-              ? gt`${{ share: formatPercent(environment.tokenShare, undefined, locale) }} of tokens · no known rates`
-              : gt`${{ share: formatPercent(environment.tokenShare, undefined, locale) }} of tokens · ${{ cost: formatUsd(environment.costUsd, locale) }}`
-            : unknown
-              ? gt`no known rates · ${{ tokens: formatTokens(environment.totalTokens, locale) }} tokens`
-              : gt`${{ share: formatPercent(environment.costShare, undefined, locale) }} of cost · ${{ tokens: formatTokens(environment.totalTokens, locale) }} tokens`,
-          !unknown && environment.unpricedRecords > 0 ? gt`Some unpriced` : null,
-        ]
-          .filter((part) => part !== null)
-          .join(" · ");
+    <View className="gap-3.5 px-4 py-[18px]">
+      {chunkRows(ordered, props.columns).map((row) => (
+        <View
+          key={row.map((environment) => environment.environmentId).join("|")}
+          className={props.columns === 2 ? "flex-row gap-4" : undefined}
+        >
+          {row.map((environment) => {
+            const unknown = isModelCostUnknown(environment);
+            const magnitude = metric === "tokens" ? environment.totalTokens : environment.costUsd;
+            const value =
+              metric === "tokens"
+                ? formatTokens(environment.totalTokens, locale)
+                : unknown
+                  ? gt({ context: "model with no known price" })`Unpriced`
+                  : formatUsd(environment.costUsd, locale);
+            const sessionLabel = gt`${plural({ count: environment.sessions }, { one: part`${{ formatted: formatCount(environment.sessions, locale) }} session`, other: part`${{ formatted: formatCount(environment.sessions, locale) }} sessions` })}`;
+            const detail = [
+              sessionLabel,
+              metric === "tokens"
+                ? unknown
+                  ? gt`${{ share: formatPercent(environment.tokenShare, undefined, locale) }} of tokens · no known rates`
+                  : gt`${{ share: formatPercent(environment.tokenShare, undefined, locale) }} of tokens · ${{ cost: formatUsd(environment.costUsd, locale) }}`
+                : unknown
+                  ? gt`no known rates · ${{ tokens: formatTokens(environment.totalTokens, locale) }} tokens`
+                  : gt`${{ share: formatPercent(environment.costShare, undefined, locale) }} of cost · ${{ tokens: formatTokens(environment.totalTokens, locale) }} tokens`,
+              !unknown && environment.unpricedRecords > 0 ? gt`Some unpriced` : null,
+            ]
+              .filter((part) => part !== null)
+              .join(" · ");
 
-        return (
-          <View
-            key={environment.environmentId}
-            accessible
-            accessibilityLabel={`${environment.label}, ${value}, ${detail}`}
-            className={cn(
-              "flex-row items-center gap-3 p-4",
-              index >= props.columns && "border-t border-border-subtle",
-              index % props.columns === 1 && "border-l border-border-subtle",
-            )}
-            style={{ width: `${100 / props.columns}%` }}
-          >
-            <View className="min-w-0 flex-1 gap-0.5">
-              <Text className="text-base text-foreground" numberOfLines={1}>
-                {environment.label}
-              </Text>
-              <Text className="text-sm text-foreground-muted">{detail}</Text>
-              {magnitude > 0 && peak > 0 ? (
-                <View className="mt-1 h-1 overflow-hidden rounded-full bg-border-subtle">
-                  <View
-                    className="h-full rounded-full bg-foreground-muted"
-                    style={{ width: `${(magnitude / peak) * 100}%` }}
-                  />
+            return (
+              <View
+                key={environment.environmentId}
+                accessible
+                accessibilityLabel={`${environment.label}, ${value}, ${detail}`}
+                className={
+                  props.columns === 2
+                    ? "min-w-0 flex-1 flex-row items-center gap-3"
+                    : "flex-row items-center gap-3"
+                }
+              >
+                <View className="min-w-0 flex-1 gap-1">
+                  <Text className="text-[15px] font-t3-medium text-foreground" numberOfLines={1}>
+                    {environment.label}
+                  </Text>
+                  <Text className="text-xs tabular-nums text-foreground-muted" numberOfLines={1}>
+                    {detail}
+                  </Text>
+                  {magnitude > 0 && peak > 0 ? (
+                    <View className="mt-0.5 h-[3.5px] overflow-hidden rounded-full bg-border-subtle">
+                      <View
+                        className="h-full rounded-full bg-foreground-muted"
+                        style={{ width: `${(magnitude / peak) * 100}%` }}
+                      />
+                    </View>
+                  ) : null}
                 </View>
-              ) : null}
-            </View>
-            <Text className="text-base tabular-nums text-foreground">{value}</Text>
-          </View>
-        );
-      })}
+                <Text
+                  className="shrink-0 text-[15px] font-t3-semibold tabular-nums text-foreground"
+                  numberOfLines={1}
+                >
+                  {value}
+                </Text>
+              </View>
+            );
+          })}
+          {props.columns === 2 && row.length === 1 ? <View aria-hidden className="flex-1" /> : null}
+        </View>
+      ))}
     </View>
   );
 }

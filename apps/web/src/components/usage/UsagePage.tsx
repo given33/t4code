@@ -67,8 +67,9 @@ import {
   type UsageWindowId,
 } from "@t3tools/shared/usageFormat";
 import {
+  formatCacheSavingsLabel,
+  formatCacheSavingsValue,
   formatUsageContractMismatch,
-  formatCacheSavings,
   usageSourceMessages,
 } from "@t3tools/shared/usageFormatCopy";
 import { Button, InlineButton } from "../ui/button";
@@ -890,8 +891,8 @@ function UsageOverview({
           />
           <Metric
             loading={loadingPartial}
-            label={gt`Cache savings`}
-            value={formatCacheSavings(merged.costQuality, m, locale)}
+            label={formatCacheSavingsLabel(merged.costQuality, m)}
+            value={formatCacheSavingsValue(merged.costQuality, m, locale)}
           />
         </dl>
       </section>

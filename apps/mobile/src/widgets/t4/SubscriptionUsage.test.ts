@@ -647,4 +647,39 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(widgetB.indexOf('"Cursor"')).toBeGreaterThan(widgetB.indexOf('"Claude"'));
     expect(widgetB).not.toContain('"Codex"');
   });
+
+  it("keeps monthly-only providers like Grok Build visible in weekly and session widget periods", () => {
+    const grokBuildMonthly: SubscriptionUsageSnapshot["providers"][number] = {
+      driver: "cursor",
+      name: "Grok Build",
+      detail: "Subscription remaining",
+      expiresAt: now + 10 * 24 * 60 * 60_000,
+      totalWindows: 1,
+      windows: [
+        { id: "totalPercentUsed", kind: "monthly", label: "Overall", remaining: 82, reset: "" },
+      ],
+    };
+    const snapshot = makeSnapshot([
+      makeProvider("claudeAgent", "Claude", 60),
+      makeProvider("antigravity", "Antigravity", 54),
+      makeProvider("codex", "Codex", 70),
+      grokBuildMonthly,
+    ]);
+
+    for (const period of ["weekly", "session", "auto"] as const) {
+      const smallTree = JSON.stringify(
+        SubscriptionUsage(snapshot, {
+          widgetFamily: "systemSmall",
+          colorScheme: "light",
+          widgetRenderingMode: "fullColor",
+          isLuminanceReduced: false,
+          date: new Date(now),
+          configuration: { period },
+        }),
+      );
+      expect(smallTree).toContain('"Grok Build"');
+      expect(smallTree).toContain('"82%"');
+      expect(smallTree).not.toContain('"-"');
+    }
+  });
 });

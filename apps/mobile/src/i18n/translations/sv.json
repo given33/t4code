@@ -11972,13 +11972,8 @@
       "path"
     ]
   ],
+  "a920c31d102064e9": "Cachebesparingar (delvis)",
   "15166c1be00d83be": "Inte tillgänglig",
-  "9934be8a15d616f3": [
-    [
-      "amount"
-    ],
-    " (delvis)"
-  ],
   "730cbd27813906fc": [
     [
       "count",
@@ -18567,6 +18562,7 @@
   "8476ff06e156e16d": "Meddelandeinmatning",
   "328c385eb447ee95": "Visa knapp för röstinmatning",
   "5ef09b22c1e64b39": "Plusmeny",
+  "1946d04839f622cc": "När Bildbibliotek är aktiverat öppnar ett tryck på + snabbfotopanelen direkt med övriga aktiverade val uppe till höger.",
   "509a461bc24d0107": "Bilagor",
   "291741e84bb0c0fd": "Ändra storlek på bifogade bilder",
   "602d54948e55dfc7": "Skala bifogade bilder till högst 2000px på den längsta sidan. Stäng av för att behålla originalmåtten upp till 10 MB; vissa leverantörer avvisar för stora bilder i långa trådar.",
@@ -20468,6 +20464,14 @@
   "f5a4f5ff72463432": "Använd bokstäver, siffror och understreck, och börja med en bokstav eller ett understreck.",
   "8952c7b5414527c2": "Lägg till i meddelandet",
   "56ef974c72b05473": "Ta foto",
+  "ffb59caa11c05df9": "Senaste",
+  "78127d6043135bcf": "Lägg till %d",
+  "acbd1796f7e07cb8": "Begränsad fotoåtkomst",
+  "86a99c2fdac34df7": "Hantera",
+  "ac81679c2420cc68": "Åtkomst till bildbiblioteket",
+  "48ee3e3934ebaf4e": "Tillåt fotoåtkomst för att bläddra bland senaste bilder här, eller använd systemets bildväljare.",
+  "9264f9a6220e6584": "Använd systemväljare",
+  "2ace9e2351b38a90": "Inga bilder än",
   "bb79a7ca8beeecaf": "Lägg till hemlighet",
   "cfa7bb72203c70a8": "Lägg till bilaga",
   "48a6fa34da982072": "Tillåt åtkomst till mikrofonen i inställningarna för att spela in video med ljud.",

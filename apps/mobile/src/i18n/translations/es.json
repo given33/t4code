@@ -11982,13 +11982,8 @@
       "path"
     ]
   ],
+  "a920c31d102064e9": "Ahorro por caché (parcial)",
   "15166c1be00d83be": "No disponible",
-  "9934be8a15d616f3": [
-    [
-      "amount"
-    ],
-    " (parcial)"
-  ],
   "730cbd27813906fc": [
     [
       "count",
@@ -18580,6 +18575,7 @@
   "8476ff06e156e16d": "Entrada de mensajes",
   "328c385eb447ee95": "Mostrar botón de entrada por voz",
   "5ef09b22c1e64b39": "Menú del botón +",
+  "1946d04839f622cc": "Cuando Fototeca está activada, pulsar + abre directamente el panel rápido de fotos con las demás opciones activadas en la esquina superior derecha.",
   "509a461bc24d0107": "Adjuntos",
   "291741e84bb0c0fd": "Redimensionar imágenes adjuntas",
   "602d54948e55dfc7": "Escala las imágenes adjuntas a un máximo de 2000px en el lado más largo. Desactívalo para conservar las dimensiones originales hasta 10 MB; algunos proveedores rechazan imágenes muy grandes en hilos largos.",
@@ -20474,6 +20470,14 @@
   "f5a4f5ff72463432": "Usa letras, dígitos y guiones bajos, empezando por una letra o un guion bajo.",
   "8952c7b5414527c2": "Añadir al mensaje",
   "56ef974c72b05473": "Hacer foto",
+  "ffb59caa11c05df9": "Recientes",
+  "78127d6043135bcf": "Añadir %d",
+  "acbd1796f7e07cb8": "Acceso limitado a fotos",
+  "86a99c2fdac34df7": "Gestionar",
+  "ac81679c2420cc68": "Acceso a la fototeca",
+  "48ee3e3934ebaf4e": "Permite el acceso a fotos para explorar recientes aquí o usa el selector del sistema.",
+  "9264f9a6220e6584": "Usar selector del sistema",
+  "2ace9e2351b38a90": "Aún no hay fotos",
   "bb79a7ca8beeecaf": "Añadir secreto",
   "cfa7bb72203c70a8": "Añadir adjunto",
   "48a6fa34da982072": "Permite el acceso al micrófono en Ajustes para grabar videos con sonido.",

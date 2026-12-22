@@ -11868,13 +11868,8 @@
       "path"
     ]
   ],
+  "a920c31d102064e9": "Économies de cache (partiel)",
   "15166c1be00d83be": "Indisponible",
-  "9934be8a15d616f3": [
-    [
-      "amount"
-    ],
-    " (partiel)"
-  ],
   "730cbd27813906fc": [
     [
       "count",
@@ -18449,6 +18444,7 @@
   "8476ff06e156e16d": "Saisie des messages",
   "328c385eb447ee95": "Afficher le bouton de dictée",
   "5ef09b22c1e64b39": "Menu du bouton +",
+  "1946d04839f622cc": "Lorsque Photothèque est activée, appuyer sur + ouvre directement la feuille photo rapide avec les autres options activées en haut à droite.",
   "509a461bc24d0107": "Pièces jointes",
   "291741e84bb0c0fd": "Redimensionner les images jointes",
   "602d54948e55dfc7": "Redimensionne les images jointes à 2000px maximum sur le côté le plus long. Désactivez pour conserver les dimensions d’origine jusqu’à 10 Mo ; certains fournisseurs refusent les images trop grandes dans les longs fils.",
@@ -20343,6 +20339,14 @@
   "f5a4f5ff72463432": "Utilisez des lettres, des chiffres et des tirets bas, en commençant par une lettre ou un tiret bas.",
   "8952c7b5414527c2": "Ajouter au message",
   "56ef974c72b05473": "Prendre une photo",
+  "ffb59caa11c05df9": "Récents",
+  "78127d6043135bcf": "Ajouter %d",
+  "acbd1796f7e07cb8": "Accès limité aux photos",
+  "86a99c2fdac34df7": "Gérer",
+  "ac81679c2420cc68": "Accès à la photothèque",
+  "48ee3e3934ebaf4e": "Autorisez l’accès aux photos pour parcourir vos photos récentes ici, ou utilisez le sélecteur système.",
+  "9264f9a6220e6584": "Utiliser le sélecteur système",
+  "2ace9e2351b38a90": "Aucune photo pour le moment",
   "bb79a7ca8beeecaf": "Ajouter un secret",
   "cfa7bb72203c70a8": "Ajouter une pièce jointe",
   "48a6fa34da982072": "Autorisez l’accès au microphone dans les réglages pour enregistrer des vidéos avec le son.",

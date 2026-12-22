@@ -10,10 +10,16 @@ import {
 import type { CostQuality, UsageContractMismatch } from "./usageMerge.ts";
 
 /** @public */
-export function formatCacheSavings(quality: CostQuality, resolve: M, locale: string): string {
+export function formatCacheSavingsLabel(quality: CostQuality, resolve: M): string {
+  return quality.cacheSavingsStatus === "partial"
+    ? resolve(msg("Cache savings (partial)"))
+    : resolve(msg("Cache savings"));
+}
+
+/** @public */
+export function formatCacheSavingsValue(quality: CostQuality, resolve: M, locale: string): string {
   if (quality.cacheSavingsStatus === "unavailable") return resolve(msg("Unavailable"));
-  const amount = formatUsd(quality.cacheSavingsUsd, locale);
-  return quality.cacheSavingsStatus === "partial" ? resolve(msg`${{ amount }} (partial)`) : amount;
+  return formatUsd(quality.cacheSavingsUsd, locale);
 }
 
 /** @public */

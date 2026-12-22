@@ -738,16 +738,28 @@ export function SubscriptionUsage(
       windows.find((w) => w.kind === "session" && isOwnGemini(w)) ??
       windows.find((w) => w.kind === "session");
     const fallback = windows.find((w) => isOwnGemini(w)) ?? windows[0];
+    const nonSessionFallback =
+      windows.find((w) => w.kind !== "session" && isOwnGemini(w)) ??
+      windows.find((w) => w.kind !== "session");
     if (period === "weekly") {
+      // Monthly/custom-cycle providers (e.g. Grok Build) have no weekly bucket; show their primary non-session quota.
+      const primaryLongCycle = weekly ?? nonSessionFallback;
       return {
         stale: false,
-        weekly,
+        weekly: primaryLongCycle,
         session: undefined,
-        shown: weekly ? [weekly] : [],
+        shown: primaryLongCycle ? [primaryLongCycle] : [],
       };
     }
     if (period === "session") {
-      return { stale: false, weekly: undefined, session, shown: session ? [session] : [] };
+      // Providers without either a 5h or weekly bucket (e.g. monthly-only Grok Build) still show their primary quota.
+      const primaryShortCycle = session ?? (!weekly ? fallback : undefined);
+      return {
+        stale: false,
+        weekly: undefined,
+        session: primaryShortCycle,
+        shown: primaryShortCycle ? [primaryShortCycle] : [],
+      };
     }
     // Both / Auto: keep 5h session first, then weekly, plus own extra buckets (never Antigravity 3P windows).
     const pair = [session, weekly].filter((w): w is SnapshotWindow => w !== undefined);
@@ -761,7 +773,7 @@ export function SubscriptionUsage(
   };
 
   const primaryAutoWindow = (picked: ReturnType<typeof pickWindows>) => {
-    if (period === "session") return picked.session;
+    if (period === "session") return picked.session ?? picked.shown[0];
     if (period === "weekly") return picked.weekly ?? picked.shown[0];
     // Default to weekly quota; only escalate to 5h session when weekly still has quota
     // and 5h is exhausted or critically low (<= 5%) so the user spots an imminent block.
@@ -1299,7 +1311,7 @@ export function SubscriptionUsage(
     const picked = pickWindows(provider);
     const primaryWin =
       period === "session"
-        ? picked.session
+        ? (picked.session ?? picked.shown[0])
         : period === "weekly"
           ? (picked.weekly ?? picked.shown[0])
           : (picked.weekly ?? picked.shown[0]);
