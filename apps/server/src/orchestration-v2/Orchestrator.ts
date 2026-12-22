@@ -4143,6 +4143,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     "Orchestrator.getWorkspaceMoveBlocker",
   )(function* (records) {
     if (threadHasUnfinishedWork(records)) return "unfinished-work" as const;
+    // A launch without a message has no run, but its setup can still bind a worktree or fail.
+    if (yield* worktreeSetupTracker.workspaceIsHeld(records.thread.id)) {
+      return "unfinished-work" as const;
+    }
     return (yield* hasUnsettledCheckpointCapture(records.thread.id))
       ? ("checkpoint-capture" as const)
       : null;
@@ -19694,6 +19698,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
     }
 
+    // A committed move leaves the failed workspace behind; drop its launch failure so the
+    // messages sent into the new workspace are not blocked by the old one.
+    if (command.type === "thread.workspace.move" && committed.committed) {
+      yield* worktreeSetupTracker.clearWorkspaceFailure(command.threadId);
+    }
+
     return {
       sequence: committed.receipt.resultSequence,
       storedEvents: committed.storedEvents,
@@ -20517,9 +20527,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     new OrchestratorProjectionError({ threadId: ThreadId.make("thread:shell"), cause });
 
   const domainEventsFrom = (afterSequence: number, reactor?: ReactorEventStream) =>
-    eventSink.stream(
-      reactor === undefined ? { afterSequence } : { afterSequence, reactor },
-    ).pipe(
+    eventSink.stream(reactor === undefined ? { afterSequence } : { afterSequence, reactor }).pipe(
       Stream.map((stored) => stored.event),
       Stream.mapError((cause) => new OrchestratorDomainEventStreamError({ cause })),
     );

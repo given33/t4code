@@ -61,11 +61,29 @@ describe("HtmlRender", () => {
       const png = path.join(directory, "private.png");
       yield* fileSystem.writeFile(png, PNG_BYTES);
 
-      for (const html of [`<img src="${png}">`, `<p title="<head>">"${png}"</p>`]) {
+      for (const html of [
+        `<img src="${png}">`,
+        `<p title="<head>">"${png}"</p>`,
+        `<math><annotation-xml encoding="application/xml" title='Example encoding="text/html"'><title/></annotation-xml></math><img src="${png}">`,
+        `<svg><mi><title/></mi></svg><img src="${png}">`,
+      ]) {
         const error = yield* htmlRender.prepare(html, false).pipe(Effect.flip);
         expect(error._tag, html).toBe("HtmlRenderLocalImagesDeniedError");
       }
       yield* htmlRender.prepare(`<div title="Saved to '/t3-missing/a.png'"></div>`, false);
+      yield* htmlRender.prepare(`<${"a".repeat(1_000_000)}<p>`, false);
+      yield* htmlRender.prepare(
+        `<svg><foreignObject><textarea>Example: <style></textarea><p>Saved "${png}"</p></foreignObject></svg>`,
+        false,
+      );
+      yield* htmlRender.prepare(
+        `<title>Saved "${png}"</title><textarea>Saved "${png}" and '/t3-missing/a.png'</textarea><plaintext>Saved "${png}"`,
+        false,
+      );
+      yield* htmlRender.prepare(
+        `<svg><foreignObject><textarea/>Example: <img src="${png}"></textarea></foreignObject></svg>`,
+        false,
+      );
     }).pipe(Effect.provide(layerTest)),
   );
 

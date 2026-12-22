@@ -1,7 +1,7 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "3eb0d1f974ce4cecf1fd99241f8527ad396dc42d",
+  "lastSyncedUpstreamCommit": "424926e287839a03ad0ecca95090303a60114677",
   "lastSyncedAt": "2026-12-22",
   "lockDecisions": [
     {
@@ -845,6 +845,11 @@
       "sha": "09eb4fb327",
       "pr": 61896,
       "reason": "Follow-up perf for deferred Read Aloud stack (ReadAloudButton.tsx absent)."
+    },
+    {
+      "sha": "146d4b690b",
+      "pr": 62831,
+      "reason": "Follow-up fix for deferred Read Aloud stack (readAloud.ts absent)."
     }
   ],
   "history": [
@@ -1061,10 +1066,21 @@
       "redlineSkipped": 18,
       "excluded": 9,
       "notes": "Full sync of 391/418 upstream commits across 4 balanced seed-serving workers (W1 Web, W2 Mobile/Client/Shared, W3 Server/Speech/MCP, W4 Core/Desktop/ACP/VCS; weights 36.5/34.0/31.3/41.5; 0 markers, 0 new TS errors across all 13 touched workspaces) on top of 113 pre-synced + 138 clean unlocked + 6 clean lock-adjacent commits: T4 Connect join requests & relay limits (#61647), M4A voice upload preserving T4 customEndpoint (#58229), embedded HTML/CSS/JS raw asset extraction (#61881) & Pi MCP extension embedding (#61862), Claude partial streaming tool calls (#58583) & SDK 0.3.326, Antigravity invalid-media recovery (#62364 preserving Lock #11), queued message model chips (#62024), minimap overscroll & mark grouping (#62060), mobile preferences clean-read cache (#62226 preserving Lock #48), iOS back-pop deferral (#60428), pending Q&A composer rescue preserving Lock #40 (#62310), usageLimits namedBy preserving Lock #24 (#62483), Forgejo draft/auto-merge & GitHub rate-limit/media fixes (#62368/#62043/#23501), Windows NSIS heap-corruption update fix (#59086), and ODF/RTF/terminal-link/performance sweeps. Skipped 18 redline/mobile-nitro commits; deferred 8 Read Aloud follow-ups (#62010/#62388/#62489/#62517/#62093/#62125/#61751/#61896) and ClaudeAdapter lazy-MCP retry wiring (#59040/#62509 adapter-side/#62514)."
+    },
+    {
+      "date": "2026-12-22",
+      "range": "3eb0d1f974..424926e287",
+      "commits": 114,
+      "autoApplied": 59,
+      "handPorted": 50,
+      "redlineSkipped": 4,
+      "excluded": 1,
+      "notes": "Pre-release sync of 109/114 upstream commits across 3 balanced seed-serving workers (W1 Server/Migrations/Files, W2 Mobile/Chat/Relay/Docs, W3 Client/Settings/Desktop; weights 40.0/39.8/39.3; 0 markers, 0 new TS errors across all 18 workspaces): direct LAN/Tailscale auto-connect & nearby-route grace (#62720/#58464/#62693 preserving T4 TailscaleHost, advertisedUrls, route diagnostics, and standalone relay auth + ManagedEndpointConnectorTokens/Aead), SQLite migrations 175-178 (renumbered +1 after T4 174_RemoteResultIndex), BetterOffice 0.7.1 + Electron 44.13.3 + dbus-next low-power patch (#62557/#62893), metered/laptop update download gating (#60533/#62756 preserving Lock #10), viewed-image dimension space-holding (#62712), new-thread ready-machine routing (#62732), full RTL directionality sweep (#62568 preserving T4 Tooltips & Lock #24), ACP registry missing-runner listing (#62643), HtmlRender tokenizer (#62624), Claude immediate steer backgrounding (#62921), ProjectionStore bounded turn-start runs & hidden workflow settled count (#62802/#62716 preserving latestRunQuiet), and Azure DevOps policy-aware merge (#62806). Skipped 4 redline/mobile-nitro commits; deferred Read Aloud #62831 plus ClaudeAdapter #62607/#62698 & ProjectionStore #62669/#62759/#62926 perf follow-ups."
     }
   ],
   "rangeNotes": {
-    "syncedRange": "a824de05e4..3eb0d1f974",
-    "claudeLazyMcp": "ProviderSessionManager half of #62509 and @anthropic-ai/claude-agent-sdk 0.3.326 (#62514) are landed; ClaudeAdapter lazy-MCP stall-retry wiring (#59040/#62509 adapter-side/#62514) remains a follow-up against T4's restructured adapter."
+    "syncedRange": "3eb0d1f974..424926e287",
+    "migrationRenumbering": "Upstream migrations 174-177 were renumbered to T4 175-178 (175_DeletedThreadIndex, 176_RunProviderInstanceIndex, 177_WorkflowStepThreadIndexes, 178_ProviderAutoUpdateReleases) to avoid colliding with T4 174_RemoteResultIndex.",
+    "claudeLazyMcp": "ClaudeAdapter lazy-MCP/stdio gateway follow-ups (#59040/#62509 adapter-side/#62514/#62607 gating/#62698 Linux scope) and ProjectionStore deep SQL refactors (#62669/#62759/#62926 store-side) remain follow-ups against T4's restructured adapter/store."
   }
 }

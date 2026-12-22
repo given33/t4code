@@ -181,8 +181,11 @@ const CHOICES = {
     title: "Tailscale",
     description: "Devices your policy grants, else your untagged devices. No pairing code.",
   },
-  connect: { title: "T4 Connect", description: "Creates a tunnel to control your PC." },
-  lan: { title: "Local network", description: "LAN and tailnet. Pairing code required." },
+  connect: {
+    title: "T4 Connect",
+    description: "Your signed-in devices, from anywhere. Direct on the same network.",
+  },
+  lan: { title: "Local network", description: "Any device on your LAN or tailnet, with a code." },
 } satisfies Record<Route, { readonly title: string; readonly description: string }>;
 
 /** The commands hints name, run with the caller's --base-dir and launcher. */
@@ -251,7 +254,9 @@ const formatSetup = (setup: Setup, hints: Hints) => {
           ? "on · kept from an older install"
           : settings.lan
             ? "on · pairing code only"
-            : "off",
+            : setup.connect
+              ? "T4 Connect devices only"
+              : "off",
     ],
   ];
   const notes = [

@@ -496,6 +496,14 @@ const migrationEntries = [
     () => import("./Migrations/173_PullRequestWatchCandidateIndex.ts"),
   ],
   [174, "RemoteResultIndex", () => import("./Migrations/174_RemoteResultIndex.ts")],
+  [175, "DeletedThreadIndex", () => import("./Migrations/175_DeletedThreadIndex.ts")],
+  [176, "RunProviderInstanceIndex", () => import("./Migrations/176_RunProviderInstanceIndex.ts")],
+  [177, "WorkflowStepThreadIndexes", () => import("./Migrations/177_WorkflowStepThreadIndexes.ts")],
+  [
+    178,
+    "ProviderAutoUpdateReleases",
+    () => import("./Migrations/178_ProviderAutoUpdateReleases.ts"),
+  ],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -510,8 +518,7 @@ const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
 export const LATEST_DEADLINE_BREAKING_MIGRATION_ID = 142;
 
 // Node accounts for the process's cgroup limit. Leave room for the WAL and other allocations.
-export const migrationPrefetchBytes = (availableBytes: number) =>
-  Math.floor(availableBytes * 0.75);
+export const migrationPrefetchBytes = (availableBytes: number) => Math.floor(availableBytes * 0.75);
 
 // SQLite skips overflow pages during index builds, defeating filesystem read-ahead.
 // Closing another descriptor here would drop SQLite's POSIX locks. Only a child opens the file.

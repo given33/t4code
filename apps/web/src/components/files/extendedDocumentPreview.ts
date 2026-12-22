@@ -8,10 +8,14 @@ import {
   rtfCodePageDecoder,
   rtfFontDecoder,
   rtfStyleFlag,
+  closeRtfParagraph,
+  isRtfTableParagraph,
+  rtfSymbolField,
   symbolGlyph,
   symbolText,
   type RtfCharacterStyle,
   type RtfDecoder,
+  type RtfParagraph,
 } from "@t3tools/shared/rtf";
 import { rtfDropDownChoices } from "@t3tools/shared/rtfFormField";
 import {
@@ -908,12 +912,14 @@ export function openNotebook(bytes: ArrayBuffer): OfficeWorkerResult {
 const RTF_UNDERLINE_WORD =
   /^(?:ul|uld|uldash|uldashd|uldashdd|uldb|ulhair|ulhwave|ulldash|ulth|ulthd|ulthdash|ulthdashd|ulthdashdd|ulthldash|ululdbwave|ulw|ulwave)$/;
 
+// Text on either side of these belongs to different paragraphs, cells or pages.
+const RTF_LINE_SCOPE_END = /^(?:cell|nestcell|row|nestrow|sect|column|page|footnote)$/;
+
 export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
   // Keep byte offsets intact for binary destinations and multibyte code pages.
   const input = new Uint8Array(bytes);
-  let source = "";
-  for (let offset = 0; offset < input.length; offset += 8192)
-    source += String.fromCharCode(...input.subarray(offset, offset + 8192));
+  // Widen 0x00-0xFF directly; WHATWG latin1/iso-8859-1 remaps 0x80-0x9F via Windows-1252.
+  const source = new TextDecoder("utf-16le").decode(new Uint16Array(input));
   if (!source.startsWith("{\\rtf")) throw new PreviewError({ code: "rtf-invalid" });
   let state = {
     skip: false,
@@ -928,7 +934,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
     inheritedHidden: false,
     stylesheet: false,
     definedStyle: undefined as RtfCharacterStyle | undefined,
-    inTable: false,
+    paragraph: { inTable: false } as RtfParagraph,
     // A text box in a cell stays in that cell after its own \pard.
     storyInTable: false,
     pageBreakBefore: false,
@@ -966,7 +972,34 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
   let noteCount = 0;
   let noteDepth: number | undefined;
   let noteParent = "";
+  // A table cell's lines share its column, so the row stays on one line.
+  const lineBreak = () => (state.paragraph.inTable ? " " : "<br>");
+  // \pard and \intbl can follow the text they format, so the text before each \line or encoded
+  // line break waits here until its paragraph ends.
+  let heldLines: { html: string; end: string; paragraph: RtfParagraph }[] = [];
+  const holdLine = (end = "<br>") => {
+    heldLines.push({ html, end, paragraph: state.paragraph });
+    // Count each break as a space until its paragraph ends.
+    completedLength += html.length + 1;
+    html = "";
+  };
+  const checkLength = () => {
+    if (completedLength + html.length + run.length > 8 * 1024 * 1024)
+      throw new PreviewError({ code: "rtf-too-much-content" });
+  };
+  const resolveLines = () => {
+    if (!heldLines.length) return;
+    let resolved = "";
+    for (const line of heldLines) {
+      resolved += line.html + (isRtfTableParagraph(line.paragraph) ? " " : line.end);
+      completedLength -= line.html.length + 1;
+    }
+    html = resolved + html;
+    heldLines = [];
+    checkLength();
+  };
   const finishPage = () => {
+    resolveLines();
     if (pages.length >= 500) throw new PreviewError({ code: "rtf-too-many-pages" });
     pages.push({
       title: undefined,
@@ -988,14 +1021,14 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
     if (html && state.pageBreakBefore) finishPage();
   };
   const endParagraph = () => {
+    resolveLines();
     if (noteDepth === undefined) paragraphStarted = false;
   };
   const hidden = (run = state) =>
     run.skip || (run.deleted ?? run.styleDeleted) || (run.hiddenText ?? run.styleHidden);
-  // A table cell's lines share its column, so the row stays on one line.
-  const lineBreak = () => (state.inTable ? " " : "<br>");
   const encoded = new Uint8Array(bytes.byteLength);
   let encodedLength = 0;
+  const textRun = /[^\\{}\r\n]*/y;
   const decodeBytes = () => {
     if (!encodedLength) return;
     const decoder = fontCodePages.get(state.font) ?? fontCharsets.get(state.font) ?? state.decoder;
@@ -1004,8 +1037,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
   };
   const flush = () => {
     decodeBytes();
-    if (completedLength + html.length + run.length > 8 * 1024 * 1024)
-      throw new PreviewError({ code: "rtf-too-much-content" });
+    checkLength();
     if (!run) return;
     let span = run;
     if (state.bold) span = `<strong>${span}</strong>`;
@@ -1023,10 +1055,14 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
     }
     if (skip) return;
     startParagraph();
+    if (value === "\n" || value === "\r") {
+      flush();
+      holdLine(value);
+      return;
+    }
     decodeBytes();
     run += escape(value);
-    if (completedLength + html.length + run.length > 8 * 1024 * 1024)
-      throw new PreviewError({ code: "rtf-too-much-content" });
+    checkLength();
   };
   const emitByte = (value: number) => {
     if (state.fontTable && fontName?.depth === stack.length) {
@@ -1039,6 +1075,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
     const bullet =
       state.listText && symbolFonts.has(state.font) && RTF_LIST_BULLETS.get(0xf000 + value);
     if (bullet) emit(bullet);
+    else if (value === 10 || value === 13) emit(String.fromCharCode(value));
     else if (fallback > 0) fallback--;
     else if (!hidden()) {
       startParagraph();
@@ -1071,6 +1108,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
   const enterGroup = () => {
     if (stack.length > 100) throw new PreviewError({ code: "rtf-too-deep" });
     stack.push({ ...state });
+    state.paragraph = { inTable: state.paragraph.inTable };
     state.definedStyle = undefined;
     state.inheritedDeleted = state.styleDeleted;
     state.inheritedHidden = state.styleHidden;
@@ -1088,6 +1126,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
       flush();
       fallback = 0;
       if (noteDepth === stack.length) {
+        resolveLines();
         notes += `<p data-rtf-whitespace>${html}</p>`;
         completedLength += html.length;
         html = noteParent;
@@ -1095,6 +1134,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
       }
       const parent = stack.pop();
       if (!parent) throw new PreviewError({ code: "rtf-damaged" });
+      closeRtfParagraph(state.paragraph, parent.paragraph);
       state = parent;
     } else if (char === "\\") {
       const next = source[i];
@@ -1148,6 +1188,8 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
         fallback--;
         continue;
       }
+      if (RTF_LINE_SCOPE_END.test(word!) && (!state.skip || state.nestedTableProperties))
+        resolveLines();
       if (word === "fonttbl") {
         state.fontTable = true;
         state.skip = true;
@@ -1187,7 +1229,11 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
           decodeBytes();
           state.skip = false;
           i += button[0].length;
-        } else if (field && !hidden(field)) shownEntry = dropDownChoice(i);
+        } else if (field && !hidden(field)) {
+          shownEntry = dropDownChoice(i);
+          const glyph = rtfSymbolField(source, i);
+          if (glyph) emit(glyph, false);
+        }
       } else if (word === "ffl" && i === shownEntry) {
         // A drop-down form field with no cached result shows the entry its instruction picks.
         decodeBytes();
@@ -1249,10 +1295,12 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
       else if (word === "v") (state.definedStyle ?? state).hiddenText = arg !== 0;
       // \intbl is a paragraph property, so it lasts until \pard resets the paragraph.
       else if (word === "intbl" || word === "pard") {
-        state.inTable = word === "intbl" || state.storyInTable;
+        state.paragraph.inTable = word === "intbl" || state.storyInTable;
         if (word === "pard") state.pageBreakBefore = false;
-      } else if (word === "shptxt") state.storyInTable = state.inTable;
-      else if (word === "plain") {
+      } else if (word === "shptxt") {
+        state.paragraph.textBox = true;
+        state.storyInTable = state.paragraph.inTable;
+      } else if (word === "plain") {
         if (state.definedStyle) state.definedStyle.deleted = state.definedStyle.hiddenText = false;
         state = {
           ...state,
@@ -1285,15 +1333,18 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
         else if (!hidden()) {
           flush();
           startParagraph();
-          html += lineBreak();
-          if (arg === 0x2029) endParagraph();
+          if (code === 0x2028) holdLine();
+          else {
+            html += lineBreak();
+            endParagraph();
+          }
         }
         fallback = state.uc;
       } else if (word === "footnote") {
         if (hidden() || noteDepth !== undefined) state.skip = true;
         else {
           [noteDepth, noteParent, html] = [stack.length, html, ""];
-          state.inTable = state.storyInTable = false;
+          state.paragraph.inTable = state.storyInTable = false;
         }
       } else if (word === "chftn" && !hidden()) {
         startParagraph();
@@ -1314,10 +1365,13 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
         else html += "<br>";
         nestedRowEnd = -1;
         endParagraph();
-      } else if (!hidden() && (word === "par" || word === "line")) {
+      } else if (!hidden() && word === "line") {
+        startParagraph();
+        holdLine();
+      } else if (!hidden() && word === "par") {
         startParagraph();
         html += lineBreak();
-        if (word === "par") endParagraph();
+        endParagraph();
       }
       // Writers usually end the paragraph before these breaks; a second break would add a blank line.
       // A footnote has no page of its own, so its \page is one of these breaks.
@@ -1328,10 +1382,24 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
         const character = RTF_TAB.test(word!) ? "\t" : RTF_CHARACTERS.get(word!);
         if (character) emit(character);
       }
-    } else if (char !== "\r" && char !== "\n" && char) emitByte(char.charCodeAt(0));
+    } else if (char !== "\r" && char !== "\n" && char) {
+      if (fallback > 0 || state.fontTable || state.listText) {
+        emitByte(char.charCodeAt(0));
+        continue;
+      }
+      textRun.lastIndex = i;
+      textRun.test(source);
+      if (!hidden()) {
+        startParagraph();
+        encoded.set(input.subarray(i - 1, textRun.lastIndex), encodedLength);
+        encodedLength += textRun.lastIndex - i + 1;
+      }
+      i = textRun.lastIndex;
+    }
   }
   if (stack.length) throw new PreviewError({ code: "rtf-damaged" });
   flush();
+  resolveLines();
   if (html || notes || !pages.length) finishPage();
   return { type: "document", navigation: "page", pages };
 }

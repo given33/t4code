@@ -361,8 +361,8 @@ export const make = (
 
   /**
    * Moves the scope's index (or copies this folder's last saved one) to `indexFile` and makes it
-   * hold what a rebuilt index would before `git add`: HEAD outside the staged pathspec, and inside
-   * it every captured path `git add -A` would still stage, except a gitlink HEAD does not track.
+   * hold what a rebuilt index would before `git add`: HEAD outside the staged pathspec and for
+   * changed gitlinks, and otherwise every captured path `git add -A` would still stage.
    * Returns the saved tree and index checksum, or undefined to rebuild.
    */
   const claim = Effect.fn("GitVcsDriver.checkpoints.claimCaptureIndex")(
@@ -435,7 +435,7 @@ export const make = (
       // Records are ":<old mode> <new mode> <old oid> <new oid> <status> NUL <path> NUL".
       const fields = diff.stdout.split("\0");
       const updates: string[] = [];
-      const candidates: Array<{ path: string; mode: string; oid: string }> = [];
+      const candidates: Array<{ path: string; oid: string }> = [];
       const kept = new Set<string>();
       for (let field = 0; field + 1 < fields.length; field += 2) {
         const [oldMode = "", newMode = "", oldOid = "", newOid = ""] =
@@ -443,7 +443,14 @@ export const make = (
         const entryPath = fields[field + 1]!;
         // U+FFFD marks a name that is not UTF-8 and so cannot be fed back to Git from here.
         if (entryPath.includes("�")) return undefined;
-        if (!staged(entryPath) || oldMode === "000000") {
+        if (
+          !staged(entryPath) ||
+          oldMode === "000000" ||
+          // add -A leaves an unpopulated submodule's entry as it finds it, and runs git status
+          // inside a nested checkout whose gitlink HEAD lacks.
+          oldMode === "160000" ||
+          newMode === "160000"
+        ) {
           // HEAD's entry, as a rebuilt index holds it; add -A then decides as it would there.
           updates.push(
             newMode === "000000"
@@ -451,8 +458,8 @@ export const make = (
               : `${newMode} ${newOid}\t${entryPath}`,
           );
         } else if (newMode === "000000") {
-          candidates.push({ path: entryPath, mode: oldMode, oid: oldOid });
-        } else if (oldMode !== "160000") {
+          candidates.push({ path: entryPath, oid: oldOid });
+        } else {
           kept.add(oldOid);
         }
       }
@@ -467,26 +474,10 @@ export const make = (
           input.fingerprint,
           input.head,
         );
-        // A gitlink whose directory lost its repository is a plain folder that add -A descends into.
-        const gitlinkRepositories = new Set<string>();
-        yield* Effect.forEach(
-          candidates.filter((entry) => entry.mode === "160000"),
-          (entry) =>
-            fileSystem.exists(path.join(input.topLevel, entry.path, ".git")).pipe(
-              Effect.map((exists) => {
-                if (exists) gitlinkRepositories.add(entry.path);
-              }),
-            ),
-          { concurrency: 64, discard: true },
-        );
         for (const entry of candidates) {
-          if (
-            dropped.has(entry.path) ||
-            renamed.has(entry.path) ||
-            (entry.mode === "160000" && !gitlinkRepositories.has(entry.path))
-          ) {
+          if (dropped.has(entry.path) || renamed.has(entry.path)) {
             updates.push(`0 ${entry.oid}\t${entry.path}`);
-          } else if (entry.mode !== "160000") {
+          } else {
             kept.add(entry.oid);
           }
         }

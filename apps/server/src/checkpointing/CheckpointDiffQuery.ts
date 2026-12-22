@@ -512,7 +512,7 @@ export const make = Effect.gen(function* () {
       const diff = yield* patchBetween(
         {
           cwd: toScope.cwd,
-          fromCheckpointRef: hasStart ? startRef : fromCheckpointRef,
+          fromCheckpointRef,
           toCheckpointRef: toCheckpoint.ref,
           fallbackFromToHead: false,
           ignoreWhitespace,

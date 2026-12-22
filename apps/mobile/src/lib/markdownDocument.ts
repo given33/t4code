@@ -19,7 +19,7 @@ import {
 export { markdownWithNativeAutolinks };
 import { isWindowsAbsolutePath, isWindowsDrivePath } from "@t3tools/shared/path";
 import { mathKind, mayContainMath, parseMarkdownWithMath } from "@t3tools/shared/markdownMath";
-import { hasRightToLeftLetter, textDirection } from "@t3tools/shared/textDirection";
+import { DIRECTION_MARK, hasRightToLeftLetter, textDirection } from "@t3tools/shared/textDirection";
 
 const parser = unified()
   .use(remarkParse)
@@ -1015,8 +1015,6 @@ export function markdownWithFileEmbeds(
   parts.push(markdown.slice(offset));
   return { markdown: parts.join(""), fileHrefs };
 }
-
-const DIRECTION_MARK = { ltr: "‎", rtl: "‏" } as const;
 
 // Like web, an inline formula only counts when the prose around it gives no direction.
 function proseText(node: MarkdownNode, skipMath: boolean): string {

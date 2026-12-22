@@ -65,6 +65,7 @@ const googleOnlyRelayConfig: RelayConfiguration.RelayConfiguration["Service"] = 
   cloudMintPublicKey: testKeyPair.publicKey,
   managedEndpointBaseDomain: undefined,
   managedEndpointNamespace: undefined,
+  managedEndpointConnectorTokenKey: Redacted.make(""),
 };
 
 describe("T4 Relay Auth config parsers and URL redaction", () => {

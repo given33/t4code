@@ -19,6 +19,8 @@ import {
   T3_CODE_LIGHT_THEME_COLORS,
   type ThemeAppearance,
 } from "@t3tools/shared/themePalettes";
+import { characterEntities } from "character-entities";
+import { characterEntitiesLegacy } from "character-entities-legacy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -237,23 +239,132 @@ const LOCAL_IMAGE_PATTERN = new RegExp(
   "gid",
 );
 const HTML_TAG_END = String.raw`(?:[^"'<>]|"[^"]*(?:"|$)|'[^']*(?:'|$))*(?:>|$)`;
-const HTML_COMMENT_CONTEXT = new RegExp(
-  String.raw`<!--(?:-?>|[\s\S]*?(?:--!?>|$))|<(script|style|textarea|title|xmp|iframe|noembed|noframes|noscript)(?=[\s/>])${HTML_TAG_END}[\s\S]*?(?:</\1(?=[\s/>])${HTML_TAG_END}|$)|<plaintext(?=[\s/>])[\s\S]*$|<[a-z!/]${HTML_TAG_END}`,
+// The lookahead-and-backreference makes the tag name atomic, so an unterminated tag cannot backtrack quadratically.
+const HTML_TOKEN = new RegExp(
+  String.raw`<!--(?:-?>|[\s\S]*?(?:--!?>|$))|<(\/?)(?=([a-z][^\s"'<>/=]*))\2${HTML_TAG_END}|<[!/?]${HTML_TAG_END}`,
   "gi",
 );
+const HTML_TAG_ATTR = /([^\s"'<>/=]+)(?:\s*=\s*("[^"]*(?:"|$)|'[^']*(?:'|$)|[^\s>]*))?/g;
+const PLAIN_TEXT_ATTR = /^(?:title|alt|placeholder|aria-label|aria-description)$/i;
+const CODE_ELEMENT = /^(?:script|style)$/;
+const TEXT_ELEMENT = /^(?:textarea|title|xmp|iframe|noembed|noframes|noscript)$/;
+const FOREIGN_ELEMENT = /^(?:svg|math)$/;
+// Elements inside SVG/MathML whose children browsers parse as HTML again.
+const HTML_INTEGRATION_POINT = /^(?:svg (?:foreignobject|desc)|math (?:mi|mo|mn|ms|mtext))$/;
+const blank = (source: string) => source.replace(/[^\r\n]+/g, (run) => " ".repeat(run.length));
+const blankPlainTextAttrs = (tag: string) =>
+  tag.replace(HTML_TAG_ATTR, (attr, name: string, value: string | undefined) =>
+    value && PLAIN_TEXT_ATTR.test(name) ? attr.slice(0, -value.length) + blank(value) : attr,
+  );
 
-const findLocalImages = (html: string) =>
-  Array.from(
-    // Preserve raw text and quoted attributes; blank only comments without shifting offsets.
-    html
-      .replace(HTML_COMMENT_CONTEXT, (source) =>
-        source.startsWith("<!--") ? source.replace(/[^\r\n]/g, " ") : source,
-      )
-      .matchAll(LOCAL_IMAGE_PATTERN),
-  ).flatMap((match) => {
-    const span = match.indices?.[2] ?? match.indices?.[3];
-    return span ? [{ start: span[0], end: span[1], path: html.slice(span[0], span[1]) }] : [];
-  });
+const HTML_C1_REPLACEMENTS: Readonly<Partial<Record<number, number>>> = {
+  0x80: 0x20ac,
+  0x82: 0x201a,
+  0x83: 0x0192,
+  0x84: 0x201e,
+  0x85: 0x2026,
+  0x86: 0x2020,
+  0x87: 0x2021,
+  0x88: 0x02c6,
+  0x89: 0x2030,
+  0x8a: 0x0160,
+  0x8b: 0x2039,
+  0x8c: 0x0152,
+  0x8e: 0x017d,
+  0x91: 0x2018,
+  0x92: 0x2019,
+  0x93: 0x201c,
+  0x94: 0x201d,
+  0x95: 0x2022,
+  0x96: 0x2013,
+  0x97: 0x2014,
+  0x98: 0x02dc,
+  0x99: 0x2122,
+  0x9a: 0x0161,
+  0x9b: 0x203a,
+  0x9c: 0x0153,
+  0x9e: 0x017e,
+  0x9f: 0x0178,
+};
+
+// HTML attribute values decode character references; the scanner needs the decoded local path.
+const decodeHtmlAttribute = (value: string, html: boolean): string =>
+  value.replace(
+    /&(?:([a-z][a-z\d]*)([;=]?)|#(?:(\d+)|x([a-f\d]+));?)/gi,
+    (reference, name?: string, terminator?: string, decimal?: string, hex?: string) => {
+      if (name !== undefined) {
+        const decoded =
+          terminator === ";"
+            ? Object.hasOwn(characterEntities, name)
+            : terminator === "" && html && characterEntitiesLegacy.includes(name);
+        return decoded ? characterEntities[name]! : reference;
+      }
+      const codePoint = hex === undefined ? Number(decimal) : Number.parseInt(hex, 16);
+      if (codePoint === 0 || codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
+        return "\uFFFD";
+      }
+      return String.fromCodePoint(HTML_C1_REPLACEMENTS[codePoint] ?? codePoint);
+    },
+  );
+
+// Text content, comments and text attributes like `title` are visible text, never image references.
+const findLocalImages = (html: string) => {
+  const images: Array<{ readonly start: number; readonly end: number; readonly path: string }> = [];
+  const scan = (offset: number, source: string, inTag: boolean) => {
+    for (const match of source.matchAll(LOCAL_IMAGE_PATTERN)) {
+      const span = match.indices?.[2] ?? match.indices?.[3];
+      if (!span) continue;
+      const start = offset + span[0];
+      const end = offset + span[1];
+      const rawPath = html.slice(start, end);
+      const path = inTag ? decodeHtmlAttribute(rawPath, true) : rawPath;
+      if (path === rawPath || !isNetworkPath(path)) images.push({ start, end, path });
+    }
+  };
+  // Inside SVG/MathML `<x/>` closes itself and `</svg>` ends an unclosed `title`. Script and style
+  // still end only at their own close tag, since SVG script bodies may quote markup in CDATA.
+  // One entry per open `<svg>`/`<math>`, with the HTML integration point open in it, if any.
+  const foreignRoots: Array<{ readonly root: string; htmlIn?: string | undefined }> = [];
+  const tokens = new RegExp(HTML_TOKEN);
+  for (let token = tokens.exec(html); token; token = tokens.exec(html)) {
+    const [source, closing, rawName] = token;
+    const name = rawName?.toLowerCase();
+    if (!name) continue;
+    const current = foreignRoots.at(-1);
+    if (closing) {
+      if (FOREIGN_ELEMENT.test(name)) foreignRoots.pop();
+      else if (current?.htmlIn === name) current.htmlIn = undefined;
+      continue;
+    }
+    scan(token.index, blankPlainTextAttrs(source), true);
+    // Unquoted values keep a trailing `/` (`data-base=/assets/>`), so drop attributes first.
+    const selfClosing = source.replace(HTML_TAG_ATTR, "").endsWith("/>");
+    const foreign = current !== undefined && current.htmlIn === undefined;
+    if (FOREIGN_ELEMENT.test(name)) {
+      // An `<svg>` directly inside `<math>` stays MathML, and the reverse.
+      if (!selfClosing) foreignRoots.push({ root: foreign ? current.root : name });
+      continue;
+    }
+    if (foreign && !selfClosing && HTML_INTEGRATION_POINT.test(`${current.root} ${name}`)) {
+      current.htmlIn = name;
+      continue;
+    }
+    if (!foreign && name === "plaintext") break;
+    const code = CODE_ELEMENT.test(name);
+    if ((!code && !TEXT_ELEMENT.test(name)) || (foreign && selfClosing)) continue;
+    const bodyStart = token.index + source.length;
+    const close = new RegExp(
+      String.raw`</(${name}${foreign && !code ? "|svg|math" : ""})(?=[\s/>])${HTML_TAG_END}`,
+      "gi",
+    );
+    close.lastIndex = bodyStart;
+    const end = close.exec(html);
+    const bodyEnd = end?.index ?? html.length;
+    if (code) scan(bodyStart, html.slice(bodyStart, bodyEnd), false);
+    tokens.lastIndex = end?.[1]!.toLowerCase() === name ? bodyEnd + end[0].length : bodyEnd;
+  }
+  return images;
+};
 
 // Inside a JS string literal a Windows path's backslashes are escaped.
 const filePathFor = (reference: string) => {

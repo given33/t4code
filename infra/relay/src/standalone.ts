@@ -14,6 +14,7 @@ import { makeWithDefaults as makeDrizzlePg } from "drizzle-orm/effect-postgres";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
+import * as Aead from "effect/crypto/Aead";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -66,6 +67,7 @@ import * as EnvironmentLinks from "./environments/EnvironmentLinks.ts";
 import * as HostRequests from "./environments/HostRequests.ts";
 import * as EnvironmentPublishSignatures from "./environments/EnvironmentPublishSignatures.ts";
 import * as ManagedEndpointAllocations from "./environments/ManagedEndpointAllocations.ts";
+import * as ManagedEndpointConnectorTokens from "./environments/ManagedEndpointConnectorTokens.ts";
 import * as ManagedEndpointProvider from "./environments/ManagedEndpointProvider.ts";
 import * as ManagedEndpointReaper from "./environments/ManagedEndpointReaper.ts";
 import * as ManagedEndpointReleaseQueue from "./environments/ManagedEndpointReleaseQueue.ts";
@@ -219,6 +221,7 @@ const runMigrations = Effect.fn("standalone.runMigrations")(function* (
 });
 
 const layerWebcrypto = Layer.mergeAll(
+  Aead.layerWebCrypto,
   Digest.layerWebCrypto,
   Mac.layerWebCrypto,
   Signature.layerWebCrypto,
@@ -394,6 +397,7 @@ const program = Effect.scoped(
       ...(allowedUserIds.length > 0 ? { allowedUserIds } : {}),
       managedEndpointCleanupMode: "off",
       legacyManagedEndpointCleanupMode: "off",
+      managedEndpointConnectorTokenKey: Redacted.make(""),
     };
 
     const layerPg = PgClient.layer({
@@ -475,6 +479,7 @@ const program = Effect.scoped(
       CloudflareApiPause.layer,
       EnvironmentLinks.layer,
       ManagedEndpointAllocations.layer,
+      ManagedEndpointConnectorTokens.layer,
       EnvironmentCredentials.layer,
       AgentActivityRows.layer,
       Devices.layer,

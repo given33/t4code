@@ -254,6 +254,66 @@ describe("document preview contents", () => {
     expect(escapedBreak.pages[0]!.html).toBe(
       "<p data-rtf-whitespace><strong>ABC</strong><br><strong>D</strong></p>",
     );
+    const separators = openRtf(bytes(String.raw`{\rtf1\uc0 A\u8232 B\u8233 \pagebb C}`));
+    if (separators.type !== "document") throw new Error("Expected document");
+    expect(separators.pages.map((page) => page.html)).toEqual([
+      "<p data-rtf-whitespace>A<br>B<br></p>",
+      "<p data-rtf-whitespace>C</p>",
+    ]);
+    // \pard and \intbl can follow the lines they format.
+    const lateTableProperties = openRtf(
+      bytes(
+        String.raw`{\rtf1\trowd\cellx2000\pard A\'0aB\line C\intbl\par D\u10?E\cell\row F\'0a{\b G}\line H\pard\par}`,
+      ),
+    );
+    if (lateTableProperties.type !== "document") throw new Error("Expected document");
+    expect(lateTableProperties.pages[0]!.html).toBe(
+      "<p data-rtf-whitespace>A B C D E\t<br>F\n<strong>G</strong><br>H<br></p>",
+    );
+    // A nested group's own table state stays out of the lines around it, and a text box keeps its own.
+    const nestedTableState = openRtf(
+      bytes(
+        String.raw`{\rtf1\trowd\pard\intbl A\line B{\pard}\cell\row\pard {\shp{\*\shpinst{\shptxt\pard C\line D}}}{\intbl E\cell\row}\par}`,
+      ),
+    );
+    if (nestedTableState.type !== "document") throw new Error("Expected document");
+    expect(nestedTableState.pages[0]!.html).toBe(
+      "<p data-rtf-whitespace>A B\t<br>C<br>DE\t<br><br></p>",
+    );
+    const unfinishedParagraph = openRtf(bytes(String.raw`{\rtf1 First\page Last\line}`));
+    if (unfinishedParagraph.type !== "document") throw new Error("Expected document");
+    expect(unfinishedParagraph.pages.map((page) => page.html)).toEqual([
+      "<p data-rtf-whitespace>First</p>",
+      "<p data-rtf-whitespace>Last<br></p>",
+    ]);
+    const underlines = openRtf(
+      bytes(
+        String.raw`{\rtf1\ansi{\ul single} {\uldb double\uldb0  plain} {\ulw words} {\uld dotted} {\ulwave wave} {\ulc1 color}}`,
+      ),
+    );
+    if (underlines.type !== "document") throw new Error("Expected document");
+    expect(underlines.pages[0]!.html).toBe(
+      "<p data-rtf-whitespace><u>single</u> <u>double</u> plain <u>words</u> <u>dotted</u> <u>wave</u> color</p>",
+    );
+    const scripts = openRtf(
+      bytes(
+        String.raw`{\rtf1\ansi{\strike old} \strike on\strike0  off \striked1 dbl\striked0  plain x\super 2\nosupersub+H\sub 2\super+\nosupersub O {\sub scoped} \strike\super both\plain  reset}`,
+      ),
+    );
+    if (scripts.type !== "document") throw new Error("Expected document");
+    expect(scripts.pages[0]!.html).toBe(
+      "<p data-rtf-whitespace><s>old</s> <s>on</s> off <s>dbl</s> plain x<sup>2</sup>+H<sub>2</sub><sup>+</sup>O <sub>scoped</sub> <sup><s>both</s></sup> reset</p>",
+    );
+    // Word starts each paragraph of a text box with \pard, even in a table cell.
+    const cellTextBox = openRtf(
+      bytes(
+        String.raw`{\rtf1\ansi\trowd\cellx2000\cellx4000\pard\intbl Pears {\shp{\*\shpinst{\sp{\sn shapeType}{\sv 202}}{\shptxt\pard\plain Box one.\par \pard\plain Box two.}}}\cell 5\cell\row}`,
+      ),
+    );
+    if (cellTextBox.type !== "document") throw new Error("Expected document");
+    expect(cellTextBox.pages[0]!.html).toBe(
+      "<p data-rtf-whitespace>Pears Box one. Box two.\t5\t<br></p>",
+    );
   });
 
   it("breaks lines at the paragraph and line breaks TextEdit writes", () => {
@@ -280,16 +340,6 @@ Third}`;
     expect(html(String.raw`{\rtf1\ansi First line\uc0\u8232 Second line}`)).toEqual(lineBreak);
     expect(html(String.raw`{\rtf1\ansi First line\u8232?Second line{\deleted\u8232?}}`)).toEqual(
       lineBreak,
-    );
-    // Word starts each paragraph of a text box with \pard, even in a table cell.
-    const cellTextBox = openRtf(
-      bytes(
-        String.raw`{\rtf1\ansi\trowd\cellx2000\cellx4000\pard\intbl Pears {\shp{\*\shpinst{\sp{\sn shapeType}{\sv 202}}{\shptxt\pard\plain Box one.\par \pard\plain Box two.}}}\cell 5\cell\row}`,
-      ),
-    );
-    if (cellTextBox.type !== "document") throw new Error("Expected document");
-    expect(cellTextBox.pages[0]!.html).toBe(
-      "<p data-rtf-whitespace>Pears Box one. Box two.\t5\t<br></p>",
     );
   });
 
@@ -477,6 +527,15 @@ Third}`;
     );
   });
 
+  it("keeps unescaped high bytes in RTF list markers and text", () => {
+    const source = String.raw`{\rtf1\ansi{\fonttbl{\f0 Arial;}{\f3\fcharset2 Symbol;}}{\listtext\f3 ${"\xb7"}\tab}one\par{\listtext\f0 ${"\x95"}\tab}two ${"\x80\xe9"}}`;
+    const result = openRtf(Uint8Array.from(source, (char) => char.charCodeAt(0)).buffer);
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p data-rtf-whitespace>\u2022\tone<br>\u2022\ttwo \u20ac\u00e9</p>",
+    );
+  });
+
   it("shows characters LibreOffice saved in the Symbol font as the symbols, not private-use boxes", () => {
     const result = openRtf(
       bytes(
@@ -497,6 +556,25 @@ Third}`;
     );
     if (result.type !== "document") throw new Error("Expected document");
     expect(result.pages[0]!.html).toBe("<p data-rtf-whitespace>\u2022\tone<br>1.\ttwo<br></p>");
+  });
+
+  it("shows the characters Word saved as Symbol fields with an empty result", () => {
+    const symbol = (code: string, result: string) =>
+      String.raw`{\field{\*\fldinst SYMBOL ${code} \\s 12}{\fldrslt${result}}}`;
+    const result = openRtf(
+      bytes(
+        String.raw`{\rtf1\ansi\deff0{\fonttbl{\f0 Times New Roman;}{\f3\fcharset2 Symbol;}}` +
+          // Word wraps long lines inside the field code.
+          String.raw`TdS ${symbol(String.raw`179 \\f "Symbol"`, String.raw`\f3\fs24`)} dQ, {\b ${symbol('109 \\\\f "S\r\nymbol"', String.raw`\f3\fs17`)}}-law, ` +
+          // A result that writes its own character is not doubled, and hidden fields stay hidden.
+          symbol(String.raw`179 \\f "Symbol"`, String.raw`\uc0\u8805`) +
+          String.raw`{\v ${symbol(String.raw`98 \\f "Symbol"`, String.raw`\f3`)}} end}`,
+      ),
+    );
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p data-rtf-whitespace>TdS \u2265 dQ, <strong>\u03bc</strong>-law, \u2265 end</p>",
+    );
   });
 
   it("shows RTF runs that star their character style unless the style hides them", () => {

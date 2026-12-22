@@ -435,13 +435,16 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
             render={
               <span
                 ref={descriptionRef}
+                dir={props.item.type === "path" ? "ltr" : "auto"}
                 className="min-w-0 flex-1 truncate text-left text-secondary-label text-xs"
               />
             }
           >
             {props.item.description}
           </TooltipTrigger>
-          <TooltipPopup>{props.item.description}</TooltipPopup>
+          <TooltipPopup dir={props.item.type === "path" ? "ltr" : undefined}>
+            {props.item.description}
+          </TooltipPopup>
         </Tooltip>
         {props.item.type === "model" && props.item.isFavorite ? (
           <StarIcon aria-hidden="true" className="size-3 shrink-0 fill-warning text-warning" />

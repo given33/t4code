@@ -1,5 +1,4 @@
 import * as Alchemy from "alchemy";
-import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import * as Axiom from "@alchemy.run/axiom";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Drizzle from "@alchemy.run/drizzle/Postgres";
@@ -36,6 +35,7 @@ import * as FcmDeliveryQueueConsumer from "./agentActivity/FcmDeliveryQueueConsu
 import * as FcmDeliveryQueueSender from "./agentActivity/FcmDeliveryQueueSender.ts";
 import * as LiveActivities from "./agentActivity/LiveActivities.ts";
 import * as MobileRegistrations from "./agentActivity/MobileRegistrations.ts";
+import { CloudMintKeyPair } from "./auth/CloudMintKeyPair.ts";
 import * as CloudMintSigner from "./auth/CloudMintSigner.ts";
 import * as DpopProofs from "./auth/DpopProofs.ts";
 import * as IdentityProvider from "./auth/IdentityProvider.ts";
@@ -51,6 +51,7 @@ import * as EnvironmentLinks from "./environments/EnvironmentLinks.ts";
 import * as EnvironmentPublishSignatures from "./environments/EnvironmentPublishSignatures.ts";
 import * as HostRequests from "./environments/HostRequests.ts";
 import * as ManagedEndpointAllocations from "./environments/ManagedEndpointAllocations.ts";
+import * as ManagedEndpointConnectorTokens from "./environments/ManagedEndpointConnectorTokens.ts";
 import * as ManagedEndpointProvider from "./environments/ManagedEndpointProvider.ts";
 import * as ManagedEndpointReaper from "./environments/ManagedEndpointReaper.ts";
 import * as ManagedEndpointReleaseQueue from "./environments/ManagedEndpointReleaseQueue.ts";
@@ -87,10 +88,6 @@ import * as T4RelayAuthTokens from "./t4/auth/tokens.ts";
 import * as WebCrypto from "./WebCrypto.ts";
 import { ManagedEndpointZone, RelayApiZone, RelayDeploymentConfig } from "./zone.ts";
 
-// Replacing the pair invalidates every token it has signed, so prod refuses to plan it.
-const CloudMintKeyPair = Alchemy.KeyPair("CloudMintKeyPair").pipe(
-  RemovalPolicy.protect(Effect.map(Alchemy.Stack, ({ stage }) => stage === "prod")),
-);
 const ApnsDeliveryJobSigningSecret = Alchemy.makeRandom("ApnsDeliveryJobSigningSecret", {
   bytes: 32,
 });
@@ -471,6 +468,7 @@ export const layer = Api.make(
           CloudflareApiPause.layer,
           EnvironmentLinks.layer,
           ManagedEndpointAllocations.layer,
+          ManagedEndpointConnectorTokens.layer,
           ManagedTunnelLimits.layer,
         ),
       ),

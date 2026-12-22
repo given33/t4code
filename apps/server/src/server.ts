@@ -205,6 +205,7 @@ import * as HeapSnapshot from "./observability/HeapSnapshot.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
+import * as PrivateNetworkListener from "./environment/PrivateNetworkListener.ts";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
 import * as TailscaleHealth from "./environment/TailscaleHealth.ts";
 import * as AuthHttp from "./auth/http.ts";
@@ -544,7 +545,12 @@ const layerHttpServer = Layer.unwrap(
           Layer.provideMerge(layerListen),
         )
       : layerListen;
-    return Layer.mergeAll(httpLayer, layerSpawner, layerFileSystem, layerPeerTailnetTls);
+    return PrivateNetworkListener.layer(() => primaryHttpServer!).pipe(
+      Layer.provideMerge(httpLayer),
+      Layer.merge(layerSpawner),
+      Layer.merge(layerFileSystem),
+      Layer.merge(layerPeerTailnetTls),
+    );
   }),
 ).pipe(
   Layer.provide(ManagedPolicy.layer),
@@ -1084,6 +1090,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
     DirectEndpoints.layer.pipe(
       Layer.provide(layerServerEnvironment),
       Layer.provide(layerTailscaleHost),
+      Layer.provide(layerCloudManagedEndpointRuntime.pipe(Layer.provide(ManagedPolicy.layer))),
     ),
   ),
   Layer.provideMerge(TailscaleHealth.layer.pipe(Layer.provide(layerTailscaleHost))),
@@ -1105,7 +1112,10 @@ const layerCommandReadiness = HttpRouter.middleware(
   { global: true },
 );
 
-const layerServerSelfUpdate = ServerSelfUpdate.layer.pipe(Layer.provide(layerDesktopAppUpdate));
+const layerServerSelfUpdate = ServerSelfUpdate.layer.pipe(
+  Layer.provide(layerDesktopAppUpdate),
+  Layer.provide(ServerSecretStore.layer),
+);
 
 const layerMakeRoutes = Layer.mergeAll(
   Layer.mergeAll(

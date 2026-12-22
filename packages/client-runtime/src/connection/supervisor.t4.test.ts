@@ -1769,13 +1769,15 @@ describe("EnvironmentSupervisor routes", () => {
       yield* Ref.set(lanReachable, true);
       yield* harness.setNetworkStatus("unknown");
       yield* harness.setNetworkStatus("online");
-      yield* harness.closeLatestSession();
-      yield* TestClock.adjust("3 seconds");
+      // Upstream's better-route upgrade dials LAN beside the live relay and
+      // adopts it once it answers, so settle the queue before asserting the takeover.
+      for (let tick = 0; tick < 20; tick += 1) {
+        yield* TestClock.adjust("1 second");
+        const tag = Option.getOrNull(yield* SubscriptionRef.get(supervisor.prepared))?.target
+          ._tag;
+        if (tag === "BearerConnectionTarget") break;
+      }
 
-      yield* awaitState(
-        supervisor.state,
-        (state) => state.phase === "connected" && state.generation === 2,
-      );
       expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
         "BearerConnectionTarget",
       );

@@ -9056,6 +9056,13 @@
       }
     ]
   ],
+  "7d8ffe2859155d11": "Custom",
+  "bc6b043444d1f399": "Repo Maintainer",
+  "532e592565b6465d": "Global Assistant",
+  "74d23fb20ebbe791": "Monitor & Alert",
+  "714a7c8a99a29e38": "CI checks, pull requests & repository maintenance",
+  "d11a4fa47c87b6e6": "Cross-project digests, scheduling & drafted replies",
+  "d730c75e15171b69": "Scheduled health checks, threshold alerts & follow-ups",
   "ec88119e5d2dfbe2": "Global",
   "5e275683ed1d0dc4": "Observe only",
   "a54f1e4b0c03ce45": "Bounded",
@@ -17568,8 +17575,8 @@
     ]
   ],
   "a4f79a86f16abbaf": "Voice transcription is not prepared.",
-  "23b31ad724242aba": "Microphone processing failed.",
   "f6bc8f8c0e17ca35": "The microphone disconnected.",
+  "23b31ad724242aba": "Microphone processing failed.",
   "3e1df3d43cf21feb": "Microphone capture did not stop.",
   "2189dabefce2613a": "Voice transcription failed. Check the destination in Settings → Voice.",
   "e1c1bdc2166fee84": "Choose an OpenRouter model in Settings → Voice.",
@@ -24316,11 +24323,19 @@
   "9d82ebf35bfb4043": "Nothing has happened here yet.",
   "72676bb6ee0259c2": "State",
   "b41dac24853bef0c": "Involvement",
-  "5bcb1854d06fdb27": [
+  "eeb78eea8e8a26a5": [
     [
-      "hidden"
-    ],
-    " hidden"
+      "hidden",
+      "plural",
+      {
+        "other": [
+          [
+            "hidden"
+          ],
+          " hidden"
+        ]
+      }
+    ]
   ],
   "e339f34bb2e4ad66": "Any",
   "2b234896c0ffea22": [
@@ -29699,7 +29714,7 @@
     "."
   ],
   "366db3049be070cc": "Exposed on all interfaces.",
-  "e296d3b314d1ec4c": "Limited to this machine.",
+  "386c6af28c6088a6": "Only this machine can connect, plus your own devices when T4 Connect is on.",
   "792ac45bbfe850bd": "This connection cannot view or change network exposure.",
   "95fdc73f6ac30759": "Remote access is already configured. Change network exposure where the server starts.",
   "a85d67300d52c648": "Only this machine can connect. Restart with a non-loopback host for remote pairing.",
@@ -35549,13 +35564,6 @@
   "a086e2c3cf2cb8b4": "Keep this project's worktrees until you delete them manually.",
   "aefb897336d83a00": "Use these rules for this project.",
   "4b79ca149209a529": "Use each machine's worktree cleanup settings.",
-  "7d8ffe2859155d11": "Custom",
-  "bc6b043444d1f399": "Repo Maintainer",
-  "532e592565b6465d": "Global Assistant",
-  "74d23fb20ebbe791": "Monitor & Alert",
-  "714a7c8a99a29e38": "CI checks, pull requests & repository maintenance",
-  "d11a4fa47c87b6e6": "Cross-project digests, scheduling & drafted replies",
-  "d730c75e15171b69": "Scheduled health checks, threshold alerts & follow-ups",
   "152b32038c047f5d": "Delete worktrees with deleted threads",
   "b56e53355a6f79d5": "Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept.",
   "cc60f718e80871cf": "Delete merged worktrees",
@@ -40720,10 +40728,6 @@
   "15dbe90e9f962b9d": "Bot configuration sections",
   "400332c710cab6ac": "Checks",
   "063404cd5a667474": "Profile",
-  "07a372172b1c6196": "e.g. Release Assistant",
-  "f8d50087101b0523": "e.g. Watch CI checks, summarize updates & draft replies",
-  "334caa35b28edcb2": "Instructions or notes exceed size limit",
-  "1f95832ba43ac6e8": "Enable Bot",
   "a50c95659a6e68dc": "Define mission goals, routine actions allowed without asking, and redlines (release, payment, public reply) that require a Decision Card.",
   "ba151f683b4a6a56": "Standing notes, temporary holds, or thresholds shared between you and the bot.",
   "d19c79e389b717d6": [
@@ -40744,6 +40748,10 @@
   "a31642e41d0dfa49": "Check command (e.g. git status --short)",
   "7469d6bdbbb2190d": "Probe command",
   "686758464ccb250f": "Delete sentinel",
+  "07a372172b1c6196": "e.g. Release Assistant",
+  "f8d50087101b0523": "e.g. Watch CI checks, summarize updates & draft replies",
+  "334caa35b28edcb2": "Instructions or notes exceed size limit",
+  "1f95832ba43ac6e8": "Enable Bot",
   "bb512472cd1a7820": "Proactive Bot Duty",
   "126df7a2bc285697": "Standing by on 1v1 duty",
   "ab8b7075badb4e70": "Dismiss digest",
@@ -40764,10 +40772,6 @@
   "0711fa59945ade9a": "Same repo",
   "6848686ec40ee487": "Pause",
   "639d6064639cf986": "Starter templates",
-  "86028d92f38914c4": "Bot name",
-  "f11d8c9f4a9ee220": "Avatar",
-  "5d98c5c3f5e12ff1": "Role subtitle",
-  "bcbfa5289dd7a800": "Badge color",
   "47dcf914d2533386": "Autonomy level",
   "d4b3fe97dd0501a8": "Instructions",
   "68d085a63cf24e5c": "Working notes",
@@ -40797,6 +40801,10 @@
     }
   ],
   "c319bf88e0c53d41": "Enable this bot first to add scheduled checks or follow-up alarms.",
+  "86028d92f38914c4": "Bot name",
+  "f11d8c9f4a9ee220": "Avatar",
+  "5d98c5c3f5e12ff1": "Role subtitle",
+  "bcbfa5289dd7a800": "Badge color",
   "bc565c71a39863f6": "Remove Bot Duty from this thread?",
   "4eaedab237b5fb75": "This returns the thread to an ordinary session and deletes its sentinels, alarms, and inbox cards. Conversation messages stay intact.",
   "5ca3ba392454c07f": "Remove Bot Duty",

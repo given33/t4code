@@ -441,7 +441,7 @@ layer("AzureDevOpsPullRequestCli.layer", (it) => {
           Effect.succeed(output(JSON.stringify([policyRow("Tests", "rejected")]))),
         );
       const cli = yield* AzureDevOpsPullRequestCli.AzureDevOpsPullRequestCli;
-      const checks = yield* cli.listPolicyChecks({ cwd: "/w", number: 42, isDraft: false });
+      const { checks } = yield* cli.readPolicies({ cwd: "/w", number: 42, isDraft: false });
       assert.deepStrictEqual(argsOfCall(1).slice(0, 12), [
         "repos",
         "pr",
@@ -468,9 +468,7 @@ layer("AzureDevOpsPullRequestCli.layer", (it) => {
     Effect.gen(function* () {
       mockedExecute.mockReturnValueOnce(Effect.succeed(result));
       const cli = yield* AzureDevOpsPullRequestCli.AzureDevOpsPullRequestCli;
-      const error = yield* Effect.flip(
-        cli.listPolicyChecks({ cwd: "/w", number: 42, isDraft: false }),
-      );
+      const error = yield* Effect.flip(cli.readPolicies({ cwd: "/w", number: 42, isDraft: false }));
       assert.strictEqual(error._tag, "AzureDevOpsPullRequestReadError");
     }),
   );

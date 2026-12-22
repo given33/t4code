@@ -16,6 +16,7 @@ const SECTIONS = [
     rows: [
       { id: "SettingsAppearance", label: "Appearance" },
       { id: "SettingsKeyboard", label: "Keyboard" },
+      { id: "SettingsFollowUp", label: "Chat" },
       { id: "SettingsVoice", label: "Voice" },
     ],
   },
@@ -50,6 +51,7 @@ describe("filterSettingsSections", () => {
     { query: "dark mode", expected: [["Interface", ["Appearance"]]] },
     { query: "microphone", expected: [["Interface", ["Voice"]]] },
     { query: "agent credits", expected: [["Server settings", ["Source control & issues"]]] },
+    { query: "opening threads", expected: [["Interface", ["Chat"]]] },
     {
       query: "server settings",
       expected: [["Server settings", ["Provider accounts", "Source control & issues"]]],
