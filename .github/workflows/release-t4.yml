@@ -44,6 +44,9 @@ jobs:
     if: github.repository == 'imetn/t4code'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # Draft Releases are only visible to tokens with write access.
+    permissions:
+      contents: write
     outputs:
       version: ${{ steps.meta.outputs.version }}
       tag: ${{ steps.meta.outputs.tag }}
@@ -928,6 +931,11 @@ jobs:
             echo ""
             gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name | "- `" + . + "`"'
           } >> "$GITHUB_STEP_SUMMARY"
+          # release-t4.ts leaves the Release a draft so updaters never see it before these assets.
+          if [[ "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" == "true" ]]; then
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+            echo "Published draft ${RELEASE_TAG} as Latest." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - id: release_files
         name: Resolve asset list for full release

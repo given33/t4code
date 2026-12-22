@@ -270,6 +270,7 @@ const releaseT4 = Effect.fn("release-t4.run")(function* (input: {
   readonly verbose: boolean;
   readonly publish: boolean;
   readonly draft: boolean;
+  readonly macOnly: boolean;
   readonly allowPendingWorktrees: boolean;
   readonly notesFile: Option.Option<string>;
 }) {
@@ -416,11 +417,31 @@ const releaseT4 = Effect.fn("release-t4.run")(function* (input: {
     "--title",
     `T4 Code ${tag}`,
     ...notesArgs,
-    ...(input.draft ? ["--draft"] : ["--latest"]),
+    ...(input.macOnly ? ["--latest"] : ["--draft"]),
   ];
 
+  // Servers and desktops poll the latest Release, so it stays a draft until CI has appended the
+  // Linux and Windows assets; the workflow resolves the draft's commit from this tag.
+  if (!input.macOnly) {
+    yield* runCommand(
+      ChildProcess.make(
+        "gh",
+        [
+          "api",
+          `repos/${repository}/git/refs`,
+          "-f",
+          `ref=refs/tags/${tag}`,
+          "-f",
+          `sha=${targetSha}`,
+        ],
+        { cwd: repoRoot, stdout: "ignore", stderr: "inherit" },
+      ),
+      "gh api create tag",
+    );
+  }
+
   yield* Effect.log(
-    `[release-t4] Publishing ${tag} to ${repository} (${uploadAssets.length} files)...`,
+    `[release-t4] ${input.macOnly ? "Publishing" : "Creating draft"} ${tag} on ${repository} (${uploadAssets.length} files)...`,
   );
   yield* runCommand(
     ChildProcess.make("gh", ghArgs, {
@@ -429,6 +450,33 @@ const releaseT4 = Effect.fn("release-t4.run")(function* (input: {
       stderr: "inherit",
     }),
     "gh release create",
+  );
+
+  if (input.macOnly || input.draft) {
+    return;
+  }
+  yield* runCommand(
+    ChildProcess.make(
+      "gh",
+      [
+        "workflow",
+        "run",
+        "release-t4.yml",
+        "--repo",
+        repository,
+        "-f",
+        `version=${normalizedVersion}`,
+        "-f",
+        "mode=append-existing",
+        "-f",
+        "targets=linux-and-windows",
+      ],
+      { cwd: repoRoot, stdout: "inherit", stderr: "inherit" },
+    ),
+    "gh workflow run release-t4.yml",
+  );
+  yield* Effect.log(
+    `[release-t4] ${tag} is a draft. The Release T4 Code workflow appends the Linux and Windows assets, then publishes it as Latest.`,
   );
 });
 
@@ -464,7 +512,15 @@ const command = Command.make(
     ),
     draft: Flag.Boolean("draft").pipe(
       Flag.withDefault(false),
-      Flag.withDescription("When publishing, create the GitHub Release as a draft."),
+      Flag.withDescription(
+        "When publishing, leave the Release as a draft and do not start the Linux/Windows workflow.",
+      ),
+    ),
+    macOnly: Flag.Boolean("mac-only").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription(
+        "Publish the macOS assets as Latest right away, without the Linux/Windows workflow.",
+      ),
     ),
     allowPendingWorktrees: Flag.Boolean("allow-pending-worktrees").pipe(
       Flag.withDefault(false),
