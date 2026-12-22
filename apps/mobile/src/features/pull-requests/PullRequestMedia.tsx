@@ -1,4 +1,5 @@
 import { mediaUrlReference } from "@t3tools/client-runtime/media-reference";
+import { assetImageCacheKey } from "@t3tools/client-runtime/state/asset-image-cache-key";
 import { useGT } from "gt-react-native";
 import { createContext, useContext, useState } from "react";
 import {
@@ -12,7 +13,6 @@ import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { AppText } from "../../components/ui/AppText";
 import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
-import { assetImageCacheKey } from "../../lib/assetImageSource";
 import { MediaVideoPlayer } from "../../components/MediaVideoPlayer";
 import { VideoAttachmentTile } from "../../components/VideoAttachmentTile";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";

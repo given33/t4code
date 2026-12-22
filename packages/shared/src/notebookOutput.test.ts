@@ -134,3 +134,4 @@ it("keeps rows between 8-bit control string bytes, which are letters in latin-1 
   expect(notebookPlainText(series)).toBe(series);
   expect(notebookStreamText(series)).toBe("0 Bo\n1 Anna\n2 c\u009cur\n3 x");
 });
+

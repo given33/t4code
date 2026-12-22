@@ -73,6 +73,29 @@ const INVALID_THINKING_SIGNATURE =
 // The harness refuses a history whose inline media outgrew its request budget, before any model
 // call. The media sits in the native history, so every later prompt fails the same way.
 const INLINE_MEDIA_BUDGET_EXCEEDED = /\bmediaresolve: request inline media budget exceeded\b/;
+// Gemini rejects a saved empty, corrupted, or malformed media item with 400 INVALID_ARGUMENT and
+// `reason: INVALID_MEDIA`. It sits in the native history, so every later prompt fails the same way.
+const INVALID_MEDIA_MESSAGE =
+  /^Unable to process input: the file or media data is empty, corrupted, or malformed\./;
+const INVALID_MEDIA_GO_DETAILS =
+  /Status: INVALID_ARGUMENT, Details: \[map\[[^\n]*\breason:INVALID_MEDIA\b/;
+const decodeInvalidMediaError = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      error: Schema.Struct({
+        code: Schema.Literal(400),
+        status: Schema.Literal("INVALID_ARGUMENT"),
+        details: Schema.Array(Schema.Unknown),
+      }),
+    }),
+  ),
+);
+const isInvalidMediaErrorInfo = Schema.is(
+  Schema.Struct({
+    "@type": Schema.Literal("type.googleapis.com/google.rpc.ErrorInfo"),
+    reason: Schema.Literal("INVALID_MEDIA"),
+  }),
+);
 const RESET_TIMESTAMP = /\bquotaResetTimeStamp"?\s*:\s*"?([^\s\]",}]+)/;
 const RESET_DELAY =
   /\bquotaResetDelay"?\s*:\s*"?((?:\d+(?:\.\d+)?(?:ns|us|µs|μs|ms|h|m|s))+)(?=[\s\]",}])/;
@@ -271,10 +294,15 @@ function balancedJsonObject(text: string, start: number): string | undefined {
   return undefined;
 }
 
-function verificationErrorInfo(text: string) {
+function* errorJsonBodies(text: string) {
   for (const match of text.matchAll(ERROR_JSON_START)) {
     const json = balancedJsonObject(text, match.index);
-    if (json === undefined) continue;
+    if (json !== undefined) yield json;
+  }
+}
+
+function verificationErrorInfo(text: string) {
+  for (const json of errorJsonBodies(text)) {
     const response = Option.getOrUndefined(decodeVerificationError(json));
     if (response === undefined) continue;
     for (const detail of response.error.details) {
@@ -283,6 +311,17 @@ function verificationErrorInfo(text: string) {
     }
   }
   return undefined;
+}
+
+function isInvalidMedia(text: string, httpStatus: string, message: string, status: string) {
+  if (httpStatus !== "400" || status !== "INVALID_ARGUMENT") return false;
+  if (INVALID_MEDIA_MESSAGE.test(message.trim()) || INVALID_MEDIA_GO_DETAILS.test(text))
+    return true;
+  for (const json of errorJsonBodies(text)) {
+    const response = Option.getOrUndefined(decodeInvalidMediaError(json));
+    if (response?.error.details.some(isInvalidMediaErrorInfo)) return true;
+  }
+  return false;
 }
 
 function turnFailure(
@@ -392,6 +431,18 @@ function turnFailure(
   }
   const [, httpStatus, message, rawStatus] = apiError;
   const status = normalizeGrpcStatus(rawStatus);
+  if (isInvalidMedia(text, httpStatus!, message!, status!)) {
+    return {
+      failure: makeProviderFailure({
+        class: "provider_error",
+        message:
+          "Antigravity's saved conversation contains empty or corrupted media and can no longer be sent to the model. The next message starts a fresh Antigravity session with this thread's context.",
+        code: "INVALID_MEDIA",
+        retryable: true,
+      }),
+      threadDisposition: "broken",
+    };
+  }
   const rateLimited = httpStatus === "429" || status === "RESOURCE_EXHAUSTED";
   // A 404 before the selected model has ever answered is an unknown or unentitled model;
   // after the turn (or this session on the same model) already reached the model, it is a

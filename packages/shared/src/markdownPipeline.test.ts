@@ -65,6 +65,11 @@ it.each([
     }
   }
   for (const [markdown, expected] of [
+    [
+      "\uFEFFSee https://example.com/a_ and www.example.com/b~",
+      `See ${link("https://example.com/a_")} and ${link("www.example.com/b~")}`,
+    ],
+    ["\uFEFF\uFEFFSee https://example.com/a_", `\uFEFFSee ${link("https://example.com/a_")}`],
     ["*https://x.com/dimasike_*", `*${link("https://x.com/dimasike_")}*`],
     ["**https://x.com/dimasike_**", `**${link("https://x.com/dimasike_")}**`],
     ["_https://x.com/dimasike_", `*${link("https://x.com/dimasike")}*`],

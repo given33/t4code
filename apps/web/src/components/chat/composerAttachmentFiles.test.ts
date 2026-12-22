@@ -239,6 +239,7 @@ describe("composer attachment files", () => {
         attachmentUploadsCapabilityKnown: false,
         supportsAttachmentUploads: false,
         maxFileAttachmentBytes: null,
+        indirectRoute: null,
       }),
     ).toBe("Waiting for the server before file attachments can send");
   });
@@ -304,6 +305,7 @@ describe("composer attachment files", () => {
         attachmentUploadsCapabilityKnown: true,
         supportsAttachmentUploads: true,
         maxFileAttachmentBytes: 50,
+        indirectRoute: null,
       });
 
     expect(reason(stored)).toBeNull();

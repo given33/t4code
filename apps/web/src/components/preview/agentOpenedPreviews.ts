@@ -336,7 +336,7 @@ export function floatPanelSurfaceOnClose(
   }
 }
 
-function panelSurfaceMiniPlayerSource(
+export function panelSurfaceMiniPlayerSource(
   surface: RightPanelSurface | null,
 ): PreviewMiniPlayerSource | null {
   if (surface?.kind === "preview" && surface.resourceId) {

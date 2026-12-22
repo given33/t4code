@@ -20,7 +20,15 @@ import {
   type NativeStackNavigatorProps,
   type NativeStackTypeBag,
 } from "@react-navigation/native-stack";
-import { use, useCallback, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  use,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import {
   NativeWorkspaceTabActivityContext,
   WorkspaceSlotOptionsContext,
@@ -79,6 +87,13 @@ export function V5CardStackView(
     (key: string | null) => {
       nativePopSource.current = key;
       onNativePopChange?.(key);
+    },
+    [onNativePopChange],
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the pop reported to the listener when this stack unmounts, since UIKit can no longer end it
+  useEffect(
+    () => () => {
+      if (nativePopSource.current !== null) onNativePopChange?.(null);
     },
     [onNativePopChange],
   );
@@ -150,6 +165,8 @@ export function V5CardStackView(
     [props.navigation, setNativePopSource, setScreens],
   );
   const removeDismissed = (key: string) => {
+    // A card JS detached mid-pop reports the pop's end here instead of as a native dismissal.
+    if (nativePopSource.current === key) setNativePopSource(null);
     if (!props.navigation.getState().routes.some((route) => route.key === key)) {
       setScreens((current) => {
         const descriptors = { ...current.descriptors };

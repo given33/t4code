@@ -48,7 +48,7 @@ const OpenRouterCatalog = Schema.Struct({
 
 function audioBody(
   provider: "openai" | "xai",
-  audio: ArrayBuffer,
+  audio: File,
   language: string,
   options: SpeechTranscriptionOptions,
 ) {
@@ -71,14 +71,17 @@ function audioBody(
     if (!options.speechSilenceFiltering) form.set("vad_threshold", "0");
   }
   // xAI ignores options that follow the file part.
-  form.set("file", new Blob([audio], { type: "audio/wav" }), "dictation.wav");
+  form.set("file", audio);
   return HttpClientRequest.bodyFormData(form);
 }
 
-function openRouterBody(model: string, audio: ArrayBuffer, language: string) {
+function openRouterBody(model: string, audio: Uint8Array, language: string, format: "wav" | "m4a") {
   return HttpClientRequest.bodyJsonUnsafe({
     model,
-    input_audio: { data: Buffer.from(audio).toString("base64"), format: "wav" },
+    input_audio: {
+      data: Buffer.from(audio.buffer, audio.byteOffset, audio.byteLength).toString("base64"),
+      format,
+    },
     ...(language !== "auto" ? { language } : {}),
     provider: { zdr: true },
   });
@@ -103,11 +106,11 @@ function customTranscriptionsUrl(baseUrl: string) {
 }
 
 /** The generic multipart body every OpenAI-compatible transcription server accepts. */
-function customBody(model: string, audio: ArrayBuffer, language: string) {
+function customBody(model: string, audio: File, language: string) {
   const form = new FormData();
   form.set("model", model);
   if (language !== "auto") form.set("language", language);
-  form.set("file", new Blob([audio], { type: "audio/wav" }), "dictation.wav");
+  form.set("file", audio);
   return HttpClientRequest.bodyFormData(form);
 }
 
@@ -129,7 +132,7 @@ export class CloudSpeech extends Context.Service<
       options: SpeechTranscriptionOptions,
       model?: string | undefined,
       endpoint?: string | undefined,
-      encoding?: SpeechAudioEncoding,
+      encoding?: SpeechAudioEncoding | "m4a",
     ) => Effect.Effect<string, CloudSpeechError | SpeechInvalidAudioError | ServerSettingsError>;
   }
 >()("t3/speech/CloudSpeech") {}
@@ -208,7 +211,7 @@ export const layer = Layer.effect(
         options: SpeechTranscriptionOptions,
         model?: string,
         endpoint?: string,
-        encoding: SpeechAudioEncoding = "float32",
+        encoding: SpeechAudioEncoding | "m4a" = "float32",
       ) {
         const source = (yield* credentials)[provider];
         if (!source) return yield* new CloudSpeechError({ provider, reason: "missing-key" });
@@ -222,21 +225,24 @@ export const layer = Layer.effect(
         if (provider === "custom" && (!model || !customUrl))
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
         // PCM16 goes straight into the WAV container without a Float32 widening round-trip.
-        const wavInput = yield* Effect.try({
-          try: (): Float32Array | { readonly s16le: Uint8Array } => {
-            if (encoding === "pcm16") {
-              if (pcm.byteLength === 0 || pcm.byteLength % Int16Array.BYTES_PER_ELEMENT !== 0)
-                throw new Error("Invalid PCM16 audio.");
-              return { s16le: pcm };
-            }
-            return decodeSpeechPcm(pcm);
-          },
-          catch: () =>
-            new SpeechInvalidAudioError({
-              byteLength: pcm.byteLength,
-              message: "Invalid PCM audio.",
-            }),
-        });
+        const audio =
+          encoding === "m4a"
+            ? pcm
+            : yield* Effect.try({
+                try: () => {
+                  if (encoding === "pcm16") {
+                    if (pcm.byteLength === 0 || pcm.byteLength % Int16Array.BYTES_PER_ELEMENT !== 0)
+                      throw new Error("Invalid PCM16 audio.");
+                    return encodeSpeechWav({ s16le: pcm });
+                  }
+                  return encodeSpeechWav(decodeSpeechPcm(pcm));
+                },
+                catch: () =>
+                  new SpeechInvalidAudioError({
+                    byteLength: pcm.byteLength,
+                    message: "Invalid PCM audio.",
+                  }),
+              });
         const language = effectiveSpeechLanguage(cloudSpeechLanguages, options.speechLanguage);
         if (provider === "openrouter" && !(yield* models).some((entry) => entry.id === model))
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
@@ -247,16 +253,26 @@ export const layer = Layer.effect(
           Effect.mapError(unreadable),
         );
         if (!isApiKey(key)) return yield* unreadable();
-        const audio = encodeSpeechWav(wavInput).buffer;
+        const format = encoding === "m4a" ? "m4a" : "wav";
+        const file = () =>
+          new File(
+            [
+              audio.buffer instanceof ArrayBuffer
+                ? new Uint8Array(audio.buffer, audio.byteOffset, audio.byteLength)
+                : Uint8Array.from(audio),
+            ],
+            `dictation.${format}`,
+            { type: format === "m4a" ? "audio/mp4" : "audio/wav" },
+          );
         const request = HttpClientRequest.post(
           provider === "custom" ? customUrl! : endpoints[provider].url,
         ).pipe(
           HttpClientRequest.bearerToken(Redacted.make(key)),
           provider === "openrouter"
-            ? openRouterBody(model!, audio, language)
+            ? openRouterBody(model!, audio, language, format)
             : provider === "custom"
-              ? customBody(model!, audio, language)
-              : audioBody(provider, audio, language, options),
+              ? customBody(model!, file(), language)
+              : audioBody(provider, file(), language, options),
         );
         const unavailable = (cause: unknown) =>
           new CloudSpeechError({ provider, reason: "unavailable", cause });

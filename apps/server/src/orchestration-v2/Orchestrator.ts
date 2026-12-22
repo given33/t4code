@@ -1,5 +1,5 @@
 import { AccountFallback } from "./CommandPolicy.ts";
-import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
+import { graphemeSegmenter } from "@t3tools/shared/graphemes";
 
 import type {
   OrchestrationV2LinkOrigin,
@@ -6249,38 +6249,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ];
           } else if (command.type === "thread.pull-request.unlink") {
             if (!existing) return thread;
-            // Clients show the branch's pull request when nothing is linked, so it needs a
-            // tombstone too, or unlinking it brings it straight back.
-            const isBranchPullRequest =
-              thread.branchPullRequest != null &&
-              threadPullRequestKeysEqual(legacyThreadPullRequestKey(thread.branchPullRequest), key);
-            const keepsTombstone =
-              isBranchPullRequest ||
-              existing.source === "stack" ||
-              existing.stack !== null ||
-              links.some(
-                (link) =>
-                  link.source === "stack-dismissed" && threadPullRequestKeysEqual(link, key),
-              ) ||
-              links.some(
-                (link) =>
-                  normalizeThreadPullRequestKey(link).host === key.host &&
-                  normalizeThreadPullRequestKey(link).repository === key.repository &&
-                  link.stack?.layers.some((layer) => layer.number === key.number),
-              );
+            // Every unlinked PR leaves a tombstone so stack sync, tracked-repository discovery,
+            // and the branch fallback do not bring it back. Snapshot and stack are cleared so
+            // dismissed entries stay small and never surface stale state.
             const folded = foldDuplicatesInto(existing, links);
-            pullRequests = folded.links.flatMap((link) =>
+            pullRequests = folded.links.map((link) =>
               link !== folded.existing
-                ? [link]
-                : keepsTombstone
-                  ? [
-                      {
-                        ...withPullRequestWatch(link, undefined),
-                        source: "stack-dismissed" as const,
-                        reviewTarget: undefined,
-                      },
-                    ]
-                  : [],
+                ? link
+                : {
+                    ...withPullRequestWatch(link, undefined),
+                    source: "stack-dismissed" as const,
+                    snapshot: null,
+                    stack: null,
+                    reviewTarget: undefined,
+                  },
             );
           } else {
             if (!existing) return thread;
@@ -8551,15 +8533,34 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         };
       }
     }
-    const activeProviderInstanceId = projection.providerThreads.find(
-      (candidate) => candidate.id === projection.thread.activeProviderThreadId,
-    )?.providerInstanceId;
-    // Another provider is handed what ran since it last saw the thread, which can be older than
-    // the recent runs, so a provider switch reads the whole history.
+    const destination = command.modelSelection ?? projection.thread.modelSelection;
+    const queuedDestination =
+      command.modelSelection === undefined ? queueTailModelSelection(projection) : destination;
+    // A provider switch or a steer changing models can create a new native thread.
+    // Its handoff reaches back to the last delivery on that thread.
     if (
-      activeProviderInstanceId !== undefined &&
-      activeProviderInstanceId !==
-        (command.modelSelection ?? projection.thread.modelSelection).instanceId
+      command.idleCompaction === undefined &&
+      (projection.contextTransfers.some(
+        (transfer) =>
+          transfer.targetThreadId === command.threadId &&
+          (transfer.type === "fork" || transfer.type === "merge_back"),
+      ) ||
+        [
+          dispatchProviderThread(projection, command, command.freshContext === true),
+          projection.providerThreads.find(
+            (candidate) => candidate.id === projection.thread.activeProviderThreadId,
+          ),
+        ].some(
+          (provider) =>
+            provider !== undefined &&
+            (provider.providerInstanceId !== destination.instanceId ||
+              provider.providerInstanceId !== queuedDestination.instanceId),
+        ) ||
+        (command.notification === undefined &&
+          command.delegatedCompletion === undefined &&
+          projection.runs.some(
+            (run) => isActiveRun(run) && !modelSelectionsEqual(run.modelSelection, destination),
+          )))
     ) {
       projection = yield* getProjectionWithPendingEvents(command.threadId, events);
     }

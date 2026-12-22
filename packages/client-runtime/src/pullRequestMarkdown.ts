@@ -192,16 +192,27 @@ function declarationScanFits(source: string): boolean {
 }
 function attachmentFromLine(
   line: string,
+  resolveUrl: ((url: string) => string) | undefined,
 ): { url: string; media: "video" | "image" | "unknown" } | null {
-  const url =
-    BARE_URL_PATTERN.exec(line.trim())?.[1] ?? MARKDOWN_LINK_PATTERN.exec(line.trim())?.[1];
-  if (url === undefined) return null;
+  const trimmed = line.trim();
+  const isImage = resolveUrl !== undefined && trimmed.startsWith("![");
+  const source =
+    BARE_URL_PATTERN.exec(trimmed)?.[1] ??
+    MARKDOWN_LINK_PATTERN.exec(isImage ? trimmed.slice(1) : trimmed)?.[1];
+  if (source === undefined) return null;
+  const url = resolveUrl?.(source) ?? source;
   // Only the path names the file: `report?file=demo.mp4` is a page, not a video.
   const path = webUrl(url)?.pathname;
   if (path === undefined) return null;
-  if (VIDEO_EXTENSION_PATTERN.test(path) || sourceControlClients.mediaUrl(url)?.kind === "video") {
+  if (
+    VIDEO_EXTENSION_PATTERN.test(path) ||
+    sourceControlClients.mediaUrl(url)?.kind === "video"
+  ) {
     return { url, media: "video" };
   }
+  // Embedded `![]()` images render through the Markdown view; only a video written as an image
+  // (GitLab uploads) is lifted here so the player can play it.
+  if (isImage) return null;
   if (IMAGE_EXTENSION_PATTERN.test(path)) return { url, media: "image" };
   return null;
 }
@@ -212,7 +223,11 @@ type TableRows = ReadonlyArray<ReadonlyArray<PullRequestBodyTableCell>>;
  * Cells of a table made only of rows and cells, or null when anything else is in it: a caption,
  * text between cells, a nested table. Cell contents are split on their own, so tables never nest.
  */
-function tableRows(html: string, htmlOffset: number): TableRows | null {
+function tableRows(
+  html: string,
+  htmlOffset: number,
+  resolveUrl: ((url: string) => string) | undefined,
+): TableRows | null {
   const rows: PullRequestBodyTableCell[][] = [];
   let row: PullRequestBodyTableCell[] | null = null;
   let cell: { tag: string; contentStart: number } | null = null;
@@ -230,7 +245,7 @@ function tableRows(html: string, htmlOffset: number): TableRows | null {
         return null;
       row!.push({
         header: tag === "th",
-        segments: splitBodyAt(content, htmlOffset + cell.contentStart),
+        segments: splitBodyAt(content, htmlOffset + cell.contentStart, resolveUrl),
       });
       cell = null;
     } else {
@@ -265,6 +280,7 @@ function mediaTableAt(
   lines: ReadonlyArray<string>,
   start: number,
   startOffset: number,
+  resolveUrl: ((url: string) => string) | undefined,
 ): { end: number; rows: TableRows | null } {
   const lastCandidate = Math.min(start + TABLE_MAX_LINES, lines.length) - 1;
   let depth = 0;
@@ -278,7 +294,7 @@ function mediaTableAt(
   }
   if (depth !== 0 || !TABLE_END_PATTERN.test(lines[end]!)) return { end, rows: null };
   // Lifting attachment links out of a table's cells would tear the table apart.
-  const rows = tableRows(lines.slice(start, end + 1).join("\n"), startOffset);
+  const rows = tableRows(lines.slice(start, end + 1).join("\n"), startOffset, resolveUrl);
   const hasMedia = rows?.some((cells) =>
     cells.some((cell) => cell.segments.some((segment) => segment.kind === "attachment")),
   );
@@ -335,11 +351,16 @@ function segmentsWithReferences(segments: ReadonlyArray<PullRequestBodySegment>)
   return count;
 }
 
+/**
+ * `resolveUrl` resolves the forge's root-relative links. With it, a video written as an image, as
+ * GitLab writes its uploads, is lifted too: a native image view cannot play one.
+ */
 export function splitPullRequestBody(
   body: string,
   findDefinitions: FindReferenceDefinitions,
+  resolveUrl?: (url: string) => string,
 ): ReadonlyArray<PullRequestBodySegment> {
-  const segments = splitBodyAt(body, 0);
+  const segments = splitBodyAt(body, 0, resolveUrl);
   // One markdown segment is the whole body, which resolves its own references.
   const whole = segments.length === 1 && segments[0]!.kind === "markdown";
   if (whole || !body.includes("]:")) return segments;
@@ -362,7 +383,11 @@ export function splitPullRequestBody(
 }
 
 /** `baseOffset` is where `body` starts in the whole body, so a table cell's edits write back. */
-function splitBodyAt(body: string, baseOffset: number): ReadonlyArray<PullRequestBodySegment> {
+function splitBodyAt(
+  body: string,
+  baseOffset: number,
+  resolveUrl: ((url: string) => string) | undefined,
+): ReadonlyArray<PullRequestBodySegment> {
   const segments: PullRequestBodySegment[] = [];
   const markdown: string[] = [];
   let markdownStart = 0;
@@ -492,7 +517,7 @@ function splitBodyAt(body: string, baseOffset: number): ReadonlyArray<PullReques
     }
 
     if (index > tableScannedThrough && TABLE_START_PATTERN.test(line)) {
-      const table = mediaTableAt(lines, index, lineStart);
+      const table = mediaTableAt(lines, index, lineStart, resolveUrl);
       tableScannedThrough = table.end;
       if (table.rows !== null) {
         flushMarkdown();
@@ -502,7 +527,7 @@ function splitBodyAt(body: string, baseOffset: number): ReadonlyArray<PullReques
       }
     }
 
-    const bareAttachment = attachmentFromLine(line);
+    const bareAttachment = attachmentFromLine(line, resolveUrl);
     const isVideoTag = STANDALONE_VIDEO_TAG_PATTERN.test(line);
     // Media inside a code span that opened on an earlier line is part of the example. The parse
     // settles it; past its budget the line is lifted as before.

@@ -717,6 +717,12 @@ it.effect("holds model ownership until the stream scope closes and preserves sil
     const speech = yield* SpeechService.SpeechService;
     yield* Effect.gen(function* () {
       const stream = yield* speech.startStream(DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS);
+      const refused = yield* Effect.result(
+        speech.transcribe(new Uint8Array(0), DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, "m4a"),
+      );
+      expect(Result.isFailure(refused) && refused.failure).toMatchObject({
+        _tag: "SpeechBusyError",
+      });
       const busy = yield* Effect.result(speech.selectModel("fallback-model"));
       expect(Result.isFailure(busy) && busy.failure).toMatchObject({ _tag: "SpeechBusyError" });
       expect(yield* speech.status).toMatchObject({ modelLoadState: "busy" });

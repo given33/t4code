@@ -65,7 +65,7 @@ export function gitHubMediaUrl(url: URL): SourceControlMediaUrl | null {
     return media(`https://github.com${url.pathname}`, { kind: "video", immutable: true });
   }
   if (LEGACY_ATTACHMENT_PATH_PATTERN.test(url.pathname)) {
-    return media(`https://github.com${url.pathname}`, { immutable: true });
+    return media(`https://github.com${url.pathname}`, { kind: "unknown", immutable: true });
   }
   const repositoryFile = REPOSITORY_FILE_PATTERN.exec(url.pathname);
   return repositoryFile

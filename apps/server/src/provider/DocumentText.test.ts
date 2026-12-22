@@ -271,7 +271,7 @@ describe("DocumentText", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  it.effect("keeps ODT form control values in attachment text", () =>
+  it.effect("keeps ODT form check, radio, list, combo, and text fields in attachment text", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
       const path = NodePath.join(config.attachmentsDir, "form.odt");
@@ -1103,7 +1103,7 @@ describe("DocumentText", () => {
           ],
         }),
       );
-      const previous = path + "-v10.txt";
+      const previous = path + "-v11.txt";
       const current = extractedTextPath(path);
       NodeFS.writeFileSync(previous, "Build passed\nLatency: .3 ms\nReport ready\n");
       const expected =
@@ -1839,6 +1839,7 @@ describe("DocumentText", () => {
             NodeFS.writeFileSync(path + "-v19.txt", "☒ Late");
             NodeFS.writeFileSync(path + "-v20.txt", "Start: / done");
             NodeFS.writeFileSync(path + "-v21.txt", "Meet: PT14H30M");
+            NodeFS.writeFileSync(path + "-v17.txt", "Delivery:");
           }
           if (item.ext === "odp") {
             NodeFS.writeFileSync(path + "-v5.txt", "a/b′");

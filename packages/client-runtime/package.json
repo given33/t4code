@@ -882,6 +882,14 @@
       "types": "./src/pullRequestListMerge.ts",
       "default": "./src/pullRequestListMerge.ts"
     },
+    "./pull-request-stack": {
+      "types": "./src/pullRequestStack.ts",
+      "default": "./src/pullRequestStack.ts"
+    },
+    "./pull-request-review-drafts": {
+      "types": "./src/pullRequestReviewDrafts.ts",
+      "default": "./src/pullRequestReviewDrafts.ts"
+    },
     "./composer-editor/rich-text": {
       "types": "./src/composerEditor/richText.ts",
       "default": "./src/composerEditor/richText.ts"
