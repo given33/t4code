@@ -454,6 +454,7 @@
   ],
   "029dbda77aea8039": "El resultado de la publicación no está disponible.",
   "02a297e732ded377": "Despertares/h",
+  "5d98c5c3f5e12ff1": "Subtítulo del rol",
   "02a653303ed085cc": "a punto de despertar",
   "02a9a9ff42e37247": "un entorno vinculado",
   "02b46c0369b573ca": "Iniciar sesión con una llave de acceso",
@@ -1120,7 +1121,6 @@
   ],
   "06fc34ffaa476b64": "notificación sonido alerta finalización respuesta aprobación escritorio",
   "07002b88ac8fb6b8": "Esmeralda",
-  "0702a9d60d277fd8": "Especialistas de proyecto y multi-repo",
   "070330891adff2ed": [
     [
       "message"
@@ -1747,7 +1747,6 @@
   ],
   "0af8911d9ea884e3": "Un comentario se ancla al cambio completo, así que cambia a Todos los commits para escribir uno.",
   "0aff78eaee7cbb9e": "Bundle ID que iniciar",
-  "0b0a2dad5ecb1d1e": "Contratar especialista digital (Bot)",
   "0b1272e86761a7d9": "_No se proporcionó ninguna descripción._",
   "0b183e0210f2132e": [
     "No se pudo restaurar el adjunto: ",
@@ -3346,7 +3345,6 @@
   "160709a0460c0139": "Los encabezados deben ser un objeto JSON con valores de texto.",
   "160dd590e8960ea9": "privacy data legal",
   "1614ce03f77ca1ef": "Esta conexión necesita permiso para configurar el relé antes de configurar T4 Connect.",
-  "16244ee203443fb5": "Clave (p. ej., upstream-head)",
   "162c2231ff3c1679": "Buscando archivos del espacio de trabajo...",
   "163de303cac06994": "En la barra lateral, elige «Añadir a un grupo…» o «Mover a un grupo…» (en «Organizar» si aparece). Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "1643933e3ad3ea2c": "Cargar nuevos commits",
@@ -4757,7 +4755,6 @@
     ". Mostrar detalles"
   ],
   "2015dc02d7941a79": "Captura de pantalla no disponible",
-  "201d08cd54a7c9b6": "Plantillas rápidas (Charter, PinBoard y sonda 0-token en 1 clic)",
   "20206ef46d673040": [
     [
       "count",
@@ -5571,7 +5568,6 @@
   "257f2edb4e1d924d": "Encender",
   "257f59720169f813": "Disparador externo",
   "2586a4f199e1b2ab": "Cada cuenta tiene su propia instancia de Codex y su propio inicio de sesión. Elige la otra cuenta en la página de inicio de sesión.",
-  "25930a822b90fd1e": "Equipo asignado",
   "259d771279b2e103": "Menú de la vista previa",
   "259ecde6f0782070": "Ordenar issues",
   "25a3381da355603a": "Buscar archivos…",
@@ -6204,6 +6200,11 @@
     " disponible en algunos"
   ],
   "28b14d2e377f043a": "Cargo y estatuto del especialista",
+  "da47fc421880d097": "Configura la identidad, los repositorios vinculados, las instrucciones, las notas y las comprobaciones programadas.",
+  "208afafacb86b5ef": "Crea un hilo de asistente dedicado que supervise repositorios, ejecute comprobaciones programadas y pida aprobación antes de acciones clave.",
+  "ec020314296737aa": "Dispositivo anfitrión",
+  "b4ef45bca39e78fe": "Plantilla inicial",
+  "118be228fc1535dd": "Crear e iniciar",
   "28b1dbe7f0bc5e45": [
     [
       "names"
@@ -10375,7 +10376,6 @@
     " respondidas"
   ],
   "4187799b9263e070": "No se pudo copiar el diagnóstico",
-  "418d28e6c6bc4e89": "Asistente Gmail (5 cuentas)",
   "41960ef5cb72d5ae": [
     "Cambiar a ",
     [
@@ -10937,7 +10937,6 @@
       "providerName"
     ]
   ],
-  "45908073387a5528": "Aún no hay centinelas ni alarmas. Añade una sonda de 0 tokens arriba o deja que el Bot programe alarmas dinámicas con t4_bot_set_alarm.",
   "4591b4cd227d043e": "Instalado · a continuación",
   "459a0c31f9863038": [
     [
@@ -10997,7 +10996,6 @@
       }
     ]
   ],
-  "45ac21290a2ce463": "Guardar sonda",
   "45b09710cf223ed7": "Oculta en pantalla los correos electrónicos, las direcciones IP y las claves de API que se detecten. Algunos datos podrían seguir visibles. El texto enviado y copiado no cambia.",
   "45b380abd2784dcd": [
     "Comprobado hace",
@@ -12608,7 +12606,6 @@
   "4ed27bf946e504db": "Configurar",
   "4ed36b1c42bbf339": "No se pudo actualizar el servidor",
   "4ed38c1a6fa4aa3a": "Host del nuevo repositorio",
-  "4ed8da9df1fd77ac": "Asigne un especialista permanente 1 a 1 a un equipo con 0/1/N repositorios y sondas de 0 tokens.",
   "4edb4b5da168c9b7": "Del proyecto del hilo",
   "4ee4305040332225": "probar voz habla modelo transcripción reconocimiento",
   "4ee5dc198fa1142b": "Configurar la apariencia del navegador de vista previa",
@@ -16602,6 +16599,7 @@
   "68449937bfdab97c": "Vuelve a conectar el entorno seleccionado para cambiar este ajuste.",
   "684552d8719c3a60": "Déjalo vacío para usar \"~/\" cuando se abra el explorador de Añadir proyecto.",
   "6848686ec40ee487": "Pausar",
+  "639d6064639cf986": "Plantillas iniciales",
   "6849a0697389b2f1": "Backend + agentes",
   "684b8803fe7b6818": [
     [
@@ -18974,7 +18972,6 @@
   "75a44bdd14d5f8f2": "Comentar",
   "75aebd806f505fd2": "No se pudo descargar el modelo",
   "75b6f50dffaa3cfb": "¿Desactivar el acceso directo por Tailscale?\nAcceso a la red e Inicio de sesión con Tailscale siguen activados, por lo que los entornos vinculados pueden seguir usando Tailscale directo hasta que ambos se desactiven.",
-  "75bbc775aa717038": "Configure avatar, 0/1/N repositorios, estatuto, PinBoard y centinelas de 0 tokens.",
   "75c450c2fa57ab13": "Ese tema de Open VSX no tiene una suma de comprobación legible.",
   "75c9bfc379dc7215": "Entrada sin caché",
   "75cdbffdefbbae3a": "Modo Ultrafast activado",
@@ -20444,9 +20441,14 @@
   ],
   "7d86ce2f9b8d5ef9": "Acoplar el Magic Keyboard",
   "7d87cf28496f22d7": "Una línea",
-  "7d8a64bde351e36f": "Dispositivos cogestionados (un cerebro, alcance multidispositivo)",
   "7d8c4fc69eb08bd8": "agentes cli codex claude cursor grok fx kiro opencode antigravity google iniciar sesión cerrar sesión instalar suscripción instancias autenticación clave de api modelos configuración binario ruta directorio de configuración codex_home shadow home endpoint argumentos variables de entorno nombre visible color de acento personalizado favorito oculto compactación automática sesiones nativas importar reanudar",
   "7d8ffe2859155d11": "Personalizado",
+  "bc6b043444d1f399": "Mantenedor de repositorio",
+  "532e592565b6465d": "Asistente global",
+  "74d23fb20ebbe791": "Monitor y alertas",
+  "714a7c8a99a29e38": "Comprobaciones de CI, pull requests y mantenimiento del repositorio",
+  "d11a4fa47c87b6e6": "Resúmenes entre proyectos, seguimiento y borradores de respuesta",
+  "d730c75e15171b69": "Comprobaciones programadas, alertas de umbral y seguimientos",
   "7d90f8c7db46c3e9": "Elige primero un proyecto",
   "7d945c59157a7b9e": "Este proveedor está instalado, pero desactivado para las nuevas sesiones de T4 Code.",
   "7d9ac56125829eb1": "Comprobar versiones",
@@ -21665,6 +21667,7 @@
     ]
   ],
   "8686297d8ead4c4a": "Empresa",
+  "25bed95776433c1b": "Dispositivos vinculados",
   "86878e5891ca4e79": [
     [
       "progress"
@@ -22120,7 +22123,6 @@
   "886648d451e3a22e": "La vista previa solo está en el escritorio",
   "886e9c70f2762a21": "Tamaño del texto del dispositivo",
   "8875da1dd20012e8": "Restablecer el streaming de respuestas al valor predeterminado",
-  "887aacd7bf76acac": "Mayordomo general",
   "887fed5de9d3348f": "Desplegar dispositivo",
   "88800e359e197493": [
     "Para la nueva cuenta de ",
@@ -22177,7 +22179,6 @@
   "889dc706634b035f": "No se puede cargar la carpeta.",
   "88a050751d858e0e": "Comando ejecutado",
   "88a0f175a2ee5030": "beta compartir invitado invitar enlace compañero ver t3 connect túnel",
-  "88b81d51f28e9bbe": "Subtítulo del rol (en tarjeta lateral)",
   "88c91fd12cf0f7d7": "Elegir editor",
   "88cabe9d3d76aa3c": [
     [
@@ -23335,7 +23336,6 @@
       "snippet"
     ]
   ],
-  "8fcc52e0fc01d20b": "Ámbito (0 = Global, 1 = Dedicado, N = Multiproyecto)",
   "8fce5b783b71ed3f": [
     "Las variables de proveedor de ",
     {
@@ -23689,6 +23689,9 @@
   "921d084f1108785b": "Máquina",
   "921e608e5fef7ef6": "Error",
   "92217c9fd9cf743e": "Especialista contratado y en servicio",
+  "07c24a2e1c6489bc": "Nombre del bot (p. ej., Asistente de lanzamientos)",
+  "694a0a4d9edc1b90": "Descripción breve del rol (opcional)",
+  "d5bb7301d6d4714a": "Ámbito de proyectos",
   "9223c987b1aa4fd1": [
     "Archivos de ",
     [
@@ -27394,6 +27397,7 @@
   "a910641d182b4244": "No instalado.",
   "a91876ba6f77c9da": "No se pudo rechazar el equipo.",
   "a91b697de4a5c242": "No hay ningún proveedor de IA activo en este equipo",
+  "3a1e3ea77940f516": "Nuevo bot",
   "a91dd8bf0432d8e7": "Editar opciones de posponer",
   "a920c31d102064e9": "Ahorro por caché (parcial)",
   "a921b0b726c6cf00": "Listo para capturar",
@@ -29197,8 +29201,6 @@
     },
     " más"
   ],
-  "b32200d55a2f80b4": "Asistentes globales (0 repos)",
-  "b327246c122a35a2": "Comando de huella 0-token (p. ej., git ls-remote upstream refs/heads/main)",
   "b32ba29fde7513d2": "Este archivo contiene datos binarios.",
   "b32d509ef232874a": "Comprobando la pila con el host…",
   "b32fc56bbecf4451": [
@@ -29684,7 +29686,6 @@
     ]
   ],
   "b62fb1454a000d47": "Usa el archivo de ajustes de atajos de tu escritorio. En Omarchy, usa tu propio archivo de bindings, no el predeterminado.",
-  "b6447efa23b06b3a": "Global (sin repositorio vinculado)",
   "b6475c221b0fa725": "Cambiar color de acento",
   "b64bad46b0393fcc": "leer la ejecución",
   "b655b62eded46c1a": "No se pudieron cargar los hilos anteriores. Reintentar",
@@ -30025,6 +30026,8 @@
     "."
   ],
   "b8b21c0719caf5d5": "Externo no confiable",
+  "b92185641927a6ea": "Guardar comprobación",
+  "a35d6c4aa415737c": "Aún no hay comprobaciones ni alarmas. Añade un comando arriba o deja que el bot programe recordatorios de seguimiento.",
   "b8b564f4038a8c82": [
     [
       "days"
@@ -30761,7 +30764,6 @@
     ]
   ],
   "bd34acae7e784884": "Restablecer los permisos predeterminados al valor predeterminado",
-  "bd357e8f03a3a98b": "Subtítulo breve de función",
   "bd3814105d61faa7": "No hay entradas de esta carpeta disponibles en el índice parcial del espacio de trabajo.",
   "bd39c44f7633e10b": [
     "T4 Code ya usa esto para \"",
@@ -31238,6 +31240,9 @@
   "c01765f188188dcf": "No se pudo crear la URL de emparejamiento.",
   "c01870a0f6e931c1": "Acceso",
   "c044938a4c79b92d": "Ningún especialista coincide con el filtro actual",
+  "35ba446b79347ddf": "Nuevo bot",
+  "f809264e08dbdbe2": "Global",
+  "b31dec8344ccab3f": "Bots de proyecto",
   "c046472a4d7893f5": "cambia el canal de actualizaciones en ese equipo",
   "c048b6296e3ff6f9": "esperando",
   "c04f14e1b85eb47f": [
@@ -31343,7 +31348,6 @@
   ],
   "c09ae2eda0c0bdb5": "Esta conexión no puede cambiar uno o más de los hilos seleccionados.",
   "c0a2d58ea50122a3": "El gestor de issues lo rechazó.",
-  "c0a9dac4f8254095": "Nombre del especialista",
   "c0b46f14d6e28750": "Permite las extensiones de GNOME",
   "c0b6755ebd063022": "Restablecer la anulación al valor predeterminado",
   "c0c5d11e62f78c5a": "Abrir en este equipo",
@@ -31916,6 +31920,7 @@
     ]
   ],
   "c4b7664f125b6a89": "Activar modo Bot",
+  "4909c311bd55d583": "Clave (p. ej., ci-status)",
   "c4c0a742fff35d79": [
     [
       "count",
@@ -32400,7 +32405,6 @@
   ],
   "c82c2e3732669c2f": "Los archivos adjuntos pueden sumar hasta 10 MB por mensaje.",
   "c838a0c9f7167f67": "Plugin cache cleared",
-  "c838c867d401c58b": "Contratar especialista",
   "c84b603e23d52495": "Uso: periodo: 30 días",
   "c84cb9c747bf311d": "Seleccionar todo",
   "c8566c36566ad8d4": "No log entries yet.",
@@ -33082,7 +33086,6 @@
   "cb4c62402fe1409a": "Precio automático tras guardar",
   "cb4cf9fd738f6d4d": "Tiempo de CPU",
   "cb54450eca2eafaa": "Web",
-  "cb62947ed8a5aec5": "Centinelas de 0 tokens y alarmas dinámicas",
   "cb6401c0e520f909": "Commits",
   "cb668d6ae9d8c686": [
     [
@@ -35075,7 +35078,6 @@
       }
     ]
   ],
-  "d6adba88288a73a9": "p. ej., 5 cuentas Gmail, recibos y aprobación de borradores",
   "d6b607cda6d4b09c": "El entorno devolvió una URL de contenido no válida.",
   "d6b9cc301cbf178b": "Reducir el intervalo de energía del host activo",
   "d6bc87fc6d14aa0f": "Host y recopilación",
@@ -36647,7 +36649,6 @@
     " inició aquí y no puede usar los vínculos de esta máquina hasta que lo conviertas en un hilo normal."
   ],
   "e134599f9e75ef5e": "Tono del color de acento",
-  "e1359cc13dd2070f": "Contratar y activar",
   "e1406cb6c1428090": "Elige una fecha y hora válidas en el futuro.",
   "e141c49816ed7a1f": "Anulado para este proyecto",
   "e147ee6a5a38e6cd": "Host",
@@ -37109,7 +37110,6 @@
   "e3c9ceb7fbf1f7e7": "Endpoint de métricas",
   "e3da1d6d6694b748": "Agrupar por repositorio",
   "e3dc3aec2178d44a": "Iniciar con cada sesión de Claude",
-  "e3e6d4a02c85350a": "Añadir sonda",
   "e3f32bcf2e8f7f4e": "Bytes lógicos por operación",
   "e3f82d69d5f4af68": "Si sigue fallando, copia el diagnóstico e infórmalo.",
   "e3f8e8aa11137a18": "¿Desactivar el acceso a la red?",
@@ -37988,6 +37988,7 @@
   "e96b41a776bf0ad4": "How often automatic quota checks run. Longer intervals (1–2 hours or more) reduce Google account risk.",
   "e97081b544864b59": "Hacer commit",
   "e97456d499b38300": "Intervalo de sonda en segundos",
+  "a31642e41d0dfa49": "Comando de comprobación (p. ej., git status --short)",
   "e97a2d246812a23c": "Imagen no disponible",
   "e97ae06dbdd1bb66": "Acceso",
   "e97d4e7821636f8b": "Guardado. Escribe para reemplazarlo.",
@@ -39118,7 +39119,6 @@
     "). ¿Aprobar de todos modos?"
   ],
   "f04a742044ab187f": "Restablecer la resolución automática al valor predeterminado",
-  "f05636f28cae1c17": "Centinela de inventario TRY",
   "f05dae4f9e2093dd": "segundos, 10–3600",
   "f05e14274ba999ff": [
     "Instalar ",
@@ -39834,6 +39834,8 @@
   "f507d41f66760d83": "Predeterminado del proveedor",
   "f50dec606ae09c8d": "El diff solo está disponible para hilos del servidor en repositorios Git.",
   "f510356291976f4f": "Deshacer",
+  "0489f0110c0040ee": "Comprobaciones programadas y alarmas",
+  "151172a2a766c4b7": "Añadir comprobación",
   "f51ea2facbb51ec2": [
     "Volver a ",
     {
@@ -40487,7 +40489,6 @@
   "f9a96943b2430d2b": "Buscar temas...",
   "f9aca37d9d1c0ab4": "La entrada de voz no tiene ningún borrador en el que grabar.",
   "f9acaf4dcbd2ad74": "Quitar condición",
-  "f9c426c0187374e1": "Asistente global",
   "f9c66e42006b8ced": "voz transcripción pulir limpiar proveedor prompt posprocesamiento",
   "f9c7065f2fcf5c40": "Activar el acceso a la red",
   "f9caec72d5132aad": "Usar",
@@ -40547,7 +40548,6 @@
     ],
     ")"
   ],
-  "fa4677516ef852b4": "Plantilla de rol",
   "fa4dbbe16a2692d1": "Preparar la subida de un adjunto",
   "fa500368c74b6c98": [
     "hace ",
@@ -40625,7 +40625,6 @@
       "path"
     ]
   ],
-  "fac516d3adaf6257": "p. ej., Asistente de Gmail",
   "fad02ca165bc267f": "Ejecuta sus propios pasos",
   "fad27a16da82f2b0": "Usa tu suscripción de ChatGPT.",
   "faddd2cd3785f761": "Nada espera tu respuesta.",
@@ -40836,7 +40835,6 @@
     ]
   ],
   "fc3b6bf340ccc47b": "Ruta del espacio de trabajo",
-  "fc3d8cbf198409a4": "Upstream y lanzamientos T4",
   "fc41173bcd7495a4": "Proporción",
   "fc4d22d805be5987": "Cuenta",
   "fc504215ae399b8d": "Obtener el estado del navegador de vista previa",
@@ -41132,6 +41130,8 @@
     ],
     " por h"
   ],
+  "07a372172b1c6196": "p. ej., Asistente de lanzamientos",
+  "f8d50087101b0523": "p. ej., Vigilar CI, resumir cambios y redactar respuestas",
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
   "fe1fbe68bd6d5208": "se reinicia después de los servidores",
   "fe215b38cb1b07f6": "Rojo y verde",

@@ -454,6 +454,7 @@
   ],
   "029dbda77aea8039": "Resultado da publicação indisponível.",
   "02a297e732ded377": "Despertares/h",
+  "5d98c5c3f5e12ff1": "Descrição da função",
   "02a653303ed085cc": "prestes a acordar",
   "02a9a9ff42e37247": "um ambiente vinculado",
   "02b46c0369b573ca": "Entrar com uma chave de acesso",
@@ -1125,7 +1126,6 @@
   ],
   "06fc34ffaa476b64": "notificação som alerta conclusão resposta aprovação desktop",
   "07002b88ac8fb6b8": "Esmeralda",
-  "0702a9d60d277fd8": "Especialistas de projeto e multi-repo",
   "070330891adff2ed": [
     [
       "message"
@@ -1752,7 +1752,6 @@
   ],
   "0af8911d9ea884e3": "Um comentário fica ancorado na alteração inteira, então mude para Todos os commits para escrever um.",
   "0aff78eaee7cbb9e": "Bundle ID a iniciar",
-  "0b0a2dad5ecb1d1e": "Contratar especialista digital (Bot)",
   "0b1272e86761a7d9": "_Nenhuma descrição fornecida._",
   "0b183e0210f2132e": [
     "Não foi possível restaurar o anexo: ",
@@ -3349,7 +3348,6 @@
   "160709a0460c0139": "Os headers precisam ser um objeto JSON com valores string.",
   "160dd590e8960ea9": "privacy data legal",
   "1614ce03f77ca1ef": "Esta conexão precisa da permissão para configurar o relay antes de configurar o T4 Connect.",
-  "16244ee203443fb5": "Chave (ex.: upstream-head)",
   "162c2231ff3c1679": "Pesquisando arquivos do workspace...",
   "163de303cac06994": "Na barra lateral, escolha “Adicionar ao grupo…” ou “Mover para o grupo…” (em “Organizar”, se aparecer). Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "1643933e3ad3ea2c": "Carregar novos commits",
@@ -4758,7 +4756,6 @@
     ". Mostrar detalhes"
   ],
   "2015dc02d7941a79": "Captura de tela indisponível",
-  "201d08cd54a7c9b6": "Playbooks rápidos (Charter, PinBoard e sonda 0-token em 1 clique)",
   "20206ef46d673040": [
     [
       "count",
@@ -5582,7 +5579,6 @@
   "257f2edb4e1d924d": "Ligar",
   "257f59720169f813": "Gatilho externo",
   "2586a4f199e1b2ab": "Cada conta tem a própria instância e o próprio login do Codex. Escolha a outra conta na página de login.",
-  "25930a822b90fd1e": "Máquina alocada",
   "259d771279b2e103": "Menu da pré-visualização",
   "259ecde6f0782070": "Ordenar issues",
   "25a3381da355603a": "Pesquisar arquivos…",
@@ -6213,6 +6209,11 @@
     " disponível em alguns"
   ],
   "28b14d2e377f043a": "Função e estatuto do especialista",
+  "da47fc421880d097": "Configure identidade, repositórios vinculados, instruções, notas e verificações agendadas.",
+  "208afafacb86b5ef": "Crie uma conversa dedicada que monitora repositórios, executa verificações agendadas e pede aprovação antes de ações importantes.",
+  "ec020314296737aa": "Dispositivo principal",
+  "b4ef45bca39e78fe": "Modelo inicial",
+  "118be228fc1535dd": "Criar e iniciar",
   "28b1dbe7f0bc5e45": [
     [
       "names"
@@ -10368,7 +10369,6 @@
     " respondidas"
   ],
   "4187799b9263e070": "Não foi possível copiar o diagnóstico",
-  "418d28e6c6bc4e89": "Assistente Gmail (5 contas)",
   "41960ef5cb72d5ae": [
     "Trocar para ",
     [
@@ -10930,7 +10930,6 @@
     ],
     " atingido"
   ],
-  "45908073387a5528": "Nenhuma sentinela ou alarme ainda. Adicione uma sonda 0-token acima ou deixe o Bot agendar alarmes dinâmicos com t4_bot_set_alarm.",
   "4591b4cd227d043e": "Instalado · a seguir",
   "459a0c31f9863038": [
     [
@@ -10990,7 +10989,6 @@
       }
     ]
   ],
-  "45ac21290a2ce463": "Salvar sonda",
   "45b09710cf223ed7": "Oculta na tela os e-mails, endereços IP e chaves de API detectados. Alguns detalhes podem continuar visíveis. O texto enviado e copiado permanece inalterado.",
   "45b380abd2784dcd": [
     "Verificado há",
@@ -12597,7 +12595,6 @@
   "4ed27bf946e504db": "Configurar",
   "4ed36b1c42bbf339": "Não foi possível atualizar o servidor",
   "4ed38c1a6fa4aa3a": "Host do novo repositório",
-  "4ed8da9df1fd77ac": "Aloque um especialista permanente 1v1 em uma máquina com 0/1/N repositórios e sondas zero-token.",
   "4edb4b5da168c9b7": "Do projeto da thread",
   "4ee4305040332225": "testar voz fala modelo transcrição reconhecimento",
   "4ee5dc198fa1142b": "Definir a aparência do navegador de pré-visualização",
@@ -16610,6 +16607,7 @@
   "68449937bfdab97c": "Reconecte o ambiente selecionado para alterar esta configuração.",
   "684552d8719c3a60": "Deixe vazio para usar \"~/\" quando o navegador de Adicionar projeto abrir.",
   "6848686ec40ee487": "Pausar",
+  "639d6064639cf986": "Modelos iniciais",
   "6849a0697389b2f1": "Backend + agentes",
   "684b8803fe7b6818": [
     [
@@ -18970,7 +18968,6 @@
   "75a44bdd14d5f8f2": "Comentar",
   "75aebd806f505fd2": "Não foi possível baixar o modelo",
   "75b6f50dffaa3cfb": "Desativar acesso direto via Tailscale?\nO Acesso à rede e o Login com Tailscale ainda estão ativos, então os ambientes vinculados podem continuar usando Tailscale direto até ambos serem desativados.",
-  "75bbc775aa717038": "Configure avatar, 0/1/N repositórios, estatuto, PinBoard e sentinelas zero-token.",
   "75c450c2fa57ab13": "Esse tema do Open VSX não tem um checksum legível.",
   "75c9bfc379dc7215": "Entrada sem cache",
   "75cdbffdefbbae3a": "Modo Ultrafast ativado",
@@ -20434,9 +20431,14 @@
   ],
   "7d86ce2f9b8d5ef9": "Conectar o Magic Keyboard",
   "7d87cf28496f22d7": "Uma linha",
-  "7d8a64bde351e36f": "Dispositivos cogerenciados (cérebro único, alcance multidispositivo)",
   "7d8c4fc69eb08bd8": "agentes cli codex claude cursor grok fx kiro opencode antigravity google entrar sair instalar assinatura instâncias autenticação chave de api modelos configuração caminho do binário diretório de configuração codex_home shadow home endpoint argumentos variáveis de ambiente nome de exibição cor de destaque personalizado favorito oculto compactação automática sessões nativas importar retomar",
   "7d8ffe2859155d11": "Personalizado",
+  "bc6b043444d1f399": "Mantenedor de repositório",
+  "532e592565b6465d": "Assistente global",
+  "74d23fb20ebbe791": "Monitoramento e alertas",
+  "714a7c8a99a29e38": "Verificações de CI, pull requests e manutenção do repositório",
+  "d11a4fa47c87b6e6": "Resumos entre projetos, acompanhamento e rascunhos de resposta",
+  "d730c75e15171b69": "Verificações agendadas, alertas de limite e acompanhamentos",
   "7d90f8c7db46c3e9": "Escolha um projeto primeiro",
   "7d945c59157a7b9e": "Este provedor está instalado, mas desativado para novas sessões no T4 Code.",
   "7d9ac56125829eb1": "Verificar versões",
@@ -21648,6 +21650,7 @@
     ]
   ],
   "8686297d8ead4c4a": "Empresa",
+  "25bed95776433c1b": "Dispositivos vinculados",
   "86878e5891ca4e79": [
     [
       "progress"
@@ -22113,7 +22116,6 @@
   "886648d451e3a22e": "A pré-visualização é exclusiva do desktop",
   "886e9c70f2762a21": "Tamanho do texto do dispositivo",
   "8875da1dd20012e8": "Redefinir o streaming de respostas para o padrão",
-  "887aacd7bf76acac": "Supervisor geral",
   "887fed5de9d3348f": "Desdobrar o dispositivo",
   "88800e359e197493": [
     "Para a nova conta do ",
@@ -22170,7 +22172,6 @@
   "889dc706634b035f": "Não foi possível carregar a pasta.",
   "88a050751d858e0e": "Comando executado",
   "88a0f175a2ee5030": "beta compartilhar convidado convite link colega acompanhar t3 connect túnel",
-  "88b81d51f28e9bbe": "Subtítulo da função (exibido no cartão lateral)",
   "88c91fd12cf0f7d7": "Escolher editor",
   "88cabe9d3d76aa3c": [
     [
@@ -23323,7 +23324,6 @@
       "snippet"
     ]
   ],
-  "8fcc52e0fc01d20b": "Escopo (0 = Global, 1 = Dedicado, N = Multiprojeto)",
   "8fce5b783b71ed3f": [
     "As variáveis de provedor em ",
     {
@@ -23679,6 +23679,9 @@
   "921d084f1108785b": "Máquina",
   "921e608e5fef7ef6": "Erro",
   "92217c9fd9cf743e": "Especialista contratado e em serviço",
+  "07c24a2e1c6489bc": "Nome do bot (ex.: Assistente de release)",
+  "694a0a4d9edc1b90": "Descrição breve da função (opcional)",
+  "d5bb7301d6d4714a": "Projetos vinculados",
   "9223c987b1aa4fd1": [
     "Arquivos de ",
     [
@@ -27370,6 +27373,7 @@
   "a910641d182b4244": "Não instalado.",
   "a91876ba6f77c9da": "Não foi possível rejeitar a máquina.",
   "a91b697de4a5c242": "Nenhum provedor de IA ativo configurado nesta máquina",
+  "3a1e3ea77940f516": "Novo bot",
   "a91dd8bf0432d8e7": "Editar opções de adiamento",
   "a920c31d102064e9": "Economia com cache (parcial)",
   "a921b0b726c6cf00": "Pronto para capturar",
@@ -29181,8 +29185,6 @@
     },
     " mais"
   ],
-  "b32200d55a2f80b4": "Assistentes globais (0 repos)",
-  "b327246c122a35a2": "Comando de fingerprint 0-token (ex.: git ls-remote upstream refs/heads/main)",
   "b32ba29fde7513d2": "Este arquivo contém dados binários.",
   "b32d509ef232874a": "Verificando a pilha com o host…",
   "b32fc56bbecf4451": [
@@ -29666,7 +29668,6 @@
     ]
   ],
   "b62fb1454a000d47": "Use o arquivo de configuração de atalhos do seu desktop. No Omarchy, use seu próprio arquivo de bindings, não os padrões dele.",
-  "b6447efa23b06b3a": "Global (sem repositório vinculado)",
   "b6475c221b0fa725": "Alterar cor de destaque",
   "b64bad46b0393fcc": "ler a execução",
   "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
@@ -30006,6 +30007,8 @@
     "."
   ],
   "b8b21c0719caf5d5": "Externo não confiável",
+  "b92185641927a6ea": "Salvar verificação",
+  "a35d6c4aa415737c": "Nenhuma verificação ou alarme ainda. Adicione um comando acima ou deixe o bot agendar lembretes automaticamente.",
   "b8b564f4038a8c82": [
     [
       "days"
@@ -30740,7 +30743,6 @@
     ]
   ],
   "bd34acae7e784884": "Redefinir as permissões padrão para o padrão",
-  "bd357e8f03a3a98b": "Subtítulo curto da função",
   "bd3814105d61faa7": "Nenhum item desta pasta está disponível no índice parcial do workspace.",
   "bd39c44f7633e10b": [
     "O T4 Code já usa este atalho para \"",
@@ -31219,6 +31221,9 @@
   "c01765f188188dcf": "Falha ao criar a URL de pareamento.",
   "c01870a0f6e931c1": "Acesso",
   "c044938a4c79b92d": "Nenhum especialista corresponde ao filtro atual",
+  "35ba446b79347ddf": "Novo bot",
+  "f809264e08dbdbe2": "Global",
+  "b31dec8344ccab3f": "Bots de projeto",
   "c046472a4d7893f5": "mude o canal de atualização nessa máquina",
   "c048b6296e3ff6f9": "aguardando",
   "c04f14e1b85eb47f": [
@@ -31324,7 +31329,6 @@
   ],
   "c09ae2eda0c0bdb5": "Esta conexão não pode alterar uma ou mais das threads selecionadas.",
   "c0a2d58ea50122a3": "O rastreador recusou.",
-  "c0a9dac4f8254095": "Nome do especialista",
   "c0b46f14d6e28750": "Permitir extensões do GNOME",
   "c0b6755ebd063022": "Redefinir a substituição para o padrão",
   "c0c5d11e62f78c5a": "Abrir neste computador",
@@ -31896,6 +31900,7 @@
     ]
   ],
   "c4b7664f125b6a89": "Ativar missão do Bot",
+  "4909c311bd55d583": "Chave (ex.: ci-status)",
   "c4c0a742fff35d79": [
     [
       "count",
@@ -32374,7 +32379,6 @@
   ],
   "c82c2e3732669c2f": "Os arquivos anexados podem somar até 10 MB por mensagem.",
   "c838a0c9f7167f67": "Plugin cache cleared",
-  "c838c867d401c58b": "Contratar especialista",
   "c84b603e23d52495": "Uso: período: 30 dias",
   "c84cb9c747bf311d": "Selecionar tudo",
   "c8566c36566ad8d4": "No log entries yet.",
@@ -33055,7 +33059,6 @@
   "cb4c62402fe1409a": "Preço automático após salvar",
   "cb4cf9fd738f6d4d": "Tempo de CPU",
   "cb54450eca2eafaa": "Web",
-  "cb62947ed8a5aec5": "Sentinelas 0-token e alarmes dinâmicos",
   "cb6401c0e520f909": "Commits",
   "cb668d6ae9d8c686": [
     [
@@ -35044,7 +35047,6 @@
       }
     ]
   ],
-  "d6adba88288a73a9": "ex.: 5 contas Gmail, recibos e aprovação de rascunhos",
   "d6b607cda6d4b09c": "O ambiente retornou uma URL de mídia inválida.",
   "d6b9cc301cbf178b": "Diminuir o intervalo de energia do host ativo",
   "d6bc87fc6d14aa0f": "Host e coleta",
@@ -36614,7 +36616,6 @@
     " iniciou aqui e não pode usar os vínculos desta máquina até que você a torne uma conversa normal."
   ],
   "e134599f9e75ef5e": "Matiz da cor de destaque",
-  "e1359cc13dd2070f": "Contratar e ativar",
   "e1406cb6c1428090": "Escolha uma data e hora válidas no futuro.",
   "e141c49816ed7a1f": "Substituído neste projeto",
   "e147ee6a5a38e6cd": "Host",
@@ -37074,7 +37075,6 @@
   "e3c9ceb7fbf1f7e7": "Endpoint de métricas",
   "e3da1d6d6694b748": "Agrupar por repositório",
   "e3dc3aec2178d44a": "Iniciar a cada sessão do Claude",
-  "e3e6d4a02c85350a": "Adicionar sonda",
   "e3f32bcf2e8f7f4e": "Bytes lógicos por operação",
   "e3f82d69d5f4af68": "Se continuar falhando, copie o diagnóstico e relate o problema.",
   "e3f8e8aa11137a18": "Desativar o acesso à rede?",
@@ -37950,6 +37950,7 @@
   "e96b41a776bf0ad4": "How often automatic quota checks run. Longer intervals (1–2 hours or more) reduce Google account risk.",
   "e97081b544864b59": "Fazer commit",
   "e97456d499b38300": "Intervalo da sonda em segundos",
+  "a31642e41d0dfa49": "Comando de verificação (ex.: git status --short)",
   "e97a2d246812a23c": "Imagem indisponível",
   "e97ae06dbdd1bb66": "Acesso",
   "e97d4e7821636f8b": "Salvo. Digite para substituir.",
@@ -39073,7 +39074,6 @@
     "). Aprovar mesmo assim?"
   ],
   "f04a742044ab187f": "Redefinir a conclusão automática para o padrão",
-  "f05636f28cae1c17": "Sentinela de estoque TRY",
   "f05dae4f9e2093dd": "segundos, 10–3600",
   "f05e14274ba999ff": [
     "Instalar ",
@@ -39788,6 +39788,8 @@
   "f507d41f66760d83": "Padrão do provedor",
   "f50dec606ae09c8d": "O diff só está disponível para threads do servidor em repositórios Git.",
   "f510356291976f4f": "Desfazer",
+  "0489f0110c0040ee": "Verificações agendadas e alarmes",
+  "151172a2a766c4b7": "Adicionar verificação",
   "f51ea2facbb51ec2": [
     "Voltar para ",
     {
@@ -40432,7 +40434,6 @@
   "f9a96943b2430d2b": "Pesquisar temas...",
   "f9aca37d9d1c0ab4": "A entrada de voz não tem um rascunho onde gravar.",
   "f9acaf4dcbd2ad74": "Remover condição",
-  "f9c426c0187374e1": "Assistente global",
   "f9c66e42006b8ced": "fala transcrição polir limpar provedor prompt pós-processamento",
   "f9c7065f2fcf5c40": "Ativar o acesso à rede",
   "f9caec72d5132aad": "Usar",
@@ -40492,7 +40493,6 @@
     ],
     ")"
   ],
-  "fa4677516ef852b4": "Modelo de função",
   "fa4dbbe16a2692d1": "Preparar o envio de um anexo",
   "fa500368c74b6c98": [
     "há ",
@@ -40570,7 +40570,6 @@
       "path"
     ]
   ],
-  "fac516d3adaf6257": "ex.: Assistente Gmail",
   "fad02ca165bc267f": "Executando as próprias etapas",
   "fad27a16da82f2b0": "Use sua assinatura do ChatGPT.",
   "faddd2cd3785f761": "Nada aguarda você.",
@@ -40779,7 +40778,6 @@
     ]
   ],
   "fc3b6bf340ccc47b": "Caminho do workspace",
-  "fc3d8cbf198409a4": "Upstream e Release T4",
   "fc41173bcd7495a4": "Participação",
   "fc4d22d805be5987": "Conta",
   "fc504215ae399b8d": "Obter o status do navegador de pré-visualização",
@@ -41076,6 +41074,8 @@
     ],
     " por h"
   ],
+  "07a372172b1c6196": "ex.: Assistente de release",
+  "f8d50087101b0523": "ex.: Acompanhar CI, resumir atualizações e rascunhar respostas",
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
   "fe1fbe68bd6d5208": "reinicia depois dos servidores",
   "fe215b38cb1b07f6": "Vermelho e verde",

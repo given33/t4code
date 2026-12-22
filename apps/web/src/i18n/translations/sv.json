@@ -454,6 +454,7 @@
   ],
   "029dbda77aea8039": "Publiceringsresultatet är inte tillgängligt.",
   "02a297e732ded377": "Väckningar/tim",
+  "5d98c5c3f5e12ff1": "Rollbeskrivning",
   "02a653303ed085cc": "vaknar strax",
   "02a9a9ff42e37247": "en länkad miljö",
   "02b46c0369b573ca": "Logga in med en nyckel",
@@ -1117,7 +1118,6 @@
   ],
   "06fc34ffaa476b64": "avisering ljud varning slutförd indata godkännande skrivbord",
   "07002b88ac8fb6b8": "Smaragd",
-  "0702a9d60d277fd8": "Projekt- & multirepo-specialister",
   "070330891adff2ed": [
     [
       "message"
@@ -1744,7 +1744,6 @@
   ],
   "0af8911d9ea884e3": "En kommentar är knuten till hela ändringen, så byt till Alla commits för att skriva en.",
   "0aff78eaee7cbb9e": "Paket-ID att starta",
-  "0b0a2dad5ecb1d1e": "Anställ digital specialist (Bot)",
   "0b1272e86761a7d9": "_Ingen beskrivning angiven._",
   "0b183e0210f2132e": [
     "Kunde inte återställa bilagan: ",
@@ -3344,7 +3343,6 @@
   "160709a0460c0139": "Headers måste vara ett JSON-objekt med strängvärden.",
   "160dd590e8960ea9": "privacy data legal",
   "1614ce03f77ca1ef": "Den här anslutningen behöver behörighet att konfigurera reläet för att konfigurera T4 Connect.",
-  "16244ee203443fb5": "Nyckel (t.ex. upstream-head)",
   "162c2231ff3c1679": "Söker filer i arbetsytan...",
   "163de303cac06994": "Välj ”Lägg till i grupp…” eller ”Flytta till grupp…” i sidofältet (under ”Organisera” om det visas). Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
   "1643933e3ad3ea2c": "Läs in nya commits",
@@ -4755,7 +4753,6 @@
     ". Visa detaljer"
   ],
   "2015dc02d7941a79": "Skärmbilden är inte tillgänglig",
-  "201d08cd54a7c9b6": "Snabbmallar (1-klicks Charter, PinBoard och 0-token prob)",
   "20206ef46d673040": [
     [
       "count",
@@ -5568,7 +5565,6 @@
   "257f2edb4e1d924d": "Slå på",
   "257f59720169f813": "Extern utlösare",
   "2586a4f199e1b2ab": "Varje konto har sin egen Codex-instans och inloggning. Välj det andra kontot på inloggningssidan.",
-  "25930a822b90fd1e": "Stationerad maskin",
   "259d771279b2e103": "Förhandsvisningsmeny",
   "259ecde6f0782070": "Sortera ärenden",
   "25a3381da355603a": "Sök filer…",
@@ -6202,6 +6198,11 @@
     " tillgänglig på vissa"
   ],
   "28b14d2e377f043a": "Specialisttjänst & stadga",
+  "da47fc421880d097": "Konfigurera identitet, länkade repon, instruktioner, anteckningar och schemalagda kontroller.",
+  "208afafacb86b5ef": "Skapa en dedikerad assistenttråd som bevakar repon, kör schemalagda kontroller och ber om godkännande före viktiga åtgärder.",
+  "ec020314296737aa": "Värdenhet",
+  "b4ef45bca39e78fe": "Startmall",
+  "118be228fc1535dd": "Skapa och starta",
   "28b1dbe7f0bc5e45": [
     [
       "names"
@@ -10358,7 +10359,6 @@
     " besvarade"
   ],
   "4187799b9263e070": "Kunde inte kopiera diagnostiken",
-  "418d28e6c6bc4e89": "Gmail-postförvaltare (5 konton)",
   "41960ef5cb72d5ae": [
     "Byt till ",
     [
@@ -10923,7 +10923,6 @@
     ],
     " har nåtts"
   ],
-  "45908073387a5528": "Inga vakter eller larm ännu. Lägg till en 0-token prob ovan eller låt Boten schemalägga dynamiska larm med t4_bot_set_alarm.",
   "4591b4cd227d043e": "Installerad · näst på tur",
   "459a0c31f9863038": [
     [
@@ -10983,7 +10982,6 @@
       }
     ]
   ],
-  "45ac21290a2ce463": "Spara prob",
   "45b09710cf223ed7": "Dölj identifierade e-postadresser, IP-adresser och API-nycklar på skärmen. Vissa uppgifter kan fortfarande synas. Text som skickas och kopieras förblir oförändrad.",
   "45b380abd2784dcd": [
     "Kontrollerades för",
@@ -12596,7 +12594,6 @@
   "4ed27bf946e504db": "Konfigurera",
   "4ed36b1c42bbf339": "Kunde inte uppdatera servern",
   "4ed38c1a6fa4aa3a": "Värd för det nya repot",
-  "4ed8da9df1fd77ac": "Tilldela en permanent 1v1-specialist till en maskin med 0/1/N repon och 0-token-sonder.",
   "4edb4b5da168c9b7": "Från trådens projekt",
   "4ee4305040332225": "testa röst tal modell transkribering igenkänning",
   "4ee5dc198fa1142b": "Ställ in förhandsvisningswebbläsarens utseende",
@@ -16584,6 +16581,7 @@
   "68449937bfdab97c": "Återanslut den valda miljön för att ändra inställningen.",
   "684552d8719c3a60": "Lämna tomt för att använda ”~/” när bläddraren Lägg till projekt öppnas.",
   "6848686ec40ee487": "Pausa",
+  "639d6064639cf986": "Startmallar",
   "6849a0697389b2f1": "Backend + agenter",
   "684b8803fe7b6818": [
     [
@@ -18945,7 +18943,6 @@
   "75a44bdd14d5f8f2": "Kommentera",
   "75aebd806f505fd2": "Kunde inte ladda ned modellen",
   "75b6f50dffaa3cfb": "Stäng av Tailscale-direktåtkomst?\nNätverksåtkomst och Tailscale-inloggning är fortfarande på, så länkade miljöer kan fortsätta använda Tailscale direkt tills båda stängs av.",
-  "75bbc775aa717038": "Konfigurera avatar, 0/1/N styrda repon, stadga, PinBoard och 0-token-väktare.",
   "75c450c2fa57ab13": "Open VSX-temat har ingen läsbar kontrollsumma.",
   "75c9bfc379dc7215": "Ej cachad indata",
   "75cdbffdefbbae3a": "Ultrasnabbt läge på",
@@ -20415,9 +20412,14 @@
   ],
   "7d86ce2f9b8d5ef9": "Anslut Magic Keyboard",
   "7d87cf28496f22d7": "En rad",
-  "7d8a64bde351e36f": "Samstyrda enheter (en hjärna, flerenhetsräckvidd)",
   "7d8c4fc69eb08bd8": "agenter cli codex claude cursor grok fx kiro opencode antigravity google logga in logga ut installera prenumeration instanser autentisering api-nyckel modeller konfiguration binär sökväg konfigurationskatalog codex_home skugghem slutpunkt argument miljövariabler visningsnamn accentfärg anpassad favorit dold automatisk komprimering inbyggda sessioner importera återuppta",
-  "7d8ffe2859155d11": "Anpassat",
+  "7d8ffe2859155d11": "Anpassad",
+  "bc6b043444d1f399": "Repo-underhåll",
+  "532e592565b6465d": "Global assistent",
+  "74d23fb20ebbe791": "Övervakning och varningar",
+  "714a7c8a99a29e38": "CI-kontroller, pull requests och repo-underhåll",
+  "d11a4fa47c87b6e6": "Projektövergripande sammanfattningar, planering och svarsutkast",
+  "d730c75e15171b69": "Schemalagda hälsokontroller, tröskelvarningar och uppföljningar",
   "7d90f8c7db46c3e9": "Välj ett projekt först",
   "7d945c59157a7b9e": "Leverantören är installerad men inaktiverad för nya sessioner i T4 Code.",
   "7d9ac56125829eb1": "Kontrollera versioner",
@@ -21629,6 +21631,7 @@
     ]
   ],
   "8686297d8ead4c4a": "Företag",
+  "25bed95776433c1b": "Länkade enheter",
   "86878e5891ca4e79": [
     [
       "progress"
@@ -22084,7 +22087,6 @@
   "886648d451e3a22e": "Förhandsvisning finns bara i skrivbordsappen",
   "886e9c70f2762a21": "Enhetens textstorlek",
   "8875da1dd20012e8": "Återställ strömning av svar till standard",
-  "887aacd7bf76acac": "Allmän förvaltare",
   "887fed5de9d3348f": "Fäll ut enheten",
   "88800e359e197493": [
     "För det nya ",
@@ -22141,7 +22143,6 @@
   "889dc706634b035f": "Det gick inte att läsa in mappen.",
   "88a050751d858e0e": "Körde kommando",
   "88a0f175a2ee5030": "beta dela gäst bjud in länk kollega titta t3 connect tunnel",
-  "88b81d51f28e9bbe": "Rollundertitel (visas på sidofältskort)",
   "88c91fd12cf0f7d7": "Välj redigerare",
   "88cabe9d3d76aa3c": [
     [
@@ -23298,7 +23299,6 @@
       "snippet"
     ]
   ],
-  "8fcc52e0fc01d20b": "Ansvarsområde (0 = Global, 1 = Dedikerad, N = Multiprojekt)",
   "8fce5b783b71ed3f": [
     "Leverantörsvariabler på ",
     {
@@ -23654,6 +23654,9 @@
   "921d084f1108785b": "Dator",
   "921e608e5fef7ef6": "Fel",
   "92217c9fd9cf743e": "Specialist anställd och i tjänst",
+  "07c24a2e1c6489bc": "Botnamn (t.ex. Release-assistent)",
+  "694a0a4d9edc1b90": "Kort rollbeskrivning (valfritt)",
+  "d5bb7301d6d4714a": "Projektomfattning",
   "9223c987b1aa4fd1": [
     [
       "section"
@@ -27357,6 +27360,7 @@
   "a910641d182b4244": "Inte installerad.",
   "a91876ba6f77c9da": "Det gick inte att avvisa datorn.",
   "a91b697de4a5c242": "Ingen aktiv AI-leverantör konfigurerad på denna maskin",
+  "3a1e3ea77940f516": "Ny bot",
   "a91dd8bf0432d8e7": "Redigera snooze-alternativ",
   "a920c31d102064e9": "Cachebesparingar (delvis)",
   "a921b0b726c6cf00": "Redo att fånga",
@@ -29137,8 +29141,6 @@
     },
     " till"
   ],
-  "b32200d55a2f80b4": "Globala förvaltare (0 repon)",
-  "b327246c122a35a2": "0-token fingeravtryckskommando (t.ex. git ls-remote upstream refs/heads/main)",
   "b32ba29fde7513d2": "Den här filen innehåller binärdata.",
   "b32d509ef232874a": "Kontrollerar stacken med värden…",
   "b32fc56bbecf4451": [
@@ -29625,7 +29627,6 @@
     ]
   ],
   "b62fb1454a000d47": "Använd skrivbordsmiljöns inställningsfil för kortkommandon. På Omarchy använder du din egen bindningsfil, inte dess standardfil.",
-  "b6447efa23b06b3a": "Global (inget repo bundet)",
   "b6475c221b0fa725": "Ändra accentfärg",
   "b64bad46b0393fcc": "läs körningen",
   "b655b62eded46c1a": "Kunde inte läsa in äldre trådar. Försök igen",
@@ -29967,6 +29968,8 @@
     "."
   ],
   "b8b21c0719caf5d5": "Obetrodd extern",
+  "b92185641927a6ea": "Spara kontroll",
+  "a35d6c4aa415737c": "Inga kontroller eller larm ännu. Lägg till ett kontrollkommando ovan eller låt boten schemalägga uppföljningar automatiskt.",
   "b8b564f4038a8c82": [
     [
       "days"
@@ -30700,7 +30703,6 @@
     ]
   ],
   "bd34acae7e784884": "Återställ standardbehörigheter till standard",
-  "bd357e8f03a3a98b": "Kort rollbeskrivning",
   "bd3814105d61faa7": "Inga poster från den här mappen finns i det partiella indexet för arbetsytan.",
   "bd39c44f7633e10b": [
     "T4 Code använder redan detta för ”",
@@ -31177,6 +31179,9 @@
   "c01765f188188dcf": "Det gick inte att skapa parkopplings-URL.",
   "c01870a0f6e931c1": "Åtkomst",
   "c044938a4c79b92d": "Inga specialister matchar det aktuella filtret",
+  "35ba446b79347ddf": "Ny bot",
+  "f809264e08dbdbe2": "Global",
+  "b31dec8344ccab3f": "Projektbotar",
   "c046472a4d7893f5": "byt uppdateringsspår på den datorn",
   "c048b6296e3ff6f9": "väntar",
   "c04f14e1b85eb47f": [
@@ -31282,7 +31287,6 @@
   ],
   "c09ae2eda0c0bdb5": "Den här anslutningen kan inte ändra en eller flera av de valda trådarna.",
   "c0a2d58ea50122a3": "Ärendehanteraren nekade.",
-  "c0a9dac4f8254095": "Specialistnamn",
   "c0b46f14d6e28750": "Tillåt GNOME-tillägg",
   "c0b6755ebd063022": "Återställ åsidosättning till standard",
   "c0c5d11e62f78c5a": "Öppna på den här datorn",
@@ -31854,6 +31858,7 @@
     ]
   ],
   "c4b7664f125b6a89": "Aktivera Bot-tjänst",
+  "4909c311bd55d583": "Nyckel (t.ex. ci-status)",
   "c4c0a742fff35d79": [
     [
       "count",
@@ -32332,7 +32337,6 @@
   ],
   "c82c2e3732669c2f": "Bifogade filer får vara högst 10 MB totalt per meddelande.",
   "c838a0c9f7167f67": "Plugin cache cleared",
-  "c838c867d401c58b": "Anställ specialist",
   "c84b603e23d52495": "Användning: period: 30 dagar",
   "c84cb9c747bf311d": "Markera allt",
   "c8566c36566ad8d4": "No log entries yet.",
@@ -33012,7 +33016,6 @@
   "cb4c62402fe1409a": "Automatisk prissättning efter att du har sparat",
   "cb4cf9fd738f6d4d": "CPU-tid",
   "cb54450eca2eafaa": "Webb",
-  "cb62947ed8a5aec5": "0-token vakter och dynamiska larm",
   "cb6401c0e520f909": "Commits",
   "cb668d6ae9d8c686": [
     [
@@ -34325,7 +34328,7 @@
       "v": "v"
     }
   ],
-  "d292627e33bc2cc2": "Anpassat",
+  "d292627e33bc2cc2": "Anpassad",
   "d293587abc871e7c": "Ej committat",
   "d2979ed0d123c217": "Hantera väntande frågor",
   "d29cec697cb73237": "Startar agentverktyg…",
@@ -35004,7 +35007,6 @@
       }
     ]
   ],
-  "d6adba88288a73a9": "t.ex. 5 Gmail-konton, kvitton och utkastgodkännande",
   "d6b607cda6d4b09c": "Miljön returnerade en ogiltig media-URL.",
   "d6b9cc301cbf178b": "Minska strömintervall för aktiv värd",
   "d6bc87fc6d14aa0f": "Värd och insamling",
@@ -36547,7 +36549,7 @@
   "e0cbb5c79ac6b295": "Det gick inte att ta bort worktree:n",
   "e0d06d92d5a2e942": "Om inloggningen inte återvänder till T4 Code, klistra in URL:en från den sista localhost-sidan.",
   "e0d076c5eb27f9e9": "Kunde inte öppna konfigurationsterminalen.",
-  "e0d104c2adfd66b8": "Anpassat",
+  "e0d104c2adfd66b8": "Anpassad",
   "e0d5182f58228b65": "Identifiera lokal Magpie automatiskt",
   "e0dba26c06830eb7": "Välj filer",
   "e0e454ea066773e1": "Ett oväntat fel uppstod.",
@@ -36582,7 +36584,6 @@
     " startade här och kan inte använda den här maskinens länkar förrän du gör den till en vanlig tråd."
   ],
   "e134599f9e75ef5e": "Accentfärgens nyans",
-  "e1359cc13dd2070f": "Anställ & aktivera",
   "e1406cb6c1428090": "Välj ett giltigt datum och en giltig tid i framtiden.",
   "e141c49816ed7a1f": "Åsidosatt för det här projektet",
   "e147ee6a5a38e6cd": "Värd",
@@ -37042,7 +37043,6 @@
   "e3c9ceb7fbf1f7e7": "Slutpunkt för mätvärden",
   "e3da1d6d6694b748": "Gruppera efter repo",
   "e3dc3aec2178d44a": "Starta med varje Claude-session",
-  "e3e6d4a02c85350a": "Lägg till prob",
   "e3f32bcf2e8f7f4e": "Logiska byte per åtgärd",
   "e3f82d69d5f4af68": "Om det fortsätter att misslyckas, kopiera diagnostiken och rapportera det.",
   "e3f8e8aa11137a18": "Inaktivera nätverksåtkomst?",
@@ -37918,6 +37918,7 @@
   "e96b41a776bf0ad4": "How often automatic quota checks run. Longer intervals (1–2 hours or more) reduce Google account risk.",
   "e97081b544864b59": "Committa",
   "e97456d499b38300": "Probintervall i sekunder",
+  "a31642e41d0dfa49": "Kontrollkommando (t.ex. git status --short)",
   "e97a2d246812a23c": "Bilden är inte tillgänglig",
   "e97ae06dbdd1bb66": "Åtkomst",
   "e97d4e7821636f8b": "Sparat. Skriv för att ersätta det.",
@@ -39047,7 +39048,6 @@
     "). Godkänn ändå?"
   ],
   "f04a742044ab187f": "Återställ markera som klar automatiskt till standard",
-  "f05636f28cae1c17": "TRY-lagervakt",
   "f05dae4f9e2093dd": "sekunder, 10–3600",
   "f05e14274ba999ff": [
     "Installera ",
@@ -39762,6 +39762,8 @@
   "f507d41f66760d83": "Leverantörens standard",
   "f50dec606ae09c8d": "Diff är bara tillgänglig för servertrådar i Git-repon.",
   "f510356291976f4f": "Ångra",
+  "0489f0110c0040ee": "Schemalagda kontroller och larm",
+  "151172a2a766c4b7": "Lägg till kontroll",
   "f51ea2facbb51ec2": [
     "Tillbaka till ",
     {
@@ -40408,7 +40410,6 @@
   "f9a96943b2430d2b": "Sök teman...",
   "f9aca37d9d1c0ab4": "Röstinmatningen har inget utkast att spela in i.",
   "f9acaf4dcbd2ad74": "Ta bort villkor",
-  "f9c426c0187374e1": "Global förvaltare",
   "f9c66e42006b8ced": "tal transkribering putsa rensa leverantör prompt efterbearbetning",
   "f9c7065f2fcf5c40": "Aktivera nätverksåtkomst",
   "f9caec72d5132aad": "Använd",
@@ -40468,7 +40469,6 @@
     ],
     ")"
   ],
-  "fa4677516ef852b4": "Rollmall",
   "fa4dbbe16a2692d1": "Förbered en uppladdning av bilaga",
   "fa500368c74b6c98": [
     [
@@ -40545,7 +40545,6 @@
       "path"
     ]
   ],
-  "fac516d3adaf6257": "t.ex. Gmail-postförvaltare",
   "fad02ca165bc267f": "Kör sina egna steg",
   "fad27a16da82f2b0": "Använd ditt ChatGPT-abonnemang.",
   "faddd2cd3785f761": "Inget väntar på dig.",
@@ -40755,7 +40754,6 @@
     ]
   ],
   "fc3b6bf340ccc47b": "Arbetsytans sökväg",
-  "fc3d8cbf198409a4": "T4 Upstream & Release",
   "fc41173bcd7495a4": "Andel",
   "fc4d22d805be5987": "Konto",
   "fc504215ae399b8d": "Hämta förhandsvisningswebbläsarens status",
@@ -41051,6 +41049,8 @@
     ],
     " per tim"
   ],
+  "07a372172b1c6196": "t.ex. Release-assistent",
+  "f8d50087101b0523": "t.ex. Bevaka CI, sammanfatta uppdateringar och skriva utkast",
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
   "fe1fbe68bd6d5208": "startar om efter servrarna",
   "fe215b38cb1b07f6": "Rött och grönt",

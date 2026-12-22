@@ -686,7 +686,6 @@
   "06e55e9e27679d55": "Se conservarán tus demás comentarios de revisión.",
   "06f2a471c549be90": "Esta ruta de terminal necesita un hilo y un espacio de trabajo activos.",
   "06f372b474ad4cc7": "Entorno sin conexión",
-  "0702a9d60d277fd8": "Especialistas de proyecto y multi-repo",
   "0711643f9d3fb731": "El relay rechazó una prueba caducada de publicación de actividad de agentes.",
   "071b8c1c6ac06f60": "Envía un mensaje para rechazar y redirigir al agente",
   "07376fb60aafbb40": [
@@ -1816,7 +1815,6 @@
     ]
   ],
   "1606ea78606fccb5": "Nunca",
-  "16244ee203443fb5": "Clave (p. ej., upstream-head)",
   "1650099f658e2d29": "Responder en una pull request",
   "1650e6f8bef29cb7": [
     "Copiar ",
@@ -2339,6 +2337,7 @@
     " para conectar este entorno."
   ],
   "1c4235a5604b79dc": "Máx. activaciones / h",
+  "59a437d29aa186a2": "Dispositivos vinculados",
   "1c536540feb64924": "Actualizar mensaje en cola",
   "1c56b4b9364b22d4": [
     "Falta ",
@@ -3474,6 +3473,10 @@
   "26d505c29e2ee659": "Próxima ejecución pendiente",
   "26e3b5867302b070": "Mensajes no guardados en caché",
   "26e6266efaa81697": "Identidad y avatar",
+  "07c24a2e1c6489bc": "Nombre del bot (p. ej., Asistente de lanzamientos)",
+  "694a0a4d9edc1b90": "Descripción breve del rol (opcional)",
+  "e9c4c3d028af2ffb": "Ámbito de proyectos",
+  "42ce9bb96b73aca1": "Crear e iniciar",
   "26e97a7837aa7a50": [
     [
       "host"
@@ -5688,7 +5691,6 @@
       }
     ]
   ],
-  "3e3656731e6aa0bf": "Plantilla de rol",
   "3e3a40cbf9002768": "No se pudo clonar",
   "3e4009e52983e6cb": [
     "Copiar ",
@@ -6105,7 +6107,6 @@
     " está desconectado"
   ],
   "41833b0e77b1f5a1": "This phone",
-  "418d28e6c6bc4e89": "Asistente Gmail (5 cuentas)",
   "41960ef5cb72d5ae": [
     "Cambiar a ",
     [
@@ -6210,7 +6211,6 @@
   "4349281c5fbbf97e": "No se pudo guardar la reacción",
   "434e56cd74e98446": "Pausa",
   "43585b71a2f6edd2": "Verificando la descarga…",
-  "435e476801f94a65": "Sin especialistas coincidentes",
   "437648969f55db6f": "El host no respondió. Inténtalo de nuevo en un momento.",
   "4381c94345c4140e": "No hay comandos coincidentes.",
   "439396cf73bd66d6": "Esto quita los hilos sin conexión, los metadatos del servidor y las ramas en caché de este entorno. La conexión guardada y las credenciales se mantienen.",
@@ -6222,7 +6222,6 @@
   "43e70f8bd1ddf891": "Recargar transmisión",
   "43f8b64a91308514": "URL de Git",
   "43fd78982dfdb01f": "Descripción",
-  "4402e5e534ad1384": "Dispositivos cogestionados",
   "4409a0724b5312d6": "No se pudo copiar el contexto",
   "4409a4deca3eda41": "Listar proyectos",
   "4414a8cc89aee2a4": "Filtrar por estado",
@@ -6781,7 +6780,6 @@
   "4999654db9f660b2": "Volver al documento",
   "499d4cb718be8538": "Límite de uso alcanzado",
   "49b406b255637447": "Vista previa limitada a archivos de menos de 50 MB.",
-  "49baed4fcdbd282b": "Centinelas de 0 tokens y alarmas dinámicas",
   "49bca132e5515463": "Reescribiendo la guía",
   "49be54dbb30869ff": [
     [
@@ -7415,7 +7413,6 @@
   "5154426f23880dcf": "El prompt se abre en una tarea nueva cuando empieza el clon.",
   "5158044c3a602c9e": "Its shared worktree will be kept for other threads.",
   "515cd49a93147b17": "Este dispositivo no pudo firmar la solicitud de emparejamiento.",
-  "5168246a3a124aa9": "Equipo asignado",
   "516b62bc2668a2d5": "Adjunto",
   "51793704e1252cce": "Every 15 minutes",
   "5190febb53736f24": "No se pudo abrir la hoja para compartir. Inténtalo de nuevo.",
@@ -7978,6 +7975,7 @@
   "581c0a331106a4b4": "No se pudo comprobar el acceso de esta conexión al diagnóstico y al uso.",
   "58340a699c9ec941": "Chat lateral",
   "5839c57ddee3b282": "Intervalo en segundos (p. ej., 900)",
+  "a31642e41d0dfa49": "Comando de comprobación (p. ej., git status --short)",
   "583c6fd9e617f5b5": "En ejecución",
   "58482cb7c4347e82": "incidencias",
   "58484d70352b3296": "Abriendo documento…",
@@ -9176,6 +9174,13 @@
       }
     ]
   ],
+  "7d8ffe2859155d11": "Personalizado",
+  "bc6b043444d1f399": "Mantenedor de repositorio",
+  "532e592565b6465d": "Asistente global",
+  "74d23fb20ebbe791": "Monitor y alertas",
+  "714a7c8a99a29e38": "Comprobaciones de CI, pull requests y mantenimiento del repositorio",
+  "d11a4fa47c87b6e6": "Resúmenes entre proyectos, seguimiento y borradores de respuesta",
+  "d730c75e15171b69": "Comprobaciones programadas, alertas de umbral y seguimientos",
   "66673ba251a6b2e3": "Eliminar borrador",
   "666bf5f70f91f9d2": "Retroceder 15 segundos",
   "667361f558d716a7": [
@@ -10351,6 +10356,7 @@
     "."
   ],
   "70c4276eea57cad1": "Nombre del Bot",
+  "e1adf73731756158": "Subtítulo del rol (p. ej., CI y resúmenes de lanzamiento)",
   "70db8b135e278033": "No se pudieron cargar las claves · Reintentar",
   "70e0e9dd62d303d5": [
     [
@@ -10430,6 +10436,8 @@
   ],
   "71a445a24349db4f": "Ese paquete de extensión tiene metadatos ZIP64 no compatibles.",
   "71a8327043053002": "Externo no confiable",
+  "f541c55e1a34555c": "Guardar comprobación",
+  "3a2d43defe4a9c81": "Añadir comprobación",
   "71ad2e0105adec60": "No se pudo mostrar la vista previa del archivo.",
   "71c594e13438765f": "dirección de barra",
   "71c5c59d780cc21a": "Falló la transcripción de voz.",
@@ -12337,7 +12345,6 @@
   "83b10211094416f4": "online",
   "83be7aade7ff6360": "Sesión iniciada",
   "83d282f3430621a8": "Copiar URL de la imagen",
-  "83dcb7e85125e31c": "Subtítulo del rol (p. ej., 5 cuentas Gmail y recibos)",
   "83deabb11b24d127": "No se pudo cargar el visor del navegador. Vuelve a conectarte para intentarlo de nuevo.",
   "83e4e78fbe042194": "No se pudo leer la clave de prueba DPoP.",
   "83ed1551f2c3d1be": "Activa las notificaciones en los ajustes del sistema para mostrar la actividad de agentes en curso.",
@@ -12835,12 +12842,10 @@
     ]
   ],
   "8848ebeb5fae00e7": "Reintentar T4 Connect",
-  "885c8d597b7ab4f2": "Contratar y activar",
   "8860c743bf0b5088": "No se informó límite semanal",
   "8863b8ff85b21afd": "La transcripción de voz no está disponible.",
   "8870c2696ee9ae3a": "Cargando parada…",
   "88798c2afff03782": "matemáticas",
-  "887aacd7bf76acac": "Mayordomo general",
   "887ada5ce3e05577": "Quita los adjuntos del cuadro de mensaje antes de editar este mensaje.",
   "88811154ed734369": "Ningún entorno coincide con estos filtros. Cambia el filtro de arriba.",
   "888e374f90f72c5c": [
@@ -13615,8 +13620,9 @@
       "title"
     ]
   ],
-  "8e97d62fd5f451cf": "+ Contratar",
   "8e9fac01bf77c0da": "Esperando su decisión",
+  "f809264e08dbdbe2": "Global",
+  "b31dec8344ccab3f": "Bots de proyecto",
   "8ec1488d8a12fa68": [
     "No se pudo buscar \"",
     [
@@ -14097,7 +14103,6 @@
   "92b38d7625968c1e": "Contraseña incorrecta. Inténtalo de nuevo.",
   "92be104537cb5f65": "Iniciando el hilo…",
   "92c2bd8b839ab9ac": "Rechazar",
-  "92c9524e2c5c3850": "Contratar especialista digital",
   "92d06a062c5b5236": "Añadir entorno",
   "92e0c20d16914811": "Etiquetas",
   "92e9afbfdc86045e": "El host de este servidor bloquea el sandbox en el que se ejecuta su navegador. Ejecuta esto una vez en el host y vuelve a intentarlo:",
@@ -15542,7 +15547,6 @@
     ]
   ],
   "9e804a6f336ca577": "Aprobación solicitada",
-  "9e8a8b6c374b4c22": "Contrate un especialista para Gmail, inventario TRY o sincronización upstream.",
   "9eac33b5dfe37339": "No necesita iniciar sesión. Todos los agentes lo reciben.",
   "9eb02ae37e08e478": [
     [
@@ -15642,7 +15646,6 @@
       }
     ]
   ],
-  "9f4d2305bd3f8ea3": "Guardar sonda",
   "9f5803fbf9c4c9f2": "Prueba a cargar de nuevo la vista del diff.",
   "9f69134e21a5865e": "Selecciona un entorno para ver el uso.",
   "9f6b439458af058c": "Conectando",
@@ -15926,7 +15929,6 @@
     ]
   ],
   "a2311e0445c5d648": "Pospone los hilos hasta que se restablezcan sus límites de uso. Activa la reanudación automática para que el agente continúe tras el restablecimiento.",
-  "a236579476507d29": "Ámbito (0 = Global, 1 = Dedicado, N = Multi-repo)",
   "a23adc330fb9a3a3": "Mostrar menos",
   "a23cffd25d5f1c06": "Introduce una clave de API válida.",
   "a2412ead2d9184c9": "No se pudo archivar el hilo",
@@ -16592,6 +16594,7 @@
   "a9085ba0260e7e7b": "Completado",
   "a91876ba6f77c9da": "No se pudo rechazar el equipo.",
   "a91b697de4a5c242": "No hay ningún proveedor de IA activo en este equipo",
+  "3a1e3ea77940f516": "Nuevo bot",
   "a920c31d102064e9": "Ahorro por caché (parcial)",
   "a92d04050bdb0da5": "This thread will no longer wake automatically when they finish.",
   "a92fc6af7fae6578": "No se pudo añadir el archivo al chat",
@@ -17581,7 +17584,6 @@
   "b305d7ec9afe74c5": "Cargar actividad omitida",
   "b309ef79a47395cb": "El porqué, en una frase. Acompaña a la respuesta que elijas.",
   "b30df6c651944a20": "Resolver automáticamente los hilos fusionados",
-  "b32200d55a2f80b4": "Asistentes globales (0 repos)",
   "b32c7529737314e1": "Clonar proyecto",
   "b342eb56e62beedd": "Según los ajustes",
   "b351998a51606c47": [
@@ -17633,7 +17635,6 @@
   "b3c1372c836820a9": "Authenticate with your self-hosted T4 Relay using Google OAuth. Sessions stay signed in automatically across app restarts.",
   "b3def70f5256c994": "No se pudo llegar a ese entorno a través de T4 Connect con esta cuenta.",
   "b3e9819921187846": "No se pudo abrir la cámara.",
-  "b3f08e0a34d8c222": "Aún no hay centinelas ni alarmas.",
   "b3fa1369256921f6": "Terminal no disponible",
   "b3fbb70881591bcc": "nombre del proyecto",
   "b401dc3c2f7e61bb": "No se pudo descargar este ZIP",
@@ -17852,7 +17853,6 @@
   ],
   "b5904515ba46f491": "En servicio",
   "b5943dd2cffc2eaa": "Esta noche",
-  "b5b18a7470312cf2": "Plantillas rápidas",
   "b5b36c15ab6a86c1": "No se pudo guardar el mensaje en cola.",
   "b5bb030441c94d6d": "Buscar revisores",
   "b5c3f1ccd2e94ddb": "Tú:",
@@ -18207,6 +18207,7 @@
   "b9ae8ebd3b9b0fa2": "El audio se queda en este dispositivo y se transcribe aquí.",
   "b9cf50b7e7b1bc54": "Copiando contexto…",
   "b9fb9c1c75900410": "Buscar especialistas, equipos o repos…",
+  "a5899a50a6f7fedc": "+ Nuevo",
   "ba013365eeb16a3c": "Abre una carpeta o clona un repositorio",
   "ba2b444c4aebc6ec": "Esta conexión no puede actualizar la rama del hilo.",
   "ba3e42c6881feede": "Rename device",
@@ -18293,6 +18294,7 @@
   "bb45f1f3e73b1a88": "Mixto",
   "bb48cde32e9806cb": "Cerrar inspector",
   "bb512472cd1a7820": "Deber de Bot proactivo",
+  "26b18aa862eed7a1": "Plantillas iniciales",
   "bb53479ab88146fa": "No se pudo cambiar el viewport",
   "bb53c53d1ef3df5f": "¿Cancelar esta ejecución?",
   "bb54c41bcdcd711b": [
@@ -18433,7 +18435,6 @@
   ],
   "bd1801b4c1402c9f": "Los valores predeterminados de resolución automática difieren",
   "bd1803359fc85c16": "No se pudo abrir el adjunto.",
-  "bd357e8f03a3a98b": "Subtítulo breve de función",
   "bd3eb121e41826a9": "No se pudieron cargar los borradores.",
   "bd4f319919f61b8c": "Ejecución interrumpida",
   "bd6c96d9e7947515": "Nueva rama",
@@ -18816,7 +18817,6 @@
   "c09ec4b564598a2f": "Reiniciar",
   "c0a2d58ea50122a3": "El gestor de issues lo rechazó.",
   "c0a91279ab9b7a3e": "Envíalo a una persona. Solo se puede usar una vez y caduca en 24 horas.",
-  "c0a9dac4f8254095": "Nombre del especialista",
   "c0b63ef11f7acaf9": [
     "Preguntar sobre #",
     [
@@ -19191,6 +19191,9 @@
     ]
   ],
   "c4b7664f125b6a89": "Activar modo Bot",
+  "ab2d19d5e9571528": "Comprobaciones programadas y alarmas",
+  "e2538d5793c7f09c": "Aún no hay comprobaciones ni alarmas.",
+  "4909c311bd55d583": "Clave (p. ej., ci-status)",
   "c4c0a742fff35d79": [
     [
       "count",
@@ -19894,6 +19897,9 @@
   ],
   "cc563f6e2a0129a4": "Este directorio ZIP está dañado.",
   "cc61c0e08d01bcfe": "Todas",
+  "f639d85cc9fed48b": "Aún no hay bots activos",
+  "e000613916a6a3ec": "No hay bots coincidentes",
+  "2c7c84597e5584b4": "Crea un bot para vigilar repositorios, resumir novedades o ejecutar comprobaciones programadas.",
   "cc68f10e6c5a1150": "Los agentes esperan una y otra vez mientras el sistema libera memoria, así que pueden dejar de responder. Detener el agente más grande ayuda al resto.",
   "cc6d02876c26af67": "Cancelar commit",
   "cc6d88f9820517a8": "Actualiza la app de escritorio en esta máquina.",
@@ -20310,7 +20316,6 @@
       "branch"
     ]
   ],
-  "cfe0fcc17fbc916a": "Aún no hay especialistas digitales en servicio",
   "cfe4a7be59986805": [
     "Parada ",
     [
@@ -22195,7 +22200,6 @@
   "e08b80d1dd34d864": "No se pudieron cargar las refs.",
   "e0aa6fd386bfdbbc": "Un hilo nuevo en cada ejecución",
   "e0b74d6b4e32d3af": "Restablecer filtros de hilos",
-  "e0c0550880188bf6": "Añadir sonda",
   "e0d8f72e5eb2c0a9": [
     "Repositorio de ",
     [
@@ -23138,7 +23142,6 @@
   ],
   "eb14f029220a1981": "Descartar error",
   "eb18941d08cbd941": "Inaccesible",
-  "eb1c02271bdb2ab3": "Global (sin repo)",
   "eb1ec0903b8ed338": "Esta máquina no tiene máquinas vinculadas.",
   "eb2c6bd744940fda": "La clave pública DPoP generada no es válida.",
   "eb3d2650a8b6632a": "Búsqueda web",
@@ -23417,6 +23420,8 @@
   "eeae993d86e0ba3b": "Cargar diff",
   "eeb001ea5e6cefc8": "No se pudo liberar el modelo",
   "eeb82421c89cc2dd": "Especialista contratado, pero el centinela no pudo iniciarse",
+  "7a9564a22c54914d": "Dispositivo anfitrión",
+  "be14682c7770a486": "Plantilla inicial",
   "eeb8a7b783677172": "Reemplazar",
   "eebba08e4433c901": "Añadir comentario de revisión",
   "eecfd4350888a86f": "Publicar comentario",
@@ -23496,7 +23501,6 @@
   "f014b8c4f111a8d0": "No se pudieron cambiar las etiquetas",
   "f03522b14e596cfe": "en curso",
   "f046283284b14165": "Abre los ajustes del entorno",
-  "f05636f28cae1c17": "Centinela de inventario TRY",
   "f057753122a9921f": "Anteponer tu propio texto antes de mensajes de herramientas, entre hilos y programados; los mensajes del usuario no llevan prefijo.",
   "f060dfc4581205ca": "Imágenes",
   "f063a3a6abaf3c2b": "Listar pull requests",
@@ -24624,7 +24628,6 @@
       "connectionError"
     ]
   ],
-  "fc3d8cbf198409a4": "Upstream y lanzamientos T4",
   "fc4d22d805be5987": "Cuenta",
   "fc504215ae399b8d": "Obtener el estado del navegador de vista previa",
   "fc558c93bfb05661": [
@@ -24859,7 +24862,6 @@
     ],
     " requiere acceso de escritura al control de versiones."
   ],
-  "fe7c360e29366008": "Comando de huella 0-token",
   "fe82450b252e9336": [
     [
       "count",

@@ -32,8 +32,9 @@ import {
   resolveBotReachableEnvironmentIds,
 } from "./proactiveBots.ts";
 import {
-  evaluateTryInventoryRunway,
-  planTryBatchReplenishment,
+  formatBotPlaybookDefaultName,
+  formatBotPlaybookDefaultSubtitle,
+  formatBotPlaybookLabel,
   recommendBotPlaybookId,
   T4_BOT_PLAYBOOKS,
 } from "./proactiveBotPlaybooks.ts";
@@ -207,80 +208,47 @@ describe("proactiveBots client-runtime aggregation", () => {
     });
   });
 
-  it("recommends flagship playbooks and computes bucketed 0-token TRY inventory alerts + exact 100k TRY replenishment", () => {
-    expect(recommendBotPlaybookId("Gmail 邮件总管")).toBe("gmail-executive-assistant");
-    expect(recommendBotPlaybookId("github.com/imetn/t4code")).toBe("t4-upstream-release-manager");
-    expect(recommendBotPlaybookId("github.com/imetn/appstoreprice")).toBe(
-      "shop-try-inventory-sentinel",
-    );
+  it("recommends universal starter playbooks and computes multi-repo/dual-device scope ranking", () => {
+    expect(recommendBotPlaybookId("Inbox Assistant")).toBe("inbox-ops-assistant");
+    expect(recommendBotPlaybookId("Release CI Maintainer")).toBe("repo-maintainer");
+    expect(recommendBotPlaybookId("API Health Monitor")).toBe("monitor-alert-sentinel");
     expect(T4_BOT_PLAYBOOKS).toHaveLength(4);
-    expect(deriveBotMonogram("Gmail 邮件总管")).toBe("GM");
-    expect(deriveBotMonogram("TRY 库存管家")).toBe("TR");
-    expect(deriveBotMonogram("发布管理员")).toBe("发");
+    expect(T4_BOT_PLAYBOOKS[0]?.id).toBe("custom-specialist");
+    expect(T4_BOT_PLAYBOOKS.every((p) => p.sentinel === null)).toBe(true);
+    expect(formatBotPlaybookLabel("custom-specialist")).toBe("Custom");
+    expect(formatBotPlaybookDefaultName("custom-specialist")).toBe("");
+    expect(formatBotPlaybookDefaultSubtitle("repo-maintainer")).toContain("CI checks");
+    expect(deriveBotMonogram("Global Assistant")).toBe("GL");
+    expect(deriveBotMonogram("Repo Maintainer")).toBe("RE");
+    expect(deriveBotMonogram("发布助理")).toBe("发");
 
-    const p1 = ProjectId.make("p-calends");
-    const p2 = ProjectId.make("p-pinlist");
-    const p3 = ProjectId.make("p-phote");
-    const globalBot = makeBot("t-gmail", "Gmail 邮件总管", true, []);
-    const multiBot = makeBot("t-ios", "iOS 矩阵发布官", true, [p1, p2, p3]);
-    const titleOf = (id: ProjectId) => (id === p1 ? "Calends" : id === p2 ? "Pinlist" : "Phote");
+    const p1 = ProjectId.make("p-alpha");
+    const p2 = ProjectId.make("p-beta");
+    const p3 = ProjectId.make("p-gamma");
+    const globalBot = makeBot("t-global", "Global Assistant", true, []);
+    const multiBot = makeBot("t-multi", "Release Coordinator", true, [p1, p2, p3]);
+    const titleOf = (id: ProjectId) => (id === p1 ? "Alpha" : id === p2 ? "Beta" : "Gamma");
     expect(formatBotScopeSummary(globalBot, titleOf)).toBe("Global");
-    expect(formatBotScopeSummary(multiBot, titleOf)).toBe("Calends +2");
+    expect(formatBotScopeSummary(multiBot, titleOf)).toBe("Alpha +2");
     expect(botMatchesScopedProjectFilter(globalBot, new Set([p2]))).toBe(true);
     expect(botMatchesScopedProjectFilter(multiBot, new Set([p2]))).toBe(true);
     expect(botContextRelevanceRank(multiBot, p2)).toBe(0);
     expect(botContextRelevanceRank(globalBot, p2)).toBe(1);
 
-    const envUs4 = EnvironmentId.make("env-us4");
-    const envHome = EnvironmentId.make("env-home");
-    const dualRepoBot = makeBot("t-dual", "TRY Sentinel", true, [ProjectId.make("us4-shop")]);
-    expect(resolveBotReachableEnvironmentIds(envUs4, dualRepoBot, [envHome])).toEqual([
-      envUs4,
-      envHome,
+    const envNodeA = EnvironmentId.make("env-node-a");
+    const envNodeB = EnvironmentId.make("env-node-b");
+    const dualRepoBot = makeBot("t-dual", "Monitor Bot", true, [ProjectId.make("a-service")]);
+    expect(resolveBotReachableEnvironmentIds(envNodeA, dualRepoBot, [envNodeB])).toEqual([
+      envNodeA,
+      envNodeB,
     ]);
-    expect(formatBotMachineBadge("US4", ["Home"])).toBe("US4 + Home");
+    expect(formatBotMachineBadge("NodeA", ["NodeB"])).toBe("NodeA + NodeB");
     expect(
-      botContextRelevanceRank(dualRepoBot, ProjectId.make("home-shop"), {
-        currentCanonicalKey: "github.com/imetn/appstoreprice",
-        botCanonicalKeys: new Set(["github.com/imetn/appstoreprice"]),
+      botContextRelevanceRank(dualRepoBot, ProjectId.make("b-service"), {
+        currentCanonicalKey: "github.com/acme/service",
+        botCanonicalKeys: new Set(["github.com/acme/service"]),
       }),
     ).toBe(0);
-
-    const healthy = evaluateTryInventoryRunway([
-      { sku: "500-try", denominationTry: 500, available: 29, soldLast3Days: 12 },
-      { sku: "1000-try", denominationTry: 1000, available: 31, soldLast3Days: 9 },
-      { sku: "2000-try", denominationTry: 2000, available: 21, soldLast3Days: 3 },
-    ]);
-    expect(healthy.status).toBe("healthy");
-    expect(healthy.sentinelStdout).toBe("SILENT:HEALTHY");
-
-    const healthyAfterMinorSales = evaluateTryInventoryRunway([
-      { sku: "500-try", denominationTry: 500, available: 25, soldLast3Days: 12 },
-      { sku: "1000-try", denominationTry: 1000, available: 29, soldLast3Days: 9 },
-      { sku: "2000-try", denominationTry: 2000, available: 20, soldLast3Days: 3 },
-    ]);
-    expect(healthyAfterMinorSales.sentinelStdout).toBe("SILENT:HEALTHY");
-
-    const warning = evaluateTryInventoryRunway([
-      { sku: "500-try", denominationTry: 500, available: 22, soldLast3Days: 12 },
-      { sku: "1000-try", denominationTry: 1000, available: 25, soldLast3Days: 9 },
-      { sku: "2000-try", denominationTry: 2000, available: 8, soldLast3Days: 15 },
-    ]);
-    expect(warning.status).toBe("warning");
-    expect(warning.sentinelStdout).toBe("WAKE:ALERT|WARN|2000:warn_48h:le48h");
-
-    const plan = planTryBatchReplenishment(warning.skus, 100_000);
-    expect(plan.totalTry).toBe(100_000);
-    const line2000 = plan.lines.find((l) => l.denominationTry === 2000);
-    expect((line2000?.subtotalTry ?? 0) >= 50_000).toBe(true);
-
-    const stockout = evaluateTryInventoryRunway([
-      { sku: "500-try", denominationTry: 500, available: 18, soldLast3Days: 12 },
-      { sku: "1000-try", denominationTry: 1000, available: 20, soldLast3Days: 9 },
-      { sku: "2000-try", denominationTry: 2000, available: 0, soldLast3Days: 15 },
-    ]);
-    expect(stockout.status).toBe("critical");
-    expect(stockout.sentinelStdout).toBe("WAKE:ALERT|CRITICAL|2000:stockout:0h");
   });
 
   it("collects quiet run filters and merges local subagents, cross-machine delegates, and peer dispatches", () => {

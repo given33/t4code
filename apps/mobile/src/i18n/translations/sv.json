@@ -686,7 +686,6 @@
   "06e55e9e27679d55": "Dina andra granskningskommentarer behålls.",
   "06f2a471c549be90": "Den här terminalvägen kräver en aktiv tråd och arbetsyta.",
   "06f372b474ad4cc7": "Miljön är offline",
-  "0702a9d60d277fd8": "Projekt- & multirepo-specialister",
   "0711643f9d3fb731": "Reläet avvisade ett utgånget bevis för publicering av agentaktivitet.",
   "071b8c1c6ac06f60": "Skicka ett meddelande för att avböja och styra om agenten",
   "07376fb60aafbb40": [
@@ -1818,7 +1817,6 @@
     ]
   ],
   "1606ea78606fccb5": "Aldrig",
-  "16244ee203443fb5": "Nyckel (t.ex. upstream-head)",
   "1650099f658e2d29": "Svara på en pull request",
   "1650e6f8bef29cb7": [
     "Kopiera ",
@@ -2341,6 +2339,7 @@
     " för att ansluta den här miljön."
   ],
   "1c4235a5604b79dc": "Max väckningar / tim",
+  "59a437d29aa186a2": "Länkade enheter",
   "1c536540feb64924": "Uppdatera köat meddelande",
   "1c56b4b9364b22d4": [
     [
@@ -3473,6 +3472,10 @@
   "26d505c29e2ee659": "Nästa körning ska ske nu",
   "26e3b5867302b070": "Meddelandena är inte cachade",
   "26e6266efaa81697": "Identitet & avatar",
+  "07c24a2e1c6489bc": "Botnamn (t.ex. Release-assistent)",
+  "694a0a4d9edc1b90": "Kort rollbeskrivning (valfritt)",
+  "e9c4c3d028af2ffb": "Projektomfattning",
+  "42ce9bb96b73aca1": "Skapa och starta",
   "26e97a7837aa7a50": [
     [
       "host"
@@ -5689,7 +5692,6 @@
       }
     ]
   ],
-  "3e3656731e6aa0bf": "Rollmall",
   "3e3a40cbf9002768": "Kunde inte klona",
   "3e4009e52983e6cb": [
     "Kopiera ",
@@ -6105,7 +6107,6 @@
     " är frånkopplad"
   ],
   "41833b0e77b1f5a1": "This phone",
-  "418d28e6c6bc4e89": "Gmail-postförvaltare (5 konton)",
   "41960ef5cb72d5ae": [
     "Byt till ",
     [
@@ -6210,7 +6211,6 @@
   "4349281c5fbbf97e": "Kunde inte spara reaktionen",
   "434e56cd74e98446": "Pausa",
   "43585b71a2f6edd2": "Verifierar nedladdningen…",
-  "435e476801f94a65": "Inga matchande specialister",
   "437648969f55db6f": "Värden svarade inte. Försök igen om en stund.",
   "4381c94345c4140e": "Inga matchande kommandon.",
   "439396cf73bd66d6": "Detta tar bort offlinetrådar, servermetadata och cachade grenar för den här miljön. Den sparade anslutningen och autentiseringsuppgifterna påverkas inte.",
@@ -6222,7 +6222,6 @@
   "43e70f8bd1ddf891": "Läs in strömmen igen",
   "43f8b64a91308514": "Git-URL",
   "43fd78982dfdb01f": "Beskrivning",
-  "4402e5e534ad1384": "Samstyrda enheter",
   "4409a0724b5312d6": "Kunde inte kopiera kontexten",
   "4409a4deca3eda41": "Lista projekt",
   "4414a8cc89aee2a4": "Filtrera efter status",
@@ -6780,7 +6779,6 @@
   "4999654db9f660b2": "Tillbaka till dokumentet",
   "499d4cb718be8538": "Användningsgränsen har nåtts",
   "49b406b255637447": "Förhandsvisning är begränsad till filer under 50 MB.",
-  "49baed4fcdbd282b": "0-token vakter och dynamiska larm",
   "49bca132e5515463": "Skriver om guiden",
   "49be54dbb30869ff": [
     [
@@ -7413,7 +7411,6 @@
   "5154426f23880dcf": "Prompten öppnas i en ny uppgift när kloningen startar.",
   "5158044c3a602c9e": "Its shared worktree will be kept for other threads.",
   "515cd49a93147b17": "Den här enheten kunde inte signera parkopplingsbegäran.",
-  "5168246a3a124aa9": "Stationerad maskin",
   "516b62bc2668a2d5": "Bilaga",
   "51793704e1252cce": "Every 15 minutes",
   "5190febb53736f24": "Kunde inte öppna delningsbladet. Försök igen.",
@@ -7977,6 +7974,7 @@
   "581c0a331106a4b4": "Kunde inte kontrollera den här anslutningens åtkomst till diagnostik och användning.",
   "58340a699c9ec941": "Sidochatt",
   "5839c57ddee3b282": "Intervall i sekunder (t.ex. 900)",
+  "a31642e41d0dfa49": "Kontrollkommando (t.ex. git status --short)",
   "583c6fd9e617f5b5": "Körs",
   "58482cb7c4347e82": "ärenden",
   "58484d70352b3296": "Öppnar dokumentet…",
@@ -9174,6 +9172,13 @@
       }
     ]
   ],
+  "7d8ffe2859155d11": "Anpassad",
+  "bc6b043444d1f399": "Repo-underhåll",
+  "532e592565b6465d": "Global assistent",
+  "74d23fb20ebbe791": "Övervakning och varningar",
+  "714a7c8a99a29e38": "CI-kontroller, pull requests och repo-underhåll",
+  "d11a4fa47c87b6e6": "Projektövergripande sammanfattningar, planering och svarsutkast",
+  "d730c75e15171b69": "Schemalagda hälsokontroller, tröskelvarningar och uppföljningar",
   "66673ba251a6b2e3": "Ta bort utkast",
   "666bf5f70f91f9d2": "Bakåt 15 sekunder",
   "667361f558d716a7": [
@@ -10349,6 +10354,7 @@
     " stoppas."
   ],
   "70c4276eea57cad1": "Bot-namn",
+  "e1adf73731756158": "Rollbeskrivning (t.ex. CI-kontroller och releasesammanfattningar)",
   "70db8b135e278033": "Kunde inte läsa in nycklar · Försök igen",
   "70e0e9dd62d303d5": [
     [
@@ -10428,6 +10434,8 @@
   ],
   "71a445a24349db4f": "Tilläggspaketet har ZIP64-metadata som inte stöds.",
   "71a8327043053002": "Obetrodd extern",
+  "f541c55e1a34555c": "Spara kontroll",
+  "3a2d43defe4a9c81": "Lägg till kontroll",
   "71ad2e0105adec60": "Kunde inte visa filförhandsvisningen.",
   "71c594e13438765f": "stapelriktning",
   "71c5c59d780cc21a": "Rösttranskriberingen misslyckades.",
@@ -12328,7 +12336,6 @@
   "83b10211094416f4": "online",
   "83be7aade7ff6360": "Inloggad",
   "83d282f3430621a8": "Kopiera bild-URL",
-  "83dcb7e85125e31c": "Rollundertitel (t.ex. 5 Gmail-konton & kvitton)",
   "83deabb11b24d127": "Webbläsarvisaren kunde inte läsas in. Återanslut för att försöka igen.",
   "83e4e78fbe042194": "Kunde inte läsa DPoP-bevisnyckeln.",
   "83ed1551f2c3d1be": "Aktivera aviseringar i systeminställningarna för att visa pågående agentaktivitet.",
@@ -12826,12 +12833,10 @@
     ]
   ],
   "8848ebeb5fae00e7": "Försök med T4 Connect igen",
-  "885c8d597b7ab4f2": "Anställ & aktivera",
   "8860c743bf0b5088": "Ingen veckogräns rapporterades",
   "8863b8ff85b21afd": "Rösttranskribering är inte tillgänglig.",
   "8870c2696ee9ae3a": "Läser in stopp…",
   "88798c2afff03782": "matematik",
-  "887aacd7bf76acac": "Allmän förvaltare",
   "887ada5ce3e05577": "Ta bort bilagor från inmatningsfältet innan du redigerar meddelandet.",
   "88811154ed734369": "Inga miljöer matchar de här filtren. Ändra filtret ovan.",
   "888e374f90f72c5c": [
@@ -13607,8 +13612,9 @@
       "title"
     ]
   ],
-  "8e97d62fd5f451cf": "+ Anställ",
   "8e9fac01bf77c0da": "Väntar på ditt beslut",
+  "f809264e08dbdbe2": "Global",
+  "b31dec8344ccab3f": "Projektbotar",
   "8ec1488d8a12fa68": [
     "Kunde inte söka efter ”",
     [
@@ -14089,7 +14095,6 @@
   "92b38d7625968c1e": "Fel lösenord. Försök igen.",
   "92be104537cb5f65": "Startar tråden…",
   "92c2bd8b839ab9ac": "Avböj",
-  "92c9524e2c5c3850": "Anställ digital specialist",
   "92d06a062c5b5236": "Lägg till miljö",
   "92e0c20d16914811": "Etiketter",
   "92e9afbfdc86045e": "Värden för den här servern blockerar sandlådan som dess webbläsare körs i. Kör det här en gång på värden och försök sedan igen:",
@@ -15534,7 +15539,6 @@
     ]
   ],
   "9e804a6f336ca577": "Godkännande begärt",
-  "9e8a8b6c374b4c22": "Anställ en specialist för Gmail, TRY-lager eller upstream-synk.",
   "9eac33b5dfe37339": "Behöver ingen inloggning. Alla agenter får den.",
   "9eb02ae37e08e478": [
     [
@@ -15634,7 +15638,6 @@
       }
     ]
   ],
-  "9f4d2305bd3f8ea3": "Spara prob",
   "9f5803fbf9c4c9f2": "Försök läsa in diff-vyn igen.",
   "9f69134e21a5865e": "Välj en miljö för att se användning.",
   "9f6b439458af058c": "Ansluter",
@@ -15918,7 +15921,6 @@
     ]
   ],
   "a2311e0445c5d648": "Snooza trådar tills deras användningsgränser återställs. Aktivera automatisk återupptagning för att fortsätta agenten efter återställningen.",
-  "a236579476507d29": "Ansvarsområde (0 = Global, 1 = Dedikerad, N = Multirepo)",
   "a23adc330fb9a3a3": "Visa mindre",
   "a23cffd25d5f1c06": "Ange en giltig API-nyckel.",
   "a2412ead2d9184c9": "Kunde inte arkivera tråden",
@@ -16583,6 +16585,7 @@
   "a9085ba0260e7e7b": "Slutförd",
   "a91876ba6f77c9da": "Det gick inte att avvisa datorn.",
   "a91b697de4a5c242": "Ingen aktiv AI-leverantör konfigurerad på denna maskin",
+  "3a1e3ea77940f516": "Ny bot",
   "a920c31d102064e9": "Cachebesparingar (delvis)",
   "a92d04050bdb0da5": "This thread will no longer wake automatically when they finish.",
   "a92fc6af7fae6578": "Kunde inte lägga till filen i chatten",
@@ -17572,7 +17575,6 @@
   "b305d7ec9afe74c5": "Läs in överhoppad aktivitet",
   "b309ef79a47395cb": "Varför, i en mening. Det följer med vilket svar du än väljer.",
   "b30df6c651944a20": "Markera mergade trådar som klara automatiskt",
-  "b32200d55a2f80b4": "Globala förvaltare (0 repon)",
   "b32c7529737314e1": "Klona projekt",
   "b342eb56e62beedd": "Följ inställningarna",
   "b351998a51606c47": [
@@ -17624,7 +17626,6 @@
   "b3c1372c836820a9": "Authenticate with your self-hosted T4 Relay using Google OAuth. Sessions stay signed in automatically across app restarts.",
   "b3def70f5256c994": "Kunde inte nå den miljön via T4 Connect med det här kontot.",
   "b3e9819921187846": "Kunde inte öppna kameran.",
-  "b3f08e0a34d8c222": "Inga vakter eller larm ännu.",
   "b3fa1369256921f6": "Terminalen är inte tillgänglig",
   "b3fbb70881591bcc": "projektnamn",
   "b401dc3c2f7e61bb": "Kunde inte ladda ned ZIP-filen",
@@ -17844,7 +17845,6 @@
   ],
   "b5904515ba46f491": "I tjänst",
   "b5943dd2cffc2eaa": "I kväll",
-  "b5b18a7470312cf2": "Snabbmallar",
   "b5b36c15ab6a86c1": "Kunde inte spara det köade meddelandet.",
   "b5bb030441c94d6d": "Sök granskare",
   "b5c3f1ccd2e94ddb": "Du:",
@@ -18198,6 +18198,7 @@
   "b9ae8ebd3b9b0fa2": "Ljudet stannar på den här enheten och transkriberas här.",
   "b9cf50b7e7b1bc54": "Kopierar kontext…",
   "b9fb9c1c75900410": "Sök specialister, maskiner eller repon…",
+  "a5899a50a6f7fedc": "+ Ny",
   "ba013365eeb16a3c": "Öppna en mapp eller klona ett repo",
   "ba2b444c4aebc6ec": "Den här anslutningen kan inte uppdatera trådens gren.",
   "ba3e42c6881feede": "Rename device",
@@ -18284,6 +18285,7 @@
   "bb45f1f3e73b1a88": "Blandat",
   "bb48cde32e9806cb": "Stäng granskaren",
   "bb512472cd1a7820": "Proaktiv Bot-tjänst",
+  "26b18aa862eed7a1": "Startmallar",
   "bb53479ab88146fa": "Kunde inte ändra visningsytan",
   "bb53c53d1ef3df5f": "Avbryta den här körningen?",
   "bb54c41bcdcd711b": [
@@ -18424,7 +18426,6 @@
   ],
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
   "bd1803359fc85c16": "Bilagan kunde inte öppnas.",
-  "bd357e8f03a3a98b": "Kort rollbeskrivning",
   "bd3eb121e41826a9": "Utkasten kunde inte läsas in.",
   "bd4f319919f61b8c": "Körningen avbröts",
   "bd6c96d9e7947515": "Ny gren",
@@ -18807,7 +18808,6 @@
   "c09ec4b564598a2f": "Starta om",
   "c0a2d58ea50122a3": "Ärendehanteraren nekade.",
   "c0a91279ab9b7a3e": "Skicka den till en person. Länken kan användas en gång och går ut om 24 timmar.",
-  "c0a9dac4f8254095": "Specialistnamn",
   "c0b63ef11f7acaf9": [
     "Fråga om #",
     [
@@ -19182,6 +19182,9 @@
     ]
   ],
   "c4b7664f125b6a89": "Aktivera Bot-tjänst",
+  "ab2d19d5e9571528": "Schemalagda kontroller och larm",
+  "e2538d5793c7f09c": "Inga kontroller eller larm ännu.",
+  "4909c311bd55d583": "Nyckel (t.ex. ci-status)",
   "c4c0a742fff35d79": [
     [
       "count",
@@ -19886,6 +19889,9 @@
   ],
   "cc563f6e2a0129a4": "Den här ZIP-katalogen är skadad.",
   "cc61c0e08d01bcfe": "Alla",
+  "f639d85cc9fed48b": "Inga aktiva botar ännu",
+  "e000613916a6a3ec": "Inga matchande botar",
+  "2c7c84597e5584b4": "Skapa en bot för att bevaka repon, sammanfatta uppdateringar eller köra schemalagda kontroller.",
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "cc6d02876c26af67": "Avbryt commit",
   "cc6d88f9820517a8": "Uppdatera skrivbordsappen på den här datorn.",
@@ -20303,7 +20309,6 @@
       "branch"
     ]
   ],
-  "cfe0fcc17fbc916a": "Inga digitala specialister i tjänst ännu",
   "cfe4a7be59986805": [
     "Stopp ",
     [
@@ -22194,7 +22199,6 @@
   "e08b80d1dd34d864": "Det gick inte att läsa in refs.",
   "e0aa6fd386bfdbbc": "Ny tråd vid varje körning",
   "e0b74d6b4e32d3af": "Återställ trådfilter",
-  "e0c0550880188bf6": "Lägg till prob",
   "e0d8f72e5eb2c0a9": [
     [
       "provider"
@@ -23135,7 +23139,6 @@
   ],
   "eb14f029220a1981": "Stäng fel",
   "eb18941d08cbd941": "Inte nåbar",
-  "eb1c02271bdb2ab3": "Global (inget repo)",
   "eb1ec0903b8ed338": "Den här maskinen har inga länkade maskiner.",
   "eb2c6bd744940fda": "Den genererade publika DPoP-nyckeln är ogiltig.",
   "eb3d2650a8b6632a": "Webbsökning",
@@ -23414,6 +23417,8 @@
   "eeae993d86e0ba3b": "Läs in diff",
   "eeb001ea5e6cefc8": "Det gick inte att frigöra modellen",
   "eeb82421c89cc2dd": "Specialisten anställdes, men vakten kunde inte starta",
+  "7a9564a22c54914d": "Värdenhet",
+  "be14682c7770a486": "Startmall",
   "eeb8a7b783677172": "Ersätt",
   "eebba08e4433c901": "Lägg till granskningskommentar",
   "eecfd4350888a86f": "Publicera kommentar",
@@ -23494,7 +23499,6 @@
   "f014b8c4f111a8d0": "Kunde inte ändra etiketter",
   "f03522b14e596cfe": "pågående",
   "f046283284b14165": "Öppnar miljöinställningar",
-  "f05636f28cae1c17": "TRY-lagervakt",
   "f057753122a9921f": "Lägg till egen text före verktygs-, tvärtråds- och schemalagda meddelanden; användarmeddelanden förblir utan prefix.",
   "f060dfc4581205ca": "Bilder",
   "f063a3a6abaf3c2b": "Lista pull requests",
@@ -24621,7 +24625,6 @@
       "connectionError"
     ]
   ],
-  "fc3d8cbf198409a4": "T4 Upstream & Release",
   "fc4d22d805be5987": "Konto",
   "fc504215ae399b8d": "Hämta förhandsvisningswebbläsarens status",
   "fc558c93bfb05661": [
@@ -24856,7 +24859,6 @@
     ],
     " kräver skrivåtkomst till versionshanteringen."
   ],
-  "fe7c360e29366008": "0-token fingeravtryckskommando",
   "fe82450b252e9336": [
     [
       "count",

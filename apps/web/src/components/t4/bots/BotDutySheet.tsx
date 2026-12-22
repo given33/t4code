@@ -13,6 +13,8 @@ import {
   type UnifiedBotDispatchedTask,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
+  formatBotPlaybookDefaultName,
+  formatBotPlaybookDefaultSubtitle,
   formatBotPlaybookLabel,
   pickDefaultBotAvatarColor,
   recommendBotPlaybookId,
@@ -171,12 +173,10 @@ function GovernedProjectsPicker(props: {
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <Label>
-          <T>Governed scope (0 = Global, 1 = Dedicated, N = Multi-project)</T>
+          <T>Workspace scope</T>
         </Label>
         <span className="text-2xs text-muted-foreground">
-          {isGlobal
-            ? gt`Global steward`
-            : gt`${{ count: props.selectedProjectIds.length }} selected`}
+          {isGlobal ? gt`Global` : gt`${{ count: props.selectedProjectIds.length }} selected`}
         </span>
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -189,7 +189,7 @@ function GovernedProjectsPicker(props: {
         >
           <GlobeIcon className="size-3" />
           <span>
-            <T>Global (no repo bound)</T>
+            <T>Global</T>
           </span>
         </Button>
         {envProjects.map((project) => {
@@ -284,7 +284,7 @@ function PeerEnvironmentsPicker(props: {
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <Label>
-          <T>Co-governed devices (single brain, multi-device reach)</T>
+          <T>Linked devices</T>
         </Label>
         {hasCompanyProject ? (
           <span className="text-2xs text-muted-foreground">
@@ -396,9 +396,11 @@ function BotDutyForm(props: {
 
   const applyPlaybook = (playbook: T4BotPlaybookPreset) => {
     setSelectedPlaybookId(playbook.id);
-    setDraftName(playbook.defaultBotName);
-    setDraftRoleSubtitle(playbook.defaultRoleSubtitle);
-    setDraftAvatarText(playbook.defaultAvatarText);
+    const localizedName = formatBotPlaybookDefaultName(playbook.id, m);
+    const localizedSubtitle = formatBotPlaybookDefaultSubtitle(playbook.id, m);
+    if (localizedName) setDraftName(localizedName);
+    setDraftRoleSubtitle(localizedSubtitle);
+    if (playbook.defaultAvatarText) setDraftAvatarText(playbook.defaultAvatarText);
     setDraftAvatarColor(playbook.defaultAvatarColor);
     setDraftProjectIds(
       playbook.defaultScope === "global"
@@ -414,7 +416,7 @@ function BotDutyForm(props: {
   };
 
   const [addingProbe, setAddingProbe] = useState(false);
-  const [probeKey, setProbeKey] = useState("upstream-head");
+  const [probeKey, setProbeKey] = useState("health-check");
   const [probeCommand, setProbeCommand] = useState("");
   const [probeIntervalSec, setProbeIntervalSec] = useState("900");
   const [probeTrust, setProbeTrust] = useState<T4BotTrustLevel>("trusted");
@@ -679,7 +681,7 @@ function BotDutyForm(props: {
       {props.canOperate ? (
         <div className="flex flex-col gap-1.5">
           <Label>
-            <T>Quick playbooks (1-click Charter, PinBoard & 0-token probe)</T>
+            <T>Starter templates</T>
           </Label>
           <div className="flex flex-wrap gap-1.5">
             {T4_BOT_PLAYBOOKS.map((playbook) => (
@@ -714,7 +716,7 @@ function BotDutyForm(props: {
             value={name}
             disabled={!props.canOperate || busy}
             onChange={(event) => setDraftName(event.currentTarget.value)}
-            placeholder={gt`e.g. Gmail Mail Steward`}
+            placeholder={gt`e.g. Release Assistant`}
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -726,7 +728,7 @@ function BotDutyForm(props: {
             value={avatarText}
             disabled={!props.canOperate || busy}
             onChange={(event) => setDraftAvatarText(event.currentTarget.value)}
-            placeholder="GM"
+            placeholder="AI"
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -747,14 +749,14 @@ function BotDutyForm(props: {
       <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <div className="flex flex-col gap-1.5">
           <Label>
-            <T>Role subtitle (shown on sidebar card)</T>
+            <T>Role subtitle</T>
           </Label>
           <Input
             maxLength={160}
             value={roleSubtitle}
             disabled={!props.canOperate || busy}
             onChange={(event) => setDraftRoleSubtitle(event.currentTarget.value)}
-            placeholder={gt`e.g. 5 bound Gmail accounts, receipt extraction & draft sign-off`}
+            placeholder={gt`e.g. Watch CI checks, summarize updates & draft replies`}
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -894,7 +896,7 @@ function BotDutyForm(props: {
         <div className="flex flex-col gap-2 border-t border-border pt-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-foreground">
-              <T>Zero-Token Sentinels & Dynamic Alarms</T>
+              <T>Scheduled Checks & Alarms</T>
             </span>
             {props.canOperate ? (
               <Button
@@ -906,7 +908,7 @@ function BotDutyForm(props: {
               >
                 <PlusIcon className="size-3" />
                 <span>
-                  <T>Add probe</T>
+                  <T>Add check</T>
                 </span>
               </Button>
             ) : null}
@@ -919,7 +921,7 @@ function BotDutyForm(props: {
                   size="sm"
                   value={probeKey}
                   onChange={(event) => setProbeKey(event.currentTarget.value)}
-                  placeholder={gt`Key (e.g. upstream-head)`}
+                  placeholder={gt`Key (e.g. ci-status)`}
                   aria-label={gt`Sentinel key`}
                 />
                 <Input
@@ -936,7 +938,7 @@ function BotDutyForm(props: {
                 size="sm"
                 value={probeCommand}
                 onChange={(event) => setProbeCommand(event.currentTarget.value)}
-                placeholder={gt`0-token fingerprint command (e.g. git ls-remote upstream refs/heads/main)`}
+                placeholder={gt`Check command (e.g. git status --short)`}
                 aria-label={gt`Probe command`}
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -964,7 +966,7 @@ function BotDutyForm(props: {
                   disabled={busy || !probeKey.trim() || !probeCommand.trim()}
                   onClick={() => void handleAddProbe()}
                 >
-                  <T>Save probe</T>
+                  <T>Save check</T>
                 </Button>
               </div>
             </div>
@@ -973,8 +975,8 @@ function BotDutyForm(props: {
           {props.sentinels.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               <T>
-                No sentinels or alarms yet. Add a 0-token probe above, or let the Bot schedule
-                dynamic follow-up alarms with t4_bot_set_alarm.
+                No checks or alarms yet. Add a scheduled check command above, or let the bot set
+                follow-up alarms automatically.
               </T>
             </p>
           ) : (
@@ -1559,8 +1561,8 @@ export function GlobalBotDutySheetHost() {
           </SheetTitle>
           <SheetDescription>
             <T>
-              Configure avatar identity, 0 / 1 / N governed repositories, Prefix-Cache Charter &
-              PinBoard, and 0-token sentinels.
+              Configure identity, linked repositories, instructions, working notes, and scheduled
+              checks.
             </T>
           </SheetDescription>
         </SheetHeader>
@@ -1613,8 +1615,10 @@ export function HireBotDialogHost() {
 
   const initialPreset = T4_BOT_PLAYBOOKS[0]!;
   const [playbookId, setPlaybookId] = useState<T4BotPlaybookId>(initialPreset.id);
-  const [name, setName] = useState(initialPreset.defaultBotName);
-  const [roleSubtitle, setRoleSubtitle] = useState(initialPreset.defaultRoleSubtitle);
+  const [name, setName] = useState(() => formatBotPlaybookDefaultName(initialPreset.id, m));
+  const [roleSubtitle, setRoleSubtitle] = useState(() =>
+    formatBotPlaybookDefaultSubtitle(initialPreset.id, m),
+  );
   const [avatarText, setAvatarText] = useState(initialPreset.defaultAvatarText);
   const [avatarColor, setAvatarColor] = useState<T4BotAvatarColor>(
     initialPreset.defaultAvatarColor,
@@ -1625,10 +1629,13 @@ export function HireBotDialogHost() {
 
   const selectPreset = (preset: T4BotPlaybookPreset) => {
     setPlaybookId(preset.id);
-    setName(preset.defaultBotName);
-    setRoleSubtitle(preset.defaultRoleSubtitle);
+    setName(formatBotPlaybookDefaultName(preset.id, m));
+    setRoleSubtitle(formatBotPlaybookDefaultSubtitle(preset.id, m));
     setAvatarText(preset.defaultAvatarText);
     setAvatarColor(preset.defaultAvatarColor);
+    if (preset.id === "custom-specialist") {
+      return;
+    }
     if (preset.defaultScope === "global") {
       setAssignedProjectIds([]);
     } else if (effectiveEnvId) {
@@ -1668,7 +1675,7 @@ export function HireBotDialogHost() {
 
     const preset = T4_BOT_PLAYBOOKS.find((p) => p.id === playbookId) ?? initialPreset;
     const threadId = newThreadId();
-    const trimmedName = name.trim() || preset.defaultBotName;
+    const trimmedName = name.trim() || formatBotPlaybookDefaultName(preset.id, m) || gt`New Bot`;
     setBusy(true);
 
     const created = await createThreadCmd({
@@ -1773,12 +1780,12 @@ export function HireBotDialogHost() {
       <DialogPopup className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            <T>Hire Digital Specialist (Bot)</T>
+            <T>New Bot</T>
           </DialogTitle>
           <DialogDescription>
             <T>
-              Assign a permanent 1v1 specialist to a machine with 0 / 1 / N governed repositories
-              and zero-token sentinel probes.
+              Create a dedicated assistant thread that can watch repositories, run scheduled checks,
+              and ask for approval before key actions.
             </T>
           </DialogDescription>
         </DialogHeader>
@@ -1787,7 +1794,7 @@ export function HireBotDialogHost() {
             {activeEnvs.length > 1 ? (
               <div className="flex flex-col gap-1.5">
                 <Label>
-                  <T>Stationed machine</T>
+                  <T>Host device</T>
                 </Label>
                 <div className="flex flex-wrap gap-1.5">
                   {activeEnvs.map((env) => (
@@ -1816,7 +1823,7 @@ export function HireBotDialogHost() {
 
             <div className="flex flex-col gap-1.5">
               <Label>
-                <T>Role template</T>
+                <T>Starter template</T>
               </Label>
               <div className="flex flex-wrap gap-1.5">
                 {T4_BOT_PLAYBOOKS.map((preset) => (
@@ -1837,7 +1844,7 @@ export function HireBotDialogHost() {
 
             <div className="flex items-center gap-3">
               <BotAvatarBadge
-                name={name}
+                name={name || gt`New Bot`}
                 avatarText={avatarText || null}
                 avatarColor={avatarColor}
                 status="armed"
@@ -1848,14 +1855,14 @@ export function HireBotDialogHost() {
                   value={name}
                   disabled={busy}
                   onChange={(event) => setName(event.currentTarget.value)}
-                  placeholder={gt`Specialist name`}
+                  placeholder={gt`Bot name (e.g. Release Assistant)`}
                 />
                 <Input
                   maxLength={4}
                   value={avatarText}
                   disabled={busy}
                   onChange={(event) => setAvatarText(event.currentTarget.value)}
-                  placeholder="GM"
+                  placeholder="AI"
                 />
               </div>
             </div>
@@ -1866,7 +1873,7 @@ export function HireBotDialogHost() {
                 value={roleSubtitle}
                 disabled={busy}
                 onChange={(event) => setRoleSubtitle(event.currentTarget.value)}
-                placeholder={gt`Short duty subtitle`}
+                placeholder={gt`Short role description (optional)`}
               />
               <div className="flex items-center gap-1.5">
                 {T4_BOT_AVATAR_COLORS.map((color) => (
@@ -1920,7 +1927,7 @@ export function HireBotDialogHost() {
             disabled={busy || !effectiveEnvId}
             onClick={() => void handleHire()}
           >
-            <T>Hire & Activate</T>
+            <T>Create & Start</T>
           </Button>
         </DialogFooter>
       </DialogPopup>

@@ -502,20 +502,20 @@ it("pins Specialist Bots on bare @, ranks shared-repo dual-device Bots first, an
     {
       environmentId: home,
       environmentLabel: "Home",
-      bot: makeTestBot("bot-gmail", "Gmail 邮件总管", [], "5 账号邮件巡检"),
+      bot: makeTestBot("bot-assistant", "Global Assistant", [], "Inbox triage & digests"),
     },
     {
       environmentId: us4,
       environmentLabel: "US4",
       extraEnvironmentLabels: ["Home"],
-      repoCanonicalKeys: new Set(["github.com/imetn/appstoreprice"]),
-      bot: makeTestBot("bot-try", "TRY 库存管家", [ProjectId.make("us4-shop")], "10万批次预警"),
+      repoCanonicalKeys: new Set(["github.com/acme/service"]),
+      bot: makeTestBot("bot-monitor", "Monitor Bot", [ProjectId.make("us4-shop")], "Health alerts"),
     },
     {
       environmentId: work,
       environmentLabel: "Work",
       isCompanyRealm: true,
-      bot: makeTestBot("bot-corp", "内网构建管家", [ProjectId.make("work-office")]),
+      bot: makeTestBot("bot-corp", "Internal Build Bot", [ProjectId.make("work-office")]),
     },
   ];
 
@@ -528,13 +528,13 @@ it("pins Specialist Bots on bare @, ranks shared-repo dual-device Bots first, an
     ]),
     excludeThreadId: null,
     currentProjectId: ProjectId.make("home-shop"),
-    currentCanonicalKey: "github.com/imetn/appstoreprice",
+    currentCanonicalKey: "github.com/acme/service",
     currentIsCompanyRealm: false,
     query: "",
   });
 
-  // Shared-repo dual-device TRY Bot ranks #1, Global Gmail Bot ranks #2, company Bot is excluded!
-  expect(inHomeShop.map((item) => item.label)).toEqual(["TRY 库存管家", "Gmail 邮件总管"]);
+  // Shared-repo dual-device Bot ranks #1, Global Assistant ranks #2, company Bot is excluded!
+  expect(inHomeShop.map((item) => item.label)).toEqual(["Monitor Bot", "Global Assistant"]);
   expect(inHomeShop[0]?.description).toContain("US4 + Home");
   expect(inHomeShop[0]?.isBot).toBe(true);
 
@@ -552,5 +552,5 @@ it("pins Specialist Bots on bare @, ranks shared-repo dual-device Bots first, an
   });
 
   // Inside a company repo on Work, personal Home/US4 Bots are blocked by RealmGate!
-  expect(inCompanyRepo.map((item) => item.label)).toEqual(["内网构建管家"]);
+  expect(inCompanyRepo.map((item) => item.label)).toEqual(["Internal Build Bot"]);
 });

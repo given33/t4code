@@ -12,6 +12,8 @@ import {
   type T4BotAvatarColor,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
+  formatBotPlaybookDefaultName,
+  formatBotPlaybookDefaultSubtitle,
   formatBotPlaybookLabel,
   T4_BOT_PLAYBOOKS,
   type T4BotPlaybookId,
@@ -225,8 +227,10 @@ function MobileHireBotSheet(props: {
 
   const firstPreset = T4_BOT_PLAYBOOKS[0]!;
   const [playbookId, setPlaybookId] = useState<T4BotPlaybookId>(firstPreset.id);
-  const [name, setName] = useState(firstPreset.defaultBotName);
-  const [roleSubtitle, setRoleSubtitle] = useState(firstPreset.defaultRoleSubtitle);
+  const [name, setName] = useState(() => formatBotPlaybookDefaultName(firstPreset.id, m));
+  const [roleSubtitle, setRoleSubtitle] = useState(() =>
+    formatBotPlaybookDefaultSubtitle(firstPreset.id, m),
+  );
   const [avatarText, setAvatarText] = useState(firstPreset.defaultAvatarText);
   const [avatarColor, setAvatarColor] = useState<T4BotAvatarColor>(firstPreset.defaultAvatarColor);
   const [assignedProjectIds, setAssignedProjectIds] = useState<ReadonlyArray<ProjectId>>([]);
@@ -246,10 +250,13 @@ function MobileHireBotSheet(props: {
 
   const selectPreset = (preset: T4BotPlaybookPreset) => {
     setPlaybookId(preset.id);
-    setName(preset.defaultBotName);
-    setRoleSubtitle(preset.defaultRoleSubtitle);
+    setName(formatBotPlaybookDefaultName(preset.id, m));
+    setRoleSubtitle(formatBotPlaybookDefaultSubtitle(preset.id, m));
     setAvatarText(preset.defaultAvatarText);
     setAvatarColor(preset.defaultAvatarColor);
+    if (preset.id === "custom-specialist") {
+      return;
+    }
     if (preset.defaultScope === "global") {
       setAssignedProjectIds([]);
     } else {
@@ -283,7 +290,7 @@ function MobileHireBotSheet(props: {
     }
     const preset = T4_BOT_PLAYBOOKS.find((p) => p.id === playbookId) ?? firstPreset;
     const threadId = ThreadId.make(uuidv4());
-    const trimmedName = name.trim() || preset.defaultBotName;
+    const trimmedName = name.trim() || formatBotPlaybookDefaultName(preset.id, m) || gt`New Bot`;
     setBusy(true);
 
     const created = await createThreadCmd({
@@ -365,7 +372,7 @@ function MobileHireBotSheet(props: {
   };
 
   return (
-    <Sheet title={gt`Hire Digital Specialist`} dismissDisabled={busy} onClose={props.onClose}>
+    <Sheet title={gt`New Bot`} dismissDisabled={busy} onClose={props.onClose}>
       <SheetScrollView
         contentContainerStyle={{
           paddingHorizontal: 20,
@@ -375,7 +382,7 @@ function MobileHireBotSheet(props: {
         }}
       >
         {environments.length > 1 ? (
-          <FormSection title={gt`Stationed machine`}>
+          <FormSection title={gt`Host device`}>
             <View className="flex-row flex-wrap gap-1.5">
               {environments.map((env) => (
                 <Button
@@ -394,7 +401,7 @@ function MobileHireBotSheet(props: {
           </FormSection>
         ) : null}
 
-        <FormSection title={gt`Role template`}>
+        <FormSection title={gt`Starter template`}>
           <View className="flex-row flex-wrap gap-1.5">
             {T4_BOT_PLAYBOOKS.map((preset) => (
               <Button
@@ -413,7 +420,7 @@ function MobileHireBotSheet(props: {
         <FormSection title={gt`Identity & Avatar`}>
           <View className="flex-row items-center gap-3">
             <MobileBotAvatar
-              name={name}
+              name={name || gt`New Bot`}
               avatarText={avatarText || null}
               avatarColor={avatarColor}
               statusTone="armed"
@@ -422,7 +429,7 @@ function MobileHireBotSheet(props: {
               value={name}
               editable={!busy}
               onChangeText={setName}
-              placeholder={gt`Specialist name`}
+              placeholder={gt`Bot name (e.g. Release Assistant)`}
               className="flex-1 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
             />
             <TextInput
@@ -430,7 +437,7 @@ function MobileHireBotSheet(props: {
               editable={!busy}
               maxLength={4}
               onChangeText={setAvatarText}
-              placeholder="GM"
+              placeholder="AI"
               className="w-16 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-center text-sm text-foreground"
             />
           </View>
@@ -438,7 +445,7 @@ function MobileHireBotSheet(props: {
             value={roleSubtitle}
             editable={!busy}
             onChangeText={setRoleSubtitle}
-            placeholder={gt`Short duty subtitle`}
+            placeholder={gt`Short role description (optional)`}
             className="mt-2 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
           />
           <View className="mt-2 flex-row flex-wrap gap-2">
@@ -455,10 +462,10 @@ function MobileHireBotSheet(props: {
           </View>
         </FormSection>
 
-        <FormSection title={gt`Governed scope (0 = Global, 1 = Dedicated, N = Multi-repo)`}>
+        <FormSection title={gt`Workspace scope`}>
           <View className="flex-row flex-wrap gap-1.5">
             <Button
-              label={gt`Global (no repo)`}
+              label={gt`Global`}
               size="compact"
               tone={assignedProjectIds.length === 0 ? "primary" : "secondary"}
               disabled={busy}
@@ -484,7 +491,7 @@ function MobileHireBotSheet(props: {
         </FormSection>
 
         <Button
-          label={gt`Hire & Activate`}
+          label={gt`Create & Start`}
           tone="primary"
           disabled={busy || !effectiveEnvId}
           onPress={() => void handleHire()}
@@ -550,7 +557,7 @@ export function BotsScreen() {
             className="flex-1 rounded-2xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground"
           />
           <Button
-            label={gt`+ Hire`}
+            label={gt`+ New`}
             size="compact"
             tone="primary"
             onPress={() => setHireOpen(true)}
@@ -597,19 +604,15 @@ export function BotsScreen() {
 
         {filteredBots.length === 0 ? (
           <EmptyState
-            title={
-              allBots.length === 0
-                ? gt`No digital specialists on duty yet`
-                : gt`No matching specialists`
-            }
-            detail={gt`Hire a specialist for 5-Gmail mail triage, TRY inventory alerts, or upstream sync.`}
+            title={allBots.length === 0 ? gt`No bots on duty yet` : gt`No matching bots`}
+            detail={gt`Create a bot to watch repositories, summarize updates, or run scheduled health checks.`}
           />
         ) : (
           <>
             {globalBots.length > 0 ? (
               <View className="gap-2">
                 <Text className="px-1 font-t3-semibold text-xs text-foreground-muted">
-                  <T>Global Stewards (0 repos)</T>
+                  <T>Global</T>
                 </Text>
                 {globalBots.map((record) => (
                   <MobileBotContactRow
@@ -630,7 +633,7 @@ export function BotsScreen() {
             {projectBots.length > 0 ? (
               <View className="gap-2">
                 <Text className="px-1 font-t3-semibold text-xs text-foreground-muted">
-                  <T>Project & Multi-Repo Specialists</T>
+                  <T>Workspace Bots</T>
                 </Text>
                 {projectBots.map((record) => (
                   <MobileBotContactRow

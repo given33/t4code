@@ -106,7 +106,7 @@ export function SidebarBotsRosterView(props: {
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-row-hover"
         >
           <PlusIcon className="size-3" />
-          <T>Hire Specialist</T>
+          <T>New Bot</T>
         </button>
       </div>
     );
@@ -139,7 +139,7 @@ export function SidebarBotsRosterView(props: {
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center justify-between px-2 py-1 text-2xs font-semibold tracking-wide text-sidebar-muted-foreground">
             <span>
-              <T>Global Stewards (0 repos)</T>
+              <T>Global</T>
             </span>
             <span className="tabular-nums">{globalBots.length}</span>
           </div>
@@ -153,7 +153,7 @@ export function SidebarBotsRosterView(props: {
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center justify-between px-2 py-1 text-2xs font-semibold tracking-wide text-sidebar-muted-foreground">
             <span>
-              <T>Project & Multi-Repo Specialists</T>
+              <T>Workspace Bots</T>
             </span>
             <span className="tabular-nums">{projectBots.length}</span>
           </div>
@@ -170,7 +170,7 @@ export function SidebarBotsRosterView(props: {
           className="flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-sidebar-border text-xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
         >
           <PlusIcon className="size-3.5" />
-          <T>Hire Specialist</T>
+          <T>New Bot</T>
         </button>
       </div>
     </div>

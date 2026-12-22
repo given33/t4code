@@ -8,6 +8,8 @@ import {
   type T4BotAvatarColor,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
+  formatBotPlaybookDefaultName,
+  formatBotPlaybookDefaultSubtitle,
   formatBotPlaybookLabel,
   pickDefaultBotAvatarColor,
   recommendBotPlaybookId,
@@ -111,9 +113,11 @@ export function BotDutySheet(props: {
 
   const applyPlaybook = (playbook: T4BotPlaybookPreset) => {
     setSelectedPlaybookId(playbook.id);
-    setDraftName(playbook.defaultBotName);
-    setDraftRoleSubtitle(playbook.defaultRoleSubtitle);
-    setDraftAvatarText(playbook.defaultAvatarText);
+    const localizedName = formatBotPlaybookDefaultName(playbook.id, m);
+    const localizedSubtitle = formatBotPlaybookDefaultSubtitle(playbook.id, m);
+    if (localizedName) setDraftName(localizedName);
+    setDraftRoleSubtitle(localizedSubtitle);
+    if (playbook.defaultAvatarText) setDraftAvatarText(playbook.defaultAvatarText);
     setDraftAvatarColor(playbook.defaultAvatarColor);
     setDraftProjectIds(
       playbook.defaultScope === "global"
@@ -129,7 +133,7 @@ export function BotDutySheet(props: {
   };
 
   const [addingProbe, setAddingProbe] = useState(false);
-  const [probeKey, setProbeKey] = useState("upstream-head");
+  const [probeKey, setProbeKey] = useState("health-check");
   const [probeCommand, setProbeCommand] = useState("");
   const [probeIntervalSec, setProbeIntervalSec] = useState("900");
   const [probeTrust, setProbeTrust] = useState<T4BotTrustLevel>("trusted");
@@ -335,7 +339,7 @@ export function BotDutySheet(props: {
         }}
       >
         {props.canOperate ? (
-          <FormSection title={gt`Quick playbooks`}>
+          <FormSection title={gt`Starter templates`}>
             <View className="flex-row flex-wrap gap-2">
               {T4_BOT_PLAYBOOKS.map((playbook) => (
                 <Button
@@ -380,7 +384,7 @@ export function BotDutySheet(props: {
               editable={props.canOperate && !busy}
               maxLength={4}
               onChangeText={setDraftAvatarText}
-              placeholder="GM"
+              placeholder="AI"
               className="w-16 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-center text-sm text-foreground"
             />
           </View>
@@ -388,7 +392,7 @@ export function BotDutySheet(props: {
             value={roleSubtitle}
             editable={props.canOperate && !busy}
             onChangeText={setDraftRoleSubtitle}
-            placeholder={gt`Role subtitle (e.g. 5 Gmail accounts & receipts)`}
+            placeholder={gt`Role subtitle (e.g. CI checks & release summaries)`}
             className="rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
           />
           <View className="flex-row flex-wrap gap-1.5">
@@ -428,10 +432,10 @@ export function BotDutySheet(props: {
           />
         </FormSection>
 
-        <FormSection title={gt`Governed scope (0 = Global, 1 = Dedicated, N = Multi-repo)`}>
+        <FormSection title={gt`Workspace scope`}>
           <View className="flex-row flex-wrap gap-1.5">
             <Button
-              label={gt`Global (no repo)`}
+              label={gt`Global`}
               size="compact"
               tone={assignedProjectIds.length === 0 ? "primary" : "secondary"}
               disabled={!props.canOperate || busy}
@@ -472,7 +476,7 @@ export function BotDutySheet(props: {
         </FormSection>
 
         {environments.filter((env) => env.environmentId !== props.environmentId).length > 0 ? (
-          <FormSection title={gt`Co-governed devices`}>
+          <FormSection title={gt`Linked devices`}>
             <View className="flex-row flex-wrap gap-1.5">
               {environments
                 .filter((env) => env.environmentId !== props.environmentId)
@@ -551,10 +555,10 @@ export function BotDutySheet(props: {
         ) : null}
 
         {bot ? (
-          <FormSection title={gt`Zero-Token Sentinels & Dynamic Alarms`}>
+          <FormSection title={gt`Scheduled Checks & Alarms`}>
             {sentinels.length === 0 ? (
               <Text className="text-xs text-foreground-secondary">
-                {gt`No sentinels or alarms yet.`}
+                {gt`No checks or alarms yet.`}
               </Text>
             ) : (
               <View className="gap-2">
@@ -598,7 +602,7 @@ export function BotDutySheet(props: {
                   <TextInput
                     value={probeKey}
                     onChangeText={setProbeKey}
-                    placeholder={gt`Key (e.g. upstream-head)`}
+                    placeholder={gt`Key (e.g. ci-status)`}
                     className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground"
                   />
                   <TextInput
@@ -611,7 +615,7 @@ export function BotDutySheet(props: {
                   <TextInput
                     value={probeCommand}
                     onChangeText={setProbeCommand}
-                    placeholder={gt`0-token fingerprint command`}
+                    placeholder={gt`Check command (e.g. git status --short)`}
                     className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground"
                   />
                   <SegmentedControl
@@ -626,7 +630,7 @@ export function BotDutySheet(props: {
                   />
                   <View className="flex-row items-center gap-2">
                     <Button
-                      label={gt`Save probe`}
+                      label={gt`Save check`}
                       size="compact"
                       tone="primary"
                       disabled={busy || !probeKey.trim() || !probeCommand.trim()}
@@ -643,7 +647,7 @@ export function BotDutySheet(props: {
                 </View>
               ) : (
                 <Button
-                  label={gt`Add probe`}
+                  label={gt`Add check`}
                   icon="plus"
                   size="compact"
                   tone="secondary"
