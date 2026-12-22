@@ -95,6 +95,22 @@ describe("buildThreadActionMenuItems", () => {
     const items = buildThreadActionMenuItems({ ...baseState, canRename: false });
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
   });
+
+  it("includes Convert to Bot or Bot Settings when bot configuration is supported", () => {
+    const convertItems = buildThreadActionMenuItems({
+      ...baseState,
+      canConfigureBot: true,
+      isBot: false,
+    });
+    expect(convertItems.find((item) => item.id === "bot-duty")?.label).toBe("Convert to Bot…");
+
+    const settingsItems = buildThreadActionMenuItems({
+      ...baseState,
+      canConfigureBot: true,
+      isBot: true,
+    });
+    expect(settingsItems.find((item) => item.id === "bot-duty")?.label).toBe("Bot Settings…");
+  });
 });
 
 describe("buildSidebarThreadMenuItems", () => {

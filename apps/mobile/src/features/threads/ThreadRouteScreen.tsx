@@ -64,7 +64,12 @@ import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-cr
 import { recoverFailedThreadDraft } from "../../state/recover-failed-thread-draft";
 import { useEnvironmentQuery } from "../../state/query";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
-import { threadBotAtom, useEnvironmentSupportsProactiveBots } from "../../state/proactiveBots";
+import { appAtomRegistry } from "../../state/atom-registry";
+import {
+  pendingBotDutyThreadKeyAtom,
+  threadBotAtom,
+  useEnvironmentSupportsProactiveBots,
+} from "../../state/proactiveBots";
 import { BotDutySheet } from "./t4/BotDutySheet";
 import { vcsEnvironment } from "../../state/vcs";
 import { LoadingScreen } from "../../components/LoadingScreen";
@@ -1637,6 +1642,10 @@ function ThreadRouteContent(
     threadBotAtom(selectedThread ? `${selectedThread.environmentId}:${selectedThread.id}` : ""),
   );
   const [botDutyThreadKey, setBotDutyThreadKey] = useState<string | null>(null);
+  const pendingBotDutyThreadKey = useAtomValue(pendingBotDutyThreadKeyAtom);
+  const isBotDutySheetOpen =
+    routeThreadIdentity !== null &&
+    (botDutyThreadKey === routeThreadIdentity || pendingBotDutyThreadKey === routeThreadIdentity);
   const canConfigureBotDuty =
     supportsProactiveBots &&
     !props.inspectorPresentation &&
@@ -1649,11 +1658,11 @@ function ThreadRouteContent(
       id: "thread-bot-duty",
       title: activeThreadBot
         ? activeThreadBot.enabled
-          ? gt`Proactive Bot Duty (Active)`
-          : gt`Proactive Bot Duty (Paused)`
-        : gt`Promote to Proactive Bot`,
+          ? gt`Bot Settings`
+          : gt`Bot Settings (Paused)`
+        : gt`Convert to Bot`,
       icon: "bolt.fill",
-      selected: botDutyThreadKey === routeThreadIdentity && routeThreadIdentity !== null,
+      selected: isBotDutySheetOpen,
       onPress: () => setBotDutyThreadKey(routeThreadIdentity),
     });
   }
@@ -1854,10 +1863,7 @@ function ThreadRouteContent(
         />
       ) : null}
       {renderThreadRouteBody()}
-      {canConfigureBotDuty &&
-      selectedThread !== null &&
-      routeThreadIdentity !== null &&
-      botDutyThreadKey === routeThreadIdentity ? (
+      {canConfigureBotDuty && selectedThread !== null && isBotDutySheetOpen ? (
         <BotDutySheet
           environmentId={selectedThread.environmentId}
           projectId={selectedThread.projectId}
@@ -1869,7 +1875,12 @@ function ThreadRouteContent(
           threadId={selectedThread.id}
           threadTitle={selectedThread.title}
           canOperate={canOperateThread}
-          onClose={() => setBotDutyThreadKey(null)}
+          onClose={() => {
+            setBotDutyThreadKey(null);
+            if (pendingBotDutyThreadKey === routeThreadIdentity) {
+              appAtomRegistry.set(pendingBotDutyThreadKeyAtom, null);
+            }
+          }}
         />
       ) : null}
     </>

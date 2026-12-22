@@ -9,6 +9,7 @@ export type ThreadActionMenuId =
   | "popout"
   | "new-thread-on-branch"
   | "turn-into-project"
+  | "bot-duty"
   | "project-settings"
   | "pin"
   | "unpin"
@@ -140,6 +141,9 @@ export interface ThreadActionMenuState {
   readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
+  /** Top-level server thread on a host supporting T4 Proactive Bots. */
+  readonly canConfigureBot?: boolean;
+  readonly isBot?: boolean;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
 }
@@ -446,6 +450,14 @@ export function buildSidebarThreadMenuItems(
           },
         ]
       : []),
+    ...(state.canConfigureBot
+      ? [
+          {
+            id: "bot-duty" as const,
+            label: state.isBot ? resolve(msg("Bot Settings…")) : resolve(msg("Convert to Bot…")),
+          },
+        ]
+      : []),
   ];
   const handOff: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.canContinueElsewhere
@@ -656,6 +668,15 @@ export function buildThreadActionMenuItems(
             label: resolve(msg("Turn into project")),
             icon: "folder-plus",
             disabled: state.isRunning,
+          },
+        ]
+      : []),
+    ...(state.canConfigureBot
+      ? [
+          {
+            id: "bot-duty" as const,
+            label: state.isBot ? resolve(msg("Bot Settings…")) : resolve(msg("Convert to Bot…")),
+            icon: "bot",
           },
         ]
       : []),

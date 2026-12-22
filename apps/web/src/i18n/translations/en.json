@@ -16321,6 +16321,8 @@
   "9d28d58651b90271": "Mark unread",
   "37217296b2d03faf": "Move to project…",
   "be9c6f9e4e9bd781": "Turn into project",
+  "d26f8d1c54b1656c": "Bot Settings…",
+  "50cf4b5fbbc7b701": "Convert to Bot…",
   "73b1134b02efda15": "Continue on another machine…",
   "afa99739f00a3690": "Share with guest…",
   "73d28359cd450c43": "Rename…",
@@ -40743,7 +40745,6 @@
   "7469d6bdbbb2190d": "Probe command",
   "686758464ccb250f": "Delete sentinel",
   "bb512472cd1a7820": "Proactive Bot Duty",
-  "0ef325ad0f0e664c": "Promote to Proactive Bot",
   "126df7a2bc285697": "Standing by on 1v1 duty",
   "ab8b7075badb4e70": "Dismiss digest",
   "ddf57f7b821989f1": "Cannot hire Bot on this machine yet",
@@ -40800,7 +40801,6 @@
   "4eaedab237b5fb75": "This returns the thread to an ordinary session and deletes its sentinels, alarms, and inbox cards. Conversation messages stay intact.",
   "5ca3ba392454c07f": "Remove Bot Duty",
   "4506f0dd4a5e000c": "Open Bot Duty, PinBoard & governed scope",
-  "9b15b545f218a2e8": "Promote thread to Digital Specialist (Bot)",
   "a8b9bf11b4cda128": [
     {
       "i": 1,

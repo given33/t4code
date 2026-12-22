@@ -1317,7 +1317,6 @@
     "-konto"
   ],
   "0ee67c40e79362f8": "Arbetsmappen saknas",
-  "0ef325ad0f0e664c": "Befordra till proaktiv Bot",
   "0f01679cbd70c2eb": "Tidsgränsen nåddes vid listning av reläets klientenheter.",
   "0f06b04571a97324": "Den här körningen finns inte i listan",
   "0f07629ec19e8b16": "Det finns inget tillgängligt projekt på den här maskinen.",
@@ -10660,6 +10659,8 @@
   "2b0e5e065f4ec6b8": "Uppföljningslarm",
   "3465c0586aae0134": "Schemalagd kontroll",
   "dc68db7541d8e0a7": "Botinställningar",
+  "c521a6c7b5f7b1ad": "Botinställningar (pausad)",
+  "aa2b3721e9b2b77f": "Gör om till bot",
   "0e41d5b23fff4d46": "Instruktioner",
   "400332c710cab6ac": "Kontroller",
   "063404cd5a667474": "Profil",
@@ -12335,7 +12336,6 @@
   ],
   "83ac269de476fb65": "Gruppordning",
   "83af7104b683b346": "Repots rot",
-  "83af782b656b194f": "Proaktiv Bot-tjänst (Aktiv)",
   "83afa97c0af23107": [
     [
       "status",
@@ -22299,7 +22299,6 @@
       "name"
     ]
   ],
-  "e24799d382739023": "Proaktiv Bot-tjänst (Pausad)",
   "e24849f4b9104688": "Tillagd",
   "e24e7413a7f190ff": "Röstinmatning använder den första anslutna mikrofonen i listan. En trådbunden mikrofon eller Bluetooth-mikrofon läggs till med namn första gången du dikterar med den ansluten; fram till dess hamnar den under Annan. Svep åt vänster på en namngiven mikrofon för att glömma den. Android kan ändå använda en annan mikrofon om den föredragna inte kan dirigeras.",
   "e258fc2cc16d77b5": "Could not block the device",

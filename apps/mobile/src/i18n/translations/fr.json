@@ -1312,7 +1312,6 @@
     ]
   ],
   "0ee67c40e79362f8": "Dossier de travail introuvable",
-  "0ef325ad0f0e664c": "Promouvoir en Bot proactif",
   "0f01679cbd70c2eb": "Délai dépassé pour la liste des appareils clients du relais.",
   "0f06b04571a97324": "Cette exécution n’est pas dans la liste",
   "0f07629ec19e8b16": "Aucun projet n’est disponible sur cette machine.",
@@ -10606,6 +10605,8 @@
   "2b0e5e065f4ec6b8": "Alarme de suivi",
   "3465c0586aae0134": "Vérification planifiée",
   "dc68db7541d8e0a7": "Paramètres du bot",
+  "c521a6c7b5f7b1ad": "Paramètres du bot (en pause)",
+  "aa2b3721e9b2b77f": "Convertir en bot",
   "0e41d5b23fff4d46": "Instructions",
   "400332c710cab6ac": "Vérifications",
   "063404cd5a667474": "Profil",
@@ -12267,7 +12268,6 @@
   ],
   "83ac269de476fb65": "Ordre des groupes",
   "83af7104b683b346": "Racine du dépôt",
-  "83af782b656b194f": "Mission Bot proactif (Actif)",
   "83afa97c0af23107": [
     [
       "status",
@@ -22175,7 +22175,6 @@
       "name"
     ]
   ],
-  "e24799d382739023": "Mission Bot proactif (En pause)",
   "e24849f4b9104688": "Ajouté",
   "e24e7413a7f190ff": "La saisie vocale utilise le premier microphone connecté de cette liste. Un microphone filaire ou Bluetooth est ajouté par son nom la première fois que vous dictez avec lui ; d’ici là, il est classé dans Autre. Balayez vers la gauche sur un microphone nommé pour l’oublier. Android peut quand même utiliser un autre microphone si le microphone préféré ne peut pas être sélectionné.",
   "e258fc2cc16d77b5": "Could not block the device",

@@ -21880,9 +21880,6 @@
     "?"
   ],
   "dbdf2bf688ab29ef": "Stop",
-  "83af782b656b194f": "Proactive Bot Duty (Active)",
-  "e24799d382739023": "Proactive Bot Duty (Paused)",
-  "0ef325ad0f0e664c": "Promote to Proactive Bot",
   "aaefb2f83f151149": "Default",
   "0487e070e5500e83": "Legacy",
   "d034ec1ac1e1d7ae": "Hidden",
@@ -24616,6 +24613,8 @@
   "2b0e5e065f4ec6b8": "Follow-up alarm",
   "3465c0586aae0134": "Scheduled check",
   "dc68db7541d8e0a7": "Bot Settings",
+  "c521a6c7b5f7b1ad": "Bot Settings (Paused)",
+  "aa2b3721e9b2b77f": "Convert to Bot",
   "0e41d5b23fff4d46": "Instructions",
   "400332c710cab6ac": "Checks",
   "063404cd5a667474": "Profile",

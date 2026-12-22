@@ -1316,7 +1316,6 @@
     ]
   ],
   "0ee67c40e79362f8": "Pasta de trabalho ausente",
-  "0ef325ad0f0e664c": "Promover a Bot proativo",
   "0f01679cbd70c2eb": "A listagem de dispositivos clientes do relay atingiu o tempo limite.",
   "0f06b04571a97324": "Esta execução não está na lista",
   "0f07629ec19e8b16": "Não há projetos disponíveis nesta máquina.",
@@ -10656,6 +10655,8 @@
   "2b0e5e065f4ec6b8": "Alarme de acompanhamento",
   "3465c0586aae0134": "Verificação agendada",
   "dc68db7541d8e0a7": "Configurações do bot",
+  "c521a6c7b5f7b1ad": "Configurações do bot (pausado)",
+  "aa2b3721e9b2b77f": "Converter em bot",
   "0e41d5b23fff4d46": "Instruções",
   "400332c710cab6ac": "Verificações",
   "063404cd5a667474": "Perfil",
@@ -12325,7 +12326,6 @@
   ],
   "83ac269de476fb65": "Ordem dos grupos",
   "83af7104b683b346": "Raiz do repositório",
-  "83af782b656b194f": "Bot proativo (Ativo)",
   "83afa97c0af23107": [
     [
       "status",
@@ -22283,7 +22283,6 @@
       "name"
     ]
   ],
-  "e24799d382739023": "Bot proativo (Pausado)",
   "e24849f4b9104688": "Adicionado",
   "e24e7413a7f190ff": "A entrada de voz usa o primeiro microfone conectado desta lista. Um microfone com fio ou Bluetooth é adicionado pelo nome na primeira vez que você dita com ele conectado; até lá, ele fica em Outros. Deslize para a esquerda em um microfone com nome para esquecê-lo. O Android ainda pode usar outro microfone se o preferido não puder ser roteado.",
   "e258fc2cc16d77b5": "Could not block the device",

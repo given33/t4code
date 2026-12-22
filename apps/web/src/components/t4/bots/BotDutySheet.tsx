@@ -1191,19 +1191,17 @@ export function BotDutyHeaderTrigger(props: {
   const projects = useProjects();
   const openDutySheet = useBotSheetStore((state) => state.openDutySheet);
 
-  if (!supported) return null;
+  if (!supported || !bot) return null;
 
   const urgentCount = openInbox.filter((item) => item.level !== "digest").length;
-  const scopeLabel = bot
-    ? formatBotScopeSummary(
-        bot,
-        (projectId) =>
-          projects.find(
-            (project) => project.environmentId === props.environmentId && project.id === projectId,
-          )?.title,
-        m,
-      )
-    : null;
+  const scopeLabel = formatBotScopeSummary(
+    bot,
+    (projectId) =>
+      projects.find(
+        (project) => project.environmentId === props.environmentId && project.id === projectId,
+      )?.title,
+    m,
+  );
 
   const handleOpen = () => {
     openDutySheet({
@@ -1219,46 +1217,26 @@ export function BotDutyHeaderTrigger(props: {
     <Tooltip>
       <TooltipTrigger
         render={
-          bot ? (
-            <Button
-              type="button"
-              size="xs"
-              variant={urgentCount > 0 ? "warning-outline" : bot.enabled ? "secondary" : "outline"}
-              aria-label={gt`Proactive Bot Duty`}
-              onClick={handleOpen}
-            />
-          ) : (
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              aria-label={gt`Promote to Proactive Bot`}
-              onClick={handleOpen}
-            />
-          )
+          <Button
+            type="button"
+            size="xs"
+            variant={urgentCount > 0 ? "warning-outline" : bot.enabled ? "secondary" : "outline"}
+            aria-label={gt`Proactive Bot Duty`}
+            onClick={handleOpen}
+          />
         }
       >
-        {bot ? (
-          <>
-            <SlidersHorizontalIcon className="size-3" />
-            <span>
-              {urgentCount > 0
-                ? `${scopeLabel} (${urgentCount})`
-                : bot.enabled
-                  ? `${scopeLabel} / v${bot.pinboardRev}`
-                  : gt`Bot paused`}
-            </span>
-          </>
-        ) : (
-          <BotIcon className="size-3.5" />
-        )}
+        <SlidersHorizontalIcon className="size-3" />
+        <span>
+          {urgentCount > 0
+            ? `${scopeLabel} (${urgentCount})`
+            : bot.enabled
+              ? `${scopeLabel} / v${bot.pinboardRev}`
+              : gt`Bot paused`}
+        </span>
       </TooltipTrigger>
       <TooltipPopup side="bottom">
-        {bot ? (
-          <T>Open Bot Duty, PinBoard & governed scope</T>
-        ) : (
-          <T>Promote thread to Digital Specialist (Bot)</T>
-        )}
+        <T>Open Bot Duty, PinBoard & governed scope</T>
       </TooltipPopup>
     </Tooltip>
   );

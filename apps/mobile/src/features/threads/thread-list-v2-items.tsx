@@ -31,7 +31,11 @@ import {
   resolveThreadWorkingStartedAt,
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
-import { type EnvironmentId, type EnvironmentMachineKind } from "@t3tools/contracts";
+import {
+  isProviderNativeSubagentThread,
+  type EnvironmentId,
+  type EnvironmentMachineKind,
+} from "@t3tools/contracts";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
@@ -84,6 +88,11 @@ import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { buildThreadTitleRegenerationMenuItems } from "./thread-title-regeneration-menu";
 import { useCanMoveThreadWorkspace } from "./useThreadWorkspace";
 import { canTurnThreadIntoProject, turnThreadIntoProject } from "./turnThreadIntoProject";
+import {
+  pendingBotDutyThreadKeyAtom,
+  useEnvironmentSupportsProactiveBots,
+  useThreadBot,
+} from "../../state/proactiveBots";
 import { threadCanArchive } from "../home/threadArchive";
 import { threadHandoffMenuAction } from "./ThreadGitControls.logic";
 import { useDetailedThreadGroup, useToggleDetailedThreadGroup } from "./thread-row-layout";
@@ -1288,6 +1297,12 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     [gt, props.autoSettleOptOutSupported, thread.autoSettleDisabledAt],
   );
   const canTurnIntoProject = canTurnThreadIntoProject(thread);
+  const supportsProactiveBots = useEnvironmentSupportsProactiveBots(thread.environmentId);
+  const threadBot = useThreadBot(thread.environmentId, thread.id);
+  const canConfigureBot =
+    supportsProactiveBots &&
+    !isProviderNativeSubagentThread(thread.source) &&
+    thread.lineage === null;
   const canMarkUnread =
     thread.latestRun?.completedAt != null &&
     thread.latestRun.status !== "interrupted" &&
@@ -1359,6 +1374,15 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               title: gt`Turn into project`,
               image: "folder.badge.plus",
               attributes: { disabled: !threadCanArchive(thread.runtime) },
+            } satisfies MenuAction,
+          ]
+        : []),
+      ...(canConfigureBot
+        ? [
+            {
+              id: "bot-duty",
+              title: threadBot ? gt`Bot Settings` : gt`Convert to Bot`,
+              image: "cpu",
             } satisfies MenuAction,
           ]
         : []),
@@ -1459,6 +1483,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     moveAction,
     canMoveWorkspace,
     canTurnIntoProject,
+    canConfigureBot,
+    threadBot,
     thread.runtime,
     canUnsettle,
     groupMenuItems,
@@ -1498,6 +1524,11 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       if (nativeEvent.event === "rename") handleRename();
       if (nativeEvent.event === "regenerate-title") handleRegenerateTitle();
       if (nativeEvent.event === "turn-into-project") void turnThreadIntoProject(thread);
+      if (nativeEvent.event === "bot-duty") {
+        appAtomRegistry.set(pendingBotDutyThreadKeyAtom, rowIdentity);
+        onSelectThread(thread);
+        return;
+      }
       if (nativeEvent.event === "mark-unread") {
         void markThreadUnread({
           environmentId: thread.environmentId,
@@ -1561,6 +1592,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       gt,
       m,
       onNewThreadOnBranch,
+      onSelectThread,
       outlineGroupId,
       toggleGroupDetails,
       thread,

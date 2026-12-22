@@ -294,7 +294,12 @@ import {
 import { SidebarBotRow } from "./sidebar/t4/SidebarBotRow";
 import { SidebarBotsRosterView } from "./sidebar/t4/SidebarBotsRosterView";
 import { useBotSheetStore } from "./t4/bots/botSheetStore";
-import { useScopedBotsIndex } from "../state/proactiveBots";
+import {
+  canConfigureThreadBot,
+  openBotDutySheetForThread,
+  readThreadBot,
+  useScopedBotsIndex,
+} from "../state/proactiveBots";
 import {
   advanceDraftPromotionRouteState,
   INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
@@ -3620,6 +3625,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   threadCanStartHandoff(thread.handoff) &&
                   readCanMoveThreads(threadRef.environmentId),
                 canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+                canConfigureBot: canConfigureThreadBot(thread),
+                isBot: readThreadBot(thread.environmentId, thread.id) !== null,
                 canRename: !fromSearch,
                 // With Labs off, an open window still offers its way back.
                 canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
@@ -3709,6 +3716,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }
             return;
           }
+          case "bot-duty":
+            openBotDutySheetForThread(thread);
+            return;
           case "rename":
             startThreadRename(threadRef, thread.title);
             return;

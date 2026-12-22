@@ -1321,7 +1321,6 @@
     "-Konto hinzufügen"
   ],
   "0ee67c40e79362f8": "Arbeitsordner fehlt",
-  "0ef325ad0f0e664c": "Zum proaktiven Bot hochstufen",
   "0f01679cbd70c2eb": "Zeitüberschreitung beim Auflisten der Relay-Client-Geräte.",
   "0f06b04571a97324": "Diese Ausführung steht nicht in der Liste",
   "0f07629ec19e8b16": "Auf diesem Rechner ist kein Projekt verfügbar.",
@@ -10611,6 +10610,8 @@
   "2b0e5e065f4ec6b8": "Folgealarm",
   "3465c0586aae0134": "Geplante Prüfung",
   "dc68db7541d8e0a7": "Bot-Einstellungen",
+  "c521a6c7b5f7b1ad": "Bot-Einstellungen (pausiert)",
+  "aa2b3721e9b2b77f": "In Bot umwandeln",
   "0e41d5b23fff4d46": "Anweisungen",
   "400332c710cab6ac": "Prüfungen",
   "063404cd5a667474": "Profil",
@@ -12269,7 +12270,6 @@
   ],
   "83ac269de476fb65": "Gruppenreihenfolge",
   "83af7104b683b346": "Repository-Stammverzeichnis",
-  "83af782b656b194f": "Proaktiver Bot-Dienst (Aktiv)",
   "83afa97c0af23107": [
     [
       "status",
@@ -22186,7 +22186,6 @@
     ],
     " öffnen"
   ],
-  "e24799d382739023": "Proaktiver Bot-Dienst (Pausiert)",
   "e24849f4b9104688": "Hinzugefügt",
   "e24e7413a7f190ff": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Ein kabelgebundenes oder Bluetooth-Mikrofon wird beim ersten Diktieren mit ihm namentlich hinzugefügt; bis dahin fällt es unter „Sonstige“. Wische auf einem benannten Mikrofon nach links, um es zu vergessen. Android verwendet eventuell trotzdem ein anderes Mikrofon, wenn das bevorzugte nicht geroutet werden kann.",
   "e258fc2cc16d77b5": "Could not block the device",

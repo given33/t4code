@@ -17,6 +17,7 @@ import {
 import {
   AuthOrchestrationReadScope,
   classifyIdentitiesRealm,
+  isProviderNativeSubagentThread,
   type EnvironmentId,
   type T4Bot,
   type T4BotDispatchedPeerTask,
@@ -25,11 +26,14 @@ import {
   type T4BotSentinel,
   type ThreadId,
 } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { AsyncResult, Atom } from "effect/reactivity";
 
+import { useBotSheetStore } from "../components/t4/bots/botSheetStore";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { useProjects, useQuietThreadShells } from "./entities";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { readProjects, useProjects, useQuietThreadShells } from "./entities";
 import { useEnvironments } from "./environments";
 import { environmentServerConfigsAtom } from "./server";
 import { environmentSession, sessionHasScope } from "./session";
@@ -45,6 +49,36 @@ export const environmentSupportsProactiveBotsAtom = Atom.family((environmentId: 
 
 export function useEnvironmentSupportsProactiveBots(environmentId: EnvironmentId): boolean {
   return useAtomValue(environmentSupportsProactiveBotsAtom(environmentId));
+}
+
+export function readEnvironmentSupportsProactiveBots(environmentId: EnvironmentId): boolean {
+  return appAtomRegistry.get(environmentSupportsProactiveBotsAtom(environmentId));
+}
+
+export function readThreadBot(environmentId: EnvironmentId, threadId: ThreadId): T4Bot | null {
+  return appAtomRegistry.get(threadBotAtom(scopedThreadKey({ environmentId, threadId })));
+}
+
+export function canConfigureThreadBot(thread: EnvironmentThreadShell): boolean {
+  return (
+    thread.lineage === null &&
+    !isProviderNativeSubagentThread(thread.source) &&
+    readEnvironmentSupportsProactiveBots(thread.environmentId)
+  );
+}
+
+export function openBotDutySheetForThread(thread: EnvironmentThreadShell): void {
+  const project = readProjects().find(
+    (candidate) =>
+      candidate.environmentId === thread.environmentId && candidate.id === thread.projectId,
+  );
+  useBotSheetStore.getState().openDutySheet({
+    environmentId: thread.environmentId,
+    threadId: thread.id,
+    projectId: thread.projectId,
+    projectHint: project?.repositoryIdentity?.canonicalKey ?? project?.title ?? null,
+    threadTitle: thread.title,
+  });
 }
 
 export const environmentProactiveBotsAtom = Atom.family((environmentId: EnvironmentId) =>

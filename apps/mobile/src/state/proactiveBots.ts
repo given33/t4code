@@ -40,6 +40,10 @@ import { workspaceConnections } from "./workspace";
 
 const quietBotThreadShellsAtom = quietThreadShellList(environmentThreadShells.threadShellsAtom);
 
+export const pendingBotDutyThreadKeyAtom = Atom.make<string | null>(null).pipe(
+  Atom.withLabel("mobile:pending-bot-duty-thread-key"),
+);
+
 export const proactiveBotsEnvironment = createProactiveBotsEnvironmentAtoms(connectionAtomRuntime);
 
 export const environmentSupportsProactiveBotsAtom = Atom.family(
