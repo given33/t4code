@@ -409,7 +409,10 @@ export interface AcpRegistryConfigurationProbeInput {
   readonly modelDiscovery?: AcpRegistryModelDiscovery;
 }
 
-type AcpRegistryManagementInput = AcpRegistryConfigurationProbeInput;
+interface AcpRegistryManagementInput extends AcpRegistryConfigurationProbeInput {
+  /** For throwaway sessions: dsh cannot delete a session, so its history goes to a temp root. */
+  readonly isolateDeepSeekHistory?: boolean;
+}
 
 export interface AcpRegistryConfigurationProbeResult {
   readonly supportsAudioInput?: boolean;
@@ -751,9 +754,21 @@ export const makeAcpRegistryManagementRuntime = Effect.fn("AcpRegistryProbe.make
     const resolved = yield* catalog
       .resolve(input.settings, input.cwd, input.environment)
       .pipe(Effect.mapError(AcpRegistrySupport.toAcpRegistryOperationError));
+    const spawn = input.isolateDeepSeekHistory
+      ? yield* isolateDeepSeekProbeHistory(input.settings.commandPath, resolved.spawn).pipe(
+          Effect.mapError(
+            (cause) =>
+              new AcpRegistryOperationError({
+                reason: "probe_failed",
+                message: "Could not prepare temporary history for the DeepSeek Harness session.",
+                cause,
+              }),
+          ),
+        )
+      : resolved.spawn;
     const runtimeContext = yield* Layer.build(
       AcpSessionRuntime.layer({
-        spawn: resolved.spawn,
+        spawn,
         cwd: input.cwd,
         clientCapabilities: {
           auth: { terminal: false },

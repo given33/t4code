@@ -31,7 +31,11 @@ export const makeAcpRegistryTextGeneration = Effect.fn("AcpRegistryTextGeneratio
   const run: TextGenerationOperations.Runner = Effect.fn("AcpRegistryTextGeneration.run")(
     function* (request) {
       const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-acp-text-" });
-      const runtime = yield* makeAcpRegistryManagementRuntime({ ...input, cwd });
+      const runtime = yield* makeAcpRegistryManagementRuntime({
+        ...input,
+        cwd,
+        isolateDeepSeekHistory: true,
+      });
       // ACP replaces and clears messages by ID, so each message keeps its own text.
       const messages = yield* Ref.make(new Map<string, string>());
       const setMessage = (messageId: string, next: (text: string) => string) =>
