@@ -18,11 +18,14 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
+import * as SqlClient from "effect/sql/SqlClient";
 
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as NpmRelease from "./npmRelease.ts";
 import {
   evaluateAutoUpdateApply,
   fetchNpmReleaseForAutoUpdate,
+  probeServerAutoUpdateActivity,
   resolveAutoUpdateReleaseSpec,
   runServerAutoUpdater,
   type PersistedAutoUpdateState,
@@ -647,5 +650,45 @@ describe("runServerAutoUpdater", () => {
 
         yield* Fiber.interrupt(fiber);
       }),
+  );
+});
+
+describe("probeServerAutoUpdateActivity", () => {
+  it.effect(
+    "ignores idle subagent items and rolled_back runs while still detecting pending/running/waiting items",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const now = "2026-12-22T00:00:00.000Z";
+        yield* sql`
+          INSERT INTO orchestration_v2_projection_runs (
+            run_id, thread_id, ordinal, provider, status, requested_at, payload_json
+          ) VALUES
+            ('run-done', 'thread-1', 1, 'codex', 'completed', ${now}, '{}'),
+            ('run-rolled-back', 'thread-1', 2, 'codex', 'rolled_back', ${now}, '{}')
+        `;
+        yield* sql`
+          INSERT INTO orchestration_v2_projection_turn_items (
+            turn_item_id, thread_id, run_id, node_id, type, status, ordinal, payload_json, updated_at
+          ) VALUES
+            ('item-idle-subagent', 'thread-1', 'run-done', 'node-1', 'subagent', 'idle', 1, '{}', ${now}),
+            ('item-rolled-back', 'thread-1', 'run-rolled-back', 'node-2', 'command_execution', 'running', 2, '{}', ${now})
+        `;
+
+        const idleSnapshot = yield* probeServerAutoUpdateActivity(sql, Effect.succeed([]));
+        assert.deepEqual(idleSnapshot, {
+          hasActiveWork: false,
+          hasBlockingUserRequests: false,
+          hasActiveTerminalSubprocess: false,
+        });
+
+        yield* sql`
+          UPDATE orchestration_v2_projection_turn_items
+          SET status = 'running'
+          WHERE turn_item_id = 'item-idle-subagent'
+        `;
+        const activeSnapshot = yield* probeServerAutoUpdateActivity(sql, Effect.succeed([]));
+        assert.equal(activeSnapshot.hasActiveWork, true);
+      }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
   );
 });

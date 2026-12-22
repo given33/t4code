@@ -514,6 +514,82 @@ const fetchMirrorLatestVersion = Effect.fn("cloud.server_auto_updater.fetch_mirr
   return { version } satisfies ServerAutoUpdateCandidate;
 });
 
+export const probeServerAutoUpdateActivity = Effect.fn("cloud.server_auto_updater.probe_activity")(
+  function* (
+    sql: SqlClient.SqlClient,
+    listTerminals: Effect.Effect<
+      ReadonlyArray<{
+        readonly status: string;
+        readonly hasRunningSubprocess: boolean;
+      }>
+    >,
+  ) {
+    return yield* Effect.gen(function* () {
+      const [workRows, blockingRows, terminals] = yield* Effect.all([
+        sql<{ readonly active: number }>`
+          SELECT (
+            EXISTS(
+              SELECT 1 FROM orchestration_v2_projection_runs
+              WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+            )
+            OR EXISTS(
+              SELECT 1 FROM orchestration_v2_projection_turn_items i
+              LEFT JOIN orchestration_v2_projection_runs r
+                ON r.run_id = i.run_id
+              WHERE i.type IN ('command_execution', 'dynamic_tool', 'subagent')
+                -- Keep the NOT IN predicate so SQLite uses shell_pending_idx, then filter to
+                -- isOrchestrationV2WorkActive statuses so settled 'idle' subagents do not block.
+                AND i.status NOT IN ('completed', 'interrupted', 'failed', 'cancelled')
+                AND i.status IN ('pending', 'running', 'waiting')
+                AND (i.run_id IS NULL OR r.status <> 'rolled_back')
+            )
+            OR EXISTS(
+              SELECT 1 FROM orchestration_v2_projection_provider_threads
+              WHERE CASE WHEN json_valid(payload_json)
+                THEN json_array_length(payload_json, '$.pendingBackgroundTasks') > 0
+                ELSE 0 END
+            )
+          ) AS active
+        `,
+        sql<{ readonly blocking: number }>`
+          SELECT (
+            EXISTS(
+              SELECT 1 FROM orchestration_v2_projection_runtime_requests
+              WHERE status = 'pending'
+            )
+            OR EXISTS(
+              SELECT 1 FROM orchestration_v2_projection_turn_items
+              WHERE type IN ('link_request', 'secret_request')
+                AND status = 'waiting'
+            )
+          ) AS blocking
+        `,
+        listTerminals,
+      ]);
+      const hasActiveTerminalSubprocess = terminals.some(
+        (terminal) => terminal.status === "running" && terminal.hasRunningSubprocess,
+      );
+      return {
+        hasActiveWork: Boolean(workRows[0]?.active),
+        hasBlockingUserRequests: Boolean(blockingRows[0]?.blocking),
+        hasActiveTerminalSubprocess,
+      };
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.interrupt
+          : Effect.logWarning("Failed to probe server activity for auto-update.", { cause }).pipe(
+              Effect.as({
+                hasActiveWork: true,
+                hasBlockingUserRequests: false,
+                hasActiveTerminalSubprocess: false,
+              }),
+            ),
+      ),
+    );
+  },
+);
+
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const serverConfig = yield* ServerConfig.ServerConfig;
@@ -555,63 +631,8 @@ export const layer = Layer.effectDiscard(
       continueThreadsAfterServerUpdate: settings.continueThreadsAfterServerUpdate,
     });
 
-    const readActivity: Effect.Effect<ServerAutoUpdateActivitySnapshot> = Effect.gen(function* () {
-      const [workRows, blockingRows, terminals] = yield* Effect.all([
-        sql<{ readonly active: number }>`
-          SELECT (
-            EXISTS(
-              SELECT 1 FROM orchestration_v2_projection_runs
-              WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
-            )
-            OR EXISTS(
-              SELECT 1 FROM orchestration_v2_projection_turn_items
-              WHERE type IN ('command_execution', 'dynamic_tool', 'subagent')
-                AND status NOT IN ('completed', 'interrupted', 'failed', 'cancelled')
-            )
-            OR EXISTS(
-              SELECT 1 FROM orchestration_v2_projection_provider_threads
-              WHERE CASE WHEN json_valid(payload_json)
-                THEN json_array_length(payload_json, '$.pendingBackgroundTasks') > 0
-                ELSE 0 END
-            )
-          ) AS active
-        `,
-        sql<{ readonly blocking: number }>`
-          SELECT (
-            EXISTS(
-              SELECT 1 FROM orchestration_v2_projection_runtime_requests
-              WHERE status = 'pending'
-            )
-            OR EXISTS(
-              SELECT 1 FROM orchestration_v2_projection_turn_items
-              WHERE type IN ('link_request', 'secret_request')
-                AND status = 'waiting'
-            )
-          ) AS blocking
-        `,
-        terminalManager.listMetadata,
-      ]);
-      const hasActiveTerminalSubprocess = terminals.some(
-        (terminal) => terminal.status === "running" && terminal.hasRunningSubprocess,
-      );
-      return {
-        hasActiveWork: Boolean(workRows[0]?.active),
-        hasBlockingUserRequests: Boolean(blockingRows[0]?.blocking),
-        hasActiveTerminalSubprocess,
-      };
-    }).pipe(
-      Effect.catchCause((cause) =>
-        Cause.hasInterruptsOnly(cause)
-          ? Effect.interrupt
-          : Effect.logWarning("Failed to probe server activity for auto-update.", { cause }).pipe(
-              Effect.as({
-                hasActiveWork: true,
-                hasBlockingUserRequests: false,
-                hasActiveTerminalSubprocess: false,
-              }),
-            ),
-      ),
-    );
+    const readActivity: Effect.Effect<ServerAutoUpdateActivitySnapshot> =
+      probeServerAutoUpdateActivity(sql, terminalManager.listMetadata);
 
     const readPersistedState = fs.readFileString(stateFilePath).pipe(
       Effect.map((raw) => Option.getOrElse(decodePersistedState(raw), () => EMPTY_STATE)),
