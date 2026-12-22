@@ -5071,7 +5071,7 @@ describe("OrchestratorMcpService thread list", () => {
 
   it.effect("does not list the copy of a moved thread as an ordinary active thread", () => {
     const destinationThreadId = ThreadId.make("thread:import:moved");
-    const threads: ReadonlyArray<OrchestrationV2ThreadShell> = [
+    const threads: OrchestrationV2ThreadShell[] = [
       shell("thread:stays", "project:a", false),
       {
         ...shell("thread:moved", "project:a", false),
@@ -5084,19 +5084,10 @@ describe("OrchestratorMcpService thread list", () => {
         },
       },
     ];
-    const moved = layerOrchestratorMcp({
-      wrapThreads: (real) =>
-        ThreadManagementService.ThreadManagementService.of({
-          ...real,
-          listProjectThreads: () => Effect.succeed(threads),
-          getShellSnapshot: (options) =>
-            Effect.succeed(
-              makeShellSnapshot(
-                threads.filter((thread) => options?.threadIds?.includes(thread.id) ?? true),
-              ),
-            ),
-        }),
-    });
+    const previousShells = activeShells;
+    const previousSnapshotShells = activeSnapshotShells;
+    activeShells = threads;
+    activeSnapshotShells = threads;
     return Effect.gen(function* () {
       const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
       const listed = yield* mcp.listThreads(client, { allProjects: true, settled: false });
@@ -5111,7 +5102,15 @@ describe("OrchestratorMcpService thread list", () => {
         [],
       );
       assert.isTrue(listed.threads.some((thread) => thread.threadId === "thread:stays"));
-    }).pipe(Effect.provide(moved));
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          activeShells = previousShells;
+          activeSnapshotShells = previousSnapshotShells;
+        }),
+      ),
+      Effect.provide(service),
+    );
   });
 
   it.effect("counts a thread holding awaited background work as live in the status filter", () =>
