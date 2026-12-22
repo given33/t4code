@@ -11761,13 +11761,8 @@
       "path"
     ]
   ],
+  "a920c31d102064e9": "Cache savings (partial)",
   "15166c1be00d83be": "Unavailable",
-  "9934be8a15d616f3": [
-    [
-      "amount"
-    ],
-    " (partial)"
-  ],
   "730cbd27813906fc": [
     [
       "count",
@@ -18336,6 +18331,7 @@
   "8476ff06e156e16d": "Message input",
   "328c385eb447ee95": "Show voice input button",
   "5ef09b22c1e64b39": "Plus menu",
+  "1946d04839f622cc": "When Photo Library is enabled, tapping + opens the quick photo sheet with other enabled options in the top-right bar.",
   "509a461bc24d0107": "Attachments",
   "291741e84bb0c0fd": "Resize image attachments",
   "602d54948e55dfc7": "Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB; some providers reject oversized images in long threads.",
@@ -20157,6 +20153,14 @@
   "f5a4f5ff72463432": "Use letters, digits and underscores, starting with a letter or underscore.",
   "8952c7b5414527c2": "Add to message",
   "56ef974c72b05473": "Take Photo",
+  "ffb59caa11c05df9": "Recents",
+  "78127d6043135bcf": "Add %d",
+  "acbd1796f7e07cb8": "Limited photo access",
+  "86a99c2fdac34df7": "Manage",
+  "ac81679c2420cc68": "Photo Library Access",
+  "48ee3e3934ebaf4e": "Allow photo access to browse recent photos here, or use the system photo picker.",
+  "9264f9a6220e6584": "Use System Picker",
+  "2ace9e2351b38a90": "No photos yet",
   "bb79a7ca8beeecaf": "Add Secret",
   "cfa7bb72203c70a8": "Add attachment",
   "48a6fa34da982072": "Allow microphone access in Settings to record video with sound.",

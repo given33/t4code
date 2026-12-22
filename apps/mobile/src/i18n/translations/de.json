@@ -11705,13 +11705,8 @@
     ],
     " gelesen"
   ],
+  "a920c31d102064e9": "Cache-Ersparnis (teilweise)",
   "15166c1be00d83be": "Nicht verfügbar",
-  "9934be8a15d616f3": [
-    [
-      "amount"
-    ],
-    " (teilweise)"
-  ],
   "730cbd27813906fc": [
     [
       "count",
@@ -18251,6 +18246,7 @@
   "8476ff06e156e16d": "Nachrichteneingabe",
   "328c385eb447ee95": "Taste für Spracheingabe anzeigen",
   "5ef09b22c1e64b39": "Plus-Menü",
+  "1946d04839f622cc": "Wenn die Fotomediathek aktiviert ist, öffnet ein Tippen auf + direkt das schnelle Foto-Sheet mit den weiteren aktivierten Optionen oben rechts.",
   "509a461bc24d0107": "Anhänge",
   "291741e84bb0c0fd": "Bildanhänge skalieren",
   "602d54948e55dfc7": "Angehängte Bilder an der längsten Seite auf höchstens 2000px skalieren. Deaktivieren, um die Originalgröße bis 10 MB beizubehalten; manche Anbieter lehnen sehr große Bilder in langen Threads ab.",
@@ -20089,6 +20085,14 @@
   "f5a4f5ff72463432": "Verwende Buchstaben, Ziffern und Unterstriche, beginnend mit einem Buchstaben oder Unterstrich.",
   "8952c7b5414527c2": "Zur Nachricht hinzufügen",
   "56ef974c72b05473": "Foto aufnehmen",
+  "ffb59caa11c05df9": "Zuletzt",
+  "78127d6043135bcf": "%d hinzufügen",
+  "acbd1796f7e07cb8": "Eingeschränkter Fotozugriff",
+  "86a99c2fdac34df7": "Verwalten",
+  "ac81679c2420cc68": "Zugriff auf Fotomediathek",
+  "48ee3e3934ebaf4e": "Erlaube den Fotozugriff, um aktuelle Fotos hier direkt auszuwählen, oder nutze die Systemauswahl.",
+  "9264f9a6220e6584": "Systemauswahl nutzen",
+  "2ace9e2351b38a90": "Noch keine Fotos",
   "bb79a7ca8beeecaf": "Secret hinzufügen",
   "cfa7bb72203c70a8": "Anhang hinzufügen",
   "48a6fa34da982072": "Erlaube in den Einstellungen den Mikrofonzugriff, um Videos mit Ton aufzunehmen.",

@@ -493,7 +493,11 @@ async function loadImagePicker() {
 
 export type ComposerMediaSource =
   | "library"
-  | { readonly captureMedia: (maxVideoBytes: number) => Promise<ImagePickerResult | null> };
+  | { readonly captureMedia: (maxVideoBytes: number) => Promise<ImagePickerResult | null> }
+  | {
+      readonly preselected: NonNullable<ImagePickerResult["assets"]>;
+      readonly cleanupTemporaryUris?: boolean;
+    };
 
 export async function removeTemporaryCapture(uri: string) {
   try {
@@ -531,8 +535,17 @@ export async function pickComposerMedia(input: {
   readonly error: string | null;
 }> {
   const m = await getMessages();
+  const source = input.source ?? "library";
+  const shouldCleanupSourceUris =
+    source !== "library" && ("captureMedia" in source || source.cleanupTemporaryUris === true);
+  const cleanupPreselected = async () => {
+    if (source !== "library" && "preselected" in source && source.cleanupTemporaryUris === true) {
+      for (const asset of source.preselected) await removeTemporaryCapture(asset.uri);
+    }
+  };
   const remainingSlots = PROVIDER_SEND_TURN_MAX_ATTACHMENTS - input.existingCount;
   if (remainingSlots <= 0) {
+    await cleanupPreselected();
     return {
       attachments: [],
       error: m(
@@ -541,38 +554,49 @@ export async function pickComposerMedia(input: {
     };
   }
 
-  const source = input.source ?? "library";
-  // Android pickers report background state; guard against deferred restarts mid-pick.
-  const endHandoff = beginForegroundHandoff();
   let result: ImagePickerResult | null;
-  try {
-    if (source !== "library") {
-      result = await source.captureMedia(clampFileAttachmentUploadBytes(input.maxVideoBytes ?? 0));
-    } else {
-      const imagePicker = await loadImagePicker();
-      result = await imagePicker.launchImageLibraryAsync({
-        mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
-        allowsMultipleSelection: true,
-        selectionLimit: remainingSlots,
-        // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
-        base64: false,
-        quality: 1,
-        shouldDownloadFromNetwork: true,
-      });
+  if (source !== "library" && "preselected" in source) {
+    result =
+      source.preselected.length > 0
+        ? { canceled: false, assets: [...source.preselected] }
+        : { canceled: true, assets: null };
+  } else {
+    // Android pickers report background state; guard against deferred restarts mid-pick.
+    const endHandoff = beginForegroundHandoff();
+    try {
+      if (source !== "library") {
+        result = await source.captureMedia(
+          clampFileAttachmentUploadBytes(input.maxVideoBytes ?? 0),
+        );
+      } else {
+        const imagePicker = await loadImagePicker();
+        result = await imagePicker.launchImageLibraryAsync({
+          mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
+          allowsMultipleSelection: true,
+          selectionLimit: remainingSlots,
+          // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
+          base64: false,
+          quality: 1,
+          shouldDownloadFromNetwork: true,
+        });
+      }
+    } catch (error) {
+      return {
+        attachments: [],
+        error:
+          source !== "library"
+            ? m(msg("Could not open the camera."))
+            : (errorDisplayMessage(error, m) ?? m(msg("Could not open the photo library."))),
+      };
+    } finally {
+      endHandoff();
     }
-  } catch (error) {
-    return {
-      attachments: [],
-      error:
-        source !== "library"
-          ? m(msg("Could not open the camera."))
-          : (errorDisplayMessage(error, m) ?? m(msg("Could not open the photo library."))),
-    };
-  } finally {
-    endHandoff();
   }
 
-  if (!result || result.canceled) return { attachments: [], error: null };
+  if (!result || result.canceled) {
+    await cleanupPreselected();
+    return { attachments: [], error: null };
+  }
   try {
     if (input.acceptSelection?.() === false) return { attachments: [], error: null };
     return await prepareComposerMedia(
@@ -582,7 +606,7 @@ export async function pickComposerMedia(input: {
       input.resizeImages,
     );
   } finally {
-    if (source !== "library") {
+    if (shouldCleanupSourceUris) {
       for (const asset of result.assets) await removeTemporaryCapture(asset.uri);
     }
   }

@@ -146,7 +146,14 @@ export function SettingsFollowUpRouteScreen() {
           onValueChange={(showVoiceInputButton) => void savePreferences({ showVoiceInputButton })}
         />
       </SettingsSection>
-      <SettingsSection title={gt`Plus menu`}>
+      <SettingsSection
+        title={gt`Plus menu`}
+        footer={
+          Platform.OS === "ios"
+            ? gt`When Photo Library is enabled, tapping + opens the quick photo sheet with other enabled options in the top-right bar.`
+            : undefined
+        }
+      >
         {COMPOSER_ATTACHMENT_ACTIONS.map(({ preference, title }) => (
           <SettingsSwitchRow
             key={preference}

@@ -217,6 +217,7 @@ export interface Preferences {
   readonly showCameraAction?: boolean;
   readonly showPhotoLibraryAction?: boolean;
   readonly showFilesAction?: boolean;
+  readonly showSecretAction?: boolean;
   readonly rawAudioEnabled?: boolean;
   readonly projectGroupingEnabled?: boolean;
   readonly projectGroupingMode?: SidebarProjectGroupingMode;
@@ -353,6 +354,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     showCameraAction?: boolean;
     showPhotoLibraryAction?: boolean;
     showFilesAction?: boolean;
+    showSecretAction?: boolean;
     rawAudioEnabled?: boolean;
     projectGroupingEnabled?: boolean;
     projectGroupingMode?: SidebarProjectGroupingMode;
@@ -602,6 +604,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     "showCameraAction",
     "showPhotoLibraryAction",
     "showFilesAction",
+    "showSecretAction",
   ] as const) {
     if (typeof parsed[key] === "boolean") preferences[key] = parsed[key];
   }

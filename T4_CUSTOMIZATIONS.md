@@ -756,7 +756,8 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Non-Negotiable Invariants**:
   - `parseUsageModelDisplay` formats raw model IDs into human-friendly display names (`gemini-4-neon` → `Gemini 4 Neon`, `claude-opus-5-5` → `Claude Opus 5.5`, `gpt-6.2-sol` → `GPT-6.2-Sol`, `group/auto-claude-haiku-5-5` → `Claude Haiku 5.5` with muted monospace `routePrefix: "group/auto"`) and matches the vendor brand icon against the **model family** first (so e.g. `gemini-4-neon` invoked via Claude Code still displays the Gemini logo).
   - Model vendor icons (`UsageModelVendorIcon`) render **bare** (no gray background tile/box), matching `ProviderIcon` across the rest of T4 Code, with monochrome icons inheriting `text-foreground` / `dark:invert` and falling back to the harness provider icon when unrecognized.
-  - Usage → Breakdown → Model rows clearly separate the two concepts—**Model** (left bare vendor icon + top-line friendly name + optional monospace route prefix) vs **Harness** (second line `● <Harness Name> · <Share>` + slim relative progress bar tinted with the harness provider color)—with aligned model cell + dialog title presentation on Web/Desktop (`usage/t4/UsageBreakdownT4.tsx`). Mobile's Usage route screen is upstream's again; only bare vendor icons (`UsageBrandIcon`) remain.
+  - Usage → Breakdown → Model rows clearly separate the two concepts—**Model** (left bare vendor icon + top-line friendly name + optional monospace route prefix) vs **Harness** (second line `● <Harness Name> · <Share>` + slim relative progress bar tinted with the harness provider color)—with aligned model cell + dialog title presentation on Web/Desktop (`usage/t4/UsageBreakdownT4.tsx`).
+  - Mobile Usage cards (`UsageRouteScreen.tsx` & `UsageBreakdown.tsx`) keep strict outer-over-inner spacing hierarchy (`intra-item 2–6px < inter-row/col 12–14px < card outer padding 16–18px < section gap 24px`) by owning outer padding on the card wrapper rather than doubling per-row `p-4` padding; both Web and Mobile place `(partial)` in the `Cache savings (partial)` label (`formatCacheSavingsLabel` / `formatCacheSavingsValue`) so the KPI amount never wraps mid-token.
 
 ### 38. Server-Atomic Safe Kill, ActiveWait Protection & Cross-Surface Needs Decision (`T4 Thread Lifecycle`)
 
@@ -922,21 +923,25 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 
 ---
 
-### 48. Mobile Chat Input Controls
+### 48. Mobile Chat Input Controls & Quick Photo Sheet
 
 <!-- t4-lock: mobile-chat-input-controls -->
 
 - **Status**: `Locked`
 - **Surfaces**: Mobile
 - **Protected Paths**:
+  - `apps/mobile/modules/t3-native-controls/ios/T3NativePhotoSheet.swift`
+  - `apps/mobile/src/native/nativePhotoSheet.ts`
   - `apps/mobile/src/features/threads/t4/composerControls.ts`
+  - `apps/mobile/src/features/threads/t4/composerControls.test.ts`
   - `apps/mobile/src/features/threads/ComposerAttachmentButton.tsx`
   - `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx`
   - `apps/mobile/src/features/settings/SettingsFollowUpRouteScreen.tsx`
   - `apps/mobile/src/persistence/mobile-preferences.ts`
 - **Non-Negotiable Invariants**:
   - Chat settings hide the voice input button by default without disabling dictation or removing stop and cancel controls during recording.
-  - Camera, photo library and files default on and can be toggled independently. After filtering unsupported actions, the plus button opens a single picker directly, shows a menu for multiple actions and disappears for none.
+  - Photo library, files, camera, and add-secret actions default on and can be toggled independently in Settings → Chat → Plus menu (`showPhotoLibraryAction`, `showFilesAction`, `showCameraAction`, `showSecretAction`).
+  - On iOS, when Photo Library is enabled, tapping `+` opens the Telegram-style half-sheet photo picker (`T3NativePhotoSheet.swift`, expandable to full-screen) directly for 2-tap instant single-photo attachment (tapping a photo body attaches immediately; tapping the top-right badge enters numbered multi-select with a floating confirm pill), with enabled & supported secondary actions (`files`, `camera`, `secret`) tucked into a top-right glass capsule on the same row as the close button and album dropdown (`Recents ⌄`). When Photo Library is disabled (or on Android), the plus button falls back to direct-launch for 1 action, menu for 2+ actions, and hidden for 0 actions.
 
 ---
 

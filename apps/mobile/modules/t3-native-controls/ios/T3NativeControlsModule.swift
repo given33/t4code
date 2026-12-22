@@ -12,6 +12,7 @@ public final class T3NativeControlsModule: Module {
   private var videoPresentation: T3NativeVideoPresentation?
   private var filePresentation: T3NativeFilePresentation?
   private var imageViewer: T3NativeImageViewer?
+  private var photoSheet: T3NativePhotoSheet?
   /// The last file preview that closed. Written on main, read synchronously from JS.
   private let filePreviewActivity = NSLock()
   private var finishedFilePreview: String?
@@ -194,15 +195,34 @@ public final class T3NativeControlsModule: Module {
       if self.imageViewer?.identifier == identifier { self.imageViewer?.update(index: index, url: url) }
     }.runOnQueue(.main)
 
+    AsyncFunction("presentPhotoSheet") { (optionsJson: String, promise: Promise) in
+      guard self.photoSheet == nil,
+        let presenter = self.appContext?.utilities?.currentViewController()
+      else {
+        promise.resolve(["kind": "cancel"])
+        return
+      }
+      let rawOptions = (try? JSONSerialization.jsonObject(with: Data(optionsJson.utf8))) as? [String: Any] ?? [:]
+      let options = T3NativePhotoSheetOptions(from: rawOptions)
+      let sheet = T3NativePhotoSheet { [weak self] result in
+        self?.photoSheet = nil
+        promise.resolve(result)
+      }
+      self.photoSheet = sheet
+      sheet.present(options: options, from: presenter)
+    }.runOnQueue(.main)
+
     OnDestroy {
       self.stopObservingLowPowerMode()
       let presentation = self.videoPresentation
       let file = self.filePresentation
       let images = self.imageViewer
+      let sheet = self.photoSheet
       DispatchQueue.main.async {
         presentation?.dismiss()
         file?.dismiss()
         images?.dismiss()
+        sheet?.dismiss()
       }
     }
 

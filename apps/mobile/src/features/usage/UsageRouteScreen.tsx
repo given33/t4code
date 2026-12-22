@@ -25,8 +25,9 @@ import {
   type UsageWindowId,
 } from "@t3tools/shared/usageFormat";
 import {
+  formatCacheSavingsLabel,
+  formatCacheSavingsValue,
   formatUsageContractMismatch,
-  formatCacheSavings,
   usageSourceMessages,
 } from "@t3tools/shared/usageFormatCopy";
 import { msg, T, useGT, useLocale, useMessages, plural, part, type Msg } from "gt-react-native";
@@ -40,7 +41,6 @@ import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { useReduceMotionEnabled } from "../../lib/appState";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
-import { cn } from "../../lib/cn";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { MessageResolver } from "../../i18n/messages";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
@@ -512,7 +512,7 @@ function ChartCard(props: {
 
   return (
     <View
-      className={`gap-4 rounded-[24px] border-continuous bg-grouped-card p-4${props.fill ? " flex-1" : ""}`}
+      className={`gap-3 rounded-[24px] border-continuous bg-grouped-card p-4${props.fill ? " flex-1" : ""}`}
     >
       {props.title ? (
         <Text className="text-sm font-t3-medium text-foreground">{props.title}</Text>
@@ -612,65 +612,72 @@ function ProviderSection(props: {
 
   return (
     <SettingsSection title={gt`Providers`}>
-      {ordered.map((provider, index) => {
-        const share = metric === "cost" ? provider.costShare : provider.tokenShare;
-        return (
-          <View
-            key={provider.provider}
-            className={cn(
-              props.compact ? "gap-0.5 px-4 py-3" : "gap-2 p-4",
-              index > 0 && "border-t border-border-subtle",
-            )}
-          >
-            <View className="flex-row items-baseline justify-between gap-3">
-              <View className="flex-row items-center gap-2">
-                <View
-                  className="size-2.5 rounded-full"
-                  style={{ backgroundColor: colors[provider.provider] }}
-                />
+      <View className={props.compact ? "gap-3 p-4" : "gap-3.5 px-4 py-[18px]"}>
+        {ordered.map((provider) => {
+          const share = metric === "cost" ? provider.costShare : provider.tokenShare;
+          return (
+            <View key={provider.provider} className={props.compact ? "gap-0.5" : "gap-1.5"}>
+              <View className="flex-row items-baseline justify-between gap-3">
+                <View className="min-w-0 flex-1 flex-row items-center gap-2">
+                  <View
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: colors[provider.provider] }}
+                  />
+                  <Text
+                    className={
+                      props.compact
+                        ? "shrink text-base text-foreground"
+                        : "shrink text-base font-t3-medium text-foreground"
+                    }
+                    numberOfLines={1}
+                  >
+                    {PROVIDER_LABEL[provider.provider]}
+                  </Text>
+                </View>
                 <Text
                   className={
-                    props.compact ? "text-base text-foreground" : "text-lg text-foreground"
+                    props.compact
+                      ? "shrink-0 text-base tabular-nums text-foreground"
+                      : "shrink-0 text-base font-t3-medium tabular-nums text-foreground"
                   }
+                  numberOfLines={1}
                 >
-                  {PROVIDER_LABEL[provider.provider]}
+                  {metric === "cost"
+                    ? formatUsd(provider.costUsd, locale)
+                    : formatTokens(provider.totalTokens, locale)}
                 </Text>
               </View>
+              {props.compact ? null : (
+                <View className="h-1 flex-row overflow-hidden rounded-full bg-subtle">
+                  <View
+                    className="h-full rounded-full"
+                    style={{ flex: share, backgroundColor: colors[provider.provider] }}
+                  />
+                  <View style={{ flex: 1 - share }} />
+                </View>
+              )}
               <Text
                 className={
                   props.compact
-                    ? "text-base tabular-nums text-foreground"
-                    : "text-lg tabular-nums text-foreground"
+                    ? "text-sm tabular-nums text-foreground-muted"
+                    : "text-[13px] tabular-nums text-foreground-muted"
                 }
+                numberOfLines={1}
               >
                 {metric === "cost"
-                  ? formatUsd(provider.costUsd, locale)
-                  : formatTokens(provider.totalTokens, locale)}
+                  ? gt`${{ share: formatPercent(share, undefined, locale) }} of cost · ${{ tokens: formatTokens(provider.totalTokens, locale) }} ${plural(
+                      { n: Math.round(provider.totalTokens) },
+                      {
+                        one: "token",
+                        other: "tokens",
+                      },
+                    )}`
+                  : gt`${{ share: formatPercent(share, undefined, locale) }} of tokens · ${{ cost: formatUsd(provider.costUsd, locale) }}`}
               </Text>
             </View>
-            {props.compact ? null : (
-              <View className="h-1 flex-row overflow-hidden rounded-full bg-subtle">
-                <View
-                  className="h-full rounded-full"
-                  style={{ flex: share, backgroundColor: colors[provider.provider] }}
-                />
-                <View style={{ flex: 1 - share }} />
-              </View>
-            )}
-            <Text className="text-sm text-foreground-muted">
-              {metric === "cost"
-                ? gt`${{ share: formatPercent(share, undefined, locale) }} of cost · ${{ tokens: formatTokens(provider.totalTokens, locale) }} ${plural(
-                    { n: Math.round(provider.totalTokens) },
-                    {
-                      one: "token",
-                      other: "tokens",
-                    },
-                  )}`
-                : gt`${{ share: formatPercent(share, undefined, locale) }} of tokens · ${{ cost: formatUsd(provider.costUsd, locale) }}`}
-            </Text>
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
     </SettingsSection>
   );
 }
@@ -692,70 +699,96 @@ function TotalsSection(props: {
   const cachedShare = observedInput === 0 ? 0 : merged.cachedInputTokens / observedInput;
   const { thinking } = splitOutputTokens(merged);
 
+  const items: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly value: string;
+    readonly detail: string | null;
+  }[] = [
+    {
+      key: "processed",
+      label: gt`Processed tokens`,
+      value: formatTokens(merged.totalTokens, locale),
+      detail: props.isPast24Hours
+        ? gt`${{ tokens: formatTokens(periodAverage, locale) }} per active hour`
+        : gt`${{ tokens: formatTokens(periodAverage, locale) }} per active day`,
+    },
+    {
+      key: "cache-savings",
+      label: formatCacheSavingsLabel(merged.costQuality, m),
+      value: formatCacheSavingsValue(merged.costQuality, m, locale),
+      detail:
+        merged.costQuality.cacheSavingsStatus === "complete" && merged.costUsd > 0
+          ? gt`${{
+              ratio: new Intl.NumberFormat(locale, {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+              }).format(merged.costQuality.cacheSavingsUsd / merged.costUsd),
+            }}x the raw cost`
+          : gt({
+              context: "detail under the cache savings amount, compared with full input prices",
+            })`vs full input rates`,
+    },
+    {
+      key: "cached-input",
+      label: gt`Cached input`,
+      value: formatTokens(merged.cachedInputTokens, locale),
+      detail: gt`${{ share: formatPercent(cachedShare, undefined, locale) }} of observed input`,
+    },
+    {
+      key: "uncached-input",
+      label: gt`Uncached input`,
+      value: formatTokens(merged.uncachedInputTokens, locale),
+      detail: gt`${plural(
+        { n: merged.cacheCreationTokens },
+        {
+          one: part`${{ tokens: formatTokens(merged.cacheCreationTokens, locale) }} token written to cache`,
+          other: part`${{ tokens: formatTokens(merged.cacheCreationTokens, locale) }} tokens written to cache`,
+        },
+      )}`,
+    },
+    {
+      key: "output",
+      label: gt({ context: "output tokens" })`Output`,
+      value: formatTokens(merged.outputTokens, locale),
+      detail:
+        thinking > 0 ? gt`incl. ${{ tokens: formatTokens(thinking, locale) }} reasoning` : null,
+    },
+    {
+      key: "unpriced",
+      label: gt({ context: "share of usage records with no known price" })`Unpriced`,
+      value: formatPercent(merged.costQuality.unpricedShare, undefined, locale),
+      detail: gt({
+        context: "detail under a percentage of usage records that have no known price",
+      })`of records, excluded from cost`,
+    },
+  ];
+
+  const rows: (typeof items)[] = [];
+  for (let i = 0; i < items.length; i += props.columns) {
+    rows.push(items.slice(i, i + props.columns));
+  }
+
   return (
     <SettingsSection title={gt`Totals`}>
-      <View className="flex-row flex-wrap">
-        <MetricCell
-          columns={props.columns}
-          label={gt`Processed tokens`}
-          value={formatTokens(merged.totalTokens, locale)}
-          detail={
-            props.isPast24Hours
-              ? gt`${{ tokens: formatTokens(periodAverage, locale) }} per active hour`
-              : gt`${{ tokens: formatTokens(periodAverage, locale) }} per active day`
-          }
-        />
-        <MetricCell
-          columns={props.columns}
-          label={gt`Cache savings`}
-          value={formatCacheSavings(merged.costQuality, m, locale)}
-          detail={
-            merged.costQuality.cacheSavingsStatus === "complete" && merged.costUsd > 0
-              ? gt`${{
-                  ratio: new Intl.NumberFormat(locale, {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 1,
-                  }).format(merged.costQuality.cacheSavingsUsd / merged.costUsd),
-                }}x the raw cost`
-              : gt({
-                  context: "detail under the cache savings amount, compared with full input prices",
-                })`vs full input rates`
-          }
-        />
-        <MetricCell
-          columns={props.columns}
-          label={gt`Cached input`}
-          value={formatTokens(merged.cachedInputTokens, locale)}
-          detail={gt`${{ share: formatPercent(cachedShare, undefined, locale) }} of observed input`}
-        />
-        <MetricCell
-          columns={props.columns}
-          label={gt`Uncached input`}
-          value={formatTokens(merged.uncachedInputTokens, locale)}
-          detail={gt`${plural(
-            { n: merged.cacheCreationTokens },
-            {
-              one: part`${{ tokens: formatTokens(merged.cacheCreationTokens, locale) }} token written to cache`,
-              other: part`${{ tokens: formatTokens(merged.cacheCreationTokens, locale) }} tokens written to cache`,
-            },
-          )}`}
-        />
-        <MetricCell
-          columns={props.columns}
-          label={gt({ context: "output tokens" })`Output`}
-          value={formatTokens(merged.outputTokens, locale)}
-          detail={
-            thinking > 0 ? gt`incl. ${{ tokens: formatTokens(thinking, locale) }} reasoning` : null
-          }
-        />
-        <MetricCell
-          columns={props.columns}
-          label={gt({ context: "share of usage records with no known price" })`Unpriced`}
-          value={formatPercent(merged.costQuality.unpricedShare, undefined, locale)}
-          detail={gt({
-            context: "detail under a percentage of usage records that have no known price",
-          })`of records, excluded from cost`}
-        />
+      <View className="gap-3.5 px-4 py-[18px]">
+        {rows.map((row) => (
+          <View key={row[0]?.key} className="flex-row gap-3">
+            {row.map((item) => (
+              <MetricCell
+                key={item.key}
+                label={item.label}
+                value={item.value}
+                detail={item.detail}
+              />
+            ))}
+            {row.length < props.columns
+              ? Array.from({ length: props.columns - row.length }, (_, spacerIndex) => (
+                  <View key={`spacer-${spacerIndex}`} className="flex-1" />
+                ))
+              : null}
+          </View>
+        ))}
       </View>
     </SettingsSection>
   );
@@ -808,18 +841,12 @@ function CostSection(props: { readonly merged: MergedUsage; readonly wide: boole
 
   return (
     <SettingsSection title={gt({ context: "section heading" })`Cost`}>
-      <View className={props.wide ? "flex-row" : undefined}>
+      <View className={props.wide ? "flex-row gap-4 px-4 py-[18px]" : "gap-3.5 px-4 py-[18px]"}>
         <View className={props.wide ? "min-w-0 flex-1" : undefined}>
           <ShareBar label={gt`By type`} segments={byType} />
         </View>
         {speedCost.fast + speedCost.ultrafast > 0 ? (
-          <View
-            className={
-              props.wide
-                ? "min-w-0 flex-1 border-l border-border-subtle"
-                : "border-t border-border-subtle"
-            }
-          >
+          <View className={props.wide ? "min-w-0 flex-1" : undefined}>
             <ShareBar
               label={gt`By speed`}
               segments={bySpeed}
@@ -843,11 +870,11 @@ function ShareBar(props: {
   if (total <= 0) return null;
 
   return (
-    <View className="gap-3 p-4">
+    <View className="gap-2.5">
       <View className="flex-row items-baseline justify-between gap-3">
-        <Text className="text-sm text-foreground-muted">{props.label}</Text>
+        <Text className="text-[13px] text-foreground-muted">{props.label}</Text>
         {props.aside ? (
-          <Text className="text-sm tabular-nums text-foreground-muted">{props.aside}</Text>
+          <Text className="text-[13px] tabular-nums text-foreground-muted">{props.aside}</Text>
         ) : null}
       </View>
       <View className="h-2 flex-row gap-0.5">
@@ -863,9 +890,9 @@ function ShareBar(props: {
       <View className="flex-row flex-wrap gap-x-4 gap-y-1.5">
         {visible.map((segment) => (
           <View key={segment.label} className="flex-row items-center gap-1.5">
-            <View className="size-2 rounded-sm" style={{ backgroundColor: segment.color }} />
-            <Text className="text-sm text-foreground-muted">{segment.label}</Text>
-            <Text className="text-sm tabular-nums text-foreground">
+            <View className="size-2 rounded-full" style={{ backgroundColor: segment.color }} />
+            <Text className="text-[13px] text-foreground-muted">{segment.label}</Text>
+            <Text className="text-[13px] tabular-nums text-foreground">
               {formatUsd(segment.value, locale)}
             </Text>
           </View>
@@ -879,12 +906,25 @@ function MetricCell(props: {
   readonly label: string;
   readonly value: string;
   readonly detail: string | null;
-  readonly columns: number;
 }) {
   return (
-    <View className="gap-0.5 p-4" style={{ width: `${100 / props.columns}%` }}>
-      <Text className="text-sm text-foreground-muted">{props.label}</Text>
-      <Text className="text-xl font-t3-medium tabular-nums text-foreground">{props.value}</Text>
+    <View className="min-w-0 flex-1 gap-0.5">
+      <Text
+        className="text-[13px] text-foreground-muted"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+      >
+        {props.label}
+      </Text>
+      <Text
+        className="text-xl font-t3-medium tabular-nums text-foreground"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.78}
+      >
+        {props.value}
+      </Text>
       {props.detail ? (
         <Text className="text-xs text-foreground-tertiary">{props.detail}</Text>
       ) : null}

@@ -209,6 +209,7 @@ export function QuestionAttachments(props: {
             size="compact"
             disabled={props.disabled}
             supportsFiles={capabilities.fileAttachments !== undefined}
+            existingAttachmentCount={attachments.length}
             onPickMedia={pick}
             onPickFiles={() => pick("files")}
           />
