@@ -19,6 +19,11 @@ import * as Stream from "effect/Stream";
 import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { auditT4Worktrees, formatWorktreeAuditReport } from "./check-t4-worktrees.ts";
+import {
+  detectT4BuildProfile,
+  formatBuildProfileSummary,
+  wrapCommandWithBuildProfile,
+} from "./lib/t4-build-profile.ts";
 
 const DEFAULT_RELEASE_REPOSITORY = "imetn/t4code";
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+-t4\.\d+$/u;
@@ -318,12 +323,15 @@ const releaseT4 = Effect.fn("release-t4.run")(function* (input: {
     ...(input.verbose ? ["--verbose"] : []),
   ];
 
+  const buildProfile = yield* Effect.sync(() => detectT4BuildProfile());
+  const wrappedBuild = wrapCommandWithBuildProfile(process.execPath, buildArgs, buildProfile);
+
   yield* Effect.log(
-    `[release-t4] Building T4 Code v${normalizedVersion} (mac/${input.arch}, repo=${repository}, signed=${String(!input.unsigned)})...`,
+    `[release-t4] Building T4 Code v${normalizedVersion} (mac/${input.arch}, repo=${repository}, signed=${String(!input.unsigned)})...\n[release-t4] ${formatBuildProfileSummary(buildProfile)}`,
   );
 
   yield* runCommand(
-    ChildProcess.make(process.execPath, buildArgs, {
+    ChildProcess.make(wrappedBuild.executable, wrappedBuild.args, {
       cwd: repoRoot,
       env: {
         ...process.env,

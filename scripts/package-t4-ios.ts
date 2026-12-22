@@ -17,6 +17,12 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import Plist from "plist";
 import { acquireDevRunnerLock } from "./lib/dev-runner-lock.ts";
 import { loadRepoEnv } from "./lib/public-config.ts";
+import {
+  buildProfileEnv,
+  detectT4BuildProfile,
+  formatBuildProfileSummary,
+  wrapCommandWithBuildProfile,
+} from "./lib/t4-build-profile.ts";
 
 const relay = "https://relay.appstoreprice.com";
 const team = "PRYY9PKKUP";
@@ -604,6 +610,7 @@ const command = Command.make(
     if (!(yield* fs.exists(noIndex))) yield* fs.writeFileString(noIndex, "");
     yield* acquireDevRunnerLock(cache, "t4-ios-package");
 
+    const buildProfile = yield* Effect.sync(() => detectT4BuildProfile());
     const options: ChildProcess.CommandOptions = {
       cwd: mobile,
       extendEnv: true,
@@ -620,6 +627,7 @@ const command = Command.make(
         EXPO_PUBLIC_CLERK_JWT_TEMPLATE: "",
         DEVELOPER_DIR: yield* developerDir(),
         TMPDIR: tmpDir,
+        ...buildProfileEnv(buildProfile),
       },
     };
     const revision = yield* mainRevision(root);
@@ -630,7 +638,7 @@ const command = Command.make(
     )).out;
     yield* validateExpoConfig(config);
     yield* Console.log(
-      `打包来源：${root} · main ${revision} · 模式：${testflight ? "TestFlight (App Store)" : "Ad Hoc"}\nRelay：${relay} · Auth：Google OAuth (relay-google)\n构建缓存：${cache}`,
+      `打包来源：${root} · main ${revision} · 模式：${testflight ? "TestFlight (App Store)" : "Ad Hoc"}\nRelay：${relay} · Auth：Google OAuth (relay-google)\n构建缓存：${cache}\n${formatBuildProfileSummary(buildProfile)}`,
     );
 
     const prebuildLog = path.join(cache, "expo-prebuild.log");
@@ -641,10 +649,15 @@ const command = Command.make(
 
     const iosDir = path.join(mobile, "ios");
     if (!(yield* fs.exists(path.join(iosDir, "T4Code.xcworkspace")))) {
-      yield* runLogged(
-        "expo prebuild (ios)",
+      const prebuildCmd = wrapCommandWithBuildProfile(
         "./node_modules/.bin/expo",
         ["prebuild", "--platform", "ios"],
+        buildProfile,
+      );
+      yield* runLogged(
+        "expo prebuild (ios)",
+        prebuildCmd.executable,
+        prebuildCmd.args,
         prebuildLog,
         options,
       );
@@ -652,7 +665,8 @@ const command = Command.make(
       !(yield* fs.exists(path.join(iosDir, "build/generated"))) ||
       !(yield* fs.exists(path.join(iosDir, "build/rncore-facades")))
     ) {
-      yield* runLogged("pod install", "pod", ["install"], podLog, {
+      const podCmd = wrapCommandWithBuildProfile("pod", ["install"], buildProfile);
+      yield* runLogged("pod install", podCmd.executable, podCmd.args, podLog, {
         ...options,
         cwd: iosDir,
         env: { ...options.env, LANG: "en_US.UTF-8" },
@@ -706,7 +720,7 @@ const command = Command.make(
       "-quiet",
       "-showBuildTimingSummary",
       "-jobs",
-      "10",
+      String(buildProfile.xcodeJobs),
       "-workspace",
       "ios/T4Code.xcworkspace",
       "-scheme",
@@ -724,17 +738,24 @@ const command = Command.make(
       "ENABLE_PREVIEWS=NO",
       "build",
     ];
+    const buildCmd = wrapCommandWithBuildProfile("xcodebuild", buildArgs, buildProfile);
     // Retry once if a transient ExpoModulesMacros 5s scan timeout interrupts the final phase.
     const buildStart = yield* Clock.currentTimeMillis;
-    yield* runLogged("xcodebuild build (Release)", "xcodebuild", buildArgs, buildLog, options).pipe(
+    yield* runLogged(
+      "xcodebuild build (Release)",
+      buildCmd.executable,
+      buildCmd.args,
+      buildLog,
+      options,
+    ).pipe(
       Effect.catchTags({
         PackagingError: () =>
           Console.log("检测到构建中途失败，复用已有缓存自动重试一次…").pipe(
             Effect.andThen(
               runLogged(
                 "xcodebuild build (Release · 重试)",
-                "xcodebuild",
-                buildArgs,
+                buildCmd.executable,
+                buildCmd.args,
                 buildLog,
                 options,
               ),
@@ -748,8 +769,7 @@ const command = Command.make(
     const exportStart = yield* Clock.currentTimeMillis;
     yield* Effect.gen(function* () {
       yield* assembleArchiveFromBuild(productsDir, archive);
-      yield* runLogged(
-        testflight ? "xcodebuild -exportArchive (App Store)" : "xcodebuild -exportArchive (Ad Hoc)",
+      const exportCmd = wrapCommandWithBuildProfile(
         "xcodebuild",
         [
           "-quiet",
@@ -762,6 +782,12 @@ const command = Command.make(
           exported,
           "-allowProvisioningUpdates",
         ],
+        buildProfile,
+      );
+      yield* runLogged(
+        testflight ? "xcodebuild -exportArchive (App Store)" : "xcodebuild -exportArchive (Ad Hoc)",
+        exportCmd.executable,
+        exportCmd.args,
         exportLog,
         options,
       );
