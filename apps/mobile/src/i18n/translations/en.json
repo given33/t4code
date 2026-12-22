@@ -11948,6 +11948,7 @@
     ]
   ],
   "a920c31d102064e9": "Cache savings (partial)",
+  "3871b65032981a52": "Cache savings",
   "15166c1be00d83be": "Unavailable",
   "730cbd27813906fc": [
     [
@@ -13899,6 +13900,7 @@
   "a91b697de4a5c242": "No active AI provider configured on this machine",
   "1ac0a33e46c63241": "Could not create Bot",
   "003bdc5f014b9d4d": "Could not activate Bot Duty",
+  "eeb82421c89cc2dd": "Specialist hired, but sentinel could not start",
   "92c9524e2c5c3850": "Hire Digital Specialist",
   "5168246a3a124aa9": "Stationed machine",
   "3e3656731e6aa0bf": "Role template",
@@ -20421,7 +20423,6 @@
   "48ee3e3934ebaf4e": "Allow photo access to browse recent photos here, or use the system photo picker.",
   "9264f9a6220e6584": "Use System Picker",
   "2ace9e2351b38a90": "No photos yet",
-  "bb79a7ca8beeecaf": "Add Secret",
   "cfa7bb72203c70a8": "Add attachment",
   "48a6fa34da982072": "Allow microphone access in Settings to record video with sound.",
   "140118abcfb24271": "Recording video",
@@ -23298,7 +23299,6 @@
       "cost"
     ]
   ],
-  "9a72bddd0bfab649": "Totals",
   "09babaefe414c995": [
     [
       "tokens"
@@ -23311,7 +23311,6 @@
     ],
     " per active day"
   ],
-  "3871b65032981a52": "Cache savings",
   "06cb7c90db590aa7": [
     [
       "ratio"
@@ -23357,6 +23356,7 @@
   ],
   "1b5bc8f1067541c6": "Unpriced",
   "ed0cb4855d8883bf": "of records, excluded from cost",
+  "9a72bddd0bfab649": "Totals",
   "5012753505e77a68": "Input",
   "28b61d66af6934a2": "Cache read",
   "8a51da6d48b38844": "Cache write",
@@ -24733,9 +24733,10 @@
     ],
     " sign-in notice"
   ],
-  "d6515e16e908a762": "Take Photo or Video",
   "9291d0f6e8eeb956": "Photo Library",
   "bff221736dc3a885": "Choose Files",
+  "d6515e16e908a762": "Take Photo or Video",
+  "bb79a7ca8beeecaf": "Add Secret",
   "f7e308ca98b14a21": "5h",
   "a89abc049db7bb77": "Past 5 hours",
   "f39a89a4bd273cb4": "12h",

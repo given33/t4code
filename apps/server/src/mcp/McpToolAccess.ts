@@ -3,10 +3,11 @@ import {
   type OrchestrationV2LinkOrigin,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
+  ProjectId,
   type ProviderInteractionMode,
   type RunId,
   type RuntimeMode,
-  type ThreadId,
+  ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -25,7 +26,9 @@ import {
   type DispatchModeRefusal,
 } from "../orchestration-v2/DispatchModeLimit.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { UntrustedIngressGuard } from "../t4/bots/UntrustedIngressGuard.ts";
+import * as RealmGate from "../t4/realm/RealmGate.ts";
 import {
   adoptedThreadOutsideLink,
   assertFullAccessNamingLink,
@@ -367,7 +370,11 @@ export const startsThreads = <P, A, E, R>(
         if (linked !== "stamped") yield* assertNotLinked(caller, linked.refused);
         return yield* handle(params, yield* started(caller, params));
       }),
-    (params: P) => Effect.flatMap(writingCaller, (caller) => started(caller, params)),
+    (params: P) =>
+      writingCaller.pipe(
+        Effect.tap((caller) => assertTrustedCallerWrite(caller, "remote_thread_launch")),
+        Effect.flatMap((caller) => started(caller, params)),
+      ),
   );
 };
 
@@ -512,6 +519,45 @@ const THREAD_ONLY = new Set<unknown>([
  * environment, which checks the rest. The handler here never sees
  * `environmentId`, so it cannot leak into what it writes.
  */
+const assertInboundRelayRealmAllowed = Effect.fn("McpToolAccess.assertInboundRelayRealmAllowed")(
+  function* (scope: McpInvocationContext.McpInvocationScope, params: unknown) {
+    if (scope.client?.linked !== true || scope.client.directTransport !== false) return;
+    if (!Predicate.isReadonlyObject(params)) return;
+    const realmGate = yield* RealmGate.RealmGate;
+    const projectIds = new Set<ProjectId>();
+    const rawProjectId =
+      typeof params.projectId === "string" && params.projectId.trim().length > 0
+        ? ProjectId.make(params.projectId)
+        : undefined;
+    if (rawProjectId !== undefined) projectIds.add(rawProjectId);
+
+    const threadIds = [params.threadId, params.targetThreadId].filter(
+      (value): value is string => typeof value === "string" && value.trim().length > 0,
+    );
+    if (threadIds.length > 0) {
+      const threads = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
+      if (Option.isSome(threads)) {
+        for (const rawThreadId of threadIds) {
+          const shell = yield* threads.value
+            .getThreadShell(ThreadId.make(rawThreadId))
+            .pipe(Effect.orElseSucceed(() => null));
+          if (shell !== null) projectIds.add(shell.projectId);
+        }
+      }
+    }
+
+    for (const projectId of projectIds) {
+      if ((yield* realmGate.projectRealm(projectId)) === "company") {
+        return yield* new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message:
+            "Blocked by company RealmGate: company-isolated projects cannot be accessed over a relay connection.",
+        });
+      }
+    }
+  },
+);
+
 const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record<string, Tool.Any>>(
   toolkit: Toolkit.Toolkit<Tools>,
   declarations: Handlers<Tools>,
@@ -531,6 +577,15 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
       return yield* Effect.die(
         `${name} acts as its calling thread, so outside clients must not be offered it.`,
       );
+    const localHere = handlers[name] as (
+      params: object,
+    ) => Effect.Effect<unknown, Tool.Failure<Tools[keyof Tools]>>;
+    const guardedHere = Effect.fnUntraced(function* (params: object) {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      yield* assertInboundRelayRealmAllowed(scope, params);
+      return yield* localHere(params);
+    });
+    handlers[name] = guardedHere;
     if (!takesLinkedEnvironment(tool)) continue;
     const forwarded = forwardedOf(declaration) as
       | Forwarded<object, unknown, Tool.Failure<Tools[keyof Tools]>, never>
@@ -539,14 +594,11 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
       return yield* Effect.die(
         `${name} takes a linked environment, but it acts as its calling thread, which is here.`,
       );
-    const here = handlers[name] as (
-      params: object,
-    ) => Effect.Effect<unknown, Tool.Failure<Tools[keyof Tools]>>;
     handlers[name] = ({ environmentId, ...params }: { readonly environmentId?: EnvironmentId }) =>
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const target = PeerForwarding.remoteTarget(scope, environmentId);
-        if (target === undefined) return yield* here(params);
+        if (target === undefined) return yield* guardedHere(params);
         if (scope.linkedEnvironments === false) return yield* PeerForwarding.linkedEnvironmentsOff;
         yield* (remote as RemoteCheck<typeof params>)(params);
         if (Option.isNone(forwarding)) return yield* linksUnavailable;

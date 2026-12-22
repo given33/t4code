@@ -336,6 +336,7 @@ const make = Effect.gen(function* () {
     scope: McpInvocationContext.McpThreadInvocationScope,
     environmentId: EnvironmentId,
     projectId: ProjectId,
+    requireCompanyRealm = false,
   ) {
     const here = yield* projects.getById(projectId).pipe(
       Effect.map(Option.getOrUndefined),
@@ -379,9 +380,17 @@ const make = Effect.gen(function* () {
       }
       cursor = page.nextCursor;
     }
-    const matches = matchProjectsByRepositoryIdentity(identity, [...candidatesById.values()]).map(
-      ({ id, title, workspaceRoot }) => ({ id, title, workspaceRoot }),
-    );
+    const rawMatches = matchProjectsByRepositoryIdentity(identity, [...candidatesById.values()]);
+    const allowedMatches = requireCompanyRealm
+      ? rawMatches.filter(
+          (candidate) => realmGate.classifyIdentity(candidate.repositoryIdentity) === "company",
+        )
+      : rawMatches;
+    const matches = allowedMatches.map(({ id, title, workspaceRoot }) => ({
+      id,
+      title,
+      workspaceRoot,
+    }));
     if (cursor !== null) {
       return {
         projectId: null,
@@ -390,7 +399,16 @@ const make = Effect.gen(function* () {
         projectChoices: matches,
       } as const;
     }
-    if (matches.length === 1) return { projectId: matches[0]!.id, reason: null } as const;
+    if (matches.length === 1) {
+      return { projectId: matches[0]!.id, reason: null } as const;
+    }
+    if (requireCompanyRealm && rawMatches.length > 0 && matches.length === 0) {
+      return {
+        projectId: null,
+        reason:
+          "Company-isolated projects can only move to a company-realm project on a directly connected machine.",
+      } as const;
+    }
     return {
       projectId: null,
       projectSelectionRequired: true,
@@ -470,9 +488,12 @@ const make = Effect.gen(function* () {
       }
       return yield* fromRemote(verified.failure);
     }
-    const match = yield* inspectRemoteProject(scope, environmentId, thread.projectId);
+    const match = yield* inspectRemoteProject(scope, environmentId, thread.projectId, isCompany);
     if (match.projectId !== null) return match.projectId;
-    return yield* new ThreadHandoffError({ reason: "project_required", message: match.reason });
+    return yield* new ThreadHandoffError({
+      reason: isCompany && !("projectSelectionRequired" in match) ? "refused" : "project_required",
+      message: match.reason,
+    });
   });
 
   /** The thread's subagents, newest last, each with the thread it ran in. */
@@ -1085,6 +1106,7 @@ const make = Effect.gen(function* () {
               scopeFor(records.thread),
               link.environmentId,
               records.thread.projectId,
+              isCompany,
             ).pipe(
               Effect.map((match) => ({ ...destination, ...match })),
               Effect.catch((error) =>

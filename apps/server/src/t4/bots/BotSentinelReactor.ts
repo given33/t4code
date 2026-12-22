@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Schedule from "effect/Schedule";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
@@ -308,6 +309,11 @@ const make = Effect.gen(function* () {
             (!forceWake && row.cursor_value === null)
           ) {
             const savedCursor = nextCursor === "" ? row.cursor_value : nextCursor;
+            const stateChanged =
+              savedCursor !== row.cursor_value ||
+              recoverIncident !== row.active_incident_key ||
+              row.consecutive_failures !== 0 ||
+              row.last_error !== null;
             yield* sql`UPDATE t4_bot_sentinels SET
               cursor_value = ${savedCursor},
               active_incident_key = ${recoverIncident},
@@ -317,7 +323,9 @@ const make = Effect.gen(function* () {
               next_due_at = ${checkNextIso},
               updated_at = ${checkNowIso}
             WHERE id = ${row.id}`;
-            yield* bus.notify;
+            if (stateChanged) {
+              yield* bus.notify;
+            }
             return;
           }
 
@@ -530,6 +538,9 @@ const make = Effect.gen(function* () {
         }
         return Effect.void;
       }),
+      Effect.tapError(observeError),
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- event subscription must recover across transient drops in the reactor scope.
+      Effect.retry(Schedule.spaced("2 minutes")),
       Effect.catchCause(observeError),
       Effect.forkScoped,
     );
@@ -546,7 +557,7 @@ const make = Effect.gen(function* () {
         Effect.forkScoped,
       );
     }
-    yield* sweep();
+    yield* sweep().pipe(Effect.catchCause(observeError), Effect.forkScoped);
     yield* Effect.forever(backgroundStep).pipe(Effect.forkScoped);
   }, Effect.catchCause(observeError));
 

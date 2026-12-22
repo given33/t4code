@@ -197,7 +197,7 @@ export function BotDutySheet(props: {
           existing.sentinelKey === selectedPlaybook.sentinel?.sentinelKey,
       )
     ) {
-      await upsertSentinel({
+      const sentinelResult = await upsertSentinel({
         environmentId: props.environmentId,
         input: {
           botThreadId: props.threadId,
@@ -210,6 +210,13 @@ export function BotDutySheet(props: {
           nextDueAt: new Date(Date.now() + 5_000).toISOString(),
         },
       });
+      if (sentinelResult._tag === "Failure" && !isAtomCommandInterrupted(sentinelResult)) {
+        const failure = squashAtomCommandFailure(sentinelResult);
+        Dialog.alert(
+          gt`Specialist hired, but sentinel could not start`,
+          failure instanceof Error ? failure.message : gt`Try again.`,
+        );
+      }
     }
     setBusy(false);
     setDraftName(null);

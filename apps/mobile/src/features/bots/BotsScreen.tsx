@@ -336,8 +336,9 @@ function MobileHireBotSheet(props: {
       return;
     }
 
+    let sentinelError: string | null = null;
     if (preset.sentinel) {
-      await upsertSentinel({
+      const sentinelResult = await upsertSentinel({
         environmentId: effectiveEnvId,
         input: {
           botThreadId: threadId,
@@ -350,9 +351,16 @@ function MobileHireBotSheet(props: {
           nextDueAt: new Date(Date.now() + 5_000).toISOString(),
         },
       });
+      if (sentinelResult._tag === "Failure" && !isAtomCommandInterrupted(sentinelResult)) {
+        const err = squashAtomCommandFailure(sentinelResult);
+        sentinelError = err instanceof Error ? err.message : gt`Try again.`;
+      }
     }
 
     setBusy(false);
+    if (sentinelError !== null) {
+      Dialog.alert(gt`Specialist hired, but sentinel could not start`, sentinelError);
+    }
     props.onHired(effectiveEnvId, threadId);
   };
 

@@ -34,6 +34,7 @@ import {
 } from "../mcp/threadAccess.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as RealmGate from "../t4/realm/RealmGate.ts";
+import { UntrustedIngressGuard } from "../t4/bots/UntrustedIngressGuard.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
 
@@ -123,6 +124,7 @@ const make = Effect.gen(function* () {
   const crypto = yield* Digest.Digest;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const realmGate = yield* RealmGate.RealmGate;
+  const untrustedGuard = yield* UntrustedIngressGuard;
 
   /**
    * The caller's own limits and thread, which travel with every forwarded call: the peer sees only the
@@ -181,6 +183,15 @@ const make = Effect.gen(function* () {
     questionCursor?: string,
   ) {
     const { caller, limits } = yield* forwardingCaller(scope);
+    const callerUntrusted =
+      caller !== undefined &&
+      (yield* untrustedGuard.isUntrustedCaller({
+        threadId: caller.id,
+        activeRunId: caller.activeRunId ?? null,
+      }));
+    const effectiveLimits = callerUntrusted
+      ? { ...limits, runtimeMode: "approval-required" as const }
+      : limits;
     const callerIsCompany =
       caller !== undefined && (yield* realmGate.projectRealm(caller.projectId)) === "company";
     if (callerIsCompany && (toolName === "t3_project_clone" || toolName === "t3_project_create")) {
@@ -194,6 +205,9 @@ const make = Effect.gen(function* () {
       params,
     ).pipe(Effect.mapError(unavailable))) as Record<string, unknown>;
     const { environmentId: _target, ...args } = encoded;
+    if (callerUntrusted && isRuntimeMode(args.runtimeMode)) {
+      args.runtimeMode = "approval-required";
+    }
     yield* assertWithinLinkAccess(environmentId, args.runtimeMode);
     // A pending upload lives here, so it cannot go with the call.
     if (Array.isArray(args.attachments) && args.attachments.length > 0) {
@@ -219,7 +233,7 @@ const make = Effect.gen(function* () {
       tool: toolName,
       questionCursor,
       arguments: args,
-      limits,
+      limits: effectiveLimits,
       ...(sender === undefined ? {} : { sender }),
       ...(callerIsCompany ? { directOnly: true } : {}),
       success: success as Schema.Decoder<A>,

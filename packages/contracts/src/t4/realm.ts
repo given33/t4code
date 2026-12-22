@@ -124,7 +124,10 @@ export function classifyIdentitiesRealm(
       return "company";
     }
   }
-  if (options?.hasUnavailable === true || hosts.size === 0) {
+  if (options?.hasUnavailable === true) {
+    return "company";
+  }
+  if (hosts.size === 0) {
     return "local-only";
   }
   for (const host of hosts) {

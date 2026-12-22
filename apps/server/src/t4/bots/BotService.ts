@@ -2443,21 +2443,21 @@ const make = Effect.gen(function* () {
     readonly scheduledTaskId: string;
     readonly messageId: MessageId;
     readonly isWebhook: boolean;
-  }) {
+  }): Effect.fn.Return<boolean> {
     const sqlOpt = yield* Effect.option(getSql);
-    if (Option.isNone(sqlOpt)) return;
+    if (Option.isNone(sqlOpt)) return !input.isWebhook;
     const sql = sqlOpt.value;
     const nowMs = yield* Clock.currentTimeMillis;
     const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
     const sevenDaysAgoIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs - SEVEN_DAYS_MS));
 
-    const updated = yield* lock
+    const outcome = yield* lock
       .withLock(
         input.botThreadId,
         sql.withTransaction(
           Effect.gen(function* () {
             const bot = yield* loadBotRow(sql, input.botThreadId);
-            if (bot === null) return false;
+            if (bot === null) return "not_bot" as const;
             const sentinels = yield* sql<SentinelRow>`
               SELECT * FROM t4_bot_sentinels
               WHERE bot_thread_id = ${input.botThreadId}
@@ -2472,10 +2472,11 @@ const make = Effect.gen(function* () {
                 updated_at = ${nowIso}
               WHERE id = ${matched.id}`;
             }
-            const trustLevel: T4BotTrustLevel = matched
-              ? matched.trust_level
-              : input.isWebhook
-                ? "untrusted_external"
+            // Webhooks always carry untrusted external input, even when linked to a sentinel.
+            const trustLevel: T4BotTrustLevel = input.isWebhook
+              ? "untrusted_external"
+              : matched
+                ? matched.trust_level
                 : "trusted";
 
             const windowWakes = [
@@ -2505,12 +2506,22 @@ const make = Effect.gen(function* () {
               untrusted_lineage_json = ${nextLineageJson},
               updated_at = ${nowIso}
             WHERE thread_id = ${input.botThreadId}`;
-            return true;
+            return "recorded" as const;
           }),
         ),
       )
-      .pipe(Effect.orElseSucceed(() => false));
-    if (updated) yield* bus.notify;
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("BotService.recordScheduledWake failed", {
+            botThreadId: input.botThreadId,
+            scheduledTaskId: input.scheduledTaskId,
+            isWebhook: input.isWebhook,
+            cause,
+          }).pipe(Effect.as("failed" as const)),
+        ),
+      );
+    if (outcome === "recorded") yield* bus.notify;
+    return outcome !== "failed";
   });
 
   const turnHooks = yield* BotTurnHooks.BotTurnHooks;

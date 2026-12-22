@@ -29,10 +29,13 @@ import * as Duration from "effect/Duration";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
+import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import type * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import type * as SecureRandom from "effect/crypto/SecureRandom";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
@@ -1619,3 +1622,19 @@ export const runServer = Layer.launch(
     Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
   ),
 );
+
+// Compile-time guard: surface any missing server Layer dependency directly in server.ts
+// instead of letting it leak out to binCli.ts.
+type UnexpectedRunServerDependencies = Exclude<
+  Effect.Services<typeof runServer>,
+  | ServerConfig.ServerConfig
+  | FileSystem.FileSystem
+  | Path.Path
+  | NetService.NetService
+  | SecureRandom.SecureRandom
+>;
+export type AssertRunServerDependenciesSatisfied = [UnexpectedRunServerDependencies] extends [never]
+  ? true
+  : never;
+const _assertRunServerDependenciesSatisfied: AssertRunServerDependenciesSatisfied = true;
+void _assertRunServerDependenciesSatisfied;

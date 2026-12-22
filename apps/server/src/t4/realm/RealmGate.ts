@@ -56,7 +56,7 @@ export const make = Effect.fn("RealmGate.make")(function* (options?: {
   const projectRealm: RealmGateService["projectRealm"] = Effect.fn("RealmGate.projectRealm")(
     function* (projectId) {
       const rowResult = yield* Effect.result(projects.get(projectId));
-      if (rowResult._tag === "Failure") return "local-only";
+      if (rowResult._tag === "Failure") return "company";
       if (Option.isNone(rowResult.success)) return "local-only";
       const row = rowResult.success.value;
       const folders = [

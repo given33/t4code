@@ -11948,6 +11948,7 @@
     ]
   ],
   "a920c31d102064e9": "Cache savings (partial)",
+  "3871b65032981a52": "Cache savings",
   "15166c1be00d83be": "Unavailable",
   "730cbd27813906fc": [
     [
@@ -39444,7 +39445,6 @@
   "1970dd579f8318a4": "Processed tokens",
   "75c9bfc379dc7215": "Uncached input",
   "4d2f2a8680252882": "Output",
-  "3871b65032981a52": "Cache savings",
   "d31a081b889a9bd7": "Usage breakdown",
   "867635f7b1a0258b": "Hour",
   "1a0bf0162853daed": "Day",
@@ -40719,6 +40719,7 @@
   "a91b697de4a5c242": "No active AI provider configured on this machine",
   "0619b8e4b3fdea58": "Could not create Bot session",
   "003bdc5f014b9d4d": "Could not activate Bot Duty",
+  "eeb82421c89cc2dd": "Specialist hired, but sentinel could not start",
   "92217c9fd9cf743e": "Specialist hired and on duty",
   "c0a9dac4f8254095": "Specialist name",
   "bd357e8f03a3a98b": "Short duty subtitle",

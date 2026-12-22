@@ -1726,8 +1726,9 @@ export function HireBotDialogHost() {
       return;
     }
 
+    let sentinelError: string | null = null;
     if (preset.sentinel) {
-      await upsertSentinel({
+      const sentinelResult = await upsertSentinel({
         environmentId: effectiveEnvId,
         input: {
           botThreadId: threadId,
@@ -1740,15 +1741,27 @@ export function HireBotDialogHost() {
           nextDueAt: new Date(Date.now() + 5_000).toISOString(),
         },
       });
+      if (sentinelResult._tag === "Failure" && !isAtomCommandInterrupted(sentinelResult)) {
+        const err = squashAtomCommandFailure(sentinelResult);
+        sentinelError = err instanceof Error ? err.message : gt`Try again.`;
+      }
     }
 
     setBusy(false);
     closeHireDialog();
     setSidebarBotsOnlyFilter(true);
-    toastManager.add({
-      type: "success",
-      title: gt`Specialist hired and on duty`,
-    });
+    if (sentinelError !== null) {
+      toastManager.add({
+        type: "error",
+        title: gt`Specialist hired, but sentinel could not start`,
+        description: sentinelError,
+      });
+    } else {
+      toastManager.add({
+        type: "success",
+        title: gt`Specialist hired and on duty`,
+      });
+    }
     void navigate({
       to: "/$environmentId/$threadId",
       params: { environmentId: effectiveEnvId, threadId },

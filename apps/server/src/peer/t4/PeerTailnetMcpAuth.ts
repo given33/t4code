@@ -1,3 +1,4 @@
+import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -9,6 +10,7 @@ import * as TailscaleHost from "../../tailscale/TailscaleHost.ts";
 import * as PeerTailnetTlsServer from "../PeerTailnetTlsServer.ts";
 import {
   formatTailnetRouteHeader,
+  isRfc1918LanAddress,
   PeerNetworkInterfaces,
   resolveSelfPeerTailnetRoute,
 } from "../tailnetRoute.ts";
@@ -37,9 +39,44 @@ export const makePeerTailnetMcpAuth = Effect.gen(function* () {
     ? PeerTailnetTlsServer.tryNextPeerTailnetRouteEpoch(stateDir)
     : undefined;
 
+  const stripHostPort = (raw: string | undefined): string | null => {
+    if (!raw) return null;
+    const first = raw.split(",")[0]?.trim().toLowerCase() ?? "";
+    if (!first) return null;
+    if (first.startsWith("[")) {
+      const close = first.indexOf("]");
+      return close > 1 ? first.slice(1, close) : null;
+    }
+    const colon = first.indexOf(":");
+    const host = (colon === -1 ? first : first.slice(0, colon)).replace(/^::ffff:/, "");
+    return host.length > 0 ? host : null;
+  };
+
+  const isDirectHost = (host: string | null): boolean =>
+    host !== null &&
+    (isLocalLoopbackHost(host) || isTailnetHost(host) || isRfc1918LanAddress(host));
+
   /** Whether the request came in on the Tailscale direct port, where only linked sessions may call. */
   const onTlsPort = (request: HttpServerRequest.HttpServerRequest) =>
     PeerTailnetTlsServer.isPeerTailnetTlsRequest(request);
+
+  /** Whether an inbound linked MCP request arrived directly over loopback, LAN, or Tailscale. */
+  const isDirectRequest = (request: HttpServerRequest.HttpServerRequest): boolean => {
+    if (onTlsPort(request)) return true;
+    const headers = request.headers;
+    if (headers["cf-ray"] !== undefined || headers["cf-connecting-ip"] !== undefined) {
+      return false;
+    }
+    const hostHeader = stripHostPort(headers["x-forwarded-host"] ?? headers.host);
+    if (!isDirectHost(hostHeader)) return false;
+    if (headers["x-forwarded-for"] !== undefined || headers.forwarded !== undefined) {
+      // Allow local Tailscale Serve forwarding (*.ts.net) while failing closed on other proxies.
+      return hostHeader !== null && isTailnetHost(hostHeader);
+    }
+    const remote = Option.getOrUndefined(request.remoteAddress);
+    if (remote === undefined) return true;
+    return isDirectHost(stripHostPort(remote));
+  };
 
   /** The refusal for a non-linked session on the Tailscale direct port, if any. */
   const refusal = (request: HttpServerRequest.HttpServerRequest, client: Client) =>
@@ -66,5 +103,5 @@ export const makePeerTailnetMcpAuth = Effect.gen(function* () {
         );
   });
 
-  return { onTlsPort, refusal, withRouteHeader };
+  return { onTlsPort, isDirectRequest, refusal, withRouteHeader };
 });

@@ -104,12 +104,12 @@ it("classifies repository realms and direct peer transports fail-closed", () => 
     ),
   ).toBe("company");
 
-  // Unavailable git probes or folders without remotes never leak into personal cloud routing.
+  // Unavailable git probes fail closed to company so transient probe errors never leak into relay.
   expect(
     classifyIdentitiesRealm([{ canonicalKey: "github.com/imetn/t4code" }], {
       hasUnavailable: true,
     }),
-  ).toBe("local-only");
+  ).toBe("company");
   expect(classifyIdentitiesRealm([null])).toBe("local-only");
   expect(classifyIdentitiesRealm([{ canonicalKey: "git.corp.local/team/app" }])).toBe("local-only");
 

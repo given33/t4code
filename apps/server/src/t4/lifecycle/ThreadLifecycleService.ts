@@ -560,15 +560,23 @@ const make = Effect.gen(function* () {
     }
 
     // 1. Stop thread (fencing T4 reactors) and drain active waits cleanly.
+    let stopFailed = false;
     if (thread.activeRunId !== null || inspection.activeWaitCount > 0) {
       const stopUuid = yield* random.uuidV4();
-      yield* orchestrator
+      const stopResult = yield* orchestrator
         .dispatch({
           type: "thread.stop",
           threadId: input.threadId,
           commandId: CommandId.make(`t4-safe-kill:stop:${input.threadId}:${stopUuid}`),
         })
-        .pipe(Effect.provideService(DispatchModeLimit, undefined), Effect.ignore);
+        .pipe(Effect.provideService(DispatchModeLimit, undefined), Effect.result);
+      if (stopResult._tag === "Failure") {
+        stopFailed = true;
+        yield* Effect.logWarning("T4Lifecycle.safeKill failed to stop active thread", {
+          threadId: input.threadId,
+          error: stopResult.failure,
+        });
+      }
     }
 
     let cancelledWaits = 0;
@@ -707,11 +715,36 @@ const make = Effect.gen(function* () {
               keptReason: "Another live provider session is open in this worktree.",
             };
           }
+          if (stopFailed) {
+            return {
+              removed: false,
+              keptReason: "Could not stop the active thread before removing its worktree.",
+            };
+          }
           const repository = yield* resolveWorktreeRepository(worktreePath).pipe(
             Effect.orElseSucceed(() => project?.workspaceRoot ?? null),
           );
           if (repository === null) {
             return { removed: false, keptReason: "Unable to resolve parent Git repository." };
+          }
+          // Re-verify worktree cleanliness inside the lease after stopping so writes made between
+          // inspectKill and thread.stop are never wiped out (especially when submodules force removal).
+          if (input.forceConfirmed !== true) {
+            const recheck = yield* inspectGitWorktree(
+              worktreePath,
+              project?.workspaceRoot ?? null,
+            ).pipe(Effect.result);
+            if (
+              recheck._tag === "Failure" ||
+              recheck.success.warnings.some((warning) =>
+                DESTRUCTIVE_WARNING_KINDS.has(warning.kind),
+              )
+            ) {
+              return {
+                removed: false,
+                keptReason: "Worktree gained uncommitted or unmerged changes before removal.",
+              };
+            }
           }
           yield* Effect.scoped(
             removeLinkedWorktree({

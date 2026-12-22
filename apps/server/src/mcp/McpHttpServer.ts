@@ -485,6 +485,14 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       limited.thread === undefined ? undefined : yield* lookupForge(limited.thread.threadId);
     return {
       ...limited,
+      ...(limited.client?.linked === true
+        ? {
+            client: {
+              ...limited.client,
+              directTransport: peerTailnet.isDirectRequest(request),
+            },
+          }
+        : {}),
       questionCursor:
         limited.client?.linked === true
           ? request.headers[McpInvocationContext.QUESTION_CURSOR_HEADER]

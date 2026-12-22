@@ -38,7 +38,7 @@ export interface BotTurnHooksImpl {
     readonly scheduledTaskId: string;
     readonly messageId: MessageId;
     readonly isWebhook: boolean;
-  }) => Effect.Effect<void>;
+  }) => Effect.Effect<boolean>;
 }
 
 export interface BotTurnHooksService extends BotTurnHooksImpl {
@@ -49,7 +49,13 @@ const noopImpl: BotTurnHooksImpl = {
   isOnDutyBot: () => Effect.succeed(false),
   prepareBotTurn: () => Effect.succeed(noopPreparedBotTurn),
   recordScheduledGateCheck: () => Effect.void,
-  recordScheduledWake: () => Effect.void,
+  recordScheduledWake: (input) =>
+    input.isWebhook
+      ? Effect.logError("BotTurnHooks.recordScheduledWake invoked before BotService registration", {
+          botThreadId: input.botThreadId,
+          scheduledTaskId: input.scheduledTaskId,
+        }).pipe(Effect.as(true))
+      : Effect.succeed(true),
 };
 
 export class BotTurnHooks extends Context.Reference<BotTurnHooksService>(
