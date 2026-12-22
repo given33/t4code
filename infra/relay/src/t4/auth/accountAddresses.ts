@@ -19,31 +19,36 @@ export const layerT4AccountAddresses = Layer.effect(
     const t4Auth = yield* T4RelayAuthService.T4RelayAuthService;
     const clerkSecretKey = Redacted.value(config.clerkSecretKey).trim();
 
+    const verifiedDigests = Effect.fn("T4AccountAddresses.verifiedDigests")(function* (
+      userId: string,
+    ) {
+      if (t4Auth.isEnabled) {
+        const t4Digests = yield* t4Auth.verifiedEmailDigests(userId);
+        if (t4Digests.length > 0 || clerkSecretKey.length === 0) {
+          return t4Digests;
+        }
+      }
+      if (clerkSecretKey.length === 0) {
+        return [];
+      }
+      return yield* Effect.tryPromise({
+        try: async () => {
+          const client = createClerkClient({
+            secretKey: clerkSecretKey,
+            publishableKey: config.clerkPublishableKey,
+          });
+          const user = await client.users.getUser(userId);
+          return user.emailAddresses
+            .filter((address) => address.verification?.status === "verified")
+            .map((address) => hostRequestAddressDigest(address.emailAddress));
+        },
+        catch: (cause) => new HostRequests.HostRequestDirectoryError({ cause }),
+      });
+    });
+
     return HostRequests.AccountAddresses.of({
-      verifiedDigests: Effect.fn("T4AccountAddresses.verifiedDigests")(function* (userId) {
-        if (t4Auth.isEnabled) {
-          const t4Digests = yield* t4Auth.verifiedEmailDigests(userId);
-          if (t4Digests.length > 0 || clerkSecretKey.length === 0) {
-            return t4Digests;
-          }
-        }
-        if (clerkSecretKey.length === 0) {
-          return [];
-        }
-        return yield* Effect.tryPromise({
-          try: async () => {
-            const client = createClerkClient({
-              secretKey: clerkSecretKey,
-              publishableKey: config.clerkPublishableKey,
-            });
-            const user = await client.users.getUser(userId);
-            return user.emailAddresses
-              .filter((address) => address.verification?.status === "verified")
-              .map((address) => hostRequestAddressDigest(address.emailAddress));
-          },
-          catch: (cause) => new HostRequests.HostRequestDirectoryError({ cause }),
-        });
-      }),
+      listDigests: verifiedDigests,
+      verifiedDigests,
     });
   }),
 );
