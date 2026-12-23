@@ -519,6 +519,7 @@ export function IssueDetailPanel({
     lineBreaks: false,
     threadRef,
     repository: null,
+    projectId: reference.projectId,
   };
 
   const timeline: ReadonlyArray<TimelineItem> = [
