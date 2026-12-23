@@ -30,7 +30,7 @@ import {
 } from "@t3tools/shared/nodeRuntime";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Digest from "effect/crypto/Digest";
-import * as SecureRandom from "effect/crypto/SecureRandom";
+import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -69,6 +69,8 @@ import { isLauncherExecutable } from "../localBinaryProbe.ts";
 import { brokenRuntimeError } from "../providerCompatibility.ts";
 import * as AntigravityUsage from "./AntigravityUsage.ts";
 import {
+  ANTIGRAVITY_HELPER_RESOURCE_MESSAGE,
+  AntigravityHelperResourceError,
   antigravityAuthConfigIssue,
   antigravityAuthLabel,
   antigravityAuthUsesBrowser,
@@ -118,6 +120,7 @@ import { discoverAntigravitySkills, resolveAntigravityUserHome } from "./Antigra
 const DRIVER = ProviderDriverKind.make("antigravity");
 const decodeSettings = Schema.decodeSync(AntigravitySettings);
 const isNodeRuntimeUnavailableError = Schema.is(NodeRuntimeUnavailableError);
+const isAntigravityHelperResourceError = Schema.is(AntigravityHelperResourceError);
 const isAcpRequestError = Schema.is(AcpErrors.AcpRequestError);
 const isProviderSetupError = Schema.is(ProviderSetupError);
 const isAcpErrorDetails = Schema.is(Schema.Struct({ details: Schema.String }));
@@ -421,7 +424,6 @@ export const AntigravityDriver: ProviderDriver<
     config,
   }) {
     const digest = yield* Digest.Digest;
-    const random = yield* SecureRandom.SecureRandom;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -706,7 +708,14 @@ export const AntigravityDriver: ProviderDriver<
                 detail: nodeRuntimeUnavailableMessage("Antigravity sign-in"),
                 cause,
               })
-            : cause,
+            : isAntigravityHelperResourceError(cause.cause)
+              ? new ProviderSetupError({
+                  instanceId,
+                  operation: "start",
+                  detail: ANTIGRAVITY_HELPER_RESOURCE_MESSAGE,
+                  cause,
+                })
+              : cause,
         ),
       );
       const profile =
@@ -783,7 +792,7 @@ export const AntigravityDriver: ProviderDriver<
         childProcessSpawner: spawner,
         spawn,
         profileMcpNames,
-      }).pipe(Effect.provideService(SecureRandom.SecureRandom, random));
+      });
       // A custom or PATH executable has no version until it answers initialize.
       const startCompatible = Effect.fn("AntigravityDriver.startCompatible")(function* () {
         const version = (yield* runtime.initialize()).agentInfo?.version;

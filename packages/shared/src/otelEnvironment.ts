@@ -67,7 +67,12 @@ export const isCiEnvironment = (env: Readonly<Record<string, string | undefined>
 export const isDoNotTrackSet = (env: Readonly<Record<string, string | undefined>>) =>
   T3CODE_TRUE.includes(env.DO_NOT_TRACK?.trim().toLowerCase() ?? "");
 
-export const isRelayTracingEnabled = (_env: Readonly<Record<string, string | undefined>>) => false;
+// Outbound relay tracing is permanently disabled in T4. The optional second argument accepts the
+// upstream tier signature from call sites but never changes the result.
+export const isRelayTracingEnabled = (
+  _env: Readonly<Record<string, string | undefined>>,
+  _telemetry?: unknown,
+): boolean => false;
 
 export type SignalName = "traces" | "metrics" | "logs";
 

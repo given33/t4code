@@ -21,6 +21,7 @@ import {
   installFakeEnvironment,
   type FakeDriver,
 } from "../../../test/fakeEnvironment";
+import { openApp } from "../../../test/openApp";
 import { render } from "../../../test/render";
 
 // The socket is the only fake layer; see test/appScenarios.renders.tsx.
@@ -99,22 +100,13 @@ it("starting without a project moves focus to the newly mounted No project trigg
   using _scratchRpc = answerRpc(WS_METHODS.projectsEnsureScratch, () =>
     Effect.succeed({ projectId: scratchProjectId }),
   );
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
 
   const emptyDraft = DraftId.make("draft-scratch-focus-empty");
   useComposerDraftStore
     .getState()
     .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), emptyDraft);
 
-  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${emptyDraft}`] }));
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/draft/${emptyDraft}`);
 
   const startScratchButton = page.getByRole("button", { name: "or start without a project" });
   await expect.element(startScratchButton).toBeVisible();
@@ -138,19 +130,13 @@ it("lays a right-to-left project name out right to left in the project tooltip",
   using _environment = installFakeEnvironment([], {
     extraProjects: [{ id: rtlProjectId, title: projectTitle }],
   });
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
 
   const draftId = DraftId.make("draft-rtl-project-tooltip");
   useComposerDraftStore
     .getState()
     .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, rtlProjectId), draftId);
 
-  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await using _app = await openApp(`/draft/${draftId}`);
 
   const trigger = page.getByRole("combobox", { name: projectTitle });
   await expect.element(trigger).toBeVisible();

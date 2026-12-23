@@ -1,3 +1,4 @@
+import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import {
@@ -191,6 +192,7 @@ function ProviderSetupActions({
       (!usesCustomBinary &&
         Boolean(installation?.installedVersion) &&
         installation?.version === installation?.installedVersion));
+  const checking = !installed && isProviderCheckPending(provider);
   const queryError = authQuery.error ?? installQuery.error;
   const actionsDisabled = pendingLabel !== null || queryError !== null;
   const installationStatusMessage =
@@ -204,25 +206,27 @@ function ProviderSetupActions({
           ? gt`Extracting ${{ name }}.`
           : installation?.phase === "verifying"
             ? gt`Checking ${{ name }}.`
-            : installed
-              ? hasUpdate && latestVersionLabel
-                ? currentVersionLabel
-                  ? gt`${{ current: currentVersionLabel }} → ${{ latest: latestVersionLabel }}`
-                  : gt`Update available · ${{ version: latestVersionLabel }}`
-                : isUpToDate
+            : checking
+              ? gt`Checking ${{ name }}.`
+              : installed
+                ? hasUpdate && latestVersionLabel
                   ? currentVersionLabel
-                    ? gt`${{ version: currentVersionLabel }} · Up to date`
-                    : gt`Installed · Up to date`
-                  : currentVersionLabel
-                    ? gt`Installed · ${{ version: currentVersionLabel }}`
-                    : gt`Installed.`
-              : usesCustomBinary
-                ? enabled
-                  ? gt`The configured ${{ name }} binary is unavailable.`
-                  : gt`The configured ${{ name }} binary has not been checked.`
-                : installation?.totalBytes
-                  ? gt`${{ size: Math.ceil(installation.totalBytes / 1_000_000) }} MB download.`
-                  : gt`Not installed.`;
+                    ? gt`${{ current: currentVersionLabel }} → ${{ latest: latestVersionLabel }}`
+                    : gt`Update available · ${{ version: latestVersionLabel }}`
+                  : isUpToDate
+                    ? currentVersionLabel
+                      ? gt`${{ version: currentVersionLabel }} · Up to date`
+                      : gt`Installed · Up to date`
+                    : currentVersionLabel
+                      ? gt`Installed · ${{ version: currentVersionLabel }}`
+                      : gt`Installed.`
+                : usesCustomBinary
+                  ? enabled
+                    ? gt`The configured ${{ name }} binary is unavailable.`
+                    : gt`The configured ${{ name }} binary has not been checked.`
+                  : installation?.totalBytes
+                    ? gt`${{ size: Math.ceil(installation.totalBytes / 1_000_000) }} MB download.`
+                    : gt`Not installed.`;
 
   async function checkForUpdates() {
     if (checkingUpdatesRef.current) return;
@@ -388,6 +392,7 @@ function ProviderSetupActions({
                     <T>Cancel installation</T>
                   </Button>
                 ) : !installActive &&
+                  !checking &&
                   provider.setup?.canInstall &&
                   !usesCustomBinary &&
                   (managedRuntime ||

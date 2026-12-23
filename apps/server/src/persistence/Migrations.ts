@@ -504,6 +504,7 @@ const migrationEntries = [
     "ProviderAutoUpdateReleases",
     () => import("./Migrations/178_ProviderAutoUpdateReleases.ts"),
   ],
+  [179, "ScheduledTaskCreatedFrom", () => import("./Migrations/179_ScheduledTaskCreatedFrom.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

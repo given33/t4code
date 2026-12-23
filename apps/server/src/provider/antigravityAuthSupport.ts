@@ -128,7 +128,9 @@ export const readAntigravityAccountEmail = Effect.fn("readAntigravityAccountEmai
     const email = yield* fileSystem.readFileString(path.join(acpDirectory, fileName)).pipe(
       Effect.map((contents) =>
         decodeAntigravityTokenMetadata(contents).pipe(
-          Option.map((parsed) => parsed.id_token_email?.trim() || parsed.email?.trim() || undefined),
+          Option.map(
+            (parsed) => parsed.id_token_email?.trim() || parsed.email?.trim() || undefined,
+          ),
           Option.getOrUndefined,
         ),
       ),
@@ -210,6 +212,22 @@ export interface AntigravityAuthorizationUrl {
 
 function authSupportError(detail: string, cause?: unknown) {
   return new AcpErrors.AcpTransportError({ detail, cause });
+}
+
+const AntigravityHelperResourceCode = Schema.Literals(["EAGAIN", "EMFILE", "ENFILE", "ENOMEM"]);
+const isHelperResourceFailure = Schema.is(Schema.Struct({ code: AntigravityHelperResourceCode }));
+
+export const ANTIGRAVITY_HELPER_RESOURCE_MESSAGE =
+  "Antigravity's helper process could not start because system resources are temporarily unavailable. Try again shortly.";
+
+/** The OS had no process, file or memory capacity to launch the browser helper. */
+export class AntigravityHelperResourceError extends Schema.TaggedError<AntigravityHelperResourceError>()(
+  "AntigravityHelperResourceError",
+  { code: AntigravityHelperResourceCode, cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return ANTIGRAVITY_HELPER_RESOURCE_MESSAGE;
+  }
 }
 
 // The 1.5 CLI answers `authenticate` with this internal error when it has no sign-in and no display.
@@ -923,17 +941,27 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   if (!input.skipBrowserPreflight) {
     const expectedLine = `${ANTIGRAVITY_AUTH_BROWSER_MARKER}"${browserPreflightUrl}"`;
     const verifyOnce = Effect.gen(function* () {
-      const child = yield* spawner.spawn(
-        ChildProcess.make(
-          helperExecutable,
-          ["-e", browserHelperSource, "--", browserPreflightUrl],
-          {
-            env: environment,
-            extendEnv: false,
-            shell: false,
-          },
-        ),
-      );
+      const child = yield* spawner
+        .spawn(
+          ChildProcess.make(
+            helperExecutable,
+            ["-e", browserHelperSource, "--", browserPreflightUrl],
+            {
+              env: environment,
+              extendEnv: false,
+              shell: false,
+            },
+          ),
+        )
+        .pipe(
+          Effect.mapError((cause) => {
+            if (!isHelperResourceFailure(cause.cause)) return cause;
+            return authSupportError(
+              ANTIGRAVITY_HELPER_RESOURCE_MESSAGE,
+              new AntigravityHelperResourceError({ code: cause.cause.code, cause }),
+            );
+          }),
+        );
       const [stdout, stderr, exitCode] = yield* Effect.all(
         [
           collectUint8StreamText({ stream: child.stdout, maxBytes: 4_096 }),
@@ -967,7 +995,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
       Effect.mapError((error) =>
         error._tag === "AcpTransportError"
           ? error
-          : authSupportError("Antigravity browser suppression could not be verified."),
+          : authSupportError("Antigravity browser suppression could not be verified.", error),
       ),
     );
   }

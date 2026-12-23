@@ -7,6 +7,8 @@ import * as Option from "effect/Option";
 import * as Tracer from "effect/Tracer";
 import type { HttpClient } from "effect/http";
 
+import { scrubErrorTag } from "./telemetryScrub.ts";
+
 export interface RelayClientTracingConfig {
   readonly tracesUrl: string;
   readonly tracesDataset: string;
@@ -68,10 +70,9 @@ export const withLocalTracing = <A, E, R>(effect: Effect.Effect<A, E, R>): Effec
 
 // Relay exports keep error types. Messages and stacks can contain customer data.
 function traceSafeError(value: unknown, seen = new WeakSet<object>()): Error {
-  const name =
-    typeof value === "object" && value !== null && "name" in value && typeof value.name === "string"
-      ? value.name
-      : "Error";
+  const name = scrubErrorTag(
+    typeof value === "object" && value !== null && "name" in value ? value.name : undefined,
+  );
 
   let cause: Error | undefined;
   if (typeof value === "object" && value !== null && !seen.has(value)) {
@@ -136,11 +137,35 @@ export function nonInterferingTracer(delegate: Tracer.Tracer): Tracer.Tracer {
   });
 }
 
-// Outbound relay tracing is permanently disabled; always provide an empty tracer.
+/**
+ * Whether relay traces may leave, as numbered intervals. T4 never exports relay traces; the
+ * primitive is retained so upstream consent-shaped call sites compile and stay inert.
+ */
+export interface RelayTracingConsent {
+  /** The current interval, or null while tracing is not allowed. */
+  readonly current: () => number | null;
+  /** Call right after an input of `isAllowed` changes, so a short opt-out is not missed. */
+  readonly update: () => void;
+}
+
+export function makeConsent(isAllowed: () => boolean): RelayTracingConsent {
+  let interval = 0;
+  // Every denied read ends the interval, so an input changed without `update` still counts.
+  const current = () => {
+    if (isAllowed()) return interval;
+    interval += 1;
+    return null;
+  };
+  return { current, update: current };
+}
 export function layer(
   _config: RelayClientTracingConfig | null,
   _resource: RelayClientTracingResource,
-  _options?: { readonly isEnabled?: () => boolean },
+  _options?: {
+    readonly isEnabled?: () => boolean;
+    readonly consent?: RelayTracingConsent;
+  },
 ): Layer.Layer<never, never, HttpClient.HttpClient> {
+  // Outbound relay tracing is permanently disabled; always provide an empty tracer.
   return Layer.succeed(RelayClientTracer, Option.none());
 }

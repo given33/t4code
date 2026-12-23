@@ -17,6 +17,7 @@ import { ManagedRelayAuthProvider } from "../../cloud/managedAuth";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { clerkAppearance } from "./clerkAppearance";
 import { registerClerkLoadRetryHandler } from "./clerkLoadFailure";
+import { preloadClerkScript } from "./preloadClerkScript";
 
 const SDK_METADATA = { name: "@clerk/electron", version: "0.1.20" } as const;
 const CLERK_CLIENT_JWT_KEY = "__clerk_client_jwt";
@@ -360,6 +361,7 @@ export default function ElectronManagedAuthShell({
   >;
   const uiProp = { ClerkUI: uiLoader.promise } as unknown as Ui;
   const allowedRedirectProtocols = defaultAllowedRedirectProtocols();
+  preloadClerkScript(clerkUIScriptUrl({ publishableKey }));
 
   return (
     <InternalClerkProvider

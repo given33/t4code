@@ -1889,6 +1889,14 @@ function splitTrailingActivityGroup(entry: ThreadFeedActivityGroup) {
   return split;
 }
 
+/** A note the agent sent alongside its turn, which is never the turn's answer. */
+export function isAsyncFeedMessage(message: ThreadFeedMessage): boolean {
+  return (
+    message.projectedItem?.item.type === "assistant_message" &&
+    message.projectedItem.item.delivery === "async"
+  );
+}
+
 function isSteerMessage(message: ThreadFeedMessage): boolean {
   return (
     message.role === "user" &&

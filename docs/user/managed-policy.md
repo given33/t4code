@@ -99,6 +99,33 @@ reads the policy only when it starts, so "Restart T3 Code to apply the installed
 still enforces the old one. In Settings, users see that your organization manages the environment,
 and each locked control shows **Managed by**.
 
+## Host the policy remotely
+
+Deploy a pointer once, then change the policy by replacing one file on a web server:
+
+1. Create a signing key: `openssl genpkey -algorithm ed25519 -out key.pem`, then `openssl pkey -in key.pem -pubout`. Keep `key.pem` private.
+2. Sign the policy and publish the result at an `https` URL that needs no sign-in and does not redirect: `t3 policy sign policy.json --key key.pem --url https://it.example.com/t4.jwt > t4.jwt`.
+3. Deploy this pointer in any location above, except the Windows GPO template: use the registry `Policy` value or the policy file there. It cannot hold `settings` or `limits` of its own. `t3 policy check` on the pointer confirms that the published policy works.
+
+```json
+{
+  "schemaVersion": 1,
+  "organization": "Example Corp",
+  "remote": {
+    "url": "https://it.example.com/t4.jwt",
+    "publicKeys": ["-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"]
+  }
+}
+```
+
+T4 Code downloads the policy every time it starts. If it cannot download or use it, it applies the last copy that worked. With no such copy, it **refuses to start**, so make sure each machine can reach the URL the first time.
+
+To start without restrictions in that case instead, add `"required": false` to `remote`. Do not use this when the policy is a security control: the saved copy is in the user's home folder, so a user who deletes it and blocks the URL gets around the policy.
+
+T4 Code also accepts any earlier policy you signed for the same URL. To retire one, sign with a new key and remove the old key from the pointer.
+
+To change the signing key, deploy both public keys in `publicKeys`, publish a policy signed with the new key, then remove the old one. Versions without remote policy support refuse to start with a pointer, so update T4 Code first.
+
 ## Change or remove a policy
 
 After you deploy, change, or remove a policy, restart the T3 Code server on the machine: quit and

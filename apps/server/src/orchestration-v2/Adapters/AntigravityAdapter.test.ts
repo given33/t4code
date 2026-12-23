@@ -1864,7 +1864,12 @@ describe("AntigravityAdapter work after the prompt ends", () => {
       });
       const turn = yield* agy.thread.startTurn("continue");
       const { failure } = yield* turn.awaitTerminal();
-      assert.equal(failure?.code, full ? "provider_storage_full" : null, failure?.message);
+      // An exit with no other cause keeps the plain process code, which the crash count reads.
+      assert.equal(
+        failure?.code,
+        full ? "provider_storage_full" : "process_exited",
+        failure?.message,
+      );
       assert.notInclude(failure!.message, "/private/sess");
       if (full) {
         assert.equal(failure?.retryable, false);
@@ -1918,6 +1923,7 @@ describe("AntigravityAdapter work after the prompt ends", () => {
       assert.equal(commandStatus(), "running");
       // Its exit may never be reported, so it must not pin the session or block worktree switches.
       assert.isFalse(yield* agy.harness.session.hasPendingBackgroundWork!);
+      assert.isTrue(yield* agy.harness.session.hasRunningDetachedCommand!);
       yield* agy.send(u.cmdDone(agy.command));
       yield* agy.harness.awaitEventOf(
         "turn_item.updated",
@@ -1925,6 +1931,7 @@ describe("AntigravityAdapter work after the prompt ends", () => {
           e.turnItem.nativeItemRef?.nativeId === agy.command.toolCallId &&
           e.turnItem.status === "completed",
       );
+      assert.isFalse(yield* agy.harness.session.hasRunningDetachedCommand!);
     }).pipe(Effect.provide(layerSession)),
   );
 

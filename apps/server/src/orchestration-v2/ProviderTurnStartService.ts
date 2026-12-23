@@ -1856,11 +1856,15 @@ export const layer: Layer.Layer<
         );
       const promptMessage = withMessageReferences(providerMessage, session, opensThread);
       // Keep the item ID in the handoff so the next turn knows the retry delivered it.
-      const historyWithPromptReference = (items: ReadonlyArray<OrchestrationV2TurnItem>) =>
+      const historyWithPromptReference = (
+        items: ReadonlyArray<ProjectionStore.ProviderSwitchHistoryItem>,
+      ) =>
         promptMessage.text === providerMessage.text
           ? items
           : items.map((item) =>
-              item.type === "user_message" && item.messageId === providerMessage.id
+              "type" in item &&
+              item.type === "user_message" &&
+              item.messageId === providerMessage.id
                 ? { ...item, text: promptMessage.text }
                 : item,
             );
@@ -2066,6 +2070,12 @@ export const layer: Layer.Layer<
             ...(handoff.delivery?.omittedItemIds ?? []),
           ]),
         ]);
+        const coveredRuns = settledHandoffs.flatMap(
+          (handoff) => handoff.history?.omittedRuns ?? [],
+        );
+        const isCovered = (item: Pick<OrchestrationV2TurnItem, "id" | "runId" | "ordinal">) =>
+          coveredItemIds.has(item.id) ||
+          coveredRuns.some((run) => run.runId === item.runId && item.ordinal <= run.throughOrdinal);
         const droppedAttemptIds = new Set(
           projection.providerTurns
             .filter((turn) => !isDeliveredProviderTurn(turn))
@@ -2118,15 +2128,11 @@ export const layer: Layer.Layer<
                   item.runId !== null &&
                   (nativeInputRunIds.has(item.runId) ||
                     (legacyInputRunIds.has(item.runId) &&
-                      !coveredItemIds.has(item.id) &&
+                      !isCovered(item) &&
                       !legacyRecoveredRunIds.has(item.runId) &&
                       !rolledBackRunIds.has(item.runId)));
                 if (item.runId === run.id || (!acceptedNatively && !deliveredItemIds.has(item.id)))
-                  if (
-                    item.runId === run.id ||
-                    (!acceptedNatively && !deliveredItemIds.has(item.id))
-                  )
-                    return 0;
+                  return 0;
                 const historical = historicalMessage(item, senderNote);
                 const nativeAttachments =
                   item.type === "user_message" && acceptedNatively
@@ -2160,7 +2166,7 @@ export const layer: Layer.Layer<
           sameNativeThread,
           handoffUsage,
           deliveredItemIds,
-          coveredItemIds,
+          isCovered,
           acceptedAttempts,
           nativeInputRunIds,
           legacyInputRunIds,
@@ -2183,15 +2189,17 @@ export const layer: Layer.Layer<
       };
       const prepareRetryHandoff = Effect.fn("ProviderTurnStartService.prepareRetryHandoff")(
         function* (context: ReturnType<typeof handoffContextForThread>) {
-          const { missedRunIds, coveredItemIds, missedRuns, acceptedAttempts } = context;
+          const { missedRunIds, isCovered, missedRuns, acceptedAttempts } = context;
           const missedHistory =
             missedRunIds.size === 0
               ? []
-              : (yield* projectionStore.getTurnStartHistory(input.threadId, [
+              : (yield* projectionStore.getProviderSwitchHistory(input.threadId, [
                   ...missedRunIds,
-                ])).filter((item) => item.runId !== null && missedRunIds.has(item.runId));
+                ])).flatMap((item) => ("skipped" in item ? [] : [item]));
           const missedItems = missedHistory.filter(
-            (item) => !coveredItemIds.has(item.id) && historicalMessage(item, senderNote) !== null,
+            (item) =>
+              !isCovered(item) &&
+              ("unread" in item || historicalMessage(item, senderNote) !== null),
           );
           // The resume fallback summary already covers every earlier run in order. A
           // retry copy after it would rank older missed requests as the newest history.
@@ -2233,6 +2241,7 @@ export const layer: Layer.Layer<
             lastPromptOrdinal = Math.max(lastPromptOrdinal, source.ordinal);
           }
           const attachments = missedHistory.flatMap((item) =>
+            "type" in item &&
             item.type === "user_message" &&
             item.runId !== null &&
             (runsById.get(item.runId)?.ordinal ?? 0) > lastPromptOrdinal
@@ -2269,9 +2278,10 @@ export const layer: Layer.Layer<
                 )
               : []),
             ...historyWithPromptReference(
-              history.filter((item) =>
-                item.runId === null ? boundary === 0 : includedRunIds.has(item.runId),
-              ),
+              (yield* projectionStore.getProviderSwitchHistory(input.threadId, [
+                ...includedRunIds,
+                ...(boundary === 0 ? [null] : []),
+              ])).flatMap((item) => ("skipped" in item ? [] : [item])),
             ),
           ];
           // Rolling back every earlier run (editing the only message) leaves nothing to carry

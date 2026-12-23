@@ -1,7 +1,6 @@
 import { ProviderDriverKind, TextGenerationError } from "@t3tools/contracts";
 import { KiroSettings } from "../settings.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -96,7 +95,6 @@ export type KiroDriverEnv =
   | ChildProcessSpawner.ChildProcessSpawner
   | HttpClient.HttpClient
   | ProviderLatestVersions.ProviderLatestVersions
-  | SecureRandom.SecureRandom
   | ProviderHost.ProviderHost;
 
 export const KiroDriver: ProviderDriver<KiroSettings, KiroDriverEnv> = {
@@ -116,7 +114,6 @@ export const KiroDriver: ProviderDriver<KiroSettings, KiroDriverEnv> = {
     config,
   }) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const crypto = yield* SecureRandom.SecureRandom;
     const httpClient = yield* HttpClient.HttpClient;
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const maintenanceCapabilities = makeKiroMaintenanceCapabilities(httpClient);
@@ -158,7 +155,6 @@ export const KiroDriver: ProviderDriver<KiroSettings, KiroDriverEnv> = {
               }),
             ),
             Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-            Effect.provideService(SecureRandom.SecureRandom, crypto),
             Effect.provideService(HttpClient.HttpClient, httpClient),
             Effect.provideService(ProviderLatestVersions.ProviderLatestVersions, latestVersions),
           ),

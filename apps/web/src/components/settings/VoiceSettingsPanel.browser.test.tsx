@@ -645,7 +645,6 @@ it.each([
     }
   },
 );
-
 it("caps progress while downloading, recovers from a failed poll, and reports a failed initial load", async () => {
   const target = new PrimaryConnectionTarget({
     environmentId: EnvironmentId.make("voice-progress"),

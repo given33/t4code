@@ -1182,11 +1182,19 @@ describe("source control tools", () => {
                     layer(43, "open", "ddd"),
                   ],
                 }),
-          runAction: (input) => Effect.sync(() => void actions.push(input)),
-          summary: () => Effect.succeed({ state: "merged" } as never),
+          runAction: (input) =>
+            Effect.sync(() => {
+              actions.push(input);
+              return input.replyWithSummary ? ({ state: "merged" } as never) : undefined;
+            }),
+          summary: () => Effect.die("the merge was already confirmed"),
         },
       });
-      yield* harness.call("pull_request_merge", { expectedHeadSha: "ccc", stack: true });
+      const result = yield* harness.call("pull_request_merge", {
+        expectedHeadSha: "ccc",
+        stack: true,
+      });
+      expect(result).toMatchObject({ number: 42, state: "merged" });
       expect(actions).toMatchObject([
         {
           number: 42,
@@ -1251,6 +1259,63 @@ describe("source control tools", () => {
       // Nothing re-ran, or the watch has no answer to clear.
       expect(yield* rerun(false, false)).toEqual([]);
       expect(yield* rerun(undefined, true)).toEqual([]);
+    }),
+  );
+
+  it.effect("does not pass off unsearched PRs as matches on a host without text search", () =>
+    Effect.gen(function* () {
+      const listWith = Effect.fn(function* (searchesOnHost: boolean) {
+        const harness = yield* makeHarness({
+          thread: branchThread,
+          pullRequests: {
+            list: () =>
+              Effect.succeed({
+                viewers: {},
+                providers: [
+                  {
+                    host: "dev.azure.com",
+                    kind: SourceControlProviderKind.make("azure-devops"),
+                    searchesOnHost,
+                    actions: [],
+                    projectCount: 1,
+                    configured: true,
+                    detail: null,
+                  },
+                ],
+                entries: [
+                  {
+                    provider: SourceControlProviderKind.make("azure-devops"),
+                    host: "dev.azure.com",
+                    projectId: branchThread.projectId,
+                    projectTitle: "Project",
+                    repository: "org/project/repo",
+                    number: 7,
+                    title: "Unrelated change",
+                    url: "https://dev.azure.com/org/project/_git/repo/pullrequest/7",
+                    author: null,
+                    headBranch: "unrelated",
+                    baseBranch: "main",
+                    state: "open",
+                    isDraft: false,
+                    mergeability: "unknown",
+                    additions: 0,
+                    deletions: 0,
+                    createdAt: "2026-11-01T00:00:00Z",
+                    updatedAt: "2026-11-01T00:00:00Z",
+                    viewerReviewRequested: false,
+                    labels: [],
+                  },
+                ],
+                errors: [],
+                truncated: true,
+                nextCursors: {},
+              }),
+          },
+        });
+        return yield* harness.call("pull_request_list", { query: "TICKET-4711", limit: 1 });
+      });
+      // Dropping the row or saying the host did not search both satisfy this.
+      expect(yield* listWith(false)).not.toEqual(yield* listWith(true));
     }),
   );
 

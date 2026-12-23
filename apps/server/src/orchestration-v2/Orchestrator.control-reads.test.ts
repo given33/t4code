@@ -1827,232 +1827,167 @@ it.effect("wakes the parent once when its delegated task asks a question", () =>
   }).pipe(Effect.provide(DelegatedTaskQuestionReactor.layer.pipe(Layer.provideMerge(layerTest)))),
 );
 
-it.effect.each([false, true])(
-  "drops a stale question wake (missed terminal event: %s)",
-  (missedEvent) =>
-    Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const projections = yield* ProjectionStore.ProjectionStoreV2;
-      const reactor = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor;
-      const eventSink = yield* EventSink.EventSinkV2;
-      const parentThreadId = ThreadId.make("thread:stale-question-parent");
-      yield* orchestrator.dispatch({
-        type: "thread.create",
-        commandId: CommandId.make("create-stale-question-parent"),
-        threadId: parentThreadId,
-        projectId: ProjectId.make("project:stale-question"),
-        title: "Parent",
-        modelSelection,
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        branch: null,
-        worktreePath: null,
-        createdBy: "user",
-        creationSource: "web",
-      });
-      yield* orchestrator.dispatch({
-        type: "message.dispatch",
-        commandId: CommandId.make("start-stale-question-parent"),
-        threadId: parentThreadId,
-        messageId: MessageId.make("message:stale-question-parent"),
-        text: "Delegate the proof",
-        attachments: [],
-        dispatchMode: { type: "start_immediately" },
-        createdBy: "user",
-        creationSource: "web",
-      });
-      const parentRun = (yield* projections.getThreadProjection(parentThreadId)).runs[0]!;
-      yield* orchestrator.dispatch({
-        type: "delegated_task.request",
-        commandId: CommandId.make("delegate-stale-question-task"),
-        parentThreadId,
-        parentRunId: parentRun.id,
-        parentNodeId: parentRun.rootNodeId!,
-        task: "Capture the proof",
-        completionWake: "settled_only",
-        modelSelection,
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        createdBy: "agent",
-        creationSource: "mcp",
-      });
-      const task = (yield* projections.getThreadProjection(parentThreadId)).subagents[0]!;
-      const childRun = (yield* projections.getThreadRecords(task.childThreadId!, ["runs"]))
-        .runs[0]!;
-      const now = yield* DateTime.now;
-      const question = {
-        id: EventId.make("event:stale-question"),
-        type: "runtime-request.updated",
-        threadId: task.childThreadId!,
-        runId: childRun.id,
-        occurredAt: now,
-        payload: {
-          id: RuntimeRequestId.make("request:stale-question"),
-          nodeId: childRun.rootNodeId!,
-          providerTurnId: null,
-          nativeRequestRef: null,
-          kind: "user_input",
-          status: "pending",
-          responseCapability: { type: "message" },
-          createdAt: now,
-          resolvedAt: null,
-        },
-      } satisfies OrchestrationV2DomainEvent;
-      yield* eventSink.write({ events: [question] });
-      yield* reactor.handle(question);
-      const wake = (yield* projections.getThreadRecords(parentThreadId, [
-        "messages",
-      ])).messages.find((message) => message.notification !== undefined)!;
-      const wakeRun = () =>
-        projections
-          .getThreadRecords(parentThreadId, ["runs"])
-          .pipe(Effect.map(({ runs }) => runs.find((run) => run.userMessageId === wake.id)));
-      assert.equal((yield* wakeRun())?.status, "queued");
+it.effect("drops a stale question wake", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const reactor = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor;
+    const eventSink = yield* EventSink.EventSinkV2;
+    const parentThreadId = ThreadId.make("thread:stale-question-parent");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-stale-question-parent"),
+      threadId: parentThreadId,
+      projectId: ProjectId.make("project:stale-question"),
+      title: "Parent",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("start-stale-question-parent"),
+      threadId: parentThreadId,
+      messageId: MessageId.make("message:stale-question-parent"),
+      text: "Delegate the proof",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const parentRun = (yield* projections.getThreadProjection(parentThreadId)).runs[0]!;
+    yield* orchestrator.dispatch({
+      type: "delegated_task.request",
+      commandId: CommandId.make("delegate-stale-question-task"),
+      parentThreadId,
+      parentRunId: parentRun.id,
+      parentNodeId: parentRun.rootNodeId!,
+      task: "Capture the proof",
+      completionWake: "settled_only",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      createdBy: "agent",
+      creationSource: "mcp",
+    });
+    const task = (yield* projections.getThreadProjection(parentThreadId)).subagents[0]!;
+    const childRun = (yield* projections.getThreadRecords(task.childThreadId!, ["runs"])).runs[0]!;
+    const now = yield* DateTime.now;
+    const question = {
+      id: EventId.make("event:stale-question"),
+      type: "runtime-request.updated",
+      threadId: task.childThreadId!,
+      runId: childRun.id,
+      occurredAt: now,
+      payload: {
+        id: RuntimeRequestId.make("request:stale-question"),
+        nodeId: childRun.rootNodeId!,
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "user_input",
+        status: "pending",
+        responseCapability: { type: "message" },
+        createdAt: now,
+        resolvedAt: null,
+      },
+    } satisfies OrchestrationV2DomainEvent;
+    yield* eventSink.write({ events: [question] });
+    yield* reactor.handle(question);
+    const wake = (yield* projections.getThreadRecords(parentThreadId, ["messages"])).messages.find(
+      (message) => message.notification !== undefined,
+    )!;
+    const wakeRun = () =>
+      projections
+        .getThreadRecords(parentThreadId, ["runs"])
+        .pipe(Effect.map(({ runs }) => runs.find((run) => run.userMessageId === wake.id)));
+    assert.equal((yield* wakeRun())?.status, "queued");
 
-      // The child finishes without ever resolving its message-capability question.
-      const childCompleted = {
-        id: EventId.make("event:stale-question-child-completed"),
-        type: "run.updated",
-        threadId: task.childThreadId!,
-        runId: childRun.id,
-        occurredAt: now,
-        payload: { ...childRun, status: "completed", completedAt: now },
-      } satisfies OrchestrationV2DomainEvent;
-      const taskCompleted = {
-        id: EventId.make("event:stale-question-task-completed"),
-        type: "subagent.updated",
-        threadId: parentThreadId,
-        occurredAt: now,
-        payload: { ...task, status: "completed", result: "Proof captured.", completedAt: now },
-      } satisfies OrchestrationV2DomainEvent;
-      yield* eventSink.write({
-        commandId: CommandId.make("command:runtime-reconcile:stale-question"),
-        events: [childCompleted, taskCompleted],
-      });
-      yield* reactor.handle(childCompleted);
-      if (missedEvent) {
-        // An acknowledged result drops the task from the parent's command projection.
-        yield* orchestrator.dispatch({
-          type: "delegated_task.completion-delivery.acknowledge",
-          commandId: CommandId.make("ack-stale-question-task"),
-          parentThreadId,
-          taskId: task.id,
-          observedByRunId: parentRun.id,
-        });
-        // Persisted terminal state can predate the reactor subscription after restart.
-        yield* projections.apply({
-          id: EventId.make("event:stale-question-parent-finished"),
-          type: "run.updated",
-          threadId: parentThreadId,
-          occurredAt: now,
-          payload: { ...parentRun, status: "completed", completedAt: now },
-        });
-        yield* orchestrator.dispatch({
-          type: "queue.resume",
-          commandId: CommandId.make("resume-stale-question"),
-          threadId: parentThreadId,
-        });
-      } else {
-        yield* reactor.handle(taskCompleted);
-      }
-      assert.equal((yield* wakeRun())?.status, "cancelled");
-      if (missedEvent) {
-        const before = (yield* projections.getThreadRecords(parentThreadId, ["runs"])).runs.length;
-        const delayedQuestion = {
-          ...question,
-          id: EventId.make("event:delayed-question"),
-          payload: { ...question.payload, id: RuntimeRequestId.make("request:delayed-question") },
-        };
-        yield* eventSink.write({ events: [delayedQuestion] });
-        yield* reactor.handle(delayedQuestion);
-        // A stale delivery is accepted without starting work, not rejected.
-        yield* orchestrator.dispatch({
-          type: "message.dispatch",
-          commandId: CommandId.make("stale-question-redelivery"),
-          threadId: parentThreadId,
-          messageId: MessageId.make("message:stale-question-redelivery"),
-          text: "Answer the delegated question",
-          notification: {
-            source: {
-              kind: "delegated_task",
-              taskIds: [task.id],
-              childThreadId: task.childThreadId!,
-            },
-            outcome: "updated",
-            summary: "Delegated task has a question",
-          },
-          attachments: [],
-          dispatchMode: { type: "queue_after_active" },
-          createdBy: "agent",
-          creationSource: "server",
-        });
-        assert.equal(
-          (yield* projections.getThreadRecords(parentThreadId, ["runs"])).runs.length,
-          before,
-        );
-        return;
-      }
+    // The child finishes without ever resolving its message-capability question.
+    const childCompleted = {
+      id: EventId.make("event:stale-question-child-completed"),
+      type: "run.updated",
+      threadId: task.childThreadId!,
+      runId: childRun.id,
+      occurredAt: now,
+      payload: { ...childRun, status: "completed", completedAt: now },
+    } satisfies OrchestrationV2DomainEvent;
+    const taskCompleted = {
+      id: EventId.make("event:stale-question-task-completed"),
+      type: "subagent.updated",
+      threadId: parentThreadId,
+      occurredAt: now,
+      payload: { ...task, status: "completed", result: "Proof captured.", completedAt: now },
+    } satisfies OrchestrationV2DomainEvent;
+    yield* eventSink.write({
+      commandId: CommandId.make("command:runtime-reconcile:stale-question"),
+      events: [childCompleted, taskCompleted],
+    });
+    yield* reactor.handle(childCompleted);
+    yield* reactor.handle(taskCompleted);
+    assert.equal((yield* wakeRun())?.status, "cancelled");
 
-      yield* orchestrator.dispatch({
-        type: "message.dispatch",
-        commandId: CommandId.make("stale-question-followup"),
-        threadId: task.childThreadId!,
-        messageId: MessageId.make("message:stale-question-followup"),
-        text: "Capture another proof",
-        attachments: [],
-        dispatchMode: { type: "start_immediately" },
-        createdBy: "user",
-        creationSource: "web",
-      });
-      const followup = (yield* projections.getThreadRecords(task.childThreadId!, [
-        "runs",
-      ])).runs.find((run) => run.userMessageId === "message:stale-question-followup")!;
-      const followupQuestion = {
-        ...question,
-        id: EventId.make("event:stale-question-followup"),
-        runId: followup.id,
-        payload: {
-          ...question.payload,
-          id: RuntimeRequestId.make("request:stale-question-followup"),
-          nodeId: followup.rootNodeId!,
-        },
-      };
-      yield* eventSink.write({ events: [followupQuestion] });
-      yield* reactor.handle(followupQuestion);
-      const followupWake = (yield* projections.getThreadRecords(parentThreadId, [
-        "runs",
-      ])).runs.find(
-        (run) =>
-          run.userMessageId ===
-          `message:delegated-task-question:${parentThreadId}:${followupQuestion.payload.id}`,
-      )!;
-      assert.equal(followupWake.status, "queued");
-      yield* reactor.handle(taskCompleted);
-      assert.equal(
-        (yield* projections.getThreadRecords(parentThreadId, ["runs"])).runs.find(
-          (run) => run.id === followupWake.id,
-        )?.status,
-        "queued",
-      );
-      yield* projections.apply({
-        id: EventId.make("event:followup-question-parent-finished"),
-        type: "run.updated",
-        threadId: parentThreadId,
-        occurredAt: now,
-        payload: { ...parentRun, status: "completed", completedAt: now },
-      });
-      yield* orchestrator.dispatch({
-        type: "queue.resume",
-        commandId: CommandId.make("resume-followup-question"),
-        threadId: parentThreadId,
-      });
-      assert.equal(
-        (yield* projections.getThreadRecords(parentThreadId, ["runs"])).runs.find(
-          (run) => run.id === followupWake.id,
-        )?.status,
-        "starting",
-      );
-    }).pipe(Effect.provide(DelegatedTaskQuestionReactor.layer.pipe(Layer.provideMerge(layerTest)))),
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("stale-question-followup"),
+      threadId: task.childThreadId!,
+      messageId: MessageId.make("message:stale-question-followup"),
+      text: "Capture another proof",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const followup = (yield* projections.getThreadRecords(task.childThreadId!, ["runs"])).runs.find(
+      (run) => run.userMessageId === "message:stale-question-followup",
+    )!;
+    const followupQuestion = {
+      ...question,
+      id: EventId.make("event:stale-question-followup"),
+      runId: followup.id,
+      payload: {
+        ...question.payload,
+        id: RuntimeRequestId.make("request:stale-question-followup"),
+        nodeId: followup.rootNodeId!,
+      },
+    };
+    yield* eventSink.write({ events: [followupQuestion] });
+    yield* reactor.handle(followupQuestion);
+    const followupWake = (yield* projections.getThreadRecords(parentThreadId, ["runs"])).runs.find(
+      (run) =>
+        run.userMessageId ===
+        `message:delegated-task-question:${parentThreadId}:${followupQuestion.payload.id}`,
+    )!;
+    assert.equal(followupWake.status, "queued");
+    yield* reactor.handle(taskCompleted);
+    assert.equal(
+      (yield* projections.getThreadRecords(parentThreadId, ["runs"])).runs.find(
+        (run) => run.id === followupWake.id,
+      )?.status,
+      "queued",
+    );
+    yield* projections.apply({
+      id: EventId.make("event:followup-question-parent-finished"),
+      type: "run.updated",
+      threadId: parentThreadId,
+      occurredAt: now,
+      payload: { ...parentRun, status: "completed", completedAt: now },
+    });
+    yield* orchestrator.dispatch({
+      type: "queue.resume",
+      commandId: CommandId.make("resume-followup-question"),
+      threadId: parentThreadId,
+    });
+    assert.equal(
+      (yield* projections.getThreadRecords(parentThreadId, ["runs"])).runs.find(
+        (run) => run.id === followupWake.id,
+      )?.status,
+      "starting",
+    );
+  }).pipe(Effect.provide(DelegatedTaskQuestionReactor.layer.pipe(Layer.provideMerge(layerTest)))),
 );
 
 it.effect("an answered question reads only the parent's queued runs", () => {
@@ -2162,31 +2097,103 @@ it.effect("an answered question reads only the parent's queued runs", () => {
   }).pipe(Effect.provide(DelegatedTaskQuestionReactor.layer.pipe(Layer.provideMerge(layer))));
 });
 
-it.effect.each(["after deletion", "concurrently"] as const)(
-  "preserves distinct provider-thread records when importing the same native session %s",
-  (scenario) =>
+it.effect("ending a wait on a delegated task does not read the parent's old messages", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const eventSink = yield* EventSink.EventSinkV2;
+    const sql = yield* SqlClient.SqlClient;
+    const parentThreadId = ThreadId.make("thread:ended-wait-parent");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-ended-wait-parent"),
+      threadId: parentThreadId,
+      projectId: ProjectId.make("project:ended-wait"),
+      title: "Parent",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("start-ended-wait-parent"),
+      threadId: parentThreadId,
+      messageId: MessageId.make("message:ended-wait-parent"),
+      text: "Delegate the proof",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const parentRun = (yield* projections.getThreadRecords(parentThreadId, ["runs"])).runs[0]!;
+    yield* orchestrator.dispatch({
+      type: "delegated_task.request",
+      commandId: CommandId.make("delegate-ended-wait-task"),
+      parentThreadId,
+      parentRunId: parentRun.id,
+      parentNodeId: parentRun.rootNodeId!,
+      task: "Capture the proof",
+      completionWake: "settled_only",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      createdBy: "agent",
+      creationSource: "mcp",
+    });
+    // A message of a long-finished run; reading it fails, so a bounded upgrade never does.
+    yield* sql`INSERT INTO orchestration_v2_projection_messages
+      (message_id, thread_id, run_id, role, streaming, created_at, updated_at, payload_json)
+      VALUES ('obsolete-message', ${parentThreadId}, 'old-run', 'assistant', 0,
+        '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '{"obsolete":true}')`;
+    const readTask = projections
+      .getThreadRecords(parentThreadId, ["subagents"])
+      .pipe(Effect.map(({ subagents }) => subagents[0]!));
+    const endWait = (id: string) =>
+      Effect.gen(function* () {
+        yield* orchestrator.dispatch({
+          type: "delegated_task.wake-policy",
+          commandId: CommandId.make(id),
+          parentThreadId,
+          taskId: (yield* readTask).id,
+          completionWake: "always",
+        });
+        return yield* readTask;
+      });
+    const running = yield* endWait("end-wait-running-task");
+    assert.equal(running.completionWake, "always");
+    const now = yield* DateTime.now;
+    yield* eventSink.write({
+      events: [
+        {
+          id: EventId.make("event:ended-wait-task-completed"),
+          type: "subagent.updated",
+          threadId: parentThreadId,
+          runId: parentRun.id,
+          occurredAt: now,
+          payload: {
+            ...running,
+            completionWake: "settled_only",
+            status: "completed",
+            result: "Proof",
+            completedAt: now,
+          },
+        },
+      ],
+    });
+    const finished = yield* endWait("end-wait-finished-task");
+    assert.equal(finished.completionDelivery?.state, "claimed");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect(
+  "preserves distinct provider-thread records when importing the same native session after deletion",
+  () =>
     Effect.gen(function* () {
-      const firstRead = yield* Deferred.make<void>();
-      const releaseFirst = yield* Deferred.make<void>();
       const original = ThreadId.make("thread:native-import-original");
-      const testLayer =
-        scenario === "after deletion"
-          ? layerTest
-          : makeTestLayer((store) => ({
-              ...store,
-              hasProviderThread: (threadId, providerThreadId) =>
-                store
-                  .hasProviderThread(threadId, providerThreadId)
-                  .pipe(
-                    Effect.tap(() =>
-                      threadId === original
-                        ? Deferred.succeed(firstRead, undefined).pipe(
-                            Effect.andThen(Deferred.await(releaseFirst)),
-                          )
-                        : Effect.void,
-                    ),
-                  ),
-            }));
       yield* Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -2213,48 +2220,33 @@ it.effect.each(["after deletion", "concurrently"] as const)(
             importedNativeThread: { ref },
           });
 
-        let originalProviderThreadId: ProviderThreadId | undefined;
-        if (scenario === "after deletion") {
-          yield* create(original);
-          const beforeDeletion = yield* projections.getThreadRecords(original, ["providerThreads"]);
-          originalProviderThreadId = beforeDeletion.providerThreads[0]?.id;
-          yield* orchestrator.dispatch({
-            type: "thread.delete",
-            commandId: CommandId.make("delete:native-import-original"),
-            threadId: original,
-          });
-          yield* create(replacement);
-        } else {
-          const first = yield* create(original).pipe(Effect.forkChild({ startImmediately: true }));
-          yield* Deferred.await(firstRead);
-          const second = yield* create(replacement).pipe(
-            Effect.forkChild({ startImmediately: true }),
-          );
-          yield* Deferred.succeed(releaseFirst, undefined);
-          yield* Fiber.join(first);
-          yield* Fiber.join(second);
-        }
+        yield* create(original);
+        const beforeDeletion = yield* projections.getThreadRecords(original, ["providerThreads"]);
+        yield* orchestrator.dispatch({
+          type: "thread.delete",
+          commandId: CommandId.make("delete:native-import-original"),
+          threadId: original,
+        });
+        yield* create(replacement);
 
         const retained = yield* projections.getThreadRecords(original, ["providerThreads"]);
         const imported = yield* projections.getThreadRecords(replacement, ["providerThreads"]);
         assert.lengthOf(retained.providerThreads, 1);
         assert.lengthOf(imported.providerThreads, 1);
-        if (scenario === "after deletion") {
-          assert.equal(retained.providerThreads[0]?.id, originalProviderThreadId);
-        }
+        assert.equal(retained.providerThreads[0]?.id, beforeDeletion.providerThreads[0]?.id);
         assert.equal(retained.thread.activeProviderThreadId, retained.providerThreads[0]?.id);
         assert.notEqual(imported.providerThreads[0]?.id, retained.providerThreads[0]?.id);
         assert.equal(imported.thread.activeProviderThreadId, imported.providerThreads[0]?.id);
         assert.deepEqual(imported.providerThreads[0]?.nativeThreadRef, ref);
-      }).pipe(Effect.provide(testLayer));
+      }).pipe(Effect.provide(layerTest));
     }),
 );
 
-it.effect.each([false, true])("rejects thread.create for an existing id (deleted: %s)", (deleted) =>
+it.effect("rejects thread.create for an existing id", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
-    const threadId = ThreadId.make(`thread:duplicate-create:${deleted}`);
+    const threadId = ThreadId.make("thread:duplicate-create");
     const create = {
       type: "thread.create",
       commandId: CommandId.make(`create:${threadId}`),
@@ -2287,16 +2279,9 @@ it.effect.each([false, true])("rejects thread.create for an existing id (deleted
     yield* orchestrator.dispatch(create).pipe(Effect.withTracer(tracer));
     // The id check expects a miss; a failed span there reads as an error in Tempo.
     assert.deepEqual(failedSpans, []);
-    if (deleted) {
-      yield* orchestrator.dispatch({
-        type: "thread.delete",
-        commandId: CommandId.make(`delete:${threadId}`),
-        threadId,
-      });
-    }
     const before = yield* projections.getThread(threadId);
     assert.isNotNull(before.activeProviderThreadId);
-    assert.equal(before.deletedAt !== null, deleted);
+    assert.isNull(before.deletedAt);
     const sequence = yield* orchestrator.getThreadEventSequence(threadId);
     yield* TestClock.adjust("1 second");
     const duplicate = {

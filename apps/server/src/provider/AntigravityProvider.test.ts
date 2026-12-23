@@ -157,7 +157,6 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
   const probe = yield* Ref.make<Effect.Effect<EffectAcpSchema.InitializeResponse, ProbeError>>(
     Deferred.await(initialProbe),
   );
-  const safety = yield* Ref.make<Effect.Effect<boolean>>(Effect.succeed(options.safe ?? true));
   const provider = yield* makeAntigravityProvider(
     decodeSettings({ enabled: options.enabled ?? true, customModels: ["do-not-seed-me"] }),
     {
@@ -178,10 +177,7 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
         Effect.andThen(Ref.get(probe)),
         Effect.flatten,
       ),
-      supportsTextGeneration: Ref.update(safetyCalls, (count) => count + 1).pipe(
-        Effect.andThen(Ref.get(safety)),
-        Effect.flatten,
-      ),
+      supportsTextGeneration: Ref.update(safetyCalls, (count) => count + 1).pipe(Effect.as(true)),
     },
   );
   const initialUpdate = yield* Stream.toPull(
@@ -202,10 +198,7 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     provider,
     probe,
     probeCalls,
-    safety,
     safetyCalls,
-    initialProbe,
-    initialUpdate,
     initialize,
     nextPublish,
     savedRuntimeModes,
@@ -711,14 +704,18 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         const harness = yield* makeHarness({
           readAccountEmail: Ref.get(email),
           probeUsage: () =>
-            Deferred.succeed(readStarted, undefined).pipe(Effect.andThen(Deferred.await(readResult))),
+            Deferred.succeed(readStarted, undefined).pipe(
+              Effect.andThen(Deferred.await(readResult)),
+            ),
         });
         yield* harness.initialize;
         expect((yield* harness.provider.snapshot.getSnapshot).auth.email).toBe("user@example.com");
 
         // Starting the first session ("unknown" -> "authenticated") and another session while authenticated
         // must not discard an in-flight quota probe for the same account.
-        const firstRefresh = yield* harness.provider.refreshUsage("automatic").pipe(Effect.forkChild);
+        const firstRefresh = yield* harness.provider
+          .refreshUsage("automatic")
+          .pipe(Effect.forkChild);
         yield* Deferred.await(readStarted);
         yield* harness.provider.onSessionStarted(started, "/workspace");
         yield* harness.provider.onSessionStarted(started, "/workspace");

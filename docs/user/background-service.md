@@ -47,7 +47,7 @@ under T3 home. Pass `--yes` from a script.
 
 ## Local network access
 
-With T4 Connect on, your signed-in desktop and mobile apps connect directly over your LAN or Tailscale when they can reach the host there, and through T4 Connect otherwise. There is nothing to turn on. Direct connections use plain HTTP, so on a network you don't trust, add `T3CODE_HOST=127.0.0.1` to `service.env` to keep every connection inside T4 Connect. Hosted `app.t3.codes` always uses T4 Connect.
+With T4 Connect on, your signed-in desktop and mobile apps connect directly over your LAN or Tailscale when they can reach the host there, and through T4 Connect otherwise. There is nothing to turn on. A Linux virtual machine opens only Tailscale by itself, because its other network can belong to a hosting provider. If it is on your own LAN, run `t4 up --lan`. Direct connections use plain HTTP, so on a network you don't trust, add `T3CODE_HOST=127.0.0.1` to `service.env` to keep every connection inside T4 Connect. Hosted `app.t3.codes` always uses T4 Connect.
 
 To pair devices over your LAN or tailnet without T4 Connect, run `t3 up --lan` (sets `T3CODE_LAN=true` in `service.env`), or `t3 up --no-lan` to stop. `T3CODE_HOST` overrides `T3CODE_LAN`.
 
@@ -180,6 +180,24 @@ still hold the freed space on disk until a one-time offline repair returns it
 and turns on automatic shrinking. Settings > Maintenance (web and desktop) or
 Settings > Maintenance (mobile) suggests the repair when at least 1 GiB can be
 reclaimed.
+
+To keep large databases small, turn on **Settings → Labs → Delete old tool
+calls** on each machine. Once its database passes 1 GiB, T4 Code then
+permanently deletes tool calls, their output and reasoning that nobody has
+needed for a while:
+
+- **Subagents:** after 2 days without activity. The parent thread keeps the
+  prompt and the answer.
+- **Other threads:** after 30 days without activity.
+- **Compacted threads:** 2 days after a compaction, long tool input and output
+  from before it goes. The calls stay with the start and end of a long input,
+  and commands keep the last 2,000 characters of their output.
+
+Messages, answers, plans, failed steps, checkpoints, rendered pages, side
+chats and anything a live fork still shows stay. Turning it off stops the
+deletion but does not bring anything back. The provider's own session files
+are separate and are not changed. With or without it, very long tool input
+and output is shortened when it is saved.
 
 When the desktop app or the background service runs T4 Code on that machine,
 select **Reclaim** in Settings on web or desktop. T4 Code checks for free disk

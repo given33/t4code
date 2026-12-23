@@ -12,6 +12,7 @@ import {
   getThreadListV2RowAppearance,
 } from "./thread-list-v2-row-appearance";
 import { RowPressable } from "../../components/ui/RowPressable";
+import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge";
 import { ActiveWaitsRowPill } from "./ActiveWaitsRowPill";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -745,6 +746,8 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
   readonly onSwipeableClose: (methods: SwipeableMethods) => void;
   readonly activationKey?: string;
   readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
+  /** The thread jump shortcut, while its modifier is held. */
+  readonly jumpHint?: string | undefined;
 }) {
   const { pendingTask, rowLayout, onSelectPendingTask, onDeletePendingTask } = props;
   const { width: windowWidth } = useWindowDimensions();
@@ -945,6 +948,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
                   ) : null}
                 </View>
               )}
+              {props.jumpHint ? <ThreadJumpHintBadge label={props.jumpHint} /> : null}
             </RowPressable>
           </Menu>
         )}

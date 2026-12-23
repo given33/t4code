@@ -3330,6 +3330,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           const before = yield* orchestrator.getThreadProjection(child.threadId);
           assert.equal(before.thread.projectId, projectId);
           assert.deepEqual(before.runs[0]?.modelSelection, selection);
+          assert.deepEqual(before.thread.launchedFrom, { threadId: scope.thread!.threadId });
           assert.equal(before.messages.length, 1);
           const empty = yield* service.createThreads(scope, {
             ...request,
@@ -4985,6 +4986,17 @@ describe("OrchestratorMcpService thread list", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          listActiveThreadPage: ({ projectId, cursor, limit }) => {
+            const active = activeShells.filter(
+              (thread) =>
+                thread.archivedAt === null &&
+                (projectId === null || thread.projectId === projectId),
+            );
+            return Effect.succeed({
+              total: active.length,
+              threads: active.slice(cursor, cursor + limit),
+            });
+          },
           listProjectThreads: (input) =>
             Effect.succeed(
               activeShells.filter(
@@ -5115,7 +5127,7 @@ describe("OrchestratorMcpService thread list", () => {
 
   it.effect("does not list the copy of a moved thread as an ordinary active thread", () => {
     const destinationThreadId = ThreadId.make("thread:import:moved");
-    const threads: ReadonlyArray<OrchestrationV2ThreadShell> = [
+    const threads: OrchestrationV2ThreadShell[] = [
       shell("thread:stays", "project:a", false),
       {
         ...shell("thread:moved", "project:a", false),
@@ -5128,19 +5140,10 @@ describe("OrchestratorMcpService thread list", () => {
         },
       },
     ];
-    const moved = layerOrchestratorMcp({
-      wrapThreads: (real) =>
-        ThreadManagementService.ThreadManagementService.of({
-          ...real,
-          listProjectThreads: () => Effect.succeed(threads),
-          getShellSnapshot: (options) =>
-            Effect.succeed(
-              makeShellSnapshot(
-                threads.filter((thread) => options?.threadIds?.includes(thread.id) ?? true),
-              ),
-            ),
-        }),
-    });
+    const previousShells = activeShells;
+    const previousSnapshotShells = activeSnapshotShells;
+    activeShells = threads;
+    activeSnapshotShells = threads;
     return Effect.gen(function* () {
       const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
       const listed = yield* mcp.listThreads(client, { allProjects: true, settled: false });
@@ -5155,7 +5158,15 @@ describe("OrchestratorMcpService thread list", () => {
         [],
       );
       assert.isTrue(listed.threads.some((thread) => thread.threadId === "thread:stays"));
-    }).pipe(Effect.provide(moved));
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          activeShells = previousShells;
+          activeSnapshotShells = previousSnapshotShells;
+        }),
+      ),
+      Effect.provide(service),
+    );
   });
 
   it.effect("counts a thread holding awaited background work as live in the status filter", () =>
@@ -5464,7 +5475,13 @@ describe("OrchestratorMcpService thread stop", () => {
         const childThreadId = (yield* orchestrator.getThreadProjection(threadId)).subagents[0]!
           .childThreadId!;
 
-        const stopped = yield* service.interruptThread(client, {
+        const stopper = {
+          environmentId: EnvironmentId.make("environment:laptop"),
+          threadId: ThreadId.make("thread:laptop-stopper"),
+          title: "Laptop stopper",
+        };
+        const stopping = { ...client, client: { ...client.client!, senderThread: stopper } };
+        const stopped = yield* service.interruptThread(stopping, {
           threadId,
           stop: true,
           clientRequestId: "stop",
@@ -5476,18 +5493,19 @@ describe("OrchestratorMcpService thread stop", () => {
           status: "interrupt_requested",
         });
         // An agent's Stop must not read as the user's, on its thread or a task it delegated.
-        const interruptMessages = (id: ThreadId) =>
+        const interrupts = (id: ThreadId) =>
           orchestrator
             .getThreadProjection(id)
             .pipe(
               Effect.map(({ turnItems }) =>
                 turnItems.flatMap((item) =>
-                  item.type === "run_interrupt_request" ? [item.message] : [],
+                  item.type === "run_interrupt_request" ? [[item.message, item.stoppedBy]] : [],
                 ),
               ),
             );
-        assert.deepEqual(yield* interruptMessages(threadId), [stop.message]);
-        assert.deepEqual(yield* interruptMessages(childThreadId), [stop.message]);
+        const expectedInterrupt = [stop.message, stopper];
+        assert.deepEqual(yield* interrupts(threadId), [expectedInterrupt]);
+        assert.deepEqual(yield* interrupts(childThreadId), [expectedInterrupt]);
       }).pipe(Effect.provide(layerTest));
     }),
   );

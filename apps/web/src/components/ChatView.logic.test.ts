@@ -47,11 +47,7 @@ import {
   ensureInlineContextReferences,
   formatInlineContextReference,
 } from "@t3tools/client-runtime/composer-editor/inline-context-references";
-import {
-  responseContextRecord,
-  responseContextReference,
-  terminalContextReference,
-} from "../lib/composerContextRecords";
+import { terminalContextReference } from "../lib/composerContextRecords";
 import {
   CheckpointId,
   CheckpointScopeId,

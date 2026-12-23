@@ -431,10 +431,14 @@ export function useThreadListActions(): {
                       ? m(msg("Could not undo unpin"))
                       : m(msg("Could not undo settle"));
                   if (!checkThreadOperationPermission(m, thread, failureTitle, true)) return false;
-                  const result = await snoozeMutation({
-                    environmentId: thread.environmentId,
-                    input: { threadId: thread.id, snoozedUntil: step.snoozedUntil },
-                  });
+                  const result = await ThreadUndo.restoreSnooze(plan, step, () =>
+                    snoozeMutation({
+                      environmentId: thread.environmentId,
+                      input: { threadId: thread.id, snoozedUntil: step.snoozedUntil },
+                    }),
+                  );
+                  if (result === "wake") return unsnoozeThread(thread);
+                  if (result === "skip") return true;
                   if (result._tag === "Failure") {
                     const error = Cause.squash(result.cause);
                     Dialog.alert(

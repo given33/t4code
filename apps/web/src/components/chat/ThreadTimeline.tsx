@@ -16,6 +16,8 @@ import {
   timelineHasEphemeralPreviewUrls,
 } from "../ChatView.logic";
 import { useBotSheetStore } from "../t4/bots/botSheetStore";
+import { FileLinkOpenerContext } from "../files/fileLinkOpener";
+import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 import { MessagesTimeline } from "./MessagesTimeline";
 
 function inspectWebTimelineEntry(entry: TimelineEntry) {
@@ -234,12 +236,14 @@ export function ThreadTimeline({
     rememberReadyThreadTimeline({ threadKey: activeThreadKey, entries });
   }, [activeThreadKey, detailLoading, entries]);
   return (
-    <MessagesTimeline
-      {...timelineProps}
-      syncing={syncing}
-      timelineEntries={foldResult.entries}
-      renderBeforeRow={renderBeforeRow}
-      footer={mergedFooter}
-    />
+    <FileLinkOpenerContext value={openFileLinkFromChat}>
+      <MessagesTimeline
+        {...timelineProps}
+        syncing={syncing}
+        timelineEntries={foldResult.entries}
+        renderBeforeRow={renderBeforeRow}
+        footer={mergedFooter}
+      />
+    </FileLinkOpenerContext>
   );
 }

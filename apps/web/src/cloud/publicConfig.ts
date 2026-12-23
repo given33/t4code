@@ -3,6 +3,8 @@ import {
   clerkFrontendApiHostnameFromPublishableKey,
   relayClerkTokenOptions,
 } from "@t3tools/shared/relayAuth";
+import type { TelemetryTier } from "@t3tools/contracts";
+import { makeConsent } from "@t3tools/shared/relayTracing";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import type { RelayAuthMode } from "@t3tools/shared/t4RelayAuth";
 import * as Schema from "effect/Schema";
@@ -178,6 +180,19 @@ export function setServerRelayTelemetry(_allowed: boolean | null): void {}
 export function relayTelemetryEnabled(): boolean | null {
   return false;
 }
+
+// T4 ships zero telemetry. These tier/consent/labs accessors stay as inert forced-off shims so
+// upstream call sites merged from the tiered-telemetry commit still compile; nothing is reported.
+export const relayTracingConsent = makeConsent(() => false);
+
+export function setClientTelemetryTier(_tier: TelemetryTier | null): void {}
+
+export const getClientTelemetryTier = (): TelemetryTier => "off";
+
+// The settings store registers its Labs reader here; T4 never sends Labs names to hosts.
+export function setClientLabsReader(_read: () => ReadonlyArray<string>): void {}
+
+export const getClientLabs = (): ReadonlyArray<string> => [];
 
 export function resolveRelayTracingConfig(): {
   readonly tracesUrl: string;

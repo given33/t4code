@@ -33,8 +33,9 @@ function header(title: string) {
         activeThreadTitle={title}
         isServerThread
         activeProject={null}
-        parentThreadLink={null}
-        onOpenThread={() => {}}
+        originTitle={null}
+        originDescription={null}
+        onOpenOrigin={() => {}}
         rightPanelOpen={false}
         onNewThreadInProject={() => {}}
       />
@@ -130,8 +131,9 @@ it("distinguishes moved threads from remote agent-started threads in the origin 
       activeThreadLinkOriginKind="moved"
       isServerThread
       activeProject={null}
-      parentThreadLink={null}
-      onOpenThread={() => {}}
+      originTitle={null}
+      originDescription={null}
+      onOpenOrigin={() => {}}
       rightPanelOpen={false}
       onNewThreadInProject={() => {}}
     />,
@@ -147,8 +149,9 @@ it("distinguishes moved threads from remote agent-started threads in the origin 
       activeThreadLinkOriginKind="agent"
       isServerThread
       activeProject={null}
-      parentThreadLink={null}
-      onOpenThread={() => {}}
+      originTitle={null}
+      originDescription={null}
+      onOpenOrigin={() => {}}
       rightPanelOpen={false}
       onNewThreadInProject={() => {}}
     />,

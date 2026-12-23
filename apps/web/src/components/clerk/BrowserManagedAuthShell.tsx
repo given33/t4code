@@ -1,10 +1,12 @@
 import { ClerkProvider, useClerk } from "@clerk/react";
+import { clerkJSScriptUrl, clerkUIScriptUrl } from "@clerk/react/internal";
 import { setManagedRelayAuthLoadState } from "@t3tools/client-runtime/relay";
 import { useEffect, type ReactNode } from "react";
 
 import { ManagedRelayAuthProvider } from "../../cloud/managedAuth";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { clerkAppearance } from "./clerkAppearance";
+import { preloadClerkScript } from "./preloadClerkScript";
 
 function BrowserClerkLoadStateSync({ children }: { readonly children: ReactNode }) {
   const clerk = useClerk();
@@ -36,6 +38,8 @@ export default function BrowserManagedAuthShell({
   readonly publishableKey: string;
   readonly children: ReactNode;
 }) {
+  preloadClerkScript(clerkJSScriptUrl({ publishableKey }));
+  preloadClerkScript(clerkUIScriptUrl({ publishableKey }));
   return (
     <ClerkProvider appearance={clerkAppearance} publishableKey={publishableKey}>
       <BrowserClerkLoadStateSync>

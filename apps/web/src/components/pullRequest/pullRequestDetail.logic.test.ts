@@ -1807,22 +1807,27 @@ describe("when the source branch can be deleted", () => {
   const branchDetail = (
     state: PullRequestState,
     overrides: { deleteBranch?: boolean; allowed?: boolean } = {},
-  ) => ({
-    state,
-    isDraft: false,
-    mergeability: "mergeable",
-    capabilities: {
-      deleteBranch: overrides.deleteBranch ?? true,
-      actions: ["delete-branch" as const],
-    },
-    viewerPermissions: {
-      actions: overrides.allowed === false ? [] : (["delete-branch"] as const),
-    },
-  }) as unknown as Parameters<typeof canPerformPullRequestAction>[0];
+  ) =>
+    ({
+      state,
+      isDraft: false,
+      mergeability: "mergeable",
+      capabilities: {
+        deleteBranch: overrides.deleteBranch ?? true,
+        actions: ["delete-branch" as const],
+      },
+      viewerPermissions: {
+        actions: overrides.allowed === false ? [] : (["delete-branch"] as const),
+      },
+    }) as unknown as Parameters<typeof canPerformPullRequestAction>[0];
 
   it("needs both the host capability and the viewer's permission", () => {
-    expect(canPerformPullRequestAction(branchDetail("merged", { deleteBranch: false }), "delete-branch")).toBe(false);
-    expect(canPerformPullRequestAction(branchDetail("merged", { allowed: false }), "delete-branch")).toBe(false);
+    expect(
+      canPerformPullRequestAction(branchDetail("merged", { deleteBranch: false }), "delete-branch"),
+    ).toBe(false);
+    expect(
+      canPerformPullRequestAction(branchDetail("merged", { allowed: false }), "delete-branch"),
+    ).toBe(false);
   });
 });
 
@@ -2357,7 +2362,7 @@ describe("pullRequestLinkSubject", () => {
       id: "c5",
       kind: "issue-comment",
       author: null,
-      body: "Looks good :tada: but keep `:tada:` in code.",
+      body: "Looks good :tada: :warning: but keep `:tada:` in code.",
       createdAt: "2026-12-01T00:00:00Z",
       url,
       path: null,
@@ -2370,7 +2375,7 @@ describe("pullRequestLinkSubject", () => {
     });
     expect(subject).toMatchObject({
       kind: "comment",
-      excerpt: "Looks good 🎉 but keep :tada: in code.",
+      excerpt: "Looks good 🎉 ⚠\u{fe0f} but keep :tada: in code.",
     });
     expect(
       pullRequestLinkSubject(url, {

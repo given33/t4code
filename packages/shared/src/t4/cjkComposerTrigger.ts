@@ -8,7 +8,7 @@ const PATH_TRIGGER_BOUNDARY_SOURCE = String.raw`(?:${SCRIPT_PUNCTUATION.source}|
 // Matches `@` and full-width `＠` at token start, after CJK/full-width punctuation, or directly
 // after a CJK character (e.g. `帮我看看@src`), while still rejecting ASCII emails (`a@b.com`).
 const CJK_PATH_TRIGGER_PATTERN = new RegExp(
-  String.raw`(?:^|(?<=${PATH_TRIGGER_BOUNDARY_SOURCE}))[@＠]((?:(?!${PATH_TRIGGER_BOUNDARY_SOURCE}[@＠])\S)*)$`,
+  String.raw`(?:^|(?<=^\()|(?<=${PATH_TRIGGER_BOUNDARY_SOURCE}))[@＠]((?:(?!${PATH_TRIGGER_BOUNDARY_SOURCE}[@＠])\S)*)$`,
   "u",
 );
 
@@ -21,6 +21,10 @@ export function detectCjkComposerPathTrigger(token: string, tokenStart: number, 
   if (!match) return null;
   const query = match[1] ?? "";
   if (isLineReferenceQuery(query)) return null;
+  // The `)` that closes `(@src/a.ts)` ends the mention; `(@app/(home)/a.ts` keeps its own pair.
+  if (token[match.index - 1] === "(" && query.split(")").length > query.split("(").length) {
+    return null;
+  }
   return {
     kind: "path" as const,
     query,

@@ -11,6 +11,7 @@ import { msg, part, plural, T, useGT, useLocale, useMessages } from "gt-react-na
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { resolveWorktreeSetupAnchorIndex } from "./worktree-setup-state";
+import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
@@ -1495,12 +1496,14 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
+  // Only an agent's reply holds a Codex question block; plans and reasoning stay as written.
+  const answerMarkdown = useMemo(() => blankCodexQuestionFences(props.markdown), [props.markdown]);
   const liveMarkdown = useLiveThreadLinkLabels(
-    props.markdown,
+    answerMarkdown,
     props.environmentId,
     useLinkedEnvironments(
-      hasThreadLinks(props.markdown) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.markdown, props.environmentId),
+      hasThreadLinks(answerMarkdown) ? props.environmentId : null,
+      linkedThreadEnvironmentIds(answerMarkdown, props.environmentId),
     ),
   );
   const [quoteSelection, setQuoteSelection] = useState<{

@@ -170,6 +170,7 @@ without a sign-in:
 ```sh
 id=$(t3 thread start . "Find why the tests are slow")
 t3 thread send "$id" "Now fix it" --wait
+t3 thread send "$id" "Start over: review the diff" --fresh
 t3 thread show "$id"
 t3 thread configure "$id" --provider codex --model gpt-5.5
 t3 thread list
@@ -181,7 +182,10 @@ default model and permission mode, and runs in the project folder unless you
 pass `--worktree <base-branch>`. Its title is the message's first line, or
 `--title`; add `--generate-title` to have it named from the message, as threads
 started in the app are. `send` never interrupts: a busy thread gets the message
-as its next turn. Pass `-` as the message to read it from stdin.
+as its next turn. Pass `-` as the message to read it from stdin. Pass
+`--fresh` to start a fresh provider session in the same thread; the composer's
+`/clear` does not work here because `t3 thread send` passes it to the provider
+as ordinary message text.
 
 To choose the model, pass `--provider <instance-id> --model <slug>`. Add
 `--option id=value` for each model option. For reasoning effort, Codex uses
@@ -197,7 +201,8 @@ it saves them right away, as the `t3_thread_configure` tool does (a running turn
 keeps its model, the next turn uses the new one, and a running turn blocks a
 provider change). `t3 thread list` shows a thread that asked a question as
 `needs input`, and `t3 thread send` answers that question instead of queuing a
-new turn.
+new turn. With `--fresh` it exits with an error until the question is
+answered.
 
 ## Remove an agent
 
