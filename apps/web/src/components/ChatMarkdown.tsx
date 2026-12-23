@@ -85,6 +85,7 @@ import React, {
   Suspense,
   type ComponentProps,
   type ClipboardEvent as ReactClipboardEvent,
+  type MouseEvent as ReactMouseEvent,
   use,
   memo,
   useEffect,
@@ -1391,6 +1392,12 @@ const CITATION_ENDS_BLOCK = new RegExp(
   String.raw`^[ \t]*(?:$|\n[ \t]*(?:\n|$)|\n[ \t>]*${LIST_MARKER})`,
 );
 
+// Native word selection stops at spaces, dots and hyphens, so a double-click takes the whole snippet.
+function selectInlineCode(event: ReactMouseEvent<HTMLElement>) {
+  const code = (event.target as Element).closest("code[data-inline-code]");
+  if (code) event.currentTarget.ownerDocument.getSelection()?.selectAllChildren(code);
+}
+
 function markdownHeadingRenderer(level: 1 | 2 | 3 | 4 | 5 | 6) {
   const Tag = `h${level}` as const;
   return function MarkdownHeading({
@@ -2657,6 +2664,7 @@ function ChatMarkdown({
       )}
       data-streaming={componentState.isStreaming ? "" : undefined}
       onCopy={handleCopy}
+      onDoubleClick={selectInlineCode}
     >
       <ChatMarkdownRendererContext value={componentState}>
         <SharedTooltipProvider>{sources}</SharedTooltipProvider>

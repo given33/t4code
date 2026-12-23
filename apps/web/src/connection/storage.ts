@@ -18,6 +18,7 @@ import {
   replaceCatalogValue,
   Persistence,
   ThreadTriageOutboxStore,
+  makeServerConfigReuse,
   makeStoredShellSnapshotEncoder,
   decodeStoredThreadSnapshot,
   makeStoredThreadSnapshotEncoder,
@@ -954,6 +955,7 @@ export const layer = Layer.effectContext(
           ),
         })),
     });
+    const serverConfigReuse = makeServerConfigReuse();
     const cacheStore = Persistence.EnvironmentCacheStore.of({
       loadShell: Effect.fn("Persistence.EnvironmentCacheStore.loadShell")(function (environmentId) {
         return readDatabaseValue(database, SHELL_STORE_NAME, environmentId).pipe(
@@ -1004,12 +1006,14 @@ export const layer = Layer.effectContext(
               if (typeof raw !== "string") {
                 return Effect.succeedNone;
               }
-              return decodeStoredServerConfig(raw).pipe(
-                Effect.mapError((cause) => persistenceError("load-server-config", cause)),
-                Effect.map((stored) =>
-                  stored.environmentId === environmentId
-                    ? Option.some(stored.config)
-                    : Option.none(),
+              return serverConfigReuse.load(environmentId, raw, (text) =>
+                decodeStoredServerConfig(text).pipe(
+                  Effect.mapError((cause) => persistenceError("load-server-config", cause)),
+                  Effect.map((stored) =>
+                    stored.environmentId === environmentId
+                      ? Option.some(stored.config)
+                      : Option.none(),
+                  ),
                 ),
               );
             }),
@@ -1029,6 +1033,7 @@ export const layer = Layer.effectContext(
             config,
           }).pipe(Effect.mapError((cause) => persistenceError("save-server-config", cause)));
           yield* writeDatabaseValue(database, SERVER_CONFIG_STORE_NAME, environmentId, encoded);
+          serverConfigReuse.forget(environmentId);
         },
         Effect.mapError((cause) =>
           cause._tag === "ConnectionPersistenceError"
@@ -1198,6 +1203,7 @@ export const layer = Layer.effectContext(
       ),
       clear: Effect.fn("Persistence.EnvironmentCacheStore.clear")(function (environmentId) {
         threadWriteOrder.clearEnvironment(environmentId);
+        serverConfigReuse.forget(environmentId);
         return Effect.all(
           [
             Effect.promise(() => projectFaviconCache.clearEnvironment(environmentId)),
