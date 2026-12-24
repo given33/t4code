@@ -11,6 +11,9 @@ const DIRECT_TOOLS: ReadonlySet<string> = new Set([
   TOOL_SEARCH,
 ]);
 
+/** Proxying clients (e.g. Qwen Code with its own tool_search) list these before any search. */
+const PROXY_DIRECT_TOOLS: ReadonlySet<string> = new Set([...DIRECT_TOOLS, "t3_submit_output"]);
+
 const MAX_RESULTS = 10;
 // Sessions that ended are never reported here, so keep only the newest.
 const MAX_SESSIONS = 256;
@@ -35,7 +38,11 @@ export class McpToolExposure extends Context.Service<
       query: string,
       options?: { readonly mode?: string | undefined },
     ) => Effect.Effect<ToolSearchResult>;
-    readonly isListed: (providerSessionId: string, tool: string) => boolean;
+    readonly isListed: (
+      providerSessionId: string,
+      tool: string,
+      mode?: string | undefined,
+    ) => boolean;
   }
 >()("t3/mcp/McpToolExposure") {}
 
@@ -106,7 +113,9 @@ export const make = (
         matches.length,
       );
     }),
-    isListed: (providerSessionId, tool) =>
-      DIRECT_TOOLS.has(tool) || loaded.get(providerSessionId)?.has(tool) === true,
+    isListed: (providerSessionId, tool, mode) =>
+      mode === "deferred-proxy"
+        ? PROXY_DIRECT_TOOLS.has(tool)
+        : DIRECT_TOOLS.has(tool) || loaded.get(providerSessionId)?.has(tool) === true,
   });
 };

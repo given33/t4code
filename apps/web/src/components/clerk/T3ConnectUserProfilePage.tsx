@@ -16,7 +16,7 @@ import {
   useManagedRelayHostRequests,
   useManagedTunnelUsage,
 } from "../../cloud/managedRelayState";
-import { relayFailureReason } from "../../cloud/relayFailureReason";
+import { relayFailureReason } from "@t3tools/client-runtime/relay";
 import { useEnvironments, useRelayEnvironmentDiscovery } from "../../state/environments";
 import { relayEnvironmentDiscovery } from "../../state/relay";
 import { useAtomCommand } from "../../state/use-atom-command";

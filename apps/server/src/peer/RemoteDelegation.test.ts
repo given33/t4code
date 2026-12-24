@@ -1,8 +1,20 @@
 import { AuthMcpClientAccess } from "@t3tools/contracts/auth";
-import { CommandId, EventId, MessageId, NodeId, ProjectId, ProviderSessionId, RuntimeRequestId, ProviderThreadId, RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  EventId,
+  MessageId,
+  NodeId,
+  ProjectId,
+  ProviderSessionId,
+  RuntimeRequestId,
+  ProviderThreadId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
 import { RepositoryIdentity } from "@t3tools/contracts/environment";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { OrchestrationV2Run, OrchestrationV2ProviderTurn, OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import { OrchestratorMcpThreadReadInput } from "@t3tools/contracts/orchestratorMcp";
 import { Project } from "@t3tools/contracts/project";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -1461,7 +1473,7 @@ it.effect.each([
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("a task naming another driver there never runs its model on the parent's instance", () =>
+it.effect("a task naming another driver there runs on it with the options saved there", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const thread = yield* makeBoxThread;
@@ -1473,6 +1485,12 @@ it.effect("a task naming another driver there never runs its model on the parent
       const a = yield* makeLaptop(database, offers);
       yield* linkTo(a.links, b, "full-access");
       yield* seedParent(a);
+      const saved = {
+        instanceId: boxClaude.instanceId,
+        model: "claude-sonnet-4-6",
+        options: [{ id: "effort", value: "high" }],
+      };
+      yield* b.settings.updateSettings({ defaultModelSelection: saved });
 
       const result = yield* a.call("delegate_task", {
         task: "Run the suite on the box.",
@@ -1483,9 +1501,7 @@ it.effect("a task naming another driver there never runs its model on the parent
         },
       });
       expect(result.isError).toBe(false);
-      expect((yield* Ref.get(thread.launchedWith))?.modelSelection.instanceId).toBe(
-        boxClaude.instanceId,
-      );
+      expect((yield* Ref.get(thread.launchedWith))?.modelSelection).toEqual(saved);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

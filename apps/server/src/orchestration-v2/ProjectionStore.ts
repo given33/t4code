@@ -1,5 +1,10 @@
 import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
-import { isIntermediateCheckpointBaseline, isOrchestrationV2WorkActive, findProviderHandoffAtRewindBoundary, applyOrchestrationV2ThreadVisit } from "@t3tools/contracts/orchestrationV2";
+import {
+  isIntermediateCheckpointBaseline,
+  isOrchestrationV2WorkActive,
+  findProviderHandoffAtRewindBoundary,
+  applyOrchestrationV2ThreadVisit,
+} from "@t3tools/contracts/orchestrationV2";
 import { pendingGuestMessageCount } from "@t3tools/contracts/guestShare";
 import { ProviderRequestKind } from "@t3tools/contracts/providerPolicy";
 import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullRequests.ts";
@@ -11,7 +16,12 @@ import { makeThreadFind } from "./ThreadFind.ts";
 import { delegatedTaskItemsAwaitingWake } from "./NotificationMailbox.ts";
 import { isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
 import { unsentManualContinuationSource } from "@t3tools/shared/orchestrationV2ManualContinuation";
-import { OrchestrationV2ThreadLinkMetadata, OrchestrationV2SearchThreadInput, OrchestrationV2SearchThreadResult, OrchestrationV2ThreadHistoryPage } from "@t3tools/contracts/orchestrationV2";
+import {
+  OrchestrationV2ThreadLinkMetadata,
+  OrchestrationV2SearchThreadInput,
+  OrchestrationV2SearchThreadResult,
+  OrchestrationV2ThreadHistoryPage,
+} from "@t3tools/contracts/orchestrationV2";
 import {
   latestRootProviderFailure,
   latestUnheldRun,
@@ -27,11 +37,78 @@ import {
   isShownUserMessageItem,
 } from "./modelSwitch.ts";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { OrchestrationV2AppThread, OrchestrationV2Checkpoint, OrchestrationV2CheckpointScope, OrchestrationV2ExecutionNode, OrchestrationV2FallbackOrigin, OrchestrationV2PlanArtifact, OrchestrationV2PendingBackgroundTask, OrchestrationV2PendingRuntimeRequestSummary, OrchestrationV2ConversationMessage, OrchestrationV2ContextTransfer, OrchestrationV2DomainEvent, OrchestrationV2StoredEvent, OrchestrationV2OlderSettledCount, OrchestrationV2OlderSettledCursor, OrchestrationV2ProjectedTurnItem, OrchestrationV2ProviderThread, OrchestrationV2ProviderTurn, OrchestrationV2Run, OrchestrationV2RunAttempt, OrchestrationV2RuntimeRequest, OrchestrationV2Subagent, OrchestrationV2ThreadShellSnapshot, OrchestrationV2ShellThreadStatus, OrchestrationV2ThreadShell, OrchestrationV2ThreadProjection, OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import {
+  OrchestrationV2AppThread,
+  OrchestrationV2Checkpoint,
+  OrchestrationV2CheckpointScope,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2FallbackOrigin,
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2PendingBackgroundTask,
+  OrchestrationV2PendingRuntimeRequestSummary,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2ContextTransfer,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2StoredEvent,
+  OrchestrationV2OlderSettledCount,
+  OrchestrationV2OlderSettledCursor,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2Run,
+  OrchestrationV2RunAttempt,
+  OrchestrationV2RuntimeRequest,
+  OrchestrationV2Subagent,
+  OrchestrationV2ThreadShellSnapshot,
+  OrchestrationV2ShellThreadStatus,
+  OrchestrationV2ThreadShell,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import type { OrchestrationV2ThreadForkSourcePoint } from "@t3tools/contracts/orchestrationV2";
-import { PlanId, GuestShareId, ProviderThreadId, ProviderTurnId, RunAttemptId } from "@t3tools/contracts/baseSchemas";
-import { IDLE_COMPACTION_TEXT, idleCompactionOf, isProviderNativeSubagentThread, isQueuedProviderThreadPlaceholder, OrchestrationV2AppThreadJson as OrchestrationV2AppThreadJsonSchema, OrchestrationV2CheckpointJson as OrchestrationV2CheckpointJsonSchema, OrchestrationV2CheckpointScopeJson as OrchestrationV2CheckpointScopeJsonSchema, OrchestrationV2ContextHandoffJson as OrchestrationV2ContextHandoffJsonSchema, OrchestrationV2ContextTransferJson as OrchestrationV2ContextTransferJsonSchema, OrchestrationV2ConversationMessageJson as OrchestrationV2ConversationMessageJsonSchema, OrchestrationV2ExecutionNodeJson as OrchestrationV2ExecutionNodeJsonSchema, OrchestrationV2PlanArtifact as OrchestrationV2PlanArtifactSchema, OrchestrationV2ProviderSessionJson as OrchestrationV2ProviderSessionJsonSchema, OrchestrationV2ProviderThreadJson as OrchestrationV2ProviderThreadJsonSchema, OrchestrationV2ProviderTurnJson as OrchestrationV2ProviderTurnJsonSchema, OrchestrationV2RunAttemptJson as OrchestrationV2RunAttemptJsonSchema, OrchestrationV2RunJson as OrchestrationV2RunJsonSchema, OrchestrationV2RuntimeRequestJson as OrchestrationV2RuntimeRequestJsonSchema, OrchestrationV2SubagentJson as OrchestrationV2SubagentJsonSchema, OrchestrationV2TurnItemJson as OrchestrationV2TurnItemJsonSchema, ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES, orchestrationV2RunWorkStartedAt } from "@t3tools/contracts/orchestrationV2";
-import { RunId, MessageId, RuntimeRequestId, CheckpointScopeId, CheckpointId, EnvironmentId, ThreadId, TurnItemId, NodeId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import {
+  PlanId,
+  GuestShareId,
+  ProviderThreadId,
+  ProviderTurnId,
+  RunAttemptId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  IDLE_COMPACTION_TEXT,
+  idleCompactionOf,
+  isProviderNativeSubagentThread,
+  isQueuedProviderThreadPlaceholder,
+  OrchestrationV2AppThreadJson as OrchestrationV2AppThreadJsonSchema,
+  OrchestrationV2CheckpointJson as OrchestrationV2CheckpointJsonSchema,
+  OrchestrationV2CheckpointScopeJson as OrchestrationV2CheckpointScopeJsonSchema,
+  OrchestrationV2ContextHandoffJson as OrchestrationV2ContextHandoffJsonSchema,
+  OrchestrationV2ContextTransferJson as OrchestrationV2ContextTransferJsonSchema,
+  OrchestrationV2ConversationMessageJson as OrchestrationV2ConversationMessageJsonSchema,
+  OrchestrationV2ExecutionNodeJson as OrchestrationV2ExecutionNodeJsonSchema,
+  OrchestrationV2PlanArtifact as OrchestrationV2PlanArtifactSchema,
+  OrchestrationV2ProviderSessionJson as OrchestrationV2ProviderSessionJsonSchema,
+  OrchestrationV2ProviderThreadJson as OrchestrationV2ProviderThreadJsonSchema,
+  OrchestrationV2ProviderTurnJson as OrchestrationV2ProviderTurnJsonSchema,
+  OrchestrationV2RunAttemptJson as OrchestrationV2RunAttemptJsonSchema,
+  OrchestrationV2RunJson as OrchestrationV2RunJsonSchema,
+  OrchestrationV2RuntimeRequestJson as OrchestrationV2RuntimeRequestJsonSchema,
+  OrchestrationV2SubagentJson as OrchestrationV2SubagentJsonSchema,
+  OrchestrationV2TurnItemJson as OrchestrationV2TurnItemJsonSchema,
+  ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
+  orchestrationV2RunWorkStartedAt,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  RunId,
+  MessageId,
+  RuntimeRequestId,
+  CheckpointScopeId,
+  CheckpointId,
+  EnvironmentId,
+  ThreadId,
+  TurnItemId,
+  NodeId,
+  ProjectId,
+} from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   createOrchestrationV2TurnItemVisibility,
@@ -863,6 +940,10 @@ export interface ProjectionStoreV2Shape {
   readonly getRunCount: (threadId: ThreadId) => Effect.Effect<number, ProjectionStoreV2Error>;
   /** Child threads of the thread's app-owned tasks, in task order, without decoding the tasks. */
   readonly listAppOwnedChildThreadIds: (
+    threadId: ThreadId,
+  ) => Effect.Effect<ReadonlyArray<ThreadId>, ProjectionStoreV2Error>;
+  /** The app-owned child threads that Stop can skip: no work of their own and no subagents. */
+  readonly listIdleAppOwnedChildThreadIds: (
     threadId: ThreadId,
   ) => Effect.Effect<ReadonlyArray<ThreadId>, ProjectionStoreV2Error>;
   /** The thread that delegated this app-owned task. */
@@ -9896,6 +9977,69 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
         Effect.map((rows) => [...new Set(rows.map((row) => ThreadId.make(row.child_thread_id)))]),
         Effect.mapError(controlReadError(threadId)),
       );
+    // Stricter than Stop's own check, which still decides for every child this leaves out. A child
+    // with a missing or unreadable thread row is left out too.
+    const listIdleAppOwnedChildThreadIds: ProjectionStoreV2Shape["listIdleAppOwnedChildThreadIds"] =
+      (threadId) =>
+        sql<{ readonly thread_id: string }>`
+        SELECT t.thread_id
+        FROM (
+          SELECT DISTINCT child_thread_id FROM orchestration_v2_projection_subagents
+          WHERE thread_id = ${threadId} AND origin = 'app_owned' AND child_thread_id IS NOT NULL
+        ) AS child
+        CROSS JOIN orchestration_v2_projection_threads AS t ON t.thread_id = child.child_thread_id
+        WHERE CASE WHEN json_valid(t.payload_json)
+            THEN COALESCE(json_type(t.payload_json, '$.limitRecovery'), 'null') = 'null'
+              AND NOT EXISTS (
+                SELECT 1 FROM json_each(t.payload_json, '$.pullRequests') AS link
+                WHERE CASE WHEN link.type = 'object'
+                  THEN json_type(link.value, '$.watch') IS NOT NULL
+                  ELSE 1 END
+              )
+            ELSE 0 END
+          AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_subagents AS nested
+            WHERE nested.thread_id = t.thread_id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_runs AS live
+            WHERE live.thread_id = t.thread_id
+              AND live.status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+          )
+          AND COALESCE((
+            SELECT latest.status FROM orchestration_v2_projection_runs AS latest
+            WHERE latest.thread_id = t.thread_id
+            ORDER BY latest.ordinal DESC LIMIT 1
+          ), '') NOT IN ('cancelled', 'failed')
+          AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_runs
+            WHERE thread_id = t.thread_id
+              AND CASE WHEN json_valid(payload_json)
+                THEN json_type(payload_json, '$.delegatedCompletion.delivery') = 'object'
+                ELSE 0 END
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_turn_items AS item
+              INDEXED BY orchestration_v2_projection_turn_items_active_ordinal_idx
+            WHERE item.thread_id = t.thread_id
+              AND item.status IN ('pending', 'running', 'waiting')
+          )
+          AND t.thread_id NOT IN (
+            SELECT thread_id FROM orchestration_v2_projection_provider_threads
+              INDEXED BY orchestration_v2_projection_provider_threads_pending_tasks_idx
+            WHERE thread_id IS NOT NULL AND ${providerThreadHasPendingBackgroundTasks}
+          )
+          AND t.thread_id NOT IN (
+            SELECT owner.thread_id FROM orchestration_v2_projection_nodes AS owner
+            WHERE owner.node_id IN (
+              SELECT owner_node_id FROM orchestration_v2_projection_provider_threads
+                INDEXED BY orchestration_v2_projection_provider_threads_pending_tasks_idx
+              WHERE owner_node_id IS NOT NULL AND ${providerThreadHasPendingBackgroundTasks}
+            )
+          )`.pipe(
+          Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))),
+          Effect.mapError(controlReadError(threadId)),
+        );
     const hasPendingDelegatedCompletion: ProjectionStoreV2Shape["hasPendingDelegatedCompletion"] =
       Effect.fn("ProjectionStore.hasPendingDelegatedCompletion")((childThreadId) =>
         sql`SELECT 1 FROM orchestration_v2_projection_subagents AS task
@@ -14118,6 +14262,25 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                       WHERE ${providerThreadHasPendingTasksSql}
                         AND json_extract(task.value, '$.needsUserAction') = 1
                     )
+                  UNION ALL
+                  -- A completed side chat reaches catch-up through its finished run, not a wait.
+                  SELECT t.thread_id, 0 AS is_child
+                  FROM orchestration_v2_projection_threads t
+                  WHERE t.deleted_at IS NULL
+                    AND t.archived_at IS NULL
+                    AND ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent'
+                    AND ${indexedField("$.lineage.sideChat")} = 1
+                    AND EXISTS (
+                      SELECT 1 FROM orchestration_v2_projection_runs r
+                      WHERE r.thread_id = t.thread_id
+                        AND r.status <> 'queued'
+                        AND NOT (
+                          r.status = 'cancelled'
+                          AND json_extract(r.payload_json, '$.startedAt') IS NULL
+                        )
+                        AND (r.completed_at IS NULL) = 0
+                        AND r.completed_at > ${completedAfter}
+                    )
                 `;
                 if (candidates.length === 0) {
                   return {
@@ -14750,6 +14913,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
       getSubagentCount: readOnReader(getSubagentCount),
       getRunCount: readOnReader(getRunCount),
       listAppOwnedChildThreadIds: readOnReader(listAppOwnedChildThreadIds),
+      listIdleAppOwnedChildThreadIds: readOnReader(listIdleAppOwnedChildThreadIds),
       findAppOwnedTaskThreadId: readOnReader(findAppOwnedTaskThreadId),
       hasPendingDelegatedCompletion: readOnReader(hasPendingDelegatedCompletion),
       getNextTurnItemOrdinal: readOnReader(getNextTurnItemOrdinal),

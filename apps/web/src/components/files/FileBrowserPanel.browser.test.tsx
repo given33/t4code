@@ -3,6 +3,8 @@ import type { ProjectEntry } from "@t3tools/contracts/project";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { ComposerHandleContext } from "~/composerHandleContext";
+import type { ChatComposerHandle } from "~/components/chat/ChatComposer";
 import { COMPOSER_MENTION_DRAG_TYPE } from "~/components/chat/composerMentionDrag";
 import { RightPanelSheet } from "~/components/RightPanelSheet";
 import { dismissContextMenu } from "~/contextMenuFallback";
@@ -362,62 +364,50 @@ describe("FileBrowserPanel", () => {
     await vi.waitFor(() => expect(downloadFile).toHaveBeenCalledWith("/repo-tilde", "README.md"));
   });
 
-  it("downloads a file under a folder literally named ~ as a workspace-relative path", async () => {
-    using _listing = withDirectoryListing([
-      { path: "~", kind: "directory" },
-      { path: "~/notes.txt", kind: "file" },
-      { path: "README.md", kind: "file" },
-    ]);
-    using _choice = chooseContextMenuItem("download");
-    downloadFile.mockClear();
-    await using _screen = await render(
-      <FileBrowserPanel
-        environmentId={EnvironmentId.make("env-files-tilde-download")}
-        cwd="/repo-tilde"
-        projectName="repo"
-        selectedPath={null}
-        selectedPathRevealId={0}
-        onOpenFile={() => {}}
-        workspaceMutationId={null}
-      />,
-    );
-    const search = page.getByRole("searchbox", { name: "Search repo files" });
-    await userEvent.type(search, "notes");
-    await vi.waitFor(() => expect(findTreeRow("~/notes.txt")).not.toBeNull());
-    openContextMenu(findTreeRow("~/notes.txt")!);
-    await vi.waitFor(() =>
-      expect(downloadFile).toHaveBeenCalledWith("/repo-tilde", "./~/notes.txt"),
-    );
-
-    await userEvent.fill(search, "README");
-    await vi.waitFor(() => expect(findTreeRow("README.md")).not.toBeNull());
-    openContextMenu(findTreeRow("README.md")!);
-    await vi.waitFor(() => expect(downloadFile).toHaveBeenCalledWith("/repo-tilde", "README.md"));
-  });
-
-  it("opens a file under a folder literally named ~ as a workspace-relative path", async () => {
+  it("opens and mentions a file under a folder literally named ~ as a workspace-relative path", async () => {
     using _listing = withDirectoryListing([
       { path: "~", kind: "directory" },
       { path: "~/notes.txt", kind: "file" },
     ]);
+    using _choice = chooseContextMenuItem("add-to-chat");
     const onOpenFile = vi.fn();
+    const insertTextAtEnd = vi.fn<ChatComposerHandle["insertTextAtEnd"]>(() => true);
     await using _screen = await render(
-      <FileBrowserPanel
-        environmentId={EnvironmentId.make("env-files-tilde")}
-        cwd="/repo-tilde"
-        projectName="repo"
-        selectedPath={null}
-        selectedPathRevealId={0}
-        onOpenFile={onOpenFile}
-        workspaceMutationId={null}
-      />,
+      <ComposerHandleContext.Provider
+        value={{
+          current: { insertTextAtEnd } as Partial<ChatComposerHandle> as ChatComposerHandle,
+        }}
+      >
+        <FileBrowserPanel
+          environmentId={EnvironmentId.make("env-files-tilde")}
+          cwd="/repo-tilde"
+          projectName="repo"
+          selectedPath={null}
+          selectedPathRevealId={0}
+          onOpenFile={onOpenFile}
+          workspaceMutationId={null}
+        />
+      </ComposerHandleContext.Provider>,
     );
     const search = page.getByRole("searchbox", { name: "Search repo files" });
     await userEvent.type(search, "notes");
     await vi.waitFor(() => expect(findTreeRow("~/notes.txt")).not.toBeNull());
-    findTreeRow("~/notes.txt")!.click();
-
+    const row = findTreeRow("~/notes.txt")!;
+    row.click();
     await vi.waitFor(() => expect(onOpenFile).toHaveBeenCalledWith("./~/notes.txt", "preview"));
+
+    openContextMenu(row);
+    await vi.waitFor(() =>
+      expect(insertTextAtEnd).toHaveBeenCalledWith("[notes.txt](./~/notes.txt) ", {
+        ensureLeadingBoundary: true,
+      }),
+    );
+
+    const dataTransfer = new DataTransfer();
+    row.dispatchEvent(
+      new DragEvent("dragstart", { bubbles: true, cancelable: true, composed: true, dataTransfer }),
+    );
+    expect(dataTransfer.getData(COMPOSER_MENTION_DRAG_TYPE)).toBe("[notes.txt](./~/notes.txt)");
   });
 
   it("Cmd/Ctrl+F focuses the file search on a non-Latin keyboard layout", async () => {

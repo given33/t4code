@@ -7,7 +7,10 @@ import {
 } from "@t3tools/source-control-core/shared/definition";
 import { PullRequestUnavailableError } from "@t3tools/contracts/pullRequest";
 import type { ServerSettings } from "@t3tools/contracts/settings";
-import type { SourceControlAppAccessInput, SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import type {
+  SourceControlAppAccessInput,
+  SourceControlProviderKind,
+} from "@t3tools/contracts/sourceControl";
 import { parseGitRemoteRepository } from "@t3tools/shared/git";
 import * as Schema from "effect/Schema";
 
@@ -37,7 +40,7 @@ export function pullRequestAuthenticationSettingsProvider(
   if (
     !isPullRequestUnavailable(failure) ||
     failure.reason !== "cli-unauthenticated" ||
-    failure.provider !== "bitbucket"
+    (failure.provider !== "bitbucket" && failure.provider !== "bitbucket-data-center")
   ) {
     return undefined;
   }

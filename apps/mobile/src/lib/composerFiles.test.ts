@@ -334,7 +334,7 @@ describe("composer file attachments", () => {
       const result = await pickComposerImages({ existingCount: 0 });
 
       expect(mocks.readBase64).not.toHaveBeenCalled();
-      expect(mocks.manipulate).toHaveBeenCalledWith(photo.uri);
+      expect(mocks.manipulate).toHaveBeenCalledWith(photo.uri, { maxWidth: 2000, maxHeight: 2000 });
       expect(result.images).toEqual([expect.objectContaining({ mimeType: "image/jpeg" })]);
     });
 
@@ -350,7 +350,10 @@ describe("composer file attachments", () => {
       const result = await pickComposerImages({ existingCount: 0 });
 
       expect(mocks.readBase64).not.toHaveBeenCalled();
-      expect(mocks.manipulate).toHaveBeenCalledWith("content://media/1");
+      expect(mocks.manipulate).toHaveBeenCalledWith("content://media/1", {
+        maxWidth: 2000,
+        maxHeight: 2000,
+      });
       expect(result.images).toEqual([expect.objectContaining({ mimeType: "image/jpeg" })]);
     });
 
@@ -1046,34 +1049,6 @@ describe("composer file attachments", () => {
     expect(mocks.copy).not.toHaveBeenCalled();
   });
 
-  it("stops copying an unknown-size content URI when it exceeds the attachment limit", async () => {
-    const maxBytes = 1024 * 1024;
-    let remainingBytes = maxBytes + 1;
-    const source = {
-      readBytes: vi.fn((length: number) => {
-        const size = Math.min(length, remainingBytes);
-        remainingBytes -= size;
-        return new Uint8Array(size);
-      }),
-      close: vi.fn(),
-    };
-    const destination = { writeBytes: vi.fn(), close: vi.fn() };
-    mocks.open.mockImplementation((uri: string) =>
-      uri.startsWith("content:") ? source : destination,
-    );
-
-    await expect(
-      persistComposerAttachmentFile("content://shared/large", "large.bin", maxBytes),
-    ).rejects.toThrow("'large.bin' exceeds the 1 MB attachment limit.");
-
-    expect(source.close).toHaveBeenCalledOnce();
-    expect(destination.close).toHaveBeenCalledOnce();
-    expect(mocks.delete).toHaveBeenCalledWith(
-      "file:///documents/t3-composer-attachments/attachment-id-large.bin",
-    );
-    expect(mocks.copy).not.toHaveBeenCalled();
-  });
-
   it("rejects a copy that delivered more bytes than the source reported", async () => {
     const maxBytes = 1024 * 1024;
     mocks.size.mockImplementation((uri: string) =>
@@ -1090,17 +1065,11 @@ describe("composer file attachments", () => {
     );
   });
 
-  it.each([0, undefined])("copies an Android SAF file when the picker size is %s", async (size) => {
-    const reader = {
-      readBytes: vi
-        .fn()
-        .mockReturnValueOnce(new Uint8Array(42))
-        .mockReturnValueOnce(new Uint8Array()),
-      close: vi.fn(),
-    };
-    const writer = { writeBytes: vi.fn(), close: vi.fn() };
+  it("copies an Android file whose provider reports no size and only streams", async () => {
     mocks.size.mockImplementation((uri: string) => (uri.startsWith("content:") ? 0 : 42));
-    mocks.open.mockImplementation((uri: string) => (uri.startsWith("content:") ? reader : writer));
+    mocks.open.mockImplementation(() => {
+      throw new Error("The content provider may not support random access.");
+    });
     mocks.pickFile.mockResolvedValue({
       canceled: false,
       assets: [
@@ -1108,7 +1077,7 @@ describe("composer file attachments", () => {
           uri: "content://shared/report",
           name: "report.pdf",
           mimeType: "application/pdf",
-          size,
+          size: 0,
         },
       ],
     });

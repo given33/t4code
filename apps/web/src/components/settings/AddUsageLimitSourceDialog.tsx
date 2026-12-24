@@ -1,3 +1,4 @@
+import { isUsageSourceUrl, usageSourceId } from "@t3tools/client-runtime/usage-sources";
 import type { DetectMagpieGatewayResult } from "@t3tools/contracts/providerUsageLimits";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { SecretReference } from "@t3tools/contracts/secretReference";
@@ -22,7 +23,6 @@ import {
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Switch } from "../ui/switch";
-import { sourceIdFromUrl } from "./AddUsageLimitSourceDialog.logic";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 
 const MAGPIE_AUTO_URL = "auto";
@@ -70,12 +70,7 @@ export function AddUsageLimitSourceDialog({
           /^https?:$/.test(endpoint.protocol) &&
           !endpoint.username &&
           !endpoint.password)
-      : http
-        ? endpoint !== null &&
-          /^https?:$/.test(endpoint.protocol) &&
-          !endpoint.username &&
-          !endpoint.password
-        : trimmedUrl.length > 0 && managementKey !== "");
+      : isUsageSourceUrl(kind, trimmedUrl) && (http || managementKey !== ""));
 
   const reset = () => {
     setLabel("");
@@ -103,7 +98,7 @@ export function AddUsageLimitSourceDialog({
 
   const save = () => {
     if (!canSave) return;
-    const id = sourceIdFromUrl(trimmedUrl, sources, kind);
+    const id = usageSourceId(trimmedUrl, sources, kind);
     updateSettings({
       usageLimitSources: {
         [id]: {

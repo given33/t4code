@@ -127,13 +127,56 @@ import {
   CLAUDE_RESUME_COMPACTION_NEVER_ANSWER,
   formatClaudeResumeCompactionQuestion,
 } from "@t3tools/shared/claudeCompaction";
-import { AgentFeedbackMode, ClaudeSettings, resolveIdleCompaction } from "@t3tools/contracts/settings";
-import { ChatAttachment, PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
-import { TrimmedNonEmptyString, MessageId, ProviderThreadId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { isCompactionCommandMessage, parseGoalCommand, OrchestrationV2ConversationMessage, OrchestrationV2ExecutionNode, OrchestrationV2ProviderFailure, OrchestrationV2ProviderGoal, OrchestrationV2PlanArtifact, OrchestrationV2PlanStep, OrchestrationV2PendingBackgroundTask, OrchestrationV2ProviderRetry, OrchestrationV2ProviderSession, OrchestrationV2ProviderThread, OrchestrationV2ProviderTurn, OrchestrationV2RuntimeRequest, OrchestrationV2UserInputQuestion, OrchestrationV2Subagent, OrchestrationV2AppThread, OrchestrationV2SubagentWorkflow, OrchestrationV2WorkflowRunHandles, OrchestrationV2TurnItem, OrchestrationV2WebSearchResult, isDelegatedAppThread } from "@t3tools/contracts/orchestrationV2";
+import {
+  AgentFeedbackMode,
+  ClaudeSettings,
+  resolveIdleCompaction,
+} from "@t3tools/contracts/settings";
+import {
+  ChatAttachment,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+} from "@t3tools/contracts/chatAttachment";
+import {
+  TrimmedNonEmptyString,
+  MessageId,
+  ProviderThreadId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  isCompactionCommandMessage,
+  parseGoalCommand,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2ProviderFailure,
+  OrchestrationV2ProviderGoal,
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2PlanStep,
+  OrchestrationV2PendingBackgroundTask,
+  OrchestrationV2ProviderRetry,
+  OrchestrationV2ProviderSession,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2RuntimeRequest,
+  OrchestrationV2UserInputQuestion,
+  OrchestrationV2Subagent,
+  OrchestrationV2AppThread,
+  OrchestrationV2SubagentWorkflow,
+  OrchestrationV2WorkflowRunHandles,
+  OrchestrationV2TurnItem,
+  OrchestrationV2WebSearchResult,
+  isDelegatedAppThread,
+} from "@t3tools/contracts/orchestrationV2";
 import { mcpServerVariableRecord, type ResolvedMcpServer } from "@t3tools/contracts/agentTools";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { ProviderApprovalDecision, ProviderApprovalFullAccessOverride, ProviderApprovalOption, ProviderApprovalPushHooks, ProviderRequestKind, ProviderUserInputAnswers } from "@t3tools/contracts/providerPolicy";
+import {
+  ProviderApprovalDecision,
+  ProviderApprovalFullAccessOverride,
+  ProviderApprovalOption,
+  ProviderApprovalPushHooks,
+  ProviderRequestKind,
+  ProviderUserInputAnswers,
+} from "@t3tools/contracts/providerPolicy";
 import { ProviderMcpSignInError } from "@t3tools/contracts/provider";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ProviderRuntimeModeLimitReason } from "@t3tools/contracts/server";
@@ -3470,11 +3513,7 @@ const resolveClaudeForkUpToMessageId = Effect.fn("ClaudeAdapter.resolveForkUpToM
       }
     }
 
-    const compactionCursor = claudeCursorBeforeCompaction(
-      sourceTurns,
-      boundary,
-      input.message,
-    );
+    const compactionCursor = claudeCursorBeforeCompaction(sourceTurns, boundary, input.message);
     if (compactionCursor !== null) {
       return compactionCursor;
     }
@@ -5642,6 +5681,20 @@ function gatewayCooldownResetAt(
 const CLAUDE_UNSUPPORTED_VERSION_ERROR =
   /^API Error: 400 Claude Code (\d+\.\d+\.\d+) does not support this model; version (\d+\.\d+\.\d+) or newer is required\./;
 
+// Claude Code restores a resumed session's model ledger from this version on; earlier ones
+// restart it at zero per process (the claude_idle_resume recording, 2.1.111).
+const CLAUDE_RESUME_RESTORES_MODEL_LEDGER_VERSION = "2.1.280";
+
+function claudeResumeRestoresModelLedger(version: string | undefined): boolean {
+  return (
+    version !== undefined &&
+    compareSemverVersions(version, CLAUDE_RESUME_RESTORES_MODEL_LEDGER_VERSION) >= 0
+  );
+}
+
+// Earlier versions drop a reply that holds only thinking when loading a session.
+const CLAUDE_RESUMES_AT_THINKING_VERSION = "2.1.326";
+
 /** The version a gateway sent in place of the session's own, when the session itself meets the requirement. */
 function claudeRewrittenVersion(
   message: SDKResultMessage,
@@ -5919,6 +5972,9 @@ interface ActiveClaudeTurnContext {
   nativeThreadId: string;
   readonly nativeTurnId: string;
   nativeMessageCursor: string | null;
+  // The entry a thinking-only reply follows, for a CLI that cannot resume at such a reply. Null after
+  // a result, when a steer may be the next prompt; undefined when unknown, as after a compaction.
+  resumableEntryUuid: string | null | undefined;
   readonly providerTurnId: OrchestrationV2ProviderTurn["id"];
   readonly providerTurnOrdinal: number;
   readonly startedAt: DateTime.Utc;
@@ -6120,6 +6176,7 @@ interface ClaudeLiveQueryContext {
   // From system/init; feature-detects control requests such as MCP Apps.
   capabilities: ReadonlySet<string>;
   claudeCodeVersion: string | undefined;
+  resumesAtThinking: boolean;
   permissionMode: PermissionMode;
   stopping: boolean;
   // A turn that had not attached when the CLI exited fails its start with this cause.
@@ -13021,6 +13078,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               claudeToolResultBlocksFromUserMessage(message).length > 0
             ) {
               context.owesSubagentWake = false;
+              if (message.uuid !== undefined && input.replayed !== true) {
+                context.resumableEntryUuid = message.uuid;
+              }
               const held = heldTurnNotificationsByNativeThread.get(liveQuery.nativeThreadId);
               if (held !== undefined) {
                 for (const [taskId, entry] of held) {
@@ -13370,6 +13430,15 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             }
           }
 
+          if (message.type === "result") {
+            context.resumableEntryUuid = null;
+          } else if (
+            message.type === "conversation_reset" ||
+            (message.type === "system" && message.subtype === "compact_boundary")
+          ) {
+            context.resumableEntryUuid = undefined;
+          }
+
           if (message.type === "assistant" && input.replayed !== true) {
             if (message.parent_tool_use_id === null) {
               // CLI notices and API errors arrive as assistant messages from "<synthetic>".
@@ -13381,7 +13450,25 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 );
               }
               // Subagent uuids exist only in the sidechain transcript, so resume and fork cannot target them.
-              context.nativeMessageCursor = message.uuid;
+              if (
+                !liveQuery.resumesAtThinking &&
+                message.message.content.length > 0 &&
+                message.message.content.every(
+                  (block) => block.type === "thinking" || block.type === "redacted_thinking",
+                )
+              ) {
+                // Claude stores steers it answers together under the last uuid. A steer read before
+                // the result is an attachment, which Claude cannot resume at.
+                if (context.resumableEntryUuid === null) {
+                  context.resumableEntryUuid = claudeEchoedPromptUuids(message)
+                    .filter((uuid) => context.steerUuids.has(uuid))
+                    .at(-1);
+                }
+                context.nativeMessageCursor = context.resumableEntryUuid ?? message.uuid;
+              } else {
+                context.nativeMessageCursor = message.uuid;
+                context.resumableEntryUuid = message.uuid;
+              }
               context.latestAssistantRateLimit =
                 message.error === "rate_limit" ? { type: null, resetAt: null } : null;
               if (message.error === "rate_limit" && isClaudeBlockedAssistantRateLimit(message)) {
@@ -16189,6 +16276,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             checkMcpStartup: false,
             capabilities: new Set(),
             claudeCodeVersion: undefined,
+            resumesAtThinking: false,
             permissionMode: queryOptions.permissionMode,
             stopping: false,
             exitCause: undefined,
@@ -16268,6 +16356,18 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                     context.receivedInit = true;
                     context.capabilities = new Set(message.capabilities ?? []);
                     context.claudeCodeVersion = message.claude_code_version;
+                    context.resumesAtThinking =
+                      message.claude_code_version !== undefined &&
+                      compareSemverVersions(
+                        message.claude_code_version,
+                        CLAUDE_RESUMES_AT_THINKING_VERSION,
+                      ) >= 0;
+                    if (
+                      shouldResume &&
+                      !claudeResumeRestoresModelLedger(message.claude_code_version)
+                    ) {
+                      context.modelLedger = new Map();
+                    }
                   }
                   if (message.type === "system" && message.subtype === "init") {
                     for (const server of message.mcp_servers ?? []) {
@@ -16566,6 +16666,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               nativeThreadId: querySession.nativeThreadId,
               nativeTurnId,
               nativeMessageCursor: null,
+              resumableEntryUuid: promptUuid ?? undefined,
               providerTurnId,
               providerTurnOrdinal,
               startedAt,

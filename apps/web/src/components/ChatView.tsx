@@ -5,11 +5,7 @@ import {
   AuthPreviewOperateScope,
   AuthTerminalOperateScope,
 } from "@t3tools/contracts/auth";
-import {
-  type EnvironmentId,
-  type MessageId,
-  type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+import { type EnvironmentId, type MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
 import { type ResponseContextRecord } from "@t3tools/contracts/composerContext";
 import { type ScopedThreadRef } from "@t3tools/contracts/environment";
@@ -21,10 +17,7 @@ import {
   WORKSPACE_MISSING_ERROR_CODE,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import {
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@t3tools/contracts/providerPolicy";
+import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { type UsageLimitSourceSnapshots } from "@t3tools/contracts/providerUsageLimits";
 import { type ServerProvider } from "@t3tools/contracts/server";
 import { resolveIdleCompaction } from "@t3tools/contracts/settings";
@@ -5184,7 +5177,6 @@ export default function ChatView(props: ChatViewProps) {
       (parentPanel && scopedThreadKey(parentPanel.hostRef) !== activeThreadKey) ? null : (
         <ThreadFilePreviewDialogHost
           threadRef={activeThreadRef}
-          panelOnThreadPage={embedded}
           workspaceRoot={activeWorkspaceRoot}
           projectName={activeProject?.title ?? null}
           projectId={activeProject?.id}

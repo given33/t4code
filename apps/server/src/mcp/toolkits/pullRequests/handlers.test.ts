@@ -3,7 +3,16 @@ import { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProje
 import type { OrchestrationV2ServerCommand as OrchestrationCommand } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { PullRequestOperationError, PullRequestActionInput, PullRequestActivity, PullRequestDetail, PullRequestDiffResult, PullRequestListInput, PullRequestRef, PullRequestSubmitReviewInput } from "@t3tools/contracts/pullRequest";
+import {
+  PullRequestOperationError,
+  PullRequestActionInput,
+  PullRequestActivity,
+  PullRequestDetail,
+  PullRequestDiffResult,
+  PullRequestListInput,
+  PullRequestRef,
+  PullRequestSubmitReviewInput,
+} from "@t3tools/contracts/pullRequest";
 import { PullRequestReviewGuideResult } from "@t3tools/contracts/pullRequestReviewGuide";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
@@ -34,6 +43,7 @@ import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequest
 import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
 import * as WorkspaceFolders from "../../../workspace/WorkspaceFolders.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
+import * as ServerConfig from "../../../config.ts";
 import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -222,6 +232,7 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
       mergeLandsStack: () => Effect.succeed(false),
       linkStack: () => Effect.succeed(null),
       pollsChecks: () => false,
+      withSharedProjectReads: (effect) => effect,
       ...options.pullRequests,
     }),
     Layer.mock(GitManager.GitManager)({
@@ -268,6 +279,9 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
     }),
     Layer.succeed(SecureRandom.SecureRandom, testCrypto),
     NodeServices.layer,
+    ServerConfig.layerTest(process.cwd(), { prefix: "t4-pr-handlers-" }).pipe(
+      Layer.provide(NodeServices.layer),
+    ),
     ServerSettings.layerTest({}, options.managedPolicy),
     McpToolAccessTestkit.liveThreadsLayer,
   );
@@ -766,7 +780,7 @@ describe("source control tools", () => {
     reviewers: [],
     checks: [
       { name: "CI", status: "success", description: null, url: null },
-      { name: "Lint", status: "failure", description: null, url: null },
+      { name: "Lint", status: "failure", description: "2 errors", url: null },
       { name: "E2E", status: "cancelled", description: null, url: null },
       { name: "Deploy", status: "pending", description: null, url: null },
       {
@@ -777,6 +791,7 @@ describe("source control tools", () => {
         placeholder: true,
       },
       { name: "Docs", status: "skipped", description: null, url: null },
+      { name: "Tests", status: "success", description: null, url: null },
     ],
   } as unknown as PullRequestDetail;
   const reviewThread = (id: string, isResolved: boolean) => ({
@@ -812,6 +827,8 @@ describe("source control tools", () => {
       const body = "All lines covered";
       const preview = { author: null, markdown: body, body, truncated: false };
       const pages: number[] = [];
+      const collapsed = `Over budget.<!-- run:1 -->\n<details><summary><img alt="Failed"> 2 checks</summary>${"row\n".repeat(200)}</details>`;
+      const bot = { login: "reporter", name: null, avatarUrl: null, isBot: true };
       let reviewThreadsTruncated = false;
       const harness = yield* makeHarness({
         thread: branchThread,
@@ -839,8 +856,19 @@ describe("source control tools", () => {
                   reviewState: "APPROVED",
                   approvalConfirmed: false,
                 },
+                ...[
+                  { id: "status", author: bot, kind: "issue-comment" as const },
+                  { id: "finding", author: bot, kind: "review" as const },
+                  { id: "human", author: null, kind: "issue-comment" as const },
+                ].map((comment) => ({
+                  ...edited,
+                  ...comment,
+                  body: collapsed,
+                  path: null,
+                  reviewState: null,
+                })),
               ],
-              commentCount: 2,
+              commentCount: 5,
               currentApprovers: [{ login: "julius", name: null, avatarUrl: null }],
               reviewThreads: activity.reviewThreads.map((thread) => ({
                 ...thread,
@@ -890,6 +918,29 @@ describe("source control tools", () => {
         commentsOnly.conversation?.comments?.find((comment) => comment.id === "reset"),
       ).toMatchObject({ reviewState: "APPROVED", approvalConfirmed: false });
       expect(result.conversation?.reviewThreads?.[0]?.comments[0]).toMatchObject(timestamps);
+      // Only a bot's status report is shortened; its reviews and people's comments are not.
+      const [status, ...whole] = commentsOnly.conversation!.comments!.slice(2);
+      expect(status!.body).toBe(
+        "Over budget.\n[Failed 2 checks: 865 characters left out, read with fullTextCursor]",
+      );
+      expect(whole).toMatchObject([{ body: collapsed }, { body: collapsed }]);
+      const full = yield* harness.call("pull_request_read", { cursor: status!.fullTextCursor! });
+      expect(full.conversation?.comments).toMatchObject([{ id: "status", body: collapsed }]);
+      const open = yield* harness.call("pull_request_read", { include: ["checks"] });
+      expect(open.checkRuns?.map((check) => check.name)).toEqual([
+        "Lint",
+        "E2E",
+        "Deploy",
+        "Approval",
+      ]);
+      const all = yield* harness.call("pull_request_read", {
+        cursor: open.passedAndSkippedRunsCursor!,
+      });
+      expect(all.checkRuns).toHaveLength(detail.checks.length);
+      expect(all.checkRuns?.slice(0, 2)).toEqual([
+        { name: "CI", status: "success", url: null },
+        { name: "Lint", status: "failure", description: "2 errors", url: null },
+      ]);
       const threadsOnly = yield* harness.call("pull_request_read", { include: ["threads"] });
       expect(threadsOnly.conversation?.truncated).toBe(true);
       expect(pages).toEqual([]);
@@ -1319,6 +1370,32 @@ describe("source control tools", () => {
       });
       // Dropping the row or saying the host did not search both satisfy this.
       expect(yield* listWith(false)).not.toEqual(yield* listWith(true));
+    }),
+  );
+
+  it.effect("reads the branch PR's guide when the call names none", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ thread: branchThread });
+      expect(yield* harness.call("read_pull_request_guide", {})).toMatchObject({
+        repository: "t3tools/t3code",
+        number: 42,
+      });
+
+      const none = yield* makeHarness();
+      expect(yield* none.call("read_pull_request_guide", {}).pipe(Effect.flip)).toMatchObject({
+        _tag: "PullRequestBranchHasNoneError",
+      });
+
+      // Unlinking and starting a run must not guess, and a client outside a thread has no branch.
+      const unlink = yield* harness.call("unlink_pull_request", {}).pipe(Effect.flip);
+      const outside = yield* harness
+        .call("read_pull_request_guide", {}, ["pull-requests"], false)
+        .pipe(Effect.flip);
+      expect(outside.message).toBe(unlink.message);
+      const { guides } = yield* harness.call("write_pull_request_guides", { pullRequests: [{}] });
+      expect(guides).toMatchObject([{ outcome: "failed", detail: unlink.message }]);
+      expect(yield* Ref.get(harness.commands)).toEqual([]);
+      expect(yield* Ref.get(harness.guideRequests)).toEqual([]);
     }),
   );
 
@@ -1859,20 +1936,22 @@ describe("source control tools", () => {
 
   it.effect("replies to and resolves a review thread, and refuses resolving without one", () =>
     Effect.gen(function* () {
-      const calls: Array<string> = [];
+      const calls: Array<object> = [];
       const harness = yield* makeHarness({
         thread: branchThread,
         pullRequests: {
-          replyToThread: (input) => Effect.sync(() => calls.push(`reply ${input.threadId}`)),
-          setThreadResolution: (input) =>
-            input.threadId === "locked-thread"
-              ? Effect.fail(
-                  new PullRequestOperationError({
-                    operation: "setThreadResolution",
-                    detail: "Locked.",
-                  }),
-                )
-              : Effect.sync(() => void calls.push(`resolve ${input.threadId} ${input.resolved}`)),
+          respondToThread: ({ threadId, body, resolved }) =>
+            Effect.sync(() => {
+              calls.push({ threadId, body, resolved });
+              return threadId === "locked-thread"
+                ? {
+                    resolutionError: new PullRequestOperationError({
+                      operation: "setThreadResolution",
+                      detail: "Locked.",
+                    }),
+                  }
+                : {};
+            }),
         },
       });
       const result = yield* harness.call("pull_request_respond", {
@@ -1881,7 +1960,7 @@ describe("source control tools", () => {
         resolved: true,
       });
       expect(result).toMatchObject({ replied: true, resolved: true });
-      expect(calls).toEqual(["reply open-thread", "resolve open-thread true"]);
+      expect(calls).toEqual([{ threadId: "open-thread", body: "Fixed.", resolved: true }]);
       const partial = yield* harness
         .call("pull_request_respond", {
           reviewThreadId: "locked-thread",
@@ -1895,6 +1974,47 @@ describe("source control tools", () => {
         .pipe(Effect.flip);
       expect(error._tag).toBe("PullRequestNothingToDoError");
     }),
+  );
+
+  it.effect("saves a large diff to an owner-only file named by its head commit", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const small =
+        "diff --git a/old.sql b/new.sql\nsimilarity index 90%\nrename from old.sql\nrename to new.sql\n--- a/old.sql\n+++ b/new.sql\n@@ -1,2 +1,2 @@\n kept\n--- a comment\n+++ b\n";
+      const large = `${small}diff --git a/gen.ts b/gen.ts\n--- a/gen.ts\n+++ b/gen.ts\n@@ -0,0 +1,900 @@\n${"+export const generated = 1;\n".repeat(900)}`;
+      const pages: Record<string, PullRequestDiffResult> = {
+        first: {
+          patch: large,
+          truncated: true,
+          nextCursor: "2",
+          omittedFileStats: [{ path: "huge.json", additions: 7, deletions: 5 }],
+        },
+        "2": { patch: large, truncated: false, nextCursor: "3" },
+        "3": { patch: small, truncated: false, nextCursor: null },
+      };
+      const harness = yield* makeHarness({
+        thread: branchThread,
+        pullRequests: {
+          detail: () => Effect.succeed(detail),
+          activity: () => Effect.succeed(activity),
+          diff: (input) => Effect.succeed(pages[input.cursor ?? "first"]!),
+        },
+      });
+      const first = (yield* harness.call("pull_request_read", { include: ["diff"] })).diff!;
+      expect(first).toMatchObject({
+        files: "1\t1\told.sql => new.sql\n900\t0\tgen.ts\n7\t5\thuge.json (not in the patch)",
+        truncated: true,
+      });
+      expect(first.patch).toBeUndefined();
+      expect(first.patchFile).toMatch(/t3tools-t3code-42-abc123\.patch$/);
+      expect(yield* fs.readFileString(first.patchFile!)).toBe(large);
+      expect((yield* fs.stat(first.patchFile!)).mode & 0o777).toBe(0o600);
+      const second = (yield* harness.call("pull_request_read", { cursor: first.nextCursor! }))
+        .diff!;
+      expect(second.patchFile).toMatch(/t3tools-t3code-42-abc123-from-2\.patch$/);
+      const last = yield* harness.call("pull_request_read", { cursor: second.nextCursor! });
+      expect(last.diff).toEqual({ patch: small, truncated: false, nextCursor: null });
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("places review comments by the diff page that shows their line", () =>

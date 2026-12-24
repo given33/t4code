@@ -1,5 +1,11 @@
 import type { BranchNamingOptions } from "@t3tools/contracts/settings";
-import type { VcsRef, VcsStatusLocalResult, VcsStatusRemoteResult, VcsStatusResult, VcsStatusStreamEvent } from "@t3tools/contracts/git";
+import type {
+  VcsRef,
+  VcsStatusLocalResult,
+  VcsStatusRemoteResult,
+  VcsStatusResult,
+  VcsStatusStreamEvent,
+} from "@t3tools/contracts/git";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 
@@ -35,7 +41,7 @@ export function formatGeneratedBranchName(raw: string, naming?: BranchNamingOpti
   const prefix = naming.prefix
     .split("/")
     .map((part) =>
-      part
+      foldLatinDiacritics(part)
         .replace(/[^a-zA-Z0-9_-]+/g, "-")
         .replace(/-+/g, "-")
         .replace(/^-+|-+$/g, ""),

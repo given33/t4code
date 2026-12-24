@@ -220,8 +220,9 @@ using a proxy through `ANTHROPIC_AUTH_TOKEN`.
 
 ## Connect a CLIProxyAPI hub
 
-To see pooled accounts, open **Settings → Providers → Usage providers → Add hub**. Choose the
-environment that will connect to the hub and enter its URL and management key.
+To see pooled accounts, open **Settings → Providers → Usage providers → Add hub** (**Add usage
+source** on mobile). Choose the environment that will connect to the hub and enter its URL and
+management key.
 
 The hub's Codex, Claude, and xAI (shown as Grok) accounts appear under **Usage → Limits**;
 accounts for other providers are not read. Codex accounts show banked reset credits; select an
@@ -235,10 +236,10 @@ need it.
 
 ## Connect an HTTP quota source
 
-In **Settings → Providers → Usage providers → Add HTTP source**, choose the environment that can
-reach your quota server and enter the full endpoint URL. If the endpoint requires authentication,
-supply a bearer token. The selected T3 environment sends a read-only GET with
-`Accept: application/json` and shows the result in **Usage → Limits**.
+In **Settings → Providers → Usage providers → Add HTTP source** (**Add usage source** on
+mobile), choose the environment that can reach your quota server and enter the full endpoint
+URL. If the endpoint requires authentication, supply a bearer token. The selected T4 environment
+sends a read-only GET with `Accept: application/json` and shows the result in **Usage → Limits**.
 
 Return JSON in this format, with stable IDs for accounts and their windows.
 

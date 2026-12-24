@@ -729,6 +729,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
   readonly rowLayout: SidebarRowLayout;
   readonly selected?: boolean;
   readonly project: EnvironmentProject | null;
+  readonly projectDisplayName: string | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
   readonly projectIconFallbacks?: ReadonlyArray<EnvironmentProject> | undefined;
   readonly environmentLabel: string | null;
@@ -815,6 +816,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
       selected ? selectedThreadRowColors.foregroundClassName : rowAppearance.foregroundClassName,
     ),
     project: props.project,
+    projectDisplayName: props.projectDisplayName,
     projectIconFallbacks: props.projectIconFallbacks,
     branch: branch ?? null,
     hideProjectLabel: props.hideProjectLabel,
@@ -968,6 +970,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly snoozePresetMinute: string | undefined;
   readonly resolvedSnoozePresets: ReadonlyArray<SnoozePreset> | undefined;
   readonly project: EnvironmentProject | null;
+  readonly projectDisplayName: string | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
   readonly projectIconFallbacks?: ReadonlyArray<EnvironmentProject> | undefined;
   readonly providers: ReadonlyArray<ThreadListProvider> | undefined;
@@ -1701,6 +1704,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       isRegeneratingTitle && "opacity-55",
     ),
     project: props.project,
+    projectDisplayName: props.projectDisplayName,
     projectIconFallbacks: props.projectIconFallbacks,
     hideProjectLabel: props.hideProjectLabel,
     branch: thread.branch,
@@ -2140,6 +2144,7 @@ export interface ThreadRowItemContent {
         readonly title: string;
       })
     | null;
+  readonly projectDisplayName: string | null;
   readonly projectIconFallbacks?:
     | ComponentProps<typeof ProjectFavicon>["fallbackProjects"]
     | undefined;
@@ -2203,7 +2208,7 @@ export function threadRowItemNode(
     case "projectName":
       return project && !content.hideProjectLabel ? (
         <Text className={cn("text-xs", tone.text)} numberOfLines={1}>
-          {project.title}
+          {content.projectDisplayName ?? project.title}
         </Text>
       ) : null;
     case "environment":

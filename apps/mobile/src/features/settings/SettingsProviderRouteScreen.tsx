@@ -58,6 +58,7 @@ import { useEnvironments } from "../../state/environments";
 import { environmentSession } from "../../state/session";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
 import { useReasonAlert } from "./components/ProblemRow";
+import { SettingsRow } from "./components/SettingsRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -66,9 +67,10 @@ import {
   ProviderEnvironmentSection,
   ProviderSetupSections,
 } from "./ProviderFields";
+import { ProviderModelsRow } from "./ProviderModelsRow";
 import { ProviderSecretSheet, ProviderVariableSheet } from "./ProviderSecretSheets";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
-import { leaveSettingsPage } from "./settings-navigation";
+import { leaveSettingsPage, pushSettingsPage } from "./settings-navigation";
 import { ProviderAccount } from "./ProviderAccount";
 import { ProviderProgramSection, ProviderVersionSection } from "./ProviderProgram";
 import { useProviderInstanceEditor } from "./useProviderInstanceEditor";
@@ -460,6 +462,21 @@ function ProviderDetail(props: {
         {!locked && provider && canManageProviderAccount(provider) ? (
           <ProviderAccount environment={environment} provider={provider} />
         ) : null}
+        {provider?.nativeSessions?.canList === true ? (
+          <SettingsSection>
+            <SettingsRow
+              icon="bubble.left.and.bubble.right"
+              label={gt`Native sessions`}
+              onPress={() =>
+                pushSettingsPage(navigation, "SettingsProviderSessions", {
+                  environmentId: environment.environmentId,
+                  instanceId,
+                  ...(projectIds?.[0] === undefined ? {} : { projectId: projectIds[0] }),
+                })
+              }
+            />
+          </SettingsSection>
+        ) : null}
         {managedCodex ? null : (
           <ProviderProgramSection
             environment={environment}
@@ -516,6 +533,11 @@ function ProviderDetail(props: {
             onApply={(next) => void saveNow(next)}
           />
         )}
+        <ProviderModelsRow
+          environment={environment}
+          description={description}
+          providers={providers}
+        />
         <ProviderEnvironmentSection
           description={description}
           disabled={disabled}

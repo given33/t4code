@@ -74,6 +74,7 @@ function useSampleContent() {
       workspaceRoot: null,
       faviconPath: null,
     },
+    projectDisplayName: "t3code",
     branch: "t3/mobile-workflows",
     issues: [{ displayKey: "#41" }, { displayKey: "#42" }],
     pr: presentThreadPr(

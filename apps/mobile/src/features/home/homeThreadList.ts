@@ -3,6 +3,7 @@ import {
   buildProjectGroups,
   memberIconFallbacks,
   pickableProjectGroups,
+  projectDisplayNamesByKey,
   resolveScratchProjectScopeKey,
 } from "@t3tools/client-runtime/state/project-grouping";
 import type {
@@ -15,7 +16,10 @@ import {
 } from "@t3tools/client-runtime/state/thread-sort";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { SidebarProjectGroupingMode, SidebarProjectSortOrder } from "@t3tools/contracts/settings";
+import type {
+  SidebarProjectGroupingMode,
+  SidebarProjectSortOrder,
+} from "@t3tools/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 
@@ -100,6 +104,21 @@ export function homeProjectIconFallbacksByKey(scopes: ReadonlyArray<HomeProjectS
           : [];
       }),
     ),
+  );
+}
+
+/** Each checkout's row name: its project group's name, except subfolders which keep their own. */
+export function homeProjectDisplayNamesByKey(
+  projects: ReadonlyArray<EnvironmentProject>,
+  scopes: ReadonlyArray<HomeProjectScope>,
+) {
+  return projectDisplayNamesByKey(
+    projects,
+    scopes.map((scope) => ({
+      key: scope.key,
+      label: scope.title,
+      memberProjectRefs: scope.projectRefs,
+    })),
   );
 }
 

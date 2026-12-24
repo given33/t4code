@@ -8,7 +8,7 @@ import * as DateTime from "effect/DateTime";
 import { deriveActiveWorkStartedAt } from "../session-logic.ts";
 import { describe, expect, it } from "vite-plus/test";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   filterSidebarV2VisibleThreads,
   shouldCreateNewThreadInCurrentProject,
@@ -1928,7 +1928,7 @@ describe("resolveSidebarRouteReveal", () => {
         delegatedUnderParent: new Set(),
         findThread,
       }),
-    ).toEqual({ pendingKey: hiddenKey, widensScope: true, widensEnvironmentScope: false });
+    ).toEqual({ pendingKey: hiddenKey, hiddenThread: hidden, widensEnvironmentScope: false });
   });
 
   it("never widens for a thread whose reveal already completed", () => {
@@ -1943,7 +1943,7 @@ describe("resolveSidebarRouteReveal", () => {
         delegatedUnderParent: new Set(),
         findThread,
       }),
-    ).toEqual({ pendingKey: null, widensScope: false, widensEnvironmentScope: false });
+    ).toEqual({ pendingKey: null, hiddenThread: null, widensEnvironmentScope: false });
   });
 
   it("widens again for a thread reopened before the thread between them listed its row", () => {
@@ -1963,7 +1963,7 @@ describe("resolveSidebarRouteReveal", () => {
     resolve("environment-test:unlisted");
     expect(resolve(hiddenKey)).toEqual({
       pendingKey: hiddenKey,
-      widensScope: true,
+      hiddenThread: hidden,
       widensEnvironmentScope: false,
     });
   });
@@ -1979,7 +1979,7 @@ describe("resolveSidebarRouteReveal", () => {
         delegatedUnderParent: new Set(),
         findThread,
       }),
-    ).toEqual({ pendingKey: hiddenKey, widensScope: false, widensEnvironmentScope: false });
+    ).toEqual({ pendingKey: hiddenKey, hiddenThread: null, widensEnvironmentScope: false });
   });
 });
 

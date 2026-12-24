@@ -1,7 +1,8 @@
 # Source control
 
-T4 Code integrates with GitHub, GitLab, Forgejo, Gitea, Bitbucket, Azure DevOps, GitCafe, and Cursor
-Origin to clone and publish repositories, create pull requests, and review changes.
+T4 Code integrates with GitHub, GitLab, Forgejo, Gitea, Bitbucket Cloud and Data Center, Azure
+DevOps, GitCafe, and Cursor Origin to clone and publish repositories, create pull requests, and
+review changes.
 
 ## Delete a local branch
 
@@ -143,6 +144,24 @@ For a background service, put these `KEY=VALUE` entries in
 under T3 home, then run `t3 service restart`. Service installation and updates
 preserve that file.
 
+### Bitbucket Data Center
+
+For a Bitbucket your company runs itself, version 8 or later. Bitbucket Cloud
+(`bitbucket.org`) has its own settings, and you can use both.
+
+- **Server URL**: The address you open Bitbucket at, such as `https://git.example.com` or
+  `https://example.com/bitbucket`. The host can have any name. SSH remotes are recognized
+  too, even when SSH uses another host name.
+- **HTTP access token**: In Bitbucket, open **Manage account → HTTP access tokens** and
+  create one with write access to repositories. Everything you do from T4 Code is done as
+  the account the token belongs to. Creating repositories in a project also needs admin
+  access to that project.
+
+Save the **Server URL** and token in **Settings → Source control & issues → Bitbucket Data
+Center**. Name repositories as `PROJECT/repository`, or `~user/repository` for a personal
+one. Tasks show as unresolved comments, and resolving one completes the task. T4 Code
+connects to one Data Center server at a time.
+
 ### Azure DevOps
 
 Install [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/), add the DevOps extension, and sign in:
@@ -201,6 +220,9 @@ credentials for `origin.cursor.com`:
 curl -fsSL https://downloads.cursor.com/origin/install.sh | sh
 origin auth login
 ```
+
+> Note: Git `push` and `clone` still require Git SSH/HTTPS credentials on the server, separate from
+> API tokens.
 
 If cloning or pushing asks for a username, run `origin auth setup-git` to point Git at the CLI's
 credentials again. Origin repositories use HTTPS and are published privately. Repositories mirrored
@@ -301,8 +323,9 @@ On web and desktop, hold **Shift** in the GitHub pull request list for quick act
 To close several, press **Close**, drag across the rows in the same group, and release.
 Press **Escape** before releasing to cancel. Failed closes stay in the list so you can retry them.
 
-GitHub, GitLab, and Azure DevOps support auto-merge while checks are outstanding. GitHub also
-supports approving waiting fork workflows and opening a revert pull request for a merged change.
+GitHub, GitLab, Azure DevOps, and Bitbucket Data Center support auto-merge while checks are
+outstanding. GitHub also supports approving waiting fork workflows and opening a revert pull
+request for a merged change.
 
 Pull request sharing is off by default. In Settings → Environments → Pull request sharing (Pull
 request routing under Environments on mobile), choose **Read PRs** or **Read and act** for each
@@ -321,8 +344,8 @@ for ten minutes during a GitHub outage; new credentials must be verified first. 
 an uncertain result is never automatically retried elsewhere. Listings, diffs, and checkout or
 PR creation from Git actions continue to use the project's environment.
 
-For Azure DevOps, use the host website to change comments. Bitbucket does not support reopening a
-declined pull request.
+For Azure DevOps, use the host website to change comments. Bitbucket Cloud does not support
+reopening a declined pull request.
 
 ### Review guides
 

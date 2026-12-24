@@ -1,6 +1,7 @@
+import { usageSourceKindLabel } from "@t3tools/client-runtime/usage-sources";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { UnifiedSettings } from "@t3tools/contracts/settings";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -21,7 +22,6 @@ import { AddUsageLimitSourceDialog } from "./AddUsageLimitSourceDialog";
 import { useSearchableSetting } from "./settingsSearch";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 
-const CLI_PROXY_NAME = "CLI Proxy";
 const MAGPIE_NAME = "Magpie";
 
 export function UsageProviderSettings({
@@ -38,6 +38,7 @@ export function UsageProviderSettings({
   readonly supportsMagpie?: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const [adding, setAdding] = useState<"cliproxy" | "http" | "magpie" | null>(null);
@@ -73,11 +74,7 @@ export function UsageProviderSettings({
         ) : (
           entries.map(([id, source]) => {
             const kindLabel =
-              source.kind === "magpie"
-                ? MAGPIE_NAME
-                : source.kind === "http"
-                  ? gt`HTTP quota source`
-                  : CLI_PROXY_NAME;
+              source.kind === "magpie" ? MAGPIE_NAME : usageSourceKindLabel(source.kind, m);
             const isAutoMagpie =
               source.kind === "magpie" && source.url.trim().toLowerCase() === "auto";
             const label = source.label?.trim() || (isAutoMagpie ? MAGPIE_NAME : source.url);
@@ -94,8 +91,8 @@ export function UsageProviderSettings({
                 }
                 description={
                   <span className="break-all">
-                    {source.enabled ? kindLabel : gt`${{ name: kindLabel }} · Disabled`}
-                    {endpointSummary ? ` · ${endpointSummary}` : ""}
+                    {source.enabled ? kindLabel : gt`${{ name: kindLabel }} | Disabled`}
+                    {endpointSummary ? ` | ${endpointSummary}` : ""}
                   </span>
                 }
                 control={

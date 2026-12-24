@@ -9,18 +9,18 @@
       "date"
     ]
   ],
-  "d6d3eb25a86b8e2b": [
-    "Es posible que aún tenga acceso a ",
+  "fad1f29684c130f6": [
+    "Puede que aún tenga acceso a ",
     [
       "environments"
     ],
-    ". T4 Code no puede comprobarlo hasta que vuelva la conexión."
+    "."
   ],
-  "a9dda0feb4cfd4fb": "T4 Code no puede saber si este es el dispositivo que estás usando. Para revocarlo, abre uno de estos entornos.",
-  "1ae506180ae7a7da": "Estás usando este dispositivo, así que no puedes revocarlo aquí.",
+  "b5d72a1a7d9e697e": "Puede que sea el dispositivo que estás usando.",
+  "ab7d5903575b6096": "No puedes revocar el dispositivo que estás usando.",
   "d95d19c4df945da6": "Parecen iguales, pero pueden ser dispositivos distintos.",
-  "eac6d541ac41cebc": [
-    "Este dispositivo no puede revocar clientes en ",
+  "ac80e6d6db3fbefa": [
+    "No puedes revocar clientes en ",
     [
       "environments"
     ],
@@ -34,6 +34,9 @@
       "environment"
     ]
   ],
+  "120bfc3e92025463": "Enlace de emparejamiento abierto",
+  "327d060c2cf9c51c": "Enlace de emparejamiento",
+  "c8b9f4a676c2c21e": "Equipo vinculado",
   "d5fc596e8730f22e": "Limitado",
   "d794ec1b0592d85a": "Este dispositivo",
   "135da465e56d2ce3": [
@@ -72,123 +75,45 @@
       "time"
     ]
   ],
-  "e48527440345225c": "Este entorno ya no pide aprobación, así que un dispositivo en espera entrará la próxima vez que se conecte.",
-  "d13c145e3c4c55a2": "Solo puede aprobarlo un dispositivo que pueda gestionar el acceso a este entorno.",
-  "6b1268f8b7ceaff8": "Sin conexión",
-  "0fe88389c9dcfe8d": "No se puede gestionar",
-  "da240aea90636e95": "No se pudo comprobar",
-  "98221e86b713e652": "Comprobando…",
-  "af4c8d786e76f11e": "Solo tú",
-  "760cd2da38226a41": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " cliente"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " clientes"
-        ]
-      }
-    ]
-  ],
-  "b68dc15c45b968f1": [
-    [
-      "name"
-    ],
-    " necesita aprobación"
-  ],
-  "902b5f6a61a1be0e": [
-    [
-      "count"
-    ],
-    " dispositivos necesitan aprobación"
-  ],
-  "f2fef14cfa53f32d": [
-    [
-      "count"
-    ],
-    " enlaces de emparejamiento abiertos"
-  ],
-  "5d2ca69ab7cf2c10": "Enlace de emparejamiento abierto, queda menos de un minuto",
-  "11b1bf5f772c686d": [
-    "Enlace de emparejamiento abierto, quedan ",
+  "fa905b6d79cee6b4": "queda <1 min",
+  "0e3706ce246e062c": [
+    "quedan ",
     [
       "count"
     ],
     " min"
   ],
-  "865aa978667a3574": [
-    "Enlace de emparejamiento abierto, quedan ",
+  "0e6324cdcc5494c6": [
+    "quedan ",
     [
       "count"
     ],
     " h"
   ],
-  "fbe75e806cee70d9": [
-    "Enlace de emparejamiento abierto, quedan ",
+  "51d1e328cda18a2f": [
+    "quedan ",
     [
       "count"
     ],
     " d"
   ],
-  "ac4e802cda2c7745": [
-    [
-      "name"
-    ],
-    ": conectado"
-  ],
-  "63598fd2314dd4fa": [
-    [
-      "first"
-    ],
-    " y ",
-    [
-      "second"
-    ],
-    ": conectados"
-  ],
-  "e2934e6d2ee854c1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "name"
-          ],
-          " y ",
-          [
-            "count"
-          ],
-          " más: conectados"
-        ],
-        "other": [
-          [
-            "name"
-          ],
-          " y ",
-          [
-            "count"
-          ],
-          " más: conectados"
-        ]
-      }
-    ]
-  ],
-  "236ef89f5456efc7": [
-    "No se muestran porque este dispositivo no puede ver quién tiene acceso: ",
+  "e48527440345225c": "Este entorno ya no pide aprobación, así que un dispositivo en espera entrará la próxima vez que se conecte.",
+  "d13c145e3c4c55a2": "Solo puede aprobarlo un dispositivo que pueda gestionar el acceso a este entorno.",
+  "51ff4b14a3664903": [
+    "No se pueden ver los clientes de ",
     [
       "environments"
-    ]
+    ],
+    "."
   ],
+  "8fdabcc14086937b": [
+    "Los enlaces de emparejamiento están desactivados por política en ",
+    [
+      "environments"
+    ],
+    "."
+  ],
+  "98221e86b713e652": "Comprobando…",
   "b5dc71921c078689": "No hay entornos conectados.",
   "e638c560cb338127": "No hay clientes autorizados.",
   "8d4eca3355d9ff35": [
@@ -197,8 +122,19 @@
       "environments"
     ]
   ],
-  "2a2edb6abfed5ac8": "Conecta este entorno para gestionar quién puede acceder a él.",
-  "084c575a3deafc62": "Esta conexión no tiene permiso para gestionar el acceso.",
+  "5f3dee6722e040bf": [
+    [
+      "environment"
+    ],
+    " no está conectado."
+  ],
+  "b63693fdf33d30fb": [
+    "No puedes gestionar el acceso a ",
+    [
+      "environment"
+    ],
+    "."
+  ],
   "46ba525042bcf602": [
     "¿Revocar ",
     [
@@ -221,33 +157,33 @@
     ],
     " entornos?"
   ],
-  "4daa733cecc2f30f": [
+  "8ea10b641148d528": [
     "Esto cierra la sesión de este cliente en ",
     [
       "environments"
     ],
-    ". Si también aparece como un cliente aparte, revoca ese también."
+    "."
   ],
-  "33de48b5aeedf8cc": [
-    "El acceso que tenga a ",
+  "b9d80ae67b7a9536": [
+    "Si el otro ",
+    [
+      "name"
+    ],
+    " es el mismo dispositivo, revócalo también."
+  ],
+  "47418e1437520a03": [
+    "Puede que conserve el acceso a ",
     [
       "environments"
     ],
-    " se mantiene, porque T4 Code no puede conectarse ahora."
+    "."
   ],
-  "a9c1a2d4dba9bd09": [
-    "No se pudo comprobar su acceso a ",
+  "be47268899fde607": [
+    "En ",
     [
       "environments"
     ],
-    " y no cambia."
-  ],
-  "ffcb5edff7f668ac": [
-    "Mantiene su acceso a ",
-    [
-      "environments"
-    ],
-    ", donde no puedes revocar clientes."
+    " puede volver a iniciar sesión con T4 Connect, porque la aprobación está desactivada."
   ],
   "c3634a39f8c033a6": "Revocar",
   "1af78ee204448b39": [
@@ -269,21 +205,6 @@
       "environments"
     ]
   ],
-  "24c2ed79ad9fe161": [
-    "¿Revocar todos los demás clientes en ",
-    [
-      "environment"
-    ],
-    "?"
-  ],
-  "bd119eaca90fe559": [
-    "Se cerrará la sesión de: ",
-    [
-      "clients"
-    ],
-    "."
-  ],
-  "33a463528e3f883a": "Los enlaces de emparejamiento sin usar también dejan de funcionar.",
   "785ab3baf50c6767": [
     "¿Revocar esta sesión en ",
     [
@@ -315,22 +236,105 @@
     ],
     "."
   ],
-  "e7fd8be9c0d74e48": [
+  "254a0df29d26ca17": "Mixto",
+  "a8e582922e9a7ff3": "Permitido",
+  "874596678e6f3e2c": "No concedido",
+  "e72c1b0a9ef2ff0c": "Completos",
+  "d8b7199edb364a4e": "Estándar",
+  "cbb0ab0547a749c5": "Solo lectura",
+  "9fe2138f65f17c92": "Personalizados",
+  "6c4164f24180e0ec": [
+    "En ",
     [
-      "count",
-      "plural",
-      {
-        "one": "La otra sesión conserva su acceso.",
-        "other": [
-          "Las otras ",
-          [
-            "count"
-          ],
-          " sesiones conservan su acceso."
-        ]
-      }
+      "environment"
     ]
   ],
+  "bb1270b2126e33f3": [
+    "En ",
+    [
+      "count"
+    ],
+    " entornos"
+  ],
+  "7411bdeb7cecff5d": [
+    "¿Cerrar la sesión de los demás clientes en ",
+    [
+      "environment"
+    ],
+    "?"
+  ],
+  "a3ba97233cdeb61c": [
+    "¿Cerrar la sesión de los demás clientes en ",
+    [
+      "count"
+    ],
+    " entornos?"
+  ],
+  "436d833f066e20b7": [
+    "Esto cierra la sesión de todos los demás clientes en ",
+    [
+      "environments"
+    ],
+    " y anula los enlaces de emparejamiento sin usar."
+  ],
+  "5effc6199cade99e": [
+    "Los vínculos de otros equipos dejan de funcionar: ",
+    [
+      "machines"
+    ],
+    "."
+  ],
+  "feb995b07ecc338a": [
+    "En ",
+    [
+      "environments"
+    ],
+    " pueden volver a iniciar sesión con T4 Connect, porque la aprobación está desactivada."
+  ],
+  "316902c450bb7c62": "No se pudieron revocar los demás clientes",
+  "0513507264b264c3": "Requerir aprobación",
+  "be13a6da26a4bde9": "Los dispositivos nuevos esperan",
+  "d72c13c30407b66f": "Túnel gestionado",
+  "20c926c1fb1d93c4": "Conéctate desde cualquier red",
+  "918229b38ab2c831": "Túnel de vista previa",
+  "bea57df90163628b": "Abre servidores locales fuera",
+  "1d8d992f311ad550": "Actividad de agentes",
+  "13c99e288a2f97be": "Enviarla a tus teléfonos",
+  "151615723cf5ecd3": "Retener webhooks",
+  "078f435792420947": "Entregarlos cuando vuelva",
+  "004b2b37fbbf025e": [
+    "Gestionado por ",
+    [
+      "organization"
+    ],
+    "."
+  ],
+  "a9441aac26d163eb": "No tienes permiso",
+  "d4c57417c54e216e": "Actívalo en el ordenador",
+  "675c0687ceae76b2": "Desactiva antes la actividad",
+  "9ad09de728f6ef95": "¿Desactivar el túnel gestionado?",
+  "0aba2562528266bd": [
+    "Este dispositivo pierde la conexión con ",
+    [
+      "environments"
+    ],
+    "."
+  ],
+  "7a51c7bdce99ab47": [
+    "No puedes volver a activarlo desde aquí en ",
+    [
+      "environments"
+    ],
+    "."
+  ],
+  "688280f8a1e75025": "Desactivar",
+  "a9698336bd4db2c3": [
+    "Solución: ",
+    [
+      "fix"
+    ]
+  ],
+  "9fc56671f04bbd24": "Espera hasta que se puedan leer los ajustes actuales de T4 Connect.",
   "aba00bc39c08e837": [
     "Ya añadido en ",
     [
@@ -345,6 +349,8 @@
   ],
   "24d9cbd49d4a3685": "La conexión se cortó antes de que esto terminara.",
   "78d84dfb70888176": "Falló la solicitud al entorno.",
+  "95b073613e3f05cc": "Sesión sin título",
+  "72c4913365ddfd69": "Falló la operación ACP.",
   "222f13f4adfb81ed": [
     "Continúa como ",
     [
@@ -354,6 +360,88 @@
   ],
   "7f05e81de0dca911": "Desconecta también T4 Code en los ajustes de ChatGPT.",
   "505101204c4bea25": "En OpenAI, inicia sesión con la cuenta que elijas aquí.",
+  "6c350cb3d31f0b1f": "No se pudo leer el estado del vínculo del entorno con la nube.",
+  "e7ed649228ac3e85": [
+    "No se pudo leer el estado del vínculo del entorno con la nube: ",
+    [
+      "detail"
+    ]
+  ],
+  "070330891adff2ed": [
+    [
+      "message"
+    ],
+    ": ",
+    [
+      "detail"
+    ]
+  ],
+  "702ff6b513e4f343": "El relay devolvió credenciales de otro entorno.",
+  "5cf4c79bd08492bb": "El relay devolvió credenciales de otro proveedor de endpoint.",
+  "30a9390efc0600cb": "No se pudo acceder al entorno.",
+  "81f6e90eef5f263d": [
+    "No se pudo llegar al entorno: ",
+    [
+      "detail"
+    ]
+  ],
+  "80f2e896f90df81a": "El entorno no está conectado.",
+  "22d278295e331816": "No se pudo comprobar T4 Connect.",
+  "3f330b33830eca79": [
+    "No se pudo comprobar T4 Connect: ",
+    [
+      "detail"
+    ]
+  ],
+  "b2c710b504122c28": "No se pudieron actualizar las preferencias de nube del entorno.",
+  "8a14edbbeff4ced8": [
+    "No se pudieron actualizar las preferencias de nube del entorno: ",
+    [
+      "detail"
+    ]
+  ],
+  "fdbd1c065b321168": "No se pudo desvincular el entorno de la nube.",
+  "c95c7a4b64686703": [
+    "No se pudo desvincular el entorno de la nube: ",
+    [
+      "detail"
+    ]
+  ],
+  "51e282722a3309f9": "Desconectado localmente, pero T4 Connect no confirmó que eliminó este entorno",
+  "49976d69bc531856": [
+    [
+      "name"
+    ],
+    " no está configurado."
+  ],
+  "8644905e6409f91f": [
+    "Falló ",
+    [
+      "url"
+    ]
+  ],
+  "f8df23da823ee450": "No se pudo obtener la prueba de vinculación del entorno.",
+  "0bb9f236205a2fd7": [
+    "No se pudo obtener la prueba de vinculación del entorno: ",
+    [
+      "detail"
+    ]
+  ],
+  "e2899c8054fbb173": "No se pudo configurar el acceso del entorno al relay.",
+  "c378c8beacc25fb8": [
+    "No se pudo configurar el acceso del entorno al relay: ",
+    [
+      "detail"
+    ]
+  ],
+  "0a17af62d5bd7393": "Esta conexión necesita permiso para ver y gestionar los ajustes de T4 Connect.",
+  "edb95ecde17367b3": "Desconectado aquí, pero T4 Connect aún lo muestra. Quítalo en Cuenta.",
+  "e3743bbfd8b23551": "Inicia sesión en T4 Connect antes de activar esto.",
+  "1614ce03f77ca1ef": "Esta conexión necesita permiso para configurar el relé antes de configurar T4 Connect.",
+  "fdc088fedf6cf523": "Tu cuenta de T4 Connect se quedó sin túneles.",
+  "9bbd9f0d9afbb596": "No se pudo actualizar el acceso a T4 Connect.",
+  "ff1dd4ea3170126c": "No se pudo comprobar la disponibilidad del cliente del relay.",
+  "71f3883411c73c52": "Activa el túnel una vez en ese ordenador para que instale lo que necesita.",
   "807a1252a52dae78": "Especialista",
   "58340a699c9ec941": "Chat lateral",
   "ee478f4526b4ca8f": "Hilo",
@@ -548,6 +636,7 @@
     "."
   ],
   "9596ea2497ab3328": "Añade un token de Bitbucket en Ajustes → Control de versiones e issues.",
+  "671c73d3ed8f966e": "Añade la URL de tu servidor de Bitbucket y un token de acceso HTTP en Ajustes → Control de versiones e issues.",
   "6af062189346cfa1": [
     "Instala la CLI de Origin con ",
     [
@@ -616,28 +705,91 @@
     ],
     " en el servidor."
   ],
-  "bf60cc833b8ad1a8": "Usado o revocado",
-  "da538f16f19de0d3": "Cargando…",
-  "a90dd420b1880cc9": [
+  "abf30d2b57772b3b": "Bajo",
+  "bba997742bff6876": "Medio",
+  "822b2e379e3b5146": "Alto",
+  "e2e8d16bb34d30c9": "Muy alto",
+  "58d130323d1dea57": "Razonamiento",
+  "e3b9b812bf577bde": "Velocidad",
+  "cbe8fe54536d2f1a": "Estándar",
+  "b708198b57dd1531": "Rápida",
+  "a2095e1dd5ceb0a2": "Máximo",
+  "21c4783f565470ea": "Modo rápido",
+  "6c454ad3dfb0f8f3": "Razonamiento",
+  "3b240ec4e6df5717": "Desactivado",
+  "a520461deea14bce": "Mínimo",
+  "a78b9776c0784943": "Agente",
+  "9c53bd6985434b6b": "Build",
+  "6ed51e90d2c55baf": "Plan",
+  "9e38d44d094d1f21": [
+    "La opción ",
     [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " enlace de emparejamiento"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " enlaces de emparejamiento"
-        ]
-      }
-    ]
+      "position"
+    ],
+    " necesita un ID."
   ],
+  "83a7ec0c25191300": [
+    "Opción ",
+    [
+      "position"
+    ],
+    ": el ID \"",
+    [
+      "id"
+    ],
+    "\" se usa dos veces."
+  ],
+  "be47f6895a3c32ec": [
+    "La opción ",
+    [
+      "position"
+    ],
+    " necesita una etiqueta."
+  ],
+  "d2093947a3362732": [
+    "La opción ",
+    [
+      "position"
+    ],
+    " necesita al menos un valor."
+  ],
+  "34a4998e4c2bc901": [
+    "La opción ",
+    [
+      "position"
+    ],
+    " tiene un valor vacío."
+  ],
+  "57566b470456f551": [
+    "Opción ",
+    [
+      "position"
+    ],
+    ": el valor \"",
+    [
+      "choiceId"
+    ],
+    "\" se usa dos veces."
+  ],
+  "b04661ee57be5a4b": "Introduce el slug de un modelo.",
+  "e636ebfc847ff8c6": "Ese modelo ya está integrado.",
+  "ce06f2664d54ec51": [
+    "Los slugs de modelo deben tener ",
+    [
+      "max"
+    ],
+    " caracteres o menos."
+  ],
+  "90c8a3431ca24c6e": "Ese modelo personalizado ya está guardado.",
+  "14ce896054d6b8ed": "¿Cerrar mientras se guarda?",
+  "6d742512a8304825": "Cerrar no lo detiene. Verás un mensaje si falla.",
+  "5ecf4ad2b003c0c6": "Mantener abierta",
+  "10da7d087cc8511f": "Cerrar",
+  "1019f7f4e0084b01": "¿Descartar los cambios?",
+  "93ba9bd4e6aea7c1": "Se perderán los cambios sin guardar.",
+  "30276660969a337e": "Seguir editando",
+  "a96c8598ac960564": "Descartar cambios",
+  "e4bb872214805946": "Este modelo personalizado ya no existe.",
   "71b051cc106b540c": [
     [
       "count",
@@ -658,26 +810,14 @@
       }
     ]
   ],
-  "6926af8ef81aa40a": "Escritorio",
-  "e29138233134f2b1": "Móvil",
-  "b496347fa0c25ab7": "Tableta",
-  "cf351d5d12aa11e4": "Bot",
-  "923433741e1c10a2": "Conectado",
-  "4c036a30f07c7caf": [
-    "Última conexión a las ",
-    [
-      "time"
-    ]
-  ],
-  "3590f38baae16865": "Aún no se ha conectado.",
-  "4abebb673c8083bb": "Esta sesión de tu dispositivo finaliza. La que estás usando ahora se mantiene.",
-  "ab4c3d2b85aacb16": "Esto también finaliza las demás sesiones de aquí que T4 Code reconoce como este cliente.",
-  "95f9bfb16d2ac924": "Si es otro dispositivo, sus demás sesiones aquí también pueden finalizar.",
-  "a23b92692940232f": "Se desconecta ahora y necesitará un enlace de emparejamiento nuevo para volver a conectarse.",
-  "c0531c35fd2a5cdc": "Tiene que aprobarse aquí antes de poder volver a conectarse.",
-  "ba804d5da65a41af": "Se desconecta ahora. Si es otro dispositivo, tiene que aprobarse aquí antes de poder volver a conectarse.",
-  "8d9150851ebc6c50": "Los demás clientes emparejados necesitarán un enlace de emparejamiento nuevo para volver a conectarse.",
-  "bf6dd4323644e984": "La aprobación de nuevos dispositivos está desactivada, así que un dispositivo revocado con sesión iniciada en tu cuenta de T4 Connect puede volver a conectarse por sí solo.",
+  "482ac93c8b53e590": "La sesión que estás usando ahora se mantiene.",
+  "5fd60ee78c90ba20": "Sus otras sesiones aquí también terminan.",
+  "b8e807658f728d5b": "Sus otras sesiones aquí también pueden terminar.",
+  "9a5cbda6f54635b3": "Necesita un nuevo enlace de emparejamiento para volver a conectarse.",
+  "7f00009c5b93e810": "Necesita aprobación para volver a conectarse.",
+  "f10d450a3155d063": "Puede volver a iniciar sesión con T4 Connect, porque la aprobación está desactivada.",
+  "2a2edb6abfed5ac8": "Conecta este entorno para gestionar quién puede acceder a él.",
+  "084c575a3deafc62": "Esta conexión no tiene permiso para gestionar el acceso.",
   "05eafb32f5469017": "Se revocó el acceso de todos los demás dispositivos",
   "3e4b562f883d33b8": "Se revocó 1 cliente más",
   "9c0c2b3c20e3c78b": [
@@ -702,6 +842,8 @@
       }
     ]
   ],
+  "bfd1e67fefb16ecf": "Puede leer y cambiar archivos",
+  "708b84cb718f782b": "Puede dar acceso a otros dispositivos",
   "b9a29a7513949379": "Los comandos de terminal pueden leer o modificar archivos según los permisos de la cuenta del servidor.",
   "cd904b1454c70227": "Este cliente puede cambiar quién puede emitir credenciales de emparejamiento.",
   "d94faa282a751961": "Este cliente puede crear o revocar el acceso de otros dispositivos.",
@@ -720,12 +862,13 @@
       "environments"
     ]
   ],
-  "80f2e896f90df81a": "El entorno no está conectado.",
   "e284e166130fb6fb": "Elige al menos un entorno.",
   "178bd873eaeb52d1": "Activado",
   "bb037186150844ec": "Desactivado",
   "3f8d665962f5a2a4": "No añadido",
+  "6b1268f8b7ceaff8": "Sin conexión",
   "fb1e0a1a9e287b2d": "Requiere inicio de sesión",
+  "da240aea90636e95": "No se pudo comprobar",
   "434454a0d31e8eab": "No se pudo iniciar",
   "e64431d59b1605cf": [
     "Encontrado en ",
@@ -896,6 +1039,10 @@
   "d07e2b7e8fb4477a": "No se pudo cargar el archivo. Vuelve a conectarte e inténtalo de nuevo.",
   "efae3b7c2acd13c8": "Vista previa cancelada.",
   "3e707505cd7d6d4c": "Las vistas previas de archivos en streaming no están disponibles en este entorno de ejecución.",
+  "d01cbbcbbb3545c6": "Subir",
+  "c91ec63c9409a518": "Mover al principio",
+  "020d18c320e5dd3f": "Bajar",
+  "9d72616168a15185": "Mover al final",
   "f2fb5b61a63f3149": "Aceptado",
   "883d489d2c10e9c0": [
     "Aceptado para ",
@@ -1325,13 +1472,6 @@
     ],
     "'."
   ],
-  "004b2b37fbbf025e": [
-    "Gestionado por ",
-    [
-      "organization"
-    ],
-    "."
-  ],
   "169e08ba80f5ac2b": "Esta sesión puede ver los proveedores, pero no cambiar sus ajustes.",
   "20fb9b2fa519d081": "Ya añadido",
   "6f09460a39aa7994": "Los datos usan un secreto de otro entorno. Añade el proveedor aquí por separado.",
@@ -1376,12 +1516,6 @@
   ],
   "50a7509fbd1ffd51": "¿Cerrar mientras se añade?",
   "aa2eaad62af67d7b": "Se añadirá igualmente cuando termine.",
-  "5ecf4ad2b003c0c6": "Mantener abierta",
-  "10da7d087cc8511f": "Cerrar",
-  "1019f7f4e0084b01": "¿Descartar los cambios?",
-  "93ba9bd4e6aea7c1": "Se perderán los cambios sin guardar.",
-  "30276660969a337e": "Seguir editando",
-  "a96c8598ac960564": "Descartar cambios",
   "6b5c7ae770d1cd1c": [
     "No se pudo añadir ",
     [
@@ -1403,6 +1537,53 @@
     ],
     " no está instalado"
   ],
+  "a7176246592abe76": "Solo lectura",
+  "12be08143e973c23": "Desactivado",
+  "e057f123111a678b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Cada ",
+          [
+            "count"
+          ],
+          " minuto"
+        ],
+        "other": [
+          "Cada ",
+          [
+            "count"
+          ],
+          " minutos"
+        ]
+      }
+    ]
+  ],
+  "f0dc72d44eabad5a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Cada ",
+          [
+            "count"
+          ],
+          " segundo"
+        ],
+        "other": [
+          "Cada ",
+          [
+            "count"
+          ],
+          " segundos"
+        ]
+      }
+    ]
+  ],
+  "bed764f3d7060bcc": "Antes de caducar la caché",
   "66d9d64f86af6d49": "Usa letras, números y guiones bajos en el nombre, y no lo empieces con un número.",
   "39c008a0b477ef12": "Este proveedor ya tiene una variable con ese nombre.",
   "9f9e7a9a88cb93e1": "Esta variable tiene su propio campo en Configuración. Defínela ahí.",
@@ -1439,6 +1620,13 @@
       "name"
     ],
     "."
+  ],
+  "2d2ebf90be26bf17": [
+    "Ejecuta el instalador de ",
+    [
+      "vendor"
+    ],
+    ", que también puede modificar tu perfil de shell."
   ],
   "f069a45313594bae": [
     "Se instala en ",
@@ -1570,6 +1758,126 @@
   ],
   "80fc2800a419891f": "Activado en algunos checkouts de este proyecto y desactivado en otros.",
   "3e5dfaef8d5cc08a": "Anulado para este proyecto",
+  "7a011c17a2c1423b": "Modo rápido",
+  "5d6fbee1bb17357c": "Sin razonamiento",
+  "0b22b1c734847fe6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " modelo"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " modelos"
+        ]
+      }
+    ]
+  ],
+  "d418eea30fe3a72c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " favorito"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " favoritos"
+        ]
+      }
+    ]
+  ],
+  "f79f885410fbd46f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " oculto"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " ocultos"
+        ]
+      }
+    ]
+  ],
+  "4cdc2d7b7cd5c7bb": "Ninguno aún",
+  "0e59aa604cecfd47": [
+    [
+      "shown"
+    ],
+    " de ",
+    [
+      "total"
+    ],
+    " visibles"
+  ],
+  "7cd30e259a6d0e7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "¿Desactivar ",
+          [
+            "count"
+          ],
+          " modelo?"
+        ],
+        "other": [
+          "¿Desactivar los ",
+          [
+            "count"
+          ],
+          " modelos?"
+        ]
+      }
+    ]
+  ],
+  "806253588c3c3610": [
+    "Desaparecen del selector de modelos en ",
+    [
+      "environment"
+    ],
+    ". No se guarda cuáles tenías ocultos antes."
+  ],
+  "6b1b2a61ea19e415": "Desactivar todos",
+  "88a0640fe7a05a52": "Estos modelos se aplican a todo el entorno. Selecciona Todos los proyectos para cambiarlos.",
+  "44b60fcd0e8fdf12": "Esta conexión no tiene permiso para cambiar los ajustes del entorno seleccionado.",
+  "edfb4e1dda239c75": [
+    "Esta sesión puede ver los proveedores de ",
+    [
+      "environment"
+    ],
+    ", pero no cambiar sus ajustes."
+  ],
+  "2b31a6cfb4988b01": "Mantén pulsado y arrastra para reordenar.",
+  "506a52049f391bdb": [
+    "Guardado en ",
+    [
+      "environment"
+    ],
+    " para todos tus dispositivos."
+  ],
   "2da10feda785e931": "Sin sesión iniciada",
   "11935d5dd5e3ca4f": "La versión instalada tiene compatibilidad limitada.",
   "59d84325450a746a": "La versión instalada no es compatible.",
@@ -1609,6 +1917,7 @@
   "a1ec7bc698dcd42b": "URL del servidor",
   "2f6d5cdc3188d0ea": "Contraseña del servidor",
   "68ef4fc97532f710": "Token de acceso",
+  "37dee2b03e62bf76": "Token de acceso HTTP",
   "2d451f6a5f3aa80f": "Correo de la cuenta de Atlassian",
   "c70da95957fbc4d7": "Token de API",
   "1d089571ab447acf": "Token",
@@ -1641,6 +1950,8 @@
   "9e5b039959e38eb3": "Con un token de API en lugar de un token de acceso.",
   "6a1b4100eb1d93cb": "Llega a todos los repositorios a los que llega tu cuenta de Atlassian.",
   "f747f15315fb3022": "Crear un token de API",
+  "8a68d7e4d75cdb7b": "La dirección en la que abres Bitbucket, incluida cualquier ruta después del host.",
+  "72910cbbe2869563": "Créalo en Bitbucket, en Manage account → HTTP access tokens, con acceso de escritura a los repositorios.",
   "733db4a56e82c7a4": "Un token de git.cafe, que se usa antes que CAFE_TOKEN y el inicio de sesión de cafe, para que GitCafe funcione sin la CLI con sesión iniciada.",
   "cac6fd72a138de86": "p. ej., --chrome",
   "517b443f80c8d58e": "p. ej., 300000",
@@ -1712,6 +2023,119 @@
   ],
   "a4678daede86a9b0": "Reinstalar",
   "2029bda2eb50edc2": "Actualizar ahora",
+  "2fd03f62620acaab": "Las sesiones nuevas usarán el proveedor actualizado.",
+  "cb1b1265696a5ca0": "Las sesiones nuevas usarán los proveedores actualizados.",
+  "666af1b83069d690": "Falló la actualización del proveedor.",
+  "eb94b23fe20192fe": "La actualización del proveedor no terminó.",
+  "eb080430ec6f90b7": "Proveedor actualizado",
+  "dfd683e458979c89": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " proveedor actualizado"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " proveedores actualizados"
+        ]
+      }
+    ]
+  ],
+  "d401d208d8c246e9": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [
+          "Falló la actualización de ",
+          [
+            "failed"
+          ],
+          " de ",
+          [
+            "total"
+          ],
+          " proveedor"
+        ],
+        "other": [
+          "Fallaron ",
+          [
+            "failed"
+          ],
+          " de ",
+          [
+            "total"
+          ],
+          " actualizaciones de proveedores"
+        ]
+      }
+    ]
+  ],
+  "c36d8cc2ca5c87b3": "Falló la actualización del proveedor",
+  "cddefc89c74b753c": "Fallaron las actualizaciones de proveedores",
+  "ee259f524d89c2a9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " actualización en ",
+          [
+            "environment"
+          ],
+          "."
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " actualizaciones en ",
+          [
+            "environment"
+          ],
+          "."
+        ]
+      }
+    ]
+  ],
+  "a2dc6f9019170ad9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " actualización en ",
+          [
+            "environments"
+          ],
+          " entornos."
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " actualizaciones en ",
+          [
+            "environments"
+          ],
+          " entornos."
+        ]
+      }
+    ]
+  ],
   "a4656c0da1840e7b": [
     "Usar ",
     [
@@ -1857,13 +2281,6 @@
         ]
       }
     ]
-  ],
-  "edfb4e1dda239c75": [
-    "Esta sesión puede ver los proveedores de ",
-    [
-      "environment"
-    ],
-    ", pero no cambiar sus ajustes."
   ],
   "fe670bac1732e300": [
     "Esta sesión puede ver los proveedores, pero no cambiar sus ajustes en: ",
@@ -2439,6 +2856,41 @@
       "number"
     ],
     " necesita una ruta dentro de body, headers o query, y un valor."
+  ],
+  "9015fb7c3fbd1578": [
+    "No se puede cambiar ",
+    [
+      "environment"
+    ]
+  ],
+  "940ee98ee3c7a51e": [
+    "No se puede cambiar en ",
+    [
+      "count"
+    ],
+    " entornos"
+  ],
+  "703c4dcfb4aea7ad": [
+    "Mixto | no en ",
+    [
+      "environment"
+    ]
+  ],
+  "ccd4fb907f44d8eb": [
+    "Mixto | sí en ",
+    [
+      "environment"
+    ]
+  ],
+  "cfe0feb7278cc501": [
+    "Mixed | on for ",
+    [
+      "count"
+    ],
+    " of ",
+    [
+      "total"
+    ]
   ],
   "ae5217891f33d8de": "Acceso del agente 24 h",
   "e2e8254c030c566c": "Oculto para el agente",
@@ -7131,6 +7583,10 @@
       }
     ]
   ],
+  "9540ac14fc2ed0ee": "Personalizado (compatible con OpenAI)",
+  "a4ac071959ee3a5d": "Introduce una dirección http:// o https://.",
+  "1793f7e5eb11a599": "Introduce la clave de API.",
+  "2440f2872d96a896": "Este generador de texto ya no existe.",
   "e6923dd37872e51a": "Gris",
   "f49d6ba6c406a5f7": "Rojo",
   "0785d19a6f4077ec": "Naranja",
@@ -7203,7 +7659,6 @@
       "environments"
     ]
   ],
-  "44b60fcd0e8fdf12": "Esta conexión no tiene permiso para cambiar los ajustes del entorno seleccionado.",
   "a9a28873cfcc18bd": "Estos servidores se aplican a todo el entorno. Selecciona Todos los proyectos para cambiarlos.",
   "a41fb26933aa649e": "Activar la copia propia de los agentes",
   "9a0aa0b29b94b524": "Desactivar la copia propia de los agentes",
@@ -7298,6 +7753,10 @@
   "d6064ab3de2ceb9b": "¿Olvidar este intento de envío?",
   "95f6e6eb39eb739a": "No se ha confirmado la entrega. El mensaje original aún podría llegar.",
   "5862b59a59f2ffb3": "Tu borrador se conservará aquí. Si olvidas este intento, al volver a enviar se iniciará un chat lateral aparte.",
+  "2a942f0bc16dcc63": "Fuente de cuotas HTTP",
+  "f20ee2c76af24213": "Introduce la dirección.",
+  "c020430e7b7833a0": "Introduce una URL http:// o https:// sin nombre de usuario ni contraseña.",
+  "c1146da2a8d51049": "Introduce la clave de gestión.",
   "df4fdf30955a7955": "Compactando antes de que caduque la caché…",
   "01072a167f10eb08": "Compactando…",
   "cd7b04b6cf312a8e": "Compactado automáticamente antes de que caducara la caché",
@@ -8466,6 +8925,9 @@
     " inesperado."
   ],
   "11895373e8275794": "Estuvo sin conexión un tiempo, así que se eliminó su túnel de T4 Connect. Inicia T4 Code en ese equipo y actualízalo a la última versión para volver a conectar.",
+  "2f7333b8716438bb": "Se agotó el tiempo de espera de T4 Connect. Vuelve a intentarlo.",
+  "ebd94c10fe47bfb1": "No se pudo acceder a T4 Connect. Comprueba tu red.",
+  "26a12cf7d2a6f9e1": "T4 Connect no está disponible. Vuelve a intentarlo.",
   "2047a3b7ca77f365": "No se pudo cargar la clave de prueba DPoP del relay.",
   "9516251633488486": "Se agotó el tiempo del intercambio del token de acceso DPoP del relay.",
   "1860144bdea16f13": "Se agotó el tiempo al listar los entornos del relay.",
@@ -10066,8 +10528,6 @@
     ]
   ],
   "7ac271fd763812bc": "Mensaje en cola",
-  "d01cbbcbbb3545c6": "Subir",
-  "020d18c320e5dd3f": "Bajar",
   "581c0a331106a4b4": "No se pudo comprobar el acceso de esta conexión al diagnóstico y al uso.",
   "89e943b7b71b1bef": "Esta conexión no tiene acceso al diagnóstico ni al uso.",
   "ffe2543835965fb9": [
@@ -13492,7 +13952,6 @@
   "e3da1d6d6694b748": "Agrupar por repositorio",
   "36831bc0db6942ef": "Agrupar por ruta del repositorio",
   "8d8e2265dc1a2795": "Mantener separados",
-  "9540ac14fc2ed0ee": "Personalizado (compatible con OpenAI)",
   "ec673a27667357eb": [
     "No se pudo leer la biblioteca de temas desde ",
     [
@@ -13633,7 +14092,6 @@
   "a707480bc6b4d1ff": "No se pudo importar la clave privada DPoP.",
   "71ef516a6e88d519": "No se pudo cargar la clave de prueba DPoP.",
   "3f9563182b529c14": "No se pudo firmar la prueba DPoP.",
-  "ff1dd4ea3170126c": "No se pudo comprobar la disponibilidad del cliente del relay.",
   "a4fd3a3795c93484": [
     "T4 Code no puede instalar automáticamente el cliente del relay en ",
     [
@@ -13650,83 +14108,6 @@
   "a5f4d16e788288fe": "No se pudo instalar el cliente del relay.",
   "ec010ae84682fb57": "La instalación del cliente del relay terminó sin un estado final.",
   "c13f974f7fad12e5": "El cliente del relay sigue sin estar disponible tras la instalación.",
-  "070330891adff2ed": [
-    [
-      "message"
-    ],
-    ": ",
-    [
-      "detail"
-    ]
-  ],
-  "702ff6b513e4f343": "El relay devolvió credenciales de otro entorno.",
-  "5cf4c79bd08492bb": "El relay devolvió credenciales de otro proveedor de endpoint.",
-  "30a9390efc0600cb": "No se pudo acceder al entorno.",
-  "81f6e90eef5f263d": [
-    "No se pudo llegar al entorno: ",
-    [
-      "detail"
-    ]
-  ],
-  "6c350cb3d31f0b1f": "No se pudo leer el estado del vínculo del entorno con la nube.",
-  "e7ed649228ac3e85": [
-    "No se pudo leer el estado del vínculo del entorno con la nube: ",
-    [
-      "detail"
-    ]
-  ],
-  "22d278295e331816": "No se pudo comprobar T4 Connect.",
-  "3f330b33830eca79": [
-    "No se pudo comprobar T4 Connect: ",
-    [
-      "detail"
-    ]
-  ],
-  "b2c710b504122c28": "No se pudieron actualizar las preferencias de nube del entorno.",
-  "8a14edbbeff4ced8": [
-    "No se pudieron actualizar las preferencias de nube del entorno: ",
-    [
-      "detail"
-    ]
-  ],
-  "fdbd1c065b321168": "No se pudo desvincular el entorno de la nube.",
-  "c95c7a4b64686703": [
-    "No se pudo desvincular el entorno de la nube: ",
-    [
-      "detail"
-    ]
-  ],
-  "51e282722a3309f9": "Desconectado localmente, pero T4 Connect no confirmó que eliminó este entorno",
-  "49976d69bc531856": [
-    [
-      "name"
-    ],
-    " no está configurado."
-  ],
-  "8644905e6409f91f": [
-    "Falló ",
-    [
-      "url"
-    ]
-  ],
-  "f8df23da823ee450": "No se pudo obtener la prueba de vinculación del entorno.",
-  "0bb9f236205a2fd7": [
-    "No se pudo obtener la prueba de vinculación del entorno: ",
-    [
-      "detail"
-    ]
-  ],
-  "e2899c8054fbb173": "No se pudo configurar el acceso del entorno al relay.",
-  "c378c8beacc25fb8": [
-    "No se pudo configurar el acceso del entorno al relay: ",
-    [
-      "detail"
-    ]
-  ],
-  "2f7333b8716438bb": "Se agotó el tiempo de espera de T4 Connect. Vuelve a intentarlo.",
-  "ebd94c10fe47bfb1": "No se pudo acceder a T4 Connect. Comprueba tu red.",
-  "26a12cf7d2a6f9e1": "T4 Connect no está disponible. Vuelve a intentarlo.",
-  "9bbd9f0d9afbb596": "No se pudo actualizar el acceso a T4 Connect.",
   "385a9f8ad88f5675": [
     [
       "message"
@@ -13739,11 +14120,6 @@
   "53b5bce686c24572": "No se pudo actualizar T4 Connect",
   "2ca15ba9ec14d00b": "Copiar ID de traza",
   "a5f88f29cfa6eec8": "Elige primero un entorno.",
-  "0a17af62d5bd7393": "Esta conexión necesita permiso para ver y gestionar los ajustes de T4 Connect.",
-  "9fc56671f04bbd24": "Espera hasta que se puedan leer los ajustes actuales de T4 Connect.",
-  "edb95ecde17367b3": "Desconectado aquí, pero T4 Connect aún lo muestra. Quítalo en Cuenta.",
-  "e3743bbfd8b23551": "Inicia sesión en T4 Connect antes de activar esto.",
-  "1614ce03f77ca1ef": "Esta conexión necesita permiso para configurar el relé antes de configurar T4 Connect.",
   "4dab407e4b5bb516": "Elige una carpeta en la otra máquina.",
   "36ece9a6a959f73c": "No se pudo iniciar la clonación.",
   "26ae99e654c28a70": "Esta máquina",
@@ -15543,8 +15919,6 @@
     ],
     " actualizado"
   ],
-  "2fd03f62620acaab": "Las sesiones nuevas usarán el proveedor actualizado.",
-  "cb1b1265696a5ca0": "Las sesiones nuevas usarán los proveedores actualizados.",
   "b05986334730cc93": [
     "Falló la actualización de ",
     [
@@ -15561,61 +15935,6 @@
       "provider"
     ]
   ],
-  "666af1b83069d690": "Falló la actualización del proveedor.",
-  "eb94b23fe20192fe": "La actualización del proveedor no terminó.",
-  "eb080430ec6f90b7": "Proveedor actualizado",
-  "dfd683e458979c89": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " proveedor actualizado"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " proveedores actualizados"
-        ]
-      }
-    ]
-  ],
-  "d401d208d8c246e9": [
-    [
-      "total",
-      "plural",
-      {
-        "one": [
-          "Falló la actualización de ",
-          [
-            "failed"
-          ],
-          " de ",
-          [
-            "total"
-          ],
-          " proveedor"
-        ],
-        "other": [
-          "Fallaron ",
-          [
-            "failed"
-          ],
-          " de ",
-          [
-            "total"
-          ],
-          " actualizaciones de proveedores"
-        ]
-      }
-    ]
-  ],
-  "c36d8cc2ca5c87b3": "Falló la actualización del proveedor",
-  "cddefc89c74b753c": "Fallaron las actualizaciones de proveedores",
   "f6fa827ac8537e98": [
     "Actualizando ",
     [
@@ -16138,6 +16457,7 @@
     ]
   ],
   "f8725d62bc72896d": "Cambia de canal en Acerca de → Canal de actualizaciones",
+  "988aa861f1b7241d": "Más información",
   "048a22fa4de22f96": "Actualiza la app de escritorio en esa máquina para actualizar este servidor.",
   "8df5e79b235d946a": [
     "Regenerando… (",
@@ -18902,7 +19222,6 @@
   "f605accadd7084a5": "Inicia sesión en T4 Connect con la cuenta a la que está vinculado este entorno.",
   "f1002e7e5d33605c": "Usar un código de inicio de sesión",
   "5913b58cf86d9b58": "Usar otra cuenta",
-  "cbb0ab0547a749c5": "Solo lectura",
   "9240bd2df689ab30": "Leer proyectos e hilos. No puede iniciar, enviar mensajes ni cambiar nada.",
   "a6a09f42e0a46d4c": "El entorno devolvió una dirección que esta página no abrirá.",
   "c869b4b20ebcd982": "El inicio de sesión no pudo continuar.",
@@ -20677,26 +20996,6 @@
   "7c8d8879807f87f4": "Mostrar menos",
   "31339673e5f0d894": "Mostrar más",
   "15d6b137becbec62": "No disponible",
-  "0b22b1c734847fe6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " modelo"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " modelos"
-        ]
-      }
-    ]
-  ],
   "08434be2072a0dad": "Aún no hay favoritos",
   "a6979d1580d6e58e": "Buscando modelos del proyecto...",
   "1c0ea80db888744e": "No se encontraron modelos",
@@ -21402,6 +21701,7 @@
     ]
   ],
   "3ed9c97f8d57c3ee": "Detalles del hilo",
+  "923433741e1c10a2": "Conectado",
   "1a72bbbe42a2aaa1": "Requiere inicio de sesión",
   "e42fd25c651cf773": "Desactivado",
   "4d51c913aaf58561": [
@@ -22756,10 +23056,8 @@
       "i": 1
     }
   ],
-  "a78b9776c0784943": "Agente",
   "4a6f2a7f22f6edd4": "Esfuerzo",
   "2021121537d174f1": "Esfuerzo de razonamiento",
-  "58d130323d1dea57": "Razonamiento",
   "0492d000917ad57f": "Tu prompt contiene \"ultrathink\" en el texto. Quítalo para cambiar esta opción.",
   "866b2e7be2433828": "Predeterminado",
   "da531a1ea0b7b967": "Activado",
@@ -23930,7 +24228,6 @@
       "date"
     ]
   ],
-  "d72c13c30407b66f": "Túnel gestionado",
   "e05efae41456075d": "Solo publicación de actividad",
   "0f5ad7a7eada5770": [
     "Confirmar la baja de ",
@@ -24882,6 +25179,7 @@
   "9b06e8601b5b3727": "Copiar mención",
   "b0e67819483ba238": "No se pudo copiar la mención",
   "95acc5776c80a51d": "Abre un chat para este proyecto y vuelve a intentarlo.",
+  "da538f16f19de0d3": "Cargando…",
   "4a60f865b23293c1": [
     "Buscar archivos de ",
     [
@@ -25752,12 +26050,6 @@
     ],
     "."
   ],
-  "a9698336bd4db2c3": [
-    "Solución: ",
-    [
-      "fix"
-    ]
-  ],
   "ee320ff1f2239882": [
     "Activa T4 Connect en ",
     [
@@ -26028,7 +26320,6 @@
     ]
   ],
   "3cb18bcc0f51cfd2": "Iniciando el instalador oficial…",
-  "fafa2027faa4bc6f": "Se instala con el instalador oficial.",
   "1f9bc880de61009e": "Instalar",
   "f171602fc732804c": "Ocultar comando",
   "baeff3aad0343559": "Mostrar comando",
@@ -29496,10 +29787,14 @@
   "fd1d2853467e6195": "Copiar versión",
   "00b07ccfc441a061": "Clientes",
   "4448aefa25b4f40a": "Todos los dispositivos y navegadores que pueden conectarse, y cuándo los vio cada entorno por última vez.",
+  "0e814c9db0cce5b4": "Cerrar los demás clientes",
   "8056ab028242a2bd": "No se pudo comprobar quién tiene acceso",
   "f019762dfe74c117": "Otros clientes",
-  "2e4714efb137d03f": "Clientes en todos los entornos",
+  "d957c0b43a644b6a": "Enlaces de emparejamiento",
   "de69229a2886f20a": "Cliente",
+  "dff23614ef9faa84": "No se pudo revocar el enlace de emparejamiento",
+  "013949ad896e32ac": "No se pudo revocar el enlace de emparejamiento.",
+  "327e882f6ded4e7d": "Este enlace de emparejamiento se ha usado, revocado o ha caducado.",
   "ea8701b3facb4a6f": "Ningún entorno conectado incluye este cliente.",
   "ab78101c235783a5": "Sesiones distintas con el mismo nombre",
   "b74e994bcf970883": "Lo que cada entorno indica sobre este cliente",
@@ -29510,17 +29805,31 @@
     ],
     " entornos"
   ],
+  "3d9febf0b185622d": "Ámbitos del cliente",
   "49117e987fca1a96": [
     "Revocar en ",
     [
       "environment"
     ]
   ],
+  "ee9249732796c1e0": "Usar en otra app (MCP)",
+  "fd10d26cf062a1f3": "Crear enlace",
   "3bc87e304318762a": "No se pudo completar la acción. Inténtalo de nuevo.",
   "b7015c38581f686e": "No se pudo revocar el acceso del cliente",
-  "316902c450bb7c62": "No se pudieron revocar los demás clientes",
+  "8d9150851ebc6c50": "Los demás clientes emparejados necesitarán un enlace de emparejamiento nuevo para volver a conectarse.",
   "080160002915c666": "Requerir aprobación para dispositivos nuevos",
   "73dd0f86f5363431": "El dispositivo tiene que aprobarse aquí antes de poder volver a conectarse.",
+  "a4a7056d89578d38": "Los dispositivos que inician sesión en tu cuenta de T4 Connect esperan hasta que alguien ya conectado los apruebe.",
+  "8da9e38c89318610": "Hace que los entornos estén disponibles para tus otros dispositivos mediante T4 Connect.",
+  "aa2bb35cec64b218": "Permite que otros dispositivos abran los servidores locales de un entorno. Desactivado: las pestañas del navegador se transmiten desde él.",
+  "47551ed082bbd453": "Envía la actividad a las notificaciones móviles y Actividades en Vivo. Funciona sin T4 Connect.",
+  "09f5d96f9361bdd8": "Guarda las solicitudes de webhook hasta 24 horas mientras un entorno está sin conexión y luego las entrega.",
+  "3b9afc126e12469b": "Un cambio se aplica a todos los entornos conectados que lo permitan.",
+  "0a570a74e01a6da5": "El túnel no funciona",
+  "ab88666b8dc25d0c": "No se pudo comprobar T4 Connect",
+  "78901263cee625c0": "Tus permisos",
+  "1937be30afd0bde8": "Lo que este cliente puede hacer en cada entorno.",
+  "85dce58cc95211df": "Mostrar",
   "9b43664a04147b5d": "No se pudo preparar el ACP.",
   "c1700d02d01e7577": "Buscar en el ACP Registry",
   "63d9d513f86087ec": "Buscar agentes…",
@@ -29594,7 +29903,6 @@
       "v": "v"
     }
   ],
-  "72c4913365ddfd69": "Falló la operación ACP.",
   "f77ac1fe59643605": "Los encabezados deben ser JSON válido.",
   "160709a0460c0139": "Los encabezados deben ser un objeto JSON con valores de texto.",
   "5225dbce031c356d": "No se pudieron listar las sesiones ACP",
@@ -30022,7 +30330,6 @@
   "d73be50d0ec65421": "No se pudo copiar el código de emparejamiento",
   "3485db010ff57d6d": "No se puede copiar al portapapeles",
   "66a7329b9fd2f45f": "Se muestra el valor completo.",
-  "327d060c2cf9c51c": "Enlace de emparejamiento",
   "21a479a4e2ae9e93": [
     "Enlace creado a las ",
     [
@@ -30040,18 +30347,9 @@
   "0f789aa53e979191": "Revocando…",
   "09ba343962484e0f": "Endpoint que usan el código QR y la URL de emparejamiento",
   "a04b8b310b86dada": "Copiar solo el código",
-  "dd89d1ad1667ec1e": [
-    "Conectado durante ",
-    [
-      "duration"
-    ]
-  ],
-  "3d9febf0b185622d": "Ámbitos del cliente",
   "c01765f188188dcf": "No se pudo crear la URL de emparejamiento.",
   "78664316c3e044ca": "No se pudo crear la URL de emparejamiento",
-  "dd875ef79956ae6a": "Revocar los demás",
   "7a561a33e7334fdb": "p. ej., iPad del salón",
-  "d8b7199edb364a4e": "Estándar",
   "83415d81aad5dbb9": "Creando…",
   "d15bc134303f23f2": "Predeterminado",
   "814f90c6276141ed": "Configurar",
@@ -30062,16 +30360,12 @@
   "13488d9b83ff07dc": "Compartir",
   "5adbfd44f824ee4e": "Acceder a esta máquina mediante",
   "ee9a4237b04b3cf5": "No hay QR para este endpoint. Otro dispositivo que escanee un enlace de loopback se conectaría a sí mismo; copia la URL para usarla en esta máquina.",
-  "415be9664d98e332": "Este dispositivo",
-  "ee9249732796c1e0": "Usar en otra app (MCP)",
-  "fd10d26cf062a1f3": "Crear enlace",
   "1565dfce5dec4b82": "Crear enlace de emparejamiento",
   "b40e476b23c85e10": "Genera un enlace de un solo uso que otro dispositivo puede usar para emparejarse con este backend como cliente autorizado.",
   "f9688fef8cc2ff10": "Etiqueta del cliente (opcional)",
   "f65d50129cd76fd7": "Limita lo que puede hacer el cliente emparejado.",
   "4e3d361728cb9b37": "Solo lectura",
   "e9b142be5c4b1e9a": "Selecciona al menos un permiso.",
-  "d7b3a54919b1e460": "No hay enlaces de emparejamiento ni sesiones de clientes.",
   "cbff27b770de81c2": "Configuración necesaria",
   "1c5879d287821457": "Establecer como predeterminado",
   "4082cde5252183e6": "Accesible en",
@@ -30119,7 +30413,6 @@
   "e8ec36d97b6a2e29": "Esta política compartida controla el trabajo en segundo plano, como las actualizaciones de Git y las comprobaciones de estado de los proveedores, cuando pasan sus intervalos.",
   "41d8d2d3dbd01588": "Restablecer la actividad en segundo plano al valor predeterminado",
   "9c114c1920552200": "Perfil de actividad en segundo plano",
-  "254a0df29d26ca17": "Mixto",
   "d35e3d78db4d3e28": "Avanzado (un entorno)",
   "e0bb6906c1845d91": "Configurar la actividad en segundo plano avanzada",
   "af663e8520bb5888": "Actividad en segundo plano",
@@ -30740,15 +31033,6 @@
     ". Apruébalo solo si el dispositivo que tienes delante muestra este código."
   ],
   "7c5eb60743d53f71": "Denegar",
-  "4fc92c62a4361578": [
-    "De confianza desde",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "8413c36a386b700b": "Aún no se ha conectado ningún dispositivo a través de T4 Connect.",
   "4de11659532e840c": "Falló",
   "1bd6cbce8aeaade3": "Sin comprobar",
   "7c40c7c6662797ee": "La API del portapapeles no está disponible al copiar el diagnóstico de la conexión.",
@@ -30770,7 +31054,6 @@
     }
   ],
   "30da3cd3e5597bc9": "Qué probar",
-  "988aa861f1b7241d": "Más información",
   "23f769dd2971059d": "Reintentar ahora",
   "0d67a123a8dd869d": "Copiar diagnóstico",
   "6d8afa770f773281": "Añadir ruta directa",
@@ -30792,15 +31075,13 @@
   "c6acf88eaa6bb6a3": "Introduce un código de emparejamiento.",
   "52d8d9d6e2c07f51": "No se pudo conectar con el host SSH.",
   "4e8cd5d0917d4178": "este dispositivo",
-  "6ed6c61fb4fc82c3": "Mostrar acceso por",
+  "ccc2752d7196d198": "Este entorno ya no está disponible.",
   "b09a0f4fc8e2dfd5": "No se pudo actualizar la exposición de red.",
   "423906ca882e2e7a": "No se pudo actualizar el acceso a la red",
   "b676c03278242d7b": "No se pudo configurar HTTPS de Tailscale.",
   "4a429c57c9be8024": "No se pudo configurar HTTPS de Tailscale",
   "40c0719e5564bdfa": "No se pudo desactivar HTTPS de Tailscale.",
   "79cca4d998390db3": "No se pudo desactivar HTTPS de Tailscale",
-  "013949ad896e32ac": "No se pudo revocar el enlace de emparejamiento.",
-  "dff23614ef9faa84": "No se pudo revocar el enlace de emparejamiento",
   "c769ccb88389d452": "No se pudo activar el backend.",
   "3e804a199e8fac42": "No se pudo desactivar el backend.",
   "cb0f6b15004a8e41": "No se pudo activar el backend",
@@ -30856,7 +31137,6 @@
   "a6fb12d3c1a0859c": "Reintentar actualización",
   "8989a7161d9ee018": "Permite que otros dispositivos abran los servidores locales de esta máquina: pestañas del navegador cargadas en el dispositivo, Abrir en este dispositivo y reenvío de puertos. Desactivado: las pestañas del navegador se transmiten desde esta máquina.",
   "5eb790ca0f90e09a": "Permitir el túnel de vista previa",
-  "a353886ba6693ab7": "Clientes autorizados",
   "320abbac2c297ca3": "¿Activar el acceso a la red?",
   "e3f8e8aa11137a18": "¿Desactivar el acceso a la red?",
   "492199b1e02d7c53": "Permite que tus otros dispositivos se conecten a T4 Code por la red. Empareja dispositivos para darles acceso. T4 Code se reiniciará.",
@@ -30888,8 +31168,6 @@
   "26562aa6a47c090c": "Mostrar entornos como",
   "32ba54fde0d97929": "Mapa",
   "b11c890761d84354": "Lista",
-  "493685e264877b13": "Mostrando el acceso de",
-  "5b2287f7b10cfa2f": "Sin conexión",
   "03f150efa96ec728": "Cambiar a Windows",
   "afc05571f465a89b": [
     "El backend de WSL no pudo iniciarse: ",
@@ -30901,7 +31179,6 @@
   "2b382086196fdd96": "Distro predeterminada",
   "dd2ebe5b11195240": "Los cambios de exposición de red reinician el backend y deben controlarse donde se inicia el proceso del servidor.",
   "a7f525695195f5b3": "Cambiar nombre…",
-  "5efa21c55ba2ac54": "Esta conexión puede crear enlaces de acceso, pero no puede ver los clientes autorizados.",
   "40335d08877bc746": "Aplicando…",
   "84fc63fcbcce915e": "¿Desactivar HTTPS de Tailscale?",
   "e24a62e8ef03a67a": "T4 Code reiniciará el backend local sin Tailscale Serve.",
@@ -32223,26 +32500,6 @@
     " de favoritos"
   ],
   "7610f9d5a26948e6": "Modelos favoritos",
-  "d418eea30fe3a72c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " favorito"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " favoritos"
-        ]
-      }
-    ]
-  ],
   "65250d138cc6632d": "Marca modelos con estrella en la lista de un proveedor o en el selector de modelos para fijarlos y reordenarlos aquí.",
   "05766f1d708a32a9": "Subir",
   "f3208165e06efd92": "Bajar",
@@ -33708,41 +33965,8 @@
     ", que no está disponible en esta compilación. Se conserva su configuración."
   ],
   "b534d4cd528ede39": "Las preferencias de modelos y los modelos personalizados se guardan en el entorno seleccionado y se comparten entre los dispositivos conectados.",
-  "7a011c17a2c1423b": "Modo rápido",
-  "5d6fbee1bb17357c": "Sin razonamiento",
-  "b04661ee57be5a4b": "Introduce el slug de un modelo.",
-  "e636ebfc847ff8c6": "Ese modelo ya está integrado.",
-  "ce06f2664d54ec51": [
-    "Los slugs de modelo deben tener ",
-    [
-      "max"
-    ],
-    " caracteres o menos."
-  ],
-  "90c8a3431ca24c6e": "Ese modelo personalizado ya está guardado.",
   "c7e606cf784c839f": "Filtrar modelos",
   "9a2449c6baaee57c": "Activar todos",
-  "6b1b2a61ea19e415": "Desactivar todos",
-  "f79f885410fbd46f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " oculto"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " ocultos"
-        ]
-      }
-    ]
-  ],
   "984d1a8ef47aef2a": "Ningún modelo coincide.",
   "a75d7b59cdac8aa8": "Este proveedor aún no ha informado de ningún modelo.",
   "3771eea5f0948aef": "Todos",
@@ -35342,6 +35566,8 @@
       ]
     }
   ],
+  "493685e264877b13": "Mostrando el acceso de",
+  "5b2287f7b10cfa2f": "Sin conexión",
   "a8c2b705bbb43a80": "No se encontraron coincidencias.",
   "9918143fb25b59c9": "Secciones de ajustes",
   "37f93cf8a394f529": "Buscar",
@@ -37574,13 +37800,12 @@
     }
   ],
   "72c93eccca3a0af2": "No hay fuentes de uso configuradas.",
-  "2a942f0bc16dcc63": "Fuente de cuotas HTTP",
   "22df675536434e32": "Detección automática de gateway local",
-  "d0c48c036ea14b08": [
+  "8267749c8ae2294d": [
     [
       "name"
     ],
-    " · Deshabilitado"
+    " | Deshabilitado"
   ],
   "2119232c8520a118": [
     "Activar ",
@@ -37953,70 +38178,6 @@
       }
     ]
   ],
-  "abf30d2b57772b3b": "Bajo",
-  "bba997742bff6876": "Medio",
-  "822b2e379e3b5146": "Alto",
-  "e2e8d16bb34d30c9": "Muy alto",
-  "e3b9b812bf577bde": "Velocidad",
-  "cbe8fe54536d2f1a": "Estándar",
-  "b708198b57dd1531": "Rápida",
-  "a2095e1dd5ceb0a2": "Máximo",
-  "21c4783f565470ea": "Modo rápido",
-  "6c454ad3dfb0f8f3": "Razonamiento",
-  "3b240ec4e6df5717": "Desactivado",
-  "a520461deea14bce": "Mínimo",
-  "9c53bd6985434b6b": "Build",
-  "6ed51e90d2c55baf": "Plan",
-  "9e38d44d094d1f21": [
-    "La opción ",
-    [
-      "position"
-    ],
-    " necesita un ID."
-  ],
-  "83a7ec0c25191300": [
-    "Opción ",
-    [
-      "position"
-    ],
-    ": el ID \"",
-    [
-      "id"
-    ],
-    "\" se usa dos veces."
-  ],
-  "be47f6895a3c32ec": [
-    "La opción ",
-    [
-      "position"
-    ],
-    " necesita una etiqueta."
-  ],
-  "d2093947a3362732": [
-    "La opción ",
-    [
-      "position"
-    ],
-    " necesita al menos un valor."
-  ],
-  "34a4998e4c2bc901": [
-    "La opción ",
-    [
-      "position"
-    ],
-    " tiene un valor vacío."
-  ],
-  "57566b470456f551": [
-    "Opción ",
-    [
-      "position"
-    ],
-    ": el valor \"",
-    [
-      "choiceId"
-    ],
-    "\" se usa dos veces."
-  ],
   "5f56e603cfa1d39e": "Varios hosts coinciden con este destino SSH. Selecciona el entorno para editar sus hosts.",
   "ab997b43212e2afa": "Este host de dispositivos ya no existe.",
   "95718a00df63ac3d": "Simuladores de Expo",
@@ -38212,7 +38373,6 @@
   "ef28651b439c7ef2": "Guardado en este dispositivo. Selecciona Todos los proyectos para cambiarlo.",
   "1ae0f59f32d82ff4": "Restablecer al valor predeterminado",
   "2275c11955885196": "Selecciona un proyecto para elegir uno de sus checkouts.",
-  "ccc2752d7196d198": "Este entorno ya no está disponible.",
   "5145e5f0cbd6a98b": "Este checkout ya no está disponible en el proyecto y entorno seleccionados.",
   "a1b1741582304d10": "Este proyecto no tiene checkout en este entorno.",
   "0ece23c84a555473": "El entorno de este checkout ya no está disponible.",
@@ -38461,6 +38621,7 @@
   "2188f8c4a49df39f": "pull request pr revisión guiada guía preferencias gusto prompt personalizado",
   "461a015c5a76d153": "comandos scripts configuración ejecutar servidor de desarrollo checkout worktree t3.json importar",
   "fa837fdbe5649031": "carpetas seguidas multi repo espacio de trabajo code-workspace volver a escanear añadir carpeta",
+  "2e4714efb137d03f": "Clientes en todos los entornos",
   "923bdaf621ef007b": "dispositivos navegadores sesiones acceso revocar última conexión todos",
   "56530cce23d87a06": "Icono del entorno",
   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio portátil escritorio servidor nube vm",
@@ -38478,7 +38639,6 @@
   "8ff171e5aaff7018": "Retener webhooks sin conexión",
   "60669bf712200346": "webhook automatizaciones sin conexión cola buzón t3 connect",
   "2871d7ead7da3488": "móvil notificaciones push actividades en directo live activities nube túnel",
-  "918229b38ab2c831": "Túnel de vista previa",
   "f3ad6fb1c4a347e5": "localhost loopback reenvío de puertos abrir en este dispositivo pestañas navegador transmitir seguridad port forwarding",
   "c9830652a255727f": "conexiones servidor backend local remoto acceso administrativo permisos ámbito enlaces de emparejamiento código qr clientes autorizados sesiones revocar endpoint",
   "1c1929d5704758d3": "Entornos vinculados",
@@ -41707,7 +41867,6 @@
     },
     " resumen"
   ],
-  "85dce58cc95211df": "Mostrar",
   "2418e32afde270c2": "Contraer",
   "e3c437551a964a7d": "Could not inspect thread state.",
   "4fcca15c74e24685": "Could not archive and clean thread",

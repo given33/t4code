@@ -1,7 +1,14 @@
 import { AccountFallback } from "./CommandPolicy.ts";
 import { graphemeSegmenter } from "@t3tools/shared/graphemes";
 
-import { OrchestrationV2LinkOrigin, OrchestrationV2ThreadLinkMetadata, OrchestrationV2SearchThreadInput, OrchestrationV2SearchThreadResult, OrchestrationV2ThreadHistoryPage, ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import {
+  OrchestrationV2LinkOrigin,
+  OrchestrationV2ThreadLinkMetadata,
+  OrchestrationV2SearchThreadInput,
+  OrchestrationV2SearchThreadResult,
+  OrchestrationV2ThreadHistoryPage,
+  ThreadGroup,
+} from "@t3tools/contracts/orchestrationV2";
 import { GuestShareId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { ServerSettings as ServerSettingsValue } from "@t3tools/contracts/settings";
 import {
@@ -21,16 +28,89 @@ import {
   threadPullRequestKeysEqual,
   legacyThreadPullRequestKey,
 } from "../sourceControl/threadPullRequests.ts";
-import { ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE, ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES, linkOriginIsFenced, isCompactionCommandMessage, isDeliveredProviderTurn, isDelegatedAppThread, isOrchestrationV2WorkActive, isProviderNativeSubagentThread, OrchestrationV2Command, OrchestrationV2LimitRecoveryUpdate, OrchestrationV2Notification, OrchestrationV2AppThread, OrchestrationV2ContextHandoff, OrchestrationV2ContextSourcePoint, OrchestrationV2ContextTransfer, OrchestrationV2ContextTransferResolution, OrchestrationV2ConversationMessage, OrchestrationV2DelegatedCompletionCohort, OrchestrationV2DelegatedCompletionDelivery, OrchestrationV2DomainEvent, OrchestrationV2ExecutionNode, OrchestrationV2ProviderSession, OrchestrationV2ProviderThread, OrchestrationV2ProviderTurn, OrchestrationV2RemoteTaskChild, OrchestrationV2RuntimeRequest, OrchestrationV2ModelSwitch, OrchestrationV2Run, OrchestrationV2RunAttempt, OrchestrationV2ThreadShell, OrchestrationV2ThreadShellSnapshot, OrchestrationV2StoredEvent, OrchestrationV2Subagent, OrchestrationV2ThreadProjection, OrchestrationV2TurnItem, latestProviderTurnForAttempt, liveQuestionRequestIds, isIntermediateCheckpointBaseline, repositoryRewindCheckpoint, parseGoalCommand, orchestrationV2RunWorkStartedAt, RUN_STOPPED_BY_USER_REASON } from "@t3tools/contracts/orchestrationV2";
-import type { OrchestrationV2InternalCommand, OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
-import { ChatAttachment, PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
-import { CommandId, GuestMessageId, MessageId, NodeId, ProviderSessionId, ProviderThreadId, RunId, RuntimeRequestId, ThreadId, TurnItemId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import {
+  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
+  linkOriginIsFenced,
+  isCompactionCommandMessage,
+  isDeliveredProviderTurn,
+  isDelegatedAppThread,
+  isOrchestrationV2WorkActive,
+  isProviderNativeSubagentThread,
+  OrchestrationV2Command,
+  OrchestrationV2LimitRecoveryUpdate,
+  OrchestrationV2Notification,
+  OrchestrationV2AppThread,
+  OrchestrationV2ContextHandoff,
+  OrchestrationV2ContextSourcePoint,
+  OrchestrationV2ContextTransfer,
+  OrchestrationV2ContextTransferResolution,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2DelegatedCompletionCohort,
+  OrchestrationV2DelegatedCompletionDelivery,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2ProviderSession,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2RemoteTaskChild,
+  OrchestrationV2RuntimeRequest,
+  OrchestrationV2ModelSwitch,
+  OrchestrationV2Run,
+  OrchestrationV2RunAttempt,
+  OrchestrationV2ThreadShell,
+  OrchestrationV2ThreadShellSnapshot,
+  OrchestrationV2StoredEvent,
+  OrchestrationV2Subagent,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2TurnItem,
+  latestProviderTurnForAttempt,
+  liveQuestionRequestIds,
+  isIntermediateCheckpointBaseline,
+  repositoryRewindCheckpoint,
+  parseGoalCommand,
+  orchestrationV2RunWorkStartedAt,
+  RUN_STOPPED_BY_USER_REASON,
+} from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2InternalCommand,
+  OrchestrationV2ServerCommand,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  ChatAttachment,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+} from "@t3tools/contracts/chatAttachment";
+import {
+  CommandId,
+  GuestMessageId,
+  MessageId,
+  NodeId,
+  ProviderSessionId,
+  ProviderThreadId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+  TurnItemId,
+  TrimmedNonEmptyString,
+} from "@t3tools/contracts/baseSchemas";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { ThreadPullRequestLink, ThreadPullRequestWatch, PullRequestWatchUntil, ThreadLinkedPullRequest } from "@t3tools/contracts/threadPullRequest";
+import {
+  ThreadPullRequestLink,
+  ThreadPullRequestWatch,
+  PullRequestWatchUntil,
+  ThreadLinkedPullRequest,
+} from "@t3tools/contracts/threadPullRequest";
 import { orchestratorMcpQuestionBlocksSend } from "@t3tools/contracts/orchestratorMcp";
 import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { ProviderInteractionMode, isRuntimeModeAbove, RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { resolveProviderInstanceEnabled, resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
+import {
+  ProviderInteractionMode,
+  isRuntimeModeAbove,
+  RuntimeMode,
+} from "@t3tools/contracts/providerPolicy";
+import {
+  resolveProviderInstanceEnabled,
+  resolveProjectProviderInstanceEnabled,
+} from "@t3tools/contracts/settings";
 import { managedRuntimeModeCeilingMessage } from "@t3tools/contracts/managedPolicy";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
@@ -568,6 +648,9 @@ export interface OrchestratorV2Shape {
   readonly listAppOwnedChildThreadIds: (
     threadId: ThreadId,
   ) => Effect.Effect<ReadonlyArray<ThreadId>, OrchestratorV2Error>;
+  readonly listIdleAppOwnedChildThreadIds: (
+    threadId: ThreadId,
+  ) => Effect.Effect<ReadonlyArray<ThreadId>, OrchestratorV2Error>;
   readonly findAppOwnedTaskThreadId: (
     taskId: NodeId,
   ) => Effect.Effect<ThreadId | null, OrchestratorV2Error>;
@@ -956,19 +1039,15 @@ function metadataUpdateContinuation(
     attachments: [],
     dispatchMode: { type: "queue_after_active" },
     createdBy: "agent",
-    ...("text" in continuation
-      ? { text: continuation.text, creationSource: "mcp" as const }
-      : {
-          text: "Handoff succeeded. You're in the new worktree. If work remains, continue here. Otherwise, confirm the move and stop.",
-          creationSource: "server" as const,
-          senderThreadId: command.threadId,
-          notification: {
-            source: { kind: "system" as const },
-            outcome: "updated" as const,
-            summary: "Resumed thread",
-            sourceRunId: continuation.resumeRunId,
-          },
-        }),
+    text: "Handoff succeeded. You're in the new worktree. If work remains, continue here. Otherwise, confirm the move and stop.",
+    creationSource: "server",
+    senderThreadId: command.threadId,
+    notification: {
+      source: { kind: "system" },
+      outcome: "updated",
+      summary: "Resumed thread",
+      sourceRunId: continuation.resumeRunId,
+    },
   };
 }
 
@@ -7678,7 +7757,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     readonly messageId: OrchestrationV2ConversationMessage["id"];
     readonly text: string;
     readonly attachments: ReadonlyArray<ChatAttachment>;
-    readonly context?: import("@t3tools/contracts/composerContext").OrchestrationMessageContext | undefined;
+    readonly context?:
+      | import("@t3tools/contracts/composerContext").OrchestrationMessageContext
+      | undefined;
     readonly createdBy: OrchestrationV2ConversationMessage["createdBy"];
     readonly creationSource: OrchestrationV2ConversationMessage["creationSource"];
     readonly scheduledTaskId?: OrchestrationV2ConversationMessage["scheduledTaskId"];
@@ -11985,10 +12066,43 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         )
         .at(-1) ?? (yield* projectionStore.getRun(command.threadId, message.runId));
     if (run === undefined || run.delegatedTaskId !== undefined) return;
+    const parent = yield* projectionStore
+      .getThreadRecords(parentThreadId, ["runs", "subagents"], {
+        // Every run followUpOwnerRun can pick, so a long parent's history stays unread.
+        runStatuses: ["preparing", "starting", "running", "waiting"],
+        includeLatestExecutedRun: true,
+        subagentIds: child.forkedFrom?.type === "node" ? [child.forkedFrom.nodeId] : [],
+      })
+      .pipe(mapDispatchError(command));
+    const original = parent.subagents.find(
+      (task) =>
+        task.origin === "app_owned" &&
+        task.childThreadId === child.id &&
+        task.id === (child.forkedFrom?.type === "node" ? child.forkedFrom.nodeId : undefined),
+    );
+    if (original === undefined || original.result === null) return;
+    // A follow-up that a child run names always ends with a result, so one still missing its
+    // result has an open status and this filter skips nothing a wake can join.
+    const { subagents: followupTasks } =
+      command.notification === undefined
+        ? parent
+        : yield* projectionStore
+            .getThreadRecords(parentThreadId, ["subagents"], {
+              subagentChildThreadIds: [child.id],
+              subagentStatuses: ["idle", "pending", "running", "waiting"],
+            })
+            .pipe(mapDispatchError(command));
+    const openFollowups = followupTasks.filter(
+      (task) =>
+        task.origin === "app_owned" &&
+        task.childThreadId === child.id &&
+        task.cancelledRunId === undefined &&
+        task.result === null,
+    );
     // A wake continues the follow-up whose run started the held work, else the latest, while it
     // is open, as it continues the original task.
     let latestFollowupId: NodeId | undefined;
-    if (command.notification !== undefined) {
+    if (command.notification !== undefined && openFollowups.length > 0) {
       const records = yield* projectionStore
         .getThreadRecords(command.threadId, ["runs", "providerThreads"])
         .pipe(mapDispatchError(command));
@@ -12027,32 +12141,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         followups[0]
       )?.delegatedTaskId;
     }
-    const parent = yield* projectionStore
-      .getThreadRecords(parentThreadId, ["runs", "subagents"], {
-        // Every run followUpOwnerRun can pick, so a long parent's history stays unread.
-        runStatuses: ["preparing", "starting", "running", "waiting"],
-        includeLatestExecutedRun: true,
-        subagentIds: [
-          ...(child.forkedFrom?.type === "node" ? [child.forkedFrom.nodeId] : []),
-          ...(latestFollowupId === undefined ? [] : [latestFollowupId]),
-        ],
-      })
-      .pipe(mapDispatchError(command));
-    const original = parent.subagents.find(
-      (task) =>
-        task.origin === "app_owned" &&
-        task.childThreadId === child.id &&
-        task.id === (child.forkedFrom?.type === "node" ? child.forkedFrom.nodeId : undefined),
-    );
-    if (original === undefined || original.result === null) return;
-    const openFollowup = parent.subagents.find(
-      (task) =>
-        task.id === latestFollowupId &&
-        task.origin === "app_owned" &&
-        task.childThreadId === child.id &&
-        task.cancelledRunId === undefined &&
-        task.result === null,
-    );
+    const openFollowup = openFollowups.find((task) => task.id === latestFollowupId);
     if (openFollowup !== undefined) {
       yield* emit(
         events,
@@ -19227,7 +19316,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "thread.metadata.update": {
         let continuation = metadataUpdateContinuation(command);
-        if (command.continuation?.resumeRunId !== undefined) {
+        if (command.continuation !== undefined) {
           const { runs } = yield* loadProjectionForCommand(command, ["runs"], {
             runStatuses: ["preparing", "starting", "running", "waiting"],
           });
@@ -19245,10 +19334,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             command.threadId,
             command.continuation.resumeRunId,
           );
-          if ("text" in command.continuation) {
-            // An explicit prompt still runs when its caller ended without a Stop.
-            if (stopped) continuation = undefined;
-          } else if (stopped || run?.status !== "running" || run.providerThreadId === null) {
+          if (stopped || run?.status !== "running" || run.providerThreadId === null) {
             continuation = undefined;
           } else if (continuation !== undefined) {
             continuation = {
@@ -21224,6 +21310,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       function (threadId) {
         return projectionStore
           .listAppOwnedChildThreadIds(threadId)
+          .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
+      },
+    ),
+    listIdleAppOwnedChildThreadIds: Effect.fn("OrchestratorV2.listIdleAppOwnedChildThreadIds")(
+      function (threadId) {
+        return projectionStore
+          .listIdleAppOwnedChildThreadIds(threadId)
           .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
       },
     ),

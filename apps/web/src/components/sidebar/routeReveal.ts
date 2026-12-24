@@ -118,7 +118,7 @@ export function resolveSidebarRouteReveal<T extends RevealableThread>(input: {
   readonly findThread: (key: string) => T | undefined;
 }): {
   readonly pendingKey: string | null;
-  readonly widensScope: boolean;
+  readonly hiddenThread: T | null;
   readonly widensEnvironmentScope: boolean;
 } {
   const {
@@ -133,7 +133,7 @@ export function resolveSidebarRouteReveal<T extends RevealableThread>(input: {
   const pendingKey = pendingSidebarRouteReveal(reveal, routeKey, input.routeKeyInPlace);
   // Search results replace the thread list; the reveal waits for it to return.
   const thread = pendingKey === null || isSearching ? undefined : findThread(pendingKey);
-  const widensScope =
+  const hiddenByScope =
     thread !== undefined &&
     scopedProjectKeys !== null &&
     filterSidebarV2VisibleThreads([thread], scopedProjectKeys, delegatedUnderParent).length === 0 &&
@@ -143,5 +143,5 @@ export function resolveSidebarRouteReveal<T extends RevealableThread>(input: {
     scopedEnvironmentIds !== null &&
     !scopedEnvironmentIds.has(thread.environmentId) &&
     filterSidebarV2VisibleThreads([thread], null, delegatedUnderParent).length === 1;
-  return { pendingKey, widensScope, widensEnvironmentScope };
+  return { pendingKey, hiddenThread: hiddenByScope ? thread : null, widensEnvironmentScope };
 }

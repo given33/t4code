@@ -541,7 +541,7 @@ export function fileLinkChecks(markdown: string, fileLink: RegExp): FileLinkChec
   }
   // The host's drive path capability is in which inline code pattern the caller chose.
   const drivePaths = fileLink !== inlineCodeFileLinkRegexFor(false);
-  return { inlineCode, prose: absoluteFilePathMatches(markdown, drivePaths).length > 0 };
+  return { inlineCode, prose: absoluteFilePathMatches(markdown, drivePaths, true).length > 0 };
 }
 
 /** Links file paths, and writes bare URLs as `<url>` for md4c (see markdownNativeAutolinks). */
@@ -579,8 +579,7 @@ function transformNativeMarkdown(
   const drivePaths = fileLink !== inlineCodeFileLinkRegexFor(false);
   const linkProseFiles =
     fileLink !== undefined &&
-    (absoluteFilePathMatches(markdown, drivePaths).length > 0 ||
-      documentChecks?.prose === true);
+    (absoluteFilePathMatches(markdown, drivePaths).length > 0 || documentChecks?.prose === true);
   if (!linkFiles && !linkProseFiles && !breakTables && !linkUrls) return markdown;
   const [, source] = splitLeadingBom(markdown);
   const edits: MarkdownEdit[] = [];
@@ -845,9 +844,7 @@ function normalizedMarkdown(markdown: string): string {
 }
 
 export function markdownForNativeParsing(markdown: string): string {
-  return fixCjkEmphasisBoundaries(
-    markdownWithImageParagraphs(normalizedMarkdown(markdown)),
-  );
+  return fixCjkEmphasisBoundaries(markdownWithImageParagraphs(normalizedMarkdown(markdown)));
 }
 
 export function parseMarkdownDocument(markdown: string): Root {

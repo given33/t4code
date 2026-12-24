@@ -794,17 +794,21 @@ too, but removing the last grant lets your untagged devices back in unless grant
 are required or the machine is tagged with no owner. Command-line
 management is available through `t3 auth --help`.
 
-When the app connects to more than one environment, choose one at the top of the
-page. A desktop app with **Local environment** off can manage a background
-service on the same machine this way, including its T4 Connect link.
+The page covers every environment at once. It lists each client once, with when it last connected
+to each environment, followed by the pairing links still open. Pick one environment at the top on
+web and desktop, or in the filter on mobile, to see only that one; on web and desktop this also
+shows what belongs to that computer, such as network access and its MCP address.
 
-With several environments, **Clients** at the top of that page lists every client
-once, with when it last connected to each environment. Open a device to revoke it
-on every connected environment that lists it and that you can manage. The app
-names any environment where it may still have access, so you can try again there.
-Clients that only look alike stay separate sessions, because T4 Code can't tell
-whether they are the same device. If a device you revoke is also listed as a
-separate client, revoke that one too.
+The switches below, such as **Require approval** and the managed tunnel, change every environment
+shown that allows it. A switch is off and says "Mixed" while environments differ; turning it on
+turns it on everywhere. Most phones can turn a tunnel off but not on again, so the app asks first.
+
+Open a device to revoke it on every environment shown that lists it and that you can manage.
+**Sign out all other clients** signs out every client except this one, ends unused pairing links,
+and breaks the links other machines have to these environments. The app names any environment
+where a client may still have access, so you can try again there. Clients that only look alike
+stay separate sessions, because T4 Code can't tell whether they are the same device. If a device
+you revoke is also listed as a separate client, revoke that one too.
 
 A session with an open connection stays listed after its access credential
 expires.

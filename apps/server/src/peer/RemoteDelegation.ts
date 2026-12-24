@@ -1,10 +1,34 @@
-import { CommandId, MessageId, NodeId, RuntimeRequestId, EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  MessageId,
+  NodeId,
+  RuntimeRequestId,
+  EnvironmentId,
+  ProjectId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
-import { matchProjectsByRepositoryIdentity, repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
-import { OrchestrationV2RemoteTaskChild, OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
-import { OrchestratorMcpCapabilitiesInput, OrchestratorMcpCapabilitiesResult, OrchestratorMcpFailure, OrchestratorMcpDelegateTaskInput, OrchestratorMcpTaskCancelResult, OrchestratorMcpThreadRun, OrchestratorMcpThreadSendInput, OrchestratorMcpThreadSendResult, OrchestratorMcpThreadTimelineItem } from "@t3tools/contracts/orchestratorMcp";
+import {
+  matchProjectsByRepositoryIdentity,
+  repositoryGroupingKeyOf,
+} from "@t3tools/contracts/environment";
+import {
+  OrchestrationV2RemoteTaskChild,
+  OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  OrchestratorMcpCapabilitiesInput,
+  OrchestratorMcpCapabilitiesResult,
+  OrchestratorMcpFailure,
+  OrchestratorMcpDelegateTaskInput,
+  OrchestratorMcpTaskCancelResult,
+  OrchestratorMcpThreadRun,
+  OrchestratorMcpThreadSendInput,
+  OrchestratorMcpThreadSendResult,
+  OrchestratorMcpThreadTimelineItem,
+} from "@t3tools/contracts/orchestratorMcp";
 import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-
 
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -352,7 +376,8 @@ const make = Effect.gen(function* () {
       }
       const inheritedOptions =
         instanceId === inherited.instanceId && model === inherited.model
-          ? inherited.options
+          ? // Unset here stays unset there, where omitted options mean the ones saved there.
+            (inherited.options ?? [])
           : undefined;
       // Only full access may pick an agent's own mode there, and the other side cannot see
       // that this thread already runs in one. Below that the task starts in the agent's default.

@@ -100,6 +100,11 @@ export const SOURCE_ALLOWLIST: readonly AllowlistRule[] = [
     reason: "Matches PeerLinks.ts LINK_CLIENT_NAME_PREFIX for existing linked sessions",
   },
   {
+    file: "packages/client-runtime/src/accessMatrix.ts",
+    pattern: /LINKED_MACHINE_PREFIX = "T3 Code · "/u,
+    reason: "Mirrors PeerLinks.ts LINK_CLIENT_NAME_PREFIX to parse existing linked-session labels",
+  },
+  {
     file: "apps/web/src/cloud/useCloudLinkController.ts",
     pattern: /console\.error\("\[t3-connect\]/u,
     reason: "Internal console diagnostic log",

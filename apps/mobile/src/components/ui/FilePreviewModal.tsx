@@ -24,6 +24,7 @@ const NativeControls = requireNativeModule<{
     name: string,
     sourceIdentifier: string,
     identifier: string,
+    webLink: boolean,
   ): Promise<void>;
   presentFiles(
     uris: readonly (string | null)[],
@@ -131,12 +132,13 @@ function NativeFilePreview(props: FilePreviewViewerProps) {
         initialQuote.title,
       );
     } else {
-      const { uri, name, sourceIdentifier } = presented;
+      const { uri, name, sourceIdentifier, webLink } = presented;
       presentation = NativeControls.presentFile(
         uri,
         name ?? readMessages()(msg({ context: "noun, preview window title" })`Preview`),
         sourceIdentifier ?? "",
         identifier,
+        webLink ?? false,
       );
     }
     onPresent(() => NativeControls.isFilePreviewFinished(identifier));

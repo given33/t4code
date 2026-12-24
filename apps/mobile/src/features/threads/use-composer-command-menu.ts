@@ -13,6 +13,7 @@ import {
   matchComposerProjectItems,
   matchComposerThreadItems,
 } from "@t3tools/client-runtime/composerThreadItems";
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import type { ForkLatest } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 
@@ -743,7 +744,7 @@ export function useComposerCommandMenu({
               return {
                 id: `path:${entry.path}`,
                 type: "path" as const,
-                path: entry.path,
+                path: projectPanelPath(entry.path),
                 searchTarget: pathSearch.searchedTarget,
                 kind: entry.kind,
                 label: parts[parts.length - 1] ?? entry.path,

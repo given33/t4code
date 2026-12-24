@@ -1,10 +1,31 @@
-import { CommandId, ContextTransferId, EnvironmentId, MessageId, NodeId, ScheduledTaskId, ProjectId, ProviderThreadId, ProviderTurnId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  ContextTransferId,
+  EnvironmentId,
+  MessageId,
+  NodeId,
+  ScheduledTaskId,
+  ProjectId,
+  ProviderThreadId,
+  ProviderTurnId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import { GitCommandError } from "@t3tools/contracts/git";
-import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { isLiveSubagentShell, OrchestrationV2ThreadShell, OrchestrationV2ContextTransfer, OrchestrationV2ConversationMessage, OrchestrationV2ExecutionNode, OrchestrationV2Run, OrchestrationV2RuntimeRequest, OrchestrationV2Subagent, OrchestrationV2ThreadShellSnapshot, OrchestrationV2StoredEvent, OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import {
+  isLiveSubagentShell,
+  OrchestrationV2ThreadShell,
+  OrchestrationV2StoredEvent,
+  OrchestrationV2ThreadProjection,
+} from "@t3tools/contracts/orchestrationV2";
 import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
-import { ORCHESTRATOR_MCP_RUNNING_TASK_NEXT, OrchestratorMcpCapabilitiesResult, OrchestratorMcpThreadListResult, OrchestratorMcpTarget } from "@t3tools/contracts/orchestratorMcp";
+import {
+  ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
+  OrchestratorMcpCapabilitiesResult,
+  OrchestratorMcpThreadListResult,
+  OrchestratorMcpTarget,
+} from "@t3tools/contracts/orchestratorMcp";
 import { Project } from "@t3tools/contracts/project";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
@@ -4530,6 +4551,41 @@ describe("OrchestratorMcpService provider resolution", () => {
               ],
             },
           },
+          {
+            name: "change provider to the user's default model takes that default's options",
+            settings: {
+              defaultModelSelection: {
+                instanceId: antigravityId,
+                model: "gemini-4-neon",
+                options: [{ id: "thought_level", value: "high" }],
+              },
+            },
+            target: { providerInstanceId: antigravityId, model: "gemini-4-neon" },
+            expected: {
+              instanceId: antigravityId,
+              model: "gemini-4-neon",
+              options: [{ id: "thought_level", value: "high" }],
+            },
+          },
+          {
+            name: "change provider to the user's fallback model takes its options, not an agent mode",
+            settings: {
+              fallbackModelSelection: {
+                instanceId: antigravityId,
+                model: "gemini-4-neon",
+                options: [
+                  { id: "thought_level", value: "high" },
+                  { id: "agent_mode", value: "yolo" },
+                ],
+              },
+            },
+            target: { providerInstanceId: antigravityId, model: "gemini-4-neon" },
+            expected: {
+              instanceId: antigravityId,
+              model: "gemini-4-neon",
+              options: [{ id: "thought_level", value: "high" }],
+            },
+          },
         ] as const;
         for (const testCase of cases) {
           const commands: Array<unknown> = [];
@@ -4637,6 +4693,13 @@ describe("OrchestratorMcpService provider resolution", () => {
                             { id: "medium", label: "Medium" },
                             { id: "high", label: "High" },
                           ],
+                        },
+                        {
+                          id: "agent_mode",
+                          role: "mode",
+                          label: "Mode",
+                          type: "select",
+                          options: [{ id: "yolo", label: "YOLO" }],
                         },
                       ],
                     },
@@ -5045,7 +5108,6 @@ describe("OrchestratorMcpService thread list", () => {
     ),
   );
 
-
   it.effect("lists snoozed threads across every project with allProjects", () =>
     Effect.gen(function* () {
       const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
@@ -5058,8 +5120,8 @@ describe("OrchestratorMcpService thread list", () => {
       assert.deepStrictEqual(
         listed.threads.map((thread) => [thread.threadId, thread.projectId]),
         [
-          ["thread:a-snoozed", "project:a"],
-          ["thread:b-snoozed", "project:b"],
+          [ThreadId.make("thread:a-snoozed"), ProjectId.make("project:a")],
+          [ThreadId.make("thread:b-snoozed"), ProjectId.make("project:b")],
         ],
       );
       assert.deepStrictEqual(
