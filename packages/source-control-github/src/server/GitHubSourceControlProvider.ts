@@ -1,4 +1,4 @@
-import { TrimmedNonEmptyString, trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import { requireSettingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
 import { SourceControlFailureReason, SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as DateTime from "effect/DateTime";

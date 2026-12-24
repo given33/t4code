@@ -2,7 +2,7 @@ import { DEFAULT_THEMES, preloadHighlighter } from "@pierre/diffs";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import { ProjectReadFileError, type ProjectReadFileResult } from "@t3tools/contracts/project";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import JSZip from "jszip";
 import { StrictMode, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";

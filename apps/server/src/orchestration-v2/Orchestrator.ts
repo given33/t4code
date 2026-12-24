@@ -140,7 +140,6 @@ import {
 } from "./RestartBackgroundNote.ts";
 import {
   isBufferedProviderNotification,
-  isLaunchCompletion,
   isUndeliveredMailboxSteer,
   pendingDelegatedCompletionWake,
 } from "./NotificationMailbox.ts";
@@ -8604,8 +8603,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ?.askingProviderThreadId);
     const askingSession = askingScheduledSession(projection, askedOn);
     const askingProviderThreadId = askingSession?.id;
-    const launchNotice = isLaunchCompletion(command);
-    let stoppedFollowUp = false;
     if (command.steerFollowUpOfRunId !== undefined) {
       const source = projection.runs.find((run) => run.id === command.steerFollowUpOfRunId);
       if (

@@ -14,6 +14,12 @@ import * as GitHubQuota from "./GitHubQuota.ts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as GitHubIssueTracker from "./GitHubIssueTracker.ts";
 
+const NO_STATUSES = {
+  data: {
+    repository: { planningStatuses: null, issue: { viewerCanSetStatus: true, status: null } },
+  },
+};
+
 const DETAIL_RESPONSE = JSON.stringify({
   data: {
     viewer: { login: "julius" },

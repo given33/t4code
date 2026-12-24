@@ -1,7 +1,7 @@
 import { MISSING_FILE_ACCESS_MESSAGE } from "@t3tools/client-runtime/state/assets";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
@@ -1132,6 +1132,10 @@ describe("ChatMarkdown headings", () => {
       AsyncResult.success({ entries: [{ path: "packages/app/SRC/utils.ts", kind: "file" }] }),
     );
     using openFile = vi.spyOn(useRightPanelStore.getState(), "openFile");
+    const threadRef = {
+      environmentId: EnvironmentId.make("windows-case"),
+      threadId: ThreadId.make("t"),
+    };
     await using screen = await renderText("`src/utils.ts`", {
       cwd: "C:\\chat",
       threadRef,

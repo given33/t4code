@@ -4,7 +4,6 @@ import * as NodeSqlite from "node:sqlite";
 import * as NodeZlib from "node:zlib";
 
 import { AgentSessionImportSource, AgentSessionScanError, AgentSessionProjectCandidate, AgentSessionProjectGit, AgentSessionScanResult } from "@t3tools/contracts/agentSessions";
-import { trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId, ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
 import {
   ClaudeSettings,
