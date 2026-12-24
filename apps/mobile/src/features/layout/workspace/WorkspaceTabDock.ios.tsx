@@ -51,18 +51,18 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   const { colors, colorScheme } = useControlTheme();
   // Keep the bottom tab dock permanently centered without a dynamic compose circle; New Chat lives in the top header.
   const compact = useFloatingWorkspaceTabs();
-  const compactPhoneWidth =
-    props.placement === "window" && compact && deviceType !== "pad" && !layout.usesSplitView
-      ? Math.min(windowWidth, tabs.length * 62 + 54)
-      : undefined;
+  const isCompactPhoneDock = compact && deviceType === "phone" && !layout.usesSplitView;
+  const compactPhoneWidth = isCompactPhoneDock
+    ? Math.min(windowWidth, tabs.length * 64 + 44)
+    : undefined;
   const width =
-    props.placement === "column"
+    compactPhoneWidth !== undefined
       ? undefined
-      : layout.usesSplitView
-        ? nativeSidebarColumnWidth(layout)
-        : (compactPhoneWidth ?? windowWidth);
-  const left =
-    compactPhoneWidth !== undefined ? Math.round((windowWidth - compactPhoneWidth) / 2) : 0;
+      : props.placement === "column"
+        ? undefined
+        : layout.usesSplitView
+          ? nativeSidebarColumnWidth(layout)
+          : windowWidth;
   // UIKit loses accessible names when updating nil-titled items in place.
   const tabBarKey = tabs.map((tab) => `${tab}=${tabLabels[tab]}`).join(":");
   return (
@@ -70,11 +70,15 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
       pointerEvents="box-none"
       style={{
         position: "absolute",
-        left,
+        left: 0,
         bottom: 0,
         height: 128,
         overflow: "visible",
-        ...(width === undefined ? { right: 0 } : { width }),
+        ...(compactPhoneWidth !== undefined
+          ? { right: 0, alignItems: "center", justifyContent: "flex-end" }
+          : width === undefined
+            ? { right: 0 }
+            : { width }),
       }}
     >
       <NativeSidebarTabBar
@@ -98,14 +102,21 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
           if (tab) selectTab(tab);
         }}
         // Keep the host stable while UIKit updates the bars' intrinsic size and safe area together.
-        style={{
-          position: "absolute",
-          bottom: 0,
-          left: 0,
-          maxWidth: layout.variant === "medium" ? 280 : undefined,
-          right: 0,
-          height: 128,
-        }}
+        style={
+          compactPhoneWidth !== undefined
+            ? {
+                width: compactPhoneWidth,
+                height: 128,
+              }
+            : {
+                position: "absolute",
+                bottom: 0,
+                left: 0,
+                maxWidth: layout.variant === "medium" ? 280 : undefined,
+                right: 0,
+                height: 128,
+              }
+        }
       />
     </View>
   );
