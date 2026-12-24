@@ -1517,6 +1517,13 @@
     ],
     "."
   ],
+  "ff947bcea5f2957f": [
+    "Géré par T4 Code / v",
+    [
+      "version"
+    ],
+    "."
+  ],
   "b9c862d60252ffbd": "Mettre à jour Codex",
   "2ce519c30604fc15": "Utilise le chemin de binaire personnalisé ci-dessous.",
   "4f6e595c22fe42a5": "T4 Code ne peut pas l’installer ici.",
@@ -27670,6 +27677,7 @@
       "c": "a commenté"
     }
   ],
+  "a4eda188f4f06e36": "Charger plus de pull requests",
   "40aef797726fc7a7": [
     "Recherche de « ",
     [
@@ -27706,7 +27714,6 @@
   "9c5012ffad51f359": "Aucune pull request",
   "60cc693d94033735": "Élargissez le filtre d’état, de participation ou de projet pour en voir plus.",
   "03b0426dac770d80": "Les pull requests de tous les projets de cet espace de travail apparaissent ici.",
-  "a4eda188f4f06e36": "Charger plus de pull requests",
   "45084f66eb18094b": "Aucun projet dans cet espace de travail",
   "12caa5f714eef2d1": "Ajoutez un projet, et les pull requests de son dépôt apparaîtront ici.",
   "89156df0382ac23d": [
@@ -27725,6 +27732,7 @@
     },
     " »"
   ],
+  "9eed6b8050b41f7a": "Aucune pull request chargée jusqu’ici ne correspond. Chargez plus de pull requests pour chercher dans les plus anciennes, ou essayez moins de mots.",
   "335f16c766b675f9": "La recherche a porté sur les hôtes. Essayez moins de mots, ou cherchez par numéro, auteur ou branche.",
   "3e2e4940c7332c07": "Effacer la recherche",
   "904ba7dd648e09c0": "Toutes",
@@ -38127,6 +38135,7 @@
   "01a419e11bbdf6df": "Ajouter une machine",
   "e53926e46882fb86": "notification toast popup fin saisie approbation échec",
   "6cb68f069d92ec24": "Télémétrie",
+  "63d8ab81051a8bf2": "Confidentialité et télémétrie",
   "5d54f2709400fd46": "confidentialité analytique données d’utilisation suivi désactivation diagnostics rapports de plantage désactivée minimale complète",
   "5ac8ffe5a0115823": "langue traduction locale english anglais deutsch allemand español espagnol français french português portugais brasil brésilien chinois 中文 japonais 日本語 coréen 한국어 russe русский suédois swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c63e9a5eafa16acb": "utilisation limites barres sens utilisé restant quota pourcentage",
@@ -41946,12 +41955,5 @@
   "ed6c783757b30469": "Standard view",
   "9d6426f1f7393963": "Compact view",
   "65697605cf472000": "Standard",
-  "aeb4eca75c8bc24c": "Compacter",
-  "ff947bcea5f2957f": [
-    "Géré par T4 Code / v",
-    [
-      "version"
-    ],
-    "."
-  ]
+  "aeb4eca75c8bc24c": "Compacter"
 }

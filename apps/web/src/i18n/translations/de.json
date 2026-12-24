@@ -1522,6 +1522,13 @@
     ],
     "."
   ],
+  "ff947bcea5f2957f": [
+    "Verwaltet von T4 Code / v",
+    [
+      "version"
+    ],
+    "."
+  ],
   "b9c862d60252ffbd": "Codex aktualisieren",
   "2ce519c30604fc15": "Verwendet den benutzerdefinierten Binärpfad unten.",
   "4f6e595c22fe42a5": "T4 Code kann es hier nicht installieren.",
@@ -27845,6 +27852,7 @@
       "c": "hat kommentiert"
     }
   ],
+  "a4eda188f4f06e36": "Weitere Pull Requests laden",
   "40aef797726fc7a7": [
     "Alle Hosts werden nach „",
     [
@@ -27881,7 +27889,6 @@
   "9c5012ffad51f359": "Keine Pull Requests",
   "60cc693d94033735": "Erweitere den Status-, Beteiligungs- oder Projektfilter, um mehr zu sehen.",
   "03b0426dac770d80": "Pull Requests aus allen Projekten dieses Arbeitsbereichs erscheinen hier.",
-  "a4eda188f4f06e36": "Weitere Pull Requests laden",
   "45084f66eb18094b": "Keine Projekte in diesem Arbeitsbereich",
   "12caa5f714eef2d1": "Füge ein Projekt hinzu, dann erscheinen hier die Pull Requests aus seinem Repository.",
   "89156df0382ac23d": [
@@ -27900,6 +27907,7 @@
     },
     "“"
   ],
+  "9eed6b8050b41f7a": "Bisher passt keiner der geladenen Pull Requests. Lade weitere Pull Requests, um ältere zu durchsuchen, oder versuche weniger Wörter.",
   "335f16c766b675f9": "Die Hosts wurden danach durchsucht. Versuche weniger Wörter oder suche nach Nummer, Autor oder Branch.",
   "3e2e4940c7332c07": "Suche leeren",
   "904ba7dd648e09c0": "Alle",
@@ -38363,6 +38371,7 @@
   "01a419e11bbdf6df": "Maschine hinzufügen",
   "e53926e46882fb86": "benachrichtigung toast popup abschluss eingabe genehmigung fehler",
   "6cb68f069d92ec24": "Telemetrie",
+  "63d8ab81051a8bf2": "Datenschutz & Telemetrie",
   "5d54f2709400fd46": "datenschutz analyse nutzungsdaten tracking abmelden opt out diagnose absturzberichte aus minimal vollständig",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский schwedisch swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c63e9a5eafa16acb": "Nutzung Limits Balken Richtung verbraucht verbleibend Kontingent Prozent",
@@ -42171,12 +42180,5 @@
   "ed6c783757b30469": "Standard view",
   "9d6426f1f7393963": "Compact view",
   "65697605cf472000": "Standard",
-  "aeb4eca75c8bc24c": "Komprimieren",
-  "ff947bcea5f2957f": [
-    "Verwaltet von T4 Code / v",
-    [
-      "version"
-    ],
-    "."
-  ]
+  "aeb4eca75c8bc24c": "Komprimieren"
 }

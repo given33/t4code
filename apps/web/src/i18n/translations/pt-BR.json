@@ -1518,6 +1518,13 @@
     ],
     "."
   ],
+  "ff947bcea5f2957f": [
+    "Gerenciado pelo T4 Code / v",
+    [
+      "version"
+    ],
+    "."
+  ],
   "b9c862d60252ffbd": "Atualizar o Codex",
   "2ce519c30604fc15": "Usa o caminho de binário personalizado abaixo.",
   "4f6e595c22fe42a5": "O T4 Code não pode instalá-lo aqui.",
@@ -27822,6 +27829,7 @@
       "c": "comentou"
     }
   ],
+  "a4eda188f4f06e36": "Carregar mais pull requests",
   "40aef797726fc7a7": [
     "Pesquisando “",
     [
@@ -27858,7 +27866,6 @@
   "9c5012ffad51f359": "Nenhum pull request",
   "60cc693d94033735": "Amplie o filtro de estado, envolvimento ou projeto para ver mais.",
   "03b0426dac770d80": "Os pull requests de todos os projetos deste workspace aparecem aqui.",
-  "a4eda188f4f06e36": "Carregar mais pull requests",
   "45084f66eb18094b": "Nenhum projeto neste workspace",
   "12caa5f714eef2d1": "Adicione um projeto e os pull requests do repositório dele aparecem aqui.",
   "89156df0382ac23d": [
@@ -27877,6 +27884,7 @@
     },
     "”"
   ],
+  "9eed6b8050b41f7a": "Nenhum pull request carregado até agora corresponde. Carregue mais pull requests para pesquisar os mais antigos ou tente menos palavras.",
   "335f16c766b675f9": "Os hosts foram pesquisados. Tente menos palavras ou pesquise por número, autor ou branch.",
   "3e2e4940c7332c07": "Limpar pesquisa",
   "904ba7dd648e09c0": "Todos",
@@ -38282,6 +38290,7 @@
   "01a419e11bbdf6df": "Adicionar máquina",
   "e53926e46882fb86": "notificação aviso pop-up conclusão resposta aprovação falha",
   "6cb68f069d92ec24": "Telemetria",
+  "63d8ab81051a8bf2": "Privacidade e telemetria",
   "5d54f2709400fd46": "privacidade análise dados de uso rastreamento desativar diagnósticos relatórios de falhas desativada mínima completa",
   "5ac8ffe5a0115823": "idioma localidade tradução inglês english deutsch alemão español espanhol français francês português portuguese brasil brasileiro chinês 中文 japonês 日本語 coreano 한국어 russo русский sueco swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c63e9a5eafa16acb": "uso limites barras direção usado restante cota porcentagem",
@@ -42110,12 +42119,5 @@
   "ed6c783757b30469": "Standard view",
   "9d6426f1f7393963": "Compact view",
   "65697605cf472000": "Padrão",
-  "aeb4eca75c8bc24c": "Compactar",
-  "ff947bcea5f2957f": [
-    "Gerenciado pelo T4 Code / v",
-    [
-      "version"
-    ],
-    "."
-  ]
+  "aeb4eca75c8bc24c": "Compactar"
 }

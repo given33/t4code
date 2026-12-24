@@ -1522,6 +1522,13 @@
     ],
     "."
   ],
+  "ff947bcea5f2957f": [
+    "Gestionado por T4 Code / v",
+    [
+      "version"
+    ],
+    "."
+  ],
   "b9c862d60252ffbd": "Actualizar Codex",
   "2ce519c30604fc15": "Usa la ruta de binario personalizada de abajo.",
   "4f6e595c22fe42a5": "T4 Code no puede instalarlo aquí.",
@@ -27861,6 +27868,7 @@
       "c": "comentó"
     }
   ],
+  "a4eda188f4f06e36": "Cargar más pull requests",
   "40aef797726fc7a7": [
     "Buscando «",
     [
@@ -27897,7 +27905,6 @@
   "9c5012ffad51f359": "No hay pull requests",
   "60cc693d94033735": "Amplía el filtro de estado, participación o proyecto para ver más.",
   "03b0426dac770d80": "Aquí aparecen las pull requests de todos los proyectos de este espacio de trabajo.",
-  "a4eda188f4f06e36": "Cargar más pull requests",
   "45084f66eb18094b": "No hay proyectos en este espacio de trabajo",
   "12caa5f714eef2d1": "Añade un proyecto y aquí aparecerán las pull requests de su repositorio.",
   "89156df0382ac23d": [
@@ -27916,6 +27923,7 @@
     },
     "»"
   ],
+  "9eed6b8050b41f7a": "Ninguna pull request cargada hasta ahora coincide. Carga más pull requests para buscar en las más antiguas o prueba con menos palabras.",
   "335f16c766b675f9": "Se buscó en los hosts. Prueba con menos palabras o busca por número, autor o rama.",
   "3e2e4940c7332c07": "Borrar búsqueda",
   "904ba7dd648e09c0": "Todas",
@@ -38337,6 +38345,7 @@
   "01a419e11bbdf6df": "Añadir máquina",
   "e53926e46882fb86": "notificación aviso emergente finalización respuesta aprobación error",
   "6cb68f069d92ec24": "Telemetría",
+  "63d8ab81051a8bf2": "Privacidad y telemetría",
   "5d54f2709400fd46": "privacidad analítica datos de uso seguimiento exclusión diagnósticos informes de fallos desactivada mínima completa",
   "5ac8ffe5a0115823": "locale traducción english inglés deutsch alemán español spanish français francés português portugués brasil brasileño chino 中文 japonés 日本語 coreano 한국어 ruso русский sueco swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c63e9a5eafa16acb": "uso límites barras dirección usado restante cuota porcentaje",
@@ -42168,12 +42177,5 @@
   "ed6c783757b30469": "Standard view",
   "9d6426f1f7393963": "Compact view",
   "65697605cf472000": "Estándar",
-  "aeb4eca75c8bc24c": "Compactar",
-  "ff947bcea5f2957f": [
-    "Gestionado por T4 Code / v",
-    [
-      "version"
-    ],
-    "."
-  ]
+  "aeb4eca75c8bc24c": "Compactar"
 }

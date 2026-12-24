@@ -1518,6 +1518,13 @@
     ],
     "."
   ],
+  "ff947bcea5f2957f": [
+    "Hanteras av T4 Code / v",
+    [
+      "version"
+    ],
+    "."
+  ],
   "b9c862d60252ffbd": "Uppdatera Codex",
   "2ce519c30604fc15": "Använder den anpassade binärsökvägen nedan.",
   "4f6e595c22fe42a5": "T4 Code kan inte installera det här.",
@@ -27817,6 +27824,7 @@
       "c": "kommenterade"
     }
   ],
+  "a4eda188f4f06e36": "Läs in fler pull requests",
   "40aef797726fc7a7": [
     "Söker på alla värdar efter ”",
     [
@@ -27853,7 +27861,6 @@
   "9c5012ffad51f359": "Inga pull requests",
   "60cc693d94033735": "Vidga filtret för status, inblandning eller projekt för att se fler.",
   "03b0426dac770d80": "Pull requests från alla projekt i den här arbetsytan visas här.",
-  "a4eda188f4f06e36": "Läs in fler pull requests",
   "45084f66eb18094b": "Inga projekt i den här arbetsytan",
   "12caa5f714eef2d1": "Lägg till ett projekt, så visas pull requests från dess repo här.",
   "89156df0382ac23d": [
@@ -27872,6 +27879,7 @@
     },
     "”"
   ],
+  "9eed6b8050b41f7a": "Inget av det som laddats hittills matchar. Ladda fler pull requests för att söka bland äldre, eller prova färre ord.",
   "335f16c766b675f9": "Värdarna söktes igenom. Prova färre ord eller sök efter nummer, författare eller gren.",
   "3e2e4940c7332c07": "Rensa sökning",
   "904ba7dd648e09c0": "Alla",
@@ -38290,6 +38298,7 @@
   "01a419e11bbdf6df": "Lägg till maskin",
   "e53926e46882fb86": "avisering toast popup slutförd indata godkännande fel",
   "6cb68f069d92ec24": "Telemetri",
+  "63d8ab81051a8bf2": "Integritet och telemetri",
   "5d54f2709400fd46": "integritet analys användningsdata spårning välja bort diagnostik kraschrapporter av minimal fullständig",
   "5ac8ffe5a0115823": "språk lokal översättning svenska swedish english engelska deutsch tyska español spanska français franska português portugisiska brasil brasiliansk kinesiska 中文 japanska 日本語 koreanska 한국어 ryska русский sprache idioma langue 语言 言語 언어 язык",
   "c63e9a5eafa16acb": "användning gränser staplar riktning använt återstående kvot procent",
@@ -42086,12 +42095,5 @@
   "ed6c783757b30469": "Standard view",
   "9d6426f1f7393963": "Compact view",
   "65697605cf472000": "Standard",
-  "aeb4eca75c8bc24c": "Komprimera",
-  "ff947bcea5f2957f": [
-    "Hanteras av T4 Code / v",
-    [
-      "version"
-    ],
-    "."
-  ]
+  "aeb4eca75c8bc24c": "Komprimera"
 }
