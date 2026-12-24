@@ -259,28 +259,33 @@ function readCommitBlobs(repoRoot: string, changes: Map<string, RawCommitFileCha
   }
   const blobs = new Map<string, Buffer>();
   if (ids.size === 0) return blobs;
+  const idList = [...ids];
+  const CHUNK_SIZE = 500;
   // Batch output is binary. Read the byte count so newlines and embedded NULs stay intact.
-  const data = NodeChildProcess.execFileSync("git", ["cat-file", "--batch"], {
-    cwd: repoRoot,
-    input: [...ids].join("\n") + "\n",
-    maxBuffer: 128 * 1024 * 1024,
-  });
-  let offset = 0;
-  for (const id of ids) {
-    const end = data.indexOf(10, offset);
-    const [oid, type, length] = data.toString("ascii", offset, end).split(" ");
-    const size = Number(length);
-    offset = end + 1;
-    if (
-      oid !== id ||
-      type !== "blob" ||
-      !Number.isSafeInteger(size) ||
-      data[offset + size] !== 10
-    ) {
-      throw new Error(`Invalid cat-file response for ${id}`);
+  for (let start = 0; start < idList.length; start += CHUNK_SIZE) {
+    const chunk = idList.slice(start, start + CHUNK_SIZE);
+    const data = NodeChildProcess.execFileSync("git", ["cat-file", "--batch"], {
+      cwd: repoRoot,
+      input: chunk.join("\n") + "\n",
+      maxBuffer: 128 * 1024 * 1024,
+    });
+    let offset = 0;
+    for (const id of chunk) {
+      const end = data.indexOf(10, offset);
+      const [oid, type, length] = data.toString("ascii", offset, end).split(" ");
+      const size = Number(length);
+      offset = end + 1;
+      if (
+        oid !== id ||
+        type !== "blob" ||
+        !Number.isSafeInteger(size) ||
+        data[offset + size] !== 10
+      ) {
+        throw new Error(`Invalid cat-file response for ${id}`);
+      }
+      blobs.set(id, data.subarray(offset, offset + size));
+      offset += size + 1;
     }
-    blobs.set(id, data.subarray(offset, offset + size));
-    offset += size + 1;
   }
   return blobs;
 }
