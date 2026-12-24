@@ -27,7 +27,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 
 <!-- t4-lock: model-selector -->
 
-- **Status**: `Locked` (finalized in `4ee8ae85e6`, toolbar refinement in `521aa66f91`; mobile sheet retired 2026-12-11, web picker now lives in `apps/web/src/components/chat/t4/`)
+- **Status**: `Locked` (finalized in `4ee8ae85e6`, toolbar refinement in `521aa66f91`; web picker lives in `apps/web/src/components/chat/t4/`, mobile half-sheet isolated in `apps/mobile/src/features/threads/t4/`)
 - **Surfaces**: Web, Desktop, Mobile (iOS & Android)
 - **Protected Paths**:
   - `apps/web/src/components/chat/ProviderModelPicker.tsx`
@@ -35,6 +35,10 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/t4-overrides.css`
   - `apps/mobile/src/features/threads/MobileReasoningPowerSlider.tsx`
   - `apps/mobile/src/features/threads/ThreadSettingsSheet.tsx`
+  - `apps/mobile/src/features/threads/t4/T4ThreadSettingsSheet.tsx`
+  - `apps/mobile/src/features/threads/t4/T4ModelRow.shared.tsx`
+  - `apps/mobile/src/features/threads/t4/T4ModelRow.tsx`
+  - `apps/mobile/src/features/threads/t4/T4ModelRow.android.tsx`
   - `apps/mobile/src/features/settings/FavoriteModelsSection.tsx`
   - `apps/mobile/src/components/ComposerModelControl.tsx`
   - `apps/mobile/src/components/ComposerToolbar.tsx`
@@ -53,7 +57,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
     - Unified quiet bottom control deck (`bg-accent/45 dark:bg-foreground/4`) housing the slim `24px` **Capsule Reasoning Power Slider** with `18px` circular dot thumb (NOT vertical bar), airy luminous cobalt gradient, pure circular drifting white starfield dots whose density & speed scale with reasoning level (no sparkle icon or scratch lines), and **NO sparkle/star AI-slop icon** in front of the Reasoning label (even on Ultra/Max).
     - No redundant text badge next to `Reasoning` when level labels are already shown beneath the slider.
     - Compact **Standard / Fast** mode toggle positioned inline with the Reasoning header (replacing depth text labels), and extra model options (such as `Cyber Access · Standard`) share the single bottom footer row alongside the right-aligned Permissions menu (`ComposerPickerFooter`).
-  - **Mobile (iOS & Android)**: follows upstream's model sheet (stage a model, then `✓ Done`); the former T4 half-sheet (tab strip, `34pt` header, inline Std/Fast switcher, glass footer, `38pt` rows, tap-to-apply) is retired. T4 keeps only the Capsule Reasoning Power Slider (`features/threads/t4/ThreadSettingsReasoningSlider.tsx`, hooked into `ThreadSettingsSheet`) and the cross-provider favorites order (`features/threads/t4/favoriteCatalogOrder.ts`, `ServerSettings.favorites`; reordering lives in **Settings → Providers**, `apps/mobile/src/features/settings/FavoriteModelsSection.tsx`).
+  - **Mobile (iOS & Android)**: isolated T4 half-sheet (`apps/mobile/src/features/threads/t4/T4ThreadSettingsSheet.tsx` + `T4ModelRow*.tsx`, hooked into `apps/mobile/src/Stack.tsx` with `detent: 0.58, maxDetent: 0.9` and `apps/mobile/src/features/settings/ScheduledTaskPickerScreens.tsx`) keeps the sliding Liquid Glass horizontal provider & Favorites tab strip (remembering `modelPickerLastTab`, supporting multi-instance `ProviderInstanceIcon` badges), horizontal swipeable pager, compact `34pt` header with inline search and SF Symbol overflow menu (`Show legacy models`, `Manage hidden models`, `Refresh models`), compact `38pt` rows with amber `#f59e0b` favorite star and immediate tap-to-apply without `Done` ceremony, and permanently pinned thumb-zone bottom deck housing the Capsule Reasoning Power Slider (`MobileReasoningPowerSlider`), inline Standard / Fast pill switcher, extra model option pills, and right-aligned Runtime permissions menu (with managed & provider runtime mode limits). Cross-provider favorites follow `ServerSettings.favorites` order via `features/threads/t4/favoriteCatalogOrder.ts`; reordering lives in **Settings → Providers** (`apps/mobile/src/features/settings/FavoriteModelsSection.tsx`).
     - Composer model pill (`ThreadComposer` + `ComposerModelControl`) displays only the provider icon (`iconOnly={!compactEditor.isExpanded}`) while the composer is empty or fits on a single compact line so the input field maximizes horizontal writing width, and automatically reveals the full active model name and reasoning effort (matching the model label's `text-foreground` color) once expanded to multi-line mode (`compactEditor.isExpanded`), while preserving the simplified mobile composer toolbar (`521aa66f91`).
 
 ### 2. Project Todos Center (`/todos`), MCP Tools & Full-Screen Calendar / Timeline
