@@ -1,5 +1,6 @@
 import { T4PluginLinkBatcher } from "@t3tools/client-runtime/t4/plugins";
-import { EnvironmentId, NonNegativeInt, T4PluginId } from "@t3tools/contracts";
+import { EnvironmentId, NonNegativeInt } from "@t3tools/contracts/baseSchemas";
+import { T4PluginId } from "@t3tools/contracts/t4/plugin";
 import { useEffect, useSyncExternalStore } from "react";
 import { describe, expect, it } from "vite-plus/test";
 

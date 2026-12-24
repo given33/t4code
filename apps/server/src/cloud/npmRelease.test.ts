@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { ServerNpmReleaseError } from "@t3tools/contracts";
+import { ServerNpmReleaseError } from "@t3tools/contracts/server";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

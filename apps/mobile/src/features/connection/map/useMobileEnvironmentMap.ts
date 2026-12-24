@@ -9,11 +9,8 @@ import {
   relayTransportKind,
 } from "@t3tools/client-runtime/connection";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
-import {
-  AuthAccessWriteScope,
-  resolveEnvironmentDefaultLabel,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import { resolveEnvironmentDefaultLabel, resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { useFocusEffect } from "@react-navigation/native";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";

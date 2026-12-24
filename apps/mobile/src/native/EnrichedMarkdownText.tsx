@@ -297,16 +297,16 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     }),
     [gt],
   );
-  const { windowsDrivePaths } = props;
+  const { windowsDrivePaths, localFileLinks = true } = props;
   const { markdown, fileHrefs, inlineCodeUrls } = useMemo(
     () =>
       prepareNativeMarkdown(
         props.markdown,
-        inlineCodeFileLinkRegexFor(windowsDrivePaths),
+        localFileLinks ? inlineCodeFileLinkRegexFor(windowsDrivePaths) : undefined,
         fileEmbedLabel,
         mathEnabled,
       ),
-    [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths],
+    [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths, localFileLinks],
   );
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {

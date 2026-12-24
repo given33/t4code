@@ -5,7 +5,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import * as DateTime from "effect/DateTime";
-import { T4PluginError } from "@t3tools/contracts";
+import { T4PluginError } from "@t3tools/contracts/t4/plugin";
 
 export const T4_PLUGIN_DEFAULT_TIMEOUT_MS = 8_000;
 export const T4_PLUGIN_HEALTH_TIMEOUT_MS = 12_000;

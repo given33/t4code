@@ -1,13 +1,5 @@
-import {
-  OrchestratorMcpFailure,
-  T4CiUnwatchInput,
-  T4CiUnwatchResult,
-  T4CiWatchInput,
-  T4CiWatchListInput,
-  T4CiWatchListResult,
-  T4CiWatchResult,
-  type T4ExternalWatchError,
-} from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { T4CiUnwatchInput, T4CiUnwatchResult, T4CiWatchInput, T4CiWatchListInput, T4CiWatchListResult, T4CiWatchResult, type T4ExternalWatchError } from "@t3tools/contracts/t4/externalWatch";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

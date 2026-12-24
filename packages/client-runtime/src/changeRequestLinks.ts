@@ -1,10 +1,7 @@
-import type {
-  EnvironmentId,
-  ProjectId,
-  PullRequestRef,
-  RepositoryIdentity,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type { ChangeRequestLink } from "@t3tools/source-control-core/shared/definition";
 
 import { sourceControlClients } from "./sourceControlClients.ts";

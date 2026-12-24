@@ -1,13 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  EnvironmentId,
-  ProviderInstanceId,
-  ServerProvider,
-  ServerProviderUsageLimits,
-  ServerProviderUsageWindow,
-  UsageLimitSourceSnapshots,
-} from "@t3tools/contracts";
-import { resolveEnvironmentLabel } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerProviderUsageLimits, ServerProviderUsageWindow, UsageLimitSourceSnapshots } from "@t3tools/contracts/providerUsageLimits";
+import { resolveEnvironmentLabel } from "@t3tools/contracts/server";
 import {
   type LimitPace,
   type LimitPoolWindow,

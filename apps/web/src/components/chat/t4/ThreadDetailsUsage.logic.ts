@@ -1,13 +1,7 @@
-import {
-  EnvironmentId,
-  isProviderAvailable,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderUsageLimits,
-  type ServerProviderUsageWindow,
-  type UsageLimitSourceSnapshots,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageLimits, ServerProviderUsageWindow, UsageLimitSourceSnapshots } from "@t3tools/contracts/providerUsageLimits";
 import {
   antigravityWindowLimitsModel,
   collectLimitAccounts,

@@ -3,7 +3,7 @@ import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { previewEnvironment } from "../state/preview";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { OpenPreviewMutation } from "../browser/openFileInPreview";
 import {
   readThreadPreviewState,

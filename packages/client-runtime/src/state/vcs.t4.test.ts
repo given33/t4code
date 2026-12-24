@@ -1,16 +1,10 @@
 import { vi } from "vite-plus/test";
-import {
-  EnvironmentId,
-  AuthSourceControlWriteScope,
-  WS_METHODS,
-  VcsProcessExitError,
-  type VcsListRefsInput,
-  type VcsListRefsResult,
-  type VcsStatusResult,
-  type VcsStatusStreamEvent,
-  type VcsStatusSubscriptionInput,
-  type ServerConfig,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { VcsProcessExitError } from "@t3tools/contracts/vcs";
+import type { VcsListRefsInput, VcsListRefsResult, VcsStatusResult, VcsStatusStreamEvent, VcsStatusSubscriptionInput } from "@t3tools/contracts/git";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

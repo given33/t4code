@@ -1,22 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- synchronous best-effort file reads and mtime refreshes outside Effect.
 import * as NodeFS from "node:fs";
 
-import {
-  IsoDateTime,
-  PositiveInt,
-  SyncedComposerDraft,
-  SyncedComposerDraftAttachment,
-  type SyncedDraftClearInput,
-  type SyncedDraftClearResult,
-  type SyncedDraftError,
-  type SyncedDraftEvent,
-  SyncedDraftOperationError,
-  SyncedDraftUnavailableError,
-  type SyncedDraftUpsertInput,
-  type SyncedDraftUpsertResult,
-  SyncedDraftValidationError,
-  ThreadId,
-} from "@t3tools/contracts";
+import { IsoDateTime, PositiveInt, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { SyncedComposerDraft, SyncedComposerDraftAttachment, type SyncedDraftClearInput, type SyncedDraftClearResult, type SyncedDraftError, type SyncedDraftEvent, SyncedDraftOperationError, SyncedDraftUnavailableError, type SyncedDraftUpsertInput, type SyncedDraftUpsertResult, SyncedDraftValidationError } from "@t3tools/contracts/t4/syncedDraft";
 import { isAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

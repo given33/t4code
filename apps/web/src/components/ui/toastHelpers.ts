@@ -1,5 +1,5 @@
 import type { ToastManagerAddOptions } from "@base-ui/react/toast";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 import type { ThreadToastData } from "./toast";

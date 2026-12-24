@@ -1,8 +1,5 @@
-import type {
-  EnvironmentId,
-  ProviderInstanceConfig,
-  ProviderUsageLimitSourcePreference,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceConfig, ProviderUsageLimitSourcePreference } from "@t3tools/contracts/providerInstance";
 import { useGT } from "gt-react";
 
 import { useEnvironmentSettings } from "../../../hooks/useSettings";

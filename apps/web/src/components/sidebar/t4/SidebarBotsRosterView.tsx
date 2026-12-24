@@ -1,12 +1,8 @@
 import { botMatchesScopedProjectFilter } from "@t3tools/client-runtime/t4/proactive-bots";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type {
-  ContextMenuSource,
-  EnvironmentId,
-  EnvironmentMachineKind,
-  ProjectId,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { ContextMenuSource } from "@t3tools/contracts/ipc";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
 import { T, useGT } from "gt-react";
 import { BotIcon, PlusIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent } from "react";

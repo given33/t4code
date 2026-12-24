@@ -1,4 +1,5 @@
-import { ScheduledTaskId, type ScheduledTask } from "@t3tools/contracts";
+import { ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as Schema from "effect/Schema";
 
 export const ScheduledTaskOrder = Schema.Array(ScheduledTaskId);

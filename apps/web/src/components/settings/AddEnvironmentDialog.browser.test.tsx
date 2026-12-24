@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Atom, AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
@@ -45,7 +46,6 @@ vi.mock(import("~/state/server"), async (original) => ({
   primaryServerKeybindingsAtom: Atom.make([]) as never,
 }));
 
-import { EnvironmentId } from "@t3tools/contracts";
 import type { AddEnvironmentPrefill } from "~/state/linkedThreadView";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 

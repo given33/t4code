@@ -5,16 +5,8 @@ import {
   parsePullRequestQuery,
 } from "@t3tools/client-runtime/pull-request-query";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import {
-  ProjectId,
-  resolvePullRequestAuthorFilter,
-  type EnvironmentId,
-  type PullRequestDiffStat,
-  type PullRequestListEntry,
-  type PullRequestListInput,
-  type PullRequestListResult,
-  type PullRequestListStatsInput,
-} from "@t3tools/contracts";
+import { ProjectId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolvePullRequestAuthorFilter, type PullRequestDiffStat, type PullRequestListEntry, type PullRequestListInput, type PullRequestListResult, type PullRequestListStatsInput } from "@t3tools/contracts/pullRequest";
 import { mSource, msg } from "gt-react-native";
 import type { PullRequestListControls } from "../../persistence/mobile-preferences";
 import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";

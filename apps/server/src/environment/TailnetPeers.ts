@@ -1,4 +1,5 @@
-import { EnvironmentId, type TailnetPeerEnvironment } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { TailnetPeerEnvironment } from "@t3tools/contracts/tailnet";
 import { readT3EnvironmentId } from "@t3tools/tailscale";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";

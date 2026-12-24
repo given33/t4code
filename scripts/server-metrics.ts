@@ -34,16 +34,10 @@ import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import { Argument, Command, Flag } from "effect/cli";
-import {
-  CommandId,
-  MessageId,
-  type OrchestrationV2ThreadStreamItem,
-  ORCHESTRATION_PROTOCOL_HEADER,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  ORCHESTRATION_PROTOCOL_VERSION_TEXT,
-  ThreadId,
-  WsRpcGroup,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadStreamItem } from "@t3tools/contracts/orchestrationV2";
+import { ORCHESTRATION_PROTOCOL_HEADER, ORCHESTRATION_PROTOCOL_VERSION, ORCHESTRATION_PROTOCOL_VERSION_TEXT } from "@t3tools/contracts/environment";
+import { WsRpcGroup } from "@t3tools/contracts/rpc";
 import {
   HttpClient,
   HttpClientRequest,

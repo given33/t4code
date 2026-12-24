@@ -4,7 +4,8 @@ import {
   type EnvironmentShellSummary,
 } from "@t3tools/client-runtime/state/shell";
 import type { MarkedText } from "@t3tools/client-runtime/errors";
-import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerConfig } from "@t3tools/contracts/server";
 
 import {
   type EnvironmentConnectionPhase,

@@ -19,7 +19,9 @@ be reset to inherit again. Settings that cannot be overridden by a project are s
 while a project is selected.
 
 When the selected environments disagree, the control shows **Mixed** in place of a value and the
-layers icon turns amber. Picking a value applies it to every selected environment.
+layers icon turns amber. Picking a value applies it to every selected environment. Where the
+environments disagree, the same menu groups them by value; **Apply to all** copies one group's
+value to every other connected environment.
 
 Changing an environment value never touches a project's own override. When projects override the
 setting you are editing, the layers icon counts them and the chain lists each one with its value:
@@ -27,7 +29,8 @@ click a project to jump to it, or **Reset all** to make those projects follow th
 again.
 
 Providers and diagnostics are per machine: they show one environment at a time, the primary
-one until you pick another. Every other setting fans out to the selection.
+one until you pick another. Every other setting fans out to the selection. A model is saved only
+on the environments that have it.
 
 With a project selected, a provider's switch in **Settings → Providers** turns it on or off for
 that project only, in either direction: a provider off on the machine can be used in one project,

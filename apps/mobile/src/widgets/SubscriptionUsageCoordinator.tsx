@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useLocale, useMessages } from "gt-react-native";
 import * as Linking from "expo-linking";
 import { resolveSyncedUsageLimitsDisplay } from "@t3tools/shared/usageLimitsDisplay";

@@ -1,10 +1,8 @@
+import { canUpdateProvider } from "@t3tools/client-runtime/provider-update";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ServerProvider } from "@t3tools/contracts/server";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
@@ -14,7 +12,6 @@ import {
   getProviderUpdateSidebarPillView,
   hasOneClickUpdateProviderCandidate,
   isProviderUpdateCandidate,
-  isProviderSettingsUpdateCandidate,
   reuseProviderUpdateCandidates,
   type ProviderUpdateCandidate,
 } from "./ProviderUpdateLaunchNotification.logic";
@@ -172,8 +169,8 @@ describe("provider update launch notification logic", () => {
 
     expect(canOneClickUpdateProviderCandidate(candidate, [candidate])).toBe(true);
     expect(canOneClickUpdateProviderCandidate(manual, [manual])).toBe(false);
-    expect(isProviderSettingsUpdateCandidate(candidate)).toBe(true);
-    expect(isProviderSettingsUpdateCandidate(manual)).toBe(false);
+    expect(canUpdateProvider(candidate)).toBe(true);
+    expect(canUpdateProvider(manual)).toBe(false);
   });
 
   it("keeps the inline update action available while a provider update is already running", () => {
@@ -390,7 +387,7 @@ it("does not offer incompatible latest versions and restores suggestions after p
     };
     const expected = latestVersionStatus === "supported" || latestVersionStatus === "unknown";
     expect(isProviderUpdateCandidate(snapshot)).toBe(expected);
-    expect(isProviderSettingsUpdateCandidate(snapshot)).toBe(expected);
+    expect(canUpdateProvider(snapshot)).toBe(expected);
   }
 });
 

@@ -1,10 +1,7 @@
-import {
-  AuthStandardClientScopes,
-  EnvironmentId,
-  WS_METHODS,
-  type ServerConfig,
-  type ServerConfigStreamEvent,
-} from "@t3tools/contracts";
+import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { ServerConfig, ServerConfigStreamEvent } from "@t3tools/contracts/server";
 import { describe, expect, it } from "@effect/vitest";
 import { RelayClientTracer } from "@t3tools/shared/relayTracing";
 import * as Cause from "effect/Cause";

@@ -8,7 +8,7 @@ import * as NodeOS from "node:os";
 import * as NodeTls from "node:tls";
 
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
-import type { PeerLinkTailnetRoute, PeerLinkTransport } from "@t3tools/contracts";
+import type { PeerLinkTailnetRoute, PeerLinkTransport } from "@t3tools/contracts/peerLink";
 import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
 import {
   isTailscaleIpv4Address,

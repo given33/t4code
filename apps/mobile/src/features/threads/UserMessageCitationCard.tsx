@@ -1,4 +1,4 @@
-import type { AssistantCitation } from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { textDirection } from "@t3tools/shared/textDirection";
 import { useGT } from "gt-react-native";
 import { memo } from "react";

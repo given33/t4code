@@ -1,4 +1,5 @@
-import { type T4ActiveWait, WS_METHODS } from "@t3tools/contracts";
+import type { T4ActiveWait } from "@t3tools/contracts/t4/activeWait";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";

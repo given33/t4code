@@ -1,4 +1,4 @@
-import type { AssistantCitation } from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 

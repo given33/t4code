@@ -3,13 +3,8 @@ import * as NodeEvents from "node:events";
 import { it as effectIt } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type {
-  DesktopPreviewFindResultEvent,
-  DesktopPreviewRecordingInputEvent,
-  PreviewAnnotationPayload,
-  PreviewAnnotationRect,
-  PreviewForwardedShortcut,
-} from "@t3tools/contracts";
+import type { DesktopPreviewFindResultEvent, DesktopPreviewRecordingInputEvent, PreviewAnnotationPayload, PreviewAnnotationRect } from "@t3tools/contracts/ipc";
+import type { PreviewForwardedShortcut } from "@t3tools/contracts/keybindings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
 import { app, shell } from "electron";
@@ -28,7 +23,7 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as Scope from "effect/Scope";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";

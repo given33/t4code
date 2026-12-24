@@ -1,4 +1,4 @@
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
+import { type OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { turnItemHasDetail } from "@t3tools/client-runtime/work-log/item-detail";
 import { isHostPath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { collectToolFilePaths } from "@t3tools/shared/toolActivity";

@@ -1,8 +1,10 @@
 import { turnDiffSections } from "@t3tools/client-runtime/state/thread-repositories";
-import type { EnvironmentId, OrchestrationGetTurnDiffResult, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationGetTurnDiffResult } from "@t3tools/contracts/checkpointDiff";
 import { quoteGitPatchPath, unquoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import * as Effect from "effect/Effect";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 const TRUNCATION_MARKER = /(?:\r?\n){1,2}\[truncated\]\s*$/;
 const QUOTED_PATH = String.raw`"(?:[^"\\]|\\.)*"`;

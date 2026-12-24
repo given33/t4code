@@ -1,4 +1,4 @@
-import type { DevicePlatform } from "@t3tools/contracts";
+import type { DevicePlatform } from "@t3tools/contracts/device";
 
 import ipadA16Url from "./bezels/ipad-a16.webp?url";
 import ipadAir11Url from "./bezels/ipad-air-11.webp?url";

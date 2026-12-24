@@ -11,17 +11,15 @@ import {
   EnvironmentId,
   EventId,
   NodeId,
-  linkOriginIsFenced,
   MessageId,
-  OrchestratorMcpFailure,
-  OrchestrationV2TurnItem,
-  type OrchestrationV2ThreadProjection,
-  type Project,
-  type TaskFolder,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { linkOriginIsFenced, OrchestrationV2TurnItem, OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { Project } from "@t3tools/contracts/project";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { TaskFolder } from "@t3tools/contracts/workspaceFolders";
 import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -35,7 +33,8 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "../../assets/AttachmentUpload.ts";
 import * as AssetSigner from "../../assets/AssetSigner.ts";

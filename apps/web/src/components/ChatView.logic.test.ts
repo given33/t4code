@@ -1,3 +1,26 @@
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import {
+  NodeId,
+  TurnItemId,
+  CheckpointId,
+  CheckpointScopeId,
+  ContextHandoffId,
+  CommandId,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ProviderSessionId,
+  ProviderThreadId,
+  ThreadId,
+  RunId,
+} from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
+import { type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import { type WorktreeSetupSnapshot } from "@t3tools/contracts/worktreeSetup";
 import { deriveRevertTurnCountByUserMessageId } from "../session-logic";
 import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-repositories";
@@ -41,35 +64,17 @@ import {
   deriveProactiveSubagentsKey,
   reconcileProjectedSubagent,
 } from "./chat/threadSubagentsPanel.logic";
-import { NodeId, ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
 import { deriveProviderInstanceEntries } from "../providerInstances";
 import {
   ensureInlineContextReferences,
   formatInlineContextReference,
 } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { terminalContextReference } from "../lib/composerContextRecords";
-import {
-  CheckpointId,
-  CheckpointScopeId,
-  ContextHandoffId,
-  CommandId,
-  EnvironmentId,
-  MessageId,
-  ProjectId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ProviderThreadId,
-  ThreadId,
-  RunId,
-  TurnItemId,
-  type OrchestrationV2ProjectedTurnItem,
-  type WorktreeSetupSnapshot,
-} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentThreadDetails } from "../state/threads";
 

@@ -1,4 +1,4 @@
-import type { HostPressureAgent } from "@t3tools/contracts";
+import type { HostPressureAgent } from "@t3tools/contracts/resourceTelemetry";
 import { formatBytes } from "../../lib/formatBytes";
 import { part, plural, type useGT } from "gt-react-native";
 

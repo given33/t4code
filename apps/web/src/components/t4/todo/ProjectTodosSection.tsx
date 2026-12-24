@@ -4,17 +4,9 @@ import {
   todayLocalCalendarDay,
 } from "@t3tools/client-runtime/t4/project-todos";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
-import {
-  AuthOrchestrationOperateScope,
-  PROJECT_TODO_MAX_LIST_LIMIT,
-  type EnvironmentId,
-  type ProjectId,
-  type ProjectTodoCursor,
-  type ProjectTodoKind,
-  type ProjectTodoStateFilter,
-  type ProjectTodoSummary,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { PROJECT_TODO_MAX_LIST_LIMIT, type ProjectTodoCursor, type ProjectTodoKind, type ProjectTodoStateFilter, type ProjectTodoSummary } from "@t3tools/contracts/t4/projectTodo";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import {

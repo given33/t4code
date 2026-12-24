@@ -1,4 +1,4 @@
-import { DEFAULT_UNIFIED_SETTINGS, type ServerAutoUpdateMode } from "@t3tools/contracts";
+import { DEFAULT_UNIFIED_SETTINGS, type ServerAutoUpdateMode } from "@t3tools/contracts/settings";
 import * as Equal from "effect/Equal";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { isElectron } from "../../../env";

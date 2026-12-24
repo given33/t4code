@@ -1,4 +1,4 @@
-import type { UsageProject } from "@t3tools/contracts";
+import type { UsageProject } from "@t3tools/contracts/usage";
 import type { ProviderSessionProjectRow } from "../orchestration-v2/ProjectStore.ts";
 
 export const sessionKey = (driver: string, nativeId: string) => `${driver}\u0000${nativeId}`;

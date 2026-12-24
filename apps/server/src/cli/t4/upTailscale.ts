@@ -1,4 +1,4 @@
-import { tailnetGrantSnippet } from "@t3tools/contracts";
+import { tailnetGrantSnippet } from "@t3tools/contracts/tailnet";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import {

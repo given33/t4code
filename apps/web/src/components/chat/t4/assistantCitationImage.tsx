@@ -1,4 +1,5 @@
-import type { AssistantCitation, EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react";
 import { createContext, useEffect, useState, type ReactNode, type RefObject } from "react";
 import {

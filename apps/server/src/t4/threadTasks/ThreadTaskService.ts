@@ -1,20 +1,8 @@
 import * as Digest from "effect/crypto/Digest";
 import * as Hex from "effect/encoding/Hex";
-import {
-  CommandId,
-  isDelegatedAppThread,
-  isListedThreadLineage,
-  MessageId,
-  type OrchestrationV2ThreadShell,
-  type T4ThreadDispatchInput,
-  type T4ThreadDispatchResult,
-  T4ThreadTaskError,
-  T4ThreadTaskId,
-  type T4ThreadUnwatchInput,
-  type T4ThreadWatchListInput,
-  type T4ThreadWatchListResult,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isDelegatedAppThread, isListedThreadLineage, type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { type T4ThreadDispatchInput, type T4ThreadDispatchResult, T4ThreadTaskError, T4ThreadTaskId, type T4ThreadUnwatchInput, type T4ThreadWatchListInput, type T4ThreadWatchListResult } from "@t3tools/contracts/t4/threadTask";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

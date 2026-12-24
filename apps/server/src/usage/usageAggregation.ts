@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/global-date -- pure aggregation that formats record timestamps with Date and Intl; it never reads the current time
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
-  ProjectId,
   UsageBucket,
   UsageCategoryCost,
   UsageDay,
@@ -9,7 +9,7 @@ import type {
   UsageProjectTotals,
   UsageResolution,
   UsageTokenTotals,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/usage";
 
 import { EMPTY_TOTALS, type UsageRecord } from "@t3tools/provider-core/server/usage";
 import { formatUsageDay } from "@t3tools/shared/usageFormat";

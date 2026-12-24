@@ -1,9 +1,6 @@
-import {
-  AuthOrchestrationOperateScope,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {

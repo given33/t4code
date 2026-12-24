@@ -8,16 +8,10 @@ import {
   NodeId,
   EventId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadStreamItem,
-  OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2DomainEvent, OrchestrationV2Subagent, OrchestrationV2ThreadProjection, OrchestrationV2ThreadStreamItem, OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
@@ -35,6 +29,7 @@ import {
   projectDomainEventForWire,
 } from "./WireProjection.ts";
 import { threadShellFromProjection } from "./ProjectionStore.ts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 const decodeTurnItem = Schema.decodeUnknownSync(OrchestrationV2TurnItem);
 
@@ -278,9 +273,11 @@ describe("orchestration V2 wire projection", () => {
       type: "command_execution" as const,
       input: "cat missing-file",
       output: "cat: missing-file: No such file or directory",
+      savedOutputPath: "/logs/output.txt",
     };
     const projected = projectTurnItemForWire(item);
     expect(projected).not.toHaveProperty("output");
+    expect(projected).not.toHaveProperty("savedOutputPath");
     expect(projected).toMatchObject({ outputIndicatesFailure: true });
     expect(projectTurnItemForWire(projected)).toEqual(projected);
     expect(projectTurnItemForWire({ ...item, output: "", exitCode: 2 })).toMatchObject({

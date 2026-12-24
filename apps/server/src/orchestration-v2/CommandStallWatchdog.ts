@@ -1,12 +1,5 @@
-import {
-  isOrchestrationV2WorkActive,
-  type ProviderThreadId,
-  type ProviderTurnId,
-  type RunId,
-  type RuntimeRequestId,
-  type ThreadId,
-  type TurnItemId,
-} from "@t3tools/contracts";
+import { isOrchestrationV2WorkActive } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderThreadId, ProviderTurnId, RunId, RuntimeRequestId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";

@@ -1,18 +1,6 @@
-import {
-  OrchestratorMcpFailure,
-  PositiveInt,
-  PROJECT_TODO_MAX_LIST_LIMIT,
-  ProjectTodoCursor,
-  ProjectTodoDueDate,
-  type ProjectTodoError,
-  ProjectTodoFileRefs,
-  ProjectTodoId,
-  ProjectTodoItem,
-  ProjectTodoKind,
-  ProjectTodoPriority,
-  ProjectTodoStateFilter,
-  ProjectTodoSummary,
-} from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { PositiveInt } from "@t3tools/contracts/baseSchemas";
+import { PROJECT_TODO_MAX_LIST_LIMIT, ProjectTodoCursor, ProjectTodoDueDate, type ProjectTodoError, ProjectTodoFileRefs, ProjectTodoId, ProjectTodoItem, ProjectTodoKind, ProjectTodoPriority, ProjectTodoStateFilter, ProjectTodoSummary } from "@t3tools/contracts/t4/projectTodo";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

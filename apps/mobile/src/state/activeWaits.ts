@@ -1,10 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type T4ActiveWait,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { T4ActiveWait } from "@t3tools/contracts/t4/activeWait";
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   type ActiveWaitAttentionKind,

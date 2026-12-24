@@ -1,12 +1,8 @@
 import * as NodeOS from "node:os";
 
-import {
-  CommandId,
-  MessageId,
-  type OrchestrationV2Notification,
-  type T4BotInboxId,
-  type T4BotSentinelId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Notification } from "@t3tools/contracts/orchestrationV2";
+import type { T4BotInboxId, T4BotSentinelId } from "@t3tools/contracts/t4/bot";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Clock from "effect/Clock";

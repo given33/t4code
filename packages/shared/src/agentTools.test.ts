@@ -1,12 +1,7 @@
-import {
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  requiredScopesForServerSettingsPatch,
-  ServerSettings,
-  type McpServerConfig,
-} from "@t3tools/contracts";
+import type { McpServerConfig } from "@t3tools/contracts/agentTools";
+import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS, requiredScopesForServerSettingsPatch, ServerSettings } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

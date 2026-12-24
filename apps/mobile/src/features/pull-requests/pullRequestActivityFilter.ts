@@ -1,9 +1,4 @@
-import {
-  pullRequestConversationThreads,
-  type PullRequestActivity,
-  type PullRequestActor,
-  type PullRequestConversationThread,
-} from "@t3tools/contracts";
+import { pullRequestConversationThreads, type PullRequestActivity, type PullRequestActor, type PullRequestConversationThread } from "@t3tools/contracts/pullRequest";
 
 export interface ActivityFilter {
   readonly kind: "all" | "comments" | "commits";

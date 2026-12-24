@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@t3tools/contracts";
+import type { UsageProviderKind } from "@t3tools/contracts/usage";
 
 import { formatCodexModelName, formatModelSlugName } from "./model.ts";
 import { matchProviderBrandIconId, type ProviderBrandIconId } from "./providerBrandIcons.ts";

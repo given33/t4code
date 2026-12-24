@@ -6,7 +6,7 @@ import {
 } from "@t3tools/shared/assistantCitations";
 import { Image } from "react-native";
 import type { LinkPillContent, MarkdownStyle } from "react-native-enriched-markdown";
-import type { ComposerContextRecord } from "@t3tools/contracts";
+import type { ComposerContextRecord } from "@t3tools/contracts/composerContext";
 import { contextChipAccent, contextChipPresentation } from "../lib/composerChipPresentation";
 import { CONTEXT_CHIP_ICON_SOURCES } from "../lib/contextChipIcons.generated";
 import { FONT_FAMILIES } from "../lib/fontFamilies";
@@ -69,7 +69,10 @@ export function withChipIcon(
 
 function presentation(
   url: string,
-  props: Pick<SelectableMarkdownTextProps, "linkCustomization" | "skills" | "models" | "textStyle">,
+  props: Pick<
+    SelectableMarkdownTextProps,
+    "linkCustomization" | "skills" | "models" | "textStyle" | "localFileLinks"
+  >,
   pluginEnrichment?: { readonly iconUri: string | null; readonly label: string | null },
 ): MarkdownLinkCustomization | undefined {
   const custom = props.linkCustomization?.(url);
@@ -103,7 +106,7 @@ function presentation(
     };
   }
   const link = resolveMarkdownLinkPresentation(url);
-  if (link.kind === "file")
+  if (link.kind === "file" && props.localFileLinks !== false)
     return {
       label: link.label,
       icon: markdownFileIconSource(link.icon),
@@ -136,7 +139,14 @@ export function useEnrichedLinkVariants(
   fileHrefs: ReadonlySet<string>,
   inlineCodeUrls?: ReadonlySet<string>,
 ) {
-  const { linkCustomization, skills, models, textStyle, fileEmbedLabel } = props;
+  const {
+    linkCustomization,
+    skills,
+    models,
+    textStyle,
+    fileEmbedLabel,
+    localFileLinks = true,
+  } = props;
   const theme = useUniwindTheme();
   const pluginEnrichments = useMobilePluginLinkEnrichments(
     props.environmentId,
@@ -162,7 +172,7 @@ export function useEnrichedLinkVariants(
           ? { color: textStyle.inlineCodeColor, plainInline: true }
           : presentation(
               url,
-              { linkCustomization, skills, models, textStyle },
+              { linkCustomization, skills, models, textStyle, localFileLinks },
               pluginEnrichments.get(url),
             );
       if (value) byUrl.set(url, value);
@@ -177,6 +187,7 @@ export function useEnrichedLinkVariants(
     fileHrefs,
     inlineCodeUrls,
     fileEmbedLabel,
+    localFileLinks,
     pluginEnrichments,
   ]);
   const chipForegrounds = useMemo(

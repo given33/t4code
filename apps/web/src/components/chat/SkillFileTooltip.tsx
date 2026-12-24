@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import {
   formatProviderSkillDisplayName,

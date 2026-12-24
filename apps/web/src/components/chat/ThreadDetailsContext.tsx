@@ -1,8 +1,5 @@
-import type {
-  ProviderContextBreakdown,
-  ProviderContextCategoryId,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { ProviderContextBreakdown, ProviderContextCategoryId } from "@t3tools/contracts/provider";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react";
 import {

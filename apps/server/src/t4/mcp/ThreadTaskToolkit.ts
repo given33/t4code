@@ -1,13 +1,5 @@
-import {
-  OrchestratorMcpFailure,
-  T4ThreadDispatchInput,
-  T4ThreadDispatchResult,
-  type T4ThreadTaskError,
-  T4ThreadUnwatchInput,
-  T4ThreadUnwatchResult,
-  T4ThreadWatchListInput,
-  T4ThreadWatchListResult,
-} from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { T4ThreadDispatchInput, T4ThreadDispatchResult, type T4ThreadTaskError, T4ThreadUnwatchInput, T4ThreadUnwatchResult, T4ThreadWatchListInput, T4ThreadWatchListResult } from "@t3tools/contracts/t4/threadTask";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

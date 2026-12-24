@@ -1,4 +1,5 @@
-import { type EnvironmentId, resolveEnvironmentLabel } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentLabel } from "@t3tools/contracts/server";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 

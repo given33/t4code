@@ -1,29 +1,18 @@
-import {
-  requireSettingsSecretLiteral,
-  SourceControlFailureReason,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+import { TrimmedNonEmptyString, trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
+import { requireSettingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
+import { SourceControlFailureReason, SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import {
-  GraphQL,
-  GraphQLClient,
-  GraphQLClientError,
-  GraphQLGroup,
-  GraphQLResolver,
-} from "effect/graphql";
+import * as GraphQL from "effect/graphql/GraphQL";
+import * as GraphQLClient from "effect/graphql/GraphQLClient";
+import * as GraphQLClientError from "effect/graphql/GraphQLClientError";
+import * as GraphQLGroup from "effect/graphql/GraphQLGroup";
+import * as GraphQLResolver from "effect/graphql/GraphQLResolver";
 import * as Option from "effect/Option";
 import * as RequestResolver from "effect/RequestResolver";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import {
-  SourceControlProviderError,
-  TrimmedNonEmptyString,
-  type ChangeRequest,
-  type SourceControlProviderDiscoveryItem,
-  type SourceControlRepositoryCloneUrls,
-} from "@t3tools/contracts";
 import { normalizeGitRemoteUrl } from "@t3tools/shared/git";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { decodeJsonResult } from "@t3tools/shared/schemaJson";
@@ -78,6 +67,7 @@ import {
   PullRequestNode,
   PullRequestsByHead,
 } from "./sourceControlProvider.graphql.ts";
+import { ChangeRequest, SourceControlProviderDiscoveryItem, SourceControlProviderError, SourceControlRepositoryCloneUrls } from "@t3tools/contracts/sourceControl";
 
 // Decode rows separately to isolate malformed PRs within shared documents.
 const LenientPullRequestsByHead = GraphQL.query(PullRequestsByHead.name, {

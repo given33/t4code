@@ -1,14 +1,6 @@
-import {
-  officialAcpRegistryIconUrlForAgentId,
-  ProviderDriverKind,
-  resolveOfficialAcpRegistryIconUrl,
-  AcpRegistryOperationError,
-  type AcpRegistryProbeModel,
-  type CustomModelSetting,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerProviderSubProvider,
-} from "@t3tools/contracts";
+import { officialAcpRegistryIconUrlForAgentId, resolveOfficialAcpRegistryIconUrl, AcpRegistryOperationError, AcpRegistryProbeModel } from "@t3tools/contracts/acpRegistry";
+import { CustomModelSetting } from "@t3tools/contracts/model";
+import { ServerProvider, ServerProviderModel, ServerProviderSubProvider } from "@t3tools/contracts/server";
 import { AcpRegistrySettings } from "../settings.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { createModelCapabilities } from "@t3tools/shared/model";
@@ -70,6 +62,7 @@ import {
   makeAcpRegistryLearnedModelOptionsStore,
   withAcpRegistryLearnedModelOptions,
 } from "./learnedModelOptions.ts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
 const DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 const decodeSettings = Schema.decodeSync(AcpRegistrySettings);

@@ -1,5 +1,5 @@
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
-import { EnvironmentId } from "@t3tools/contracts";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, vi } from "vite-plus/test";

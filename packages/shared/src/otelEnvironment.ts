@@ -2,7 +2,7 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 
-import type { OtlpEndpointSource } from "@t3tools/contracts";
+import type { OtlpEndpointSource } from "@t3tools/contracts/server";
 
 import type { OtlpProtocol, SignalExport } from "./observability.ts";
 

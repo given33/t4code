@@ -365,6 +365,11 @@ On web and desktop, right-click media to save it or copy its path or URL. On mob
 touch and hold an image or video thumbnail and choose **Save or share**. On iOS,
 return to the thumbnail to open this menu after watching a full-screen video.
 
+On desktop, right-click media or any file link and choose **Copy file** to
+paste the file itself into Finder, Explorer, or another app. A file on a
+remote environment is downloaded first. On Linux with Wayland, return to T4
+Code if you switched away during the download; the copy finishes then.
+
 File links refer to the environment's machine, including when you connect remotely.
 Previews use the original file, even outside the workspace. Moving or deleting it
 can break the preview, so save a copy if you need to keep it.

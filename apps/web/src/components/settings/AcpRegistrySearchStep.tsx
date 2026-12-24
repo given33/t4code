@@ -1,19 +1,24 @@
 import {
-  ACP_REGISTRY_MAX_AGENTS,
   ACP_REGISTRY_SEARCH_QUERY_MAX_LENGTH,
-  AuthProvidersManageScope,
-} from "@t3tools/contracts";
+  type AcpRegistryPrepareResult,
+  type AcpRegistrySearchAgent,
+} from "@t3tools/contracts/acpRegistry";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
+  type ProviderInstanceConfig,
+  ProviderDriverKind,
+} from "@t3tools/contracts/providerInstance";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  AcpRegistryPrepareResult,
-  AcpRegistrySearchAgent,
-  EnvironmentId,
-  ProviderInstanceConfig,
-} from "@t3tools/contracts";
+import {
+  acpRegistrySearchInput,
+  isConfiguredAcpRegistryAgent,
+  isFirstClassAcpAgent,
+} from "@t3tools/client-runtime/acp-agents";
 import { ExternalLinkIcon, SearchIcon } from "lucide-react";
 import { type M, msg, T, useGT, useMessages, Var, part, plural } from "gt-react";
 import { type FormEvent, useState } from "react";
@@ -27,10 +32,7 @@ import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { ScrollArea } from "../ui/scroll-area";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { isConfiguredAcpRegistryAgent } from "./AddProviderInstanceDialog.logic";
-import { ProviderDriverKind } from "@t3tools/contracts";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { providerClients } from "./providerDriverMeta";
 import { matchingLocalAcpPresets, type LocalAcpPreset } from "./t4/localAcpPresets";
 import { LocalAcpPresetSection } from "./t4/LocalAcpPresetCards";
 
@@ -41,9 +43,6 @@ function errorMessage(error: unknown, m: M): string {
 }
 
 const ACP_REGISTRY_SEARCH_DEBOUNCE_MS = 300;
-const FIRST_CLASS_REGISTRY_AGENT_IDS = new Set(
-  providerClients.definitions.flatMap((definition) => definition.acpRegistryAgentIds ?? []),
-);
 
 function applyAcpRegistryPrepareResult(
   agent: AcpRegistrySearchAgent,
@@ -80,9 +79,7 @@ export function useAcpRegistrySearch(environmentId: EnvironmentId, enabled: bool
     enabled
       ? serverEnvironment.searchAcpRegistry({
           environmentId,
-          input: submittedQuery
-            ? { query: submittedQuery }
-            : { query: "", limit: ACP_REGISTRY_MAX_AGENTS },
+          input: acpRegistrySearchInput(submittedQuery),
         })
       : null,
     m,
@@ -164,8 +161,7 @@ export function AcpRegistrySearchStep({
     void registry.prepare(agent, onPrepared);
   };
 
-  const results =
-    search.data?.agents.filter((agent) => !FIRST_CLASS_REGISTRY_AGENT_IDS.has(agent.id)) ?? null;
+  const results = search.data?.agents.filter((agent) => !isFirstClassAcpAgent(agent)) ?? null;
   const localPresets = onLocalPreset ? matchingLocalAcpPresets(query) : [];
   const isInitialSearch = search.isPending && results === null;
   const isRefreshing = search.isPending && results !== null;

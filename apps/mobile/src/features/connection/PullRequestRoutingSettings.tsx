@@ -8,11 +8,8 @@ import {
   pullRequestRoutingPermissionFor,
   type PullRequestRoutingPermission,
 } from "@t3tools/client-runtime/connection";
-import {
-  type EnvironmentId,
-  resolveEnvironmentLabel,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentLabel, resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 

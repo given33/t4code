@@ -1,11 +1,6 @@
-import {
-  type DesktopTailscalePeer,
-  formatRoughDuration,
-  type ServerTailscaleIssueCause,
-  type ServerTailscaleStatus,
-  tailscaleIssueHeadline,
-  type TailscaleState,
-} from "@t3tools/contracts";
+import type { DesktopTailscalePeer } from "@t3tools/contracts/ipc";
+import { formatRoughDuration, type ServerTailscaleIssueCause, type ServerTailscaleStatus, tailscaleIssueHeadline } from "@t3tools/contracts/server";
+import type { TailscaleState } from "@t3tools/contracts/tailnet";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 

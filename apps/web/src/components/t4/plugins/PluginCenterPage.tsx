@@ -1,13 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { canAutoApprovePluginSourceUpdate } from "@t3tools/client-runtime/t4/plugins";
-import type {
-  EnvironmentId,
-  T4InstalledPluginSummary,
-  T4PluginConfigProperty,
-  T4PluginConfigValue,
-  T4PluginInspectLocalResult,
-  T4PluginPermissions,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { T4InstalledPluginSummary, T4PluginConfigProperty, T4PluginConfigValue, T4PluginInspectLocalResult, T4PluginPermissions } from "@t3tools/contracts/t4/plugin";
 import { useGT } from "gt-react";
 import {
   ActivityIcon,

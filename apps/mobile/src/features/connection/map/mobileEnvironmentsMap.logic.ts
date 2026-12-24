@@ -4,12 +4,10 @@ import type {
   EnvironmentConnectionPhase,
 } from "@t3tools/client-runtime/connection";
 import { peerLinkHealth, type PeerLinkHealth } from "@t3tools/client-runtime/state/peerLinks";
-import {
-  AuthMcpClientAccess,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type PeerLinkSummary,
-} from "@t3tools/contracts";
+import { AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
+import type { PeerLinkSummary } from "@t3tools/contracts/peerLink";
 import type * as DateTime from "effect/DateTime";
 
 export type MobileMapRouteState =

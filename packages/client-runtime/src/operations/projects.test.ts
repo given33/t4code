@@ -1,6 +1,6 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
 import {
   findExistingAddProject,
@@ -183,6 +183,29 @@ describe("add project shared logic", () => {
         sshUrl: "ssh://git@forgejo.example.test:2222/owner/repo.git",
       }),
     ).toBe("https://forgejo.example.test:8443/owner/repo.git");
+  });
+
+  it("clones the repository from any page of a Bitbucket repository", () => {
+    for (const page of [
+      "src",
+      "branches/",
+      "branch/feature/login",
+      "pull-requests/?state=MERGED",
+      "pipelines#latest",
+    ]) {
+      const cloneUrl = normalizePastedCloneUrl(`https://bitbucket.org/workspace/repo/${page}`);
+      expect.soft(cloneUrl, page).toBe("https://bitbucket.org/workspace/repo");
+      expect.soft(getCloneDirectoryName(cloneUrl), page).toBe("repo");
+    }
+    for (const repositoryUrl of [
+      "https://bitbucket.org/workspace/downloads",
+      "https://bitbucket.org/workspace/repo/wiki",
+      "https://bitbucket.org/workspace/workspace/pull-requests/",
+      "https://bitbucket.example.test/scm/ops/pipelines",
+      "https://bitbucket.example.test/git/scm/pipelines/repo",
+    ]) {
+      expect.soft(normalizePastedCloneUrl(repositoryUrl)).toBe(repositoryUrl);
+    }
   });
 
   it("derives the clone folder name from any pasted clone URL", () => {

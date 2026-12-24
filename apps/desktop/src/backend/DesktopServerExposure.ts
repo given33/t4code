@@ -1,15 +1,14 @@
+import { AdvertisedEndpoint, AdvertisedEndpointProvider } from "@t3tools/contracts/remoteAccess";
+import {
+  DesktopServerExposureModeSchema,
+  type DesktopServerExposureMode,
+  type DesktopServerExposureState,
+} from "@t3tools/contracts/ipc";
 import {
   createAdvertisedEndpoint,
   type CreateAdvertisedEndpointInput,
 } from "@t3tools/shared/advertisedEndpoint";
 import { isBenchmarkAddressHost } from "@t3tools/shared/hostClassification";
-import {
-  DesktopServerExposureModeSchema,
-  type AdvertisedEndpoint,
-  type AdvertisedEndpointProvider,
-  type DesktopServerExposureMode,
-  type DesktopServerExposureState,
-} from "@t3tools/contracts";
 import { isTailscaleIpv4Address, readT3EnvironmentId } from "@t3tools/tailscale";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";

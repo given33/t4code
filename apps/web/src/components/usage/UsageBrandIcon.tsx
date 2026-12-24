@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, UsageProviderKind } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { UsageProviderKind } from "@t3tools/contracts/usage";
 import {
   PROVIDER_BRAND_ICONS,
   resolveProviderBrandIcon,

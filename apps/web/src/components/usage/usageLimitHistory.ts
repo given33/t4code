@@ -1,4 +1,4 @@
-import type { UsageLimitHistorySeries } from "@t3tools/contracts";
+import type { UsageLimitHistorySeries } from "@t3tools/contracts/providerUsageLimits";
 import {
   paceRemainingPercent,
   type LimitPool,

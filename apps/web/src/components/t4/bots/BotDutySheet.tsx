@@ -22,22 +22,11 @@ import {
   type T4BotPlaybookId,
   type T4BotPlaybookPreset,
 } from "@t3tools/client-runtime/t4/proactive-bot-playbooks";
-import {
-  AuthOrchestrationOperateScope,
-  classifyIdentitiesRealm,
-  T4_BOT_CHARTER_MAX_BYTES,
-  T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
-  T4_BOT_PINBOARD_MAX_BYTES,
-  utf8ByteLength,
-  type EnvironmentId,
-  type ProjectId,
-  type T4Bot,
-  type T4BotAutonomyLevel,
-  type T4BotQuietCheck,
-  type T4BotSentinel,
-  type T4BotTrustLevel,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
+import { T4_BOT_CHARTER_MAX_BYTES, T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR, T4_BOT_PINBOARD_MAX_BYTES, type T4Bot, type T4BotAutonomyLevel, type T4BotQuietCheck, type T4BotSentinel, type T4BotTrustLevel } from "@t3tools/contracts/t4/bot";
+import { utf8ByteLength } from "@t3tools/contracts/t4/projectTodo";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {

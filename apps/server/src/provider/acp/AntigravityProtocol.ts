@@ -1,10 +1,7 @@
-import {
-  type OrchestrationV2UserInputQuestion,
-  type ProviderApprovalOption,
-  type ProviderUserInputAnswers,
-  TrimmedNonEmptyString,
-  type UserInputQuestion,
-} from "@t3tools/contracts";
+import { OrchestrationV2UserInputQuestion } from "@t3tools/contracts/orchestrationV2";
+import { ProviderApprovalOption, ProviderUserInputAnswers } from "@t3tools/contracts/providerPolicy";
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import { UserInputQuestion } from "@t3tools/contracts/providerRuntime";
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/filePreview";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import {

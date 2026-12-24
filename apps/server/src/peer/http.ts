@@ -1,10 +1,5 @@
-import {
-  EnvironmentHttpApi,
-  EnvironmentHttpForbiddenError,
-  EnvironmentHttpInternalServerError,
-  EnvironmentHttpUnauthorizedError,
-  managedCapabilityDenial,
-} from "@t3tools/contracts";
+import { EnvironmentHttpForbiddenError, EnvironmentHttpInternalServerError, EnvironmentHttpUnauthorizedError } from "@t3tools/contracts/environmentConnectHttp";
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -18,6 +13,7 @@ import * as TailscaleHost from "../tailscale/TailscaleHost.ts";
 import * as PeerClientPairing from "./PeerClientPairing.ts";
 import * as PeerTailnetTlsServer from "./PeerTailnetTlsServer.ts";
 import { PeerNetworkInterfaces, resolveSelfPeerTailnetRoute } from "./tailnetRoute.ts";
+import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
 
 // The response is a credential or private network route.
 const noStore = HttpEffect.appendPreResponseHandler((_request, response) =>

@@ -1,7 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
-import { DesktopSnapShotId } from "@t3tools/contracts";
+import { DesktopSnapShotId } from "@t3tools/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -291,6 +291,7 @@ function layerTest(input: {
   let desktopSettings = input.desktopSettings ?? DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS;
   const layerDesktopAppSettings = Layer.succeed(DesktopAppSettings.DesktopAppSettings, {
     get: Effect.sync(() => desktopSettings),
+    getPreferences: Effect.sync(() => desktopSettings),
     load: Effect.sync(() => desktopSettings),
     setMainWindowBounds: (bounds, isMaximized) =>
       Effect.gen(function* () {
@@ -326,6 +327,7 @@ function layerTest(input: {
     applyWslWindowsFallback: Effect.die("unexpected WSL Windows fallback"),
     setCustomCloudConfig: () => Effect.die("unexpected custom cloud config update"),
     applyWslWindowsFallbackInMemory: Effect.die("unexpected WSL Windows fallback"),
+    useWindowsForLaunch: Effect.die("unexpected WSL Windows fallback"),
   } satisfies DesktopAppSettings.DesktopAppSettings["Service"]);
 
   const layerElectronWindow = Layer.succeed(ElectronWindow.ElectronWindow, {

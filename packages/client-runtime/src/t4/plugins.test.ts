@@ -1,4 +1,4 @@
-import { T4PluginId, type T4PluginInspectLocalResult } from "@t3tools/contracts";
+import { T4PluginId, type T4PluginInspectLocalResult } from "@t3tools/contracts/t4/plugin";
 import { describe, expect, it } from "vite-plus/test";
 
 import { canAutoApprovePluginSourceUpdate } from "./plugins.ts";

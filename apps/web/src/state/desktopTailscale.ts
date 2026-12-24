@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopTailscaleStatus } from "@t3tools/contracts";
+import type { DesktopBridge, DesktopTailscaleStatus } from "@t3tools/contracts/ipc";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 

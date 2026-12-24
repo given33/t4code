@@ -1,21 +1,10 @@
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceConfig, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { providerInstanceConfigEnabledFlag, resolveProviderInstanceEnabled, ServerSettings as ServerSettingsValue } from "@t3tools/contracts/settings";
+import { USAGE_CONTRACT_VERSION, UsageProject, UsageProviderKind, UsageSource, UsagePricing, UsageSummaryInput, UsageSummary, UsageReadError } from "@t3tools/contracts/usage";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure usage summary builder.
 import * as NodeCrypto from "node:crypto";
-import {
-  type ProjectId,
-  providerInstanceConfigEnabledFlag,
-  type ProviderInstanceConfig,
-  ProviderInstanceId,
-  resolveProviderInstanceEnabled,
-  USAGE_CONTRACT_VERSION,
-  type ServerSettings as ServerSettingsValue,
-  type UsageProject,
-  type UsageProviderKind,
-  type UsageSource,
-  type UsagePricing,
-  UsageSummary,
-  type UsageSummaryInput,
-  UsageReadError,
-} from "@t3tools/contracts";
+
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -32,7 +21,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { ATOMIC_WRITE_TEMP_PREFIX, writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { formatMalformedUsageWarning } from "@t3tools/shared/usageFormat";

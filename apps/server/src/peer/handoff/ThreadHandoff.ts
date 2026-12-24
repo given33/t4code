@@ -1,27 +1,13 @@
-import {
-  CommandId,
-  type EnvironmentId,
-  isDirectPeerTransport,
-  isMovedThreadId,
-  linkOriginIsFenced,
-  MessageId,
-  ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
-  type OrchestratorMcpFailure,
-  ThreadHandoffError,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ThreadHandoff,
-  type OrchestratorMcpImportedMessage,
-  type ProjectId,
-  matchProjectsByRepositoryIdentity,
-  type RepositoryIdentityMatchable,
-  repositoryGroupingKeyOf,
-  type RuntimeMode,
-  type ThreadGroup,
-  type ThreadHandoffOption,
-  type ThreadHandoffProjectChoice,
-  type ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, TurnItemId, EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { matchProjectsByRepositoryIdentity, type RepositoryIdentityMatchable, repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
+import { isMovedThreadId, linkOriginIsFenced, ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES, OrchestrationV2AppThread, OrchestrationV2ThreadHandoff, ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure, OrchestratorMcpImportedMessage } from "@t3tools/contracts/orchestratorMcp";
+import { ThreadHandoffError } from "@t3tools/contracts/peerLink";
+import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ThreadHandoffOption, ThreadHandoffProjectChoice } from "@t3tools/contracts/rpc";
+import { isDirectPeerTransport } from "@t3tools/contracts/t4/realm";
+
+
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -59,6 +45,7 @@ import * as PeerLinks from "../PeerLinks.ts";
 import { noRedirectHttpClient } from "../tailnetRoute.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 import * as HandoffScratch from "./HandoffScratch.ts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 /** What the thread there starts with, unless the move names its own. */
 const DEFAULT_CONTINUATION =

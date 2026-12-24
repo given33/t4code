@@ -5,7 +5,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, TailnetDevice } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { TailnetDevice } from "@t3tools/contracts/tailnet";
 import { useGT, part, plural } from "gt-react-native";
 import { Fragment, useState } from "react";
 import { View } from "react-native";

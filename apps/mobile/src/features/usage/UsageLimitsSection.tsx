@@ -3,16 +3,10 @@ import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import * as Dialog from "../../components/ui/Dialog";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import {
-  AuthProvidersManageScope,
-  resolveEnvironmentLabel,
-  type EnvironmentId,
-  type ProviderConsumeResetCreditOutcome,
-  type ProviderConsumeResetCreditInput,
-  type ServerProvider,
-  type ServerProviderResetCredits,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import { resolveEnvironmentLabel, type ServerProvider } from "@t3tools/contracts/server";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderConsumeResetCreditOutcome, ProviderConsumeResetCreditInput, ServerProviderResetCredits, ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import {
   type ResetCreditChoice,
   isEnvironmentLimitsFailureCovered,
@@ -25,7 +19,7 @@ import {
 import { formatDuration, limitsNotice, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { type ReactNode, useContext, useRef, useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 

@@ -16,12 +16,8 @@ import {
   type VoiceTranscriptionOptions,
 } from "@t3tools/client-runtime/voice-input";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import type {
-  SpeechTranscriptionOptions,
-  SpeechStreamText,
-  EnvironmentSpeechStatus,
-} from "@t3tools/contracts";
-import type { CloudSpeechProvider, SpeechModelId } from "@t3tools/contracts";
+import type { SpeechTranscriptionOptions, SpeechStreamText, EnvironmentSpeechStatus } from "@t3tools/contracts/speech";
+import type { CloudSpeechProvider, SpeechModelId } from "@t3tools/contracts/speech";
 import * as Schema from "effect/Schema";
 
 import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech";

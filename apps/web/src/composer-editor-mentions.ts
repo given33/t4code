@@ -1,6 +1,7 @@
 import { collectComposerModelMentions } from "@t3tools/client-runtime/composer-model-mentions";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
-import { collectBareExternalUrls, type AssistantCitation } from "@t3tools/contracts";
+import { collectBareExternalUrls } from "@t3tools/contracts/t4/plugin";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import {

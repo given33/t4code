@@ -7,7 +7,7 @@ import {
   planPinnedReorder,
 } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { msg, mSource, type M as MessageResolver } from "gt-react-native";
 
 export type ThreadMoveDestination =

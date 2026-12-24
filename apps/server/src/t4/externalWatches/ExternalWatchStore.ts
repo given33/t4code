@@ -1,13 +1,6 @@
-import {
-  type CommandId,
-  type MessageId,
-  OrchestrationV2Notification,
-  type ProjectId,
-  T4ExternalWatchError,
-  type T4ExternalWatchId,
-  type T4ExternalWatchState,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2Notification } from "@t3tools/contracts/orchestrationV2";
+import { T4ExternalWatchError, type T4ExternalWatchId, type T4ExternalWatchState } from "@t3tools/contracts/t4/externalWatch";
 import * as Schema from "effect/Schema";
 
 export const DAY_MS = 86_400_000;

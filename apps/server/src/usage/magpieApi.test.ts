@@ -1,11 +1,8 @@
 import { expect, it } from "@effect/vitest";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  UsageLimitSourceId,
-  type ServerProvider,
-  type UsageLimitSourceSnapshot,
-} from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";

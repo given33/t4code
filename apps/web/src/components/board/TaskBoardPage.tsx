@@ -26,12 +26,10 @@ import {
   formatActiveWaitBadge,
   summarizeThreadActiveWaits,
 } from "@t3tools/client-runtime/t4/active-waits";
-import {
-  AuthOrchestrationOperateScope,
-  ProviderDriverKind,
-  type EnvironmentId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import {

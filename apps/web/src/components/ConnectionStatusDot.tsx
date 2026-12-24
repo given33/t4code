@@ -2,7 +2,7 @@ import {
   connectionStatusTitle,
   type EnvironmentConnectionPhase,
 } from "@t3tools/client-runtime/connection";
-import type { EnvironmentMachineKind } from "@t3tools/contracts";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import { useMessages } from "gt-react";
 import type { ReactNode } from "react";
 

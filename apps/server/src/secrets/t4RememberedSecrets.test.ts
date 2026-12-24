@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import { HOST_SUDO_REMEMBERED_KEY, resolveRememberedSecretCandidate } from "@t3tools/contracts";
+import { HOST_SUDO_REMEMBERED_KEY, resolveRememberedSecretCandidate } from "@t3tools/contracts/t4/rememberedSecret";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { describe, expect } from "vite-plus/test";

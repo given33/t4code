@@ -1,4 +1,5 @@
-import { isBareExternalLinkText, type EnvironmentId } from "@t3tools/contracts";
+import { isBareExternalLinkText } from "@t3tools/contracts/t4/plugin";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react";
 import { CopyIcon, ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
 import {

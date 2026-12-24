@@ -1,10 +1,7 @@
-import {
-  ContextHandoffId,
-  ProviderInstanceId,
-  RunId,
-  type OrchestrationV2ThreadProjection,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { ContextHandoffId, RunId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 import {
   resolveHandoffEndpoints,

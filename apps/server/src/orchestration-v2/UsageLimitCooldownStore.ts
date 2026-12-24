@@ -1,4 +1,4 @@
-import type { ProviderInstanceId } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   DEFAULT_UNKNOWN_RESET_COOLDOWN_MS,
   type UsageLimitCooldownEntry,

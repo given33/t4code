@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   htmlRenderFileName,
+  htmlRenderFitHeight,
+  htmlRenderFrameHeight,
   htmlRenderHeightFollower,
   injectHtmlRenderBootstrap,
   readHtmlRenderImageRequest,
@@ -46,6 +48,47 @@ describe("readHtmlRenderReference", () => {
   it("never ends the title on half of an emoji at the length limit", () => {
     const fits = "a".repeat(199);
     expect(readHtmlRenderReference({ ...reference, title: `${fits}🚀 more` })?.title).toBe(fits);
+  });
+});
+
+describe("htmlRenderFrameHeight", () => {
+  const responsive = {
+    attachmentId: "a",
+    title: "Report",
+    height: 600,
+    heights: [
+      [728, 350],
+      [1000, 700],
+      [1144, 250],
+    ],
+  } as const;
+
+  it("preserves tall measurements through tool output while keeping scrolling frames capped", () => {
+    const render = htmlRenderFromToolItem({
+      toolName: "html_render",
+      output: {
+        htmlRender: {
+          ...reference,
+          height: 2000,
+          heights: [
+            [430, 7212],
+            [520, 6156],
+            [640, 5100],
+            [728, 4572],
+          ],
+        },
+      },
+    })!;
+    expect(htmlRenderFitHeight(render, 488)).toBe(6156);
+    expect(htmlRenderFitHeight(render, 644)).toBe(5100);
+    expect(htmlRenderFitHeight(render, 644, 5320)).toBe(5320);
+    expect(htmlRenderFrameHeight(render, 488)).toBe(2000);
+  });
+
+  it("uses the last measured height at and above the widest sampled width", () => {
+    expect(
+      [1143, 1144, 1145, 1300].map((width) => htmlRenderFrameHeight(responsive, width)),
+    ).toEqual([700, 250, 250, 250]);
   });
 });
 

@@ -14,13 +14,8 @@ import {
   todayLocalCalendarDay,
 } from "@t3tools/client-runtime/t4/project-todos";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type IsoDateTime,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, IsoDateTime, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import {

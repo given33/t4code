@@ -20,8 +20,11 @@ import {
 } from "@t3tools/shared/t4RelayAuth";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Signature from "effect/crypto/Signature";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
@@ -327,7 +330,15 @@ describe("Relay Api auth routing for T4 session JWTs", () => {
           HttpRouter.provideRequest(Layer.mergeAll(mockT4Auth, layerMemoryT4AuthRateLimiter)),
         ),
         clientAuthProbeRoute,
-      ).pipe(Layer.provide(HttpServer.layerServices));
+      ).pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            HttpServer.layerServices,
+            FetchHttpClient.layer,
+            Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto)),
+          ),
+        ),
+      );
 
       const app = yield* Effect.acquireRelease(
         Effect.sync(() => HttpRouter.toWebHandler(routesLayer, { disableLogger: true })),

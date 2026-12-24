@@ -1,23 +1,15 @@
 import { mSource } from "gt-react-native";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import { MessageId, EnvironmentId, ThreadId, RunId } from "@t3tools/contracts/baseSchemas";
+import { ChatAttachmentId, type ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   formatComposerContextReference,
   restoreAttachmentOnlyBootstrapPrompt,
 } from "@t3tools/shared/composerContextReferences";
-import {
-  ChatAttachmentId,
-  ComposerContextId,
-  MessageId,
-  EnvironmentId,
-  ThreadId,
-  ProviderInstanceId,
-  RunId,
-  type ChatAttachment,
-  type ComposerContextRecord,
-  type OrchestrationMessageContext,
-} from "@t3tools/contracts";
+import { ComposerContextId, type ComposerContextRecord, type OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import { selectThreadModel } from "./thread-model-selection";
 import { scopedThreadKey } from "../lib/scopedEntities";

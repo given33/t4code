@@ -1,9 +1,6 @@
 // @effect-diagnostics globalDate:off - Runs in app-level atom subscriptions outside an Effect runtime.
-import {
-  isProviderNativeSubagentThread,
-  type EnvironmentId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,

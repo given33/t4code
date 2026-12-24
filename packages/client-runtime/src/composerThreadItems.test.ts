@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type T4Bot, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { T4Bot } from "@t3tools/contracts/t4/bot";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

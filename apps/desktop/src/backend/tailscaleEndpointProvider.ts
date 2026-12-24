@@ -1,5 +1,5 @@
 import { createAdvertisedEndpoint } from "@t3tools/shared/advertisedEndpoint";
-import type { AdvertisedEndpoint, AdvertisedEndpointProvider } from "@t3tools/contracts";
+import type { AdvertisedEndpoint, AdvertisedEndpointProvider } from "@t3tools/contracts/remoteAccess";
 import {
   buildTailscaleHttpsBaseUrl,
   isTailscaleIpv4Address,

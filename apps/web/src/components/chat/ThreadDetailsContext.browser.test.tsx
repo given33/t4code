@@ -1,11 +1,6 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import {
-  EnvironmentId,
-  ProviderThreadId,
-  ThreadId,
-  type ProviderContextBreakdown,
-  type ProviderMcpServerEntry,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderContextBreakdown, ProviderMcpServerEntry } from "@t3tools/contracts/provider";
 import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { resolveEnvironmentLabel } from "@t3tools/contracts";
+import { resolveEnvironmentLabel } from "@t3tools/contracts/server";
 import { usesChatGptSharing } from "@t3tools/shared/usageLimits";
 import { T, Var } from "gt-react";
 import { useState } from "react";

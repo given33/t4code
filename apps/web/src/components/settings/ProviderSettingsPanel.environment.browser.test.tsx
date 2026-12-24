@@ -1,13 +1,15 @@
-import { RegistryContext } from "@effect/atom-react";
 import {
   DEFAULT_UNIFIED_SETTINGS,
-  EnvironmentId,
+  type UnifiedSettings,
+} from "@t3tools/contracts/settings";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
   ProviderDriverKind,
   ProviderInstanceId,
-  type ProviderAuthState,
-  type ServerProvider,
-  type UnifiedSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import { type ProviderAuthState } from "@t3tools/contracts/providerSetup";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import { RegistryContext } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";
 import { AsyncResult, type Atom } from "effect/reactivity";

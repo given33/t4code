@@ -1,15 +1,17 @@
 import {
   CheckpointId,
   CheckpointScopeId,
+  ProviderThreadId,
+  ThreadId,
   type CommandId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   isIntermediateCheckpointBaseline,
   latestProviderTurnForAttempt,
-  type OrchestrationV2DomainEvent,
-  ProviderThreadId,
   repositoryRewindCheckpoint,
-  ThreadId,
-  VcsProcessExitError,
-} from "@t3tools/contracts";
+  type OrchestrationV2DomainEvent,
+} from "@t3tools/contracts/orchestrationV2";
+import { VcsProcessExitError } from "@t3tools/contracts/vcs";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -676,7 +678,7 @@ export const layer: Layer.Layer<
         thread: committed.thread,
         ordinals: committed.runsToRollback.map((run) => run.ordinal),
       });
-    });
+    }, Effect.scoped);
 
     return CheckpointRollbackServiceV2.of({
       // The inner execute owns the rollback span; this wrapper selects the workspace lease.

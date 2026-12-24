@@ -1,10 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  type ClientSettings,
-  type DesktopTrayState,
-} from "@t3tools/contracts";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DesktopTrayState } from "@t3tools/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

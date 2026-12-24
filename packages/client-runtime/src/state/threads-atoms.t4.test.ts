@@ -1,13 +1,5 @@
-import {
-  EnvironmentId,
-  EventId,
-  ORCHESTRATION_V2_WS_METHODS,
-  TurnItemId,
-  type OrchestrationV2ThreadHistoryPage,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadDetailSnapshot,
-  type OrchestrationV2ThreadStreamItem,
-} from "@t3tools/contracts";
+import { EnvironmentId, EventId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { ORCHESTRATION_V2_WS_METHODS, type OrchestrationV2ThreadHistoryPage, type OrchestrationV2ThreadProjection, type OrchestrationV2ThreadDetailSnapshot, type OrchestrationV2ThreadStreamItem } from "@t3tools/contracts/orchestrationV2";
 import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

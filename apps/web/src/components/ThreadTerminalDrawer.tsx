@@ -26,23 +26,17 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import {
-  AuthPreviewOperateScope,
-  AuthFilesystemReadScope,
-  AuthOrchestrationOperateScope,
-  AuthTerminalOperateScope,
-  COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
-  TerminalProcessChangedError,
-  type TerminalWriteInput,
-  type ContextMenuItem,
-  type ProviderInstanceId,
-  type ResolvedKeybindingsConfig,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthPreviewOperateScope, AuthFilesystemReadScope, AuthOrchestrationOperateScope, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import { COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS } from "@t3tools/contracts/composerContext";
+import { TerminalProcessChangedError, TerminalWriteInput } from "@t3tools/contracts/terminal";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,

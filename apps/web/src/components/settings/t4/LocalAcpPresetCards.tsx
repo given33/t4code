@@ -1,4 +1,4 @@
-import { ProviderDriverKind, type ProviderInstanceConfig } from "@t3tools/contracts";
+import { ProviderDriverKind, type ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
 import {
   localAcpBrandIconUrlForCommandPath,
   resolveLocalAcpBrandIcon,

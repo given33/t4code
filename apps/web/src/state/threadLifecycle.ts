@@ -1,4 +1,4 @@
-import { type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { createThreadLifecycleEnvironmentAtoms } from "@t3tools/client-runtime/t4/thread-lifecycle";
 import { Atom } from "effect/reactivity";
 

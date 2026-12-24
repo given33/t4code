@@ -1,12 +1,7 @@
 import * as NodeUtil from "node:util";
 
-import {
-  type ServerTailscaleIssue,
-  ServerTailscaleStatus,
-  TAILNET_APP_CAPABILITY,
-  tailscaleIssueHeadline,
-  tailscaleStateFromBackend,
-} from "@t3tools/contracts";
+import { type ServerTailscaleIssue, ServerTailscaleStatus, tailscaleIssueHeadline } from "@t3tools/contracts/server";
+import { TAILNET_APP_CAPABILITY, tailscaleStateFromBackend } from "@t3tools/contracts/tailnet";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import { readTailscaleStatus, readTailscaleWhois, type TailscaleStatus } from "@t3tools/tailscale";

@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { shouldRetryThreadOutboxDelivery } from "../state/thread-outbox-model";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";

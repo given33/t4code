@@ -1,9 +1,6 @@
-import {
-  EnvironmentId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  RuntimeRequestId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
+import { RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
 import { toKindScopedComposerContextId } from "@t3tools/shared/composerContextReferences";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";

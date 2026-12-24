@@ -1,17 +1,10 @@
-import {
-  type EnvironmentId,
-  isDirectPeerTransport,
-  OrchestratorMcpFailure,
-  type OrchestratorMcpEnvironmentLinksResult,
-  OrchestratorMcpThreadInterruptInput,
-  OrchestratorMcpThreadInterruptResult,
-  OrchestratorMcpThreadReadInput,
-  OrchestratorMcpThreadReadResult,
-  OrchestratorMcpThreadWaitInput,
-  OrchestratorMcpThreadWaitResult,
-  type PeerLinkError,
-  RuntimeMode,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure, OrchestratorMcpThreadInterruptInput, OrchestratorMcpThreadInterruptResult, OrchestratorMcpThreadReadInput, OrchestratorMcpThreadReadResult, OrchestratorMcpThreadWaitInput, OrchestratorMcpThreadWaitResult, OrchestratorMcpEnvironmentLinksResult } from "@t3tools/contracts/orchestratorMcp";
+import { PeerLinkError } from "@t3tools/contracts/peerLink";
+import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { isDirectPeerTransport } from "@t3tools/contracts/t4/realm";
+
+
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";

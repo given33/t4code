@@ -1,13 +1,7 @@
-import {
-  isListedThreadLineage,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ProjectId,
-  type ScopedThreadRef,
-  type T4Bot,
-  type T4BotAvatarColor,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { T4Bot, T4BotAvatarColor } from "@t3tools/contracts/t4/bot";
 import type { MentionCategoryMode } from "@t3tools/contracts/settings";
 import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
 import { fileBasename } from "@t3tools/shared/path";

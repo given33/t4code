@@ -8,11 +8,9 @@ import {
   type SourceControlDefinition,
   type SourceControlHostCredentials,
 } from "@t3tools/client-runtime/source-control-clients";
-import type {
-  EnvironmentId,
-  SettingsSecretValue,
-  SourceControlProviderDiscoveryItem,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SettingsSecretValue } from "@t3tools/contracts/settingsSecretValue";
+import type { SourceControlProviderDiscoveryItem } from "@t3tools/contracts/sourceControl";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useNavigation } from "@react-navigation/native";

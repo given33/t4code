@@ -1,13 +1,6 @@
-import {
-  type ServerAutoUpdateSettings,
-  type ServerNpmReleaseError,
-  type ServerSelfUpdateCapability,
-  type ServerSelfUpdateError,
-  type ServerSelfUpdateInput,
-  type ServerSelfUpdateOutcome,
-  type ServerSelfUpdateResult,
-  type ServerSettingsError,
-} from "@t3tools/contracts";
+import type { ServerAutoUpdateSettings, ServerSettingsError } from "@t3tools/contracts/settings";
+import type { ServerNpmReleaseError, ServerSelfUpdateError, ServerSelfUpdateInput, ServerSelfUpdateOutcome, ServerSelfUpdateResult } from "@t3tools/contracts/server";
+import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import {
   cliReleaseChannelOf,

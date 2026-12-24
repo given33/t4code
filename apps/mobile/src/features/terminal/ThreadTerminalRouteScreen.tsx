@@ -3,13 +3,11 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import {
   AuthTerminalReadScope,
   AuthTerminalOperateScope,
-  type TerminalWriteInput,
-  DEFAULT_TERMINAL_ID,
-  EnvironmentId,
-  ThreadId,
-  resolveEnvironmentLabel,
   sessionGrantsScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type TerminalWriteInput, DEFAULT_TERMINAL_ID } from "@t3tools/contracts/terminal";
+import { resolveEnvironmentLabel } from "@t3tools/contracts/server";
 import {
   createTerminalPasteSession,
   hostPlatformFromOs,
@@ -36,7 +34,7 @@ import { TerminalContextSheet } from "./TerminalContextSheet";
 import { hasNativeTerminalSurface, supportsNativeTerminalOutput } from "./nativeTerminalModule";
 import * as Clipboard from "expo-clipboard";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   KeyboardController,
   KeyboardStickyView,

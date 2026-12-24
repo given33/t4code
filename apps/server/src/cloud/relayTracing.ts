@@ -1,4 +1,5 @@
-import type { ManagedPolicySummary, TelemetryTier } from "@t3tools/contracts";
+import { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import { TelemetryTier } from "@t3tools/contracts/settings";
 import * as RelayTracing from "@t3tools/shared/relayTracing";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

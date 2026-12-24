@@ -1,13 +1,10 @@
-import {
-  CommandId,
-  MessageId,
-  type OrchestrationV2Command,
-  type OrchestrationV2DomainEvent,
-  ProjectId,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings as ServerSettingsContract,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2Command, OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ServerProvider } from "@t3tools/contracts/server";
+import { ServerSettings as ServerSettingsContract } from "@t3tools/contracts/settings";
+
+
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {

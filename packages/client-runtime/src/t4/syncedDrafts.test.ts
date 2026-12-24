@@ -1,4 +1,5 @@
-import { EnvironmentId, IsoDateTime, ThreadId, type SyncedDraftEvent } from "@t3tools/contracts";
+import { EnvironmentId, IsoDateTime, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { SyncedDraftEvent } from "@t3tools/contracts/t4/syncedDraft";
 import * as Cause from "effect/Cause";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";

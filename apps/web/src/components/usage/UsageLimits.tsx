@@ -1,14 +1,8 @@
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type ProviderConsumeResetCreditOutcome,
-  ProviderConsumeResetCreditInput,
-  ServerProvider,
-  ServerProviderResetCredits,
-  ServerProviderUsageWindow,
-  type UsageLimitHistorySeries,
-  UsageProviderKind,
-} from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ProviderConsumeResetCreditOutcome, ProviderConsumeResetCreditInput, ServerProviderResetCredits, ServerProviderUsageWindow, type UsageLimitHistorySeries } from "@t3tools/contracts/providerUsageLimits";
+import { UsageProviderKind } from "@t3tools/contracts/usage";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {

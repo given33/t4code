@@ -1,26 +1,9 @@
-import {
-  NodeId,
-  CommandId,
-  isOrchestrationV2WorkActive,
-  OrchestrationV2DomainEvent,
-  OrchestrationV2StoredEvent,
-  type OrchestrationV2PlanArtifact,
-  type OrchestrationV2Run,
-  type OrchestrationV2RuntimeRequest,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2ThreadProjection,
-  type ModelSelection,
-  OrchestrationV2ProviderTurn,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ProviderThreadId,
-  ProviderTurnId,
-  RawEventId,
-  RunAttemptId,
-  RunId,
-  type RuntimeRequestId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { NodeId, CommandId, ProviderSessionId, ProviderThreadId, ProviderTurnId, RawEventId, RunAttemptId, RunId, ThreadId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { isOrchestrationV2WorkActive, OrchestrationV2DomainEvent, OrchestrationV2StoredEvent, OrchestrationV2PlanArtifact, OrchestrationV2Run, OrchestrationV2RuntimeRequest, OrchestrationV2Subagent, OrchestrationV2ThreadProjection, OrchestrationV2ProviderTurn } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+
+
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";

@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
+import {
+  type OrchestrationMessageContext,
+  ReviewCommentContextRecord,
+} from "@t3tools/contracts/composerContext";
 import * as Schema from "effect/Schema";
-import { ReviewCommentContextRecord, type OrchestrationMessageContext } from "@t3tools/contracts";
 import { diffChangeMarker } from "@t3tools/shared/diffExcerpt";
 import {
   legacyReviewCommentSpans,

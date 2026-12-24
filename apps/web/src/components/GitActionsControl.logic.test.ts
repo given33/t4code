@@ -1,4 +1,5 @@
-import { SourceControlProviderKind, type VcsStatusResult } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import type { VcsStatusResult } from "@t3tools/contracts/git";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { resolveAutoFeatureBranchName } from "@t3tools/shared/git";
 import { assert, describe, it } from "vite-plus/test";

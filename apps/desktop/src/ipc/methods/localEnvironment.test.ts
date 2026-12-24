@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { DesktopRelayProbeResultSchema } from "@t3tools/contracts";
+import { DesktopRelayProbeResultSchema } from "@t3tools/contracts/ipc";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpClient from "effect/http/HttpClient";

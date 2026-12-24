@@ -5,7 +5,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { T4PluginId, type T4PluginManifest } from "@t3tools/contracts";
+import { T4PluginId, type T4PluginManifest } from "@t3tools/contracts/t4/plugin";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

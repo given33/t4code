@@ -1,19 +1,7 @@
-import {
-  authScopeRequiredResponse,
-  AuthSourceControlWriteScope,
-  CommandId,
-  EnvironmentAuthorizationError,
-  NonNegativeInt,
-  OrchestrationV2ProviderSessionJson,
-  type T4InspectKillResult,
-  type T4KillDispatchedTarget,
-  type T4KillWarning,
-  T4LifecycleError,
-  type T4SafeKillInput,
-  type T4SafeKillResult,
-  ThreadId,
-  trimAsciiWhitespace,
-} from "@t3tools/contracts";
+import { authScopeRequiredResponse, AuthSourceControlWriteScope, EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
+import { CommandId, NonNegativeInt, ThreadId, trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2ProviderSessionJson } from "@t3tools/contracts/orchestrationV2";
+import { type T4InspectKillResult, type T4KillDispatchedTarget, type T4KillWarning, T4LifecycleError, type T4SafeKillInput, type T4SafeKillResult } from "@t3tools/contracts/t4/threadLifecycle";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";

@@ -1,33 +1,9 @@
-import {
-  AuthAccessTokenType,
-  AuthAccessWriteScope,
-  AuthMcpClientAccess,
-  AuthOrchestrationOperateScope,
-  AuthAdministrativeClientScopes,
-  AuthStandardClientScopes,
-  type AuthAccessTokenResult,
-  type AuthBrowserSessionResult,
-  type AuthClientMetadata,
-  type AuthClientSession,
-  type AuthConnectDevice,
-  type AuthCreatePairingCredentialInput,
-  type AuthEnvironmentScope,
-  type AuthPairingLink,
-  type AuthPairingCredentialResult,
-  type AuthSessionId,
-  type AuthSessionState,
-  authScopeResponse,
-  type ServerAuthDescriptor,
-  type ServerAuthSessionMethod,
-  type AuthWebSocketTicketResult,
-  type AuthWebSocketTicketUse,
-  DpopFailureReason,
-  type DpopFailureReason as DpopFailureReasonType,
-  EnvironmentAuthCredentialFailureReason,
-  type EnvironmentAuthCredentialFailureReason as EnvironmentAuthCredentialFailureReasonType,
-  mcpClientScopes,
-  TAILNET_SUBJECT_PREFIX,
-} from "@t3tools/contracts";
+import { AuthAccessTokenType, AuthAccessWriteScope, AuthMcpClientAccess, AuthOrchestrationOperateScope, AuthAdministrativeClientScopes, AuthStandardClientScopes, authScopeResponse, mcpClientScopes, AuthAccessTokenResult, AuthBrowserSessionResult, AuthClientMetadata, AuthClientSession, AuthConnectDevice, AuthCreatePairingCredentialInput, AuthEnvironmentScope, AuthPairingLink, AuthPairingCredentialResult, AuthSessionState, ServerAuthDescriptor, ServerAuthSessionMethod, AuthWebSocketTicketResult, AuthWebSocketTicketUse } from "@t3tools/contracts/auth";
+import { AuthSessionId, DpopFailureReason as DpopFailureReasonType, DpopFailureReason } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentAuthCredentialFailureReason, EnvironmentAuthCredentialFailureReason as EnvironmentAuthCredentialFailureReasonType } from "@t3tools/contracts/environmentHttp";
+import { TAILNET_SUBJECT_PREFIX } from "@t3tools/contracts/tailnet";
+
+
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as Context from "effect/Context";

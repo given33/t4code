@@ -1,8 +1,6 @@
-import {
-  AuthSourceControlWriteScope,
-  type OrchestrationV2Command,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type { RpcGroup } from "effect/rpc";

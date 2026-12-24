@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, UsageLimitsCardDisplayPreference } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { UsageLimitsCardDisplayPreference } from "@t3tools/contracts/settings";
 import {
   cleanCardDisplayPreference,
   moveUsageCardAccount,

@@ -1,3 +1,7 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ServerProvider, ServerProviderSlashCommand, ServerProviderUpdateState, ServerProviderVersionAdvisoryStatus } from "@t3tools/contracts/server";
+import { ClaudeSettings, CodexSettings, DEFAULT_SERVER_SETTINGS, ServerSettings, ServerSettings as ContractServerSettings } from "@t3tools/contracts/settings";
 import { vi } from "vite-plus/test";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as CodexInstallation from "./CodexInstallation.ts";
@@ -23,22 +27,10 @@ import * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import {
-  EnvironmentId,
-  ClaudeSettings,
-  CodexSettings,
-  DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ServerSettings,
-  ServerProvider,
-  type ServerProviderSlashCommand,
-  type ServerProviderUpdateState,
-  type ServerProviderVersionAdvisoryStatus,
-  type ServerSettings as ContractServerSettings,
-} from "@t3tools/contracts";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
+
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { WindowsShellEnvironment } from "@t3tools/shared/shell";
 import { deepMerge } from "@t3tools/shared/Struct";

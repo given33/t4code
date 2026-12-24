@@ -1,23 +1,15 @@
 import { mSource } from "gt-react";
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
 import { canPerformPullRequestAction } from "@t3tools/client-runtime/pull-request-actions";
-import {
-  GitCommandError,
-  IssueOperationError,
-  ProjectId,
-  type PullRequestCheck,
-  type PullRequestComment,
-  type PullRequestDetail,
-  type PullRequestDetailView,
-  type PullRequestRef,
-  type PullRequestReviewThread,
-  type PullRequestState,
-  type RepositoryIdentity,
-  type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+import { GitCommandError } from "@t3tools/contracts/git";
+import { IssueOperationError } from "@t3tools/contracts/issue";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestCheck, PullRequestComment, PullRequestDetail, PullRequestDetailView, PullRequestRef, PullRequestReviewThread, PullRequestState } from "@t3tools/contracts/pullRequest";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 import {
   formatComposerContextReference,
@@ -43,14 +35,12 @@ import {
   pullRequestConversationItemComments,
   pullRequestConversationItems,
   appendHandoff,
-  isPullRequestVerdictStale,
   isStackedPullRequestBase,
   loadingPullRequestCheckoutCommand,
   pullRequestPanelContext,
   threadPullRequestPanelTarget,
   visibleBody,
   latestPullRequestReviewOutcomes,
-  newestPullRequestCommitAt,
   mergePullRequestThreadComments,
   orderPullRequestComments,
   pullRequestCheckoutCommand,
@@ -260,12 +250,19 @@ describe("review verdicts", () => {
     });
 
     expect(
-      latestPullRequestReviewOutcomes([
-        review("r3", "bilal", "APPROVED", "2026-07-03T00:00:00Z"),
-        review("r1", "bilal", "CHANGES_REQUESTED", "2026-07-01T00:00:00Z"),
-        review("r2", "octocat", "CHANGES_REQUESTED", "2026-07-02T00:00:00Z"),
-        review("r4", "octocat", "COMMENTED", "2026-07-04T00:00:00Z"),
-      ]).map((entry) => [entry.actor?.login, entry.outcome]),
+      latestPullRequestReviewOutcomes({
+        commits: [],
+        comments: [
+          {
+            ...review("reset", "sasha", "APPROVED", "2026-07-04T00:00:00Z"),
+            approvalConfirmed: false,
+          },
+          review("r3", "bilal", "APPROVED", "2026-07-03T00:00:00Z"),
+          review("r1", "bilal", "CHANGES_REQUESTED", "2026-07-01T00:00:00Z"),
+          review("r2", "octocat", "CHANGES_REQUESTED", "2026-07-02T00:00:00Z"),
+          review("r4", "octocat", "COMMENTED", "2026-07-04T00:00:00Z"),
+        ],
+      }).map((entry) => [entry.actor?.login, entry.outcome]),
     ).toEqual([
       ["bilal", "approved"],
       ["octocat", "changes-requested"],
@@ -284,49 +281,45 @@ describe("review verdicts", () => {
     });
 
     expect(
-      latestPullRequestReviewOutcomes([review("2026-07-01T00:00:00Z")], commits)[0]?.stale,
+      latestPullRequestReviewOutcomes({
+        comments: [review("2026-07-01T00:00:00Z")],
+        commits,
+      })[0]?.stale,
     ).toBe(true);
     expect(
-      latestPullRequestReviewOutcomes([review("2026-07-06T00:00:00Z")], commits)[0]?.stale,
+      latestPullRequestReviewOutcomes({
+        comments: [review("2026-07-06T00:00:00Z")],
+        commits,
+      })[0]?.stale,
     ).toBe(false);
-    expect(latestPullRequestReviewOutcomes([review("2026-07-01T00:00:00Z")], [])[0]?.stale).toBe(
-      false,
-    );
-  });
-
-  it("orders instants rather than their text, so a UTC offset cannot invert them", () => {
     expect(
-      newestPullRequestCommitAt([
-        { oid: "a", messageHeadline: "", committedDate: "2026-07-05T00:30:00Z" },
-        { oid: "b", messageHeadline: "", committedDate: "2026-07-05T01:00:00+02:00" },
-      ]),
-    ).toBe("2026-07-05T00:30:00Z");
-    expect(isPullRequestVerdictStale("2026-07-05T00:30:00Z", "2026-07-05T01:00:00+02:00")).toBe(
-      false,
-    );
-    expect(isPullRequestVerdictStale("2026-07-01T00:00:00Z", "not a date")).toBe(false);
-    expect(
-      newestPullRequestCommitAt([{ oid: "a", messageHeadline: "", committedDate: "not a date" }]),
-    ).toBeNull();
+      latestPullRequestReviewOutcomes({
+        comments: [review("2026-07-01T00:00:00Z")],
+        commits: [],
+      })[0]?.stale,
+    ).toBe(false);
   });
 
   it("shows nothing for a reviewer whose verdict was dismissed", () => {
     expect(
-      latestPullRequestReviewOutcomes([
-        {
-          ...TIMELINE_SOURCE.comments[0]!,
-          kind: "review",
-          reviewState: "APPROVED",
-          createdAt: "2026-07-01T00:00:00Z",
-        },
-        {
-          ...TIMELINE_SOURCE.comments[0]!,
-          id: "c2",
-          kind: "review",
-          reviewState: "DISMISSED",
-          createdAt: "2026-07-02T00:00:00Z",
-        },
-      ]),
+      latestPullRequestReviewOutcomes({
+        commits: [],
+        comments: [
+          {
+            ...TIMELINE_SOURCE.comments[0]!,
+            kind: "review",
+            reviewState: "APPROVED",
+            createdAt: "2026-07-01T00:00:00Z",
+          },
+          {
+            ...TIMELINE_SOURCE.comments[0]!,
+            id: "c2",
+            kind: "review",
+            reviewState: "DISMISSED",
+            createdAt: "2026-07-02T00:00:00Z",
+          },
+        ],
+      }),
     ).toEqual([]);
   });
 });

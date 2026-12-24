@@ -1,4 +1,4 @@
-import { EnvironmentId, IsoDateTime, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, IsoDateTime, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { SyncedDraftPayload } from "@t3tools/client-runtime/t4/synced-drafts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

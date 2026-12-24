@@ -1,9 +1,6 @@
-import {
-  type T4ActiveWait,
-  type T4ActiveWaitEvent,
-  type ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type { T4ActiveWait, T4ActiveWaitEvent } from "@t3tools/contracts/t4/activeWait";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Stream from "effect/Stream";
 import type { Atom } from "effect/reactivity";
 import { mSource, msg, part, plural } from "gt-i18n";

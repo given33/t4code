@@ -2,12 +2,9 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
-import {
-  AuthSourceControlWriteScope,
-  type ScopedThreadRef,
-  type T4InspectKillResult,
-  type T4LifecycleKillMode,
-} from "@t3tools/contracts";
+import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { T4InspectKillResult, T4LifecycleKillMode } from "@t3tools/contracts/t4/threadLifecycle";
 import { T, useGT, useMessages } from "gt-react";
 import { AlertTriangleIcon, GitBranchIcon, Loader2Icon } from "lucide-react";
 import { useEffect, useState } from "react";

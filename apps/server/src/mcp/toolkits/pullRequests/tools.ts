@@ -1,31 +1,13 @@
-import {
-  GitCommandFailureReason,
-  GitManagerFailureReason,
-  GitRefName,
-  McpCapabilityUnavailableError,
-  OrchestratorMcpEnvironmentTarget,
-  OrchestratorMcpFailure,
-  PositiveInt,
-  PullRequestCheck,
-  PullRequestCommentKind,
-  PullRequestChecksState,
-  PullRequestInvolvement,
-  PullRequestListState,
-  PullRequestMergeability,
-  PullRequestMergeMethod,
-  PullRequestReviewVerdict,
-  PullRequestReviewDecision,
-  PullRequestReviewGuide,
-  PullRequestReviewGuideRun,
-  PullRequestState,
-  PullRequestUnavailableError,
-  PullRequestVisibility,
-  PullRequestWatchUntil,
-  SourceControlFailureReason,
-  ThreadPullRequestLinkSource,
-  TrimmedNonEmptyString,
-  ThreadId,
-} from "@t3tools/contracts";
+import { PositiveInt, TrimmedNonEmptyString, ThreadId, GitRefName } from "@t3tools/contracts/baseSchemas";
+import { GitCommandFailureReason, GitManagerFailureReason } from "@t3tools/contracts/git";
+import { OrchestratorMcpEnvironmentTarget, OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { McpCapabilityUnavailableError } from "@t3tools/contracts/previewAutomation";
+import { PullRequestCheck, PullRequestCommentKind, PullRequestChecksState, PullRequestInvolvement, PullRequestListState, PullRequestMergeability, PullRequestMergeMethod, PullRequestReviewVerdict, PullRequestReviewDecision, PullRequestState, PullRequestUnavailableError, PullRequestVisibility } from "@t3tools/contracts/pullRequest";
+import { PullRequestReviewGuide, PullRequestReviewGuideRun } from "@t3tools/contracts/pullRequestReviewGuide";
+import { SourceControlFailureReason } from "@t3tools/contracts/sourceControl";
+import { PullRequestWatchUntil, ThreadPullRequestLinkSource } from "@t3tools/contracts/threadPullRequest";
+
+
 import * as Schema from "effect/Schema";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";
@@ -668,6 +650,10 @@ export const ReadPullRequestResult = Schema.Struct({
   ),
   conversation: Schema.optional(
     Schema.Struct({
+      currentApprovers: Schema.optional(Schema.Array(Schema.String)).annotate({
+        description:
+          "Current approver logins confirmed independently of incomplete comment history.",
+      }),
       reviewThreads: Schema.optional(
         Schema.Array(
           Schema.Struct({
@@ -689,6 +675,12 @@ export const ReadPullRequestResult = Schema.Struct({
             kind: PullRequestCommentKind,
             path: Schema.NullOr(Schema.String),
             reviewState: Schema.NullOr(Schema.String),
+            approvalConfirmed: Schema.optional(
+              Schema.Boolean.annotate({
+                description:
+                  "Whether this approval is confirmed as current. When false, treat APPROVED as history only.",
+              }),
+            ),
           }),
         ),
       ),

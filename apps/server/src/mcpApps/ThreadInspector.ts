@@ -1,20 +1,6 @@
-import {
-  type ProviderContextBreakdown,
-  type ProviderContextCategory,
-  type ProviderContextMemoryFile,
-  type ProviderContextSkill,
-  ProviderMcpControlError,
-  type ProviderMcpReconnectInput,
-  type ProviderMcpReconnectResult,
-  type ProviderMcpServerEntry,
-  type ProviderMcpToggleInput,
-  type ProviderMcpToggleResult,
-  type ProviderThreadId,
-  ProviderThreadInspectError,
-  type ProviderThreadInspectInput,
-  type ProviderThreadInspectResult,
-  type ThreadTokenUsageSnapshot,
-} from "@t3tools/contracts";
+import { type ProviderContextBreakdown, type ProviderContextCategory, type ProviderContextMemoryFile, type ProviderContextSkill, ProviderMcpControlError, type ProviderMcpReconnectInput, type ProviderMcpReconnectResult, type ProviderMcpServerEntry, type ProviderMcpToggleInput, type ProviderMcpToggleResult, ProviderThreadInspectError, type ProviderThreadInspectInput, type ProviderThreadInspectResult } from "@t3tools/contracts/provider";
+import type { ProviderThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadTokenUsageSnapshot } from "@t3tools/contracts/providerRuntime";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

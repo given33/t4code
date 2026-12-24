@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   type RelayHostRequest,
   type RelayClientDeviceRecord,
@@ -10,7 +10,8 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as TestClock from "effect/testing/TestClock";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { Atom } from "effect/reactivity";
 import { afterEach, vi } from "vite-plus/test";
 
 import { hostRequestNotice, hostRequestPollMs } from "./hostRequestNotice.ts";

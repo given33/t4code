@@ -1,4 +1,5 @@
-import type { AssistantCitation, EnvironmentId } from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useMemo } from "react";
 
 import type { AssistantImageCitationSourceContextValue } from "../../../state/mediaActions";

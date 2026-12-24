@@ -1,4 +1,5 @@
-import type { ChatAttachment, EnvironmentId } from "@t3tools/contracts";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useState, type ComponentType } from "react";
 
 import type { FilePreviewSource } from "../../../components/ui/FilePreviewModal";

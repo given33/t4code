@@ -1,10 +1,8 @@
+import { makeProviderSettingsSchema } from "@t3tools/contracts/settings";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { SettingsSecretValue } from "@t3tools/contracts/settingsSecretValue";
+import { TrimmedString } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  makeProviderSettingsSchema,
-  ProviderDriverKind,
-  SettingsSecretValue,
-  TrimmedString,
-} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 
@@ -15,7 +13,7 @@ import {
   reconcileRowsDraft,
   seedRowsDraft,
   toCommandArgumentRows,
-} from "./ProviderSettingsForm";
+} from "@t3tools/client-runtime/provider-settings-form";
 
 describe("ProviderSettingsForm helpers", () => {
   it("links the Bitbucket API token description to token creation with the required scopes", () => {

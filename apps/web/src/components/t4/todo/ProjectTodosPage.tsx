@@ -1,11 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef, scopedProjectKey } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ProjectId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 import {
   CalendarDaysIcon,

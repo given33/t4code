@@ -1,23 +1,12 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2ServerCommand as OrchestrationCommand,
-  PullRequestOperationError,
-  type OrchestrationProjectShell,
-  type PullRequestActionInput,
-  type PullRequestDiffResult,
-  type PullRequestSubmitReviewInput,
-  type PullRequestActivity,
-  type PullRequestListInput,
-  type PullRequestDetail,
-  type PullRequestRef,
-  type PullRequestReviewGuideResult,
-  type ThreadPullRequestLink,
-  type RuntimeMode,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type { OrchestrationV2ServerCommand as OrchestrationCommand } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { PullRequestOperationError, PullRequestActionInput, PullRequestActivity, PullRequestDetail, PullRequestDiffResult, PullRequestListInput, PullRequestRef, PullRequestSubmitReviewInput } from "@t3tools/contracts/pullRequest";
+import { PullRequestReviewGuideResult } from "@t3tools/contracts/pullRequestReviewGuide";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { describe, expect, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -28,7 +17,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { McpSchema, type Tool } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import type * as Tool from "effect/ai/Tool";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 
 import * as GitManager from "../../../git/GitManager.ts";
@@ -841,8 +831,17 @@ describe("source control tools", () => {
               ...activity,
               comments: [
                 { ...edited, kind: "issue-comment" as const, path: null, reviewState: null },
+                {
+                  ...edited,
+                  id: "reset",
+                  kind: "review" as const,
+                  path: null,
+                  reviewState: "APPROVED",
+                  approvalConfirmed: false,
+                },
               ],
-              commentCount: 1,
+              commentCount: 2,
+              currentApprovers: [{ login: "julius", name: null, avatarUrl: null }],
               reviewThreads: activity.reviewThreads.map((thread) => ({
                 ...thread,
                 comments: [edited],
@@ -884,8 +883,12 @@ describe("source control tools", () => {
       });
       const commentsOnly = yield* harness.call("pull_request_read", { include: ["comments"] });
       expect(commentsOnly.conversation?.truncated).toBe(false);
+      expect(commentsOnly.conversation?.currentApprovers).toEqual(["julius"]);
       const timestamps = { createdAt: edited.createdAt, editedAt: edited.editedAt };
       expect(commentsOnly.conversation?.comments?.[0]).toMatchObject(timestamps);
+      expect(
+        commentsOnly.conversation?.comments?.find((comment) => comment.id === "reset"),
+      ).toMatchObject({ reviewState: "APPROVED", approvalConfirmed: false });
       expect(result.conversation?.reviewThreads?.[0]?.comments[0]).toMatchObject(timestamps);
       const threadsOnly = yield* harness.call("pull_request_read", { include: ["threads"] });
       expect(threadsOnly.conversation?.truncated).toBe(true);

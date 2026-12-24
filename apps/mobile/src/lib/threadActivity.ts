@@ -63,30 +63,12 @@ import {
   type T3McpToolPresentation,
 } from "@t3tools/shared/t3McpToolPresentation";
 import { resolveT3McpToolPresentation } from "@t3tools/shared/t3McpToolPresentationCopy";
-import type {
-  ChatAttachment,
-  EnvironmentId,
-  MessageId,
-  OrchestrationV2Actor,
-  OrchestrationV2CreationSource,
-  OrchestrationV2ExecutionNode,
-  OrchestrationMessageContext,
-  OrchestrationV2ProjectedTurnItem,
-  OrchestrationV2RunAttempt,
-  OrchestrationV2RunStatus,
-  OrchestrationV2TurnItem,
-  OrchestrationV2UserMessageInputIntent,
-  RunAttemptId,
-  ScheduledTaskId,
-  TurnItemId,
-} from "@t3tools/contracts";
-import {
-  idleCompactionOf,
-  isCompactionCommandMessage,
-  RUN_STOPPED_BY_PROVIDER_REASON,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { EnvironmentId, MessageId, RunAttemptId, ScheduledTaskId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Actor, OrchestrationV2ConversationMessage, OrchestrationV2CreationSource, OrchestrationV2ExecutionNode, OrchestrationV2IdleCompaction, OrchestrationV2LinkedSender, OrchestrationV2ProjectedTurnItem, OrchestrationV2RunAttempt, OrchestrationV2RunStatus, OrchestrationV2TurnItem, OrchestrationV2UserMessageInputIntent } from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import { idleCompactionOf, isCompactionCommandMessage, RUN_STOPPED_BY_PROVIDER_REASON } from "@t3tools/contracts/orchestrationV2";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   classifyToolActivity,
   collectToolFilePaths,
@@ -163,8 +145,8 @@ export interface ThreadFeedActivity {
 }
 
 export interface ThreadFeedMessage {
-  readonly mediaSizes?: import("@t3tools/contracts").OrchestrationV2ConversationMessage["mediaSizes"];
-  readonly context?: import("@t3tools/contracts").OrchestrationMessageContext | undefined;
+  readonly mediaSizes?: OrchestrationV2ConversationMessage["mediaSizes"];
+  readonly context?: OrchestrationMessageContext | undefined;
   readonly id: MessageId;
   readonly role: "user" | "assistant";
   readonly text: string;
@@ -176,8 +158,8 @@ export interface ThreadFeedMessage {
   readonly creationSource?: OrchestrationV2CreationSource;
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly senderThreadId?: ThreadId;
-  readonly linkedSender?: import("@t3tools/contracts").OrchestrationV2LinkedSender;
-  readonly idleCompaction?: import("@t3tools/contracts").OrchestrationV2IdleCompaction;
+  readonly linkedSender?: OrchestrationV2LinkedSender;
+  readonly idleCompaction?: OrchestrationV2IdleCompaction;
   readonly visibility: OrchestrationV2ProjectedTurnItem["visibility"];
   readonly sourceThreadId: ThreadId;
   readonly createdAt: string;
@@ -249,6 +231,19 @@ export function feedEntryHistoryEndOrdinal(entry: ThreadFeedEntry): number | und
     return entry.activities.at(-1)?.projectedItem.item.ordinal;
   }
   return entry.historyEndOrdinal;
+}
+
+/** Whether a reply's response is still being written, so its footer has to wait. */
+export function feedReplyIsInProgress(
+  message: Pick<{ readonly runId: RunId | null; readonly streaming: boolean }, "runId" | "streaming">,
+  active: { readonly unsettledRunId: RunId | null; readonly runlessWorkActive: boolean },
+): boolean {
+  return (
+    message.streaming ||
+    (message.runId === null
+      ? active.runlessWorkActive
+      : message.runId === active.unsettledRunId)
+  );
 }
 
 type ThreadFeedEntryContent =
@@ -3300,4 +3295,19 @@ export function buildThreadFeed(
           };
   }
   return feed;
+}
+
+export function terminalAnswerIds(feed: ReadonlyArray<ThreadFeedEntry>): ReadonlySet<MessageId> {
+  const lastAnswerByResponse = new Map<string, MessageId>();
+  let runlessKey = "runless";
+  for (const entry of feed) {
+    if (entry.type !== "message") continue;
+    const { message } = entry;
+    if (message.role === "user") {
+      runlessKey = `runless:${message.id}`;
+    } else if (!isAsyncFeedMessage(message)) {
+      lastAnswerByResponse.set(message.runId ?? runlessKey, message.id);
+    }
+  }
+  return new Set(lastAnswerByResponse.values());
 }

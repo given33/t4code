@@ -1,11 +1,5 @@
-import {
-  USAGE_CONTRACT_VERSION,
-  UsageProviderKind,
-  type EnvironmentId,
-  type UsageModelFilter,
-  type UsageSummary,
-  type UsageSummaryInput,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { USAGE_CONTRACT_VERSION, UsageProviderKind, type UsageModelFilter, type UsageSummary, type UsageSummaryInput } from "@t3tools/contracts/usage";
 import * as Schema from "effect/Schema";
 import type { Atom, AtomRegistry } from "effect/reactivity";
 

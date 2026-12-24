@@ -174,6 +174,13 @@ For failures after signing in to T4 Connect, see
 
 ## Reclaim database space
 
+T4 Code returns freed space to the disk in the background while you keep
+working. With 1 GiB or more to return, that takes minutes to a few hours. To
+get it back at once, use **Reclaim** in **Settings → Maintenance** on any
+client. T4 Code on that machine goes offline for a few minutes, and running
+agents stop. Databases from older versions never shrink on their own until
+you do this once.
+
 T4 Code removes internal history older than a day on its own while it runs;
 your conversations are kept. Databases created before this shrank automatically
 still hold the freed space on disk until a one-time offline repair returns it

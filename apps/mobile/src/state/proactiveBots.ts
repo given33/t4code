@@ -16,18 +16,11 @@ import {
   type ScopedBotInboxCard,
   type UnifiedBotDispatchedTask,
 } from "@t3tools/client-runtime/t4/proactive-bots";
-import {
-  AuthOrchestrationReadScope,
-  classifyIdentitiesRealm,
-  resolveEnvironmentLabel,
-  type EnvironmentId,
-  type T4Bot,
-  type T4BotDispatchedPeerTask,
-  type T4BotInboxItem,
-  type T4BotQuietCheck,
-  type T4BotSentinel,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
+import { resolveEnvironmentLabel } from "@t3tools/contracts/server";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { T4Bot, T4BotDispatchedPeerTask, T4BotInboxItem, T4BotQuietCheck, T4BotSentinel } from "@t3tools/contracts/t4/bot";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useSyncExternalStore } from "react";
 

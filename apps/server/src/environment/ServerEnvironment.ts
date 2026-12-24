@@ -1,11 +1,7 @@
-import {
-  EnvironmentId,
-  ENVIRONMENT_NAME_MAX_LENGTH,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  type ExecutionEnvironmentDescriptor,
-  tailscaleStateFromBackend,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
+import { ENVIRONMENT_NAME_MAX_LENGTH, ORCHESTRATION_PROTOCOL_VERSION, ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import { tailscaleStateFromBackend } from "@t3tools/contracts/tailnet";
 import { findVoiceDecoder } from "@t3tools/shared/m4a";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@t3tools/shared/socketFrameParts";
@@ -271,6 +267,7 @@ export const make = Effect.gen(function* () {
       databaseStorage: true,
       textGeneratorUpdates: true,
       agentMcpServerUpdates: true,
+      projectMcpServerEdits: true,
       secretSourceCheck: true,
       projectWorktreeCleanup: true,
       settledWorktreeCleanup: true,

@@ -1,11 +1,7 @@
-import {
-  EnvironmentId,
-  PositiveInt,
-  type T4ActiveWait,
-  T4ExternalWatchId,
-  T4ThreadTaskId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, PositiveInt, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { T4ActiveWait } from "@t3tools/contracts/t4/activeWait";
+import { T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
+import { T4ThreadTaskId } from "@t3tools/contracts/t4/threadTask";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ThreadActiveWaitsMap } from "@t3tools/client-runtime/t4/active-waits";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";

@@ -1,5 +1,5 @@
 import { ThreadSyncError } from "@t3tools/client-runtime/state/threads";
-import { MessageId, PlanId, RunId } from "@t3tools/contracts";
+import { MessageId, PlanId, RunId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import type { TimelineEntry } from "../../session-logic";
 import {

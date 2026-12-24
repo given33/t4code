@@ -1,5 +1,5 @@
 import { environmentServerConfigsAtom } from "../../state/server";
-import { resolveEnvironmentLabel } from "@t3tools/contracts";
+import { resolveEnvironmentLabel } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
 import {

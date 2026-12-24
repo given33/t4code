@@ -1,6 +1,6 @@
 import { Button } from "../../components/ui/Button";
 import { QuestionAttachments } from "./QuestionAttachments";
-import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ThreadUserInputQuestion } from "@t3tools/client-runtime/state/thread-requests";
 import {
   markdownFieldsDirection,
@@ -466,7 +466,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       </ScrollView>
       <View className="gap-2 px-3 pb-3 pt-1.5">
         <Button
-          label={gt`Submit answers`}
+          label={questionCount === 1 ? gt`Submit answer` : gt`Submit answers`}
           fullWidth
           tone={props.answers ? "contrast" : "secondary"}
           disabled={!props.canOperateThread || responseDisabled || props.answers === null}

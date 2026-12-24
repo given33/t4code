@@ -17,16 +17,9 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  resolveEnvironmentLabel,
-  resolveEnvironmentMachineKind,
-  type ServerConfig,
-} from "@t3tools/contracts";
-import type {
-  RelayClientEnvironmentRecord,
-  RelayEnvironmentStatusResponse,
-} from "@t3tools/contracts/relay";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentLabel, resolveEnvironmentMachineKind, ServerConfig } from "@t3tools/contracts/server";
+import { RelayClientEnvironmentRecord, RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import * as Option from "effect/Option";
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";

@@ -1,15 +1,6 @@
-import {
-  type MessageId,
-  type OrchestrationV2ThreadShell,
-  type T4CiUnwatchInput,
-  type T4CiWatchInput,
-  type T4CiWatchListInput,
-  type T4CiWatchListResult,
-  type T4CiWatchResult,
-  T4ExternalWatchError,
-  T4ExternalWatchId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { type T4CiUnwatchInput, type T4CiWatchInput, type T4CiWatchListInput, type T4CiWatchListResult, type T4CiWatchResult, T4ExternalWatchError, T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
 import type { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

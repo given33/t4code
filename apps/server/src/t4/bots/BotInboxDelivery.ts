@@ -1,4 +1,5 @@
-import type { ProjectId, T4BotInboxItem } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { T4BotInboxItem } from "@t3tools/contracts/t4/bot";
 import {
   RelayApi,
   type RelayAgentActivityPublishProofPayload,

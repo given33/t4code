@@ -1,15 +1,6 @@
-import {
-  type AuthEnvironmentScope,
-  type AuthSessionId,
-  type AuthTailnetSignInResult,
-  AuthStandardClientScopes,
-  TAILNET_SUBJECT_PREFIX,
-  TailnetAccessError,
-  type TailnetDevice,
-  tailnetGrantSnippet,
-  TailnetSignInRefusedReason,
-  tailnetSubject,
-} from "@t3tools/contracts";
+import { type AuthEnvironmentScope, AuthStandardClientScopes } from "@t3tools/contracts/auth";
+import type { AuthSessionId } from "@t3tools/contracts/baseSchemas";
+import { type AuthTailnetSignInResult, TAILNET_SUBJECT_PREFIX, TailnetAccessError, type TailnetDevice, tailnetGrantSnippet, TailnetSignInRefusedReason, tailnetSubject } from "@t3tools/contracts/tailnet";
 import {
   isTailscaleIpv4Address,
   type TailscaleStatus,

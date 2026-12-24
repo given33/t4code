@@ -213,7 +213,8 @@
     "./notebookOutput": "./src/notebookOutput.ts",
     "./t4/cyberPolicyRecovery": "./src/t4/cyberPolicyRecovery.ts",
     "./telemetryScrub": "./src/telemetryScrub.ts",
-    "./codexQuestionBlocks": "./src/codexQuestionBlocks.ts"
+    "./codexQuestionBlocks": "./src/codexQuestionBlocks.ts",
+    "./mobileTheme": "./src/mobileTheme.ts"
   },
   "dependencies": {
     "@noble/curves": "catalog:",

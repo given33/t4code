@@ -1,11 +1,7 @@
-import {
-  PositiveInt,
-  type T4ActiveWait,
-  type T4ActiveWaitEvent,
-  T4ExternalWatchId,
-  T4ThreadTaskId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { PositiveInt, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { T4ActiveWait, T4ActiveWaitEvent } from "@t3tools/contracts/t4/activeWait";
+import { T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
+import { T4ThreadTaskId } from "@t3tools/contracts/t4/threadTask";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { describe, expect, it } from "@effect/vitest";

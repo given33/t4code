@@ -1,3 +1,20 @@
+import {
+  type EnvironmentId,
+  type ThreadId,
+  type TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  type VcsListRefsResult,
+  type VcsRef,
+} from "@t3tools/contracts/git";
+import { type OrchestrationV2GetTurnItemResult } from "@t3tools/contracts/orchestrationV2";
+import {
+  ProjectSearchContentsError,
+  PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH,
+  ProjectContentMatch,
+  ProjectEntry,
+  ProjectEntryKind,
+} from "@t3tools/contracts/project";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages, msg } from "gt-react";
@@ -15,28 +32,15 @@ import {
   type ThreadSearchResultsState,
   type ThreadSearchScope,
 } from "@t3tools/client-runtime/state/thread-search";
-import {
-  ProjectSearchContentsError,
-  PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH,
-} from "@t3tools/contracts";
 import { messageSearchTokens } from "@t3tools/shared/paletteSearch";
 import { normalizeThreadSearchQuery } from "@t3tools/shared/String";
 import { mergeBranchRefPages, type VcsRefTarget } from "@t3tools/client-runtime/state/vcs";
-import type {
-  EnvironmentId,
-  OrchestrationV2GetTurnItemResult,
-  ProjectContentMatch,
-  ProjectEntry,
-  ProjectEntryKind,
-  ThreadId,
-  TurnItemId,
-  VcsListRefsResult,
-  VcsRef,
-} from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useEffect, useState } from "react";
 
 import type { MessageResolver } from "../i18n/messages";

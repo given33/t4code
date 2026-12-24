@@ -856,7 +856,7 @@ export function parseMarkdownDocument(markdown: string): Root {
 
 export function markdownForNativeRendering(
   markdown: string,
-  fileLink: RegExp,
+  fileLink: RegExp | undefined,
   documentChecks?: FileLinkChecks,
 ): string {
   return transformNativeMarkdown(
@@ -1237,13 +1237,14 @@ function writePreparedCache(key: string, value: PreparedNativeMarkdown): void {
  */
 export function prepareNativeMarkdown(
   rawMarkdown: string,
-  fileLink: RegExp,
+  fileLink: RegExp | undefined,
   fileEmbedLabel?: (href: string, standalone: boolean) => string | null,
   mathEnabled = false,
 ): PreparedNativeMarkdown {
   const canCache = !rawMarkdown.includes("![");
+  const cacheKey = fileLink === undefined ? `${rawMarkdown}\u0000no-file-links` : rawMarkdown;
   if (canCache) {
-    const cached = readPreparedCache(rawMarkdown);
+    const cached = readPreparedCache(cacheKey);
     if (cached) return cached;
   }
 
@@ -1289,6 +1290,7 @@ export function prepareNativeMarkdown(
         const absStart = bomOffset + start;
         const absEnd = bomOffset + end;
         if (
+          fileLink !== undefined &&
           isInlineCodeFileLink(node.value, fileLink) &&
           parseMarkdownFileLink(node.value) !== null &&
           !/[<>]/.test(node.value)
@@ -1515,7 +1517,7 @@ export function prepareNativeMarkdown(
     inlineCodeUrls,
   };
   if (canCache) {
-    writePreparedCache(rawMarkdown, prepared);
+    writePreparedCache(cacheKey, prepared);
   }
   return prepared;
 }

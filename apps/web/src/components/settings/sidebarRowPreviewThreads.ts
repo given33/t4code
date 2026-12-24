@@ -1,14 +1,8 @@
 import { presentThreadShell, type EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import {
-  type EnvironmentId,
-  IssueTrackerKind,
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-  type ProviderInstanceId,
-  RunId,
-  RuntimeRequestId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { type EnvironmentId, ProjectId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-react";
 

@@ -1,10 +1,5 @@
-import {
-  PROVIDER_DISPLAY_NAMES,
-  type ProviderConsumeResetCreditInput,
-  type ServerProviderResetCredits,
-  type ServerProviderUsageLimits,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import type { ProviderConsumeResetCreditInput, ServerProviderResetCredits, ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import { mSource, msg, part, plural, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -14,6 +9,7 @@ import {
   cursorUsageWindowDetails as cursorUsageWindowDetailsBase,
   isActionableAuthLimitFailure,
   type LimitPool,
+  limitsNotice as limitsNoticeWith,
   nativeReport,
   resolveLimitPresentationLabel,
   type LimitPresentations,
@@ -63,18 +59,22 @@ export function collectExternalUsageLinks(presentations: LimitPresentations, res
   );
 }
 
+const limitNoticeCopy = (resolve: M) => ({
+  needsUsageAccess: () => resolve(msg("Allow usage access to show this agent's limits.")),
+  unsupported: () => resolve(msg("This account has no subscription limits.")),
+  probeFailed: () => resolve(msg("Could not read limits.")),
+  noLimitsReported: () => resolve(msg("No limits reported.")),
+  unreadProviders: (source: string, providers: string) =>
+    resolve(msg`${{ source }}: No Codex, Claude, or Grok accounts. Skipped ${{ providers }}.`),
+  noAccountsReported: (source: string) => resolve(msg`${{ source }}: No accounts reported.`),
+});
+
 /** @public */
 export function limitsNotice(
   limits: ServerProviderUsageLimits,
   resolve: M = mSource,
 ): string | null {
-  if (limits.unavailable?.reason === "unsupported") {
-    return limits.unavailable.message ?? resolve(msg("This account has no subscription limits."));
-  }
-  if (limits.unavailable?.reason === "probeFailed") {
-    return limits.unavailable.message ?? resolve(msg("Could not read limits."));
-  }
-  return limits.windows.length === 0 ? resolve(msg("No limits reported.")) : null;
+  return limitsNoticeWith(limits, limitNoticeCopy(resolve));
 }
 
 const LOCAL_SOURCE_CONFIG_ERROR_PATTERN =

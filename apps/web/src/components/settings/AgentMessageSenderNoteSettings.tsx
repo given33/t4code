@@ -1,9 +1,4 @@
-import {
-  AGENT_MESSAGE_SENDER_NOTE_MAX_CHARS,
-  AgentMessageSenderNoteMode,
-  DEFAULT_SERVER_SETTINGS,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { AGENT_MESSAGE_SENDER_NOTE_MAX_CHARS, AgentMessageSenderNoteMode, DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { msg, useGT, useMessages } from "gt-react";
 import { useRef } from "react";

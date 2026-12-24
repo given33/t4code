@@ -1,12 +1,8 @@
-import {
-  type AdvertisedEndpoint,
-  type DesktopUpdateState,
-  type DesktopWslState,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
+import type { DesktopUpdateState, DesktopWslState } from "@t3tools/contracts/ipc";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { createAdvertisedEndpoint } from "@t3tools/shared/advertisedEndpoint";
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { ServerClientSessionRecord } from "~/environments/primary";
 import {
   applyWslEnableSelection,
   isServerNetworkAccessible,
@@ -17,8 +13,6 @@ import {
   resolveTailscaleHttpsRow,
   resolveLocalVersionStatusLabel,
   selectQrEndpointOption,
-  sortDesktopClientSessions,
-  summarizeAuthorizedClients,
   togglePairingScopeSelection,
 } from "./ConnectionsSettings.logic";
 
@@ -373,27 +367,5 @@ describe("resolveLocalVersionStatusLabel", () => {
         canRetry: row.availableVersion !== null,
       }),
     ).toBe(row.expected);
-  });
-});
-
-describe("sortDesktopClientSessions", () => {
-  it("puts the current session first, then connected ones, then newest issued", () => {
-    const session = (sessionId: string, issuedAt: string, current = false, connected = false) =>
-      ({ sessionId, issuedAt, current, connected }) as unknown as ServerClientSessionRecord;
-    const sorted = sortDesktopClientSessions([
-      session("old", "2026-01-01T00:00:00.000Z"),
-      session("connected", "2026-01-02T00:00:00.000Z", false, true),
-      session("new", "2026-01-03T00:00:00.000Z"),
-      session("current", "2025-12-01T00:00:00.000Z", true),
-    ]);
-    expect(sorted.map((entry) => entry.sessionId)).toEqual(["current", "connected", "new", "old"]);
-  });
-});
-
-describe("summarizeAuthorizedClients", () => {
-  it("shows loading, not zero clients, until the access snapshot arrives", () => {
-    expect(summarizeAuthorizedClients(null, true)).toBe("Loading…");
-    expect(summarizeAuthorizedClients(null, false)).toBeNull();
-    expect(summarizeAuthorizedClients({ sessions: [], links: [] }, false)).toBe("0 clients");
   });
 });

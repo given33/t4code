@@ -1,37 +1,20 @@
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import { CommandId, ContextTransferId, EnvironmentId, MessageId, NodeId, ScheduledTaskId, ProjectId, ProviderThreadId, ProviderTurnId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import { GitCommandError } from "@t3tools/contracts/git";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { isLiveSubagentShell, OrchestrationV2ThreadShell, OrchestrationV2ContextTransfer, OrchestrationV2ConversationMessage, OrchestrationV2ExecutionNode, OrchestrationV2Run, OrchestrationV2RuntimeRequest, OrchestrationV2Subagent, OrchestrationV2ThreadShellSnapshot, OrchestrationV2StoredEvent, OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
+import { ORCHESTRATOR_MCP_RUNNING_TASK_NEXT, OrchestratorMcpCapabilitiesResult, OrchestratorMcpThreadListResult, OrchestratorMcpTarget } from "@t3tools/contracts/orchestratorMcp";
+import { Project } from "@t3tools/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
+import { ServerProvider } from "@t3tools/contracts/server";
+
 import * as Result from "effect/Result";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  CommandId,
-  ContextTransferId,
-  EnvironmentId,
-  GitCommandError,
-  isLiveSubagentShell,
-  MessageId,
-  NodeId,
-  ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
-  type OrchestratorMcpCapabilitiesResult,
-  type OrchestratorMcpThreadListResult,
-  type Project,
-  OrchestratorMcpTarget,
-  type OrchestrationV2ThreadShell,
-  type ScheduledTask,
-  type ScheduledTaskUpsertInput,
-  ScheduledTaskId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderThreadId,
-  ProviderTurnId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2ServerCommand,
-  type OrchestrationV2StoredEvent,
-  type OrchestrationV2ThreadProjection,
-  type ServerProvider,
-} from "@t3tools/contracts";
+
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -85,7 +68,12 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 
 const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 
+const layerConfig = ServerConfig.layerTest(process.cwd(), {
+  prefix: "t3-mcp-svc-",
+}).pipe(Layer.provide(NodeServices.layer));
+
 const layerOrchestratorService = OrchestratorMcpService.layer.pipe(
+  Layer.provide(layerConfig),
   Layer.provide(
     Layer.mock(ThreadLaunchService.ThreadLaunchService)({
       isNonGitProject: () => Effect.succeed(false),
@@ -200,6 +188,7 @@ describe("OrchestratorMcpService", () => {
               return snapshot;
             }),
           delegatedTaskResultPending: () => Effect.succeed(false),
+          recoveredQuestionPending: () => Effect.succeed(false),
           findAppOwnedTaskThreadId: () => Effect.succeed(null),
           dispatch: (command) =>
             Ref.update(acknowledgementCommandIds, (commandIds) => [
@@ -336,6 +325,7 @@ describe("OrchestratorMcpService", () => {
             readFails
               ? Effect.fail(new OrchestratorProjectionError({ threadId: childThreadId }))
               : Effect.succeed(awaitsRestart),
+          recoveredQuestionPending: () => Effect.succeed(false),
           dispatch: () => Ref.update(dispatched, (count) => count + 1).pipe(Effect.as({} as never)),
         }),
         ServerSettings.layerTest(),
@@ -492,6 +482,7 @@ describe("OrchestratorMcpService", () => {
           getThreadRecords: (threadId) =>
             Effect.succeed(threadId === parentThreadId ? parentProjection : childProjection()),
           delegatedTaskResultPending: () => Effect.succeed(false),
+          recoveredQuestionPending: () => Effect.succeed(false),
           dispatch: () => Effect.succeed({} as never),
         }),
         ServerSettings.layerTest(),
@@ -606,6 +597,8 @@ describe("OrchestratorMcpService", () => {
             Effect.succeed(threadId === parentThreadId ? parentProjection() : childProjection()),
           getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
           getProjectThreadRecords: () => Effect.succeed(childProjection()),
+          delegatedTaskResultPending: () => Effect.succeed(false),
+          recoveredQuestionPending: () => Effect.succeed(false),
           waitForThread: () =>
             Effect.succeed({
               threadId: childThreadId,
@@ -735,6 +728,7 @@ describe("OrchestratorMcpService", () => {
             getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
             listAppOwnedChildThreadIds: () => Effect.succeed([]),
             delegatedTaskResultPending: () => Effect.succeed(false),
+            recoveredQuestionPending: () => Effect.succeed(false),
             stopDelegatedTasks: () => Effect.void,
             cancelDelegatedTask: ({ command }) =>
               Ref.update(dispatched, (commands) => [...commands, command]),
@@ -1403,6 +1397,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             Effect.sync(() => (threadId === parentThreadId ? parentProjection([task()]) : child())),
           getThreadEventSequence: () => Effect.succeed(0),
           delegatedTaskResultPending: () => Effect.succeed(false),
+          recoveredQuestionPending: () => Effect.succeed(false),
           streamStoredEventsFrom: (input) =>
             input?.threadId === eventThreadId && input.eventType === eventType
               ? Stream.fromEffect(Deferred.succeed(subscribed, undefined)).pipe(
@@ -1534,6 +1529,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             ),
           getThreadEventSequence: () => Effect.succeed(0),
           delegatedTaskResultPending: () => Effect.succeed(false),
+          recoveredQuestionPending: () => Effect.succeed(false),
           streamStoredEventsFrom: () =>
             Stream.fromEffect(Deferred.succeed(subscribed, undefined)).pipe(
               Stream.drain,
@@ -2747,7 +2743,12 @@ describe("OrchestratorMcpService provider resolution", () => {
             );
           }
         }).pipe(
-          Effect.provide(OrchestratorMcpService.layer.pipe(Layer.provide(layerDependencies))),
+          Effect.provide(
+            OrchestratorMcpService.layer.pipe(
+              Layer.provide(layerConfig),
+              Layer.provide(layerDependencies),
+            ),
+          ),
         );
       }),
   );
@@ -2976,6 +2977,7 @@ describe("OrchestratorMcpService provider resolution", () => {
                 input.runId === childRunId ? Deferred.succeed(prepared, undefined) : Effect.void,
             }),
           ),
+          Layer.provide(layerConfig),
           Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
         );
 
@@ -3928,6 +3930,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       created?: Ref.Ref<ReadonlyArray<ScheduledTask>>,
     ) =>
       OrchestratorMcpService.layer.pipe(
+        Layer.provide(layerConfig),
         Layer.provide(
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
             isNonGitProject: () => Effect.succeed(false),
@@ -4162,6 +4165,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       } = { project: existing.modelSelection },
     ) =>
       OrchestratorMcpService.layer.pipe(
+        Layer.provide(layerConfig),
         Layer.provide(
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
             isNonGitProject: () => Effect.succeed(false),
@@ -5041,49 +5045,6 @@ describe("OrchestratorMcpService thread list", () => {
     ),
   );
 
-  it.effect("keeps workflow steps out of filtered thread lists", () =>
-    Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
-      const title = "Workflow listing";
-      for (const step of [false, true]) {
-        const id = step ? "workflow-step" : "ordinary";
-        yield* orchestrator.dispatch({
-          type: "thread.create",
-          commandId: CommandId.make(`create:${id}`),
-          threadId: ThreadId.make(`thread:${id}`),
-          projectId: ProjectId.make("project:workflow"),
-          title,
-          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          branch: null,
-          worktreePath: null,
-          createdBy: "system",
-          creationSource: "server",
-          ...(step
-            ? {
-                workflowRun: {
-                  environmentId: client.environmentId,
-                  runId: "run-1",
-                  workflow: "fix",
-                  step: "write",
-                },
-              }
-            : {}),
-        });
-      }
-      const listed = yield* mcp.listThreads(client, {
-        allProjects: true,
-        titleContains: title,
-      });
-      assert.deepStrictEqual(
-        listed.threads.map((row) => row.threadId),
-        ["thread:ordinary"],
-      );
-      assert.equal(listed.total, 1);
-    }).pipe(Effect.provide(layerOrchestratorMcp())),
-  );
 
   it.effect("lists snoozed threads across every project with allProjects", () =>
     Effect.gen(function* () {

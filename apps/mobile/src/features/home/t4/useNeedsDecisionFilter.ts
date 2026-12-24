@@ -1,6 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { isThreadNeedsDecision } from "@t3tools/client-runtime/t4/thread-lifecycle";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useState } from "react";
 
 import { scopedProjectKey, scopedThreadKey } from "../../../lib/scopedEntities";

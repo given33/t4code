@@ -8,7 +8,7 @@ import * as NodePath from "node:path";
 import * as NodeTls from "node:tls";
 
 import { describe, expect, it } from "@effect/vitest";
-import { PeerLinkSummary } from "@t3tools/contracts";
+import { PeerLinkSummary } from "@t3tools/contracts/peerLink";
 import { parseTailscaleStatus } from "@t3tools/tailscale";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

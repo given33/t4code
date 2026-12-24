@@ -1,11 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type UsageLimitsDisplayPreferences,
-  type UsageLimitsDisplayPreferencesPatch,
-  sessionGrantsScope,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope, sessionGrantsScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { UsageLimitsDisplayPreferences, UsageLimitsDisplayPreferencesPatch } from "@t3tools/contracts/settings";
 import type { LimitPresentations } from "@t3tools/shared/usageLimits";
 import {
   buildUsageLimitsDisplaySyncPatch,

@@ -1,11 +1,6 @@
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type SyncedComposerDraft,
-  type SyncedComposerDraftAttachment,
-  type SyncedDraftEvent,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SyncedComposerDraft, SyncedComposerDraftAttachment, SyncedDraftEvent } from "@t3tools/contracts/t4/syncedDraft";
 import {
   parseScopedThreadKey,
   scopedThreadKey,

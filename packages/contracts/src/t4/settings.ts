@@ -89,7 +89,7 @@ export const AntigravityUsageProbeFields = {
         options: ANTIGRAVITY_USAGE_PROBE_INTERVAL_OPTIONS,
         defaultValue: DEFAULT_ANTIGRAVITY_USAGE_PROBE_INTERVAL_MINUTES,
         clearWhenEmpty: "omit",
-        visibleWhen: { field: "usageProbeMode", equals: "auto" },
+        visibleWhen: { field: "usageProbeMode", values: ["auto"] },
       },
     }),
   ),

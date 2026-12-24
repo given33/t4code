@@ -4,7 +4,7 @@ import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import type { VcsStatusResult } from "@t3tools/contracts";
+import type { VcsStatusResult } from "@t3tools/contracts/git";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { mSource, msg, part, plural } from "gt-react-native";
 

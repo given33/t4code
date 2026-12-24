@@ -12,14 +12,9 @@ import {
   getOrCreateComposerDraftPayloads,
 } from "@t3tools/client-runtime/composer-editor/draft-history-cache";
 
-import {
-  ComposerContextId,
-  type ComposerContextRecord,
-  EnvironmentId,
-  MessageId,
-  type ServerProviderSkill,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ComposerContextId, type ComposerContextRecord } from "@t3tools/contracts/composerContext";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProviderSkill } from "@t3tools/contracts/server";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,

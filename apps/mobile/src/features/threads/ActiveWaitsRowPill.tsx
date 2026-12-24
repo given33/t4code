@@ -1,5 +1,5 @@
 import { formatActiveWaitBadge } from "@t3tools/client-runtime/t4/active-waits";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useMessages } from "gt-react-native";
 import { View } from "react-native";
 

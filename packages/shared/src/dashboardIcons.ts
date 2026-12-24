@@ -1,4 +1,4 @@
-import type { ProjectIconOverride } from "@t3tools/contracts";
+import type { ProjectIconOverride } from "@t3tools/contracts/project";
 
 export const DASHBOARD_ICONS_CDN_URL = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons";
 

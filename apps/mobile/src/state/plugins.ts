@@ -6,16 +6,9 @@ import {
   T4PluginLinkBatcher,
   type T4PluginMatchedPresentation,
 } from "@t3tools/client-runtime/t4/plugins";
-import {
-  AuthEnvironmentMaintainScope,
-  AuthOrchestrationReadScope,
-  collectBarePluginLinks,
-  type EnvironmentId,
-  type T4PluginCommandInput,
-  type T4PluginCommandResult,
-  type T4PluginRegistrySnapshot,
-  type T4PluginTextLinkMatch,
-} from "@t3tools/contracts";
+import { AuthEnvironmentMaintainScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { collectBarePluginLinks, type T4PluginCommandInput, type T4PluginCommandResult, type T4PluginRegistrySnapshot, type T4PluginTextLinkMatch } from "@t3tools/contracts/t4/plugin";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 

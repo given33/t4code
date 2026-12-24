@@ -1,17 +1,11 @@
+import { AuthFilesystemReadScope, AuthOrchestrationOperateScope, AuthSettingsWriteScope, AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import { EnvironmentAuthenticatedPrincipal, EnvironmentHttpApi, EnvironmentVoiceBodyLimit } from "@t3tools/contracts/environmentHttp";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import { requiredScopesForServerSettingsPatch } from "@t3tools/contracts/settings";
+import { EnvironmentSpeechModels } from "@t3tools/contracts/speech";
 import { hasM4aHeader } from "@t3tools/shared/m4a";
 import { decodeSpeechUpload } from "@t3tools/shared/speech";
-import {
-  AuthFilesystemReadScope,
-  AuthOrchestrationOperateScope,
-  AuthSettingsWriteScope,
-  type AuthEnvironmentScope,
-  EnvironmentAuthenticatedPrincipal,
-  EnvironmentHttpApi,
-  type EnvironmentSpeechModels,
-  EnvironmentVoiceBodyLimit,
-  requiredScopesForServerSettingsPatch,
-  TextGenerationError,
-} from "@t3tools/contracts";
+
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -61,6 +55,7 @@ const mapSpeechError = <A, R>(effect: Effect.Effect<A, SpeechService.SpeechError
       SpeechBusyError: () => failEnvironmentInvalidRequest("speech_busy"),
       SpeechDownloadCancelledError: () => failEnvironmentInvalidRequest("speech_busy"),
       SpeechModelNotFoundError: () => failEnvironmentInvalidRequest("invalid_command"),
+      SpeechModelUnmatchedError: () => failEnvironmentInvalidRequest("speech_model_unmatched"),
       SpeechOperationError: (error) =>
         failEnvironmentInternal(
           "internal_error",

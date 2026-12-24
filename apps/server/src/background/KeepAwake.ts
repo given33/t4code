@@ -12,10 +12,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import {
-  OrchestrationV2PendingBackgroundTask,
-  type OrchestrationV2DomainEvent,
-} from "@t3tools/contracts";
+import { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
+import { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";

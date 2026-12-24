@@ -1,19 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import {
-  IsoDateTime,
-  PositiveInt,
-  PROJECT_TODO_LIST_MAX_BYTES,
-  PROJECT_TODO_MAX_BODY_BYTES,
-  ProjectId,
-  ProjectTodoId,
-  ThreadId,
-  utf8ByteLength,
-  type OrchestrationV2ThreadShell,
-  type Project,
-  type ProjectTodoCursor,
-  type ProjectTodoListResult,
-} from "@t3tools/contracts";
+import { IsoDateTime, PositiveInt, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { PROJECT_TODO_LIST_MAX_BYTES, PROJECT_TODO_MAX_BODY_BYTES, ProjectTodoId, utf8ByteLength, type ProjectTodoCursor, type ProjectTodoListResult } from "@t3tools/contracts/t4/projectTodo";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { Project } from "@t3tools/contracts/project";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,29 +1,17 @@
+import { AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import { CommandId, EventId, MessageId, NodeId, ProjectId, ProviderSessionId, RuntimeRequestId, ProviderThreadId, RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { RepositoryIdentity } from "@t3tools/contracts/environment";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { OrchestrationV2Run, OrchestrationV2ProviderTurn, OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpThreadReadInput } from "@t3tools/contracts/orchestratorMcp";
+import { Project } from "@t3tools/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ServerProvider } from "@t3tools/contracts/server";
 import * as DocumentText from "../provider/DocumentText.ts";
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  type AuthMcpClientAccess,
-  CommandId,
-  EventId,
-  MessageId,
-  type ModelSelection,
-  NodeId,
-  type OrchestrationV2Run,
-  type OrchestratorMcpThreadReadInput,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderSessionId,
-  RuntimeRequestId,
-  ProviderThreadId,
-  type Project,
-  type RepositoryIdentity,
-  RunId,
-  type ServerProvider,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -31,7 +19,8 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -42,7 +31,8 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Tracer from "effect/Tracer";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as SqlClient from "effect/sql/SqlClient";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 
 import * as ServerConfig from "../config.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
@@ -825,6 +815,9 @@ const makeLaptop = (
     const layerDatabase = Layer.succeedContext(database);
     const layerOrchestrator = Layer.mergeAll(
       layerDatabase,
+      ServerConfig.layerTest(process.cwd(), { prefix: "t3-remote-box-" }).pipe(
+        Layer.provide(NodeServices.layer),
+      ),
       ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
       ProviderReplayHarness.layerWithRegistry(
         { name: "remote-delegation-laptop" },

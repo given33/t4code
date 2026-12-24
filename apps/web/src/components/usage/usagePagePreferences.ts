@@ -1,4 +1,5 @@
-import { UsageLimitsDisplayPreferences, UsageProviderKind } from "@t3tools/contracts";
+import { UsageLimitsDisplayPreferences } from "@t3tools/contracts/settings";
+import { UsageProviderKind } from "@t3tools/contracts/usage";
 import { USAGE_WINDOW_IDS, type UsageWindowId } from "@t3tools/shared/usageFormat";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";

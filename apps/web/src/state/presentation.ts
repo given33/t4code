@@ -1,3 +1,5 @@
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type HostPressure } from "@t3tools/contracts/resourceTelemetry";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentConnectionPresentation,
@@ -8,8 +10,6 @@ import {
   createEnvironmentSummaryAtoms,
 } from "@t3tools/client-runtime/state/presentation";
 import { createMcpFailuresAtom } from "@t3tools/client-runtime/tools-settings";
-import type { EnvironmentId, HostPressure, ServerConfig } from "@t3tools/contracts";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import { Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";

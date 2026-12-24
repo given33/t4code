@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  ThreadId,
-  type PreviewEvent,
-  type PreviewListResult,
-  type PreviewSessionSnapshot,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { PreviewEvent, PreviewListResult, PreviewSessionSnapshot } from "@t3tools/contracts/preview";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";

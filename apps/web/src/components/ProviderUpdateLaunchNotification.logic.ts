@@ -1,13 +1,17 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  getProviderRestartNotice,
+  isProviderUpdateActive,
+} from "@t3tools/client-runtime/provider-update";
 import { formatConjunctionList } from "@t3tools/client-runtime/list-format";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import {
   defaultInstanceIdForDriver,
-  PROVIDER_DISPLAY_NAMES,
-  type EnvironmentId,
   type ProviderDriverKind,
   type ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -95,18 +99,6 @@ function getProviderUpdatedTitle(
     : resolve(msg`${{ provider: providerName }} updated`);
 }
 
-// Only OpenCode reports an installed CLI apart from a running external server.
-export function getProviderRestartNotice(
-  provider: Pick<ServerProvider, "version" | "installedVersion" | "updateState">,
-): string | null {
-  return provider.updateState?.status === "succeeded" &&
-    provider.installedVersion != null &&
-    provider.version != null &&
-    provider.installedVersion !== provider.version
-    ? provider.updateState.message
-    : null;
-}
-
 function getProviderUpdatedDescription(providerCount: number, resolve: MessageResolver): string {
   return providerCount === 1
     ? resolve(msg("New sessions will use the updated provider."))
@@ -136,10 +128,6 @@ export function isProviderUpdateCandidate(
     provider.versionAdvisory?.status === "behind_latest" &&
     provider.versionAdvisory.latestVersion !== null
   );
-}
-
-export function isProviderUpdateActive(provider: Pick<ServerProvider, "updateState">): boolean {
-  return provider.updateState?.status === "queued" || provider.updateState?.status === "running";
 }
 
 function collectProviderUpdateCandidates(

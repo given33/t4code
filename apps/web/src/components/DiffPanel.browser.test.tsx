@@ -2,25 +2,23 @@ import { RegistryContext } from "@effect/atom-react";
 import { scopeProjectRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   CheckpointRef,
-  DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
   CheckpointScopeId,
   ProjectId,
   RunId,
   ThreadId,
   TurnItemId,
-  type AssetResource,
-  type ClientSettings,
-  type OrchestrationGetTurnDiffResult,
-  type ReviewBranchCommitsResult,
-  type ReviewDiffPreviewResult,
-  type ReviewDiffPreviewSource,
-  type ScopedThreadRef,
-  type VcsListRefsResult,
-  type VcsStatusResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { OrchestrationGetTurnDiffResult } from "@t3tools/contracts/checkpointDiff";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { VcsListRefsResult, VcsStatusResult } from "@t3tools/contracts/git";
+import { ReviewBranchCommitsResult, ReviewDiffPreviewResult, ReviewDiffPreviewSource } from "@t3tools/contracts/review";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

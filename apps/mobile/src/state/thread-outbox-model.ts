@@ -8,23 +8,20 @@ import type { EnvironmentShellStatus } from "@t3tools/client-runtime/state/shell
 import type { ThreadFamilyRead } from "@t3tools/client-runtime/state/threads";
 import {
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   EnvironmentId,
   IsoDateTime,
   MessageId,
-  ModelSelection,
-  OrchestrationMessageContext,
   ProjectId,
-  ProviderInteractionMode,
-  RuntimeMode,
   ThreadId,
-  type ModelSelection as ModelSelectionType,
   type ProjectId as ProjectIdType,
-  type ProviderInteractionMode as ProviderInteractionModeType,
-  type RuntimeMode as RuntimeModeType,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import {
+  ModelSelection,
+  type ModelSelection as ModelSelectionType,
+} from "@t3tools/contracts/modelSelection";
+import { DEFAULT_PROVIDER_INTERACTION_MODE, ProviderInteractionMode, RuntimeMode, type ProviderInteractionMode as ProviderInteractionModeType, type RuntimeMode as RuntimeModeType } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider, ServerProviderModel } from "@t3tools/contracts/server";
 import * as Schema from "effect/Schema";
 import { normalizeQueuedCodexEffort } from "@t3tools/shared/model";
 

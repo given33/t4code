@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ProviderThreadId, ThreadId } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

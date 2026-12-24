@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";

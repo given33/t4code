@@ -1,12 +1,8 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Node crypto supplies AES-256-GCM for at-rest encryption.
 import * as NodeCrypto from "node:crypto";
-import {
-  IsoDateTime,
-  RememberedSecretKey,
-  RememberedSecretSummary,
-  SecretRequestError,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+import { IsoDateTime, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import { RememberedSecretKey, RememberedSecretSummary } from "@t3tools/contracts/t4/rememberedSecret";
+import { SecretRequestError } from "@t3tools/contracts/secretRequest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

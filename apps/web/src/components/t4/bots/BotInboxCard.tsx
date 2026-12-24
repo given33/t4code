@@ -10,7 +10,9 @@ import {
   type ScopedBotHeartbeatSummary,
   type ScopedBotInboxCard,
 } from "@t3tools/client-runtime/t4/proactive-bots";
-import type { EnvironmentId, ScopedThreadRef, T4BotInboxLevel, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { T4BotInboxLevel } from "@t3tools/contracts/t4/bot";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
   ActivityIcon,

@@ -1,18 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import {
-  CommandId,
-  ContextTransferId,
-  EnvironmentId,
-  EventId,
-  MessageId,
-  OrchestratorMcpFailure,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderThreadId,
-  T4_BOT_PLAYBOOKS,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, ContextTransferId, EnvironmentId, EventId, MessageId, ProjectId, ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { T4_BOT_PLAYBOOKS } from "@t3tools/contracts/t4/bot";
 import { Tool, Toolkit } from "effect/ai";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as DateTime from "effect/DateTime";

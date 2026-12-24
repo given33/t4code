@@ -1,11 +1,8 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type {
-  ModelSelection,
-  ProviderInteractionMode,
-  RuntimeMode,
-  ScopedProjectRef,
-} from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 
 export const PROJECT_LAST_SESSION_STORAGE_KEY = "t3code:project-last-session:v1";
 const MAX_STORED_PROJECTS = 200;

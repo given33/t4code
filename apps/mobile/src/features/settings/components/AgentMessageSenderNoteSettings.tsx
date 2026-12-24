@@ -1,8 +1,4 @@
-import {
-  AGENT_MESSAGE_SENDER_NOTE_MAX_CHARS,
-  AgentMessageSenderNoteMode,
-  type ServerSettingsPatch,
-} from "@t3tools/contracts";
+import { AGENT_MESSAGE_SENDER_NOTE_MAX_CHARS, AgentMessageSenderNoteMode, type ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { View } from "react-native";

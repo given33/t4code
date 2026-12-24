@@ -1,9 +1,6 @@
 import { probeRelayAuthConfig } from "@t3tools/client-runtime/t4/auth";
-import type {
-  DesktopBridge,
-  DesktopRelayProbeResult,
-  EnvironmentCloudLinkStateResult,
-} from "@t3tools/contracts";
+import type { DesktopBridge, DesktopRelayProbeResult } from "@t3tools/contracts/ipc";
+import type { EnvironmentCloudLinkStateResult } from "@t3tools/contracts/environmentHttp";
 import { clerkFrontendApiHostnameFromPublishableKey } from "@t3tools/shared/relayAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import type { RelayAuthMode } from "@t3tools/shared/t4RelayAuth";

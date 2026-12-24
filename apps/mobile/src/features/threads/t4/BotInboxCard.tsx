@@ -13,7 +13,8 @@ import {
   type ScopedBotInboxCard,
   type UnifiedBotDispatchedTask,
 } from "@t3tools/client-runtime/t4/proactive-bots";
-import type { EnvironmentId, T4BotInboxLevel, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { T4BotInboxLevel } from "@t3tools/contracts/t4/bot";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

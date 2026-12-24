@@ -1,17 +1,6 @@
-import {
-  ProviderDriverKind,
-  UsageLimitSourceError,
-  type DetectMagpieGatewayResult,
-  type HttpQuotaAccount,
-  type ServerProvider,
-  type ServerProviderResetCredits,
-  type ServerProviderUsageWindow,
-  type UsageLimitHistoryPoint,
-  type UsageLimitHistorySeries,
-  type UsageLimitSourceAccount,
-  type UsageLimitSourceBalance,
-  type UsageLimitSourceSnapshot,
-} from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { UsageLimitSourceError, type DetectMagpieGatewayResult, type HttpQuotaAccount, type ServerProviderResetCredits, type ServerProviderUsageWindow, type UsageLimitHistoryPoint, type UsageLimitHistorySeries, type UsageLimitSourceAccount, type UsageLimitSourceBalance, type UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   clampPercent,
   makeUnavailableUsageLimits,

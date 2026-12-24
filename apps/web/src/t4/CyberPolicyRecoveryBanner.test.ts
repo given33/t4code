@@ -1,10 +1,5 @@
-import {
-  CheckpointId,
-  CheckpointScopeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RunId,
-} from "@t3tools/contracts";
+import { CheckpointId, CheckpointScopeId, RunId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import { cyberPolicyRecoveryBannerItem } from "./CyberPolicyRecoveryBanner";
 

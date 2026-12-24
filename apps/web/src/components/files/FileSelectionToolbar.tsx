@@ -24,6 +24,7 @@ import {
   SelectionActionCapsule,
   type SelectionActionPoint,
 } from "../SelectionActionCapsule";
+import { dismissChatOverlaysIn } from "../chat/dismissChatOverlaysIn";
 import { Button } from "../ui/button";
 import { usePortalContainer } from "../ui/portal-container";
 import {
@@ -539,7 +540,9 @@ function UpstreamFileSelectionToolbar({
     // A keystroke can change the selection before the pending refresh replaces this snapshot.
     const range = resolveSelection()?.range;
     dismiss();
-    if (range) onQuote(range);
+    if (!range) return;
+    onQuote(range);
+    dismissChatOverlaysIn(view);
   };
 
   const handleComment = () => {

@@ -4,7 +4,7 @@ import {
   INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
   resolvePromotedDraftThreadKeys,
 } from "@t3tools/client-runtime/t4/synced-drafts";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { useLocale, useMessages } from "gt-react-native";
 import { useMemo, useState, useSyncExternalStore } from "react";

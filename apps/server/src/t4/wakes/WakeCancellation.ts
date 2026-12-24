@@ -1,4 +1,4 @@
-import { CommandId, type MessageId, type ThreadId } from "@t3tools/contracts";
+import { CommandId, type MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import { DispatchModeLimit } from "../../orchestration-v2/DispatchModeLimit.ts";

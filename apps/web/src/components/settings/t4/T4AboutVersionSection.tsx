@@ -4,11 +4,8 @@ import {
   managedUpdatesDenial,
   managedUpdatesMessage,
 } from "@t3tools/client-runtime/contract-labels";
-import {
-  type DesktopAutoUpdateMode,
-  type DesktopUpdateChannel,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import type { DesktopAutoUpdateMode, DesktopUpdateChannel } from "@t3tools/contracts/ipc";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { Atom } from "effect/reactivity";
 import { part, plural, T, useGT, useMessages } from "gt-react";

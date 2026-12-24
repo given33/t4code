@@ -1,11 +1,6 @@
-import {
-  type EnvironmentId,
-  type SyncedComposerDraft,
-  type SyncedComposerDraftAttachment,
-  type SyncedDraftEvent,
-  type ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { SyncedComposerDraft, SyncedComposerDraftAttachment, SyncedDraftEvent } from "@t3tools/contracts/t4/syncedDraft";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";

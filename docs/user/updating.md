@@ -232,15 +232,20 @@ reconnects. Hosts that cannot update remotely show instructions for updating on
 the machine instead.
 
 The same page lets you refresh provider status and update supported providers.
-These controls require a connected environment and permission to operate it.
-Provider update checks and restart continuation preferences are in
-**Settings → Maintenance**. If provider update checks are disabled, enable them
-there before refreshing to find newer versions. The same setting controls whether
-T4 Code downloads model catalog updates, so with it off new models may not appear
-until you enable it and refresh provider status.
+A provider's own page in **Settings → Providers** can also install a recommended
+version and copy the update command. These controls require a connected
+environment and permission to operate it. Provider update checks and restart
+continuation preferences are in **Settings → Maintenance**. If provider update
+checks are disabled, enable them there before refreshing to find newer versions.
+The same setting controls whether T4 Code downloads model catalog updates, so
+with it off new models may not appear until you enable it and refresh provider
+status.
 
 Install App Store or Google Play releases as usual. The mobile app can also
 download updates in the background and apply them when you next leave the app.
 It saves drafts and queued messages before restarting. If you keep the app open
 for a long time, it may ask to install immediately; choosing **Later** leaves the
-update queued for the next suitable moment.
+update queued for the next suitable moment. When a newer store release has been
+out for about half a day and your device has not installed it, the thread list
+shows **Update available**. Dismissing it hides that release; **Settings → About**
+keeps the link.

@@ -1,30 +1,29 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import * as DateTime from "effect/DateTime";
-import { mSource, msg, part, plural } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { resolveDesktopPairingUrl, resolveHostedPairingUrl } from "./pairingUrls";
 import { isLocalLoopbackHost, isWildcardHost } from "@t3tools/shared/hostClassification";
 import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
 import { readHostedPairingRequest } from "../../hostedPairing";
 import type { MessageResolver } from "../../i18n/messages";
-import type { ServerClientSessionRecord, ServerPairingLinkRecord } from "~/environments/primary";
+import { formatDateTimeTimestamp } from "../../timestampFormat";
+import type { TimestampFormat } from "@t3tools/contracts/settings";
 import {
-  type AdvertisedEndpoint,
-  type AuthClientMetadata,
-  type AuthClientSession,
-  type AuthGrantScope,
-  type AuthPairingLink,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  type DesktopBridge,
-  type DesktopServerExposureState,
-  type DesktopSshEnvironmentTarget,
-  type DesktopUpdateState,
-  type DesktopWslState,
-  type EnvironmentId,
+  type AuthClientMetadata,
+  type AuthGrantScope,
   type ServerAuthPolicy,
-  type ServerDirectEndpoint,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  DesktopBridge,
+  DesktopServerExposureState,
+  DesktopSshEnvironmentTarget,
+  DesktopUpdateState,
+  DesktopWslState,
+} from "@t3tools/contracts/ipc";
+import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
+import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
 import {
   getDesktopUpdateDownloadedVersion,
   resolveDesktopUpdateButtonAction,
@@ -211,17 +210,11 @@ export async function applyWslEnableSelection(input: {
   return await bridge.setWslBackendEnabled(true);
 }
 
-const accessTimestampFormatter = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-export function formatAccessTimestamp(value: string): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-  return accessTimestampFormatter.format(parsed);
+export function formatAccessTimestamp(
+  value: string,
+  timestampFormat: TimestampFormat = "locale",
+): string {
+  return formatDateTimeTimestamp(value, timestampFormat) || value;
 }
 
 function decodeSshUriUsername(value: string): string {
@@ -365,74 +358,6 @@ export function formatDesktopSshConnectionError(
   return withoutTaggedErrorPrefix.trim() || fallback;
 }
 
-export function sortDesktopPairingLinks(links: ReadonlyArray<ServerPairingLinkRecord>) {
-  if (links.length < 2) return [...links];
-  return links
-    .map((link) => ({ link, time: Date.parse(link.createdAt) }))
-    .sort((left, right) => right.time - left.time)
-    .map(({ link }) => link);
-}
-
-export function summarizeAuthorizedClients(
-  access: {
-    readonly sessions: ReadonlyArray<ServerClientSessionRecord>;
-    readonly links: ReadonlyArray<ServerPairingLinkRecord>;
-  } | null,
-  isLoading: boolean,
-  resolve: MessageResolver = mSource,
-): string | null {
-  if (access === null) return isLoading ? resolve(msg("Loading…")) : null;
-  const { sessions, links } = access;
-  const parts = [
-    resolve(
-      msg`${plural({ count: sessions.length }, { one: part`${{ count: sessions.length }} client`, other: part`${{ count: sessions.length }} clients` })}`,
-    ),
-    links.length > 0
-      ? resolve(
-          msg`${plural({ count: links.length }, { one: part`${{ count: links.length }} pairing link`, other: part`${{ count: links.length }} pairing links` })}`,
-        )
-      : null,
-  ];
-  return parts.filter((part): part is string => part !== null).join(" · ");
-}
-
-export function sortDesktopClientSessions(sessions: ReadonlyArray<ServerClientSessionRecord>) {
-  if (sessions.length < 2) return [...sessions];
-  return sessions
-    .map((session) => ({ session, time: Date.parse(session.issuedAt) }))
-    .sort(
-      (left, right) =>
-        Number(right.session.current) - Number(left.session.current) ||
-        Number(right.session.connected) - Number(left.session.connected) ||
-        right.time - left.time,
-    )
-    .map(({ session }) => session);
-}
-
-export function toDesktopPairingLinkRecord(pairingLink: AuthPairingLink): ServerPairingLinkRecord {
-  return {
-    ...pairingLink,
-    scopes: pairingLink.permissions ?? pairingLink.scopes,
-    createdAt: DateTime.formatIso(pairingLink.createdAt),
-    expiresAt: DateTime.formatIso(pairingLink.expiresAt),
-  };
-}
-
-export function toDesktopClientSessionRecord(
-  clientSession: AuthClientSession,
-): ServerClientSessionRecord {
-  return {
-    ...clientSession,
-    scopes: clientSession.permissions ?? clientSession.scopes,
-    issuedAt: DateTime.formatIso(clientSession.issuedAt),
-    expiresAt: DateTime.formatIso(clientSession.expiresAt),
-    lastConnectedAt:
-      clientSession.lastConnectedAt === null
-        ? null
-        : DateTime.formatIso(clientSession.lastConnectedAt),
-  };
-}
-
 export function selectPairingEndpoint(
   endpoints: ReadonlyArray<AdvertisedEndpoint>,
   defaultEndpointKey?: string | null,
@@ -487,19 +412,6 @@ export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): stri
   } catch {}
 
   return `${endpoint.provider.id}:${endpoint.reachability}:${scheme}:${endpoint.label}`;
-}
-
-export function resolveAdvertisedEndpointPairingUrl(
-  endpoint: AdvertisedEndpoint,
-  credential: string,
-): string {
-  if (endpoint.compatibility.hostedHttpsApp === "compatible") {
-    return (
-      resolveHostedPairingUrl(endpoint.httpBaseUrl, credential) ??
-      resolveDesktopPairingUrl(endpoint.httpBaseUrl, credential)
-    );
-  }
-  return resolveDesktopPairingUrl(endpoint.httpBaseUrl, credential);
 }
 
 export function resolveCurrentOriginPairingUrl(

@@ -8,14 +8,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
-  type ContextMenuItem,
-  type EnvironmentId,
-  type VcsRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { VcsRef } from "@t3tools/contracts/git";
 import { msg, T, useGT, useMessages, Var, part, plural, select } from "gt-react";
 import { GitBranchIcon } from "lucide-react";
 import {

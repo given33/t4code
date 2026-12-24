@@ -1,14 +1,6 @@
-import {
-  IsoDateTime,
-  type EnvironmentId,
-  type ProjectId,
-  type ProjectTodoDailyReviewInput,
-  type ProjectTodoGetInput,
-  type ProjectTodoItem,
-  type ProjectTodoListInput,
-  type ProjectTodoSummary,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { IsoDateTime, type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectTodoDailyReviewInput, ProjectTodoGetInput, ProjectTodoItem, ProjectTodoListInput, ProjectTodoSummary } from "@t3tools/contracts/t4/projectTodo";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

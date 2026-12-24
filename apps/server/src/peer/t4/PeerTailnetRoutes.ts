@@ -1,9 +1,6 @@
-import {
-  EnvironmentHttpApi,
-  type EnvironmentId,
-  type PeerLinkTailnetRoute,
-  type PeerLinkTransport,
-} from "@t3tools/contracts";
+import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PeerLinkTailnetRoute, PeerLinkTransport } from "@t3tools/contracts/peerLink";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
 import type { TailscaleStatus } from "@t3tools/tailscale";

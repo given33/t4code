@@ -14,18 +14,11 @@ import {
   type EnvironmentProactiveBotsState,
   type UnifiedBotDispatchedTask,
 } from "@t3tools/client-runtime/t4/proactive-bots";
-import {
-  AuthOrchestrationReadScope,
-  classifyIdentitiesRealm,
-  isProviderNativeSubagentThread,
-  type EnvironmentId,
-  type T4Bot,
-  type T4BotDispatchedPeerTask,
-  type T4BotInboxItem,
-  type T4BotQuietCheck,
-  type T4BotSentinel,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
+import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { T4Bot, T4BotDispatchedPeerTask, T4BotInboxItem, T4BotQuietCheck, T4BotSentinel } from "@t3tools/contracts/t4/bot";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { AsyncResult, Atom } from "effect/reactivity";
 

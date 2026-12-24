@@ -246,9 +246,6 @@
     "./pull-request-references": "./src/pullRequestReferences.ts",
     "./composer-shortcut-context": "./src/composerShortcutContext.ts",
     "./project-content-search": "./src/projectContentSearch.ts",
-    "./environments-map": "./src/environmentsMap.ts",
-    "./github-star-prompt": "./src/githubStarPrompt.ts",
-    "./work-log/entry-icon": "./src/work-log/entryIcon.ts",
     "./work-log/syntax-tokens": "./src/work-log/syntaxTokens.ts",
     "./thread-link-picker": "./src/threadLinkPicker.ts",
     "./pull-request-list-merge": "./src/pullRequestListMerge.ts",
@@ -277,7 +274,9 @@
     "./thread-jump-hints": "./src/threadJumpHints.ts",
     "./state/saved-drafts": "./src/state/savedDrafts.ts",
     "./state/triage-target": "./src/state/triageTarget.ts",
-    "./review-diff-reuse": "./src/reviewDiffReuse.ts"
+    "./review-diff-reuse": "./src/reviewDiffReuse.ts",
+    "./pull-request-activity-filter": "./src/pullRequestActivityFilter.ts",
+    "./thread-group-editor": "./src/threadGroupEditor.ts"
   },
   "scripts": {
     "bench": "vp test bench"

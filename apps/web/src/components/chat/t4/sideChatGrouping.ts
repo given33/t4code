@@ -1,5 +1,6 @@
 import type { ThreadRelationshipWalkRow } from "@t3tools/client-runtime/state/thread-relationships";
-import type { OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 
 import { resolveThreadLastVisitedAt } from "../../Sidebar.logic";

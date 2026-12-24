@@ -2,13 +2,7 @@ import type {
   McpServerStatus as ClaudeMcpServerStatus,
   SDKControlGetContextUsageResponse,
 } from "@anthropic-ai/claude-agent-sdk";
-import {
-  type ProviderContextBreakdown,
-  type ProviderContextCategory,
-  type ProviderContextCategoryId,
-  ProviderMcpControlError,
-  type ProviderMcpServerEntry,
-} from "@t3tools/contracts";
+import { type ProviderContextBreakdown, type ProviderContextCategory, type ProviderContextCategoryId, ProviderMcpControlError, type ProviderMcpServerEntry } from "@t3tools/contracts/provider";
 import * as Effect from "effect/Effect";
 
 import type { ClaudeAgentSdkQuerySession } from "../ClaudeAdapter.ts";

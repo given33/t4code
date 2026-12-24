@@ -1,4 +1,4 @@
-import type { DesktopAutoUpdateMode, DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopAutoUpdateMode, DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

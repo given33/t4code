@@ -1,4 +1,4 @@
-import { TAILNET_APP_CAPABILITY } from "@t3tools/contracts";
+import { TAILNET_APP_CAPABILITY } from "@t3tools/contracts/tailnet";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";

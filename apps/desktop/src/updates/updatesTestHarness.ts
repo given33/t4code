@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import * as Effect from "effect/Effect";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -265,45 +265,50 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     updateChannelConfiguredByUser: options.savedChannel !== undefined,
   };
   const setUpdateChannelError = options.setUpdateChannelError;
-  const layerSettings = Layer.succeed(DesktopAppSettings.DesktopAppSettings, {
-    get: Effect.sync(() => testSettings),
-    load: Effect.sync(() => testSettings),
-    setMainWindowBounds: () => Effect.die("unexpected main window bounds update"),
-    setServerExposureMode: () => Effect.die("unexpected server exposure update"),
-    setTailscaleServe: () => Effect.die("unexpected Tailscale Serve update"),
-    setTailscaleDirect: () => Effect.die("unexpected Tailscale direct update"),
-    setTailscaleSignIn: () => Effect.die("unexpected Tailscale sign-in update"),
-    setAutoUpdateMode: (mode) =>
-      Effect.sync(() => {
-        const changed = testSettings.autoUpdateMode !== mode;
-        testSettings = { ...testSettings, autoUpdateMode: mode };
-        return { settings: testSettings, changed };
-      }),
-    setUpdateChannel: (channel) =>
-      setUpdateChannelError
-        ? Effect.fail(setUpdateChannelError)
-        : (options.beforeSetUpdateChannel ?? Effect.void).pipe(
-            Effect.andThen(
-              Effect.sync(() => {
-                const changed = testSettings.updateChannel !== channel;
-                testSettings = {
-                  ...testSettings,
-                  updateChannel: channel,
-                  updateChannelConfiguredByUser: true,
-                };
-                return { settings: testSettings, changed };
-              }),
-            ),
-          ),
-    setWslBackendEnabled: () => Effect.die("unexpected WSL backend toggle"),
-    setWslDistro: () => Effect.die("unexpected WSL distro change"),
-    setCustomFrontend: () => Effect.die("unexpected custom frontend change"),
-    setLocalEnvironmentEnabled: () => Effect.die("unexpected local environment toggle"),
-    setWslOnly: () => Effect.die("unexpected WSL-only toggle"),
-    applyWslWindowsFallback: Effect.die("unexpected WSL Windows fallback"),
-    setCustomCloudConfig: () => Effect.die("unexpected custom cloud config update"),
-    applyWslWindowsFallbackInMemory: Effect.die("unexpected WSL Windows fallback"),
-  } satisfies DesktopAppSettings.DesktopAppSettings["Service"]);
+  const layerSettings =
+    setUpdateChannelError || options.beforeSetUpdateChannel || options.savedChannel
+      ? Layer.succeed(DesktopAppSettings.DesktopAppSettings, {
+          get: Effect.sync(() => testSettings),
+          getPreferences: Effect.sync(() => testSettings),
+          load: Effect.sync(() => testSettings),
+          setMainWindowBounds: () => Effect.die("unexpected main window bounds update"),
+          setServerExposureMode: () => Effect.die("unexpected server exposure update"),
+          setTailscaleServe: () => Effect.die("unexpected Tailscale Serve update"),
+          setTailscaleDirect: () => Effect.die("unexpected Tailscale direct update"),
+          setTailscaleSignIn: () => Effect.die("unexpected Tailscale sign-in update"),
+          setAutoUpdateMode: (mode) =>
+            Effect.sync(() => {
+              const changed = testSettings.autoUpdateMode !== mode;
+              testSettings = { ...testSettings, autoUpdateMode: mode };
+              return { settings: testSettings, changed };
+            }),
+          setUpdateChannel: (channel) =>
+            setUpdateChannelError
+              ? Effect.fail(setUpdateChannelError)
+              : (options.beforeSetUpdateChannel ?? Effect.void).pipe(
+                  Effect.andThen(
+                    Effect.sync(() => {
+                      const changed = testSettings.updateChannel !== channel;
+                      testSettings = {
+                        ...testSettings,
+                        updateChannel: channel,
+                        updateChannelConfiguredByUser: true,
+                      };
+                      return { settings: testSettings, changed };
+                    }),
+                  ),
+                ),
+          setWslBackendEnabled: () => Effect.die("unexpected WSL backend toggle"),
+          setWslDistro: () => Effect.die("unexpected WSL distro change"),
+          setCustomFrontend: () => Effect.die("unexpected custom frontend change"),
+          setCustomCloudConfig: () => Effect.die("unexpected custom cloud config update"),
+          setLocalEnvironmentEnabled: () => Effect.die("unexpected local environment toggle"),
+          setWslOnly: () => Effect.die("unexpected WSL-only toggle"),
+          applyWslWindowsFallback: Effect.die("unexpected WSL Windows fallback"),
+          applyWslWindowsFallbackInMemory: Effect.die("unexpected WSL Windows fallback"),
+          useWindowsForLaunch: Effect.die("unexpected WSL Windows fallback"),
+        } satisfies DesktopAppSettings.DesktopAppSettings["Service"])
+      : DesktopAppSettings.layer;
 
   const updateRestartMarkers = new Set<string>();
   const updateMarkerContents = new Map<string, string>();

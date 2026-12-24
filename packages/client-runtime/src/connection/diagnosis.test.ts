@@ -1,9 +1,10 @@
+import type { DesktopTailscalePeer } from "@t3tools/contracts/ipc";
+import { EnvironmentScopeRequiredError } from "@t3tools/contracts/environmentConnectHttp";
 import {
-  type DesktopTailscalePeer,
   EnvironmentAuthInvalidError,
-  EnvironmentScopeRequiredError,
-  type ServerTailscaleStatus,
-} from "@t3tools/contracts";
+  EnvironmentInternalError,
+} from "@t3tools/contracts/environmentHttp";
+import type { ServerTailscaleStatus } from "@t3tools/contracts/server";
 import {
   RelayEnvironmentEndpointUnavailableError,
   type RelayProtectedError,
@@ -122,6 +123,20 @@ describe("presentConnectionDiagnosis", () => {
     expect(diagnosis?.headline).toBe("This device can't reach Mac mini's tunnel");
     expect(diagnosis?.hops).toHaveLength(4);
     expect(diagnosis?.steps.join(" ")).not.toContain("On Mac mini");
+  });
+
+  it("says the host returned an error when it answered with an internal error", () => {
+    const failure = mapRemoteDpopEnvironmentError(
+      new EnvironmentInternalError({
+        code: "internal_error",
+        reason: "internal_error",
+        traceId: "trace-500",
+      }),
+      "direct",
+    );
+    const diagnosis = diagnose(backoff(failure), "direct");
+    expect(diagnosis?.headline).toBe("T4 Code on Mac mini returned an error");
+    expect(diagnosis?.facts).toContainEqual(["HTTP status", "500"]);
   });
 
   it("stops at T4 Connect when this device cannot reach the relay", () => {

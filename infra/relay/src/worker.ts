@@ -38,6 +38,7 @@ import * as MobileRegistrations from "./agentActivity/MobileRegistrations.ts";
 import { CloudMintKeyPair } from "./auth/CloudMintKeyPair.ts";
 import * as CloudMintSigner from "./auth/CloudMintSigner.ts";
 import * as DpopProofs from "./auth/DpopProofs.ts";
+import * as ClerkHttpClient from "./auth/ClerkHttpClient.ts";
 import * as IdentityProvider from "./auth/IdentityProvider.ts";
 import * as RelayTokens from "./auth/RelayTokens.ts";
 import * as RelayConfiguration from "./Config.ts";
@@ -501,7 +502,12 @@ export const layer = Api.make(
           layerTunnelReleaseQueueSender,
         ),
       ),
-      Layer.provideMerge(IdentityProvider.layerClerk),
+      Layer.provideMerge(
+        IdentityProvider.layerClerk.pipe(
+          Layer.provide(ClerkHttpClient.layer),
+          Layer.provide(RelayRuntime.layerWebcrypto),
+        ),
+      ),
       Layer.provideMerge(layerDb),
       Layer.provideMerge(layerConfig),
     );

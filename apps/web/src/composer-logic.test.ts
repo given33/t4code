@@ -1,12 +1,8 @@
 import { threadPullRequestKeyOf } from "@t3tools/client-runtime/thread-pull-requests";
 import { filterComposerPullRequestMatches } from "@t3tools/shared/composerPullRequestMatches";
-import {
-  EnvironmentId,
-  MessageId,
-  ProviderDriverKind,
-  ThreadId,
-  type AssistantCitation,
-} from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
   collectAssistantCitations,
   expandAssistantCitationsForProvider,
@@ -23,6 +19,7 @@ import {
   clampCollapsedComposerCursor,
   collapseExpandedComposerCursor,
   composerSubmissionIntentForKey,
+  sendAndNextChordMeanings,
   composerStateAtPromptEnd,
   detectComposerTrigger,
   expandCollapsedComposerCursor,
@@ -140,6 +137,32 @@ describe("composerSubmissionIntentForKey", () => {
         prompt,
       }),
     ).toBe(expected);
+  });
+
+  it("lets only a key of its own always send and go to the next thread", () => {
+    const keybindings = mergeWithDefaultKeybindings(
+      compileResolvedKeybindingsConfig([
+        {
+          key: "alt+enter",
+          command: "composer.sendAndNextThread",
+          when: "composerFocus && !draftThreadRoute && !turnRunning",
+        },
+      ]),
+    );
+    const own = { ...input, keybindings, event: { ...enter, altKey: true } };
+    expect(composerSubmissionIntentForKey(own)).toBe("next");
+    expect(sendAndNextChordMeanings(own)).toEqual({ sendsQueuedMessage: false, followsUp: false });
+    expect(sendAndNextChordMeanings({ ...input, event: { ...enter, ctrlKey: true } })).toEqual({
+      sendsQueuedMessage: true,
+      followsUp: true,
+    });
+    expect(
+      sendAndNextChordMeanings({
+        ...input,
+        platform: "MacIntel",
+        event: { ...enter, metaKey: true },
+      }),
+    ).toEqual({ sendsQueuedMessage: false, followsUp: true });
   });
 
   it.each([
@@ -611,18 +634,18 @@ it("preserves the caret before trailing text after mixed-width skill chips", () 
   const expanded = "𑿝ui a $review ".length;
   expect(collapseExpandedComposerCursor(text, expanded)).toBe(6);
   expect(expandCollapsedComposerCursor(text, 6)).toBe(expanded);
+});
 
-  it("detects a trigger at the end of the draft after a mention chip", () => {
-    const prompt = "see @AGENTS.md @src/comp";
+it("detects a trigger at the end of the draft after a mention chip", () => {
+  const prompt = "see @AGENTS.md @src/comp";
 
-    expect(composerStateAtPromptEnd(prompt).trigger).toEqual({
-      kind: "path",
-      query: "src/comp",
-      rangeStart: "see @AGENTS.md ".length,
-      rangeEnd: prompt.length,
-    });
-    expect(composerStateAtPromptEnd(prompt, true).trigger).toBeNull();
+  expect(composerStateAtPromptEnd(prompt).trigger).toEqual({
+    kind: "path",
+    query: "src/comp",
+    rangeStart: "see @AGENTS.md ".length,
+    rangeEnd: prompt.length,
   });
+  expect(composerStateAtPromptEnd(prompt, true).trigger).toBeNull();
 });
 
 describe("assistant citation cursor offsets", () => {

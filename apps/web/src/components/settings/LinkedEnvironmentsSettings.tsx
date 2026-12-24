@@ -12,13 +12,9 @@ import {
   linkRequestFailureMessage,
 } from "@t3tools/client-runtime/link-request";
 import { addressTransportKind } from "@t3tools/client-runtime/connection";
-import {
-  AuthAccessWriteScope,
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-  type PeerLinkSummary,
-  type PeerLinkTransport,
-} from "@t3tools/contracts";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PeerLinkSummary, PeerLinkTransport } from "@t3tools/contracts/peerLink";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,

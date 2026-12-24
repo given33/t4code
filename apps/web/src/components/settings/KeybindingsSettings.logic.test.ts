@@ -1,6 +1,7 @@
 import { mSource } from "gt-react";
 import { assert, describe, expect, it } from "vite-plus/test";
-import { STATIC_KEYBINDING_COMMANDS, type ResolvedKeybindingsConfig } from "@t3tools/contracts";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import { STATIC_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings";
 import {
   compileResolvedKeybindingsConfig,
   mergeWithDefaultKeybindings,

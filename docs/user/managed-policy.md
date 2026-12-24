@@ -282,13 +282,13 @@ so restart T3 Code after that.
 - `webhookTasks: false`: scheduled tasks cannot use webhook triggers. Existing webhook tasks stay
   but do not run, and cannot be turned back on. Users can still edit or delete them.
   Workflow webhooks are refused too.
-- `browserCookieImport: false`: users cannot import cookies from another browser into T3 Code's
+- `browserCookieImport: false`: users cannot import cookies from another browser into T4 Code's
   browser.
 - `previewTunnel: false`: other devices cannot load this machine's `localhost` pages themselves.
   Browser tabs stream from it instead, and port forwarding and **Open on this device** are
   unavailable. This wins over the user's
   [Preview tunnel setting](./remote-access.md#browser-on-a-remote-environment).
-- `worktreeLayoutCommands: false`: T3 Code does not run the
+- `worktreeLayoutCommands: false`: T4 Code does not run the
   [worktree layout commands](./multi-repo-projects.md#lay-the-folder-out-yourself) a project's
   `t3.json` declares, whether or not a user approved them. Such a project gets no new worktree
   threads; existing thread folders are restored as plain checkouts and removed without the
@@ -298,6 +298,9 @@ so restart T3 Code after that.
   and stops checking whether linked machines are reachable. Users can still unlink and revoke
   access. Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working
   and mean the same.
+- `mcpGateway: false`: leaves [MCP](tools.md) sign-in to the agents, and starts T4 Code's command
+  servers with every Claude session. Policies that lock the older `mcpGatewayEnabled` setting to
+  `false` keep working and mean the same.
 - `telemetry: false`: the server and desktop app send no [product usage data](./telemetry.md) or
   relay connection traces, and neither does a browser opened from the server. A policy cannot turn
   them on. The hosted web app at app.t3.codes and the mobile app still send their own relay traces.

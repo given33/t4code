@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "85aaec9272dc9daecc948a546350389cef4e0057",
-  "lastSyncedAt": "2026-12-23",
+  "lastSyncedUpstreamCommit": "d5f7a2f8e654f2caccaf929637c11d2d43efc326",
+  "lastSyncedAt": "2026-12-24",
   "lockDecisions": [
     {
       "lock": 31,
@@ -1086,11 +1086,21 @@
       "redlineSkipped": 4,
       "excluded": 4,
       "notes": "Full sync of 232/240 upstream commits across 4 balanced seed-serving (online-b) workers (W1 Web, W2 ACP/Client, W3 Server/Desktop/Core, W4 Mobile/Shared/Relay; weights 94.5/94.5/94.3/94.3; 0 markers, 0 new TS errors across all 36 workspaces, 0 branding violations) on top of 30 pre-synced + 108 clean unlocked + 7 clean lock-adjacent commits: General Translation v12.0.0 stable (#59024), ML-DSA relay keys & verification preserving Lock #15 standalone dual-token/Google OAuth (#62996/#63006/#63019), mobile Settings -> Tools MCP server add/edit (#62876), Cmd/Ctrl mobile thread jump numbers adapted to T4 threadListV2 (#62291), one-click source thread jump (#62957), web file-link preview dialog (#63563), Labs old tool-call pruning setting & retention write-path (#63120), VPN/Wi-Fi switch session recovery (#62515), provider-switch bounded handoff history (#62961), ACP detached-command & process-tree refactor preserving Lock #11 guards + t4InactivityAutoResume, SQLite migration 179_ScheduledTaskCreatedFrom (renumbered +1 after T4 178_ProviderAutoUpdateReleases), dead-code sweep preserving T4 threadEnvironment.create for Proactive Bots (#62970), Codex ::: question fence blanking (#63464), mobile photo downsampling & SVG <style> patch (#63455/#58959), and sidebar search/lead-ranking helpers wired into shared threadSearch.ts. Enforced Lock #10/#16 zero-telemetry across tiered telemetry (#56412); skipped 4 redline/mobile-nitro commits and 4 omitted Read Aloud follow-ups (#62824/#63143/#63175/#63231); deferred ProjectionStore read-side Labs-pruning reconstruction (#63120)."
+    },
+    {
+      "date": "2026-12-24",
+      "range": "85aaec9272..d5f7a2f8e6",
+      "commits": 337,
+      "autoApplied": 185,
+      "handPorted": 145,
+      "redlineSkipped": 5,
+      "excluded": 2,
+      "notes": "Full sync of 330/337 upstream commits across 4 balanced seed-serving workers (W1 Mobile, W2 Server/Tailscale/Migrations, W3 Client/Shared/Web/Docs, W4 Web/Desktop/Core; weights 215/214.8/214.8/214.8; 0 markers, 0 new TS errors across all 36 workspaces, 0 branding violations) on top of 77 pre-synced + 102 clean unlocked + 6 clean lock-adjacent commits: @t3tools/contracts barrel removal (#64051 preserving all 15 T4 subpath exports ./tailnet & ./t4/*) and direct Effect imports (#64050), @cursor/sdk 1.7.0 + expo-store-review 58.0.3 + ffi-rs 1.3.7, zero re-render tool-call timeline (#63851 preserving CyberPolicyRecoveryBanner on-demand read), mobile & web unified Provider Settings / EnvironmentMatrix / Sharing & Access / Tools matrix (#62888/#64091/#64098/#64122/#64131/#64198/#64201/#64206/#64315 preserving Lock #1 FavoriteModelsSection, Lock #6/#16/#20, and DeepSeek/local-ACP branding), SQLite migrations 180_ContextHandoffWindowIndex / 181_ScopedMessageSearchThreadTriggers / 182_RefreshEscapeSearchText (renumbered +1 after T4 179), Orchestrator recoveredQuestionPending / awaitRunInterrupt / closeThreadIfUnchanged (#61344/#63822), ProjectionStore forkSource & search escape fixes (#63958), shared pullRequestActivityFilter / threadGroupEditor (with dashboard-icon) / mobileTheme helpers, desktop native copy-file IPC, and chunked git cat-file --batch in t4-upstream-sync-prep.ts. Skipped 5 redline/mobile-nitro commits and 2 absent Read Aloud/v1 threadFeed follow-ups (#60974/#64116)."
     }
   ],
   "rangeNotes": {
-    "syncedRange": "424926e287..85aaec9272",
-    "migrationRenumbering": "Upstream migrations 174-177 were renumbered to T4 175-178, and upstream 178_ScheduledTaskCreatedFrom was renumbered to T4 179_ScheduledTaskCreatedFrom to avoid colliding with T4 174_RemoteResultIndex / 178_ProviderAutoUpdateReleases.",
+    "syncedRange": "85aaec9272..d5f7a2f8e6",
+    "migrationRenumbering": "Upstream migrations 174-181 are renumbered +1 to T4 175-182 (179_ScheduledTaskCreatedFrom, 180_ContextHandoffWindowIndex, 181_ScopedMessageSearchThreadTriggers, 182_RefreshEscapeSearchText) to avoid colliding with T4 174_RemoteResultIndex / 178_ProviderAutoUpdateReleases.",
     "claudeLazyMcp": "ClaudeAdapter lazy-MCP/stdio gateway follow-ups (#59040/#62509 adapter-side/#62514/#62607 gating/#62698 Linux scope) and ProjectionStore deep SQL refactors (#62669/#62759/#62926 store-side) remain follow-ups against T4's restructured adapter/store.",
     "labsStepPruningReadSide": "PR #63120 (82b9c81219) Labs setting & StepRetention write-path are landed; ProjectionStore read-side withStepNodes/itemAttemptId reconstruction remains a follow-up against T4 SqlClient-only ProjectionStore."
   }

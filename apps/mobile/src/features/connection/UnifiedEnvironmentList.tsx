@@ -9,7 +9,8 @@ import {
   hasSavedBearerRoute,
   hostFreezeNotice,
 } from "@t3tools/client-runtime/connection";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import * as Option from "effect/Option";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { Fragment, useState, type ReactNode } from "react";

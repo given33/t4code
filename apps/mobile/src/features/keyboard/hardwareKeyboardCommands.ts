@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type ThreadJumpKeybindingCommand } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadJumpKeybindingCommand } from "@t3tools/contracts/keybindings";
 import { useEffect } from "react";
 
 export type HardwareKeyboardCommand =

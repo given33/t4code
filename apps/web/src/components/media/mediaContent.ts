@@ -1,4 +1,4 @@
-import { isProviderSendTurnSupportedImageMimeType } from "@t3tools/contracts";
+import { isProviderSendTurnSupportedImageMimeType } from "@t3tools/contracts/chatAttachment";
 import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import { type M, getMessages, msg } from "gt-react";
 

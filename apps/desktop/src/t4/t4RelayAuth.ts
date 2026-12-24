@@ -10,11 +10,7 @@ import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import {
-  DesktopT4RelayAuthSessionSchema,
-  type DesktopT4RelayAuthSession,
-  type DesktopT4RelayAuthUser,
-} from "@t3tools/contracts";
+import { DesktopT4RelayAuthSessionSchema, type DesktopT4RelayAuthSession, type DesktopT4RelayAuthUser } from "@t3tools/contracts/ipc";
 import {
   normalizeRelayOrigin,
   T4_RELAY_AUTH_AUTHORIZE_PATH,

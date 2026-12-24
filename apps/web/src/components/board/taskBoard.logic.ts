@@ -8,7 +8,8 @@ import {
 } from "@t3tools/client-runtime/state/thread-sort";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { DesktopTrayState, DesktopTrayThreadSummary, EnvironmentId } from "@t3tools/contracts";
+import type { DesktopTrayState, DesktopTrayThreadSummary } from "@t3tools/contracts/ipc";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 
 export const DEFAULT_TASK_BOARD_COLUMN_ORDER = [

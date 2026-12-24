@@ -6,7 +6,7 @@ import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
-import type { DesktopTrayState } from "@t3tools/contracts";
+import type { DesktopTrayState } from "@t3tools/contracts/ipc";
 
 import * as DesktopAssets from "../app/DesktopAssets.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";

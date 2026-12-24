@@ -1,11 +1,5 @@
-import type {
-  BranchNamingOptions,
-  VcsRef,
-  VcsStatusLocalResult,
-  VcsStatusRemoteResult,
-  VcsStatusResult,
-  VcsStatusStreamEvent,
-} from "@t3tools/contracts";
+import type { BranchNamingOptions } from "@t3tools/contracts/settings";
+import type { VcsRef, VcsStatusLocalResult, VcsStatusRemoteResult, VcsStatusResult, VcsStatusStreamEvent } from "@t3tools/contracts/git";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 

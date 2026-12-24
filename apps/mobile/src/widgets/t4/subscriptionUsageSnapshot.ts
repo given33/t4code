@@ -1,6 +1,6 @@
 import { mSource, msg, part, plural } from "gt-react-native";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import type { UsageLimitsDisplayPreferences } from "@t3tools/contracts";
+import type { UsageLimitsDisplayPreferences } from "@t3tools/contracts/settings";
 import {
   collectLimitAccounts,
   collectLimitPools,

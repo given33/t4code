@@ -1,18 +1,4 @@
-import {
-  CloudSpeechApiKey,
-  CloudSpeechError,
-  CloudSpeechModel,
-  CloudSpeechModelId,
-  SettingsSecretValue,
-  isSecretReference,
-  type SecretReference,
-  type ServerSettingsError,
-  type CloudSpeechKeys,
-  type CloudSpeechProvider,
-  EnvironmentSpeechTranscriptionResult,
-  type SpeechAudioEncoding,
-  type SpeechTranscriptionOptions,
-} from "@t3tools/contracts";
+import { CloudSpeechApiKey, CloudSpeechError, CloudSpeechModel, CloudSpeechModelId, EnvironmentSpeechTranscriptionResult, CloudSpeechKeys, CloudSpeechProvider, SpeechAudioEncoding, SpeechTranscriptionOptions } from "@t3tools/contracts/speech";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import {
   cloudSpeechLanguages,
@@ -31,6 +17,9 @@ import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import { applySpeechAliases, speechRecognitionWords } from "./customWords.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import { decodeSpeechPcm, SpeechInvalidAudioError } from "./SpeechService.ts";
+import { SecretReference } from "@t3tools/contracts/secretReference";
+import { ServerSettingsError } from "@t3tools/contracts/settings";
+import { SettingsSecretValue, isSecretReference } from "@t3tools/contracts/settingsSecretValue";
 
 const endpoints = {
   openai: { url: "https://api.openai.com/v1/audio/transcriptions", model: "gpt-transcribe" },

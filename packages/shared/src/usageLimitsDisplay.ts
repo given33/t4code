@@ -1,11 +1,5 @@
-import type {
-  ServerProviderUsageWindow,
-  UsageLimitSourceBalance,
-  UsageLimitsAccountDisplayPreference,
-  UsageLimitsCardDisplayPreference,
-  UsageLimitsDisplayPreferences,
-  UsageLimitsDisplayPreferencesPatch,
-} from "@t3tools/contracts";
+import type { ServerProviderUsageWindow, UsageLimitSourceBalance } from "@t3tools/contracts/providerUsageLimits";
+import type { UsageLimitsAccountDisplayPreference, UsageLimitsCardDisplayPreference, UsageLimitsDisplayPreferences, UsageLimitsDisplayPreferencesPatch } from "@t3tools/contracts/settings";
 
 import {
   hasDuplicateCursorTotalWindows,

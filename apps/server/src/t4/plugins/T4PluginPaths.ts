@@ -3,14 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import {
-  T4_PLUGIN_MAX_ICON_BYTES,
-  T4_PLUGIN_MAX_TOTAL_ICONS_BYTES,
-  T4_PLUGIN_SUPPORTED_CONTRIBUTES_KEYS,
-  T4PluginError,
-  T4PluginManifest,
-  type T4PluginId,
-} from "@t3tools/contracts";
+import { T4_PLUGIN_MAX_ICON_BYTES, T4_PLUGIN_MAX_TOTAL_ICONS_BYTES, T4_PLUGIN_SUPPORTED_CONTRIBUTES_KEYS, T4PluginError, T4PluginManifest, type T4PluginId } from "@t3tools/contracts/t4/plugin";
 import * as Schema from "effect/Schema";
 
 const decodeManifest = Schema.decodeUnknownSync(T4PluginManifest);

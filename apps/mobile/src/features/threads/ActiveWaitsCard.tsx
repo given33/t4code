@@ -8,7 +8,8 @@ import {
   formatActiveWaitTitle,
   summarizeThreadActiveWaits,
 } from "@t3tools/client-runtime/t4/active-waits";
-import type { EnvironmentId, T4ActiveWait, T4ActiveWaitUnwatchInput } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { T4ActiveWait, T4ActiveWaitUnwatchInput } from "@t3tools/contracts/t4/activeWait";
 import { useGT, useMessages, part, plural } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

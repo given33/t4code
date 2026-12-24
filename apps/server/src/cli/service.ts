@@ -1,11 +1,6 @@
 import * as NodeUtil from "node:util";
 
-import {
-  DEFAULT_SERVER_AUTO_UPDATE_SETTINGS,
-  ServerAutoUpdateIdleMinutes,
-  ServerAutoUpdateIntervalMinutes,
-  ServerAutoUpdateMode,
-} from "@t3tools/contracts";
+import { DEFAULT_SERVER_AUTO_UPDATE_SETTINGS, ServerAutoUpdateIdleMinutes, ServerAutoUpdateIntervalMinutes, ServerAutoUpdateMode } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -13,7 +8,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as Prompt from "effect/cli/Prompt";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";

@@ -1,7 +1,7 @@
 import { mSource } from "gt-react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { ResourceTelemetryProcess } from "@t3tools/contracts";
+import type { ResourceTelemetryProcess } from "@t3tools/contracts/resourceTelemetry";
 import * as DateTime from "effect/DateTime";
 import { getTranslationsSnapshot, GTProvider, useMessages } from "gt-react";
 import { createElement } from "react";

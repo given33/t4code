@@ -1,6 +1,6 @@
 import { useMessages } from "gt-react-native";
 import { resolveSnoozePresets } from "@t3tools/client-runtime/state/thread-settled";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react-native";
 

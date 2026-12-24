@@ -6,25 +6,11 @@ import * as Stream from "effect/Stream";
 import type { RpcSession } from "../rpc/session.ts";
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
-import {
-  AuthAccessReadScope,
-  AuthAccessWriteScope,
-  AuthEnvironmentMaintainScope,
-  AuthOrchestrationOperateScope,
-  AuthTerminalOperateScope,
-  AuthOrchestrationReadScope,
-  AuthPreviewOperateScope,
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
-  AuthSourceControlWriteScope,
-  ThreadId,
-  EnvironmentId,
-  ORCHESTRATION_V2_WS_METHODS,
-  ScheduledTaskId,
-  WS_METHODS,
-  type AuthSessionState,
-  type PeerLinkSummary,
-} from "@t3tools/contracts";
+import { AuthAccessReadScope, AuthAccessWriteScope, AuthEnvironmentMaintainScope, AuthOrchestrationOperateScope, AuthTerminalOperateScope, AuthOrchestrationReadScope, AuthPreviewOperateScope, AuthProvidersManageScope, AuthSettingsWriteScope, AuthSourceControlWriteScope, type AuthSessionState } from "@t3tools/contracts/auth";
+import { ThreadId, EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { PeerLinkSummary } from "@t3tools/contracts/peerLink";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

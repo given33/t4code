@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages, part, plural } from "gt-react";
 import { ChevronDownIcon, GitBranchIcon } from "lucide-react";

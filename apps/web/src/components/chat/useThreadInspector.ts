@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProviderThreadInspectResult, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderThreadInspectResult } from "@t3tools/contracts/provider";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useEffectEvent, useState } from "react";
 

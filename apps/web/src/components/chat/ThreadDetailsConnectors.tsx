@@ -1,10 +1,5 @@
-import type {
-  EnvironmentId,
-  ProviderMcpServerConnectionStatus,
-  ProviderMcpServerEntry,
-  ProviderThreadId,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderMcpServerConnectionStatus, ProviderMcpServerEntry } from "@t3tools/contracts/provider";
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages, part, plural } from "gt-react";
 import { ChevronDownIcon, PlugIcon, RefreshCwIcon } from "lucide-react";

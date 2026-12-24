@@ -14,11 +14,15 @@ export interface ListRowContentProps {
   readonly leadingSize?: "default" | "tile";
   readonly label: string;
   readonly description?: string;
+  /** Why the row's last action failed, in the failure color. */
+  readonly problem?: string | undefined;
   readonly detail?: string;
   readonly detailBadge?: boolean;
   /** Rich secondary content under the description, such as scores with emphasized values. */
   readonly meta?: ReactNode;
   readonly disabled?: boolean;
+  /** Keeps what is under the label to one line, for a row that shows all of it when tapped. */
+  readonly oneLine?: boolean;
 }
 
 export function ListRowLayout({
@@ -28,10 +32,12 @@ export function ListRowLayout({
   leadingSize = "default",
   label,
   description,
+  problem,
   detail,
   detailBadge,
   meta,
   disabled,
+  oneLine,
   accessory,
   tone = "default",
 }: ListRowContentProps & {
@@ -58,7 +64,7 @@ export function ListRowLayout({
       className={cn(
         "min-h-[48px] flex-row items-center px-4 py-2.5",
         usesTileRail ? "gap-3.5" : "gap-3",
-        description && "min-h-15",
+        (description || problem) && "min-h-15",
         disabled && "opacity-45",
       )}
     >
@@ -86,8 +92,21 @@ export function ListRowLayout({
           {label}
         </AppText>
         {description ? (
-          <AppText textRole="footnote" className="text-foreground-muted">
+          <AppText
+            textRole="footnote"
+            className="text-foreground-muted"
+            numberOfLines={oneLine ? 1 : undefined}
+          >
             {description}
+          </AppText>
+        ) : null}
+        {problem ? (
+          <AppText
+            textRole="footnote"
+            className="text-danger-foreground"
+            numberOfLines={oneLine ? 1 : undefined}
+          >
+            {problem}
           </AppText>
         ) : null}
         {meta}

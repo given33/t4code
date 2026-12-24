@@ -1,4 +1,4 @@
-import { ProjectIconOverride } from "@t3tools/contracts";
+import { ProjectIconOverride } from "@t3tools/contracts/project";
 import { DASHBOARD_ICONS_CDN_URL } from "@t3tools/shared/dashboardIcons";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

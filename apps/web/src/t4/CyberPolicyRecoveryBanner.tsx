@@ -1,16 +1,13 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell, ThreadOutline, ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { deriveThreadStructureRuntime } from "@t3tools/client-runtime/state/thread-execution";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProviderInstanceId,
-  RunId,
-  RuntimeMode,
-  ServerProvider,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { createModelSelection, normalizeSelectionOptions } from "@t3tools/shared/model";
 import {
   CYBER_POLICY_CONTINUATION_PROMPT,
@@ -26,12 +23,15 @@ import { useState } from "react";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import type { MessageResolver } from "~/i18n/messages";
 import { newMessageId } from "~/lib/utils";
+import { useThreadStructureValue } from "~/state/entities";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { DEFAULT_INTERACTION_MODE } from "~/types";
 import type { ComposerBannerStackItem } from "../components/chat/ComposerBannerStack";
 import { Button } from "../components/ui/button";
 import { toastManager } from "../components/ui/toast";
+
+const EMPTY_TURN_ITEMS: ThreadStructure["turnItems"] = [];
 
 export interface UseCyberPolicyRecoveryInput {
   readonly enabled: boolean;
@@ -41,7 +41,7 @@ export interface UseCyberPolicyRecoveryInput {
   readonly activeThread: EnvironmentThreadShell | undefined;
   readonly activeThreadShell: EnvironmentThreadShell | null;
   readonly serverRuntime: ReturnType<typeof deriveThreadStructureRuntime> | null;
-  readonly serverProjection: ThreadStructure | null;
+  readonly serverProjection: ThreadOutline | null;
   readonly providerStatuses: ReadonlyArray<ServerProvider>;
   readonly runtimeMode: RuntimeMode;
   readonly canOperateThread: boolean;
@@ -78,6 +78,14 @@ export function useCyberPolicyRecovery(
       : null;
   const runKey = runId === null ? null : `${input.routeThreadKey}:${runId}`;
   const activeThreadId = input.activeThreadId;
+  const recoveryDetailRef =
+    runId !== null && activeThreadId !== null && input.supportsConversationRollback
+      ? scopeThreadRef(input.environmentId, activeThreadId)
+      : null;
+  const recoveryTurnItems = useThreadStructureValue(
+    recoveryDetailRef,
+    (structure) => structure?.turnItems ?? EMPTY_TURN_ITEMS,
+  );
   const fallbackOptions =
     runId !== null && input.activeThread !== undefined
       ? pickCyberPolicyFallbackModels({
@@ -92,7 +100,7 @@ export function useCyberPolicyRecovery(
     runId !== null && input.serverProjection !== null && input.supportsConversationRollback
       ? findCyberPolicyRevertTarget({
           runs: input.serverProjection.runs,
-          turnItems: input.serverProjection.turnItems,
+          turnItems: recoveryTurnItems,
           messages: input.serverProjection.messages,
           checkpoints: input.serverProjection.checkpoints,
           checkpointScopes: input.serverProjection.checkpointScopes,

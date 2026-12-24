@@ -1,5 +1,5 @@
 import { hostFreezeNotice } from "@t3tools/client-runtime/connection";
-import { resolveEnvironmentLabel } from "@t3tools/contracts";
+import { resolveEnvironmentLabel } from "@t3tools/contracts/server";
 import type { MessageResolver } from "../i18n/messages";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";

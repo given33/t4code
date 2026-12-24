@@ -3,7 +3,8 @@ import {
   moveScheduledTask,
   orderScheduledTasks,
 } from "@t3tools/client-runtime/scheduled-task-order";
-import type { EnvironmentId, ScheduledTask, ScheduledTaskId } from "@t3tools/contracts";
+import type { EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { useState } from "react";
 import type { LayoutChangeEvent } from "react-native";
 

@@ -1,4 +1,4 @@
-import { DesktopRelayProbeResultSchema, type DesktopRelayProbeResult } from "@t3tools/contracts";
+import { DesktopRelayProbeResultSchema, type DesktopRelayProbeResult } from "@t3tools/contracts/ipc";
 import { clerkFrontendApiHostnameFromPublishableKey } from "@t3tools/shared/relayAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import {

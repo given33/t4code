@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { T4ActiveWait } from "@t3tools/contracts";
+import type { T4ActiveWait } from "@t3tools/contracts/t4/activeWait";
 
 import { isThreadNeedsDecision, resolveThreadDecisionReason } from "./threadLifecycle.ts";
 

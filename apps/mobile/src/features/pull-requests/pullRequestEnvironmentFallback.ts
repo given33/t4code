@@ -1,6 +1,6 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentConnectionSummary } from "@t3tools/client-runtime/state/presentation";
-import { repositoryGroupingKeyOf, repositoryIdentityKeysOf } from "@t3tools/contracts";
+import { repositoryGroupingKeyOf, repositoryIdentityKeysOf } from "@t3tools/contracts/environment";
 
 export type PullRequestEnvironmentTarget = {
   readonly environmentId: string;

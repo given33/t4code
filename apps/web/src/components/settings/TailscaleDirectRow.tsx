@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { DesktopServerExposureState } from "@t3tools/contracts";
+import type { DesktopServerExposureState } from "@t3tools/contracts/ipc";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react";
 import { useState } from "react";

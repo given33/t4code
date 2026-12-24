@@ -20,14 +20,10 @@ import {
   type T4BotPlaybookId,
   type T4BotPlaybookPreset,
 } from "@t3tools/client-runtime/t4/proactive-bot-playbooks";
-import {
-  classifyIdentitiesRealm,
-  ThreadId,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
+import { ThreadId, type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { GlassView } from "expo-glass-effect";
 import { T, useGT, useMessages } from "gt-react-native";
 import { use, useMemo, useState } from "react";

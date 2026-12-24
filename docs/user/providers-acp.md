@@ -26,32 +26,34 @@ provider instance's environment overrides to use ACP v1.
 4. Confirm the name and instance ID, then complete the agent's sign-in step.
 
 Search only shows agents that can run on the connected server. Registry agents are third-party
-code; review an agent's source and license before adding it.
+code; review an agent's source and license before adding it. On mobile, choose
+**Add provider → ACP Registry**; adding an agent downloads it onto every environment you selected.
 
 ## Add a local command
 
 In **Settings → Providers → Add provider**, select **Show more**, then **Local ACP command**. Enter the executable
 name or path on the selected environment, add one literal argument per row, and choose a display
-name. For DeepSeek Harness, use `dsh` with arguments `--profile` and `acp`.
+name. For DeepSeek Harness, use `dsh` with arguments `--profile` and `acp`. On mobile, choose
+**Add provider → Enter manually** and set **ACP source** to **Local command**.
 
 Local commands require no registry entry or download. Environment overrides apply to the command;
 credentials and skills remain managed by the installed agent or its wrapper. Models and reasoning
-options come from ACP, including model IDs that contain JSON. T3 Code launches the executable directly
+options come from ACP, including model IDs that contain JSON. T4 Code launches the executable directly
 without expanding shell expressions.
 
 ## Where agents run
 
-Registry agents always run on the machine that hosts your T3 Code server. That stays true when you
-connect through `app.t3.codes`, T3 Connect, or a relay.
+Registry agents always run on the machine that hosts your T4 Code server. That stays true when you
+connect through `app.t3.codes`, T4 Connect, or a relay.
 
-Agents install under `tools/<agent-id>/<version>/` inside T3 home. T3 Code verifies SHA-256 when the Registry entry
+Agents install under `tools/<agent-id>/<version>/` inside T3 home. T4 Code verifies SHA-256 when the Registry entry
 provides one; entries without a checksum retain the Registry's HTTPS distribution guarantee.
 Registry `npx` and `uvx` packages use T3-owned npm prefixes and Python tool directories at the exact
 version published by the Registry. Their commands are available in a new server terminal for
 sign-in and direct use. Removing an agent's last provider instance removes T3-managed binary files
 but keeps package installs. To use an existing local binary, set **Executable override** explicitly.
 
-T3 Code checks the Registry for new versions in the background and installs them for T3-managed
+T4 Code checks the Registry for new versions in the background and installs them for T3-managed
 agents on the next provider check; a check is skipped while that agent is starting a session.
 Refreshing providers in Settings checks the Registry right away.
 

@@ -1,11 +1,7 @@
 import { expect, it } from "@effect/vitest";
-import {
-  classifyIdentitiesRealm,
-  isDirectPeerTransport,
-  matchProjectsByRepositoryIdentity,
-  ProjectId,
-  repositoryIdentityKeysOf,
-} from "@t3tools/contracts";
+import { classifyIdentitiesRealm, isDirectPeerTransport } from "@t3tools/contracts/t4/realm";
+import { matchProjectsByRepositoryIdentity, repositoryIdentityKeysOf } from "@t3tools/contracts/environment";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

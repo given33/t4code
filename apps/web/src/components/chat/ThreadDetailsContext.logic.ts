@@ -1,10 +1,4 @@
-import type {
-  ProviderContextBreakdown,
-  ProviderContextCategory,
-  ProviderContextCategoryId,
-  ProviderContextMcpTool,
-  ProviderMcpServerEntry,
-} from "@t3tools/contracts";
+import type { ProviderContextBreakdown, ProviderContextCategory, ProviderContextCategoryId, ProviderContextMcpTool, ProviderMcpServerEntry } from "@t3tools/contracts/provider";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 
 export type ContextSegmentTone =

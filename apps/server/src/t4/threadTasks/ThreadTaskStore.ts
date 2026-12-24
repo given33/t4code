@@ -1,14 +1,6 @@
-import {
-  type CommandId,
-  type MessageId,
-  type OrchestrationV2RunStatus,
-  type RunId,
-  type ProjectId,
-  type T4ThreadTaskId,
-  type ThreadId,
-  type T4ThreadTaskState,
-  T4ThreadTaskError,
-} from "@t3tools/contracts";
+import type { CommandId, MessageId, RunId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV2";
+import { type T4ThreadTaskId, type T4ThreadTaskState, T4ThreadTaskError } from "@t3tools/contracts/t4/threadTask";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 

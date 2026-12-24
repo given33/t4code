@@ -13,13 +13,9 @@ import {
   type SubagentWorkflowGroup,
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import { REASONING_EFFORT_OPTION_IDS } from "@t3tools/client-runtime/state/thread-execution";
-import {
-  orchestrationV2SubagentDisplayStatus,
-  type EnvironmentId,
-  OrchestrationV2Subagent,
-  type ServerProvider,
-  ThreadId,
-} from "@t3tools/contracts";
+import { orchestrationV2SubagentDisplayStatus, OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { resolveSelectableModel } from "@t3tools/shared/model";
 
 import type { MessageResolver } from "../../i18n/messages";

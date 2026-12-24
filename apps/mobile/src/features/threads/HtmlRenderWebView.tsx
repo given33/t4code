@@ -1,6 +1,6 @@
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useNavigation } from "@react-navigation/native";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT,
   htmlRenderFileName,
@@ -318,11 +318,11 @@ export function ThreadHtmlRender(props: {
     const cached = getMeasuredHtmlRenderHeight(attachmentId, props.frameWidth);
     return cached === undefined ? null : { key: cachedKey, height: cached };
   });
-  const contentHeight =
+  const height =
     measured?.key === cachedKey
       ? measured.height
-      : getMeasuredHtmlRenderHeight(attachmentId, props.frameWidth);
-  const height = htmlRenderFrameHeight(props.render, props.frameWidth, contentHeight);
+      : (getMeasuredHtmlRenderHeight(attachmentId, props.frameWidth) ??
+        htmlRenderFrameHeight(props.render, props.frameWidth));
   const fileName = htmlRenderFileName(title);
   const resource = {
     _tag: "attachment" as const,
@@ -396,7 +396,10 @@ export function ThreadHtmlRender(props: {
             title={title}
             nested
             onContentHeight={(nextHeight) => {
-              const clamped = htmlRenderFrameHeight(props.render, props.frameWidth, nextHeight);
+              const clamped = Math.max(
+                nextHeight,
+                htmlRenderFrameHeight(props.render, props.frameWidth),
+              );
               if (Math.abs(clamped - height) < 2) return;
               rememberHtmlRenderHeight(attachmentId, props.frameWidth, clamped);
               setMeasured({ key: cachedKey, height: clamped });

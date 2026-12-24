@@ -1,13 +1,15 @@
 import {
-  type ComposerContextId,
   EnvironmentId,
   MessageId,
-  OrchestrationMessageContext,
   ThreadId,
   TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  type ComposerContextId,
+  OrchestrationMessageContext,
   type PreviewAnnotationContextRecord,
-  type PreviewAnnotationPayload,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
+import { type PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import * as Schema from "effect/Schema";
 import { decodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";

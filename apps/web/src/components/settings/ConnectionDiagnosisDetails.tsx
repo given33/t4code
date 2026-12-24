@@ -12,7 +12,7 @@ import {
 } from "@t3tools/client-runtime/connection";
 import { managedRelayAuthLoadStateAtom } from "@t3tools/client-runtime/relay";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 
@@ -193,11 +193,13 @@ export function ConnectionDiagnosisPanel({
   hostLabel,
   diagnosis,
   onRetry,
+  reloadsToRetry,
   onAddRoute,
 }: {
   readonly hostLabel: string;
   readonly diagnosis: ConnectionDiagnosis;
   readonly onRetry: () => void;
+  readonly reloadsToRetry: boolean;
   readonly onAddRoute: (() => void) | null;
 }) {
   const gt = useGT();
@@ -276,8 +278,13 @@ export function ConnectionDiagnosisPanel({
             <T>Retry T4 Connect</T>
           </Button>
         ) : null}
-        <Button type="button" size="xs" variant="outline" onClick={onRetry}>
-          <T>Retry now</T>
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          onClick={reloadsToRetry ? retryClerkLoad : onRetry}
+        >
+          {reloadsToRetry ? <T>Reload</T> : <T>Retry now</T>}
         </Button>
         <Button
           type="button"

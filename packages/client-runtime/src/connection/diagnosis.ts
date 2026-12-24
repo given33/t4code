@@ -1,9 +1,9 @@
+import type { DesktopTailscaleStatus } from "@t3tools/contracts/ipc";
 import {
-  type DesktopTailscaleStatus,
-  type ServerTailscaleStatus,
   t3ConnectTroubleshootingUrl,
   type T3ConnectTroubleshootingSection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
+import type { ServerTailscaleStatus } from "@t3tools/contracts/server";
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import * as DateTime from "effect/DateTime";
 
@@ -50,7 +50,7 @@ export interface ConnectionDiagnosis {
   readonly hops: ReadonlyArray<ConnectionDiagnosisHop>;
   readonly steps: ReadonlyArray<string>;
   readonly facts: ReadonlyArray<readonly [label: string, value: string]>;
-  /** The troubleshooting guide section for this failure, when one exists. */
+  /** The troubleshooting guide section for this failure. Null for direct routes, except a missing T4 Connect sign-in. */
   readonly moreInfoUrl: string | null;
   /** A tailnet policy grant the host says would let this device in, to paste. */
   readonly policySnippet: string | null;
@@ -111,7 +111,7 @@ function locate(input: ConnectionDiagnosisInput): Located | null {
   if (failure?.reason === "session-load-failed") {
     return { hop: "device", cause: "session_load_failed" };
   }
-  if (failure?.reason === "session-pending") {
+  if (failure?.reason === "session-pending" && failure.failureCause === undefined) {
     return { hop: "device", cause: "session_pending" };
   }
   if (failure?.hop !== undefined) {
@@ -152,6 +152,8 @@ function headline(
       return resolve(msg("T4 Connect sign-in failed to load on this device"));
     case "signed_out":
       return resolve(msg("T4 Connect sign-in expired on this device"));
+    case "sign_in_missing":
+      return resolve(msg("This device's T4 Connect sign-in did not load"));
     case "approval_pending":
       return resolve(msg`${{ host }} is waiting for someone to approve this device`);
     case "outdated":
@@ -172,6 +174,8 @@ function headline(
       return resolve(msg`${{ host }} is not linked to your T4 Connect account`);
     case "relay_error":
       return resolve(msg("T4 Connect returned an error"));
+    case "server_error":
+      return resolve(msg`T4 Code on ${{ host }} returned an error`);
     case "tunnel_pending":
       return resolve(msg`${{ host }}'s tunnel is still being set up`);
     case "tunnel_not_enabled":
@@ -252,6 +256,11 @@ function steps(
           msg("Sign in to T4 Connect again. Your saved environments will reconnect automatically."),
         ),
       ];
+    case "sign_in_missing":
+      return [
+        resolve(msg("Reload or restart T4 Code on this device.")),
+        resolve(msg("If it still does not load, sign in to T4 Connect again in Settings.")),
+      ];
     case "approval_pending": {
       const code =
         failure?._tag === "ConnectionTransientError" ? failure.verificationCode : undefined;
@@ -325,6 +334,13 @@ function steps(
       return [
         resolve(msg("Wait a few minutes. T4 Code retries on its own.")),
         resolve(msg("If it keeps failing, copy the diagnostics and report it.")),
+      ];
+    case "server_error":
+      return [
+        resolve(msg`Retry. If it keeps failing, restart T4 Code on ${{ host }}.`),
+        resolve(
+          msg`If that doesn't help, copy the diagnostics and check T4 Code's log on ${{ host }} for the trace ID.`,
+        ),
       ];
     case "tunnel_not_enabled":
       return [
@@ -418,6 +434,7 @@ function helpSection(
       return "this-device-cant-reach-t3-connect";
     case "session_pending":
     case "signed_out":
+    case "sign_in_missing":
     case "approval_pending":
     case "session_expired":
     case "session_revoked":
@@ -432,6 +449,8 @@ function helpSection(
     case "tunnel_down":
     case "tunnel_pending":
       return "the-hosts-tunnel-is-offline";
+    case "server_error":
+      return "t3-code-on-the-host-returned-an-error";
     case "origin_unreachable":
     case "invalid_response":
       return "the-tunnel-works-but-t3-code-does-not-answer";
@@ -600,7 +619,8 @@ export function presentConnectionDiagnosis(
         : relayPath ||
             located.cause === "session_pending" ||
             located.cause === "session_load_failed" ||
-            located.cause === "signed_out"
+            located.cause === "signed_out" ||
+            located.cause === "sign_in_missing"
           ? t3ConnectTroubleshootingUrl(helpSection(located, failure))
           : null,
     policySnippet: refusal === undefined ? null : (failure?.suggestedGrant ?? null),

@@ -1,10 +1,10 @@
-import { RegistryContext } from "@effect/atom-react";
+import { EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
 import {
-  EnvironmentAuthorizationError,
   EnvironmentId,
   ThreadId,
-  type DeviceServiceState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type DeviceServiceState } from "@t3tools/contracts/device";
+import { RegistryContext } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";

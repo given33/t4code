@@ -1,14 +1,7 @@
-import {
-  NonNegativeInt,
-  PositiveInt,
-  type T4ActiveWait,
-  T4ActiveWaitError,
-  type T4ActiveWaitEvent,
-  type T4ActiveWaitUnwatchInput,
-  T4ExternalWatchId,
-  T4ThreadTaskId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { NonNegativeInt, PositiveInt, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type T4ActiveWait, T4ActiveWaitError, type T4ActiveWaitEvent, type T4ActiveWaitUnwatchInput } from "@t3tools/contracts/t4/activeWait";
+import { T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
+import { T4ThreadTaskId } from "@t3tools/contracts/t4/threadTask";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

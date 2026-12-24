@@ -1,20 +1,8 @@
-import {
-  AuthOrchestrationOperateScope,
-  AuthTerminalOperateScope,
-  clientRpcRequiredScopes,
-  EnvironmentId,
-  MessageId,
-  ProjectId,
-  RunId,
-  T4BotInboxId,
-  T4BotQuietCheckId,
-  T4BotSentinelId,
-  type T4Bot,
-  type T4BotInboxItem,
-  type T4BotSentinel,
-  ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import { clientRpcRequiredScopes } from "@t3tools/contracts/clientRpcPermissions";
+import { EnvironmentId, MessageId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { T4BotInboxId, T4BotQuietCheckId, T4BotSentinelId, type T4Bot, type T4BotInboxItem, type T4BotSentinel } from "@t3tools/contracts/t4/bot";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -4,7 +4,7 @@ import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
 import * as DateTime from "effect/DateTime";
-import type { T4PluginLinkBadge, T4PluginResolvedLinkStatus } from "@t3tools/contracts";
+import type { T4PluginLinkBadge, T4PluginResolvedLinkStatus } from "@t3tools/contracts/t4/plugin";
 
 export interface T4CachedLinkPayload {
   readonly status: T4PluginResolvedLinkStatus;

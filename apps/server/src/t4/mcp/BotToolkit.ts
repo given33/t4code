@@ -1,17 +1,5 @@
-import {
-  OrchestratorMcpFailure,
-  type T4BotError,
-  T4BotNoUpdateInput,
-  T4BotNoUpdateResult,
-  T4BotPinUpdateInput,
-  T4BotPinUpdateResult,
-  T4BotSentinelStatusInput,
-  T4BotSentinelStatusResult,
-  T4BotSetAlarmInput,
-  T4BotSetAlarmResult,
-  T4BotSubmitInboxInput,
-  T4BotSubmitInboxResult,
-} from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { type T4BotError, T4BotNoUpdateInput, T4BotNoUpdateResult, T4BotPinUpdateInput, T4BotPinUpdateResult, T4BotSentinelStatusInput, T4BotSentinelStatusResult, T4BotSetAlarmInput, T4BotSetAlarmResult, T4BotSubmitInboxInput, T4BotSubmitInboxResult } from "@t3tools/contracts/t4/bot";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Effect from "effect/Effect";
 

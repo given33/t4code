@@ -1,9 +1,7 @@
-import type {
-  DetectMagpieGatewayResult,
-  EnvironmentId,
-  SecretReference,
-  UnifiedSettings,
-} from "@t3tools/contracts";
+import type { DetectMagpieGatewayResult } from "@t3tools/contracts/providerUsageLimits";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SecretReference } from "@t3tools/contracts/secretReference";
+import type { UnifiedSettings } from "@t3tools/contracts/settings";
 import { parseUrl } from "@t3tools/shared/url";
 import { T, useGT, Var } from "gt-react";
 import { useId, useState } from "react";

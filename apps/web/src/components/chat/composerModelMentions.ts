@@ -1,5 +1,5 @@
 import { selectComposerModelMentions } from "@t3tools/client-runtime/composer-model-mentions";
-import type { ProviderInstanceId } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { MentionModelMode } from "@t3tools/contracts/settings";
 
 import { providerModelKey } from "../../modelOrdering";

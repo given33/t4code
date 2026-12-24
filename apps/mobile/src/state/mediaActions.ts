@@ -10,20 +10,14 @@ import {
   formatFilePathForClipboard,
   type MediaActionId,
 } from "@t3tools/client-runtime/media-actions";
-import {
-  type AssistantCitation,
-  AuthFilesystemReadScope,
-  type EnvironmentId,
-  type MessageId,
-  sessionGrantsScope,
-  type SessionGrantInput,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import { AuthFilesystemReadScope, sessionGrantsScope, type SessionGrantInput } from "@t3tools/contracts/auth";
+import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { createAssistantImageCitation } from "@t3tools/shared/assistantCitations";
 import { imageMimeType } from "@t3tools/shared/image";
 import { assetImageCacheKey } from "../lib/assetImageSource";
 import { normalizeNativeMarkdownUrl } from "../lib/markdownLinks";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Haptics from "expo-haptics";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Platform, ToastAndroid } from "react-native";

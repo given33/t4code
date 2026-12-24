@@ -1,17 +1,5 @@
-import {
-  PROJECT_TODO_MAX_BODY_BYTES,
-  PROJECT_TODO_MAX_FILE_REFS,
-  PROJECT_TODO_MAX_TITLE_LENGTH,
-  ProjectTodoId,
-  ThreadId,
-  utf8ByteLength,
-  type EnvironmentId,
-  type ProjectId,
-  type ProjectTodoItem,
-  type ProjectTodoKind,
-  type ProjectTodoPriority,
-  type ProjectTodoSummary,
-} from "@t3tools/contracts";
+import { PROJECT_TODO_MAX_BODY_BYTES, PROJECT_TODO_MAX_FILE_REFS, PROJECT_TODO_MAX_TITLE_LENGTH, ProjectTodoId, utf8ByteLength, type ProjectTodoItem, type ProjectTodoKind, type ProjectTodoPriority, type ProjectTodoSummary } from "@t3tools/contracts/t4/projectTodo";
+import { ThreadId, type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react";
 import {
   BookmarkIcon,

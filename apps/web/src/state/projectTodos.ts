@@ -8,7 +8,8 @@ import {
   type ProjectTodoGetTarget,
   type ProjectTodoListTarget,
 } from "@t3tools/client-runtime/t4/project-todos";
-import type { EnvironmentId, ProjectTodoSummary } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectTodoSummary } from "@t3tools/contracts/t4/projectTodo";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";

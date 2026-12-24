@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import { CommandId, type T4ExternalWatchId } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import type { T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

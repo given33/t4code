@@ -1,4 +1,4 @@
-import { AuthRelayWriteScope } from "@t3tools/contracts";
+import { AuthRelayWriteScope } from "@t3tools/contracts/auth";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import { T, useGT, useMessages } from "gt-react";

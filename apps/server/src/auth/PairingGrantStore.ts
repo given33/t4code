@@ -1,19 +1,7 @@
-import {
-  AuthAdministrativeClientScopes,
-  AuthStandardClientScopes,
-  type AuthClientMetadata,
-  type AuthConnectDevice,
-  type AuthEnvironmentScope,
-  type AuthMcpClientAccess,
-  type AuthPairingLink,
-  mcpApprovalCode,
-  PAIRING_CODE_ALPHABET,
-  PAIRING_CODE_LENGTH,
-  parseMcpApprovalCode,
-  type ServerAuthBootstrapMethod,
-  connectDeviceVerificationCode,
-  TAILNET_SUBJECT_PREFIX,
-} from "@t3tools/contracts";
+import { AuthAdministrativeClientScopes, AuthStandardClientScopes, mcpApprovalCode, PAIRING_CODE_ALPHABET, PAIRING_CODE_LENGTH, parseMcpApprovalCode, connectDeviceVerificationCode, AuthClientMetadata, AuthConnectDevice, AuthEnvironmentScope, AuthMcpClientAccess, AuthPairingLink, ServerAuthBootstrapMethod } from "@t3tools/contracts/auth";
+import { TAILNET_SUBJECT_PREFIX } from "@t3tools/contracts/tailnet";
+
+
 import {
   DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS,
   isValidDesktopBootstrapToken,

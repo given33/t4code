@@ -21,7 +21,7 @@ import {
   type NavigationAction,
   type NavigationState,
 } from "@react-navigation/native";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
@@ -134,6 +134,7 @@ import {
 import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
 import { installAppUpdateChecks } from "./features/updates/app-updates";
+import { installStoreUpdateChecks } from "./features/app-store/storeUpdate";
 import { icloudBackup } from "./persistence/icloud-backup";
 import { installICloudBackupSync } from "./persistence/icloud-sync-runtime";
 import { markLaunchSettled } from "./lib/launchSettled";
@@ -154,7 +155,7 @@ const linkingConfig = {
 
 function getAppStateFromPath(path: string, options: Parameters<typeof getStateFromPath>[1]) {
   const normalizedPath = normalizeAppLinkPath(path);
-  return pipe(
+  return Function.pipe(
     getStateFromPath(normalizedPath, options),
     (state) => restoreDraftLinkState(state, normalizedPath),
     (state) => restoreSettingsLinkState(state, settingsLinkPage()),
@@ -300,6 +301,7 @@ const appServiceDisposers = [
   installICloudBackupSync(),
   installAppShortcuts(linkToAppPath),
   installAppUpdateChecks(),
+  installStoreUpdateChecks(),
   installShowcaseCapture(rootPathnameFromState),
 ];
 disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.hot, () => {
@@ -341,10 +343,8 @@ function LaunchSplashOverlay() {
     if ((!isReady || !nativeOverlayReady) && !waitEnded) return;
     nativeHidden.current = true;
     void SplashScreen.hide();
-    if (Platform.OS === "android") {
-      // hide() lets Android draw. Give the first frame a chance to paint before starting speech.
-      requestAnimationFrame(() => requestAnimationFrame(markLaunchSettled));
-    }
+    // hide() lets Android draw. Give the first frame a chance to paint before other startup work.
+    requestAnimationFrame(() => requestAnimationFrame(markLaunchSettled));
   }, [isReady, nativeOverlayReady, waitEnded]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks Home splash rows settled once launch data is ready

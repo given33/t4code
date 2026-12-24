@@ -1,5 +1,5 @@
 import { mSource, getMessages, msg } from "gt-react-native";
-import { isProviderNativeSubagentThread } from "@t3tools/contracts";
+import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
 import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,

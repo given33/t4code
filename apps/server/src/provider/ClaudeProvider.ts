@@ -2,14 +2,10 @@
 import * as NodeChildProcess from "node:child_process";
 
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
-import {
-  type ClaudeSettings,
-  type ModelCapabilities,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerProviderSlashCommand,
-  type ServerProviderResetCredits,
-} from "@t3tools/contracts";
+import { ClaudeSettings } from "@t3tools/contracts/settings";
+import { ModelCapabilities } from "@t3tools/contracts/model";
+import { ServerProvider, ServerProviderModel, ServerProviderSlashCommand } from "@t3tools/contracts/server";
+import { ServerProviderResetCredits } from "@t3tools/contracts/providerUsageLimits";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -252,21 +248,27 @@ const CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES = [
  * that stops answering freezes the server. `env` enters the cwd and finds the CLI in the child.
  * A shell would not do: dash drops the exported Bash functions a launcher may call.
  */
-export function spawnClaudeProbeThroughEnv({
-  command,
-  args,
-  cwd,
-  env,
-  signal,
-}: ClaudeSpawnOptions) {
-  const launch = envTrampoline(command, args, cwd) ?? { command, args, cwd };
-  return NodeChildProcess.spawn(launch.command, launch.args, {
-    ...("cwd" in launch ? { cwd: launch.cwd } : {}),
-    env,
-    signal,
-    // The probe ignores stderr.
-    stdio: ["pipe", "pipe", "ignore"],
-  });
+export function spawnClaudeProbeThroughEnv(probeSignal: AbortSignal) {
+  return ({ command, args, cwd, env, signal }: ClaudeSpawnOptions) => {
+    const launch = envTrampoline(command, args, cwd) ?? { command, args, cwd };
+    const child = NodeChildProcess.spawn(launch.command, launch.args, {
+      ...("cwd" in launch ? { cwd: launch.cwd } : {}),
+      env,
+      signal,
+      // The probe ignores stderr.
+      stdio: ["pipe", "pipe", "ignore"],
+    });
+    // The SDK gives an aborted CLI two seconds to exit before it aborts `signal`. One that has not
+    // started would spend them queued for a path check, ahead of the next health check.
+    probeSignal.addEventListener(
+      "abort",
+      () => {
+        if (child.pid === undefined) child.kill();
+      },
+      { once: true },
+    );
+    return child;
+  };
 }
 
 /** Windows runs CreateProcess on the calling thread, so the probe launches from a launcher thread. */
@@ -289,7 +291,9 @@ export function buildClaudeCapabilitiesProbeQueryOptions(input: {
   readonly settingsFile?: string | undefined;
 }): ClaudeQueryOptions {
   return {
-    ...(input.spawnVia === "env" ? { spawnClaudeCodeProcess: spawnClaudeProbeThroughEnv } : {}),
+    ...(input.spawnVia === "env"
+      ? { spawnClaudeCodeProcess: spawnClaudeProbeThroughEnv(input.abortController.signal) }
+      : {}),
     ...(input.spawnVia === "launcher-thread"
       ? { spawnClaudeCodeProcess: spawnClaudeProbeOffThread }
       : {}),

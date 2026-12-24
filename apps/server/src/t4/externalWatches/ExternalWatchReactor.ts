@@ -1,12 +1,6 @@
-import {
-  CommandId,
-  MessageId,
-  type OrchestrationV2Notification,
-  type T4CiFailedJob,
-  type T4ExternalWatchError,
-  type T4ExternalWatchId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Notification } from "@t3tools/contracts/orchestrationV2";
+import type { T4CiFailedJob, T4ExternalWatchError, T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
 import type {
   SourceControlWorkflowRunsApi,
   WorkflowRunSummary,

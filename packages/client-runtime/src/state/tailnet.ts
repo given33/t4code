@@ -1,4 +1,6 @@
-import { type EnvironmentId, type TailnetPeerEnvironment, WS_METHODS } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { TailnetPeerEnvironment } from "@t3tools/contracts/tailnet";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as SubscriptionRef from "effect/SubscriptionRef";

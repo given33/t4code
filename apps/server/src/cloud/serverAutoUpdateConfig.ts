@@ -1,13 +1,4 @@
-import {
-  DEFAULT_SERVER_AUTO_UPDATE_SETTINGS,
-  MAX_SERVER_AUTO_UPDATE_IDLE_MINUTES,
-  MAX_SERVER_AUTO_UPDATE_INTERVAL_MINUTES,
-  MIN_SERVER_AUTO_UPDATE_IDLE_MINUTES,
-  MIN_SERVER_AUTO_UPDATE_INTERVAL_MINUTES,
-  ServerAutoUpdateMode,
-  ServerAutoUpdateSettings,
-  type ServerAutoUpdateSettingsPatch,
-} from "@t3tools/contracts";
+import { DEFAULT_SERVER_AUTO_UPDATE_SETTINGS, MAX_SERVER_AUTO_UPDATE_IDLE_MINUTES, MAX_SERVER_AUTO_UPDATE_INTERVAL_MINUTES, MIN_SERVER_AUTO_UPDATE_IDLE_MINUTES, MIN_SERVER_AUTO_UPDATE_INTERVAL_MINUTES, ServerAutoUpdateMode, ServerAutoUpdateSettings, type ServerAutoUpdateSettingsPatch } from "@t3tools/contracts/settings";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

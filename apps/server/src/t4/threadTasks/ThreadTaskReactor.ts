@@ -1,14 +1,6 @@
-import {
-  CommandId,
-  type MessageId,
-  OrchestrationV2Notification,
-  type OrchestrationV2Run,
-  type RuntimeRequestId,
-  type T4ThreadTaskId,
-  type T4ThreadTaskError,
-  type T4ThreadTaskOutcome,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type MessageId, type RuntimeRequestId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2Notification, type OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import type { T4ThreadTaskId, T4ThreadTaskError, T4ThreadTaskOutcome } from "@t3tools/contracts/t4/threadTask";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as Clock from "effect/Clock";

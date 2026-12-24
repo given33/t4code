@@ -1,10 +1,6 @@
-import {
-  IsoDateTime,
-  type OrchestrationV2ThreadShell,
-  type Project,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { IsoDateTime, type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { Project } from "@t3tools/contracts/project";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

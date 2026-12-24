@@ -12,19 +12,12 @@ import {
   HostPressureDismissal,
   type HostPressureDismissals,
 } from "@t3tools/client-runtime/host-pressure-dismissals";
-import {
-  EnvironmentId,
-  IssueInvolvement,
-  IssueListSort,
-  IssueListState,
-  ProjectId,
-  PullRequestInvolvement,
-  PullRequestListFilters,
-  PullRequestListState,
-  type ProviderInstanceId,
-  PullRequestMergeMethod,
-  type SidebarProjectGroupingMode,
-} from "@t3tools/contracts";
+import { ReviewPromptHistory } from "@t3tools/client-runtime/app-store";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contracts/issue";
+import { PullRequestInvolvement, PullRequestListFilters, PullRequestListState, PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
 import {
   DEFAULT_MOBILE_MENTION_MENU_SETTINGS,
   MentionMenuSettings,
@@ -55,6 +48,7 @@ const PREFERENCES_KEY = "t3code.preferences";
 const PREFERENCES_FALLBACK_KEY = "t3code.preferences.fallback";
 const encodeJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
+const isReviewPromptHistory = Schema.is(ReviewPromptHistory);
 
 export const PullRequestListControls = Schema.Struct({
   state: PullRequestListState,
@@ -173,6 +167,7 @@ export interface Preferences {
   readonly pullRequestHideTestFiles?: boolean;
   /** Which hidden-by-default PR activity is shown: bot comments and resolved or dismissed ones. */
   readonly pullRequestActivityVisibility?: PullRequestActivityVisibility;
+  readonly pullRequestNewestFirst?: boolean;
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
   readonly liveActivitiesEnabled?: boolean;
   /** Push only approvals, questions and failures; finished turns stay quiet. */
@@ -196,11 +191,13 @@ export interface Preferences {
   readonly connectOnboardingOptOutAccounts?: ReadonlyArray<string>;
   readonly collapsedProjectGroups?: readonly string[];
   readonly detailedThreadGroups?: readonly string[];
-  readonly dismissedDatabaseStorageNotices?: readonly string[];
   readonly dismissedMcpSignInNotices?: readonly string[];
   /** Per host, when the newest T3 Connect device this phone has announced first signed in. */
   readonly connectDevicesSeenThrough?: Readonly<Record<string, number>>;
   readonly hostPressureDismissals?: HostPressureDismissals;
+  /** The store release whose update notice was swiped away. */
+  readonly dismissedStoreUpdate?: string;
+  readonly reviewPrompt?: ReviewPromptHistory;
   /** Hardware-keyboard Return behavior in the composer. */
   readonly composerEnterBehavior?: ComposerEnterBehavior;
   readonly followUpBehavior?: FollowUpBehavior;
@@ -318,6 +315,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     sharedSlotTab?: "pullRequests" | "issues";
     pullRequestHideTestFiles?: boolean;
     pullRequestActivityVisibility?: PullRequestActivityVisibility;
+    pullRequestNewestFirst?: boolean;
     pullRequestMergeMethod?: PullRequestMergeMethod;
     liveActivitiesEnabled?: boolean;
     notificationsOnlyWhenNeeded?: boolean;
@@ -338,10 +336,11 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     connectOnboardingOptOutAccounts?: ReadonlyArray<string>;
     collapsedProjectGroups?: readonly string[];
     detailedThreadGroups?: readonly string[];
-    dismissedDatabaseStorageNotices?: readonly string[];
     dismissedMcpSignInNotices?: readonly string[];
     connectDevicesSeenThrough?: Readonly<Record<string, number>>;
     hostPressureDismissals?: HostPressureDismissals;
+    dismissedStoreUpdate?: string;
+    reviewPrompt?: ReviewPromptHistory;
     composerEnterBehavior?: ComposerEnterBehavior;
     followUpBehavior?: FollowUpBehavior;
     reviewDefaultSection?: ReviewDefaultSection;
@@ -472,6 +471,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (isPullRequestActivityVisibility(parsed.pullRequestActivityVisibility)) {
     preferences.pullRequestActivityVisibility = parsed.pullRequestActivityVisibility;
   }
+  if (typeof parsed.pullRequestNewestFirst === "boolean") {
+    preferences.pullRequestNewestFirst = parsed.pullRequestNewestFirst;
+  }
 
   if (isPullRequestMergeMethod(parsed.pullRequestMergeMethod)) {
     preferences.pullRequestMergeMethod = parsed.pullRequestMergeMethod;
@@ -547,14 +549,15 @@ function sanitizePreferences(parsed: Preferences): Preferences {
       (key): key is string => typeof key === "string",
     );
   }
-  if (Array.isArray(parsed.dismissedDatabaseStorageNotices)) {
-    preferences.dismissedDatabaseStorageNotices = parsed.dismissedDatabaseStorageNotices.filter(
-      (value): value is string => typeof value === "string",
-    );
-  }
   if (Array.isArray(parsed.hostPressureDismissals)) {
     preferences.hostPressureDismissals =
       parsed.hostPressureDismissals.filter(isHostPressureDismissal);
+  }
+  if (typeof parsed.dismissedStoreUpdate === "string") {
+    preferences.dismissedStoreUpdate = parsed.dismissedStoreUpdate;
+  }
+  if (isReviewPromptHistory(parsed.reviewPrompt)) {
+    preferences.reviewPrompt = parsed.reviewPrompt;
   }
   if (Array.isArray(parsed.dismissedMcpSignInNotices)) {
     const seen = new Set<string>();

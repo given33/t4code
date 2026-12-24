@@ -3,13 +3,9 @@ import {
   deriveWorkflowGroups,
   projectedSubagentsToRuntime,
 } from "@t3tools/client-runtime/state/subagentRuntime";
-import {
-  NodeId,
-  ProviderDriverKind,
-  RunId,
-  ThreadId,
-  type OrchestrationV2SubagentWorkflow,
-} from "@t3tools/contracts";
+import type { OrchestrationV2SubagentWorkflow } from "@t3tools/contracts/orchestrationV2";
+import { NodeId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import {

@@ -1,4 +1,3 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import {
   isFileDiffCollapsed,
   withFileDiffFold,
@@ -64,18 +63,19 @@ import {
   type PullRequestArtifactPage,
   type PullRequestArtifactSelection,
 } from "@t3tools/client-runtime/state/pull-requests";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { pullRequestReviewKey } from "./pullRequestReviewDrafts";
 import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { workflowRunsAboutPullRequest } from "@t3tools/client-runtime/workflows";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   pullRequestConversationThreads,
   type PullRequestDetail,
   type PullRequestListEntry,
   type PullRequestSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 import { PullRequestOverviewLoading } from "./PullRequestOverviewLoading";
 import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
 import { pullRequestStatus } from "./pullRequestStatus";
@@ -163,12 +163,15 @@ import {
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 
-function usePullRequestActivityRows(params: PullRequestParams, filter: ActivityFilter) {
+function usePullRequestActivityRows(
+  params: PullRequestParams,
+  filter: ActivityFilter,
+  provider: PullRequestDetail["provider"] | undefined,
+  permissions: ReturnType<typeof usePullRequestPermissions>,
+) {
   const navigation = useNavigation();
   const messages = useMessages();
   const result = useEnvironmentQuery(composerPullRequests.activity(requestTarget(params)));
-  const detail = useEnvironmentQuery(composerPullRequests.detail(requestTarget(params)));
-  const permissions = usePullRequestPermissions(params, detail.data);
   const filtered = result.data ? filterPullRequestActivity(result.data, filter) : null;
   const rows = (() => {
     if (!filtered) return [];
@@ -176,7 +179,7 @@ function usePullRequestActivityRows(params: PullRequestParams, filter: ActivityF
       filtered.activity,
       params,
       navigation,
-      { permissions, onChanged: result.refresh },
+      { permissions, onChanged: result.refresh, provider },
       filter.newestFirst,
       messages,
     );
@@ -610,7 +613,18 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   const section = shown(chosenSection);
   const activity = usePullRequestActivityFilter(parsePullRequestAnchor(params.navigationUrl)?.kind);
   const activityFilter = activity.filter;
-  const activityContent = usePullRequestActivityRows(params, activityFilter);
+  const project = useProject(
+    scopeProjectRef(EnvironmentId.make(params.environmentId), ProjectId.make(params.projectId)),
+  );
+  // A PR opened from a link has no summary, so a failed load would leave nothing to link to.
+  const routeLink = pullRequestReferenceHostTarget(params, project?.repositoryIdentity);
+  const permissions = usePullRequestPermissions(params, pr);
+  const activityContent = usePullRequestActivityRows(
+    params,
+    activityFilter,
+    identity?.provider ?? routeLink.provider,
+    permissions,
+  );
   const scrollOffsets = useRef<Record<string, number>>({});
   // The offset of the tab last shown, and which tab that was: a tab standing in for a hidden guide
   // has its own offset, which only its next scroll would record here.
@@ -724,11 +738,6 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   const descriptionY = useRef(0);
   const pendingDescriptionJump = useRef(false);
   const pendingFilesJump = useRef(false);
-  const project = useProject(
-    scopeProjectRef(EnvironmentId.make(params.environmentId), ProjectId.make(params.projectId)),
-  );
-  // A PR opened from a link has no summary, so a failed load would leave nothing to link to.
-  const routeLink = pullRequestReferenceHostTarget(params, project?.repositoryIdentity);
   const link =
     identity ??
     (routeLink.provider && routeLink.url
@@ -740,7 +749,6 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
       : null);
   const definition = sourceControlClients.get(identity?.provider);
   const terminology = definition.changeRequest;
-  const permissions = usePullRequestPermissions(params, pr);
   const description = usePullRequestDescription(params, pr, permissions.canEditChangeRequest);
   const action = usePullRequestAction(params, pr);
   const maintainerEdits = usePullRequestMaintainerEdits(

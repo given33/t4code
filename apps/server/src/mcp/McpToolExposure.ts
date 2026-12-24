@@ -20,6 +20,12 @@ export interface ListedTool {
   readonly description: string;
 }
 
+export interface ToolSearchResult {
+  readonly tools: ReadonlyArray<ListedTool>;
+  /** Present when more tools matched than the caps let through. */
+  readonly notice?: string;
+}
+
 export class McpToolExposure extends Context.Service<
   McpToolExposure,
   {
@@ -27,7 +33,8 @@ export class McpToolExposure extends Context.Service<
     readonly search: (
       providerSessionId: string,
       query: string,
-    ) => Effect.Effect<ReadonlyArray<ListedTool>>;
+      options?: { readonly mode?: string | undefined },
+    ) => Effect.Effect<ToolSearchResult>;
     readonly isListed: (providerSessionId: string, tool: string) => boolean;
   }
 >()("t3/mcp/McpToolExposure") {}
@@ -42,6 +49,18 @@ const score = (tool: ListedTool, terms: ReadonlyArray<string>) => {
     else if (description.includes(term)) total += 1;
   }
   return total;
+};
+
+const startsWithTerm = (tool: Pick<ListedTool, "name">, terms: ReadonlyArray<string>) =>
+  terms.some((term) => tool.name.toLowerCase().startsWith(term));
+
+const searchResult = (tools: ReadonlyArray<ListedTool>, matched: number): ToolSearchResult => {
+  const omitted = matched - tools.length;
+  if (omitted === 0) return { tools };
+  return {
+    tools,
+    notice: `More tools matched than shown (${omitted} omitted). Search a more specific name.`,
+  };
 };
 
 export const make = (
@@ -65,13 +84,16 @@ export const make = (
         .toLowerCase()
         .split(/[^a-z0-9_]+/u)
         .filter(Boolean);
-      const found = tools()
+      const matches = tools()
         .filter((tool) => tool.name !== TOOL_SEARCH)
-        .map((tool) => ({ tool, score: score(tool, terms) }))
+        .map((tool) => ({
+          tool,
+          score: score(tool, terms),
+          prefixed: startsWithTerm(tool, terms),
+        }))
         .filter((match) => match.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, MAX_RESULTS)
-        .map((match) => match.tool);
+        .sort((a, b) => b.score - a.score || Number(b.prefixed) - Number(a.prefixed));
+      const found = matches.slice(0, MAX_RESULTS).map((match) => match.tool);
       if (found.length > 0) {
         load(
           providerSessionId,
@@ -79,7 +101,10 @@ export const make = (
         );
         yield* announceListChanged();
       }
-      return found;
+      return searchResult(
+        found.map(({ name, description }) => ({ name, description })),
+        matches.length,
+      );
     }),
     isListed: (providerSessionId, tool) =>
       DIRECT_TOOLS.has(tool) || loaded.get(providerSessionId)?.has(tool) === true,

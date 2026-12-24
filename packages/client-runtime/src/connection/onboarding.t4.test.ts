@@ -1,10 +1,7 @@
-import {
-  AuthStandardClientScopes,
-  EnvironmentId,
-  type AuthEnvironmentScope,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  TailnetIpv4,
-} from "@t3tools/contracts";
+import { AuthStandardClientScopes, type AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts/environment";
+import { TailnetIpv4 } from "@t3tools/contracts/tailnet";
 import { assert, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

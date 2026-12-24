@@ -2,26 +2,24 @@ import { describe, expect, it } from "@effect/vitest";
 import * as NodeV8 from "node:v8";
 import * as NodeVM from "node:vm";
 import { vi } from "vite-plus/test";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { FilesystemBrowseEntry } from "@t3tools/contracts/filesystem";
+import type { IssueListInput, IssueListResult } from "@t3tools/contracts/issue";
 import {
-  DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
-  EnvironmentId,
-  type FilesystemBrowseEntry,
-  type IssueListInput,
-  type IssueListResult,
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2ArchivedShellSnapshot,
-  ThreadId,
-  ProjectId,
-  type ReviewDiffPreviewInput,
-  type ReviewDiffPreviewResult,
-  type PreviewEvent,
-  type ServerConfig,
+} from "@t3tools/contracts/orchestrationV2";
+import type { PreviewEvent } from "@t3tools/contracts/preview";
+import type { ReviewDiffPreviewInput, ReviewDiffPreviewResult } from "@t3tools/contracts/review";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { ServerConfig } from "@t3tools/contracts/server";
+import {
+  DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
   type TerminalAttachInput,
   type TerminalAttachStreamEvent,
   type TerminalMetadataStreamEvent,
   type TerminalSummary,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/terminal";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";

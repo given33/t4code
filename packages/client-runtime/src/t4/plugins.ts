@@ -1,14 +1,6 @@
-import {
-  matchPluginLinkUrl,
-  WS_METHODS,
-  type EnvironmentId,
-  type T4InstalledPluginSummary,
-  type T4MatchedPluginLink,
-  type T4PluginInspectLocalResult,
-  type T4PluginRegistrySnapshot,
-  type T4PluginResolvedLink,
-  type T4PluginResolveLinksResult,
-} from "@t3tools/contracts";
+import { matchPluginLinkUrl, type T4InstalledPluginSummary, type T4MatchedPluginLink, type T4PluginInspectLocalResult, type T4PluginRegistrySnapshot, type T4PluginResolvedLink, type T4PluginResolveLinksResult } from "@t3tools/contracts/t4/plugin";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Stream from "effect/Stream";
 import type { Atom } from "effect/reactivity";
 

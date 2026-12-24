@@ -1,13 +1,7 @@
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  EventId,
-  ProjectTodoUnavailableError,
-  T4CiUnwatchResult,
-  T4CiWatchListResult,
-  T4CiWatchResult,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, EventId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProjectTodoUnavailableError } from "@t3tools/contracts/t4/projectTodo";
+import { T4CiUnwatchResult, T4CiWatchListResult, T4CiWatchResult } from "@t3tools/contracts/t4/externalWatch";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

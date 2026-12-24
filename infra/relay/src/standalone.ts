@@ -693,6 +693,13 @@ const program = Effect.scoped(
     );
     return yield* Effect.never;
   }),
-).pipe(Effect.provide(FetchHttpClient.layer));
+).pipe(
+  Effect.provide(
+    Layer.mergeAll(
+      FetchHttpClient.layer,
+      Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto)),
+    ),
+  ),
+);
 
 NodeRuntime.runMain(program);

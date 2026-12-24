@@ -1,4 +1,4 @@
-import type { T4PluginId, T4PluginManifest } from "@t3tools/contracts";
+import type { T4PluginId, T4PluginManifest } from "@t3tools/contracts/t4/plugin";
 
 export interface T4BuiltinPluginBundle {
   readonly id: T4PluginId;

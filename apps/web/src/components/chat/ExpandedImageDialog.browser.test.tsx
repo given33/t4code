@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { SnapShotSource } from "@t3tools/contracts";
+import type { SnapShotSource } from "@t3tools/contracts/chatAttachment";
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import { lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
