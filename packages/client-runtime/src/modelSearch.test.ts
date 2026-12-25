@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { rankModelPickerSearch, scoreModelPickerSearch } from "./modelSearch.ts";
+import {
+  groupModelsBySubProvider,
+  shouldFlattenSingleSubProvider,
+} from "./providerSubProviders.ts";
 
 describe("scoreModelPickerSearch", () => {
   it("ranks exact token matches ahead of fuzzier matches", () => {
@@ -231,5 +235,46 @@ describe("rankModelPickerSearch", () => {
         },
       ]),
     ).toEqual(["GPT-5.6 Sol", "GPT-5.6 Sol Fast"]);
+  });
+});
+
+describe("shouldFlattenSingleSubProvider", () => {
+  it("flattens a single available sub-provider group while keeping multi-group, unavailable, or mixed lists", () => {
+    const singleAvailable = groupModelsBySubProvider(
+      [
+        { key: "dsh:flash", subProvider: "DeepSeek API" },
+        { key: "dsh:pro", subProvider: "DeepSeek API" },
+      ],
+      [{ name: "DeepSeek API" }],
+      (model) => model.subProvider,
+    );
+    expect(shouldFlattenSingleSubProvider(singleAvailable)).toBe(true);
+
+    const multiBackend = groupModelsBySubProvider(
+      [
+        { key: "dsh:flash", subProvider: "DeepSeek API" },
+        { key: "dsh:magpie", subProvider: "magpie" },
+      ],
+      [{ name: "DeepSeek API" }, { name: "magpie" }],
+      (model) => model.subProvider,
+    );
+    expect(shouldFlattenSingleSubProvider(multiBackend)).toBe(false);
+
+    const singleUnavailable = groupModelsBySubProvider(
+      [],
+      [{ name: "DeepSeek API", unavailableReason: "Missing API key" }],
+      (model: { subProvider: string }) => model.subProvider,
+    );
+    expect(shouldFlattenSingleSubProvider(singleUnavailable)).toBe(false);
+
+    const mixedWithUngrouped = groupModelsBySubProvider(
+      [
+        { key: "dsh:default", subProvider: undefined },
+        { key: "dsh:flash", subProvider: "DeepSeek API" },
+      ],
+      [{ name: "DeepSeek API" }],
+      (model) => model.subProvider,
+    );
+    expect(shouldFlattenSingleSubProvider(mixedWithUngrouped)).toBe(false);
   });
 });

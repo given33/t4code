@@ -3,7 +3,10 @@ import {
   getTraitSelectChange,
   isReasoningControl,
 } from "@t3tools/client-runtime/model-traits";
-import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
+import {
+  groupModelsBySubProvider,
+  shouldFlattenSingleSubProvider,
+} from "@t3tools/client-runtime/providerSubProviders";
 import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
@@ -730,11 +733,14 @@ function subProviderCatalogItems(
   if (!group.subProviders?.length || session.searchQuery.trim().length > 0) {
     return null;
   }
-  const { ungrouped, groups } = groupModelsBySubProvider(
-    models,
-    group.subProviders,
-    (option) => option.subtitle,
-  );
+  const grouped = groupModelsBySubProvider(models, group.subProviders, (option) => option.subtitle);
+  if (shouldFlattenSingleSubProvider(grouped)) {
+    return modelItems(
+      grouped.groups[0]!.models.map((option) => ({ ...option, subtitle: "" })),
+      false,
+    );
+  }
+  const { ungrouped, groups } = grouped;
   return [
     ...modelItems(ungrouped, false),
     ...groups.flatMap(({ subProvider, models: backendModels }) => {

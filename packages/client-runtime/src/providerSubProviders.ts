@@ -27,3 +27,19 @@ export function groupModelsBySubProvider<Model>(
     })),
   };
 }
+
+/**
+ * Flatten single-backend lists so providers such as local DeepSeek Harness
+ * connected only to DeepSeek API do not force an extra expand click.
+ */
+export function shouldFlattenSingleSubProvider<Model>(grouped: {
+  readonly ungrouped: ReadonlyArray<Model>;
+  readonly groups: ReadonlyArray<SubProviderGroup<Model>>;
+}): boolean {
+  return (
+    grouped.ungrouped.length === 0 &&
+    grouped.groups.length === 1 &&
+    grouped.groups[0]!.subProvider.unavailableReason === undefined &&
+    grouped.groups[0]!.models.length > 0
+  );
+}

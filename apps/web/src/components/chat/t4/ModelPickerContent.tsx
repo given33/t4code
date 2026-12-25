@@ -3,14 +3,20 @@ import { useLegendListRef } from "~/hooks/useLegendListRef";
 import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
 import type { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { type ResolvedKeybindingsConfig, MODEL_PICKER_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings";
+import {
+  type ResolvedKeybindingsConfig,
+  MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
+} from "@t3tools/contracts/keybindings";
 import { resolveSelectableModel } from "@t3tools/shared/model";
 import { useAtomValue } from "@effect/atom-react";
 import {
   formatProviderUpdateRequiredNotice,
   providerUpdateChannelLags,
 } from "@t3tools/client-runtime/providerUpdateRequiredModels";
-import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
+import {
+  groupModelsBySubProvider,
+  shouldFlattenSingleSubProvider,
+} from "@t3tools/client-runtime/providerSubProviders";
 import { useNavigate } from "@tanstack/react-router";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import {
@@ -768,11 +774,13 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         ? undefined
         : subProvidersByInstance.get(selectedInstanceId);
     if (!subProviders || selectedInstanceId === "favorites") return null;
-    const { ungrouped, groups } = groupModelsBySubProvider(
+    const grouped = groupModelsBySubProvider(
       filteredModels,
       subProviders,
       (model) => model.subProvider,
     );
+    if (shouldFlattenSingleSubProvider(grouped)) return null;
+    const { ungrouped, groups } = grouped;
     return {
       ungrouped,
       sections: groups.map(({ subProvider, models }) => {
@@ -1221,7 +1229,13 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     index={index}
                     slug={model.slug}
                     name={model.name}
-                    subProvider={model.subProvider}
+                    subProvider={
+                      !isSearching &&
+                      selectedInstanceId !== "favorites" &&
+                      subProvidersByInstance.has(selectedInstanceId)
+                        ? undefined
+                        : model.subProvider
+                    }
                     instanceId={model.instanceId}
                     driverKind={model.driverKind}
                     providerDisplayName={model.instanceDisplayName}

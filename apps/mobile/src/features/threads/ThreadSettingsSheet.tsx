@@ -68,7 +68,10 @@ import {
   type ProviderGroup,
   withStoredThreadModelOptions,
 } from "../../lib/modelOptions";
-import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
+import {
+  groupModelsBySubProvider,
+  shouldFlattenSingleSubProvider,
+} from "@t3tools/client-runtime/providerSubProviders";
 import { applyProviderOptionSelection } from "../../lib/providerOptions";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import {
@@ -732,11 +735,11 @@ function subProviderCatalogItems(
   if (!group.subProviders?.length) {
     return null;
   }
-  const { ungrouped, groups } = groupModelsBySubProvider(
-    models,
-    group.subProviders,
-    (option) => option.subtitle,
-  );
+  const grouped = groupModelsBySubProvider(models, group.subProviders, (option) => option.subtitle);
+  if (shouldFlattenSingleSubProvider(grouped)) {
+    return modelItems(grouped.groups[0]!.models.map((option) => ({ ...option, subtitle: "" })));
+  }
+  const { ungrouped, groups } = grouped;
   return [
     ...modelItems(ungrouped),
     ...groups.flatMap(({ subProvider, models: backendModels }) => {
