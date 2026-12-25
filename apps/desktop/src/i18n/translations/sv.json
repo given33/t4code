@@ -177,6 +177,9 @@
     ],
     "). Om en T4 Code-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna T4 Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
+  "98f22d2462790e6b": "Stänga av den lokala miljön?",
+  "be43a20e89b06b5c": "Bakgrundstjänsten körs redan, så T4 Code kan inte starta sin egen server. Tjänsten fortsätter köras och du kan ansluta till den under Inställningar → Miljöer.",
+  "ef38662af2745542": "Stäng av och öppna",
   "90ccaf218f2b1927": "Konfigurera skärminspelning",
   "bec9cd92b8557fb9": "Konfigurera hjälpmedel",
   "b4083a48aa3b4572": "Konfigurera Full skivåtkomst",

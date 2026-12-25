@@ -1939,6 +1939,23 @@
   "f22bc7b2110bce2c": "Executable",
   "b3cc9547be2143e3": "Executable name or path on this environment.",
   "179f379d4573d10f": "e.g. dsh",
+  "41379495b4ddb3c5": [
+    "This also signs out Copilot in the terminal and every other GitHub Copilot provider that uses this login on ",
+    [
+      "environment"
+    ],
+    "."
+  ],
+  "e5b98b9e13862f12": [
+    [
+      "provider"
+    ],
+    " found no system keychain on ",
+    [
+      "environment"
+    ],
+    ". It can save your sign-in in a file there without encryption. Anyone who can read your files could use it."
+  ],
   "d0e96f3fe761fab8": "Custom API endpoint",
   "8666717172688da8": "Checking provider status",
   "e855a298a345f695": "Waiting for the server to report installation and authentication details.",
@@ -7654,7 +7671,7 @@
     ]
   ],
   "ecb0540f714827a5": "These are in the agents' own configs, which T4 Code never changes.",
-  "9d4d6599f0fad84d": "Turning it off for an environment stops Claude and Codex from loading it there. Other agents still do.",
+  "169e4fc028407576": "Turning it off for an environment stops Claude, Codex and GitHub Copilot from loading it there. Other agents still do.",
   "be76cdbc306079a9": [
     "The MCP gateway is off on ",
     [
@@ -22161,6 +22178,30 @@
   "1d28859f957f9a4b": "Used",
   "b542cf2e60ab1a0a": "Left",
   "4dd4656ecbf1e048": "Set up",
+  "4dfea773d58f15a8": [
+    "Input: ",
+    [
+      "tokens"
+    ]
+  ],
+  "b0147a5f9ad9ba7e": [
+    "Cached: ",
+    [
+      "tokens"
+    ]
+  ],
+  "a9de1f058a7e1f55": [
+    "Output: ",
+    [
+      "tokens"
+    ]
+  ],
+  "b2a0a04b4f8b6bcc": [
+    "Compacts at ",
+    [
+      "tokens"
+    ]
+  ],
   "0f31682a17c49180": [
     [
       "used"
@@ -22183,18 +22224,6 @@
       "cached"
     ],
     " cached"
-  ],
-  "4dfea773d58f15a8": [
-    "Input: ",
-    [
-      "tokens"
-    ]
-  ],
-  "a9de1f058a7e1f55": [
-    "Output: ",
-    [
-      "tokens"
-    ]
   ],
   "41f3328940bf1211": [
     "Account ",
@@ -23623,14 +23652,6 @@
     ],
     "-attachment limit."
   ],
-  "d9f5bf8eeef91a04": [
-    "Remove ",
-    [
-      "name"
-    ],
-    " from the message?\nIt is referenced in your text; removing it also removes every reference."
-  ],
-  "4d88bf4222a02fd6": "Remove this image from the message?\nIt is referenced in your text; removing it also removes every reference.",
   "7761fa9716fb211b": "Pasted text is too large for this message",
   "9b670a4e1fb62e4a": "Remove some text or an attachment, then paste again.",
   "76818662686601b1": "Pasted text is too large to attach",
@@ -26334,6 +26355,7 @@
     ],
     " in a new tab. Paste your code there."
   ],
+  "485513f4125ce404": "Save your sign-in",
   "0c9ac171477867e2": "Your code",
   "38d0ce562f196c74": "Copy your code",
   "2eb756ce7da7d95d": "Ready",
@@ -33710,11 +33732,13 @@
   "1ee0928d28ec4af2": "Provider sign-in terminal",
   "0ad343123a7c449b": "Clipboard API is unavailable while copying Provider sign-in link.",
   "536600a490636d3b": "Failed to copy Provider sign-in link to the clipboard.",
+  "d1ed830af3585884": "Could not copy the sign-in link.",
   "8b7fa7359bc5eed1": "Starting sign-in…",
   "7d01ccd5023dea7a": "Checking credentials and loading models…",
   "1930483bf4818623": "Checking your account…",
   "134a7d9754fc2217": "Complete sign-in in the terminal below.",
   "effd613ec02d2f4c": "Enter your credentials below.",
+  "7ce2be46cd87362b": "Choose how to save your sign-in below.",
   "0739a81c1e02a6b3": "Signed in.",
   "87db335d17f1a59a": "Discovering sign-in methods…",
   "706a381ab54273c1": "No in-app sign-in advertised. Follow the provider's docs to finish setup.",
@@ -33737,7 +33761,6 @@
   "fc4d22d805be5987": "Account",
   "1327f20ad8a52cb1": "Provider default",
   "21ed11c81a6d836a": "Copy sign-in link",
-  "d1ed830af3585884": "Could not copy the sign-in link.",
   "e3149348ae6d1a75": "Cancel sign-in",
   "dee7577532a78229": "Change account",
   "8be9d7f3874364ef": "Retry sign-in",
@@ -33784,6 +33807,8 @@
   ],
   "a11d2816a2b3106c": "Loading sign-in terminal…",
   "b2f7638eb3def111": "If the final localhost page does not load, paste its full URL here.",
+  "59984eb7e6bf5d9e": "Save without encryption",
+  "e04df0aa4c7bceef": "Don't save",
   "c47139011d99f0e2": "Updating",
   "e02e5f476042e71b": [
     "Clear ",
@@ -36487,6 +36512,12 @@
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Rotated logs",
   "d2ec244eb75fd586": "Browser artifacts",
+  "a799e6d770a336e4": [
+    [
+      "size"
+    ],
+    " freed"
+  ],
   "13e7faef464f6529": [
     [
       "omitted",
@@ -36626,9 +36657,9 @@
   "3d0e295b86d9e213": "Remove worktrees this many days after their thread settles. Set 0 days to remove them at the next cleanup. Branches and thread history are kept.",
   "4b1741f3c194a123": "Delete unchanged worktrees",
   "c05ccb338ab7c6a5": "Remove worktrees with no commits beyond the default branch.",
-  "3a8efe91af5691da": "Includes ignored files, except node_modules.",
-  "57b6da999c6ba69d": "Deletes untracked and ignored files, including .env.",
-  "1076a32182269155": "Keeps edits and untracked files. Deletes ignored files, including .env.",
+  "bcd03e39c08fb78a": "Includes ignored files, except node_modules. Kept worktrees lose only node_modules.",
+  "f34614273868765e": "Deletes untracked and ignored files, including .env. Kept worktrees lose only installed packages and build caches.",
+  "0a01f3b2f73aa22e": "Keeps edits and untracked files. Deletes ignored files, including .env. Kept worktrees lose only installed packages and build caches.",
   "574584b1cd0a6a88": "Keep worktrees with local changes",
   "4c9d23857ae8ff93": "Artifacts and logs",
   "e065d797ff57c64b": "Delete old browser artifacts",
@@ -37671,7 +37702,7 @@
   "7d15dc75ec276b91": "Reading your agents' configs…",
   "14f96c8b70800339": "Couldn't read your agents' configs",
   "afa0931235ed3081": "No MCP servers found",
-  "4002187b09b9de57": "None of Claude, Codex, Grok Build, Kiro, Antigravity or fx names one in its config.",
+  "b298e5b4f45ba80f": "None of Claude, Codex, Grok Build, GitHub Copilot, Kiro, Antigravity or fx names one in its config.",
   "3a47c1420ef44a91": "All agents",
   "e9f4c03a60bb16e0": "From",
   "1c5d25b5c3efcf91": "SSE transport",
@@ -38497,7 +38528,7 @@
   "f4746c09bca05263": "queue steer running turn send default behavior composer",
   "638e14382e89a758": "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
   "9c14669e3cb7e075": "click file path chip preview dialog popup modal right panel side panel",
-  "dc537c6650e2c7b3": "installed cli versions newer available codex claude cursor grok fx kiro opencode",
+  "ab41235eeda43783": "installed cli versions newer available codex claude cursor grok fx kiro opencode copilot",
   "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
   "89d78a05fbb43186": "Background server auto-update",
   "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
@@ -38545,7 +38576,7 @@
   "712489f7d888b1d7": "Capture sound",
   "6cd876a197a18762": "Capture flash",
   "5984818f07f6decd": "Capture animations",
-  "7d8c4fc69eb08bd8": "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
+  "f6457c64a3cc42bc": "agents cli codex claude cursor grok fx kiro opencode github copilot antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
   "c7d523a8080278d1": "Usage providers",
   "5adabd515ad931c3": "usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
   "9064800223f7e641": "Text generators",

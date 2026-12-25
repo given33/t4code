@@ -1950,6 +1950,23 @@
   "f22bc7b2110bce2c": "Körbar fil",
   "b3cc9547be2143e3": "Namn eller sökväg för den körbara filen i den här miljön.",
   "179f379d4573d10f": "t.ex. dsh",
+  "41379495b4ddb3c5": [
+    "Detta loggar även ut Copilot i terminalen och alla andra GitHub Copilot-leverantörer som använder den här inloggningen på ",
+    [
+      "environment"
+    ],
+    "."
+  ],
+  "e5b98b9e13862f12": [
+    [
+      "provider"
+    ],
+    " hittade ingen systemnyckelring på ",
+    [
+      "environment"
+    ],
+    ". Din inloggning kan i stället sparas i en fil där, utan kryptering. Alla som kan läsa dina filer skulle kunna använda den."
+  ],
   "d0e96f3fe761fab8": "Anpassad API-slutpunkt",
   "8666717172688da8": "Kontrollerar leverantörsstatus",
   "e855a298a345f695": "Väntar på att servern rapporterar detaljer om installation och autentisering.",
@@ -7689,7 +7706,7 @@
     ]
   ],
   "ecb0540f714827a5": "De finns i agenternas egna konfigurationer, som T4 Code aldrig ändrar.",
-  "9d4d6599f0fad84d": "Om du stänger av den i en miljö slutar Claude och Codex läsa in den där. Andra agenter gör det fortfarande.",
+  "169e4fc028407576": "Om du stänger av den i en miljö slutar Claude, Codex och GitHub Copilot läsa in den där. Andra agenter gör det fortfarande.",
   "be76cdbc306079a9": [
     "MCP-gatewayen är avstängd på: ",
     [
@@ -22170,6 +22187,30 @@
   "1d28859f957f9a4b": "Använt",
   "b542cf2e60ab1a0a": "Kvar",
   "4dd4656ecbf1e048": "Konfigurera",
+  "4dfea773d58f15a8": [
+    "Indata: ",
+    [
+      "tokens"
+    ]
+  ],
+  "b0147a5f9ad9ba7e": [
+    "Cachade: ",
+    [
+      "tokens"
+    ]
+  ],
+  "a9de1f058a7e1f55": [
+    "Utdata: ",
+    [
+      "tokens"
+    ]
+  ],
+  "b2a0a04b4f8b6bcc": [
+    "Komprimeras vid ",
+    [
+      "tokens"
+    ]
+  ],
   "0f31682a17c49180": [
     [
       "used"
@@ -22192,18 +22233,6 @@
       "cached"
     ],
     " cachade"
-  ],
-  "4dfea773d58f15a8": [
-    "Indata: ",
-    [
-      "tokens"
-    ]
-  ],
-  "a9de1f058a7e1f55": [
-    "Utdata: ",
-    [
-      "tokens"
-    ]
   ],
   "41f3328940bf1211": [
     "Konto ",
@@ -23631,14 +23660,6 @@
     ],
     " bilagor."
   ],
-  "d9f5bf8eeef91a04": [
-    "Ta bort ",
-    [
-      "name"
-    ],
-    " från meddelandet?\nDen refereras i din text; om du tar bort den tas även alla referenser bort."
-  ],
-  "4d88bf4222a02fd6": "Ta bort den här bilden från meddelandet?\nDen refereras i din text; om du tar bort den tas även alla referenser bort.",
   "7761fa9716fb211b": "Den inklistrade texten är för stor för det här meddelandet",
   "9b670a4e1fb62e4a": "Ta bort lite text eller en bilaga och klistra sedan in igen.",
   "76818662686601b1": "Den inklistrade texten är för stor för att bifogas",
@@ -26341,6 +26362,7 @@
     ],
     " i en ny flik. Klistra in din kod där."
   ],
+  "485513f4125ce404": "Spara din inloggning",
   "0c9ac171477867e2": "Din kod",
   "38d0ce562f196c74": "Kopiera din kod",
   "2eb756ce7da7d95d": "Redo",
@@ -33700,11 +33722,13 @@
   "1ee0928d28ec4af2": "Leverantörens inloggningsterminal",
   "0ad343123a7c449b": "Urklipps-API:t är inte tillgängligt vid kopiering av inloggningslänken för leverantören.",
   "536600a490636d3b": "Kunde inte kopiera inloggningslänken för leverantören till urklipp.",
+  "d1ed830af3585884": "Kunde inte kopiera inloggningslänken.",
   "8b7fa7359bc5eed1": "Startar inloggning…",
   "7d01ccd5023dea7a": "Kontrollerar autentiseringsuppgifter och läser in modeller…",
   "1930483bf4818623": "Kontrollerar ditt konto…",
   "134a7d9754fc2217": "Slutför inloggningen i terminalen nedan.",
   "effd613ec02d2f4c": "Ange dina autentiseringsuppgifter nedan.",
+  "7ce2be46cd87362b": "Välj nedan hur din inloggning ska sparas.",
   "0739a81c1e02a6b3": "Inloggad.",
   "87db335d17f1a59a": "Söker efter inloggningsmetoder…",
   "706a381ab54273c1": "Ingen inloggning i appen erbjuds. Följ leverantörens dokumentation för att slutföra konfigurationen.",
@@ -33727,7 +33751,6 @@
   "fc4d22d805be5987": "Konto",
   "1327f20ad8a52cb1": "Leverantörens standard",
   "21ed11c81a6d836a": "Kopiera inloggningslänk",
-  "d1ed830af3585884": "Kunde inte kopiera inloggningslänken.",
   "e3149348ae6d1a75": "Avbryt inloggning",
   "dee7577532a78229": "Byt konto",
   "8be9d7f3874364ef": "Försök logga in igen",
@@ -33774,6 +33797,8 @@
   ],
   "a11d2816a2b3106c": "Läser in inloggningsterminalen…",
   "b2f7638eb3def111": "Om den sista localhost-sidan inte laddas klistrar du in dess fullständiga URL här.",
+  "59984eb7e6bf5d9e": "Spara utan kryptering",
+  "e04df0aa4c7bceef": "Spara inte",
   "c47139011d99f0e2": "Uppdaterar",
   "e02e5f476042e71b": [
     "Rensa ",
@@ -36471,6 +36496,12 @@
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Roterade loggar",
   "d2ec244eb75fd586": "Webbläsarartefakter",
+  "a799e6d770a336e4": [
+    [
+      "size"
+    ],
+    " frigjort"
+  ],
   "13e7faef464f6529": [
     [
       "omitted",
@@ -36610,9 +36641,9 @@
   "3d0e295b86d9e213": "Ta bort worktrees så här många dagar efter att deras tråd markerats som klar. Ange 0 dagar för att ta bort dem vid nästa rensning. Grenar och trådhistorik behålls.",
   "4b1741f3c194a123": "Ta bort oförändrade worktrees",
   "c05ccb338ab7c6a5": "Ta bort worktrees utan commits utöver standardgrenen.",
-  "3a8efe91af5691da": "Inkluderar ignorerade filer, utom node_modules.",
-  "57b6da999c6ba69d": "Tar bort ospårade och ignorerade filer, inklusive .env.",
-  "1076a32182269155": "Behåller redigeringar och ospårade filer. Tar bort ignorerade filer, inklusive .env.",
+  "bcd03e39c08fb78a": "Inkluderar ignorerade filer, utom node_modules. Worktrees som behålls förlorar bara node_modules.",
+  "f34614273868765e": "Tar bort ospårade och ignorerade filer, inklusive .env. Worktrees som behålls förlorar bara installerade paket och byggcache.",
+  "0a01f3b2f73aa22e": "Behåller redigeringar och ospårade filer. Tar bort ignorerade filer, inklusive .env. Worktrees som behålls förlorar bara installerade paket och byggcache.",
   "574584b1cd0a6a88": "Behåll worktrees med lokala ändringar",
   "4c9d23857ae8ff93": "Artefakter och loggar",
   "e065d797ff57c64b": "Ta bort gamla webbläsarartefakter",
@@ -37649,7 +37680,7 @@
   "7d15dc75ec276b91": "Läser dina agenters konfigurationer …",
   "14f96c8b70800339": "Det gick inte att läsa dina agenters konfigurationer",
   "afa0931235ed3081": "Inga MCP-servrar hittades",
-  "4002187b09b9de57": "Varken Claude, Codex, Grok Build, Kiro, Antigravity eller fx anger någon i sin konfiguration.",
+  "b298e5b4f45ba80f": "Varken Claude, Codex, Grok Build, GitHub Copilot, Kiro, Antigravity eller fx anger någon i sin konfiguration.",
   "3a47c1420ef44a91": "Alla agenter",
   "e9f4c03a60bb16e0": "Från",
   "1c5d25b5c3efcf91": "SSE-transport",
@@ -38472,7 +38503,7 @@
   "f4746c09bca05263": "kö styr om pågående omgång skicka standardbeteende inmatningsfält",
   "638e14382e89a758": "subagent sidochatt länkad tråd klick högerpanel sidopanel huvudvy kommando ctrl mittenklick",
   "9c14669e3cb7e075": "klick fil sökväg chip förhandsvisning dialogruta popup modal högerpanel sidopanel",
-  "dc537c6650e2c7b3": "installerade cli versioner nyare tillgänglig codex claude cursor grok fx kiro opencode",
+  "ab41235eeda43783": "installerade cli versioner nyare tillgänglig codex claude cursor grok fx kiro opencode copilot",
   "e53f6cbec5550e10": "återuppta pågående aktiv avbrutet arbete omstart starta om dator krasch skrivbord uppdatering automatiskt",
   "89d78a05fbb43186": "Background server auto-update",
   "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
@@ -38520,7 +38551,7 @@
   "712489f7d888b1d7": "Fångstljud",
   "6cd876a197a18762": "Fångstblink",
   "5984818f07f6decd": "Fångstanimeringar",
-  "7d8c4fc69eb08bd8": "agenter cli codex claude cursor grok fx kiro opencode antigravity google logga in logga ut installera prenumeration instanser autentisering api-nyckel modeller konfiguration binär sökväg konfigurationskatalog codex_home skugghem slutpunkt argument miljövariabler visningsnamn accentfärg anpassad favorit dold automatisk komprimering inbyggda sessioner importera återuppta",
+  "f6457c64a3cc42bc": "agenter cli codex claude cursor grok fx kiro opencode github copilot antigravity google logga in logga ut installera prenumeration instanser autentisering api-nyckel modeller konfiguration binär sökväg konfigurationskatalog codex_home skugghem slutpunkt argument miljövariabler visningsnamn accentfärg anpassad favorit dold automatisk komprimering inbyggda sessioner importera återuppta",
   "c7d523a8080278d1": "Användningsleverantörer",
   "5adabd515ad931c3": "användningskällor CLIProxyAPI CLI-proxy hubb kvot prenumeration gränser hanteringsnyckel lägg till ta bort",
   "9064800223f7e641": "Textgeneratorer",

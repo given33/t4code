@@ -1957,6 +1957,23 @@
   "f22bc7b2110bce2c": "Programm",
   "b3cc9547be2143e3": "Programmname oder Pfad in dieser Umgebung.",
   "179f379d4573d10f": "z. B. dsh",
+  "41379495b4ddb3c5": [
+    "Dadurch werden auch Copilot im Terminal und alle anderen GitHub-Copilot-Provider abgemeldet, die diese Anmeldung auf ",
+    [
+      "environment"
+    ],
+    " verwenden."
+  ],
+  "e5b98b9e13862f12": [
+    [
+      "provider"
+    ],
+    " hat auf ",
+    [
+      "environment"
+    ],
+    " keinen Systemschlüsselbund gefunden. Deine Anmeldung kann dort unverschlüsselt in einer Datei gespeichert werden. Jeder, der deine Dateien lesen kann, könnte sie verwenden."
+  ],
   "d0e96f3fe761fab8": "Eigener API-Endpunkt",
   "8666717172688da8": "Anbieterstatus wird geprüft",
   "e855a298a345f695": "Warte darauf, dass der Server Installations- und Authentifizierungsdetails meldet.",
@@ -7599,7 +7616,7 @@
     ]
   ],
   "ecb0540f714827a5": "Diese stehen in den eigenen Konfigurationen der Agenten, die T4 Code nie ändert.",
-  "9d4d6599f0fad84d": "Wenn du ihn für eine Umgebung deaktivierst, laden Claude und Codex ihn dort nicht mehr. Andere Agenten laden ihn weiterhin.",
+  "169e4fc028407576": "Wenn du ihn für eine Umgebung deaktivierst, laden Claude, Codex und GitHub Copilot ihn dort nicht mehr. Andere Agenten laden ihn weiterhin.",
   "be76cdbc306079a9": [
     "Das MCP-Gateway ist aus auf: ",
     [
@@ -22196,6 +22213,30 @@
   "1d28859f957f9a4b": "Verbraucht",
   "b542cf2e60ab1a0a": "Übrig",
   "4dd4656ecbf1e048": "Einrichten",
+  "4dfea773d58f15a8": [
+    "Eingabe: ",
+    [
+      "tokens"
+    ]
+  ],
+  "b0147a5f9ad9ba7e": [
+    "Im Cache: ",
+    [
+      "tokens"
+    ]
+  ],
+  "a9de1f058a7e1f55": [
+    "Ausgabe: ",
+    [
+      "tokens"
+    ]
+  ],
+  "b2a0a04b4f8b6bcc": [
+    "Komprimierung bei ",
+    [
+      "tokens"
+    ]
+  ],
   "0f31682a17c49180": [
     [
       "used"
@@ -22218,18 +22259,6 @@
       "cached"
     ],
     " im Cache"
-  ],
-  "4dfea773d58f15a8": [
-    "Eingabe: ",
-    [
-      "tokens"
-    ]
-  ],
-  "a9de1f058a7e1f55": [
-    "Ausgabe: ",
-    [
-      "tokens"
-    ]
   ],
   "41f3328940bf1211": [
     "Konto ",
@@ -23670,13 +23699,6 @@
     ],
     " Anhängen erreicht."
   ],
-  "d9f5bf8eeef91a04": [
-    [
-      "name"
-    ],
-    " aus der Nachricht entfernen?\nEs wird in deinem Text referenziert; beim Entfernen werden auch alle Referenzen entfernt."
-  ],
-  "4d88bf4222a02fd6": "Dieses Bild aus der Nachricht entfernen?\nEs wird in deinem Text referenziert; beim Entfernen werden auch alle Referenzen entfernt.",
   "7761fa9716fb211b": "Der eingefügte Text ist zu groß für diese Nachricht",
   "9b670a4e1fb62e4a": "Entferne etwas Text oder einen Anhang und füge dann erneut ein.",
   "76818662686601b1": "Der eingefügte Text ist zu groß zum Anhängen",
@@ -26393,6 +26415,7 @@
     ],
     " in einem neuen Tab. Füge dort deinen Code ein."
   ],
+  "485513f4125ce404": "Anmeldung speichern",
   "0c9ac171477867e2": "Dein Code",
   "38d0ce562f196c74": "Code kopieren",
   "2eb756ce7da7d95d": "Bereit",
@@ -33767,11 +33790,13 @@
   "1ee0928d28ec4af2": "Anmeldeterminal des Anbieters",
   "0ad343123a7c449b": "Die Zwischenablage-API ist beim Kopieren des Anmeldelinks des Anbieters nicht verfügbar.",
   "536600a490636d3b": "Der Anmeldelink des Anbieters konnte nicht in die Zwischenablage kopiert werden.",
+  "d1ed830af3585884": "Der Anmeldelink konnte nicht kopiert werden.",
   "8b7fa7359bc5eed1": "Anmeldung wird gestartet…",
   "7d01ccd5023dea7a": "Anmeldedaten werden geprüft und Modelle geladen…",
   "1930483bf4818623": "Dein Konto wird geprüft…",
   "134a7d9754fc2217": "Schließe die Anmeldung im Terminal unten ab.",
   "effd613ec02d2f4c": "Gib unten deine Anmeldedaten ein.",
+  "7ce2be46cd87362b": "Wähle unten, wie deine Anmeldung gespeichert werden soll.",
   "0739a81c1e02a6b3": "Angemeldet.",
   "87db335d17f1a59a": "Anmeldemethoden werden ermittelt…",
   "706a381ab54273c1": "Keine In-App-Anmeldung angeboten. Folge der Dokumentation des Anbieters, um die Einrichtung abzuschließen.",
@@ -33794,7 +33819,6 @@
   "fc4d22d805be5987": "Konto",
   "1327f20ad8a52cb1": "Anbieterstandard",
   "21ed11c81a6d836a": "Anmeldelink kopieren",
-  "d1ed830af3585884": "Der Anmeldelink konnte nicht kopiert werden.",
   "e3149348ae6d1a75": "Anmeldung abbrechen",
   "dee7577532a78229": "Konto wechseln",
   "8be9d7f3874364ef": "Anmeldung wiederholen",
@@ -33841,6 +33865,8 @@
   ],
   "a11d2816a2b3106c": "Anmeldeterminal wird geladen…",
   "b2f7638eb3def111": "Falls die abschließende localhost-Seite nicht lädt, füge hier ihre vollständige URL ein.",
+  "59984eb7e6bf5d9e": "Unverschlüsselt speichern",
+  "e04df0aa4c7bceef": "Nicht speichern",
   "c47139011d99f0e2": "Wird aktualisiert",
   "e02e5f476042e71b": [
     [
@@ -36538,6 +36564,12 @@
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Rotierte Logs",
   "d2ec244eb75fd586": "Browser-Artefakte",
+  "a799e6d770a336e4": [
+    [
+      "size"
+    ],
+    " freigegeben"
+  ],
   "13e7faef464f6529": [
     [
       "omitted",
@@ -36679,9 +36711,9 @@
   "3d0e295b86d9e213": "Worktrees so viele Tage nach dem Erledigen ihres Threads entfernen. Bei 0 Tagen werden sie bei der nächsten Bereinigung entfernt. Branches und Thread-Verlauf bleiben erhalten.",
   "4b1741f3c194a123": "Unveränderte Worktrees löschen",
   "c05ccb338ab7c6a5": "Worktrees ohne Commits über den Standard-Branch hinaus entfernen.",
-  "3a8efe91af5691da": "Einschließlich ignorierter Dateien, außer node_modules.",
-  "57b6da999c6ba69d": "Löscht nicht versionierte und ignorierte Dateien, einschließlich .env.",
-  "1076a32182269155": "Behält Bearbeitungen und nicht versionierte Dateien. Löscht ignorierte Dateien, einschließlich .env.",
+  "bcd03e39c08fb78a": "Einschließlich ignorierter Dateien, außer node_modules. Behaltene Worktrees verlieren nur node_modules.",
+  "f34614273868765e": "Löscht nicht versionierte und ignorierte Dateien, einschließlich .env. Behaltene Worktrees verlieren nur installierte Pakete und Build-Caches.",
+  "0a01f3b2f73aa22e": "Behält Bearbeitungen und nicht versionierte Dateien. Löscht ignorierte Dateien, einschließlich .env. Behaltene Worktrees verlieren nur installierte Pakete und Build-Caches.",
   "574584b1cd0a6a88": "Worktrees mit lokalen Änderungen behalten",
   "4c9d23857ae8ff93": "Artefakte und Logs",
   "e065d797ff57c64b": "Alte Browser-Artefakte löschen",
@@ -37715,7 +37747,7 @@
   "7d15dc75ec276b91": "Konfigurationen deiner Agenten werden gelesen …",
   "14f96c8b70800339": "Konfigurationen deiner Agenten konnten nicht gelesen werden",
   "afa0931235ed3081": "Keine MCP-Server gefunden",
-  "4002187b09b9de57": "Weder Claude, Codex, Grok Build, Kiro, Antigravity noch fx nennt einen in seiner Konfiguration.",
+  "b298e5b4f45ba80f": "Weder Claude, Codex, Grok Build, GitHub Copilot, Kiro, Antigravity noch fx nennt einen in seiner Konfiguration.",
   "3a47c1420ef44a91": "Alle Agenten",
   "e9f4c03a60bb16e0": "Von",
   "1c5d25b5c3efcf91": "SSE-Transport",
@@ -38545,7 +38577,7 @@
   "f4746c09bca05263": "warteschlange einreihen umlenken laufende runde senden standardverhalten eingabefeld",
   "638e14382e89a758": "subagent nebenchat verknüpfter thread klick rechte leiste seitenleiste hauptansicht befehl strg mittelklick",
   "9c14669e3cb7e075": "klick datei pfad chip vorschau dialog popup modal rechte seitenleiste panel",
-  "dc537c6650e2c7b3": "installierte cli versionen neuer verfügbar codex claude cursor grok fx kiro opencode",
+  "ab41235eeda43783": "installierte cli versionen neuer verfügbar codex claude cursor grok fx kiro opencode copilot",
   "e53f6cbec5550e10": "fortsetzen laufende aktive unterbrochene arbeit neustart rechner absturz desktop update automatisch",
   "89d78a05fbb43186": "Background server auto-update",
   "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
@@ -38593,7 +38625,7 @@
   "712489f7d888b1d7": "Aufnahmeton",
   "6cd876a197a18762": "Aufblitzen bei Aufnahme",
   "5984818f07f6decd": "Aufnahmeanimationen",
-  "7d8c4fc69eb08bd8": "agenten cli codex claude cursor grok fx kiro opencode antigravity google anmelden abmelden installieren abonnement instanzen authentifizierung api-schlüssel modelle konfiguration binärdatei pfad konfigurationsverzeichnis codex_home shadow home endpunkt argumente umgebungsvariablen anzeigename akzentfarbe benutzerdefiniert favorit ausgeblendet automatisch komprimieren native sitzungen import fortsetzen",
+  "f6457c64a3cc42bc": "agenten cli codex claude cursor grok fx kiro opencode github copilot antigravity google anmelden abmelden installieren abonnement instanzen authentifizierung api-schlüssel modelle konfiguration binärdatei pfad konfigurationsverzeichnis codex_home shadow home endpunkt argumente umgebungsvariablen anzeigename akzentfarbe benutzerdefiniert favorit ausgeblendet automatisch komprimieren native sitzungen import fortsetzen",
   "c7d523a8080278d1": "Nutzungsanbieter",
   "5adabd515ad931c3": "nutzungsquellen CLIProxyAPI cli proxy hub kontingent abonnement limits verwaltung schlüssel hinzufügen entfernen",
   "9064800223f7e641": "Textgeneratoren",
