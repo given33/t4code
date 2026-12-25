@@ -27,8 +27,10 @@ import {
   useNativeLayoutMetrics,
 } from "../../../native/native-layout-metrics";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
+import { BotsScreen } from "../../bots/BotsScreen";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
+import { useWorkspaceSidebarHeaderItem } from "../useWorkspaceSidebarHeaderItem";
 import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import {
@@ -114,6 +116,7 @@ function WorkspaceRootContent() {
   // Settings is a workspace tab too; its list takes the place of the selected tab's.
   const settingsOpen = workspace.settingsOpen;
   const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
+  const sidebarItem = useWorkspaceSidebarHeaderItem();
   const renderHeaderTitle = () => (
     <WorkspaceRootTitle
       columnWidth={width}
@@ -147,6 +150,7 @@ function WorkspaceRootContent() {
             width,
             sidebarNavigation,
             enabled.length,
+            sidebarItem?.accessibilityLabel,
           ]}
           options={{
             title: settingsOpen
@@ -163,13 +167,11 @@ function WorkspaceRootContent() {
             ...(enabled.length === 0
               ? { headerSearchBarOptions: undefined, unstable_headerRightItems: () => [] }
               : {}),
-            unstable_headerLeftItems: () => [],
+            unstable_headerLeftItems: () => (sidebarItem ? [sidebarItem] : []),
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
             headerTitle:
-              sidebarNavigation ||
-              (!settingsOpen &&
-                (workspaceUsesColumns(state.selectedTab) || state.selectedTab === "bots"))
+              sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
                 ? renderHeaderTitle
                 : undefined,
           }}
@@ -182,6 +184,8 @@ function WorkspaceRootContent() {
             <WorkspaceNoTabs />
           ) : state.selectedTab === "threads" ? (
             <HomeRouteScreen />
+          ) : state.selectedTab === "bots" ? (
+            <BotsScreen />
           ) : state.selectedTab === "pullRequests" ? (
             <PullRequestsScreen />
           ) : state.selectedTab === "issues" ? (
@@ -194,8 +198,7 @@ function WorkspaceRootContent() {
           <WorkspaceTabDock placement="column" />
         ) : null}
         {enabled.length === 0 && !settingsOpen ? null : settingsOpen ||
-          workspaceUsesColumns(state.selectedTab) ||
-          state.selectedTab === "bots" ? (
+          workspaceUsesColumns(state.selectedTab) ? (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
         ) : (
           <WorkspaceSectionToolbar onNewTask={startNewTask} showCompose={false} />

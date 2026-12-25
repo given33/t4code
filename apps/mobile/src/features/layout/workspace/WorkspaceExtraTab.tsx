@@ -1,15 +1,9 @@
 import { type NavigationTab } from "./navigation-tab-order";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
-import { BotsScreen } from "../../bots/BotsScreen";
 import { UsageRouteScreen } from "../../usage/UsageRouteScreen";
 import { WorkflowsScreen } from "../../workflows/WorkflowsScreen";
 
-export function WorkspaceExtraTab(props: {
-  tab: Extract<NavigationTab, "bots" | "usage" | "workflows">;
-}) {
-  if (props.tab === "bots") {
-    return <BotsScreen />;
-  }
+export function WorkspaceExtraTab(props: { tab: Extract<NavigationTab, "usage" | "workflows"> }) {
   return (
     <>
       <NativeStackScreenOptions options={{ headerSearchBarOptions: undefined }} />

@@ -21,6 +21,8 @@ import {
   type NativeStackTypeBag,
 } from "@react-navigation/native-stack";
 import { Fragment, use, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { mobileHireBotSheetOpenAtom } from "../../state/proactiveBots";
 import { withKnownPullRequestSummary } from "../../state/use-thread-pr";
 import {
   currentWorkspaceSelections,
@@ -450,6 +452,7 @@ function WorkspaceColumns(
                   // The Duo's sidebar carries compose; iPad also offers the empty-state action.
                   deviceType === "duo-unfolded" && compose ? undefined : openNewTask
                 }
+                onStartNewBot={() => appAtomRegistry.set(mobileHireBotSheetOpenAtom, true)}
               />
             </ColumnContent>
           </Stack.Screen>

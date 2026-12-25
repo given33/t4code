@@ -40,6 +40,12 @@ let hydration: Promise<void> | null = null;
 // The chat a tab switch or a cold start reopened by itself, until the user opens something.
 let reopened: WorkspaceSelections["threads"];
 let reopenings = 0;
+let activeThreadTab: "threads" | "bots" = "threads";
+
+/** Tracks whether an opened Thread belongs to Chats or Bots so each tab remembers its own page. */
+export function setWorkspaceSelectionTab(tab: "threads" | "bots") {
+  activeThreadTab = tab;
+}
 
 function save() {
   const writing = selections;
@@ -59,6 +65,7 @@ function withoutRouteKeys(saved: WorkspaceSelections | undefined): WorkspaceSele
     rest;
   const {
     threads,
+    bots,
     pullRequests,
     issues,
     settingsKey: _,
@@ -68,6 +75,7 @@ function withoutRouteKeys(saved: WorkspaceSelections | undefined): WorkspaceSele
   return {
     ...rest,
     ...(threads ? { threads: omitKey(threads) } : {}),
+    ...(bots ? { bots: omitKey(bots) } : {}),
     ...(pullRequests ? { pullRequests: omitKey(pullRequests) } : {}),
     ...(issues ? { issues: omitKey(issues) } : {}),
   };
@@ -99,7 +107,7 @@ export function currentWorkspaceSelections() {
 export function recordWorkspaceSelections(state: NavigationState | undefined) {
   if (!REMEMBERS || !state) return;
   const routes = state.routes.slice(0, state.index + 1);
-  selections = workspaceSelectionsIn(routes, selections);
+  selections = workspaceSelectionsIn(routes, selections, { threadTab: activeThreadTab });
   // Opening another chat, or anything from the reopened one, makes what is on screen the user's.
   if (
     reopened &&
@@ -165,9 +173,18 @@ export const workspaceSelectionCheck: WorkspaceSelectionCheck = {
 
 /** Stops reopening a chat its own screen found archived or deleted. */
 export function forgetWorkspaceThread(environmentId: EnvironmentId, threadId: ThreadId) {
-  const { threads, ...rest } = selections;
-  if (threads && sameThread(threads, { environmentId, threadId })) selections = rest;
-  if (reopened && sameThread(reopened, { environmentId, threadId })) reopened = undefined;
+  const target = { environmentId, threadId };
+  let next = selections;
+  if (next.threads && sameThread(next.threads, target)) {
+    const { threads: _, ...rest } = next;
+    next = rest;
+  }
+  if (next.bots && sameThread(next.bots, target)) {
+    const { bots: _, ...rest } = next;
+    next = rest;
+  }
+  selections = next;
+  if (reopened && sameThread(reopened, target)) reopened = undefined;
 }
 
 /** Whether the window lays the workspace out in columns, by the rule the layout itself uses. */

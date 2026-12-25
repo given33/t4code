@@ -15,7 +15,12 @@ import {
 import { ReviewPromptHistory } from "@t3tools/client-runtime/app-store";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contracts/issue";
-import { PullRequestInvolvement, PullRequestListFilters, PullRequestListState, PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
+import {
+  PullRequestInvolvement,
+  PullRequestListFilters,
+  PullRequestListState,
+  PullRequestMergeMethod,
+} from "@t3tools/contracts/pullRequest";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
 import {
@@ -106,6 +111,13 @@ export type PullRequestListPreferences = typeof PullRequestListPreferences.Type;
  */
 const WorkspaceSelections = Schema.Struct({
   threads: Schema.optional(
+    Schema.Struct({
+      environmentId: Schema.String,
+      threadId: Schema.String,
+      key: Schema.optional(Schema.String),
+    }),
+  ),
+  bots: Schema.optional(
     Schema.Struct({
       environmentId: Schema.String,
       threadId: Schema.String,

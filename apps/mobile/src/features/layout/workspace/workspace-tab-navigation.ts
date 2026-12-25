@@ -160,21 +160,30 @@ function sameIssue(left: IssueSelection | undefined, right: Omit<IssueSelection,
 export function workspaceSelectionsIn(
   routes: readonly RouteLike[],
   previous: WorkspaceSelections,
+  options?: { readonly threadTab?: "threads" | "bots" },
 ): WorkspaceSelections {
   let next = previous;
   const thread = routes.findLast((route) => route.name === "Thread");
   const environmentId = stringParam(thread?.params, "environmentId");
   const threadId = stringParam(thread?.params, "threadId");
-  if (
-    environmentId &&
-    threadId &&
-    (next.threads?.environmentId !== environmentId ||
+  if (environmentId && threadId) {
+    if (options?.threadTab === "bots") {
+      if (
+        next.bots?.environmentId !== environmentId ||
+        next.bots.threadId !== threadId ||
+        next.bots.key !== thread?.key
+      ) {
+        next = { ...next, bots: { environmentId, threadId, key: thread?.key } };
+      }
+    } else if (
+      next.threads?.environmentId !== environmentId ||
       next.threads.threadId !== threadId ||
       next.threads.key !== thread?.key ||
-      next.threadsDraft)
-  ) {
-    const { threadsDraft: _, ...rest } = next;
-    next = { ...rest, threads: { environmentId, threadId, key: thread?.key } };
+      next.threadsDraft
+    ) {
+      const { threadsDraft: _, ...rest } = next;
+      next = { ...rest, threads: { environmentId, threadId, key: thread?.key } };
+    }
   } else if (
     thread?.key !== undefined &&
     !threadId &&
@@ -233,11 +242,22 @@ function keyedPage<Route extends RouteLike>(route: Route): Route & { readonly ke
 
 function detailRoute(
   state: { readonly routes: readonly RouteLike[] },
-  tab: "threads" | "pullRequests" | "issues",
+  tab: "threads" | "bots" | "pullRequests" | "issues",
   selections: WorkspaceSelections,
   check: WorkspaceSelectionCheck,
   seedPullRequest?: (identity: Omit<PullRequestSelection, "key">) => object,
 ): RouteLike | undefined {
+  if (tab === "bots") {
+    const bot = selections.bots;
+    if (!bot || !check.thread(bot)) return undefined;
+    return (
+      state.routes.find((route) => showsThread(route, bot)) ?? {
+        key: bot.key,
+        name: "Thread",
+        params: { environmentId: bot.environmentId, threadId: bot.threadId },
+      }
+    );
+  }
   if (tab === "threads") {
     const draft = selections.threadsDraft;
     if (draft) {
@@ -322,7 +342,8 @@ export function workspaceTabNavigationState<
   }
   const home = state.routes.find((route) => route.name === "Home") ?? { name: "Home" };
   const detail =
-    options.columns && (tab === "threads" || tab === "pullRequests" || tab === "issues")
+    options.columns &&
+    (tab === "threads" || tab === "bots" || tab === "pullRequests" || tab === "issues")
       ? detailRoute(state, tab, selections, options.check, options.seedPullRequest)
       : undefined;
   const routes = [keyed(home), ...(detail ? [keyedPage(detail)] : []), ...overlays];

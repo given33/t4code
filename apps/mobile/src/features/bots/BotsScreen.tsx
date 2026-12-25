@@ -27,7 +27,7 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import { GlassView } from "expo-glass-effect";
 import { T, useGT, useMessages } from "gt-react-native";
 import { use, useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, View } from "react-native";
+import { Keyboard, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { withUniwind } from "uniwind";
 
@@ -42,6 +42,7 @@ import { Chip } from "../../components/ui/Chip";
 import * as Dialog from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FormSection } from "../../components/ui/FormSection";
+import { usePaneRole } from "../../components/ui/Pane";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { Sheet } from "../../components/ui/Sheet";
 import { SheetScrollView } from "../../components/ui/SheetScrollView";
@@ -49,6 +50,7 @@ import { cn } from "../../lib/cn";
 import { uuidv4 } from "../../lib/uuid";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useProjects } from "../../state/entities";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import {
@@ -64,11 +66,11 @@ import { environmentOrderAtom } from "../../state/use-environment-order";
 import { formatMultiSelectFilterLabel } from "../home/home-list-filter-menu";
 import { WorkspaceConnectionTitle } from "../home/WorkspaceConnectionTitle";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
+import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { openSettings } from "../settings/settings-navigation";
 import { MobileBotInboxDecisionCard } from "../threads/t4/BotInboxCard";
-import { useOpenLinkedThread } from "../threads/useOpenLinkedThread";
 
 const FilterResetGlass = withUniwind(GlassView, {
   style: { fromClassName: "className" },
@@ -135,6 +137,7 @@ export function MobileBotAvatar(props: {
 
 function MobileBotContactRow(props: {
   readonly record: MobileScopedBotRecord;
+  readonly selected?: boolean;
   readonly resolveProjectTitle: (
     environmentId: EnvironmentId,
     projectId: ProjectId,
@@ -166,8 +169,12 @@ function MobileBotContactRow(props: {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={props.selected ? { selected: true } : undefined}
       onPress={props.onPress}
-      className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-3 active:opacity-85"
+      className={cn(
+        "flex-row items-center gap-3 rounded-2xl border px-3.5 py-3 active:opacity-85",
+        props.selected ? "border-primary/40 bg-primary/10" : "border-border bg-card",
+      )}
     >
       <MobileBotAvatar
         name={bot.name}
@@ -526,17 +533,34 @@ function MobileHireBotSheet(props: {
   );
 }
 
-export function BotsScreen() {
+export function BotsScreen(
+  props: {
+    readonly sidebar?: boolean;
+    readonly selectedThreadKey?: string | null;
+    readonly onRequestVisibility?: () => void;
+  } = {},
+) {
   const gt = useGT();
   const navigation = useNavigation();
   const registry = use(RegistryContext);
   const workspace = useWorkspaceTabs();
+  const primaryColumn = use(NativePrimaryColumnContext);
+  const paneRole = usePaneRole();
+  const sidebar = props.sidebar === true || paneRole === "sidebar";
+  const selectedThreadKey = props.selectedThreadKey ?? primaryColumn?.selectedThreadKey ?? null;
   const insets = useSafeAreaInsets();
   const columnSafeBottom = useNativeColumnLayoutMetrics()?.safeArea.bottom;
   const bottomSafeArea =
     Platform.OS === "ios" ? (columnSafeBottom ?? insets.bottom) : insets.bottom;
   const { themeAppearance } = useAppearancePreferences();
-  const openLinkedThread = useOpenLinkedThread();
+  const selectDetail = useSelectWorkspaceDetail();
+  const selectBotThread = (environmentId: EnvironmentId, threadId: ThreadId) => {
+    Keyboard.dismiss();
+    selectDetail({
+      name: "Thread",
+      params: { environmentId: String(environmentId), threadId: String(threadId) },
+    });
+  };
   const allProjects = useProjects();
   const machines = useAtomValue(
     threadListEnvironmentsAtom,
@@ -713,8 +737,10 @@ export function BotsScreen() {
   const defaultHireEnvironmentId =
     effectiveSelectedEnvironmentIds.length === 1 ? effectiveSelectedEnvironmentIds[0]! : null;
 
+  const surfaceClass = sidebar ? "bg-drawer" : "bg-screen";
+
   return (
-    <View className="flex-1 bg-screen">
+    <View className={cn("flex-1", surfaceClass)}>
       {Platform.OS === "android" ? (
         <AppBar
           title="T4 Code"
@@ -740,7 +766,10 @@ export function BotsScreen() {
                     workspace.dispatch({ type: "query", tab: "bots", query }),
                   placeholder: gt`Search specialists`,
                   active: searching,
-                  onOpen: () => workspace.dispatch({ type: "search", tab: "bots" }),
+                  onOpen: () => {
+                    props.onRequestVisibility?.();
+                    workspace.dispatch({ type: "search", tab: "bots" });
+                  },
                   onClose: () => workspace.cancelSearch("bots"),
                 }
               : undefined
@@ -749,7 +778,7 @@ export function BotsScreen() {
       ) : null}
 
       <ScreenScrollView
-        className="flex-1 bg-screen"
+        className={cn("flex-1", surfaceClass)}
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         keyboardDismissMode="on-drag"
@@ -774,6 +803,15 @@ export function BotsScreen() {
             alignItems: "center",
           }}
         >
+          {Platform.OS === "android" ? (
+            <Chip
+              label={gt`New bot`}
+              accessibilityLabel={gt`New bot`}
+              trailingIcon="plus"
+              trailingIconSize={12}
+              onPress={() => setHireOpen(true)}
+            />
+          ) : null}
           <ListFilterMenu
             label={displayedEnvironmentLabel}
             selectionIcon={displayedEnvironmentIcon}
@@ -908,9 +946,7 @@ export function BotsScreen() {
                   key={`${card.environmentId}:${card.item.id}`}
                   card={card}
                   showEnvironmentLabel={environments.length > 1}
-                  onOpenThread={(envId, threadId) =>
-                    openLinkedThread({ environmentId: envId, threadId })
-                  }
+                  onOpenThread={selectBotThread}
                 />
               ))}
             </View>
@@ -958,13 +994,9 @@ export function BotsScreen() {
                     <MobileBotContactRow
                       key={record.threadKey}
                       record={record}
+                      selected={sidebar && record.threadKey === selectedThreadKey}
                       resolveProjectTitle={resolveProjectTitle}
-                      onPress={() =>
-                        openLinkedThread({
-                          environmentId: record.environmentId,
-                          threadId: record.bot.threadId,
-                        })
-                      }
+                      onPress={() => selectBotThread(record.environmentId, record.bot.threadId)}
                     />
                   ))}
                 </View>
@@ -979,13 +1011,9 @@ export function BotsScreen() {
                     <MobileBotContactRow
                       key={record.threadKey}
                       record={record}
+                      selected={sidebar && record.threadKey === selectedThreadKey}
                       resolveProjectTitle={resolveProjectTitle}
-                      onPress={() =>
-                        openLinkedThread({
-                          environmentId: record.environmentId,
-                          threadId: record.bot.threadId,
-                        })
-                      }
+                      onPress={() => selectBotThread(record.environmentId, record.bot.threadId)}
                     />
                   ))}
                 </View>
@@ -1001,7 +1029,7 @@ export function BotsScreen() {
           onClose={() => setHireOpen(false)}
           onHired={(envId, threadId) => {
             setHireOpen(false);
-            openLinkedThread({ environmentId: envId, threadId });
+            selectBotThread(envId, threadId);
           }}
         />
       ) : null}

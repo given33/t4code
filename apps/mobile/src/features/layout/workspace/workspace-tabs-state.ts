@@ -16,9 +16,9 @@ export type WorkspaceTab = NavigationTab;
 export type WorkspaceSearchTab = WorkspaceTab | "settings";
 export type WorkspaceSearchMode = "resting" | "active" | "expanded";
 
-/** Settings, Chats, pull requests and issues pair a list with a detail column; the others are one page. */
+/** Settings, Chats, Bots, pull requests and issues pair a list with a detail column; the others are one page. */
 export function workspaceUsesColumns(tab: WorkspaceTab, settingsOpen = false) {
-  return settingsOpen || (tab !== "usage" && tab !== "workflows" && tab !== "bots");
+  return settingsOpen || (tab !== "usage" && tab !== "workflows");
 }
 
 export interface WorkspaceTabState {
@@ -39,9 +39,13 @@ function emptyTab(): WorkspaceTabState {
 }
 
 /** The list a workspace page belongs to. */
-export function workspaceTabOf(routeName: string | undefined): WorkspaceTab {
+export function workspaceTabOf(
+  routeName: string | undefined,
+  currentTab?: WorkspaceTab,
+): WorkspaceTab {
   if (routeName === "Issue") return "issues";
-  return routeName === "PullRequest" ? "pullRequests" : "threads";
+  if (routeName === "PullRequest") return "pullRequests";
+  return currentTab === "bots" ? "bots" : "threads";
 }
 
 export function initialWorkspaceTabsState(

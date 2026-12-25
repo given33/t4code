@@ -123,6 +123,7 @@ import { dispatchRootStackReset, rootStackState } from "../../lib/root-stack-res
 import {
   currentWorkspaceSelections,
   markWorkspaceThreadReopened,
+  setWorkspaceSelectionTab,
   workspaceSelectionCheck,
 } from "./workspace/workspace-selection-store";
 import {
@@ -572,6 +573,9 @@ function AdaptiveWorkspaceLayoutContent(
       state.routes.slice(0, state.index + 1),
       options?.keepPages,
     );
+    if (tab === "threads" || tab === "bots") {
+      setWorkspaceSelectionTab(tab);
+    }
     const next = workspaceTabNavigationState(
       { ...state, routes: workspace },
       tab,
@@ -602,7 +606,19 @@ function AdaptiveWorkspaceLayoutContent(
       setFileInspectorPreferredVisible(false);
       setInspectorSheetRoute(null);
       if (layout.variant === "medium") setPrimarySidebarVisible(false);
-      workspace?.dispatch({ type: "select", tab: workspaceTabOf(detail.name) });
+      const isDraftThread =
+        detail.name === "Thread" &&
+        detail.params !== undefined &&
+        "draft" in detail.params &&
+        detail.params.draft !== undefined;
+      const targetTab = workspaceTabOf(
+        detail.name,
+        isDraftThread ? "threads" : workspace?.state.selectedTab,
+      );
+      if (targetTab === "threads" || targetTab === "bots") {
+        setWorkspaceSelectionTab(targetTab);
+      }
+      workspace?.dispatch({ type: "select", tab: targetTab });
       // A chat the user selects is theirs, also when the app had reopened that same chat.
       if (detail.name === "Thread") markWorkspaceThreadReopened(undefined);
       startOpeningDetail(detail);

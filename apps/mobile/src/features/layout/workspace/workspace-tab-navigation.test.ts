@@ -61,6 +61,27 @@ describe("workspace tab selections", () => {
     );
     expect(afterSettings.settings).toBe("SettingsAppearance");
     expect(workspaceSelectionsIn([home, thread], afterSettings)).toBe(afterSettings);
+
+    const botThread = {
+      key: "bot-thread",
+      name: "Thread",
+      params: { environmentId: "env", threadId: "bot-a" },
+    };
+    const afterBot = workspaceSelectionsIn([home, botThread], afterSettings, { threadTab: "bots" });
+    expect(afterBot).toMatchObject({
+      threads: thread.params,
+      bots: botThread.params,
+    });
+    const openedBot = workspaceTabNavigationState({ routes: [home, thread] }, "bots", afterBot, {
+      columns: true,
+      check: available,
+    });
+    expect(openedBot.routes.at(-1)).toMatchObject({ key: "bot-thread", params: botThread.params });
+    const backToChats = workspaceTabNavigationState(openedBot, "threads", afterBot, {
+      columns: true,
+      check: available,
+    });
+    expect(backToChats.routes.at(-1)).toMatchObject({ key: "thread", params: thread.params });
   });
 
   it("doesn't remember pages a Settings row doesn't open", () => {

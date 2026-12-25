@@ -43,18 +43,14 @@ export function WorkspaceToolbar(props: {
   const activeNewTask = useActiveNewTask();
   const deviceType = useDeviceType();
   const sidebarTabs = useSidebarWorkspaceTabs();
-  const { layout, togglePrimarySidebar } = useAdaptiveWorkspaceLayout();
+  const { togglePrimarySidebar } = useAdaptiveWorkspaceLayout();
   const duoSearch = NATIVE_LIQUID_GLASS_SUPPORTED && isDuoDevice(deviceType);
   const bottomSearch = duoSearch && sidebarTabs !== "picker";
   const compose = useWorkspaceCompose();
   // The folded Duo has no tab dock, so compose sits in the list's bar.
   const nativeToolbarCompose =
     deviceType === "duo-folded" && compose !== null && activeNewTask === null;
-  const headerCompose =
-    compose !== null &&
-    !isDuoDevice(deviceType) &&
-    !(deviceType === "pad" && layout.usesSplitView) &&
-    sidebarTabs !== "picker";
+  const headerCompose = compose !== null && !isDuoDevice(deviceType) && sidebarTabs !== "picker";
   // iOS 26 integratedButton forces search past rightBarButtonItems; use a header button so New Chat stays in the top-right corner.
   const explicitHeaderSearch = headerCompose && !duoSearch && !workspace.settingsOpen;
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;

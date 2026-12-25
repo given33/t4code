@@ -20,6 +20,7 @@ import { isDuoDevice } from "../../lib/device-type";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/AdaptiveWorkspaceLayout";
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
 import { InspectorCloseContext } from "../../features/layout/inspector-bar-store";
+import { usePaneRole } from "./Pane";
 import {
   createNativeMailSearchToolbarItem,
   NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED,
@@ -79,6 +80,7 @@ export function AppBar(props: AppBarProps) {
   const deviceType = useDeviceType();
   const headerId = useId();
   const { layout } = useAdaptiveWorkspaceLayout();
+  const paneRole = usePaneRole();
   const sidebarToggle = useSidebarToggle();
   const closeInspector = use(InspectorCloseContext);
   const setOptions = useScreenOptionsWriter();
@@ -105,7 +107,11 @@ export function AppBar(props: AppBarProps) {
       return route?.name === "Thread" && index > 0 && routes?.[index - 1]?.name === "Thread";
     },
   );
-  const listBeside = layout.usesSplitView && props.onBackToList !== undefined && !threadBelow;
+  const listBeside =
+    layout.usesSplitView &&
+    paneRole === "content" &&
+    props.onBackToList !== undefined &&
+    !threadBelow;
   const rootBack =
     ownsInspectorBar && props.onBack
       ? props.onBack

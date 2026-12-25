@@ -7,8 +7,11 @@ import { useNavigationState } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
 import { FLOATING_TABS } from "./floating-workspace-tabs";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { View } from "react-native";
 import { ScreenContent } from "../../../components/ui/ScreenContent";
+import { scopedThreadKey } from "../../../lib/scopedEntities";
+import { BotsScreen } from "../../bots/BotsScreen";
 import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
 import { ListSearchToolbar } from "./ListSearchToolbar.android";
 import { IssuesScreen } from "../../issues/IssuesScreen";
@@ -22,6 +25,31 @@ import { WorkspaceTabPanes } from "./WorkspaceTabPanes";
 import { WorkspaceThreadSidebar } from "./WorkspaceThreadSidebar";
 import { WorkspaceAppBarScope } from "../../../components/ui/WorkspaceAppBar.android";
 
+type Route = { readonly name: string; readonly params?: object };
+
+function selectedThreadKey(state: { readonly index: number; readonly routes: readonly Route[] }) {
+  const params = state.routes
+    .slice(0, state.index + 1)
+    .findLast((route) => route.name.startsWith("Thread"))?.params;
+  if (
+    !params ||
+    !("environmentId" in params) ||
+    !("threadId" in params) ||
+    typeof params.environmentId !== "string" ||
+    typeof params.threadId !== "string"
+  ) {
+    return null;
+  }
+  try {
+    return scopedThreadKey(
+      EnvironmentId.make(params.environmentId),
+      ThreadId.make(params.threadId),
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** The Home route in the sidebar column: the selected tab's list. */
 export function AndroidWorkspaceSidebar() {
   const floatingTabsEnabled = useAndroidFloatingTabs();
@@ -30,6 +58,7 @@ export function AndroidWorkspaceSidebar() {
   const insets = useSafeAreaInsets();
   const { fabSize } = useAndroidControlSizing();
   const { revealPrimarySidebar, startNewTask } = useAdaptiveWorkspaceLayout();
+  const selectedThread = useNavigationState(selectedThreadKey);
   const selectedPullRequest = useNavigationState(selectedPullRequestKey);
   const selectedIssue = useNavigationState(selectedIssueKey);
   // Settings and the one-page tabs cover the sidebar.
@@ -51,8 +80,16 @@ export function AndroidWorkspaceSidebar() {
             <AndroidHomeFabLayout sidebar disabled={coveredByPage} onStartNewTask={startNewTask}>
               <WorkspaceThreadSidebar />
             </AndroidHomeFabLayout>
-          ) : tab === "bots" || tab === "usage" || tab === "workflows" ? (
+          ) : tab === "usage" || tab === "workflows" ? (
             <View className="flex-1 bg-screen" />
+          ) : tab === "bots" ? (
+            <WorkspaceTabsContext value={context}>
+              <BotsScreen
+                sidebar
+                selectedThreadKey={selectedThread}
+                onRequestVisibility={revealPrimarySidebar}
+              />
+            </WorkspaceTabsContext>
           ) : tab === "issues" ? (
             <WorkspaceTabsContext value={context}>
               <IssuesScreen
