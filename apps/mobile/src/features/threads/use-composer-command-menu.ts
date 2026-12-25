@@ -913,6 +913,7 @@ export function useComposerCommandMenu({
       if (!resolvedTitle) return;
       const record = threadContextRecord(item.thread, resolvedTitle, {
         ...(item.isBot ? { isBot: true } : {}),
+        ...(item.botSlug ? { botSlug: item.botSlug } : {}),
         ...(item.botRole ? { botRole: item.botRole } : {}),
       });
       const existing = getComposerDraftSnapshot(ownerKey).context?.records ?? [];

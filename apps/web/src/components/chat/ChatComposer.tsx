@@ -2839,6 +2839,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (!resolvedTitle) return;
       const record = threadContextRecord(item.thread, resolvedTitle, {
         ...(item.isBot ? { isBot: true } : {}),
+        ...(item.botSlug ? { botSlug: item.botSlug } : {}),
         ...(item.botRole ? { botRole: item.botRole } : {}),
       });
       const replacement = withCjkTriggerLeadingSpace(

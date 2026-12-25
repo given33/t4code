@@ -50,6 +50,7 @@ export type ComposerCommandItem =
       readonly label: string;
       readonly description: string;
       readonly isBot?: boolean;
+      readonly botSlug?: string;
       readonly botAvatar?: T4BotAvatar | null;
       readonly botAvatarText?: string | null;
       readonly botAvatarColor?: T4BotAvatarColor;

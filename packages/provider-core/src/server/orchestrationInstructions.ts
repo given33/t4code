@@ -249,6 +249,7 @@ export interface T4BotScopeProjectInstruction {
 }
 
 export interface T4BotDutyInstructionInput {
+  readonly slug?: string;
   readonly name: string;
   readonly roleSubtitle?: string;
   readonly autonomyLevel: "observe" | "bounded" | "autonomous";
@@ -300,7 +301,7 @@ export function formatT4BotDutyInstructions(input: T4BotDutyInstructionInput): s
             .map((project) => `- ${project.title}: ${project.workspaceRoot}`)
             .join("\n")}${peerLine}\n</bot_scope>`;
   const sections = [
-    `<t4_bot_duty name=${JSON.stringify(input.name)}${input.roleSubtitle?.trim() ? ` role=${JSON.stringify(input.roleSubtitle.trim())}` : ""} autonomy="${input.autonomyLevel}" charter_rev="${input.charterRev}" pinboard_rev="${input.pinboardRev}">`,
+    `<t4_bot_duty${input.slug?.trim() ? ` slug=${JSON.stringify(`@${input.slug.trim().replace(/^[@＠]+/u, "")}`)}` : ""} name=${JSON.stringify(input.name)}${input.roleSubtitle?.trim() ? ` role=${JSON.stringify(input.roleSubtitle.trim())}` : ""} autonomy="${input.autonomyLevel}" charter_rev="${input.charterRev}" pinboard_rev="${input.pinboardRev}">`,
     BOT_AUTONOMY_GUIDANCE[input.autonomyLevel],
     ...(scopeSection !== null ? [scopeSection] : []),
     `Tools: \`t4_bot_pin_update\` (update <bot_pinboard> with \`expectedRevision:${input.pinboardRev}\`), \`t4_bot_set_alarm\` (one-shot recheck alarm, overwrites same \`alarmKey\`), \`t4_bot_submit_inbox\` (\`digest\` | \`question\` | \`decision\` | \`critical\`, include \`snapshotFingerprint\` on decisions), \`t4_bot_sentinel_status\` (inspect/update sentinel cursors), \`t4_bot_no_update\` (automated sentinel/alarm wakes only: conclude benign/noise checks silently without unread alerts; never call on direct user questions).`,

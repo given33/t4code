@@ -13219,5 +13219,8 @@
   "ed6c783757b30469": "Standard view",
   "9d6426f1f7393963": "Compact view",
   "65697605cf472000": "Standard",
-  "aeb4eca75c8bc24c": "Compact"
+  "aeb4eca75c8bc24c": "Compact",
+  "71626e4ca86369ad": "Invalid bot handle",
+  "72d4621bdb296a59": "Use lowercase letters, digits, hyphens, or underscores starting with a letter or digit.",
+  "baf15085f59dab62": "Handle (@slug)"
 }

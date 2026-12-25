@@ -1666,3 +1666,68 @@ it.effect(
       });
     }).pipe(Effect.provide(makeRealMcpBotTestLayer())),
 );
+
+it.effect(
+  "assigns unique slugs, keeps slug stable across renames, and exposes compact t4_bot_list to ordinary threads",
+  () =>
+    Effect.gen(function* () {
+      const botA = yield* createThread("slug-bot-a", { title: "Release Ops" });
+      const botB = yield* createThread("slug-bot-b", { title: "Release Ops" });
+      const ordinary = yield* createThread("ordinary-caller", { title: "Daily Chat" });
+      const bots = yield* BotService.BotService;
+
+      const createdA = yield* bots.upsertBot({
+        threadId: botA.id,
+        name: "Release Ops",
+        roleSubtitle: "CI and release summaries",
+      });
+      expect(createdA.bot.slug).toBe("release-ops");
+
+      const createdB = yield* bots.upsertBot({
+        threadId: botB.id,
+        name: "Release Ops",
+        enabled: false,
+      });
+      expect(createdB.bot.slug).toBe("release-ops-2");
+
+      // Renaming preserves the existing slug.
+      const renamedA = yield* bots.upsertBot({
+        threadId: botA.id,
+        name: "Release Steward",
+      });
+      expect(renamedA.bot.slug).toBe("release-ops");
+
+      // Duplicate explicit slug is rejected cleanly.
+      const conflict = yield* bots
+        .upsertBot({ threadId: botB.id, slug: "release-ops" })
+        .pipe(Effect.flip);
+      expect(conflict.code).toBe("invalid_request");
+
+      // Explicit valid slug update works.
+      const updatedB = yield* bots.upsertBot({
+        threadId: botB.id,
+        slug: "ops_backup",
+      });
+      expect(updatedB.bot.slug).toBe("ops_backup");
+
+      // Ordinary thread can call t4_bot_list and receives compact entries without Charter/PinBoard.
+      const listEnabled = yield* callBotTool(ordinary.id, "t4_bot_list", {});
+      expect(listEnabled.isFailure).toBe(false);
+      expect(listEnabled.result.bots).toHaveLength(1);
+      expect(listEnabled.result.bots[0]).toMatchObject({
+        threadId: botA.id,
+        slug: "release-ops",
+        name: "Release Steward",
+        enabled: true,
+      });
+      expect("charterMd" in listEnabled.result.bots[0]!).toBe(false);
+      expect("pinboardMd" in listEnabled.result.bots[0]!).toBe(false);
+
+      const listAll = yield* callBotTool(ordinary.id, "t4_bot_list", {
+        includePaused: true,
+        query: "@ops_",
+      });
+      expect(listAll.isFailure).toBe(false);
+      expect(listAll.result.bots.map((entry) => entry.slug)).toEqual(["ops_backup"]);
+    }).pipe(Effect.provide(makeBotTestLayer())),
+);

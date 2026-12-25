@@ -232,6 +232,7 @@ export const ThreadContextRecord = Schema.Struct({
   threadId: ThreadId,
   title: ContextLabel,
   isBot: Schema.optionalKey(Schema.Boolean),
+  botSlug: Schema.optionalKey(ContextLabel),
   botRole: Schema.optionalKey(ContextLabel),
 });
 export type ThreadContextRecord = typeof ThreadContextRecord.Type;

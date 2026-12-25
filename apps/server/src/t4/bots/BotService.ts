@@ -30,6 +30,7 @@ import {
   type T4BotAvatarColor,
   type T4BotDemoteInput,
   type T4BotDemoteResult,
+  type T4BotDirectoryEntry,
   type T4BotDispatchedPeerTask,
   type T4BotDispatchedPeerTaskState,
   T4BotError,
@@ -74,6 +75,12 @@ import {
   formatT4BotUntrustedTurnGuard,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import {
+  allocateUniqueBotSlug,
+  deriveDefaultBotSlug,
+  isValidBotSlug,
+  normalizeBotLookupToken,
+} from "@t3tools/shared/t4/botMentions";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -86,6 +93,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type * as SqlClient from "effect/sql/SqlClient";
 
+import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import { DispatchModeLimit } from "../../orchestration-v2/DispatchModeLimit.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
@@ -159,6 +167,7 @@ export interface BotRow {
   readonly project_id: ProjectId;
   readonly assigned_project_ids_json: string;
   readonly peer_environment_ids_json: string;
+  readonly slug: string;
   readonly name: string;
   readonly role_subtitle: string;
   readonly avatar_text: string | null;
@@ -308,6 +317,7 @@ export const mapBotRow = (row: BotRow, nowMs: number): T4Bot => ({
   projectId: row.project_id,
   assignedProjectIds: [...decodeAssignedProjectIds(row.assigned_project_ids_json)],
   peerEnvironmentIds: [...decodePeerEnvironmentIds(row.peer_environment_ids_json)],
+  slug: isValidBotSlug(row.slug) ? row.slug : deriveDefaultBotSlug(row.name, row.thread_id),
   name: row.name,
   roleSubtitle: row.role_subtitle ?? "",
   avatarText: row.avatar_text ?? null,
@@ -383,6 +393,12 @@ export class BotService extends Context.Service<
   BotService,
   {
     readonly getBot: (threadId: ThreadId) => Effect.Effect<T4Bot | null, T4BotError>;
+    readonly listDirectory: (input: {
+      readonly query?: string | undefined;
+      readonly includePaused?: boolean | undefined;
+      readonly callerProjectId?: ProjectId | null | undefined;
+      readonly inboundNonDirectRelay?: boolean | undefined;
+    }) => Effect.Effect<ReadonlyArray<T4BotDirectoryEntry>, T4BotError>;
     readonly getSnapshot: () => Effect.Effect<T4BotRegistrySnapshot, T4BotError>;
     readonly subscribe: () => Stream.Stream<T4BotEvent, T4BotError>;
     readonly upsertBot: (input: T4BotUpsertInput) => Effect.Effect<T4BotUpsertResult, T4BotError>;
@@ -471,6 +487,7 @@ const make = Effect.gen(function* () {
   const store = yield* ProjectionStore.ProjectionStoreV2;
   const projectStore = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
   const realmGate = yield* RealmGate.RealmGate;
+  const serverEnvironment = yield* Effect.serviceOption(ServerEnvironment.ServerEnvironment);
   const orch = yield* Effect.serviceOption(Orchestrator.OrchestratorV2);
   const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
   const random = yield* SecureRandom.SecureRandom;
@@ -777,6 +794,24 @@ const make = Effect.gen(function* () {
               );
               const name =
                 (input.name ?? shell?.title ?? "Proactive Bot").trim() || "Proactive Bot";
+              let slug: string;
+              if (input.slug !== undefined) {
+                const collision = yield* sql<{ readonly thread_id: string }>`
+                  SELECT thread_id FROM t4_bots WHERE slug = ${input.slug} LIMIT 1
+                `.pipe(Effect.mapError(() => storageFailure()));
+                if (collision.length > 0) {
+                  return yield* invalidRequest(
+                    `Bot handle "@${input.slug}" is already in use on this machine.`,
+                  );
+                }
+                slug = input.slug;
+              } else {
+                const existingSlugs = yield* sql<{ readonly slug: string }>`
+                  SELECT slug FROM t4_bots
+                `.pipe(Effect.mapError(() => storageFailure()));
+                const taken = new Set(existingSlugs.map((entry) => entry.slug));
+                slug = allocateUniqueBotSlug(deriveDefaultBotSlug(name, input.threadId), taken);
+              }
               const roleSubtitle = (input.roleSubtitle ?? "").trim();
               const avatarText =
                 input.avatarText === undefined || input.avatarText === null
@@ -798,12 +833,12 @@ const make = Effect.gen(function* () {
               const pinboardMd = input.pinboardMd ?? "";
               const maxWakesPerHour = input.maxWakesPerHour ?? T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR;
               yield* sql`INSERT INTO t4_bots (
-                thread_id, project_id, assigned_project_ids_json, peer_environment_ids_json, name,
+                thread_id, project_id, assigned_project_ids_json, peer_environment_ids_json, slug, name,
                 role_subtitle, avatar_text, avatar_color, avatar_spec, enabled, archived_paused, autonomy_level,
                 charter_md, pinboard_md, pinboard_history_json, max_wakes_per_hour,
                 charter_rev, pinboard_rev, created_at, updated_at
               ) VALUES (
-                ${input.threadId}, ${projectId}, ${assignedJson}, ${peerEnvJson}, ${name},
+                ${input.threadId}, ${projectId}, ${assignedJson}, ${peerEnvJson}, ${slug}, ${name},
                 ${roleSubtitle}, ${avatarText}, ${avatarColor}, ${avatarSpec}, ${enabled}, ${archivedPaused}, ${autonomyLevel},
                 ${charterMd}, ${pinboardMd}, '[]', ${maxWakesPerHour},
                 1, 1, ${nowIso}, ${nowIso}
@@ -895,6 +930,22 @@ const make = Effect.gen(function* () {
               );
             }
 
+            let nextSlug = isValidBotSlug(existing.slug)
+              ? existing.slug
+              : deriveDefaultBotSlug(existing.name, existing.thread_id);
+            if (input.slug !== undefined && input.slug !== existing.slug) {
+              const collision = yield* sql<{ readonly thread_id: string }>`
+                SELECT thread_id FROM t4_bots
+                WHERE slug = ${input.slug} AND thread_id <> ${input.threadId}
+                LIMIT 1
+              `.pipe(Effect.mapError(() => storageFailure()));
+              if (collision.length > 0) {
+                return yield* invalidRequest(
+                  `Bot handle "@${input.slug}" is already in use on this machine.`,
+                );
+              }
+              nextSlug = input.slug;
+            }
             const nextProjectId =
               input.projectId ?? nextAssignedIds[0] ?? shell?.projectId ?? existing.project_id;
             const nextName = input.name ?? existing.name;
@@ -934,6 +985,7 @@ const make = Effect.gen(function* () {
               project_id = ${nextProjectId},
               assigned_project_ids_json = ${assignedJson},
               peer_environment_ids_json = ${peerEnvJson},
+              slug = ${nextSlug},
               name = ${nextName},
               role_subtitle = ${nextRoleSubtitle},
               avatar_text = ${nextAvatarText},
@@ -2302,6 +2354,9 @@ const make = Effect.gen(function* () {
       : undefined;
 
     const contextText = formatT4BotDutyInstructions({
+      slug: isValidBotSlug(ownBot.slug)
+        ? ownBot.slug
+        : deriveDefaultBotSlug(ownBot.name, ownBot.thread_id),
       name: ownBot.name,
       ...(ownBot.role_subtitle ? { roleSubtitle: ownBot.role_subtitle } : {}),
       autonomyLevel: ownBot.autonomy_level,
@@ -2558,8 +2613,94 @@ const make = Effect.gen(function* () {
     recordScheduledWake,
   });
 
+  const listDirectory = Effect.fn("BotService.listDirectory")(function* (input: {
+    readonly query?: string | undefined;
+    readonly includePaused?: boolean | undefined;
+    readonly callerProjectId?: ProjectId | null | undefined;
+    readonly inboundNonDirectRelay?: boolean | undefined;
+  }): Effect.fn.Return<ReadonlyArray<T4BotDirectoryEntry>, T4BotError> {
+    const sql = yield* getSql;
+    const rows =
+      yield* sql<BotRow>`SELECT * FROM t4_bots ORDER BY updated_at DESC, thread_id ASC`.pipe(
+        Effect.mapError(() => storageFailure()),
+      );
+    const descriptor = Option.isSome(serverEnvironment)
+      ? yield* serverEnvironment.value.getDescriptor
+      : null;
+    const environmentId = descriptor?.environmentId ?? EnvironmentId.make("local");
+    const environmentLabel = descriptor?.label ?? "Local";
+    const callerIsCompany =
+      input.callerProjectId !== undefined && input.callerProjectId !== null
+        ? (yield* realmGate.projectRealm(input.callerProjectId)) === "company"
+        : null;
+    const normalizedQuery = input.query ? normalizeBotLookupToken(input.query) : "";
+
+    const projectTitleCache = new Map<ProjectId, string>();
+    const loadProjectTitle = Effect.fn("BotService.loadProjectTitle")(function* (
+      projectId: ProjectId,
+    ) {
+      const cached = projectTitleCache.get(projectId);
+      if (cached !== undefined) return cached;
+      if (Option.isNone(projectStore)) return projectId;
+      const found = yield* projectStore.value
+        .get(projectId)
+        .pipe(Effect.orElseSucceed(() => Option.none()));
+      const title = Option.isSome(found) ? found.value.title : projectId;
+      projectTitleCache.set(projectId, title);
+      return title;
+    });
+
+    const entries: T4BotDirectoryEntry[] = [];
+    for (const row of rows) {
+      if (row.enabled !== 1 && input.includePaused !== true) continue;
+      const assignedIds = decodeAssignedProjectIds(row.assigned_project_ids_json);
+      const checkedProjectIds = new Set<ProjectId>([row.project_id, ...assignedIds]);
+      let botIsCompany = false;
+      for (const pid of checkedProjectIds) {
+        if ((yield* realmGate.projectRealm(pid)) === "company") {
+          botIsCompany = true;
+          break;
+        }
+      }
+      if (input.inboundNonDirectRelay === true && botIsCompany) continue;
+      if (callerIsCompany !== null && botIsCompany !== callerIsCompany) continue;
+
+      const slug = isValidBotSlug(row.slug)
+        ? row.slug
+        : deriveDefaultBotSlug(row.name, row.thread_id);
+      let scopeSummary = "Global";
+      if (assignedIds.length === 1) {
+        scopeSummary = yield* loadProjectTitle(assignedIds[0]!);
+      } else if (assignedIds.length > 1) {
+        const firstTitle = yield* loadProjectTitle(assignedIds[0]!);
+        scopeSummary = `${firstTitle} +${assignedIds.length - 1}`;
+      }
+
+      if (normalizedQuery.length > 0) {
+        const haystack =
+          `${slug} ${row.name} ${row.role_subtitle ?? ""} ${scopeSummary} ${environmentLabel}`.toLowerCase();
+        if (!haystack.includes(normalizedQuery)) continue;
+      }
+
+      entries.push({
+        environmentId,
+        environmentLabel,
+        threadId: row.thread_id,
+        slug,
+        name: row.name,
+        roleSubtitle: row.role_subtitle ?? "",
+        autonomyLevel: row.autonomy_level,
+        enabled: row.enabled === 1,
+        pinboardRev: row.pinboard_rev,
+        scopeSummary,
+      });
+    }
+    return entries;
+  });
+
   const service = BotService.of({
     getBot,
+    listDirectory,
     getSnapshot,
     subscribe,
     upsertBot,

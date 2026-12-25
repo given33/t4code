@@ -11,7 +11,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "../baseSchemas.ts";
-import { OrchestratorMcpFailure } from "../orchestratorMcp.ts";
+import { OrchestratorMcpEnvironmentTarget, OrchestratorMcpFailure } from "../orchestratorMcp.ts";
 
 export const T4_BOT_CHARTER_MAX_BYTES = 2 * 1024;
 export const T4_BOT_PINBOARD_MAX_BYTES = 3 * 1024;
@@ -160,11 +160,16 @@ export const T4BotPinboardRevisionEntry = Schema.Struct({
 });
 export type T4BotPinboardRevisionEntry = typeof T4BotPinboardRevisionEntry.Type;
 
+export const T4_BOT_SLUG_REGEX = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+export const T4BotSlug = TrimmedNonEmptyString.check(Schema.isPattern(T4_BOT_SLUG_REGEX));
+export type T4BotSlug = typeof T4BotSlug.Type;
+
 export const T4Bot = Schema.Struct({
   threadId: ThreadId,
   projectId: ProjectId,
   assignedProjectIds: Schema.Array(ProjectId),
   peerEnvironmentIds: Schema.Array(EnvironmentId),
+  slug: T4BotSlug,
   name: TrimmedNonEmptyString,
   roleSubtitle: Schema.String,
   avatarText: Schema.NullOr(Schema.String),
@@ -346,6 +351,33 @@ export const T4BotNoUpdateResult = Schema.Struct({
 });
 export type T4BotNoUpdateResult = typeof T4BotNoUpdateResult.Type;
 
+export const T4BotDirectoryEntry = Schema.Struct({
+  environmentId: EnvironmentId,
+  environmentLabel: Schema.String,
+  threadId: ThreadId,
+  slug: T4BotSlug,
+  name: TrimmedNonEmptyString,
+  roleSubtitle: Schema.String,
+  autonomyLevel: T4BotAutonomyLevel,
+  enabled: Schema.Boolean,
+  pinboardRev: NonNegativeInt,
+  scopeSummary: Schema.String,
+});
+export type T4BotDirectoryEntry = typeof T4BotDirectoryEntry.Type;
+
+export const T4BotListInput = Schema.Struct({
+  environmentId: OrchestratorMcpEnvironmentTarget,
+  query: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(120))),
+  includePaused: Schema.optional(Schema.Boolean),
+  localOnly: Schema.optional(Schema.Boolean),
+});
+export type T4BotListInput = typeof T4BotListInput.Type;
+
+export const T4BotListResult = Schema.Struct({
+  bots: Schema.Array(T4BotDirectoryEntry),
+});
+export type T4BotListResult = typeof T4BotListResult.Type;
+
 export const T4BotDispatchedPeerTaskState = Schema.Literals([
   "dispatching",
   "dispatch_refused",
@@ -392,6 +424,7 @@ export const T4BotUpsertInput = Schema.Struct({
   projectId: Schema.optional(ProjectId),
   assignedProjectIds: Schema.optional(Schema.Array(ProjectId)),
   peerEnvironmentIds: Schema.optional(Schema.Array(EnvironmentId)),
+  slug: Schema.optional(T4BotSlug),
   name: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(120))),
   roleSubtitle: Schema.optional(Schema.String.check(Schema.isMaxLength(160))),
   avatarText: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(4)))),

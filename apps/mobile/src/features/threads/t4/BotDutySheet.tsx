@@ -30,6 +30,11 @@ import {
   type T4BotTrustLevel,
 } from "@t3tools/contracts/t4/bot";
 import { utf8ByteLength } from "@t3tools/contracts/t4/projectTodo";
+import {
+  deriveDefaultBotSlug,
+  isValidBotSlug,
+  sanitizeBotSlugInput,
+} from "@t3tools/shared/t4/botMentions";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -95,6 +100,7 @@ export function BotDutySheet(props: {
   });
 
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftSlug, setDraftSlug] = useState<string | null>(null);
   const [draftRoleSubtitle, setDraftRoleSubtitle] = useState<string | null>(null);
   const [draftAvatar, setDraftAvatar] = useState<T4BotAvatar | null | undefined>(undefined);
   const [draftAvatarText, setDraftAvatarText] = useState<string | null>(null);
@@ -146,6 +152,8 @@ export function BotDutySheet(props: {
   );
 
   const name = draftName ?? bot?.name ?? (props.threadTitle || "Proactive Bot");
+  const slugValue = draftSlug ?? bot?.slug ?? "";
+  const slugPlaceholder = deriveDefaultBotSlug(name, props.threadId);
   const roleSubtitle = draftRoleSubtitle ?? bot?.roleSubtitle ?? "";
   const avatar = draftAvatar !== undefined ? draftAvatar : (bot?.avatar ?? null);
   const avatarText = draftAvatarText ?? bot?.avatarText ?? "";
@@ -168,6 +176,15 @@ export function BotDutySheet(props: {
       1,
       Math.min(60, Number.parseInt(maxWakesStr, 10) || T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR),
     );
+    const trimmedSlug = slugValue.trim();
+    const cleanSlug = trimmedSlug ? sanitizeBotSlugInput(trimmedSlug) : "";
+    if (trimmedSlug.length > 0 && !isValidBotSlug(cleanSlug)) {
+      Dialog.alert(
+        gt`Invalid bot handle`,
+        gt`Use lowercase letters, digits, hyphens, or underscores starting with a letter or digit.`,
+      );
+      return;
+    }
     const anchorProjectId = assignedProjectIds[0] ?? props.projectId;
     setBusy(true);
     const result = await upsertBot({
@@ -177,6 +194,7 @@ export function BotDutySheet(props: {
         ...(anchorProjectId ? { projectId: anchorProjectId } : {}),
         assignedProjectIds: [...assignedProjectIds],
         peerEnvironmentIds: [...peerEnvironmentIds],
+        ...(cleanSlug ? { slug: cleanSlug } : {}),
         name: name.trim() || "Proactive Bot",
         roleSubtitle: roleSubtitle.trim(),
         avatarText: avatarText.trim() ? avatarText.trim().slice(0, 4) : null,
@@ -239,6 +257,7 @@ export function BotDutySheet(props: {
       draftAvatar !== undefined && result.value.bot.avatar === undefined;
     setBusy(false);
     setDraftName(null);
+    setDraftSlug(null);
     setDraftRoleSubtitle(null);
     setDraftAvatar(undefined);
     setDraftAvatarText(null);
@@ -611,6 +630,16 @@ export function BotDutySheet(props: {
                 editable={props.canOperate && !busy}
                 onChangeText={setDraftName}
                 placeholder={gt`Bot name`}
+                className="rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+              />
+              <TextInput
+                value={slugValue}
+                editable={props.canOperate && !busy}
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={32}
+                onChangeText={(text) => setDraftSlug(text.replace(/^[@＠]+/u, "").toLowerCase())}
+                placeholder={`@${slugPlaceholder}`}
                 className="rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
               />
               <TextInput

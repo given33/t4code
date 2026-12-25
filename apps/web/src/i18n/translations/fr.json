@@ -13818,5 +13818,8 @@
   "ed6c783757b30469": "Standard view",
   "9d6426f1f7393963": "Compact view",
   "65697605cf472000": "Standard",
-  "aeb4eca75c8bc24c": "Compacter"
+  "aeb4eca75c8bc24c": "Compacter",
+  "71626e4ca86369ad": "Identifiant de bot invalide",
+  "72d4621bdb296a59": "Commencez par une lettre minuscule ou un chiffre, puis utilisez uniquement des minuscules, chiffres, tirets ou tirets bas.",
+  "baf15085f59dab62": "Identifiant (@slug)"
 }

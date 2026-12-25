@@ -39,6 +39,11 @@ import {
   type T4BotTrustLevel,
 } from "@t3tools/contracts/t4/bot";
 import { utf8ByteLength } from "@t3tools/contracts/t4/projectTodo";
+import {
+  deriveDefaultBotSlug,
+  isValidBotSlug,
+  sanitizeBotSlugInput,
+} from "@t3tools/shared/t4/botMentions";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -369,6 +374,7 @@ function BotDutyForm(props: {
   });
 
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftSlug, setDraftSlug] = useState<string | null>(null);
   const [draftRoleSubtitle, setDraftRoleSubtitle] = useState<string | null>(null);
   const [draftAvatar, setDraftAvatar] = useState<T4BotAvatar | null | undefined>(undefined);
   const [draftAvatarText, setDraftAvatarText] = useState<string | null>(null);
@@ -421,6 +427,8 @@ function BotDutyForm(props: {
   );
 
   const name = draftName ?? bot?.name ?? (props.threadTitle || "Proactive Bot");
+  const slugValue = draftSlug ?? bot?.slug ?? "";
+  const slugPlaceholder = deriveDefaultBotSlug(name, props.threadId);
   const roleSubtitle = draftRoleSubtitle ?? bot?.roleSubtitle ?? "";
   const avatar = draftAvatar !== undefined ? draftAvatar : (bot?.avatar ?? null);
   const avatarText = draftAvatarText ?? bot?.avatarText ?? "";
@@ -444,6 +452,16 @@ function BotDutyForm(props: {
       Math.min(60, Number.parseInt(maxWakesStr, 10) || T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR),
     );
     const trimmedAvatar = avatarText.trim();
+    const trimmedSlug = slugValue.trim();
+    const cleanSlug = trimmedSlug ? sanitizeBotSlugInput(trimmedSlug) : "";
+    if (trimmedSlug.length > 0 && !isValidBotSlug(cleanSlug)) {
+      toastManager.add({
+        type: "error",
+        title: gt`Invalid bot handle`,
+        description: gt`Use lowercase letters, digits, hyphens, or underscores starting with a letter or digit.`,
+      });
+      return;
+    }
     const anchorProjectId = assignedProjectIds[0] ?? props.projectId;
     setBusy(true);
     const result = await upsertBot({
@@ -453,6 +471,7 @@ function BotDutyForm(props: {
         ...(anchorProjectId ? { projectId: anchorProjectId } : {}),
         assignedProjectIds: [...assignedProjectIds],
         peerEnvironmentIds: [...peerEnvironmentIds],
+        ...(cleanSlug ? { slug: cleanSlug } : {}),
         name: name.trim() || "Proactive Bot",
         roleSubtitle: roleSubtitle.trim(),
         avatarText: trimmedAvatar.length > 0 ? trimmedAvatar.slice(0, 4) : null,
@@ -509,6 +528,7 @@ function BotDutyForm(props: {
       draftAvatar !== undefined && result.value.bot.avatar === undefined;
     setBusy(false);
     setDraftName(null);
+    setDraftSlug(null);
     setDraftRoleSubtitle(null);
     setDraftAvatar(undefined);
     setDraftAvatarText(null);
@@ -657,6 +677,7 @@ function BotDutyForm(props: {
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-sm font-semibold text-foreground">{name}</span>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                {bot ? <span className="font-mono">{`@${bot.slug}`}</span> : null}
                 <span className="inline-flex items-center gap-1">
                   <EnvironmentMachineIcon kind={stationedMachineKind} className="size-3" />
                   <span>{stationedEnvironmentLabel}</span>
@@ -1067,6 +1088,21 @@ function BotDutyForm(props: {
                 disabled={!props.canOperate || busy}
                 onChange={(event) => setDraftName(event.currentTarget.value)}
                 placeholder={gt`e.g. Release Assistant`}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>
+                <T>Handle (@slug)</T>
+              </Label>
+              <Input
+                maxLength={32}
+                value={slugValue}
+                disabled={!props.canOperate || busy}
+                onChange={(event) =>
+                  setDraftSlug(event.currentTarget.value.replace(/^[@＠]+/u, "").toLowerCase())
+                }
+                placeholder={slugPlaceholder}
               />
             </div>
 

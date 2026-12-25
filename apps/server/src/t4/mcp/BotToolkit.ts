@@ -1,14 +1,35 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
-import { type T4BotError, T4BotNoUpdateInput, T4BotNoUpdateResult, T4BotPinUpdateInput, T4BotPinUpdateResult, T4BotSentinelStatusInput, T4BotSentinelStatusResult, T4BotSetAlarmInput, T4BotSetAlarmResult, T4BotSubmitInboxInput, T4BotSubmitInboxResult } from "@t3tools/contracts/t4/bot";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import {
+  type T4BotDirectoryEntry,
+  type T4BotError,
+  T4BotListInput,
+  T4BotListResult,
+  T4BotNoUpdateInput,
+  T4BotNoUpdateResult,
+  T4BotPinUpdateInput,
+  T4BotPinUpdateResult,
+  T4BotSentinelStatusInput,
+  T4BotSentinelStatusResult,
+  T4BotSetAlarmInput,
+  T4BotSetAlarmResult,
+  T4BotSubmitInboxInput,
+  T4BotSubmitInboxResult,
+} from "@t3tools/contracts/t4/bot";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import { callerLinkOrigin } from "../../mcp/linkOrigin.ts";
 import { assertLiveCaller, readCaller } from "../../mcp/threadAccess.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
+import * as PeerForwarding from "../../peer/PeerForwarding.ts";
 import * as BotService from "../bots/BotService.ts";
+import { UntrustedIngressGuard } from "../bots/UntrustedIngressGuard.ts";
+import * as RealmGate from "../realm/RealmGate.ts";
 import * as ThreadTaskService from "../threadTasks/ThreadTaskService.ts";
 
 const shared = {
@@ -22,6 +43,13 @@ const shared = {
 };
 
 export const BotToolkit = Toolkit.make(
+  Tool.make("t4_bot_list", {
+    ...shared,
+    description:
+      "List on-duty T4 Specialist Bots (@slug, role, governed scope, and host environment) on this machine and linked environments.",
+    parameters: T4BotListInput,
+    success: T4BotListResult,
+  }).annotate(Tool.Readonly, true),
   Tool.make("t4_bot_pin_update", {
     ...shared,
     description:
@@ -82,6 +110,92 @@ const failure = (error: T4BotError) =>
   });
 
 export const layer = McpToolAccess.toLayer(BotToolkit, {
+  t4_bot_list: McpToolAccess.reads(
+    Effect.fn("BotToolkit.list")(function* (params) {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const service = yield* BotService.BotService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const caller =
+        scope.thread !== undefined
+          ? yield* threads
+              .getThreadShell(scope.thread.threadId)
+              .pipe(Effect.orElseSucceed(() => null))
+          : null;
+      const guard = yield* Effect.serviceOption(UntrustedIngressGuard);
+      const callerUntrusted =
+        caller !== null && Option.isSome(guard)
+          ? yield* guard.value.isUntrustedCaller({
+              threadId: caller.id,
+              activeRunId: caller.activeRunId ?? null,
+            })
+          : false;
+      const localBots = yield* service
+        .listDirectory({
+          query: params.query,
+          includePaused: params.includePaused,
+          callerProjectId: caller?.projectId ?? null,
+          inboundNonDirectRelay:
+            scope.client?.linked === true && scope.client.directTransport === false,
+        })
+        .pipe(Effect.mapError(failure));
+
+      if (
+        params.localOnly === true ||
+        scope.client?.linked === true ||
+        scope.linkedEnvironments === false ||
+        callerUntrusted
+      ) {
+        return { bots: localBots };
+      }
+
+      const realmGate = yield* Effect.serviceOption(RealmGate.RealmGate);
+      if (caller !== null && Option.isSome(realmGate)) {
+        if ((yield* realmGate.value.projectRealm(caller.projectId)) === "company") {
+          return { bots: localBots };
+        }
+      }
+
+      const forwarding = yield* Effect.serviceOption(PeerForwarding.PeerForwarding);
+      if (Option.isNone(forwarding)) {
+        return { bots: localBots };
+      }
+
+      const linksResult = yield* forwarding.value
+        .links(scope)
+        .pipe(Effect.orElseSucceed(() => null));
+      const reachableLinks = linksResult?.links.filter((link) => link.status === "reachable") ?? [];
+      if (reachableLinks.length === 0) {
+        return { bots: localBots };
+      }
+
+      const remoteLists = yield* Effect.forEach(
+        reachableLinks,
+        (link) =>
+          forwarding.value
+            .call(scope, BotToolkit.tools.t4_bot_list, link.environmentId, {
+              environmentId: link.environmentId,
+              ...(params.query !== undefined ? { query: params.query } : {}),
+              ...(params.includePaused !== undefined
+                ? { includePaused: params.includePaused }
+                : {}),
+              localOnly: true,
+            })
+            .pipe(
+              Effect.timeoutOption("3 seconds"),
+              Effect.map(
+                Option.match({
+                  onNone: (): ReadonlyArray<T4BotDirectoryEntry> => [],
+                  onSome: (res) => res.bots,
+                }),
+              ),
+              Effect.orElseSucceed((): ReadonlyArray<T4BotDirectoryEntry> => []),
+            ),
+        { concurrency: 4 },
+      );
+
+      return { bots: [...localBots, ...remoteLists.flat()] };
+    }),
+  ),
   t4_bot_pin_update: McpToolAccess.actsAsCaller(
     Effect.fn("BotToolkit.pinUpdate")(function* (params, activeRunId) {
       const { caller, service } = yield* localBotCaller();

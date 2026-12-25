@@ -13493,5 +13493,8 @@
   "ed6c783757b30469": "Standard view",
   "9d6426f1f7393963": "Compact view",
   "65697605cf472000": "Standard",
-  "aeb4eca75c8bc24c": "Komprimera"
+  "aeb4eca75c8bc24c": "Komprimera",
+  "71626e4ca86369ad": "Ogiltigt bot-alias",
+  "72d4621bdb296a59": "Börja med en liten bokstav eller siffra och använd endast små bokstäver, siffror, bindestreck eller understreck.",
+  "baf15085f59dab62": "Alias (@slug)"
 }

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./t4/botMentions": "./src/t4/botMentions.ts",
     "./directoryEntries": "./src/directoryEntries.ts",
     "./png": "./src/png.ts",
     "./pullRequestAnchor": "./src/pullRequestAnchor.ts",

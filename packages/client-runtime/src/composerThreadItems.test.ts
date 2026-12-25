@@ -477,11 +477,13 @@ it("pins Specialist Bots on bare @, ranks shared-repo dual-device Bots first, an
     name: string,
     assignedProjectIds: ReadonlyArray<ProjectId>,
     roleSubtitle = "",
+    slug = threadId.replace(/[^a-z0-9_-]/gi, "-").toLowerCase(),
   ): T4Bot => ({
     threadId: ThreadId.make(threadId),
     projectId: ProjectId.make("anchor"),
     assignedProjectIds: [...assignedProjectIds],
     peerEnvironmentIds: [],
+    slug,
     name,
     roleSubtitle,
     avatarText: null,
@@ -537,7 +539,25 @@ it("pins Specialist Bots on bare @, ranks shared-repo dual-device Bots first, an
   // Shared-repo dual-device Bot ranks #1, Global Assistant ranks #2, company Bot is excluded!
   expect(inHomeShop.map((item) => item.label)).toEqual(["Monitor Bot", "Global Assistant"]);
   expect(inHomeShop[0]?.description).toContain("US4 + Home");
+  expect(inHomeShop[0]?.description).toContain("@bot-monitor");
+  expect(inHomeShop[0]?.description).not.toContain("·");
+  expect(inHomeShop[0]?.botSlug).toBe("bot-monitor");
   expect(inHomeShop[0]?.isBot).toBe(true);
+
+  const bySlug = matchComposerBotItems({
+    bots: candidates,
+    environmentId: home,
+    linkedEnvironments: new Map([
+      [us4, "US4"],
+      [work, "Work"],
+    ]),
+    excludeThreadId: null,
+    currentProjectId: ProjectId.make("home-shop"),
+    currentIsCompanyRealm: false,
+    query: "@bot-ass",
+  });
+  expect(bySlug.map((item) => item.label)).toEqual(["Global Assistant"]);
+  expect(bySlug[0]?.description).not.toContain("·");
 
   const inCompanyRepo = matchComposerBotItems({
     bots: candidates,

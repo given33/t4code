@@ -93,6 +93,7 @@ export type ComposerCommandItem =
       label: string;
       description: string;
       isBot?: boolean;
+      botSlug?: string;
       botAvatar?: T4BotAvatar | null;
       botAvatarText?: string | null;
       botAvatarColor?: T4BotAvatarColor;

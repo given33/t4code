@@ -76,6 +76,7 @@ export interface ComposerThreadItem {
   readonly label: string;
   readonly description: string;
   readonly isBot?: boolean;
+  readonly botSlug?: string;
   readonly botAvatar?: T4BotAvatar | null;
   readonly botAvatarText?: string | null;
   readonly botAvatarColor?: T4BotAvatarColor;
@@ -133,14 +134,15 @@ export function matchComposerBotItems(
       return false;
     }
     if (query.length > 0) {
+      const normalizedQuery = query.replace(/^[@＠]+/u, "").trim();
       const machines = [
         candidate.environmentLabel,
         ...(candidate.extraEnvironmentLabels ?? []),
       ].join(" ");
       const haystack = foldSearchQuery(
-        `${candidate.bot.name} ${candidate.bot.roleSubtitle} ${machines}`,
+        `${candidate.bot.name} @${candidate.bot.slug} ${candidate.bot.slug} ${candidate.bot.roleSubtitle} ${machines}`,
       );
-      if (!haystack.includes(query)) return false;
+      if (normalizedQuery.length > 0 && !haystack.includes(normalizedQuery)) return false;
     }
     return true;
   });
@@ -166,14 +168,14 @@ export function matchComposerBotItems(
       candidate.environmentLabel,
       candidate.extraEnvironmentLabels ?? [],
     );
-    const prefix =
+    const basePrefix =
       candidate.environmentId === input.environmentId &&
       (candidate.extraEnvironmentLabels?.length ?? 0) === 0
-        ? resolve(msg("Specialist"))
-        : `${resolve(msg("Specialist"))} · ${machineBadge}`;
+        ? `@${candidate.bot.slug}`
+        : `@${candidate.bot.slug} / ${machineBadge}`;
     const description = candidate.bot.roleSubtitle
-      ? `${prefix} · ${candidate.bot.roleSubtitle}`
-      : prefix;
+      ? `${basePrefix} / ${candidate.bot.roleSubtitle}`
+      : `${basePrefix} / ${resolve(msg("Specialist"))}`;
     return {
       id: `bot:${candidate.environmentId}:${candidate.bot.threadId}`,
       type: "thread" as const,
@@ -181,6 +183,7 @@ export function matchComposerBotItems(
       label: candidate.bot.name,
       description,
       isBot: true,
+      botSlug: candidate.bot.slug,
       botAvatar: candidate.bot.avatar ?? null,
       botAvatarText: candidate.bot.avatarText,
       botAvatarColor: candidate.bot.avatarColor,

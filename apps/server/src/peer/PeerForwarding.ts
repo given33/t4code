@@ -1,9 +1,17 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { OrchestratorMcpFailure, OrchestratorMcpThreadInterruptInput, OrchestratorMcpThreadInterruptResult, OrchestratorMcpThreadReadInput, OrchestratorMcpThreadReadResult, OrchestratorMcpThreadWaitInput, OrchestratorMcpThreadWaitResult, OrchestratorMcpEnvironmentLinksResult } from "@t3tools/contracts/orchestratorMcp";
+import {
+  OrchestratorMcpFailure,
+  OrchestratorMcpThreadInterruptInput,
+  OrchestratorMcpThreadInterruptResult,
+  OrchestratorMcpThreadReadInput,
+  OrchestratorMcpThreadReadResult,
+  OrchestratorMcpThreadWaitInput,
+  OrchestratorMcpThreadWaitResult,
+  OrchestratorMcpEnvironmentLinksResult,
+} from "@t3tools/contracts/orchestratorMcp";
 import { PeerLinkError } from "@t3tools/contracts/peerLink";
 import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { isDirectPeerTransport } from "@t3tools/contracts/t4/realm";
-
 
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -182,6 +190,12 @@ const make = Effect.gen(function* () {
         threadId: caller.id,
         activeRunId: caller.activeRunId ?? null,
       }));
+    if (callerUntrusted && toolName.startsWith("t4_bot_")) {
+      return yield* new OrchestratorMcpFailure({
+        code: "capability_denied",
+        message: "Untrusted external wakes cannot invoke Specialist Bot tools on another machine.",
+      });
+    }
     const effectiveLimits = callerUntrusted
       ? { ...limits, runtimeMode: "approval-required" as const }
       : limits;

@@ -1,5 +1,10 @@
 import { ProjectTodoUnavailableError } from "@t3tools/contracts/t4/projectTodo";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import {
+  allocateUniqueBotSlug,
+  deriveDefaultBotSlug,
+  isValidBotSlug,
+} from "@t3tools/shared/t4/botMentions";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -358,6 +363,32 @@ const migrateBotAvatarSpec = Effect.fn("T4Sqlite.migration.008_BotAvatarSpec")(f
   }
 });
 
+const migrateBotSlugs = Effect.fn("T4Sqlite.migration.009_BotSlugs")(function* (
+  sql: SqlClient.SqlClient,
+) {
+  const botColumns = yield* sql<{ readonly name: string }>`PRAGMA table_info(t4_bots)`;
+  const botColumnNames = new Set(botColumns.map((col) => col.name));
+  if (!botColumnNames.has("slug")) {
+    yield* sql`ALTER TABLE t4_bots ADD COLUMN slug TEXT NOT NULL DEFAULT ''`;
+  }
+  const rows = yield* sql<{
+    readonly thread_id: string;
+    readonly name: string;
+    readonly slug: string;
+  }>`SELECT thread_id, name, slug FROM t4_bots ORDER BY created_at ASC, thread_id ASC`;
+  const taken = new Set<string>();
+  for (const row of rows) {
+    if (isValidBotSlug(row.slug) && !taken.has(row.slug)) {
+      taken.add(row.slug);
+      continue;
+    }
+    const nextSlug = allocateUniqueBotSlug(deriveDefaultBotSlug(row.name, row.thread_id), taken);
+    taken.add(nextSlug);
+    yield* sql`UPDATE t4_bots SET slug = ${nextSlug} WHERE thread_id = ${row.thread_id}`;
+  }
+  yield* sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_t4_bots_slug ON t4_bots (slug)`;
+});
+
 const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   {
     id: 1,
@@ -375,6 +406,7 @@ const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   { id: 6, name: "006_ProactiveBots", up: migrateProactiveBots },
   { id: 7, name: "007_BotQuietChecks", up: migrateBotQuietChecks },
   { id: 8, name: "008_BotAvatarSpec", up: migrateBotAvatarSpec },
+  { id: 9, name: "009_BotSlugs", up: migrateBotSlugs },
 ];
 
 export class T4Sqlite extends Context.Service<
