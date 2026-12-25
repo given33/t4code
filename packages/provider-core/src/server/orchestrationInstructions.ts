@@ -310,6 +310,11 @@ export function formatT4BotDutyInstructions(input: T4BotDutyInstructionInput): s
     BOT_AUTONOMY_GUIDANCE[input.autonomyLevel],
     ...(scopeSection !== null ? [scopeSection] : []),
     `Tools: \`t4_bot_pin_update\` (update <bot_pinboard> with \`expectedRevision:${input.pinboardRev}\`), \`t4_bot_set_alarm\` (one-shot recheck alarm, overwrites same \`alarmKey\`), \`t4_bot_submit_inbox\` (\`digest\` | \`question\` | \`decision\` | \`critical\`, include \`snapshotFingerprint\` on decisions), \`t4_bot_sentinel_status\` (inspect/update sentinel cursors), \`t4_bot_no_update\` (automated sentinel/alarm wakes only: conclude benign/noise checks silently without unread alerts; never call on direct user questions).`,
+    ...(!input.readOnlyConsult && !input.untrustedIngress
+      ? [
+          "Peer specialists: call `t4_bot_list` to discover on-duty specialists across machines, `t4_bot_consult` for read-only questions (45s cap), or `t4_bot_ask` to delegate stateful work (completion wakes you automatically).",
+        ]
+      : []),
     `<bot_charter rev="${input.charterRev}">\n${charter}\n</bot_charter>`,
     `<bot_pinboard rev="${input.pinboardRev}">\n${pinboard}\n</bot_pinboard>`,
     ...(input.untrustedIngress ? [formatT4BotUntrustedTurnGuard()] : []),

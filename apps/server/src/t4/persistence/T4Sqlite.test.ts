@@ -25,10 +25,11 @@ it.effect("migrates thread tasks after existing T4 data and prunes all four tabl
       "007_BotQuietChecks",
       "008_BotAvatarSpec",
       "009_BotSlugs",
+      "010_BotInboxResumeThread",
     ]);
     yield* sql`INSERT INTO t4_bots(thread_id,project_id,name,created_at,updated_at) VALUES ('bot_1','p','Sync Bot','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
     yield* sql`INSERT INTO t4_bot_sentinels(id,bot_thread_id,kind,sentinel_key,created_at,updated_at) VALUES ('sent_1','bot_1','alarm','default','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
-    yield* sql`INSERT INTO t4_bot_inbox(id,bot_thread_id,project_id,level,title,summary_md,delivery_status,created_at,updated_at) VALUES ('inb_1','bot_1','p','decision','Sync?','Body','pending','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
+    yield* sql`INSERT INTO t4_bot_inbox(id,bot_thread_id,project_id,level,title,summary_md,delivery_status,resume_thread_id,created_at,updated_at) VALUES ('inb_1','bot_1','p','decision','Sync?','Body','pending','task_thread_1','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
     yield* sql`INSERT INTO t4_bot_quiet_checks(id,bot_thread_id,run_id,user_message_id,sentinel_key,summary,created_at) VALUES ('qc_1','bot_1','run_1','msg_1','gmail','3 promos skipped','2026-12-21T00:00:00.000Z')`;
     yield* sql`DELETE FROM t4_bots WHERE thread_id='bot_1'`;
     for (const table of ["t4_bots", "t4_bot_sentinels", "t4_bot_inbox", "t4_bot_quiet_checks"]) {
@@ -105,6 +106,20 @@ it.effect("upgrades pre-008 databases by adding avatar_spec to existing t4_bots 
         INSERT INTO t4_bots (thread_id, project_id, name, created_at, updated_at)
         VALUES ('legacy_bot', 'proj_1', 'Legacy Bot', '2026-12-21T00:00:00.000Z', '2026-12-21T00:00:00.000Z')
       `;
+      yield* sql`
+        CREATE TABLE t4_bot_inbox (
+          id TEXT PRIMARY KEY,
+          bot_thread_id TEXT NOT NULL,
+          project_id TEXT NOT NULL,
+          level TEXT NOT NULL,
+          title TEXT NOT NULL,
+          summary_md TEXT NOT NULL,
+          delivery_status TEXT NOT NULL,
+          resolution_status TEXT NOT NULL DEFAULT 'open',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `;
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
 
     yield* Effect.gen(function* () {
@@ -113,6 +128,9 @@ it.effect("upgrades pre-008 databases by adding avatar_spec to existing t4_bots 
         SELECT name FROM t4_schema_migrations ORDER BY id
       `;
       expect(migrations.map((row) => row.name)).toContain("008_BotAvatarSpec");
+      expect(migrations.map((row) => row.name)).toContain("010_BotInboxResumeThread");
+      const inboxColumns = yield* sql<{ name: string }>`PRAGMA table_info(t4_bot_inbox)`;
+      expect(inboxColumns.map((col) => col.name)).toContain("resume_thread_id");
 
       const avatarSpec = JSON.stringify({
         kind: "winkfold",
@@ -185,6 +203,20 @@ it.effect(
           ('bot_b', 'p', 'Release Ops', '2026-12-21T00:01:00.000Z', '2026-12-21T00:01:00.000Z'),
           ('bot_c', 'p', '代码仓维护', '2026-12-21T00:02:00.000Z', '2026-12-21T00:02:00.000Z')
       `;
+        yield* sql`
+        CREATE TABLE t4_bot_inbox (
+          id TEXT PRIMARY KEY,
+          bot_thread_id TEXT NOT NULL,
+          project_id TEXT NOT NULL,
+          level TEXT NOT NULL,
+          title TEXT NOT NULL,
+          summary_md TEXT NOT NULL,
+          delivery_status TEXT NOT NULL,
+          resolution_status TEXT NOT NULL DEFAULT 'open',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `;
       }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
 
       yield* Effect.gen(function* () {
@@ -193,6 +225,9 @@ it.effect(
         SELECT name FROM t4_schema_migrations ORDER BY id
       `;
         expect(migrations.map((row) => row.name)).toContain("009_BotSlugs");
+        expect(migrations.map((row) => row.name)).toContain("010_BotInboxResumeThread");
+        const inboxColumns = yield* sql<{ name: string }>`PRAGMA table_info(t4_bot_inbox)`;
+        expect(inboxColumns.map((col) => col.name)).toContain("resume_thread_id");
 
         const rows = yield* sql<{ thread_id: string; slug: string }>`
         SELECT thread_id, slug FROM t4_bots ORDER BY thread_id

@@ -1,8 +1,28 @@
 import * as Digest from "effect/crypto/Digest";
 import * as Hex from "effect/encoding/Hex";
-import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
-import { isDelegatedAppThread, isListedThreadLineage, type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import { type T4ThreadDispatchInput, type T4ThreadDispatchResult, T4ThreadTaskError, T4ThreadTaskId, type T4ThreadUnwatchInput, type T4ThreadWatchListInput, type T4ThreadWatchListResult } from "@t3tools/contracts/t4/threadTask";
+import {
+  CommandId,
+  MessageId,
+  type ProjectId,
+  type RunId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  isDelegatedAppThread,
+  isListedThreadLineage,
+  type OrchestrationV2RunStatus,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { T4_BOT_TASK_THREAD_TAG } from "@t3tools/contracts/t4/bot";
+import {
+  type T4ThreadDispatchInput,
+  type T4ThreadDispatchResult,
+  T4ThreadTaskError,
+  T4ThreadTaskId,
+  type T4ThreadUnwatchInput,
+  type T4ThreadWatchListInput,
+  type T4ThreadWatchListResult,
+} from "@t3tools/contracts/t4/threadTask";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -55,6 +75,51 @@ export const localPeer = (thread: OrchestrationV2ThreadShell | null) =>
   isListedThreadLineage(thread.lineage) &&
   !isDelegatedAppThread(thread);
 
+export const isBotTaskThread = (thread: Pick<OrchestrationV2ThreadShell, "tags"> | null) =>
+  thread !== null && thread.tags?.includes(T4_BOT_TASK_THREAD_TAG) === true;
+
+export const canParticipateInBotTask = (thread: OrchestrationV2ThreadShell | null) =>
+  localPeer(thread) ||
+  (thread !== null &&
+    thread.archivedAt === null &&
+    thread.deletedAt === null &&
+    isBotTaskThread(thread));
+
+export interface BotTaskDispatchInput {
+  readonly botThreadId: ThreadId;
+  readonly targetProjectId: ProjectId;
+  readonly message: string;
+  readonly threadTaskId?: T4ThreadTaskId | undefined;
+  readonly outputSchema?: T4ThreadDispatchInput["outputSchema"];
+  readonly notifyOnBlocked?: boolean | undefined;
+  readonly resumeHint?: string | undefined;
+  readonly clientRequestId?: string | undefined;
+  readonly chainDepthFloor?: number | undefined;
+  readonly linkFor: (targetThreadId: ThreadId, title?: string) => string;
+  readonly mode:
+    | {
+        readonly type: "isolated_launch";
+        readonly launch: (ids: {
+          readonly commandId: CommandId;
+          readonly targetThreadId: ThreadId;
+          readonly messageId: MessageId;
+        }) => Effect.Effect<
+          {
+            readonly runId: RunId;
+            readonly status: OrchestrationV2RunStatus;
+            readonly delivery: "started" | "queued";
+            readonly title?: string | undefined;
+          },
+          T4ThreadTaskError
+        >;
+      }
+    | {
+        readonly type: "existing_thread";
+        readonly targetThreadId: ThreadId;
+        readonly targetTitle?: string | undefined;
+      };
+}
+
 const make = Effect.gen(function* () {
   const db = yield* T4Sqlite.T4Sqlite;
   const reactor = yield* ThreadTaskReactor.ThreadTaskReactor;
@@ -76,8 +141,8 @@ const make = Effect.gen(function* () {
     const target = yield* threads
       .getThreadShell(input.targetThreadId)
       .pipe(Effect.mapError(storageError));
-    if (!localPeer(caller) || caller.id === input.targetThreadId)
-      return yield* invalid("Choose two different local, listed, active peer threads.");
+    if (!canParticipateInBotTask(caller) || caller.id === input.targetThreadId)
+      return yield* invalid("Choose two different local, active peer threads.");
     const modeLimit = (yield* DispatchModeLimit) ?? caller;
     if (target) {
       const exceeded = exceededDispatchModeLimit(modeLimit, target);
@@ -177,7 +242,7 @@ const make = Effect.gen(function* () {
                     !pending.has(existing.target_command_id);
                   return { row: existing, replay: !retryDispatch, withdrawn: [] };
                 }
-                if (!target || !localPeer(target))
+                if (!target || !canParticipateInBotTask(target))
                   return yield* invalid("The target must be a listed, active peer thread.");
                 const [count] = yield* sql<{
                   n: number;
@@ -429,7 +494,419 @@ const make = Effect.gen(function* () {
         rows.length > limit && last ? { id: last.threadTaskId, updatedAt: last.updatedAt } : null,
     };
   }, Effect.mapError(storageError));
-  return { dispatch, unwatch, list };
+  const computeCausalWindow = Effect.fn("ThreadTaskService.computeCausalWindow")(function* (
+    callerId: ThreadId,
+  ) {
+    const records = yield* store.getThreadRecords(callerId, ["messages", "runs", "turnItems"], {
+      messageRoles: ["user"],
+      turnItemTypes: ["user_message"],
+    });
+    const clientTimes = new Map<MessageId, number>();
+    for (const item of records.turnItems) {
+      if (
+        item.type === "user_message" &&
+        item.startedAt &&
+        (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer")
+      ) {
+        clientTimes.set(
+          item.messageId,
+          Math.min(
+            clientTimes.get(item.messageId) ?? Infinity,
+            DateTime.toEpochMillis(item.startedAt),
+          ),
+        );
+      }
+    }
+    const lastUser = records.messages.reduce(
+      (latest, m) =>
+        m.createdBy === "user" &&
+        (m.creationSource === "web" || m.creationSource === "mobile") &&
+        m.scheduledTaskId === undefined
+          ? Math.max(
+              latest,
+              Math.min(DateTime.toEpochMillis(m.createdAt), clientTimes.get(m.id) ?? Infinity),
+            )
+          : latest,
+      -Infinity,
+    );
+    const since = Number.isFinite(lastUser)
+      ? DateTime.formatIso(DateTime.makeUnsafe(lastUser))
+      : null;
+    const postedAfterUser = records.messages
+      .filter(
+        (m) =>
+          m.role === "user" &&
+          since !== null &&
+          DateTime.toEpochMillis(m.createdAt) > lastUser &&
+          (m.id.startsWith("message:t4-thread-dispatch:") ||
+            m.id.startsWith("message:t4-thread-task-wake:")),
+      )
+      .map((m) => m.id);
+    const postedIds = yield* encodeJson(postedAfterUser);
+    return { since, postedIds };
+  }, Effect.mapError(storageError));
+
+  const dispatchBotTask = Effect.fn("ThreadTaskService.dispatchBotTask")(function* (
+    caller: OrchestrationV2ThreadShell,
+    input: BotTaskDispatchInput,
+  ): Effect.fn.Return<T4ThreadDispatchResult, T4ThreadTaskError, SecureRandom.SecureRandom> {
+    if (!canParticipateInBotTask(caller)) {
+      return yield* invalid("A Bot task requires a local, active calling thread.");
+    }
+    const sql = yield* db.getClient.pipe(Effect.mapError(storageError));
+    const random = yield* SecureRandom.SecureRandom;
+    const modeLimit = (yield* DispatchModeLimit) ?? caller;
+    const key = input.clientRequestId ?? (yield* random.uuidV4());
+    const salt = yield* hash([caller.id, key]);
+    const command = CommandId.make("server:t4-thread-dispatch:" + salt);
+    const message = MessageId.make("message:t4-thread-dispatch:" + salt);
+    const requestedTarget =
+      input.mode.type === "existing_thread" ? input.mode.targetThreadId : input.botThreadId;
+    const fingerprint = yield* hash([
+      "bot_task",
+      input.mode.type,
+      input.botThreadId,
+      requestedTarget,
+      input.threadTaskId ?? "",
+      input.message,
+      canonical(input.outputSchema ?? null),
+      input.notifyOnBlocked ?? true,
+      input.resumeHint ?? null,
+    ]);
+    const { since, postedIds } = yield* computeCausalWindow(caller.id);
+    const gate = yield* Deferred.make<void>();
+    return yield* Effect.gen(function* () {
+      const reserved = yield* reactor.lock
+        .withLock(
+          caller.id,
+          sql
+            .withTransaction(
+              Effect.gen(function* () {
+                const [existing] = yield* sql<
+                  Round & { target_project_id: OrchestrationV2ThreadShell["projectId"] }
+                >`SELECT r.*,t.target_project_id FROM t4_thread_task_rounds r JOIN t4_thread_tasks t ON t.id=r.task_id WHERE r.subscriber_thread_id=${caller.id} AND r.request_key=${key}`;
+                if (existing) {
+                  if (existing.request_fingerprint !== fingerprint) {
+                    return yield* invalid(
+                      "clientRequestId was already used with different dispatch parameters.",
+                    );
+                  }
+                  const retryDispatch =
+                    existing.state === "dispatching" &&
+                    existing.target_run_id === null &&
+                    !pending.has(existing.target_command_id);
+                  return {
+                    row: existing,
+                    replay: !retryDispatch,
+                    withdrawn: [] as readonly ThreadTaskReactor.Wake[],
+                    isFollowUp: existing.round > 1,
+                  };
+                }
+                const [count] = yield* sql<{
+                  n: number;
+                }>`SELECT count(*) n FROM t4_thread_tasks WHERE subscriber_thread_id=${caller.id} AND state IN ${sql.in(activeStates)}`;
+                if (count!.n >= 16) {
+                  return yield* invalid("A thread can watch at most 16 active tasks.");
+                }
+                const previous = input.threadTaskId
+                  ? yield* getRound(sql, input.threadTaskId)
+                  : undefined;
+                let targetThreadId: ThreadId;
+                let targetProjectId: ProjectId = input.targetProjectId;
+                if (input.threadTaskId) {
+                  if (
+                    !previous ||
+                    previous.subscriber_thread_id !== caller.id ||
+                    !["completed", "failed", "redirected"].includes(previous.state)
+                  ) {
+                    return yield* invalid(
+                      "A follow-up requires your finished task on the same specialist Bot.",
+                    );
+                  }
+                  const previousShell = yield* threads
+                    .getThreadShell(previous.target_thread_id)
+                    .pipe(Effect.mapError(storageError));
+                  const belongsToBot =
+                    previousShell !== null &&
+                    canParticipateInBotTask(previousShell) &&
+                    (previousShell.id === input.botThreadId ||
+                      (isBotTaskThread(previousShell) &&
+                        previousShell.lineage.parentThreadId === input.botThreadId));
+                  if (!belongsToBot) {
+                    return yield* invalid(
+                      "A follow-up requires your finished task on the same specialist Bot.",
+                    );
+                  }
+                  const recentRounds = yield* sql<{
+                    state: Round["state"];
+                  }>`SELECT state FROM t4_thread_task_rounds WHERE task_id=${input.threadTaskId} ORDER BY round DESC LIMIT ${MAX_CONSECUTIVE_FAILURES}`;
+                  if (
+                    recentRounds.length >= MAX_CONSECUTIVE_FAILURES &&
+                    recentRounds.every((entry) => isFailureRoundState(entry.state))
+                  ) {
+                    return yield* invalid(
+                      `This task tripped its circuit breaker after ${MAX_CONSECUTIVE_FAILURES} consecutive failed rounds. Report the blocker to the user or start a new task once resolved.`,
+                    );
+                  }
+                  targetThreadId = previousShell.id;
+                  targetProjectId = previousShell.projectId;
+                } else if (input.mode.type === "isolated_launch") {
+                  targetThreadId = ThreadId.make("thread:t4-bot-task:" + salt.slice(0, 24));
+                } else {
+                  const targetShell = yield* threads
+                    .getThreadShell(input.mode.targetThreadId)
+                    .pipe(Effect.mapError(storageError));
+                  if (!targetShell || !canParticipateInBotTask(targetShell)) {
+                    return yield* invalid("The target must be an active Specialist Bot thread.");
+                  }
+                  if (caller.id === targetShell.id) {
+                    return yield* invalid("A Bot cannot dispatch a task to itself.");
+                  }
+                  const exceeded = exceededDispatchModeLimit(modeLimit, targetShell);
+                  if (exceeded) {
+                    return yield* new T4ThreadTaskError({
+                      code:
+                        exceeded === "runtime"
+                          ? "runtime_mode_escalation_denied"
+                          : "interaction_mode_escalation_denied",
+                      message: "The target exceeds the caller's mode limit.",
+                    });
+                  }
+                  targetThreadId = targetShell.id;
+                  targetProjectId = targetShell.projectId;
+                }
+                const [cycle] =
+                  yield* sql`WITH RECURSIVE reachable(id) AS (SELECT ${targetThreadId} UNION SELECT t.target_thread_id FROM t4_thread_tasks t JOIN reachable ON t.subscriber_thread_id=reachable.id WHERE t.state IN ${sql.in(activeStates)})
+                  SELECT 1 FROM reachable WHERE id=${caller.id} LIMIT 1`;
+                if (cycle) {
+                  return yield* invalid(
+                    "This dispatch would create a cycle between waiting threads.",
+                  );
+                }
+                const [ledger] = yield* sql<{
+                  depth: number | null;
+                }>`SELECT max(chain_depth) depth FROM t4_thread_causal_budget WHERE thread_id=${caller.id} AND (${since} IS NULL OR created_at>${since} OR message_id IN (SELECT value FROM json_each(${postedIds})))`;
+                const depth =
+                  Math.max(
+                    since ? 0 : 1,
+                    input.chainDepthFloor ?? 0,
+                    ledger?.depth ?? 0,
+                    previous?.chain_depth ?? 0,
+                  ) + 1;
+                if (depth > MAX_CHAIN_DEPTH) {
+                  return yield* invalid("This handoff exceeds the chain depth limit.");
+                }
+                const id = input.threadTaskId ?? T4ThreadTaskId.make("task_" + salt);
+                const round = (previous?.round ?? 0) + 1;
+                const ms = yield* Clock.currentTimeMillis;
+                const now = DateTime.formatIso(DateTime.makeUnsafe(ms));
+                const expires = DateTime.formatIso(DateTime.makeUnsafe(ms + DAY_MS));
+                let withdrawn: readonly ThreadTaskReactor.Wake[] = [];
+                if (previous) {
+                  withdrawn =
+                    yield* sql<ThreadTaskReactor.Wake>`UPDATE t4_thread_task_wakes SET ${sql.literal(WITHDRAW_WAKE)},updated_at=${now} WHERE task_id=${id} AND ${sql.literal(WITHDRAWABLE_WAKE)} RETURNING *`;
+                  yield* sql`UPDATE t4_thread_tasks SET state='dispatching',terminal_reason=NULL,current_round=${round},chain_depth=${depth},resume_hint=${input.resumeHint ?? previous.resume_hint},updated_at=${now},expires_at=${expires} WHERE id=${id}`;
+                } else {
+                  yield* sql`INSERT INTO t4_thread_tasks (id,subscriber_thread_id,subscriber_project_id,target_thread_id,target_project_id,state,current_round,chain_depth,resume_hint,created_at,updated_at,expires_at)
+                  VALUES (${id},${caller.id},${caller.projectId},${targetThreadId},${targetProjectId},'dispatching',1,${depth},${input.resumeHint ?? null},${now},${now},${expires})`;
+                }
+                yield* sql`INSERT INTO t4_thread_task_rounds(task_id,round,subscriber_thread_id,target_thread_id,request_key,request_fingerprint,target_command_id,target_message_id,chain_depth,expects_output,notify_on_blocked,state,created_at,updated_at)
+                VALUES (${id},${round},${caller.id},${targetThreadId},${key},${fingerprint},${command},${message},${depth},${input.outputSchema ? 1 : 0},${input.notifyOnBlocked === false ? 0 : 1},'dispatching',${now},${now})`;
+                yield* sql`INSERT INTO t4_thread_causal_budget VALUES (${message},${targetThreadId},${id},'outbound_task',${depth},${now})`;
+                const row = yield* getRound(sql, id);
+                return { row: row!, replay: false, withdrawn, isFollowUp: Boolean(previous) };
+              }),
+            )
+            .pipe(
+              Effect.tap(({ row, replay, withdrawn }) =>
+                Effect.sync(() => {
+                  if (!replay) {
+                    reactor.invalidate(withdrawn);
+                    reactor.track(row, true);
+                    reactor.setSending(command, true);
+                    pending.set(command, gate);
+                  }
+                }),
+              ),
+            ),
+        )
+        .pipe(Effect.mapError((e) => (e._tag === "T4ThreadTaskError" ? e : storageError(e))));
+      const { row, replay, isFollowUp } = reserved;
+      if (!replay) yield* bus.notify(caller.id);
+      yield* reactor.drainWithdrawn(reserved.withdrawn);
+      let resolvedTitle =
+        input.mode.type === "existing_thread" ? input.mode.targetTitle : undefined;
+      if (!replay) {
+        const at = DateTime.formatIso(yield* DateTime.now);
+        const failRefused = (error: T4ThreadTaskError) =>
+          reactor.lock
+            .withLock(
+              caller.id,
+              sql
+                .withTransaction(
+                  Effect.gen(function* () {
+                    yield* sql`UPDATE t4_thread_task_rounds SET state='dispatch_refused',refusal_code=${error.code},refusal_message=${error.message},updated_at=${at} WHERE task_id=${row.task_id} AND round=${row.round} AND target_run_id IS NULL`;
+                    yield* sql`UPDATE t4_thread_tasks SET state='failed',terminal_reason='dispatch_refused',updated_at=${at} WHERE id=${row.task_id} AND current_round=${row.round} AND state='dispatching'`;
+                    yield* sql`DELETE FROM t4_thread_causal_budget WHERE message_id=${message}`;
+                  }),
+                )
+                .pipe(Effect.tap(() => Effect.sync(() => reactor.track(row, false)))),
+            )
+            .pipe(
+              Effect.mapError(storageError),
+              Effect.andThen(bus.notify(caller.id)),
+              Effect.andThen(Effect.fail(error)),
+            );
+        if (input.mode.type === "isolated_launch" && !isFollowUp) {
+          const launched = yield* input.mode
+            .launch({
+              commandId: command,
+              targetThreadId: row.target_thread_id,
+              messageId: message,
+            })
+            .pipe(Effect.result);
+          if (launched._tag === "Failure") {
+            return yield* failRefused(launched.failure);
+          }
+          resolvedTitle = launched.success.title;
+          yield* reactor.lock
+            .withLock(
+              caller.id,
+              sql.withTransaction(
+                bindRun(
+                  sql,
+                  row,
+                  launched.success.runId,
+                  launched.success.status,
+                  launched.success.delivery,
+                  at,
+                ),
+              ),
+            )
+            .pipe(Effect.mapError(storageError));
+          yield* bus.notify(caller.id);
+        } else {
+          const sent = yield* threads
+            .sendToThread({
+              projectId: row.target_project_id,
+              threadId: row.target_thread_id,
+              messageId: message,
+              commandId: command,
+              senderThreadId: caller.id,
+              mode: "queue",
+              createdBy: "agent",
+              creationSource: "mcp",
+              text: input.message,
+              attachments: [],
+              ...(input.outputSchema ? { outputSchema: input.outputSchema } : {}),
+            })
+            .pipe(Effect.provideService(DispatchModeLimit, modeLimit), Effect.result);
+          if (sent._tag === "Failure") {
+            const e = sent.failure;
+            const receipt = yield* receipts
+              .getByCommandId(command)
+              .pipe(Effect.mapError(storageError));
+            const refused =
+              (Option.isSome(receipt) && receipt.value.status === "rejected") ||
+              [
+                "ThreadManagementThreadArchivedError",
+                "ThreadManagementThreadNotFoundError",
+                "ThreadManagementRunOutputRejectedError",
+                "ThreadManagementProviderInstanceDisabledError",
+                "ThreadManagementWorktreeRestoreError",
+                "OrchestratorThreadAboveModeLimitError",
+                "OrchestratorRuntimeModeAboveCeilingError",
+                "OrchestratorThreadMovedError",
+                "OrchestratorCommandPreviouslyRejectedError",
+              ].includes(e._tag);
+            if (!refused) {
+              return yield* new T4ThreadTaskError({
+                code: "orchestration_error",
+                message: "Dispatch is unconfirmed. Retry with the same clientRequestId.",
+              });
+            }
+            return yield* failRefused(
+              new T4ThreadTaskError({
+                code:
+                  e._tag === "ThreadManagementRunOutputRejectedError"
+                    ? "invalid_request"
+                    : e._tag === "OrchestratorThreadAboveModeLimitError"
+                      ? e.mode === "runtime"
+                        ? "runtime_mode_escalation_denied"
+                        : "interaction_mode_escalation_denied"
+                      : "thread_not_sendable",
+                message: e.message,
+              }),
+            );
+          }
+          const sentRun = sent.success.run;
+          yield* reactor.lock
+            .withLock(
+              caller.id,
+              sql.withTransaction(
+                bindRun(
+                  sql,
+                  row,
+                  sentRun.id,
+                  sentRun.status,
+                  sent.success.delivery === "queued" ? "queued" : "started",
+                  at,
+                ),
+              ),
+            )
+            .pipe(Effect.mapError(storageError));
+          yield* bus.notify(caller.id);
+        }
+      } else {
+        const active = pending.get(command);
+        if (active) yield* Deferred.await(active);
+      }
+      if (!replay || isActive(row.state)) yield* reactor.reconcileTask(row.task_id);
+      const saved = yield* getRound(sql, row.task_id, row.round).pipe(
+        Effect.mapError(storageError),
+      );
+      if (saved?.state === "dispatch_refused" && saved.refusal_code && saved.refusal_message) {
+        return yield* new T4ThreadTaskError({
+          code: saved.refusal_code,
+          message: saved.refusal_message,
+        });
+      }
+      if (!saved?.target_run_id || !saved.dispatch_status || !saved.delivery) {
+        return yield* new T4ThreadTaskError({
+          code: "orchestration_error",
+          message:
+            saved?.terminal_reason ??
+            (input.clientRequestId
+              ? "Dispatch is unconfirmed. Retry with the same clientRequestId."
+              : "Dispatch is unconfirmed."),
+        });
+      }
+      return {
+        threadTaskId: row.task_id,
+        round: row.round,
+        targetThreadId: row.target_thread_id,
+        link: input.linkFor(row.target_thread_id, resolvedTitle),
+        targetMessageId: row.target_message_id,
+        targetRunId: saved.target_run_id,
+        status: saved.dispatch_status,
+        delivery: saved.delivery,
+        chainDepth: row.chain_depth,
+        maxChainDepth: MAX_CHAIN_DEPTH,
+        next: "End your turn. This thread wakes automatically when the specialist finishes or needs help. Do not poll t3_thread_wait.",
+      };
+    }).pipe(
+      Effect.ensuring(
+        Effect.suspend(() => {
+          if (pending.get(command) !== gate) return Effect.void;
+          pending.delete(command);
+          reactor.setSending(command, false);
+          return Deferred.succeed(gate, undefined);
+        }),
+      ),
+    );
+  });
+
+  return { dispatch, dispatchBotTask, unwatch, list };
 });
 export class ThreadTaskService extends Context.Service<
   ThreadTaskService,

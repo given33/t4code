@@ -1,6 +1,18 @@
-import { CommandId, type MessageId, type RuntimeRequestId, type ThreadId } from "@t3tools/contracts/baseSchemas";
-import { OrchestrationV2Notification, type OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
-import type { T4ThreadTaskId, T4ThreadTaskError, T4ThreadTaskOutcome } from "@t3tools/contracts/t4/threadTask";
+import {
+  CommandId,
+  type MessageId,
+  type RuntimeRequestId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  OrchestrationV2Notification,
+  type OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
+import type {
+  T4ThreadTaskId,
+  T4ThreadTaskError,
+  T4ThreadTaskOutcome,
+} from "@t3tools/contracts/t4/threadTask";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as Clock from "effect/Clock";
@@ -414,6 +426,7 @@ const make = Effect.gen(function* () {
     let bound: OrchestrationV2Run | undefined;
     let accepted: OrchestrationV2Run | undefined;
     let waitFor: OrchestrationV2Run | undefined;
+    let holdingForBotInbox = false;
     let blocks: Block[] = [];
     if (initial.expires_at <= at) decisions.push({ outcome: "expired", reason: "ttl_expired" });
     else if (!target || target.deletedAt)
@@ -477,16 +490,31 @@ const make = Effect.gen(function* () {
           decisions.push({ outcome: "redirected", reason: "run_redirected", run: effective });
         else if (isTerminalRunStatus(effective.status)) {
           if (yield* orch.restartContinuationPending(effective)) waitFor = effective;
-          else if (!(
-            initial.expects_output &&
-            effective.status === "completed" &&
-            effective.output === undefined
-          )) {
-            decisions.push({
-              outcome: effective.status === "completed" ? "completed" : "failed",
-              reason: effective.status,
-              run: effective,
-            });
+          else {
+            const openBotCards =
+              effective.status === "completed"
+                ? yield* sql<{ readonly id: string }>`
+                    SELECT id FROM t4_bot_inbox
+                    WHERE resolution_status = 'open'
+                      AND level IN ('decision', 'question')
+                      AND COALESCE(resume_thread_id, bot_thread_id) = ${initial.target_thread_id}
+                      AND created_at >= ${initial.created_at}
+                    LIMIT 1
+                  `
+                : [];
+            if (openBotCards.length > 0) {
+              holdingForBotInbox = true;
+            } else if (!(
+              initial.expects_output &&
+              effective.status === "completed" &&
+              effective.output === undefined
+            )) {
+              decisions.push({
+                outcome: effective.status === "completed" ? "completed" : "failed",
+                reason: effective.status,
+                run: effective,
+              });
+            }
           }
         } else if (initial.notify_on_blocked) {
           const candidates = data.runtimeRequests.filter(
@@ -553,7 +581,8 @@ const make = Effect.gen(function* () {
               yield* enqueue(sql, row, decision, at, target?.title);
             }
             const state =
-              terminal?.outcome ?? (blocks.length ? "blocked" : bound ? "working" : row.state);
+              terminal?.outcome ??
+              (blocks.length || holdingForBotInbox ? "blocked" : bound ? "working" : row.state);
             if (
               row.state !== state ||
               previousKeys.size !== notified.size ||
@@ -715,7 +744,73 @@ const make = Effect.gen(function* () {
       Effect.forkIn(scope),
     );
   });
-  return { lock, track, setSending, reconcileTask, cancel, start, invalidate, drainWithdrawn };
+  const reconcileTarget = Effect.fn("ThreadTaskReactor.reconcileTarget")(function* (
+    targetThreadId: ThreadId,
+  ) {
+    for (const id of Array.from(byTarget.get(targetThreadId) ?? [])) {
+      yield* reconcileTask(id).pipe(Effect.catch(observeError));
+    }
+  });
+
+  const rebindTargetOnInboxResume = Effect.fn("ThreadTaskReactor.rebindTargetOnInboxResume")(
+    function* (input: {
+      readonly targetThreadId: ThreadId;
+      readonly commandId: CommandId;
+      readonly messageId: MessageId;
+    }) {
+      const sql = yield* db.getClient;
+      const now = DateTime.formatIso(yield* DateTime.now);
+      const rows = yield* sql<CurrentRound>`
+        SELECT r.* FROM t4_thread_tasks t
+        JOIN t4_thread_task_rounds r ON t.id = r.task_id AND t.current_round = r.round
+        WHERE r.target_thread_id = ${input.targetThreadId}
+          AND t.state IN ${sql.in(activeStates)}
+      `;
+      const rebound: Array<T4ThreadTaskId> = [];
+      for (const row of rows) {
+        yield* lock.withLock(
+          row.subscriber_thread_id,
+          sql.withTransaction(
+            Effect.gen(function* () {
+              yield* sql`UPDATE t4_thread_task_rounds SET
+                target_command_id = ${input.commandId},
+                target_message_id = ${input.messageId},
+                target_run_id = NULL,
+                state = 'working',
+                terminal_reason = NULL,
+                updated_at = ${now}
+              WHERE task_id = ${row.task_id} AND round = ${row.round}`;
+              yield* sql`UPDATE t4_thread_tasks SET
+                state = 'working',
+                terminal_reason = NULL,
+                updated_at = ${now}
+              WHERE id = ${row.task_id} AND current_round = ${row.round}`;
+            }),
+          ),
+        );
+        track(row, true);
+        rebound.push(row.task_id);
+        yield* bus.notify(row.subscriber_thread_id);
+      }
+      for (const taskId of rebound) {
+        yield* reconcileTask(taskId).pipe(Effect.catch(observeError));
+      }
+    },
+    Effect.catch(observeError),
+  );
+
+  return {
+    lock,
+    track,
+    setSending,
+    reconcileTask,
+    reconcileTarget,
+    rebindTargetOnInboxResume,
+    cancel,
+    start,
+    invalidate,
+    drainWithdrawn,
+  };
 });
 
 export class ThreadTaskReactor extends Context.Service<

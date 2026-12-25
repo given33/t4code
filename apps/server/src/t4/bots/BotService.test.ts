@@ -1,3 +1,4 @@
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
@@ -9,13 +10,22 @@ import {
   ProjectId,
   ProviderThreadId,
   ProviderTurnId,
+  RunId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { T4_BOT_CONSULT_THREAD_TAG, T4_BOT_PLAYBOOKS } from "@t3tools/contracts/t4/bot";
+import {
+  T4_BOT_CONSULT_THREAD_TAG,
+  T4_BOT_PLAYBOOKS,
+  T4_BOT_TASK_THREAD_TAG,
+  T4BotAskInput,
+  T4BotAskResult,
+  T4BotListInput,
+  T4BotListResult,
+} from "@t3tools/contracts/t4/bot";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
@@ -30,6 +40,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
+import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
 import * as Invocation from "../../mcp/McpInvocationContext.ts";
 import * as Access from "../../mcp/McpToolAccess.ts";
 import * as OrchestratorMcpService from "../../mcp/OrchestratorMcpService.ts";
@@ -48,11 +59,18 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProcessRunner from "../../processRunner.ts";
+import * as PeerForwarding from "../../peer/PeerForwarding.ts";
+import * as PeerLinks from "../../peer/PeerLinks.ts";
+import { descriptorOf, linkTo, servePeer } from "../../peer/PeerLinks.testkit.ts";
+import * as RemoteDelegation from "../../peer/RemoteDelegation.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
+import * as ActiveWaitBus from "../activeWaits/ActiveWaitBus.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
 import * as BotToolkit from "../mcp/BotToolkit.ts";
 import * as ThreadTaskToolkit from "../mcp/ThreadTaskToolkit.ts";
 import * as RealmGate from "../realm/RealmGate.ts";
+import * as ThreadTaskReactor from "../threadTasks/ThreadTaskReactor.ts";
+import * as ThreadTaskService from "../threadTasks/ThreadTaskService.ts";
 import {
   createThread,
   instanceId,
@@ -2173,5 +2191,533 @@ it.live(
       });
 
       return yield* testEffect.pipe(Effect.provide(layer));
+    }),
+);
+
+it.live(
+  "routes t4_bot_ask isolated tasks, decision card hold/resume, follow-ups, bot_thread ceiling, and cross-machine RemoteDelegation tracking",
+  () =>
+    Effect.gen(function* () {
+      const projectId = ProjectId.make("project:bot-ask-personal");
+      const companyProjectId = ProjectId.make("project:bot-ask-company");
+      const remoteEnvId = EnvironmentId.make("env-remote-home");
+      const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
+      const turnStarted = yield* Queue.unbounded<McpToolkitSupport.ScriptedStartedTurn>();
+
+      const baseAdapter = McpToolkitSupport.makeScriptedProviderAdapter({
+        instanceId,
+        driver: ProviderDriverKind.make("codex"),
+        model: "gpt-5",
+        cwd: process.cwd(),
+        capabilities: CodexProviderCapabilities,
+        turns,
+      });
+      const wrappedAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
+        ...baseAdapter,
+        openSession: (input) =>
+          baseAdapter.openSession(input).pipe(
+            Effect.map((session) => ({
+              ...session,
+              startTurn: (turnInput) =>
+                session.startTurn(turnInput).pipe(
+                  Effect.tap(() => {
+                    const started = turns.at(-1);
+                    return started === undefined ? Effect.void : Queue.offer(turnStarted, started);
+                  }),
+                ),
+            })),
+          ),
+      };
+
+      const mcpBase = McpToolkitSupport.makeMcpTestBaseLayer({
+        name: "bot-ask-e2e",
+        runEffectWorker: true,
+        botTurnHooks: BotTurnHooks.layer,
+        adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([wrappedAdapter]),
+      });
+      const realmLayer = Layer.succeed(
+        RealmGate.RealmGate,
+        RealmGate.RealmGate.of({
+          extraCompanyHosts: [],
+          projectRealm: (pid) =>
+            Effect.succeed(pid === companyProjectId ? ("company" as const) : ("personal" as const)),
+          classifyIdentity: () => "personal",
+        }),
+      );
+      const remoteDescriptor = descriptorOf("env-remote-home", "Home Mac");
+      const remoteBotToolkit = Toolkit.make(
+        Tool.make("t4_bot_list", {
+          description: "Remote specialist list.",
+          parameters: T4BotListInput,
+          success: T4BotListResult,
+          failure: OrchestratorMcpFailure,
+          failureMode: "return" as const,
+        }),
+        Tool.make("t4_bot_ask", {
+          description: "Remote specialist ask.",
+          parameters: T4BotAskInput,
+          success: T4BotAskResult,
+          failure: OrchestratorMcpFailure,
+          failureMode: "return" as const,
+        }),
+      );
+      const remoteBotHandlers = Access.toLayer(remoteBotToolkit, {
+        t4_bot_list: Access.reads(() =>
+          Effect.succeed({
+            bots: [
+              {
+                environmentId: remoteEnvId,
+                environmentLabel: "Home Mac",
+                threadId: ThreadId.make("remote-bot-mail"),
+                slug: "mail-steward",
+                name: "Mail Steward",
+                roleSubtitle: "Inbox ops",
+                autonomyLevel: "bounded" as const,
+                enabled: true,
+                pinboardRev: 1,
+                scopeSummary: "global",
+              },
+            ],
+          }),
+        ),
+        t4_bot_ask: Access.reads((params) => {
+          expect(params.target).toBe("remote-bot-mail");
+          return Effect.succeed({
+            environmentId: remoteEnvId,
+            environmentLabel: "Home Mac",
+            botThreadId: ThreadId.make("remote-bot-mail"),
+            botSlug: "mail-steward",
+            botName: "Mail Steward",
+            deliveryMode: "isolated_task" as const,
+            targetThreadId: ThreadId.make("remote-task-thread-1"),
+            link: "t3-thread://v2/env-remote-home/remote-task-thread-1",
+            targetMessageId: MessageId.make("remote-msg-1"),
+            targetRunId: RunId.make("remote-run-1"),
+            status: "running" as const,
+            runDelivery: "started" as const,
+            next: "End your turn.",
+          });
+        }),
+      });
+      const remoteTools = McpHttpServer.toolkitRegistration(
+        remoteBotToolkit,
+        remoteBotHandlers,
+      ).pipe(Layer.provide(realmLayer));
+      const peerInfra = RemoteDelegation.layer.pipe(
+        Layer.provideMerge(PeerForwarding.layer),
+        Layer.provideMerge(Layer.succeed(PeerLinks.LoopbackHost, (host) => host === "localhost")),
+        Layer.provideMerge(realmLayer),
+        Layer.provideMerge(mcpBase),
+      );
+      const taskInfra = ThreadTaskService.layer.pipe(
+        Layer.provideMerge(ThreadTaskReactor.layer),
+        Layer.provideMerge(ActiveWaitBus.layer),
+        Layer.provideMerge(T4Sqlite.layerMemory),
+        Layer.provideMerge(peerInfra),
+      );
+      const botLayer = BotService.layer.pipe(
+        Layer.provideMerge(BotInboxDelivery.layerTest(() => Effect.succeed({ delivered: true }))),
+        Layer.provideMerge(BotBus.layer),
+        Layer.provideMerge(taskInfra),
+      );
+      const layer = Layer.mergeAll(
+        Access.HandlersLayer.layer(BotToolkit.layer),
+        Access.HandlersLayer.layer(ThreadToolkitHandlers.layer),
+      ).pipe(Layer.provideMerge(botLayer));
+
+      const completeScriptedTurn = Effect.fn("botAskTest.completeScriptedTurn")(function* (
+        started: McpToolkitSupport.ScriptedStartedTurn,
+        text: string,
+      ) {
+        const now = yield* DateTime.now;
+        const pTurnId = ProviderTurnId.make(`provider-turn:${started.turn.attemptId}`);
+        const assistantMsgId = MessageId.make(`assistant:${started.turn.attemptId}`);
+        for (const event of [
+          {
+            type: "message.updated",
+            driver: ProviderDriverKind.make("codex"),
+            message: {
+              id: assistantMsgId,
+              threadId: started.turn.threadId,
+              runId: started.turn.runId,
+              nodeId: started.turn.rootNodeId,
+              role: "assistant",
+              text,
+              attachments: [],
+              streaming: false,
+              createdBy: "agent",
+              creationSource: "provider",
+              createdAt: now,
+              updatedAt: now,
+            },
+          },
+          {
+            type: "turn_item.updated",
+            driver: ProviderDriverKind.make("codex"),
+            turnItem: {
+              id: TurnItemId.make(`item:${started.turn.attemptId}`),
+              threadId: started.turn.threadId,
+              runId: started.turn.runId,
+              nodeId: started.turn.rootNodeId,
+              providerThreadId: started.turn.providerThread.id,
+              providerTurnId: pTurnId,
+              nativeItemRef: null,
+              parentItemId: null,
+              ordinal: 1,
+              type: "assistant_message",
+              status: "completed",
+              messageId: assistantMsgId,
+              title: null,
+              text,
+              streaming: false,
+              startedAt: now,
+              completedAt: now,
+              updatedAt: now,
+            },
+          },
+          {
+            type: "provider_turn.updated",
+            driver: ProviderDriverKind.make("codex"),
+            providerTurn: {
+              id: pTurnId,
+              providerThreadId: started.turn.providerThread.id,
+              nodeId: started.turn.rootNodeId,
+              runAttemptId: started.turn.attemptId,
+              nativeTurnRef: null,
+              ordinal: started.turn.providerTurnOrdinal,
+              status: "completed",
+              startedAt: now,
+              completedAt: now,
+            },
+          },
+          {
+            type: "turn.terminal",
+            driver: ProviderDriverKind.make("codex"),
+            providerThreadId: started.turn.providerThread.id,
+            providerTurnId: pTurnId,
+            runOrdinal: started.turn.runOrdinal,
+            status: "completed",
+            failure: null,
+            threadDisposition: "reusable",
+          },
+        ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>) {
+          yield* Queue.offer(started.events, event);
+        }
+      });
+
+      const testEffect = Effect.gen(function* () {
+        const projectStore = yield* ProjectStore.ProjectStoreV2;
+        const nowIso = "2026-12-25T10:00:00.000Z";
+        for (const [idx, pid, title] of [
+          [1, projectId, "Personal App"],
+          [2, companyProjectId, "Company Internal"],
+        ] as const) {
+          yield* projectStore.apply({
+            sequence: idx,
+            eventId: EventId.make(`seed:ask-project:${pid}`),
+            aggregateKind: "project",
+            aggregateId: pid,
+            occurredAt: nowIso,
+            commandId: null,
+            causationEventId: null,
+            correlationId: null,
+            metadata: {},
+            type: "project.created",
+            payload: {
+              projectId: pid,
+              title,
+              workspaceRoot: process.cwd(),
+              defaultModelSelection: { instanceId, model: "gpt-5" },
+              scripts: [],
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            },
+          });
+        }
+
+        const orch = yield* Orchestrator.OrchestratorV2;
+        const bots = yield* BotService.BotService;
+        const hooks = yield* BotTurnHooks.BotTurnHooks;
+        const reactor = yield* ThreadTaskReactor.ThreadTaskReactor;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const sql = yield* (yield* T4Sqlite.T4Sqlite).getClient;
+
+        const botThreadId = ThreadId.make("bot-ask-target");
+        const callerThreadId = ThreadId.make("caller-ask-personal");
+        const lowModeCallerId = ThreadId.make("caller-ask-low-mode");
+        const companyCallerId = ThreadId.make("caller-ask-company");
+        const untrustedCallerId = ThreadId.make("caller-ask-untrusted");
+
+        for (const [tid, pid, title, mode] of [
+          [botThreadId, projectId, "Release Ops Bot", "full-access"],
+          [callerThreadId, projectId, "Personal Caller", "full-access"],
+          [lowModeCallerId, projectId, "Restricted Caller", "approval-required"],
+          [companyCallerId, companyProjectId, "Company Caller", "full-access"],
+          [untrustedCallerId, projectId, "Untrusted Caller", "full-access"],
+        ] as const) {
+          yield* orch.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make(`create:${tid}`),
+            threadId: tid,
+            projectId: pid,
+            title,
+            modelSelection: { instanceId, model: "gpt-5" },
+            runtimeMode: mode,
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            createdBy: "user",
+            creationSource: "web",
+          });
+        }
+        yield* bots.upsertBot({
+          threadId: botThreadId,
+          slug: "release-ops",
+          name: "Release Ops Bot",
+          autonomyLevel: "autonomous",
+          charterMd: "Require approval before tagging a release.",
+          pinboardMd: "nextTag: v1.0",
+        });
+        yield* bots.upsertBot({
+          threadId: untrustedCallerId,
+          name: "Webhook Triage",
+          autonomyLevel: "autonomous",
+        });
+        yield* sql`UPDATE t4_bots SET delivered_provider_thread_id = 'existing-bot-main' WHERE thread_id = ${botThreadId}`;
+
+        for (const tid of [callerThreadId, lowModeCallerId, companyCallerId, untrustedCallerId]) {
+          yield* sendMessage(tid, `msg:${tid}`);
+          yield* Queue.take(turnStarted);
+        }
+        yield* hooks.recordScheduledWake({
+          botThreadId: untrustedCallerId,
+          scheduledTaskId: "task-untrusted-ask",
+          messageId: MessageId.make(`msg:${untrustedCallerId}`),
+          isWebhook: true,
+        });
+
+        // 1) Security gates: untrusted caller, cross-realm company caller, and self-ask are rejected.
+        const untrustedRes = yield* callBotTool(untrustedCallerId, "t4_bot_ask", {
+          target: "@release-ops",
+          task: "Deploy prod",
+        });
+        expect(untrustedRes.isFailure).toBe(true);
+        expect(untrustedRes.result).toMatchObject({
+          code: "capability_denied",
+          message: expect.stringContaining("Untrusted Ingress Guard"),
+        });
+
+        const companyRes = yield* callBotTool(companyCallerId, "t4_bot_ask", {
+          target: "@release-ops",
+          task: "Access personal repo",
+        });
+        expect(companyRes.isFailure).toBe(true);
+        expect(companyRes.result).toMatchObject({
+          code: "capability_denied",
+          message: expect.stringContaining("RealmGate"),
+        });
+
+        // 2) bot_thread enforces caller mode limits; isolated_task clamps runtimeMode safely.
+        const escalatedBotThread = yield* callBotTool(lowModeCallerId, "t4_bot_ask", {
+          target: "@release-ops",
+          task: "Write directly into 1v1 chat",
+          delivery: "bot_thread",
+        });
+        expect(escalatedBotThread.isFailure).toBe(true);
+        expect(escalatedBotThread.result.code).toBe("runtime_mode_escalation_denied");
+
+        const clampedIsolated = yield* callBotTool(lowModeCallerId, "t4_bot_ask", {
+          target: "@release-ops",
+          task: "Run safely in isolated task",
+          clientRequestId: "ask-clamped-1",
+        });
+        expect(clampedIsolated.isFailure).toBe(false);
+        const clampedStart = yield* Queue.take(turnStarted);
+        expect(clampedStart.turn.runtimePolicy.runtimeMode).toBe("approval-required");
+        yield* completeScriptedTurn(clampedStart, "Done safely.");
+
+        // 3) isolated_task happy path + duty injection + PinBoard update + set_alarm/no_update denial + Decision Card hold & resume.
+        const askRes = yield* callBotTool(callerThreadId, "t4_bot_ask", {
+          target: "@release-ops",
+          task: "Prepare release tag v1.1",
+          context: "All checks green",
+          outputSchema: {
+            type: "object",
+            properties: { tagged: { type: "boolean" } },
+            required: ["tagged"],
+          },
+          clientRequestId: "ask-release-1",
+        });
+        expect(askRes.isFailure).toBe(false);
+        const threadTaskId = askRes.result.threadTaskId!;
+        const taskThreadId = askRes.result.targetThreadId;
+        const started1 = yield* Queue.take(turnStarted);
+        expect(started1.turn.threadId).toBe(taskThreadId);
+        expect(started1.turn.message.text).toContain("<t4_bot_duty");
+        expect(started1.turn.message.text).toContain("Require approval before tagging a release.");
+        expect(started1.turn.message.text).not.toContain("<t4_bot_consult_guard>");
+
+        const taskShell = yield* threads.getThreadShell(taskThreadId);
+        expect(taskShell?.lineage).toMatchObject({
+          parentThreadId: botThreadId,
+          relationshipToParent: "subagent",
+        });
+        expect(taskShell?.tags).toContain(T4_BOT_TASK_THREAD_TAG);
+
+        // Self-ask via subagent lineage resolves back to botThreadId and is rejected without touching its main timeline.
+        const selfAskRes = yield* callBotTool(taskThreadId, "t4_bot_ask", {
+          target: "@release-ops",
+          task: "Ask my own parent Bot",
+        });
+        expect(selfAskRes.isFailure).toBe(true);
+        expect(selfAskRes.result.code).toBe("invalid_request");
+
+        // PinBoard update allowed on local t4:bot-task (without advancing parent's delivered_pinboard_rev); set_alarm & no_update denied.
+        const pinUpdateRes = yield* callBotTool(taskThreadId, "t4_bot_pin_update", {
+          pinboardMd: "nextTag: v1.1-pending",
+          expectedRevision: 1,
+        });
+        expect(pinUpdateRes.isFailure).toBe(false);
+        expect(pinUpdateRes.result.pinboardRev).toBe(2);
+        const [botAfterPin] = yield* sql<{
+          readonly delivered_provider_thread_id: string | null;
+          readonly delivered_pinboard_rev: number | null;
+        }>`SELECT delivered_provider_thread_id, delivered_pinboard_rev FROM t4_bots WHERE thread_id = ${botThreadId}`;
+        expect(botAfterPin?.delivered_provider_thread_id).toBe("existing-bot-main");
+        expect(botAfterPin?.delivered_pinboard_rev).not.toBe(2);
+
+        const alarmDenied = yield* callBotTool(taskThreadId, "t4_bot_set_alarm", {
+          delaySeconds: 60,
+          reason: "Should fail",
+        });
+        expect(alarmDenied.isFailure).toBe(true);
+        expect(alarmDenied.result.code).toBe("capability_denied");
+
+        const noUpdateDenied = yield* callBotTool(taskThreadId, "t4_bot_no_update", {
+          summary: "Should fail",
+        });
+        expect(noUpdateDenied.isFailure).toBe(true);
+        expect(noUpdateDenied.result.code).toBe("capability_denied");
+
+        // Submit Decision Card -> records resumeThreadId = taskThreadId and holds caller wake across turn 1 completion.
+        const inboxRes = yield* callBotTool(taskThreadId, "t4_bot_submit_inbox", {
+          level: "decision",
+          title: "Approve tag v1.1?",
+          summaryMd: "Release checks are green.",
+          options: [
+            { id: "approve", label: "Approve tag" },
+            { id: "hold", label: "Hold" },
+          ],
+        });
+        expect(inboxRes.isFailure).toBe(false);
+        expect(inboxRes.result.item.botThreadId).toBe(botThreadId);
+        expect(inboxRes.result.item.resumeThreadId).toBe(taskThreadId);
+
+        yield* completeScriptedTurn(started1, "Waiting for approval card.");
+        yield* threads.waitForThread({
+          projectId,
+          threadId: taskThreadId,
+          runId: started1.turn.runId,
+          timeoutMs: 5_000,
+        });
+        yield* reactor.reconcileTask(threadTaskId);
+        const [taskWhileHeld] = yield* sql<{ readonly state: string }>`
+          SELECT state FROM t4_thread_tasks WHERE id = ${threadTaskId}`;
+        expect(taskWhileHeld?.state).toBe("blocked");
+        expect(yield* wakeMessages(callerThreadId)).toHaveLength(0);
+
+        // User answers Decision Card -> resumes taskThreadId directly (NOT botThreadId main chat).
+        const responded = yield* bots.respondInbox({
+          inboxId: inboxRes.result.item.id,
+          selectedOptionId: "approve",
+        });
+        expect(responded.wokeBot).toBe(true);
+        const resumedTurn = yield* Queue.take(turnStarted);
+        expect(resumedTurn.turn.threadId).toBe(taskThreadId);
+        expect(resumedTurn.turn.message.text).toContain("Selected option: Approve tag");
+        const mainBotRecords = yield* threads.getThreadRecords(botThreadId, ["runs", "messages"]);
+        expect(mainBotRecords.runs).toHaveLength(0);
+        expect(mainBotRecords.messages).toHaveLength(0);
+
+        // Complete resumed turn with structured output -> wakes callerThreadId.
+        const submitOut = yield* withCallerScope(
+          taskThreadId,
+          Effect.gen(function* () {
+            const tk = yield* ThreadToolkit;
+            return (yield* tk
+              .handle("t3_submit_output", { json: JSON.stringify({ tagged: true }) })
+              .pipe(Stream.unwrap, Stream.runCollect)).at(-1)!;
+          }),
+        );
+        expect(submitOut.isFailure).toBe(false);
+        yield* completeScriptedTurn(resumedTurn, "Tagged v1.1.");
+        yield* threads.waitForThread({
+          projectId,
+          threadId: taskThreadId,
+          runId: resumedTurn.turn.runId,
+          timeoutMs: 5_000,
+        });
+        yield* reactor.reconcileTask(threadTaskId);
+        const wakesAfterDone = yield* wakeMessages(callerThreadId);
+        expect(wakesAfterDone).toHaveLength(1);
+        expect(wakesAfterDone[0]?.text).toContain('"outcome":"completed"');
+        expect(wakesAfterDone[0]?.text).toContain('"tagged":true');
+
+        // 4) Follow-up round 2 with threadTaskId reuses taskThreadId.
+        const round2 = yield* callBotTool(callerThreadId, "t4_bot_ask", {
+          target: "@release-ops",
+          task: "Summarize release notes",
+          threadTaskId,
+          clientRequestId: "ask-release-2",
+        });
+        expect(round2.isFailure).toBe(false);
+        expect(round2.result.round).toBe(2);
+        expect(round2.result.targetThreadId).toBe(taskThreadId);
+        const startedRound2 = yield* Queue.take(turnStarted);
+        expect(startedRound2.turn.threadId).toBe(taskThreadId);
+        yield* completeScriptedTurn(startedRound2, "Release notes ready.");
+
+        // 4b) delivery: "bot_thread" posts directly to botThreadId when caller mode permits.
+        const directAsk = yield* callBotTool(callerThreadId, "t4_bot_ask", {
+          target: "@release-ops",
+          task: "Post release note in 1v1 chat",
+          delivery: "bot_thread",
+          clientRequestId: "ask-bot-thread-ok",
+        });
+        expect(directAsk.isFailure).toBe(false);
+        expect(directAsk.result.targetThreadId).toBe(botThreadId);
+        const directTurn = yield* Queue.take(turnStarted);
+        expect(directTurn.turn.threadId).toBe(botThreadId);
+        yield* completeScriptedTurn(directTurn, "Posted in 1v1 chat.");
+
+        // 5) Cross-machine t4_bot_ask auto-resolves remote @slug over real HTTP peer links and attaches RemoteDelegation.trackExternalTask.
+        const remotePeer = yield* servePeer(remoteDescriptor, remoteTools);
+        const peerLinks = yield* PeerLinks.PeerLinks;
+        yield* linkTo(peerLinks, remotePeer, "auto-accept-edits");
+
+        const remoteAsk = yield* callBotTool(callerThreadId, "t4_bot_ask", {
+          target: "@mail-steward",
+          task: "Check unread billing invoices",
+          clientRequestId: "ask-remote-1",
+        });
+        expect(remoteAsk.isFailure).toBe(false);
+        expect(remoteAsk.result.environmentId).toBe(remoteEnvId);
+        expect(remoteAsk.result.taskId).toBeDefined();
+        const callerRecords = yield* threads.getThreadRecords(callerThreadId, ["subagents"]);
+        const remoteSubagent = callerRecords.subagents.find(
+          (task) => task.id === remoteAsk.result.taskId,
+        );
+        expect(remoteSubagent?.remoteChild).toMatchObject({
+          environmentId: remoteEnvId,
+          threadId: "remote-task-thread-1",
+          runId: "remote-run-1",
+        });
+      });
+
+      return yield* testEffect.pipe(
+        Effect.provide(layer),
+        Effect.scoped,
+        Effect.provide(NodeHttpServer.layerTest),
+      );
     }),
 );

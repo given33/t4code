@@ -1,6 +1,16 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
-import { T4ThreadDispatchInput, T4ThreadDispatchResult, type T4ThreadTaskError, T4ThreadUnwatchInput, T4ThreadUnwatchResult, T4ThreadWatchListInput, T4ThreadWatchListResult } from "@t3tools/contracts/t4/threadTask";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import {
+  T4ThreadDispatchInput,
+  T4ThreadDispatchResult,
+  type T4ThreadTaskError,
+  T4ThreadUnwatchInput,
+  T4ThreadUnwatchResult,
+  T4ThreadWatchListInput,
+  T4ThreadWatchListResult,
+} from "@t3tools/contracts/t4/threadTask";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
@@ -46,7 +56,11 @@ export const ThreadTaskToolkit = Toolkit.make(
 );
 const localCaller = Effect.fn("ThreadTaskToolkit.localCaller")(function* () {
   const ctx = yield* readCaller();
-  if (!ctx.caller || callerLinkOrigin(ctx) || !ThreadTaskService.localPeer(ctx.caller))
+  if (
+    !ctx.caller ||
+    callerLinkOrigin(ctx) ||
+    !ThreadTaskService.canParticipateInBotTask(ctx.caller)
+  )
     return yield* new OrchestratorMcpFailure({
       code: "capability_denied",
       message: "Thread tasks require a local, listed peer thread.",

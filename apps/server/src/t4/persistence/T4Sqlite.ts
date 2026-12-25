@@ -389,6 +389,18 @@ const migrateBotSlugs = Effect.fn("T4Sqlite.migration.009_BotSlugs")(function* (
   yield* sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_t4_bots_slug ON t4_bots (slug)`;
 });
 
+const migrateBotInboxResumeThread = Effect.fn("T4Sqlite.migration.010_BotInboxResumeThread")(
+  function* (sql: SqlClient.SqlClient) {
+    const inboxColumns = yield* sql<{ readonly name: string }>`PRAGMA table_info(t4_bot_inbox)`;
+    if (!inboxColumns.some((col) => col.name === "resume_thread_id")) {
+      yield* sql`ALTER TABLE t4_bot_inbox ADD COLUMN resume_thread_id TEXT`;
+    }
+    yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bot_inbox_resume_open
+      ON t4_bot_inbox (resume_thread_id, resolution_status)
+      WHERE resume_thread_id IS NOT NULL AND resolution_status = 'open'`;
+  },
+);
+
 const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   {
     id: 1,
@@ -407,6 +419,7 @@ const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   { id: 7, name: "007_BotQuietChecks", up: migrateBotQuietChecks },
   { id: 8, name: "008_BotAvatarSpec", up: migrateBotAvatarSpec },
   { id: 9, name: "009_BotSlugs", up: migrateBotSlugs },
+  { id: 10, name: "010_BotInboxResumeThread", up: migrateBotInboxResumeThread },
 ];
 
 export class T4Sqlite extends Context.Service<

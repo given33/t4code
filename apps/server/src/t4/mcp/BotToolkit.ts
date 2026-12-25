@@ -1,5 +1,7 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
+  T4BotAskInput,
+  T4BotAskResult,
   T4BotConsultInput,
   T4BotConsultResult,
   type T4BotDirectoryEntry,
@@ -18,6 +20,7 @@ import {
   T4BotSubmitInboxResult,
 } from "@t3tools/contracts/t4/bot";
 import * as McpSchema from "effect/ai/McpSchema";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 import * as Effect from "effect/Effect";
@@ -30,6 +33,7 @@ import { assertLiveCaller, readCaller } from "../../mcp/threadAccess.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as PeerForwarding from "../../peer/PeerForwarding.ts";
 import * as BotService from "../bots/BotService.ts";
+import { attachRemoteBotAskDelegation, executeBotAsk } from "../bots/botAsk.ts";
 import { executeBotConsultation } from "../bots/botConsultation.ts";
 import { UntrustedIngressGuard } from "../bots/UntrustedIngressGuard.ts";
 import * as RealmGate from "../realm/RealmGate.ts";
@@ -60,6 +64,14 @@ export const BotToolkit = Toolkit.make(
     parameters: T4BotConsultInput,
     success: T4BotConsultResult,
   }).annotate(Tool.Readonly, true),
+  Tool.make("t4_bot_ask", {
+    ...shared,
+    dependencies: [...shared.dependencies, SecureRandom.SecureRandom],
+    description:
+      "Delegate stateful work to an on-duty T4 Specialist Bot locally or across linked environments. Defaults to delivery='isolated_task' under the specialist so its 1v1 chat stays clean; completion wakes this thread automatically.",
+    parameters: T4BotAskInput,
+    success: T4BotAskResult,
+  }),
   Tool.make("t4_bot_pin_update", {
     ...shared,
     description:
@@ -104,6 +116,31 @@ const localBotCaller = Effect.fn("BotToolkit.localBotCaller")(function* () {
       code: "capability_denied",
       message:
         "Proactive Bot tools require a local top-level Bot thread (not a delegated subagent or linked caller).",
+    });
+  }
+  yield* assertLiveCaller(ctx);
+  return {
+    caller: ctx.caller,
+    service: yield* BotService.BotService,
+  };
+});
+
+const localBotOrTaskCaller = Effect.fn("BotToolkit.localBotOrTaskCaller")(function* (options: {
+  readonly allowLinkedTask: boolean;
+}) {
+  const ctx = yield* readCaller();
+  const isTask = ctx.caller !== undefined && ThreadTaskService.isBotTaskThread(ctx.caller);
+  const allowed =
+    ctx.caller !== undefined &&
+    (isTask
+      ? options.allowLinkedTask || !callerLinkOrigin(ctx)
+      : !callerLinkOrigin(ctx) && ThreadTaskService.localPeer(ctx.caller));
+  if (!allowed || !ctx.caller) {
+    return yield* new OrchestratorMcpFailure({
+      code: "capability_denied",
+      message: isTask
+        ? "This Bot tool cannot be called from a remotely linked specialist task thread."
+        : "Proactive Bot tools require a local top-level Bot thread or its isolated specialist task thread.",
     });
   }
   yield* assertLiveCaller(ctx);
@@ -215,9 +252,22 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
       });
     }),
   ),
+  t4_bot_ask: McpToolAccess.afterForwarding(
+    McpToolAccess.startsThreads(
+      () => ({}),
+      Effect.fn("BotToolkit.ask")(function* (params, modes) {
+        return yield* executeBotAsk(params, modes, {
+          listTool: BotToolkit.tools.t4_bot_list,
+          askTool: BotToolkit.tools.t4_bot_ask,
+        });
+      }),
+      "stamped",
+    ),
+    (params, environmentId, result) => attachRemoteBotAskDelegation(params, environmentId, result),
+  ),
   t4_bot_pin_update: McpToolAccess.actsAsCaller(
     Effect.fn("BotToolkit.pinUpdate")(function* (params, activeRunId) {
-      const { caller, service } = yield* localBotCaller();
+      const { caller, service } = yield* localBotOrTaskCaller({ allowLinkedTask: false });
       return yield* service
         .updatePinboardAsBot(caller.id, activeRunId, params)
         .pipe(Effect.mapError(failure));
@@ -233,7 +283,7 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
   ),
   t4_bot_submit_inbox: McpToolAccess.actsAsCaller(
     Effect.fn("BotToolkit.submitInbox")(function* (params, activeRunId) {
-      const { caller, service } = yield* localBotCaller();
+      const { caller, service } = yield* localBotOrTaskCaller({ allowLinkedTask: true });
       return yield* service
         .submitInboxAsBot(caller.id, activeRunId, params)
         .pipe(Effect.mapError(failure));

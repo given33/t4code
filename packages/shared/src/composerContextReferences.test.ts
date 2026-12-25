@@ -855,4 +855,21 @@ describe("threadLinkContextReferences", () => {
       threadContextRecord(thread("env-1", "t2"), "first second"),
     ]);
   });
+
+  it("projects specialist Bot mentions with @slug guidance for t4_bot_consult and t4_bot_ask", () => {
+    const botRecord = threadContextRecord(thread("env-home", "bot-1"), "Release Ops", {
+      isBot: true,
+      botSlug: "release-ops",
+      botRole: "Release steward",
+    });
+    const text = `Check with [Release Ops](${formatComposerContextHref("thread", botRecord.contextId)})`;
+    const projected = projectComposerContextForProvider({ text, records: [botRecord] });
+    expect(projected).toContain("specialistBot: true");
+    expect(projected).toContain("slug: @release-ops");
+    expect(projected).toContain(
+      't4_bot_consult({"environmentId":"env-home","target":"@release-ops"',
+    );
+    expect(projected).toContain('t4_bot_ask({"environmentId":"env-home","target":"@release-ops"');
+    expect(projected).toContain('delivery:"bot_thread"');
+  });
 });

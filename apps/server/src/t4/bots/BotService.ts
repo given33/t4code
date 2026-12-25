@@ -6,7 +6,7 @@ import {
   ProjectId,
   type ProviderThreadId,
   type RunId,
-  type ThreadId,
+  ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2Notification,
@@ -17,6 +17,7 @@ import {
   T4_BOT_AVATAR_COLORS,
   T4_BOT_CHARTER_MAX_BYTES,
   T4_BOT_CONSULT_THREAD_TAG,
+  T4_BOT_TASK_THREAD_TAG,
   T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
   T4_BOT_DISPATCHED_TASKS_LIMIT,
   T4_BOT_INBOX_SUMMARY_MAX_BYTES,
@@ -105,6 +106,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
 import * as RealmGate from "../realm/RealmGate.ts";
+import * as ThreadTaskReactor from "../threadTasks/ThreadTaskReactor.ts";
 import * as BotBus from "./BotBus.ts";
 import * as BotInboxDelivery from "./BotInboxDelivery.ts";
 import * as BotTurnHooks from "./BotTurnHooks.ts";
@@ -224,6 +226,7 @@ export interface SentinelRow {
 export interface InboxRow {
   readonly id: T4BotInboxId;
   readonly bot_thread_id: ThreadId;
+  readonly resume_thread_id: string | null;
   readonly project_id: ProjectId;
   readonly level: T4BotInboxItem["level"];
   readonly title: string;
@@ -368,6 +371,7 @@ export const mapSentinelRow = (row: SentinelRow): T4BotSentinel => ({
 export const mapInboxRow = (row: InboxRow): T4BotInboxItem => ({
   id: row.id,
   botThreadId: row.bot_thread_id,
+  ...(row.resume_thread_id !== null ? { resumeThreadId: ThreadId.make(row.resume_thread_id) } : {}),
   projectId: row.project_id,
   level: row.level,
   title: row.title,
@@ -404,6 +408,7 @@ export interface ResolvedLocalBotConsultTarget {
   readonly roleSubtitle: string;
   readonly charterRev: number;
   readonly pinboardRev: number;
+  readonly autonomyLevel: T4BotAutonomyLevel;
 }
 
 export class BotService extends Context.Service<
@@ -515,8 +520,19 @@ const make = Effect.gen(function* () {
   const serverEnvironment = yield* Effect.serviceOption(ServerEnvironment.ServerEnvironment);
   const orch = yield* Effect.serviceOption(Orchestrator.OrchestratorV2);
   const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
+  const threadTaskReactor = yield* Effect.serviceOption(ThreadTaskReactor.ThreadTaskReactor);
   const random = yield* SecureRandom.SecureRandom;
   const lock = yield* KeyedLock.make<ThreadId>();
+  const MAX_TASK_SESSION_DELIVERIES = 512;
+  const taskSessionDeliveries = new Map<
+    ProviderThreadId,
+    {
+      readonly nativeThreadId: string | undefined;
+      readonly charterRev: number;
+      readonly pinboardRev: number;
+      readonly autonomyLevel: string;
+    }
+  >();
 
   const getSql = db.getClient.pipe(Effect.mapError(() => storageFailure()));
 
@@ -554,6 +570,32 @@ const make = Effect.gen(function* () {
       });
     }
     return row;
+  });
+
+  const resolveBotOwnerForCaller = Effect.fn("BotService.resolveBotOwnerForCaller")(function* (
+    sql: SqlClient.SqlClient,
+    callerThreadId: ThreadId,
+  ) {
+    const own = yield* loadBotRow(sql, callerThreadId);
+    if (own !== null) {
+      return { botThreadId: callerThreadId, resumeThreadId: null as ThreadId | null };
+    }
+    const shell = yield* store
+      .getThreadShell(callerThreadId)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (
+      shell !== null &&
+      shell.tags?.includes(T4_BOT_TASK_THREAD_TAG) &&
+      shell.lineage.relationshipToParent === "subagent" &&
+      shell.lineage.parentThreadId !== null
+    ) {
+      return { botThreadId: shell.lineage.parentThreadId, resumeThreadId: callerThreadId };
+    }
+    return yield* new T4BotError({
+      code: "capability_denied",
+      message:
+        "This thread is not configured as a T4 Bot. Promote the thread to Bot Duty before calling t4_bot_* tools.",
+    });
   });
 
   const isMessageUntrustedOnBot = (
@@ -1548,10 +1590,16 @@ const make = Effect.gen(function* () {
         selectedOptionId !== null ||
         answerNote !== null);
 
+    const targetResumeThreadId =
+      initial.resume_thread_id !== null
+        ? ThreadId.make(initial.resume_thread_id)
+        : initial.bot_thread_id;
+    const answerCommandId = CommandId.make(`server:t4-bot-inbox-answer:${initial.id}`);
+    const answerMessageId = MessageId.make(`message:t4-bot-inbox-answer:${initial.id}`);
     let wokeBot = false;
     if (shouldWake && Option.isSome(orch)) {
       const shell = yield* store
-        .getThreadShell(initial.bot_thread_id)
+        .getThreadShell(targetResumeThreadId)
         .pipe(Effect.orElseSucceed(() => null));
       if (shell !== null && shell.deletedAt === null && shell.archivedAt === null) {
         const snapshotLine =
@@ -1581,21 +1629,48 @@ const make = Effect.gen(function* () {
           outcome: "updated",
           summary: `User answered Bot card "${initial.title}".`,
         };
+        const targetRuns = yield* store
+          .getThreadRecords(targetResumeThreadId, ["runs"])
+          .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
+        const owedSchemaRun = targetRuns.runs
+          .filter(
+            (candidate) =>
+              candidate.outputSchema !== undefined &&
+              candidate.output === undefined &&
+              candidate.status !== "failed" &&
+              candidate.status !== "cancelled" &&
+              candidate.status !== "interrupted" &&
+              candidate.status !== "rolled_back",
+          )
+          .toSorted((left, right) => right.ordinal - left.ordinal)[0];
+        const inheritedOutputSchema = owedSchemaRun?.outputSchema;
         const dispatchExit = yield* orch.value
           .dispatch({
             type: "message.dispatch",
-            threadId: initial.bot_thread_id,
-            commandId: CommandId.make(`server:t4-bot-inbox-answer:${initial.id}`),
-            messageId: MessageId.make(`message:t4-bot-inbox-answer:${initial.id}`),
+            threadId: targetResumeThreadId,
+            commandId: answerCommandId,
+            messageId: answerMessageId,
             dispatchMode: { type: "queue_after_active" },
             text: payload,
             attachments: [],
+            ...(inheritedOutputSchema === undefined ? {} : { outputSchema: inheritedOutputSchema }),
             createdBy: "agent",
             creationSource: "server",
             notification,
           })
           .pipe(Effect.provideService(DispatchModeLimit, undefined), Effect.result);
         wokeBot = dispatchExit._tag === "Success";
+      }
+    }
+    if (Option.isSome(threadTaskReactor)) {
+      if (wokeBot) {
+        yield* threadTaskReactor.value.rebindTargetOnInboxResume({
+          targetThreadId: targetResumeThreadId,
+          commandId: answerCommandId,
+          messageId: answerMessageId,
+        });
+      } else {
+        yield* threadTaskReactor.value.reconcileTarget(targetResumeThreadId);
       }
     }
 
@@ -1643,6 +1718,7 @@ const make = Effect.gen(function* () {
     yield* validateMarkdownBudget("pinboardMd", input.pinboardMd, T4_BOT_PINBOARD_MAX_BYTES);
     const sql = yield* getSql;
     const nowIso = DateTime.formatIso(yield* DateTime.now);
+    const { botThreadId, resumeThreadId } = yield* resolveBotOwnerForCaller(sql, callerThreadId);
 
     const activeProviderThreadId =
       activeRunId === null
@@ -1653,11 +1729,11 @@ const make = Effect.gen(function* () {
           );
 
     const result = yield* lock.withLock(
-      callerThreadId,
+      botThreadId,
       sql
         .withTransaction(
           Effect.gen(function* () {
-            const bot = yield* loadActiveBotRow(sql, callerThreadId);
+            const bot = yield* loadActiveBotRow(sql, botThreadId);
             if (bot.pinboard_rev !== input.expectedRevision) {
               return yield* invalidRequest(
                 `PinBoard revision conflict: expected ${input.expectedRevision}, actual ${bot.pinboard_rev}. Read the latest PinBoard state before retrying.`,
@@ -1669,7 +1745,7 @@ const make = Effect.gen(function* () {
             }
             if (bot.pinboard_md === input.pinboardMd) {
               return {
-                threadId: callerThreadId,
+                threadId: botThreadId,
                 pinboardRev: bot.pinboard_rev,
                 pinboardMd: bot.pinboard_md,
                 updatedAt: bot.updated_at,
@@ -1691,6 +1767,7 @@ const make = Effect.gen(function* () {
             );
             const nextRev = bot.pinboard_rev + 1;
             const sameDeliveredSession =
+              resumeThreadId === null &&
               activeProviderThreadId !== null &&
               bot.delivered_provider_thread_id === activeProviderThreadId &&
               bot.delivered_charter_rev === bot.charter_rev;
@@ -1702,10 +1779,10 @@ const make = Effect.gen(function* () {
               pinboard_rev = ${nextRev},
               delivered_pinboard_rev = ${nextDeliveredPinRev},
               updated_at = ${nowIso}
-            WHERE thread_id = ${callerThreadId}`;
+            WHERE thread_id = ${botThreadId}`;
 
             return {
-              threadId: callerThreadId,
+              threadId: botThreadId,
               pinboardRev: nextRev,
               pinboardMd: input.pinboardMd,
               updatedAt: nowIso,
@@ -1878,6 +1955,7 @@ const make = Effect.gen(function* () {
       activeRunId,
     });
     const sql = yield* getSql;
+    const { botThreadId, resumeThreadId } = yield* resolveBotOwnerForCaller(sql, callerThreadId);
     const nowMs = yield* Clock.currentTimeMillis;
     const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
     const inboxId = T4BotInboxId.make(`inbox_${yield* random.uuidV4()}`);
@@ -1889,22 +1967,23 @@ const make = Effect.gen(function* () {
     const requiresPush = input.level !== "digest";
 
     const persisted = yield* lock.withLock(
-      callerThreadId,
+      botThreadId,
       sql
         .withTransaction(
           Effect.gen(function* () {
-            const bot = yield* loadActiveBotRow(sql, callerThreadId);
+            const bot = yield* loadActiveBotRow(sql, botThreadId);
             let supersededCount = 0;
             if (dedupeKey !== null) {
               const openMatches = yield* sql<InboxRow>`
                 SELECT * FROM t4_bot_inbox
-                WHERE bot_thread_id = ${callerThreadId}
+                WHERE bot_thread_id = ${botThreadId}
                   AND dedupe_key = ${dedupeKey}
                   AND resolution_status = 'open'
                 ORDER BY created_at DESC`;
               const latestOpen = openMatches[0];
               if (
                 latestOpen &&
+                (latestOpen.resume_thread_id ?? null) === resumeThreadId &&
                 latestOpen.level === input.level &&
                 latestOpen.title === input.title &&
                 latestOpen.summary_md === input.summaryMd &&
@@ -1923,7 +2002,7 @@ const make = Effect.gen(function* () {
                   resolution_status = 'superseded',
                   next_delivery_at = NULL,
                   updated_at = ${nowIso}
-                WHERE bot_thread_id = ${callerThreadId}
+                WHERE bot_thread_id = ${botThreadId}
                   AND dedupe_key = ${dedupeKey}
                   AND resolution_status = 'open'`;
                 supersededCount = openMatches.length;
@@ -1935,12 +2014,12 @@ const make = Effect.gen(function* () {
             const initialNextDelivery = requiresPush ? nowIso : null;
 
             yield* sql`INSERT INTO t4_bot_inbox (
-              id, bot_thread_id, project_id, level, title, summary_md, options_json,
+              id, bot_thread_id, resume_thread_id, project_id, level, title, summary_md, options_json,
               snapshot_fingerprint, dedupe_key, untrusted_origin,
               delivery_status, delivery_attempts, next_delivery_at, delivered_at,
               resolution_status, created_at, updated_at
             ) VALUES (
-              ${inboxId}, ${callerThreadId}, ${bot.project_id}, ${input.level},
+              ${inboxId}, ${botThreadId}, ${resumeThreadId}, ${bot.project_id}, ${input.level},
               ${input.title}, ${input.summaryMd}, ${optionsJson},
               ${snapshotFp}, ${dedupeKey}, ${untrustedOrigin ? 1 : 0},
               ${initialDeliveryStatus}, 0, ${initialNextDelivery}, ${initialDeliveredAt},
@@ -2361,6 +2440,106 @@ const make = Effect.gen(function* () {
           forceReadOnlySandbox: true,
           untrustedIngress: false,
           markDelivered: () => Effect.void,
+        };
+      }
+      if (shell !== null && shell.tags?.includes(T4_BOT_TASK_THREAD_TAG)) {
+        const parentBot =
+          shell.lineage.relationshipToParent === "subagent" && shell.lineage.parentThreadId !== null
+            ? yield* loadBotRow(sql, shell.lineage.parentThreadId).pipe(
+                Effect.orElseSucceed(() => null),
+              )
+            : null;
+        const untrustedAncestor = yield* isUntrustedCaller({
+          threadId: input.threadId,
+          activeRunId: null,
+        });
+        const clampRuntimeModeToApprovalRequired =
+          untrustedAncestor || (parentBot?.enabled === 1 && parentBot.autonomy_level === "observe");
+        if (input.isCompactionTurn === true) {
+          taskSessionDeliveries.delete(input.providerThreadId);
+          return {
+            ...noop,
+            clampRuntimeModeToApprovalRequired,
+            forceReadOnlySandbox: false,
+            untrustedIngress: untrustedAncestor,
+          };
+        }
+        if (parentBot === null || parentBot.enabled !== 1) {
+          return {
+            ...noop,
+            clampRuntimeModeToApprovalRequired,
+            forceReadOnlySandbox: false,
+            untrustedIngress: untrustedAncestor,
+          };
+        }
+        const prev = taskSessionDeliveries.get(input.providerThreadId);
+        const nativeMatches =
+          input.nativeThreadId === undefined ||
+          prev?.nativeThreadId === undefined ||
+          prev.nativeThreadId === input.nativeThreadId;
+        if (
+          !input.forceRedeliver &&
+          prev !== undefined &&
+          nativeMatches &&
+          prev.charterRev === parentBot.charter_rev &&
+          prev.pinboardRev === parentBot.pinboard_rev &&
+          prev.autonomyLevel === parentBot.autonomy_level
+        ) {
+          return {
+            contextText: untrustedAncestor ? formatT4BotUntrustedTurnGuard() : "",
+            clampRuntimeModeToApprovalRequired,
+            forceReadOnlySandbox: false,
+            untrustedIngress: untrustedAncestor,
+            markDelivered: () => Effect.void,
+          };
+        }
+        const assignedIds = decodeAssignedProjectIds(parentBot.assigned_project_ids_json);
+        const peerEnvironmentIds = decodePeerEnvironmentIds(parentBot.peer_environment_ids_json);
+        const scopeProjects = yield* loadScopeProjects(assignedIds);
+        const contextText = formatT4BotDutyInstructions({
+          slug: isValidBotSlug(parentBot.slug)
+            ? parentBot.slug
+            : deriveDefaultBotSlug(parentBot.name, parentBot.thread_id),
+          name: parentBot.name,
+          ...(parentBot.role_subtitle ? { roleSubtitle: parentBot.role_subtitle } : {}),
+          autonomyLevel: parentBot.autonomy_level,
+          charterRev: parentBot.charter_rev,
+          charterMd: parentBot.charter_md,
+          pinboardRev: parentBot.pinboard_rev,
+          pinboardMd: parentBot.pinboard_md,
+          ...(assignedIds.length === 0
+            ? { scopeProjects: [] }
+            : scopeProjects !== undefined && scopeProjects.length > 0
+              ? { scopeProjects }
+              : {}),
+          ...(peerEnvironmentIds.length > 0 ? { peerEnvironmentIds } : {}),
+          ...(untrustedAncestor ? { untrustedIngress: true } : {}),
+          readOnlyConsult: false,
+        });
+        const capturedCharterRev = parentBot.charter_rev;
+        const capturedPinboardRev = parentBot.pinboard_rev;
+        const capturedAutonomy = parentBot.autonomy_level;
+        return {
+          contextText,
+          clampRuntimeModeToApprovalRequired,
+          forceReadOnlySandbox: false,
+          untrustedIngress: untrustedAncestor,
+          markDelivered: (nativeThreadId) =>
+            Effect.sync(() => {
+              if (
+                !taskSessionDeliveries.has(input.providerThreadId) &&
+                taskSessionDeliveries.size >= MAX_TASK_SESSION_DELIVERIES
+              ) {
+                const oldest = taskSessionDeliveries.keys().next().value;
+                if (oldest !== undefined) taskSessionDeliveries.delete(oldest);
+              }
+              taskSessionDeliveries.set(input.providerThreadId, {
+                nativeThreadId: nativeThreadId ?? input.nativeThreadId,
+                charterRev: capturedCharterRev,
+                pinboardRev: capturedPinboardRev,
+                autonomyLevel: capturedAutonomy,
+              });
+            }),
         };
       }
       const untrustedAncestor = yield* isUntrustedCaller({
@@ -2862,6 +3041,7 @@ const make = Effect.gen(function* () {
         roleSubtitle: row.role_subtitle ?? "",
         charterRev: row.charter_rev,
         pinboardRev: row.pinboard_rev,
+        autonomyLevel: row.autonomy_level,
         enabled: row.enabled === 1,
         botIsCompany,
       });

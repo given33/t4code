@@ -4,6 +4,7 @@ import {
   EnvironmentId,
   IsoDateTime,
   MessageId,
+  NodeId,
   NonNegativeInt,
   PositiveInt,
   ProjectId,
@@ -11,7 +12,13 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "../baseSchemas.ts";
-import { OrchestratorMcpEnvironmentTarget, OrchestratorMcpFailure } from "../orchestratorMcp.ts";
+import { OrchestrationV2RunStatus } from "../orchestrationV2.ts";
+import {
+  OrchestratorMcpEnvironmentTarget,
+  OrchestratorMcpFailure,
+  OrchestratorMcpThreadSendInput,
+} from "../orchestratorMcp.ts";
+import { T4ThreadDispatchInput, T4ThreadTaskId } from "./threadTask.ts";
 
 export const T4_BOT_CHARTER_MAX_BYTES = 2 * 1024;
 export const T4_BOT_PINBOARD_MAX_BYTES = 3 * 1024;
@@ -223,6 +230,7 @@ export type T4BotInboxOption = typeof T4BotInboxOption.Type;
 export const T4BotInboxItem = Schema.Struct({
   id: T4BotInboxId,
   botThreadId: ThreadId,
+  resumeThreadId: Schema.optional(Schema.NullOr(ThreadId)),
   projectId: ProjectId,
   level: T4BotInboxLevel,
   title: TrimmedNonEmptyString,
@@ -379,7 +387,48 @@ export const T4BotListResult = Schema.Struct({
 export type T4BotListResult = typeof T4BotListResult.Type;
 
 export const T4_BOT_CONSULT_THREAD_TAG = "t4:bot-consult" as const;
+export const T4_BOT_TASK_THREAD_TAG = "t4:bot-task" as const;
 export const T4_BOT_CONSULT_MAX_TIMEOUT_MS = 45_000;
+
+export const T4BotAskDelivery = Schema.Literals(["isolated_task", "bot_thread"]);
+export type T4BotAskDelivery = typeof T4BotAskDelivery.Type;
+
+export const T4BotAskInput = Schema.Struct({
+  environmentId: OrchestratorMcpEnvironmentTarget,
+  target: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  task: OrchestratorMcpThreadSendInput.fields.message,
+  context: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(16_000))),
+  delivery: Schema.optional(T4BotAskDelivery),
+  threadTaskId: Schema.optional(T4ThreadTaskId),
+  outputSchema: T4ThreadDispatchInput.fields.outputSchema,
+  notifyOnBlocked: Schema.optional(Schema.Boolean),
+  resumeHint: T4ThreadDispatchInput.fields.resumeHint,
+  chainDepth: Schema.optional(PositiveInt),
+  clientRequestId: OrchestratorMcpThreadSendInput.fields.clientRequestId,
+});
+export type T4BotAskInput = typeof T4BotAskInput.Type;
+
+export const T4BotAskResult = Schema.Struct({
+  environmentId: EnvironmentId,
+  environmentLabel: TrimmedNonEmptyString,
+  botThreadId: ThreadId,
+  botSlug: T4BotSlug,
+  botName: TrimmedNonEmptyString,
+  deliveryMode: T4BotAskDelivery,
+  targetThreadId: ThreadId,
+  link: Schema.String,
+  targetMessageId: MessageId,
+  targetRunId: Schema.NullOr(RunId),
+  status: OrchestrationV2RunStatus,
+  runDelivery: Schema.Literals(["started", "queued"]),
+  threadTaskId: Schema.optional(T4ThreadTaskId),
+  taskId: Schema.optional(NodeId),
+  round: Schema.optional(PositiveInt),
+  chainDepth: Schema.optional(PositiveInt),
+  maxChainDepth: Schema.optional(PositiveInt),
+  next: Schema.String,
+});
+export type T4BotAskResult = typeof T4BotAskResult.Type;
 
 export const T4BotConsultStatus = Schema.Literals(["completed", "timed_out", "blocked", "failed"]);
 export type T4BotConsultStatus = typeof T4BotConsultStatus.Type;

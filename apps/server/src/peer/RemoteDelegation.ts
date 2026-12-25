@@ -152,6 +152,23 @@ export class RemoteDelegation extends Context.Service<
       task: OrchestrationV2Subagent,
     ) => Effect.Effect<OrchestratorMcpThreadRun["status"] | null>;
     /**
+     * Records and follows an already-launched remote thread (such as a cross-machine
+     * `t4_bot_ask` target) as a delegated task on the calling parent thread.
+     */
+    readonly trackExternalTask: (
+      scope: ThreadScope,
+      input: {
+        readonly environmentId: EnvironmentId;
+        readonly environmentLabel?: string | undefined;
+        readonly remoteThreadId: ThreadId;
+        readonly remoteRunId: RunId | null;
+        readonly title: string;
+        readonly task: string;
+        readonly queued?: boolean | undefined;
+        readonly clientRequestId?: string | undefined;
+      },
+    ) => Effect.Effect<{ readonly taskId: NodeId } | undefined, OrchestratorMcpFailure>;
+    /**
      * Follows every open remote task until it ends, including after a
      * restart, and a finished one again when a Stop here owes it a stop there.
      */
@@ -1366,7 +1383,98 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, start });
+  const trackExternalTask: RemoteDelegation["Service"]["trackExternalTask"] = Effect.fn(
+    "RemoteDelegation.trackExternalTask",
+  )(function* (scope, input) {
+    const parentThreadId = scope.thread.threadId;
+    const parent = yield* threads
+      .getThreadRecords(parentThreadId, ["runs", "subagents"], {
+        runStatuses: ThreadManagement.ACTIVE_RUN_STATUSES,
+        includeLatestExecutedRun: true,
+      })
+      .pipe(Effect.orElseSucceed(() => undefined));
+    const parentRun = parent === undefined ? null : followUpOwnerRun(parent.runs);
+    if (parent === undefined || parentRun === null || parentRun.rootNodeId === null) {
+      return undefined;
+    }
+    const link = yield* links.get(input.environmentId).pipe(
+      Effect.map(Option.getOrUndefined),
+      Effect.orElseSucceed(() => undefined),
+    );
+    const key =
+      input.clientRequestId ??
+      `${input.environmentId}:${input.remoteThreadId}:${input.remoteRunId ?? "latest"}`;
+    const commandId = CommandId.make(
+      `command:mcp:${encodeURIComponent(scope.requestNamespace)}:remote-bot-ask:${encodeURIComponent(key)}`,
+    );
+    const recorded = yield* threads
+      .dispatch({
+        type: "delegated_task.remote.request",
+        commandId,
+        parentThreadId,
+        parentRunId: parentRun.id,
+        parentNodeId: parentRun.rootNodeId,
+        task: input.task,
+        title: input.title,
+        driver: ProviderDriverKind.make("remote"),
+        modelSelection: parent.thread.modelSelection,
+        remoteChild: {
+          environmentId: input.environmentId,
+          threadId: input.remoteThreadId,
+          label: link?.label ?? input.environmentLabel ?? input.environmentId,
+          title: input.title,
+          ...(input.remoteRunId === null ? {} : { runId: input.remoteRunId }),
+        },
+        completionWake: "always",
+        ...(input.queued === true ? { queued: true } : {}),
+      })
+      .pipe(
+        Effect.tapError((cause) =>
+          Effect.logWarning("remote-delegation.track-external-failed", {
+            parentThreadId,
+            cause,
+          }),
+        ),
+        Effect.mapError(
+          () =>
+            new OrchestratorMcpFailure({
+              code: "orchestration_error",
+              message:
+                "The specialist Bot task was started remotely, but tracking it here failed. Read the remote thread for its answer instead of dispatching it again.",
+            }),
+        ),
+      );
+    const taskEvent = recorded.storedEvents.find(
+      (stored) => stored.event.type === "subagent.updated",
+    );
+    const taskId =
+      taskEvent?.event.type === "subagent.updated"
+        ? taskEvent.event.payload.id
+        : yield* threads.getThreadRecords(parentThreadId, ["subagents"]).pipe(
+            Effect.map(
+              ({ subagents }) =>
+                subagents.find(
+                  (task) =>
+                    task.remoteChild?.environmentId === input.environmentId &&
+                    task.remoteChild.threadId === input.remoteThreadId &&
+                    (input.remoteRunId === null || task.remoteChild.runId === input.remoteRunId),
+                )?.id,
+            ),
+            Effect.orElseSucceed(() => undefined),
+          );
+    if (taskId === undefined) return undefined;
+    yield* followOne(parentThreadId, taskId).pipe(Effect.forkIn(followers));
+    return { taskId };
+  });
+
+  return RemoteDelegation.of({
+    delegate,
+    followUp,
+    cancel,
+    runStatus,
+    trackExternalTask,
+    start,
+  });
 });
 
 /** A defect, logged, as a failure, so a retry covers it. */
