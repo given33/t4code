@@ -35,7 +35,7 @@ import {
 } from "../mcp/threadAccess.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as RealmGate from "../t4/realm/RealmGate.ts";
-import { UntrustedIngressGuard } from "../t4/bots/UntrustedIngressGuard.ts";
+import { readOnlyConsultDenied, UntrustedIngressGuard } from "../t4/bots/UntrustedIngressGuard.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
 
@@ -184,6 +184,14 @@ const make = Effect.gen(function* () {
     questionCursor?: string,
   ) {
     const { caller, limits } = yield* forwardingCaller(scope);
+    const callerIsConsult =
+      caller !== undefined &&
+      (yield* untrustedGuard.isReadOnlyConsultCaller({
+        threadId: caller.id,
+      }));
+    if (callerIsConsult) {
+      return yield* readOnlyConsultDenied(toolName);
+    }
     const callerUntrusted =
       caller !== undefined &&
       (yield* untrustedGuard.isUntrustedCaller({
@@ -201,6 +209,13 @@ const make = Effect.gen(function* () {
       : limits;
     const callerIsCompany =
       caller !== undefined && (yield* realmGate.projectRealm(caller.projectId)) === "company";
+    if (callerIsCompany && toolName.startsWith("t4_bot_")) {
+      return yield* new OrchestratorMcpFailure({
+        code: "capability_denied",
+        message:
+          "Company-isolated projects cannot list or invoke Specialist Bots on another machine.",
+      });
+    }
     if (callerIsCompany && (toolName === "t3_project_clone" || toolName === "t3_project_create")) {
       return yield* new OrchestratorMcpFailure({
         code: "capability_denied",

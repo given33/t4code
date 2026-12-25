@@ -378,6 +378,44 @@ export const T4BotListResult = Schema.Struct({
 });
 export type T4BotListResult = typeof T4BotListResult.Type;
 
+export const T4_BOT_CONSULT_THREAD_TAG = "t4:bot-consult" as const;
+export const T4_BOT_CONSULT_MAX_TIMEOUT_MS = 45_000;
+
+export const T4BotConsultStatus = Schema.Literals(["completed", "timed_out", "blocked", "failed"]);
+export type T4BotConsultStatus = typeof T4BotConsultStatus.Type;
+
+export const T4BotConsultInput = Schema.Struct({
+  environmentId: OrchestratorMcpEnvironmentTarget,
+  target: TrimmedNonEmptyString.check(Schema.isMaxLength(160)),
+  question: TrimmedNonEmptyString.check(Schema.isMaxLength(16_000)),
+  context: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(32_000))),
+  timeoutMs: Schema.optional(
+    PositiveInt.check(Schema.isGreaterThanOrEqualTo(1_000)).check(
+      Schema.isLessThanOrEqualTo(T4_BOT_CONSULT_MAX_TIMEOUT_MS),
+    ),
+  ),
+  outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
+  clientRequestId: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(120))),
+});
+export type T4BotConsultInput = typeof T4BotConsultInput.Type;
+
+export const T4BotConsultResult = Schema.Struct({
+  status: T4BotConsultStatus,
+  environmentId: EnvironmentId,
+  environmentLabel: Schema.String,
+  botThreadId: ThreadId,
+  botSlug: T4BotSlug,
+  botName: TrimmedNonEmptyString,
+  consultThreadId: ThreadId,
+  runId: Schema.NullOr(RunId),
+  charterRev: NonNegativeInt,
+  pinboardRev: NonNegativeInt,
+  reply: Schema.String,
+  output: Schema.optional(Schema.Unknown),
+  reason: Schema.optional(Schema.String),
+});
+export type T4BotConsultResult = typeof T4BotConsultResult.Type;
+
 export const T4BotDispatchedPeerTaskState = Schema.Literals([
   "dispatching",
   "dispatch_refused",

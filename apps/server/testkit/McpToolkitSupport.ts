@@ -184,6 +184,7 @@ export const makeMcpTestBaseLayer = (options?: {
   readonly databaseLayer?: ProviderReplayHarness.ProviderReplayLayerOptions["databaseLayer"];
   readonly adapterRegistry?: Layer.Layer<ProviderAdapterRegistry.ProviderAdapterRegistryV2>;
   readonly providerRegistry?: Layer.Layer<ProviderRegistry.ProviderRegistry>;
+  readonly botTurnHooks?: Layer.Layer<never>;
 }) => {
   const descriptor = options?.environmentDescriptor ?? defaultEnvironmentDescriptor;
   const layerConfig = ServerConfig.layerTest(options?.baseDir ?? process.cwd(), {
@@ -210,6 +211,7 @@ export const makeMcpTestBaseLayer = (options?: {
         ProviderContinuationRequests.ProviderContinuationRequests,
         { offer: () => Effect.void, take: Effect.never },
       ),
+      ...(options?.botTurnHooks === undefined ? {} : { botTurnHooks: options.botTurnHooks }),
     },
   );
   const layerSecrets = ServerSecretStore.layer.pipe(
@@ -250,6 +252,7 @@ export const makeMcpTestBaseLayer = (options?: {
     layerBase,
     layerAdapters,
     ...(options?.providerRegistry === undefined ? [] : [options.providerRegistry]),
+    ...(options?.botTurnHooks === undefined ? [] : [options.botTurnHooks]),
   );
 };
 

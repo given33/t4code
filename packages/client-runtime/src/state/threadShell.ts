@@ -10,6 +10,7 @@ import {
   isProviderNativeSubagentThread,
 } from "@t3tools/contracts/orchestrationV2";
 import { requestOutlivesRun } from "@t3tools/shared/agentAwareness";
+import { T4_BOT_CONSULT_THREAD_TAG } from "@t3tools/contracts/t4/bot";
 import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -263,6 +264,7 @@ export function pendingSubagentRequestsByThread(
       continue;
     }
     if (child.lineage.relationshipToParent !== "subagent") continue;
+    if (child.tags?.includes(T4_BOT_CONSULT_THREAD_TAG)) continue;
     const request = rolledUpRequest(child, subagentRequest(child));
     if (request === null) continue;
     const parent = parentId === null ? undefined : threadOf(parentId);

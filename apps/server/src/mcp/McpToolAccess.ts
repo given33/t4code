@@ -25,7 +25,7 @@ import {
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
-import { UntrustedIngressGuard } from "../t4/bots/UntrustedIngressGuard.ts";
+import { readOnlyConsultDenied, UntrustedIngressGuard } from "../t4/bots/UntrustedIngressGuard.ts";
 import * as RealmGate from "../t4/realm/RealmGate.ts";
 import {
   adoptedThreadOutsideLink,
@@ -203,11 +203,26 @@ export const readsAsCaller = <P, A, E, R>(handle: (params: P) => Effect.Effect<A
 
 export const actsAsCaller = <P, A, E, R>(
   handle: (params: P, activeRunId: RunId | null) => Effect.Effect<A, E, R>,
+  options?: { readonly allowInReadOnlyConsult?: boolean },
 ) =>
   declare(
     (params: P) =>
       requireThreadCaller.pipe(
         Effect.andThen(writingCaller),
+        Effect.tap((caller) =>
+          options?.allowInReadOnlyConsult === true
+            ? Effect.void
+            : UntrustedIngressGuard.pipe(
+                Effect.flatMap((guard) =>
+                  guard.isReadOnlyConsultCaller({
+                    threadId: caller.caller?.id ?? caller.scope.thread?.threadId,
+                  }),
+                ),
+                Effect.flatMap((isConsult) =>
+                  isConsult ? Effect.fail(readOnlyConsultDenied("thread_action")) : Effect.void,
+                ),
+              ),
+        ),
         Effect.flatMap(({ caller }) => handle(params, caller?.activeRunId ?? null)),
       ),
     undefined,
@@ -367,8 +382,12 @@ export const startsThreads = <P, A, E, R>(
   const started = Effect.fn("McpToolAccess.started")(function* (caller: Caller, params: P) {
     const requested = modes(params);
     const guard = yield* UntrustedIngressGuard;
+    const threadId = caller.caller?.id ?? caller.scope.thread?.threadId;
+    if (yield* guard.isReadOnlyConsultCaller({ threadId })) {
+      return yield* readOnlyConsultDenied("start_thread");
+    }
     const untrusted = yield* guard.isUntrustedCaller({
-      threadId: caller.caller?.id ?? caller.scope.thread?.threadId,
+      threadId,
       activeRunId: caller.caller?.activeRunId ?? null,
     });
     const effectiveLimit: RuntimeMode = untrusted ? "approval-required" : caller.limits.runtimeMode;

@@ -1537,9 +1537,22 @@ export const layer: Layer.Layer<
         nativeThreadId: providerThread.nativeThreadRef?.nativeId ?? undefined,
         forceRedeliver: false,
       });
-      const resolvedRuntimePolicy = initialBotTurn.clampRuntimeModeToApprovalRequired
-        ? { ...resolvedPolicy.success, runtimeMode: "approval-required" as const }
-        : resolvedPolicy.success;
+      const resolvedRuntimePolicy =
+        initialBotTurn.forceReadOnlySandbox === true ||
+        projection.thread.tags?.includes("t4:bot-consult") === true
+          ? ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+              ...resolvedPolicy.success,
+              runtimeMode: "approval-required",
+              interactionMode: "default",
+              approvalPolicy: "never",
+              sandboxPolicy: { type: "readOnly" },
+            })
+          : initialBotTurn.clampRuntimeModeToApprovalRequired
+            ? ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+                ...resolvedPolicy.success,
+                runtimeMode: "approval-required",
+              })
+            : resolvedPolicy.success;
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,
@@ -3062,12 +3075,23 @@ export const layer: Layer.Layer<
             (hasFullSummary || isForkHistoryOfRewoundRun(handoff)) && !deliveredToTarget(handoff),
         );
       };
+      const loadedBotTurn =
+        loadedProviderThread.nativeThreadRef?.nativeId === providerThread.nativeThreadRef?.nativeId
+          ? initialBotTurn
+          : yield* botTurnHooks.prepareBotTurn({
+              threadId: projection.thread.id,
+              userMessageId: run.userMessageId,
+              providerThreadId: loadedProviderThread.id,
+              nativeThreadId: loadedProviderThread.nativeThreadRef?.nativeId ?? undefined,
+              forceRedeliver: false,
+            });
       const carriesPendingContext =
         effectiveHandoffs.length > 0 ||
         retryHandoff.handoffs.length > 0 ||
         pendingAttachments(retryHandoff).length > 0 ||
         sideChatHandoffForThread(loadedProviderThread) !== undefined ||
         turnContext !== "" ||
+        loadedBotTurn.contextText !== "" ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
       if (

@@ -126,6 +126,8 @@ export function withCreationProvenance(
         initialMessage: _initialMessage,
         reviewPullRequest: _reviewPullRequest,
         workflowRun: _workflowRun,
+        parentSubagent: _parentSubagent,
+        tags: _tags,
         ...rest
       } = command;
       return { ...rest, ...creation };

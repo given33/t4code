@@ -158,6 +158,13 @@ export interface ThreadLaunchInput {
   readonly launchedFrom?: OrchestrationV2ThreadReference;
   /** The workflow run this thread is an agent step of. */
   readonly workflowRun?: OrchestrationV2WorkflowOrigin;
+  /** Server-only subagent lineage stamp for hidden specialist execution threads. */
+  readonly parentSubagent?: {
+    readonly parentThreadId: ThreadId;
+    readonly rootThreadId: ThreadId;
+  };
+  /** Server-only initial thread tags. */
+  readonly tags?: ReadonlyArray<string>;
 }
 
 type PreparationInput = Pick<
@@ -1773,6 +1780,10 @@ const make = Effect.gen(function* () {
               ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
               ...(input.launchedFrom === undefined ? {} : { launchedFrom: input.launchedFrom }),
               ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
+              ...(input.parentSubagent === undefined
+                ? {}
+                : { parentSubagent: input.parentSubagent }),
+              ...(input.tags === undefined || input.tags.length === 0 ? {} : { tags: input.tags }),
               createdBy: input.createdBy,
               creationSource: input.creationSource,
               ...(initialMessage === undefined

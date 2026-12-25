@@ -2,6 +2,7 @@ import {
   deriveBotMonogram,
   pickDefaultBotAvatarColor,
   T4_BOT_AVATAR_COLORS,
+  T4_BOT_CONSULT_THREAD_TAG,
   T4_BOT_DISPATCHED_TASKS_LIMIT,
   type T4Bot,
   type T4BotAutonomyLevel,
@@ -660,6 +661,8 @@ type ThreadShellForDispatchedTasks = Pick<
   readonly interactionMode?: EnvironmentThreadShell["interactionMode"] | undefined;
   readonly hasActionableProposedPlan?: boolean | undefined;
   readonly pendingGuestMessageCount?: number | undefined;
+  readonly tags?: ReadonlyArray<string> | undefined;
+  readonly source?: { readonly tags?: ReadonlyArray<string> | undefined } | undefined;
 };
 
 function deriveShellTaskStatus(shell: ThreadShellForDispatchedTasks): BotDispatchedTaskStatus {
@@ -764,6 +767,12 @@ export function collectBotDispatchedTasks(input: {
 
   for (const shell of allShells) {
     if (shell.archivedAt !== null) continue;
+    if (
+      shell.tags?.includes(T4_BOT_CONSULT_THREAD_TAG) ||
+      shell.source?.tags?.includes(T4_BOT_CONSULT_THREAD_TAG)
+    ) {
+      continue;
+    }
     if (shell.environmentId === input.botEnvironmentId && shell.id === input.botThreadId) {
       continue;
     }

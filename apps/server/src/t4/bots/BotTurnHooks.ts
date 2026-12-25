@@ -7,6 +7,7 @@ import * as Ref from "effect/Ref";
 export interface PreparedBotTurn {
   readonly contextText: string;
   readonly clampRuntimeModeToApprovalRequired: boolean;
+  readonly forceReadOnlySandbox?: boolean;
   readonly untrustedIngress: boolean;
   readonly markDelivered: (nativeThreadId: string | undefined) => Effect.Effect<void>;
 }
@@ -14,6 +15,7 @@ export interface PreparedBotTurn {
 export const noopPreparedBotTurn: PreparedBotTurn = {
   contextText: "",
   clampRuntimeModeToApprovalRequired: false,
+  forceReadOnlySandbox: false,
   untrustedIngress: false,
   markDelivered: () => Effect.void,
 };

@@ -3667,6 +3667,15 @@ export const OrchestrationV2Command = Schema.Union([
     launchedFrom: Schema.optional(OrchestrationV2ThreadReference),
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
+    /** Only the server sets this, for hidden subagent threads spawned outside delegated_task.request. */
+    parentSubagent: Schema.optional(
+      Schema.Struct({
+        parentThreadId: ThreadId,
+        rootThreadId: ThreadId,
+      }),
+    ),
+    /** Only the server sets this when stamping reserved tags such as ephemeral Bot consultations. */
+    tags: Schema.optional(StoredThreadTags),
     importedNativeThread: Schema.optional(
       Schema.Struct({
         ref: Schema.Struct({

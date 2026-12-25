@@ -1,5 +1,7 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
+  T4BotConsultInput,
+  T4BotConsultResult,
   type T4BotDirectoryEntry,
   type T4BotError,
   T4BotListInput,
@@ -28,6 +30,7 @@ import { assertLiveCaller, readCaller } from "../../mcp/threadAccess.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as PeerForwarding from "../../peer/PeerForwarding.ts";
 import * as BotService from "../bots/BotService.ts";
+import { executeBotConsultation } from "../bots/botConsultation.ts";
 import { UntrustedIngressGuard } from "../bots/UntrustedIngressGuard.ts";
 import * as RealmGate from "../realm/RealmGate.ts";
 import * as ThreadTaskService from "../threadTasks/ThreadTaskService.ts";
@@ -49,6 +52,13 @@ export const BotToolkit = Toolkit.make(
       "List on-duty T4 Specialist Bots (@slug, role, governed scope, and host environment) on this machine and linked environments.",
     parameters: T4BotListInput,
     success: T4BotListResult,
+  }).annotate(Tool.Readonly, true),
+  Tool.make("t4_bot_consult", {
+    ...shared,
+    description:
+      "Ask an on-duty T4 Specialist Bot for a strictly read-only, single-turn consultation using its Charter and PinBoard snapshot without cluttering its main chat. Stops hard at timeoutMs (max 45s) or if interactive approval is requested.",
+    parameters: T4BotConsultInput,
+    success: T4BotConsultResult,
   }).annotate(Tool.Readonly, true),
   Tool.make("t4_bot_pin_update", {
     ...shared,
@@ -134,6 +144,7 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
           query: params.query,
           includePaused: params.includePaused,
           callerProjectId: caller?.projectId ?? null,
+          inboundLinked: scope.client?.linked === true,
           inboundNonDirectRelay:
             scope.client?.linked === true && scope.client.directTransport === false,
         })
@@ -194,6 +205,14 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
       );
 
       return { bots: [...localBots, ...remoteLists.flat()] };
+    }),
+  ),
+  t4_bot_consult: McpToolAccess.reads(
+    Effect.fn("BotToolkit.consult")(function* (params) {
+      return yield* executeBotConsultation(params, {
+        listTool: BotToolkit.tools.t4_bot_list,
+        consultTool: BotToolkit.tools.t4_bot_consult,
+      });
     }),
   ),
   t4_bot_pin_update: McpToolAccess.actsAsCaller(

@@ -4,6 +4,7 @@ import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { isRuntimeModeAbove, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { T4_BOT_CONSULT_THREAD_TAG } from "@t3tools/contracts/t4/bot";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -178,9 +179,15 @@ export const layerFromProjectStore: Layer.Layer<
               }),
             ),
           ));
+        const isReadOnlyConsult = input.thread.tags?.includes(T4_BOT_CONSULT_THREAD_TAG) === true;
         const policy = {
-          runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
-          interactionMode: input.thread.interactionMode,
+          runtimeMode: isReadOnlyConsult
+            ? ("approval-required" as const)
+            : providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
+          interactionMode: isReadOnlyConsult ? ("default" as const) : input.thread.interactionMode,
+          ...(isReadOnlyConsult
+            ? { approvalPolicy: "never" as const, sandboxPolicy: { type: "readOnly" as const } }
+            : {}),
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
         };

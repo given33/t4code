@@ -156,6 +156,11 @@ it("stamps authoritative provenance on commands that create threads or messages"
       workflow: "fix",
       step: "write",
     },
+    parentSubagent: {
+      parentThreadId: ThreadId.make("thread:forged-parent"),
+      rootThreadId: ThreadId.make("thread:forged-root"),
+    },
+    tags: ["t4:bot-consult"],
   };
 
   const stamped = ThreadManagementService.withCreationProvenance(command, {
@@ -168,6 +173,8 @@ it("stamps authoritative provenance on commands that create threads or messages"
   expect(stamped).not.toHaveProperty("delegatedFrom");
   expect(stamped).not.toHaveProperty("initialMessage");
   expect(stamped).not.toHaveProperty("workflowRun");
+  expect(stamped).not.toHaveProperty("parentSubagent");
+  expect(stamped).not.toHaveProperty("tags");
 });
 
 it.effect(

@@ -16,6 +16,7 @@ import {
   pickDefaultBotAvatarColor,
   T4_BOT_AVATAR_COLORS,
   T4_BOT_CHARTER_MAX_BYTES,
+  T4_BOT_CONSULT_THREAD_TAG,
   T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
   T4_BOT_DISPATCHED_TASKS_LIMIT,
   T4_BOT_INBOX_SUMMARY_MAX_BYTES,
@@ -60,6 +61,7 @@ import {
   type T4BotSentinelUpsertResult,
   type T4BotSetAlarmInput,
   type T4BotSetAlarmResult,
+  type T4BotSlug,
   type T4BotSnapshotStatus,
   type T4BotSubmitInboxInput,
   type T4BotSubmitInboxResult,
@@ -71,6 +73,7 @@ import {
 } from "@t3tools/contracts/t4/bot";
 import { utf8ByteLength } from "@t3tools/contracts/t4/projectTodo";
 import {
+  formatT4BotConsultGuard,
   formatT4BotDutyInstructions,
   formatT4BotUntrustedTurnGuard,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
@@ -80,6 +83,7 @@ import {
   deriveDefaultBotSlug,
   isValidBotSlug,
   normalizeBotLookupToken,
+  resolveBotTarget,
 } from "@t3tools/shared/t4/botMentions";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -105,6 +109,7 @@ import * as BotBus from "./BotBus.ts";
 import * as BotInboxDelivery from "./BotInboxDelivery.ts";
 import * as BotTurnHooks from "./BotTurnHooks.ts";
 import {
+  readOnlyConsultDenied,
   UntrustedIngressGuard,
   untrustedIngressDenied,
   type UntrustedIngressGuardService,
@@ -389,6 +394,18 @@ export const nextInboxRetryAt = (nowMs: number, completedAttempts: number): stri
   return DateTime.formatIso(DateTime.makeUnsafe(nowMs + INBOX_RETRY_DELAYS_MS[index]!));
 };
 
+export interface ResolvedLocalBotConsultTarget {
+  readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
+  readonly threadId: ThreadId;
+  readonly projectId: ProjectId;
+  readonly slug: T4BotSlug;
+  readonly name: string;
+  readonly roleSubtitle: string;
+  readonly charterRev: number;
+  readonly pinboardRev: number;
+}
+
 export class BotService extends Context.Service<
   BotService,
   {
@@ -397,8 +414,16 @@ export class BotService extends Context.Service<
       readonly query?: string | undefined;
       readonly includePaused?: boolean | undefined;
       readonly callerProjectId?: ProjectId | null | undefined;
+      readonly inboundLinked?: boolean | undefined;
       readonly inboundNonDirectRelay?: boolean | undefined;
     }) => Effect.Effect<ReadonlyArray<T4BotDirectoryEntry>, T4BotError>;
+    readonly resolveConsultTarget: (input: {
+      readonly target: string;
+      readonly callerRootThreadId?: ThreadId | null | undefined;
+      readonly callerProjectId?: ProjectId | null | undefined;
+      readonly inboundLinked?: boolean | undefined;
+      readonly inboundNonDirectRelay?: boolean | undefined;
+    }) => Effect.Effect<Option.Option<ResolvedLocalBotConsultTarget>, T4BotError>;
     readonly getSnapshot: () => Effect.Effect<T4BotRegistrySnapshot, T4BotError>;
     readonly subscribe: () => Stream.Stream<T4BotEvent, T4BotError>;
     readonly upsertBot: (input: T4BotUpsertInput) => Effect.Effect<T4BotUpsertResult, T4BotError>;
@@ -638,12 +663,44 @@ const make = Effect.gen(function* () {
     return isMessageUntrustedOnBot(botRow, userMessageId, msgRecords.messages[0]?.text ?? null);
   });
 
+  const isReadOnlyConsultCaller = Effect.fn("BotService.isReadOnlyConsultCaller")(
+    function* (input: { readonly threadId: ThreadId | undefined }) {
+      if (input.threadId === undefined) return false;
+      let currentThreadId = input.threadId;
+      let rootShell: OrchestrationV2ThreadShell | null = null;
+      for (let hop = 0; hop < 8; hop++) {
+        const shell = yield* store
+          .getThreadShell(currentThreadId)
+          .pipe(Effect.orElseSucceed(() => null));
+        if (shell === null) return false;
+        if (shell.tags?.includes(T4_BOT_CONSULT_THREAD_TAG)) return true;
+        if (
+          shell.lineage.relationshipToParent !== "subagent" ||
+          shell.lineage.parentThreadId === null ||
+          shell.lineage.sideChat === true
+        ) {
+          rootShell = shell;
+          break;
+        }
+        currentThreadId = shell.lineage.parentThreadId;
+      }
+      return rootShell === null;
+    },
+  );
+
   const guard: UntrustedIngressGuardService = {
     isUntrustedCaller,
+    isReadOnlyConsultCaller,
     assertTrustedWrite: (input) =>
-      isUntrustedCaller(input).pipe(
-        Effect.flatMap((untrusted) =>
-          untrusted ? Effect.fail(untrustedIngressDenied(input.action)) : Effect.void,
+      isReadOnlyConsultCaller({ threadId: input.threadId }).pipe(
+        Effect.flatMap((isConsult) =>
+          isConsult
+            ? Effect.fail(readOnlyConsultDenied(input.action))
+            : isUntrustedCaller(input).pipe(
+                Effect.flatMap((untrusted) =>
+                  untrusted ? Effect.fail(untrustedIngressDenied(input.action)) : Effect.void,
+                ),
+              ),
         ),
       ),
   };
@@ -2238,9 +2295,74 @@ const make = Effect.gen(function* () {
     if (Option.isNone(sqlOpt)) return noop;
     const sql = sqlOpt.value;
 
-    // Check both this thread and any ancestor Bot thread (for delegated subagent runtime clamping).
+    const loadScopeProjects = Effect.fn("BotService.loadScopeProjects")(function* (
+      assignedIds: ReadonlyArray<ProjectId>,
+    ) {
+      if (Option.isNone(projectStore)) return undefined;
+      return (yield* Effect.forEach(
+        assignedIds,
+        (projectId) =>
+          projectStore.value.get(projectId).pipe(Effect.orElseSucceed(() => Option.none())),
+        { concurrency: 4 },
+      )).flatMap((opt) =>
+        Option.isSome(opt)
+          ? [{ title: opt.value.title, workspaceRoot: opt.value.workspaceRoot }]
+          : [],
+      );
+    });
+
+    // Check both this thread and any ancestor Bot thread (for consult and delegated subagent clamping).
     const ownBot = yield* loadBotRow(sql, input.threadId).pipe(Effect.orElseSucceed(() => null));
     if (ownBot === null) {
+      const shell = yield* store
+        .getThreadShell(input.threadId)
+        .pipe(Effect.orElseSucceed(() => null));
+      if (shell !== null && shell.tags?.includes(T4_BOT_CONSULT_THREAD_TAG)) {
+        const parentBot =
+          shell.lineage.relationshipToParent === "subagent" && shell.lineage.parentThreadId !== null
+            ? yield* loadBotRow(sql, shell.lineage.parentThreadId).pipe(
+                Effect.orElseSucceed(() => null),
+              )
+            : null;
+        if (input.isCompactionTurn === true || parentBot === null || parentBot.enabled !== 1) {
+          return {
+            contextText: input.isCompactionTurn === true ? "" : formatT4BotConsultGuard(),
+            clampRuntimeModeToApprovalRequired: true,
+            forceReadOnlySandbox: true,
+            untrustedIngress: false,
+            markDelivered: () => Effect.void,
+          };
+        }
+        const assignedIds = decodeAssignedProjectIds(parentBot.assigned_project_ids_json);
+        const peerEnvironmentIds = decodePeerEnvironmentIds(parentBot.peer_environment_ids_json);
+        const scopeProjects = yield* loadScopeProjects(assignedIds);
+        const contextText = formatT4BotDutyInstructions({
+          slug: isValidBotSlug(parentBot.slug)
+            ? parentBot.slug
+            : deriveDefaultBotSlug(parentBot.name, parentBot.thread_id),
+          name: parentBot.name,
+          ...(parentBot.role_subtitle ? { roleSubtitle: parentBot.role_subtitle } : {}),
+          autonomyLevel: parentBot.autonomy_level,
+          charterRev: parentBot.charter_rev,
+          charterMd: parentBot.charter_md,
+          pinboardRev: parentBot.pinboard_rev,
+          pinboardMd: parentBot.pinboard_md,
+          ...(assignedIds.length === 0
+            ? { scopeProjects: [] }
+            : scopeProjects !== undefined && scopeProjects.length > 0
+              ? { scopeProjects }
+              : {}),
+          ...(peerEnvironmentIds.length > 0 ? { peerEnvironmentIds } : {}),
+          readOnlyConsult: true,
+        });
+        return {
+          contextText,
+          clampRuntimeModeToApprovalRequired: true,
+          forceReadOnlySandbox: true,
+          untrustedIngress: false,
+          markDelivered: () => Effect.void,
+        };
+      }
       const untrustedAncestor = yield* isUntrustedCaller({
         threadId: input.threadId,
         activeRunId: null,
@@ -2340,18 +2462,7 @@ const make = Effect.gen(function* () {
 
     const assignedIds = decodeAssignedProjectIds(ownBot.assigned_project_ids_json);
     const peerEnvironmentIds = decodePeerEnvironmentIds(ownBot.peer_environment_ids_json);
-    const scopeProjects = Option.isSome(projectStore)
-      ? (yield* Effect.forEach(
-          assignedIds,
-          (projectId) =>
-            projectStore.value.get(projectId).pipe(Effect.orElseSucceed(() => Option.none())),
-          { concurrency: 4 },
-        )).flatMap((opt) =>
-          Option.isSome(opt)
-            ? [{ title: opt.value.title, workspaceRoot: opt.value.workspaceRoot }]
-            : [],
-        )
-      : undefined;
+    const scopeProjects = yield* loadScopeProjects(assignedIds);
 
     const contextText = formatT4BotDutyInstructions({
       slug: isValidBotSlug(ownBot.slug)
@@ -2617,6 +2728,7 @@ const make = Effect.gen(function* () {
     readonly query?: string | undefined;
     readonly includePaused?: boolean | undefined;
     readonly callerProjectId?: ProjectId | null | undefined;
+    readonly inboundLinked?: boolean | undefined;
     readonly inboundNonDirectRelay?: boolean | undefined;
   }): Effect.fn.Return<ReadonlyArray<T4BotDirectoryEntry>, T4BotError> {
     const sql = yield* getSql;
@@ -2662,7 +2774,9 @@ const make = Effect.gen(function* () {
           break;
         }
       }
-      if (input.inboundNonDirectRelay === true && botIsCompany) continue;
+      if ((input.inboundLinked === true || input.inboundNonDirectRelay === true) && botIsCompany) {
+        continue;
+      }
       if (callerIsCompany !== null && botIsCompany !== callerIsCompany) continue;
 
       const slug = isValidBotSlug(row.slug)
@@ -2698,9 +2812,111 @@ const make = Effect.gen(function* () {
     return entries;
   });
 
+  const resolveConsultTarget = Effect.fn("BotService.resolveConsultTarget")(function* (input: {
+    readonly target: string;
+    readonly callerRootThreadId?: ThreadId | null | undefined;
+    readonly callerProjectId?: ProjectId | null | undefined;
+    readonly inboundLinked?: boolean | undefined;
+    readonly inboundNonDirectRelay?: boolean | undefined;
+  }): Effect.fn.Return<Option.Option<ResolvedLocalBotConsultTarget>, T4BotError> {
+    const sql = yield* getSql;
+    const rows =
+      yield* sql<BotRow>`SELECT * FROM t4_bots ORDER BY updated_at DESC, thread_id ASC`.pipe(
+        Effect.mapError(() => storageFailure()),
+      );
+    const descriptor = Option.isSome(serverEnvironment)
+      ? yield* serverEnvironment.value.getDescriptor
+      : null;
+    const environmentId = descriptor?.environmentId ?? EnvironmentId.make("local");
+    const environmentLabel = descriptor?.label ?? "Local";
+    const callerIsCompany =
+      input.callerProjectId !== undefined && input.callerProjectId !== null
+        ? (yield* realmGate.projectRealm(input.callerProjectId)) === "company"
+        : null;
+
+    type MappedTarget = ResolvedLocalBotConsultTarget & {
+      readonly enabled: boolean;
+      readonly botIsCompany: boolean;
+    };
+    const allMapped: MappedTarget[] = [];
+    for (const row of rows) {
+      const assignedIds = decodeAssignedProjectIds(row.assigned_project_ids_json);
+      const checkedProjectIds = new Set<ProjectId>([row.project_id, ...assignedIds]);
+      let botIsCompany = false;
+      for (const pid of checkedProjectIds) {
+        if ((yield* realmGate.projectRealm(pid)) === "company") {
+          botIsCompany = true;
+          break;
+        }
+      }
+      const slug = isValidBotSlug(row.slug)
+        ? row.slug
+        : deriveDefaultBotSlug(row.name, row.thread_id);
+      allMapped.push({
+        environmentId,
+        environmentLabel,
+        threadId: row.thread_id,
+        projectId: row.project_id,
+        slug,
+        name: row.name,
+        roleSubtitle: row.role_subtitle ?? "",
+        charterRev: row.charter_rev,
+        pinboardRev: row.pinboard_rev,
+        enabled: row.enabled === 1,
+        botIsCompany,
+      });
+    }
+
+    const allowedActive = allMapped.filter(
+      (candidate) =>
+        candidate.enabled &&
+        !(
+          (input.inboundLinked === true || input.inboundNonDirectRelay === true) &&
+          candidate.botIsCompany
+        ) &&
+        (callerIsCompany === null || candidate.botIsCompany === callerIsCompany),
+    );
+
+    const resolution = resolveBotTarget(allowedActive, input.target);
+    if (resolution._tag === "ambiguous") {
+      return yield* invalidRequest(
+        `Ambiguous Specialist Bot target '${input.target}'. Disambiguate with @slug or threadId: ${resolution.candidates.map((c) => `@${c.slug} (${c.threadId})`).join(", ")}`,
+      );
+    }
+    if (resolution._tag === "resolved") {
+      if (
+        input.callerRootThreadId != null &&
+        resolution.candidate.threadId === input.callerRootThreadId
+      ) {
+        return yield* invalidRequest(
+          `Specialist Bot @${resolution.candidate.slug} cannot consult itself.`,
+        );
+      }
+      const { enabled: _enabled, botIsCompany: _botIsCompany, ...target } = resolution.candidate;
+      return Option.some(target);
+    }
+
+    const unrestricted = resolveBotTarget(allMapped, input.target, { includePaused: true });
+    if (unrestricted._tag === "resolved") {
+      if (!unrestricted.candidate.enabled) {
+        return yield* new T4BotError({
+          code: "capability_denied",
+          message: `Specialist Bot @${unrestricted.candidate.slug} (${unrestricted.candidate.name}) is currently paused.`,
+        });
+      }
+      return yield* new T4BotError({
+        code: "capability_denied",
+        message:
+          "Blocked by company RealmGate: cannot consult across company-isolated and personal realms or access company Bots from another machine.",
+      });
+    }
+    return Option.none();
+  });
+
   const service = BotService.of({
     getBot,
     listDirectory,
+    resolveConsultTarget,
     getSnapshot,
     subscribe,
     upsertBot,

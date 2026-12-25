@@ -8,17 +8,23 @@ import {
   MessageId,
   ProjectId,
   ProviderThreadId,
+  ProviderTurnId,
+  RuntimeRequestId,
   ThreadId,
+  TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { T4_BOT_PLAYBOOKS } from "@t3tools/contracts/t4/bot";
+import { T4_BOT_CONSULT_THREAD_TAG, T4_BOT_PLAYBOOKS } from "@t3tools/contracts/t4/bot";
+import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -32,9 +38,12 @@ import * as OrchestratorToolkitHandlers from "../../mcp/toolkits/orchestrator/ha
 import { OrchestratorToolkit } from "../../mcp/toolkits/orchestrator/tools.ts";
 import * as ProjectToolkitHandlers from "../../mcp/toolkits/project/handlers.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
+import * as ThreadToolkitHandlers from "../../mcp/toolkits/thread/handlers.ts";
+import { ThreadToolkit } from "../../mcp/toolkits/thread/tools.ts";
 import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
@@ -1730,4 +1739,439 @@ it.effect(
       expect(listAll.isFailure).toBe(false);
       expect(listAll.result.bots.map((entry) => entry.slug)).toEqual(["ops_backup"]);
     }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.live(
+  "enforces three-layer read-only fence, snapshot injection, hard stop, and realm/trust gates for t4_bot_consult",
+  () =>
+    Effect.gen(function* () {
+      const projectId = ProjectId.make("project:bot-consult-personal");
+      const companyProjectId = ProjectId.make("project:bot-consult-company");
+      const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
+      const interruptedQueue = yield* Queue.unbounded<string>();
+      const turnStarted = yield* Queue.unbounded<McpToolkitSupport.ScriptedStartedTurn>();
+
+      const adapter = McpToolkitSupport.makeScriptedProviderAdapter({
+        instanceId,
+        driver: ProviderDriverKind.make("codex"),
+        model: "gpt-5",
+        cwd: process.cwd(),
+        capabilities: CodexProviderCapabilities,
+        turns,
+        onInterrupt: ({ providerThread }) =>
+          Queue.offer(interruptedQueue, providerThread.appThreadId ?? providerThread.id).pipe(
+            Effect.asVoid,
+          ),
+      });
+      const baseAdapter = adapter;
+      const wrappedAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
+        ...baseAdapter,
+        openSession: (input) =>
+          baseAdapter.openSession(input).pipe(
+            Effect.map((session) => ({
+              ...session,
+              startTurn: (turnInput) =>
+                session.startTurn(turnInput).pipe(
+                  Effect.tap(() => {
+                    const started = turns.at(-1);
+                    return started === undefined ? Effect.void : Queue.offer(turnStarted, started);
+                  }),
+                ),
+            })),
+          ),
+      };
+
+      const sharedHooksLayer = BotTurnHooks.layer;
+      const mcpBase = McpToolkitSupport.makeMcpTestBaseLayer({
+        name: "bot-consult-e2e",
+        runEffectWorker: true,
+        botTurnHooks: sharedHooksLayer,
+        adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([wrappedAdapter]),
+      });
+      const realmLayer = Layer.succeed(
+        RealmGate.RealmGate,
+        RealmGate.RealmGate.of({
+          extraCompanyHosts: [],
+          projectRealm: (pid) =>
+            Effect.succeed(pid === companyProjectId ? ("company" as const) : ("personal" as const)),
+          classifyIdentity: () => "personal",
+        }),
+      );
+      const botLayer = BotService.layer.pipe(
+        Layer.provideMerge(BotInboxDelivery.layerTest(() => Effect.succeed({ delivered: true }))),
+        Layer.provideMerge(BotBus.layer),
+        Layer.provideMerge(T4Sqlite.layerMemory),
+        Layer.provideMerge(realmLayer),
+        Layer.provideMerge(mcpBase),
+      );
+      const mcpServices = Layer.mergeAll(
+        OrchestratorMcpService.layer,
+        ThreadMetadataMcpService.layer,
+        DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer)),
+      ).pipe(Layer.provideMerge(botLayer));
+      const layer = Layer.mergeAll(
+        Access.HandlersLayer.layer(BotToolkit.layer),
+        Access.HandlersLayer.layer(OrchestratorToolkitHandlers.layer),
+        Access.HandlersLayer.layer(ProjectToolkitHandlers.layer),
+        Access.HandlersLayer.layer(ThreadToolkitHandlers.layer),
+      ).pipe(Layer.provideMerge(mcpServices));
+
+      const testEffect = Effect.gen(function* () {
+        const projectStore = yield* ProjectStore.ProjectStoreV2;
+        const nowIso = "2026-12-25T09:00:00.000Z";
+        for (const [idx, pid, title] of [
+          [1, projectId, "Personal App"],
+          [2, companyProjectId, "Company Internal"],
+        ] as const) {
+          yield* projectStore.apply({
+            sequence: idx,
+            eventId: EventId.make(`seed:project:${pid}`),
+            aggregateKind: "project",
+            aggregateId: pid,
+            occurredAt: nowIso,
+            commandId: null,
+            causationEventId: null,
+            correlationId: null,
+            metadata: {},
+            type: "project.created",
+            payload: {
+              projectId: pid,
+              title,
+              workspaceRoot: process.cwd(),
+              defaultModelSelection: { instanceId, model: "gpt-5" },
+              scripts: [],
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            },
+          });
+        }
+
+        const orch = yield* Orchestrator.OrchestratorV2;
+        const bots = yield* BotService.BotService;
+        const hooks = yield* BotTurnHooks.BotTurnHooks;
+        const db = yield* T4Sqlite.T4Sqlite;
+        const sql = yield* db.getClient;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+
+        const botThreadId = ThreadId.make("bot-consult-target");
+        const callerThreadId = ThreadId.make("caller-consult-personal");
+        const companyCallerId = ThreadId.make("caller-consult-company");
+        const untrustedCallerId = ThreadId.make("caller-consult-untrusted");
+
+        for (const [tid, pid, title] of [
+          [botThreadId, projectId, "Release Ops Bot"],
+          [callerThreadId, projectId, "Personal Caller"],
+          [companyCallerId, companyProjectId, "Company Caller"],
+          [untrustedCallerId, projectId, "Untrusted Caller"],
+        ] as const) {
+          yield* orch.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make(`create:${tid}`),
+            threadId: tid,
+            projectId: pid,
+            title,
+            modelSelection: { instanceId, model: "gpt-5" },
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            createdBy: "user",
+            creationSource: "web",
+          });
+        }
+        yield* bots.upsertBot({
+          threadId: botThreadId,
+          slug: "release-ops",
+          name: "Release Ops Bot",
+          autonomyLevel: "autonomous",
+          charterMd: "Never publish without approval.",
+          pinboardMd: "releaseHold: false",
+        });
+        yield* bots.upsertBot({
+          threadId: untrustedCallerId,
+          name: "Webhook Triage Bot",
+          autonomyLevel: "autonomous",
+        });
+        yield* sql`UPDATE t4_bots SET delivered_provider_thread_id = 'existing-bot-session' WHERE thread_id = ${botThreadId}`;
+
+        // Keep callers live with active runs driven by the scripted adapter.
+        for (const tid of [callerThreadId, companyCallerId, untrustedCallerId]) {
+          yield* sendMessage(tid, `msg:${tid}`);
+          yield* Queue.take(turnStarted);
+        }
+        yield* hooks.recordScheduledWake({
+          botThreadId: untrustedCallerId,
+          scheduledTaskId: "task-untrusted-consult",
+          messageId: MessageId.make(`msg:${untrustedCallerId}`),
+          isWebhook: true,
+        });
+
+        // Security gates: untrusted caller and cross-realm caller are rejected.
+        const untrustedRes = yield* callBotTool(untrustedCallerId, "t4_bot_consult", {
+          target: "@release-ops",
+          question: "Can we deploy?",
+        });
+        expect(untrustedRes.isFailure).toBe(true);
+        expect(untrustedRes.result).toMatchObject({
+          code: "capability_denied",
+          message: expect.stringContaining("Untrusted Ingress Guard"),
+        });
+
+        const crossRealmRes = yield* callBotTool(companyCallerId, "t4_bot_consult", {
+          target: "@release-ops",
+          question: "Leak personal notes?",
+        });
+        expect(crossRealmRes.isFailure).toBe(true);
+        expect(crossRealmRes.result).toMatchObject({
+          code: "capability_denied",
+          message: expect.stringContaining("RealmGate"),
+        });
+
+        // 1) Happy path + Layer 1 sandbox/snapshot + Layer 2 MCP fence.
+        const consultFiber = yield* callBotTool(callerThreadId, "t4_bot_consult", {
+          target: "@release-ops",
+          question: "Summarize current release readiness",
+          context: "CI is green on HEAD",
+          outputSchema: {
+            type: "object",
+            properties: { ready: { type: "boolean" } },
+            required: ["ready"],
+          },
+          clientRequestId: "consult-happy-1",
+        }).pipe(Effect.forkChild);
+
+        const started1 = yield* Queue.take(turnStarted);
+        expect(started1.turn.runtimePolicy.runtimeMode).toBe("approval-required");
+        expect(started1.turn.runtimePolicy.interactionMode).toBe("default");
+        expect(started1.turn.runtimePolicy.approvalPolicy).toBe("never");
+        expect(started1.turn.runtimePolicy.sandboxPolicy).toEqual({ type: "readOnly" });
+        expect(started1.turn.message.text).toContain("<t4_bot_duty");
+        expect(started1.turn.message.text).toContain("Never publish without approval.");
+        expect(started1.turn.message.text).toContain("releaseHold: false");
+        expect(started1.turn.message.text).toContain("<t4_bot_consult_guard>");
+        expect(started1.turn.message.text).toContain("CI is green on HEAD");
+
+        const consultThreadId = started1.turn.threadId;
+        const consultShell = yield* threads.getThreadShell(consultThreadId);
+        expect(consultShell?.lineage).toMatchObject({
+          parentThreadId: botThreadId,
+          relationshipToParent: "subagent",
+        });
+        expect(consultShell?.tags).toContain(T4_BOT_CONSULT_THREAD_TAG);
+
+        // Layer 2 MCP fence: mutations, spawns, and recursive consults fail; list & submit_output succeed.
+        for (const [name, params] of [
+          ["t4_bot_pin_update", { pinboardMd: "poisoned", expectedRevision: 0 }],
+          ["t4_bot_set_alarm", { delaySeconds: 60, reason: "escape" }],
+          ["t4_bot_submit_inbox", { level: "decision", title: "Escape", summaryMd: "Nope" }],
+          ["t4_bot_consult", { target: "@release-ops", question: "Recurse?" }],
+        ] as const) {
+          const res = yield* callBotTool(consultThreadId, name, params as never);
+          expect(res.isFailure).toBe(true);
+          expect(res.result).toMatchObject({
+            code: "capability_denied",
+            message: expect.stringContaining("Read-Only Bot Consultation Fence"),
+          });
+        }
+        const delegateInConsult = yield* withCallerScope(
+          consultThreadId,
+          Effect.gen(function* () {
+            const tk = yield* OrchestratorToolkit;
+            return (yield* tk
+              .handle("delegate_task", { task: "Spawn subagent" })
+              .pipe(Stream.unwrap, Stream.runCollect)).at(-1)!;
+          }),
+        );
+        expect(delegateInConsult.isFailure).toBe(true);
+        expect(delegateInConsult.result).toMatchObject({
+          code: "capability_denied",
+          message: expect.stringContaining("Read-Only Bot Consultation Fence"),
+        });
+
+        const scheduleInConsult = yield* withCallerScope(
+          consultThreadId,
+          Effect.gen(function* () {
+            const tk = yield* OrchestratorToolkit;
+            return (yield* tk
+              .handle("schedule_task", {
+                prompt: "Persist cron",
+                schedule: { type: "interval", everyMs: 300_000 },
+              })
+              .pipe(Stream.unwrap, Stream.runCollect)).at(-1)!;
+          }),
+        );
+        expect(scheduleInConsult.isFailure).toBe(true);
+        expect(scheduleInConsult.result).toMatchObject({
+          code: "capability_denied",
+          message: expect.stringContaining("Read-Only Bot Consultation Fence"),
+        });
+
+        const launchInConsult = yield* withCallerScope(
+          consultThreadId,
+          Effect.gen(function* () {
+            const tk = yield* ProjectToolkit;
+            return (yield* tk
+              .handle("t3_thread_launch", {
+                projectId,
+                title: "Escape thread",
+                prompt: "Run full-access",
+              })
+              .pipe(Stream.unwrap, Stream.runCollect)).at(-1)!;
+          }),
+        );
+        expect(launchInConsult.isFailure).toBe(true);
+        expect(launchInConsult.result).toMatchObject({
+          code: "capability_denied",
+          message: expect.stringContaining("Read-Only Bot Consultation Fence"),
+        });
+
+        const listInConsult = yield* callBotTool(consultThreadId, "t4_bot_list", {});
+        expect(listInConsult.isFailure).toBe(false);
+
+        const submitInConsult = yield* withCallerScope(
+          consultThreadId,
+          Effect.gen(function* () {
+            const tk = yield* ThreadToolkit;
+            return (yield* tk
+              .handle("t3_submit_output", { json: JSON.stringify({ ready: true }) })
+              .pipe(Stream.unwrap, Stream.runCollect)).at(-1)!;
+          }),
+        );
+        expect(submitInConsult.isFailure).toBe(false);
+
+        const now = yield* DateTime.now;
+        const pTurnId = ProviderTurnId.make(`provider-turn:${started1.turn.attemptId}`);
+        const assistantMsgId = MessageId.make(`assistant:${started1.turn.attemptId}`);
+        for (const event of [
+          {
+            type: "message.updated",
+            driver: ProviderDriverKind.make("codex"),
+            message: {
+              id: assistantMsgId,
+              threadId: consultThreadId,
+              runId: started1.turn.runId,
+              nodeId: started1.turn.rootNodeId,
+              role: "assistant",
+              text: "Release is ready after CI passed.",
+              attachments: [],
+              streaming: false,
+              createdBy: "agent",
+              creationSource: "provider",
+              createdAt: now,
+              updatedAt: now,
+            },
+          },
+          {
+            type: "turn_item.updated",
+            driver: ProviderDriverKind.make("codex"),
+            turnItem: {
+              id: TurnItemId.make(`item:${started1.turn.attemptId}`),
+              threadId: consultThreadId,
+              runId: started1.turn.runId,
+              nodeId: started1.turn.rootNodeId,
+              providerThreadId: started1.turn.providerThread.id,
+              providerTurnId: pTurnId,
+              nativeItemRef: null,
+              parentItemId: null,
+              ordinal: 1,
+              type: "assistant_message",
+              status: "completed",
+              messageId: assistantMsgId,
+              title: null,
+              text: "Release is ready after CI passed.",
+              streaming: false,
+              startedAt: now,
+              completedAt: now,
+              updatedAt: now,
+            },
+          },
+          {
+            type: "provider_turn.updated",
+            driver: ProviderDriverKind.make("codex"),
+            providerTurn: {
+              id: pTurnId,
+              providerThreadId: started1.turn.providerThread.id,
+              nodeId: started1.turn.rootNodeId,
+              runAttemptId: started1.turn.attemptId,
+              nativeTurnRef: null,
+              ordinal: started1.turn.providerTurnOrdinal,
+              status: "completed",
+              startedAt: now,
+              completedAt: now,
+            },
+          },
+          {
+            type: "turn.terminal",
+            driver: ProviderDriverKind.make("codex"),
+            providerThreadId: started1.turn.providerThread.id,
+            providerTurnId: pTurnId,
+            runOrdinal: started1.turn.runOrdinal,
+            status: "completed",
+            failure: null,
+            threadDisposition: "reusable",
+          },
+        ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>) {
+          yield* Queue.offer(started1.events, event);
+        }
+
+        const happyRes = yield* Fiber.join(consultFiber);
+        expect(happyRes.isFailure).toBe(false);
+        expect(happyRes.result).toMatchObject({
+          status: "completed",
+          botThreadId,
+          botSlug: "release-ops",
+          consultThreadId,
+          reply: "Release is ready after CI passed.",
+          output: { ready: true },
+        });
+
+        const settledHappyShell = yield* threads.getThreadShell(consultThreadId);
+        expect(settledHappyShell?.settledAt).not.toBeNull();
+        const mainBotRecords = yield* threads.getThreadRecords(botThreadId, ["runs", "messages"]);
+        expect(mainBotRecords.runs).toHaveLength(0);
+        expect(mainBotRecords.messages).toHaveLength(0);
+        const deliveredRows = yield* sql<{ readonly delivered_provider_thread_id: string | null }>`
+        SELECT delivered_provider_thread_id FROM t4_bots WHERE thread_id = ${botThreadId}`;
+        expect(deliveredRows[0]?.delivered_provider_thread_id).toBe("existing-bot-session");
+
+        // 2) Layer 3 blocked: pending runtime request hard-stops the consult thread immediately.
+        const blockedFiber = yield* callBotTool(callerThreadId, "t4_bot_consult", {
+          target: "@release-ops",
+          question: "Try asking permission",
+          timeoutMs: 10_000,
+        }).pipe(Effect.forkChild);
+        const started2 = yield* Queue.take(turnStarted);
+        yield* Queue.offer(started2.events, {
+          type: "runtime_request.updated",
+          driver: ProviderDriverKind.make("codex"),
+          runtimeRequest: {
+            id: RuntimeRequestId.make("req:consult-blocked"),
+            nodeId: started2.turn.rootNodeId,
+            providerTurnId: ProviderTurnId.make(`provider-turn:${started2.turn.attemptId}`),
+            nativeRequestRef: null,
+            kind: "user_input",
+            status: "pending",
+            responseCapability: { type: "message" },
+            createdAt: now,
+            resolvedAt: null,
+          },
+        });
+        const blockedRes = yield* Fiber.join(blockedFiber);
+        expect(blockedRes.isFailure).toBe(false);
+        expect(blockedRes.result.status).toBe("blocked");
+        expect(yield* Queue.take(interruptedQueue)).toBe(started2.turn.threadId);
+
+        // 3) Layer 3 timeout: stalled turn is hard-stopped at timeoutMs.
+        const timeoutRes = yield* callBotTool(callerThreadId, "t4_bot_consult", {
+          target: "@release-ops",
+          question: "Hang forever",
+          timeoutMs: 1_000,
+        });
+        expect(timeoutRes.isFailure).toBe(false);
+        expect(timeoutRes.result.status).toBe("timed_out");
+        expect(yield* Queue.take(interruptedQueue)).toBe(timeoutRes.result.consultThreadId);
+      });
+
+      return yield* testEffect.pipe(Effect.provide(layer));
+    }),
 );

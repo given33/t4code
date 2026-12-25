@@ -8,12 +8,21 @@ export interface UntrustedIngressGuardService {
     readonly threadId: ThreadId | undefined;
     readonly activeRunId: RunId | null;
   }) => Effect.Effect<boolean>;
+  readonly isReadOnlyConsultCaller: (input: {
+    readonly threadId: ThreadId | undefined;
+  }) => Effect.Effect<boolean>;
   readonly assertTrustedWrite: (input: {
     readonly threadId: ThreadId | undefined;
     readonly activeRunId: RunId | null;
     readonly action: string;
   }) => Effect.Effect<void, OrchestratorMcpFailure>;
 }
+
+export const readOnlyConsultDenied = (action: string) =>
+  new OrchestratorMcpFailure({
+    code: "capability_denied",
+    message: `Blocked by Read-Only Bot Consultation Fence (${action}): t4_bot_consult runs in a strictly read-only, non-interactive sandbox and cannot modify files, Bot memory, inbox cards, alarms, threads, or external systems.`,
+  });
 
 export const untrustedIngressDenied = (action: string) =>
   new OrchestratorMcpFailure({
@@ -26,6 +35,7 @@ export class UntrustedIngressGuard extends Context.Reference<UntrustedIngressGua
   {
     defaultValue: () => ({
       isUntrustedCaller: () => Effect.succeed(false),
+      isReadOnlyConsultCaller: () => Effect.succeed(false),
       assertTrustedWrite: () => Effect.void,
     }),
   },
