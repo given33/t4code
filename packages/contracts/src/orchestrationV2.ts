@@ -908,7 +908,7 @@ const WorktreeLaunchStrategy = Schema.Struct({
   branch: Schema.optional(GitRefName),
   startFromOrigin: Schema.optional(Schema.Boolean),
   repositories: Schema.optional(
-    Schema.Array(Schema.Struct({ path: TrimmedNonEmptyString }))
+    Schema.Array(Schema.Struct({ path: NonBlankString }))
       .check(Schema.isMaxLength(PROJECT_TRACKED_FOLDERS_MAX))
       .annotate({
         description: "Tracked Git folders to give a worktree. Default: all, or none above 8.",
@@ -4411,6 +4411,8 @@ const OrchestrationV2InternalCommand = Schema.Union([
     providerTurnId: ProviderTurnId,
     /** Replaces the Stop's own reason on the result, as Force stop does. */
     reason: Schema.optional(Schema.String),
+    /** Set when only the turn was interrupted: its delegated tasks still work, unlike after Stop. */
+    keepDelegatedTasks: Schema.optional(Schema.Literal(true)),
     subagent: Schema.optional(
       Schema.Struct({
         id: NodeId,
