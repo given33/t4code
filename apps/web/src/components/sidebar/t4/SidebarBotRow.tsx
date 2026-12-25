@@ -146,6 +146,8 @@ export function SidebarBotRow(props: {
       >
         <BotAvatarBadge
           name={bot.name}
+          seed={bot.threadId}
+          avatar={bot.avatar}
           avatarText={bot.avatarText}
           avatarColor={bot.avatarColor}
           status={liveStatus}

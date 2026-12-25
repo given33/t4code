@@ -1,5 +1,11 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as T4Sqlite from "./T4Sqlite.ts";
 
 it.effect("migrates thread tasks after existing T4 data and prunes all four tables together", () =>
@@ -17,6 +23,7 @@ it.effect("migrates thread tasks after existing T4 data and prunes all four tabl
       "005_ProjectTodoDueDate",
       "006_ProactiveBots",
       "007_BotQuietChecks",
+      "008_BotAvatarSpec",
     ]);
     yield* sql`INSERT INTO t4_bots(thread_id,project_id,name,created_at,updated_at) VALUES ('bot_1','p','Sync Bot','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
     yield* sql`INSERT INTO t4_bot_sentinels(id,bot_thread_id,kind,sentinel_key,created_at,updated_at) VALUES ('sent_1','bot_1','alarm','default','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
@@ -46,4 +53,80 @@ it.effect("migrates thread tasks after existing T4 data and prunes all four tabl
       expect(yield* sql`SELECT * FROM ${sql(table)}`).toEqual([]);
     }
   }).pipe(Effect.provide(T4Sqlite.layerMemory)),
+);
+
+it.effect("upgrades pre-008 databases by adding avatar_spec to existing t4_bots rows", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const tmpDir = yield* fs.makeTempDirectoryScoped({ prefix: "t4-sqlite-upgrade-008-" });
+    const dbDir = path.join(tmpDir, "t4");
+    const dbPath = path.join(dbDir, "t4.sqlite");
+    yield* fs.makeDirectory(dbDir, { recursive: true });
+
+    // Seed an existing pre-008 database where 006 and 007 are already recorded without avatar_spec.
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`
+        CREATE TABLE t4_schema_migrations (
+          id INTEGER PRIMARY KEY,
+          name TEXT NOT NULL,
+          applied_at TEXT NOT NULL
+        )
+      `;
+      for (const [id, name] of [
+        [1, "001_ProjectTodos"],
+        [2, "002_SyncedComposerDrafts"],
+        [3, "003_ThreadTasks"],
+        [4, "004_ExternalWatches"],
+        [5, "005_ProjectTodoDueDate"],
+        [6, "006_ProactiveBots"],
+        [7, "007_BotQuietChecks"],
+      ] as const) {
+        yield* sql`
+          INSERT INTO t4_schema_migrations (id, name, applied_at)
+          VALUES (${id}, ${name}, '2026-12-21T00:00:00.000Z')
+        `;
+      }
+      yield* sql`
+        CREATE TABLE t4_bots (
+          thread_id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          avatar_text TEXT,
+          avatar_color TEXT NOT NULL DEFAULT 'blue',
+          enabled INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `;
+      yield* sql`
+        INSERT INTO t4_bots (thread_id, project_id, name, created_at, updated_at)
+        VALUES ('legacy_bot', 'proj_1', 'Legacy Bot', '2026-12-21T00:00:00.000Z', '2026-12-21T00:00:00.000Z')
+      `;
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+
+    yield* Effect.gen(function* () {
+      const sql = yield* (yield* T4Sqlite.T4Sqlite).getClient;
+      const migrations = yield* sql<{ name: string }>`
+        SELECT name FROM t4_schema_migrations ORDER BY id
+      `;
+      expect(migrations.map((row) => row.name)).toContain("008_BotAvatarSpec");
+
+      const avatarSpec = JSON.stringify({
+        kind: "winkfold",
+        avatarId: "bloom/wink",
+        bgColor: null,
+      });
+      yield* sql`
+        UPDATE t4_bots
+        SET name = 'Upgraded Bot', avatar_spec = ${avatarSpec}
+        WHERE thread_id = 'legacy_bot'
+      `;
+      const rows = yield* sql<{ name: string; avatar_spec: string | null }>`
+        SELECT name, avatar_spec FROM t4_bots WHERE thread_id = 'legacy_bot'
+      `;
+      expect(rows).toEqual([{ name: "Upgraded Bot", avatar_spec: avatarSpec }]);
+    }).pipe(Effect.provide(T4Sqlite.layerFromPath(dbPath).pipe(Layer.provide(NodeServices.layer))));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

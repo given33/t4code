@@ -348,6 +348,16 @@ const migrateBotQuietChecks = Effect.fn("T4Sqlite.migration.007_BotQuietChecks")
     WHERE run_id IS NOT NULL`;
 });
 
+const migrateBotAvatarSpec = Effect.fn("T4Sqlite.migration.008_BotAvatarSpec")(function* (
+  sql: SqlClient.SqlClient,
+) {
+  const botColumns = yield* sql<{ readonly name: string }>`PRAGMA table_info(t4_bots)`;
+  const botColumnNames = new Set(botColumns.map((col) => col.name));
+  if (!botColumnNames.has("avatar_spec")) {
+    yield* sql`ALTER TABLE t4_bots ADD COLUMN avatar_spec TEXT`;
+  }
+});
+
 const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   {
     id: 1,
@@ -364,6 +374,7 @@ const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   { id: 5, name: "005_ProjectTodoDueDate", up: migrateProjectTodoDueDate },
   { id: 6, name: "006_ProactiveBots", up: migrateProactiveBots },
   { id: 7, name: "007_BotQuietChecks", up: migrateBotQuietChecks },
+  { id: 8, name: "008_BotAvatarSpec", up: migrateBotAvatarSpec },
 ];
 
 export class T4Sqlite extends Context.Service<

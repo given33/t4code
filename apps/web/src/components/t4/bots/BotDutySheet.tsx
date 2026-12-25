@@ -5,10 +5,14 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
+  pickDefaultBotWinkfoldAvatar,
+  pickRandomBotWinkfoldAvatar,
+  type T4BotAvatar,
+} from "@t3tools/client-runtime/t4/bot-avatar";
+import {
   formatBotAutonomyLabel,
   formatBotScopeSummary,
   summarizeBotHeartbeat,
-  T4_BOT_AVATAR_COLORS,
   type T4BotAvatarColor,
   type UnifiedBotDispatchedTask,
 } from "@t3tools/client-runtime/t4/proactive-bots";
@@ -24,7 +28,16 @@ import {
 } from "@t3tools/client-runtime/t4/proactive-bot-playbooks";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
-import { T4_BOT_CHARTER_MAX_BYTES, T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR, T4_BOT_PINBOARD_MAX_BYTES, type T4Bot, type T4BotAutonomyLevel, type T4BotQuietCheck, type T4BotSentinel, type T4BotTrustLevel } from "@t3tools/contracts/t4/bot";
+import {
+  T4_BOT_CHARTER_MAX_BYTES,
+  T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
+  T4_BOT_PINBOARD_MAX_BYTES,
+  type T4Bot,
+  type T4BotAutonomyLevel,
+  type T4BotQuietCheck,
+  type T4BotSentinel,
+  type T4BotTrustLevel,
+} from "@t3tools/contracts/t4/bot";
 import { utf8ByteLength } from "@t3tools/contracts/t4/projectTodo";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
@@ -44,6 +57,7 @@ import {
   PlusIcon,
   RotateCcwIcon,
   ShieldCheckIcon,
+  ShuffleIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
   XIcon,
@@ -107,19 +121,10 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { BotAvatarBadge } from "./BotAvatarBadge";
+import { BotAvatarPicker } from "./BotAvatarPicker";
 import { useBotSheetStore } from "./botSheetStore";
 
 const AUTONOMY_LEVELS: ReadonlyArray<T4BotAutonomyLevel> = ["observe", "bounded", "autonomous"];
-
-const COLOR_SWATCH_DOT_CLASSES: Record<T4BotAvatarColor, string> = {
-  blue: "bg-primary",
-  amber: "bg-warning",
-  rose: "bg-destructive",
-  emerald: "bg-success",
-  violet: "bg-accent-foreground",
-  cyan: "bg-info",
-  slate: "bg-muted-foreground",
-};
 
 function GovernedProjectsPicker(props: {
   readonly environmentId: EnvironmentId;
@@ -365,6 +370,7 @@ function BotDutyForm(props: {
 
   const [draftName, setDraftName] = useState<string | null>(null);
   const [draftRoleSubtitle, setDraftRoleSubtitle] = useState<string | null>(null);
+  const [draftAvatar, setDraftAvatar] = useState<T4BotAvatar | null | undefined>(undefined);
   const [draftAvatarText, setDraftAvatarText] = useState<string | null>(null);
   const [draftAvatarColor, setDraftAvatarColor] = useState<T4BotAvatarColor | null>(null);
   const [draftProjectIds, setDraftProjectIds] = useState<ReadonlyArray<ProjectId> | null>(null);
@@ -389,6 +395,7 @@ function BotDutyForm(props: {
     const localizedSubtitle = formatBotPlaybookDefaultSubtitle(playbook.id, m);
     if (localizedName) setDraftName(localizedName);
     setDraftRoleSubtitle(localizedSubtitle);
+    if (playbook.defaultAvatar !== null) setDraftAvatar(playbook.defaultAvatar);
     if (playbook.defaultAvatarText) setDraftAvatarText(playbook.defaultAvatarText);
     setDraftAvatarColor(playbook.defaultAvatarColor);
     setDraftProjectIds(
@@ -415,6 +422,7 @@ function BotDutyForm(props: {
 
   const name = draftName ?? bot?.name ?? (props.threadTitle || "Proactive Bot");
   const roleSubtitle = draftRoleSubtitle ?? bot?.roleSubtitle ?? "";
+  const avatar = draftAvatar !== undefined ? draftAvatar : (bot?.avatar ?? null);
   const avatarText = draftAvatarText ?? bot?.avatarText ?? "";
   const avatarColor = draftAvatarColor ?? bot?.avatarColor ?? pickDefaultBotAvatarColor(name);
   const assignedProjectIds = draftProjectIds ?? defaultInitialProjectIds;
@@ -449,6 +457,11 @@ function BotDutyForm(props: {
         roleSubtitle: roleSubtitle.trim(),
         avatarText: trimmedAvatar.length > 0 ? trimmedAvatar.slice(0, 4) : null,
         avatarColor,
+        ...(draftAvatar !== undefined
+          ? { avatar: draftAvatar }
+          : bot === null
+            ? { avatar: pickDefaultBotWinkfoldAvatar(props.threadId) }
+            : {}),
         enabled: overrideEnabled ?? bot?.enabled ?? true,
         autonomyLevel,
         charterMd,
@@ -492,9 +505,12 @@ function BotDutyForm(props: {
         },
       });
     }
+    const avatarUnsupportedByServer =
+      draftAvatar !== undefined && result.value.bot.avatar === undefined;
     setBusy(false);
     setDraftName(null);
     setDraftRoleSubtitle(null);
+    setDraftAvatar(undefined);
     setDraftAvatarText(null);
     setDraftAvatarColor(null);
     setDraftProjectIds(null);
@@ -504,10 +520,18 @@ function BotDutyForm(props: {
     setDraftPinboard(null);
     setDraftMaxWakes(null);
     setSelectedPlaybookId(null);
-    toastManager.add({
-      type: "success",
-      title: bot ? gt`Bot Duty updated` : gt`Promoted thread to Proactive Bot`,
-    });
+    toastManager.add(
+      avatarUnsupportedByServer
+        ? {
+            type: "warning",
+            title: gt`Bot saved, but custom avatar was not saved`,
+            description: gt`Update this environment to save custom Bot avatars.`,
+          }
+        : {
+            type: "success",
+            title: bot ? gt`Bot Duty updated` : gt`Promoted thread to Proactive Bot`,
+          },
+    );
   };
 
   const handleUndoPinboard = async () => {
@@ -623,6 +647,8 @@ function BotDutyForm(props: {
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <BotAvatarBadge
               name={name}
+              seed={props.threadId}
+              avatar={avatar}
               avatarText={avatarText || null}
               avatarColor={avatarColor}
               status={bot === null ? null : bot.enabled ? "armed" : "paused"}
@@ -1032,30 +1058,16 @@ function BotDutyForm(props: {
 
         {activeTab === "settings" ? (
           <>
-            <div className="grid gap-3 sm:grid-cols-[1fr_5.5rem]">
-              <div className="flex flex-col gap-1.5">
-                <Label>
-                  <T>Bot name</T>
-                </Label>
-                <Input
-                  value={name}
-                  disabled={!props.canOperate || busy}
-                  onChange={(event) => setDraftName(event.currentTarget.value)}
-                  placeholder={gt`e.g. Release Assistant`}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label>
-                  <T>Avatar</T>
-                </Label>
-                <Input
-                  maxLength={4}
-                  value={avatarText}
-                  disabled={!props.canOperate || busy}
-                  onChange={(event) => setDraftAvatarText(event.currentTarget.value)}
-                  placeholder="AI"
-                />
-              </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>
+                <T>Bot name</T>
+              </Label>
+              <Input
+                value={name}
+                disabled={!props.canOperate || busy}
+                onChange={(event) => setDraftName(event.currentTarget.value)}
+                placeholder={gt`e.g. Release Assistant`}
+              />
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -1073,29 +1085,19 @@ function BotDutyForm(props: {
 
             <div className="flex flex-col gap-1.5">
               <Label>
-                <T>Badge color</T>
+                <T>Avatar</T>
               </Label>
-              <div className="flex items-center gap-2">
-                {T4_BOT_AVATAR_COLORS.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    aria-label={color}
-                    disabled={!props.canOperate || busy}
-                    onClick={() => setDraftAvatarColor(color)}
-                    className={cn(
-                      "inline-flex size-6 cursor-pointer items-center justify-center rounded-full border transition-transform",
-                      avatarColor === color
-                        ? "scale-110 border-foreground ring-2 ring-ring/40"
-                        : "border-border opacity-75 hover:opacity-100",
-                    )}
-                  >
-                    <span
-                      className={cn("size-3.5 rounded-full", COLOR_SWATCH_DOT_CLASSES[color])}
-                    />
-                  </button>
-                ))}
-              </div>
+              <BotAvatarPicker
+                name={name}
+                seed={props.threadId}
+                avatar={avatar}
+                avatarText={avatarText}
+                avatarColor={avatarColor}
+                disabled={!props.canOperate || busy}
+                onChangeAvatar={setDraftAvatar}
+                onChangeAvatarText={setDraftAvatarText}
+                onChangeAvatarColor={setDraftAvatarColor}
+              />
             </div>
 
             <GovernedProjectsPicker
@@ -1668,6 +1670,10 @@ export function HireBotDialogHost() {
   const [roleSubtitle, setRoleSubtitle] = useState(() =>
     formatBotPlaybookDefaultSubtitle(initialPreset.id, m),
   );
+  const [avatar, setAvatar] = useState<T4BotAvatar>(
+    () => initialPreset.defaultAvatar ?? pickRandomBotWinkfoldAvatar(),
+  );
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [avatarText, setAvatarText] = useState(initialPreset.defaultAvatarText);
   const [avatarColor, setAvatarColor] = useState<T4BotAvatarColor>(
     initialPreset.defaultAvatarColor,
@@ -1680,6 +1686,9 @@ export function HireBotDialogHost() {
     setPlaybookId(preset.id);
     setName(formatBotPlaybookDefaultName(preset.id, m));
     setRoleSubtitle(formatBotPlaybookDefaultSubtitle(preset.id, m));
+    if (preset.defaultAvatar !== null) {
+      setAvatar(preset.defaultAvatar);
+    }
     setAvatarText(preset.defaultAvatarText);
     setAvatarColor(preset.defaultAvatarColor);
     if (preset.id === "custom-specialist") {
@@ -1763,6 +1772,7 @@ export function HireBotDialogHost() {
         roleSubtitle: roleSubtitle.trim(),
         avatarText: avatarText.trim() ? avatarText.trim().slice(0, 4) : null,
         avatarColor,
+        avatar,
         enabled: true,
         autonomyLevel: preset.autonomyLevel,
         charterMd: preset.charterMd,
@@ -1803,7 +1813,9 @@ export function HireBotDialogHost() {
       }
     }
 
+    const avatarUnsupportedByServer = promoted.value.bot.avatar === undefined;
     setBusy(false);
+    setAvatarPickerOpen(false);
     closeHireDialog();
     setSidebarBotsOnlyFilter(true);
     if (sentinelError !== null) {
@@ -1811,6 +1823,12 @@ export function HireBotDialogHost() {
         type: "error",
         title: gt`Specialist hired, but sentinel could not start`,
         description: sentinelError,
+      });
+    } else if (avatarUnsupportedByServer) {
+      toastManager.add({
+        type: "warning",
+        title: gt`Bot saved, but custom avatar was not saved`,
+        description: gt`Update this environment to save custom Bot avatars.`,
       });
     } else {
       toastManager.add({
@@ -1891,61 +1909,87 @@ export function HireBotDialogHost() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <BotAvatarBadge
-                name={name || gt`New Bot`}
-                avatarText={avatarText || null}
-                avatarColor={avatarColor}
-                status="armed"
-                size="lg"
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={gt`Choose avatar`}
+                onClick={() => setAvatarPickerOpen((open) => !open)}
+                className="cursor-pointer rounded-xl outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <BotAvatarBadge
+                  name={name || gt`New Bot`}
+                  avatar={avatar}
+                  avatarText={avatarText || null}
+                  avatarColor={avatarColor}
+                  status="armed"
+                  size="lg"
+                />
+              </button>
+              <Input
+                value={name}
+                disabled={busy}
+                onChange={(event) => setName(event.currentTarget.value)}
+                placeholder={gt`Bot name (e.g. Release Assistant)`}
+                className="flex-1"
               />
-              <div className="grid flex-1 gap-2 sm:grid-cols-[1fr_5rem]">
-                <Input
-                  value={name}
-                  disabled={busy}
-                  onChange={(event) => setName(event.currentTarget.value)}
-                  placeholder={gt`Bot name (e.g. Release Assistant)`}
-                />
-                <Input
-                  maxLength={4}
-                  value={avatarText}
-                  disabled={busy}
-                  onChange={(event) => setAvatarText(event.currentTarget.value)}
-                  placeholder="AI"
-                />
-              </div>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="outline"
+                      aria-label={gt`Random avatar`}
+                      disabled={busy}
+                      onClick={() =>
+                        setAvatar(
+                          pickRandomBotWinkfoldAvatar({
+                            excludeAvatarId: avatar.kind === "winkfold" ? avatar.avatarId : null,
+                          }),
+                        )
+                      }
+                    />
+                  }
+                >
+                  <ShuffleIcon className="size-3.5" />
+                </TooltipTrigger>
+                <TooltipPopup side="top">
+                  <T>Random avatar</T>
+                </TooltipPopup>
+              </Tooltip>
+              <Button
+                type="button"
+                size="xs"
+                variant={avatarPickerOpen ? "secondary" : "outline"}
+                disabled={busy}
+                onClick={() => setAvatarPickerOpen((open) => !open)}
+              >
+                <T>Avatar</T>
+              </Button>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-              <Input
-                maxLength={160}
-                value={roleSubtitle}
+            {avatarPickerOpen ? (
+              <BotAvatarPicker
+                name={name}
+                avatar={avatar}
+                avatarText={avatarText}
+                avatarColor={avatarColor}
                 disabled={busy}
-                onChange={(event) => setRoleSubtitle(event.currentTarget.value)}
-                placeholder={gt`Short role description (optional)`}
+                hideHeader
+                onChangeAvatar={setAvatar}
+                onChangeAvatarText={setAvatarText}
+                onChangeAvatarColor={setAvatarColor}
               />
-              <div className="flex items-center gap-1.5">
-                {T4_BOT_AVATAR_COLORS.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    aria-label={color}
-                    disabled={busy}
-                    onClick={() => setAvatarColor(color)}
-                    className={cn(
-                      "inline-flex size-6 cursor-pointer items-center justify-center rounded-full border",
-                      avatarColor === color
-                        ? "scale-110 border-foreground ring-2 ring-ring/40"
-                        : "border-border opacity-75 hover:opacity-100",
-                    )}
-                  >
-                    <span
-                      className={cn("size-3.5 rounded-full", COLOR_SWATCH_DOT_CLASSES[color])}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
+            ) : null}
+
+            <Input
+              maxLength={160}
+              value={roleSubtitle}
+              disabled={busy}
+              onChange={(event) => setRoleSubtitle(event.currentTarget.value)}
+              placeholder={gt`Short role description (optional)`}
+            />
 
             {effectiveEnvId ? (
               <>

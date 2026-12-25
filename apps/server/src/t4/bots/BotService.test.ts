@@ -1,10 +1,20 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { CommandId, ContextTransferId, EnvironmentId, EventId, MessageId, ProjectId, ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  ContextTransferId,
+  EnvironmentId,
+  EventId,
+  MessageId,
+  ProjectId,
+  ProviderThreadId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { T4_BOT_PLAYBOOKS } from "@t3tools/contracts/t4/bot";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -1293,6 +1303,7 @@ it.effect(
           roleSubtitle: assistantPreset.defaultRoleSubtitle,
           avatarText: assistantPreset.defaultAvatarText,
           avatarColor: assistantPreset.defaultAvatarColor,
+          avatar: assistantPreset.defaultAvatar,
           autonomyLevel: assistantPreset.autonomyLevel,
           maxWakesPerHour: assistantPreset.maxWakesPerHour,
           charterMd: assistantPreset.charterMd,
@@ -1302,6 +1313,23 @@ it.effect(
         expect(upserted.bot.peerEnvironmentIds).toEqual([peerEnvId]);
         expect(upserted.bot.avatarText).toBe("GA");
         expect(upserted.bot.avatarColor).toBe("rose");
+        expect(upserted.bot.avatar).toEqual(assistantPreset.defaultAvatar);
+
+        const switchedToMonogram = yield* bots.upsertBot({
+          threadId: gmailThread.id,
+          avatar: { kind: "monogram" },
+        });
+        expect(switchedToMonogram.bot.avatar).toEqual({ kind: "monogram" });
+
+        const switchedBackToWinkfold = yield* bots.upsertBot({
+          threadId: gmailThread.id,
+          avatar: { kind: "winkfold", avatarId: "pixels/headphones", bgColor: "#EDE9FE" },
+        });
+        expect(switchedBackToWinkfold.bot.avatar).toEqual({
+          kind: "winkfold",
+          avatarId: "pixels/headphones",
+          bgColor: "#EDE9FE",
+        });
 
         const prepared = yield* bots.prepareBotTurn({
           threadId: gmailThread.id,

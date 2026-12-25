@@ -1,6 +1,73 @@
-import { CommandId, EnvironmentId, MessageId, PositiveInt, ProjectId, type ProviderThreadId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2Notification, OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import { pickDefaultBotAvatarColor, T4_BOT_AVATAR_COLORS, T4_BOT_CHARTER_MAX_BYTES, T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR, T4_BOT_DISPATCHED_TASKS_LIMIT, T4_BOT_INBOX_SUMMARY_MAX_BYTES, T4_BOT_MAX_ACTIVE_ALARMS, T4_BOT_PINBOARD_HISTORY_LIMIT, T4_BOT_PINBOARD_MAX_BYTES, T4_BOT_QUIET_CHECKS_HISTORY_LIMIT, T4_BOT_SENTINEL_CURSOR_MAX_BYTES, type T4Bot, type T4BotAutonomyLevel, type T4BotAvatarColor, type T4BotDemoteInput, type T4BotDemoteResult, type T4BotDispatchedPeerTask, type T4BotDispatchedPeerTaskState, T4BotError, type T4BotEvent, type T4BotInboxAckDeliveryInput, type T4BotInboxAckDeliveryResult, T4BotInboxId, type T4BotInboxItem, T4BotInboxOption, type T4BotInboxRespondInput, type T4BotInboxRespondResult, type T4BotNoUpdateInput, type T4BotNoUpdateResult, type T4BotPinUpdateInput, type T4BotPinUpdateResult, T4BotPinboardRevisionEntry, T4BotQuietCheckId, type T4BotQuietCheck, type T4BotRegistrySnapshot, T4BotSentinelId, type T4BotSentinel, type T4BotSentinelRemoveInput, type T4BotSentinelRemoveResult, type T4BotSentinelStatusInput, type T4BotSentinelStatusResult, type T4BotSentinelUpsertInput, type T4BotSentinelUpsertResult, type T4BotSetAlarmInput, type T4BotSetAlarmResult, type T4BotSnapshotStatus, type T4BotSubmitInboxInput, type T4BotSubmitInboxResult, type T4BotTrustLevel, type T4BotUndoPinboardInput, type T4BotUndoPinboardResult, type T4BotUpsertInput, type T4BotUpsertResult } from "@t3tools/contracts/t4/bot";
+import {
+  CommandId,
+  EnvironmentId,
+  MessageId,
+  PositiveInt,
+  ProjectId,
+  type ProviderThreadId,
+  type RunId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Notification,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  pickDefaultBotAvatarColor,
+  T4_BOT_AVATAR_COLORS,
+  T4_BOT_CHARTER_MAX_BYTES,
+  T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
+  T4_BOT_DISPATCHED_TASKS_LIMIT,
+  T4_BOT_INBOX_SUMMARY_MAX_BYTES,
+  T4_BOT_MAX_ACTIVE_ALARMS,
+  T4_BOT_PINBOARD_HISTORY_LIMIT,
+  T4_BOT_PINBOARD_MAX_BYTES,
+  T4_BOT_QUIET_CHECKS_HISTORY_LIMIT,
+  T4_BOT_SENTINEL_CURSOR_MAX_BYTES,
+  T4BotAvatar,
+  type T4Bot,
+  type T4BotAutonomyLevel,
+  type T4BotAvatarColor,
+  type T4BotDemoteInput,
+  type T4BotDemoteResult,
+  type T4BotDispatchedPeerTask,
+  type T4BotDispatchedPeerTaskState,
+  T4BotError,
+  type T4BotEvent,
+  type T4BotInboxAckDeliveryInput,
+  type T4BotInboxAckDeliveryResult,
+  T4BotInboxId,
+  type T4BotInboxItem,
+  T4BotInboxOption,
+  type T4BotInboxRespondInput,
+  type T4BotInboxRespondResult,
+  type T4BotNoUpdateInput,
+  type T4BotNoUpdateResult,
+  type T4BotPinUpdateInput,
+  type T4BotPinUpdateResult,
+  T4BotPinboardRevisionEntry,
+  T4BotQuietCheckId,
+  type T4BotQuietCheck,
+  type T4BotRegistrySnapshot,
+  T4BotSentinelId,
+  type T4BotSentinel,
+  type T4BotSentinelRemoveInput,
+  type T4BotSentinelRemoveResult,
+  type T4BotSentinelStatusInput,
+  type T4BotSentinelStatusResult,
+  type T4BotSentinelUpsertInput,
+  type T4BotSentinelUpsertResult,
+  type T4BotSetAlarmInput,
+  type T4BotSetAlarmResult,
+  type T4BotSnapshotStatus,
+  type T4BotSubmitInboxInput,
+  type T4BotSubmitInboxResult,
+  type T4BotTrustLevel,
+  type T4BotUndoPinboardInput,
+  type T4BotUndoPinboardResult,
+  type T4BotUpsertInput,
+  type T4BotUpsertResult,
+} from "@t3tools/contracts/t4/bot";
 import { utf8ByteLength } from "@t3tools/contracts/t4/projectTodo";
 import {
   formatT4BotDutyInstructions,
@@ -68,6 +135,10 @@ const EnvironmentIdArrayJson = Schema.fromJsonString(Schema.Array(EnvironmentId)
 const encodeEnvironmentIdArray = Schema.encodeEffect(EnvironmentIdArrayJson);
 const decodeEnvironmentIdArray = Schema.decodeUnknownOption(EnvironmentIdArrayJson);
 
+const BotAvatarJson = Schema.fromJsonString(T4BotAvatar);
+const encodeBotAvatar = Schema.encodeEffect(BotAvatarJson);
+const decodeBotAvatar = Schema.decodeUnknownOption(BotAvatarJson);
+
 const VALID_AVATAR_COLORS = new Set<string>(T4_BOT_AVATAR_COLORS);
 const normalizeAvatarColor = (value: string | null | undefined, seed: string): T4BotAvatarColor =>
   value && VALID_AVATAR_COLORS.has(value)
@@ -92,6 +163,7 @@ export interface BotRow {
   readonly role_subtitle: string;
   readonly avatar_text: string | null;
   readonly avatar_color: string;
+  readonly avatar_spec: string | null;
   readonly enabled: number;
   readonly autonomy_level: T4BotAutonomyLevel;
   readonly charter_md: string;
@@ -240,6 +312,7 @@ export const mapBotRow = (row: BotRow, nowMs: number): T4Bot => ({
   roleSubtitle: row.role_subtitle ?? "",
   avatarText: row.avatar_text ?? null,
   avatarColor: normalizeAvatarColor(row.avatar_color, row.name),
+  avatar: row.avatar_spec ? Option.getOrElse(decodeBotAvatar(row.avatar_spec), () => null) : null,
   enabled: row.enabled === 1,
   autonomyLevel: row.autonomy_level,
   charterMd: row.charter_md,
@@ -710,6 +783,12 @@ const make = Effect.gen(function* () {
                   ? null
                   : input.avatarText.trim() || null;
               const avatarColor = normalizeAvatarColor(input.avatarColor, name);
+              const avatarSpec =
+                input.avatar === undefined || input.avatar === null
+                  ? null
+                  : yield* encodeBotAvatar(input.avatar).pipe(
+                      Effect.mapError(() => storageFailure()),
+                    );
               const wantsEnabled = input.enabled !== false;
               const isArchived = shell?.archivedAt !== null && shell?.archivedAt !== undefined;
               const enabled = wantsEnabled && !isArchived ? 1 : 0;
@@ -720,12 +799,12 @@ const make = Effect.gen(function* () {
               const maxWakesPerHour = input.maxWakesPerHour ?? T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR;
               yield* sql`INSERT INTO t4_bots (
                 thread_id, project_id, assigned_project_ids_json, peer_environment_ids_json, name,
-                role_subtitle, avatar_text, avatar_color, enabled, archived_paused, autonomy_level,
+                role_subtitle, avatar_text, avatar_color, avatar_spec, enabled, archived_paused, autonomy_level,
                 charter_md, pinboard_md, pinboard_history_json, max_wakes_per_hour,
                 charter_rev, pinboard_rev, created_at, updated_at
               ) VALUES (
                 ${input.threadId}, ${projectId}, ${assignedJson}, ${peerEnvJson}, ${name},
-                ${roleSubtitle}, ${avatarText}, ${avatarColor}, ${enabled}, ${archivedPaused}, ${autonomyLevel},
+                ${roleSubtitle}, ${avatarText}, ${avatarColor}, ${avatarSpec}, ${enabled}, ${archivedPaused}, ${autonomyLevel},
                 ${charterMd}, ${pinboardMd}, '[]', ${maxWakesPerHour},
                 1, 1, ${nowIso}, ${nowIso}
               )`;
@@ -831,6 +910,14 @@ const make = Effect.gen(function* () {
               input.avatarColor === undefined
                 ? normalizeAvatarColor(existing.avatar_color, nextName)
                 : input.avatarColor;
+            const nextAvatarSpec =
+              input.avatar === undefined
+                ? existing.avatar_spec
+                : input.avatar === null
+                  ? null
+                  : yield* encodeBotAvatar(input.avatar).pipe(
+                      Effect.mapError(() => storageFailure()),
+                    );
             const isArchived = shell?.archivedAt !== null && shell?.archivedAt !== undefined;
             const desiredEnabled =
               input.enabled === undefined
@@ -851,6 +938,7 @@ const make = Effect.gen(function* () {
               role_subtitle = ${nextRoleSubtitle},
               avatar_text = ${nextAvatarText},
               avatar_color = ${nextAvatarColor},
+              avatar_spec = ${nextAvatarSpec},
               enabled = ${nextEnabled},
               archived_paused = ${nextArchivedPaused},
               autonomy_level = ${nextAutonomy},

@@ -5,11 +5,13 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
-  deriveBotMonogram,
+  pickRandomBotWinkfoldAvatar,
+  type T4BotAvatar,
+} from "@t3tools/client-runtime/t4/bot-avatar";
+import {
   formatBotMachineBadge,
   formatBotScopeSummary,
   summarizeBotHeartbeat,
-  T4_BOT_AVATAR_COLORS,
   type T4BotAvatarColor,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
@@ -71,6 +73,10 @@ import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { openSettings } from "../settings/settings-navigation";
 import { MobileBotInboxDecisionCard } from "../threads/t4/BotInboxCard";
+import { MobileBotAvatar } from "./MobileBotAvatar";
+import { MobileBotAvatarPicker } from "./MobileBotAvatarPicker";
+
+export { MobileBotAvatar };
 
 const FilterResetGlass = withUniwind(GlassView, {
   style: { fromClassName: "className" },
@@ -78,16 +84,6 @@ const FilterResetGlass = withUniwind(GlassView, {
 
 type BotScopeFilter = "all" | "global" | "workspace";
 type BotFilterMenuId = "environment" | "scope";
-
-const AVATAR_SURFACE_CLASSES: Record<T4BotAvatarColor, { surface: string; text: string }> = {
-  blue: { surface: "bg-primary/15 border-primary/25", text: "text-primary" },
-  amber: { surface: "bg-warning/20 border-warning/35", text: "text-warning-foreground" },
-  rose: { surface: "bg-danger/15 border-danger/25", text: "text-danger-foreground" },
-  emerald: { surface: "bg-success/15 border-success/30", text: "text-success-foreground" },
-  violet: { surface: "bg-subtle-strong border-border", text: "text-foreground" },
-  cyan: { surface: "bg-primary/12 border-primary/20", text: "text-primary" },
-  slate: { surface: "bg-subtle-strong border-border", text: "text-foreground-secondary" },
-};
 
 function resolveFirstProviderModelSelection(
   providers: ReadonlyArray<ServerProvider>,
@@ -100,39 +96,6 @@ function resolveFirstProviderModelSelection(
     }
   }
   return null;
-}
-
-export function MobileBotAvatar(props: {
-  readonly name: string;
-  readonly avatarText?: string | null | undefined;
-  readonly avatarColor?: T4BotAvatarColor | undefined;
-  readonly statusTone: "decision" | "armed" | "paused";
-}) {
-  const palette = AVATAR_SURFACE_CLASSES[props.avatarColor ?? "blue"];
-  const monogram = deriveBotMonogram(props.name, props.avatarText);
-  const dotClass =
-    props.statusTone === "decision"
-      ? "bg-warning"
-      : props.statusTone === "paused"
-        ? "bg-foreground-muted"
-        : "bg-success";
-
-  return (
-    <View
-      className={cn(
-        "relative h-10 w-10 shrink-0 items-center justify-center rounded-xl border",
-        palette.surface,
-      )}
-    >
-      <Text className={cn("font-t3-bold text-xs", palette.text)}>{monogram}</Text>
-      <View
-        className={cn(
-          "absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-card",
-          dotClass,
-        )}
-      />
-    </View>
-  );
 }
 
 function MobileBotContactRow(props: {
@@ -178,6 +141,8 @@ function MobileBotContactRow(props: {
     >
       <MobileBotAvatar
         name={bot.name}
+        seed={bot.threadId}
+        avatar={bot.avatar}
         avatarText={bot.avatarText}
         avatarColor={bot.avatarColor}
         statusTone={statusTone}
@@ -263,6 +228,10 @@ function MobileHireBotSheet(props: {
   const [roleSubtitle, setRoleSubtitle] = useState(() =>
     formatBotPlaybookDefaultSubtitle(firstPreset.id, m),
   );
+  const [avatar, setAvatar] = useState<T4BotAvatar>(
+    () => firstPreset.defaultAvatar ?? pickRandomBotWinkfoldAvatar(),
+  );
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [avatarText, setAvatarText] = useState(firstPreset.defaultAvatarText);
   const [avatarColor, setAvatarColor] = useState<T4BotAvatarColor>(firstPreset.defaultAvatarColor);
   const [assignedProjectIds, setAssignedProjectIds] = useState<ReadonlyArray<ProjectId>>([]);
@@ -284,6 +253,9 @@ function MobileHireBotSheet(props: {
     setPlaybookId(preset.id);
     setName(formatBotPlaybookDefaultName(preset.id, m));
     setRoleSubtitle(formatBotPlaybookDefaultSubtitle(preset.id, m));
+    if (preset.defaultAvatar !== null) {
+      setAvatar(preset.defaultAvatar);
+    }
     setAvatarText(preset.defaultAvatarText);
     setAvatarColor(preset.defaultAvatarColor);
     if (preset.id === "custom-specialist") {
@@ -357,6 +329,7 @@ function MobileHireBotSheet(props: {
         roleSubtitle: roleSubtitle.trim(),
         avatarText: avatarText.trim() ? avatarText.trim().slice(0, 4) : null,
         avatarColor,
+        avatar,
         enabled: true,
         autonomyLevel: preset.autonomyLevel,
         charterMd: preset.charterMd,
@@ -396,9 +369,15 @@ function MobileHireBotSheet(props: {
       }
     }
 
+    const avatarUnsupportedByServer = promoted.value.bot.avatar === undefined;
     setBusy(false);
     if (sentinelError !== null) {
       Dialog.alert(gt`Specialist hired, but sentinel could not start`, sentinelError);
+    } else if (avatarUnsupportedByServer) {
+      Dialog.alert(
+        gt`Bot saved, but custom avatar was not saved`,
+        gt`Update this environment to save custom Bot avatars.`,
+      );
     }
     props.onHired(effectiveEnvId, threadId);
   };
@@ -450,13 +429,22 @@ function MobileHireBotSheet(props: {
         </FormSection>
 
         <FormSection title={gt`Identity & Avatar`}>
-          <View className="flex-row items-center gap-3">
-            <MobileBotAvatar
-              name={name || gt`New Bot`}
-              avatarText={avatarText || null}
-              avatarColor={avatarColor}
-              statusTone="armed"
-            />
+          <View className="flex-row items-center gap-2.5">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Choose avatar`}
+              disabled={busy}
+              onPress={() => setAvatarPickerOpen((open) => !open)}
+              className="active:opacity-75"
+            >
+              <MobileBotAvatar
+                name={name || gt`New Bot`}
+                avatar={avatar}
+                avatarText={avatarText || null}
+                avatarColor={avatarColor}
+                statusTone="armed"
+              />
+            </Pressable>
             <TextInput
               value={name}
               editable={!busy}
@@ -464,15 +452,28 @@ function MobileHireBotSheet(props: {
               placeholder={gt`Bot name (e.g. Release Assistant)`}
               className="flex-1 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
             />
-            <TextInput
-              value={avatarText}
-              editable={!busy}
-              maxLength={4}
-              onChangeText={setAvatarText}
-              placeholder="AI"
-              className="w-16 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-center text-sm text-foreground"
+            <Button
+              label={gt`Avatar`}
+              size="compact"
+              tone={avatarPickerOpen ? "primary" : "secondary"}
+              disabled={busy}
+              onPress={() => setAvatarPickerOpen((open) => !open)}
             />
           </View>
+          {avatarPickerOpen ? (
+            <View className="mt-2">
+              <MobileBotAvatarPicker
+                name={name}
+                avatar={avatar}
+                avatarText={avatarText}
+                avatarColor={avatarColor}
+                disabled={busy}
+                onChangeAvatar={setAvatar}
+                onChangeAvatarText={setAvatarText}
+                onChangeAvatarColor={setAvatarColor}
+              />
+            </View>
+          ) : null}
           <TextInput
             value={roleSubtitle}
             editable={!busy}
@@ -480,18 +481,6 @@ function MobileHireBotSheet(props: {
             placeholder={gt`Short role description (optional)`}
             className="mt-2 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
           />
-          <View className="mt-2 flex-row flex-wrap gap-2">
-            {T4_BOT_AVATAR_COLORS.map((color) => (
-              <Button
-                key={color}
-                label={color}
-                size="compact"
-                tone={avatarColor === color ? "primary" : "secondary"}
-                disabled={busy}
-                onPress={() => setAvatarColor(color)}
-              />
-            ))}
-          </View>
         </FormSection>
 
         <FormSection title={gt`Workspace scope`}>

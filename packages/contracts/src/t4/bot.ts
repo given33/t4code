@@ -78,6 +78,36 @@ export const T4_BOT_AVATAR_COLORS = [
 export const T4BotAvatarColor = Schema.Literals(T4_BOT_AVATAR_COLORS);
 export type T4BotAvatarColor = typeof T4BotAvatarColor.Type;
 
+export const T4_BOT_WINKFOLD_PACKS = [
+  "bloom",
+  "pixels",
+  "blots",
+  "blocks",
+  "profiles",
+  "doodles",
+  "stamps",
+  "bauhaus",
+] as const;
+export const T4BotWinkfoldPack = Schema.Literals(T4_BOT_WINKFOLD_PACKS);
+export type T4BotWinkfoldPack = typeof T4BotWinkfoldPack.Type;
+
+export const T4BotAvatarHexColor = TrimmedNonEmptyString.check(
+  Schema.isPattern(/^#[0-9A-Fa-f]{6}$/),
+);
+export type T4BotAvatarHexColor = typeof T4BotAvatarHexColor.Type;
+
+export const T4BotAvatar = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("winkfold"),
+    avatarId: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
+    bgColor: Schema.optional(Schema.NullOr(T4BotAvatarHexColor)),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("monogram"),
+  }),
+]);
+export type T4BotAvatar = typeof T4BotAvatar.Type;
+
 export function pickDefaultBotAvatarColor(seed: string): T4BotAvatarColor {
   let hash = 0;
   for (let index = 0; index < seed.length; index += 1) {
@@ -139,6 +169,7 @@ export const T4Bot = Schema.Struct({
   roleSubtitle: Schema.String,
   avatarText: Schema.NullOr(Schema.String),
   avatarColor: T4BotAvatarColor,
+  avatar: Schema.optional(Schema.NullOr(T4BotAvatar)),
   enabled: Schema.Boolean,
   autonomyLevel: T4BotAutonomyLevel,
   charterMd: Schema.String,
@@ -365,6 +396,7 @@ export const T4BotUpsertInput = Schema.Struct({
   roleSubtitle: Schema.optional(Schema.String.check(Schema.isMaxLength(160))),
   avatarText: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(4)))),
   avatarColor: Schema.optional(T4BotAvatarColor),
+  avatar: Schema.optional(Schema.NullOr(T4BotAvatar)),
   enabled: Schema.optional(Schema.Boolean),
   autonomyLevel: Schema.optional(T4BotAutonomyLevel),
   charterMd: Schema.optional(Schema.String),
@@ -492,6 +524,7 @@ export interface T4BotPlaybookPreset {
   readonly defaultRoleSubtitle: string;
   readonly defaultAvatarText: string;
   readonly defaultAvatarColor: T4BotAvatarColor;
+  readonly defaultAvatar: T4BotAvatar | null;
   readonly defaultScope: "global" | "project";
   readonly autonomyLevel: T4BotAutonomyLevel;
   readonly maxWakesPerHour: number;
@@ -507,6 +540,7 @@ export const T4_BOT_PLAYBOOKS: ReadonlyArray<T4BotPlaybookPreset> = [
     defaultRoleSubtitle: "",
     defaultAvatarText: "",
     defaultAvatarColor: "blue",
+    defaultAvatar: null,
     defaultScope: "project",
     autonomyLevel: "bounded",
     maxWakesPerHour: 6,
@@ -520,6 +554,11 @@ export const T4_BOT_PLAYBOOKS: ReadonlyArray<T4BotPlaybookPreset> = [
     defaultRoleSubtitle: "CI checks, pull requests & repository maintenance",
     defaultAvatarText: "RM",
     defaultAvatarColor: "blue",
+    defaultAvatar: {
+      kind: "winkfold",
+      avatarId: "pixels/headphones",
+      bgColor: "#EDE9FE",
+    },
     defaultScope: "project",
     autonomyLevel: "bounded",
     maxWakesPerHour: 6,
@@ -546,6 +585,11 @@ export const T4_BOT_PLAYBOOKS: ReadonlyArray<T4BotPlaybookPreset> = [
     defaultRoleSubtitle: "Cross-project digests, scheduling & drafted replies",
     defaultAvatarText: "GA",
     defaultAvatarColor: "rose",
+    defaultAvatar: {
+      kind: "winkfold",
+      avatarId: "bloom/wink",
+      bgColor: null,
+    },
     defaultScope: "global",
     autonomyLevel: "bounded",
     maxWakesPerHour: 6,
@@ -573,6 +617,11 @@ export const T4_BOT_PLAYBOOKS: ReadonlyArray<T4BotPlaybookPreset> = [
     defaultRoleSubtitle: "Scheduled health checks, threshold alerts & follow-ups",
     defaultAvatarText: "MA",
     defaultAvatarColor: "emerald",
+    defaultAvatar: {
+      kind: "winkfold",
+      avatarId: "blots/hehe",
+      bgColor: null,
+    },
     defaultScope: "project",
     autonomyLevel: "bounded",
     maxWakesPerHour: 6,

@@ -10,7 +10,7 @@ import type { ProjectEntry } from "@t3tools/contracts/project";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { PullRequestContextMetadata } from "@t3tools/contracts/composerContext";
 import type { ServerProviderSkill, ServerProviderSlashCommand } from "@t3tools/contracts/server";
-import type { T4BotAvatarColor } from "@t3tools/contracts/t4/bot";
+import type { T4BotAvatar, T4BotAvatarColor } from "@t3tools/contracts/t4/bot";
 import {
   BlocksIcon,
   FolderIcon,
@@ -93,6 +93,7 @@ export type ComposerCommandItem =
       label: string;
       description: string;
       isBot?: boolean;
+      botAvatar?: T4BotAvatar | null;
       botAvatarText?: string | null;
       botAvatarColor?: T4BotAvatarColor;
       botRole?: string;
@@ -381,6 +382,8 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         props.item.isBot ? (
           <BotAvatarBadge
             name={props.item.label}
+            seed={props.item.thread.threadId}
+            avatar={props.item.botAvatar}
             avatarText={props.item.botAvatarText}
             avatarColor={props.item.botAvatarColor}
             size="xs"

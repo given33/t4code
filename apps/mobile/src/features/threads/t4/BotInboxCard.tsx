@@ -6,10 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
-  formatBotAutonomyLabel,
   formatBotInboxLevelLabel,
-  type AggregatedProactiveBotsSummary,
-  type ScopedBotHeartbeatSummary,
   type ScopedBotInboxCard,
   type UnifiedBotDispatchedTask,
 } from "@t3tools/client-runtime/t4/proactive-bots";
@@ -492,117 +489,5 @@ export function MobileBotDutyHudBar({ thread }: { readonly thread: EnvironmentTh
         </Sheet>
       ) : null}
     </>
-  );
-}
-
-function MobileHeartbeatPill(props: {
-  readonly summary: ScopedBotHeartbeatSummary;
-  readonly showEnvironmentLabel: boolean;
-  readonly onOpenThread: (environmentId: EnvironmentId, threadId: ThreadId) => void;
-}) {
-  const m = useMessages();
-  const { summary } = props;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => props.onOpenThread(summary.environmentId, summary.bot.threadId)}
-      className={cn(
-        "flex-row items-center gap-1.5 rounded-full border px-3 py-1.5 active:opacity-70",
-        summary.failingSentinelCount > 0 ? "border-danger bg-card" : "border-border-subtle bg-card",
-      )}
-    >
-      <SymbolView
-        name="robot"
-        size={13}
-        tintColorClassName={
-          summary.failingSentinelCount > 0 ? "accent-danger" : "accent-prominent-action"
-        }
-        type="monochrome"
-      />
-      <Text className="max-w-44 text-xs font-t3-medium text-foreground" numberOfLines={1}>
-        {props.showEnvironmentLabel
-          ? `${summary.environmentLabel} / ${summary.bot.name}`
-          : summary.bot.name}
-      </Text>
-      <Text className="text-2xs text-foreground-muted">
-        {`${formatBotAutonomyLabel(summary.bot.autonomyLevel, m)} / ${summary.bot.wakesLastHour}/${summary.bot.maxWakesPerHour}/h`}
-      </Text>
-    </Pressable>
-  );
-}
-
-export function HomeProactiveBotsSection(props: {
-  readonly summary: AggregatedProactiveBotsSummary;
-  readonly showEnvironmentLabel: boolean;
-  readonly onOpenThread: (environmentId: EnvironmentId, threadId: ThreadId) => void;
-}) {
-  const gt = useGT();
-  const [collapsed, setCollapsed] = useState(false);
-  const { summary } = props;
-
-  if (
-    summary.actionableInbox.length === 0 &&
-    summary.botHeartbeats.length === 0 &&
-    summary.openDigests.length === 0
-  ) {
-    return null;
-  }
-
-  return (
-    <View className="mx-3 mt-1 mb-2.5 gap-2 rounded-2xl border border-border-subtle bg-card/60 p-3">
-      <View className="flex-row items-center justify-between gap-2">
-        <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-1.5">
-          <SymbolView
-            name="robot"
-            size={15}
-            tintColorClassName="accent-prominent-action"
-            type="monochrome"
-          />
-          <Text className="text-xs font-t3-bold text-foreground">{gt`Proactive Bots`}</Text>
-          {summary.actionableInbox.length > 0 ? (
-            <Text className="text-xs font-t3-medium text-foreground-secondary">
-              {gt`/ ${{ count: summary.actionableInbox.length }} waiting`}
-            </Text>
-          ) : null}
-          {summary.undeliveredAlertCount > 0 ? (
-            <Text className="text-xs font-t3-bold text-danger">
-              {gt`/ ${{ count: summary.undeliveredAlertCount }} alert retrying`}
-            </Text>
-          ) : null}
-        </View>
-        <Button
-          label={collapsed ? gt`Show` : gt`Collapse`}
-          size="compact"
-          tone="text"
-          onPress={() => setCollapsed((current) => !current)}
-        />
-      </View>
-
-      {!collapsed && summary.botHeartbeats.length > 0 ? (
-        <View className="flex-row flex-wrap items-center gap-1.5">
-          {summary.botHeartbeats.map((hb) => (
-            <MobileHeartbeatPill
-              key={`${hb.environmentId}:${hb.bot.threadId}`}
-              summary={hb}
-              showEnvironmentLabel={props.showEnvironmentLabel}
-              onOpenThread={props.onOpenThread}
-            />
-          ))}
-        </View>
-      ) : null}
-
-      {!collapsed && summary.actionableInbox.length > 0 ? (
-        <View className="gap-2">
-          {summary.actionableInbox.slice(0, 3).map((card) => (
-            <MobileBotInboxDecisionCard
-              key={`${card.environmentId}:${card.item.id}`}
-              card={card}
-              showEnvironmentLabel={props.showEnvironmentLabel}
-              onOpenThread={props.onOpenThread}
-            />
-          ))}
-        </View>
-      ) : null}
-    </View>
   );
 }

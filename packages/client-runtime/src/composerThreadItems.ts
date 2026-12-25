@@ -1,7 +1,7 @@
 import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { T4Bot, T4BotAvatarColor } from "@t3tools/contracts/t4/bot";
+import type { T4Bot, T4BotAvatar, T4BotAvatarColor } from "@t3tools/contracts/t4/bot";
 import type { MentionCategoryMode } from "@t3tools/contracts/settings";
 import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
 import { fileBasename } from "@t3tools/shared/path";
@@ -76,6 +76,7 @@ export interface ComposerThreadItem {
   readonly label: string;
   readonly description: string;
   readonly isBot?: boolean;
+  readonly botAvatar?: T4BotAvatar | null;
   readonly botAvatarText?: string | null;
   readonly botAvatarColor?: T4BotAvatarColor;
   readonly botRole?: string;
@@ -180,6 +181,7 @@ export function matchComposerBotItems(
       label: candidate.bot.name,
       description,
       isBot: true,
+      botAvatar: candidate.bot.avatar ?? null,
       botAvatarText: candidate.bot.avatarText,
       botAvatarColor: candidate.bot.avatarColor,
       botRole: candidate.bot.roleSubtitle,

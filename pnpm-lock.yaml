@@ -1765,6 +1765,9 @@ importers:
       '@tiptap/pm':
         specifier: ^3.31.3
         version: 3.31.3
+      '@winkfold/avatars':
+        specifier: 2.6.1
+        version: 2.6.1(react@19.3.0)
       '@zip.js/zip.js':
         specifier: 2.25.0
         version: 2.25.0(patch_hash=62b608aaa02ac3c9e1307c4980f1544b74574da22b26fbca9c29ef8724a6911d)
@@ -8399,6 +8402,15 @@ packages:
 
   '@webgpu/types@0.1.74':
     resolution: {integrity: sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA==}
+
+  '@winkfold/avatars@2.6.1':
+    resolution: {integrity: sha512-dwOu2EZ8ZsweY5DB8wtx3ETR1ZJqE0+SdVyprHzYaLPVFd9gfYk+zIsoTVKhwYQQisSfcrz7JpHuTTANLK2PEw==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      react: '>=18.0.0'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@xmldom/xmldom@0.8.15':
     resolution: {integrity: sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA==}
@@ -19320,6 +19332,10 @@ snapshots:
   '@vue/shared@3.5.47': {}
 
   '@webgpu/types@0.1.74': {}
+
+  '@winkfold/avatars@2.6.1(react@19.3.0)':
+    optionalDependencies:
+      react: 19.3.0
 
   '@xmldom/xmldom@0.8.15': {}
 

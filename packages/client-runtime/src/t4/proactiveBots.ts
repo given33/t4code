@@ -1,8 +1,23 @@
-import { deriveBotMonogram, pickDefaultBotAvatarColor, T4_BOT_AVATAR_COLORS, T4_BOT_DISPATCHED_TASKS_LIMIT, type T4Bot, type T4BotAutonomyLevel, type T4BotAvatarColor, type T4BotDispatchedPeerTask, type T4BotEvent, type T4BotInboxItem, type T4BotInboxLevel, type T4BotQuietCheck, type T4BotSentinel } from "@t3tools/contracts/t4/bot";
+import {
+  deriveBotMonogram,
+  pickDefaultBotAvatarColor,
+  T4_BOT_AVATAR_COLORS,
+  T4_BOT_DISPATCHED_TASKS_LIMIT,
+  type T4Bot,
+  type T4BotAutonomyLevel,
+  type T4BotAvatar,
+  type T4BotAvatarColor,
+  type T4BotDispatchedPeerTask,
+  type T4BotEvent,
+  type T4BotInboxItem,
+  type T4BotInboxLevel,
+  type T4BotQuietCheck,
+  type T4BotSentinel,
+} from "@t3tools/contracts/t4/bot";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Stream from "effect/Stream";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -284,6 +299,7 @@ export {
   deriveBotMonogram,
   pickDefaultBotAvatarColor,
   T4_BOT_AVATAR_COLORS,
+  type T4BotAvatar,
   type T4BotAvatarColor,
 };
 

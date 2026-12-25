@@ -7,6 +7,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { PullRequestContextMetadata } from "@t3tools/contracts/composerContext";
 import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ServerProviderSkill, ServerProviderSlashCommand } from "@t3tools/contracts/server";
+import type { T4BotAvatar, T4BotAvatarColor } from "@t3tools/contracts/t4/bot";
 import type { ComposerTriggerKind } from "@t3tools/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { type M, msg, useMessages } from "gt-react-native";
@@ -23,6 +24,7 @@ import { ProviderIcon } from "../../components/ProviderIcon";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/cn";
 import type { ModelOption } from "../../lib/modelOptions";
+import { MobileBotAvatar } from "../bots/MobileBotAvatar";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 export type ComposerCommandItem =
   | {
@@ -48,6 +50,9 @@ export type ComposerCommandItem =
       readonly label: string;
       readonly description: string;
       readonly isBot?: boolean;
+      readonly botAvatar?: T4BotAvatar | null;
+      readonly botAvatarText?: string | null;
+      readonly botAvatarColor?: T4BotAvatarColor;
       readonly botRole?: string;
     }
   | {
@@ -212,6 +217,15 @@ const CommandRow = memo(function CommandRow(props: {
           iconUrl={props.item.option.providerIconUrl}
           provider={props.item.option.providerDriver}
           size={16}
+        />
+      ) : props.item.type === "thread" && props.item.isBot ? (
+        <MobileBotAvatar
+          name={props.item.label}
+          seed={props.item.thread.threadId}
+          avatar={props.item.botAvatar}
+          avatarText={props.item.botAvatarText}
+          avatarColor={props.item.botAvatarColor}
+          size="xs"
         />
       ) : iconName ? (
         <SymbolView

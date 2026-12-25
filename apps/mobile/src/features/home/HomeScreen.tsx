@@ -118,8 +118,6 @@ import { ThreadListFilters } from "./ThreadListFilters";
 import { projectFilterMenuIconsAtom } from "./project-menu-icons";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import { useNeedsDecisionFilter } from "./t4/useNeedsDecisionFilter";
-import { HomeProactiveBotsSection } from "../threads/t4/BotInboxCard";
-import { useOpenLinkedThread } from "../threads/useOpenLinkedThread";
 import { useAggregatedProactiveBots } from "../../state/proactiveBots";
 
 interface HomeScreenProps {
@@ -457,7 +455,6 @@ export function HomeScreen(props: HomeScreenProps) {
   const handleRenameThread = props.onRenameThread;
   const handleDeleteThread = props.onDeleteThread;
   const handleUnsettleThread = props.onUnsettleThread;
-  const openLinkedThread = useOpenLinkedThread();
   const proactiveBotsSummary = useAggregatedProactiveBots(selectedEnvironmentIds);
   const { needsDecisionOnly, setNeedsDecisionOnly, needsDecisionCount, ...needsDecision } =
     useNeedsDecisionFilter({
@@ -937,20 +934,6 @@ export function HomeScreen(props: HomeScreenProps) {
 
   const listHeader = Platform.OS === "ios" ? undefined : <HomeTopContentSpacer />;
 
-  const openBotThreadFromHome = (
-    environmentId: EnvironmentId,
-    threadId: EnvironmentThreadShell["id"],
-  ) => {
-    const matching = props.threads.find(
-      (candidate) => candidate.environmentId === environmentId && candidate.id === threadId,
-    );
-    if (matching) {
-      props.onSelectThread(matching);
-      return;
-    }
-    openLinkedThread({ environmentId, threadId });
-  };
-
   const v2ListHeader = (
     <>
       {listHeader}
@@ -982,13 +965,6 @@ export function HomeScreen(props: HomeScreenProps) {
           onSortOrderChange={setSortOrder}
           onSectionOrderChange={setSectionOrder}
           onOpenSortSettings={props.onOpenSortSettings}
-        />
-      ) : null}
-      {!hasSearchQuery ? (
-        <HomeProactiveBotsSection
-          summary={proactiveBotsSummary}
-          showEnvironmentLabel={props.environments.length > 1}
-          onOpenThread={openBotThreadFromHome}
         />
       ) : null}
     </>

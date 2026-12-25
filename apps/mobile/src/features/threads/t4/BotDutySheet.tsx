@@ -3,8 +3,11 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
+  pickDefaultBotWinkfoldAvatar,
+  type T4BotAvatar,
+} from "@t3tools/client-runtime/t4/bot-avatar";
+import {
   formatBotAutonomyLabel,
-  T4_BOT_AVATAR_COLORS,
   type T4BotAvatarColor,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
@@ -18,7 +21,14 @@ import {
   type T4BotPlaybookPreset,
 } from "@t3tools/client-runtime/t4/proactive-bot-playbooks";
 import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
-import { T4_BOT_CHARTER_MAX_BYTES, T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR, T4_BOT_PINBOARD_MAX_BYTES, type T4BotAutonomyLevel, type T4BotSentinel, type T4BotTrustLevel } from "@t3tools/contracts/t4/bot";
+import {
+  T4_BOT_CHARTER_MAX_BYTES,
+  T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
+  T4_BOT_PINBOARD_MAX_BYTES,
+  type T4BotAutonomyLevel,
+  type T4BotSentinel,
+  type T4BotTrustLevel,
+} from "@t3tools/contracts/t4/bot";
 import { utf8ByteLength } from "@t3tools/contracts/t4/projectTodo";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
@@ -42,6 +52,7 @@ import {
   useThreadBotSentinels,
 } from "../../../state/proactiveBots";
 import { useAtomCommand } from "../../../state/use-atom-command";
+import { MobileBotAvatarPicker } from "../../bots/MobileBotAvatarPicker";
 
 export function BotDutySheet(props: {
   readonly environmentId: EnvironmentId;
@@ -85,6 +96,7 @@ export function BotDutySheet(props: {
 
   const [draftName, setDraftName] = useState<string | null>(null);
   const [draftRoleSubtitle, setDraftRoleSubtitle] = useState<string | null>(null);
+  const [draftAvatar, setDraftAvatar] = useState<T4BotAvatar | null | undefined>(undefined);
   const [draftAvatarText, setDraftAvatarText] = useState<string | null>(null);
   const [draftAvatarColor, setDraftAvatarColor] = useState<T4BotAvatarColor | null>(null);
   const [draftProjectIds, setDraftProjectIds] = useState<ReadonlyArray<ProjectId> | null>(null);
@@ -108,6 +120,7 @@ export function BotDutySheet(props: {
     const localizedSubtitle = formatBotPlaybookDefaultSubtitle(playbook.id, m);
     if (localizedName) setDraftName(localizedName);
     setDraftRoleSubtitle(localizedSubtitle);
+    if (playbook.defaultAvatar !== null) setDraftAvatar(playbook.defaultAvatar);
     if (playbook.defaultAvatarText) setDraftAvatarText(playbook.defaultAvatarText);
     setDraftAvatarColor(playbook.defaultAvatarColor);
     setDraftProjectIds(
@@ -134,6 +147,7 @@ export function BotDutySheet(props: {
 
   const name = draftName ?? bot?.name ?? (props.threadTitle || "Proactive Bot");
   const roleSubtitle = draftRoleSubtitle ?? bot?.roleSubtitle ?? "";
+  const avatar = draftAvatar !== undefined ? draftAvatar : (bot?.avatar ?? null);
   const avatarText = draftAvatarText ?? bot?.avatarText ?? "";
   const avatarColor = draftAvatarColor ?? bot?.avatarColor ?? pickDefaultBotAvatarColor(name);
   const assignedProjectIds = draftProjectIds ?? defaultProjectIds;
@@ -167,6 +181,11 @@ export function BotDutySheet(props: {
         roleSubtitle: roleSubtitle.trim(),
         avatarText: avatarText.trim() ? avatarText.trim().slice(0, 4) : null,
         avatarColor,
+        ...(draftAvatar !== undefined
+          ? { avatar: draftAvatar }
+          : bot === null
+            ? { avatar: pickDefaultBotWinkfoldAvatar(props.threadId) }
+            : {}),
         enabled: overrideEnabled ?? bot?.enabled ?? true,
         autonomyLevel,
         charterMd,
@@ -216,9 +235,12 @@ export function BotDutySheet(props: {
         );
       }
     }
+    const avatarUnsupportedByServer =
+      draftAvatar !== undefined && result.value.bot.avatar === undefined;
     setBusy(false);
     setDraftName(null);
     setDraftRoleSubtitle(null);
+    setDraftAvatar(undefined);
     setDraftAvatarText(null);
     setDraftAvatarColor(null);
     setDraftProjectIds(null);
@@ -228,6 +250,12 @@ export function BotDutySheet(props: {
     setDraftPinboard(null);
     setDraftMaxWakes(null);
     setSelectedPlaybookId(null);
+    if (avatarUnsupportedByServer) {
+      Dialog.alert(
+        gt`Bot saved, but custom avatar was not saved`,
+        gt`Update this environment to save custom Bot avatars.`,
+      );
+    }
   };
 
   const handleUndoPinboard = async () => {
@@ -578,23 +606,13 @@ export function BotDutySheet(props: {
         {activeTab === "settings" ? (
           <>
             <FormSection title={gt`Identity & Avatar`}>
-              <View className="flex-row items-center gap-2">
-                <TextInput
-                  value={name}
-                  editable={props.canOperate && !busy}
-                  onChangeText={setDraftName}
-                  placeholder={gt`Bot name`}
-                  className="flex-1 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
-                />
-                <TextInput
-                  value={avatarText}
-                  editable={props.canOperate && !busy}
-                  maxLength={4}
-                  onChangeText={setDraftAvatarText}
-                  placeholder="AI"
-                  className="w-16 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-center text-sm text-foreground"
-                />
-              </View>
+              <TextInput
+                value={name}
+                editable={props.canOperate && !busy}
+                onChangeText={setDraftName}
+                placeholder={gt`Bot name`}
+                className="rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+              />
               <TextInput
                 value={roleSubtitle}
                 editable={props.canOperate && !busy}
@@ -602,18 +620,17 @@ export function BotDutySheet(props: {
                 placeholder={gt`Role subtitle (e.g. CI checks & release summaries)`}
                 className="rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
               />
-              <View className="flex-row flex-wrap gap-1.5">
-                {T4_BOT_AVATAR_COLORS.map((color) => (
-                  <Button
-                    key={color}
-                    label={color}
-                    size="compact"
-                    tone={avatarColor === color ? "primary" : "secondary"}
-                    disabled={!props.canOperate || busy}
-                    onPress={() => setDraftAvatarColor(color)}
-                  />
-                ))}
-              </View>
+              <MobileBotAvatarPicker
+                name={name}
+                seed={props.threadId}
+                avatar={avatar}
+                avatarText={avatarText}
+                avatarColor={avatarColor}
+                disabled={!props.canOperate || busy}
+                onChangeAvatar={setDraftAvatar}
+                onChangeAvatarText={setDraftAvatarText}
+                onChangeAvatarColor={setDraftAvatarColor}
+              />
             </FormSection>
 
             <FormSection title={gt`Workspace scope`}>

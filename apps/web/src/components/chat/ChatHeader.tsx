@@ -298,8 +298,7 @@ export const ChatHeader = memo(function ChatHeader({
   const stationedEnvLabel =
     environments.find((env) => env.environmentId === activeThreadEnvironmentId)?.label ?? null;
   const stationedMachineKind = machineById.get(activeThreadEnvironmentId) ?? "desktop";
-  const showProjectBreadcrumb =
-    activeProject !== null && !(activeBot !== null && activeBot.assignedProjectIds.length === 0);
+  const showProjectBreadcrumb = activeProject !== null && activeBot === null;
   const displayHeaderTitle = activeBot ? activeBot.name : activeThreadTitle;
   const projectLabel = activeProject ? (
     <>
@@ -445,6 +444,8 @@ export const ChatHeader = memo(function ChatHeader({
               {activeBot ? (
                 <BotAvatarBadge
                   name={activeBot.name}
+                  seed={activeBot.threadId}
+                  avatar={activeBot.avatar}
                   avatarText={activeBot.avatarText}
                   avatarColor={activeBot.avatarColor}
                   status={
@@ -454,8 +455,8 @@ export const ChatHeader = memo(function ChatHeader({
                         ? "decision"
                         : "armed"
                   }
-                  size="sm"
-                  className="mr-1"
+                  size="inline"
+                  className="mr-0.5"
                 />
               ) : null}
               <h2 className="min-w-0" dir={textDirection(displayHeaderTitle)}>
