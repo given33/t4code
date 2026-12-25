@@ -1,12 +1,17 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 import {
   buildExportOptionsPlist,
+  computeIosPrebuildFingerprint,
+  decideIosNativeSyncAction,
   extractDeliveryUuid,
+  findMissingBinaryExpoModules,
+  findMissingIosAutolinkedPods,
   formatDuration,
   nextBuildNumber,
   PackagingError,
@@ -22,7 +27,7 @@ it("formatDuration formats sub-minute and multi-minute durations", () => {
 });
 
 it("nextBuildNumber stays monotonic against today's YYYYMMDD01 floor", () => {
-  const day = new Date(2026, 11, 1); // 2026-12-01 local
+  const day = DateTime.toDate(DateTime.makeUnsafe("2026-12-01T12:00:00Z"));
   assert.strictEqual(nextBuildNumber("2026113005", day), "2026120101");
   assert.strictEqual(nextBuildNumber("2026120101", day), "2026120102");
   assert.strictEqual(nextBuildNumber("2026120114", day), "2026120115");
@@ -84,6 +89,174 @@ it("summarizeBuildFailure clips gigantic single lines and enforces maxChars", ()
 
 it("summarizeBuildFailure handles empty logs cleanly", () => {
   assert.strictEqual(summarizeBuildFailure("   \n\r\n"), "(日志为空)");
+});
+
+it("findMissingIosAutolinkedPods catches missing Expo/RN pods and ExpoModulesProvider classes", () => {
+  const autolinking = {
+    expoPods: [
+      {
+        packageName: "expo-haptics",
+        packageVersion: "58.0.8",
+        podName: "ExpoHaptics",
+        podspecDir: "/tmp/haptics",
+        debugOnly: false,
+      },
+      {
+        packageName: "expo-store-review",
+        packageVersion: "58.0.3",
+        podName: "ExpoStoreReview",
+        podspecDir: "/tmp/store-review",
+        debugOnly: false,
+      },
+      {
+        packageName: "expo-dev-launcher",
+        packageVersion: "58.0.0",
+        podName: "expo-dev-launcher",
+        podspecDir: "/tmp/dev-launcher",
+        debugOnly: true,
+      },
+    ],
+    rnPods: [
+      {
+        packageName: "react-native-screens",
+        podName: "RNScreens",
+        podspecPath: "/tmp/RNScreens.podspec",
+      },
+    ],
+    releaseExpoModuleClasses: [
+      { packageName: "expo-haptics", className: "HapticsModule" },
+      { packageName: "expo-store-review", className: "StoreReviewModule" },
+    ],
+  };
+
+  const podfileLock = [
+    "PODS:",
+    "  - ExpoHaptics (58.0.8)",
+    "  - RNScreens (5.0.0)",
+    "SPEC CHECKSUMS:",
+    "  ExpoHaptics: 0123456789abcdef0123456789abcdef01234567",
+  ].join("\n");
+
+  const providerSwift = "return [(module: HapticsModule.self, name: nil)]";
+
+  const stale = findMissingIosAutolinkedPods({
+    autolinking,
+    podfileLockContent: podfileLock,
+    expoModulesProviderContent: providerSwift,
+  });
+  assert.deepStrictEqual(stale.missingPods, [
+    { packageName: "expo-store-review", podName: "ExpoStoreReview" },
+  ]);
+  assert.deepStrictEqual(stale.missingProviderClasses, [
+    { packageName: "expo-store-review", className: "StoreReviewModule" },
+  ]);
+
+  const synced = findMissingIosAutolinkedPods({
+    autolinking,
+    podfileLockContent: `${podfileLock}\n  - ExpoStoreReview (58.0.3)\n`,
+    expoModulesProviderContent: `${providerSwift}\n(module: StoreReviewModule.self, name: nil)`,
+  });
+  assert.deepStrictEqual(synced.missingPods, []);
+  assert.deepStrictEqual(synced.missingProviderClasses, []);
+});
+
+it("computeIosPrebuildFingerprint ignores Android-only changes and detects iOS changes", () => {
+  const baseConfig = {
+    version: "2.3.0",
+    ios: { supportsTablet: true, bundleIdentifier: "com.frameflowtech.t4code" },
+    android: { package: "com.frameflowtech.t4code" },
+    plugins: ["./plugins/withIosAlternateAppIcons.cjs", "./plugins/withAndroidGradleHeap.cjs"],
+  };
+  const androidChangedConfig = {
+    ...baseConfig,
+    android: { package: "com.frameflowtech.t4code", versionCode: 99 },
+    plugins: [...baseConfig.plugins, "./plugins/withAndroidOptionalHardwareFeatures.cjs"],
+  };
+  const iosChangedConfig = {
+    ...baseConfig,
+    ios: { ...baseConfig.ios, supportsTablet: false },
+  };
+  const plugins = [
+    { path: "withIosAlternateAppIcons.cjs", content: "v1" },
+    { path: "withAndroidGradleHeap.cjs", content: "v1" },
+  ];
+
+  const baseHash = computeIosPrebuildFingerprint(JSON.stringify(baseConfig), plugins);
+  const androidHash = computeIosPrebuildFingerprint(JSON.stringify(androidChangedConfig), [
+    ...plugins,
+    { path: "withAndroidOptionalHardwareFeatures.cjs", content: "v2" },
+  ]);
+  const iosHash = computeIosPrebuildFingerprint(JSON.stringify(iosChangedConfig), plugins);
+  const iosPluginEditedHash = computeIosPrebuildFingerprint(JSON.stringify(baseConfig), [
+    { path: "withIosAlternateAppIcons.cjs", content: "v2" },
+  ]);
+
+  assert.strictEqual(androidHash, baseHash);
+  assert.notStrictEqual(iosHash, baseHash);
+  assert.notStrictEqual(iosPluginEditedHash, baseHash);
+});
+
+it("decideIosNativeSyncAction selects prebuild, pod-install, or none appropriately", () => {
+  const base = {
+    workspaceExists: true,
+    generatedDirsExist: true,
+    savedPrebuildHash: "pre-1",
+    currentPrebuildHash: "pre-1",
+    savedPodsHash: "pod-1",
+    currentPodsHash: "pod-1",
+    missingPodsCount: 0,
+    missingProviderClassesCount: 0,
+  };
+
+  assert.strictEqual(decideIosNativeSyncAction(base).action, "none");
+  assert.deepStrictEqual(
+    {
+      action: decideIosNativeSyncAction({ ...base, workspaceExists: false }).action,
+      clean:
+        decideIosNativeSyncAction({ ...base, workspaceExists: false }).action === "prebuild"
+          ? (
+              decideIosNativeSyncAction({ ...base, workspaceExists: false }) as {
+                clean: boolean;
+              }
+            ).clean
+          : null,
+    },
+    { action: "prebuild", clean: false },
+  );
+  const cleanPrebuild = decideIosNativeSyncAction({
+    ...base,
+    currentPrebuildHash: "pre-2",
+  });
+  assert.strictEqual(cleanPrebuild.action, "prebuild");
+  if (cleanPrebuild.action === "prebuild") assert.isTrue(cleanPrebuild.clean);
+
+  assert.strictEqual(
+    decideIosNativeSyncAction({ ...base, savedPrebuildHash: null, missingPodsCount: 1 }).action,
+    "pod-install",
+  );
+  assert.strictEqual(
+    decideIosNativeSyncAction({ ...base, currentPodsHash: "pod-2" }).action,
+    "pod-install",
+  );
+  assert.strictEqual(
+    decideIosNativeSyncAction({ ...base, generatedDirsExist: false }).action,
+    "pod-install",
+  );
+});
+
+it("findMissingBinaryExpoModules reports missing native classes", () => {
+  const required = [
+    { packageName: "expo-haptics", className: "HapticsModule" },
+    { packageName: "expo-store-review", className: "StoreReviewModule" },
+  ];
+  assert.deepStrictEqual(
+    findMissingBinaryExpoModules(required, new Set(["HapticsModule", "ExpoModulesProvider"])),
+    [{ packageName: "expo-store-review", className: "StoreReviewModule" }],
+  );
+  assert.deepStrictEqual(
+    findMissingBinaryExpoModules(required, new Set(["HapticsModule", "StoreReviewModule"])),
+    [],
+  );
 });
 
 it.effect(

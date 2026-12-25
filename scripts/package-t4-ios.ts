@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Packaging script hashes local build inputs synchronously with NodeCrypto.
+import * as NodeCrypto from "node:crypto";
+import * as NodeModule from "node:module";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
@@ -12,8 +15,10 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { Command, Flag } from "effect/cli";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import Plist from "plist";
 import { acquireDevRunnerLock } from "./lib/dev-runner-lock.ts";
 import { loadRepoEnv } from "./lib/public-config.ts";
@@ -63,7 +68,10 @@ export const formatDuration = (ms: number): string => {
   return `${mins}m${rem}s`;
 };
 
-export function nextBuildNumber(current: string, now: Date = new Date()): string {
+export function nextBuildNumber(
+  current: string,
+  now: Date = DateTime.toDate(DateTime.nowUnsafe()),
+): string {
   const yyyy = String(now.getFullYear());
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const dd = String(now.getDate()).padStart(2, "0");
@@ -303,9 +311,447 @@ const decodeEntitlements = Schema.decodeUnknownEffect(Entitlements);
 const decodeAppInfo = Schema.decodeUnknownEffect(AppInfoPlist);
 const decodeFamilies = Schema.decodeEffect(Schema.fromJsonString(Schema.Array(Schema.Number)));
 
-type VerifyIpaOptions =
+type VerifyIpaOptions = (
   | { readonly mode: "ad-hoc"; readonly devices: readonly string[] }
-  | { readonly mode: "app-store"; readonly expectedBuildNumber: string };
+  | { readonly mode: "app-store"; readonly expectedBuildNumber: string }
+) & {
+  readonly requiredExpoModuleClasses?: ReadonlyArray<RequiredExpoModuleClass>;
+};
+
+export interface AutolinkedExpoPod {
+  readonly packageName: string;
+  readonly packageVersion: string;
+  readonly podName: string;
+  readonly podspecDir: string;
+  readonly debugOnly: boolean;
+}
+
+export interface AutolinkedRnPod {
+  readonly packageName: string;
+  readonly podName: string;
+  readonly podspecPath: string;
+}
+
+export interface RequiredExpoModuleClass {
+  readonly packageName: string;
+  readonly className: string;
+}
+
+export interface IosAutolinkingSnapshot {
+  readonly expoPods: ReadonlyArray<AutolinkedExpoPod>;
+  readonly rnPods: ReadonlyArray<AutolinkedRnPod>;
+  readonly releaseExpoModuleClasses: ReadonlyArray<RequiredExpoModuleClass>;
+  readonly fingerprintPayload: string;
+}
+
+const IOS_SYNC_STATE_FILE = ".t4-ios-sync-state.json";
+const IOS_EXPO_MODULES_PROVIDER_RELATIVE =
+  "Pods/Target Support Files/Pods-T4Code/ExpoModulesProvider.swift";
+
+const IosSyncState = Schema.fromJsonString(
+  Schema.Struct({
+    prebuildHash: Schema.String,
+    podsHash: Schema.String,
+  }),
+);
+const decodeIosSyncState = Schema.decodeEffect(IosSyncState);
+const encodeIosSyncState = Schema.encodeEffect(IosSyncState);
+
+function serializeAutolinkingFingerprint(payload: {
+  readonly expoPods: ReadonlyArray<{
+    readonly packageName: string;
+    readonly packageVersion: string;
+    readonly podName: string;
+    readonly debugOnly: boolean;
+  }>;
+  readonly rnPods: ReadonlyArray<{
+    readonly packageName: string;
+    readonly podName: string;
+  }>;
+  readonly releaseExpoModuleClasses: ReadonlyArray<RequiredExpoModuleClass>;
+}): string {
+  return JSON.stringify(payload);
+}
+
+const ExpoAutolinkingResolveOutput = Schema.fromJsonString(
+  Schema.Struct({
+    modules: Schema.Array(
+      Schema.Struct({
+        packageName: Schema.String,
+        packageVersion: Schema.optional(Schema.String),
+        debugOnly: Schema.optional(Schema.Boolean),
+        pods: Schema.optional(
+          Schema.Array(
+            Schema.Struct({
+              podName: Schema.String,
+              podspecDir: Schema.String,
+            }),
+          ),
+        ),
+        modules: Schema.optional(
+          Schema.Array(
+            Schema.Union([
+              Schema.String,
+              Schema.Struct({
+                class: Schema.String,
+              }),
+            ]),
+          ),
+        ),
+      }),
+    ),
+  }),
+);
+const decodeExpoAutolinkingResolve = Schema.decodeEffect(ExpoAutolinkingResolveOutput);
+
+const ReactNativeConfigOutput = Schema.fromJsonString(
+  Schema.Struct({
+    dependencies: Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        platforms: Schema.optional(
+          Schema.Struct({
+            ios: Schema.optional(
+              Schema.NullOr(
+                Schema.Struct({
+                  podspecPath: Schema.optional(Schema.NullOr(Schema.String)),
+                }),
+              ),
+            ),
+          }),
+        ),
+      }),
+    ),
+  }),
+);
+const decodeReactNativeConfig = Schema.decodeEffect(ReactNativeConfigOutput);
+
+const sha256 = (value: string): string =>
+  NodeCrypto.createHash("sha256").update(value).digest("hex");
+
+function normalizeExpoConfigForIosPrebuild(expoConfigJson: string): unknown {
+  const parsed = JSON.parse(expoConfigJson) as Record<string, unknown>;
+  const { android: _android, web: _web, plugins, ...rest } = parsed;
+  const iosPlugins = Array.isArray(plugins)
+    ? plugins.filter((entry) => {
+        const name = Array.isArray(entry) ? entry[0] : entry;
+        return typeof name !== "string" || !name.startsWith("./plugins/withAndroid");
+      })
+    : plugins;
+  return { ...rest, plugins: iosPlugins };
+}
+
+export function computeIosPrebuildFingerprint(
+  expoConfigJson: string,
+  iosPluginFiles: ReadonlyArray<{ readonly path: string; readonly content: string }>,
+): string {
+  const sortedPlugins = [...iosPluginFiles]
+    .filter(
+      (file) => !file.path.includes("withAndroid") && !/\.test\.[cm]?[jt]sx?$/u.test(file.path),
+    )
+    .sort((a, b) => a.path.localeCompare(b.path));
+  return sha256(
+    JSON.stringify({
+      expoConfig: normalizeExpoConfigForIosPrebuild(expoConfigJson),
+      plugins: sortedPlugins.map((file) => ({ path: file.path, hash: sha256(file.content) })),
+    }),
+  );
+}
+
+export function computeIosPodsFingerprint(params: {
+  readonly autolinkingFingerprintPayload: string;
+  readonly podfileContent: string;
+  readonly podfilePropertiesContent: string;
+  readonly localModuleManifest: ReadonlyArray<{
+    readonly path: string;
+    readonly contentHash: string;
+  }>;
+}): string {
+  const sortedLocal = [...params.localModuleManifest].sort((a, b) => a.path.localeCompare(b.path));
+  return sha256(
+    JSON.stringify({
+      autolinking: params.autolinkingFingerprintPayload,
+      podfile: sha256(params.podfileContent),
+      podfileProperties: sha256(params.podfilePropertiesContent),
+      localModules: sortedLocal,
+    }),
+  );
+}
+
+export function parsePodfileLockPodNames(podfileLockContent: string): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const line of podfileLockContent.split(/\r?\n/u)) {
+    const podMatch = /^  - "?([^\s/(":]+)/u.exec(line);
+    if (podMatch?.[1]) {
+      names.add(podMatch[1]);
+      continue;
+    }
+    const checksumMatch = /^  ([^\s:]+): [0-9a-f]{40}$/iu.exec(line);
+    if (checksumMatch?.[1]) {
+      names.add(checksumMatch[1]);
+    }
+  }
+  return names;
+}
+
+export function findMissingIosAutolinkedPods(params: {
+  readonly autolinking: Pick<
+    IosAutolinkingSnapshot,
+    "expoPods" | "rnPods" | "releaseExpoModuleClasses"
+  >;
+  readonly podfileLockContent: string | null;
+  readonly expoModulesProviderContent: string | null;
+}): {
+  readonly missingPods: ReadonlyArray<{ readonly packageName: string; readonly podName: string }>;
+  readonly missingProviderClasses: ReadonlyArray<RequiredExpoModuleClass>;
+} {
+  const lockedPods =
+    params.podfileLockContent !== null
+      ? parsePodfileLockPodNames(params.podfileLockContent)
+      : new Set<string>();
+  const missingPods: Array<{ readonly packageName: string; readonly podName: string }> = [];
+  const seenPods = new Set<string>();
+
+  for (const pod of params.autolinking.expoPods) {
+    if (pod.debugOnly || seenPods.has(pod.podName)) continue;
+    seenPods.add(pod.podName);
+    if (!lockedPods.has(pod.podName)) {
+      missingPods.push({ packageName: pod.packageName, podName: pod.podName });
+    }
+  }
+  for (const pod of params.autolinking.rnPods) {
+    if (seenPods.has(pod.podName)) continue;
+    seenPods.add(pod.podName);
+    if (!lockedPods.has(pod.podName)) {
+      missingPods.push({ packageName: pod.packageName, podName: pod.podName });
+    }
+  }
+
+  const provider = params.expoModulesProviderContent ?? "";
+  const missingProviderClasses = params.autolinking.releaseExpoModuleClasses.filter(
+    (item) => !provider.includes(item.className),
+  );
+
+  return { missingPods, missingProviderClasses };
+}
+
+export function findMissingBinaryExpoModules(
+  required: ReadonlyArray<RequiredExpoModuleClass>,
+  binaryStrings: ReadonlySet<string>,
+): ReadonlyArray<RequiredExpoModuleClass> {
+  return required.filter((item) => !binaryStrings.has(item.className));
+}
+
+export type IosNativeSyncDecision =
+  | { readonly action: "prebuild"; readonly clean: boolean; readonly reason: string }
+  | { readonly action: "pod-install"; readonly reason: string }
+  | { readonly action: "none"; readonly reason: string };
+
+export function decideIosNativeSyncAction(state: {
+  readonly workspaceExists: boolean;
+  readonly generatedDirsExist: boolean;
+  readonly savedPrebuildHash: string | null;
+  readonly currentPrebuildHash: string;
+  readonly savedPodsHash: string | null;
+  readonly currentPodsHash: string;
+  readonly missingPodsCount: number;
+  readonly missingProviderClassesCount: number;
+}): IosNativeSyncDecision {
+  if (!state.workspaceExists) {
+    return { action: "prebuild", clean: false, reason: "缺少 ios/T4Code.xcworkspace" };
+  }
+  if (state.savedPrebuildHash !== null && state.savedPrebuildHash !== state.currentPrebuildHash) {
+    return { action: "prebuild", clean: true, reason: "iOS Expo 配置或原生插件已变更" };
+  }
+  if (!state.generatedDirsExist) {
+    return {
+      action: "pod-install",
+      reason: "缺少 ios/build/generated 或 ios/build/rncore-facades",
+    };
+  }
+  if (state.missingPodsCount > 0 || state.missingProviderClassesCount > 0) {
+    return {
+      action: "pod-install",
+      reason: `检测到未同步的原生依赖（缺失 Pod ${state.missingPodsCount} 个、ExpoModulesProvider 类 ${state.missingProviderClassesCount} 个）`,
+    };
+  }
+  if (state.savedPodsHash !== state.currentPodsHash) {
+    return { action: "pod-install", reason: "原生依赖或本地模块清单已变更" };
+  }
+  return { action: "none", reason: "iOS 原生工程与 Pods 已同步" };
+}
+
+const resolveIosAutolinking = Effect.fn("ios-package.resolveAutolinking")(function* (
+  mobileDir: string,
+  options: ChildProcess.CommandOptions,
+) {
+  const path = yield* Path.Path;
+  const autolinkingBin = yield* Effect.try({
+    try: () => {
+      const mobileRequire = NodeModule.createRequire(path.join(mobileDir, "package.json"));
+      const expoPkgPath = mobileRequire.resolve("expo/package.json");
+      const autolinkingPkgPath = mobileRequire.resolve("expo-modules-autolinking/package.json", {
+        paths: [path.dirname(expoPkgPath)],
+      });
+      return path.join(path.dirname(autolinkingPkgPath), "bin/expo-modules-autolinking.js");
+    },
+    catch: (error) =>
+      new PackagingError({
+        message: `无法定位 expo-modules-autolinking：${String(error)}`,
+      }),
+  });
+
+  const expoRaw = (yield* capture(
+    process.execPath,
+    [autolinkingBin, "resolve", "--platform", "ios", "--json"],
+    {
+      ...options,
+      cwd: mobileDir,
+    },
+  )).out;
+  const rnRaw = (yield* capture(
+    process.execPath,
+    [autolinkingBin, "react-native-config", "--platform", "ios", "--json"],
+    { ...options, cwd: mobileDir },
+  )).out;
+
+  const expoResolved = yield* decodeExpoAutolinkingResolve(expoRaw);
+  const rnResolved = yield* decodeReactNativeConfig(rnRaw);
+
+  const expoPods: AutolinkedExpoPod[] = [];
+  const releaseExpoModuleClasses: RequiredExpoModuleClass[] = [];
+  for (const mod of expoResolved.modules) {
+    const debugOnly = mod.debugOnly ?? false;
+    for (const pod of mod.pods ?? []) {
+      expoPods.push({
+        packageName: mod.packageName,
+        packageVersion: mod.packageVersion ?? "",
+        podName: pod.podName,
+        podspecDir: pod.podspecDir,
+        debugOnly,
+      });
+    }
+    if (!debugOnly) {
+      for (const entry of mod.modules ?? []) {
+        const className = typeof entry === "string" ? entry : entry.class;
+        if (className) {
+          releaseExpoModuleClasses.push({ packageName: mod.packageName, className });
+        }
+      }
+    }
+  }
+
+  const rnPods: AutolinkedRnPod[] = [];
+  for (const [packageName, dep] of Object.entries(rnResolved.dependencies)) {
+    const podspecPath = dep.platforms?.ios?.podspecPath;
+    if (!podspecPath) continue;
+    rnPods.push({
+      packageName,
+      podName: path.basename(podspecPath, ".podspec"),
+      podspecPath,
+    });
+  }
+
+  expoPods.sort((a, b) => a.podName.localeCompare(b.podName));
+  rnPods.sort((a, b) => a.podName.localeCompare(b.podName));
+  releaseExpoModuleClasses.sort((a, b) => a.className.localeCompare(b.className));
+
+  const fingerprintPayload = serializeAutolinkingFingerprint({
+    expoPods: expoPods.map((pod) => ({
+      packageName: pod.packageName,
+      packageVersion: pod.packageVersion,
+      podName: pod.podName,
+      debugOnly: pod.debugOnly,
+    })),
+    rnPods: rnPods.map((pod) => ({
+      packageName: pod.packageName,
+      podName: pod.podName,
+    })),
+    releaseExpoModuleClasses,
+  });
+
+  return {
+    expoPods,
+    rnPods,
+    releaseExpoModuleClasses,
+    fingerprintPayload,
+  } satisfies IosAutolinkingSnapshot;
+});
+
+const collectRelativeFiles = Effect.fn("ios-package.collectFiles")(function* (
+  rootDir: string,
+  skipDirNames: ReadonlySet<string>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const results: string[] = [];
+  if (!(yield* fs.exists(rootDir))) return results;
+
+  const queue: Array<{ readonly dir: string; readonly relPrefix: string }> = [
+    { dir: rootDir, relPrefix: "" },
+  ];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    const entries = yield* fs.readDirectory(current.dir);
+    for (const entry of entries) {
+      if (skipDirNames.has(entry)) continue;
+      const full = path.join(current.dir, entry);
+      const rel = current.relPrefix ? `${current.relPrefix}/${entry}` : entry;
+      const info = yield* fs.stat(full);
+      if (info.type === "Directory") {
+        queue.push({ dir: full, relPrefix: rel });
+      } else if (info.type === "File") {
+        results.push(rel);
+      }
+    }
+  }
+
+  results.sort((a, b) => a.localeCompare(b));
+  return results;
+});
+
+const readLocalIosModuleManifest = Effect.fn("ios-package.readLocalModules")(function* (
+  mobileDir: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const modulesDir = path.join(mobileDir, "modules");
+  const files = yield* collectRelativeFiles(
+    modulesDir,
+    new Set(["android", "tests", "build", "node_modules", ".git"]),
+  );
+  const relevant = files.filter((rel) =>
+    /(?:\.podspec|expo-module\.config\.json|\.(?:swift|m|mm|h|c|cpp|hpp|metal|modulemap))$/u.test(
+      rel,
+    ),
+  );
+  const manifest: Array<{ readonly path: string; readonly contentHash: string }> = [];
+  for (const rel of relevant) {
+    // Only hash metadata contents; for source files, track path list so adding/removing a Swift file triggers pod install while normal edits stay incremental.
+    const hashContents = rel.endsWith(".podspec") || rel.endsWith("expo-module.config.json");
+    const contentHash = hashContents
+      ? sha256(yield* fs.readFileString(path.join(modulesDir, rel)))
+      : "path-only";
+    manifest.push({ path: rel, contentHash });
+  }
+  return manifest;
+});
+
+const readIosPluginFiles = Effect.fn("ios-package.readIosPlugins")(function* (mobileDir: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const pluginsDir = path.join(mobileDir, "plugins");
+  const files = yield* collectRelativeFiles(pluginsDir, new Set(["node_modules", ".git"]));
+  const result: Array<{ readonly path: string; readonly content: string }> = [];
+  for (const rel of files) {
+    if (rel.includes("withAndroid") || /\.test\.[cm]?[jt]sx?$/u.test(rel)) continue;
+    result.push({
+      path: rel,
+      content: yield* fs.readFileString(path.join(pluginsDir, rel)),
+    });
+  }
+  return result;
+});
 
 export const verifyIpa = Effect.fn("ios-package.verifyIpa")(function* (
   ipa: string,
@@ -391,6 +837,32 @@ export const verifyIpa = Effect.fn("ios-package.verifyIpa")(function* (
     yield* ensure(
       seenBuildNumbers.size === 1 && seenBuildNumbers.has(options.expectedBuildNumber),
       `主 App 与扩展的 CFBundleVersion 不一致（期望 ${options.expectedBuildNumber}，实际 ${[...seenBuildNumbers].join(", ")}）`,
+    );
+  }
+  if (options.requiredExpoModuleClasses && options.requiredExpoModuleClasses.length > 0) {
+    const binaries = [path.join(app, "T4Code")];
+    const frameworksDir = path.join(app, "Frameworks");
+    if (yield* fs.exists(frameworksDir)) {
+      for (const entry of yield* fs.readDirectory(frameworksDir)) {
+        if (!entry.endsWith(".framework")) continue;
+        const frameworkBin = path.join(frameworksDir, entry, entry.slice(0, -".framework".length));
+        if (yield* fs.exists(frameworkBin)) binaries.push(frameworkBin);
+      }
+    }
+    const binaryStrings = new Set<string>();
+    for (const bin of binaries) {
+      const dumped = (yield* capture("strings", [bin])).out;
+      for (const line of dumped.split("\n")) {
+        binaryStrings.add(line);
+      }
+    }
+    const missingInBinary = findMissingBinaryExpoModules(
+      options.requiredExpoModuleClasses,
+      binaryStrings,
+    );
+    yield* ensure(
+      missingInBinary.length === 0,
+      `IPA 二进制缺少必需的 Expo 原生模块（可能导致启动闪退，请重新执行 pod install 后打包）：${missingInBinary.map((item) => `${item.packageName} (${item.className})`).join(", ")}`,
     );
   }
   return app;
@@ -503,9 +975,24 @@ const resolveIosOtaBin = Effect.fn("ios-package.iosOtaBin")(function* (home: str
   });
 });
 
-const bumpIosBuildNumber = Effect.fn("ios-package.bumpBuildNumber")(function* (
+const readCurrentIosBuildNumber = Effect.fn("ios-package.readBuildNumber")(function* (
   iosDir: string,
-  requested: Option.Option<string>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const plist = path.join(iosDir, "T4Code/Info.plist");
+  if (!(yield* fs.exists(plist))) return undefined;
+  const raw = (yield* capture("/usr/libexec/PlistBuddy", [
+    "-c",
+    "Print :CFBundleVersion",
+    plist,
+  ])).out.trim();
+  return BUILD_NUMBER_PATTERN.test(raw) ? raw : undefined;
+});
+
+const writeIosBuildNumber = Effect.fn("ios-package.writeBuildNumber")(function* (
+  iosDir: string,
+  targetBuild: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -514,19 +1001,6 @@ const bumpIosBuildNumber = Effect.fn("ios-package.bumpBuildNumber")(function* (
     path.join(iosDir, "ExpoWidgetsTarget/Info.plist"),
     path.join(iosDir, "expo-sharing-extension/Info.plist"),
   ];
-  const current = (yield* capture("/usr/libexec/PlistBuddy", [
-    "-c",
-    "Print :CFBundleVersion",
-    plists[0]!,
-  ])).out;
-  const targetBuild = Option.match(requested, {
-    onNone: () => nextBuildNumber(current),
-    onSome: (value) => value.trim(),
-  });
-  yield* ensure(
-    BUILD_NUMBER_PATTERN.test(targetBuild),
-    `无效的 --build-number '${targetBuild}'，必须为纯数字（例如 2026120115）。`,
-  );
   for (const plistPath of plists) {
     yield* capture("/usr/libexec/PlistBuddy", [
       "-c",
@@ -543,14 +1017,43 @@ const bumpIosBuildNumber = Effect.fn("ios-package.bumpBuildNumber")(function* (
   if (updated !== pbxproj) {
     yield* fs.writeFileString(pbxprojPath, updated);
   }
+});
+
+const bumpIosBuildNumber = Effect.fn("ios-package.bumpBuildNumber")(function* (
+  iosDir: string,
+  requested: Option.Option<string>,
+  preservedFloor?: string,
+) {
+  const current = (yield* readCurrentIosBuildNumber(iosDir)) ?? "0";
+  const floorCandidate =
+    preservedFloor && BUILD_NUMBER_PATTERN.test(preservedFloor)
+      ? BigInt(preservedFloor) > BigInt(current)
+        ? preservedFloor
+        : current
+      : current;
+  const targetBuild = Option.match(requested, {
+    onNone: () => nextBuildNumber(floorCandidate),
+    onSome: (value) => value.trim(),
+  });
+  yield* ensure(
+    BUILD_NUMBER_PATTERN.test(targetBuild),
+    `无效的 --build-number '${targetBuild}'，必须为纯数字（例如 2026120115）。`,
+  );
+  yield* writeIosBuildNumber(iosDir, targetBuild);
   return targetBuild;
 });
 
 const resolveTestFlightCredentials = Effect.fn("ios-package.testflightCredentials")(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const keyId = (process.env.APPLE_API_KEY_ID ?? process.env.NOTARY_KEY_ID ?? "").trim();
-  const issuerId = (process.env.APPLE_API_ISSUER ?? process.env.NOTARY_ISSUER_ID ?? "").trim();
-  const keyPath = (process.env.APPLE_API_KEY ?? "").trim();
+  const readEnv = (name: string) => Config.String(name).pipe(Config.withDefault(""));
+  const appleKeyId = yield* readEnv("APPLE_API_KEY_ID");
+  const notaryKeyId = yield* readEnv("NOTARY_KEY_ID");
+  const appleIssuer = yield* readEnv("APPLE_API_ISSUER");
+  const notaryIssuer = yield* readEnv("NOTARY_ISSUER_ID");
+  const appleKey = yield* readEnv("APPLE_API_KEY");
+  const keyId = (appleKeyId || notaryKeyId).trim();
+  const issuerId = (appleIssuer || notaryIssuer).trim();
+  const keyPath = appleKey.trim();
   const missing: string[] = [];
   if (!keyId) missing.push("APPLE_API_KEY_ID (或 NOTARY_KEY_ID)");
   if (!issuerId) missing.push("APPLE_API_ISSUER (或 NOTARY_ISSUER_ID)");
@@ -648,23 +1151,82 @@ const command = Command.make(
     const uploadLog = path.join(cache, "altool-upload.log");
 
     const iosDir = path.join(mobile, "ios");
-    if (!(yield* fs.exists(path.join(iosDir, "T4Code.xcworkspace")))) {
+    const autolinking = yield* resolveIosAutolinking(mobile, options);
+    const iosPluginFiles = yield* readIosPluginFiles(mobile);
+    const localModuleManifest = yield* readLocalIosModuleManifest(mobile);
+    const currentPrebuildHash = computeIosPrebuildFingerprint(config, iosPluginFiles);
+
+    const readOptionalString = (filePath: string) =>
+      fs
+        .exists(filePath)
+        .pipe(
+          Effect.andThen((exists) => (exists ? fs.readFileString(filePath) : Effect.succeed(null))),
+        );
+
+    const workspaceExists = yield* fs.exists(path.join(iosDir, "T4Code.xcworkspace"));
+    const generatedDirsExist =
+      (yield* fs.exists(path.join(iosDir, "build/generated"))) &&
+      (yield* fs.exists(path.join(iosDir, "build/rncore-facades")));
+    const syncStatePath = path.join(iosDir, IOS_SYNC_STATE_FILE);
+    const savedSyncStateRaw = yield* readOptionalString(syncStatePath);
+    const savedSyncState =
+      savedSyncStateRaw !== null
+        ? yield* decodeIosSyncState(savedSyncStateRaw).pipe(Effect.orElseSucceed(() => null))
+        : null;
+
+    const initialPodfileContent = (yield* readOptionalString(path.join(iosDir, "Podfile"))) ?? "";
+    const initialPodfilePropsContent =
+      (yield* readOptionalString(path.join(iosDir, "Podfile.properties.json"))) ?? "";
+    const initialPodsHash = computeIosPodsFingerprint({
+      autolinkingFingerprintPayload: autolinking.fingerprintPayload,
+      podfileContent: initialPodfileContent,
+      podfilePropertiesContent: initialPodfilePropsContent,
+      localModuleManifest,
+    });
+    const initialAudit = findMissingIosAutolinkedPods({
+      autolinking,
+      podfileLockContent: yield* readOptionalString(path.join(iosDir, "Podfile.lock")),
+      expoModulesProviderContent: yield* readOptionalString(
+        path.join(iosDir, IOS_EXPO_MODULES_PROVIDER_RELATIVE),
+      ),
+    });
+
+    const syncDecision = decideIosNativeSyncAction({
+      workspaceExists,
+      generatedDirsExist,
+      savedPrebuildHash: savedSyncState?.prebuildHash ?? null,
+      currentPrebuildHash,
+      savedPodsHash: savedSyncState?.podsHash ?? null,
+      currentPodsHash: initialPodsHash,
+      missingPodsCount: initialAudit.missingPods.length,
+      missingProviderClassesCount: initialAudit.missingProviderClasses.length,
+    });
+
+    let preservedBuildNumber: string | undefined;
+    if (syncDecision.action === "prebuild") {
+      if (syncDecision.clean) {
+        preservedBuildNumber = yield* readCurrentIosBuildNumber(iosDir);
+      }
+      yield* Console.log(
+        `↻ 触发 iOS 原生工程同步（prebuild${syncDecision.clean ? " --clean" : ""}）：${syncDecision.reason}`,
+      );
+      const prebuildArgs = syncDecision.clean
+        ? ["prebuild", "--clean", "--platform", "ios"]
+        : ["prebuild", "--platform", "ios"];
       const prebuildCmd = wrapCommandWithBuildProfile(
         "./node_modules/.bin/expo",
-        ["prebuild", "--platform", "ios"],
+        prebuildArgs,
         buildProfile,
       );
       yield* runLogged(
-        "expo prebuild (ios)",
+        syncDecision.clean ? "expo prebuild --clean (ios)" : "expo prebuild (ios)",
         prebuildCmd.executable,
         prebuildCmd.args,
         prebuildLog,
         options,
       );
-    } else if (
-      !(yield* fs.exists(path.join(iosDir, "build/generated"))) ||
-      !(yield* fs.exists(path.join(iosDir, "build/rncore-facades")))
-    ) {
+    } else if (syncDecision.action === "pod-install") {
+      yield* Console.log(`↻ 触发 CocoaPods 同步（pod install）：${syncDecision.reason}`);
       const podCmd = wrapCommandWithBuildProfile("pod", ["install"], buildProfile);
       yield* runLogged("pod install", podCmd.executable, podCmd.args, podLog, {
         ...options,
@@ -673,10 +1235,45 @@ const command = Command.make(
       });
     }
 
+    const postSyncAudit = findMissingIosAutolinkedPods({
+      autolinking,
+      podfileLockContent: yield* readOptionalString(path.join(iosDir, "Podfile.lock")),
+      expoModulesProviderContent: yield* readOptionalString(
+        path.join(iosDir, IOS_EXPO_MODULES_PROVIDER_RELATIVE),
+      ),
+    });
+    yield* ensure(
+      postSyncAudit.missingPods.length === 0 && postSyncAudit.missingProviderClasses.length === 0,
+      `iOS Pods 同步后仍缺少原生依赖：Pods=[${postSyncAudit.missingPods.map((p) => `${p.packageName}:${p.podName}`).join(", ")}]，ExpoModulesProvider=[${postSyncAudit.missingProviderClasses.map((m) => `${m.packageName}:${m.className}`).join(", ")}]`,
+    );
+
+    const syncedPodsHash = computeIosPodsFingerprint({
+      autolinkingFingerprintPayload: autolinking.fingerprintPayload,
+      podfileContent: (yield* readOptionalString(path.join(iosDir, "Podfile"))) ?? "",
+      podfilePropertiesContent:
+        (yield* readOptionalString(path.join(iosDir, "Podfile.properties.json"))) ?? "",
+      localModuleManifest,
+    });
+    if (
+      syncDecision.action !== "none" ||
+      savedSyncState?.prebuildHash !== currentPrebuildHash ||
+      savedSyncState?.podsHash !== syncedPodsHash
+    ) {
+      const encodedSyncState = yield* encodeIosSyncState({
+        prebuildHash: currentPrebuildHash,
+        podsHash: syncedPodsHash,
+      });
+      yield* fs.writeFileString(syncStatePath, `${encodedSyncState}\n`);
+    }
+
     const activeBuildNumber =
       testflight || Option.isSome(buildNumber)
-        ? yield* bumpIosBuildNumber(iosDir, buildNumber)
-        : undefined;
+        ? yield* bumpIosBuildNumber(iosDir, buildNumber, preservedBuildNumber)
+        : preservedBuildNumber
+          ? yield* writeIosBuildNumber(iosDir, preservedBuildNumber).pipe(
+              Effect.as(preservedBuildNumber),
+            )
+          : undefined;
     if (activeBuildNumber) {
       yield* Console.log(
         `已同步 3 个 Target 的 CFBundleVersion / CURRENT_PROJECT_VERSION = ${activeBuildNumber}`,
@@ -802,8 +1399,16 @@ const command = Command.make(
     const app = yield* verifyIpa(
       ipa,
       testflight
-        ? { mode: "app-store", expectedBuildNumber: activeBuildNumber! }
-        : { mode: "ad-hoc", devices: [iphone, ipad] },
+        ? {
+            mode: "app-store",
+            expectedBuildNumber: activeBuildNumber!,
+            requiredExpoModuleClasses: autolinking.releaseExpoModuleClasses,
+          }
+        : {
+            mode: "ad-hoc",
+            devices: [iphone, ipad],
+            requiredExpoModuleClasses: autolinking.releaseExpoModuleClasses,
+          },
     );
     const verifyElapsedMs = (yield* Clock.currentTimeMillis) - verifyStart;
 
