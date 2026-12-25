@@ -1,7 +1,7 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "07d2547b1d501fe15d43c13e8d78d885459a0605",
+  "lastSyncedUpstreamCommit": "182530cb54cb410784d4a555304e188817fdecd9",
   "lastSyncedAt": "2026-12-25",
   "lockDecisions": [
     {
@@ -72,25 +72,19 @@
     },
     {
       "lock": 49,
-      "pathPatterns": [
-        "^apps/server/src/peer/handoff/ThreadHandoff\\.ts$"
-      ],
+      "pathPatterns": ["^apps/server/src/peer/handoff/ThreadHandoff\\.ts$"],
       "resolution": "hybrid",
       "note": "#65119 pin/group placement adapted to T4 RealmGate project matching and simplified import flow; ThreadGroup import retained only where T4 still uses it."
     },
     {
       "lock": 0,
-      "pathPatterns": [
-        "^apps/server/src/vcs/GitVcsDriver\\.ts$"
-      ],
+      "pathPatterns": ["^apps/server/src/vcs/GitVcsDriver\\.ts$"],
       "resolution": "hybrid",
       "note": "#64477 Windows NUL-folder addFiles/stageFiles retry merged with T4 durableWrite/perObjectFsync durability customization; fsync third parameter threaded through addFiles and the stageFiles NUL-retry wrapper."
     },
     {
       "lock": 0,
-      "pathPatterns": [
-        "^apps/server/src/orchestration-v2/Orchestrator\\.ts$"
-      ],
+      "pathPatterns": ["^apps/server/src/orchestration-v2/Orchestrator\\.ts$"],
       "resolution": "ours-adapted",
       "note": "#64606 shared-remote completion transfer (emitRemoteTaskCompletion) intentionally absent under T4 peer/RemoteDelegation architecture; the local direct-interrupt keep-open fix (interruptedRunId) is ported. #64594 merged-thread hold guard keeps T4 keepsSettled clause."
     },
@@ -1305,6 +1299,17 @@
       "ported": 89,
       "verification": "t4-typecheck-diff 0 new errors across 15 workspaces; i18n:check OK (10 locales); check:t4-branding OK; check:t4-locks reviewed (12 lock-touching commits); check:t4-upstream-audit exit 0 with all 97 classified; desktop build 6/6; locale chunks match gt.config (no pl); isolated T3CODE_HOME serve smoke migrations complete, no Service not found. Targeted tests: Copilot UsageService, mobile threadMessageJump, worker-1 300+ merged-hunk tests, worker-3 ACP adapter 5/5 and FilePreview 134 pass; DesktopBrowserHost 2 failures and Forgejo 1 failure verified identical on 4261ab8 baseline.",
       "notes": "Copilot built-in provider focus (#64534/#65087/#64551/#65065) plus SDK patch/deps; 4 parallel seed-serving workers (mobile/shared, web/desktop/provider, orchestration adapters, docs) with coordinator owning server core; 8 commits excluded (4 pure mobile-nitro, 4 upstream CI workflows); #64466 work-log step matcher and #65119 legacy confirmation wrapper partially deferred; usageAccess #64336 stays deferred behind Magpie Lock #24; T4 versions unchanged (server/web/desktop 0.1.13)."
+    },
+    {
+      "date": "2026-12-25",
+      "range": "07d2547b1d..182530cb54",
+      "commits": 1,
+      "alreadyAbsorbed": 0,
+      "i18nOnly": 0,
+      "excludedOrDeferred": 0,
+      "ported": 1,
+      "verification": "WorkspaceEntries.test.ts passed on Node 26.15.1; no locked modules touched.",
+      "notes": "#64756 matches file names containing a literal question mark while preserving glob and trailing punctuation behavior."
     }
   ],
   "rangeNotes": {
