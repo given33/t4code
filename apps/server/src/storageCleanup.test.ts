@@ -524,6 +524,7 @@ const cleanupFixture = (
           }),
       } as unknown as EventSink.EventSinkV2["Service"]),
       Effect.provideService(Orchestrator.OrchestratorV2, {
+        streamDomainEvents: Stream.suspend(() => events),
         streamReactorEvents: () => Stream.suspend(() => events),
       } as unknown as Orchestrator.OrchestratorV2["Service"]),
       Effect.provideService(

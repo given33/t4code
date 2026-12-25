@@ -152,7 +152,7 @@ describe("DesktopClientSettings", () => {
 
         const error = yield* settings.set(clientSettings).pipe(Effect.flip);
 
-        assert.equal(error.operation, "replace-settings-file");
+        assert.equal(error.operation, "write-file");
         assert.deepEqual(
           (yield* fileSystem.readDirectory(environment.stateDir)).filter((name) =>
             name.endsWith(".tmp"),
