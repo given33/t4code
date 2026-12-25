@@ -298,7 +298,9 @@ export function useComposerAttachmentActions(props: {
           appendReference: !input.skipInlineReference,
         });
         report(m(msg("Could not quote image")), result.error, rejected);
-        if (signal.aborted || result.error || rejected > 0) return false;
+        if (signal.aborted) return false;
+        if (result.error) return false;
+        if (rejected > 0) return false;
         return result.attachments.length > 0;
       } catch (error) {
         Dialog.alert(

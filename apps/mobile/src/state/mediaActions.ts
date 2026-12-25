@@ -72,6 +72,80 @@ export interface AssistantImageCitationSourceContextValue {
 export const AssistantImageCitationSourceContext =
   createContext<AssistantImageCitationSourceContextValue | null>(null);
 
+const cachedHostUrl = (source: MediaActionsSource): string | null => {
+  if (!("environmentId" in source && "resource" in source)) return null;
+  try {
+    if (!assetEnvironment?.createUrl || !environmentSession?.preparedConnectionValueAtom) {
+      return source.resolvedUri ?? null;
+    }
+    const queryResult = appAtomRegistry.get(
+      assetEnvironment.createUrl({
+        environmentId: source.environmentId,
+        input: { resource: source.resource },
+      }),
+    );
+    if (!AsyncResult.isSuccess(queryResult)) return source.resolvedUri ?? null;
+    if (queryResult.value.expiresAt <= Date.now() + 30_000) return source.resolvedUri ?? null;
+    const connection = appAtomRegistry.get(
+      environmentSession.preparedConnectionValueAtom(source.environmentId),
+    );
+    if (connection._tag !== "Some") return source.resolvedUri ?? null;
+    const state = assetUrlStateFromResult(queryResult, connection.value.httpBaseUrl);
+    return state._tag === "Success" ? state.url : (source.resolvedUri ?? null);
+  } catch {
+    return source.resolvedUri ?? null;
+  }
+};
+
+const resolveCachedImageFile = async (source: MediaActionsSource) => {
+  try {
+    const [{ Image }, { File }] = await Promise.all([
+      import("expo-image"),
+      import("expo-file-system"),
+    ]);
+    const candidates: string[] = [];
+    const addCandidate = (value: string | undefined) => {
+      if (value && !candidates.includes(value)) candidates.push(value);
+    };
+    addCandidate(source.cacheKey);
+    addCandidate(source.resolvedUri);
+    if ("uri" in source) {
+      addCandidate(normalizeNativeMarkdownUrl(source.uri) ?? undefined);
+    } else if ("environmentId" in source && "resource" in source) {
+      addCandidate(assetImageCacheKey(source.environmentId, source.resource));
+      const queryResult = appAtomRegistry.get(
+        assetEnvironment.createUrl({
+          environmentId: source.environmentId,
+          input: { resource: source.resource },
+        }),
+      );
+      if (AsyncResult.isSuccess(queryResult)) {
+        addCandidate(
+          assetImageCacheKey(source.environmentId, source.resource, queryResult.value.fileRevision),
+        );
+        const connection = appAtomRegistry.get(
+          environmentSession.preparedConnectionValueAtom(source.environmentId),
+        );
+        if (connection._tag === "Some") {
+          const state = assetUrlStateFromResult(queryResult, connection.value.httpBaseUrl);
+          if (state._tag === "Success") addCandidate(state.url);
+        }
+      }
+    }
+    for (const candidate of candidates) {
+      const path = await Image.getCachePathAsync(candidate);
+      if (!path) continue;
+      const uri = path.startsWith("file:") ? path : `file://${path}`;
+      if (new File(uri).exists) {
+        return { uri, dispose: () => {} };
+      }
+    }
+  } catch {
+    // Cache inspection is best-effort; fall back to downloading the asset.
+  }
+  return null;
+};
+
 export function useMediaActions(
   source: MediaActionsSource | undefined,
   onOpenFile?: () => void,
@@ -156,84 +230,6 @@ export function useMediaActions(
           if (!request.signal.aborted) setBusy(null);
         }
       });
-  };
-
-  const cachedHostUrl = (source: MediaActionsSource): string | null => {
-    if (!("environmentId" in source && "resource" in source)) return null;
-    try {
-      if (!assetEnvironment?.createUrl || !environmentSession?.preparedConnectionValueAtom) {
-        return source.resolvedUri ?? null;
-      }
-      const queryResult = appAtomRegistry.get(
-        assetEnvironment.createUrl({
-          environmentId: source.environmentId,
-          input: { resource: source.resource },
-        }),
-      );
-      if (!AsyncResult.isSuccess(queryResult)) return source.resolvedUri ?? null;
-      if (queryResult.value.expiresAt <= Date.now() + 30_000) return source.resolvedUri ?? null;
-      const connection = appAtomRegistry.get(
-        environmentSession.preparedConnectionValueAtom(source.environmentId),
-      );
-      if (connection._tag !== "Some") return source.resolvedUri ?? null;
-      const state = assetUrlStateFromResult(queryResult, connection.value.httpBaseUrl);
-      return state._tag === "Success" ? state.url : (source.resolvedUri ?? null);
-    } catch {
-      return source.resolvedUri ?? null;
-    }
-  };
-
-  const resolveCachedImageFile = async (source: MediaActionsSource) => {
-    try {
-      const [{ Image }, { File }] = await Promise.all([
-        import("expo-image"),
-        import("expo-file-system"),
-      ]);
-      const candidates: string[] = [];
-      const addCandidate = (value: string | undefined) => {
-        if (value && !candidates.includes(value)) candidates.push(value);
-      };
-      addCandidate(source.cacheKey);
-      addCandidate(source.resolvedUri);
-      if ("uri" in source) {
-        addCandidate(normalizeNativeMarkdownUrl(source.uri) ?? undefined);
-      } else if ("environmentId" in source && "resource" in source) {
-        addCandidate(assetImageCacheKey(source.environmentId, source.resource));
-        const queryResult = appAtomRegistry.get(
-          assetEnvironment.createUrl({
-            environmentId: source.environmentId,
-            input: { resource: source.resource },
-          }),
-        );
-        if (AsyncResult.isSuccess(queryResult)) {
-          addCandidate(
-            assetImageCacheKey(
-              source.environmentId,
-              source.resource,
-              queryResult.value.fileRevision,
-            ),
-          );
-          const connection = appAtomRegistry.get(
-            environmentSession.preparedConnectionValueAtom(source.environmentId),
-          );
-          if (connection._tag === "Some") {
-            const state = assetUrlStateFromResult(queryResult, connection.value.httpBaseUrl);
-            if (state._tag === "Success") addCandidate(state.url);
-          }
-        }
-      }
-      for (const candidate of candidates) {
-        const path = await Image.getCachePathAsync(candidate);
-        if (!path) continue;
-        const uri = path.startsWith("file:") ? path : `file://${path}`;
-        if (new File(uri).exists) {
-          return { uri, dispose: () => {} };
-        }
-      }
-    } catch {
-      // Cache inspection is best-effort; fall back to downloading the asset.
-    }
-    return null;
   };
 
   const hostUri = async (
