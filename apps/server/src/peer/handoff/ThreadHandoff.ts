@@ -1,12 +1,31 @@
-import { CommandId, MessageId, TurnItemId, EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { matchProjectsByRepositoryIdentity, type RepositoryIdentityMatchable, repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
-import { isMovedThreadId, linkOriginIsFenced, ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES, OrchestrationV2AppThread, OrchestrationV2ThreadHandoff, ThreadGroup } from "@t3tools/contracts/orchestrationV2";
-import { OrchestratorMcpFailure, OrchestratorMcpImportedMessage } from "@t3tools/contracts/orchestratorMcp";
+import {
+  CommandId,
+  MessageId,
+  TurnItemId,
+  EnvironmentId,
+  ProjectId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  matchProjectsByRepositoryIdentity,
+  type RepositoryIdentityMatchable,
+  repositoryGroupingKeyOf,
+} from "@t3tools/contracts/environment";
+import {
+  isMovedThreadId,
+  linkOriginIsFenced,
+  ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
+  OrchestrationV2AppThread,
+  OrchestrationV2ThreadHandoff,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  OrchestratorMcpFailure,
+  OrchestratorMcpImportedMessage,
+  type OrchestratorMcpThreadImportInput,
+} from "@t3tools/contracts/orchestratorMcp";
 import { ThreadHandoffError } from "@t3tools/contracts/peerLink";
 import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ThreadHandoffOption, ThreadHandoffProjectChoice } from "@t3tools/contracts/rpc";
 import { isDirectPeerTransport } from "@t3tools/contracts/t4/realm";
-
 
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -142,7 +161,7 @@ const movedBranch = (handoffId: string, index: number, from: string | null) => {
   return `${HandoffGit.MOVED_BRANCH_PREFIX}${handoffId.slice(0, 8)}/${index + 1}-${slug || "subagent"}`;
 };
 
-// An older peer can omit the group, but must not silently lose the branches.
+// An older peer can omit the group or pin, but must not silently lose the branches.
 const refusesArgument = (failure: OrchestratorMcpFailure, name: string) =>
   failure.code === "invalid_request" &&
   /^Invalid parameters for tool 't3_thread_import': Unknown arguments? (.+?)\. Accepted arguments: /
@@ -913,18 +932,29 @@ const make = Effect.gen(function* () {
         ...(subagentBranches.length === 0 ? {} : { subagentBranches }),
         ...(bundle === undefined ? {} : { bundle }),
       };
-      const importWith = (args: typeof importArgs & { readonly group?: ThreadGroup }) =>
+      const placement: Pick<OrchestratorMcpThreadImportInput, "group" | "pin"> = {
+        ...(thread.group ? { group: thread.group } : {}),
+        ...(thread.pinnedAt
+          ? { pin: { pinnedAt: thread.pinnedAt, orderKey: thread.pinOrderKey ?? null } }
+          : {}),
+      };
+      const importWith = (args: typeof importArgs & typeof placement) =>
         forwarding.call(scope, ProjectToolkit.tools.t3_thread_import, handoff.environmentId, args);
-      const group = thread.group;
-      const importThere = group
-        ? importWith({ ...importArgs, group }).pipe(
-            Effect.catchIf(
-              (error) =>
-                refusesArgument(error, "group") && !refusesArgument(error, "subagentBranches"),
-              () => importWith(importArgs),
-            ),
-          )
-        : importWith(importArgs);
+      const importThere = importWith({ ...importArgs, ...placement }).pipe(
+        Effect.catchIf(
+          (error) =>
+            (refusesArgument(error, "group") || refusesArgument(error, "pin")) &&
+            !refusesArgument(error, "subagentBranches"),
+          (error) => {
+            const { group, pin } = placement;
+            return importWith({
+              ...importArgs,
+              ...(group && !refusesArgument(error, "group") ? { group } : {}),
+              ...(pin && !refusesArgument(error, "pin") ? { pin } : {}),
+            });
+          },
+        ),
+      );
       // Persist the fence before sending an import whose reply may be lost.
       if (handoff.confirmingImport !== true) {
         yield* setHandoff(

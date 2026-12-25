@@ -470,7 +470,7 @@ export interface ChatComposerHandle {
   ) => boolean;
   citeAssistantText: (
     citation: AssistantCitation,
-    sourceAnchor: AssistantCitationSourceAnchor,
+    sourceAnchor?: AssistantCitationSourceAnchor,
   ) => boolean;
   citeAssistantImage: (input: {
     readonly file: File;
@@ -4692,7 +4692,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         insertComposerTextStable(
           formatAssistantCitationForComposer(citation, citation.comment),
           "cursor",
-          { ensureLeadingNewline: true, citationCommentAnchor: sourceAnchor },
+          {
+            ensureLeadingNewline: true,
+            ...(sourceAnchor ? { citationCommentAnchor: sourceAnchor } : {}),
+          },
         ),
       citeAssistantImage: async ({ file, citation, sourceAnchor }) => {
         if (imageQuoteBlocked()) return false;

@@ -1,35 +1,129 @@
-import { AcpRegistryOperationError, AcpRegistryDisableProviderInput, AcpRegistryListProvidersInput, AcpRegistrySetProviderInput } from "@t3tools/contracts/acpRegistry";
+import {
+  AcpRegistryOperationError,
+  AcpRegistryDisableProviderInput,
+  AcpRegistryListProvidersInput,
+  AcpRegistrySetProviderInput,
+} from "@t3tools/contracts/acpRegistry";
 import { AgentToolsListError } from "@t3tools/contracts/agentTools";
 import type { ApplicationStoredEvent } from "@t3tools/contracts/applicationEvent";
-import { authScopeResponse, AuthAccessStreamError, AuthOrchestrationOperateScope, AuthTerminalOperateScope, AuthProvidersManageScope, AuthSettingsWriteScope, EnvironmentAuthorizationError, AuthAccessStreamEvent, AuthEnvironmentScope } from "@t3tools/contracts/auth";
-import { CommandId, AuthSessionId, ClientConnectionMethod, ClientDeviceType, ClientOs, ClientSurface, ClientWebDeployment, RpcClientId, ThreadId, MessageId } from "@t3tools/contracts/baseSchemas";
-import { PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES, ChatAttachmentId, PersistChatAttachmentsError } from "@t3tools/contracts/chatAttachment";
-import { OrchestrationGetFullThreadDiffError, OrchestrationGetTurnDiffError } from "@t3tools/contracts/checkpointDiff";
+import {
+  authScopeResponse,
+  AuthAccessStreamError,
+  AuthOrchestrationOperateScope,
+  AuthTerminalOperateScope,
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
+  EnvironmentAuthorizationError,
+  AuthAccessStreamEvent,
+  AuthEnvironmentScope,
+} from "@t3tools/contracts/auth";
+import {
+  CommandId,
+  AuthSessionId,
+  ClientConnectionMethod,
+  ClientDeviceType,
+  ClientOs,
+  ClientSurface,
+  ClientWebDeployment,
+  RpcClientId,
+  ThreadId,
+  MessageId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
+  ChatAttachmentId,
+  PersistChatAttachmentsError,
+} from "@t3tools/contracts/chatAttachment";
+import {
+  OrchestrationGetFullThreadDiffError,
+  OrchestrationGetTurnDiffError,
+} from "@t3tools/contracts/checkpointDiff";
 import { EditorId, FileManagerRevealKind } from "@t3tools/contracts/editor";
-import { ExecutionEnvironmentCapabilities, ORCHESTRATION_PROTOCOL_QUERY_PARAM, CLIENT_CAPABILITIES_QUERY_PARAM, HTTP_USAGE_LIMIT_SOURCES_CAPABILITY, SETTINGS_SECRET_REFERENCES_CAPABILITY, ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts/environment";
+import {
+  ExecutionEnvironmentCapabilities,
+  ORCHESTRATION_PROTOCOL_QUERY_PARAM,
+  CLIENT_CAPABILITIES_QUERY_PARAM,
+  HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
+  SETTINGS_SECRET_REFERENCES_CAPABILITY,
+  ORCHESTRATION_PROTOCOL_VERSION,
+} from "@t3tools/contracts/environment";
 import { FilesystemBrowseFailure, FilesystemBrowseError } from "@t3tools/contracts/filesystem";
-import { GitCommandError, GitActionProgressEvent, GitManagerServiceError, GitRunStackedActionInput, GitRunStackedActionResult } from "@t3tools/contracts/git";
+import {
+  GitCommandError,
+  GitActionProgressEvent,
+  GitManagerServiceError,
+  GitRunStackedActionInput,
+  GitRunStackedActionResult,
+} from "@t3tools/contracts/git";
 import { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
 import { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
-import { OrchestrationV2Command, OrchestrationV2SearchThreadInput, OrchestrationV2ThreadProjection, OrchestrationV2GetArchivedShellSnapshotInput, OrchestrationV2ShellSnapshot, OrchestrationV2ShellStreamItem, OrchestrationV2ThreadStreamItem, OrchestrationV2SearchThreadError, ORCHESTRATION_V2_WS_METHODS, OrchestrationV2DispatchCommandError, OrchestrationV2GetShellSnapshotError, OrchestrationV2GetThreadProjectionError, OrchestrationV2ThreadLaunchError } from "@t3tools/contracts/orchestrationV2";
+import {
+  OrchestrationV2Command,
+  OrchestrationV2SearchThreadInput,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2GetArchivedShellSnapshotInput,
+  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ShellStreamItem,
+  OrchestrationV2ThreadStreamItem,
+  OrchestrationV2SearchThreadError,
+  ORCHESTRATION_V2_WS_METHODS,
+  OrchestrationV2DispatchCommandError,
+  OrchestrationV2GetShellSnapshotError,
+  OrchestrationV2GetThreadProjectionError,
+  OrchestrationV2ThreadLaunchError,
+} from "@t3tools/contracts/orchestrationV2";
 import { DiscoveredLocalServerList } from "@t3tools/contracts/preview";
-import { ProjectEntriesFailure, ProjectFileFailure, ProjectFileOperation, ProjectMutation, ProjectListEntriesError, ProjectReadFileError, ProjectSearchContentsError, ProjectSearchEntriesError, ProjectWriteFileError, ProjectMutationError } from "@t3tools/contracts/project";
+import {
+  ProjectEntriesFailure,
+  ProjectFileFailure,
+  ProjectFileOperation,
+  ProjectMutation,
+  ProjectListEntriesError,
+  ProjectReadFileError,
+  ProjectSearchContentsError,
+  ProjectSearchEntriesError,
+  ProjectWriteFileError,
+  ProjectMutationError,
+} from "@t3tools/contracts/project";
 import { ProviderUploadFeedbackError } from "@t3tools/contracts/provider";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
 import { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
 import { PullRequestRef } from "@t3tools/contracts/pullRequest";
-import { RelayClientInstallFailedError, type RelayClientInstallProgressEvent } from "@t3tools/contracts/relayClient";
+import {
+  RelayClientInstallFailedError,
+  type RelayClientInstallProgressEvent,
+} from "@t3tools/contracts/relayClient";
 import { RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
 import { ScheduledTaskListResult } from "@t3tools/contracts/scheduledTask";
-import { CompactServerConfig, ServerConfig as ClientServerConfig, ServerConfigStreamEvent, ServerDirectEndpoint, ServerTelemetryStatus, ServerLifecycleStreamEvent, ServerProvider, compactProviderModelCapabilities, serverConfigSnapshotDigest, serverConfigSnapshotUnchangedEvent, serverProviderCheckStamps, serverProviderDeltas, ServerTailscaleStatus, usageLimitSourceCheckStamps } from "@t3tools/contracts/server";
-import { CLIENT_LABS_SETTING_KEYS, SERVER_SETTINGS_DEFAULTS_DIGEST, diffServerSettingsWire, encodeSparseServerSettings, ServerSettings as ContractServerSettings } from "@t3tools/contracts/settings";
+import {
+  CompactServerConfig,
+  ServerConfig as ClientServerConfig,
+  ServerConfigStreamEvent,
+  ServerDirectEndpoint,
+  ServerTelemetryStatus,
+  ServerLifecycleStreamEvent,
+  ServerProvider,
+  compactProviderModelCapabilities,
+  serverConfigSnapshotDigest,
+  serverConfigSnapshotUnchangedEvent,
+  serverProviderCheckStamps,
+  serverProviderDeltas,
+  ServerTailscaleStatus,
+  usageLimitSourceCheckStamps,
+} from "@t3tools/contracts/server";
+import {
+  CLIENT_LABS_SETTING_KEYS,
+  SERVER_SETTINGS_DEFAULTS_DIGEST,
+  diffServerSettingsWire,
+  encodeSparseServerSettings,
+  ServerSettings as ContractServerSettings,
+} from "@t3tools/contracts/settings";
 import { TAILNET_SUBJECT_PREFIX } from "@t3tools/contracts/tailnet";
 import { TerminalMetadataStreamEvent } from "@t3tools/contracts/terminal";
 import { OrchestrationSearchThreadsError } from "@t3tools/contracts/threadSearch";
 import { WorkflowRequestError } from "@t3tools/contracts/workflow";
-
 
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
@@ -159,7 +253,10 @@ import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodi
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
-import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
+import {
+  dispatchErrorCode,
+  userFacingDispatchErrorMessage,
+} from "./orchestration-v2/UserFacingErrors.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
@@ -291,7 +388,11 @@ import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
-import { AssetWorkspaceContextNotFoundError, AssetWorkspaceContextResolutionError, SOURCE_CONTROL_MEDIA_ASSET } from "@t3tools/contracts/assets";
+import {
+  AssetWorkspaceContextNotFoundError,
+  AssetWorkspaceContextResolutionError,
+  SOURCE_CONTROL_MEDIA_ASSET,
+} from "@t3tools/contracts/assets";
 
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
@@ -3422,11 +3523,13 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                   Effect.mapError((cause) => {
                     if (cause._tag === "EnvironmentAuthorizationError") return cause;
                     const detail = userFacingDispatchErrorMessage(cause);
+                    const code = dispatchErrorCode(detail);
                     return new OrchestrationV2DispatchCommandError({
                       commandId: command.commandId,
                       commandType: command.type,
                       message: detail ?? "Failed to dispatch orchestration V2 command",
                       ...(detail === undefined ? {} : { detail }),
+                      ...(code === undefined ? {} : { code }),
                       cause,
                     });
                   }),

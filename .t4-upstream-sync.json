@@ -1,7 +1,7 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "9f19d7c66013ff9c61b926db6692305a2e327562",
+  "lastSyncedUpstreamCommit": "07d2547b1d501fe15d43c13e8d78d885459a0605",
   "lastSyncedAt": "2026-12-25",
   "lockDecisions": [
     {
@@ -40,6 +40,77 @@
       ],
       "resolution": "ours-adapted",
       "note": "Upstream #64433 project-group name change targeted thread-list-items.tsx which does not exist in T4; mapped onto the V2/home list with homeProjectDisplayNamesByKey and a projectDisplayName prop."
+    },
+    {
+      "lock": 1,
+      "pathPatterns": [
+        "^packages/provider-copilot/",
+        "^apps/server/src/provider/ProviderRegistry\\.ts$",
+        "^apps/server/src/provider/builtInDrivers\\.ts$",
+        "^apps/web/src/components/settings/ProviderAuthenticationSection\\.tsx$"
+      ],
+      "resolution": "ours+upstream",
+      "note": "GitHub Copilot lands as a built-in SDK provider (#64534/#65087/#64551/#65065). New @t3tools/provider-copilot package is byte-identical to upstream end; model catalog/brand icons are data-driven so the Lock #1 T4 model picker needs no hardcoded change (shared providerBrandIcons already maps githubcopilot). Copilot native usage flows into the unified usage grid and coexists with Magpie Lock #24 per-provider source selection."
+    },
+    {
+      "lock": 24,
+      "pathPatterns": [
+        "^apps/server/src/usage/UsageService\\.test\\.ts$",
+        "^packages/client-runtime/src/state/usageAccess\\.ts$"
+      ],
+      "resolution": "ours-adapted",
+      "note": "Copilot usage/cost tracking (#64551) is ported, but the usageAccess consent/access-request gating (#64336) remains deferred (no contracts field or server enforcement in T4; Magpie Lock #24 supersedes it). The Copilot UsageService test was adapted to T4 non-gated reads while keeping fork-dedup, independent pricing, persistence and COPILOT_HOME move coverage."
+    },
+    {
+      "lock": 11,
+      "pathPatterns": [
+        "^packages/provider-acp/src/server/adapter\\.ts$",
+        "^packages/provider-core/src/server/orchestrationInstructions\\.ts$"
+      ],
+      "resolution": "hybrid",
+      "note": "#64752 reopened-thread instruction delivery digest is merged on top of T4 outcome-resume guards. T4 intentionally omits the upstream toolExposure 'deferred-proxy' ACP instruction block (no interface/constant/wiring); the SHA-256 delivery digest must match the actual prompt builder, so future syncs must not re-add it unless deferred-proxy is ported."
+    },
+    {
+      "lock": 49,
+      "pathPatterns": [
+        "^apps/server/src/peer/handoff/ThreadHandoff\\.ts$"
+      ],
+      "resolution": "hybrid",
+      "note": "#65119 pin/group placement adapted to T4 RealmGate project matching and simplified import flow; ThreadGroup import retained only where T4 still uses it."
+    },
+    {
+      "lock": 0,
+      "pathPatterns": [
+        "^apps/server/src/vcs/GitVcsDriver\\.ts$"
+      ],
+      "resolution": "hybrid",
+      "note": "#64477 Windows NUL-folder addFiles/stageFiles retry merged with T4 durableWrite/perObjectFsync durability customization; fsync third parameter threaded through addFiles and the stageFiles NUL-retry wrapper."
+    },
+    {
+      "lock": 0,
+      "pathPatterns": [
+        "^apps/server/src/orchestration-v2/Orchestrator\\.ts$"
+      ],
+      "resolution": "ours-adapted",
+      "note": "#64606 shared-remote completion transfer (emitRemoteTaskCompletion) intentionally absent under T4 peer/RemoteDelegation architecture; the local direct-interrupt keep-open fix (interruptedRunId) is ported. #64594 merged-thread hold guard keeps T4 keepsSettled clause."
+    },
+    {
+      "lock": 0,
+      "pathPatterns": [
+        "^pnpm-workspace\\.yaml$",
+        "^patches/@microsoft__copilot-sdk@2\\.0\\.16\\.patch$"
+      ],
+      "resolution": "ours+upstream",
+      "note": "Copilot SDK 2.0.16 patch (onProcessSpawn hook) and platform-binary overrides added; T4 had removed all nitro-ui patchedDependencies with the mobile-nitro deferral, so the upstream nitro patch block was NOT re-added."
+    },
+    {
+      "lock": 0,
+      "pathPatterns": [
+        "^packages/shared/src/htmlRender/bootstrap\\.js$",
+        "^packages/shared/src/htmlRender/assets\\.generated\\.ts$"
+      ],
+      "resolution": "ours-preserved",
+      "note": "html-render asset regeneration preserved T4 bootstrap resize-jitter fix (resizedFrom/reset from 690dee5aaa) alongside upstream selection asset; future html-render:generate runs must keep this T4 hunk."
     }
   ],
   "redlinePathPatterns": [
@@ -155,6 +226,46 @@
     {
       "pr": 58067,
       "reason": "Docs-only Oxford-comma tweak to docs/user/home-screen-widgets.md, which does not exist in T4."
+    },
+    {
+      "pr": 64811,
+      "sha": "d0e70143f5f53fff90d54c1e3ba0713eace6b363",
+      "reason": "Pure apps/mobile-nitro LaTeX/Markdown change; React Nitro app remains deferred under Option B."
+    },
+    {
+      "pr": 65002,
+      "sha": "7a88f36aea1c854a56ddae3db32d8afea74e8450",
+      "reason": "Pure apps/mobile-nitro MCP apps change; Nitro app deferred under Option B."
+    },
+    {
+      "pr": 64545,
+      "sha": "ce1cef98190c8d8f1594922de905f041cc01455f",
+      "reason": "Pure apps/mobile-nitro sheet navigation fix; Nitro app deferred under Option B."
+    },
+    {
+      "pr": 64435,
+      "sha": "fc43fbbf069e78baad59f4a5fc952d8dc70c6d0d",
+      "reason": "Pure apps/mobile-nitro Android image reload perf; Nitro app deferred under Option B."
+    },
+    {
+      "pr": 64678,
+      "sha": "09b05035a1e7466eda143600c3841899eba3369c",
+      "reason": "Upstream Mobile Fingerprint Check workflow only (.github/workflows); T4 owns its own CI."
+    },
+    {
+      "pr": 65056,
+      "sha": "4305791075b9c6e127220604aeec119eca479f93",
+      "reason": "Upstream CI cache workflow changes (.github/workflows); T4 owns its release/CI pipeline."
+    },
+    {
+      "pr": 64028,
+      "sha": "04013154f47a439eaec8a1ffa435f0ad7d71b783",
+      "reason": "Upstream Windows Tests CI action/workflow only; T4 owns its CI."
+    },
+    {
+      "pr": 65197,
+      "sha": "54f7b5e94a6f1c893e831d8332984cfbdd704c55",
+      "reason": "Upstream ci.yml lint parallelization only; T4 owns its CI."
     }
   ],
   "deferredPrs": [
@@ -911,6 +1022,21 @@
       "sha": "9dc2ec137e",
       "pr": 64336,
       "reason": "Usage-access prompt/setting depends on the older #43948 contracts+server enforcement foundation T4 never absorbed (ProviderUsageAccess/UsageAccessRequest). T4's Magpie quota source (Lock #24) supersedes the usage-access prompt and T4 HEAD had deliberately removed that UI; the per-provider usageAccess surface was not ported and client state/contracts stay at T4 baseline."
+    },
+    {
+      "sha": "27c5eb91c0d41f4c3302a3dbf0a34d9f553a8b0d",
+      "pr": 64466,
+      "reason": "HTML preview reply-selection menu is ported onto T4 locks #27/#31/#33/#36. The upstream client-runtime work-log/threadFeed.ts (3792-line deferred shared feed rewrite) is absent in T4, which uses apps/mobile threadActivity; the threadMessageJumpStep matcher that depends on it was dropped from packages/client-runtime/src/threadMessageJump.ts while the shared pending/request/finish/subscribe jump registry (used by 6 mobile surfaces) is kept self-contained."
+    },
+    {
+      "sha": "10f00c468b",
+      "pr": 65119,
+      "reason": "Pinned-thread move ported onto T4 ThreadHandoff: group+pin placement and partial group/pin refusal retry adapted to T4's simplified importThere flow. The upstream legacy-workspace-refusal confirmation wrapper (isLegacyWorkspaceRefusal/ALREADY_IMPORTED_REFUSAL/NOT_PENDING) was not resurrected because those helpers belong to an earlier unported foundation and T4's handoff uses RealmGate/RemoteDelegation."
+    },
+    {
+      "sha": "68ad1269c9",
+      "pr": 64551,
+      "reason": "Copilot historical token/cost tracking is fully ported and tested; the packages/client-runtime/src/state/usageAccess.ts prompt/access-request hunk belongs to the deferred #64336 usage-access consent feature (no contracts/server enforcement in T4; Magpie Lock #24 supersedes it). T4 keeps its smaller resolveUsageAccess helper."
     }
   ],
   "history": [
@@ -1168,6 +1294,17 @@
       "ported": 60,
       "verification": "typecheck-diff 0 new/11 workspaces; i18n:check OK; check:t4-branding OK; check:t4-locks reviewed; desktop build 6/6; locale chunks match gt.config; isolated T3CODE_HOME server smoke healthy; targeted tests green for merged hunks (known pre-existing ProjectionStore 16 and GitHub 11 failures identical on edb71ce baseline).",
       "notes": "Conflict resolution via 4 parallel workers; Magpie Lock #24 preserved; mobile thread rows adapted to T4 V2 list; migration 183 renumber; dot separator cleanup in non-i18n joins with translation carry for 5 i18n templates."
+    },
+    {
+      "date": "2026-12-25",
+      "range": "9f19d7c660..07d2547b1d",
+      "commits": 97,
+      "alreadyAbsorbed": 41,
+      "i18nOnly": 0,
+      "excludedOrDeferred": 8,
+      "ported": 89,
+      "verification": "t4-typecheck-diff 0 new errors across 15 workspaces; i18n:check OK (10 locales); check:t4-branding OK; check:t4-locks reviewed (12 lock-touching commits); check:t4-upstream-audit exit 0 with all 97 classified; desktop build 6/6; locale chunks match gt.config (no pl); isolated T3CODE_HOME serve smoke migrations complete, no Service not found. Targeted tests: Copilot UsageService, mobile threadMessageJump, worker-1 300+ merged-hunk tests, worker-3 ACP adapter 5/5 and FilePreview 134 pass; DesktopBrowserHost 2 failures and Forgejo 1 failure verified identical on 4261ab8 baseline.",
+      "notes": "Copilot built-in provider focus (#64534/#65087/#64551/#65065) plus SDK patch/deps; 4 parallel seed-serving workers (mobile/shared, web/desktop/provider, orchestration adapters, docs) with coordinator owning server core; 8 commits excluded (4 pure mobile-nitro, 4 upstream CI workflows); #64466 work-log step matcher and #65119 legacy confirmation wrapper partially deferred; usageAccess #64336 stays deferred behind Magpie Lock #24; T4 versions unchanged (server/web/desktop 0.1.13)."
     }
   ],
   "rangeNotes": {
@@ -1175,6 +1312,7 @@
     "migrationRenumbering": "Upstream migrations 174-181 are renumbered +1 to T4 175-182 (179_ScheduledTaskCreatedFrom, 180_ContextHandoffWindowIndex, 181_ScopedMessageSearchThreadTriggers, 182_RefreshEscapeSearchText) to avoid colliding with T4 174_RemoteResultIndex / 178_ProviderAutoUpdateReleases.",
     "claudeLazyMcp": "ClaudeAdapter lazy-MCP/stdio gateway follow-ups (#59040/#62509 adapter-side/#62514/#62607 gating/#62698 Linux scope) and ProjectionStore deep SQL refactors (#62669/#62759/#62926 store-side) remain follow-ups against T4's restructured adapter/store.",
     "labsStepPruningReadSide": "PR #63120 (82b9c81219) Labs setting & StepRetention write-path are landed; ProjectionStore read-side withStepNodes/itemAttemptId reconstruction remains a follow-up against T4 SqlClient-only ProjectionStore.",
-    "9f19d7c660": "Range d5f7a2f8e6..9f19d7c660 (114 commits): 45 content-absorbed, 1 i18n-only, 5 excluded by policy (3 pure mobile-nitro #64714/#64172/#64612, absent audio-cpp #64449, release workflow #64448), #64336 usage-access deferred (missing #43948 foundation; Magpie Lock #24 supersedes), #58067 docs target absent. Server migration upstream 182_WorkflowStepMessage renumbered to T4 183 because T4 182 is RefreshEscapeSearchText. Full typecheck-diff 0 new errors across 11 workspaces; desktop build 6/6; isolated T3CODE_HOME serve smoke OK."
+    "9f19d7c660": "Range d5f7a2f8e6..9f19d7c660 (114 commits): 45 content-absorbed, 1 i18n-only, 5 excluded by policy (3 pure mobile-nitro #64714/#64172/#64612, absent audio-cpp #64449, release workflow #64448), #64336 usage-access deferred (missing #43948 foundation; Magpie Lock #24 supersedes), #58067 docs target absent. Server migration upstream 182_WorkflowStepMessage renumbered to T4 183 because T4 182 is RefreshEscapeSearchText. Full typecheck-diff 0 new errors across 11 workspaces; desktop build 6/6; isolated T3CODE_HOME serve smoke OK.",
+    "07d2547b1d": "Range 9f19d7c660..07d2547b1d (97 commits): 55 clean-applied (49 unlocked + 6 lock-adjacent) in two checkpoints, 34 remaining resolved via pre-expand + 4 workers; 8 excluded by policy (4 pure mobile-nitro #64811/#65002/#64545/#64435, 4 CI-only #64678/#65056/#64028/#65197). Copilot SDK provider fully integrated; #64336 usageAccess and the #64466 work-log/threadFeed step matcher remain deferred. Typecheck-diff 0 new across 15 workspaces; desktop build 6/6; isolated T3CODE_HOME smoke OK."
   }
 }

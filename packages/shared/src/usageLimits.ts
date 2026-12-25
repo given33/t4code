@@ -92,6 +92,7 @@ export function exhaustedUsageWindow(
   const exhausted = windows.filter(
     (window) =>
       !(hasClaudePlanWindows && window.id === "monthly_spend") &&
+      window.overageAllowed !== true &&
       (window.usedPercent ?? 0) >= 100 &&
       (model == null || window.modelIds === undefined || window.modelIds.includes(model)) &&
       (model == null ||
@@ -252,7 +253,9 @@ function cursorUsageWindowRank(id: string): number {
   return rank < 0 ? CURSOR_USAGE_WINDOWS.length : rank;
 }
 
-export function providersWithLimits(providers: readonly ServerProvider[]): readonly ServerProvider[] {
+export function providersWithLimits(
+  providers: readonly ServerProvider[],
+): readonly ServerProvider[] {
   return providers.filter(
     (provider) =>
       provider.enabled &&

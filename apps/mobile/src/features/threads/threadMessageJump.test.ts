@@ -1,7 +1,10 @@
 import { MessageId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { pendingThreadMessageJump, requestThreadMessageJump } from "./threadMessageJump";
+import {
+  pendingThreadMessageJump,
+  requestThreadMessageJump,
+} from "@t3tools/client-runtime/thread-message-jump";
 
 describe("threadMessageJump", () => {
   it("lets a jump lapse when its thread never showed", () => {

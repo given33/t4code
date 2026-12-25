@@ -1,4 +1,5 @@
 import { assetUrlStateFromResult } from "@t3tools/client-runtime/state/assets";
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import * as Dialog from "../components/ui/Dialog";
@@ -11,7 +12,11 @@ import {
   type MediaActionId,
 } from "@t3tools/client-runtime/media-actions";
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
-import { AuthFilesystemReadScope, sessionGrantsScope, type SessionGrantInput } from "@t3tools/contracts/auth";
+import {
+  AuthFilesystemReadScope,
+  sessionGrantsScope,
+  type SessionGrantInput,
+} from "@t3tools/contracts/auth";
 import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { createAssistantImageCitation } from "@t3tools/shared/assistantCitations";
 import { imageMimeType } from "@t3tools/shared/image";
@@ -443,7 +448,7 @@ export function useMediaActions(
                     navigation.navigate("ThreadFile", {
                       environmentId: String(source.environmentId),
                       threadId: String(threadId),
-                      path: relativePath.split("/"),
+                      path: projectPanelPath(relativePath).split("/"),
                     });
                   },
                 },

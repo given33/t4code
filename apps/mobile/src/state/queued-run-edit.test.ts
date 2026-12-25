@@ -8,12 +8,17 @@ import {
   formatComposerContextReference,
   restoreAttachmentOnlyBootstrapPrompt,
 } from "@t3tools/shared/composerContextReferences";
-import { ComposerContextId, type ComposerContextRecord, type OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import {
+  ComposerContextId,
+  type ComposerContextRecord,
+  type OrchestrationMessageContext,
+} from "@t3tools/contracts/composerContext";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import { selectThreadModel } from "./thread-model-selection";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
+import { startComposerDraftOperation } from "./composerDraftOperations";
 import {
   activeComposerDraftKey,
   startQueuedRunEditSave,
@@ -332,6 +337,26 @@ describe("beginQueuedRunEdit", () => {
     expect(recovered.text).not.toContain(pastedChip);
     expect(recovered.context).toBeUndefined();
     expect(recovered.attachments).toEqual([]);
+  });
+
+  it("keeps an edit whose only change is an image still importing, and the image follows", async () => {
+    await waitForComposerDraftsLoaded();
+    const threadKey = "env-exit:thread-importing";
+    const runId = RunId.make("run-1");
+    const runs = Atom.make<ReadonlyArray<{ readonly id: RunId; readonly status: string }> | null>([
+      { id: runId, status: "queued" },
+    ]);
+    beginQueuedRunEdit(threadKey, edit([]), runs);
+    const paste = startComposerDraftOperation(queuedEditDraftKey(threadKey, runId));
+    paste.startAttachmentImport();
+
+    appAtomRegistry.set(runs, [{ id: runId, status: "running" }]);
+    await flushComposerDrafts();
+
+    expect(getComposerDraftSnapshot(threadKey).text).toBe("original");
+    expect(paste.signal.aborted).toBe(false);
+    expect(paste.draftKey()).toBe(threadKey);
+    paste.finish();
   });
 
   it("ends a changed edit when its run starts, without the thread's composer mounted", () => {

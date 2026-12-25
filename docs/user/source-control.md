@@ -69,7 +69,8 @@ either way.
 The choice covers T4 Code's own GitHub reads and writes and the agents it runs: Codex, Claude,
 Antigravity, OpenCode, Pi, Muse, Kiro, and ACP registry agents receive the chosen login's token as
 `GH_TOKEN` on github.com and GHE.com, so `gh` in their session acts as that account. Cursor and
-external OpenCode servers keep their own credentials, and on GitHub Enterprise Server agents keep
+external OpenCode servers keep their own credentials, as does GitHub Copilot unless its instance
+sets `COPILOT_GITHUB_TOKEN`, and on GitHub Enterprise Server agents keep
 `gh`'s login for that host. A provider instance that sets its own `GH_TOKEN` or `GITHUB_TOKEN`
 keeps it. Claude picks up a changed choice on its next turn; other agents keep the token they
 started with until their session restarts, so stop the thread or restart the server after changing

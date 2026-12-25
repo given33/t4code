@@ -64,10 +64,32 @@ import {
 } from "@t3tools/shared/t3McpToolPresentation";
 import { resolveT3McpToolPresentation } from "@t3tools/shared/t3McpToolPresentationCopy";
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
-import type { EnvironmentId, MessageId, RunAttemptId, ScheduledTaskId, TurnItemId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2Actor, OrchestrationV2ConversationMessage, OrchestrationV2CreationSource, OrchestrationV2ExecutionNode, OrchestrationV2IdleCompaction, OrchestrationV2LinkedSender, OrchestrationV2ProjectedTurnItem, OrchestrationV2RunAttempt, OrchestrationV2RunStatus, OrchestrationV2TurnItem, OrchestrationV2UserMessageInputIntent } from "@t3tools/contracts/orchestrationV2";
+import type {
+  EnvironmentId,
+  MessageId,
+  RunAttemptId,
+  ScheduledTaskId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Actor,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2CreationSource,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2IdleCompaction,
+  OrchestrationV2LinkedSender,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2RunAttempt,
+  OrchestrationV2RunStatus,
+  OrchestrationV2TurnItem,
+  OrchestrationV2UserMessageInputIntent,
+} from "@t3tools/contracts/orchestrationV2";
 import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
-import { idleCompactionOf, isCompactionCommandMessage, RUN_STOPPED_BY_PROVIDER_REASON } from "@t3tools/contracts/orchestrationV2";
+import {
+  idleCompactionOf,
+  isCompactionCommandMessage,
+  RUN_STOPPED_BY_PROVIDER_REASON,
+} from "@t3tools/contracts/orchestrationV2";
 import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   classifyToolActivity,
@@ -195,6 +217,7 @@ type RawThreadFeedEntry = (
   | {
       readonly type: "html-render";
       readonly id: string;
+      readonly itemId: TurnItemId;
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly render: HtmlRenderReference;
@@ -235,14 +258,15 @@ export function feedEntryHistoryEndOrdinal(entry: ThreadFeedEntry): number | und
 
 /** Whether a reply's response is still being written, so its footer has to wait. */
 export function feedReplyIsInProgress(
-  message: Pick<{ readonly runId: RunId | null; readonly streaming: boolean }, "runId" | "streaming">,
+  message: Pick<
+    { readonly runId: RunId | null; readonly streaming: boolean },
+    "runId" | "streaming"
+  >,
   active: { readonly unsettledRunId: RunId | null; readonly runlessWorkActive: boolean },
 ): boolean {
   return (
     message.streaming ||
-    (message.runId === null
-      ? active.runlessWorkActive
-      : message.runId === active.unsettledRunId)
+    (message.runId === null ? active.runlessWorkActive : message.runId === active.unsettledRunId)
   );
 }
 
@@ -3136,6 +3160,7 @@ export function buildThreadFeed(
       const entry: RawThreadFeedEntry = {
         type: "html-render",
         id: `html-render:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
+        itemId: row.sourceItemId,
         historyEndOrdinal: item.ordinal,
         createdAt,
         runId: item.runId,

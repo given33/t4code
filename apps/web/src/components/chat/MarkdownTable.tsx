@@ -70,7 +70,12 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
 
   return (
     <div ref={containerRef} className="chat-markdown-table-container">
-      <ScrollArea radius="none" chainVerticalScroll scrollFade className="w-full max-w-full">
+      <ScrollArea
+        radius="none"
+        chainVerticalScroll
+        scrollFade="horizontal"
+        className="w-full max-w-full"
+      >
         <table {...props} {...smart.tableProps}>
           {smart.colgroup}
           {children}

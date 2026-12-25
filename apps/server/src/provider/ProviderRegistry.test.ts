@@ -3824,24 +3824,34 @@ it.layer(
       {
         settings: { env: { ANTHROPIC_BASE_URL: "https://hub.example.ts.net:8317" } },
         baseUrl: "https://api.anthropic.com",
+        apiProvider: "firstParty" as const,
         type: "customEndpoint",
         label: "Custom API endpoint",
       },
       {
         settings: { env: { ANTHROPIC_BASE_URL: "https://api.anthropic.com" } },
         baseUrl: "https://proxy.example",
+        apiProvider: "firstParty" as const,
         type: "apiKey",
         label: "Claude API Key",
       },
       {
         settings: {},
         baseUrl: "https://proxy.example",
+        apiProvider: "firstParty" as const,
+        type: "customEndpoint",
+        label: "Custom API endpoint",
+      },
+      {
+        settings: { env: { ANTHROPIC_BASE_URL: "https://hub.example.ts.net:8317" } },
+        baseUrl: "https://api.anthropic.com",
+        apiProvider: "gateway" as const,
         type: "customEndpoint",
         label: "Custom API endpoint",
       },
     ])(
-      "uses the settings endpoint before the process endpoint: $type / $baseUrl",
-      ({ settings, baseUrl, type, label }) =>
+      "uses the settings endpoint before the process endpoint: $type / $baseUrl / $apiProvider",
+      ({ settings, baseUrl, apiProvider, type, label }) =>
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
@@ -3863,7 +3873,7 @@ it.layer(
             claudeCapabilities({
               tokenSource: "ANTHROPIC_AUTH_TOKEN",
               apiKeySource: "none",
-              apiProvider: "firstParty",
+              apiProvider,
             }),
             { ANTHROPIC_BASE_URL: baseUrl },
             stateDir,

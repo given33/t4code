@@ -33,8 +33,8 @@ the parent conversation with the subagent's name, so you can respond without swi
 ## Provider differences
 
 Providers enforce permissions differently. Some read-only actions can proceed in **Supervised**.
-**Auto** uses automatic review on Codex, Claude, Cursor, Grok, Antigravity, Muse Code, and fx; providers without
-an equivalent, including OpenCode, fall back to asking. On Grok and Antigravity, actions their review
+**Auto** uses automatic review on Codex, Claude, Cursor, Grok, Antigravity, Muse Code, fx, and
+GitHub Copilot; providers without an equivalent, including OpenCode, fall back to asking. On Grok and Antigravity, actions their review
 does not approve come to you for approval. On fx, prompts it still sends also come to you.
 
 Antigravity offers **Auto** only when your Antigravity sign-in provides its Auto mode; some accounts,
@@ -78,5 +78,8 @@ approvals for actions that support them.
 
 Kiro offers only **Supervised** and **Full access**. In **Supervised** Kiro also asks you to
 review a turn's file changes. See [Kiro permissions](./providers-kiro.md#permission-modes).
+
+GitHub Copilot reads workspace files and runs commands it considers read-only without asking in
+every mode. See [GitHub Copilot permissions](./providers-copilot.md#permission-modes).
 
 See the [provider guides](./install.md#providers) for setup and provider-specific limits.

@@ -1,12 +1,35 @@
 import { ThreadToolOverrides } from "@t3tools/contracts/agentTools";
-import { CommandId, MessageId, ProjectId, ThreadId, RunId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+  RunId,
+  ScheduledTaskId,
+} from "@t3tools/contracts/baseSchemas";
 import { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import { GitCommandError } from "@t3tools/contracts/git";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { OrchestrationV2Actor, OrchestrationV2CreationSource, OrchestrationV2DelegatedFrom, OrchestrationV2FallbackOrigin, OrchestrationV2WorkflowOrigin, OrchestrationV2LinkOrigin, OrchestrationV2LinkedSender, OrchestrationV2ThreadReference, OrchestrationV2ProviderThreadNativeMetadata, OrchestrationV2ThreadProjection, OrchestrationV2ThreadLaunchInput, ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import {
+  OrchestrationV2Actor,
+  OrchestrationV2CreationSource,
+  OrchestrationV2DelegatedFrom,
+  OrchestrationV2FallbackOrigin,
+  OrchestrationV2WorkflowOrigin,
+  OrchestrationV2LinkOrigin,
+  OrchestrationV2LinkedSender,
+  OrchestrationV2ThreadReference,
+  OrchestrationV2ProviderThreadNativeMetadata,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadLaunchInput,
+  ThreadGroup,
+} from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { TASK_FOLDER_DEFAULT_REPOSITORIES_MAX, TaskFolderError } from "@t3tools/contracts/workspaceFolders";
+import {
+  TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
+  TaskFolderError,
+} from "@t3tools/contracts/workspaceFolders";
 import { WORKTREE_SETUP_STAGE_ORDER } from "@t3tools/contracts/worktreeSetup";
 import type { ResolvedTarget } from "../pullRequest/pullRequestTarget.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";

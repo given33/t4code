@@ -6,7 +6,7 @@ own models, tools, and sign-in, while T4 Code provides projects, threads, checkp
 delegation.
 
 Agents that T4 Code supports as their own providers, such as Codex, Claude, Cursor, Grok, OpenCode,
-Pi, and [Antigravity](./providers-antigravity.md), don't appear in the Registry list. Enable them in
+Pi, GitHub Copilot, and [Antigravity](./providers-antigravity.md), don't appear in the Registry list. Enable them in
 **Settings → Providers** instead.
 
 T4 Code prefers the current ACP v2 preview protocol and uses its richer messages, usage, plans,

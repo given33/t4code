@@ -514,7 +514,10 @@ layer("BitbucketPullRequestApi.layer", (it) => {
         error._tag,
         status === 401 ? "BitbucketAuthenticationError" : "BitbucketResponseError",
       );
-      if (error._tag === "BitbucketAuthenticationError" || error._tag === "BitbucketResponseError") {
+      if (
+        error._tag === "BitbucketAuthenticationError" ||
+        error._tag === "BitbucketResponseError"
+      ) {
         assert.strictEqual(error.status, status);
       }
     }),

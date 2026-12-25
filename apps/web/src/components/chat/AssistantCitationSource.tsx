@@ -132,11 +132,13 @@ function observeAssistantCitationSource(
     itemKey,
     request,
     list,
+    textInFrame,
   }: {
     root: HTMLElement;
     itemKey: string;
     request: AssistantCitationTarget;
     list: LegendListRef;
+    textInFrame: boolean;
   },
   m: M,
 ) {
@@ -254,7 +256,7 @@ function observeAssistantCitationSource(
       ) {
         root.focus({ preventScroll: true });
       }
-      if (!isImageCitation && !range) {
+      if (!isImageCitation && !range && !textInFrame) {
         toastManager.add({
           type: "warning",
           title: m(msg("The quoted text has changed")),
@@ -402,6 +404,7 @@ export function AssistantCitationSource({
   onOpenDraftCitationComment,
   onCiteImage,
   listRef,
+  textInFrame = false,
   children,
 }: {
   messageId: MessageId;
@@ -414,6 +417,8 @@ export function AssistantCitationSource({
     | undefined;
   onCiteImage?: AssistantCitationImageHandler | undefined;
   listRef: RefObject<LegendListRef | null>;
+  /** The text sits in a sandboxed frame, where a quote can be neither found nor called changed. */
+  textInFrame?: boolean;
   children: ReactNode;
 }) {
   const m = useMessages();
@@ -435,8 +440,8 @@ export function AssistantCitationSource({
     const root = rootRef.current;
     const list = listRef.current;
     if (!root || !list || !request || request.citation.messageId !== messageId) return;
-    return observeAssistantCitationSource({ root, itemKey, request, list }, m);
-  }, [itemKey, listRef, messageId, request, m]);
+    return observeAssistantCitationSource({ root, itemKey, request, list, textInFrame }, m);
+  }, [itemKey, listRef, messageId, request, textInFrame, m]);
 
   return (
     <AssistantCitationSourceFrame
