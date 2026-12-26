@@ -1,10 +1,11 @@
+import { addressTransportKind, type ConnectionRouteTransport } from "./connection/routes.ts";
 import type { ConnectionRouteKind, EnvironmentConnectionPhase } from "./connection/index.ts";
 import { linkBackOffer } from "./linkBatch.ts";
 import { peerLinkHealth, type PeerLinkHealth } from "./state/peerLinks.ts";
 import { AuthMcpClientAccess } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import type { PeerLinkSummary } from "@t3tools/contracts/peerLink";
+import type { PeerLinkSummary, PeerLinkTransport } from "@t3tools/contracts/peerLink";
 import { normalizeSearchText } from "@t3tools/shared/searchRanking";
 import type * as DateTime from "effect/DateTime";
 
@@ -25,7 +26,15 @@ export interface FleetRouteInput {
   readonly kind: ConnectionRouteKind;
   /** The route's own label when it says more than its kind, such as "Tailscale HTTPS". */
   readonly label?: string;
+  /** How it reaches the environment. Without one, it follows from `kind`. */
+  readonly transport?: ConnectionRouteTransport;
+  /** The host the transport names, such as a public address or a self-hosted relay. */
+  readonly host?: string;
 }
+
+/** The transport a route kind implies when nothing more is known of it. */
+const transportOfKind = (kind: ConnectionRouteKind): ConnectionRouteTransport =>
+  kind === "relay" ? "relay-official" : kind === "tailnet" ? "tailscale" : kind;
 
 export interface FleetEnvironmentInput {
   readonly environmentId: EnvironmentId;
@@ -123,6 +132,8 @@ export type FleetEdge =
       readonly routeId: string;
       readonly routeKind: ConnectionRouteKind;
       readonly routeLabel?: string;
+      readonly routeTransport: ConnectionRouteTransport;
+      readonly routeHost?: string;
       readonly state: FleetRouteState;
     }
   | {
@@ -133,6 +144,8 @@ export type FleetEdge =
       readonly sourceEnvironmentId: EnvironmentId;
       readonly link: PeerLinkSummary;
       readonly health: PeerLinkHealth;
+      /** How the source reaches the target: the address that answered when it was linked. */
+      readonly transport: ConnectionRouteTransport | null;
     };
 
 export type FleetRouteEdge = Extract<FleetEdge, { kind: "route" }>;
@@ -220,6 +233,8 @@ export function buildFleetGraph(input: {
         routeId: route.id,
         routeKind: route.kind,
         ...(route.label === undefined ? {} : { routeLabel: route.label }),
+        routeTransport: route.transport ?? transportOfKind(route.kind),
+        ...(route.host === undefined ? {} : { routeHost: route.host }),
         state: routeState(environment, route.id),
       });
     }
@@ -242,6 +257,7 @@ export function buildFleetGraph(input: {
       to: id,
       routeId: "offer",
       routeKind: "relay",
+      routeTransport: "relay-official",
       state: "offered",
     });
   }
@@ -269,6 +285,7 @@ export function buildFleetGraph(input: {
         sourceEnvironmentId: environment.environmentId,
         link,
         health: peerLinkHealth(link, input.now),
+        transport: peerLinkEdgeTransport(link),
       });
     }
   }
@@ -276,6 +293,26 @@ export function buildFleetGraph(input: {
 }
 
 export const isLinkEdge = (edge: FleetEdge): edge is FleetLinkEdge => edge.kind === "link";
+
+function mapPeerLinkTransport(transport: PeerLinkTransport): ConnectionRouteTransport {
+  switch (transport) {
+    case "tailscale-direct":
+    case "tailscale-relay":
+    case "tailscale":
+      return "tailscale";
+    case "lan":
+    case "cloudflare-tunnel":
+    case "loopback":
+    case "public":
+      return transport;
+  }
+}
+
+const peerLinkEdgeTransport = (link: PeerLinkSummary): ConnectionRouteTransport | null => {
+  if (link.activeTransport != null) return mapPeerLinkTransport(link.activeTransport);
+  const url = link.activeUrl ?? link.urls[0];
+  return url === undefined ? null : addressTransportKind(url);
+};
 export const isRouteEdge = (edge: FleetEdge): edge is FleetRouteEdge => edge.kind === "route";
 
 /** Two machines linked to each other at the same access: two links the map draws as one line. */
@@ -387,7 +424,7 @@ const ACCESS_ORDER = AuthMcpClientAccess.literals;
  * How far apart two links enter one card while it has the room: an arrowhead plus the heaviest
  * line. A card with more links than that fits keeps its size and they close up.
  */
-const FLEET_LANE_PITCH = 12;
+export const FLEET_LANE_PITCH = 12;
 const labelOrder = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
 /** Why an environment with no links is folded away: what the client knows of it, never a probe. */
@@ -423,7 +460,7 @@ export interface FleetStack {
 /** Below this many machines a group of link targets is clearer drawn one by one. */
 const FLEET_STACK_MIN = 5;
 /** Environments fold only once the client knows more than this many. */
-const FLEET_FOLD_ENVIRONMENTS_OVER = 12;
+export const FLEET_FOLD_ENVIRONMENTS_OVER = 12;
 /** A folded group of environments needs at least this many; fewer stay as cards. */
 const FLEET_FOLD_MIN = 3;
 /** An open stack draws this many machines at most, then one card for the rest. */
@@ -713,6 +750,32 @@ export function fleetLinkOffer(
   };
 }
 
+const FLEET_TRANSPORT_ORDER: ReadonlyArray<ConnectionRouteTransport> = [
+  "loopback",
+  "lan",
+  "tailscale",
+  "vpn",
+  "cloudflare-tunnel",
+  "public",
+  "ssh",
+  "relay-official",
+  "relay-self-hosted",
+];
+
+/** The transports the map draws, in a fixed order, for its legend. */
+export function fleetTransports(graph: FleetGraph): ReadonlyArray<ConnectionRouteTransport> {
+  const present = new Set(
+    graph.edges.flatMap((edge) =>
+      edge.kind === "route"
+        ? [edge.routeTransport]
+        : edge.transport === null
+          ? []
+          : [edge.transport],
+    ),
+  );
+  return FLEET_TRANSPORT_ORDER.filter((transport) => present.has(transport));
+}
+
 /** Some of a stack's linked machines do not answer: its card grows a line to say how many do. */
 export const fleetStackPartial = (stack: FleetStack) =>
   stack.kind === "targets" && stack.reachable < stack.memberIds.length;
@@ -820,7 +883,7 @@ const HEADER = 28;
 const CLIENT = { height: 44 };
 const PILL = { height: 18 };
 /** How far apart route names sit in their column beside a card. */
-const FLEET_ROUTE_PITCH = 22;
+export const FLEET_ROUTE_PITCH = 22;
 /** How far that column may reach into the gap above and below its card's place. */
 const PILL_OVERHANG = 9;
 /** `nameLine` is the most characters of a name the narrowest card sets on one line. */
@@ -1877,6 +1940,8 @@ const FLEET_MIN_SCALE = 0.3;
 const FLEET_MAX_SCALE = 2;
 /** A small setup is enlarged to fill the canvas, but not until two machines look like a poster. */
 const FLEET_FIT_MAX_SCALE = 1.15;
+/** The fit never has to go below this on a map with its stacks closed, down to a 560px canvas. */
+export const FLEET_FIT_LEGIBLE_SCALE = 0.85;
 
 /** The canvas width a layout is made for: steps, so dragging a window edge relays it rarely. */
 export const fleetLayoutWidth = (canvasWidth: number) => Math.floor(canvasWidth / 16) * 16;
