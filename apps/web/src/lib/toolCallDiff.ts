@@ -1,4 +1,5 @@
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
 import { type M, mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
@@ -47,8 +48,9 @@ function toolCallPatch(
       parsed?.kind === "files" &&
       parsed.files.every((file) => {
         const path = resolveFileDiffPath(file).replaceAll("\\", "/");
+        // A multi-file patch gives an empty added or deleted file a header and no hunk.
         return (
-          file.hunks.length > 0 &&
+          (file.hunks.length > 0 || (item.changes?.length ?? 0) > 1) &&
           item.changes?.some((recorded) => {
             const recordedPath = recorded.path.replaceAll("\\", "/");
             return (
@@ -158,6 +160,26 @@ export function toolCallDiff(
   const emptyContent = diff.text === "" ? "" : undefined;
   const before = recordedText(item.oldStr ?? (operation === "delete" ? emptyContent : undefined));
   const after = recordedText(item.newStr ?? (operation === "add" ? emptyContent : undefined));
+  const truncated = diff.truncated || before.truncated || after.truncated;
+  const change = item.changes?.[0];
+  const recordedPatch =
+    !diff.text?.trim() &&
+    !truncated &&
+    item.status === "completed" &&
+    (item.changes?.length ?? 0) <= 1 &&
+    before.text !== undefined &&
+    after.text !== undefined &&
+    before.text !== after.text
+      ? structuredPatch(
+          change?.oldPath ?? item.fileName,
+          change?.path ?? item.fileName,
+          before.text,
+          after.text,
+          undefined,
+          undefined,
+          { context: 3, maxEditLength: 1_000 },
+        )
+      : undefined;
   // A cut inside a later file's header leaves a section without a hunk, which parses as a nameless file.
   let diffText = diff.text;
   if (diff.truncated && diffText && (item.changes?.length ?? 0) > 1) {
@@ -168,17 +190,21 @@ export function toolCallDiff(
     if (lastHeader >= 0 && !diffText.includes("\n@@", lastHeader))
       diffText = diffText.slice(0, lastHeader + 1);
   }
+  const patch =
+    recordedPatch && recordedPatch.hunks.length > 0
+      ? formatPatch(recordedPatch, FILE_HEADERS_ONLY)
+      : toolCallPatch(
+          { ...item, ...(diffText === undefined ? {} : { diffStr: diffText }) },
+          resolve,
+        );
   return {
-    patch: relativeHeaderPaths(
-      toolCallPatch({ ...item, ...(diffText === undefined ? {} : { diffStr: diffText }) }, resolve),
-      workspaceRoot,
-    ),
-    content: diffText?.trim()
+    patch: relativeHeaderPaths(patch, workspaceRoot),
+    content: patch?.trim()
       ? []
       : [
           { label: resolve(msg("Recorded content before")), text: before.text },
           { label: resolve(msg("Recorded content after")), text: after.text },
         ].filter((entry): entry is { label: string; text: string } => entry.text !== undefined),
-    truncated: diff.truncated || before.truncated || after.truncated,
+    truncated,
   };
 }
