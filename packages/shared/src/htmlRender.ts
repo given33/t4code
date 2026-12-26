@@ -289,10 +289,6 @@ export function readHtmlRenderContentSize(data: unknown) {
   return readHtmlRenderSize(params);
 }
 
-export function readHtmlRenderContentHeight(data: unknown): number | undefined {
-  return readHtmlRenderContentSize(data)?.height;
-}
-
 export function readHtmlRenderMeasurement(data: unknown) {
   return readHtmlRenderContentSize(data);
 }

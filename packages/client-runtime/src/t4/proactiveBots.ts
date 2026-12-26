@@ -297,17 +297,6 @@ export function aggregateProactiveBotsAcrossEnvironments(
 
 export { deriveBotMonogram, T4_BOT_AVATAR_COLORS, type T4BotAvatar, type T4BotAvatarColor };
 
-export function isBotGlobalScope(bot: Pick<T4Bot, "assignedProjectIds">): boolean {
-  return bot.assignedProjectIds.length === 0;
-}
-
-export function botGovernsProject(
-  bot: Pick<T4Bot, "assignedProjectIds">,
-  projectId: ProjectId,
-): boolean {
-  return bot.assignedProjectIds.includes(projectId);
-}
-
 /**
  * Checks whether a Bot should be visible when filtering by a set of scoped project IDs.
  * Global Bots (0 assigned projects) stay visible alongside matching single/multi-project Bots.

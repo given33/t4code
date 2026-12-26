@@ -315,15 +315,6 @@ function lookupFaviconForThread(
   return stored?.dataUrl ?? null;
 }
 
-export function lookupFavicon(
-  byKey: Record<string, BrowserFaviconEntry>,
-  projectRef: ScopedProjectRef | null,
-  url: string,
-  environmentHostname: string | null,
-): string | null {
-  return lookupFaviconEntry(byKey, projectRef, url, environmentHostname)?.dataUrl ?? null;
-}
-
 function lookupFaviconEntry(
   byKey: Record<string, BrowserFaviconEntry>,
   projectRef: ScopedProjectRef | null,

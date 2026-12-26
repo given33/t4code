@@ -26,35 +26,6 @@ import * as DateTime from "effect/DateTime";
 
 const MAX_TEXT_BLOCK_DEPTH = 4;
 
-export function threadReadTarget(
-  item: OrchestrationV2TurnItem | undefined,
-  sourceEnvironmentId: EnvironmentId,
-) {
-  if (item?.type !== "dynamic_tool" || resolveT3McpToolId(item.toolName) !== "t3_thread_read") {
-    return null;
-  }
-  const input = isRecord(item.input) ? item.input : undefined;
-  const args = isRecord(input?.args) ? input.args : input;
-  const output = compactDynamicToolOutput(item.output, item.toolName);
-  const returned = output?.isError ? undefined : output?.thread;
-  const id = typeof args?.threadId === "string" ? args.threadId.trim() : "";
-  const threadId = id ? ThreadId.make(id) : returned ? ThreadId.make(returned.threadId) : null;
-  if (threadId === null) return null;
-  const thread = returned?.threadId === threadId ? returned : undefined;
-  const linkedEnvironmentId = threadLinkEnvironment(thread?.link, threadId, sourceEnvironmentId);
-  const inputEnvironment = typeof args?.environmentId === "string" ? args.environmentId.trim() : "";
-  const environmentId = inputEnvironment
-    ? EnvironmentId.make(inputEnvironment)
-    : (linkedEnvironmentId ?? sourceEnvironmentId);
-  return {
-    ref: { environmentId, threadId },
-    title:
-      linkedEnvironmentId === null || linkedEnvironmentId === environmentId
-        ? (thread?.title ?? null)
-        : null,
-  };
-}
-
 /** The environment `markdown`'s link to `threadId` names, if it names one. */
 function threadLinkEnvironment(
   markdown: string | undefined,

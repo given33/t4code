@@ -108,23 +108,8 @@ export function resolveThreadListProviderStack(
   return stack.at(-1)?.instanceId === currentInstanceId ? stack : [];
 }
 
-export function resolveThreadListProviderDrivers(
-  thread: Pick<EnvironmentThreadShell, "providerInstanceHistory" | "modelSelection" | "runtime">,
-  providers: ReadonlyArray<ThreadListProvider> | undefined,
-): ReadonlyArray<string> {
-  return resolveThreadListProviderStack(thread, providers).map((provider) => provider.driver);
-}
-
 export type { ThreadListStatus };
 export type ThreadListSwipeAction = "archive" | "settle" | "unsettle" | "snooze" | "unsnooze";
-
-export function threadTitleDeadline(thread: EnvironmentThreadShell | null) {
-  if (!thread) return null;
-  const grace = resolveThreadListSnoozeGateExpiryMs(thread, {
-    now: thread.latestUserMessageAt ?? "",
-  });
-  return grace === null ? null : grace + 1;
-}
 
 export function threadTitleActions(thread: EnvironmentThreadShell, now: string) {
   if (
@@ -146,16 +131,6 @@ export function threadTitleActions(thread: EnvironmentThreadShell, now: string) 
         : "settleThread",
     snooze: !snoozed && canSnooze(thread, { now }),
   } as const;
-}
-
-export function threadTitleSnoozes(now: Date, presets: readonly SnoozePresetSetting[], resolve: M) {
-  const shown = resolveSnoozePresets(now, { presets }, resolve);
-  return shown.map(({ id, label, whenLabel }) => ({
-    id,
-    title: label,
-    subtitle: whenLabel,
-    pick: () => pickSnoozePreset({ id, shown, now: new Date(), presets, resolve })?.snoozedUntil,
-  }));
 }
 
 /**

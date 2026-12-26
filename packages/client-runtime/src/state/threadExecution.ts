@@ -66,24 +66,6 @@ const ACTIVITY_RUN_STATUSES = new Set(["preparing", "starting", "running", "wait
 const INTERRUPTIBLE_RUN_STATUSES = new Set(["preparing", "starting", "running"]);
 // Preparing runs show their workspace setup instead.
 const PROVIDER_STARTING_RUN_STATUSES = new Set(["starting", "running"]);
-const LIVE_PROVIDER_SESSION_STATUSES = new Set(["ready", "running", "waiting"]);
-
-/** The startup a send to this instance waits on, or null when its session is live and idle. */
-export function pendingProviderStartup(
-  projection: Pick<ThreadStructure, "thread" | "providerSessions"> | null,
-  instanceId: ProviderInstanceId,
-): { readonly phase: string | undefined } | null {
-  const session = projection?.providerSessions.findLast(
-    (candidate) => candidate.providerInstanceId === instanceId,
-  );
-  const phase = projection === null ? undefined : startupPhaseFor(projection, session);
-  return phase !== undefined || sessionNeedsLaunch(session) ? { phase } : null;
-}
-
-function sessionNeedsLaunch(session: Pick<OrchestrationV2ProviderSession, "status"> | undefined) {
-  return session === undefined || !LIVE_PROVIDER_SESSION_STATUSES.has(session.status);
-}
-
 const EMPTY_EXTENSION_STATUSES: NonNullable<OrchestrationV2ProviderSession["extensionStatuses"]> =
   [];
 

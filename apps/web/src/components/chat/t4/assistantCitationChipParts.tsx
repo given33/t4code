@@ -1,14 +1,5 @@
 import { ImageIcon, QuoteIcon } from "lucide-react";
 
-import type { AssistantCitationSourceAnchor } from "../../../lib/assistantTextSelection";
-
-/** Where the cited text ends, or the cited image's box. */
-export function citationAnchorEndRect(anchor: AssistantCitationSourceAnchor): DOMRect {
-  if (anchor.kind === "image") return anchor.element.getBoundingClientRect();
-  const rects = anchor.range.getClientRects();
-  return rects.item(rects.length - 1) ?? anchor.range.getBoundingClientRect();
-}
-
 /** The composer chip's numbered badge, then an image or quote glyph. */
 export function CitationChipLeading(props: { index: number | undefined; image: boolean }) {
   if (props.index === undefined) {

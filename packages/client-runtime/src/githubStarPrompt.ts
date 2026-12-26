@@ -5,7 +5,6 @@ import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 // dismissal, and which servers still need one written.
 
 const GITHUB_STAR_PROMPT_REPOSITORY = "pingdotgg/t3code";
-export const GITHUB_STAR_PROMPT_URL = `https://github.com/${GITHUB_STAR_PROMPT_REPOSITORY}`;
 // Separate keys so a count written by another tab can never undo a dismissal.
 export const GITHUB_STAR_PROMPT_SENT_KEY = "t3code:github-star-prompt:sent";
 export const GITHUB_STAR_PROMPT_DISMISSED_KEY = "t3code:github-star-prompt:dismissed";

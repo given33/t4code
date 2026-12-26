@@ -1,8 +1,6 @@
 import * as Schema from "effect/Schema";
 
 import { IsoDateTime, NonNegativeInt, PositiveInt, TrimmedNonEmptyString } from "../baseSchemas.ts";
-
-export const T4_PLUGIN_API_VERSION = "1.0.0";
 const T4_PLUGIN_MAX_BATCH_URLS = 200;
 export const T4_PLUGIN_MAX_ICON_BYTES = 32 * 1024;
 export const T4_PLUGIN_MAX_TOTAL_ICONS_BYTES = 256 * 1024;

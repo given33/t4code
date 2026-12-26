@@ -484,12 +484,6 @@ export interface WebSyncedDraftBridgeOptions {
   ) => SyncedDraftFlushOutcome | boolean | void | Promise<SyncedDraftFlushOutcome | boolean | void>;
 }
 
-let activeFlushAll: (() => void) | null = null;
-
-export function flushWebSyncedComposerDrafts(): void {
-  activeFlushAll?.();
-}
-
 export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions = {}) {
   const selfClientId = options.selfClientId ?? createSyncedDraftClientId();
   const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
@@ -1282,8 +1276,6 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
     window.addEventListener("online", onOnline);
   }
 
-  activeFlushAll = scheduler.flushAll;
-
   return {
     selfClientId,
     handleEvent,
@@ -1292,9 +1284,6 @@ export function createWebSyncedDraftBridge(options: WebSyncedDraftBridgeOptions 
     retryPendingHydrations,
     dispose: () => {
       disposed = true;
-      if (activeFlushAll === scheduler.flushAll) {
-        activeFlushAll = null;
-      }
       scheduler.flushAll();
       scheduler.dispose();
       for (const controller of inFlightHydrationAbortByKey.values()) {

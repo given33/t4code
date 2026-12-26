@@ -225,16 +225,6 @@ export const T4ClientSettingsFields = {
   menuBarIconEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 };
 
-export const T4ClientSettingsPatchFields = {
-  keepRunningInTray: Schema.optionalKey(Schema.Boolean),
-  historySwipeNavigation: Schema.optionalKey(Schema.Boolean),
-  wheelZoomEnabled: Schema.optionalKey(Schema.Boolean),
-  mentionMenu: Schema.optionalKey(MentionMenuSettings),
-  sidebarWorkingShelfPosition: Schema.optionalKey(SidebarWorkingShelfPosition),
-  rememberProjectModelAndMode: Schema.optionalKey(Schema.Boolean),
-  menuBarIconEnabled: Schema.optionalKey(Schema.Boolean),
-};
-
 /** T4 server settings, spread into `ServerSettings`. */
 export const T4ServerSettingsFields = {
   /** Background self-update policy for headless `boot-service` servers (ignored on desktop). */
