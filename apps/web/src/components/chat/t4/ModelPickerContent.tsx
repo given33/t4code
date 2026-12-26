@@ -180,7 +180,7 @@ const MODEL_LIST_ROW_STRIDE = 34;
 const MODEL_LIST_VERTICAL_PADDING = 12;
 // 8 full 34px rows + 6px top padding = 278px; 314px frames the 9th row right inside the bottom blur-fade cue with zero dead gap.
 const MODEL_LIST_MAX_HEIGHT = 314;
-export const MODEL_PICKER_LAST_TAB_STORAGE_KEY = "t4code:model-picker-last-tab:v1";
+const MODEL_PICKER_LAST_TAB_STORAGE_KEY = "t4code:model-picker-last-tab:v1";
 
 function readLastModelPickerTab(): string | null {
   try {

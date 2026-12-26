@@ -18,9 +18,16 @@ import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
 import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { T4Bot, T4BotDispatchedPeerTask, T4BotInboxItem, T4BotQuietCheck, T4BotSentinel } from "@t3tools/contracts/t4/bot";
+import type {
+  T4Bot,
+  T4BotDispatchedPeerTask,
+  T4BotInboxItem,
+  T4BotQuietCheck,
+  T4BotSentinel,
+} from "@t3tools/contracts/t4/bot";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useBotSheetStore } from "../components/t4/bots/botSheetStore";
 import { environmentCatalog } from "../connection/catalog";
@@ -44,7 +51,7 @@ export function useEnvironmentSupportsProactiveBots(environmentId: EnvironmentId
   return useAtomValue(environmentSupportsProactiveBotsAtom(environmentId));
 }
 
-export function readEnvironmentSupportsProactiveBots(environmentId: EnvironmentId): boolean {
+function readEnvironmentSupportsProactiveBots(environmentId: EnvironmentId): boolean {
   return appAtomRegistry.get(environmentSupportsProactiveBotsAtom(environmentId));
 }
 

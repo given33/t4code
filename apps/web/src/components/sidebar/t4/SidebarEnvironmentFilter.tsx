@@ -33,7 +33,7 @@ import { orderItemsByPreferredIds } from "../../Sidebar.logic";
 import { Button } from "../../ui/button";
 
 /** Excludes environments turned off or marked unsupported in the connection catalog. */
-export function filterEnabledEnvironmentLabels(
+function filterEnabledEnvironmentLabels(
   environmentLabelById: ReadonlyMap<EnvironmentId, string>,
   catalog: EnvironmentCatalogState,
 ): ReadonlyMap<EnvironmentId, string> {

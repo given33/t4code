@@ -24,7 +24,7 @@ import type { ScopedBotRecord } from "~/state/proactiveBots";
 import { textDirection } from "~/textDirection";
 import { RelativeTimeLabel, type SidebarProviderEntry } from "../SidebarThreadRow";
 
-export function resolveBotLiveStatus(
+function resolveBotLiveStatus(
   record: ScopedBotRecord,
   thread: EnvironmentThreadShell | null | undefined,
 ): BotLiveStatusKind {

@@ -3,7 +3,7 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchem
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { Cause } from "effect";
+import * as Cause from "effect/Cause";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

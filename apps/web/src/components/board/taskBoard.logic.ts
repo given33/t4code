@@ -168,7 +168,7 @@ export function resolveDockedTaskBoardColumn(
  * streaming `updatedAt` so selecting a running card (which flushes `quietRows` via
  * `lastVisitedAt`) cannot jump cards to the top.
  */
-export function resolveTaskBoardCardTimestamp(
+function resolveTaskBoardCardTimestamp(
   thread: Pick<
     EnvironmentThreadShell,
     "settledAt" | "latestUserMessageAt" | "latestRun" | "updatedAt" | "createdAt"

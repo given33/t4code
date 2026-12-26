@@ -164,7 +164,7 @@ export function mergeExternalLimitHistory(
   return merged;
 }
 
-export function resolveWindowTiming(
+function resolveWindowTiming(
   window: LimitPoolWindow,
   now: number,
 ): {

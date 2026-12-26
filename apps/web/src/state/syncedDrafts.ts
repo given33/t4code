@@ -1,7 +1,11 @@
 import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { SyncedComposerDraft, SyncedComposerDraftAttachment, SyncedDraftEvent } from "@t3tools/contracts/t4/syncedDraft";
+import type {
+  SyncedComposerDraft,
+  SyncedComposerDraftAttachment,
+  SyncedDraftEvent,
+} from "@t3tools/contracts/t4/syncedDraft";
 import {
   parseScopedThreadKey,
   scopedThreadKey,
@@ -25,7 +29,8 @@ import {
   type SyncedDraftPayload,
   type SyncedDraftScheduler,
 } from "@t3tools/client-runtime/t4/synced-drafts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import {
   useComposerDraftStore,

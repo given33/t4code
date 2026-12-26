@@ -1,7 +1,7 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type ProjectScript } from "@t3tools/contracts/project";
 import { act, render, type Screen } from "../../test/render";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

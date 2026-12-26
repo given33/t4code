@@ -13,7 +13,7 @@ import {
   pickCyberPolicyFallbackModels,
   type CyberPolicyRevertTarget,
 } from "@t3tools/shared/t4/cyberPolicyRecovery";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

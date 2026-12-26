@@ -1,8 +1,5 @@
-import {
-  MessageId,
-  ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import { AtomRegistry } from "effect/reactivity";
+import { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { ChatMessage } from "../../types";

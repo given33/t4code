@@ -79,13 +79,13 @@ import {
 
 const CHANNEL_CHANGE_RETRY_DELAY = Duration.seconds(1);
 const CHANNEL_CHANGE_RETRIES = 30;
-export const AUTO_UPDATE_STARTUP_DELAY = "15 seconds";
-export const AUTO_UPDATE_POLL_INTERVAL = "30 minutes";
-export const AUTO_UPDATE_RETRY_DELAY = "2 minutes";
-export const AUTO_UPDATE_RESUME_CHECK_DELAY = "10 seconds";
+const AUTO_UPDATE_STARTUP_DELAY = "15 seconds";
+const AUTO_UPDATE_POLL_INTERVAL = "30 minutes";
+const AUTO_UPDATE_RETRY_DELAY = "2 minutes";
+const AUTO_UPDATE_RESUME_CHECK_DELAY = "10 seconds";
 export const AUTO_INSTALL_IDLE_THRESHOLD_SECONDS = 10 * 60;
-export const AUTO_INSTALL_IDLE_POLL_INTERVAL = "1 minute";
-export const AUTO_INSTALL_DEADLINE = Duration.hours(2);
+const AUTO_INSTALL_IDLE_POLL_INTERVAL = "1 minute";
+const AUTO_INSTALL_DEADLINE = Duration.hours(2);
 const DOWNLOAD_RETRY_DELAY_MS = 24 * 60 * 60_000;
 const DOWNLOAD_HISTORY_LIMIT = 8;
 const UPDATE_CHECK_WAIT = Duration.seconds(90);

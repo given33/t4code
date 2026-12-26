@@ -7,7 +7,7 @@ import {
 import type { DesktopAutoUpdateMode, DesktopUpdateChannel } from "@t3tools/contracts/ipc";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { CheckCircle2Icon, DownloadIcon, RotateCwIcon } from "lucide-react";
 import { useState } from "react";

@@ -1,6 +1,6 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { dashboardIconUrl } from "@t3tools/shared/dashboardIcons";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { deriveProjectIdentity } from "../../projectIdentity";
 import { textDirection } from "~/textDirection";
 import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts/project";

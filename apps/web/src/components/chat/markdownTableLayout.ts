@@ -162,7 +162,7 @@ function extractRowCells(
   return { cells, irregular };
 }
 
-export function extractMarkdownTableModel(children: ReactNode): MarkdownTableModel {
+function extractMarkdownTableModel(children: ReactNode): MarkdownTableModel {
   const topElements = flattenElements(children);
   const headerRows: TableCellModel[][] = [];
   const bodyRows: TableRowModel[] = [];

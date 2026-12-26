@@ -213,7 +213,7 @@ export function resolveAppleDeviceBezelId(
   return null;
 }
 
-export function createSyntheticDeviceBezel(
+function createSyntheticDeviceBezel(
   variant: SyntheticBezelVariant,
   portraitAspect: number,
 ): SyntheticDeviceBezelModel {

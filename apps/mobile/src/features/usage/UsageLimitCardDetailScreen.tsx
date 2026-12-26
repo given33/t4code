@@ -25,7 +25,7 @@ import {
   sanitizeUsageAccountLabel,
   sortAccountUsageWindows,
 } from "@t3tools/shared/usageLimitsDisplay";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Haptics from "expo-haptics";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";

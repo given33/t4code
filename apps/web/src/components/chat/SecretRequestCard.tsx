@@ -4,9 +4,10 @@ import { type ListRememberedSecretsResult } from "@t3tools/contracts/t4/remember
 import { type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { type SecretProviderId } from "@t3tools/contracts/secretReference";
 import { type ServerSettings } from "@t3tools/contracts/settings";
-import { pipe } from "effect/Function";
+import * as Fn from "effect/Function";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import {
   resolveRememberedSecretCandidate,
   secretRequestAnswerInput,
@@ -265,7 +266,7 @@ function PendingSecretRequestForm(props: {
       ) {
         setEnterManually(true);
       }
-      pipe(failure, (cause) => secretRequestFailureMessage(cause, messages), setError);
+      Fn.pipe(failure, (cause) => secretRequestFailureMessage(cause, messages), setError);
     }
   };
 
@@ -286,7 +287,7 @@ function PendingSecretRequestForm(props: {
       return;
     }
     if (!isAtomCommandInterrupted(result)) {
-      pipe(
+      Fn.pipe(
         squashAtomCommandFailure(result),
         (failure) => secretRequestFailureMessage(failure, messages),
         setError,

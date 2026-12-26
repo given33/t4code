@@ -63,10 +63,7 @@ import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { threadHandoffMenuAction } from "../threads/ThreadGitControls.logic";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
-import {
-  threadCanChangeProject,
-  threadCanStartHandoff,
-} from "@t3tools/client-runtime/state/peerLinks";
+import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { pickTriageEnvironment } from "@t3tools/client-runtime/state/triage-target";
 import { threadEnvironment } from "../../state/threads";

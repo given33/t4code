@@ -9,7 +9,7 @@ import {
   reorderModelFavorites,
   resolveModelPreferences,
 } from "@t3tools/shared/serverSettings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Haptics from "expo-haptics";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";

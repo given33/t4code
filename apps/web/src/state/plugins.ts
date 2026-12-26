@@ -9,8 +9,14 @@ import {
 } from "@t3tools/client-runtime/t4/plugins";
 import { AuthEnvironmentMaintainScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { T4PluginCommandInput, T4PluginCommandResult, T4PluginRegistrySnapshot, T4PluginResolvedLink } from "@t3tools/contracts/t4/plugin";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type {
+  T4PluginCommandInput,
+  T4PluginCommandResult,
+  T4PluginRegistrySnapshot,
+  T4PluginResolvedLink,
+} from "@t3tools/contracts/t4/plugin";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { environmentCatalog } from "../connection/catalog";
@@ -19,22 +25,20 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentServerConfigsAtom } from "./server";
 import { environmentSession, sessionHasScope } from "./session";
 
-export const pluginEnvironment = createPluginEnvironmentAtoms(connectionAtomRuntime);
+const pluginEnvironment = createPluginEnvironmentAtoms(connectionAtomRuntime);
 
-export const pluginLinkBatcher = new T4PluginLinkBatcher(
-  async (environmentId, urls, bypassCache) => {
-    const result = await runAtomCommand(
-      appAtomRegistry,
-      pluginEnvironment.resolveLinks,
-      {
-        environmentId,
-        input: { urls: [...urls], ...(bypassCache ? { bypassCache: true } : {}) },
-      },
-      { reportFailure: false, reportDefect: false },
-    );
-    return result._tag === "Success" ? result.value : null;
-  },
-);
+const pluginLinkBatcher = new T4PluginLinkBatcher(async (environmentId, urls, bypassCache) => {
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    pluginEnvironment.resolveLinks,
+    {
+      environmentId,
+      input: { urls: [...urls], ...(bypassCache ? { bypassCache: true } : {}) },
+    },
+    { reportFailure: false, reportDefect: false },
+  );
+  return result._tag === "Success" ? result.value : null;
+});
 
 const NULL_PLUGIN_SNAPSHOT_ATOM = Atom.make<T4PluginRegistrySnapshot | null>(null).pipe(
   Atom.withLabel("web-t4-plugins:snapshot:null"),

@@ -3,7 +3,7 @@ import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import type { ServerConfig as T3ServerConfig } from "@t3tools/contracts/server";
 import { DEFAULT_MOBILE_MENTION_MENU_SETTINGS } from "@t3tools/contracts/settings";
 import { resolveModelPreferences } from "@t3tools/shared/serverSettings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { mobilePreferencesAtom } from "../../../state/preferences";
 import { modelFavoriteKey } from "../thread-settings-sheet-state";

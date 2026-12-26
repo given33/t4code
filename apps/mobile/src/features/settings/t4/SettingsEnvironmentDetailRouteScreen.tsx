@@ -13,15 +13,28 @@ import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime
 import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { AuthOrchestrationReadScope, AuthProvidersManageScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import { ENVIRONMENT_MACHINE_KINDS, isEnvironmentMachineKind, ENVIRONMENT_NAME_MAX_LENGTH, type EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import { resolveEnvironmentDefaultLabel, resolveEnvironmentMachineKind, type ServerProvider } from "@t3tools/contracts/server";
+import {
+  AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
+} from "@t3tools/contracts/auth";
+import {
+  ENVIRONMENT_MACHINE_KINDS,
+  isEnvironmentMachineKind,
+  ENVIRONMENT_NAME_MAX_LENGTH,
+  type EnvironmentMachineKind,
+} from "@t3tools/contracts/environment";
+import {
+  resolveEnvironmentDefaultLabel,
+  resolveEnvironmentMachineKind,
+  type ServerProvider,
+} from "@t3tools/contracts/server";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { sessionPermissionsUnavailableMessage } from "@t3tools/shared/authScopeOptions";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";

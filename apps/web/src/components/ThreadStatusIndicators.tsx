@@ -22,7 +22,10 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { PullRequestSummary } from "@t3tools/contracts/pullRequest";
 import { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { ThreadLinkedPullRequest, ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@t3tools/contracts/threadPullRequest";
 import type { ThreadIssueLink } from "@t3tools/contracts/issue";
 import { VcsStatusResult } from "@t3tools/contracts/git";
 import { mSource, msg, T, useGT, useMessages, Var, part, plural, select } from "gt-react";
@@ -553,7 +556,7 @@ function PullRequestBadge({
 
 type ThreadLinkBadgeSide = "top" | "right";
 
-export function ThreadLinkBadge({
+function ThreadLinkBadge({
   control,
   Icon,
   toneClassName,

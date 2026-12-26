@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { dashboardIconUrl } from "@t3tools/shared/dashboardIcons";
 import { isProjectFaviconFallbackUrl } from "@t3tools/shared/projectFavicon";

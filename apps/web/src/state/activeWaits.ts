@@ -8,7 +8,8 @@ import {
   EMPTY_THREAD_WAITS_MAP,
   type ThreadActiveWaitsMap,
 } from "@t3tools/client-runtime/t4/active-waits";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";

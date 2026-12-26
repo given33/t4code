@@ -1,8 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { type HostPressureLevel, type HostResourcesSnapshot, worstHostPressureLevel } from "@t3tools/contracts/resourceTelemetry";
+import {
+  type HostPressureLevel,
+  type HostResourcesSnapshot,
+  worstHostPressureLevel,
+} from "@t3tools/contracts/resourceTelemetry";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, plural, part } from "gt-react";
 import { use, useState, useSyncExternalStore, type ReactNode } from "react";
 

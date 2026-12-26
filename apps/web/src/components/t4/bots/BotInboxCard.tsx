@@ -55,7 +55,7 @@ function levelBadgeVariant(
   }
 }
 
-export function BotInboxDecisionCard(props: {
+function BotInboxDecisionCard(props: {
   readonly card: ScopedBotInboxCard;
   readonly showEnvironmentLabel?: boolean;
   readonly onOpenThread?: (ref: ScopedThreadRef) => void;

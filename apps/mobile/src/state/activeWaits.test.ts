@@ -4,7 +4,9 @@ import { T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
 import { T4ThreadTaskId } from "@t3tools/contracts/t4/threadTask";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ThreadActiveWaitsMap } from "@t3tools/client-runtime/t4/active-waits";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const environmentId = EnvironmentId.make("env-1");

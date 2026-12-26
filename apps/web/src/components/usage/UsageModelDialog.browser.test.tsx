@@ -1,9 +1,16 @@
 import { RegistryContext } from "@effect/atom-react";
 import { clearCachedUsageSnapshots } from "@t3tools/client-runtime/state/usage";
 import { AuthDiagnosticsReadScope } from "@t3tools/contracts/auth";
-import { USAGE_CONTRACT_VERSION, UsageSummary, type UsageSummaryInput } from "@t3tools/contracts/usage";
-import { Cause, Schema } from "effect";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import {
+  USAGE_CONTRACT_VERSION,
+  UsageSummary,
+  type UsageSummaryInput,
+} from "@t3tools/contracts/usage";
+import * as Cause from "effect/Cause";
+import * as Schema from "effect/Schema";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

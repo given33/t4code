@@ -2,7 +2,7 @@ import type { EnvironmentPresentation, NetworkStatus } from "@t3tools/client-run
 import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { createEnvironmentSummaryAtoms } from "@t3tools/client-runtime/state/presentation";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { projectWorkspaceConnectionState } from "./workspaceModel";
 

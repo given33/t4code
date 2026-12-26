@@ -14,7 +14,7 @@ import {
 } from "@t3tools/shared/assistantCitations";
 export type { AssistantTextSelector } from "@t3tools/shared/assistantCitations";
 
-export const ASSISTANT_CITATION_IMAGE_SELECTOR = '[data-assistant-citation-image="true"]';
+const ASSISTANT_CITATION_IMAGE_SELECTOR = '[data-assistant-citation-image="true"]';
 
 export type AssistantCitationSourceAnchor =
   | {

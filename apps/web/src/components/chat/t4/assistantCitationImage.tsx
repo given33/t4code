@@ -109,7 +109,7 @@ function badgeLayoutsEqual(
   );
 }
 
-export function DraftCitationBadgeLayer({
+function DraftCitationBadgeLayer({
   sourceRef,
   citations,
   onOpenComment,

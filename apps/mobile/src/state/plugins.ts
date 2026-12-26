@@ -7,9 +7,16 @@ import {
   type T4PluginMatchedPresentation,
 } from "@t3tools/client-runtime/t4/plugins";
 import { AuthEnvironmentMaintainScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
-import { collectBarePluginLinks, type T4PluginCommandInput, type T4PluginCommandResult, type T4PluginRegistrySnapshot, type T4PluginTextLinkMatch } from "@t3tools/contracts/t4/plugin";
+import {
+  collectBarePluginLinks,
+  type T4PluginCommandInput,
+  type T4PluginCommandResult,
+  type T4PluginRegistrySnapshot,
+  type T4PluginTextLinkMatch,
+} from "@t3tools/contracts/t4/plugin";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 import type { ComposerPluginLinkToken } from "../native/T3ComposerEditor.types";

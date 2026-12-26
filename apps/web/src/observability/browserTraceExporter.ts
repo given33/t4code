@@ -11,8 +11,10 @@ import * as Exit from "effect/Exit";
 import * as Latch from "effect/Latch";
 import * as Option from "effect/Option";
 import * as Tracer from "effect/Tracer";
-import { HttpClient, HttpClientRequest } from "effect/http";
-import { OtlpExporter, OtlpTracer } from "effect/observability";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as OtlpExporter from "effect/observability/OtlpExporter";
+import * as OtlpTracer from "effect/observability/OtlpTracer";
 
 const MAX_PENDING = 512;
 const BATCH_SIZE = 64;

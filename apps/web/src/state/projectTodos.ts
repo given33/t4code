@@ -10,7 +10,8 @@ import {
 } from "@t3tools/client-runtime/t4/project-todos";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProjectTodoSummary } from "@t3tools/contracts/t4/projectTodo";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";

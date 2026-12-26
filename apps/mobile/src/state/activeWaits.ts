@@ -12,7 +12,8 @@ import {
   type ThreadActiveWaitsMap,
   type ThreadActiveWaitsSummary,
 } from "@t3tools/client-runtime/t4/active-waits";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentServerConfigsAtom } from "./server";

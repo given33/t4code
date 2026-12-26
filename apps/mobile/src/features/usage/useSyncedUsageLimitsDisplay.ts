@@ -1,14 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
 import { AuthSettingsWriteScope, sessionGrantsScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { UsageLimitsDisplayPreferences, UsageLimitsDisplayPreferencesPatch } from "@t3tools/contracts/settings";
+import type {
+  UsageLimitsDisplayPreferences,
+  UsageLimitsDisplayPreferencesPatch,
+} from "@t3tools/contracts/settings";
 import type { LimitPresentations } from "@t3tools/shared/usageLimits";
 import {
   buildUsageLimitsDisplaySyncPatch,
   mergeUsageLimitsDisplayPreferences,
   resolveSyncedUsageLimitsDisplay,
 } from "@t3tools/shared/usageLimitsDisplay";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useRef } from "react";
 
 import { environmentPresentations } from "../../state/presentation";

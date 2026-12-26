@@ -3,9 +3,15 @@ import {
   todayLocalCalendarDay,
   type ProjectTodoDailyReviewTarget,
 } from "@t3tools/client-runtime/t4/project-todos";
-import { EnvironmentId, IsoDateTime, PositiveInt, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  EnvironmentId,
+  IsoDateTime,
+  PositiveInt,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import { ProjectTodoId, type ProjectTodoSummary } from "@t3tools/contracts/t4/projectTodo";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

@@ -1,4 +1,10 @@
-import type { ProviderContextBreakdown, ProviderContextCategory, ProviderContextCategoryId, ProviderContextMcpTool, ProviderMcpServerEntry } from "@t3tools/contracts/provider";
+import type {
+  ProviderContextBreakdown,
+  ProviderContextCategory,
+  ProviderContextCategoryId,
+  ProviderContextMcpTool,
+  ProviderMcpServerEntry,
+} from "@t3tools/contracts/provider";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 
 export type ContextSegmentTone =
@@ -34,7 +40,7 @@ export interface GroupedMcpTools {
   }>;
 }
 
-export function toneForContextCategory(
+function toneForContextCategory(
   category: Pick<ProviderContextCategory, "id" | "name" | "kind">,
 ): ContextSegmentTone {
   if (category.kind === "free") return "free";

@@ -21,7 +21,7 @@ export const DEEPSEEK_HARNESS_LOCAL_ACP_PRESET: LocalAcpPreset = {
   keywords: ["deepseek", "deepseek harness", "dsh", "harness", "local acp"],
 };
 
-export const LOCAL_ACP_PRESETS: ReadonlyArray<LocalAcpPreset> = [DEEPSEEK_HARNESS_LOCAL_ACP_PRESET];
+const LOCAL_ACP_PRESETS: ReadonlyArray<LocalAcpPreset> = [DEEPSEEK_HARNESS_LOCAL_ACP_PRESET];
 
 function normalizeCommandBasename(commandPath: string): string {
   const leaf = commandPath.trim().split(/[\\/]/u).at(-1) ?? "";

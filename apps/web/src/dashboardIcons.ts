@@ -3,7 +3,7 @@ import { DASHBOARD_ICONS_CDN_URL } from "@t3tools/shared/dashboardIcons";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 export type DashboardIcon = Extract<ProjectIconOverride, { kind: "dashboard-icon" }>;
 

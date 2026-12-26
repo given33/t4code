@@ -135,7 +135,7 @@ export function createPreviousFailurePolicy(input: {
 const isActiveSideChatStatus = (status: string | null | undefined) =>
   ["pending", "preparing", "queued", "starting", "running", "waiting"].includes(status ?? "");
 
-export function isSideChatAttentionNeeded(
+function isSideChatAttentionNeeded(
   row: ThreadRelationshipWalkRow,
   shell: OrchestrationV2ThreadShell | null | undefined,
   localLastVisitedAt: string | undefined,
