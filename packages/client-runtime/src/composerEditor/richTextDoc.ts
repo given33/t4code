@@ -43,7 +43,7 @@ import {
 } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 
-import { splitPromptIntoComposerSegments } from "./mentions.ts";
+import { type ComposerPromptSegment, splitPromptIntoComposerSegments } from "./mentions.ts";
 import { contentColumn, indentWidth, nextOrderedMarkerText } from "./listContinuation.ts";
 import {
   MARKDOWN_SOURCE_MARK,
@@ -1258,7 +1258,7 @@ export interface RichDocMap {
   readonly contextReferences: ReadonlyArray<ComposerContextReferenceOccurrence>;
 }
 
-export function readAtomSource(node: ProseMirrorNode): string {
+function readAtomSource(node: ProseMirrorNode): string {
   const attrs = node.attrs as Record<string, unknown>;
   switch (node.type.name) {
     case "composer-secret":
@@ -1992,12 +1992,23 @@ export function skillChipReplacements(
   doc: ProseMirrorNode,
   skillLabelFor: (name: string) => SkillMeta | null,
   isKnownModel: IsKnownModel = NO_MODELS,
+  pluginLinks?: {
+    isKnown: (url: string) => boolean;
+    segments: (
+      map: RichDocMap,
+    ) => ReadonlyArray<
+      ComposerPromptSegment | { type: "plugin-link"; url: string; source: string }
+    >;
+  },
 ): SkillChipReplacement[] {
   const chips = { skill: skillLabelFor, model: isKnownModel };
   const schema = doc.type.schema;
   const replacements: SkillChipReplacement[] = [];
   doc.descendants((node, pos) => {
-    if (!isStaleChip(node, chips)) return;
+    if (pluginLinks && node.type.name === "composer-plugin-link") {
+      const url: unknown = node.attrs.url;
+      if (typeof url !== "string" || !url || pluginLinks.isKnown(url)) return;
+    } else if (!isStaleChip(node, chips)) return;
     replacements.push({
       from: pos,
       to: pos + node.nodeSize,
@@ -2007,11 +2018,19 @@ export function skillChipReplacements(
   const map = serializeEditorDoc(doc);
   let end = 0;
   let runIndex = 0;
-  for (const segment of splitPromptIntoComposerSegments(map.value, map.contextReferences)) {
+  const segments =
+    pluginLinks?.segments(map) ?? splitPromptIntoComposerSegments(map.value, map.contextReferences);
+  for (const segment of segments) {
     const start = end;
     end += segment.type === "text" ? segment.text.length : segment.source.length;
-    if (segment.type !== "skill" && segment.type !== "model") continue;
-    const atom = atomJsonForSegment(segment, chips);
+    if (segment.type !== "skill" && segment.type !== "model" && segment.type !== "plugin-link")
+      continue;
+    const atom =
+      segment.type === "plugin-link"
+        ? pluginLinks?.isKnown(segment.url)
+          ? { type: "composer-plugin-link", attrs: { url: segment.url, source: segment.source } }
+          : null
+        : atomJsonForSegment(segment, chips);
     const type = atom && schema.nodes[atom.type];
     if (!atom || !type) continue;
     // Segments and runs are both contiguous in Markdown order, so only this run can hold the token.

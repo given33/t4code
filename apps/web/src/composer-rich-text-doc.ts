@@ -24,7 +24,7 @@ import { ReplaceStep } from "@tiptap/pm/transform";
 
 import {
   ComposerBlockExtensions,
-  readAtomSource,
+  skillChipReplacements as sharedSkillChipReplacements,
   serializeEditorDoc,
   isClosingFence,
   parseOpeningFence,
@@ -1200,89 +1200,22 @@ function deleteAcrossList(editor: Editor): boolean {
   return joinTextblockForward(state, editor.view.dispatch);
 }
 
-export interface SkillChipReplacement {
-  from: number;
-  to: number;
-  node: ProseMirrorNode;
-}
-
-function isStaleChip(node: ProseMirrorNode, chips: ChipResolver): boolean {
-  const { skillName, instanceId, model, url } = node.attrs as Record<string, unknown>;
-  if (node.type.name === "composer-skill") {
-    return typeof skillName === "string" && skillName !== "" && !chips.skill(skillName);
-  }
-  if (node.type.name === "composer-model") return !chips.model(String(instanceId), String(model));
-  if (node.type.name === "composer-plugin-link") {
-    return typeof url === "string" && url !== "" && !chips.pluginLink(url);
-  }
-  return false;
-}
-
-/**
- * Use the same Markdown token boundaries as draft restoration. Apply edits
- * last-first so positions stay valid and unrelated citation nodes keep their keys.
- */
 export function skillChipReplacements(
   doc: ProseMirrorNode,
   skillLabelFor: (name: string) => SkillMeta | null,
   isKnownModel: IsKnownModel = NO_MODELS,
   isKnownPluginLink: IsKnownPluginLink = NO_PLUGIN_LINKS,
   options?: { readonly requirePluginLinkTrailingWhitespace?: boolean },
-): SkillChipReplacement[] {
-  const chips: ChipResolver = {
-    skill: skillLabelFor,
-    model: isKnownModel,
-    pluginLink: isKnownPluginLink,
-  };
-  const schema = doc.type.schema;
-  const replacements: SkillChipReplacement[] = [];
-  doc.descendants((node, pos) => {
-    if (!isStaleChip(node, chips)) return;
-    replacements.push({
-      from: pos,
-      to: pos + node.nodeSize,
-      node: schema.text(readAtomSource(node), node.marks),
-    });
+) {
+  return sharedSkillChipReplacements(doc, skillLabelFor, isKnownModel, {
+    isKnown: isKnownPluginLink,
+    segments: ({ value, contextReferences }) =>
+      splitPromptIntoComposerSegments(value, {
+        contextReferences,
+        isKnownPluginLink,
+        ...(options?.requirePluginLinkTrailingWhitespace
+          ? { requireTrailingWhitespace: true }
+          : {}),
+      }),
   });
-  const map = serializeEditorDoc(doc);
-  let end = 0;
-  let runIndex = 0;
-  for (const segment of splitPromptIntoComposerSegments(map.value, {
-    contextReferences: map.contextReferences,
-    isKnownPluginLink,
-    ...(options?.requirePluginLinkTrailingWhitespace ? { requireTrailingWhitespace: true } : {}),
-  })) {
-    const start = end;
-    end += segment.type === "text" ? segment.text.length : segment.source.length;
-    if (segment.type !== "skill" && segment.type !== "model" && segment.type !== "plugin-link") {
-      continue;
-    }
-    const atom = atomJsonForSegment(segment, chips);
-    const type = atom && schema.nodes[atom.type];
-    if (!atom || !type) continue;
-    // Segments and runs are both contiguous in Markdown order, so only this run can hold the token.
-    while (runIndex < map.runs.length) {
-      const { mdStart, mdLen } = map.runs[runIndex]!;
-      if (mdStart + mdLen > start) break;
-      runIndex += 1;
-    }
-    const run = map.runs[runIndex];
-    // Only text needs converting; an existing chip is a token run.
-    if (
-      !run ||
-      run.kind !== "text" ||
-      run.nodeName === "codeBlock" ||
-      start < run.mdStart + run.openLen ||
-      end > run.mdStart + run.openLen + run.docLen
-    ) {
-      continue;
-    }
-    const from = run.pmPos + (start - run.mdStart - run.openLen);
-    replacements.push({
-      from,
-      to: from + segment.source.length,
-      node: type.create(atom.attrs, null, doc.nodeAt(from)?.marks),
-    });
-  }
-  return replacements.sort((left, right) => right.from - left.from);
 }
