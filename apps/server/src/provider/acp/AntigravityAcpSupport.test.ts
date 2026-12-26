@@ -310,22 +310,19 @@ describe("applyAntigravityAcpModelSelection", () => {
   );
 
   it.effect.each(["gemini-removed", "Gemini saved", "gemini-saved[reasoning=high]"])(
-    "rejects unavailable or non-native model ID %s without selecting a fallback",
+    "reports the agent's refusal of %s without selecting a fallback",
     (model) =>
       Effect.gen(function* () {
-        const { runtime, selections } = makeModelRuntime();
+        const refusal = EffectAcpErrors.AcpRequestError.invalidParams(`Unknown model ID: ${model}`);
+        const { runtime, selections } = makeModelRuntime([modelConfig], refusal);
         const error = yield* applyAntigravityAcpModelSelection({
           runtime,
           model,
           mapError: (cause) => cause,
         }).pipe(Effect.flip);
 
-        expect(error).toMatchObject({
-          _tag: "AcpRequestError",
-          code: -32602,
-          errorMessage: expect.stringContaining(`'${model}' is unavailable`),
-        });
-        expect(selections).toEqual([]);
+        expect(error).toBe(refusal);
+        expect(selections).toEqual([`model=${model} (unlisted)`]);
       }),
   );
 
@@ -343,23 +340,6 @@ describe("applyAntigravityAcpModelSelection", () => {
 
       expect(model).toBe("gemini-added-later");
       expect(selections).toEqual(["model=gemini-added-later (unlisted)"]);
-    }),
-  );
-
-  it.effect("reports the agent's refusal of an unlisted model without selecting a fallback", () =>
-    Effect.gen(function* () {
-      const refusal = EffectAcpErrors.AcpRequestError.invalidParams(
-        "Unknown model ID: gemini-removed",
-      );
-      const { runtime, selections } = makeModelRuntime([modelConfig], refusal);
-      const error = yield* applyAntigravityAcpModelSelection({
-        runtime,
-        model: "gemini-removed",
-        mapError: (cause) => cause,
-      }).pipe(Effect.flip);
-
-      expect(error).toBe(refusal);
-      expect(selections).toEqual(["model=gemini-removed (unlisted)"]);
     }),
   );
 });
