@@ -848,9 +848,6 @@ importers:
       expo-sharing:
         specifier: 58.0.23
         version: 58.0.23(patch_hash=e886a75e866008d250bcbab91b8e7ea430a47fd53fbcb9acfec9d6fb47bc4728)(a401faf132b2fb4e7c6444596cf5bc03)
-      expo-speech:
-        specifier: ~58.0.3
-        version: 58.0.4(861052346dfdd1a6f487b21362f64eab)
       expo-splash-screen:
         specifier: ~58.0.14
         version: 58.0.14(295eb3a88785ced637964e88999aa005)
@@ -1101,9 +1098,6 @@ importers:
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1
-      katex:
-        specifier: ^0.18.2
-        version: 0.18.10
       koffi:
         specifier: 3.3.6
         version: 3.3.6
@@ -1122,9 +1116,6 @@ importers:
       smol-toml:
         specifier: 1.9.1
         version: 1.9.1
-      speech-rule-engine:
-        specifier: 4.1.5
-        version: 4.1.5
       stream-chain:
         specifier: ^4.2.5
         version: 4.2.5
@@ -1402,9 +1393,6 @@ importers:
       saxes:
         specifier: 6.0.0
         version: 6.0.0
-      speech-rule-engine:
-        specifier: 4.1.5
-        version: 4.1.5
       sql.js:
         specifier: 1.15.0
         version: 1.15.0
@@ -9152,10 +9140,6 @@ packages:
     resolution: {integrity: sha512-Vw8qHK3bZM9y/P10u3Vib8o/DdkvA2OtPtZvD871QKjy74Wj1WSKFILMPRPSdUSx5RFK1arlJzEtA4PkFgnbuA==}
     engines: {node: '>=18'}
 
-  commander@13.1.0:
-    resolution: {integrity: sha512-/rFeCpNJQbhSZjGVwO9RFV3xPqbnERS8MmIQzCtD/zl6gpJuV/bMLuN92oG3F7d8oDEHHRrujSXNUr8fpjntKw==}
-    engines: {node: '>=18'}
-
   commander@14.0.3:
     resolution: {integrity: sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw==}
     engines: {node: '>=20'}
@@ -10181,11 +10165,6 @@ packages:
       expo: '*'
       react: '*'
       react-native: '*'
-
-  expo-speech@58.0.4:
-    resolution: {integrity: sha512-AOwi6VkWfLh4OVUlK1bpvMqTgXHVMqcb+sqBu+mHfiCp4DZpsdDC7JGJEterXz7jdF9qPFwqwrtIarA2EaDHuQ==}
-    peerDependencies:
-      expo: '*'
 
   expo-splash-screen@58.0.14:
     resolution: {integrity: sha512-Z05ihk8LoBX3GeUd1EiV8yG9hd1Pw9wa5AaiAFQx4c81laMVo0LX6x+0o5fXFKnBA9VjlMe5CYWQqUtZf3BCIw==}
@@ -13106,10 +13085,6 @@ packages:
   space-separated-tokens@2.0.2:
     resolution: {integrity: sha512-PEGlAwrG8yXGXRjW32fGbg66JAlOAwbObuqVoJpv/mRgoWDQfgH1wDPvtzWyUSNAXBGSk8h755YDbbcEy3SH2Q==}
 
-  speech-rule-engine@4.1.5:
-    resolution: {integrity: sha512-Nx4d44Ca0FQ4ve9WS8Ja6w2zkI9q7JvH1+3nI9zh4aU/vICXTZWzzYR4MyYRkk/5vcF7OMkwjYkX3qrfahfOgg==}
-    hasBin: true
-
   split2@4.2.0:
     resolution: {integrity: sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==}
     engines: {node: '>= 10.x'}
@@ -13965,9 +13940,6 @@ packages:
     resolution: {integrity: sha512-Tb2FUhB4vUsGQlfSquQLYkApkuPAFQXGFzxWKHHumVz2dK+X1RUm/HnID4+TfIGYJ1kTcwOaCk/buYCEJr6YjQ==}
     engines: {node: '>=20.11'}
     hasBin: true
-
-  wicked-good-xpath@1.3.0:
-    resolution: {integrity: sha512-Gd9+TUn5nXdwj/hFsPVx5cuHHiF5Bwuc30jZ4+ronF1qHK5O7HD0sgmXWSEgwKquT3ClLoKPVbO6qGwVwLzvAw==}
 
   workerd@1.20261117.1:
     resolution: {integrity: sha512-iakDbGVtJRiErpWSM5fYT0z3spJ2Mo1x/POsEajBNLqUbTRwm8vMqbB7g8zPN2tzs6eZYNiO5ECyEnAXO9Foxw==}
@@ -20138,8 +20110,6 @@ snapshots:
 
   commander@12.1.0: {}
 
-  commander@13.1.0: {}
-
   commander@14.0.3: {}
 
   commander@15.1.0: {}
@@ -21362,19 +21332,6 @@ snapshots:
       - react-native-worklets
       - supports-color
       - typescript
-
-  expo-speech@58.0.4(861052346dfdd1a6f487b21362f64eab):
-    dependencies:
-      expo: 58.0.26(21442c6c0c06fd7f99a2e39b76bd3d1b)
-    transitivePeerDependencies:
-      - '@babel/core'
-      - '@expo/dom-webview'
-      - '@expo/log-box'
-      - '@expo/metro-runtime'
-      - expo-widgets
-      - react-native
-      - react-native-webview
-      - react-native-worklets
 
   expo-splash-screen@58.0.14(295eb3a88785ced637964e88999aa005):
     dependencies:
@@ -25377,12 +25334,6 @@ snapshots:
 
   space-separated-tokens@2.0.2: {}
 
-  speech-rule-engine@4.1.5:
-    dependencies:
-      '@xmldom/xmldom': 0.9.12
-      commander: 13.1.0
-      wicked-good-xpath: 1.3.0
-
   split2@4.2.0: {}
 
   split@0.3.3:
@@ -26205,8 +26156,6 @@ snapshots:
       isexe: 4.0.0
 
   why-is-node-running@3.2.1: {}
-
-  wicked-good-xpath@1.3.0: {}
 
   workerd@1.20261117.1:
     optionalDependencies:
