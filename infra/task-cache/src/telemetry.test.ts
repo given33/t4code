@@ -1,14 +1,10 @@
-// @effect-diagnostics nodeBuiltinImport:off - launcher integration with filesystem and fetch.
+// oxlint-disable effecttsgo/node-builtin-import -- launcher integration with filesystem and fetch.
 import * as NodeFS from "node:fs";
+import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { expect, it, vi } from "vite-plus/test";
 import { flushTelemetry, observeSummaries, summarize } from "./telemetry.ts";
-
-vi.mock("node:fs", async (importOriginal) => {
-  const fs = await importOriginal<typeof import("node:fs")>();
-  return { ...fs, rmdirSync: vi.fn(fs.rmdirSync) };
-});
 
 const task = (result: unknown) => ({
   package_name: "@team/server",
@@ -181,8 +177,10 @@ it("delivers an event queued while the previous flusher releases its lock", asyn
     using request = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async () => new Response(null, { status: 204 }));
-    const rmdirSync = vi.mocked(NodeFS.rmdirSync);
-    const release = rmdirSync.getMockImplementation()!;
+    const release = NodeFS.rmdirSync;
+    // The collector imports named fs exports. Refresh them after installing and restoring the spy.
+    const fs = NodeModule.createRequire(import.meta.url)("node:fs") as typeof NodeFS;
+    const rmdirSync = vi.spyOn(fs, "rmdirSync");
     let competing: Promise<void> | undefined;
     // The next command queues its event after this flusher's last scan, and its own flusher
     // gives up because the lock is still held.
@@ -194,8 +192,14 @@ it("delivers an event queued while the previous flusher releases its lock", asyn
       competing = flushTelemetry(home, {});
       release(path, options);
     });
-    await flushTelemetry(home, {});
-    await competing;
+    try {
+      NodeModule.syncBuiltinESMExports();
+      await flushTelemetry(home, {});
+      await competing;
+    } finally {
+      rmdirSync.mockRestore();
+      NodeModule.syncBuiltinESMExports();
+    }
     expect(request).toHaveBeenCalledOnce();
     expect(NodeFS.readdirSync(queue)).toEqual([]);
   } finally {

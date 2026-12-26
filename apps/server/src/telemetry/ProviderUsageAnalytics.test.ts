@@ -98,27 +98,32 @@ const settled = (runId: string, childrenRunning = false) => ({
 });
 
 describe("provider usage reporting", () => {
-  it.effect(
-    "records one request across a continuation, a child, a replay, and a late child",
-    () => {
+  it.effect("records one request across a continuation, a child, a replay, and a late child", () =>
+    Effect.gen(function* () {
       const recorded: Array<readonly [string, unknown]> = [];
+      const analytics = yield* AnalyticsService.make;
+      const registry = yield* ProviderRegistry.ProviderRegistry;
       const layerTest = layer.pipe(
         Layer.provide(
-          Layer.mergeAll(
-            Layer.mock(AnalyticsService.AnalyticsService)({
+          Layer.merge(
+            Layer.succeed(AnalyticsService.AnalyticsService, {
+              ...analytics,
               record: (event, properties) =>
-                Effect.sync(() => {
-                  recorded.push([event, properties]);
-                  return true;
-                }),
+                Effect.tap(analytics.record(event, properties), (queued) =>
+                  Effect.sync(() => {
+                    expect(queued).toBe(false);
+                    recorded.push([event, properties]);
+                  }),
+                ),
             }),
-            Layer.mock(ProviderRegistry.ProviderRegistry)({
+            Layer.succeed(ProviderRegistry.ProviderRegistry, {
+              ...registry,
               getProviders: Effect.succeed(providers),
             }),
           ),
         ),
       );
-      return Effect.gen(function* () {
+      return yield* Effect.gen(function* () {
         const analytics = yield* ProviderTurnAnalytics;
         const root = context("run-a", "initial");
         yield* analytics.runStarted({ runId: RunId.make("run-a"), driver: "codex", context: root });
@@ -183,7 +188,7 @@ describe("provider usage reporting", () => {
         });
         expect(requests[1]?.[1]).toMatchObject({ providerTurns: 0, usageStatus: "unavailable" });
       }).pipe(Effect.provide(layerTest));
-    },
+    }).pipe(Effect.provide(ProviderRegistry.layerEmpty)),
   );
 
   it("reports catalog models by slug, custom models by driver, and closed efforts only", () => {

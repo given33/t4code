@@ -1,4 +1,8 @@
-import type { ServerSetTelemetryTierInput, ServerTelemetryStatus, TelemetryLockedError } from "@t3tools/contracts/server";
+import type {
+  ServerSetTelemetryTierInput,
+  ServerTelemetryStatus,
+  TelemetryLockedError,
+} from "@t3tools/contracts/server";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -53,9 +57,7 @@ const noopService = AnalyticsService.of({
     return OFF_STATUS;
   }),
   flush: Effect.void,
-  // oxlint-disable-next-line require-yield -- telemetry is off, so owners are not recorded.
   recordOwners: Effect.fn("AnalyticsService.recordOwners")(function* () {}),
-  // oxlint-disable-next-line require-yield -- telemetry is off, so owners are not watched.
   watchOwners: Effect.fn("AnalyticsService.watchOwners")(function* () {}),
 });
 
