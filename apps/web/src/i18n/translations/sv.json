@@ -10405,7 +10405,6 @@
   "ebd63e7a302c5790": ["Identitet: ", { "t": "span", "i": 1, "c": "PID + starttid" }],
   "e3f32bcf2e8f7f4e": "Logiska byte per åtgärd",
   "1f9cf5bf4b81c465": "Inbyggda räknare visar vilken process som läser eller skriver. De här räknarna på applikationsnivå identifierar kända T3-åtgärder så att processtoppar kan kopplas till specifika lagrings- och loggningsvägar.",
-  "e053f47cda475eda": "Godkännande för nya enheter är avstängt, så en återkallad enhet som är inloggad på ditt T4 Connect-konto kan ansluta igen på egen hand.",
   "a88a5f313dac798f": "Sparat",
   "58f04cd10c2f65f4": "Inte sparat",
   "ab4abf4e5a6f6057": "Inte sparat",

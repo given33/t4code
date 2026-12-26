@@ -10133,7 +10133,6 @@
   "ebd63e7a302c5790": ["Identity: ", { "t": "span", "i": 1, "c": "PID + start time" }],
   "e3f32bcf2e8f7f4e": "Logical bytes by operation",
   "1f9cf5bf4b81c465": "Native counters identify which process is reading or writing. These application-level counters identify known T3 operations so process spikes can be correlated with specific persistence and logging paths.",
-  "e053f47cda475eda": "Approval for new devices is off, so a revoked device signed in to your T4 Connect account can connect again on its own.",
   "a88a5f313dac798f": "Saved",
   "58f04cd10c2f65f4": "Not saved",
   "ab4abf4e5a6f6057": "Not saved",
