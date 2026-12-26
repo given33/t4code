@@ -311,7 +311,7 @@ function antigravityEnvironment(
 }
 
 /** Bundled Python may look for certificates at paths absent on this Linux distribution. */
-export const resolveAntigravityCaBundle = Effect.fn("resolveAntigravityCaBundle")(function* (
+const resolveAntigravityCaBundle = Effect.fn("resolveAntigravityCaBundle")(function* (
   platform: NodeJS.Platform,
   baseEnv: NodeJS.ProcessEnv,
 ) {
@@ -336,53 +336,6 @@ export const resolveAntigravityCaBundle = Effect.fn("resolveAntigravityCaBundle"
   }
   return undefined;
 });
-
-/**
- * A mise shim finds its config and installs under HOME, so a moved HOME makes it exit with
- * "not a valid shim" before agy runs. Keep them at the user's real home; Windows mise uses LOCALAPPDATA.
- */
-function miseDirectories(platform: NodeJS.Platform, baseEnv: NodeJS.ProcessEnv) {
-  const realHome = baseEnv.HOME;
-  if (platform === "win32" || !realHome) return {};
-  return {
-    MISE_CONFIG_DIR:
-      baseEnv.MISE_CONFIG_DIR || `${baseEnv.XDG_CONFIG_HOME || `${realHome}/.config`}/mise`,
-    MISE_DATA_DIR:
-      baseEnv.MISE_DATA_DIR || `${baseEnv.XDG_DATA_HOME || `${realHome}/.local/share`}/mise`,
-  };
-}
-
-/**
- * `agy usage` ignores GEMINI_HOME and reads its sign-in under `$HOME/.gemini`, so `home` points it
- * at a private copy of the instance's token with file token storage forced.
- */
-export function antigravityUsageEnvironment(
-  platform: NodeJS.Platform,
-  baseEnv: NodeJS.ProcessEnv,
-  home: string,
-  caBundlePath: string | undefined,
-) {
-  const environment: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(baseEnv)) {
-    if (!removedEnvironmentKeys.has(key.toUpperCase())) environment[key] = value;
-  }
-  return {
-    ...environment,
-    ...(caBundlePath !== undefined &&
-    baseEnv.SSL_CERT_FILE === undefined &&
-    baseEnv.SSL_CERT_DIR === undefined
-      ? { SSL_CERT_FILE: caBundlePath }
-      : {}),
-    ...miseDirectories(platform, baseEnv),
-    HOME: home,
-    USERPROFILE: home,
-    AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
-    // Keep the older storage hint for runtimes that predate AGY_CLI_FORCE_FILE_TOKEN_STORAGE.
-    SSH_CONNECTION: baseEnv.SSH_CONNECTION || "127.0.0.1 0 127.0.0.1 0",
-    AGY_ACP_FORCE_FILE_STORAGE: "1",
-    AGY_CLI_DISABLE_AUTO_UPDATE: "true",
-  };
-}
 
 class AntigravitySkillLinkError extends Schema.TaggedError<AntigravitySkillLinkError>()(
   "AntigravitySkillLinkError",
@@ -905,27 +858,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   const geminiHome = path.resolve(input.profileDirectory);
   const acpDirectory = path.join(geminiHome, "antigravity-acp");
   const tempDirectory = input.tempDirectory ?? path.join(acpDirectory, "tmp");
-  let caBundlePath: string | undefined;
-  if (platform === "linux") {
-    // Bundled Python may look for certificates at paths absent on this distribution.
-    // Relative paths would resolve differently when the agent runs in the project directory.
-    for (const candidate of [
-      (input.baseEnv ?? process.env).NIX_SSL_CERT_FILE,
-      "/etc/ssl/certs/ca-bundle.crt",
-      "/etc/ssl/certs/ca-certificates.crt",
-      "/etc/pki/tls/certs/ca-bundle.crt",
-      "/etc/ssl/cert.pem",
-    ]) {
-      if (
-        candidate &&
-        path.isAbsolute(candidate) &&
-        (yield* fs.exists(candidate).pipe(Effect.orElseSucceed(() => false)))
-      ) {
-        caBundlePath = candidate;
-        break;
-      }
-    }
-  }
+  const caBundlePath = yield* resolveAntigravityCaBundle(platform, input.baseEnv ?? process.env);
   const profile: AntigravityProfile = {
     platform,
     geminiHome,
