@@ -12,11 +12,8 @@ import {
   readHtmlRenderSelection,
   htmlRenderFileName,
   htmlRenderFrameHeight,
-  htmlRenderHeightFollower,
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
-  readHtmlRenderImageRequest,
-  readHtmlRenderSize,
   type HtmlRenderReference,
   type HtmlRenderTheme,
 } from "@t3tools/shared/htmlRender";
@@ -44,6 +41,13 @@ import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { refreshAssetUrl, useAssetUrlState, useNewSession } from "../../state/assets";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { webViewDecelerationRate } from "../../lib/webViewDecelerationRate";
+
+import {
+  createHtmlRenderOverflowHandler,
+  imagePreviewSource,
+  openHtmlRenderWindow,
+  OVERFLOW_MESSAGE_TYPE,
+} from "./htmlRenderWebViewMessages";
 
 const ROW_BOTTOM_MARGIN = 6;
 const ACTION_ROW_HEIGHT = 32;
@@ -95,8 +99,6 @@ function postTheme(view: WebView<object> | null, theme: HtmlRenderTheme) {
   );
 }
 
-const OVERFLOW_MESSAGE_TYPE = "t3-html-render-overflow";
-
 const OVERFLOW_SCRIPT = `(function() {
   let last, lastWidth = window.innerWidth, lastViewportHeight = window.innerHeight, interacted = false;
   function noteInteraction(event) {
@@ -140,40 +142,12 @@ const OVERFLOW_SCRIPT = `(function() {
 type Overflow = { readonly x: boolean; readonly y: boolean };
 const NO_OVERFLOW: Overflow = { x: false, y: false };
 
-function readOverflowMessage(message: unknown) {
-  if (
-    typeof message !== "object" ||
-    message === null ||
-    !("type" in message) ||
-    message.type !== OVERFLOW_MESSAGE_TYPE ||
-    !("x" in message) ||
-    typeof message.x !== "boolean" ||
-    !("y" in message) ||
-    typeof message.y !== "boolean"
-  ) {
-    return null;
-  }
-  return { x: message.x, y: message.y, measurement: readHtmlRenderSize(message) };
-}
-
 function parseMessage(data: string): unknown {
   try {
     return JSON.parse(data);
   } catch {
     return null;
   }
-}
-
-function imagePreviewSource(message: unknown): FilePreviewSource | null {
-  const request = readHtmlRenderImageRequest(message);
-  if (request === undefined) return null;
-  const gallery = request.images.map((image) => ({
-    kind: "image" as const,
-    uri: image.src,
-    name: image.name,
-  }));
-  const selected = gallery[request.index];
-  return selected ? { ...selected, gallery } : null;
 }
 
 const withoutFragment = (url: string) => url.split("#", 1)[0];
@@ -199,8 +173,7 @@ export function HtmlRenderWebView(props: {
   const [generation, setGeneration] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [overflow, setOverflow] = useState(NO_OVERFLOW);
-  const [followHeight] = useState(htmlRenderHeightFollower);
-  const lastHeight = useRef<number | undefined>(undefined);
+  const [handleOverflow] = useState(createHtmlRenderOverflowHandler);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const webView = useRef<WebView<object>>(null);
   const crashes = useRef(0);
@@ -264,8 +237,7 @@ export function HtmlRenderWebView(props: {
           withoutFragment(request.url) === withoutFragment(props.uri)
         }
         onOpenWindow={(event) => {
-          const url = event.nativeEvent.targetUrl;
-          if (/^https?:/i.test(url)) void openLink(url);
+          openHtmlRenderWindow(event.nativeEvent.targetUrl, openLink);
         }}
         onLoadStart={cutLoad.handleLoadStart}
         onLoadProgress={cutLoad.handleLoadProgress}
@@ -305,19 +277,15 @@ export function HtmlRenderWebView(props: {
               ),
             );
           }
-          const next = props.nested ? readOverflowMessage(message) : null;
-          if (next !== null) {
-            setOverflow((current) =>
-              current.x === next.x && current.y === next.y ? current : { x: next.x, y: next.y },
+          if (props.nested) {
+            handleOverflow(
+              message,
+              (next) =>
+                setOverflow((current) =>
+                  current.x === next.x && current.y === next.y ? current : next,
+                ),
+              props.onContentHeight,
             );
-            const { measurement } = next;
-            if (measurement) {
-              const height = followHeight(measurement, performance.now());
-              if (measurement.reset || lastHeight.current !== height) {
-                lastHeight.current = height;
-                props.onContentHeight?.(height);
-              }
-            }
           }
         }}
       />
