@@ -77,9 +77,8 @@ export function T4RelayAccountModal(props: {
       setSessionsState({ loaded: true, items: list });
     } catch {
       setSessionsState({ loaded: true, items: [] });
-    } finally {
-      setRefreshingSessions(false);
     }
+    setRefreshingSessions(false);
   };
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads active relay sessions when the Sessions tab is shown
@@ -105,27 +104,25 @@ export function T4RelayAccountModal(props: {
 
   const handleRevokeSession = async (sessionId: string) => {
     setRevokingId(sessionId);
-    try {
-      const ok = await props.authClient.revokeSession(sessionId);
-      if (ok) {
-        setSessionsState((current) => ({
-          loaded: true,
-          items: current.items.filter((item) => item.id !== sessionId),
-        }));
-      }
-    } finally {
-      setRevokingId(null);
-    }
+    await props.authClient
+      .revokeSession(sessionId)
+      .then((ok) => {
+        if (ok) {
+          setSessionsState((current) => ({
+            loaded: true,
+            items: current.items.filter((item) => item.id !== sessionId),
+          }));
+        }
+      })
+      .finally(() => setRevokingId(null));
   };
 
   const handleSignOut = async () => {
     setSigningOut(true);
-    try {
-      await props.onSignOut();
-      handleOpenChange(false);
-    } finally {
-      setSigningOut(false);
-    }
+    await props
+      .onSignOut()
+      .then(() => handleOpenChange(false))
+      .finally(() => setSigningOut(false));
   };
 
   const displayName = props.user?.name || props.user?.email || "T4 Account";

@@ -1,7 +1,11 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentThreadShell, ThreadOutline, ThreadStructure } from "@t3tools/client-runtime/state/shell";
+import type {
+  EnvironmentThreadShell,
+  ThreadOutline,
+  ThreadStructure,
+} from "@t3tools/client-runtime/state/shell";
 import type { deriveThreadStructureRuntime } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
@@ -196,7 +200,7 @@ export interface CyberPolicyRecoveryBannerProps {
   readonly onDismiss: () => void;
 }
 
-export function useCyberPolicyRecoveryBannerItem(
+function useCyberPolicyRecoveryBannerItem(
   props: CyberPolicyRecoveryBannerProps | null,
   providedResolve?: MessageResolver,
 ): ComposerBannerStackItem | null {
@@ -252,9 +256,8 @@ function CyberPolicyRecoveryActions(props: CyberPolicyRecoveryBannerProps) {
         title: fallbackError,
         description: thrownErrorMessage(error, m),
       });
-    } finally {
-      setPendingAction(null);
     }
+    setPendingAction(null);
   };
 
   const quickOptions = props.canSwitchModel ? props.fallbackOptions.slice(0, 2) : [];

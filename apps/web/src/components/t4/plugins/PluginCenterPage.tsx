@@ -1,7 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { canAutoApprovePluginSourceUpdate } from "@t3tools/client-runtime/t4/plugins";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { T4InstalledPluginSummary, T4PluginConfigProperty, T4PluginConfigValue, T4PluginInspectLocalResult, T4PluginPermissions } from "@t3tools/contracts/t4/plugin";
+import type {
+  T4InstalledPluginSummary,
+  T4PluginConfigProperty,
+  T4PluginConfigValue,
+  T4PluginInspectLocalResult,
+  T4PluginPermissions,
+} from "@t3tools/contracts/t4/plugin";
 import { useGT } from "gt-react";
 import {
   ActivityIcon,
@@ -45,6 +51,11 @@ import {
   usePluginRegistrySnapshot,
 } from "~/state/plugins";
 import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
+
+function runPluginAction(setBusy: (pending: boolean) => void, action: () => Promise<void>) {
+  setBusy(true);
+  return action().finally(() => setBusy(false));
+}
 
 function statusBadgeMeta(
   status: T4InstalledPluginSummary["status"],
@@ -134,8 +145,7 @@ function PluginCard({
   const schemaEntries = Object.entries(plugin.configSchema?.properties ?? {});
 
   const handleToggle = async (checked: boolean) => {
-    setBusy(true);
-    try {
+    return runPluginAction(setBusy, async () => {
       const outcome = await runT4PluginCommand(environmentId, {
         kind: "setEnabled",
         pluginId: plugin.id,
@@ -148,14 +158,11 @@ function PluginCard({
           description: outcome.message,
         });
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const handleSaveConfig = async () => {
-    setBusy(true);
-    try {
+    return runPluginAction(setBusy, async () => {
       const secretUpdates: Record<string, string | null> = {};
       for (const [key, val] of Object.entries(draftSecrets)) {
         if (val.trim().length > 0) secretUpdates[key] = val.trim();
@@ -189,14 +196,11 @@ function PluginCard({
           description: outcome.message,
         });
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const handleHealthCheck = async (verify: boolean) => {
-    setBusy(true);
-    try {
+    return runPluginAction(setBusy, async () => {
       const outcome = await runT4PluginCommand(environmentId, {
         kind: "checkHealth",
         pluginId: plugin.id,
@@ -209,14 +213,11 @@ function PluginCard({
           description: outcome.message,
         });
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const handleLoadLogs = async () => {
-    setBusy(true);
-    try {
+    return runPluginAction(setBusy, async () => {
       const outcome = await runT4PluginCommand(environmentId, {
         kind: "readLogs",
         pluginId: plugin.id,
@@ -231,14 +232,11 @@ function PluginCard({
           description: outcome.message,
         });
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const handleClearCache = async () => {
-    setBusy(true);
-    try {
+    return runPluginAction(setBusy, async () => {
       const outcome = await runT4PluginCommand(environmentId, {
         kind: "clearCache",
         pluginId: plugin.id,
@@ -252,14 +250,11 @@ function PluginCard({
           description: outcome.message,
         });
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const handleResetBreaker = async () => {
-    setBusy(true);
-    try {
+    return runPluginAction(setBusy, async () => {
       const outcome = await runT4PluginCommand(environmentId, {
         kind: "resetCircuitBreaker",
         pluginId: plugin.id,
@@ -271,18 +266,16 @@ function PluginCard({
           description: outcome.message,
         });
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const handleUpdateFromSource = async () => {
-    if (!plugin.sourcePath) return;
-    setBusy(true);
-    try {
+    const { sourcePath } = plugin;
+    if (!sourcePath) return;
+    return runPluginAction(setBusy, async () => {
       const inspectOutcome = await runT4PluginCommand(environmentId, {
         kind: "inspectLocal",
-        sourcePath: plugin.sourcePath,
+        sourcePath: sourcePath,
       });
       if (!inspectOutcome.ok || inspectOutcome.result.kind !== "inspectLocal") {
         toastManager.add({
@@ -303,7 +296,7 @@ function PluginCard({
         return;
       }
       if (!canAutoApprovePluginSourceUpdate(plugin, nextInspection)) {
-        onReviewSourceUpdate(plugin.sourcePath, nextInspection);
+        onReviewSourceUpdate(sourcePath, nextInspection);
         toastManager.add({
           type: "info",
           title: gt`Permissions changed`,
@@ -330,14 +323,11 @@ function PluginCard({
           description: installOutcome.message,
         });
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const handleUninstall = async () => {
-    setBusy(true);
-    try {
+    return runPluginAction(setBusy, async () => {
       const outcome = await runT4PluginCommand(environmentId, {
         kind: "uninstall",
         pluginId: plugin.id,
@@ -352,9 +342,7 @@ function PluginCard({
           description: outcome.message,
         });
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const renderConfigField = (key: string, prop: T4PluginConfigProperty) => {
@@ -823,8 +811,7 @@ export function PluginCenterPage({
 
   const handleInspectLocal = async () => {
     if (!activeEnvironmentId || !localPathInput.trim()) return;
-    setInstallBusy(true);
-    try {
+    return runPluginAction(setInstallBusy, async () => {
       const outcome = await runT4PluginCommand(activeEnvironmentId, {
         kind: "inspectLocal",
         sourcePath: localPathInput.trim(),
@@ -839,15 +826,12 @@ export function PluginCenterPage({
           description: outcome.message,
         });
       }
-    } finally {
-      setInstallBusy(false);
-    }
+    });
   };
 
   const handleApproveInstallLocal = async () => {
     if (!activeEnvironmentId || !inspection) return;
-    setInstallBusy(true);
-    try {
+    return runPluginAction(setInstallBusy, async () => {
       const outcome = await runT4PluginCommand(activeEnvironmentId, {
         kind: "installLocal",
         sourcePath: inspection.sourcePath,
@@ -866,15 +850,12 @@ export function PluginCenterPage({
           description: outcome.message,
         });
       }
-    } finally {
-      setInstallBusy(false);
-    }
+    });
   };
 
   const handleInstallBuiltin = async (pluginId: T4InstalledPluginSummary["id"]) => {
     if (!activeEnvironmentId) return;
-    setInstallBusy(true);
-    try {
+    return runPluginAction(setInstallBusy, async () => {
       const outcome = await runT4PluginCommand(activeEnvironmentId, {
         kind: "installBuiltin",
         pluginId,
@@ -890,9 +871,7 @@ export function PluginCenterPage({
           description: outcome.message,
         });
       }
-    } finally {
-      setInstallBusy(false);
-    }
+    });
   };
 
   const content = (
