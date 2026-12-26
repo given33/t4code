@@ -21,6 +21,8 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Clock from "effect/Clock";
 import * as TestClock from "effect/testing/TestClock";
 
+import { makeFakePlatform } from "../../testkit/FakePlatform.ts";
+import { makeFakeDpopSigner, makeFakeRelay } from "../../testkit/FakeRelay.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 
 import * as RpcHttp from "../rpc/http.ts";
@@ -1030,12 +1032,13 @@ describe("EnvironmentSupervisor", () => {
   it.effect("checks the host afresh when the network changes after a frame", () =>
     Effect.gen(function* () {
       const frames = yield* Ref.make(0);
+      const checks = yield* Ref.make(0);
       const harness = yield* makeHarness({
         prepare: failingReplacement,
         initialConfig: () => Effect.succeed(PROBE_CAPABLE_CONFIG),
         probe: (attempt) => (attempt === 1 ? Effect.never : Effect.void),
         inboundFrames: Ref.get(frames),
-        checkHost: () => Effect.succeed("answered"),
+        checkHost: () => Ref.update(checks, (n) => n + 1).pipe(Effect.as("answered" as const)),
       });
       const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
         initiallyDesired: true,
@@ -1043,12 +1046,14 @@ describe("EnvironmentSupervisor", () => {
 
       yield* awaitState(supervisor.state, (state) => state.phase === "connected");
       yield* harness.wake("application-active-probe");
-      yield* TestClock.adjust("1 second");
+      yield* TestClock.adjust("600 millis");
+      const beforeNetworkChange = yield* Ref.get(checks);
       yield* harness.wake("network-changed");
-      yield* TestClock.adjust("500 millis");
+      yield* TestClock.adjust("100 millis");
       yield* Ref.update(frames, (count) => count + 1);
-      // The running check sees the frame at 1.6 s, so a fresh one starts then.
-      yield* TestClock.adjust("2599 millis");
+      // The running check sees the frame at 800 ms. A fresh check gets its own one-second window.
+      yield* TestClock.adjust("1099 millis");
+      expect(yield* Ref.get(checks)).toBeGreaterThan(beforeNetworkChange);
       expect(yield* Ref.get(harness.sessionCount)).toBe(1);
 
       yield* TestClock.adjust("1 millis");
@@ -1310,6 +1315,28 @@ describe("EnvironmentSupervisor routes", () => {
         const harness = yield* makeHarness();
         const opened = yield* Ref.make<ReadonlyArray<string>>([]);
         const released = yield* Ref.make<ReadonlyArray<string>>([]);
+        const platform = yield* makeFakePlatform();
+        const relay = yield* makeFakeRelay();
+        const authorization = RemoteEnvironmentAuthorization.layerWithOptions().pipe(
+          Layer.provide(relay.layerClient),
+          Layer.provideMerge(
+            Layer.mergeAll(
+              platform.makeLayer(),
+              makeFakeDpopSigner().layer,
+              // Every route answers the descriptor check, LAN included.
+              RpcHttp.layerRemoteHttpClient((() =>
+                Promise.resolve(
+                  Response.json({
+                    environmentId: TARGET.environmentId,
+                    label: TARGET.label,
+                    platform: { os: "darwin", arch: "arm64" },
+                    serverVersion: "0.0.0-test",
+                    capabilities: {},
+                  }),
+                )) satisfies typeof fetch),
+            ),
+          ),
+        );
         const driver = yield* ConnectionDriver.make.pipe(
           Effect.provideService(ConnectionResolver.ConnectionResolver, {
             prepare: (route) => Effect.succeed(preparedFor(route.target)),
@@ -1337,25 +1364,7 @@ describe("EnvironmentSupervisor routes", () => {
                 );
               }),
           }),
-          Effect.provide(
-            Layer.mergeAll(
-              // Bearer routes only, so no DPoP renewal runs.
-              Layer.mock(RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization)({
-                rememberCheckedDescriptor: () => Effect.void,
-              }),
-              // Every route answers the descriptor check, LAN included.
-              RpcHttp.layerRemoteHttpClient((() =>
-                Promise.resolve(
-                  Response.json({
-                    environmentId: TARGET.environmentId,
-                    label: TARGET.label,
-                    platform: { os: "darwin", arch: "arm64" },
-                    serverVersion: "0.0.0-test",
-                    capabilities: {},
-                  }),
-                )) satisfies typeof fetch),
-            ),
-          ),
+          Effect.provide(authorization),
         );
         const scope = yield* Scope.fork(yield* Scope.Scope);
         const supervisor = yield* EnvironmentSupervisor.make(entry, {
