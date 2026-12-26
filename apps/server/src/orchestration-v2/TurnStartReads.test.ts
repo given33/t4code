@@ -1,4 +1,5 @@
 import * as NodeSqlite from "node:sqlite";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it, vi } from "@effect/vitest";
 import {
   CheckpointScopeId,
@@ -26,7 +27,10 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 
 const layerDatabase = Layer.mergeAll(
   SqlitePersistence.layerMemory,
-  ProjectionStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
+  ProjectionStore.layer.pipe(
+    Layer.provide(NodeCrypto.layerDigest),
+    Layer.provide(SqlitePersistence.layerMemory),
+  ),
 );
 
 it.effect.each(["sqlite"] as const)(

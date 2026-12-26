@@ -146,7 +146,7 @@ export const makeExternalWatchLayer = (options?: {
       { databaseLayer: sqlite, runEffectWorker: false },
     ),
     Receipts.layer.pipe(Layer.provide(sqlite)),
-    ProjectionStore.layer.pipe(Layer.provide(sqlite)),
+    ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest), Layer.provide(sqlite)),
     sqlite,
     ServerSettings.layerTest(),
     NodeCrypto.layer,

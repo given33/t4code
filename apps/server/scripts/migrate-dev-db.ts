@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeOS from "node:os";
@@ -464,7 +465,10 @@ export const dropResumableFamilies = Effect.fn("dropResumableDevDbFamilies")(fun
     return resumable.length;
   }).pipe(
     Effect.provide(
-      ProjectionStore.layer.pipe(Layer.provideMerge(NodeSqliteClient.layer({ filename: target }))),
+      ProjectionStore.layer.pipe(
+        Layer.provide(NodeCrypto.layerDigest),
+        Layer.provideMerge(NodeSqliteClient.layer({ filename: target })),
+      ),
     ),
   );
 });
@@ -730,6 +734,7 @@ export const runMigrateDevDb = Effect.fn("runMigrateDevDb")(function* (
     const result = yield* pruneSnapshot(input).pipe(
       Effect.provide(
         ProjectionStore.layer.pipe(
+          Layer.provide(NodeCrypto.layerDigest),
           Layer.provideMerge(NodeSqliteClient.layer({ filename: snapshotPath })),
         ),
       ),

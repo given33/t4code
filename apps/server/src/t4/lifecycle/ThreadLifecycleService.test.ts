@@ -7,7 +7,13 @@ import * as NodePath from "node:path";
 import { expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { CommandId, EventId, NonNegativeInt, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  EventId,
+  NonNegativeInt,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { T4ThreadTaskId } from "@t3tools/contracts/t4/threadTask";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -113,7 +119,10 @@ function makeTestLayer(options?: {
       Registry.layerFromAdapters([adapter as ProviderAdapter.ProviderAdapter["Service"]]),
       { databaseLayer: Sqlite.layerMemory, runEffectWorker: false },
     ),
-    ProjectionStore.layer.pipe(Layer.provide(Sqlite.layerMemory)),
+    ProjectionStore.layer.pipe(
+      Layer.provide(NodeCrypto.layerDigest),
+      Layer.provide(Sqlite.layerMemory),
+    ),
     ProjectStore.layer.pipe(Layer.provide(Sqlite.layerMemory)),
     Sqlite.layerMemory,
     ServerSettings.layerTest(),

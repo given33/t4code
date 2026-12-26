@@ -838,7 +838,10 @@ const makeLaptop = (
       ServerConfig.layerTest(process.cwd(), { prefix: "t3-remote-box-" }).pipe(
         Layer.provide(NodeServices.layer),
       ),
-      ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+      ProjectionStore.layer.pipe(
+        Layer.provide(NodeCrypto.layerDigest),
+        Layer.provide(layerDatabase),
+      ),
       ProviderReplayHarness.layerWithRegistry(
         { name: "remote-delegation-laptop" },
         ProviderAdapterRegistry.layerFromAdapters([adapter]),

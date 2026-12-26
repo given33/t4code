@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
-import { ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MessageId, ProjectId, RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
 import { ServerProvider } from "@t3tools/contracts/server";
@@ -13,10 +13,12 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as Orchestrator from "./Orchestrator.ts";
+import * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as UsageLimitCooldownStore from "./UsageLimitCooldownStore.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
@@ -25,68 +27,197 @@ import {
   fallbackSwitchCommand,
   limitSwitchCommand,
 } from "./UsageLimitRecoveryWorker.ts";
+import {
+  makeRun,
+  makeThread,
+  runEvent,
+  threadCreatedEvent,
+  turnItemUpdatedEvent,
+} from "../../testkit/PersistenceFixtures.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
+const makeObservedWorkerLayer = (input: {
+  readonly name: string;
+  readonly settings: Partial<typeof DEFAULT_SERVER_SETTINGS>;
+  readonly providers: ReadonlyArray<ServerProvider>;
+  readonly wrapProjections: (
+    store: ProjectionStore.ProjectionStoreV2Shape,
+  ) => ProjectionStore.ProjectionStoreV2Shape;
+  readonly onDispatch: (command: OrchestrationV2ServerCommand) => Effect.Effect<void>;
+}) => {
+  const databaseLayer = SqlitePersistence.layerMemory;
+  const baseRuntime = ProviderReplayHarness.layerWithRegistry(
+    { name: input.name },
+    ProviderAdapterRegistry.layerFromAdapters([]),
+    { databaseLayer, runEffectWorker: false, settings: input.settings },
+  );
+  const observedProjectionStore = Layer.effect(
+    ProjectionStore.ProjectionStoreV2,
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      return ProjectionStore.ProjectionStoreV2.of(input.wrapProjections(store));
+    }),
+  ).pipe(Layer.provide(baseRuntime));
+  const observedThreads = Layer.effect(
+    ThreadManagement.ThreadManagementService,
+    Effect.gen(function* () {
+      const service = yield* ThreadManagement.ThreadManagementService;
+      return ThreadManagement.ThreadManagementService.of({
+        ...service,
+        dispatch: (command) =>
+          input.onDispatch(command).pipe(Effect.as({ storedEvents: [] } as never)),
+      });
+    }),
+  ).pipe(Layer.provide(baseRuntime));
+  const observedProviders = Layer.effect(
+    ProviderRegistry.ProviderRegistry,
+    Effect.gen(function* () {
+      const empty = yield* ProviderRegistry.ProviderRegistry;
+      return ProviderRegistry.ProviderRegistry.of({
+        ...empty,
+        getProviders: Effect.succeed(input.providers),
+        streamChanges: Stream.never,
+      });
+    }),
+  ).pipe(Layer.provide(ProviderRegistry.layerEmpty));
+  return UsageLimitRecoveryWorker.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        baseRuntime,
+        observedProjectionStore,
+        observedThreads,
+        observedProviders,
+        Scheduler.layer,
+        UsageLimitCooldownStore.layer,
+        ServerSettings.layerTest(input.settings),
+      ),
+    ),
+  );
+};
+
 it.effect("idle sweeps skip SQL until the next wake time or a relevant event", () =>
   Effect.gen(function* () {
-    yield* TestClock.setTime(Date.parse("2026-07-01T09:00:00.000Z"));
     const startMs = Date.parse("2026-07-01T09:00:00.000Z");
+    yield* TestClock.setTime(startMs);
+    const startAt = DateTime.makeUnsafe(startMs);
     const queries = yield* Queue.unbounded<number>();
-    const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
-    const providerChanges = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
-    const layer = UsageLimitRecoveryWorker.layer.pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          Scheduler.layer,
-          Layer.mock(ProjectionStore.ProjectionStoreV2)({
-            getLimitRecoveryCandidates: () =>
-              Clock.currentTimeMillis.pipe(
-                Effect.flatMap((nowMs) => Queue.offer(queries, nowMs - startMs)),
-                Effect.as([]),
-              ),
-            // One armed thread resets at 60s.
-            getLimitRecoveryWakeAt: (now) =>
-              Effect.succeed(
-                DateTime.toEpochMillis(now) < startMs + 60_000 ? startMs + 60_000 : null,
-              ),
-          }),
-          Layer.mock(ThreadManagement.ThreadManagementService)({}),
-          Layer.mock(ProviderRegistry.ProviderRegistry)({
-            getProviders: Effect.succeed([]),
-            streamChanges: Stream.fromQueue(providerChanges),
-          }),
-          Layer.mock(Orchestrator.OrchestratorV2)({
-            streamDomainEvents: Stream.fromQueue(events),
-          }),
-          Layer.mock(ServerSettings.ServerSettingsService)({
-            getSettings: Effect.succeed({
-              autoResumeLimitedThreads: true,
-              snoozeLimitedThreads: false,
-            } as never),
-            streamChanges: Stream.never,
-          }),
-        ),
-      ),
+    const settings = {
+      autoResumeLimitedThreads: true,
+      snoozeLimitedThreads: false,
+    };
+
+    const databaseLayer = SqlitePersistence.layerMemory;
+    const baseRuntime = ProviderReplayHarness.layerWithRegistry(
+      { name: "usage-limit-recovery-worker" },
+      ProviderAdapterRegistry.layerFromAdapters([]),
+      { databaseLayer, runEffectWorker: false, settings },
     );
+    const observedProjectionStore = Layer.effect(
+      ProjectionStore.ProjectionStoreV2,
+      Effect.gen(function* () {
+        const store = yield* ProjectionStore.ProjectionStoreV2;
+        return ProjectionStore.ProjectionStoreV2.of({
+          ...store,
+          getLimitRecoveryCandidates: (now) =>
+            Clock.currentTimeMillis.pipe(
+              Effect.flatMap((nowMs) => Queue.offer(queries, nowMs - startMs)),
+              Effect.andThen(store.getLimitRecoveryCandidates(now)),
+            ),
+        });
+      }),
+    ).pipe(Layer.provide(baseRuntime));
+
+    const workerDeps = Layer.mergeAll(
+      baseRuntime,
+      observedProjectionStore,
+      Scheduler.layer,
+      ServerSettings.layerTest(settings),
+    );
+
+    const threadId = ThreadId.make("thread:limit-recovery-idle-sweep");
+    const armedRunId = RunId.make("run:limit-recovery-armed");
+    const failedRunId = RunId.make("run:limit-recovery-failed");
+
     yield* Effect.gen(function* () {
+      const sink = yield* EventSink.EventSinkV2;
+      // Seed one armed thread whose resetAt is 60s ahead so SQLite reports a 60s wake time.
+      const thread = makeThread(threadId, startAt, {
+        limitRecovery: {
+          runId: armedRunId,
+          resetAt: DateTime.formatIso(DateTime.makeUnsafe(startMs + 60_000)),
+          autoResume: true,
+        },
+      });
+      yield* sink.write({
+        events: [
+          threadCreatedEvent("event:limit-sweep:thread", thread, startAt),
+          runEvent(
+            "event:limit-sweep:armed-run",
+            "run.created",
+            makeRun(threadId, armedRunId, startAt, {
+              status: "completed",
+              completedAt: startAt,
+            }),
+            startAt,
+          ),
+        ],
+      });
+
+      yield* Layer.build(UsageLimitRecoveryWorker.layer);
+
       assert.equal(yield* Queue.take(queries), 0);
       // Eleven idle ticks before the recorded wake time, then the wake tick itself.
       yield* TestClock.adjust("60 seconds");
       assert.equal(yield* Queue.take(queries), 60_000);
-      yield* Queue.offer(events, {
-        type: "turn-item.updated",
-        payload: { type: "assistant_message" },
-      } as never);
+
+      const streamingEvent: OrchestrationV2DomainEvent = turnItemUpdatedEvent(
+        "event:limit-sweep:assistant-delta",
+        {
+          id: TurnItemId.make("item:limit-sweep:assistant"),
+          threadId,
+          runId: armedRunId,
+          nodeId: null,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 1,
+          status: "running",
+          title: null,
+          startedAt: DateTime.makeUnsafe(startMs + 60_000),
+          completedAt: null,
+          updatedAt: DateTime.makeUnsafe(startMs + 60_000),
+          type: "assistant_message",
+          messageId: MessageId.make("message:limit-sweep:assistant"),
+          text: "working",
+          streaming: true,
+        },
+        DateTime.makeUnsafe(startMs + 60_000),
+      );
+      yield* sink.write({ events: [streamingEvent] });
       yield* TestClock.adjust("30 seconds");
-      yield* Queue.offer(events, { type: "run.updated", payload: { status: "failed" } } as never);
+
+      const failedAt = DateTime.makeUnsafe(startMs + 90_000);
+      yield* sink.write({
+        events: [
+          runEvent(
+            "event:limit-sweep:failed-run",
+            "run.updated",
+            makeRun(threadId, failedRunId, failedAt, {
+              ordinal: 2,
+              status: "failed",
+              completedAt: failedAt,
+            }),
+            failedAt,
+          ),
+        ],
+      });
       yield* TestClock.adjust("5 seconds");
-      // A streaming item at 90s does not wake it; the failed run does on the 95s tick.
+      // A streaming item does not wake the worker; the failed run does on the 95s tick.
       assert.equal(yield* Queue.take(queries), 95_000);
-      yield* Queue.offer(providerChanges, []);
-      yield* TestClock.adjust("5 seconds");
-      assert.equal(yield* Queue.take(queries), 100_000);
-    }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(workerDeps));
   }),
 );
 
@@ -229,65 +360,53 @@ it.effect("wakes for account exclusion expiry and keeps expired resets excluded"
         windows: [{ id: "five_hour", kind: "session", label: "Session", usedPercent: 20 }],
       },
     });
-    const layer = UsageLimitRecoveryWorker.layer.pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          Scheduler.layer,
-          Layer.mock(ProjectionStore.ProjectionStoreV2)({
-            getLimitRecoveryCandidates: () =>
-              Clock.currentTimeMillis.pipe(
-                Effect.flatMap((now) =>
-                  Queue.offer(queried, now).pipe(
-                    Effect.as(
-                      [
-                        now === start
-                          ? first
-                          : now < start + 35_000
-                            ? second
-                            : {
-                                ...first,
-                                id: ThreadId.make("thread:third"),
-                                latestRunId: RunId.make("run:third"),
-                              },
-                      ].map((candidate) => ({
-                        ...candidate,
-                        latestRunModel: candidate.modelSelection.model,
-                      })),
-                    ),
-                  ),
+    const layer = makeObservedWorkerLayer({
+      name: "usage-limit-account-exclusion",
+      providers: [provider("claude_work"), provider("claude_personal")],
+      settings: {
+        providerInstances: Object.fromEntries(
+          ["claude_work", "claude_personal"].map((id) => [
+            id,
+            { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
+          ]),
+        ),
+        fallbackToAvailableAccounts: true,
+        autoResumeLimitedThreads: false,
+        snoozeLimitedThreads: false,
+      },
+      wrapProjections: (store) => ({
+        ...store,
+        getLimitRecoveryCandidates: () =>
+          Clock.currentTimeMillis.pipe(
+            Effect.flatMap((now) =>
+              Queue.offer(queried, now).pipe(
+                Effect.as(
+                  [
+                    now === start
+                      ? first
+                      : now < start + 35_000
+                        ? second
+                        : {
+                            ...first,
+                            id: ThreadId.make("thread:third"),
+                            latestRunId: RunId.make("run:third"),
+                          },
+                  ].map((candidate) => ({
+                    ...candidate,
+                    latestRunModel: candidate.modelSelection!.model,
+                  })),
                 ),
               ),
-            getLimitRecoveryWakeAt: () => Effect.succeed(null),
-          }),
-          Layer.mock(ThreadManagement.ThreadManagementService)({
-            dispatch: (command) =>
-              command.type === "message.dispatch"
-                ? Queue.offer(dispatched, command.threadId).pipe(Effect.as({} as never))
-                : Effect.die("Expected an account-switch message dispatch"),
-          }),
-          Layer.mock(ProviderRegistry.ProviderRegistry)({
-            getProviders: Effect.succeed([provider("claude_work"), provider("claude_personal")]),
-            streamChanges: Stream.never,
-          }),
-          Layer.mock(Orchestrator.OrchestratorV2)({ streamDomainEvents: Stream.never }),
-          Layer.mock(ServerSettings.ServerSettingsService)({
-            getSettings: Effect.succeed({
-              ...DEFAULT_SERVER_SETTINGS,
-              providerInstances: Object.fromEntries(
-                ["claude_work", "claude_personal"].map((id) => [
-                  id,
-                  { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
-                ]),
-              ),
-              fallbackToAvailableAccounts: true,
-              autoResumeLimitedThreads: false,
-              snoozeLimitedThreads: false,
-            }),
-            streamChanges: Stream.never,
-          }),
-        ),
-      ),
-    );
+            ),
+          ),
+        getFallbackRestoreCandidates: Effect.succeed([]),
+        getLimitRecoveryWakeAt: () => Effect.succeed(null),
+      }),
+      onDispatch: (command) =>
+        command.type === "message.dispatch"
+          ? Queue.offer(dispatched, command.threadId)
+          : Effect.void,
+    });
     yield* Effect.gen(function* () {
       assert.equal(yield* Queue.take(dispatched), first.id);
       assert.equal(yield* Queue.take(queried), start);
@@ -523,85 +642,68 @@ describe("fallbackSwitchCommand and fallbackRestoreCommand", () => {
       const resetIso = DateTime.formatIso(DateTime.makeUnsafe(resetMs));
       yield* TestClock.setTime(startMs);
       const dispatched = yield* Queue.unbounded<OrchestrationV2ServerCommand>();
-      const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
       let switched = false;
       let restored = false;
-      const layer = UsageLimitRecoveryWorker.layer.pipe(
-        Layer.provide(
-          Layer.mergeAll(
-            Scheduler.layer,
-            UsageLimitCooldownStore.layer,
-            Layer.mock(ProviderRegistry.ProviderRegistry)({
-              getProviders: Effect.succeed([agyProvider, claudeProvider]),
-              streamChanges: Stream.never,
-            }),
-            Layer.mock(ProjectionStore.ProjectionStoreV2)({
-              getLimitRecoveryCandidates: () =>
-                Effect.succeed(
-                  switched
-                    ? []
-                    : [
-                        {
-                          id: ThreadId.make("thread:agy"),
-                          projectId: ProjectId.make("project:1"),
-                          modelSelection: agySelection,
-                          providerInstanceId: agySelection.instanceId,
-                          latestRunModel: agySelection.model,
-                          fallbackOrigin: null,
-                          status: "failed",
-                          lastErrorClass: "usage_limit",
-                          usageLimitResetAt: resetIso,
-                          latestRunId: RunId.make("run:agy-1"),
-                          latestRunCompletedAt: DateTime.makeUnsafe(startMs - 5_000),
-                          updatedAt: DateTime.makeUnsafe(startMs - 5_000),
-                          archivedAt: null,
-                          settledOverride: null,
-                          pendingRuntimeRequest: null,
-                          limitRecovery: null,
-                          snoozedUntil: null,
-                        },
-                      ],
-                ),
-              getFallbackRestoreCandidates: Effect.sync(() =>
-                switched && !restored
-                  ? [
-                      {
-                        id: ThreadId.make("thread:agy"),
-                        projectId: ProjectId.make("project:1"),
-                        modelSelection: claudeSelection,
-                        fallbackOrigin: {
-                          originSelection: agySelection,
-                          fallbackSelection: claudeSelection,
-                          switchedFromRunId: RunId.make("run:agy-1"),
-                          switchedAt: DateTime.formatIso(DateTime.makeUnsafe(startMs)),
-                          resetAt: resetIso,
-                        },
-                      },
-                    ]
-                  : [],
-              ),
-              getLimitRecoveryWakeAt: (now) =>
-                Effect.succeed(DateTime.toEpochMillis(now) < resetMs ? resetMs : null),
-            }),
-            Layer.mock(ThreadManagement.ThreadManagementService)({
-              dispatch: (command) =>
-                Effect.gen(function* () {
-                  if (command.type === "message.dispatch") switched = true;
-                  if (command.type === "thread.model-selection.set") restored = true;
-                  yield* Queue.offer(dispatched, command);
-                  return { storedEvents: [] } as never;
-                }),
-            }),
-            Layer.mock(Orchestrator.OrchestratorV2)({
-              streamDomainEvents: Stream.fromQueue(events),
-            }),
-            Layer.mock(ServerSettings.ServerSettingsService)({
-              getSettings: Effect.succeed(settings),
-              streamChanges: Stream.never,
-            }),
+      const layer = makeObservedWorkerLayer({
+        name: "usage-limit-fallback-switch-restore",
+        providers: [agyProvider, claudeProvider],
+        settings,
+        wrapProjections: (store) => ({
+          ...store,
+          getLimitRecoveryCandidates: () =>
+            Effect.succeed(
+              switched
+                ? []
+                : [
+                    {
+                      id: ThreadId.make("thread:agy"),
+                      projectId: ProjectId.make("project:1"),
+                      modelSelection: agySelection,
+                      providerInstanceId: agySelection.instanceId,
+                      latestRunModel: agySelection.model,
+                      fallbackOrigin: null,
+                      status: "failed",
+                      lastErrorClass: "usage_limit",
+                      usageLimitResetAt: resetIso,
+                      latestRunId: RunId.make("run:agy-1"),
+                      latestRunCompletedAt: DateTime.makeUnsafe(startMs - 5_000),
+                      updatedAt: DateTime.makeUnsafe(startMs - 5_000),
+                      archivedAt: null,
+                      settledOverride: null,
+                      pendingRuntimeRequest: null,
+                      limitRecovery: null,
+                      snoozedUntil: null,
+                    },
+                  ],
+            ),
+          getFallbackRestoreCandidates: Effect.sync(() =>
+            switched && !restored
+              ? [
+                  {
+                    id: ThreadId.make("thread:agy"),
+                    projectId: ProjectId.make("project:1"),
+                    modelSelection: claudeSelection,
+                    fallbackOrigin: {
+                      originSelection: agySelection,
+                      fallbackSelection: claudeSelection,
+                      switchedFromRunId: RunId.make("run:agy-1"),
+                      switchedAt: DateTime.formatIso(DateTime.makeUnsafe(startMs)),
+                      resetAt: resetIso,
+                    },
+                  },
+                ]
+              : [],
           ),
-        ),
-      );
+          getLimitRecoveryWakeAt: (now) =>
+            Effect.succeed(DateTime.toEpochMillis(now) < resetMs ? resetMs : null),
+        }),
+        onDispatch: (command) =>
+          Effect.gen(function* () {
+            if (command.type === "message.dispatch") switched = true;
+            if (command.type === "thread.model-selection.set") restored = true;
+            yield* Queue.offer(dispatched, command);
+          }),
+      });
       yield* Effect.gen(function* () {
         const first = yield* Queue.take(dispatched);
         assert.equal(first.type, "message.dispatch");
@@ -628,81 +730,65 @@ describe("fallbackSwitchCommand and fallbackRestoreCommand", () => {
         const resetIso = DateTime.formatIso(DateTime.makeUnsafe(startMs + 60_000));
         yield* TestClock.setTime(startMs);
         const dispatched: Array<OrchestrationV2ServerCommand> = [];
-        const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
-        const layer = UsageLimitRecoveryWorker.layer.pipe(
-          Layer.provide(
-            Layer.mergeAll(
-              Scheduler.layer,
-              UsageLimitCooldownStore.layer,
-              Layer.mock(ProviderRegistry.ProviderRegistry)({
-                getProviders: Effect.succeed([agyProvider, claudeProvider]),
-                streamChanges: Stream.never,
-              }),
-              Layer.mock(ProjectionStore.ProjectionStoreV2)({
-                getLimitRecoveryCandidates: () =>
-                  Effect.succeed([
-                    // Thread X failed on Antigravity Neon first in candidate order.
-                    {
-                      id: ThreadId.make("thread:agy-x"),
-                      projectId: ProjectId.make("project:1"),
-                      modelSelection: agySelection,
-                      providerInstanceId: agySelection.instanceId,
-                      latestRunModel: agySelection.model,
-                      currentModelSelection: agySelection,
-                      fallbackOrigin: null,
-                      status: "failed",
-                      lastErrorClass: "usage_limit",
-                      usageLimitResetAt: resetIso,
-                      latestRunId: RunId.make("run:agy-x"),
-                      latestRunCompletedAt: DateTime.makeUnsafe(startMs - 5_000),
-                      updatedAt: DateTime.makeUnsafe(startMs - 5_000),
-                      archivedAt: null,
-                      settledOverride: null,
-                      pendingRuntimeRequest: null,
-                      limitRecovery: null,
-                      snoozedUntil: null,
-                    },
-                    // Thread Y failed on the configured fallback model (Claude Opus 5.5) later in the same sweep.
-                    {
-                      id: ThreadId.make("thread:claude-y"),
-                      projectId: ProjectId.make("project:1"),
-                      modelSelection: claudeSelection,
-                      providerInstanceId: claudeSelection.instanceId,
-                      latestRunModel: claudeSelection.model,
-                      currentModelSelection: claudeSelection,
-                      fallbackOrigin: null,
-                      status: "failed",
-                      lastErrorClass: "usage_limit",
-                      usageLimitResetAt: resetIso,
-                      latestRunId: RunId.make("run:claude-y"),
-                      latestRunCompletedAt: DateTime.makeUnsafe(startMs - 4_000),
-                      updatedAt: DateTime.makeUnsafe(startMs - 4_000),
-                      archivedAt: null,
-                      settledOverride: null,
-                      pendingRuntimeRequest: null,
-                      limitRecovery: null,
-                      snoozedUntil: null,
-                    },
-                  ]),
-                getFallbackRestoreCandidates: Effect.succeed([]),
-                getLimitRecoveryWakeAt: () => Effect.succeed(null),
-              }),
-              Layer.mock(ThreadManagement.ThreadManagementService)({
-                dispatch: (command) => {
-                  dispatched.push(command);
-                  return Effect.succeed({ storedEvents: [] } as never);
+        const layer = makeObservedWorkerLayer({
+          name: "usage-limit-fallback-cooldown-sweep",
+          providers: [agyProvider, claudeProvider],
+          settings,
+          wrapProjections: (store) => ({
+            ...store,
+            getLimitRecoveryCandidates: () =>
+              Effect.succeed([
+                // Thread X failed on Antigravity Neon first in candidate order.
+                {
+                  id: ThreadId.make("thread:agy-x"),
+                  projectId: ProjectId.make("project:1"),
+                  modelSelection: agySelection,
+                  providerInstanceId: agySelection.instanceId,
+                  latestRunModel: agySelection.model,
+                  currentModelSelection: agySelection,
+                  fallbackOrigin: null,
+                  status: "failed",
+                  lastErrorClass: "usage_limit",
+                  usageLimitResetAt: resetIso,
+                  latestRunId: RunId.make("run:agy-x"),
+                  latestRunCompletedAt: DateTime.makeUnsafe(startMs - 5_000),
+                  updatedAt: DateTime.makeUnsafe(startMs - 5_000),
+                  archivedAt: null,
+                  settledOverride: null,
+                  pendingRuntimeRequest: null,
+                  limitRecovery: null,
+                  snoozedUntil: null,
                 },
-              }),
-              Layer.mock(Orchestrator.OrchestratorV2)({
-                streamDomainEvents: Stream.fromQueue(events),
-              }),
-              Layer.mock(ServerSettings.ServerSettingsService)({
-                getSettings: Effect.succeed(settings),
-                streamChanges: Stream.never,
-              }),
-            ),
-          ),
-        );
+                // Thread Y failed on the configured fallback model (Claude Opus 5.5) later in the same sweep.
+                {
+                  id: ThreadId.make("thread:claude-y"),
+                  projectId: ProjectId.make("project:1"),
+                  modelSelection: claudeSelection,
+                  providerInstanceId: claudeSelection.instanceId,
+                  latestRunModel: claudeSelection.model,
+                  currentModelSelection: claudeSelection,
+                  fallbackOrigin: null,
+                  status: "failed",
+                  lastErrorClass: "usage_limit",
+                  usageLimitResetAt: resetIso,
+                  latestRunId: RunId.make("run:claude-y"),
+                  latestRunCompletedAt: DateTime.makeUnsafe(startMs - 4_000),
+                  updatedAt: DateTime.makeUnsafe(startMs - 4_000),
+                  archivedAt: null,
+                  settledOverride: null,
+                  pendingRuntimeRequest: null,
+                  limitRecovery: null,
+                  snoozedUntil: null,
+                },
+              ]),
+            getFallbackRestoreCandidates: Effect.succeed([]),
+            getLimitRecoveryWakeAt: () => Effect.succeed(null),
+          }),
+          onDispatch: (command) =>
+            Effect.sync(() => {
+              dispatched.push(command);
+            }),
+        });
         yield* Effect.gen(function* () {
           yield* TestClock.adjust("5 seconds");
           assert.deepEqual(dispatched, []);

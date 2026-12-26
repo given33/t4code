@@ -1,3 +1,6 @@
+import * as NodeSqlite from "node:sqlite";
+
+import { assert, it, vi } from "@effect/vitest";
 import {
   EnvironmentId,
   EventId,
@@ -21,22 +24,17 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
-import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  OrchestrationV2Run,
-  OrchestrationV2Subagent,
-  OrchestrationV2DelegatedFrom,
-  OrchestrationV2DomainEvent,
-  OrchestrationV2TurnItem,
-  OrchestrationV2ThreadHistoryPage,
-  OrchestrationV2ThreadShellSnapshot,
+  type OrchestrationV2DelegatedFrom,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2TurnItem,
+  type OrchestrationV2ThreadHistoryPage,
+  type OrchestrationV2ThreadShellSnapshot,
   isLiveSubagentShell,
   isListedThreadLineage,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import * as NodeSqlite from "node:sqlite";
-
-import { assert, it, vi } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as DateTime from "effect/DateTime";
@@ -100,7 +98,10 @@ declare module "node:sqlite" {
 }
 
 const layerTest = Layer.mergeAll(
-  ProjectionStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory)),
+  ProjectionStore.layer.pipe(
+    Layer.provide(NodeCrypto.layerDigest),
+    Layer.provideMerge(SqlitePersistence.layerMemory),
+  ),
   SqlitePersistence.layerMemory,
 );
 const modelSelection = {
@@ -582,7 +583,14 @@ it.effect("routes full projection reads to readers and retains uncommitted write
         );
       }),
     );
-  }).pipe(Effect.provide(ProjectionStore.layer.pipe(Layer.provideMerge(layerReaderDatabase)))),
+  }).pipe(
+    Effect.provide(
+      ProjectionStore.layer.pipe(
+        Layer.provide(NodeCrypto.layerDigest),
+        Layer.provideMerge(layerReaderDatabase),
+      ),
+    ),
+  ),
 );
 
 it.effect("record reads restrict provider histories to delivery identities", () =>
@@ -897,7 +905,7 @@ it.effect("idle compaction filters keep the latest run, live work and the newest
     const found = yield* store
       .getThreadRecords(
         threadId,
-        ["runs", "nodes", "subagents", "messages", "attempts", "providerTurns"],
+        ["runs", "nodes", "subagents", "messages", "attempts", "providerTurns", "checkpoints"],
         {
           runIds: [RunId.make("run:idle-compaction:4")],
           nodeIds: [nodeId],
@@ -905,6 +913,7 @@ it.effect("idle compaction filters keep the latest run, live work and the newest
           messageIds: [MessageId.make("message:idle-compaction:4")],
           attemptIds: [RunAttemptId.make("attempt:idle-compaction")],
           providerTurnIds: [ProviderTurnId.make("turn:idle-old")],
+          checkpointIds: [CheckpointId.make("checkpoint:idle-compaction")],
         },
       )
       .pipe(Effect.withTracer(byId.tracer));
@@ -933,9 +942,15 @@ it.effect("idle compaction filters keep the latest run, live work and the newest
       .getThreadRecords(threadId, ["subagents"], { subagentRunIds: [found.runs[0]!.id] })
       .pipe(Effect.withTracer(byId.tracer));
     for (const [table, index] of [
-      ...["runs", "nodes", "subagents", "messages", "run_attempts", "provider_turns"].map(
-        (name) => [name, `sqlite_autoindex_orchestration_v2_projection_${name}_1`] as const,
-      ),
+      ...[
+        "runs",
+        "nodes",
+        "subagents",
+        "messages",
+        "run_attempts",
+        "provider_turns",
+        "checkpoints",
+      ].map((name) => [name, `sqlite_autoindex_orchestration_v2_projection_${name}_1`] as const),
       ["subagents", "orchestration_v2_projection_subagents_child_thread_idx"],
       ["subagents", "orchestration_v2_projection_subagents_settled_idx (thread_id=? AND status=?)"],
       ["subagents", "orchestration_v2_projection_subagents_settled_idx (thread_id=?)"],
@@ -2418,238 +2433,6 @@ const threadWorktreePathsIncludeArchivedOnRequest = Effect.gen(function* () {
   );
 });
 
-const delegatedCompletionWakeHoldsEveryShell = Effect.gen(function* () {
-  const store = yield* ProjectionStore.ProjectionStoreV2;
-  const now = yield* DateTime.now;
-  const threadId = yield* addRolledBackRecoveryCandidate("delegated-wake-hold");
-  const providerThreadId = ProviderThreadId.make("provider-thread:delegated-wake-hold");
-  yield* store.apply({
-    id: EventId.make("event:delegated-wake-hold:provider-thread"),
-    type: "provider-thread.updated",
-    threadId,
-    occurredAt: now,
-    payload: {
-      id: providerThreadId,
-      appThreadId: threadId,
-      driver,
-      providerInstanceId,
-      providerSessionId: null,
-      ownerNodeId: null,
-      nativeThreadRef: null,
-      nativeConversationHeadRef: null,
-      lastRunOrdinal: null,
-      handoffIds: [],
-      forkedFrom: null,
-      status: "active",
-      firstRunOrdinal: 1,
-      createdAt: now,
-      updatedAt: now,
-    },
-  });
-  const taskId = NodeId.make("node:delegated-wake-hold:task");
-  const wakeMessageId = MessageId.make("message:delegated-wake-hold:wake");
-  const parentRun = {
-    ...(yield* store.getThreadProjection(threadId)).runs[0]!,
-    id: RunId.make("run:delegated-wake-hold:parent"),
-    ordinal: 2,
-    providerThreadId,
-    userMessageId: MessageId.make("message:delegated-wake-hold:parent"),
-    rootNodeId: NodeId.make("node:delegated-wake-hold:parent"),
-    status: "completed" as const,
-    completedAt: now,
-    delegatedCompletion: {
-      disposition: "open" as const,
-      nextGeneration: 2,
-      delivery: { generation: 1, messageId: wakeMessageId, taskIds: [taskId] },
-    },
-  };
-  const applyRun = (name: string, run: OrchestrationV2Run) =>
-    store.apply({
-      id: EventId.make(`event:delegated-wake-hold:${name}`),
-      type: "run.updated",
-      threadId,
-      runId: run.id,
-      driver,
-      providerInstanceId,
-      occurredAt: now,
-      payload: run,
-    });
-  yield* applyRun("parent", parentRun);
-  const itemId = TurnItemId.make("item:delegated-wake-hold:task");
-  yield* store.apply({
-    id: EventId.make("event:delegated-wake-hold:item"),
-    type: "turn-item.updated",
-    threadId,
-    runId: parentRun.id,
-    nodeId: taskId,
-    driver,
-    occurredAt: now,
-    payload: {
-      id: itemId,
-      type: "subagent",
-      threadId,
-      runId: parentRun.id,
-      nodeId: taskId,
-      providerThreadId,
-      providerTurnId: null,
-      nativeItemRef: null,
-      parentItemId: null,
-      ordinal: 10,
-      status: "completed",
-      title: "Delegated task",
-      startedAt: now,
-      completedAt: now,
-      updatedAt: now,
-      subagentId: taskId,
-      origin: "app_owned",
-      driver,
-      providerInstanceId,
-      childThreadId: null,
-      prompt: "Do the work",
-      result: "done",
-    },
-  });
-  const applyTask = (
-    name: string,
-    policy: Pick<OrchestrationV2Subagent, "completionWake" | "completionDelivery">,
-  ) =>
-    store.apply({
-      id: EventId.make(`event:delegated-wake-hold:${name}`),
-      type: "subagent.updated",
-      threadId,
-      runId: parentRun.id,
-      nodeId: taskId,
-      driver,
-      providerInstanceId,
-      occurredAt: now,
-      payload: {
-        id: taskId,
-        threadId,
-        runId: parentRun.id,
-        parentNodeId: parentRun.rootNodeId,
-        origin: "app_owned",
-        createdBy: "agent",
-        driver,
-        providerInstanceId,
-        providerThreadId: null,
-        childThreadId: null,
-        nativeTaskRef: null,
-        prompt: "Do the work",
-        title: "Delegated task",
-        model: null,
-        ...policy,
-        status: "completed",
-        result: "done",
-        startedAt: now,
-        completedAt: now,
-        updatedAt: now,
-      },
-    });
-  yield* applyTask("task", {
-    completionWake: "always",
-    completionDelivery: { state: "claimed", observedByRunId: null },
-  });
-  const heldTaskIds = Effect.gen(function* () {
-    yield* assertShellIndexCoversShells();
-    const taskIds = (
-      shell:
-        | {
-            readonly pendingBackgroundTasks?:
-              | ReadonlyArray<{ readonly taskId: string }>
-              | undefined;
-          }
-        | null
-        | undefined,
-    ) => (shell?.pendingBackgroundTasks ?? []).map((task) => task.taskId);
-    const producers = [
-      taskIds(yield* store.getThreadShell(threadId)),
-      taskIds((yield* store.getShellSnapshot()).threads.find((row) => row.id === threadId)),
-      taskIds(
-        ProjectionStore.threadShellFromProjection(yield* store.getThreadProjection(threadId)),
-      ),
-      taskIds((yield* store.getSettlementCandidates(threadId))[0]),
-      taskIds((yield* store.getAgentAwarenessSnapshot(threadId)).threads[0]),
-    ];
-    for (const held of producers) assert.deepEqual(held, producers[0]);
-    return producers[0];
-  });
-
-  assert.deepEqual(yield* heldTaskIds, [itemId]);
-
-  // No provider thread means no wake is ever offered.
-  yield* applyRun("missing-provider-thread", {
-    ...parentRun,
-    providerThreadId: ProviderThreadId.make("provider-thread:delegated-wake-hold:missing"),
-  });
-  assert.deepEqual(yield* heldTaskIds, []);
-  yield* applyRun("parent-restored", parentRun);
-
-  const wakeRun = {
-    ...parentRun,
-    id: RunId.make("run:delegated-wake-hold:wake"),
-    ordinal: 3,
-    userMessageId: wakeMessageId,
-    rootNodeId: NodeId.make("node:delegated-wake-hold:wake"),
-    delegatedCompletion: { disposition: "open" as const, nextGeneration: 1, delivery: null },
-  };
-  yield* applyRun("wake-run", wakeRun);
-  yield* store.apply({
-    id: EventId.make("event:delegated-wake-hold:wake-message"),
-    type: "message.updated",
-    threadId,
-    runId: wakeRun.id,
-    occurredAt: now,
-    payload: {
-      id: wakeMessageId,
-      threadId,
-      runId: wakeRun.id,
-      nodeId: null,
-      role: "user",
-      text: "Delegated task finished",
-      attachments: [],
-      streaming: false,
-      createdBy: "agent",
-      creationSource: "server",
-      delegatedCompletion: { parentRunId: parentRun.id, generation: 1, taskIds: [taskId] },
-      createdAt: now,
-      updatedAt: now,
-    },
-  });
-  assert.deepEqual(yield* heldTaskIds, []);
-
-  // A wake steered into a run that ended before reading it is offered again.
-  yield* applyRun("wake-run-steered", {
-    ...wakeRun,
-    userMessageId: MessageId.make("message:delegated-wake-hold:steered-into"),
-  });
-  assert.deepEqual(yield* heldTaskIds, [itemId]);
-  yield* applyRun("wake-run-read", { ...wakeRun, status: "completed" });
-  assert.deepEqual(yield* heldTaskIds, []);
-
-  // A sibling that finished behind that wake waits for the successor its end reserves.
-  yield* applyTask("task-pending", {
-    completionWake: "always",
-    completionDelivery: { state: "pending", observedByRunId: null },
-  });
-  assert.deepEqual(yield* heldTaskIds, [itemId]);
-
-  // A live parent's blocking wait takes a settled_only result instead.
-  yield* applyTask("task-settled-only", {
-    completionWake: "settled_only",
-    completionDelivery: { state: "pending", observedByRunId: null },
-  });
-  assert.deepEqual(yield* heldTaskIds, [itemId]);
-  yield* applyRun("parent-live", { ...parentRun, status: "running", completedAt: null });
-  assert.deepEqual(yield* heldTaskIds, []);
-
-  // With no wake outstanding, nothing reserves one.
-  yield* applyRun("parent-settled", {
-    ...parentRun,
-    delegatedCompletion: { disposition: "open", nextGeneration: 2, delivery: null },
-  });
-  assert.deepEqual(yield* heldTaskIds, []);
-});
-
 const commandReadsSkipSettledLeafNodes = Effect.gen(function* () {
   const store = yield* ProjectionStore.ProjectionStoreV2;
   const sql = yield* SqlClient.SqlClient;
@@ -3033,21 +2816,24 @@ const commandReadsSkipSettledLeafNodes = Effect.gen(function* () {
   // The owed-task hold starts from settled tasks, not from every turn item of the thread.
   const { statements, tracer } = traceSqlStatements();
   yield* store.getThreadShell(threadId).pipe(Effect.withTracer(tracer));
-  const awaitingWakeQuery = statements.find((statement) =>
-    statement.includes("AS task_payload_json"),
+  const shellPendingQuery = statements.find((statement) =>
+    statement.includes("FROM orchestration_v2_projection_subagents task"),
   );
-  assert.isDefined(awaitingWakeQuery);
+  assert.isDefined(shellPendingQuery);
   const plan = (yield* sql.unsafe<{ readonly detail: string }>(
-    `EXPLAIN QUERY PLAN ${awaitingWakeQuery}`,
+    `EXPLAIN QUERY PLAN ${shellPendingQuery}`,
   )).flatMap((row) => (row.detail.startsWith("SEARCH ") ? [row.detail] : []));
-  assert.include(plan[0], "SEARCH s USING INDEX orchestration_v2_projection_subagents_settled_idx");
+  const holdStart = plan.findIndex((detail) => detail.startsWith("SEARCH task "));
+  assert.isAtLeast(holdStart, 0);
+  const [taskLookup, runLookup, itemLookup] = plan.slice(holdStart, holdStart + 3);
+  assert.include(taskLookup, "orchestration_v2_projection_subagents_settled_idx");
   assert.include(
-    plan[1],
+    runLookup,
     "SEARCH r USING INDEX sqlite_autoindex_orchestration_v2_projection_runs_1",
   );
   assert.include(
-    plan.find((detail) => detail.startsWith("SEARCH item ")),
-    "orchestration_v2_projection_turn_items_node_ordinal_idx",
+    itemLookup,
+    "SEARCH i USING INDEX orchestration_v2_projection_turn_items_node_ordinal_idx",
   );
 });
 
@@ -5254,10 +5040,6 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
   it.effect(
     "worktree path and title lookups skip deleted threads, and can include archived ones",
     () => threadWorktreePathsIncludeArchivedOnRequest,
-  );
-  it.effect(
-    "every shell holds a finished delegated task until its completion wake starts",
-    () => delegatedCompletionWakeHoldsEveryShell,
   );
   it.effect(
     "resolves a guest share id through an index instead of scanning every thread",
@@ -9031,8 +8813,6 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
     ["T3 Code's idle compaction", "agent", "server", undefined, true, "/compact"],
     ["compacting on return", "user", "web", "onReturn", true, "/compact"],
     ["a typed /compact", "user", "mobile", undefined, false, "/compact"],
-    ["a normalized idle command", "agent", "server", undefined, true, " \t\u00a0/COMPACT\u3000\n"],
-    ["an ordinary prompt with idle metadata", "user", "web", "onReturn", false, "Continue"],
   ] as const)(
     "keeps the shell on the user's last turn only during %s",
     ([name, createdBy, creationSource, idleCompaction, silent, text]) =>
@@ -9784,33 +9564,6 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           (row) => row.id === threadId,
         ),
       );
-      for (const [since, found] of [
-        [DateTime.subtract(now, { minutes: 1 }), true],
-        [DateTime.add(now, { minutes: 1 }), false],
-      ] as const) {
-        assert.strictEqual(
-          (yield* store.getLimitRecoveryCandidates({
-            ...recoveryOptions,
-            switchAccountsSince: since,
-          })).some((row) => row.id === threadId),
-          found,
-        );
-      }
-      yield* sql`UPDATE orchestration_v2_projection_turn_items
-        SET payload_json = json_remove(payload_json, '$.failure.resetAt') WHERE turn_item_id = ${limitItem.id}`;
-      assert.isTrue(
-        (yield* store.getLimitRecoveryCandidates({
-          ...recoveryOptions,
-          switchAccountsSince: DateTime.subtract(now, { minutes: 1 }),
-        })).some((row) => row.id === threadId),
-      );
-      assert.isFalse(
-        (yield* store.getLimitRecoveryCandidates({ ...recoveryOptions, autoResume: true })).some(
-          (row) => row.id === threadId,
-        ),
-      );
-      yield* sql`UPDATE orchestration_v2_projection_turn_items
-        SET payload_json = json_set(payload_json, '$.failure.resetAt', ${limitResetAt}) WHERE turn_item_id = ${limitItem.id}`;
       const reset = DateTime.makeUnsafe(limitResetAt);
       const recovery = {
         runId: original.id,

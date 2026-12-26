@@ -1,6 +1,16 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { CommandId, EventId, type RunId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2Command, OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import {
+  CommandId,
+  EventId,
+  type RunId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
@@ -38,7 +48,10 @@ const core = Layer.mergeAll(
     { databaseLayer: Sqlite.layerMemory, runEffectWorker: false },
   ),
   Receipts.layer.pipe(Layer.provide(Sqlite.layerMemory)),
-  ProjectionStore.layer.pipe(Layer.provide(Sqlite.layerMemory)),
+  ProjectionStore.layer.pipe(
+    Layer.provide(NodeCrypto.layerDigest),
+    Layer.provide(Sqlite.layerMemory),
+  ),
   Sqlite.layerMemory,
   ServerSettings.layerTest(),
   NodeCrypto.layer,
