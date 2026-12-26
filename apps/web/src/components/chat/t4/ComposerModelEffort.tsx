@@ -1,3 +1,4 @@
+import type { ComposerPickerFooter as UpstreamComposerPickerFooter } from "../ComposerModelEffort";
 import {
   buildTraitsTriggerDisplay,
   getDescriptorStringValue,
@@ -937,13 +938,9 @@ function PermissionsMenu(props: {
 }
 
 /** The model picker's quiet bottom strip: extra model options (e.g. Cyber Access), Ultracode, and permissions menu on one row. */
-export function ComposerPickerFooter(props: {
-  traits: TraitsSelectionInput | null;
-  includeExtraOptions?: boolean;
-  runtimeMode: RuntimeMode;
-  runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
-  onRuntimeModeChange: (mode: RuntimeMode) => void;
-}) {
+export function ComposerPickerFooter(
+  props: Parameters<typeof UpstreamComposerPickerFooter>[0] & { includeExtraOptions?: boolean },
+) {
   return (
     <div
       data-model-picker-footer="true"
