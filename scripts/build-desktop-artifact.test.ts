@@ -55,6 +55,7 @@ import {
   ancestorNodeModulesPaths,
   copyDirectoryPreservingSymlinks,
   LinuxBrowserSecretHostError,
+  LINUX_REQUIRED_RESOURCE_EXECUTABLES,
   LinuxPackagedAppMissingError,
   MacPackagedAppMissingError,
   stageBrowserSecret,
@@ -144,7 +145,7 @@ function mockProcess(exitCode: number, stdout = "") {
 const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(function* (input: {
   readonly copyUnpackedNatives: boolean;
   readonly serverEntrySource?: string;
-  readonly wslRuntime?: "valid" | "loose-server-tree" | "missing-pty" | "bad-digest";
+  readonly wslRuntime?: "valid" | "versioned" | "loose-server-tree" | "missing-pty" | "bad-digest";
   readonly targetArch?: "x64" | "arm64";
   readonly ptyPrebuildArch?: "x64" | "arm64";
 }) {
@@ -184,7 +185,9 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
   yield* fs.writeFileString(path.join(packagedAppDir, "chrome_crashpad_handler.exe"), "crashpad");
 
   if (input.wslRuntime !== undefined) {
-    const stem = wslRuntimeArchiveStem(input.targetArch ?? "x64");
+    const arch = input.targetArch ?? "x64";
+    const stem =
+      input.wslRuntime === "versioned" ? `t3-0.1.0-linux-${arch}` : wslRuntimeArchiveStem(arch);
     const sourceArchivePath =
       input.wslRuntime === "loose-server-tree"
         ? yield* makeLinuxCliArchiveFixture({
@@ -256,17 +259,21 @@ const elfHeader = (machine: number) => {
   header[19] = machine >> 8;
   return header;
 };
+const ELF_MACHINE_X86_64 = 0x3e;
 const ELF_MACHINE_AARCH64 = 0xb7;
 
 const makeLinuxPackagedAppFixture = Effect.fn("test.makeLinuxPackagedAppFixture")(
-  function* (input: { readonly nativeElfMachine: number }) {
+  function* (input: { readonly nativeElfMachine: number; readonly serverEntrySource?: string }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-linux-payload-test-" });
     const sourceDir = path.join(tempDir, "app-source");
     const serverEntryPath = path.join(sourceDir, "apps/server/dist/bin.mjs");
     yield* fs.makeDirectory(path.dirname(serverEntryPath), { recursive: true });
-    yield* fs.writeFileString(serverEntryPath, "console.log('server');\n");
+    yield* fs.writeFileString(
+      serverEntryPath,
+      input.serverEntrySource ?? "console.log('server');\n",
+    );
     const nativePath = path.join(sourceDir, "node_modules/native/addon.node");
     yield* fs.makeDirectory(path.dirname(nativePath), { recursive: true });
     yield* fs.writeFile(nativePath, elfHeader(input.nativeElfMachine));
@@ -275,6 +282,11 @@ const makeLinuxPackagedAppFixture = Effect.fn("test.makeLinuxPackagedAppFixture"
     const stageDistDir = path.join(tempDir, "dist");
     const resourcesDir = path.join(stageDistDir, "linux-unpacked/resources");
     yield* fs.makeDirectory(resourcesDir, { recursive: true });
+    for (const helper of LINUX_REQUIRED_RESOURCE_EXECUTABLES) {
+      const file = path.join(resourcesDir, helper);
+      yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+      yield* fs.writeFile(file, elfHeader(ELF_MACHINE_X86_64));
+    }
     const asarPath = path.join(resourcesDir, "app.asar");
     yield* Effect.promise(() =>
       createPackageWithOptions(sourceDir, asarPath, { unpack: "*.node" }),
@@ -1178,12 +1190,12 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       ),
   );
 
-  it.effect("rejects an embedded archive built for a different release version", () =>
+  it.effect("rejects an embedded archive with a legacy versioned directory", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const fixture = yield* makeWindowsPayloadFixture({
           copyUnpackedNatives: true,
-          wslRuntime: "valid",
+          wslRuntime: "versioned",
         });
         const error = yield* validateWindowsPackagedPayload({
           stageDistDir: fixture.stageDistDir,
@@ -1689,13 +1701,13 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     Effect.scoped(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const fixture = yield* makePackagedAppFixture({
-          resourcesPath: "linux-arm64-unpacked/resources",
+        const fixture = yield* makeLinuxPackagedAppFixture({
+          nativeElfMachine: ELF_MACHINE_X86_64,
           serverEntrySource: 'import "t3code-deliberately-missing-package";\n',
         });
         const error = yield* validateLinuxPackagedPayload({
           stageDistDir: fixture.stageDistDir,
-        }).pipe(Effect.flip);
+        }).pipe(Effect.provideService(HostProcess.Architecture, "x64"), Effect.flip);
         assert.instanceOf(error, BundleNotSelfContainedError);
         assert.include(error.output, "t3code-deliberately-missing-package");
 

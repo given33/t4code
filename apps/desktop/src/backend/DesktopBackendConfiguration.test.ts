@@ -295,6 +295,7 @@ describe("DesktopBackendConfiguration", () => {
         prefix: "t3-desktop-backend-config-test-",
       });
       const resourcesPath = path.join(baseDir, "resources");
+      const wslOperations: string[] = [];
 
       const config = yield* Effect.gen(function* () {
         const configuration = yield* DesktopBackendConfiguration.DesktopBackendConfiguration;
@@ -309,8 +310,13 @@ describe("DesktopBackendConfiguration", () => {
               Layer.succeed(
                 DesktopWslServerTree.DesktopWslServerTree,
                 DesktopWslServerTree.DesktopWslServerTree.of({
-                  ensure: Effect.die("Windows primary must not extract the WSL server tree"),
-                  cleanupLegacy: Effect.die("Windows primary must not clean the WSL server tree"),
+                  ensure: Effect.sync(() => {
+                    wslOperations.push("ensure");
+                    return { ok: true as const, root: resourcesPath };
+                  }),
+                  cleanupLegacy: Effect.sync(() => {
+                    wslOperations.push("cleanupLegacy");
+                  }),
                 }),
               ),
             ),
@@ -325,6 +331,7 @@ describe("DesktopBackendConfiguration", () => {
         ),
       );
 
+      assert.deepStrictEqual(wslOperations, []);
       assert.equal(
         config.entryPath,
         path.join(resourcesPath, "server.asar/apps/server/dist/bin.mjs"),
@@ -717,6 +724,8 @@ describe("DesktopBackendConfiguration", () => {
           "~",
           "--exec",
           "env",
+          "-u",
+          "SHELL",
           "PATH=/home/test user's/.nvm/versions/node/v22.0.0/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/home/test user/bin:/opt/test's tools/bin:/usr/bin:/bin",
           nodePath,
           linuxEntryPath,
