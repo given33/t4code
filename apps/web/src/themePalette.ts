@@ -478,7 +478,7 @@ const STANDARD_WEB_PAINTED_COLORS: Record<ThemeAppearance, Partial<ThemeColors>>
 };
 
 /** Close to what index.css paints with no theme selected; other roles, like muted text, differ. */
-export function getStandardPaintedThemeColors(appearance: ThemeAppearance): ThemeColors {
+function getStandardPaintedThemeColors(appearance: ThemeAppearance): ThemeColors {
   return { ...getStandardThemeColors(appearance), ...STANDARD_WEB_PAINTED_COLORS[appearance] };
 }
 

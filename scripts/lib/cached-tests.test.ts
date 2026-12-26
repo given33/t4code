@@ -47,7 +47,9 @@ describe("cachedTestTasks", () => {
       JSON.stringify({ run: "r", files: ["src/a'$(touch injected).test.ts"], groupSize: 1 }),
     );
     const task = Object.entries(tasks).find(([key]) => key !== "test-cache")![1];
-    expect(task.command).toBe("T3_CACHED_TEST_INCLUDE=1 vp test run 'src/a'\"'\"'$(touch injected).test.ts'");
+    expect(task.command).toBe(
+      "T3_CACHED_TEST_INCLUDE=1 vp test run 'src/a'\"'\"'$(touch injected).test.ts'",
+    );
   });
 
   it("rejects paths outside the checkout, empty groups, and unsafe run ids", () => {
@@ -67,7 +69,9 @@ describe("cachedTestTasks", () => {
       JSON.stringify({ run: "r", files: ["src/example.spec.ts"], groupSize: 1 }),
     );
     expect(
-      Object.values(tasks).some((task) => task.command === "T3_CACHED_TEST_INCLUDE=1 vp test run 'src/example.spec.ts'"),
+      Object.values(tasks).some(
+        (task) => task.command === "T3_CACHED_TEST_INCLUDE=1 vp test run 'src/example.spec.ts'",
+      ),
     ).toBe(true);
   });
 

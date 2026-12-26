@@ -11,7 +11,7 @@ function compactDiffFormat(locale: string | undefined): Intl.NumberFormat {
   return compactFormat.format;
 }
 
-export function formatCompactDiffCount(
+function formatCompactDiffCount(
   value: number,
   decimal: Intl.NumberFormat = compactDiffFormat(undefined),
 ): string {
