@@ -1,20 +1,42 @@
 import { AssetCreateUrlInput } from "@t3tools/contracts/assets";
-import { authScopeRequiredResponse, AuthAccessReadScope, AuthSettingsWriteScope, AuthProvidersManageScope, AuthEnvironmentMaintainScope, AuthFilesystemReadScope, AuthFilesystemWriteScope, AuthDiagnosticsReadScope, AuthOrchestrationOperateScope, AuthOrchestrationReadScope, AuthPreviewOperateScope, AuthRelayReadScope, AuthRelayWriteScope, AuthTerminalOperateScope, AuthTerminalReadScope, EnvironmentAuthorizationError, AuthEnvironmentScope } from "@t3tools/contracts/auth";
-import { CLIENT_GUARDED_RPC_SCOPES, clientRpcRequiredScopes } from "@t3tools/contracts/clientRpcPermissions";
+import {
+  authScopeRequiredResponse,
+  AuthAccessReadScope,
+  AuthSettingsWriteScope,
+  AuthProvidersManageScope,
+  AuthEnvironmentMaintainScope,
+  AuthFilesystemReadScope,
+  AuthFilesystemWriteScope,
+  AuthDiagnosticsReadScope,
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  AuthPreviewOperateScope,
+  AuthRelayReadScope,
+  AuthRelayWriteScope,
+  AuthTerminalOperateScope,
+  AuthTerminalReadScope,
+  EnvironmentAuthorizationError,
+  AuthEnvironmentScope,
+} from "@t3tools/contracts/auth";
+import {
+  CLIENT_GUARDED_RPC_SCOPES,
+  clientRpcRequiredScopes,
+} from "@t3tools/contracts/clientRpcPermissions";
 import { DeviceListInput } from "@t3tools/contracts/device";
-import { ORCHESTRATION_V2_WS_METHODS, OrchestrationV2Command, OrchestrationV2ThreadLaunchInput } from "@t3tools/contracts/orchestrationV2";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  OrchestrationV2Command,
+  OrchestrationV2ThreadLaunchInput,
+} from "@t3tools/contracts/orchestrationV2";
 import { ProjectMutation } from "@t3tools/contracts/project";
 import { RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
-import {
-  ProviderInstanceMutation,
-} from "@t3tools/contracts/providerInstance";
+import { ProviderInstanceMutation } from "@t3tools/contracts/providerInstance";
 import {
   ServerSettingsPatch,
   requiredScopesForProjectMutation,
   requiredScopesForServerSettingsPatch,
 } from "@t3tools/contracts/settings";
 import { tailnetScopeDenial } from "@t3tools/contracts/tailnet";
-
 
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -130,6 +152,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverRetryResourceTelemetry]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverGetUsageSummary]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverRefreshUsageRates]: AuthDiagnosticsReadScope,
+  [WS_METHODS.serverGetWrappedHistory]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverSignalProcess]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverReportClientActivity]: AuthOrchestrationReadScope,
   [WS_METHODS.serverReportClientError]: AuthOrchestrationReadScope,
@@ -350,6 +373,9 @@ const requiredScopesForRpcCall = (
 ): ReadonlyArray<AuthEnvironmentScope> => {
   if (method === WS_METHODS.serverRetryResourceTelemetry) {
     return [AuthEnvironmentMaintainScope, AuthDiagnosticsReadScope];
+  }
+  if (method === WS_METHODS.serverGetWrappedHistory) {
+    return [AuthDiagnosticsReadScope, AuthOrchestrationReadScope];
   }
   if (method === WS_METHODS.assetsCreateUrl) {
     const { resource } = decodeAssetCreateUrlInput(payload);

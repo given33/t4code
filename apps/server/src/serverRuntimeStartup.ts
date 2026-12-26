@@ -5,8 +5,11 @@ import { Project } from "@t3tools/contracts/project";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@t3tools/contracts/providerPolicy";
 import { sendingTelemetryTier, ServerSelfUpdateOutcome } from "@t3tools/contracts/server";
-import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL, DEFAULT_SERVER_SETTINGS, resolveProviderInstanceEnabled } from "@t3tools/contracts/settings";
-
+import {
+  DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL,
+  DEFAULT_SERVER_SETTINGS,
+  resolveProviderInstanceEnabled,
+} from "@t3tools/contracts/settings";
 
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";

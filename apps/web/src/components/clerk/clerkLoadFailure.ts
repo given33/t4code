@@ -26,7 +26,7 @@ export function retryClerkLoad() {
     registeredRetryHandler();
     return;
   }
-  // Browser Clerk caches its failed CDN script load for the life of the page,
-  // so reloading the window is the fallback when no in-place handler exists.
+  // Clerk never retries a failed script load. managedAuth starts it over when the
+  // network returns; for any other failure a reload is the only recovery.
   window.location.reload();
 }

@@ -3,7 +3,10 @@ import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
-import type { ThreadHistoryRow } from "@t3tools/client-runtime/state/thread-history-merge";
+import type {
+  CutOffRun,
+  ThreadHistoryRow,
+} from "@t3tools/client-runtime/state/thread-history-merge";
 import { linkRequestTargetName } from "@t3tools/client-runtime/link-request";
 import {
   selectRetainedTurnFoldAssistantIds,
@@ -102,7 +105,7 @@ import {
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivityCopy";
 import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatWholeSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { truncate } from "@t3tools/shared/String";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
@@ -1512,6 +1515,7 @@ function deriveThreadFeedRunFolds(
   resolve: MessageResolver,
   retainedAnswerIds: ReadonlySet<string>,
   foldAgents: boolean,
+  cutOffRun: CutOffRun | undefined,
 ): ReadonlyMap<string, ThreadFeedRunFold> {
   const { groupsByRunId, runlessKey, wakeEntryIds } = groupFeedEntriesByRun(
     feed,
@@ -1584,17 +1588,20 @@ function deriveThreadFeedRunFolds(
     if (!hidesNonCompactionWork(group.entries)) continue;
     const latestRunMatches = latestRun?.runId === runId;
     const lastEntryEnd = feedEntryEnd(lastEntry);
+    const cutOffStart = cutOffRun?.id === runId && cutOffRun.startedAt;
+    // The cut off start goes first: a steer above the loaded work is a boundary too.
+    const start = cutOffStart ? DateTime.formatIso(cutOffStart) : group.startBoundary;
     const elapsedMs =
       latestRunMatches && latestRun.startedAt && latestRun.completedAt
         ? computeElapsedMs(latestRun.startedAt, latestRun.completedAt)
         : computeElapsedMs(
-            group.startBoundary ?? firstEntry.createdAt,
+            start ?? firstEntry.createdAt,
             maxIsoTimestamp(
               terminalEntry?.type === "message" ? terminalEntry.message.updatedAt : null,
               lastEntryEnd,
             ) ?? lastEntryEnd,
           );
-    const duration = elapsedMs === null ? null : formatDuration(elapsedMs, resolve);
+    const duration = elapsedMs === null ? null : formatWholeSecondsDuration(elapsedMs, resolve);
     const interrupted =
       stopped ||
       (latestRunMatches &&
@@ -1633,7 +1640,9 @@ function deriveThreadFeedRunFolds(
           entries,
           label:
             segmentMs !== null
-              ? resolve(msg`Continued for ${{ duration: formatDuration(segmentMs, resolve) }}`)
+              ? resolve(
+                  msg`Continued for ${{ duration: formatWholeSecondsDuration(segmentMs, resolve) }}`,
+                )
               : resolve(msg("Continued")),
         };
       }),
@@ -1811,6 +1820,7 @@ function presentationRestart(
     previous.runlessWorkActive !== runlessWorkActive ||
     previous.display.toolCallVisibility !== display.toolCallVisibility ||
     previous.display.revealedMessageId !== display.revealedMessageId ||
+    previous.display.cutOffRun !== display.cutOffRun ||
     previous.display.hasSubagents !== display.hasSubagents ||
     previous.display.environmentId !== display.environmentId ||
     previous.display.childThreadInputs !== display.childThreadInputs ||
@@ -2014,6 +2024,7 @@ export interface ThreadFeedDisplay {
     | undefined;
   readonly toolCallVisibility: ToolCallVisibility;
   readonly revealedMessageId: MessageId | null;
+  readonly cutOffRun?: CutOffRun | undefined;
 }
 
 const DEFAULT_THREAD_FEED_DISPLAY: ThreadFeedDisplay = {
@@ -2244,6 +2255,7 @@ export function deriveThreadFeedPresentation(
         resolve,
         new Set([...finalAnswerIds(sourceFeed), ...foldRetainedAssistantIds]),
         display.hasSubagents === true,
+        display.cutOffRun,
       );
   const collapsedEntryIds = new Set<string>();
   for (const fold of foldsByAnchorId.values()) {

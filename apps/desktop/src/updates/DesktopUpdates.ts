@@ -1801,7 +1801,12 @@ export const make = Effect.gen(function* () {
               const nowMs = yield* Clock.currentTimeMillis;
               const lastBroadcastAtMs = yield* Ref.get(lastProgressBroadcastAtRef);
               if (
-                !shouldBroadcastDownloadProgress(state, progress.percent, nowMs, lastBroadcastAtMs) &&
+                !shouldBroadcastDownloadProgress(
+                  state,
+                  progress.percent,
+                  nowMs,
+                  lastBroadcastAtMs,
+                ) &&
                 state.message === null
               ) {
                 return "unchanged" as const;

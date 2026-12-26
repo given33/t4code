@@ -1,6 +1,9 @@
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ServerProviderUsageWindow, UsageLimitHistorySeries } from "@t3tools/contracts/providerUsageLimits";
+import type {
+  ServerProviderUsageWindow,
+  UsageLimitHistorySeries,
+} from "@t3tools/contracts/providerUsageLimits";
 import type { UsageLimitsCardDisplayPreference } from "@t3tools/contracts/settings";
 import {
   CHATGPT_USAGE_URL,
@@ -290,7 +293,7 @@ function SegmentPopover({
                 type="button"
                 size="xs"
                 variant="outline"
-                disabled={redeem?.busy || !redeem?.canManageProviders}
+                disabled={redeem?.busyKey !== null || !redeem?.canManageProviders}
                 onClick={() => onRedeem(choice)}
               >
                 {choice.actionLabel}
@@ -663,9 +666,9 @@ function RedeemableWindowMetricRow({
         onConfirm={() => void redeem.redeem()}
         disabled={!redeem.canManageProviders}
       />
-      {redeem.busy || redeem.status ? (
+      {redeem.busyKey !== null || redeem.status ? (
         <span role="status" className="text-2xs text-muted-foreground">
-          {redeem.busy ? gt`Using reset credit…` : redeem.status}
+          {redeem.busyKey !== null ? gt`Using reset credit…` : redeem.status}
         </span>
       ) : null}
     </>

@@ -12,6 +12,10 @@ import {
   matchComposerThreadItems,
 } from "@t3tools/client-runtime/composerThreadItems";
 import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
+import {
+  composerSearchQuery,
+  settleComposerSearch,
+} from "@t3tools/client-runtime/composer-editor/trigger-continuation";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -73,6 +77,7 @@ const SIDE_COMMAND_DESCRIPTION = msg("Ask a side question in a new side chat");
 const BTW_COMMAND_DESCRIPTION = msg("Same as /side");
 const FORK_COMMAND_DESCRIPTION = msg("Fork from the last response");
 const CLEAR_COMMAND_DESCRIPTION = msg("Start a fresh session; earlier messages stay visible");
+const WRAPPED_COMMAND_DESCRIPTION = msg("Open your T4 Code Wrapped 2026");
 const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>> =
   [];
 
@@ -134,7 +139,8 @@ export function useComposerMenuItems({
   // Thread mentions rank by recency as of when the composer mounted.
   const [now] = useState(() => Date.now());
   const composerTriggerKind = composerTrigger?.kind ?? null;
-  const pathTriggerQuery = composerTrigger?.kind === "path" ? composerTrigger.query : "";
+  const pathTriggerQuery =
+    composerTrigger?.kind === "path" ? composerSearchQuery(composerTrigger) : "";
   const pullRequestTriggerQuery =
     composerTrigger?.kind === "pull-request" ? composerTrigger.query : "";
   const pullRequestTextQuery =
@@ -177,7 +183,7 @@ export function useComposerMenuItems({
   }));
   // Mounts older settled threads matching the mention, here and on linked machines, which shells
   // may leave out.
-  useThreadSearch(
+  const { isPending: isThreadSearchPending } = useThreadSearch(
     shouldSearchThreads ? [environmentId, ...linkedEnvironments.keys()] : [],
     pathTriggerQuery,
     { titlesOnly: true },
@@ -262,7 +268,7 @@ export function useComposerMenuItems({
     machine: environmentMachines.get(identity.environmentId) ?? ("server" as const),
   }));
 
-  const items = ((): ComposerCommandItem[] => {
+  const results = ((): ComposerCommandItem[] => {
     if (!composerTrigger) return [];
     if (composerTrigger.kind === "path") {
       return [
@@ -275,7 +281,7 @@ export function useComposerMenuItems({
             currentProjectId: currentProject?.id ?? pullRequestProjectId,
             currentCanonicalKey: currentProject?.repositoryIdentity?.canonicalKey ?? null,
             currentIsCompanyRealm,
-            query: composerTrigger.query,
+            query: pathTriggerQuery,
           },
           messages,
         ),
@@ -286,7 +292,7 @@ export function useComposerMenuItems({
             linkedEnvironments,
             excludeThreadId: activeThreadId,
             excludeThreadKeys: new Set(botsByThreadKey.keys()),
-            query: composerTrigger.query,
+            query: pathTriggerQuery,
             now,
             mode: mentionMenu.threads,
             threadOpens,
@@ -300,7 +306,7 @@ export function useComposerMenuItems({
                 environments: mentionableEnvironments,
                 linkedEnvironments,
                 environmentId,
-                query: composerTrigger.query,
+                query: pathTriggerQuery,
                 mode: mentionMenu.machines,
               },
               messages,
@@ -309,18 +315,18 @@ export function useComposerMenuItems({
         ...matchComposerModelItems({
           instanceEntries: modelMentions.instanceEntries,
           modelOptionsByInstance: modelMentions.modelOptionsByInstance,
-          query: composerTrigger.query,
+          query: pathTriggerQuery,
           mode: mentionMenu.models,
           favoriteOrderKeys: favoriteModelOrderKeys,
         }),
         ...matchComposerProjectItems({
           projects: shouldSearchFiles ? projects : [],
           environmentId,
-          query: composerTrigger.query,
+          query: pathTriggerQuery,
         }).map((item) => ({
           ...item,
           pathKind: "directory" as const,
-          searchTarget: { environmentId, cwd: gitCwd, query: composerTrigger.query.trim() },
+          searchTarget: { environmentId, cwd: gitCwd, query: pathTriggerQuery.trim() },
         })),
         ...(shouldSearchFiles ? workspaceEntries.entries : []).map((entry) => ({
           id: `path:${entry.kind}:${entry.path}`,
@@ -343,6 +349,13 @@ export function useComposerMenuItems({
           command: "model",
           label: "/model",
           description: messages(MODEL_COMMAND_DESCRIPTION),
+        },
+        {
+          id: "slash:wrapped",
+          type: "slash-command",
+          command: "wrapped",
+          label: "/wrapped",
+          description: messages(WRAPPED_COMMAND_DESCRIPTION),
         },
         ...(secretAvailable
           ? ([
@@ -522,6 +535,11 @@ export function useComposerMenuItems({
     }
     return [];
   })();
+  const { items, trigger: settledTrigger } = settleComposerSearch({
+    trigger: composerTrigger,
+    results,
+    isPending: workspaceEntries.isPending || isThreadSearchPending,
+  });
   const isLoading =
     (shouldSearchFiles && workspaceEntries.isPending) ||
     ((composerTriggerKind === "skill" || composerTriggerKind === "slash-command") &&
@@ -556,5 +574,5 @@ export function useComposerMenuItems({
       : gt`No matching command.`;
   })();
 
-  return { items, isLoading, emptyState };
+  return { items, settledTrigger, isLoading, emptyState };
 }

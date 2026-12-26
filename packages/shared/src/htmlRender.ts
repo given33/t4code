@@ -310,27 +310,131 @@ export function readHtmlRenderSize(params: object) {
     : undefined;
 }
 
+export interface HtmlRenderMeasurement {
+  readonly height: number;
+  readonly width?: number | undefined;
+  readonly reset?: boolean | undefined;
+  readonly resizedFrom?: number | undefined;
+}
+
+export interface HtmlRenderHeightFollower {
+  (measurement: HtmlRenderMeasurement, now: number): number;
+  (reported: number, width: number, apply: (height: number) => void): void;
+}
+
+const GROWTH_PAUSE_MS = 300;
+
 /**
- * A page can resize in response to its own frame. Follow ordinary changes, but hold the taller
- * layout through a burst of reversals or a slower repeating pair of animated layouts.
+ * Holds the frame of a page that chases its height: through a burst of reversals or a slower
+ * repeating pair of animated layouts, or until it shrinks or changes width once it keeps growing.
  */
-export function htmlRenderHeightFollower() {
+export function htmlRenderHeightFollower(): HtmlRenderHeightFollower {
   let previous: number | undefined;
+  let previousWidth: number | undefined;
   let direction = 0;
   let lastChange = -Infinity;
   const turns: { height: number; at: number }[] = [];
   let held: number | undefined;
-  return (
-    measurement: { height: number; reset?: boolean; resizedFrom?: number | undefined },
-    now: number,
-  ): number => {
+  let growthHeld: number | undefined;
+  let flips: number[] = [];
+  let flipHeld = false;
+  let grows: number[] = [];
+  let chases = 0;
+  let resumedAt = -Infinity;
+  let pause: ReturnType<typeof setTimeout> | undefined;
+
+  function follow(measurement: HtmlRenderMeasurement, now: number): number;
+  function follow(reported: number, width: number, apply: (height: number) => void): void;
+  function follow(
+    measurementOrReported: HtmlRenderMeasurement | number,
+    nowOrWidth: number,
+    apply?: (height: number) => void,
+  ): number | void {
+    if (typeof measurementOrReported === "number" && apply !== undefined) {
+      const reported = measurementOrReported;
+      const width = nowOrWidth;
+      const now = performance.now();
+      const paused = pause !== undefined;
+      clearTimeout(pause);
+      pause = undefined;
+      if (flipHeld) {
+        apply(previous!);
+        return;
+      }
+      // Changes count as the frame shows them, so a page past the fit cap is never held.
+      const height = clampHtmlRenderFitHeight(reported);
+      const shown = previous ?? height;
+      const next = Math.sign(height - shown);
+      const resized = width !== previousWidth;
+      previousWidth = width;
+      if (next !== 0 && next === -direction) {
+        flips = [...flips.filter((at) => now - at < 1000), now];
+        flipHeld = flips.length >= 4;
+      }
+      if (next !== 0) direction = next;
+      if (flipHeld) {
+        previous = Math.max(height, shown);
+        apply(previous);
+        return;
+      }
+      if (resized || next < 0 || paused) {
+        grows = [];
+        chases = 0;
+      } else if (next > 0) {
+        if (chases === 2) {
+          apply(shown);
+          return;
+        }
+        grows = [...grows.filter((at) => now - at < 2000), now];
+        chases = now - resumedAt <= GROWTH_PAUSE_MS ? chases + 1 : 0;
+        if (chases > 0 || grows.length >= 8) {
+          if (chases < 2) {
+            // oxlint-disable-next-line effecttsgo/global-timers -- runs in the browser, outside Effect
+            pause = setTimeout(
+              () => {
+                pause = undefined;
+                grows = [];
+                resumedAt = performance.now();
+                previous = height;
+                apply(height);
+              },
+              GROWTH_PAUSE_MS * (chases + 1),
+            );
+          }
+          apply(shown);
+          return;
+        }
+      }
+      previous = height;
+      apply(height);
+      return;
+    }
+
+    const measurement = measurementOrReported as HtmlRenderMeasurement;
+    const now = nowOrWidth;
     const height = clampHtmlRenderFitHeight(measurement.height);
-    if (measurement.reset || previous === undefined || now - lastChange > 1600) {
+    const widthChanged =
+      measurement.width !== undefined &&
+      previousWidth !== undefined &&
+      measurement.width !== previousWidth;
+    if (measurement.width !== undefined) previousWidth = measurement.width;
+    if (measurement.reset || widthChanged || previous === undefined || now - lastChange > 1600) {
       turns.length = 0;
       held = undefined;
+      growthHeld = undefined;
+      grows = [];
       direction = 0;
     } else if (previous === height) {
-      return held ?? height;
+      return growthHeld ?? held ?? height;
+    } else if (growthHeld !== undefined) {
+      if (height < growthHeld) {
+        growthHeld = undefined;
+        grows = [];
+      } else {
+        lastChange = now;
+        previous = height;
+        return growthHeld;
+      }
     } else if (held !== undefined) {
       // New content can still grow. Once measurements settle, allow the next collapse.
       held = Math.max(held, height);
@@ -339,6 +443,17 @@ export function htmlRenderHeightFollower() {
       held = previous;
     } else {
       const next = Math.sign(height - previous);
+      if (next > 0) {
+        grows = [...grows.filter((at) => now - at < 2000), now];
+        if (grows.length >= 8) {
+          growthHeld = previous;
+          lastChange = now;
+          previous = height;
+          return growthHeld;
+        }
+      } else if (next < 0) {
+        grows = [];
+      }
       if (next !== direction) {
         turns.push({ height: previous, at: now });
         if (turns.length > 4) turns.shift();
@@ -355,8 +470,10 @@ export function htmlRenderHeightFollower() {
     }
     lastChange = now;
     previous = height;
-    return held ?? height;
-  };
+    return growthHeld ?? held ?? height;
+  }
+
+  return follow;
 }
 
 export function readHtmlRenderLinkRequest(data: unknown):

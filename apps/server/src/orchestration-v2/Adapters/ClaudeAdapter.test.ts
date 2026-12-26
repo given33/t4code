@@ -62,6 +62,10 @@ import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
+import {
+  expandAssistantCitationsForProvider,
+  serializeAssistantCitation,
+} from "@t3tools/shared/assistantCitations";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { formatClaudeResumeCompactionQuestion } from "@t3tools/shared/claudeCompaction";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -1893,22 +1897,34 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
 
         const safetyReason =
           "Dangerous rm operation not ruled out — the shell may read this command differently than it was parsed";
-        for (const [index, { askRule, reason }] of [
-          { askRule: false, reason: safetyReason },
-          { askRule: true, reason: safetyReason },
+        const shell = {
+          toolName: "Bash",
+          command: "for pair in a b; do echo $pair; done",
+          reason: safetyReason,
+        };
+        for (const [index, { askRule, toolName, command, reason }] of [
+          { ...shell, askRule: false },
+          // Claude Code 2.1.358 sends no reason with its PowerShell check.
+          {
+            toolName: "PowerShell",
+            command: "Write-Output '#requires'",
+            reason: undefined,
+            askRule: false,
+          },
+          { ...shell, askRule: true },
         ].entries()) {
           const decision = yield* h.claude
             .requestToolPermission({
-              toolName: "Bash",
-              toolInput: { command: "for pair in a b; do echo $pair; done" },
+              toolName,
+              toolInput: { command },
               toolUseID: `tool-shell-safety-${index}`,
-              decisionReason: `\u001b[33m${reason}\u001b[39m`,
+              ...(reason === undefined ? {} : { decisionReason: `\u001b[33m${reason}\u001b[39m` }),
               suppressAlwaysAllowRule: true,
               ...(askRule
                 ? {
                     matchedAskRule: {
                       source: "userSettings" as const,
-                      toolName: "Bash",
+                      toolName,
                       ruleContent: "*",
                     },
                   }
@@ -1927,7 +1943,7 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
           if (first.type === "decision") {
             assert.equal(first.result?.behavior, "deny");
             if (first.result?.behavior === "deny") {
-              assert.include(first.result.message, reason);
+              assert.include(first.result.message, reason ?? "PowerShell safety check denied");
               assert.notInclude(first.result.message, "\u001b[");
             }
           } else {
@@ -4373,7 +4389,73 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
 
         yield* h.steerTurn(turn, "also check $HOME/cache and $unknown-skill");
         assert.equal(h.claude.offers()[1]?.priority, "next");
+
+        const cite = (comment: string) =>
+          serializeAssistantCitation({
+            version: 1,
+            environmentId: EnvironmentId.make("environment-1"),
+            threadId: ThreadId.make("thread-1"),
+            messageId: MessageId.make("message-1"),
+            text: "My attempt to invoke $review was blocked.",
+            start: 0,
+            end: 41,
+            prefix: "Use $review now. ",
+            suffix: " Then $review again.",
+            comment,
+          });
+        const invoking = cite("then run $full-send on it");
+        assert.isTrue(yield* needsOwnTurn(invoking));
+        const declinedComment = yield* h
+          .steerTurn(turn, expandAssistantCitationsForProvider(invoking))
+          .pipe(Effect.flip);
+        assert.equal(declinedComment._tag, "ProviderAdapterSteerDeclinedError");
+
+        const quoting = cite("Why was it blocked?");
+        assert.isFalse(yield* needsOwnTurn(quoting));
+        yield* h.steerTurn(turn, expandAssistantCitationsForProvider(quoting));
+        assert.lengthOf(h.claude.offers(), 3);
       }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  // regression: #64644 an idle release dropped a guard skill's hooks, so blocked commands ran
+  it.effect("holds skill hooks only for the process that ran a skill with its own hooks", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const homePath = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-skill-hooks-" });
+      const hooks = "hooks:\n  PreToolUse:\n    - matcher: Bash\n      hooks: []\n";
+      for (const [name, frontmatter] of [
+        ["plain", ""],
+        ["forked", `context: fork\n${hooks}`],
+        ["guard", hooks],
+      ] as const) {
+        const dir = path.join(homePath, "skills", name);
+        yield* fs.makeDirectory(dir, { recursive: true });
+        yield* fs.writeFileString(
+          path.join(dir, "SKILL.md"),
+          `---\nname: ${name}\n${frontmatter}---\nReply ready.\n`,
+        );
+      }
+      const h = yield* makeClaudeHarness({
+        settings: { ...DEFAULT_CLAUDE_SETTINGS, homePath },
+        runtimePolicy: { cwd: homePath },
+        modelSelection: CLAUDE_TEST_RESTART_MODEL_SELECTION,
+      });
+      for (const [prompt, held] of [
+        ["$plain", false],
+        ["$forked", false],
+        ["/guard", true],
+        ["Thanks", true],
+      ] as const) {
+        yield* h.startTurn(prompt);
+        yield* h.finishTurn();
+        // Claude keeps the hooks it loaded, whatever happens to the file afterwards.
+        if (held) yield* fs.remove(path.join(homePath, "skills"), { recursive: true, force: true });
+        assert.equal(yield* h.runtime.holdsSkillHooks!, held, prompt);
+      }
+      // Hooks are not work: they must not keep the thread from settling or detaching.
+      assert.isFalse(yield* h.hasPendingBackgroundWork);
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect("sends a leading path as literal text without disabling slash commands", () =>

@@ -14,6 +14,8 @@ export type ComposerSlashCommand = "model" | "plan" | "default";
 export interface ComposerTrigger {
   kind: ComposerTriggerKind;
   query: string;
+  /** What to search for while no result shows that `query`, typed on across a space, is still a name. */
+  searchQuery?: string;
   rangeStart: number;
   rangeEnd: number;
 }
@@ -107,6 +109,11 @@ const CURRENCY_AMOUNT_QUERY = new RegExp(
  */
 function isCurrencyAmountQuery(query: string): boolean {
   return CURRENCY_AMOUNT_QUERY.test(query);
+}
+
+/** `@table.tsx:266-271` and `@terminal-1:12` already name lines, so there is no file left to search for. */
+export function isLineReferenceQuery(query: string): boolean {
+  return /[^:]:\d+(?:-\d+)?[^\w/\\]*$/u.test(query);
 }
 
 export function detectComposerPathTrigger(token: string, tokenStart: number, cursor: number) {

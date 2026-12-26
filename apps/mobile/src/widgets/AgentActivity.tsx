@@ -1,9 +1,10 @@
-import { HStack, Image, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
+import { HStack, Image, Link, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
 import type { ComponentProps } from "react";
 import {
   accessibilityElement,
   accessibilityLabel,
   activityBackgroundTint,
+  buttonStyle,
   font,
   foregroundStyle,
   frame,
@@ -176,17 +177,19 @@ function AgentActivity(
 
   // Widget taps target the containing app, so its production scheme is safe in every build.
   // Always normalize to `/threads/<env>/<thread>` so cached pre-fix rows still route cleanly.
-  const deepLinkRow = heroRow ?? row0;
-  const deepLinkPath =
-    deepLinkRow &&
-    deepLinkRow.deepLink.startsWith("/threads/") &&
-    !deepLinkRow.deepLink.startsWith("//") &&
-    deepLinkRow.deepLink.length > "/threads/".length
-      ? deepLinkRow.deepLink
-      : deepLinkRow && deepLinkRow.environmentId.length > 0 && deepLinkRow.threadId.length > 0
-        ? `/threads/${encodeURIComponent(deepLinkRow.environmentId)}/${encodeURIComponent(deepLinkRow.threadId)}`
-        : null;
-  const deepLink = deepLinkPath ? `t4code://${deepLinkPath.slice(1)}` : null;
+  const rowDeepLink = (row: AgentActivityRowProps | undefined): string | null => {
+    const path =
+      row &&
+      row.deepLink.startsWith("/threads/") &&
+      !row.deepLink.startsWith("//") &&
+      row.deepLink.length > "/threads/".length
+        ? row.deepLink
+        : row && row.environmentId.length > 0 && row.threadId.length > 0
+          ? `/threads/${encodeURIComponent(row.environmentId)}/${encodeURIComponent(row.threadId)}`
+          : null;
+    return path ? `t4code://${path.slice(1)}` : null;
+  };
+  const deepLink = rowDeepLink(heroRow ?? row0);
   const linkModifiers = deepLink ? [widgetURL(deepLink)] : [];
 
   type SFName = NonNullable<ComponentProps<typeof Image>["systemName"]>;
@@ -226,7 +229,7 @@ function AgentActivity(
     </HStack>
   );
 
-  const renderCompactRow = (row: AgentActivityRowProps) => (
+  const renderCompactRowContent = (row: AgentActivityRowProps) => (
     <HStack spacing={7} alignment="center">
       <Text
         modifiers={[
@@ -253,6 +256,18 @@ function AgentActivity(
       </Text>
     </HStack>
   );
+
+  // widgetURL covers the whole card, so each row links to its own thread.
+  const renderCompactRow = (row: AgentActivityRowProps) => {
+    const destination = rowDeepLink(row);
+    return destination ? (
+      <Link destination={destination} modifiers={[buttonStyle("plain")]}>
+        {renderCompactRowContent(row)}
+      </Link>
+    ) : (
+      renderCompactRowContent(row)
+    );
+  };
 
   // Image views only honor `resizable` directly (frame/foregroundStyle are
   // dropped), so we size it via a container frame the resizable image fills and

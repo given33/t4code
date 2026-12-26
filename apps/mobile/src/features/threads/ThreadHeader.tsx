@@ -177,7 +177,6 @@ export function ThreadHeader(props: {
         onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
       }
     : null;
-
   const threadMenu =
     gitMenu && props.activityMenu
       ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }

@@ -2,7 +2,7 @@ import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
-import { ProviderEnvironmentSection } from "./ProviderInstanceCard";
+import { ProviderEnvironmentSection } from "./ProviderEnvironmentSection";
 
 const savedSecret = {
   name: "FAKE_API_KEY",
@@ -54,33 +54,28 @@ describe("ProviderEnvironmentSection saved secrets", () => {
   });
 });
 
-describe("ProviderEnvironmentSection external settings writes", () => {
-  it("keeps a typed unpublished row when an external write redelivers the environment", async () => {
-    const onChange = vi.fn();
+describe("ProviderEnvironmentSection failed saves", () => {
+  it("keeps the edit, says it was not saved, and saves it on retry", async () => {
+    const saved = { name: "BASE_URL", value: "old", sensitive: false };
+    const onChange = vi.fn(async () => false);
     await using screen = await render(
-      <ProviderEnvironmentSection environment={[]} onChange={onChange} />,
+      <ProviderEnvironmentSection environment={[saved]} onChange={onChange} />,
     );
+    const status = screen.getByRole("status");
 
-    await userEvent.click(screen.getByRole("button", { name: "Add variable" }));
-    await userEvent.type(
-      screen.getByRole("textbox", { name: "Environment variable name 1" }),
-      "KEEP_ME_TYPED",
-    );
-    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.fill(screen.getByLabelText("Environment variable value 1"), "new");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(status).toHaveTextContent("Not saved");
+    await expect.element(screen.getByLabelText("Environment variable value 1")).toHaveValue("new");
 
-    // A settings write from elsewhere on the instance redelivers a redacted, stored variable.
-    await screen.rerender(
-      <ProviderEnvironmentSection
-        environment={[{ name: "OTHER_VAR", value: "", sensitive: true, valueRedacted: true }]}
-        onChange={onChange}
-      />,
-    );
-
-    await expect
-      .element(screen.getByRole("textbox", { name: "Environment variable name 2" }))
-      .toHaveValue("KEEP_ME_TYPED");
+    onChange.mockResolvedValue(true);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onChange).toHaveBeenLastCalledWith([{ ...saved, value: "new", valueRedacted: false }]);
+    await expect.element(status).toHaveTextContent("Saved");
   });
+});
 
+describe("ProviderEnvironmentSection external settings writes", () => {
   it("does not duplicate a redacted published row on the sibling reseed", async () => {
     const onChange = vi.fn();
     await using screen = await render(
@@ -118,104 +113,6 @@ describe("ProviderEnvironmentSection external settings writes", () => {
     await expect
       .element(screen.getByRole("textbox", { name: "Environment variable name 2" }))
       .toHaveValue("UNPUBLISHED_ONE");
-  });
-
-  it("keeps a committed but unpublishable row across an external write", async () => {
-    const onChange = vi.fn();
-    await using screen = await render(
-      <ProviderEnvironmentSection environment={[]} onChange={onChange} />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "Add variable" }));
-    await userEvent.fill(
-      screen.getByRole("textbox", { name: "Environment variable name 1" }),
-      "KEEP-ME",
-    );
-    await userEvent.tab();
-    expect(onChange).not.toHaveBeenCalled();
-
-    await screen.rerender(
-      <ProviderEnvironmentSection
-        environment={[{ name: "OTHER_VAR", value: "", sensitive: true, valueRedacted: true }]}
-        onChange={onChange}
-      />,
-    );
-    await expect
-      .element(screen.getByRole("textbox", { name: "Environment variable name 2" }))
-      .toHaveValue("KEEP-ME");
-  });
-
-  it("drops an acknowledged row when an external write removes it", async () => {
-    const onChange = vi.fn();
-    await using screen = await render(
-      <ProviderEnvironmentSection environment={[]} onChange={onChange} />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "Add variable" }));
-    await userEvent.fill(
-      screen.getByRole("textbox", { name: "Environment variable name 1" }),
-      "PUBLISH_ME",
-    );
-    await userEvent.tab();
-    expect(onChange).toHaveBeenLastCalledWith([{ name: "PUBLISH_ME", value: "", sensitive: true }]);
-
-    // The server echo acknowledges the publish and keeps the rows; nothing is republished.
-    await screen.rerender(
-      <ProviderEnvironmentSection
-        environment={[{ name: "PUBLISH_ME", value: "", sensitive: true }]}
-        onChange={onChange}
-      />,
-    );
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const acknowledged = screen.getByRole("textbox", { name: "Environment variable name 1" });
-
-    // Another client deletes the variable. The row must not come back.
-    await screen.rerender(<ProviderEnvironmentSection environment={[]} onChange={onChange} />);
-    await expect.element(acknowledged).not.toBeInTheDocument();
-  });
-
-  it("stops blocking saves after clearing a value or toggling sensitivity back on a blank row", async () => {
-    const onChange = vi.fn();
-    await using screen = await render(
-      <ProviderEnvironmentSection
-        environment={[{ name: "EXISTING_VAR", value: "one", sensitive: true }]}
-        onChange={onChange}
-      />,
-    );
-    const existingName = screen.getByRole("textbox", { name: "Environment variable name 1" });
-
-    await userEvent.click(screen.getByRole("button", { name: "Add variable" }));
-    const clearedValue = screen.getByLabelText("Environment variable value 2");
-
-    await userEvent.fill(clearedValue, "temp");
-    await userEvent.tab();
-    await userEvent.fill(existingName, "UPDATED_VAR");
-    await userEvent.tab();
-    expect(onChange).not.toHaveBeenCalled();
-
-    await userEvent.clear(clearedValue);
-    await userEvent.tab();
-
-    expect(onChange).toHaveBeenLastCalledWith([
-      { name: "UPDATED_VAR", value: "one", sensitive: true },
-    ]);
-
-    await userEvent.click(screen.getByRole("button", { name: "Add variable" }));
-    const toggledLock = screen.getByRole("button", {
-      name: "Mark environment variable 3 as sensitive",
-    });
-
-    onChange.mockClear();
-    await userEvent.click(toggledLock);
-    await userEvent.fill(existingName, "FINAL_VAR");
-    await userEvent.tab();
-    expect(onChange).not.toHaveBeenCalled();
-
-    await userEvent.click(toggledLock);
-
-    expect(onChange).toHaveBeenLastCalledWith([
-      { name: "FINAL_VAR", value: "one", sensitive: true },
-    ]);
   });
 
   it("keeps a half-typed value in its row when a variable above it is removed elsewhere", async () => {
@@ -260,7 +157,7 @@ describe("ProviderEnvironmentSection external settings writes", () => {
       screen.getByRole("textbox", { name: "Environment variable name 1" }),
       "GAMMA",
     );
-    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
     await userEvent.type(screen.getByLabelText("Environment variable value 1"), "X");
     await screen.rerender(
       <ProviderEnvironmentSection

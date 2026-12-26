@@ -24,10 +24,6 @@ export function connectionPhaseDotClassName(phase: EnvironmentConnectionPhase): 
   }
 }
 
-export function connectionPhasePingClassName(phase: EnvironmentConnectionPhase): string | null {
-  return phase === "connecting" || phase === "reconnecting" ? "bg-warning/60 duration-2000" : null;
-}
-
 /** A machine icon with a static connection dot on its corner. It never animates, so lists can hold many. */
 export function MachineStatusIcon({
   kind,

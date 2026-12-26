@@ -1,12 +1,27 @@
 import type { FileDiffMetadata } from "@pierre/diffs";
+import type { PullRequestReviewThread } from "@t3tools/contracts/pullRequest";
 import type {
   PullRequestReviewGuideExcerpt,
-  PullRequestReviewGuideResult,
   PullRequestReviewGuideStop,
 } from "@t3tools/contracts/pullRequestReviewGuide";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
+
+export type GuideDiffFocus = {
+  readonly side: "old" | "new";
+  readonly endSide?: "old" | "new";
+  readonly start: number;
+  readonly end: number;
+};
+
+/** Where a review thread sits in the current diff. An outdated thread's line is from an older one. */
+export function reviewThreadDiffFocus(
+  thread: Pick<PullRequestReviewThread, "line" | "side" | "isOutdated">,
+): GuideDiffFocus | undefined {
+  if (!thread.line || thread.isOutdated) return undefined;
+  return { side: thread.side === "left" ? "old" : "new", start: thread.line, end: thread.line };
+}
 
 export function stepTourPosition(current: number, delta: 1 | -1, stopCount: number): number {
   return Math.max(Math.min(current + delta, stopCount - 1), 0);

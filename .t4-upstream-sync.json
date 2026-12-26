@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "182530cb54cb410784d4a555304e188817fdecd9",
-  "lastSyncedAt": "2026-12-25",
+  "lastSyncedUpstreamCommit": "51985ebdc1b0e4ce53dcd666b19c3ea05edf992e",
+  "lastSyncedAt": "2026-12-26",
   "lockDecisions": [
     {
       "lock": 31,
@@ -260,6 +260,36 @@
       "pr": 65197,
       "sha": "54f7b5e94a6f1c893e831d8332984cfbdd704c55",
       "reason": "Upstream ci.yml lint parallelization only; T4 owns its CI."
+    },
+    {
+      "pr": 65496,
+      "sha": "8e5d1160f9e407cac0b490369cccc737727dfd0a",
+      "reason": "Pure apps/mobile-nitro filter menu icon change; Nitro app deferred under Option B."
+    },
+    {
+      "pr": 65073,
+      "sha": "724831456b0706bfe629ef713549dbec32cba0ed",
+      "reason": "Pure apps/mobile-nitro Android PDF render perf; Nitro app deferred under Option B."
+    },
+    {
+      "pr": 65205,
+      "sha": "c98da88bcb02e2c6a0e40ed1cc4867dc48b88dd1",
+      "reason": "Pure apps/mobile-nitro Android Markdown image redraw perf; Nitro app deferred under Option B."
+    },
+    {
+      "pr": 65181,
+      "sha": "99bce184182bd245b7d182e8a227306eb2cf410e",
+      "reason": "Upstream GitHub Actions release pipeline timing optimization; T4 owns its release-t4 pipeline."
+    },
+    {
+      "pr": 65168,
+      "sha": "5b02166e9cc1354c331e090f1894fba26183cec9",
+      "reason": "Upstream release-desktop.yml workflow tweak; T4 owns its release-t4 pipeline."
+    },
+    {
+      "pr": 66010,
+      "sha": "4ad1036cf8a536121842f29f6c4dbc7c00d5d833",
+      "reason": "Upstream release.yml / generate-release-notes GraphQL batching; T4 owns its release-t4 pipeline."
     }
   ],
   "deferredPrs": [
@@ -1031,6 +1061,15 @@
       "sha": "68ad1269c9",
       "pr": 64551,
       "reason": "Copilot historical token/cost tracking is fully ported and tested; the packages/client-runtime/src/state/usageAccess.ts prompt/access-request hunk belongs to the deferred #64336 usage-access consent feature (no contracts/server enforcement in T4; Magpie Lock #24 supersedes it). T4 keeps its smaller resolveUsageAccess helper."
+    },
+    {
+      "sha": "dbfbe063d9",
+      "pr": 65325,
+      "reason": "Follow-up fix for deferred #35910 Read Aloud stack (readAloud.ts / playback.ts absent in T4)."
+    },
+    {
+      "sha": "6acd58e849",
+      "reason": "Upstream v0.1.18 package.json version bump; T4 manages package/release versions exclusively in scripts/release-t4.ts."
     }
   ],
   "history": [
@@ -1310,6 +1349,17 @@
       "ported": 1,
       "verification": "WorkspaceEntries.test.ts passed on Node 26.15.1; no locked modules touched.",
       "notes": "#64756 matches file names containing a literal question mark while preserving glob and trailing punctuation behavior."
+    },
+    {
+      "date": "2026-12-26",
+      "range": "182530cb54..51985ebdc1",
+      "commits": 271,
+      "alreadyAbsorbed": 0,
+      "i18nOnly": 1,
+      "excludedOrDeferred": 8,
+      "ported": 262,
+      "verification": "t4-typecheck-diff 0 new errors across all touched workspaces; i18n:check OK; check:t4-branding OK; check:t4-locks reviewed; check:t4-upstream-audit exit 0; desktop build 6/6; locale chunks match gt.config; isolated T3CODE_HOME server startup smoke HTTP 200 with migrations 184..186 clean.",
+      "notes": "Upstream v0.1.18 release range (262/271 commits ported: 159 clean unlocked + 12 clean lock-adjacent + 91 resolved across 4 balanced workers; 3 pure mobile-nitro skipped, 1 Polish i18n-only, 5 excluded: v0.1.18 version bump 6acd58e849, Read Aloud #65325, upstream release CI #65181/#65168/#66010). Landed Wrapped 2026 (#56858/#65958/#65982 rebranded to T4 Code & T4 SVG wordmark, 100% local calculation, mobile bundle regenerated without deferred usageAccess), Provider Settings redesign (#65586 + Copilot CLI sign-out #65757 preserving Lock #1 FavoriteModelsSection, Lock #6 provider ordering, Lock #16 managed updates, Lock #24 Magpie usage sources & ProviderUsageLimitSourceRow, and DeepSeek local ACP presets), close-to-tray continuity (#65805 merged with Lock #6 DesktopTray), pre-warmed draft worktrees (#56559), move-thread project picker (#64033), mobile new-thread-in-group (#65495), ACP non-truncating rollback prewarm (#65927) & blank-reply detection (#64896), Effect 4.2.2 FD fix (#64888), and SQLite migrations 184_DeletedThreadCleanupClaims / 185_LatestAuthoredMessageIndex / 186_FewerEventIndexWrites (renumbered +1 after T4 182/183)."
     }
   ],
   "rangeNotes": {
@@ -1318,6 +1368,7 @@
     "claudeLazyMcp": "ClaudeAdapter lazy-MCP/stdio gateway follow-ups (#59040/#62509 adapter-side/#62514/#62607 gating/#62698 Linux scope) and ProjectionStore deep SQL refactors (#62669/#62759/#62926 store-side) remain follow-ups against T4's restructured adapter/store.",
     "labsStepPruningReadSide": "PR #63120 (82b9c81219) Labs setting & StepRetention write-path are landed; ProjectionStore read-side withStepNodes/itemAttemptId reconstruction remains a follow-up against T4 SqlClient-only ProjectionStore.",
     "9f19d7c660": "Range d5f7a2f8e6..9f19d7c660 (114 commits): 45 content-absorbed, 1 i18n-only, 5 excluded by policy (3 pure mobile-nitro #64714/#64172/#64612, absent audio-cpp #64449, release workflow #64448), #64336 usage-access deferred (missing #43948 foundation; Magpie Lock #24 supersedes), #58067 docs target absent. Server migration upstream 182_WorkflowStepMessage renumbered to T4 183 because T4 182 is RefreshEscapeSearchText. Full typecheck-diff 0 new errors across 11 workspaces; desktop build 6/6; isolated T3CODE_HOME serve smoke OK.",
-    "07d2547b1d": "Range 9f19d7c660..07d2547b1d (97 commits): 55 clean-applied (49 unlocked + 6 lock-adjacent) in two checkpoints, 34 remaining resolved via pre-expand + 4 workers; 8 excluded by policy (4 pure mobile-nitro #64811/#65002/#64545/#64435, 4 CI-only #64678/#65056/#64028/#65197). Copilot SDK provider fully integrated; #64336 usageAccess and the #64466 work-log/threadFeed step matcher remain deferred. Typecheck-diff 0 new across 15 workspaces; desktop build 6/6; isolated T3CODE_HOME smoke OK."
+    "07d2547b1d": "Range 9f19d7c660..07d2547b1d (97 commits): 55 clean-applied (49 unlocked + 6 lock-adjacent) in two checkpoints, 34 remaining resolved via pre-expand + 4 workers; 8 excluded by policy (4 pure mobile-nitro #64811/#65002/#64545/#64435, 4 CI-only #64678/#65056/#64028/#65197). Copilot SDK provider fully integrated; #64336 usageAccess and the #64466 work-log/threadFeed step matcher remain deferred. Typecheck-diff 0 new across 15 workspaces; desktop build 6/6; isolated T3CODE_HOME smoke OK.",
+    "51985ebdc1": "Range 182530cb54..51985ebdc1 (271 commits, upstream v0.1.18): 171 clean-applied (159 unlocked + 12 lock-adjacent), 91 resolved via pre-expand + 4 balanced workers, 1 Polish i18n-only (#64817), 3 pure mobile-nitro (#65496/#65073/#65205), 5 excluded (6acd58e849 v0.1.18 bump, #65325 Read Aloud, #65181/#65168/#66010 upstream release CI). Server migrations 183..185 renumbered +1 to T4 184_DeletedThreadCleanupClaims, 185_LatestAuthoredMessageIndex, 186_FewerEventIndexWrites. Wrapped 2026 rebranded to T4 Code + T4 wordmark SVG and mobile bundle regenerated without deferred #64336 usageAccess."
   }
 }

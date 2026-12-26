@@ -23,7 +23,9 @@ import { buildKiroAcpSpawnInput } from "./acpSupport.ts";
 import { KIRO_RELEASE_MANIFEST_URL, KiroDriver } from "./driver.ts";
 import { parsePermissionRequest } from "@t3tools/provider-acp/server/runtimeModel";
 import { kiroApprovalPresentation } from "./acpSupport.ts";
-import { kiroAuthFromWhoami } from "./status.ts";
+import { buildInitialKiroProviderSnapshot, kiroAuthFromWhoami } from "./status.ts";
+
+const decodeKiroSettings = Schema.decodeEffect(KiroSettings);
 
 const decodeSettings = Schema.decodeUnknownSync(KiroSettings);
 
@@ -43,6 +45,14 @@ describe("KiroDriver", () => {
     assert.deepEqual(custom.args, ["acp", "--agent-engine=v3", "--auth-method=cli"]);
     assert.deepEqual(custom.env, { KIRO_API_KEY: "ksk_test" });
   });
+
+  it.effect("reports that Kiro cannot generate application text", () =>
+    Effect.gen(function* () {
+      const settings = yield* decodeKiroSettings({ enabled: true });
+      const snapshot = yield* buildInitialKiroProviderSnapshot(settings);
+      assert.strictEqual(snapshot.supportsTextGeneration, false);
+    }),
+  );
 
   // Outputs recorded from `kiro-cli whoami --format json` on Kiro CLI 2.27.0.
   it("reads the sign-in state from kiro-cli whoami", () => {

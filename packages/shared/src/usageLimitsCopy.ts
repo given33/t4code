@@ -1,5 +1,10 @@
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
-import type { ProviderConsumeResetCreditInput, ServerProviderResetCredits, ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type {
+  ProviderConsumeResetCreditInput,
+  ServerProviderResetCredits,
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
 import { mSource, msg, part, plural, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -111,7 +116,8 @@ export function collectLimitNotices(
       // A bare unsupported means the account has no limits; an external usage link shows its message.
       if (
         limits?.unavailable?.reason === "unsupported" &&
-        (!limits.unavailable.message || limits.externalUsage)
+        (!limits.unavailable.message ||
+          (limits.externalUsage && provider.auth.status !== "unauthenticated"))
       ) {
         continue;
       }

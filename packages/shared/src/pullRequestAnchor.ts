@@ -15,6 +15,7 @@ export type PullRequestAnchor =
   | { readonly kind: "code" }
   | { readonly kind: "commits" }
   | { readonly kind: "checks" }
+  | { readonly kind: "artifacts" }
   | {
       readonly kind: "diff";
       readonly digest: string;
@@ -33,33 +34,44 @@ function pullRequestUrlHash(url: string | null | undefined): string {
 }
 
 function normalizePullRequestCommentAnchor(anchor: string): string {
-  return anchor.replace(
-    /^(?:r|discussion-diff-)(\d+)(?:[LR]\d+(?:-[LR]\d+)?)?$/i,
-    "discussion_r$1",
-  );
+  return anchor
+    .toLowerCase()
+    .replace(/^(?:r|discussion-diff-)(\d+)(?:[lr]\d+(?:-[lr]\d+)?)?$/, "discussion_r$1");
 }
 
 const COMMIT_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 
 // GitHub pull request tabs and their GitLab merge request equivalents. Forgejo and Gitea spell the
-// path `/pulls/`.
-function pullRequestPathTab(pathname: string): PullRequestAnchor | null {
-  const tab = /\/(?:pulls?|-\/merge_requests)\/\d+\/([a-z]+)(?:\/(.*))?$/i.exec(pathname);
+// path `/pulls/`; Bitbucket spells it `/pull-requests/` and its code tab `diff`.
+function pullRequestPathTab(pathname: string, artifactsTab: boolean): PullRequestAnchor | null {
+  const tab = /\/(?:pulls?|pull-requests|-\/merge_requests)\/\d+\/([a-z]+)(?:\/(.*))?$/i.exec(
+    pathname,
+  );
   const rest = tab?.[2] ?? "";
   switch (tab?.[1]?.toLowerCase()) {
     case "files":
     case "changes":
     case "diffs":
+    case "diff":
       return { kind: "code" };
     case "commits":
       if (rest === "") return { kind: "commits" };
-      return /^[a-f0-9]{40}\/?$/i.test(rest) ? { kind: "code" } : null;
+      return COMMIT_ID.test(rest.replace(/\/$/, "")) ? { kind: "code" } : null;
     case "checks":
     case "pipelines":
       return rest === "" ? { kind: "checks" } : null;
+    case "artifacts":
+      return artifactsTab ? { kind: "artifacts" } : null;
     default:
       return null;
   }
+}
+
+// Azure DevOps names a pull request's tab in the `_a` query, not the path. Its provider states
+// no commit list, so `_a=commits` has nothing to open.
+function azureDevOpsQueryTab({ pathname, searchParams }: URL): PullRequestAnchor | null {
+  if (!/\/pullrequest\/\d+\/?$/i.test(pathname)) return null;
+  return searchParams.get("_a")?.toLowerCase() === "files" ? { kind: "code" } : null;
 }
 
 const isLine = (line: number) => Number.isSafeInteger(line) && line >= 1;
@@ -111,14 +123,18 @@ export function resolvePullRequestAnchorRange(
     : range;
 }
 
-export function parsePullRequestAnchor(url: string | null | undefined): PullRequestAnchor | null {
+/** Pass `artifactsTab: false` once the pull request is known to have no Artifacts tab. */
+export function parsePullRequestAnchor(
+  url: string | null | undefined,
+  artifactsTab = true,
+): PullRequestAnchor | null {
   let parsed: URL;
   try {
     parsed = new URL(url ?? "");
   } catch {
     return null;
   }
-  const fallback = pullRequestPathTab(parsed.pathname);
+  const fallback = pullRequestPathTab(parsed.pathname, artifactsTab) ?? azureDevOpsQueryTab(parsed);
   const anchor = pullRequestUrlHash(url);
   const isGitLabMergeRequest = /\/-\/merge_requests\/\d+(?:\/|$)/i.test(parsed.pathname);
   const gitLab = isGitLabMergeRequest
@@ -173,7 +189,10 @@ export function pullRequestAnchorMatchesUrl(
   anchor: string,
   url: string | null | undefined,
 ): boolean {
-  return normalizePullRequestCommentAnchor(pullRequestUrlHash(url)) === anchor;
+  return (
+    normalizePullRequestCommentAnchor(pullRequestUrlHash(url)) ===
+    normalizePullRequestCommentAnchor(anchor)
+  );
 }
 
 interface AnchoredComment {

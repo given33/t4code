@@ -1,6 +1,9 @@
 import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import { requireSettingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
-import { SourceControlFailureReason, SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import {
+  SourceControlFailureReason,
+  SourceControlProviderKind,
+} from "@t3tools/contracts/sourceControl";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -67,7 +70,12 @@ import {
   PullRequestNode,
   PullRequestsByHead,
 } from "./sourceControlProvider.graphql.ts";
-import { ChangeRequest, SourceControlProviderDiscoveryItem, SourceControlProviderError, SourceControlRepositoryCloneUrls } from "@t3tools/contracts/sourceControl";
+import {
+  ChangeRequest,
+  SourceControlProviderDiscoveryItem,
+  SourceControlProviderError,
+  SourceControlRepositoryCloneUrls,
+} from "@t3tools/contracts/sourceControl";
 
 // Decode rows separately to isolate malformed PRs within shared documents.
 const LenientPullRequestsByHead = GraphQL.query(PullRequestsByHead.name, {

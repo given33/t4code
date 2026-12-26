@@ -772,6 +772,8 @@ describe("AcpAdapter", () => {
       } as const;
       const promptTexts: Array<string> = [];
       let checks = 0;
+      let blankReply: { readonly blankReply?: true } = {};
+      let toolUpdates: ReadonlyArray<EffectAcpSchema.SessionUpdate> = [];
       const watchedChecks: Array<unknown> = [];
       const turnStarts: Array<unknown> = [];
       const acp = yield* openAcpHarness({
@@ -783,6 +785,7 @@ describe("AcpAdapter", () => {
                 ++checks === 2
                   ? undefined
                   : {
+                      ...blankReply,
                       failure: notFound,
                       threadDisposition: "reusable" as const,
                       resumeWith: "continue",
@@ -794,9 +797,10 @@ describe("AcpAdapter", () => {
             }),
         },
         runtime: {
-          onPrompt: (payload) =>
-            Effect.sync(() => {
+          onPrompt: (payload, _options, ctrl) =>
+            Effect.gen(function* () {
               promptTexts.push(promptText(payload));
+              if (promptText(payload) !== "continue") yield* emit(ctrl, ...toolUpdates);
               return END_TURN;
             }),
         },
@@ -812,6 +816,29 @@ describe("AcpAdapter", () => {
       assert.deepEqual(t2.terminal.failure, notFound);
       assert.deepEqual(promptTexts.slice(3), ["continue"], "a turn resumes only once");
       assert.deepEqual(turnStarts, [undefined, watchedChecks[0], undefined, watchedChecks[2]]);
+
+      // A blank reply keeps the runtime, and may follow a T3 tool that worked.
+      blankReply = { blankReply: true };
+      yield* acp.thread.turn("turn 3");
+      const spawned = acp.spawnCount();
+      for (const [toolStatus, status, resends] of [
+        ["completed", "completed", 0],
+        ["failed", "failed", 1],
+      ] as const) {
+        const sent = promptTexts.length;
+        toolUpdates = [
+          u.tcu(`t3-${toolStatus}`, {
+            title: "Run mcp_t3-code_watch_pull_request",
+            status: toolStatus,
+            rawInput: { ServerName: "t3-code", ToolName: "watch_pull_request" },
+          }),
+        ];
+        assert.equal((yield* acp.thread.turn(`${toolStatus} tool`)).terminal.status, status);
+        assert.equal(promptTexts.length - sent - 1, resends);
+      }
+      // A restart would only show when the next turn starts.
+      yield* acp.thread.turn("last turn");
+      assert.equal(acp.spawnCount(), spawned);
     }).pipe(Effect.provide(layerTest)),
   );
 
@@ -4191,7 +4218,17 @@ describe("AcpAdapter", () => {
           appRunOrdinal: 0,
         },
       });
-      assert.isString(rolledBack.providerThread.nativeThreadRef?.nativeId);
+      assert.isNull(rolledBack.providerThread.nativeThreadRef);
+      assert.deepEqual(
+        (yield* acp.harness.session.readThreadSnapshot({
+          providerThread: rolledBack.providerThread,
+        })).messages,
+        [],
+      );
+      const eventsBeforeSecond = sessionEventCount;
+      yield* acp.harness.session.startTurn(
+        yield* acp.turnInputFor(rolledBack.providerThread, "turn 2", 2, rollbackThreadId),
+      );
       assert.equal(
         acp.runtimeInputs[1]?.processEnvironment?.T3_ACP_MCP_AUTHORIZATION,
         "Bearer rollback-target-token",
@@ -4206,16 +4243,6 @@ describe("AcpAdapter", () => {
           (v) => v.name === "T3_ACP_MCP_AUTHORIZATION",
         )?.value,
         "Bearer rollback-target-token",
-      );
-      assert.deepEqual(
-        (yield* acp.harness.session.readThreadSnapshot({
-          providerThread: rolledBack.providerThread,
-        })).messages,
-        [],
-      );
-      const eventsBeforeSecond = sessionEventCount;
-      yield* acp.harness.session.startTurn(
-        yield* acp.turnInputFor(rolledBack.providerThread, "turn 2", 2, rollbackThreadId),
       );
       assert.equal(
         (yield* acp.harness.awaitEventOf("turn.terminal", (e) => e.runOrdinal === 2)).status,

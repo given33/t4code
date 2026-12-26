@@ -4,11 +4,31 @@ import { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProjectScript } from "@t3tools/contracts/project";
-import { ProviderInstanceConfig, ProviderInstanceMutation, defaultInstanceIdForDriver, isProviderDriverKind, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  ProviderInstanceConfig,
+  ProviderInstanceMutation,
+  defaultInstanceIdForDriver,
+  isProviderDriverKind,
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
 import { SecretReference } from "@t3tools/contracts/secretReference";
-import { DEFAULT_SERVER_AUTO_UPDATE_DEFER_TERMINALS, DEFAULT_SERVER_AUTO_UPDATE_IDLE_MINUTES, DEFAULT_SERVER_AUTO_UPDATE_INTERVAL_MINUTES, DEFAULT_SERVER_SETTINGS, keepUnknownOverrideKeys, ProjectSettingsOverrides, resolveProviderInstanceEnabled, ResponseStreamingMode, ServerSettings, ServerSettingsError, globalIdleCompaction, withIdleCompaction, ServerSettingsPatch } from "@t3tools/contracts/settings";
+import {
+  DEFAULT_SERVER_AUTO_UPDATE_DEFER_TERMINALS,
+  DEFAULT_SERVER_AUTO_UPDATE_IDLE_MINUTES,
+  DEFAULT_SERVER_AUTO_UPDATE_INTERVAL_MINUTES,
+  DEFAULT_SERVER_SETTINGS,
+  keepUnknownOverrideKeys,
+  ProjectSettingsOverrides,
+  resolveProviderInstanceEnabled,
+  ResponseStreamingMode,
+  ServerSettings,
+  ServerSettingsError,
+  globalIdleCompaction,
+  withIdleCompaction,
+  ServerSettingsPatch,
+} from "@t3tools/contracts/settings";
 import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
-
 
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
@@ -569,6 +589,7 @@ export const readServerSettingsFromDisk = Effect.gen(function* () {
 }).pipe(Effect.withSpan("ServerSettings.readServerSettingsFromDisk"));
 
 type ServerSettingsFileReport =
+  | { readonly _tag: "Unreadable"; readonly settingsPath: string; readonly reason: string }
   | { readonly _tag: "Rejected"; readonly settingsPath: string; readonly reason: string }
   | {
       readonly _tag: "SkippedProviderInstances";
@@ -576,14 +597,18 @@ type ServerSettingsFileReport =
       readonly skippedProviderInstanceIds: ReadonlyArray<string>;
     };
 
-/** Why the server rejected the settings file or skipped invalid providerInstances keys on load. */
+/** Report read errors, rejected settings and skipped provider instances. A missing file is normal. */
 export const readServerSettingsFileReport = Effect.gen(function* () {
   const { settingsPath } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const { settings: managed } = yield* ManagedPolicy.ManagedPolicy;
-  const raw = yield* fs.readFileString(settingsPath).pipe(Effect.option);
-  if (Option.isNone(raw)) return Option.none<ServerSettingsFileReport>();
-  const { failure, skippedProviderInstances } = decodeSettingsFile(raw.value, managed);
+  const raw = yield* Effect.result(fs.readFileString(settingsPath));
+  if (raw._tag === "Failure") {
+    const reason = raw.failure.reason._tag;
+    if (reason === "NotFound") return Option.none<ServerSettingsFileReport>();
+    return Option.some<ServerSettingsFileReport>({ _tag: "Unreadable", settingsPath, reason });
+  }
+  const { failure, skippedProviderInstances } = decodeSettingsFile(raw.success, managed);
   if (failure !== undefined) {
     const squashed = Cause.squash(failure);
     return Option.some<ServerSettingsFileReport>({
@@ -861,9 +886,7 @@ function decodeSettingsFile(
   const decoded = Exit.isFailure(sanitized)
     ? sanitized
     : decodePersistedServerSettingsExit(
-        managed.withDefaults(
-          readMcpServerSnippets(readInstanceBinaryPaths(sanitized.value.file)),
-        ),
+        managed.withDefaults(readMcpServerSnippets(readInstanceBinaryPaths(sanitized.value.file))),
       );
   const legacy = decodeLegacyProviderSettingsJsonExit(raw);
   const failure = Exit.isFailure(decoded)
@@ -1762,8 +1785,7 @@ const make = Effect.gen(function* () {
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
-        const { settings: current, parseFailure, skippedProviderInstances } =
-          yield* reloadSettings;
+        const { settings: current, parseFailure, skippedProviderInstances } = yield* reloadSettings;
         if (Option.isSome(parseFailure)) {
           return yield* new ServerSettingsError({
             settingsPath,

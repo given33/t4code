@@ -2568,6 +2568,9 @@ const make = Effect.gen(function* () {
             ...(changeRequest.autoMergeMethod === undefined
               ? {}
               : { autoMergeMethod: changeRequest.autoMergeMethod }),
+            ...(changeRequest.unresolvedThreadsBlockMerge === undefined
+              ? {}
+              : { unresolvedThreadsBlockMerge: changeRequest.unresolvedThreadsBlockMerge }),
             ...(changeRequest.mergeQueue === undefined
               ? {}
               : { mergeQueue: changeRequest.mergeQueue }),

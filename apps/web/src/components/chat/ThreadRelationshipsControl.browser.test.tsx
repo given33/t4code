@@ -1,12 +1,5 @@
-import {
-  EnvironmentId,
-  NodeId,
-  ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
+import { EnvironmentId, NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   type OrchestrationV2ThreadFamily,
   type OrchestrationV2ThreadProjection,
@@ -89,6 +82,7 @@ vi.mock(import("../../state/entities"), () => ({
   useProjects: (() => []) as never,
   useHiddenThreadKeys: (() => new Set()) as never,
   useAnyEnvironmentHiding: (() => false) as never,
+  useSubagentChildShellsComplete: () => false,
   useThreadHasSubagents: (() => false) as never,
 }));
 vi.mock(import("../../state/environments"), () => ({

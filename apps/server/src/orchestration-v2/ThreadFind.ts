@@ -1,5 +1,11 @@
 import { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
-import { OrchestrationV2TurnItemJson, OrchestrationV2SearchThreadInput, OrchestrationV2ProjectedTurnItem, OrchestrationV2SearchThreadResult, OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import {
+  OrchestrationV2TurnItemJson,
+  OrchestrationV2SearchThreadInput,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2SearchThreadResult,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import {
   countThreadSearchOccurrences,
   findThreadSearchOccurrences,
@@ -419,7 +425,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         SELECT COALESCE(MAX(sequence), 0) FROM orchestration_events
         -- The planner otherwise walks every V2 event backwards from the newest,
         -- which takes seconds for a thread that has been idle a long time.
-        INDEXED BY idx_orch_events_stream_sequence
+        INDEXED BY idx_orchestration_events_agent_stream_sequence
         WHERE application_event_version = 2 AND aggregate_kind = 'thread'
           AND stream_id IN (SELECT thread_id FROM source_threads)
       ) AS sequence

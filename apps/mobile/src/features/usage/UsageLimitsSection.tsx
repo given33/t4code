@@ -6,7 +6,12 @@ import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/prov
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import { resolveEnvironmentLabel, type ServerProvider } from "@t3tools/contracts/server";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderConsumeResetCreditOutcome, ProviderConsumeResetCreditInput, ServerProviderResetCredits, ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type {
+  ProviderConsumeResetCreditOutcome,
+  ProviderConsumeResetCreditInput,
+  ServerProviderResetCredits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
 import {
   type ResetCreditChoice,
   isEnvironmentLimitsFailureCovered,
@@ -320,7 +325,7 @@ export function ResetCredits(props: {
                 tapHintLabel={gt`Press and hold to use a reset credit`}
                 busyLabel={gt({ context: "reset credit is being used" })`Using…`}
                 disabled={!canManageProviders}
-                busy={busy}
+                busy={busyKey === choice.key}
                 accentColor={accentColor}
                 onComplete={() => confirm(choice)}
               />

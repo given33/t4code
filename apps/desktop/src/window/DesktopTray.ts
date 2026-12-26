@@ -13,6 +13,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as DesktopState from "../app/DesktopState.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
+import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { m, onLocaleChange } from "../i18n/messages.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
@@ -99,6 +100,7 @@ export const make = Effect.gen(function* () {
   const desktopState = yield* DesktopState.DesktopState;
   const desktopWindow = yield* DesktopWindow.DesktopWindow;
   const electronApp = yield* ElectronApp.ElectronApp;
+  const electronWindow = yield* ElectronWindow.ElectronWindow;
   const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
   const context = yield* Effect.context<never>();
   const runPromise = Effect.runPromiseWith(context);
@@ -319,6 +321,18 @@ export const make = Effect.gen(function* () {
     if (tray === null) return;
     yield* Ref.set(desktopState.closeToTray, false);
     yield* destroyTray;
+    const mainWindow = yield* electronWindow.currentMainOrFirst;
+    if (
+      Option.isSome(mainWindow) &&
+      !mainWindow.value.isDestroyed() &&
+      !mainWindow.value.isVisible()
+    ) {
+      yield* desktopWindow.activate.pipe(
+        Effect.catchCause((cause) =>
+          logTrayWarning("failed to reveal the hidden desktop window", { cause }),
+        ),
+      );
+    }
   });
 
   const refreshActiveTray = Effect.gen(function* () {
@@ -344,16 +358,16 @@ export const make = Effect.gen(function* () {
       Effect.flatMap((stored) => {
         if (environment.platform === "darwin") {
           const enabled = Option.isSome(stored) ? stored.value.menuBarIconEnabled : true;
-          return configureMutex.withPermits(1)(
-            Ref.update(trayStateRef, (current) => ({ ...current, enabled })).pipe(
-              Effect.andThen(syncMacTray),
-            ),
+          return Ref.update(trayStateRef, (current) => ({ ...current, enabled })).pipe(
+            Effect.andThen(syncMacTray),
           );
         }
         return Option.isSome(stored) && stored.value.keepRunningInTray
-          ? configureMutex.withPermits(1)(applyCloseToTrayEnabled)
+          ? applyCloseToTrayEnabled
           : Effect.void;
       }),
+      // Covers the read too, so a toggle made meanwhile is applied after it, not overwritten.
+      configureMutex.withPermits(1),
       Effect.catch((error) =>
         logTrayWarning("could not read client settings for the tray", {
           message: error.message,

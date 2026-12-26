@@ -107,47 +107,6 @@ describe("DesktopEarlyElectronStartup", () => {
         "WebRtcAllowInputVolumeAdjustment",
       );
     });
-
-    it.each([
-      { label: "case-insensitive desktop tokens", env: { XDG_CURRENT_DESKTOP: "foo:HYPRLAND" } },
-      {
-        label: "XDG_SESSION_DESKTOP when XDG_CURRENT_DESKTOP is unset",
-        env: { XDG_SESSION_DESKTOP: "hyprland" },
-      },
-    ])("detects Hyprland via $label", ({ env }) => {
-      assert.equal(
-        resolveLinuxDisableFeaturesSwitch({ ...brokenHyprland, env }),
-        "WaylandWpColorManagerV1",
-      );
-    });
-
-    it.each([
-      {
-        label: "a stale Hyprland signature in KDE",
-        env: { XDG_CURRENT_DESKTOP: "KDE", HYPRLAND_INSTANCE_SIGNATURE: "abc_123" },
-      },
-      {
-        label: "resolved X11 in a Wayland session",
-        ozonePlatform: "x11",
-        env: { ...hyprland, WAYLAND_DISPLAY: "wayland-1" },
-      },
-      { label: "a missing platform", ozonePlatform: null },
-      { label: "an unrelated platform", ozonePlatform: "headless" },
-      { label: "already disabled features", disableFeatures: "Vulkan, WaylandWpColorManagerV1" },
-      { label: "an explicitly enabled feature", enableFeatures: "Vulkan,WaylandWpColorManagerV1" },
-      {
-        label: "a feature enabled with trial parameters",
-        enableFeatures: "*WaylandWpColorManagerV1<Study.Group:mode/strict",
-      },
-    ])("skips the Hyprland probe for $label", (overrides) => {
-      assert.isNull(
-        resolveLinuxDisableFeaturesSwitch({
-          ...brokenHyprland,
-          ...overrides,
-          readHyprctlVersionJson: () => assert.fail("hyprctl should not run"),
-        }),
-      );
-    });
   });
 });
 

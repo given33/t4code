@@ -551,7 +551,9 @@ export function useThreadComposerState(input: {
   // Older servers decode the missing setting as false, so true also proves the method exists.
   const latestRun = selectedThread?.latestRun ?? null;
   const promptSuggestionQuery = useEnvironmentQuery(
-    selectedThread && latestRun !== null && serverConfig?.settings?.promptSuggestionsEnabled === true
+    selectedThread &&
+      latestRun !== null &&
+      serverConfig?.settings?.promptSuggestionsEnabled === true
       ? orchestrationEnvironment.v2.promptSuggestion({
           environmentId: selectedThread.environmentId,
           input: { threadId: selectedThread.id },

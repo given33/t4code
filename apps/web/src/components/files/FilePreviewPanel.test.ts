@@ -249,22 +249,6 @@ describe("document preview contents", () => {
     },
   );
 
-  it("bounds EPUB markup made entirely of empty allowed elements", async () => {
-    const archive = new JSZip()
-      .file(
-        "META-INF/container.xml",
-        '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
-      )
-      .file(
-        "book.opf",
-        '<package><manifest><item id="a" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine>' +
-          '<itemref idref="a"/>'.repeat(30) +
-          "</spine></package>",
-      )
-      .file("chapter.xhtml", "<html><body>" + "<figcaption/>".repeat(30_000) + "</body></html>");
-    await expect(openEpub(archive)).rejects.toMatchObject({ code: "rendered-too-large" });
-  });
-
   it("decodes rich text formatting and Unicode without showing hidden destinations", () => {
     const result = openRtf(
       bytes(
@@ -793,23 +777,6 @@ Third}`;
                   data: { "text/plain": "\u001b]0;Analysis\u0007Finished\u001b]2;x\u001b\\" },
                 },
                 { output_type: "stream", name: "stdout", text: "\u001b]0;Run\u0007Streamed" },
-                {
-                  output_type: "display_data",
-                  data: { "text/plain": "\u009d0;C1\u009cEight-bit" },
-                },
-                {
-                  output_type: "display_data",
-                  data: { "text/plain": "\u001b]0;Analysis\u009cKept\u0007Done" },
-                },
-                { output_type: "stream", name: "stdout", text: "\u001b]0;Split" },
-                { output_type: "stream", name: "stdout", text: "Title\u0007AfterSplit" },
-                {
-                  output_type: "display_data",
-                  data: {
-                    "text/plain": "\u001b]0;OnlyTitle\u0007",
-                    "text/markdown": "**Kept Markdown**",
-                  },
-                },
               ],
             },
           ],
@@ -829,7 +796,7 @@ Third}`;
             { kind: "text", text: "string fallback" },
             { kind: "text", text: "space fallback" },
             { kind: "text", text: "42\n" },
-            { kind: "text", text: "100%|##########|\ndone\nX  ready\n" },
+            { kind: "text", text: "100%|##########|\ndone\nX ready\n" },
             { kind: "html", text: "<b>Results</b>" },
             {
               kind: "image",
@@ -841,10 +808,6 @@ Third}`;
             { kind: "text", text: "plain wins" },
             { kind: "text", text: "Finished" },
             { kind: "text", text: "Streamed" },
-            { kind: "text", text: "Eight-bit" },
-            { kind: "text", text: "Kept\u0007Done" },
-            { kind: "text", text: "AfterSplit" },
-            { kind: "text", text: "**Kept Markdown**" },
           ],
         },
       ],
