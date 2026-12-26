@@ -1,19 +1,9 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
-import * as GitHubRest from "./GitHubRest.ts";
+import type * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubWorkflowRuns from "./gitHubWorkflowRuns.ts";
-
-const makeRest = (
-  handler: (
-    input: GitHubRest.GitHubRestInput,
-  ) => Effect.Effect<GitHubRest.GitHubRestResponse, GitHubRequestPolicy.GitHubApiError>,
-) =>
-  Layer.mock(GitHubRest.GitHubRest)({
-    rest: handler,
-  });
 
 const jsonResponse = (body: unknown, headers: Record<string, string> = {}, status = 200) =>
   Effect.succeed<GitHubRest.GitHubRestResponse>({
@@ -28,7 +18,7 @@ it.effect(
   "readRun parses 200 responses, forwards ifNoneMatch/allowReserve, and handles 304",
   () => {
     const calls: Array<GitHubRest.GitHubRestInput> = [];
-    const apiLayer = makeRest((input) => {
+    const api = GitHubWorkflowRuns.makeWithRest((input) => {
       calls.push(input);
       if (input.ifNoneMatch === '"etag-1"') {
         return Effect.succeed({
@@ -58,7 +48,6 @@ it.effect(
     });
 
     return Effect.gen(function* () {
-      const api = yield* GitHubWorkflowRuns.make;
       expect(api.supportsHost("github.com")).toBe(true);
       expect(api.supportsHost("ghe.corp.example")).toBe(true);
       expect(api.supportsHost("not a host/path")).toBe(false);
@@ -101,7 +90,7 @@ it.effect(
         { path: "repos/acme/app/actions/runs/4242", allowReserve: true, etag: undefined },
         { path: "repos/acme/app/actions/runs/4242", allowReserve: false, etag: '"etag-1"' },
       ]);
-    }).pipe(Effect.provide(apiLayer));
+    });
   },
 );
 
@@ -109,7 +98,7 @@ it.effect(
   "listRuns URL-encodes workflow and branch, rejects invalid SHA, and maps rate limits",
   () => {
     const paths: Array<string> = [];
-    const apiLayer = makeRest((input) => {
+    const api = GitHubWorkflowRuns.makeWithRest((input) => {
       paths.push(input.path);
       if (input.host === "rate-limit.example") {
         return Effect.fail(
@@ -140,7 +129,6 @@ it.effect(
     });
 
     return Effect.gen(function* () {
-      const api = yield* GitHubWorkflowRuns.make;
       const sha = "b".repeat(40);
       const runs = yield* api.listRuns({
         host: "github.com",
@@ -181,7 +169,7 @@ it.effect(
         .pipe(Effect.flip);
       expect(limited.reason).toBe("rate-limited");
       expect(limited.retryAt).toBe(Date.parse("2026-11-30T10:10:00.000Z"));
-    }).pipe(Effect.provide(apiLayer));
+    });
   },
 );
 
@@ -199,10 +187,9 @@ it.effect(
         conclusion: s === 0 ? "success" : "failure",
       })),
     }));
-    const apiLayer = makeRest(() => jsonResponse({ jobs }));
+    const api = GitHubWorkflowRuns.makeWithRest(() => jsonResponse({ jobs }));
 
     return Effect.gen(function* () {
-      const api = yield* GitHubWorkflowRuns.make;
       const failed = yield* api.readFailedJobs({
         host: "github.com",
         repository: "acme/app",
@@ -214,6 +201,6 @@ it.effect(
       expect(failed[0]!.failedSteps).toHaveLength(5);
       expect(failed[0]!.failedSteps[0]!.length).toBeLessThanOrEqual(120);
       expect(failed.some((j) => j.name === "failed-job-1")).toBe(false);
-    }).pipe(Effect.provide(apiLayer));
+    });
   },
 );

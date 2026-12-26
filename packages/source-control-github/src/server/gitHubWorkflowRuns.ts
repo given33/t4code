@@ -138,9 +138,7 @@ function invalidInputError(operation: string, detail: string): PullRequestProvid
   });
 }
 
-export const make = Effect.gen(function* () {
-  const api = yield* GitHubRest.GitHubRest;
-
+export function makeWithRest(rest: GitHubRest.GitHubRest["Service"]["rest"]) {
   const readRun: SourceControlWorkflowRunsApi["readRun"] = Effect.fn("GitHubWorkflowRuns.readRun")(
     function* (input): Effect.fn.Return<WorkflowRunReadResult, PullRequestProviderError> {
       const host = input.host.trim().toLowerCase();
@@ -160,15 +158,13 @@ export const make = Effect.gen(function* () {
           `Invalid workflow runId: ${input.runId}`,
         );
       }
-      const response = yield* api
-        .rest({
-          host,
-          operation: "readWorkflowRun",
-          path: `repos/${repoPath}/actions/runs/${input.runId}`,
-          ...(input.ifNoneMatch ? { ifNoneMatch: input.ifNoneMatch } : {}),
-          ...(input.allowReserve === undefined ? {} : { allowReserve: input.allowReserve }),
-        })
-        .pipe(Effect.mapError((error) => mapApiError("readWorkflowRun", error)));
+      const response = yield* rest({
+        host,
+        operation: "readWorkflowRun",
+        path: `repos/${repoPath}/actions/runs/${input.runId}`,
+        ...(input.ifNoneMatch ? { ifNoneMatch: input.ifNoneMatch } : {}),
+        ...(input.allowReserve === undefined ? {} : { allowReserve: input.allowReserve }),
+      }).pipe(Effect.mapError((error) => mapApiError("readWorkflowRun", error)));
       const etag = response.headers.etag ?? input.ifNoneMatch;
       if (response.status === 304) {
         return { kind: "not_modified", etag };
@@ -223,14 +219,12 @@ export const make = Effect.gen(function* () {
       }
       params.set("head_sha", normalizedSha);
     }
-    const response = yield* api
-      .rest({
-        host,
-        operation: "listWorkflowRuns",
-        path: `repos/${repoPath}/actions/workflows/${encodedWorkflow}/runs?${params.toString()}`,
-        ...(input.allowReserve === undefined ? {} : { allowReserve: input.allowReserve }),
-      })
-      .pipe(Effect.mapError((error) => mapApiError("listWorkflowRuns", error)));
+    const response = yield* rest({
+      host,
+      operation: "listWorkflowRuns",
+      path: `repos/${repoPath}/actions/workflows/${encodedWorkflow}/runs?${params.toString()}`,
+      ...(input.allowReserve === undefined ? {} : { allowReserve: input.allowReserve }),
+    }).pipe(Effect.mapError((error) => mapApiError("listWorkflowRuns", error)));
     const parsed = yield* decodeWorkflowRunsList(response.body).pipe(
       Effect.mapError(
         (cause) =>
@@ -266,14 +260,12 @@ export const make = Effect.gen(function* () {
         `Invalid workflow runId: ${input.runId}`,
       );
     }
-    const response = yield* api
-      .rest({
-        host,
-        operation: "readWorkflowRunJobs",
-        path: `repos/${repoPath}/actions/runs/${input.runId}/jobs?per_page=100`,
-        ...(input.allowReserve === undefined ? {} : { allowReserve: input.allowReserve }),
-      })
-      .pipe(Effect.mapError((error) => mapApiError("readWorkflowRunJobs", error)));
+    const response = yield* rest({
+      host,
+      operation: "readWorkflowRunJobs",
+      path: `repos/${repoPath}/actions/runs/${input.runId}/jobs?per_page=100`,
+      ...(input.allowReserve === undefined ? {} : { allowReserve: input.allowReserve }),
+    }).pipe(Effect.mapError((error) => mapApiError("readWorkflowRunJobs", error)));
     const parsed = yield* decodeWorkflowJobsList(response.body).pipe(
       Effect.mapError(
         (cause) =>
@@ -311,4 +303,6 @@ export const make = Effect.gen(function* () {
     listRuns,
     readFailedJobs,
   } satisfies SourceControlWorkflowRunsApi;
-});
+}
+
+export const make = Effect.map(GitHubRest.GitHubRest, ({ rest }) => makeWithRest(rest));
