@@ -450,10 +450,6 @@ interface PublishRepositoryDialogProps {
 }
 
 export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
-  const gt = useGT();
-  const messages = useMessages();
-  const openLink = useOpenLink(props.threadRef);
-  const navigate = useNavigate();
   const sourceControlDiscovery = useEnvironmentQuery(
     props.environmentId === null
       ? null
@@ -462,6 +458,35 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
           input: {},
         }),
   );
+  const sourceControlScope = {
+    environmentId: props.environmentId,
+    cwd: props.gitCwd,
+  };
+  const publishRepositoryAction = useSourceControlPublishRepositoryAction(sourceControlScope);
+
+  return (
+    <PublishRepositoryForm
+      {...props}
+      providers={sourceControlDiscovery.data?.sourceControlProviders ?? []}
+      publishRepositoryAction={publishRepositoryAction}
+    />
+  );
+}
+
+export function PublishRepositoryForm(
+  props: PublishRepositoryDialogProps & {
+    readonly providers: ReadonlyArray<SourceControlProviderDiscoveryItem>;
+    readonly publishRepositoryAction: Pick<
+      ReturnType<typeof useSourceControlPublishRepositoryAction>,
+      "run" | "isAllowed" | "isPending"
+    >;
+  },
+) {
+  const { providers: publishSourceControlProviders, publishRepositoryAction } = props;
+  const gt = useGT();
+  const messages = useMessages();
+  const openLink = useOpenLink(props.threadRef);
+  const navigate = useNavigate();
   const [selectedPublishProvider, setSelectedPublishProvider] =
     useState<SourceControlProviderKind | null>(null);
   const [publishRepositoryOverride, setPublishRepositoryOverride] = useState<string | null>(null);
@@ -477,16 +502,10 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   const [publishResult, setPublishResult] = useState<SourceControlPublishRepositoryResult | null>(
     null,
   );
-  const sourceControlScope = {
-    environmentId: props.environmentId,
-    cwd: props.gitCwd,
-  };
-  const publishRepositoryAction = useSourceControlPublishRepositoryAction(sourceControlScope);
   const publishAccountByProvider = new Map<string, string | null>();
-  for (const provider of sourceControlDiscovery.data?.sourceControlProviders ?? []) {
+  for (const provider of publishSourceControlProviders) {
     publishAccountByProvider.set(provider.kind, Option.getOrNull(provider.auth.account));
   }
-  const publishSourceControlProviders = sourceControlDiscovery.data?.sourceControlProviders ?? [];
   const publishReadinessByProvider = new Map(
     PUBLISH_PROVIDER_OPTIONS.map((option) => [
       option.value,

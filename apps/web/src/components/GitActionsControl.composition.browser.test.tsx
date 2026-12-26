@@ -1,3 +1,4 @@
+import "~/index.css";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -7,45 +8,25 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
-import { PublishRepositoryDialog } from "./GitActionsControl";
+import { PublishRepositoryForm } from "./GitActionsControl";
 
-const publish = vi.hoisted(() => ({ run: vi.fn() }));
-
-vi.mock("~/state/query", () => ({
-  useEnvironmentQuery: () => ({
-    data: {
-      versionControlSystems: [],
-      sourceControlProviders: [["github", "GitHub"] as const, ["gitlab", "GitLab"] as const].map(
-        ([kind, label]) => ({
-          kind: SourceControlProviderKind.make(kind),
-          label,
-          status: "available",
-          version: Option.none(),
-          installHint: `Install ${label}`,
-          detail: Option.none(),
-          auth: {
-            status: "authenticated",
-            account: Option.none(),
-            host: Option.none(),
-            detail: Option.none(),
-          },
-        }),
-      ),
+const publish = { run: vi.fn(), isAllowed: true, isPending: false };
+const providers = [["github", "GitHub"] as const, ["gitlab", "GitLab"] as const].map(
+  ([kind, label]) => ({
+    kind: SourceControlProviderKind.make(kind),
+    label,
+    status: "available" as const,
+    version: Option.none(),
+    installHint: `Install ${label}`,
+    detail: Option.none(),
+    auth: {
+      status: "authenticated" as const,
+      account: Option.none(),
+      host: Option.none(),
+      detail: Option.none(),
     },
   }),
-}));
-
-vi.mock("~/state/sourceControlActions", () => ({
-  useGitStackedAction: vi.fn(),
-  useSourceControlActionRunning: vi.fn(),
-  useVcsInitAction: vi.fn(),
-  useVcsPullAction: vi.fn(),
-  useSourceControlPublishRepositoryAction: () => ({
-    isAllowed: true,
-    isPending: false,
-    run: publish.run,
-  }),
-}));
+);
 
 function setup() {
   publish.run.mockReset();
@@ -55,7 +36,9 @@ function setup() {
 it("keeps composition Enter in the repository path from publishing", async () => {
   setup();
   await using _screen = await render(
-    <PublishRepositoryDialog
+    <PublishRepositoryForm
+      providers={providers}
+      publishRepositoryAction={publish}
       open
       onOpenChange={() => {}}
       environmentId={null}
@@ -91,7 +74,9 @@ it("keeps the submitted provider in the publish summary", async () => {
   publish.run.mockReturnValue(published.promise);
   let offeredProviders = { gitlab: true };
   const ui = () => (
-    <PublishRepositoryDialog
+    <PublishRepositoryForm
+      providers={providers}
+      publishRepositoryAction={publish}
       open
       onOpenChange={() => {}}
       environmentId={null}
@@ -140,7 +125,9 @@ it("does not show a dismissed attempt's failure after reopening", async () => {
         <button type="button" onClick={() => setOpen(true)}>
           Reopen
         </button>
-        <PublishRepositoryDialog
+        <PublishRepositoryForm
+          providers={providers}
+          publishRepositoryAction={publish}
           open={open}
           onOpenChange={setOpen}
           environmentId={null}
