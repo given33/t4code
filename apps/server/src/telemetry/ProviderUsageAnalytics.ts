@@ -5,7 +5,12 @@
  * @module ProviderUsageAnalytics
  */
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { OrchestrationV2Actor, OrchestrationV2CreationSource, OrchestrationV2ProviderTurn, OrchestrationV2RunAttempt } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2Actor,
+  OrchestrationV2CreationSource,
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2RunAttempt,
+} from "@t3tools/contracts/orchestrationV2";
 import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { RunId } from "@t3tools/contracts/baseSchemas";
 import type { TurnTokenUsage } from "@t3tools/contracts/providerRuntime";
@@ -257,7 +262,7 @@ const MAX_TRACKED_RUNS = 2048;
  * replaces its earlier copy, a settled run ignores late turns, and a run whose
  * initial attempt started before this process reports `lifecycleObserved: false`.
  */
-export class RequestUsageLedger {
+class RequestUsageLedger {
   private readonly open = new Map<RunId, RequestEntry>();
   private readonly settled = new Set<RunId>();
 
