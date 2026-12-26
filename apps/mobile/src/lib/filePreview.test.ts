@@ -74,6 +74,7 @@ vi.mock("expo-audio", () => ({
   setIsAudioActiveAsync: audio.setActive,
 }));
 vi.mock("@react-navigation/native", () => ({
+  createNavigationContainerRef: () => ({ isReady: () => false }),
   useIsFocused: () => true,
   useNavigation: () => ({ navigate: audio.navigate }),
   useRoute: () => ({ name: "Thread", params: {} }),
@@ -120,6 +121,7 @@ vi.mock("../components/ui/Button", () => ({
 }));
 vi.mock("expo", () => ({
   requireNativeModule: () => ({ is24HourFormat: () => true }),
+  requireOptionalNativeModule: () => null,
   useEvent: (_player: unknown, _event: unknown, initial: unknown) => initial,
   useReleasingSharedObjectWithLifecycle: (
     lifecycle: {
@@ -142,7 +144,8 @@ vi.mock("../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: 
 vi.mock("../components/MediaActionsMenu", () => ({
   MediaActionsMenu: ({ children }: { children?: ReactNode }) => children,
 }));
-vi.mock("../state/mediaActions", () => ({
+vi.mock("../state/mediaActions", async () => ({
+  AssistantImageCitationSourceContext: (await import("react")).createContext(null),
   useMediaActions: () => ({ sharing: false, actions: [] }),
 }));
 vi.mock("./videoAudioSession", () => ({
@@ -186,14 +189,20 @@ vi.mock("../state/server", async () => {
   const noConfig = Atom.make(null);
   return { serverEnvironment: { configValueAtom: () => noConfig } };
 });
-vi.mock("../state/session", () => ({
-  readEnvironmentScope: () => true,
-  usePreparedConnection: () => ({ _tag: "Some", value: { httpBaseUrl: "https://example.com" } }),
-}));
-vi.mock("../state/atom-registry", () => ({ appAtomRegistry: {} }));
+vi.mock("../state/session", async () => {
+  const Atom = await import("effect/reactivity/Atom");
+  const Option = await import("effect/Option");
+  const prepared = Option.some({ httpBaseUrl: "https://example.com" });
+  const connection = Atom.make(prepared);
+  return {
+    readEnvironmentScope: () => true,
+    usePreparedConnection: () => prepared,
+    environmentSession: { preparedConnectionValueAtom: () => connection },
+  };
+});
 vi.mock("../state/threads", () => ({ environmentThreadShells: {}, threadEnvironment: {} }));
-vi.mock("../features/threads/useThreadChipIcons", () => ({ useThreadChipIcons: () => new Map() }));
 vi.mock("../state/entities", () => ({
+  useThreadChipIcons: () => new Map(),
   useLiveThreadLinkLabels: (text: string) => text,
   useEnvironmentPreviewTunnelOff: () => false,
 }));
@@ -250,10 +259,12 @@ vi.mock("@legendapp/list/react-native", () => ({
   useViewabilityAmount: (callback: (token: { sizeVisible: number }) => void) =>
     useEffect(() => callback({ sizeVisible: 1 }), [callback]),
 }));
+vi.mock("react-native-gesture-handler", () => ({}));
 vi.mock("react-native-reanimated", () => {
   const transition = { delay: () => transition, duration: () => transition };
   return {
     default: { View: ({ children }: { children?: ReactNode }) => children },
+    Easing: { bezier: () => (value: number) => value },
     FadeIn: transition,
     FadeInDown: transition,
     FadeInUp: transition,
@@ -266,7 +277,7 @@ vi.mock("expo-haptics", () => ({ selectionAsync: async () => {} }));
 vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("expo/fetch", () => ({}));
 vi.mock("react-native-svg", () => ({}));
-vi.mock("uniwind", () => ({}));
+vi.mock("uniwind", () => ({ withUniwind: (component: unknown) => component }));
 vi.mock("../components/ui/Dialog", () => ({}));
 vi.mock("../components/ui/Sheet", () => ({
   Sheet: ({ children }: { children?: ReactNode }) => children,
@@ -1354,10 +1365,8 @@ describe("ThreadInlineFilePreview playback", () => {
       expect(button.getAttribute("aria-busy")).toBe("false");
       if (!isLoaded) await act(async () => resolve("https://example.com/sound.mp3"));
       expect(audio.player.play).toHaveBeenCalledTimes(isLoaded ? 1 : 0);
-      if (!isLoaded) {
-        expect(audio.player.replace).not.toHaveBeenCalled();
-        audio.refresh.mockResolvedValue("https://example.com/sound.mp3");
-      }
+      if (!isLoaded) expect(audio.player.replace).not.toHaveBeenCalled();
+      audio.refresh.mockResolvedValue("https://example.com/sound.mp3");
       await act(async () => button.click());
       expect(audio.player.play).toHaveBeenCalledTimes(isLoaded ? 2 : 1);
       audio.status = { ...audio.status, isLoaded: true, didJustFinish: true, currentTime: 10 };
