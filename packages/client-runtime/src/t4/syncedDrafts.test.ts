@@ -3,7 +3,9 @@ import type { SyncedDraftEvent } from "@t3tools/contracts/t4/syncedDraft";
 import * as Cause from "effect/Cause";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -537,20 +539,25 @@ describe("createSyncedDraftScheduler", () => {
     let seq = 0;
     const atom = runtime.atom(bufferSyncedDraftStream(Stream.fromIterable(batch), 1, () => ++seq));
     const received: Array<SyncedDraftEvent["type"]> = [];
+    const complete = Promise.withResolvers<void>();
     const unsubscribe = registry.subscribe(
       atom,
       (result) => {
         if (AsyncResult.isSuccess(result)) {
           for (const item of result.value.drainEvents()) {
             received.push(item.event.type);
+            if (received.length === batch.length) complete.resolve();
           }
         }
       },
       { immediate: true },
     );
 
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    unsubscribe();
+    try {
+      await complete.promise;
+    } finally {
+      unsubscribe();
+    }
     expect(received).toEqual(["snapshot", "upserted", "cleared"]);
   });
 

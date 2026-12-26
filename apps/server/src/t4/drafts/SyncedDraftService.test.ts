@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The sweep fixture sets file mtimes and holds a separate SQLite connection across the read.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -233,7 +234,8 @@ it.effect("preserves pending attachments referenced by synced drafts during 24h 
       );
 
       // Age both files past 24h.
-      const staleTime = new Date(Date.now() - 48 * 60 * 60 * 1000);
+      const nowMs = 1_800_000_000_000;
+      const staleTime = (nowMs - 48 * 60 * 60 * 1000) / 1000;
       NodeFS.utimesSync(referencedFile, staleTime, staleTime);
       NodeFS.utimesSync(orphanFile, staleTime, staleTime);
 
@@ -246,7 +248,7 @@ it.effect("preserves pending attachments referenced by synced drafts during 24h 
 
       const swept = sweepStalePendingAttachments({
         attachmentsDir,
-        nowMs: Date.now(),
+        nowMs,
         ...(protectedResult.ok
           ? { protectedAttachmentIds: protectedResult.protectedIds }
           : { skipCompletedPending: true }),
@@ -271,7 +273,7 @@ it.effect("preserves pending attachments referenced by synced drafts during 24h 
       assert.isFalse(corruptedResult.ok);
       const safeSweep = sweepStalePendingAttachments({
         attachmentsDir,
-        nowMs: Date.now(),
+        nowMs,
         skipCompletedPending: true,
       });
       assert.equal(safeSweep.deleted, 1);
