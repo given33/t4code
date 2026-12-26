@@ -264,6 +264,13 @@ export function validateSyncMetadata(
   const cfg = raw as {
     permanentlySkippedPrs?: Array<{ pr?: unknown; reason?: unknown }>;
     deferredPrs?: Array<{ sha?: unknown; pr?: unknown; reason?: unknown }>;
+    deferredFeatures?: Array<{
+      id?: unknown;
+      status?: unknown;
+      pathPatterns?: unknown;
+      rationale?: unknown;
+      revisitTriggers?: unknown;
+    }>;
     history?: Array<{ date?: unknown; range?: unknown; notes?: unknown }>;
   };
   const validLockNumbers = new Set(locks.map((lock) => lock.number));
@@ -308,6 +315,51 @@ export function validateSyncMetadata(
     checkLockRefs(`deferredPrs[${String(entry.pr ?? entry.sha)}]`, entry.reason);
   }
 
+  const seenDeferredFeatureIds = new Set<string>();
+  for (const feature of cfg.deferredFeatures ?? []) {
+    const id = typeof feature.id === "string" ? feature.id.trim() : "";
+    if (!id) {
+      errors.push(`.t4-upstream-sync.json deferredFeatures contains an entry without a valid id`);
+      continue;
+    }
+    if (seenDeferredFeatureIds.has(id)) {
+      errors.push(`.t4-upstream-sync.json deferredFeatures contains duplicate id '${id}'`);
+    }
+    seenDeferredFeatureIds.add(id);
+    if (feature.status !== "deferred-revisitable") {
+      errors.push(
+        `.t4-upstream-sync.json deferredFeatures[${id}] must set status to 'deferred-revisitable'`,
+      );
+    }
+    if (!Array.isArray(feature.pathPatterns) || feature.pathPatterns.length === 0) {
+      errors.push(
+        `.t4-upstream-sync.json deferredFeatures[${id}] must declare at least one pathPattern`,
+      );
+    } else {
+      for (const pattern of feature.pathPatterns) {
+        if (typeof pattern !== "string") {
+          errors.push(
+            `.t4-upstream-sync.json deferredFeatures[${id}] contains a non-string pathPattern`,
+          );
+          continue;
+        }
+        try {
+          if (!new RegExp(pattern, "iu").source) continue;
+        } catch (error) {
+          errors.push(
+            `.t4-upstream-sync.json deferredFeatures[${id}] invalid regex '${pattern}': ${String(error)}`,
+          );
+        }
+      }
+    }
+    checkLockRefs(`deferredFeatures[${id}].rationale`, feature.rationale);
+    if (Array.isArray(feature.revisitTriggers)) {
+      for (const trigger of feature.revisitTriggers) {
+        checkLockRefs(`deferredFeatures[${id}].revisitTriggers`, trigger);
+      }
+    }
+  }
+
   for (const entry of cfg.history ?? []) {
     checkLockRefs(`history[${String(entry.range ?? entry.date)}]`, entry.notes);
   }
@@ -322,10 +374,20 @@ export function collectRedlineHits(repoRoot: string, changedFiles: readonly stri
     try {
       const cfg = JSON.parse(NodeFS.readFileSync(syncConfigPath, "utf8")) as {
         redlinePathPatterns?: unknown;
+        deferredFeatures?: Array<{ pathPatterns?: unknown }>;
       };
       if (Array.isArray(cfg.redlinePathPatterns)) {
         for (const pattern of cfg.redlinePathPatterns) {
           if (typeof pattern === "string") patterns.push(new RegExp(pattern, "iu"));
+        }
+      }
+      if (Array.isArray(cfg.deferredFeatures)) {
+        for (const feature of cfg.deferredFeatures) {
+          if (Array.isArray(feature?.pathPatterns)) {
+            for (const pattern of feature.pathPatterns) {
+              if (typeof pattern === "string") patterns.push(new RegExp(pattern, "iu"));
+            }
+          }
         }
       }
     } catch {

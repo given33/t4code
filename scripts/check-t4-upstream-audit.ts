@@ -16,12 +16,23 @@ export interface DeferredPrEntry {
   readonly reason: string;
 }
 
+export interface DeferredFeatureEntry {
+  readonly id: string;
+  readonly status: "deferred-revisitable";
+  readonly evaluatedAt?: string;
+  readonly evaluatedBase?: string;
+  readonly pathPatterns: readonly string[];
+  readonly rationale: string;
+  readonly revisitTriggers?: readonly string[];
+}
+
 export interface SyncConfig {
   readonly upstreamRemote: string;
   readonly upstreamBranch: string;
   readonly lastSyncedUpstreamCommit: string;
   readonly lastSyncedAt: string;
   readonly redlinePathPatterns: readonly string[];
+  readonly deferredFeatures?: readonly DeferredFeatureEntry[];
   readonly permanentlySkippedPrs: readonly { readonly pr: number; readonly reason: string }[];
   readonly lockDecisions?: readonly {
     lock: number;
@@ -30,6 +41,31 @@ export interface SyncConfig {
     note: string;
   }[];
   readonly deferredPrs?: readonly DeferredPrEntry[];
+}
+
+export interface CompiledDeferredFeatureMatcher {
+  readonly id: string;
+  readonly regexes: readonly RegExp[];
+}
+
+export function compileDeferredFeatureMatchers(
+  syncConfig: Pick<SyncConfig, "deferredFeatures">,
+): CompiledDeferredFeatureMatcher[] {
+  return (syncConfig.deferredFeatures ?? []).map((feature) => ({
+    id: feature.id,
+    regexes: feature.pathPatterns.map((p) => new RegExp(p, "iu")),
+  }));
+}
+
+export function compileExcludedSyncPathRegexes(
+  syncConfig: Pick<SyncConfig, "redlinePathPatterns" | "deferredFeatures">,
+): RegExp[] {
+  return [
+    ...syncConfig.redlinePathPatterns.map((p) => new RegExp(p, "iu")),
+    ...(syncConfig.deferredFeatures ?? []).flatMap((feature) =>
+      feature.pathPatterns.map((p) => new RegExp(p, "iu")),
+    ),
+  ];
 }
 
 export type AuditBucket =
@@ -276,6 +312,7 @@ function auditSingleCommit(params: {
   readonly locks: readonly LockEntry[];
   readonly skippedPrMap: ReadonlyMap<number, string>;
   readonly redlineRegexes: readonly RegExp[];
+  readonly deferredFeatureMatchers?: readonly CompiledDeferredFeatureMatcher[];
   readonly headFilesDiffingEnd: ReadonlySet<string> | null;
   readonly indexEnv: NodeJS.ProcessEnv;
   readonly failingNonLockedFiles?: Map<string, number>;
@@ -307,26 +344,55 @@ function auditSingleCommit(params: {
   const hasI18n = files.some(isI18nTranslationFile);
   const nonI18nFiles = files.filter((f) => !isI18nTranslationFile(f));
 
+  const deferredMatchers = params.deferredFeatureMatchers ?? [];
+  const matchesRedline = (f: string) => params.redlineRegexes.some((rx) => rx.test(f));
+  const matchingDeferredFeatureIds = (f: string) =>
+    deferredMatchers
+      .filter((matcher) => matcher.regexes.some((rx) => rx.test(f)))
+      .map((matcher) => matcher.id);
+
+  const redlineHits = nonI18nFiles.filter(matchesRedline);
+  const deferredHits: string[] = [];
+  const matchedDeferredIds = new Set<string>();
+  for (const file of nonI18nFiles) {
+    const ids = matchingDeferredFeatureIds(file);
+    if (ids.length > 0) {
+      deferredHits.push(file);
+      for (const id of ids) matchedDeferredIds.add(id);
+    }
+  }
+  const excludedHits = nonI18nFiles.filter(
+    (f) => matchesRedline(f) || matchingDeferredFeatureIds(f).length > 0,
+  );
+  const allPermanentRedline = nonI18nFiles.length > 0 && redlineHits.length === nonI18nFiles.length;
+  const allExcluded = nonI18nFiles.length > 0 && excludedHits.length === nonI18nFiles.length;
+  const skippedReason = pr !== null ? (params.skippedPrMap.get(pr) ?? null) : null;
+
+  // Mixed commits carry permanent-redline or deferred-feature files that sync prep strips before
+  // applying. Audit only the effective shared subset so absent excluded/deferred paths cannot fail
+  // the reverse-apply check and misclassify an already-ported mixed PR as NEEDS_ADAPT_UNLOCKED.
+  const effectiveFiles = allExcluded
+    ? nonI18nFiles
+    : nonI18nFiles.filter((f) => !matchesRedline(f) && matchingDeferredFeatureIds(f).length === 0);
+
   const lockHits: { number: number; id: string; files: string[] }[] = [];
   for (const lock of params.locks) {
-    const matched = nonI18nFiles.filter((f) => lock.paths.some((p) => matchesProtectedPath(f, p)));
+    const matched = effectiveFiles.filter((f) =>
+      lock.paths.some((p) => matchesProtectedPath(f, p)),
+    );
     if (matched.length > 0) {
       lockHits.push({ number: lock.number, id: lock.id, files: matched });
     }
   }
 
-  const redlineHits = nonI18nFiles.filter((f) => params.redlineRegexes.some((rx) => rx.test(f)));
-  const allRedline = nonI18nFiles.length > 0 && redlineHits.length === nonI18nFiles.length;
-  const skippedReason = pr !== null ? (params.skippedPrMap.get(pr) ?? null) : null;
-
-  const patch = buildCommitPatch(params.repoRoot, sha, isRootCommit, nonI18nFiles);
+  const patch = buildCommitPatch(params.repoRoot, sha, isRootCommit, effectiveFiles);
   const hasBrandingCopy = BRAND_ADDED_LINE.test(patch);
 
   let applyCleanWithoutI18n = false;
   let alreadyAbsorbed =
-    nonI18nFiles.length > 0 &&
+    effectiveFiles.length > 0 &&
     params.headFilesDiffingEnd !== null &&
-    nonI18nFiles.every((f) => !params.headFilesDiffingEnd!.has(f));
+    effectiveFiles.every((f) => !params.headFilesDiffingEnd!.has(f));
 
   if (!alreadyAbsorbed && patch.trim().length > 0) {
     const fwd = checkPatchAgainstHeadIndex(params.repoRoot, params.indexEnv, patch, false);
@@ -339,7 +405,7 @@ function auditSingleCommit(params: {
       !applyCleanWithoutI18n &&
       !alreadyAbsorbed &&
       lockHits.length === 0 &&
-      !allRedline &&
+      !allExcluded &&
       !skippedReason &&
       params.failingNonLockedFiles
     ) {
@@ -366,12 +432,15 @@ function auditSingleCommit(params: {
   } else if (alreadyAbsorbed) {
     bucket = "ALREADY_ABSORBED";
   } else if (lockHits.length > 0) {
-    // Evaluate locks BEFORE redline so a commit touching both a locked file and a redline file is never silently skipped.
+    // Evaluate locks BEFORE redline/deferred skips so a commit touching both a locked file and an excluded file is never silently skipped.
     bucket = "TOUCHES_LOCK";
     reason = lockHits.map((l) => `#${l.number}(${l.id})`).join(", ");
-  } else if (allRedline) {
+  } else if (allPermanentRedline) {
     bucket = "AUTO_SKIP_REDLINE";
     reason = `redline paths only (${redlineHits.slice(0, 2).join(", ")})`;
+  } else if (allExcluded) {
+    bucket = "AUTO_SKIP_REDLINE";
+    reason = `deferredFeature(${[...matchedDeferredIds].join(",")}): deferred paths only (${deferredHits.slice(0, 2).join(", ")})`;
   } else if (applyCleanWithoutI18n) {
     bucket = "CLEAN_DIRECT";
   } else {
@@ -450,6 +519,7 @@ export function auditUpstreamRange(options: {
 
   const skippedPrMap = new Map(syncConfig.permanentlySkippedPrs.map((s) => [s.pr, s.reason]));
   const redlineRegexes = syncConfig.redlinePathPatterns.map((p) => new RegExp(p, "iu"));
+  const deferredFeatureMatchers = compileDeferredFeatureMatchers(syncConfig);
 
   const headFilesDiffingEnd = new Set(
     splitNull(gitExec(repoRoot, ["diff", "--name-only", "--no-renames", "-z", "HEAD", endSha])),
@@ -477,6 +547,7 @@ export function auditUpstreamRange(options: {
           locks,
           skippedPrMap,
           redlineRegexes,
+          deferredFeatureMatchers,
           headFilesDiffingEnd,
           indexEnv: tempIndex.env,
           failingNonLockedFiles,

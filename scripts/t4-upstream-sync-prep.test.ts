@@ -195,6 +195,35 @@ describe("t4-upstream-sync-prep", () => {
     ]);
   });
 
+  it("strips Jira-exclusive files from mixed Jira PRs while keeping shared issue files", () => {
+    const redlines = [
+      /^packages\/issue-tracker-jira\//iu,
+      /(?:^|\/)tracker-jira\.svg$/iu,
+      /^apps\/mobile-nitro\//iu,
+    ];
+    const result = filterSyncCommitFiles(
+      [
+        "packages/issue-tracker-jira/src/JiraIssueTracker.ts",
+        "packages/issue-tracker-jira/src/adf.ts",
+        "apps/mobile-nitro/src/features/settings/sourceControlIcons/tracker-jira.svg",
+        "packages/contracts/src/issue.ts",
+        "apps/server/src/issue/IssueService.ts",
+        "apps/web/src/components/issue/IssueDetailPanel.tsx",
+      ],
+      redlines,
+    );
+    expect(result.kept).toEqual([
+      "packages/contracts/src/issue.ts",
+      "apps/server/src/issue/IssueService.ts",
+      "apps/web/src/components/issue/IssueDetailPanel.tsx",
+    ]);
+    expect(result.skippedRedline).toEqual([
+      "packages/issue-tracker-jira/src/JiraIssueTracker.ts",
+      "packages/issue-tracker-jira/src/adf.ts",
+      "apps/mobile-nitro/src/features/settings/sourceControlIcons/tracker-jira.svg",
+    ]);
+  });
+
   it("holds lockfile, patch, sync-manifest, and mobile deps tarball commits out of blind auto-apply", () => {
     expect(shouldHoldFromAutoApply(["pnpm-lock.yaml", "apps/web/src/a.ts"])).toBe(true);
     expect(shouldHoldFromAutoApply(["patches/effect@4.2.0.patch"])).toBe(true);

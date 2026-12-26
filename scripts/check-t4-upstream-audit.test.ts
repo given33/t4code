@@ -160,4 +160,146 @@ describe("check-t4-upstream-audit", () => {
       NodeFS.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("classifies pure-Jira commits as redline skips and audits only the shared subset of mixed Jira PRs", () => {
+    const { dir, git, write, commit } = setupTempRepo();
+    try {
+      // Shared issue module that the mixed Jira PR also touches.
+      write("packages/shared/src/issue.ts", "export const issueVersion = 1;\n");
+      const sharedBaseSha = commit("chore: shared issue module base");
+
+      git(["checkout", "-b", "upstream"]);
+
+      write("packages/issue-tracker-jira/src/JiraApi.ts", "export const jira = true;\n");
+      const pureJiraSha = commit("feat(issues): add Jira tracker package (#2001)");
+
+      const sharedV2 = "export const issueVersion = 2;\n";
+      write("packages/shared/src/issue.ts", sharedV2);
+      write("packages/issue-tracker-jira/src/adf.ts", "export const adf = true;\n");
+      write(
+        "apps/mobile-nitro/src/features/settings/sourceControlIcons/tracker-jira.svg",
+        "<svg />",
+      );
+      const mixedSha = commit("feat(issues): Jira candidates plus shared filters (#2002)");
+
+      git(["checkout", "main"]);
+
+      const syncConfig: SyncConfig = {
+        upstreamRemote: "upstream",
+        upstreamBranch: "main",
+        lastSyncedUpstreamCommit: sharedBaseSha,
+        lastSyncedAt: "2026-12-26",
+        redlinePathPatterns: [
+          "^packages/issue-tracker-jira/",
+          "(?:^|/)tracker-jira\\.svg$",
+          "^apps/mobile-nitro/",
+        ],
+        permanentlySkippedPrs: [],
+      };
+
+      // Unported HEAD: the mixed commit's shared subset must apply cleanly and the commit must
+      // not be swallowed as a pure redline skip.
+      const unported = auditUpstreamRange({
+        repoRoot: dir,
+        rangeArg: `${sharedBaseSha}..${mixedSha}`,
+        syncConfig,
+        locks: [],
+      });
+      const unportedBySha = new Map(unported.audits.map((a) => [a.sha, a]));
+      expect(unportedBySha.get(pureJiraSha)?.bucket).toBe("AUTO_SKIP_REDLINE");
+      expect(unportedBySha.get(mixedSha)?.bucket).toBe("CLEAN_DIRECT");
+      expect(unportedBySha.get(mixedSha)?.nonI18nFileCount).toBe(3);
+      expect(unported.topDriftFiles).toEqual([]);
+
+      // T4 ports ONLY the shared file (sync prep strips the Jira package and nitro svg).
+      write("packages/shared/src/issue.ts", sharedV2);
+      commit("feat(issues): port shared issue filters");
+
+      const absorbed = auditUpstreamRange({
+        repoRoot: dir,
+        rangeArg: `${sharedBaseSha}..${mixedSha}`,
+        syncConfig,
+        locks: [],
+      });
+      const absorbedBySha = new Map(absorbed.audits.map((a) => [a.sha, a]));
+      expect(absorbedBySha.get(pureJiraSha)?.bucket).toBe("AUTO_SKIP_REDLINE");
+      expect(absorbedBySha.get(pureJiraSha)?.reason).toMatch(/^redline paths only/u);
+      expect(absorbedBySha.get(mixedSha)?.bucket).toBe("ALREADY_ABSORBED");
+      expect(absorbedBySha.get(mixedSha)?.applyCleanWithoutI18n).toBe(false);
+    } finally {
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("distinguishes revisitable deferredFeatures (Read Aloud) from permanent redlinePathPatterns while still porting shared/dictation files in mixed commits", () => {
+    const { dir, git, write, commit } = setupTempRepo();
+    try {
+      write("apps/server/src/speech/SpeechService.ts", "export const stt = 1;\n");
+      const baseSha = commit("chore: dictation base");
+
+      git(["checkout", "-b", "upstream"]);
+
+      write("packages/shared/src/readAloud.ts", "export const tts = true;\n");
+      write("packages/audio-cpp/src/index.ts", "export const audioCpp = true;\n");
+      const pureReadAloudSha = commit("feat(read-aloud): sentence timing (#3001)");
+
+      const sttV2 = "export const stt = 2;\n";
+      write("apps/server/src/speech/SpeechService.ts", sttV2);
+      write("apps/web/src/components/chat/ReadAloudButton.tsx", "export const Btn = () => null;\n");
+      const mixedReadAloudSha = commit(
+        "fix(speech): dictation language search and read aloud button (#3002)",
+      );
+
+      git(["checkout", "main"]);
+
+      const syncConfig: SyncConfig = {
+        upstreamRemote: "upstream",
+        upstreamBranch: "main",
+        lastSyncedUpstreamCommit: baseSha,
+        lastSyncedAt: "2026-12-26",
+        redlinePathPatterns: ["^packages/issue-tracker-jira/"],
+        deferredFeatures: [
+          {
+            id: "read-aloud",
+            status: "deferred-revisitable",
+            pathPatterns: [
+              "^packages/audio-cpp/",
+              "^packages/(?:contracts|shared|client-runtime)/src/readAloud",
+              "^apps/web/src/components/chat/ReadAloud",
+            ],
+            rationale: "Deferred revisitable engineering trade-off",
+          },
+        ],
+        permanentlySkippedPrs: [],
+      };
+
+      const unported = auditUpstreamRange({
+        repoRoot: dir,
+        rangeArg: `${baseSha}..${mixedReadAloudSha}`,
+        syncConfig,
+        locks: [],
+      });
+      const unportedBySha = new Map(unported.audits.map((a) => [a.sha, a]));
+      expect(unportedBySha.get(pureReadAloudSha)?.bucket).toBe("AUTO_SKIP_REDLINE");
+      expect(unportedBySha.get(pureReadAloudSha)?.reason).toBe(
+        "deferredFeature(read-aloud): deferred paths only (packages/audio-cpp/src/index.ts, packages/shared/src/readAloud.ts)",
+      );
+      expect(unportedBySha.get(mixedReadAloudSha)?.bucket).toBe("CLEAN_DIRECT");
+
+      // Port ONLY the dictation file; the mixed commit must now classify as ALREADY_ABSORBED.
+      write("apps/server/src/speech/SpeechService.ts", sttV2);
+      commit("fix(speech): port dictation language search");
+
+      const absorbed = auditUpstreamRange({
+        repoRoot: dir,
+        rangeArg: `${baseSha}..${mixedReadAloudSha}`,
+        syncConfig,
+        locks: [],
+      });
+      const absorbedBySha = new Map(absorbed.audits.map((a) => [a.sha, a]));
+      expect(absorbedBySha.get(mixedReadAloudSha)?.bucket).toBe("ALREADY_ABSORBED");
+    } finally {
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

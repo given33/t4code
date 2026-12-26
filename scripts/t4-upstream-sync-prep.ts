@@ -12,6 +12,7 @@ import * as NodeURL from "node:url";
 import {
   auditUpstreamRange,
   buildCommitPatch,
+  compileExcludedSyncPathRegexes,
   isI18nTranslationFile,
   listCommitFiles,
   type AuditBucket,
@@ -1402,7 +1403,7 @@ export function runSyncPrep(options: {
     ...rawSyncConfig,
     redlinePathPatterns: [...rawSyncConfig.redlinePathPatterns, ...excludedPathPatterns],
   };
-  const redlineRegexes = syncConfig.redlinePathPatterns.map((p) => new RegExp(p, "iu"));
+  const redlineRegexes = compileExcludedSyncPathRegexes(syncConfig);
   const hasExcludes =
     compiledExclude.prs.size > 0 ||
     compiledExclude.shas.length > 0 ||

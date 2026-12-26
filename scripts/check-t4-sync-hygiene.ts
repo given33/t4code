@@ -11,6 +11,7 @@ import * as NodeURL from "node:url";
 
 import { matchesProtectedPath, parseT4LocksManifest, type LockEntry } from "./check-t4-locks.ts";
 import {
+  compileExcludedSyncPathRegexes,
   extractPrNumber,
   isI18nTranslationFile,
   listCommitFiles,
@@ -98,7 +99,7 @@ export function checkPrAtomicity(options: {
   const locks: readonly LockEntry[] = parseT4LocksManifest(
     NodeFS.readFileSync(NodePath.join(repoRoot, "T4_CUSTOMIZATIONS.md"), "utf8"),
   );
-  const redlines = syncConfig.redlinePathPatterns.map((p) => new RegExp(p, "i"));
+  const redlines = compileExcludedSyncPathRegexes(syncConfig);
   const skippedPrs = new Set<number>([
     ...syncConfig.permanentlySkippedPrs.map((e) => e.pr),
     ...(syncConfig.deferredPrs ?? [])
@@ -193,7 +194,7 @@ export function scanUnlockedDrift(repoRoot: string, upstreamRef: string): DriftE
   const locks = parseT4LocksManifest(
     NodeFS.readFileSync(NodePath.join(repoRoot, "T4_CUSTOMIZATIONS.md"), "utf8"),
   );
-  const redlines = syncConfig.redlinePathPatterns.map((p) => new RegExp(p, "i"));
+  const redlines = compileExcludedSyncPathRegexes(syncConfig);
 
   const t4Touched = new Set<string>();
   const logLines = splitLines(

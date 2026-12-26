@@ -29,6 +29,10 @@ Never wait more than 2 minutes on a silent script. Check its PID, children and e
 
    Add approved exclusions via repeatable `--exclude-path`, `--exclude-pr`, or `--exclude-sha` on this invocation. Inspect summary.json and excluded.json (if present). Omit apply and commit for a dry run.
 
+   Permanent exclusions live in `redlinePathPatterns` in `.t4-upstream-sync.json`: telemetry/analytics, upstream release and signing workflows, `apps/mobile-nitro/`, and Jira-exclusive paths (`packages/issue-tracker-jira/` and `tracker-jira.svg`).
+   Revisitable engineering deferrals live separately in `deferredFeatures` (currently `read-aloud`, `status: "deferred-revisitable"`), keeping evidence-backed deferrals distinct from user-mandated permanent exclusions.
+   Both sets strip only their own files from mixed commits; shared issue-tracker, voice-dictation/STT, and other non-excluded files inside mixed PRs must still be ported, and `auditSingleCommit` evaluates `effectiveFiles` so already-ported mixed PRs classify as `ALREADY_ABSORBED`.
+
 ## 2. Resolve
 
 1. Run once from the same worktree:
