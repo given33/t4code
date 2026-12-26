@@ -273,7 +273,7 @@ export const ChatHeader = memo(function ChatHeader({
   const openMenuFromTitle = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (isTrailingDoubleClick(event.detail)) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    openMenu({ x: rect.left, y: rect.bottom + 4 }, contextMenuSourceOf(event));
+    openMenu({ x: rect.left, y: rect.bottom + 4 }, contextMenuSourceOf(event), "title");
   };
   // A native menu takes the second click, so only the in-page menu lets a double-click reach here.
   const handleTitleDoubleClick = (event: ReactMouseEvent) => {

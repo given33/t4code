@@ -435,7 +435,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - On Mobile, thread rows use a two-line layout while machine and model rows stay compact single-line (left icon + label, right metadata + optional favorite star).
   - `@` thread mentions (`matchComposerThreadItems`) always rank current-machine threads ahead of linked remote machines (for both bare `@` and searched queries within real title matches) and sort matches by most recent activity (`updated_at`) rather than letting historical `opens` frequency or `USE_BOOST_LIMIT` ties bury newer threads.
 
-### 19. Upstream Pop-out (On by Default, T4 Icon), Codex-Style Context Menus & Usage Filter Refinements (Desktop / Web)
+### 19. Upstream Pop-out (On by Default, T4 Icon), Native Desktop Context Menus & Usage Filter Refinements (Desktop / Web)
 
 <!-- t4-lock: thread-popout-window-and-usage-filters -->
 
@@ -452,7 +452,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - Pop-out uses upstream's `threadPopoutStore` (window shares the main page's connection/state); `threadPopoutWindowsEnabled` defaults to on. Sidebar menu, chat-header thread menu and Command Palette offer it with T4's pop-out icon (`window-plus` / `ExternalLinkIcon`).
   - Usage views omit the verbose shared-transcript-directory deduplication dump (`duplicateSources`, including `cursor-account:<hash>`) on both Web/Desktop (`UsagePage.tsx`) and Mobile (`UsageRouteScreen.tsx`) while preserving underlying merge deduplication and real error/source warnings; both environment & provider filter menus on Web/Desktop follow exclusive-from-All multi-select semantics: while `All` is checked, individual entries render unchecked; clicking an entry selects only that entry; clicking additional entries multi-selects them; unchecking the last entry (or selecting all) resets back to `All`.
   - Usage overview displays per-environment share (`Tokens by environment` / `Cost by environment` share bar with visible percentages when 2+ environments contribute, plus an `Environment` breakdown tab on both Web/Desktop and Mobile backed by deduplicated `MergedUsage.environments`).
-  - Context menus across both Desktop and Web render the unified Codex-aligned frosted popover (`rounded-2xl` surface, `min-h-8` rows with concentric `10px` hover pills, `16px` `1.65`-stroke monochrome outline icons on every action including `window-plus` for `Open in separate window` and `eye` for `Mark unread`, and aligned leading spacers for any iconless sibling), rather than Electron's icon-stripping native `NSMenu` (while keeping native text-editing context menus in inputs/webviews intact).
+  - Desktop sends context menu actions to Electron, including on macOS. Cancelling a native menu must not open another menu. Web keeps the frosted popover with icons and keyboard navigation. A left click on a thread title opens the in-page menu so a double-click can still rename it.
   - Quoting an image via right-click (`Quote image`) or `ExpandedImageDialog` inserts the inline image chip AND immediately moves keyboard focus/caret into the composer without `ExpandedImageDialog`'s close handler pulling focus back to the timeline thumbnail.
 
 ### 20. Customizable Antigravity Quota Auto-Refresh Interval (Contracts, Server & Web/Desktop Settings)

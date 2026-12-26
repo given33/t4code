@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { showContextMenuFallback } from "./contextMenuFallback";
+import { createLocalApi } from "./localApi";
 
 type FakeListener = (event: FakeDomEvent) => void;
 
@@ -225,6 +226,26 @@ afterEach(() => {
 });
 
 describe("showContextMenuFallback", () => {
+  it("opens and closes the browser menu through the local API without a desktop bridge", async () => {
+    const opened = Promise.withResolvers<void>();
+    vi.stubGlobal("requestAnimationFrame", (callback: (time: number) => void) => {
+      callback(0);
+      opened.resolve();
+      return 0;
+    });
+    const menu = createLocalApi().contextMenu;
+    const choice = menu.show([{ id: "open", label: "Open" }], { x: 12, y: 24 }, "mouse", {
+      minWidth: 220,
+    });
+    await opened.promise;
+    expect(findButton("Open")).toBeDefined();
+    const elements = (document as unknown as FakeDocument).querySelectorAll("div");
+    expect(elements.some((el) => el.style.minWidth?.includes("220px"))).toBe(true);
+    await menu.close();
+    await expect(choice).resolves.toBeNull();
+    expect(findButton("Open")).toBeUndefined();
+  });
+
   it("ignores a click from the gesture that opened the menu", async () => {
     let enablePointerSelection: ((time: number) => void) | undefined;
     vi.stubGlobal("requestAnimationFrame", (callback: (time: number) => void) => {
