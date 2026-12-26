@@ -2,7 +2,7 @@ import { AuthStandardClientScopes, type AuthEnvironmentScope } from "@t3tools/co
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts/environment";
 import { TailnetIpv4 } from "@t3tools/contracts/tailnet";
-import { assert, describe, expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -11,46 +11,30 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as RpcHttp from "../rpc/http.ts";
-import type * as RpcSession from "../rpc/session.ts";
+
 import * as ClientCapabilities from "../platform/capabilities.ts";
-import * as ManagedRelay from "../relay/managedRelay.ts";
+
 import * as Persistence from "../platform/persistence.ts";
-import { fetchRemoteSessionState } from "../authorization/remote.ts";
+
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import {
   BearerConnectionCredential,
   BearerConnectionProfile,
   BearerConnectionRegistration,
   type ConnectionCredential,
-  type ConnectionCatalogEntry,
-  type ConnectionRegistration,
-  PrimaryConnectionRegistration,
   TailnetConnectionCredential,
   TailnetConnectionRegistration,
 } from "./catalog.ts";
 import * as Connectivity from "./connectivity.ts";
 import * as ConnectionCredentialStore from "./credentialStore.ts";
 import * as ConnectionDriver from "./driver.ts";
-import {
-  AVAILABLE_CONNECTION_STATE,
-  BearerConnectionTarget,
-  ConnectionBlockedError,
-  type ConnectionTarget,
-  type NetworkStatus,
-  type PreparedConnection,
-  PrimaryConnectionTarget,
-  RelayConnectionTarget,
-} from "./model.ts";
+import { BearerConnectionTarget, ConnectionBlockedError } from "./model.ts";
 import * as Onboarding from "./onboarding.ts";
-import {
-  prepareBearerConnectionUpdate,
-  prepareSshRegistration,
-  prepareTailnetRegistration,
-} from "./onboarding.ts";
+import { prepareSshRegistration, prepareTailnetRegistration } from "./onboarding.ts";
 import * as EnvironmentRegistry from "./registry.ts";
-import * as EnvironmentSupervisor from "./supervisor.ts";
+
 import * as ConnectionProfileStore from "./profileStore.ts";
-import { connectionRoutes, routeHttpBaseUrl } from "./routes.ts";
+
 import * as ConnectionWakeups from "./wakeups.ts";
 
 const TAILNET_SESSION = new TailnetConnectionCredential({
@@ -203,6 +187,7 @@ function layerPairingOnboarding(
       listDisabled: Effect.succeed([]),
       listDismissed: Effect.succeed([]),
       listPinned: Effect.succeed([]),
+      listLastConnectedRoutes: Effect.succeed(new Map<EnvironmentId, string>()),
     }),
     Layer.mock(Persistence.ConnectionRegistrationStore)({
       register: () =>
@@ -254,7 +239,7 @@ function layerPairingOnboarding(
 }
 
 const PAIRED_ENVIRONMENT_ID = EnvironmentId.make("environment-paired");
-const PAIRING_INPUT = { host: "remote.example.test", pairingCode: "pairing-token" };
+
 const PAIRED_PROFILE = new BearerConnectionProfile({
   connectionId: "bearer:environment-paired:https://remote.example.test",
   environmentId: PAIRED_ENVIRONMENT_ID,

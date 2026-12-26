@@ -799,7 +799,7 @@ describe("PreviewManager", () => {
             const preview = makeFaviconWebContents();
             const send = vi.fn();
             Object.assign(preview.webContents, {
-              hostWebContents: { isDestroyed: () => false, send },
+              hostWebContents: { isDestroyed: () => false, focus: vi.fn(), send },
             });
             fromId.mockReturnValue(preview.webContents);
             yield* manager.createTab("tab_alt_graph");
@@ -1022,7 +1022,7 @@ describe("PreviewManager", () => {
           const preview = makeFaviconWebContents();
           const send = vi.fn();
           Object.assign(preview.webContents, {
-            hostWebContents: { isDestroyed: () => false, send },
+            hostWebContents: { isDestroyed: () => false, focus: vi.fn(), send },
           });
           fromId.mockReturnValue(preview.webContents);
           yield* manager.createTab("tab_dotted_i");
@@ -1164,7 +1164,7 @@ describe("PreviewManager", () => {
             const send = vi.fn();
             const mainFrame = { processId: 1, routingId: 1 };
             Object.assign(preview.webContents, {
-              hostWebContents: { isDestroyed: () => false, send },
+              hostWebContents: { isDestroyed: () => false, focus: vi.fn(), send },
               mainFrame,
               focusedFrame: mainFrame,
             });
@@ -1587,6 +1587,7 @@ describe("PreviewManager", () => {
       Effect.gen(function* () {
         const previous = makeFaviconWebContents();
         const replacement = makeFaviconWebContents({ url: "https://example.com/" });
+        replacement.setLoading(true);
         let current = previous.webContents;
         let startReplacementRegistration: () => void = () => void 0;
         const replacementReady = new Promise<void>((resolve) => {

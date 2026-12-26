@@ -581,7 +581,7 @@ describe("mobile SQLite environment cache store", () => {
         yield* store.saveThread(ENVIRONMENT_ID, snapshot);
         const raw = memory.values.get(cacheId(ENVIRONMENT_ID, "thread", THREAD_ID))!;
         const encoded = JSON.parse(raw);
-        expect(encoded.schemaVersion).toBe(6);
+        expect(encoded.schemaVersion).toBe(COMPACT_THREAD_CACHE_SCHEMA_VERSION);
         expect(encoded.snapshot.turnItemsOmitLocalVisible).toBe(false);
         expect(encoded.snapshot.turnItemCount).toBe(2);
         expect(encoded.snapshot.projection.turnItems).toHaveLength(2);

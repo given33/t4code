@@ -1,6 +1,6 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ProjectCloneSnapshot } from "@t3tools/contracts/projectClone";
-import type * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -8,7 +8,11 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { addProjectToMachine, withDecodedBom } from "./addProjectToMachine";
 
 const { clonesAtom, startReply, startHandled, target } = vi.hoisted(() => ({
-  clonesAtom: { current: null as Atom.Writable<ReadonlyArray<ProjectCloneSnapshot>> | null },
+  clonesAtom: {
+    current: null as Atom.Writable<
+      AsyncResult.AsyncResult<ReadonlyArray<ProjectCloneSnapshot>>
+    > | null,
+  },
   startReply: { projectId: "" },
   startHandled: { resolve: () => {} },
   target: { projectRoot: "/work/repo", files: new Map<string, string>() },
@@ -37,11 +41,18 @@ vi.mock("@t3tools/client-runtime/state/runtime", async () => {
   };
 });
 vi.mock("../state/projectClones", async () => {
-  const { Atom } = await import("effect/reactivity");
-  clonesAtom.current = Atom.make<ReadonlyArray<ProjectCloneSnapshot>>([]);
-  return { environmentProjectClonesAtom: () => clonesAtom.current };
+  const Atom = await import("effect/reactivity/Atom");
+  const Result = await import("effect/reactivity/AsyncResult");
+  const snapshots = Atom.make<AsyncResult.AsyncResult<ReadonlyArray<ProjectCloneSnapshot>>>(
+    Result.initial(),
+  );
+  clonesAtom.current = snapshots;
+  const clones = Atom.map(snapshots, (result) => (Result.isSuccess(result) ? result.value : []));
+  return { environmentProjectClonesAtom: () => clones };
 });
-vi.mock("../state/sourceControl", () => ({ sourceControlEnvironment: {} }));
+vi.mock("../state/sourceControl", () => ({
+  sourceControlEnvironment: { projectClones: () => clonesAtom.current! },
+}));
 vi.mock("../state/projects", () => ({
   projectEnvironment: { readFile: vi.fn(), writeFile: "writeFile" },
 }));
@@ -82,7 +93,10 @@ describe("addProjectToMachine", () => {
       sequence,
     });
     const atom = clonesAtom.current!;
-    appAtomRegistry.set(atom, [snapshot("failed", "2026-12-09T10:00:00.000Z", 7)]);
+    appAtomRegistry.set(
+      atom,
+      AsyncResult.success([snapshot("failed", "2026-12-09T10:00:00.000Z", 7)]),
+    );
     const handled = new Promise<void>((resolve) => {
       startHandled.resolve = resolve;
     });
@@ -102,8 +116,14 @@ describe("addProjectToMachine", () => {
       { waitUntilReady: true },
     );
     await handled;
-    appAtomRegistry.set(atom, [snapshot("running", "2026-12-09T10:05:00.000Z", 8)]);
-    appAtomRegistry.set(atom, [snapshot("done", "2026-12-09T10:05:00.000Z", 9)]);
+    appAtomRegistry.set(
+      atom,
+      AsyncResult.success([snapshot("running", "2026-12-09T10:05:00.000Z", 8)]),
+    );
+    appAtomRegistry.set(
+      atom,
+      AsyncResult.success([snapshot("done", "2026-12-09T10:05:00.000Z", 9)]),
+    );
 
     await expect(added).resolves.toBe(reusedId);
   });
@@ -131,22 +151,25 @@ describe("addProjectToMachine", () => {
       { waitUntilReady: true },
     );
     await handled;
-    appAtomRegistry.set(clonesAtom.current!, [
-      {
-        projectId,
-        remoteUrl: "https://github.com/acme/repo.git",
-        destinationPath: "/work/repo",
-        repository: null,
-        phase: "done",
-        stage: "connecting",
-        percent: null,
-        detail: null,
-        error: null,
-        startedAt: "2026-12-09T10:00:00.000Z",
-        endedAt: null,
-        sequence: 1,
-      },
-    ]);
+    appAtomRegistry.set(
+      clonesAtom.current!,
+      AsyncResult.success([
+        {
+          projectId,
+          remoteUrl: "https://github.com/acme/repo.git",
+          destinationPath: "/work/repo",
+          repository: null,
+          phase: "done",
+          stage: "connecting",
+          percent: null,
+          detail: null,
+          error: null,
+          startedAt: "2026-12-09T10:00:00.000Z",
+          endedAt: null,
+          sequence: 1,
+        },
+      ]),
+    );
 
     await expect(added).resolves.toBe(projectId);
     expect([...target.files]).toEqual([["/work/repo/apps/web/.env", "KEY=value\n"]]);
