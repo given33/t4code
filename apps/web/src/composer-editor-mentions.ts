@@ -56,6 +56,9 @@ export type ComposerPromptSegment =
     };
 
 export interface ComposerPluginLinkCollectOptions {
+  readonly contextReferences?: ReadonlyArray<
+    ReturnType<typeof collectComposerContextReferences>[number]
+  >;
   readonly isKnownPluginLink?: (url: string) => boolean;
   readonly requireTrailingWhitespace?: boolean;
 }
@@ -149,7 +152,7 @@ export function collectComposerPromptInlineTokens(
       ? inlineTokens
       : [...inlineTokens, ...models].sort((left, right) => left.start - right.start);
   const citations = collectAssistantCitations(text);
-  const references = collectComposerContextReferences(text);
+  const references = options?.contextReferences ?? collectComposerContextReferences(text);
 
   // An unfinished @ mention can otherwise consume the start of a link label.
   const links = [

@@ -141,7 +141,6 @@ describe("editable math source", () => {
     "before $$x^2$$ after",
     "\\[\nx = 1\ny = 2\n\\]",
     "\\[\\text{use $browser then @README.md and **literal**}\\]",
-    "```math\nx_i + y_i\n```",
     "- **use** $x_i$ then @README.md",
     "**$x_i$** and **A $x_i$ B**",
     "| Name | Formula |\n| --- | --- |\n| Norm | $|x|$ |",
@@ -749,7 +748,7 @@ describe("composer rich text document model", () => {
     [
       "~~a~~~~b~~\n> q\nx\n> q\nabcde",
       "~~a~~~~b~~\n> q\nx\n> q\na".length,
-      "~~a~~~~b~~\n> q\nx\n> q\na".length,
+      "~~a~~~~b~~\n> q\n\nx\n> q\n\na".length,
     ],
     ["a\n---\n", "a".length, "a".length],
   ])("restores a caret in the glued draft %j on the same character", (value, caret, settled) => {
@@ -903,6 +902,13 @@ describe("composer rich text document model", () => {
     };
     expect(after.content.map((n) => n.type)).toEqual(["composer-skill", "text"]);
     expect(after.content[0]?.attrs?.skillName).toBe("my-skill");
+  });
+
+  it("round trips a math block and copies only the selected code inside its fences", () => {
+    const source = "```math\nx_i + y_i\n```";
+    const doc = buildDoc(source);
+    expect(serializeEditorDoc(doc).value).toBe(source);
+    expect(serializeSelection(doc, 1, doc.content.size - 1)).toBe("x_i + y_i");
   });
 
   it("builds math fences as code blocks", () => {
@@ -1155,7 +1161,7 @@ describe("pasting into a path query", () => {
   );
 
   it("still styles the text after the path", () => {
-    const doc = paste("Open @", "src/__test__.tsx and **this**\n- [ ] then __that__");
+    const doc = paste("Open @", "src/__test__.tsx and **this**\n- [ ] then **that**");
     expect(boldText(doc)).toEqual(["this", "that"]);
     expect(doc.lastChild!.type.name).toBe("taskList");
     expect(serializeEditorDoc(doc).value).toBe(
@@ -1164,7 +1170,7 @@ describe("pasting into a path query", () => {
   });
 
   it("parses markdown after Escape dismisses the path query", () => {
-    const doc = paste("Open @", "__hello__ world", false);
+    const doc = paste("Open @", "**hello** world", false);
     expect(boldText(doc)).toEqual(["hello"]);
     expect(serializeEditorDoc(doc).value).toBe("Open @**hello** world");
   });
@@ -1176,9 +1182,9 @@ describe("pasting into a path query", () => {
   });
 
   it("parses markdown when the paste does not continue a path query", () => {
-    expect(boldText(paste("Open ", "__test__ now"))).toEqual(["test"]);
-    expect(boldText(paste("Open @a ", "__b__"))).toEqual(["b"]);
-    expect(boldText(paste("Open @", " __b__"))).toEqual(["b"]);
+    expect(boldText(paste("Open ", "**test** now"))).toEqual(["test"]);
+    expect(boldText(paste("Open @a ", "**b**"))).toEqual(["b"]);
+    expect(boldText(paste("Open @", " **b**"))).toEqual(["b"]);
   });
 
   it("keeps a path literal after a partly styled query", () => {
@@ -1199,10 +1205,13 @@ describe("pasting into a path query", () => {
       paragraph.copy(paragraph.content.cut(0, paragraph.content.size - 1)),
     ]);
     expect(chipLast.firstChild!.lastChild!.type.name).toBe("composer-mention");
-    expect(boldText(paste(chipLast, "__b__"))).toEqual(["b"]);
+    expect(boldText(paste(chipLast, "**b**"))).toEqual(["b"]);
   });
 
   it("sends pasted double underscores as pasted", () => {
+    const literal = paste("Open @", "__hello__ world", false);
+    expect(boldText(literal)).toEqual([]);
+    expect(serializeEditorDoc(literal).value).toBe("Open @__hello__ world");
     const pasted = "#if defined(__i386__) || defined(__x86_64__)";
     expect(serializeEditorDoc(paste("", pasted, false)).value).toBe(pasted);
   });

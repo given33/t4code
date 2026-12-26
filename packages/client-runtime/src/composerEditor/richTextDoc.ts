@@ -1258,7 +1258,7 @@ export interface RichDocMap {
   readonly contextReferences: ReadonlyArray<ComposerContextReferenceOccurrence>;
 }
 
-function readAtomSource(node: ProseMirrorNode): string {
+export function readAtomSource(node: ProseMirrorNode): string {
   const attrs = node.attrs as Record<string, unknown>;
   switch (node.type.name) {
     case "composer-secret":
@@ -1266,6 +1266,7 @@ function readAtomSource(node: ProseMirrorNode): string {
     case "composer-model":
     case "composer-citation":
     case "composer-context-reference":
+    case "composer-plugin-link":
       return typeof attrs.source === "string" ? attrs.source : "";
     case "composer-skill": {
       const name = typeof attrs.skillName === "string" ? attrs.skillName : "";
