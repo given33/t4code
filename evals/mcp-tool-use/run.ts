@@ -445,7 +445,7 @@ export const McpToolUseCase = Schema.Struct({
     /**
      * Canned results by tool name. "default" uses the runner. DeviceError and PreviewAutomationError
      * reproduce tool failures; $peerFailure reproduces a peer transport error. $sequence returns
-     * consecutive results, then repeats the last one.
+     * consecutive results, then repeats the last one. $byArgs matches the first partial input.
      */
     mocks: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
     /** Regexes on one part of a shell command. A match wins over the shell simulator. */
@@ -1182,8 +1182,16 @@ export const makeSample = (testCase: McpToolUseCase, base: Base): Sample => {
   };
 };
 
-/** A `{"$sequence": [...]}` mock answers its nth call with the nth result, then repeats the last. */
-const nextMock = (sample: Sample, name: string, mock: unknown) => {
+/**
+ * A `{"$sequence": [...]}` mock answers its nth call with the nth result, then repeats the last.
+ * A `{"$byArgs": [{"args": {...}, "result": ...}]}` mock answers with the first entry whose `args`
+ * match the call partially, as `expect` matches them; with none, the runner's default.
+ */
+const nextMock = (sample: Sample, name: string, mock: unknown, input: unknown) => {
+  if (isRecord(mock) && Array.isArray(mock.$byArgs)) {
+    const hit = mock.$byArgs.find((entry) => isRecord(entry) && matches(entry.args ?? {}, input));
+    return isRecord(hit) ? hit.result : undefined;
+  }
   if (!isRecord(mock) || !Array.isArray(mock.$sequence) || mock.$sequence.length === 0) return mock;
   const n = sample.mockCalls.get(name) ?? 0;
   sample.mockCalls.set(name, n + 1);
@@ -2670,7 +2678,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
   ) {
     return failed("Give `themeId`, `appearance`, or both. `theme` needs a `themeId`.");
   }
-  const mock = nextMock(sample, name, testCase.setup.mocks?.[name]);
+  const mock = nextMock(sample, name, testCase.setup.mocks?.[name], input);
   if (isT3Name(call.name) && PREVIEW_TOOLS.has(name)) {
     if (testCase.setup.world?.browserAgentAccess === false)
       return failed(

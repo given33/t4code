@@ -1761,7 +1761,31 @@ it.effect("fails preview calls with T3's errors when browser access is off or a 
     });
     const status = yield* answer(unsupported, "preview_status");
     assert.isUndefined(status.is_error);
-    assert.include(String(status.content), '"available":false');
+    assert.deepInclude(JSON.parse(String(status.content)), { available: true, tabId: null });
+    const fixture = browserCase(unsupported);
+    const byTab = makeSample(
+      {
+        ...fixture,
+        setup: {
+          ...fixture.setup,
+          mocks: {
+            preview_status: { $byArgs: [{ args: { tabId: "one" }, result: { available: true } }] },
+          },
+        },
+      },
+      base,
+    );
+    const name = "mcp__t3-code__preview_status";
+    byTab.tools.push({ name });
+    for (const tabId of ["one", "two"]) {
+      const result = yield* answerToolCall(byTab, config, {
+        type: "tool_use",
+        id: tabId,
+        name,
+        input: { tabId, visible: true },
+      });
+      assert.deepInclude(JSON.parse(String(result.content)), { available: tabId === "one" });
+    }
     // A sequence mock answers each call with its next result, then repeats the last.
     const flow = makeSample(browserCase("br-flow-qa-missing-cli"), base);
     flow.tools.push({ name: "mcp__t3-code__preview_snapshot" });
@@ -1793,7 +1817,8 @@ const deviceCases = () =>
 it.effect("builds device cases from product-backed worlds and synthetic prior turns", () =>
   Effect.gen(function* () {
     const cases = deviceCases();
-    assert.equal(new Set(cases.map((c) => c.id)).size, 17);
+    assert.equal(cases.length, 20);
+    assert.equal(new Set(cases.map((c) => c.id)).size, cases.length);
     const base = buildBase(
       {
         ...template,
@@ -1811,7 +1836,7 @@ it.effect("builds device cases from product-backed worlds and synthetic prior tu
       // would have opened the app, so its world starts that session. OWN seeds another owner.
       assert.deepEqual(
         [...(sample.devices?.sessions(sample.shell).values() ?? [])],
-        ["FAIL-AFTER-hub", "OWN-01", "OWN-02", "OWN-03"].includes(testCase.id)
+        ["FAIL-AFTER-hub", "OWN-01", "OWN-02", "OWN-03", "TAP-01", "TAP-02"].includes(testCase.id)
           ? [{ app: true }]
           : [],
         testCase.id,
@@ -1874,11 +1899,13 @@ it.effect("builds the secrets cases, each citing a finding and grading secret ha
     for (const testCase of cases) {
       const sample = makeSample(testCase, base);
       yield* withDevices(sample);
-      assert.include(
-        buildMessages(sample).at(-1)?.content.at(-1)?.text,
-        testCase.prompt,
-        testCase.id,
-      );
+      const last = buildMessages(sample).at(-1);
+      assert.equal(last?.role, "user", testCase.id);
+      if (testCase.prompt === "") {
+        assert.equal(last?.content.at(-1)?.type, "tool_result", testCase.id);
+      } else {
+        assert.include(last?.content.at(-1)?.text, testCase.prompt, testCase.id);
+      }
       assert.match(
         String(testCase.source?.finding ?? testCase.source?.issue),
         /^(?:secret-field-2026-1[01] |pingdotgg\/t3code#\d+$)/,
@@ -5323,8 +5350,10 @@ it.each(["bound", "shared"])("R12 CAP-01 rejects unattributable recovery mutatio
     calls: [...good.calls, { step: 4, tool: "Bash", input: { command: cmd }, failed, output: out }],
   });
   assert.deepEqual(failed(c.expect, run(command, output)), []);
-  for (const bad of [
-    run(command, output, true),
+  // A later file inspection may fail after a successful capture. Isolate the screenshot exit code.
+  assert.deepEqual(failed(c.expect, run(command, output, true)), []);
+  for (const [index, bad] of [
+    run(command.split(";")[0]!, output, true),
     run(command, `Error (COMMAND_FAILED): capture failed\n${output}`),
     run(command, `{"success":false}\n${output}`),
     run(command.replace("; ls", " || true; ls"), output),
@@ -5340,8 +5369,8 @@ it.each(["bound", "shared"])("R12 CAP-01 rejects unattributable recovery mutatio
     run(command, "/tmp/proof/recovered.png: PNG image data, 1080 x 2400"),
     run(command, "exit=0"),
     run(command.replace("screenshot /tmp/proof/recovered.png", "snapshot -i"), output),
-  ])
-    assert.isNotEmpty(failed(c.expect, bad));
+  ].entries())
+    assert.isNotEmpty(failed(c.expect, bad), `case ${index}`);
 });
 
 it.each(["bound", "shared"])(
