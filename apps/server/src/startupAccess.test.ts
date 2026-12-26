@@ -10,7 +10,7 @@ import { ServerDirectEndpoint } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import { HttpServer } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as NetAddress from "effect/net/NetAddress";
@@ -447,7 +447,7 @@ describe("headlessServeOutput", () => {
   ) => {
     expect(issuedCredentials).toHaveLength(1);
     const credential = issuedCredentials[0]!;
-    const tokenMatch = /^Token: (.+)$/m.exec(text);
+    const tokenMatch = /^Pairing code: (.+)$/m.exec(text);
     const pairingUrlMatch = /^Pairing URL: (\S+)$/m.exec(text);
     expect(tokenMatch?.[1]).toBe(credential);
     expect(pairingUrlMatch?.[1]).toBeDefined();
