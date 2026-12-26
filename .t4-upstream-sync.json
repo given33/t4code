@@ -325,19 +325,9 @@
       "reason": "Upstream release.yml / generate-release-notes GraphQL batching; T4 owns its release-t4 pipeline."
     },
     {
-      "pr": 50581,
-      "sha": "3f49079806",
-      "reason": "Jira assignee-by-email filter depends on the permanently excluded upstream Jira standalone issue tracker; non-Jira shared issue filters remain aligned."
-    },
-    {
       "pr": 60872,
       "sha": "7fdaf2604f370abfa4579bec9c29e7c4ccd0056e",
       "reason": "Pure Jira-exclusive fix (packages/issue-tracker-jira/src/server/adf.ts + adf.test.ts); the standalone Jira tracker package is permanently excluded from T4, so every Jira-only commit auto-skips via redlinePathPatterns."
-    },
-    {
-      "pr": 38003,
-      "sha": "5340fcfc5f2b034f9029d26f02a75218a367e5a7",
-      "reason": "Foundational upstream Jira standalone issue tracker PR. Its Jira-exclusive package packages/issue-tracker-jira and tracker-jira.svg are permanently redlined; the PR was genuinely mixed (49 files) and its shared issue-tracker infrastructure hunks (IssueService, IssueDetailPanel, contracts/issue, source-control IssueTracker, registry/settings) were evaluated and reconciled during earlier syncs. Mixed Jira PRs still port their non-Jira files; only the Jira-exclusive subset is stripped."
     }
   ],
   "deferredPrs": [
