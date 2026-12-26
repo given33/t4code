@@ -1,13 +1,9 @@
-import {
-  presentThreadShell,
-  type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@t3tools/client-runtime/state/thread-outbox";
 import type { LocalThreadMessage } from "../lib/threadActivity";
-import { DEFAULT_PROVIDER_INTERACTION_MODE, DEFAULT_RUNTIME_MODE } from "@t3tools/contracts/providerPolicy";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import * as Atom from "effect/reactivity/Atom";
-import * as DateTime from "effect/DateTime";
 
 import { deriveThreadTitleFromPrompt } from "../lib/projectThreadStartTurn";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -169,45 +165,8 @@ export function pendingThreadCreationShell(
   if (!creation || !message.modelSelection) {
     return null;
   }
-  const timestamp = DateTime.makeUnsafe(message.createdAt);
-  return presentThreadShell(message.environmentId, {
-    id: message.threadId,
-    projectId: creation.projectId,
-    title: deriveThreadTitleFromPrompt(message.text),
-    providerInstanceId: message.modelSelection.instanceId,
-    modelSelection: message.modelSelection,
-    runtimeMode: message.runtimeMode ?? DEFAULT_RUNTIME_MODE,
-    interactionMode: message.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
-    branch: creation.branch,
-    pullRequests: [],
-    worktreePath: creation.workspaceMode === "worktree" ? null : creation.worktreePath,
-    linkedPullRequest: null,
-    branchPullRequest: null,
-    lineage: { rootThreadId: message.threadId, parentThreadId: null, relationshipToParent: null },
-    forkedFrom: null,
-    createdBy: "user",
-    creationSource: "mobile",
-    activeProviderThreadId: null,
-    latestRunId: null,
-    activeRunId: null,
-    status: "preparing",
-    pendingRuntimeRequest: null,
-    latestVisibleMessage: null,
-    latestUserMessageAt: timestamp,
-    hasActionableProposedPlan: false,
-    itemCount: 0,
-    visibleItemCount: 0,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-    archivedAt: null,
-    settledOverride: null,
-    settledAt: null,
-    unsettledAt: null,
-    snoozedUntil: null,
-    snoozedAt: null,
-    pinnedAt: null,
-    pinOrderKey: null,
-    activeOrderKey: null,
-    deletedAt: null,
-  });
+  return sharedPendingThreadCreationShell(
+    { ...message, creation, modelSelection: message.modelSelection },
+    deriveThreadTitleFromPrompt(message.text),
+  );
 }

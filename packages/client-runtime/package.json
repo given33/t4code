@@ -307,6 +307,7 @@
     "./thread-origin": "./src/threadOrigin.ts",
     "./thread-jump-hints": "./src/threadJumpHints.ts",
     "./state/saved-drafts": "./src/state/savedDrafts.ts",
+    "./state/thread-outbox": "./src/state/threadOutbox.ts",
     "./state/triage-target": "./src/state/triageTarget.ts",
     "./review-diff-reuse": "./src/reviewDiffReuse.ts",
     "./pull-request-activity-filter": "./src/pullRequestActivityFilter.ts",

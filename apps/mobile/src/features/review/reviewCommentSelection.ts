@@ -4,7 +4,6 @@ import {
   ReviewCommentContextRecord,
 } from "@t3tools/contracts/composerContext";
 import * as Schema from "effect/Schema";
-import { diffChangeMarker } from "@t3tools/shared/diffExcerpt";
 import {
   legacyReviewCommentSpans,
   parseLegacyReviewCommentBody,
@@ -20,22 +19,22 @@ import {
   buildReviewCommentContextRecord,
   formatReviewCommentContext,
   relocateReviewComment,
+  type ReviewCommentTarget as SharedReviewCommentTarget,
 } from "@t3tools/shared/reviewCommentFormat";
-
-export { formatReviewCommentContext };
 
 import type { ReviewRenderableFile, ReviewRenderableLineRow } from "./reviewModel";
 import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../../i18n/messages";
 
-export interface ReviewCommentTarget {
-  readonly sectionId: string;
-  readonly sectionTitle: string;
-  readonly filePath: string;
-  readonly lines: ReadonlyArray<ReviewRenderableLineRow>;
-  readonly startIndex: number;
-  readonly endIndex: number;
-}
+export {
+  buildReviewCommentTarget,
+  formatReviewCommentContext,
+  formatReviewSelectedRangeLabel,
+  getReviewUnifiedLineNumber,
+  getSelectedReviewCommentLines,
+} from "@t3tools/shared/reviewCommentFormat";
+
+export type ReviewCommentTarget = SharedReviewCommentTarget<ReviewRenderableLineRow>;
 
 export interface ReviewInlineComment {
   readonly id: string;
@@ -202,55 +201,6 @@ export function useReviewCommentTarget(): ReviewCommentTarget | null {
   ).target;
 }
 
-export function getSelectedReviewCommentLines(
-  target: ReviewCommentTarget,
-): ReadonlyArray<ReviewRenderableLineRow> {
-  return target.lines.slice(target.startIndex, target.endIndex + 1);
-}
-
-export function getReviewUnifiedLineNumber(line: ReviewRenderableLineRow): number | null {
-  return line.newLineNumber ?? line.oldLineNumber;
-}
-
-export function buildReviewCommentTarget(
-  target: Pick<ReviewCommentTarget, "sectionId" | "sectionTitle" | "filePath" | "lines">,
-  anchorIndex: number,
-  lineIndex: number,
-): ReviewCommentTarget {
-  return {
-    sectionId: target.sectionId,
-    sectionTitle: target.sectionTitle,
-    filePath: target.filePath,
-    lines: target.lines,
-    startIndex: Math.min(anchorIndex, lineIndex),
-    endIndex: Math.max(anchorIndex, lineIndex),
-  };
-}
-
-export function formatReviewSelectedRangeLabel(target: ReviewCommentTarget): string {
-  const lines = getSelectedReviewCommentLines(target);
-  const firstLine = lines[0]!;
-  const lastLine = lines[lines.length - 1]!;
-  const firstNumber = getReviewUnifiedLineNumber(firstLine);
-  const lastNumber = getReviewUnifiedLineNumber(lastLine);
-
-  if (firstNumber === null || lastNumber === null || firstNumber > lastNumber) {
-    return lines.length === 1 ? "line" : `${lines.length} lines`;
-  }
-
-  const firstMarker = diffChangeMarker(firstLine.change).trim();
-  const consistentMarker =
-    lines.every((line) => line.change === firstLine.change) && firstMarker.length > 0
-      ? diffChangeMarker(firstLine.change)
-      : "";
-
-  if (firstNumber === lastNumber) {
-    return `${consistentMarker}${firstNumber}`;
-  }
-
-  return `${consistentMarker}${firstNumber} to ${consistentMarker}${lastNumber}`;
-}
-
 function unescapeReviewCommentAttribute(value: string): string {
   return value
     .replace(/&lt;/g, "<")
@@ -310,6 +260,7 @@ export function reviewCommentChipLabel(
     ? `${label.slice(0, -rangeLabel.length)}${reviewCommentRangeText(rangeLabel, resolve)}`
     : label;
 }
+
 interface ReviewCommentBlock {
   readonly start: number;
   readonly end: number;
@@ -371,7 +322,6 @@ export function reviewCommentComposerDraft(target: ReviewCommentTarget, comment:
     ? { text: formatComposerContextReference(record), records: [record] }
     : upgradeLegacyContextMessage(formatReviewCommentContext(target, comment));
 }
-
 export function parseReviewInlineComments(
   value: string,
   context?: OrchestrationMessageContext,
@@ -406,7 +356,7 @@ export function parseReviewInlineComments(
       filePath: record.filePath,
       startIndex: record.startIndex,
       endIndex: record.endIndex,
-      rangeLabel: record.rangeLabel,
+      rangeLabel: reviewCommentRangeText(record.rangeLabel, resolve),
       text: record.text,
       diff: record.diff,
       ...(record.fenceLanguage !== undefined ? { fenceLanguage: record.fenceLanguage } : {}),

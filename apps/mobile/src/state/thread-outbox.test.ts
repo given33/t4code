@@ -1418,22 +1418,22 @@ describe("thread outbox", () => {
     ).toBe(true);
   });
 
-  it("retains queued messages when settings synchronization fails before startTurn", () => {
-    const deterministicFailure = new Error("Thread no longer exists");
-
-    expect(
-      resolveThreadOutboxFailureAction({
-        stage: "settings-sync",
-        error: deterministicFailure,
-        interrupted: false,
-      }),
-    ).toBe("retry");
-    expect(
-      resolveThreadOutboxFailureAction({
-        stage: "start-turn",
-        error: deterministicFailure,
-        interrupted: false,
-      }),
-    ).toBe("restore");
+  it("retries disconnections and restores deterministic failures at either delivery stage", () => {
+    const disconnected = new EnvironmentRpcUnavailableError({
+      environmentId: "environment-1",
+      message: "Home is not connected.",
+    });
+    for (const stage of ["settings-sync", "start-turn"] as const) {
+      expect(
+        resolveThreadOutboxFailureAction({ stage, error: disconnected, interrupted: false }),
+      ).toBe("retry");
+      expect(
+        resolveThreadOutboxFailureAction({
+          stage,
+          error: new Error("Thread no longer exists"),
+          interrupted: false,
+        }),
+      ).toBe("restore");
+    }
   });
 });
