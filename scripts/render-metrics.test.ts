@@ -9,20 +9,6 @@ import { nondeterministic, renderComparison, runOnce } from "./render-metrics.ts
 
 const mountReport = { commits: 2, renders: 10, components: { Row: 10 } };
 
-vi.mock("node:child_process", () => ({
-  spawnSync: (
-    _command: string,
-    _args: string[],
-    options: { env: { T3CODE_RENDER_REPORT_DIR: string } },
-  ) => {
-    NodeFS.writeFileSync(
-      NodePath.join(options.env.T3CODE_RENDER_REPORT_DIR, "mount.json"),
-      JSON.stringify(mountReport),
-    );
-    return { status: 0 };
-  },
-}));
-
 describe("runOnce", () => {
   it("collects the scenario reports when HOME has no .cache, then removes its report dir", () => {
     const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-render-metrics-"));
@@ -32,7 +18,10 @@ describe("runOnce", () => {
     vi.stubEnv("TEMP", home);
     vi.stubEnv("TMP", home);
     try {
-      expect(runOnce()).toEqual({ mount: mountReport });
+      const reports = runOnce((directory) => {
+        NodeFS.writeFileSync(NodePath.join(directory, "mount.json"), JSON.stringify(mountReport));
+      });
+      expect(reports).toEqual({ mount: mountReport });
       expect(NodeFS.readdirSync(home)).toEqual([]);
     } finally {
       vi.unstubAllEnvs();

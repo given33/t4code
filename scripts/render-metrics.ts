@@ -40,16 +40,20 @@ export type RenderMetrics = Readonly<Record<string, ScenarioReport>>;
 
 const root = NodePath.resolve(import.meta.dirname, "..");
 
-export function runOnce(): RenderMetrics {
+function runScenarios(directory: string): void {
+  const [command, commandArgs] = vitePlusCommand(["test", "run", "--project", "renders"]);
+  const result = NodeChildProcess.spawnSync(command, commandArgs, {
+    cwd: NodePath.join(root, "apps/web"),
+    env: { ...process.env, T3CODE_RENDER_REPORT_DIR: directory },
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  if (result.status !== 0) throw new Error(`render scenarios failed (exit ${result.status})`);
+}
+
+export function runOnce(run = runScenarios): RenderMetrics {
   const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-renders-"));
   try {
-    const [command, commandArgs] = vitePlusCommand(["test", "run", "--project", "renders"]);
-    const result = NodeChildProcess.spawnSync(command, commandArgs, {
-      cwd: NodePath.join(root, "apps/web"),
-      env: { ...process.env, T3CODE_RENDER_REPORT_DIR: directory },
-      stdio: ["ignore", "inherit", "inherit"],
-    });
-    if (result.status !== 0) throw new Error(`render scenarios failed (exit ${result.status})`);
+    run(directory);
     const files = NodeFS.readdirSync(directory)
       .filter((file) => file.endsWith(".json"))
       .toSorted();
@@ -123,7 +127,7 @@ if (import.meta.main) {
   const [command, ...args] = process.argv.slice(2);
   if (command === "run") {
     const runs = Number(option(args, "--runs") ?? 3);
-    const results = Array.from({ length: runs }, runOnce);
+    const results = Array.from({ length: runs }, () => runOnce());
     const unstable = nondeterministic(results);
     if (unstable.length) {
       for (const scenario of unstable) {
