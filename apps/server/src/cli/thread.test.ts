@@ -1,14 +1,13 @@
-// oxlint-disable effecttsgo/node-builtin-import -- The fixture creates directory junctions using the Windows-specific symlink type.
+// oxlint-disable effecttsgo/node-builtin-import -- Junction fixtures work without symlink privileges on Windows.
 import * as NodeFSP from "node:fs/promises";
+
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as ConfigProvider from "effect/ConfigProvider";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -22,7 +21,6 @@ import * as TestConsole from "effect/testing/TestConsole";
 import * as Command from "effect/cli/Command";
 import { vi } from "vite-plus/test";
 
-import * as McpBridge from "../mcp/AcpMcpStdioBridge.ts";
 import type { McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
 import {
   makePersistedServerRuntimeState,
@@ -38,27 +36,11 @@ import {
   waitForRun,
 } from "./thread.ts";
 
-vi.mock("../auth/EnvironmentAuth.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../auth/EnvironmentAuth.ts")>();
-  return {
-    ...actual,
-    layerRuntime: Layer.mock(actual.EnvironmentAuth)({
-      issueMcpClientSession: () =>
-        Effect.map(DateTime.now, (expiresAt) => ({
-          sessionId: AuthSessionId.make("test-session"),
-          token: "synthetic-token",
-          expiresAt,
-        })),
-      revokeSession: () => Effect.succeed(true),
-    }),
-  };
-});
+const provideToolSession = (call: McpToolSession["call"]) =>
+  Effect.provideService(ThreadToolSessionConnector, () => Effect.succeed({ call }));
 
 const threadId = ThreadId.make("thread-1");
 const runId = RunId.make("run-1");
-
-const provideToolSession = (call: McpToolSession["call"]) =>
-  Effect.provideService(ThreadToolSessionConnector, () => Effect.succeed({ call }));
 
 it.effect("list includes delegated threads across pages and still leaves out subagents", () =>
   Effect.gen(function* () {
@@ -102,29 +84,6 @@ it.effect("list includes delegated threads across pages and still leaves out sub
       delegatedFrom: { environmentId: "env-1", threadId: "remote", title: "Remote" },
     };
     const subagent = { ...item("child"), parentThreadId: "root", relationshipToParent: "subagent" };
-    const withSession = provideToolSession((tool, args) => {
-      if (tool === "t3_project_list")
-        return Effect.succeed({
-          structuredContent: {
-            projects: [{ id: projectId, title: "Project", workspaceRoot: baseDir }],
-            nextCursor: null,
-          },
-        });
-      if (tool === "t3_thread_list") {
-        const all = args.includeSubagents ? [root, subagent, delegated] : [root];
-        const cursor = Number(args.cursor);
-        return Effect.succeed({
-          structuredContent: {
-            projectId,
-            currentThreadId: null,
-            threads: all.slice(cursor, cursor + 2),
-            nextCursor: cursor + 2 < all.length ? cursor + 2 : null,
-            total: all.length,
-          },
-        });
-      }
-      return Effect.die(`unexpected ${tool} call`);
-    });
     yield* Command.runWith(threadCommand, { version: "0.0.0" })([
       "list",
       "--project",
@@ -132,7 +91,31 @@ it.effect("list includes delegated threads across pages and still leaves out sub
       "--json",
       "--base-dir",
       baseDir,
-    ]).pipe(withSession);
+    ]).pipe(
+      provideToolSession((tool, args) => {
+        if (tool === "t3_project_list")
+          return Effect.succeed({
+            structuredContent: {
+              projects: [{ id: projectId, title: "Project", workspaceRoot: baseDir }],
+              nextCursor: null,
+            },
+          });
+        if (tool === "t3_thread_list") {
+          const all = args.includeSubagents ? [root, subagent, delegated] : [root];
+          const cursor = Number(args.cursor);
+          return Effect.succeed({
+            structuredContent: {
+              projectId,
+              currentThreadId: null,
+              threads: all.slice(cursor, cursor + 2),
+              nextCursor: cursor + 2 < all.length ? cursor + 2 : null,
+              total: all.length,
+            },
+          });
+        }
+        return Effect.die(`unexpected ${tool} call`);
+      }),
+    );
     const listed = JSON.parse(String((yield* TestConsole.logLines).at(-1))) as Array<{
       threadId: string;
     }>;
@@ -299,41 +282,34 @@ it.effect("list shows that a thread is waiting for an answer, not only that it i
       createdAt: "2026-01-01T00:00:00.000Z",
       updatedAt: "2026-01-01T00:00:00.000Z",
     };
-    using _session = vi.spyOn(McpBridge, "mcpToolSession").mockReturnValue(
-      Effect.succeed({
-        call: (tool) => {
-          if (tool === "t3_project_list")
-            return Effect.succeed({
-              structuredContent: {
-                projects: [{ id: projectId, title: "Project", workspaceRoot: baseDir }],
-                nextCursor: null,
-              },
-            });
-          if (tool === "t3_thread_list")
-            return Effect.succeed({
-              structuredContent: {
-                projectId,
-                currentThreadId: null,
-                threads: [asking],
-                nextCursor: null,
-                total: 1,
-              },
-            });
-          if (tool === "t3_thread_read")
-            return Effect.succeed({
-              structuredContent: { thread: { ...asking, pendingRequestCount: 1 } },
-            });
-          return Effect.die(`unexpected ${tool} call`);
-        },
-      }),
-    );
     yield* Command.runWith(threadCommand, { version: "0.0.0" })([
       "list",
       "--project",
       projectId,
       "--base-dir",
       baseDir,
-    ]);
+    ]).pipe(
+      provideToolSession((tool) => {
+        if (tool === "t3_project_list")
+          return Effect.succeed({
+            structuredContent: {
+              projects: [{ id: projectId, title: "Project", workspaceRoot: baseDir }],
+              nextCursor: null,
+            },
+          });
+        if (tool === "t3_thread_list")
+          return Effect.succeed({
+            structuredContent: {
+              projectId,
+              currentThreadId: null,
+              threads: [asking],
+              nextCursor: null,
+              total: 1,
+            },
+          });
+        return Effect.die(`unexpected ${tool} call`);
+      }),
+    );
     const line = String(
       (yield* TestConsole.logLines).find((entry) => String(entry).startsWith("asking")),
     );
@@ -993,23 +969,6 @@ it.effect("configure sets the model, then prints what the thread now uses", () =
     });
     const calls: Array<unknown> = [];
     let modelSelection: unknown = { instanceId: "codex", model: "gpt-5.4" };
-    const withSession = provideToolSession((tool, args) => {
-      if (tool !== "t3_thread_configure") return Effect.die(`unexpected ${tool} call`);
-      calls.push(args);
-      const input = args as { readonly modelSelection?: unknown };
-      if (input.modelSelection !== undefined) {
-        modelSelection = input.modelSelection;
-        return Effect.succeed({ structuredContent: { sequence: 3 } });
-      }
-      return Effect.succeed({
-        structuredContent: {
-          threadId,
-          modelSelection,
-          runtimeMode: "full-access",
-          interactionMode: "default",
-        },
-      });
-    });
     yield* Command.runWith(threadCommand, { version: "0.0.0" })([
       "configure",
       threadId,
@@ -1021,7 +980,25 @@ it.effect("configure sets the model, then prints what the thread now uses", () =
       "reasoningEffort=high",
       "--base-dir",
       baseDir,
-    ]).pipe(withSession);
+    ]).pipe(
+      provideToolSession((tool, args) => {
+        if (tool !== "t3_thread_configure") return Effect.die(`unexpected ${tool} call`);
+        calls.push(args);
+        const input = args as { readonly modelSelection?: unknown };
+        if (input.modelSelection !== undefined) {
+          modelSelection = input.modelSelection;
+          return Effect.succeed({ structuredContent: { sequence: 3 } });
+        }
+        return Effect.succeed({
+          structuredContent: {
+            threadId,
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+          },
+        });
+      }),
+    );
     assert.deepStrictEqual(calls, [
       {
         threadId,
@@ -1253,6 +1230,12 @@ it.live("resolves a path inside a git worktree of the project's repository to th
     assert.deepStrictEqual(yield* resolveFrom([sample], worktree), sample);
     assert.deepStrictEqual(yield* resolveFrom([sample], path.join(worktree, "pkg")), sample);
     assert.deepStrictEqual(yield* resolveFrom([sample], worktree, "pkg/index.ts"), sample);
+    const worktreeAlias = path.join(root, "worktree-alias");
+    yield* Effect.promise(() => NodeFSP.symlink(worktree, worktreeAlias, "junction"));
+    assert.deepStrictEqual(
+      yield* resolveFrom([sample], worktreeAlias, "pkg/not-created/yet.ts"),
+      sample,
+    );
     assert.deepStrictEqual(yield* resolveFrom([featureProject], featureWorktree), featureProject);
     const ambiguous = yield* Effect.flip(resolveFrom([sample, featureProject], featureWorktree));
     assert.strictEqual(ambiguous._tag, "ThreadUsageError");
