@@ -1,16 +1,23 @@
-import { IsoDateTime, type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import type { Project } from "@t3tools/contracts/project";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 
-import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { makeMcpTestBaseLayer } from "../../testkit/McpToolkitSupport.ts";
+import { makePullRequestServiceHarness } from "../../testkit/PullRequestServiceHarness.ts";
 import * as GitManager from "../git/GitManager.ts";
 import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
 import { ProjectService } from "../project/ProjectService.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
+
+const base = makeMcpTestBaseLayer({ name: "t4-services" });
+const pullRequests = Layer.effect(
+  PullRequestService.PullRequestService,
+  Effect.map(makePullRequestServiceHarness({ providers: [] }), (harness) => harness.service),
+);
 
 /** Projects and thread shells a T4 service reads but never writes. */
 export const layerProjectsAndThreads = (
@@ -18,34 +25,28 @@ export const layerProjectsAndThreads = (
   threads: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>,
 ) =>
   Layer.mergeAll(
-    Layer.mock(ProjectService)({
-      getById: (projectId) => Effect.succeed(Option.fromNullishOr(projects.get(projectId))),
-      snapshot: Effect.succeed({
-        snapshotSequence: 1,
-        projects: [...projects.values()],
-        updatedAt: IsoDateTime.make("2026-11-27T00:00:00.000Z"),
-      } as never),
-    }),
-    Layer.mock(OrchestratorV2)({
-      getThreadShell: (threadId) => Effect.succeed(threads.get(threadId) ?? null),
-    }),
+    Layer.effect(
+      ProjectService,
+      Effect.map(
+        makePullRequestServiceHarness({ providers: [], projects: [...projects.values()] }),
+        (harness) => harness.projectService,
+      ),
+    ),
+    Layer.effect(
+      OrchestratorV2,
+      Effect.map(OrchestratorV2, (real) =>
+        OrchestratorV2.of({
+          ...real,
+          getThreadShell: (threadId) => Effect.succeed(threads.get(threadId) ?? null),
+        }),
+      ),
+    ).pipe(Layer.provide(base)),
   );
 
-/** Services the active-wait wiring declares but its tests never reach. */
-export const layerUnusedSecretsAndProjects = Layer.merge(
-  Layer.mock(ServerSecretStore.ServerSecretStore)({}),
-  Layer.mock(ProjectService)({}),
-);
-
-/** A git status cache and terminal list with nothing to report. */
 export const layerQuietGitAndTerminals = Layer.merge(
-  Layer.mock(GitManager.GitManager)({
-    invalidateStatus: () => Effect.void,
-  }),
-  Layer.mock(TerminalManager.TerminalManager)({
-    listMetadata: Effect.succeed([]),
-  }),
-);
+  GitManager.layer.pipe(Layer.provide(pullRequests)),
+  Layer.effect(TerminalManager.TerminalManager, TerminalManager.TerminalManager),
+).pipe(Layer.provide(base));
 
 /** Every project resolves to one GitHub repository checked out at `workspaceRoot`. */
 export const layerAddressedGitHubProject = (input: {
@@ -53,23 +54,34 @@ export const layerAddressedGitHubProject = (input: {
   readonly owner: string;
   readonly name: string;
 }) =>
-  Layer.mock(PullRequestService.PullRequestService)({
-    pollsChecks: () => false,
-    addressedProject: (projectId: ProjectId) =>
-      Effect.succeed({
-        projectId,
-        workspaceRoot: input.workspaceRoot,
-        repositoryIdentity: {
-          provider: "github",
-          canonicalKey: `github.com/${input.owner}/${input.name}`,
-          displayName: `${input.owner}/${input.name}`,
-          owner: input.owner,
-          name: input.name,
-          locator: {
-            source: "git-remote",
-            remoteName: "origin",
-            remoteUrl: `https://github.com/${input.owner}/${input.name}.git`,
-          },
-        },
-      } as never),
-  });
+  Layer.effect(
+    PullRequestService.PullRequestService,
+    Effect.map(PullRequestService.PullRequestService, (real) =>
+      PullRequestService.PullRequestService.of({
+        ...real,
+        pollsChecks: () => false,
+        addressedProject: (projectId: ProjectId) =>
+          Effect.succeed({
+            id: projectId,
+            title: input.name,
+            workspaceRoot: input.workspaceRoot,
+            defaultModelSelection: null,
+            scripts: [],
+            createdAt: "2026-11-27T00:00:00.000Z",
+            updatedAt: "2026-11-27T00:00:00.000Z",
+            repositoryIdentity: {
+              provider: SourceControlProviderKind.make("github"),
+              canonicalKey: `github.com/${input.owner}/${input.name}`,
+              displayName: `${input.owner}/${input.name}`,
+              owner: input.owner,
+              name: input.name,
+              locator: {
+                source: "git-remote" as const,
+                remoteName: "origin",
+                remoteUrl: `https://github.com/${input.owner}/${input.name}.git`,
+              },
+            },
+          }),
+      }),
+    ),
+  ).pipe(Layer.provide(pullRequests));

@@ -15,14 +15,8 @@ import * as Terminal from "effect/Terminal";
 import * as TestConsole from "effect/testing/TestConsole";
 import * as Command from "effect/cli/Command";
 import * as Tailscale from "@t3tools/tailscale";
-import { afterEach, vi } from "vite-plus/test";
-
-// The tests must not depend on Tailscale running on the machine that runs them.
-vi.mock("@t3tools/tailscale", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@t3tools/tailscale")>()),
-  readTailscaleStatus: () => Effect.fail("Tailscale is not running in tests"),
-  readTailscaleProfiles: () => Effect.fail("Tailscale is not running in tests"),
-}));
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { makeTailscaleSpawner } from "../tailscaleServe.testkit.ts";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
@@ -60,6 +54,48 @@ const TAGGED_HOST: Tailscale.TailscaleStatus = {
   unidentifiedPeers: [],
   users: [{ userId: "123", loginName: "me@example.com" }],
 };
+
+const tailscaleCli = (status?: Tailscale.TailscaleStatus) =>
+  makeTailscaleSpawner((args) => {
+    if (status === undefined) return { code: 1, stderr: "failed to connect to local tailscaled" };
+    switch (args.join(" ")) {
+      case "status --json":
+        return {
+          code: 0,
+          stdout: JSON.stringify({
+            Version: status.version,
+            BackendState: status.backendState,
+            Self: {
+              ID: status.selfNodeId,
+              UserID: status.selfUserId,
+              Tags: status.selfTags,
+              DNSName: status.magicDnsName,
+              TailscaleIPs: status.tailnetIpv4Addresses,
+            },
+            User: Object.fromEntries(
+              status.users.map((user) => [user.userId, { LoginName: user.loginName }]),
+            ),
+            CurrentTailnet: { MagicDNSEnabled: status.magicDnsEnabled },
+          }),
+        };
+      case "serve status --json":
+        return {
+          code: 0,
+          stdout: JSON.stringify({
+            TCP: { 443: { HTTPS: true } },
+            Web: {
+              [status.magicDnsName + ":443"]: {
+                Handlers: { "/": { Proxy: "http://127.0.0.1:3773" } },
+              },
+            },
+          }),
+        };
+      case "serve --https=443 --set-path=/ off":
+        return { code: 0 };
+      default:
+        return { code: 1, stderr: "unsupported command" };
+    }
+  });
 
 const none = Option.none<boolean>();
 const off = { tailscale: false, connect: false, lan: false };
@@ -204,8 +240,6 @@ const answering = (text: string) =>
 it.layer(
   Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, FetchHttpClient.layer),
 )("t3 up", (it) => {
-  afterEach(() => vi.restoreAllMocks());
-
   it.effect.each<{
     readonly label: string;
     readonly installed: boolean;
@@ -588,7 +622,6 @@ it.layer(
           `${baseDir}/userdata/tailscale-serve-claim.json`,
           input.serveRecord,
         );
-        vi.spyOn(Tailscale, "releaseTailscaleServe").mockReturnValue(Effect.succeed(true));
       }
       if (input.serverHoldsLock === true) {
         // A running server already migrated its database before acquiring the ownership lock.
@@ -606,9 +639,6 @@ it.layer(
           `{"version":1,"pid":${process.pid},"port":3773,"origin":"http://127.0.0.1:3773","startedAt":"2026-10-31T00:00:00.000Z"}`,
         );
       }
-      if (input.tailscale !== undefined) {
-        vi.spyOn(Tailscale, "readTailscaleStatus").mockReturnValue(Effect.succeed(input.tailscale));
-      }
       let installs = 0;
       let restarts = 0;
       const status = {
@@ -617,50 +647,50 @@ it.layer(
         current: input.installed,
         ...input.status,
       };
-      vi.spyOn(BootService, "layer").mockReturnValue(
-        Layer.succeed(
-          BootService.BootService,
-          BootService.BootService.of({
-            status: Effect.succeed(status),
-            withStopped: (operation) => operation,
-            restart: Effect.sync(() => restarts++).pipe(
-              Effect.andThen(
-                input.restartFails === true
-                  ? Effect.fail(new BootService.BootServiceCommandError({ step: "restart" }))
-                  : Effect.succeed("restarted" as const),
-              ),
-            ),
-            install: () =>
-              status.otherBaseDir !== undefined
-                ? Effect.fail(
-                    new BootService.BootServiceOtherBaseDirError({
-                      installedBaseDir: status.otherBaseDir,
-                      baseDir,
-                    }),
-                  )
-                : input.installFails === true
-                  ? Effect.fail(
-                      new BootService.BootServicePrerequisiteError({ problem: "linger-disabled" }),
-                    )
-                  : Effect.sync(() => {
-                      installs++;
-                      return {
-                        program: ["t3"],
-                        baseDir,
-                        unitPath: status.unitPath,
-                        logPath: status.logPath,
-                      };
-                    }),
-            uninstall: Effect.succeed(false),
-          }),
+      const bootService = BootService.BootService.of({
+        status: Effect.succeed(status),
+        withStopped: (operation) => operation,
+        restart: Effect.sync(() => restarts++).pipe(
+          Effect.andThen(
+            input.restartFails === true
+              ? Effect.fail(new BootService.BootServiceCommandError({ step: "restart" }))
+              : Effect.succeed("restarted" as const),
+          ),
         ),
-      );
+        install: () =>
+          status.otherBaseDir !== undefined
+            ? Effect.fail(
+                new BootService.BootServiceOtherBaseDirError({
+                  installedBaseDir: status.otherBaseDir,
+                  baseDir,
+                }),
+              )
+            : input.installFails === true
+              ? Effect.fail(
+                  new BootService.BootServicePrerequisiteError({ problem: "linger-disabled" }),
+                )
+              : Effect.sync(() => {
+                  installs++;
+                  return {
+                    program: ["t3"],
+                    baseDir,
+                    unitPath: status.unitPath,
+                    logPath: status.logPath,
+                  };
+                }),
+        uninstall: Effect.succeed(false),
+      });
 
       if (input.answer !== undefined) yield* asTerminal;
       const run = input.reportStatus
         ? Command.runWith(statusCommand, { version: packageJson.version })
         : Command.runWith(upCommand, { version: packageJson.version });
       const { exit, lines } = yield* run(["--base-dir", baseDir, ...input.args]).pipe(
+        Effect.provideService(BootService.BootService, bootService),
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          tailscaleCli(input.tailscale),
+        ),
         Effect.provideService(HostProcess.Environment, {}),
         input.answer === undefined
           ? (effect) => effect

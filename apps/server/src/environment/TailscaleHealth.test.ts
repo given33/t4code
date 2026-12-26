@@ -168,28 +168,25 @@ describe("classifyTailscaleHealth", () => {
 });
 
 describe("TailscaleHealth", () => {
-  it.effect("reports nothing and runs no CLI while this machine shows no sign of Tailscale", () =>
-    Effect.gen(function* () {
+  it.effect("reports nothing and runs no CLI while this machine shows no sign of Tailscale", () => {
+    const reads: string[] = [];
+    const status = Effect.sync(() => {
+      reads.push("status");
+      return running;
+    });
+    const host = Layer.succeed(TailscaleHost.TailscaleHost, {
+      inUse: Effect.succeed(false),
+      status,
+      freshStatus: status,
+      snapshot: Effect.succeed(null),
+      currentLocalIpv4Addresses: () => new Set<string>(),
+      whois: () =>
+        Effect.sync(() => reads.push("whois")).pipe(Effect.andThen(Effect.fail(exitError()))),
+    });
+    return Effect.gen(function* () {
       const health = yield* TailscaleHealth.TailscaleHealth;
       expect(yield* health.check).toBeUndefined();
-    }).pipe(
-      Effect.provide(
-        TailscaleHealth.layer.pipe(
-          Layer.provide(
-            Layer.succeed(
-              TailscaleHost.TailscaleHost,
-              TailscaleHost.TailscaleHost.of({
-                inUse: Effect.succeed(false),
-                status: Effect.die("must not read Tailscale"),
-                freshStatus: Effect.die("must not read Tailscale"),
-                snapshot: Effect.succeed(null),
-                currentLocalIpv4Addresses: () => new Set(),
-                whois: () => Effect.die("must not read Tailscale"),
-              }),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
+      expect(reads).toEqual([]);
+    }).pipe(Effect.provide(TailscaleHealth.layer.pipe(Layer.provide(host))));
+  });
 });

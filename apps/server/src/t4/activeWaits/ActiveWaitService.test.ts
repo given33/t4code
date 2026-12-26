@@ -1,5 +1,3 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProjectTodoUnavailableError } from "@t3tools/contracts/t4/projectTodo";
@@ -11,14 +9,8 @@ import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
-import * as Receipts from "../../orchestration-v2/CommandReceiptStore.ts";
-import * as ServerConfig from "../../config.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as Registry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
-import * as Replay from "../../../testkit/ProviderReplayHarness.ts";
-import * as Sqlite from "../../persistence/Sqlite.ts";
-import * as ServerSettings from "../../serverSettings.ts";
 import {
   adapter,
   createThread,
@@ -40,7 +32,7 @@ import * as ThreadTaskReactor from "../threadTasks/ThreadTaskReactor.ts";
 import * as ThreadTaskService from "../threadTasks/ThreadTaskService.ts";
 import * as ActiveWaitBus from "./ActiveWaitBus.ts";
 import * as ActiveWaitService from "./ActiveWaitService.ts";
-import { layerUnusedSecretsAndProjects } from "../T4Services.testkit.ts";
+import { makeMcpTestBaseLayer } from "../../../testkit/McpToolkitSupport.ts";
 
 const makeControlledDatabase = () => {
   const control = { failNext: 0, beforeRead: Effect.void as Effect.Effect<void> };
@@ -507,25 +499,15 @@ it.effect("unwatches a single peer task, a single CI watch, or everything at onc
 );
 
 it.effect("server T4 services share one bus between producers and the active-waits stream", () => {
-  const sqlite = Sqlite.layerMemory;
-  const core = Layer.mergeAll(
-    Replay.layerWithRegistry(
-      { name: "active-waits-wiring" },
-      Registry.layerFromAdapters([adapter as ProviderAdapter.ProviderAdapter["Service"]]),
-      { databaseLayer: sqlite, runEffectWorker: false },
-    ),
-    Receipts.layer.pipe(Layer.provide(sqlite)),
-    sqlite,
-    ServerSettings.layerTest(),
-    ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t4-active-waits-wiring-" }).pipe(
-      Layer.provide(NodeServices.layer),
-    ),
-    layerUnusedSecretsAndProjects,
-    NodeCrypto.layer,
-    makeDriversLayer(makeController()),
-  );
+  const core = makeMcpTestBaseLayer({
+    name: "active-waits-wiring",
+    prefix: "t4-active-waits-wiring-",
+    adapterRegistry: Registry.layerFromAdapters([
+      adapter as ProviderAdapter.ProviderAdapter["Service"],
+    ]),
+  });
   const layer = T4Services.makeLayer(T4Sqlite.layerMemory).pipe(
-    Layer.provideMerge(Threads.layer.pipe(Layer.provide(core))),
+    Layer.provideMerge(makeDriversLayer(makeController())),
     Layer.provideMerge(core),
   );
   return Effect.gen(function* () {

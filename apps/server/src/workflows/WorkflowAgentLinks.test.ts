@@ -18,7 +18,7 @@ import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as PeerNameLookup from "../peer/PeerNameLookup.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as TailscaleHost from "../tailscale/TailscaleHost.ts";
+import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
 import * as WorkflowAgentLinks from "./WorkflowAgentLinks.ts";
 
 const isFailure = Schema.is(OrchestratorMcpFailure);
@@ -46,25 +46,11 @@ const peerLinksLayer = (disabledByOrg?: string) => {
   const node = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
   const config = ServerConfig.layerTest(process.cwd(), { prefix: "t3-workflow-agent-links-" });
   const secrets = ServerSecretStore.layer.pipe(Layer.provide(config), Layer.provide(node));
-  const environment = ServerEnvironment.layer.pipe(
-    Layer.provide(
-      Layer.succeed(
-        TailscaleHost.TailscaleHost,
-        TailscaleHost.TailscaleHost.of({
-          inUse: Effect.succeed(false),
-          status: Effect.die("status is unused in WorkflowAgentLinks.test"),
-          freshStatus: Effect.die("freshStatus is unused in WorkflowAgentLinks.test"),
-          snapshot: Effect.succeed(null),
-          currentLocalIpv4Addresses: () => new Set(),
-          whois: () => Effect.die("whois is unused in WorkflowAgentLinks.test"),
-        }),
-      ),
-    ),
-    Layer.provide(secrets),
-    Layer.provide(settings),
-    Layer.provide(config),
-    Layer.provide(node),
-  );
+  const descriptor = descriptorOf("env-a", "Workflow host");
+  const environment = Layer.succeed(ServerEnvironment.ServerEnvironment, {
+    getEnvironmentId: Effect.succeed(descriptor.environmentId),
+    getDescriptor: Effect.succeed(descriptor),
+  });
   return PeerLinks.layer.pipe(
     Layer.provide(
       Layer.succeed(PeerNameLookup.Resolver, {

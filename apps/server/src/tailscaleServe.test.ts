@@ -9,15 +9,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
-import * as Sink from "effect/Sink";
-import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as TailscaleServe from "./tailscaleServe.ts";
-import { layerServerAddress } from "./tailscaleServe.testkit.ts";
+import { layerServerAddress, makeTailscaleSpawner } from "./tailscaleServe.testkit.ts";
 
-const encoder = new TextEncoder();
 const SERVE_PORT = 18443;
 const OTHER_PORT = 18444;
 const LOCAL_TARGET = "http://127.0.0.1:18638";
@@ -152,32 +149,7 @@ const makeFakeTailscale = (options: FakeOptions) => {
     }
     return { code: 1, stderr: "unexpected command" };
   };
-  const spawner = ChildProcessSpawner.make((command) => {
-    const { args } = command as unknown as { readonly args: ReadonlyArray<string> };
-    const result = handle(args);
-    const exitCode =
-      result === undefined
-        ? Effect.never
-        : Effect.succeed(ChildProcessSpawner.ExitCode(result.code)).pipe(
-            Effect.delay(result.ackDelay ?? 0),
-          );
-    return Effect.succeed(
-      ChildProcessSpawner.makeHandle({
-        pid: ChildProcessSpawner.ProcessId(1),
-        exitCode,
-        exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
-        isRunning: Effect.succeed(false),
-        kill: () => Effect.void,
-        unref: Effect.succeed(Effect.void),
-        stdin: Sink.drain,
-        stdout: Stream.make(encoder.encode(result?.stdout ?? "")),
-        stderr: Stream.make(encoder.encode(result?.stderr ?? "")),
-        all: Stream.empty,
-        getInputFd: () => Sink.drain,
-        getOutputFd: () => Stream.empty,
-      }),
-    );
-  });
+  const spawner = makeTailscaleSpawner(handle);
   return { state, spawner, mappingApplied, platform: options.platform ?? "linux" };
 };
 
