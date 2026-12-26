@@ -314,7 +314,7 @@ import {
   type ThreadFeedLatestRun,
   messageFoldRunId,
   threadFeedEntryMatchesSource,
-} from "../../lib/threadActivity";
+} from "@t3tools/client-runtime/work-log/thread-feed";
 import {
   createWorkRowCopyCoordinator,
   type WorkRowCopyCoordinator,
@@ -2431,11 +2431,12 @@ function renderFeedEntry(
 
   if (entry.type === "viewed-images") {
     const thumbnailWidth = Math.floor((props.contentWidth - VIEWED_IMAGE_GAP) / 2);
+    const images = entry.images.filter((image) => !image.pending);
     return (
       <View className="flex-row flex-wrap pb-2" style={{ gap: VIEWED_IMAGE_GAP }}>
-        {entry.paths.map((path) => (
-          <View key={path} style={{ width: thumbnailWidth }}>
-            {props.renderViewedImage(path, undefined, thumbnailWidth)}
+        {images.map((image) => (
+          <View key={image.path} style={{ width: thumbnailWidth }}>
+            {props.renderViewedImage(image.path, image.dimensions, thumbnailWidth)}
           </View>
         ))}
       </View>
@@ -3125,6 +3126,9 @@ function renderFeedEntry(
       </Animated.View>
     );
   }
+
+  // T4 has no home-widget feature; the shared feed keeps the variant for upstream parity but never emits it.
+  if (entry.type === "home-widget") return null;
 
   if (entry.activities[0]?.projectedItem.item.type === "subagent") {
     return (

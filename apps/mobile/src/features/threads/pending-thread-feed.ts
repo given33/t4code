@@ -5,7 +5,7 @@ import {
   LIVE_ACTIVITY_ROW_ID,
   terminalAnswerIds,
   type ThreadFeedEntry,
-} from "../../lib/threadActivity";
+} from "@t3tools/client-runtime/work-log/thread-feed";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { threadHasCaughtUpTo } from "@t3tools/client-runtime/state/threads";
 import { resolveUserMessageGrouping } from "@t3tools/client-runtime/user-message";

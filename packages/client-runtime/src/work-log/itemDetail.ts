@@ -8,7 +8,11 @@ import type {
 import { commandItemOutput } from "@t3tools/shared/commandOutput";
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
-import { collectToolFilePaths, isJavaScriptReplTool } from "@t3tools/shared/toolActivity";
+import {
+  collectToolFilePaths,
+  isJavaScriptReplTool,
+  truncatedCommandNotificationPrefix,
+} from "@t3tools/shared/toolActivity";
 import {
   compactDynamicToolOutput,
   mcpToolResultOutput,
@@ -207,6 +211,17 @@ export function toolArgumentLanguage(
 // Strings match whole so numbers inside them are skipped. Scan only parsed JSON: every string closes.
 const JSON_TOKEN = /("(?:[^"\\]|\\.)*")(\s*:)?|[{}[\]]|(-?\d+(?:\.\d+)?)(?:[eE][+-]?\d+)?/g;
 
+/** Normalizes a decimal to `<sign><digits>e<exponent>` so `1.50` and `15e-1` compare equal. */
+function decimalKey(number: string): string {
+  const [, sign = "", whole = "", fraction = "", exponent = "0"] =
+    /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(number) ?? [];
+  const digits = (whole + fraction).replace(/^0+/, "");
+  let end = digits.length;
+  while (end > 0 && digits[end - 1] === "0") end--;
+  if (end === 0) return "0";
+  return `${sign}${digits.slice(0, end)}e${Number(exponent) - fraction.length + digits.length - end}`;
+}
+
 /**
  * Keep raw JSON when parsing would drop a repeated key or change a number's value, or when
  * stringifying would move a key: array-index keys always come first, in ascending order.
@@ -236,7 +251,8 @@ function hasLossyJson(json: string): boolean {
     if (
       !Number.isFinite(value) ||
       Object.is(value, -0) ||
-      (Number.isInteger(value) && !Number.isSafeInteger(value))
+      (Number.isInteger(value) && !Number.isSafeInteger(value)) ||
+      decimalKey(token) !== decimalKey(String(value))
     ) {
       return true;
     }
@@ -298,7 +314,7 @@ export function toolCallLines(input: {
   readonly args?: unknown;
 }): {
   readonly command: string | null;
-  readonly args: ReadonlyArray<readonly [string, string]> | null;
+  readonly args: ReadonlyArray<ToolArgument> | null;
   readonly argsText: string | null;
 } {
   if (input.command !== undefined) {
@@ -307,20 +323,26 @@ export function toolCallLines(input: {
   }
   const args = input.args;
   if (isRecord(args) && !isSummarizedValue(args)) {
-    const entries = Object.entries(args).flatMap(
-      ([key, value]): Array<readonly [string, string]> => {
-        if (value === undefined) return [];
-        // An empty string or null can be the point of a call (a clear or reset), so show it.
-        return [
-          [
-            key,
+    const entries = Object.entries(args).flatMap(([key, value]): ToolArgument[] => {
+      if (value === undefined) return [];
+      // An empty string or null can be the point of a call (a clear or reset), so show it.
+      return [
+        {
+          key,
+          text:
             typeof value === "string" && value !== ""
               ? value
               : (JSON.stringify(value) ?? String(value)),
-          ],
-        ];
-      },
-    );
+          inlineJson:
+            value === null ||
+            typeof value === "boolean" ||
+            typeof value === "number" ||
+            (key === "include" &&
+              Array.isArray(value) &&
+              value.every((item) => typeof item === "string")),
+        },
+      ];
+    });
     return { command: null, args: entries.length > 0 ? entries : null, argsText: null };
   }
   return { command: null, args: null, argsText: formatToolValue(args) };
@@ -357,6 +379,13 @@ export function turnItemNeedsDetailFetch(item: OrchestrationV2TurnItem): boolean
       return item.outputOmitted === true;
     case "dynamic_tool":
       return item.outputOmitted === true || isSummarizedValue(item.input);
+    case "notification":
+      return (
+        item.detailTruncated === true ||
+        (!item.detail?.trim() &&
+          item.runId !== null &&
+          truncatedCommandNotificationPrefix(item) !== undefined)
+      );
     default:
       return false;
   }
@@ -602,8 +631,28 @@ function fileSearchResultsText(results: ReadonlyArray<OrchestrationV2FileSearchR
     : groups.map((lines) => lines.join("\n")).join("\n\n");
 }
 
+export function fileSearchFailureText(
+  item: Extract<OrchestrationV2TurnItem, { type: "file_search" }>,
+): string | null {
+  if (item.status !== "failed" || item.results?.length !== 1) return null;
+  const result = item.results[0];
+  if (!result || result.line !== undefined || result.column !== undefined) return null;
+  // Adapters record unstructured failures as a single preview under the search root.
+  const preview = result.preview?.trim();
+  if (!preview) return null;
+  const error = preview.startsWith("{") ? parseJson(preview) : undefined;
+  return isRecord(error) &&
+    Object.keys(error).length === 1 &&
+    typeof error.message === "string" &&
+    error.message.trim()
+    ? error.message.trim()
+    : preview;
+}
+
 export function turnItemOutputText(item: OrchestrationV2TurnItem): string | null {
   switch (item.type) {
+    case "notification":
+      return item.detail?.trim() || null;
     case "command_execution": {
       const output = commandItemOutput(item);
       return output?.trim() ? output : null;
@@ -611,7 +660,10 @@ export function turnItemOutputText(item: OrchestrationV2TurnItem): string | null
     case "dynamic_tool":
       return item.outputOmitted === true ? null : dynamicToolOutputText(item);
     case "file_search":
-      return item.results?.length ? fileSearchResultsText(item.results) : null;
+      return (
+        fileSearchFailureText(item) ??
+        (item.results?.length ? fileSearchResultsText(item.results) : null)
+      );
     case "web_search":
       return item.results?.length
         ? item.results
@@ -676,7 +728,7 @@ export function turnItemHasDetail(item: OrchestrationV2TurnItem): boolean {
     case "user_input_request":
       return item.questions.length > 0;
     case "notification":
-      return Boolean(item.detail?.trim());
+      return Boolean(item.detail?.trim()) || turnItemNeedsDetailFetch(item);
     case "system_notice":
       return item.message.trim().length > 0;
     case "error":

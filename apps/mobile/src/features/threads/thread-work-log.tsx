@@ -94,7 +94,7 @@ import {
   formatItemFullDetail,
   type ThreadFeedActivity,
   workEntryRowLabel,
-} from "../../lib/threadActivity";
+} from "@t3tools/client-runtime/work-log/thread-feed";
 import type { WorkRowCopyRequest } from "./t4/workRowCopyCoordinator";
 import {
   isJsonToolText,
@@ -1680,7 +1680,8 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                     theme={props.themeAppearance}
                   />
                 ) : null,
-                ...(call.args ?? []).map(([key, value]) => {
+                ...(call.args ?? []).map((argument) => {
+                  const { key, text: value } = argument;
                   const language =
                     key === "html"
                       ? "html"
@@ -2057,6 +2058,7 @@ function toolGroupSummarySymbolName(kind: ToolGroupSummaryKind): AppSymbolName {
     case "browser":
     case "search":
       return { ios: "globe", android: "public" };
+    case "file-search":
     case "code-search":
       return "magnifyingglass";
     case "other":

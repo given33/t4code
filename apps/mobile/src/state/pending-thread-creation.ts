@@ -1,6 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@t3tools/client-runtime/state/thread-outbox";
-import type { LocalThreadMessage } from "../lib/threadActivity";
+import type { LocalThreadMessage } from "@t3tools/client-runtime/work-log/thread-feed";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import * as Atom from "effect/reactivity/Atom";

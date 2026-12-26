@@ -25,7 +25,12 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { viewedImageMarkdownSource } from "@t3tools/shared/markdownLinks";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import { formatTokens } from "@t3tools/shared/usageFormat";
-import { classifyToolActivity, fileChangeOperation } from "@t3tools/shared/toolActivity";
+import {
+  classifyToolActivity,
+  collectToolFilePaths,
+  fileChangeOperation,
+  formatSearchToolLabel,
+} from "@t3tools/shared/toolActivity";
 import { toolOutputIndicatesFailure } from "@t3tools/shared/toolOutput";
 
 import {
@@ -199,6 +204,7 @@ export type ToolGroupAction =
   | "thread-create"
   | "browser"
   | "device"
+  | "file-search"
   | "code-search"
   | "search"
   | "other"
@@ -586,7 +592,7 @@ export function latestRunningWork<T>(
     const entry = runningEntryOf(item);
     if (entry === null) continue;
     const action = toolGroupAction(entry);
-    const lookup = action === "read" || action === "search" || action === "code-search";
+    const lookup = action === "read" || action === "file-search" || action === "code-search";
     if (latest === undefined) {
       if (!lookup) return item;
       latest = item;
@@ -607,10 +613,18 @@ function computeToolGroupAction(entry: WorkLogPresentationEntry): ToolGroupActio
   if (entry.itemType === "approval_request" || entry.itemType === "user_input_request") {
     return workLogEntryIsToolLike(entry) ? "other" : "update";
   }
+  const item = entry.structuredPayload;
+  if (item?.type === "file_search" && item.title && item.pattern) {
+    // File globs and content searches historically share the same wire item type.
+    const globLabel = formatSearchToolLabel({ globPattern: item.pattern });
+    if (globLabel && (item.title === globLabel || item.title.startsWith(`${globLabel} in `))) {
+      return "file-search";
+    }
+  }
   const data = asRecord(entry.toolData) ?? {};
   const toolName =
-    entry.structuredPayload?.type === "dynamic_tool"
-      ? entry.structuredPayload.toolName
+    item?.type === "dynamic_tool"
+      ? item.toolName
       : typeof data.toolName === "string"
         ? data.toolName
         : entry.toolTitle;
@@ -733,21 +747,33 @@ export function resolveViewedImageAsset(
   return { resource: media.resource, alt: media.name, srcFragment: media.srcFragment };
 }
 
+function toolGroupEntryFiles(
+  action: "edit" | "read",
+  entry: WorkLogPresentationEntry,
+): ReadonlyArray<string> {
+  if (action === "edit") return entry.changedFiles ?? [];
+  const item = entry.structuredPayload;
+  return collectToolFilePaths(
+    item?.type === "dynamic_tool" ? { input: item.input } : entry.toolData,
+  );
+}
+
 function toolGroupActionCount(
   action: ToolGroupAction,
   entries: ReadonlyArray<WorkLogPresentationEntry>,
 ): number {
-  if (action !== "edit") return entries.length;
-  const changedFiles = new Set<string>();
-  let editsWithoutFileDetails = 0;
+  if (action !== "edit" && action !== "read") return entries.length;
+  const files = new Set<string>();
+  let entriesWithoutFiles = 0;
   for (const entry of entries) {
-    if (!entry.changedFiles || entry.changedFiles.length === 0) {
-      editsWithoutFileDetails += 1;
+    const entryFiles = toolGroupEntryFiles(action, entry);
+    if (entryFiles.length === 0) {
+      entriesWithoutFiles += 1;
     } else {
-      for (const file of entry.changedFiles) changedFiles.add(file);
+      for (const file of entryFiles) files.add(file);
     }
   }
-  return changedFiles.size + editsWithoutFileDetails;
+  return files.size + entriesWithoutFiles;
 }
 
 function toolGroupActionLabel(action: ToolGroupAction, count: number, resolve: M): string {
@@ -872,6 +898,8 @@ function toolGroupActionLabel(action: ToolGroupAction, count: number, resolve: M
           },
         )}`,
       );
+    case "file-search":
+      return resolve(msg("Searched files"));
     case "code-search":
       return resolve(
         msg`${plural(
@@ -1302,15 +1330,12 @@ export function liveThoughtLine(detail: string, sliceSource?: (text: string) => 
   return firstSentence(text) ?? text;
 }
 
+// T4: providers without explicit final_answer/commentary phases can emit a full draft or report
+// mid-run before another tool call. Keep those substantive replies visible instead of folding them.
 const SUBSTANTIVE_REPLY_CHAR_THRESHOLD = 280;
 const SUBSTANTIVE_STRUCTURED_CHAR_THRESHOLD = 40;
 const SUBSTANTIVE_MULTIPARAGRAPH_CHAR_THRESHOLD = 80;
 
-/**
- * Providers without explicit `final_answer` phase tags can emit a full draft or report mid-run
- * before running another tool call. Keep those substantive replies visible instead of hiding them
- * inside the collapsed "Worked for" fold alongside brief progress commentary.
- */
 export function isSubstantiveAssistantReply(text: string, phase?: string | null): boolean {
   if (phase === "final_answer") return true;
   if (phase === "commentary") return false;

@@ -1,7 +1,13 @@
-import type { OrchestrationV2GetTurnItemInput, OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2GetTurnItemInput,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 
-import { formatItemFullDetail, type ThreadFeedActivity } from "../../../lib/threadActivity";
+import {
+  formatItemFullDetail,
+  type ThreadFeedActivity,
+} from "@t3tools/client-runtime/work-log/thread-feed";
 
 const COPY_DETAIL_FETCH_TIMEOUT_MS = 3_000;
 

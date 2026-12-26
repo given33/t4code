@@ -326,20 +326,23 @@ function ToolCallBody(
       <ToolOutputImages {...props} />
       {call.args ? (
         <div className="text-foreground/85">
-          {call.args.map(([key, value]) => (
-            <div key={key}>
-              <span className="text-muted-foreground">{key} </span>
-              {key === "html" ? (
-                <StructuredValue value={value} language="html" />
-              ) : key === "code" && isJavaScriptReplTool(props.toolName) ? (
-                <StructuredValue value={value} language="typescript" />
-              ) : isJsonToolText(value) ? (
-                <StructuredValue value={value} language="json" />
-              ) : (
-                value
-              )}
-            </div>
-          ))}
+          {call.args.map((argument) => {
+            const { key, text: value } = argument;
+            return (
+              <div key={key}>
+                <span className="text-muted-foreground">{key} </span>
+                {key === "html" ? (
+                  <StructuredValue value={value} language="html" />
+                ) : key === "code" && isJavaScriptReplTool(props.toolName) ? (
+                  <StructuredValue value={value} language="typescript" />
+                ) : isJsonToolText(value) ? (
+                  <StructuredValue value={value} language="json" />
+                ) : (
+                  value
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : null}
       {call.argsText ? <StructuredValue value={call.argsText} highlightJson /> : null}

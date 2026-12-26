@@ -45,7 +45,7 @@ import {
   isMobileUserInputOptionSelected,
   splitRecommendedOptionLabel,
 } from "./mobilePendingUserInput";
-import type { PendingUserInput } from "../../lib/threadActivity";
+import type { PendingUserInput } from "@t3tools/client-runtime/work-log/thread-feed";
 
 export interface PendingUserInputCardProps {
   readonly environmentId: EnvironmentId;

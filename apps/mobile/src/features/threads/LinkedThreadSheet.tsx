@@ -41,7 +41,7 @@ import {
   formatItemFullDetail,
   type ThreadFeedActivity,
   type ThreadFeedEntry,
-} from "../../lib/threadActivity";
+} from "@t3tools/client-runtime/work-log/thread-feed";
 import { useConnectLinkedEnvironment, useLinkedThreadView } from "../../state/linkedThread";
 import { peerLinkEnvironment } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
@@ -91,7 +91,7 @@ function ActivityRow(props: {
             : null;
   const callText = call
     ? (call.command ??
-      call.args?.map(([key, value]) => `${key}: ${value}`).join("\n") ??
+      call.args?.map((argument) => `${argument.key}: ${argument.text}`).join("\n") ??
       call.argsText)
     : null;
   const body = !open
