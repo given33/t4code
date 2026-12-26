@@ -104,6 +104,23 @@ import { shouldTypeToFocusComposer } from "~/components/chat/composerFocusRedire
 
 // Real worker imports and WASM initialization can exceed waitFor's default second
 // when the full browser project runs concurrently on CI.
+async function firstDocumentHtml(worker: Worker, result: OfficeWorkerResult) {
+  if (result.type === "document") return result.pages[0]!.html;
+  if (result.type !== "epub") throw new Error("Expected document or EPUB");
+  const chapter = new Promise<OfficeWorkerResult>((resolve) => {
+    worker.addEventListener(
+      "message",
+      (event: MessageEvent<OfficeWorkerResult>) => resolve(event.data),
+      { once: true },
+    );
+  });
+  worker.postMessage({ type: "epub-page", index: result.first }, []);
+  const page = await chapter;
+  if (page.type !== "epub-page" || !("html" in page.result))
+    throw new Error("Expected EPUB chapter");
+  return page.result.html;
+}
+
 describe("bounded binary previews", () => {
   it("preserves length-delimited local and global PAX attributes", async () => {
     const encode = (value: string) => new TextEncoder().encode(value);
@@ -192,14 +209,9 @@ describe("bounded binary previews", () => {
         ["world.txt", 5, "1969-12-31T00:00:00.000Z"],
         ["short.txt", 3, "1969-12-30T00:00:00.000Z"],
         ["again.txt", 5, "1969-12-31T00:00:00.000Z"],
-        ...[
-          "original.txt",
-          "alias.txt",
-          "chain.txt",
-          "pax-link.txt",
-          "gnu-link.txt",
-          "original.txt",
-        ].map((path) => [path, 11, "1970-01-01T00:00:00.000Z"]),
+        ...["alias.txt", "chain.txt", "pax-link.txt", "gnu-link.txt", "original.txt"].map(
+          (path) => [path, 11, "1970-01-01T00:00:00.000Z"],
+        ),
       ]);
       const entry = await request({ type: "entry", path: "café\n9 size=1\nname.txt" });
       if (entry.type !== "entry") throw new Error("Expected entry");
@@ -210,6 +222,9 @@ describe("bounded binary previews", () => {
       if (reopened.type !== "entry") throw new Error("Expected entry");
       expect(new TextDecoder().decode(reopened.bytes)).toBe("hello");
       expect(reopened.bytes.buffer.byteLength).toBe(5);
+      const replacement = await request({ type: "entry", path: "original.txt" });
+      if (replacement.type !== "entry") throw new Error("Expected the latest entry");
+      expect(new TextDecoder().decode(replacement.bytes)).toBe("replacement");
       for (const path of ["alias.txt", "chain.txt", "pax-link.txt", "gnu-link.txt"]) {
         const linked = await request({ type: "entry", path });
         if (linked.type !== "entry") throw new Error("Expected hard link entry");
@@ -237,11 +252,7 @@ describe("bounded binary previews", () => {
         bytes: unresolved.buffer,
       });
       if (skipped.type !== "archive") throw new Error("Expected archive");
-      expect(skipped.entries.map((entry) => entry.path)).toEqual([
-        "later.txt",
-        "folder/",
-        "replaced.txt",
-      ]);
+      expect(skipped.entries.map((entry) => entry.path)).toEqual(["later.txt", "folder/"]);
       expect(await request({ type: "entry", path: "replaced.txt" })).toEqual({
         type: "error",
         code: "archive-entry-unavailable",
@@ -1464,13 +1475,14 @@ describe("large text preview recovery", () => {
       await screen.rerender(view(1_000_000));
       await vi.waitFor(() => {
         expect(visibleRow().dataset.previewRow).toBe(before);
+        // One scroll pixel maps to a fractional row offset, rounded up to whole CSS pixels.
         expect(
           Math.abs(
             visibleRow().getBoundingClientRect().top -
               viewport().getBoundingClientRect().top -
               offset,
           ),
-        ).toBeLessThan(Math.max(5, visibleRow().offsetHeight / 29 + 1));
+        ).toBeLessThan(Math.max(5, Math.ceil(visibleRow().offsetHeight / 29) + 1));
       });
     },
   );
@@ -1855,14 +1867,15 @@ it("clears an Office metadata error when the same URL becomes previewable", asyn
   await using screen = await render(
     <OfficeFilePreview src={src} name="report.docx" kind="docx" sizeBytes={51 * 1024 * 1024} />,
   );
-  await vi.waitFor(() => expect(screen.container.textContent).toContain("under 50 MB"));
+  await expect.element(screen.getByRole("button", { name: "Load anyway" })).toBeVisible();
+  expect(screen.container.textContent).toContain("51.0 MB");
   await screen.rerender(
     <OfficeFilePreview src={src} name="report.docx" kind="docx" sizeBytes={100} />,
   );
   await vi.waitFor(() =>
     expect(screen.container.querySelector('[aria-label="Loading file"]')).not.toBeNull(),
   );
-  expect(screen.container.textContent).not.toContain("under 50 MB");
+  await expect.element(screen.getByRole("button", { name: "Load anyway" })).not.toBeInTheDocument();
   resolveBody("invalid-office-file");
   await vi.waitFor(() => expect(screen.container.textContent).toContain("not a readable ZIP"), {
     timeout: 10_000,
@@ -1982,7 +1995,7 @@ describe("attachment HTML preview recovery", () => {
       "fetch",
       vi.fn(async () => new Response("<p>Captured HTML</p>")),
     );
-    const file = new Blob([new Uint8Array([0x3c, 0x70, 0x3e, 0xe9])], { type: "text/html" });
+    const file = new Blob([new Uint8Array([0x3c, 0x70, 0x3e, 0])], { type: "text/html" });
     await using screen = await render(
       <AttachmentFilePreview
         name="document.html"
@@ -1992,11 +2005,14 @@ describe("attachment HTML preview recovery", () => {
       />,
     );
     await toggleMode(screen, "Show HTML source");
-    await vi.waitFor(() => expect(alert(screen)?.textContent).toContain("not UTF-8"));
+    await expect.element(screen.getByText("No preview for this file")).toBeVisible();
+    expect(screen.container.querySelector("iframe")).toBeNull();
 
     await toggleMode(screen, "Show rendered page");
     expect(alert(screen)).toBeNull();
-    expect(screen.container.querySelector("iframe")?.title).toBe("document.html");
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector("iframe")?.title).toBe("document.html"),
+    );
   });
 });
 
@@ -3130,9 +3146,11 @@ it.each(["rtf", "epub", "ods"] as const)(
         if (result.type !== "ods") throw new Error("Expected spreadsheet");
         expect(result.sheets[0]!.rows).toEqual([["North", "150"]]);
       } else {
-        expect(result.type).toBe("document");
-        if (result.type !== "document") throw new Error("Expected document");
-        const body = new DOMParser().parseFromString(result.pages[0]!.html, "text/html").body;
+        expect(result.type).toBe(kind === "epub" ? "epub" : "document");
+        const body = new DOMParser().parseFromString(
+          await firstDocumentHtml(worker, result),
+          "text/html",
+        ).body;
         if (kind === "epub") {
           expect(body.querySelectorAll("br")).toHaveLength(2);
           expect(body.querySelectorAll("hr")).toHaveLength(1);
@@ -3311,10 +3329,10 @@ it.each(["epub", "odt", "ipynb", "html", "encoded-html", "jpg-html"] as const)(
           }
           if (width !== 2) expect(result.cells[0]!.outputs[0]!.text).toBe("retained caption");
         } else {
-          expect(result.type).toBe("document");
-          if (result.type !== "document") throw new Error("Expected document");
-          expect(result.pages[0]!.html.includes("<img")).toBe(width === 2);
-          expect(result.pages[0]!.html).toContain("retained caption");
+          expect(result.type).toBe(kind === "epub" ? "epub" : "document");
+          const html = await firstDocumentHtml(worker, result);
+          expect(html.includes("<img")).toBe(width === 2);
+          expect(html).toContain("retained caption");
         }
       } finally {
         worker.terminate();
@@ -3347,14 +3365,9 @@ it.each([
   );
 });
 
-it.each([
-  ["firmware", "Save it to open in an app that supports this format."],
-  [".cache", "Save it to open in an app that supports this format."],
-  ["a.dir/firmware", "Save it to open in an app that supports this format."],
-  ["blob.foo", "Save it to open in an app that supports foo files."],
-] as const)(
-  "describes unsupported binary attachment %s without misreading its name as an extension",
-  async (name, expected) => {
+it.each(["firmware", ".cache", "a.dir/firmware", "blob.foo"])(
+  "offers to save unsupported binary attachment %s without treating its name as a format",
+  async (name) => {
     const file = new Blob([new Uint8Array([0, 1, 2, 3])], { type: "application/octet-stream" });
     await using screen = await render(
       <AttachmentFilePreview name={name} mimeType={file.type} sizeBytes={file.size} file={file} />,
@@ -3362,6 +3375,7 @@ it.each([
     await expect
       .element(screen.getByText("No preview for this file", { exact: true }))
       .toBeVisible();
-    await expect.element(screen.getByText(expected, { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("This file contains binary data.")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Save file" })).toBeEnabled();
   },
 );

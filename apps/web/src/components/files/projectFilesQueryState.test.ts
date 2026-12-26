@@ -96,6 +96,10 @@ describe("project files queries", () => {
     expect(getUnsavedProjectFile(environmentId, "/repo", "convex.json")).toBeNull();
     reopened.dispose();
     drainRegistryTasks();
+    // The saved overlay must cover the stale read until both reach the file cache's idle TTL.
+    expect(appAtomRegistry.getNodes().has(optimisticFile)).toBe(true);
+    await vi.advanceTimersByTimeAsync(5 * 60_000 + 1_000);
+    drainRegistryTasks();
     expect(appAtomRegistry.getNodes().has(optimisticFile)).toBe(false);
   });
 
