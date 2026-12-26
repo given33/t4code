@@ -21,7 +21,10 @@ import { pullRequestTabOffset } from "./pullRequestTabScroll";
 import { guideFocusedRows, type GuideDiffFocus } from "./guide/guideDiffFocus";
 import { PullRequestGuideContent } from "./guide/PullRequestGuideScreen";
 import { useReviewGuidesEnabled } from "./guide/useReviewGuide";
-import { filterPullRequestActivity, type ActivityFilter } from "./pullRequestActivityFilter";
+import {
+  filterPullRequestActivity,
+  type ActivityFilter,
+} from "@t3tools/client-runtime/pull-request-activity-filter";
 import { PullRequestActivityFilters } from "./PullRequestActivityFilters";
 import { usePullRequestActivityFilter } from "./usePullRequestActivityFilter";
 import type { LegendListRef } from "@legendapp/list/react-native";
@@ -65,7 +68,7 @@ import {
 } from "@t3tools/client-runtime/state/pull-requests";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { pullRequestReviewKey } from "./pullRequestReviewDrafts";
+import { pullRequestReviewKey } from "@t3tools/client-runtime/pull-request-review-drafts";
 import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { workflowRunsAboutPullRequest } from "@t3tools/client-runtime/workflows";
@@ -172,7 +175,7 @@ function usePullRequestActivityRows(
   const navigation = useNavigation();
   const messages = useMessages();
   const result = useEnvironmentQuery(composerPullRequests.activity(requestTarget(params)));
-  const filtered = result.data ? filterPullRequestActivity(result.data, filter) : null;
+  const filtered = result.data ? filterPullRequestActivity(result.data, filter, provider) : null;
   const rows = (() => {
     if (!filtered) return [];
     const rows = pullRequestTimelineRows(

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { clearSubmittedReview, type ReviewDraft } from "./pullRequestReviewDrafts";
+import {
+  clearSubmittedReview,
+  type ReviewDraft,
+} from "@t3tools/client-runtime/pull-request-review-drafts";
 const comment = {
   id: "one",
   path: "renamed.ts",

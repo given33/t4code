@@ -280,6 +280,7 @@
     "./project-content-search": "./src/projectContentSearch.ts",
     "./work-log/syntax-tokens": "./src/work-log/syntaxTokens.ts",
     "./thread-link-picker": "./src/threadLinkPicker.ts",
+    "./pull-request-list": "./src/pullRequestList.ts",
     "./pull-request-list-merge": "./src/pullRequestListMerge.ts",
     "./pull-request-stack": "./src/pullRequestStack.ts",
     "./pull-request-review-drafts": "./src/pullRequestReviewDrafts.ts",

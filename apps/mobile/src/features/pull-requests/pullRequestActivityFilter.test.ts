@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import { IsoDateTime } from "@t3tools/contracts/baseSchemas";
 import type { PullRequestActivity, PullRequestActor } from "@t3tools/contracts/pullRequest";
-import { DEFAULT_ACTIVITY_FILTER, filterPullRequestActivity } from "./pullRequestActivityFilter";
+import {
+  DEFAULT_ACTIVITY_FILTER,
+  filterPullRequestActivity,
+} from "@t3tools/client-runtime/pull-request-activity-filter";
 
 const date = IsoDateTime.make("2026-10-11T00:00:00.000Z");
 const human: PullRequestActor = { login: "reader", name: null, avatarUrl: null };
