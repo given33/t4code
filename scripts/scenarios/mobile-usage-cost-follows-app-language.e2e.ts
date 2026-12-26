@@ -47,7 +47,6 @@ test("Mobile Usage formats costs in German", IOS, async ({ t3, app, screen, devi
           instance: {
             driver: ProviderDriverKind.make("pi"),
             enabled: true,
-            usageAccess: "allowed",
             config: { binaryPath: path.join(MOBILE_T3_HOME, "bin", "no-model") },
             environment: [
               { name: "PI_CODING_AGENT_SESSION_DIR", value: sessionDir, sensitive: false },
