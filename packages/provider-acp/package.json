@@ -17,9 +17,6 @@
     "./testing": "./src/testing.ts",
     "./server/elicitationForm": "./src/server/elicitationForm.ts"
   },
-  "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
-  },
   "dependencies": {
     "@t3tools/contracts": "workspace:*",
     "@t3tools/provider-core": "workspace:*",

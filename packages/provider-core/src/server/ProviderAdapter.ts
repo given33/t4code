@@ -974,6 +974,11 @@ export interface ProviderAdapterSessionRuntime {
   readonly releaseOnNetworkChange?: Effect.Effect<boolean>;
   /** Whether something outside T3 deleted or replaced the program this process runs. */
   readonly programReplaced?: Effect.Effect<boolean>;
+  /**
+   * Called before Force stop closes the session. Set it when the process can outlive its session,
+   * so that this one ends with it and serves no later session.
+   */
+  readonly retireProcess?: Effect.Effect<void>;
   /** A steering interrupt can leave session-owned work that an explicit Stop must end. */
   readonly closeSessionOnStop?: true;
   readonly getModelContextWindow?: (
@@ -1004,6 +1009,18 @@ export interface ProviderAdapterSessionRuntime {
     /** The run this load is for, when it continues a run a server restart cut off. */
     readonly restartContinuationRunId?: RunId;
   }) => Effect.Effect<OrchestrationV2ProviderThread, ProviderAdapterError>;
+  /**
+   * How a native subagent's first run since `startedAt` ended, waiting for it if it still runs.
+   * Undefined if the session itself tracks the subagent, is already asked, unloads `providerThread`,
+   * or gets only errors for minutes.
+   */
+  readonly subagentOutcome?: (input: {
+    /** The loaded parent thread. */
+    readonly providerThread: OrchestrationV2ProviderThread;
+    readonly subagentId: OrchestrationV2Subagent["id"];
+    readonly nativeThreadId: string;
+    readonly startedAt: NonNullable<OrchestrationV2Subagent["startedAt"]>;
+  }) => Effect.Effect<ProviderAdapterSubagentOutcome | undefined, ProviderAdapterError>;
   /**
    * Stops what a restart load keeps running for `runId`, once that run ended for good before
    * its turn started. A load for another run is left alone.
