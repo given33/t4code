@@ -320,6 +320,8 @@ it("disables macOS window dragging in native fullscreen and restores it on exit"
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
   let setFullscreen: (fullscreen: boolean) => void;
   using _bridge = stubGlobal("desktopBridge", {
+    onTrackpadScrollBegin: () => () => {},
+    onTrackpadScrollEnd: () => () => {},
     getWindowFullscreenState: () => true,
     onWindowFullscreenStateChange: (listener: (fullscreen: boolean) => void) => {
       setFullscreen = listener;

@@ -114,7 +114,7 @@ const shellAtom = Atom.family((_id: string) => Atom.make<unknown>(null));
 const environmentIdsAtom = Atom.make<ReadonlyArray<string>>([]);
 const identitiesAtom = Atom.make<
   ReadonlyArray<{ readonly environmentId: string; readonly label: string }>
->([]);
+>([]).pipe(Atom.keepAlive);
 const noRequestsAtom = Atom.make<ReadonlyMap<string, "approval" | "user_input">>(new Map());
 const noDelegatedAtom = Atom.make<ReadonlySet<string>>(new Set<string>());
 const projectsAtom = Atom.make(
@@ -350,12 +350,18 @@ it("presents completion notifications and sound as soon as the shell completes",
       latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" },
     }),
   );
+  await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
   expect(TestNotification.sent.map((sent) => sent.title)).toEqual(["Thread completed"]);
   expect(state.sound).toHaveBeenCalledWith("completion", expect.any(Function));
 });
 
 it.each([
-  { client: "desktop app", when: "at startup", bridge: {}, beforeGesture: 1 },
+  {
+    client: "desktop app",
+    when: "at startup",
+    bridge: { getClientPlatform: () => "linux" },
+    beforeGesture: 1,
+  },
   { client: "browser", when: "on the first gesture", bridge: undefined, beforeGesture: 0 },
 ])("readies notification sound in the $client $when", async ({ bridge, beforeGesture }) => {
   await using app = setup();
@@ -489,6 +495,7 @@ it.each([false, true])(
       latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:05:00.000Z" },
     });
     state.shells.set("one", completed);
+    await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
     state.shells.set("one", { ...completed, status: "cached" });
     expect(TestNotification.sent.map(({ title }) => title)).toEqual(["Thread completed"]);
     state.shells.set("one", continued ? shell() : completed);
@@ -517,7 +524,7 @@ it("opening a thread or removing its environment closes only its in-app toasts, 
     shell({ ...completed, hasPendingApprovals: true }, { ...completed, id: "other" }),
   );
   state.shells.set("two", shell(completed));
-  expect(state.toast).toHaveBeenCalledTimes(4);
+  await vi.waitFor(() => expect(state.toast).toHaveBeenCalledTimes(4));
 
   app.openThread("one", "thread");
   expect(state.closeToast.mock.calls).toEqual([["one-completed"], ["one-approval"]]);
@@ -542,15 +549,18 @@ it("includes the renamed environment label in desktop and in-app notifications w
     latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:05:00.000Z" },
   };
   state.shells.set("one", shell(completed));
-  expect(TestNotification.sent.at(-1)?.options.body).toBe("Work · Test thread");
+  await vi.waitFor(() =>
+    expect(TestNotification.sent.at(-1)?.options.body).toBe("Work - Test thread"),
+  );
 
   state.inApp = true;
   focused = true;
   state.shells.set("two", shell(completed));
+  await vi.waitFor(() => expect(state.toast).toHaveBeenCalledOnce());
   expect(state.toast).toHaveBeenLastCalledWith(
     expect.objectContaining({
       title: "Thread completed",
-      description: "Home · Test thread",
+      description: "Home - Test thread",
     }),
   );
   registry.set(identitiesAtom, []);

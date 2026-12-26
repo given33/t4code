@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import {
+  AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
+} from "@t3tools/contracts/auth";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -19,7 +22,7 @@ import { filesystemEnvironment } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
 import { sourceControlEnvironment } from "../state/sourceControl";
 import { openThreadWorkspaceDialog } from "../state/threadWorkspace";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 const createdProject = {
   _tag: "Success",
@@ -149,7 +152,7 @@ vi.mock("../state/environments", async (original) => ({
         entry: { target: { _tag: "PrimaryConnectionTarget" } },
         serverConfig: {
           environment: { platform: { os: "linux" }, capabilities: { projectCloneTracking: true } },
-          settings: { addProjectBaseDirectory: "/workspace/" },
+          settings: { sourceControlHosts: {}, addProjectBaseDirectory: "/workspace/" },
           newProjectsRoot: "/workspace/",
           providers: [],
         },
@@ -163,7 +166,7 @@ vi.mock("../state/environments", async (original) => ({
               entry: { target: { _tag: "BearerConnectionTarget", connectionId: "saved:remote" } },
               serverConfig: {
                 environment: { platform: { os: "linux" }, capabilities: {} },
-                settings: { addProjectBaseDirectory: "/remote/" },
+                settings: { sourceControlHosts: {}, addProjectBaseDirectory: "/remote/" },
                 providers: scopes.remoteProviders,
               },
             },
@@ -464,7 +467,7 @@ it.each([
   try {
     await using screen = await render(<CommandPalette>{null}</CommandPalette>);
     const finish = await startLateProjectAdd("Local folder", "/workspace/added", draftId);
-    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("{Escape}{Escape}{Escape}");
     await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
     await act(() => {
       for (const name of row.selection) moveDraftToProject(draftId, project(name));
@@ -508,7 +511,7 @@ it.each([
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
     for (const name of ["older", "newer"]) {
       await submitProjectAdd("Local folder", `/workspace/${name}`, draftId);
-      await userEvent.keyboard("{Escape}");
+      await userEvent.keyboard("{Escape}{Escape}{Escape}");
       await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
     }
     for (const [index, name] of row.replyOrder.entries()) {
