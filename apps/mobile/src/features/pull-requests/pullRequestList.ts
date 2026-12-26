@@ -22,9 +22,7 @@ import type { MessageResolver } from "../../i18n/messages";
 export const PR_LIST_PAGE_SIZE = 30;
 export {
   DEFAULT_PR_LIST_CONTROLS,
-  distinctIgnoringCase,
   filterPullRequestList,
-  includesIgnoringCase,
   pullRequestFilterChoices,
   pullRequestLabelColor,
   pullRequestLabelColors,

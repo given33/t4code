@@ -141,7 +141,7 @@ function distinctIgnoringCase(values: readonly string[]) {
   });
 }
 
-export const includesIgnoringCase = (values: readonly string[], value: string) =>
+const includesIgnoringCase = (values: readonly string[], value: string) =>
   values.some((held) => held.toLowerCase() === value.toLowerCase());
 
 /** The labels picked after `label` is tapped: tapping one already picked, in any case, drops it. */
