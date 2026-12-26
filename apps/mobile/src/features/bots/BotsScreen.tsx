@@ -556,7 +556,12 @@ export function BotsScreen(
     (state) => state.machineByEnvironmentId,
   );
   const environmentOrder = useAtomValue(environmentOrderAtom);
-  const { environments: rawEnvironments, allBots, actionableInbox } = useMobileScopedBotsIndex();
+  const {
+    environments: rawEnvironments,
+    allBots,
+    actionableInbox,
+    openDigests,
+  } = useMobileScopedBotsIndex();
   const hireOpen = useAtomValue(mobileHireBotSheetOpenAtom);
   const setHireOpen = (open: boolean) => registry.set(mobileHireBotSheetOpenAtom, open);
 
@@ -580,6 +585,8 @@ export function BotsScreen(
   >([]);
   const [scopeFilter, setScopeFilter] = useState<BotScopeFilter>("all");
   const [needsDecisionOnly, setNeedsDecisionOnly] = useState(false);
+  const [showAllInbox, setShowAllInbox] = useState(false);
+  const [showAllDigests, setShowAllDigests] = useState(false);
   const [frozenBar, setFrozenBar] = useState<{
     readonly menuId: BotFilterMenuId;
     readonly environmentLabel: string;
@@ -634,6 +641,9 @@ export function BotsScreen(
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredInbox = actionableInbox.filter(
+    (card) => selectedEnvironmentIdSet === null || selectedEnvironmentIdSet.has(card.environmentId),
+  );
+  const filteredDigests = openDigests.filter(
     (card) => selectedEnvironmentIdSet === null || selectedEnvironmentIdSet.has(card.environmentId),
   );
   const needsDecisionCount = filteredInbox.length;
@@ -930,7 +940,7 @@ export function BotsScreen(
               <Text className="px-1 font-t3-semibold text-xs text-warning-foreground">
                 <T>Awaiting your decision</T>
               </Text>
-              {filteredInbox.slice(0, 4).map((card) => (
+              {(showAllInbox ? filteredInbox : filteredInbox.slice(0, 4)).map((card) => (
                 <MobileBotInboxDecisionCard
                   key={`${card.environmentId}:${card.item.id}`}
                   card={card}
@@ -938,6 +948,46 @@ export function BotsScreen(
                   onOpenThread={selectBotThread}
                 />
               ))}
+              {filteredInbox.length > 4 ? (
+                <Button
+                  label={
+                    showAllInbox
+                      ? gt`Show fewer`
+                      : gt`Show all (${{ count: filteredInbox.length }})`
+                  }
+                  size="compact"
+                  tone="text"
+                  onPress={() => setShowAllInbox((current) => !current)}
+                />
+              ) : null}
+            </View>
+          ) : null}
+
+          {filteredDigests.length > 0 ? (
+            <View className="gap-2">
+              <Text className="px-1 font-t3-semibold text-xs text-foreground-muted">
+                <T>Recent digests</T>
+              </Text>
+              {(showAllDigests ? filteredDigests : filteredDigests.slice(0, 2)).map((card) => (
+                <MobileBotInboxDecisionCard
+                  key={`${card.environmentId}:${card.item.id}`}
+                  card={card}
+                  showEnvironmentLabel={environments.length > 1}
+                  onOpenThread={selectBotThread}
+                />
+              ))}
+              {filteredDigests.length > 2 ? (
+                <Button
+                  label={
+                    showAllDigests
+                      ? gt`Show fewer`
+                      : gt`Show all (${{ count: filteredDigests.length }})`
+                  }
+                  size="compact"
+                  tone="text"
+                  onPress={() => setShowAllDigests((current) => !current)}
+                />
+              ) : null}
             </View>
           ) : null}
 

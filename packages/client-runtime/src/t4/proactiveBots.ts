@@ -449,7 +449,14 @@ export function isBotNoUpdateToolName(toolName: string | null | undefined): bool
 function isVisibleReplyToolName(toolName: string | null | undefined): boolean {
   if (!toolName) return false;
   const trimmed = toolName.trim().toLowerCase();
-  for (const suffix of ["send_to_user", "html_render", "t4_bot_submit_inbox", "delegate_task"]) {
+  for (const suffix of [
+    "send_to_user",
+    "html_render",
+    "t4_bot_submit_inbox",
+    "delegate_task",
+    "t4_bot_ask",
+    "t4_thread_dispatch",
+  ]) {
     if (trimmed === suffix) return true;
     if (
       trimmed.length > suffix.length &&
@@ -468,6 +475,8 @@ export interface QuietTimelineTurnItemView {
   readonly status?: string | undefined;
   readonly toolName?: string | null | undefined;
   readonly output?: unknown;
+  readonly outputIndicatesFailure?: boolean | undefined;
+  readonly exitCode?: number | null | undefined;
 }
 
 export interface QuietTimelineInspectedEntry {
@@ -524,6 +533,20 @@ export function foldQuietBotTimelineEntries<TEntry>(input: {
   for (const projected of input.turnItems) {
     const { item } = projected;
     if (!item.runId) continue;
+    if (item.type === "error") {
+      disqualifiedRunIds.add(item.runId);
+      continue;
+    }
+    if (item.type === "command_execution") {
+      if (
+        item.status === "failed" ||
+        item.outputIndicatesFailure === true ||
+        (typeof item.exitCode === "number" && item.exitCode !== 0)
+      ) {
+        disqualifiedRunIds.add(item.runId);
+      }
+      continue;
+    }
     if (item.type === "dynamic_tool") {
       const isError =
         item.status === "failed" ||
@@ -535,13 +558,11 @@ export function foldQuietBotTimelineEntries<TEntry>(input: {
         disqualifiedRunIds.add(item.runId);
         continue;
       }
-      if (item.status === "completed") {
-        if (isBotNoUpdateToolName(item.toolName)) {
-          projectedNoUpdateRunIds.add(item.runId);
-        }
-        if (isVisibleReplyToolName(item.toolName)) {
-          disqualifiedRunIds.add(item.runId);
-        }
+      if (item.status === "completed" && isBotNoUpdateToolName(item.toolName)) {
+        projectedNoUpdateRunIds.add(item.runId);
+      }
+      if (isVisibleReplyToolName(item.toolName)) {
+        disqualifiedRunIds.add(item.runId);
       }
     }
   }

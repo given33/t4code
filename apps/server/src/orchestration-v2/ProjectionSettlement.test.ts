@@ -19,7 +19,6 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as TestClock from "effect/testing/TestClock";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as Tracer from "effect/Tracer";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -754,6 +753,8 @@ it.effect(
         readonly toolName: string;
         readonly toolPayloadInput?: unknown;
         readonly extraErrorTool?: boolean;
+        readonly extraToolName?: string;
+        readonly failedCommand?: boolean;
         readonly assistantText: string;
         readonly addUserSteer?: boolean;
       }) =>
@@ -860,6 +861,62 @@ it.effect(
               },
             });
           }
+          if (input.extraToolName) {
+            yield* store.apply({
+              id: EventId.make(`event:tool:extra:${input.name}`),
+              type: "turn-item.updated",
+              threadId,
+              occurredAt: old,
+              payload: {
+                id: TurnItemId.make(`item:tool:extra:${input.name}`),
+                threadId,
+                runId,
+                nodeId: null,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: 3,
+                type: "dynamic_tool",
+                status: "completed",
+                title: null,
+                startedAt: old,
+                completedAt: old,
+                updatedAt: old,
+                toolName: input.extraToolName,
+                input: null,
+                output: { isError: false },
+              },
+            });
+          }
+          if (input.failedCommand) {
+            yield* store.apply({
+              id: EventId.make(`event:cmd:fail:${input.name}`),
+              type: "turn-item.updated",
+              threadId,
+              occurredAt: old,
+              payload: {
+                id: TurnItemId.make(`item:cmd:fail:${input.name}`),
+                threadId,
+                runId,
+                nodeId: null,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: 4,
+                type: "command_execution",
+                status: "completed",
+                title: null,
+                startedAt: old,
+                completedAt: old,
+                updatedAt: old,
+                input: "exit 1",
+                exitCode: 1,
+                outputIndicatesFailure: true,
+              },
+            });
+          }
           if (input.addUserSteer) {
             yield* store.apply({
               id: EventId.make(`event:steer:${input.name}`),
@@ -938,6 +995,27 @@ it.effect(
         extraErrorTool: true,
         assistantText: "Tried schedule_task (blocked), then tried hiding via no_update.",
       });
+      const botAskLoud = yield* seedBotCase({
+        name: "bot-ask-loud",
+        promptMessageId: "message:t4-bot-wake:gmail-5",
+        toolName: "t4_bot_no_update",
+        extraToolName: "mcp__t3-code__t4_bot_ask",
+        assistantText: "Delegated to specialist, then called no_update.",
+      });
+      const peerDispatchLoud = yield* seedBotCase({
+        name: "bot-dispatch-loud",
+        promptMessageId: "message:t4-bot-wake:gmail-6",
+        toolName: "t4_bot_no_update",
+        extraToolName: "t4_thread_dispatch",
+        assistantText: "Dispatched peer task, then called no_update.",
+      });
+      const failedCommandLoud = yield* seedBotCase({
+        name: "bot-cmd-fail-loud",
+        promptMessageId: "message:t4-bot-wake:gmail-7",
+        toolName: "t4_bot_no_update",
+        failedCommand: true,
+        assistantText: "Shell command failed, then called no_update.",
+      });
 
       const snapshot = yield* store.getShellSnapshot({ location: "active" });
       const sqlById = new Map(snapshot.threads.map((t) => [t.id, t.latestRunQuiet === true]));
@@ -947,10 +1025,22 @@ it.effect(
         steeredLoud: sqlById.get(steeredLoud),
         directUserLoud: sqlById.get(directUserLoud),
         deniedActionLoud: sqlById.get(deniedActionLoud),
+        botAskLoud: sqlById.get(botAskLoud),
+        peerDispatchLoud: sqlById.get(peerDispatchLoud),
+        failedCommandLoud: sqlById.get(failedCommandLoud),
       };
 
       const memEntries = yield* Effect.forEach(
-        [quietWake, toolSearchLoud, steeredLoud, directUserLoud, deniedActionLoud] as const,
+        [
+          quietWake,
+          toolSearchLoud,
+          steeredLoud,
+          directUserLoud,
+          deniedActionLoud,
+          botAskLoud,
+          peerDispatchLoud,
+          failedCommandLoud,
+        ] as const,
         (id) =>
           store
             .getThreadSnapshot(id)
@@ -972,6 +1062,9 @@ it.effect(
         steeredLoud: memById.get(steeredLoud),
         directUserLoud: memById.get(directUserLoud),
         deniedActionLoud: memById.get(deniedActionLoud),
+        botAskLoud: memById.get(botAskLoud),
+        peerDispatchLoud: memById.get(peerDispatchLoud),
+        failedCommandLoud: memById.get(failedCommandLoud),
       };
 
       assert.deepEqual(sqlResult, {
@@ -980,6 +1073,9 @@ it.effect(
         steeredLoud: false,
         directUserLoud: false,
         deniedActionLoud: false,
+        botAskLoud: false,
+        peerDispatchLoud: false,
+        failedCommandLoud: false,
       });
       assert.deepEqual(memResult, sqlResult);
     });

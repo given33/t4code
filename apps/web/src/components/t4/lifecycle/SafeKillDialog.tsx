@@ -4,7 +4,10 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { T4InspectKillResult, T4LifecycleKillMode } from "@t3tools/contracts/t4/threadLifecycle";
+import type {
+  T4InspectKillResult,
+  T4LifecycleKillMode,
+} from "@t3tools/contracts/t4/threadLifecycle";
 import { T, useGT, useMessages } from "gt-react";
 import { AlertTriangleIcon, GitBranchIcon, Loader2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -165,7 +168,7 @@ function SafeKillDialogBody({
           mode === "archive_and_clean"
             ? gt`Thread archived and cleaned`
             : gt`Thread deleted and cleaned`,
-        description: summaryParts.length > 0 ? summaryParts.join(" · ") : undefined,
+        description: summaryParts.length > 0 ? summaryParts.join(" / ") : undefined,
       }),
     );
 

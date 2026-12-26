@@ -137,14 +137,31 @@ export function BotInboxDecisionCard(props: {
           <Badge variant={levelBadgeVariant(item.level)} size="sm">
             {formatBotInboxLevelLabel(item.level, m)}
           </Badge>
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-            <BotIcon className="size-3.5 shrink-0" />
-            <span className="truncate">
-              {props.showEnvironmentLabel
-                ? `${card.environmentLabel} / ${card.botName}`
-                : card.botName}
+          {props.onOpenThread ? (
+            <button
+              type="button"
+              className="inline-flex min-w-0 cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              onClick={() =>
+                props.onOpenThread?.(scopeThreadRef(card.environmentId, item.botThreadId))
+              }
+            >
+              <BotIcon className="size-3.5 shrink-0" />
+              <span className="truncate">
+                {props.showEnvironmentLabel
+                  ? `${card.environmentLabel} / ${card.botName}`
+                  : card.botName}
+              </span>
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+              <BotIcon className="size-3.5 shrink-0" />
+              <span className="truncate">
+                {props.showEnvironmentLabel
+                  ? `${card.environmentLabel} / ${card.botName}`
+                  : card.botName}
+              </span>
             </span>
-          </span>
+          )}
           {item.untrustedOrigin ? (
             <Badge variant="outline" size="sm">
               <ShieldAlertIcon className="size-3" />
@@ -185,11 +202,17 @@ export function BotInboxDecisionCard(props: {
               size="xs"
               variant="ghost"
               onClick={() =>
-                props.onOpenThread?.(scopeThreadRef(card.environmentId, item.botThreadId))
+                props.onOpenThread?.(
+                  scopeThreadRef(card.environmentId, item.resumeThreadId ?? item.botThreadId),
+                )
               }
             >
               <span>
-                <T>Open Bot</T>
+                {item.resumeThreadId && item.resumeThreadId !== item.botThreadId ? (
+                  <T>Open task</T>
+                ) : (
+                  <T>Open Bot</T>
+                )}
               </span>
               <ExternalLinkIcon className="size-3" />
             </Button>
@@ -367,6 +390,8 @@ export function TaskBoardProactiveBotsStrip(props: {
 }) {
   const summary = useAggregatedProactiveBots(props.selectedEnvironmentId);
   const [collapsed, setCollapsed] = useState(false);
+  const [showAllInbox, setShowAllInbox] = useState(false);
+  const [showAllDigests, setShowAllDigests] = useState(false);
 
   if (
     summary.actionableInbox.length === 0 &&
@@ -445,15 +470,75 @@ export function TaskBoardProactiveBotsStrip(props: {
       ) : null}
 
       {!collapsed && summary.actionableInbox.length > 0 ? (
-        <div className="grid gap-2 md:grid-cols-2">
-          {summary.actionableInbox.slice(0, 4).map((card) => (
-            <BotInboxDecisionCard
-              key={`${card.environmentId}:${card.item.id}`}
-              card={card}
-              showEnvironmentLabel={props.showEnvironmentLabel}
-              onOpenThread={props.onOpenThread}
-            />
-          ))}
+        <div className="flex flex-col gap-2">
+          <div className="grid gap-2 md:grid-cols-2">
+            {(showAllInbox ? summary.actionableInbox : summary.actionableInbox.slice(0, 4)).map(
+              (card) => (
+                <BotInboxDecisionCard
+                  key={`${card.environmentId}:${card.item.id}`}
+                  card={card}
+                  showEnvironmentLabel={props.showEnvironmentLabel}
+                  onOpenThread={props.onOpenThread}
+                />
+              ),
+            )}
+          </div>
+          {summary.actionableInbox.length > 4 ? (
+            <div className="flex justify-start">
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                onClick={() => setShowAllInbox((current) => !current)}
+              >
+                {showAllInbox ? (
+                  <T>Show fewer</T>
+                ) : (
+                  <T>
+                    Show all (<Var>{summary.actionableInbox.length}</Var>)
+                  </T>
+                )}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {!collapsed && summary.openDigests.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <span className="text-2xs font-medium text-muted-foreground">
+            <T>Recent digests</T>
+          </span>
+          <div className="grid gap-2 md:grid-cols-2">
+            {(showAllDigests ? summary.openDigests : summary.openDigests.slice(0, 2)).map(
+              (card) => (
+                <BotInboxDecisionCard
+                  key={`${card.environmentId}:${card.item.id}`}
+                  card={card}
+                  showEnvironmentLabel={props.showEnvironmentLabel}
+                  onOpenThread={props.onOpenThread}
+                />
+              ),
+            )}
+          </div>
+          {summary.openDigests.length > 2 ? (
+            <div className="flex justify-start">
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                onClick={() => setShowAllDigests((current) => !current)}
+              >
+                {showAllDigests ? (
+                  <T>Show fewer</T>
+                ) : (
+                  <T>
+                    Show all (<Var>{summary.openDigests.length}</Var>)
+                  </T>
+                )}
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -466,12 +551,13 @@ export function ThreadBotInboxStack(props: {
 }) {
   const bot = useThreadBot(props.environmentId, props.threadId);
   const items = useThreadBotOpenInbox(props.environmentId, props.threadId);
+  const [showAll, setShowAll] = useState(false);
   const actionable = items.filter((item) => item.level !== "digest");
   if (actionable.length === 0) return null;
 
   return (
     <div className="mb-2 flex w-full flex-col gap-2">
-      {actionable.slice(0, 2).map((item) => (
+      {(showAll ? actionable : actionable.slice(0, 2)).map((item) => (
         <BotInboxDecisionCard
           key={item.id}
           card={{
@@ -482,6 +568,24 @@ export function ThreadBotInboxStack(props: {
           }}
         />
       ))}
+      {actionable.length > 2 ? (
+        <div className="flex justify-start">
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={() => setShowAll((current) => !current)}
+          >
+            {showAll ? (
+              <T>Show fewer</T>
+            ) : (
+              <T>
+                Show all (<Var>{actionable.length}</Var>)
+              </T>
+            )}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

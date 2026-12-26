@@ -387,6 +387,7 @@ function BotDutyForm(props: {
   const [draftMaxWakes, setDraftMaxWakes] = useState<string | null>(null);
   const [selectedPlaybookId, setSelectedPlaybookId] = useState<T4BotPlaybookId | null>(null);
   const [busy, setBusy] = useState(false);
+  const [revisionConflictMessage, setRevisionConflictMessage] = useState<string | null>(null);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
 
   const recommendedPlaybookId = recommendBotPlaybookId(props.projectHint ?? props.threadTitle);
@@ -495,13 +496,19 @@ function BotDutyForm(props: {
       setBusy(false);
       if (isAtomCommandInterrupted(result)) return;
       const err = squashAtomCommandFailure(result);
+      const message = err instanceof Error ? err.message : gt`Try again.`;
+      if (/revision conflict|expected.*rev|concurrently/i.test(message)) {
+        setRevisionConflictMessage(message);
+        return;
+      }
       toastManager.add({
         type: "error",
         title: gt`Could not save Bot Duty`,
-        description: err instanceof Error ? err.message : gt`Try again.`,
+        description: message,
       });
       return;
     }
+    setRevisionConflictMessage(null);
     if (
       selectedPlaybook?.sentinel &&
       !props.sentinels.some(
@@ -1155,18 +1162,46 @@ function BotDutyForm(props: {
       </div>
 
       {props.canOperate ? (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 bg-background px-4 py-3">
-          <span className="text-2xs text-muted-foreground">
-            {overBudget ? gt`Instructions or notes exceed size limit` : ""}
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            disabled={busy || overBudget}
-            onClick={() => void handleSave()}
-          >
-            <span>{bot ? gt`Save changes` : gt`Enable Bot`}</span>
-          </Button>
+        <div className="flex shrink-0 flex-col gap-2 border-t border-border/60 bg-background px-4 py-3">
+          {revisionConflictMessage ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/45 bg-warning/10 px-2.5 py-2 text-xs">
+              <span className="min-w-0 flex-1 text-foreground">
+                <T>
+                  This Bot changed on another device (<Var>{revisionConflictMessage}</Var>).
+                </T>
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={() => {
+                    setDraftCharter(null);
+                    setDraftPinboard(null);
+                    setRevisionConflictMessage(null);
+                  }}
+                >
+                  <T>Load latest</T>
+                </Button>
+                <Button type="button" size="xs" onClick={() => setRevisionConflictMessage(null)}>
+                  <T>Keep my edits</T>
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-2xs text-muted-foreground">
+              {overBudget ? gt`Instructions or notes exceed size limit` : ""}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy || overBudget}
+              onClick={() => void handleSave()}
+            >
+              <span>{bot ? gt`Save changes` : gt`Enable Bot`}</span>
+            </Button>
+          </div>
         </div>
       ) : null}
 

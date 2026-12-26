@@ -2,7 +2,7 @@ import type { T4ActiveWait, T4ActiveWaitEvent } from "@t3tools/contracts/t4/acti
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Stream from "effect/Stream";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 import { mSource, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -145,8 +145,8 @@ export function formatActiveWaitTitle(
   if (wait.kind === "peer_thread") {
     const target = liveTargetTitle ?? wait.targetTitle ?? wait.targetThreadId;
     return wait.status === "blocked"
-      ? resolve(msg`Peer blocked: ${{ target }} · Round ${{ round: wait.round }}`)
-      : resolve(msg`Waiting on ${{ target }} · Round ${{ round: wait.round }}`);
+      ? resolve(msg`Peer blocked: ${{ target }} / Round ${{ round: wait.round }}`)
+      : resolve(msg`Waiting on ${{ target }} / Round ${{ round: wait.round }}`);
   }
   const label = activeWaitCiLabel(wait);
   if (wait.status === "waiting") return resolve(msg`CI waiting for approval: ${{ label }}`);

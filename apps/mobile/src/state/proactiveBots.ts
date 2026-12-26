@@ -20,8 +20,15 @@ import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
 import { resolveEnvironmentLabel } from "@t3tools/contracts/server";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { T4Bot, T4BotDispatchedPeerTask, T4BotInboxItem, T4BotQuietCheck, T4BotSentinel } from "@t3tools/contracts/t4/bot";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type {
+  T4Bot,
+  T4BotDispatchedPeerTask,
+  T4BotInboxItem,
+  T4BotQuietCheck,
+  T4BotSentinel,
+} from "@t3tools/contracts/t4/bot";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useSyncExternalStore } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -299,6 +306,7 @@ export function useMobileScopedBotsIndex() {
   const botsByThreadKey = new Map<string, MobileScopedBotRecord>();
   const allBots: MobileScopedBotRecord[] = [];
   const actionableInbox: ScopedBotInboxCard[] = [];
+  const openDigests: ScopedBotInboxCard[] = [];
 
   for (const entry of entries) {
     for (const bot of entry.state.botsByThreadId.values()) {
@@ -309,9 +317,18 @@ export function useMobileScopedBotsIndex() {
       const sentinels = entry.state.sentinelsByThreadId.get(bot.threadId) ?? EMPTY_BOT_SENTINELS;
       const openInbox = entry.state.openInboxByThreadId.get(bot.threadId) ?? EMPTY_BOT_INBOX;
       const urgentInbox = openInbox.filter((item) => item.level !== "digest");
+      const digestInbox = openInbox.filter((item) => item.level === "digest");
 
       for (const item of urgentInbox) {
         actionableInbox.push({
+          environmentId: entry.environmentId,
+          environmentLabel: entry.environmentLabel,
+          botName: bot.name,
+          item,
+        });
+      }
+      for (const item of digestInbox) {
+        openDigests.push({
           environmentId: entry.environmentId,
           environmentLabel: entry.environmentLabel,
           botName: bot.name,
@@ -382,6 +399,7 @@ export function useMobileScopedBotsIndex() {
     botsByThreadKey,
     allBots,
     actionableInbox,
+    openDigests,
     actionableCount: actionableInbox.length,
   };
 }

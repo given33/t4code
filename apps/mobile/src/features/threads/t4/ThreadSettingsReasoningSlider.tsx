@@ -53,7 +53,7 @@ export function T4ReasoningSliderRow(props: {
       <View className="mb-1 flex-row items-center justify-between gap-2">
         <Text className="text-sm font-t3-medium text-foreground">{descriptor.label}</Text>
         <Text className="text-sm tabular-nums text-foreground-muted" numberOfLines={1}>
-          {`${choices[selectedIndex]?.label ?? ""} · ${selectedIndex + 1} / ${choices.length}`}
+          {`${choices[selectedIndex]?.label ?? ""} / ${selectedIndex + 1} of ${choices.length}`}
         </Text>
       </View>
       {locked ? <Text className="mb-1 text-2xs text-foreground-muted">{lockedMessage}</Text> : null}

@@ -2838,7 +2838,9 @@ function isDisqualifyingQuietWakeToolItem(item: {
   }
   return (
     matchesMcpToolSuffix(item.toolName, "t4_bot_submit_inbox") ||
-    matchesMcpToolSuffix(item.toolName, "delegate_task")
+    matchesMcpToolSuffix(item.toolName, "delegate_task") ||
+    matchesMcpToolSuffix(item.toolName, "t4_bot_ask") ||
+    matchesMcpToolSuffix(item.toolName, "t4_thread_dispatch")
   );
 }
 
@@ -2890,13 +2892,19 @@ function isQuietRunForShell(
       isBotNoUpdateToolItem(item),
   );
   if (hasExplicitBotNoUpdate) {
-    const hasDisqualifyingTool = projection.turnItems.some(
-      (item) =>
-        item.runId === run.id &&
-        item.type === "dynamic_tool" &&
-        isDisqualifyingQuietWakeToolItem(item),
-    );
-    if (hasDisqualifyingTool) return false;
+    const hasDisqualifyingItem = projection.turnItems.some((item) => {
+      if (item.runId !== run.id) return false;
+      if (item.type === "error") return true;
+      if (item.type === "command_execution") {
+        return (
+          item.status === "failed" ||
+          item.outputIndicatesFailure === true ||
+          (typeof item.exitCode === "number" && item.exitCode !== 0)
+        );
+      }
+      return item.type === "dynamic_tool" && isDisqualifyingQuietWakeToolItem(item);
+    });
+    if (hasDisqualifyingItem) return false;
   } else {
     const hasNonEmptyReply = projection.messages.some(
       (message) =>
@@ -12901,20 +12909,46 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
           AND NOT EXISTS (
             SELECT 1 FROM orchestration_v2_projection_turn_items dq
             WHERE dq.run_id = ${run}.run_id
-              AND dq.type = 'dynamic_tool'
               AND (
-                dq.status = 'failed'
-                OR coalesce(json_extract(dq.payload_json, '$.output.isError'), 0) = 1
-                OR lower(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) IN ('t4_bot_submit_inbox', 'delegate_task')
+                dq.type = 'error'
                 OR (
-                  length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 19
-                  AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -19)) = 't4_bot_submit_inbox'
-                  AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -20, 1) IN ('_', '-', '.', ':', '/', ' ')
+                  dq.type = 'command_execution'
+                  AND (
+                    dq.status = 'failed'
+                    OR coalesce(json_extract(dq.payload_json, '$.outputIndicatesFailure'), 0) = 1
+                    OR (
+                      json_type(dq.payload_json, '$.exitCode') IN ('integer', 'real')
+                      AND json_extract(dq.payload_json, '$.exitCode') != 0
+                    )
+                  )
                 )
                 OR (
-                  length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 13
-                  AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -13)) = 'delegate_task'
-                  AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -14, 1) IN ('_', '-', '.', ':', '/', ' ')
+                  dq.type = 'dynamic_tool'
+                  AND (
+                    dq.status = 'failed'
+                    OR coalesce(json_extract(dq.payload_json, '$.output.isError'), 0) = 1
+                    OR lower(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) IN ('t4_bot_submit_inbox', 'delegate_task', 't4_bot_ask', 't4_thread_dispatch')
+                    OR (
+                      length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 19
+                      AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -19)) = 't4_bot_submit_inbox'
+                      AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -20, 1) IN ('_', '-', '.', ':', '/', ' ')
+                    )
+                    OR (
+                      length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 13
+                      AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -13)) = 'delegate_task'
+                      AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -14, 1) IN ('_', '-', '.', ':', '/', ' ')
+                    )
+                    OR (
+                      length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 10
+                      AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -10)) = 't4_bot_ask'
+                      AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -11, 1) IN ('_', '-', '.', ':', '/', ' ')
+                    )
+                    OR (
+                      length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 18
+                      AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -18)) = 't4_thread_dispatch'
+                      AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -19, 1) IN ('_', '-', '.', ':', '/', ' ')
+                    )
+                  )
                 )
               )
           )

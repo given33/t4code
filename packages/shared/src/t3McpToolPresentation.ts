@@ -472,6 +472,57 @@ const T3_MCP_TOOL_DEFINITIONS = {
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
   t3_feedback: tool(["Write", "Writing", "Wrote", "T3 feedback"], "feedback"),
   tool_search: tool(["Search", "Searching", "Searched", "T3 tools"], "tool-search"),
+  t4_ci_watch: tool(
+    ["Watch", "Watching", "Watching", "a CI workflow run"],
+    "background-wait",
+    "pull-request",
+  ),
+  t4_ci_unwatch: tool(
+    ["Stop watching", "Unwatching", "Stopped watching", "CI workflow runs"],
+    "background-wait",
+    "pull-request",
+  ),
+  t4_ci_watch_list: tool(
+    ["List", "Listing", "Listed", "CI workflow watches"],
+    "background-wait",
+    "pull-request",
+  ),
+  t4_bot_list: tool(["List", "Listing", "Listed", "specialist Bots"], "thread-list"),
+  t4_bot_consult: tool(["Consult", "Consulting", "Consulted", "a specialist Bot"], "delegate"),
+  t4_bot_ask: tool(
+    ["Delegate to", "Delegating to", "Delegated to", "a specialist Bot"],
+    "delegate",
+  ),
+  t4_bot_pin_update: tool(["Update", "Updating", "Updated", "Bot PinBoard"], "thread-update"),
+  t4_bot_set_alarm: tool(
+    ["Schedule", "Scheduling", "Scheduled", "a Bot follow-up alarm"],
+    "schedule-create",
+  ),
+  t4_bot_submit_inbox: tool(
+    ["Submit", "Submitting", "Submitted", "a Bot inbox card"],
+    "send-to-user",
+  ),
+  t4_bot_sentinel_status: tool(
+    ["Check", "Checking", "Checked", "Bot sentinel status"],
+    "task-status",
+  ),
+  t4_bot_no_update: tool(["Record", "Recording", "Recorded", "a silent Bot check"], "task-status"),
+  t4_thread_dispatch: tool(
+    ["Dispatch", "Dispatching", "Dispatched", "work to a peer thread"],
+    "thread-send",
+  ),
+  t4_thread_unwatch: tool(
+    ["Stop watching", "Unwatching", "Stopped watching", "peer thread tasks"],
+    "background-wait",
+  ),
+  t4_thread_watch_list: tool(
+    ["List", "Listing", "Listed", "watched peer tasks"],
+    "background-wait",
+  ),
+  project_todo_list: tool(["List", "Listing", "Listed", "project todos"], "project-read"),
+  project_todo_read: tool(["Read", "Reading", "Read", "a project todo"], "project-read"),
+  project_todo_add: tool(["Save", "Saving", "Saved", "a project todo"], "project-update"),
+  project_todo_update: tool(["Update", "Updating", "Updated", "a project todo"], "project-update"),
 } satisfies Record<string, T3McpToolDefinition>;
 
 /** Every T3 MCP tool with row and summary copy; the server type-checks its toolkits against it. */

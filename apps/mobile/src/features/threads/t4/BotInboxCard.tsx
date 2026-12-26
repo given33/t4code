@@ -143,11 +143,25 @@ export function MobileBotInboxDecisionCard(props: {
           <Text className="text-xs font-t3-bold text-foreground" numberOfLines={1}>
             {formatBotInboxLevelLabel(item.level, m)}
           </Text>
-          <Text className="min-w-0 flex-1 text-xs text-foreground-secondary" numberOfLines={1}>
-            {props.showEnvironmentLabel
-              ? `/ ${card.environmentLabel} / ${card.botName}`
-              : `/ ${card.botName}`}
-          </Text>
+          {props.onOpenThread ? (
+            <Pressable
+              accessibilityRole="button"
+              className="min-w-0 flex-1 active:opacity-70"
+              onPress={() => props.onOpenThread?.(card.environmentId, item.botThreadId)}
+            >
+              <Text className="text-xs text-foreground-secondary" numberOfLines={1}>
+                {props.showEnvironmentLabel
+                  ? `/ ${card.environmentLabel} / ${card.botName}`
+                  : `/ ${card.botName}`}
+              </Text>
+            </Pressable>
+          ) : (
+            <Text className="min-w-0 flex-1 text-xs text-foreground-secondary" numberOfLines={1}>
+              {props.showEnvironmentLabel
+                ? `/ ${card.environmentLabel} / ${card.botName}`
+                : `/ ${card.botName}`}
+            </Text>
+          )}
         </View>
 
         <View className="flex-row items-center gap-1">
@@ -162,10 +176,16 @@ export function MobileBotInboxDecisionCard(props: {
           ) : null}
           {props.onOpenThread ? (
             <Button
-              label={gt`Open Bot`}
+              label={
+                item.resumeThreadId && item.resumeThreadId !== item.botThreadId
+                  ? gt`Open task`
+                  : gt`Open Bot`
+              }
               size="compact"
               tone="text"
-              onPress={() => props.onOpenThread?.(card.environmentId, item.botThreadId)}
+              onPress={() =>
+                props.onOpenThread?.(card.environmentId, item.resumeThreadId ?? item.botThreadId)
+              }
             />
           ) : null}
         </View>
@@ -189,7 +209,9 @@ export function MobileBotInboxDecisionCard(props: {
       <Pressable
         disabled={!props.onOpenThread}
         className="gap-1 active:opacity-70"
-        onPress={() => props.onOpenThread?.(card.environmentId, item.botThreadId)}
+        onPress={() =>
+          props.onOpenThread?.(card.environmentId, item.resumeThreadId ?? item.botThreadId)
+        }
       >
         <Text className="text-sm font-t3-bold text-foreground">{item.title}</Text>
         <Text className="text-xs text-foreground-secondary" numberOfLines={4}>
@@ -244,14 +266,17 @@ export function MobileBotInboxDecisionCard(props: {
 }
 
 export function BotInboxThreadCard({ thread }: { readonly thread: EnvironmentThreadShell }) {
+  const gt = useGT();
   const bot = useThreadBot(thread.environmentId, thread.id);
   const items = useThreadBotOpenInbox(thread.environmentId, thread.id);
+  const openLinkedThread = useOpenLinkedThread();
+  const [showAll, setShowAll] = useState(false);
   const actionable = items.filter((item) => item.level !== "digest");
   if (actionable.length === 0) return null;
 
   return (
     <View className="mx-3 mb-2 gap-2">
-      {actionable.slice(0, 2).map((item) => (
+      {(showAll ? actionable : actionable.slice(0, 2)).map((item) => (
         <MobileBotInboxDecisionCard
           key={item.id}
           card={{
@@ -260,8 +285,17 @@ export function BotInboxThreadCard({ thread }: { readonly thread: EnvironmentThr
             botName: bot?.name ?? "Bot",
             item,
           }}
+          onOpenThread={(environmentId, threadId) => openLinkedThread({ environmentId, threadId })}
         />
       ))}
+      {actionable.length > 2 ? (
+        <Button
+          label={showAll ? gt`Show fewer` : gt`Show all (${{ count: actionable.length }})`}
+          size="compact"
+          tone="text"
+          onPress={() => setShowAll((current) => !current)}
+        />
+      ) : null}
     </View>
   );
 }

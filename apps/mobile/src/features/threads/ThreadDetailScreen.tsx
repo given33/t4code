@@ -599,7 +599,16 @@ function ThreadTimelineFeed(
           id: entry.id,
           runId: entry.runId,
           isAnchorRow: false,
-          isErrorEntry: entry.activities.some((act) => act.projectedItem.item.type === "error"),
+          isErrorEntry: entry.activities.some((act) => {
+            const item = act.projectedItem.item;
+            return (
+              item.type === "error" ||
+              (item.type === "command_execution" &&
+                (item.status === "failed" ||
+                  item.outputIndicatesFailure === true ||
+                  (typeof item.exitCode === "number" && item.exitCode !== 0)))
+            );
+          }),
         };
       }
       return {

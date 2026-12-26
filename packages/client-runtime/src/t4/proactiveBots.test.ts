@@ -558,5 +558,69 @@ describe("proactiveBots client-runtime aggregation", () => {
       "msg-user-steer",
       "msg-steered-reply",
     ]);
+
+    // Wake runs calling t4_bot_ask, t4_thread_dispatch, or failing command_execution MUST NOT fold.
+    const blockedCases = [
+      {
+        runId: "run-ask",
+        item: {
+          runId: "run-ask",
+          type: "dynamic_tool",
+          status: "completed",
+          toolName: "t4_bot_ask",
+        },
+      },
+      {
+        runId: "run-dispatch",
+        item: {
+          runId: "run-dispatch",
+          type: "dynamic_tool",
+          status: "completed",
+          toolName: "mcp__t3-code__t4_thread_dispatch",
+        },
+      },
+      {
+        runId: "run-cmd-fail",
+        item: {
+          runId: "run-cmd-fail",
+          type: "command_execution",
+          status: "completed",
+          exitCode: 2,
+        },
+      },
+    ];
+    const blockedRows = blockedCases.flatMap((c) => [
+      { id: `message:t4-bot-wake:${c.runId}`, runId: c.runId, role: "user" as const, wake: true },
+      { id: `reply:${c.runId}`, runId: c.runId, role: "assistant" as const, wake: false },
+    ]);
+    const blockedItems = blockedCases.flatMap((c) => [
+      {
+        item: {
+          runId: c.runId,
+          type: "dynamic_tool",
+          status: "completed",
+          toolName: "t4_bot_no_update",
+        },
+      },
+      { item: c.item },
+    ]);
+    const blockedFold = foldQuietBotTimelineEntries({
+      entries: blockedRows,
+      turnItems: blockedItems,
+      quietChecks: [],
+      revealQuiet: false,
+      inspectEntry: (row) => ({
+        id: row.id,
+        runId: row.runId,
+        isAnchorRow: true,
+        message: {
+          id: row.id,
+          role: row.role,
+          isScheduledOrBotWakePrompt: row.wake,
+        },
+      }),
+    });
+    expect(blockedFold.totalQuietRunCount).toBe(0);
+    expect(blockedFold.entries).toHaveLength(blockedRows.length);
   });
 });

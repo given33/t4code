@@ -112,6 +112,7 @@ export function BotDutySheet(props: {
   const [draftPinboard, setDraftPinboard] = useState<string | null>(null);
   const [draftMaxWakes, setDraftMaxWakes] = useState<string | null>(null);
   const [selectedPlaybookId, setSelectedPlaybookId] = useState<T4BotPlaybookId | null>(null);
+  const [revisionConflictMessage, setRevisionConflictMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const recommendedPlaybookId = recommendBotPlaybookId(props.projectHint ?? props.threadTitle);
@@ -159,7 +160,14 @@ export function BotDutySheet(props: {
   const avatarText = draftAvatarText ?? bot?.avatarText ?? "";
   const avatarColor = draftAvatarColor ?? bot?.avatarColor ?? pickDefaultBotAvatarColor(name);
   const assignedProjectIds = draftProjectIds ?? defaultProjectIds;
-  const peerEnvironmentIds = draftPeerEnvIds ?? bot?.peerEnvironmentIds ?? [];
+  const locksCompany = assignedProjectIds.some((id) => {
+    const candidate = envProjects.find((p) => p.id === id);
+    return (
+      candidate !== undefined &&
+      classifyIdentitiesRealm([candidate.repositoryIdentity]) === "company"
+    );
+  });
+  const peerEnvironmentIds = locksCompany ? [] : (draftPeerEnvIds ?? bot?.peerEnvironmentIds ?? []);
   const autonomyLevel = draftAutonomy ?? bot?.autonomyLevel ?? "bounded";
   const charterMd = draftCharter ?? bot?.charterMd ?? "";
   const pinboardMd = draftPinboard ?? bot?.pinboardMd ?? "";
@@ -193,7 +201,7 @@ export function BotDutySheet(props: {
         threadId: props.threadId,
         ...(anchorProjectId ? { projectId: anchorProjectId } : {}),
         assignedProjectIds: [...assignedProjectIds],
-        peerEnvironmentIds: [...peerEnvironmentIds],
+        peerEnvironmentIds: locksCompany ? [] : [...peerEnvironmentIds],
         ...(cleanSlug ? { slug: cleanSlug } : {}),
         name: name.trim() || "Proactive Bot",
         roleSubtitle: roleSubtitle.trim(),
@@ -218,12 +226,15 @@ export function BotDutySheet(props: {
       setBusy(false);
       if (isAtomCommandInterrupted(result)) return;
       const failure = squashAtomCommandFailure(result);
-      Dialog.alert(
-        gt`Could not save Bot Duty`,
-        failure instanceof Error ? failure.message : gt`Try again.`,
-      );
+      const message = failure instanceof Error ? failure.message : gt`Try again.`;
+      if (/revision conflict|expected.*rev|concurrently/i.test(message)) {
+        setRevisionConflictMessage(message);
+        return;
+      }
+      Dialog.alert(gt`Could not save Bot Duty`, message);
       return;
     }
+    setRevisionConflictMessage(null);
     if (
       selectedPlaybook?.sentinel &&
       !sentinels.some(
@@ -693,13 +704,23 @@ export function BotDutySheet(props: {
                       size="compact"
                       tone={selected ? "primary" : "secondary"}
                       disabled={!props.canOperate || busy || conflict}
-                      onPress={() =>
-                        setDraftProjectIds(
-                          selected
-                            ? assignedProjectIds.filter((id) => id !== proj.id)
-                            : [...assignedProjectIds, proj.id],
-                        )
-                      }
+                      onPress={() => {
+                        const nextIds = selected
+                          ? assignedProjectIds.filter((id) => id !== proj.id)
+                          : [...assignedProjectIds, proj.id];
+                        setDraftProjectIds(nextIds);
+                        if (
+                          nextIds.some((id) => {
+                            const candidate = envProjects.find((p) => p.id === id);
+                            return (
+                              candidate !== undefined &&
+                              classifyIdentitiesRealm([candidate.repositoryIdentity]) === "company"
+                            );
+                          })
+                        ) {
+                          setDraftPeerEnvIds([]);
+                        }
+                      }}
                     />
                   );
                 })}
@@ -708,6 +729,11 @@ export function BotDutySheet(props: {
 
             {environments.filter((env) => env.environmentId !== props.environmentId).length > 0 ? (
               <FormSection title={gt`Linked devices`}>
+                {locksCompany ? (
+                  <Text className="mb-1.5 text-2xs text-foreground-muted">
+                    {gt`Company-isolated Bots stay pinned to their primary machine.`}
+                  </Text>
+                ) : null}
                 <View className="flex-row flex-wrap gap-1.5">
                   {environments
                     .filter((env) => env.environmentId !== props.environmentId)
@@ -719,7 +745,7 @@ export function BotDutySheet(props: {
                           label={env.environmentLabel}
                           size="compact"
                           tone={selected ? "primary" : "secondary"}
-                          disabled={!props.canOperate || busy}
+                          disabled={!props.canOperate || busy || locksCompany}
                           onPress={() =>
                             setDraftPeerEnvIds(
                               selected
@@ -755,14 +781,41 @@ export function BotDutySheet(props: {
         ) : null}
 
         {props.canOperate ? (
-          <Button
-            label={bot ? gt`Save changes` : gt`Enable Bot`}
-            tone="primary"
-            fullWidth
-            loading={busy}
-            disabled={busy || overBudget}
-            onPress={() => void handleSave()}
-          />
+          <View className="gap-2">
+            {revisionConflictMessage ? (
+              <View className="gap-2 rounded-xl border border-warning/45 bg-warning/10 p-3">
+                <Text className="text-xs text-foreground">
+                  {gt`This Bot changed on another device (${{ message: revisionConflictMessage }}).`}
+                </Text>
+                <View className="flex-row items-center gap-2">
+                  <Button
+                    label={gt`Load latest`}
+                    size="compact"
+                    tone="secondary"
+                    onPress={() => {
+                      setDraftCharter(null);
+                      setDraftPinboard(null);
+                      setRevisionConflictMessage(null);
+                    }}
+                  />
+                  <Button
+                    label={gt`Keep my edits`}
+                    size="compact"
+                    tone="primary"
+                    onPress={() => setRevisionConflictMessage(null)}
+                  />
+                </View>
+              </View>
+            ) : null}
+            <Button
+              label={bot ? gt`Save changes` : gt`Enable Bot`}
+              tone="primary"
+              fullWidth
+              loading={busy}
+              disabled={busy || overBudget}
+              onPress={() => void handleSave()}
+            />
+          </View>
         ) : null}
       </SheetScrollView>
     </Sheet>

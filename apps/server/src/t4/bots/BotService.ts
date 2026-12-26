@@ -2591,6 +2591,14 @@ const make = Effect.gen(function* () {
       activeRunId: resolvedRunId,
     });
     const hasDisqualifyingToolInRun = runRecords.turnItems.some((item) => {
+      if (item.type === "error") return true;
+      if (item.type === "command_execution") {
+        return (
+          item.status === "failed" ||
+          item.outputIndicatesFailure === true ||
+          (typeof item.exitCode === "number" && item.exitCode !== 0)
+        );
+      }
       if (item.type !== "dynamic_tool") return false;
       if (item.status === "failed") return true;
       if (
@@ -2607,7 +2615,12 @@ const make = Effect.gen(function* () {
         (name.length > suffix.length &&
           name.endsWith(suffix) &&
           "_-.:/ ".includes(name[name.length - suffix.length - 1]!));
-      if (matchesSuffix("t4_bot_submit_inbox") || matchesSuffix("delegate_task")) {
+      if (
+        matchesSuffix("t4_bot_submit_inbox") ||
+        matchesSuffix("delegate_task") ||
+        matchesSuffix("t4_bot_ask") ||
+        matchesSuffix("t4_thread_dispatch")
+      ) {
         return true;
       }
       if (callerUntrusted && matchesSuffix("t4_bot_set_alarm")) {
@@ -2617,7 +2630,7 @@ const make = Effect.gen(function* () {
     });
     if (hasDisqualifyingToolInRun) {
       return yield* invalidRequest(
-        "Cannot conclude silently via t4_bot_no_update in a run that encountered a tool error, submitted an inbox card, delegated work, or scheduled an untrusted alarm.",
+        "Cannot conclude silently via t4_bot_no_update in a run that encountered an error, failed command, submitted an inbox card, dispatched/delegated work, or scheduled an untrusted alarm.",
       );
     }
 

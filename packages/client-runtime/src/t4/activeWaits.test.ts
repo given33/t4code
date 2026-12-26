@@ -174,14 +174,14 @@ describe("summarizeThreadActiveWaits", () => {
 describe("active wait copy", () => {
   it("formats titles with live target titles, rounds, and CI labels", () => {
     expect(formatActiveWaitTitle(peer(threadA, "1", { round: PositiveInt.make(3) }))).toBe(
-      "Waiting on Target 1 · Round 3",
+      "Waiting on Target 1 / Round 3",
     );
     expect(formatActiveWaitTitle(peer(threadA, "1"), undefined, "Renamed peer")).toBe(
-      "Waiting on Renamed peer · Round 1",
+      "Waiting on Renamed peer / Round 1",
     );
     expect(
       formatActiveWaitTitle(peer(threadA, "1", { status: "blocked", targetTitle: null })),
-    ).toBe("Peer blocked: target-1 · Round 1");
+    ).toBe("Peer blocked: target-1 / Round 1");
     expect(formatActiveWaitTitle(ci(threadA, "2", { status: "waiting" }))).toBe(
       "CI waiting for approval: Release",
     );

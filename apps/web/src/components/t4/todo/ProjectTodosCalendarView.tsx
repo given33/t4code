@@ -412,7 +412,7 @@ export function ProjectTodosCalendarView(props: ProjectTodosCalendarViewProps) {
           </div>
 
           <span className="hidden text-xs text-muted-foreground sm:inline">
-            {gt`${{ open: monthUnfinishedCount }} unfinished · ${{ done: monthCompletedCount }} completed`}
+            {gt`${{ open: monthUnfinishedCount }} unfinished / ${{ done: monthCompletedCount }} completed`}
           </span>
 
           {reviewQuery.calendarTruncated ? (
