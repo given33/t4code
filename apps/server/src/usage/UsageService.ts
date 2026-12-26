@@ -803,8 +803,10 @@ export const make = Effect.gen(function* () {
     > = Object.entries(settings.providerInstances)
       .filter(([, instance]) => instance.driver === driver.driverKind)
       .map(([id, instance]) => [ProviderInstanceId.make(id), instance, true] as const);
-    // History in the driver's default home stays counted after every instance moves elsewhere; readers dedupe shared directories.
-    entries.push([ProviderInstanceId.make(driver.driverKind), {}, false]);
+    // Old transcripts survive moving every account. Account readers must not scan a second, unconfigured identity.
+    if (entries.length === 0 || driver.usage?.kind === "transcripts") {
+      entries.push([ProviderInstanceId.make(driver.driverKind), {}, false]);
+    }
     const decodeConfig = Schema.decodeUnknownOption(driver.configSchema);
     return yield* Effect.forEach(
       entries,
@@ -847,9 +849,22 @@ export const make = Effect.gen(function* () {
       );
     const sources = yield* Effect.forEach(transcriptReaders, ({ driver, reader }) =>
       Effect.gen(function* () {
-        const directories = yield* Effect.forEach(
-          yield* usageInstances(driver, settings),
-          (instance) => reader.directories(instance, { awaitRefresh }),
+        const instances = yield* usageInstances(driver, settings);
+        const directories = yield* Effect.forEach(instances, (instance) =>
+          Effect.gen(function* () {
+            const found = yield* reader.directories(instance, { awaitRefresh });
+            if (instances.length === 1 || instance.configured) return found;
+            return yield* Effect.filter(found, ({ dir, transcriptDirs }) =>
+              Effect.gen(function* () {
+                if (sourceCache.has(reader.provider + "\0" + dir)) return true;
+                for (const root of transcriptDirs ?? [dir]) {
+                  if (yield* fileSystem.exists(root).pipe(Effect.orElseSucceed(() => true)))
+                    return true;
+                }
+                return false;
+              }),
+            );
+          }),
         );
         return {
           provider: reader.provider,

@@ -12,7 +12,6 @@ import * as CodexSampleUsage from "./CodexSampleUsage.ts";
 // oxlint-disable effecttsgo/node-builtin-import -- the suite seeds and grows real
 // transcript trees on disk, outside the service's Effect FileSystem.
 import * as NodeFSP from "node:fs/promises";
-import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
@@ -172,7 +171,9 @@ async function checkScanDelta(cachePath: string, base: { ino: number; size: numb
 
 const setup = Effect.gen(function* () {
   const home = yield* Effect.promise(() =>
-    NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "usage-service-test-")),
+    NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "usage-service-test-")).then((dir) =>
+      NodeFSP.realpath(dir),
+    ),
   );
   yield* Effect.addFinalizer(() =>
     Effect.promise(() => NodeFSP.rm(home, { recursive: true, force: true })),
@@ -306,22 +307,16 @@ const layerService = (input: {
 /** Records the transcripts the reader opens; `beforeRead` can hold a read while a test acts. */
 const watchTranscripts = (beforeRead?: (name: string) => Promise<void>) =>
   Effect.acquireRelease(
-    Effect.sync(() => {
-      // The reader opens files through node:fs/promises, whose ESM exports follow this object.
-      const fsPromises: { open: typeof NodeFSP.open } = NodeModule.createRequire(import.meta.url)(
-        "node:fs/promises",
-      );
-      const { open } = fsPromises;
+    Effect.promise(async () => {
+      const { open } = await vi.importActual<typeof NodeFSP>("node:fs/promises");
+      const observer = vi.spyOn(NodeFSP, "open");
       const watch = {
         opened: [] as Array<{ name: string; reads: number }>,
         openNow: 0,
         peakOpen: 0,
-        restore: () => {
-          fsPromises.open = open;
-          NodeModule.syncBuiltinESMExports();
-        },
+        restore: () => observer.mockRestore(),
       };
-      fsPromises.open = async (path, ...rest) => {
+      observer.mockImplementation(async (path, ...rest) => {
         const handle = await open(path, ...rest);
         const name = NodePath.basename(String(path));
         if (!name.endsWith(".jsonl")) return handle;
@@ -342,8 +337,7 @@ const watchTranscripts = (beforeRead?: (name: string) => Promise<void>) =>
             watch.openNow -= 1;
           },
         });
-      };
-      NodeModule.syncBuiltinESMExports();
+      });
       return watch;
     }),
     ({ restore }) => Effect.sync(restore),
@@ -3803,18 +3797,26 @@ describe("UsageService", () => {
         },
       };
 
-      const summary = yield* Effect.gen(function* () {
-        return yield* (yield* UsageService.make).readSummary(WINDOW);
-      }).pipe(
+      const read = UsageService.make.pipe(
+        Effect.flatMap((service) => service.readSummary(WINDOW)),
         Effect.scoped,
         Effect.provide(layerService({ prefix: "usage-codex-shared-sessions", home, settings })),
       );
+      const summary = yield* read;
       assert.strictEqual(totalOutputTokens(summary), 70);
       const codexSources = summary.sources.filter(
         (source) => source.fingerprint.provider === "codex",
       );
       assert.strictEqual(codexSources.length, 1);
       assert.strictEqual(codexSources[0]?.distinctSessions, 3);
+
+      // An archive left in the default home still counts after both accounts move.
+      const previous = NodePath.join(home, ".codex", "archived_sessions");
+      yield* Effect.promise(async () => {
+        await NodeFSP.mkdir(previous, { recursive: true });
+        await NodeFSP.writeFile(NodePath.join(previous, "old.jsonl"), rollout("old", 80));
+      });
+      assert.strictEqual(totalOutputTokens(yield* read), 150);
     }),
   );
 
