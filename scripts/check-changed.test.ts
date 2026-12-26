@@ -12,7 +12,8 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
 
 import {
@@ -25,6 +26,7 @@ import {
   ignoredCheckInputs,
   runSteps,
   splitTests,
+  testBatches,
   type InputCategoryDigests,
   type Step,
 } from "./check-changed.ts";
@@ -147,14 +149,35 @@ describe("check:changed", () => {
     }),
   );
 
+  it("keeps every selected test exactly once across large sync batches", () => {
+    const paths = Array.from({ length: 53 }, (_, i) => [
+      `apps/server/src/${i}.test.ts`,
+      `apps/web/src/${i}.browser.test.tsx`,
+      `packages/shared/src/${i}.test.ts`,
+    ]).flat();
+    const batches = testBatches(paths);
+    assert.deepStrictEqual(batches.flat().toSorted(), paths.toSorted());
+    assert.isTrue(
+      batches.every((group) =>
+        group.every((file) => file.split("/")[1] === group[0]?.split("/")[1]),
+      ),
+    );
+    assert.isBelow(Math.max(...batches.map((batch) => batch.length)), paths.length);
+    assert.deepStrictEqual(testBatches([]), []);
+    assert.deepStrictEqual(testBatches(paths.slice(0, 3)), [paths.slice(0, 3)]);
+  });
+
   it("runs the .github/scripts node:test files with node --test, not vitest", () => {
     assert.deepStrictEqual(
-      splitTests([
-        "apps/server/src/ws.test.ts",
-        ".github/scripts/ci-changes.test.cjs",
-        ".github\\scripts\\thread-transfer-report.test.cjs",
-        "scripts/check-changed.test.ts",
-      ]),
+      splitTests(
+        [
+          "apps/server/src/ws.test.ts",
+          ".github/scripts/ci-changes.test.cjs",
+          ".github\\scripts\\thread-transfer-report.test.cjs",
+          "scripts/check-changed.test.ts",
+        ],
+        "win32",
+      ),
       {
         vitestTests: ["apps/server/src/ws.test.ts", "scripts/check-changed.test.ts"],
         nodeTests: [
@@ -167,12 +190,15 @@ describe("check:changed", () => {
 
   it("passes each test once when git and the sibling scan spell it with different separators", () => {
     assert.deepStrictEqual(
-      splitTests([
-        "scripts/check-changed.test.ts",
-        NodePath.win32.join("scripts", "check-changed.test.ts"),
-        ".github/scripts/ci-changes.test.cjs",
-        NodePath.win32.join(".github", "scripts", "ci-changes.test.cjs"),
-      ]),
+      splitTests(
+        [
+          "scripts/check-changed.test.ts",
+          NodePath.win32.join("scripts", "check-changed.test.ts"),
+          ".github/scripts/ci-changes.test.cjs",
+          NodePath.win32.join(".github", "scripts", "ci-changes.test.cjs"),
+        ],
+        "win32",
+      ),
       {
         vitestTests: ["scripts/check-changed.test.ts"],
         nodeTests: [".github/scripts/ci-changes.test.cjs"],
@@ -590,7 +616,8 @@ it("lints an Astro component and runs knip when only it changed", () => {
 
 it("checks the i18n catalogs once a client app is affected", () => {
   using project = launcherFixture();
-  const i18n = () => project.calls().filter(({ args }) => args.join(" ") === "run i18n:check");
+  const i18n = () =>
+    project.calls().filter(({ args }) => args[0] === "run" && args[1] === "i18n:check");
   project.write(project.source, "export const value = 2;\n");
   const unrelated = project.run();
   expect(unrelated.status, unrelated.stdout + unrelated.stderr).toBe(0);
@@ -598,7 +625,7 @@ it("checks the i18n catalogs once a client app is affected", () => {
 
   project.write("packages/web/src/i18n/translations/de.json", "{}\n");
   const result = project.run("run");
-  expect(i18n()).toEqual([{ args: ["run", "i18n:check"], cwd: project.root }]);
+  expect(i18n()).toEqual([{ args: ["run", "i18n:check", "apps/web"], cwd: project.root }]);
   expect(result.stdout).toContain("FAIL  i18n");
 });
 

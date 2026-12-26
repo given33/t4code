@@ -1,12 +1,22 @@
 // oxlint-disable effecttsgo/node-builtin-import -- verifies native task caching in isolated subprocesses.
 import { describe, expect, it } from "vite-plus/test";
 import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 import { cachedTestTasks, matchesTestPath, readRunSummary } from "./cached-tests.ts";
+
+function tasksFromRequest(json: string) {
+  using directory = NodeFS.mkdtempDisposableSync(
+    NodePath.join(NodeOS.tmpdir(), "cached-test-request-"),
+  );
+  const path = NodePath.join(directory.path, "request.json");
+  NodeFS.writeFileSync(path, json);
+  return cachedTestTasks(path);
+}
 
 describe("cachedTestTasks", () => {
   it("selects every test for a checkout-root path", () => {
@@ -22,10 +32,10 @@ describe("cachedTestTasks", () => {
     expect(matchesTestPath("apps/server-other/a.test.ts", ["apps/server"])).toBe(false);
   });
   it("keeps a file's cache task stable when unrelated tests are added", () => {
-    const first = cachedTestTasks(
+    const first = tasksFromRequest(
       JSON.stringify({ run: "r", files: ["src/b.test.ts"], groupSize: 1 }),
     );
-    const second = cachedTestTasks(
+    const second = tasksFromRequest(
       JSON.stringify({ run: "r", files: ["src/a.test.ts", "src/b.test.ts"], groupSize: 1 }),
     );
     const key = Object.keys(first).find((key) => key !== "test-cache")!;
@@ -33,11 +43,11 @@ describe("cachedTestTasks", () => {
   });
 
   it("keeps shell metacharacters in filenames out of the command", () => {
-    const tasks = cachedTestTasks(
+    const tasks = tasksFromRequest(
       JSON.stringify({ run: "r", files: ["src/a'$(touch injected).test.ts"], groupSize: 1 }),
     );
     const task = Object.entries(tasks).find(([key]) => key !== "test-cache")![1];
-    expect(task.command).toBe("vp test run 'src/a'\"'\"'$(touch injected).test.ts'");
+    expect(task.command).toBe("T3_CACHED_TEST_INCLUDE=1 vp test run 'src/a'\"'\"'$(touch injected).test.ts'");
   });
 
   it("rejects paths outside the checkout, empty groups, and unsafe run ids", () => {
@@ -48,16 +58,16 @@ describe("cachedTestTasks", () => {
       { files: ["src/a.test.ts"], groupSize: 1 },
       { run: "r; touch injected", files: ["src/a.test.ts"], groupSize: 1 },
     ]) {
-      expect(() => cachedTestTasks(JSON.stringify(request))).toThrow();
+      expect(() => tasksFromRequest(JSON.stringify(request))).toThrow();
     }
   });
 
   it("accepts spec files discovered by Vitest", () => {
-    const tasks = cachedTestTasks(
+    const tasks = tasksFromRequest(
       JSON.stringify({ run: "r", files: ["src/example.spec.ts"], groupSize: 1 }),
     );
     expect(
-      Object.values(tasks).some((task) => task.command === "vp test run 'src/example.spec.ts'"),
+      Object.values(tasks).some((task) => task.command === "T3_CACHED_TEST_INCLUDE=1 vp test run 'src/example.spec.ts'"),
     ).toBe(true);
   });
 
@@ -70,7 +80,7 @@ describe("cachedTestTasks", () => {
     const write = async (version: string, run: string) => {
       const file = NodePath.join(directory, version, "last-summary.json");
       await NodeFSP.mkdir(NodePath.dirname(file));
-      const tasks = cachedTestTasks(JSON.stringify({ run, files: ["a.test.ts"], groupSize: 1 }));
+      const tasks = tasksFromRequest(JSON.stringify({ run, files: ["a.test.ts"], groupSize: 1 }));
       await NodeFSP.writeFile(
         file,
         JSON.stringify({

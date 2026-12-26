@@ -328,6 +328,29 @@ export const splitTests = (tests: Iterable<string>, platform: NodeJS.Platform) =
     nodeTests: all.filter((file) => NODE_TEST.test(file)),
   };
 };
+// The server runs files serially. A full sync can exhaust one step's timeout
+// before Vitest even reaches the browser suites. Keep small checks in one run.
+export const testBatches = (files: ReadonlyArray<string>) => {
+  if (files.length === 0) return [];
+  if (files.length <= 100) return [files];
+  const server: string[] = [];
+  const browser: string[] = [];
+  const unit: string[] = [];
+  for (const file of files) {
+    if (file.startsWith("apps/server/")) server.push(file);
+    else if (file.includes(".browser.")) browser.push(file);
+    else unit.push(file);
+  }
+  // Spread slow siblings (adapter and Git suites) across separate time budgets.
+  const distribute = (group: string[], size: number) => {
+    const count = Math.ceil(group.length / size);
+    return Array.from({ length: count }, (_, index) =>
+      group.filter((_, offset) => offset % count === index),
+    );
+  };
+  return [...distribute(unit, 150), ...distribute(browser, 25), ...distribute(server, 20)];
+};
+
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // A flag wins over its environment variable; either must be a positive integer.
@@ -729,19 +752,18 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
       ? [command("astro check", ["run", "--filter", "@t3tools/marketing", "typecheck"])]
       : []),
     // From the repo root, the root vite.config.ts hands each file to its package's config.
-    ...(vitestTests.length > 0
-      ? [
-          {
-            ...command(`test (${vitestTests.length} files)`, [
-              "test",
-              "run",
-              "--passWithNoTests",
-              ...vitestTests,
-            ]),
-            serial: true,
-          },
-        ]
-      : []),
+    ...testBatches(vitestTests).map((files, index, batches) => {
+      const batch = batches.length === 1 ? "" : ` ${index + 1}/${batches.length}`;
+      return {
+        ...command(`test${batch} (${files.length} files)`, [
+          "test",
+          "run",
+          "--passWithNoTests",
+          ...files,
+        ]),
+        serial: true,
+      };
+    }),
     ...(nodeTests.length > 0
       ? [
           command(`node --test (${nodeTests.length} files)`, [
