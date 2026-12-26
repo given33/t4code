@@ -477,7 +477,7 @@ it.each(["thread", "session"] as const)(
   },
 );
 
-it("returns focus to the composer editor after confirming removal of a referenced image", async () => {
+it("removes a referenced image directly without a confirmation dialog", async () => {
   resetConfirmDialogForTests();
   const target = DraftId.make("intake-confirmed-remove-focus");
   const file = pastedImage();
@@ -557,9 +557,12 @@ it("returns focus to the composer editor after confirming removal of a reference
 
   await act(() => screen.getByRole("button", { name: "Remove pic1.png" }).element().focus());
   await userEvent.keyboard("{Enter}");
-  await expect.element(page.getByRole("button", { name: "Cancel", exact: true })).toHaveFocus();
-  await userEvent.keyboard("{Tab}{Enter}");
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Remove pic1.png" }))
+    .not.toBeInTheDocument();
+  expect(composerImagesRef.current).toEqual([]);
+  await userEvent.keyboard("{Tab}");
   await expect.element(screen.getByRole("textbox", { name: "Composer" })).toHaveFocus();
 });
 

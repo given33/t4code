@@ -38,10 +38,15 @@ vi.mock(import("@t3tools/client-runtime/state/thread-workflows"), async (importO
 vi.mock(import("../../state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
   // The linked environment is connected, but its thread is not in the loaded shell.
-  useQuietThreadShell: ((target: { readonly environmentId: string } | null) =>
-    target === null || target.environmentId === "environment:linked"
-      ? null
-      : { title: "Release lead" }) as never,
+  useQuietThreadShellSelector: ((
+    target: { readonly environmentId: string } | null,
+    select: (shell: { title: string } | null) => unknown,
+  ) =>
+    select(
+      target === null || target.environmentId === "environment:linked"
+        ? null
+        : { title: "Release lead" },
+    )) as never,
 }));
 
 vi.mock(import("../../state/environments"), async (importOriginal) => ({
@@ -282,10 +287,16 @@ it("previews assistant quotes as readable text and preserves the citation when e
   const onEditQueuedRun = vi.fn();
   await using _screen = await renderQueue({ onEditQueuedRun });
 
-  await expect.element(page.getByText(quotedText, { exact: true })).toBeVisible();
-  await expect
-    .element(page.getByText(`${quotedText} Why per worktree?`, { exact: true }))
-    .toBeVisible();
+  const citations = page.getByRole("link", {
+    name: /^View cited assistant text: Cache the parsed config/,
+  });
+  await expect.element(citations.nth(0)).toBeVisible();
+  await expect.element(citations.nth(1)).toBeVisible();
+  for (const citation of citations.elements()) {
+    expect(citation.getAttribute("href")).toContain("#assistant-citation=");
+    expect(citation.textContent).not.toContain("t3-citation:");
+  }
+  expect(citations.nth(1).element().closest("p")?.textContent).toContain("Why per worktree?");
   await expect
     .element(
       page.getByText("Make the header look like header.png and keep the logo.", { exact: true }),
@@ -368,11 +379,11 @@ it("shows who sent a queued message and folds automation and agent prompts", asy
   await expect.element(page.getByRole("link", { name: "Open automation" })).toBeInTheDocument();
 
   await expect.element(page.getByRole("button", { name: /Release lead/ })).toBeVisible();
-  await page.getByRole("button", { name: "Open thread" }).nth(0).click({ force: true });
+  await page.getByRole("button", { name: /Release lead/ }).click();
   expect(onOpenThread).toHaveBeenCalledExactlyOnceWith("thread:lead", "environment:test");
   // A sender in a connected linked environment keeps the title it sent and opens there.
   await expect.element(page.getByRole("button", { name: /Title when sent/ })).toBeVisible();
-  await page.getByRole("button", { name: "Open thread" }).nth(1).click({ force: true });
+  await page.getByRole("button", { name: /Title when sent/ }).click();
   expect(onOpenThread).toHaveBeenLastCalledWith("thread:linked-lead", "environment:linked");
 
   await expect.element(page.getByText("Sent by T4 Code")).toBeVisible();

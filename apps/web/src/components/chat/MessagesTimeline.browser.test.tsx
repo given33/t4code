@@ -185,7 +185,7 @@ function message(
   text: string,
   overrides: Partial<Extract<Entry, { kind: "message" }>["message"]> = {},
   id = "message-1",
-): Entry {
+): Extract<Entry, { kind: "message" }> {
   return {
     id: `entry-${id}`,
     kind: "message",
@@ -470,6 +470,21 @@ describe("MessagesTimeline work rows", () => {
     });
   });
 
+  function progressMessage(runId: RunId): Entry {
+    const text = "Progress details\n\n".repeat(50);
+    return {
+      ...message(text, { role: "assistant", runId }, "progress"),
+      projectedItem: v2Item("assistant_message", {
+        id: "progress",
+        runId,
+        messageId: MessageId.make("progress"),
+        text,
+        phase: "commentary",
+        streaming: false,
+      }),
+    };
+  }
+
   it("keeps the worked-for heading in place when expanded at the bottom", async () => {
     const props = baseProps();
     const runId = RunId.make("completed-run");
@@ -484,16 +499,15 @@ describe("MessagesTimeline work rows", () => {
           ...Array.from({ length: 12 }, (_, index) =>
             message(`Earlier context ${index}`, {}, `context-${index}`),
           ),
-          message("Progress details\n\n".repeat(50), { role: "assistant", runId }, "progress"),
+          progressMessage(runId),
           work("work-step", { runId, label: "Ran check", tone: "tool" }),
+          work("work-test", { runId, label: "Ran tests", tone: "tool" }),
           message("Done", { role: "assistant", runId }, "final"),
         ]}
       />,
       { container },
     );
     const heading = screen.getByRole("button", { name: /^Worked for/ });
-    // LegendList keeps rows click-through until its initial scroll settles on animation
-    // frames, which the fake clock below would freeze.
     await expect.element(heading).toHaveStyle({ pointerEvents: "auto" });
     const viewport = props.listRef.current!.getScrollableNode()!;
     // Legend keeps rows transparent and unclickable until its initial scroll settles.
@@ -504,9 +518,7 @@ describe("MessagesTimeline work rows", () => {
     expect(viewport.scrollTop).toBeGreaterThan(0);
     const top = heading.element().getBoundingClientRect().top;
     const height = viewport.scrollHeight;
-    using _timers = fakeTimers();
     await heading.click();
-    await act(() => vi.advanceTimersByTime(1000));
     await vi.waitFor(() => {
       expect(viewport.scrollHeight).toBeGreaterThan(height + 500);
       expect(heading.element().getBoundingClientRect().top).toBeCloseTo(top, 0);
@@ -526,8 +538,7 @@ describe("MessagesTimeline work rows", () => {
       ...Array.from({ length: 12 }, (_, index) =>
         message(`Earlier context ${index}`, {}, `context-${index}`),
       ),
-      message("Progress details\n\n".repeat(50), { role: "assistant", runId }, "progress"),
-      // Two tools keep the long progress message folded so the heading is visible at the bottom.
+      progressMessage(runId),
       work("work-step", { runId, label: "Ran check", tone: "tool" }),
       work("work-test", { runId, label: "Ran tests", tone: "tool" }),
       message("Done", { role: "assistant", runId }, "final"),
@@ -2096,11 +2107,12 @@ describe("MessagesTimeline messages", () => {
       (jumpButton.element() as HTMLElement).focus();
     });
     await expect.element(jumpButton).toHaveFocus();
-    const previewCard = jumpButton.getByText(/^Question \d$/);
-    await expect.element(previewCard).toBeVisible();
+    const previewCard = screen.container.querySelector<HTMLElement>(".dropdown-glass > span");
+    expect(previewCard?.textContent).toMatch(/^Question \d$/);
+    await expect.element(previewCard!).toBeVisible();
 
     await userEvent.keyboard("{Escape}");
-    await expect.element(previewCard).not.toBeInTheDocument();
+    await expect.element(previewCard!).not.toBeInTheDocument();
     await expect.element(jumpButton).toHaveFocus();
     await vi.waitFor(() => expect(escapes).toEqual([]));
 
@@ -2233,10 +2245,16 @@ describe("MessagesTimeline messages", () => {
       "Plan Step one Detail",
     );
     const query = "   Step one";
-    const indexed = searchableMessageSegments({ role: "user", text: source, streaming: false });
+    const indexed = (["user", "assistant"] as const).flatMap(
+      (role) => searchableMessageSegments({ role, text: source, streaming: false }) ?? [],
+    );
     const ranges = collectThreadFindRanges(screen.container, query);
     expect(ranges.map(({ rowId, range }) => [rowId, range.toString()])).toEqual([
-      [user?.closest("[data-timeline-row-id]")?.getAttribute("data-timeline-row-id"), query],
+      [user?.closest("[data-timeline-row-id]")?.getAttribute("data-timeline-row-id"), "\n" + query],
+      [
+        assistant?.closest("[data-timeline-row-id]")?.getAttribute("data-timeline-row-id"),
+        "\nStep one",
+      ],
     ]);
     expect(
       indexed?.reduce((count, segment) => count + countThreadSearchOccurrences(segment, query), 0),
@@ -2991,7 +3009,12 @@ describe("MessagesTimeline citations", () => {
     viewport.addEventListener("wheel", record);
     using _listener = { [Symbol.dispose]: () => viewport.removeEventListener("wheel", record) };
 
-    await userEvent.wheel(screen.button(/^Jump to message/), { delta: { x: 180, y: -100 } });
+    viewport.parentElement!.style.width = "1280px";
+    const rail = screen.button(/^Jump to message/);
+    await vi.waitFor(() => expect(rail.getBoundingClientRect().width).toBeGreaterThan(0));
+    await userEvent.wheel(rail, {
+      delta: { x: 180, y: -100 },
+    });
 
     await vi.waitFor(() => expect(viewport.scrollTop).toBeLessThan(start));
     expect(
@@ -3062,10 +3085,11 @@ describe("MessagesTimeline citations", () => {
       expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight * 3);
       expect(distanceFromEnd()).toBeLessThanOrEqual(2);
     });
+    screen.container.style.paddingTop = "64px";
     const lastAnswer = screen.container.querySelector<HTMLElement>(
       '[data-timeline-row-id="entry-select-assistant-15"]',
     )!;
-    const answerBox = lastAnswer.getBoundingClientRect();
+    const answerBox = lastAnswer.querySelector("p")!.getBoundingClientRect();
     const box = viewport.getBoundingClientRect();
     const x = Math.round(answerBox.left + 60);
     const startY = Math.round(Math.min(answerBox.bottom, box.bottom) - 30);
@@ -3304,7 +3328,7 @@ describe("MessagesTimeline agent messages", () => {
         senderThreadId: SENDER_THREAD_ID,
       }),
     ]);
-    const row = screen.button(/^Agent/);
+    const row = screen.button(/definition\.ts/);
     expect(row.textContent).toContain("definition.ts has the bug");
     expect(row.textContent).not.toContain("/abs/path/definition.ts");
   });
@@ -4042,7 +4066,7 @@ describe("MessagesTimeline thread find", () => {
 
     await using screen = await renderElement(<Timeline />);
     await expect.element(screen.getByText(firstText, { exact: true })).toBeVisible();
-    await click(screen.button("Load skipped turns"));
+    await click(screen.button("Load skipped items"));
     await expect.element(screen.getByText("Could not load skipped turns")).toBeVisible();
     await click(screen.button("Next match"));
 
@@ -4989,7 +5013,7 @@ it("keeps the selected minimap turn on assistive activation without pointer coor
     { router: false },
   );
   const button = document.querySelector<HTMLButtonElement>(
-    'button[aria-label^="Jump to message"]',
+    'body > [data-timeline-minimap-portal] button[aria-label^="Jump to message"]',
   )!;
   await act(() => ref.current?.setCurrentIndex(2));
   await act(() => button.focus());

@@ -9,6 +9,7 @@ import "~/index.css";
 import * as DateTime from "effect/DateTime";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { useSyncExternalStore } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -62,6 +63,18 @@ vi.mock(import("@effect/atom-react"), async (original) => ({
   useAtomValue: (() => false) as never,
 }));
 
+// The memoized panel updates from the stores even when all its props are unchanged.
+const storeChanges = new EventTarget();
+let revision = 0;
+const notify = () =>
+  act(() => {
+    revision++;
+    storeChanges.dispatchEvent(new Event("change"));
+  });
+function subscribe(listener: () => void) {
+  storeChanges.addEventListener("change", listener);
+  return () => storeChanges.removeEventListener("change", listener);
+}
 vi.mock(import("../../state/entities"), () => ({
   useReopenedRemoteTasks: () => new Set(),
   useQuietThreadShell: ((ref: { environmentId: EnvironmentId; threadId: ThreadId } | null) =>
@@ -73,8 +86,10 @@ vi.mock(import("../../state/entities"), () => ({
     select(
       ref ? (state.remoteShells.get(`${ref.environmentId}/${ref.threadId}`) ?? null) : null,
     )) as never,
-  useQuietThreadProjection: ((ref: unknown) =>
-    ref === null ? null : { projection: state.projection }) as never,
+  useQuietThreadProjection: function useQuietThreadProjection(ref: unknown) {
+    useSyncExternalStore(subscribe, () => revision);
+    return ref === null ? null : { projection: state.projection };
+  } as never,
   useThreadRelationshipShells: (() =>
     state.projection === null
       ? []
@@ -88,6 +103,7 @@ vi.mock(import("../../state/entities"), () => ({
 vi.mock(import("../../state/environments"), () => ({
   // The click rule reads the client setting, whose module asks for these.
   useEnvironments: (() => []) as never,
+  readEnvironment: () => null,
   usePrimaryEnvironment: (() => null) as never,
   useEnvironmentLabel: ((id: EnvironmentId | null) =>
     id !== null && id === state.connectedEnvironment ? "Linked machine" : null) as never,
@@ -461,12 +477,12 @@ it("shows the current Fast mode while a child runs and after its shell is omitte
   await expect.element(fast).toBeInTheDocument();
 
   state.relatedShells = [childShell(false)];
-  await screen.rerender(panel());
+  await notify();
   await expect.element(popup).toBeVisible();
   await expect.element(fast).not.toBeInTheDocument();
 
   state.relatedShells = [childShell(true)];
-  await screen.rerender(panel());
+  await notify();
   await expect.element(fast).toBeInTheDocument();
 
   state.projection = {
@@ -479,7 +495,7 @@ it("shows the current Fast mode while a child runs and after its shell is omitte
   } satisfies OrchestrationV2ThreadProjection;
   state.relatedShells = [];
   state.family = { snapshotSequence: 1, threads: [childShell(true)] };
-  await screen.rerender(panel());
+  await notify();
   await screen.getByRole("button", { name: /Previous agents/ }).click();
   await userEvent.hover(screen.getByText(title, { exact: true }));
   await expect.element(fast).toBeInTheDocument();
@@ -535,17 +551,12 @@ it("folds read side chats under Side chats and keeps running or unread ones visi
       lastVisitedAt: DateTime.makeUnsafe("2026-10-31T20:00:00.000Z"),
     },
   ];
-  await screen.rerender(
-    <ThreadRelationshipsPanel
-      environmentId={environmentId}
-      threadId={threadId}
-      showLineage={false}
-      showSideChats
-    />,
-  );
+  await notify();
 
   await expect.element(screen.getByRole("heading", { name: "Side chats" })).toBeVisible();
-  await expect.element(screen.getByText(unreadTitle, { exact: true })).toBeVisible();
+  await expect
+    .element(screen.getByRole("listitem").getByText(unreadTitle, { exact: true }))
+    .toBeVisible();
 });
 
 it("shows a remote subagent's current title and falls back when disconnected", async () => {
@@ -622,7 +633,7 @@ it("shows a remote subagent's current title and falls back when disconnected", a
   const renamed = "Renamed remote child";
   state.connectedEnvironment = remoteEnvId;
   state.remoteShells.set(`${remoteEnvId}/${remoteThreadId}`, { title: renamed });
-  await screen.rerender(panel());
+  await notify();
   const renamedRow = screen.getByRole("button", { name: new RegExp(renamed) });
   await expect.element(renamedRow).toBeVisible();
   await userEvent.hover(screen.getByRole("button", { name: /Previous agents/ }));
@@ -633,7 +644,7 @@ it("shows a remote subagent's current title and falls back when disconnected", a
 
   state.remoteShells.clear();
   state.threadTitles[remoteThreadId] = "Renamed idle remote child";
-  await screen.rerender(panel());
+  await notify();
   await expect
     .element(screen.getByRole("button", { name: /Renamed idle remote child/ }))
     .toBeVisible();
@@ -747,11 +758,15 @@ it("shows a delegated-from thread's full title in its tooltip even when its envi
     expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain(longTitle),
   );
   expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain(
-    "Delegated from a linked environment. Connect to it to open the parent thread.",
+    "Open parent agent on a linked environment",
   );
 
   await row.click({ force: true });
-  expect(screen.router?.state.location.pathname).toBe("/environment/fork");
+  await vi.waitFor(() =>
+    expect(screen.router?.state.location.pathname).toBe(
+      "/linked/environment/parent-env/parent-thread",
+    ),
+  );
 });
 
 it("hides a deleted fork and keeps unloaded and archived forks with their current titles", async () => {
@@ -986,7 +1001,7 @@ it("updates the lineage row icon, badge, and hover card when a delegated child s
   // so the row icon, badge, and hover card reflect Antigravity (G2) instead of Claude.
   state.relatedShells = [];
   state.family = { snapshotSequence: 2, threads: [switchedChildShell("completed")] };
-  await screen.rerender(panel());
+  await notify();
   await screen.getByRole("button", { name: /Previous agents/ }).click();
   const previousRow = screen.getByRole("button", { name: new RegExp(title) });
   await expect.element(previousRow).toBeVisible();
