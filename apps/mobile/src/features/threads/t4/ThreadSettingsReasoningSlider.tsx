@@ -25,10 +25,7 @@ export function T4ReasoningSliderRow(props: {
   const gt = useGT();
   const { themeAppearance } = useAppearancePreferences();
   const { descriptor, session } = props;
-  const choices = selectableChoices(descriptor).map((choice) => ({
-    id: choice.id,
-    label: choice.label,
-  }));
+  const choices = selectableChoices(descriptor);
   const isPrimary = descriptor.id === session.promptTraits.primarySelectDescriptor?.id;
   const current = getProviderOptionCurrentValue(
     descriptor,
@@ -42,10 +39,8 @@ export function T4ReasoningSliderRow(props: {
         ? current
         : (choices[0]?.id ?? "");
   const locked = session.promptTraits.ultrathinkInBodyText && isPrimary;
-  const selectedIndex = Math.max(
-    0,
-    choices.findIndex((choice) => choice.id === selectedId),
-  );
+  const index = choices.findIndex((choice) => choice.id === selectedId);
+  const selectedIndex = index < 0 ? 0 : index;
   const lockedMessage = gt`Your prompt contains "ultrathink" in the text. Remove it to change this option.`;
 
   return (

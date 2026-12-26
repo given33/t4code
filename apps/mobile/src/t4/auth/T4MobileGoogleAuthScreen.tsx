@@ -399,33 +399,26 @@ export function T4MobileGoogleAuthScreen() {
       }
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : gt`Google sign-in failed.`);
-    } finally {
-      setSigningIn(false);
     }
+    setSigningIn(false);
   };
 
   const handleSignOut = async () => {
     if (!runtime) return;
+    cloudAccountService.confirmExplicitSignOut();
     setSigningOut(true);
-    try {
-      cloudAccountService.confirmExplicitSignOut();
-      await runtime.relayClerk.signOut();
-      navigation.goBack();
-    } finally {
-      setSigningOut(false);
-    }
+    await runtime.relayClerk.signOut().finally(() => setSigningOut(false));
+    navigation.goBack();
   };
 
   const handleRevokeSession = async (sessionId: string) => {
     if (!runtime) return;
     setRevokingId(sessionId);
-    try {
-      const ok = await runtime.authClient.revokeSession(sessionId);
-      if (ok) {
-        setSessions((current) => current.filter((item) => item.id !== sessionId));
-      }
-    } finally {
-      setRevokingId(null);
+    const ok = await runtime.authClient.revokeSession(sessionId).finally(() => {
+      setRevokingId((current) => (current === sessionId ? null : current));
+    });
+    if (ok) {
+      setSessions((current) => current.filter((item) => item.id !== sessionId));
     }
   };
 
@@ -479,37 +472,37 @@ Trace ID: ${{ traceId }}`
     );
   };
 
-  const handleSaveCustomRelay = async (clearOverride: boolean) => {
+  const saveCustomRelay = async (clearOverride: boolean) => {
+    if (clearOverride) {
+      await writeMobileCustomRelayUrlOverride(null);
+    } else {
+      const normalized = normalizeSecureRelayUrl(relayDraft);
+      if (!normalized) {
+        setRelayMessage(gt`Enter a valid HTTPS relay URL.`);
+        return;
+      }
+      const probe = await probeRelayAuthConfig(normalized);
+      if (!probe.ok) {
+        setRelayMessage(gt`Could not reach relay auth config at ${{ url: normalized }}.`);
+        return;
+      }
+      await writeMobileCachedRelayAuthMode(normalized, probe.mode);
+      await writeMobileCustomRelayUrlOverride(normalized);
+    }
+    try {
+      await Updates.reloadAsync();
+    } catch {
+      Alert.alert(
+        gt`Relay URL saved`,
+        gt`Fully close and reopen T4 Code to apply the new relay configuration.`,
+      );
+    }
+  };
+
+  const handleSaveCustomRelay = (clearOverride: boolean) => {
     setSavingRelay(true);
     setRelayMessage(null);
-    try {
-      if (clearOverride) {
-        await writeMobileCustomRelayUrlOverride(null);
-      } else {
-        const normalized = normalizeSecureRelayUrl(relayDraft);
-        if (!normalized) {
-          setRelayMessage(gt`Enter a valid HTTPS relay URL.`);
-          return;
-        }
-        const probe = await probeRelayAuthConfig(normalized);
-        if (!probe.ok) {
-          setRelayMessage(gt`Could not reach relay auth config at ${{ url: normalized }}.`);
-          return;
-        }
-        await writeMobileCachedRelayAuthMode(normalized, probe.mode);
-        await writeMobileCustomRelayUrlOverride(normalized);
-      }
-      try {
-        await Updates.reloadAsync();
-      } catch {
-        Alert.alert(
-          gt`Relay URL saved`,
-          gt`Fully close and reopen T4 Code to apply the new relay configuration.`,
-        );
-      }
-    } finally {
-      setSavingRelay(false);
-    }
+    return saveCustomRelay(clearOverride).finally(() => setSavingRelay(false));
   };
 
   const isSignedIn = snapshot?.status === "signed-in" && snapshot.user !== null;
@@ -694,7 +687,7 @@ Trace ID: ${{ traceId }}`
                                 {displayLabel}
                               </Text>
                               <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-                                {`${linkedAtLabel(environment.linkedAt, locale, m)} · ${endpointLabel(environment, m)}`}
+                                {`${linkedAtLabel(environment.linkedAt, locale, m)} / ${endpointLabel(environment, m)}`}
                               </Text>
                             </View>
                             {deregisteringEnvironmentId === environment.environmentId ? (

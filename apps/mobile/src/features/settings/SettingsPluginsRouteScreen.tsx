@@ -1,7 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { canAutoApprovePluginSourceUpdate } from "@t3tools/client-runtime/t4/plugins";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { T4InstalledPluginSummary, T4PluginInspectLocalResult } from "@t3tools/contracts/t4/plugin";
+import type {
+  T4InstalledPluginSummary,
+  T4PluginInspectLocalResult,
+} from "@t3tools/contracts/t4/plugin";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Alert, View } from "react-native";
@@ -32,7 +35,7 @@ function pluginStatusSubtitle(
         : plugin.status === "degraded"
           ? gt`Degraded`
           : gt`Paused`;
-  const base = `${statusText} · v${plugin.version} · ${plugin.cacheEntries} ${gt`cached`}`;
+  const base = `${statusText} / v${plugin.version} / ${plugin.cacheEntries} ${gt`cached`}`;
   return plugin.lastError ? `${base}\n${plugin.lastError}` : base;
 }
 
@@ -48,9 +51,15 @@ function EnvironmentPluginsSection({
   const canMaintain = useMobileCanMaintainPlugins(environmentId);
   const [busyPluginId, setBusyPluginId] = useState<string | null>(null);
 
-  const handleToggle = async (plugin: T4InstalledPluginSummary, enabled: boolean) => {
-    setBusyPluginId(plugin.id);
-    try {
+  const runPluginAction = (pluginId: string, action: () => Promise<void>) => {
+    setBusyPluginId(pluginId);
+    return action().finally(() => {
+      setBusyPluginId((current) => (current === pluginId ? null : current));
+    });
+  };
+
+  const handleToggle = (plugin: T4InstalledPluginSummary, enabled: boolean) =>
+    runPluginAction(plugin.id, async () => {
       const outcome = await runMobilePluginCommand(environmentId, {
         kind: "setEnabled",
         pluginId: plugin.id,
@@ -59,43 +68,32 @@ function EnvironmentPluginsSection({
       if (!outcome.ok) {
         Alert.alert(gt`Failed to update plugin`, outcome.message);
       }
-    } finally {
-      setBusyPluginId(null);
+    });
+
+  const installInspectedUpdate = async (nextInspection: T4PluginInspectLocalResult) => {
+    const outcome = await runMobilePluginCommand(environmentId, {
+      kind: "installLocal",
+      sourcePath: nextInspection.sourcePath,
+      expectedPackageHash: nextInspection.packageHash,
+      approvePermissions: true,
+    });
+    if (outcome.ok) {
+      Alert.alert(
+        gt`Plugin updated`,
+        `${nextInspection.manifest.name} v${nextInspection.manifest.version}`,
+      );
+    } else {
+      Alert.alert(gt`Failed to update plugin`, outcome.message);
     }
   };
 
-  const installInspectedUpdate = async (
-    pluginId: T4InstalledPluginSummary["id"],
-    nextInspection: T4PluginInspectLocalResult,
-  ) => {
-    setBusyPluginId(pluginId);
-    try {
-      const outcome = await runMobilePluginCommand(environmentId, {
-        kind: "installLocal",
-        sourcePath: nextInspection.sourcePath,
-        expectedPackageHash: nextInspection.packageHash,
-        approvePermissions: true,
-      });
-      if (outcome.ok) {
-        Alert.alert(
-          gt`Plugin updated`,
-          `${nextInspection.manifest.name} v${nextInspection.manifest.version}`,
-        );
-      } else {
-        Alert.alert(gt`Failed to update plugin`, outcome.message);
-      }
-    } finally {
-      setBusyPluginId(null);
-    }
-  };
-
-  const handleUpdateFromSource = async (plugin: T4InstalledPluginSummary) => {
-    if (!plugin.sourcePath) return;
-    setBusyPluginId(plugin.id);
-    try {
+  const handleUpdateFromSource = (plugin: T4InstalledPluginSummary) => {
+    const { sourcePath } = plugin;
+    if (!sourcePath) return;
+    return runPluginAction(plugin.id, async () => {
       const inspectOutcome = await runMobilePluginCommand(environmentId, {
         kind: "inspectLocal",
-        sourcePath: plugin.sourcePath,
+        sourcePath,
       });
       if (!inspectOutcome.ok || inspectOutcome.result.kind !== "inspectLocal") {
         Alert.alert(
@@ -125,35 +123,19 @@ function EnvironmentPluginsSection({
             {
               text: gt`Approve & Update`,
               onPress: () => {
-                void installInspectedUpdate(plugin.id, nextInspection);
+                void runPluginAction(plugin.id, () => installInspectedUpdate(nextInspection));
               },
             },
           ],
         );
         return;
       }
-      const installOutcome = await runMobilePluginCommand(environmentId, {
-        kind: "installLocal",
-        sourcePath: nextInspection.sourcePath,
-        expectedPackageHash: nextInspection.packageHash,
-        approvePermissions: true,
-      });
-      if (installOutcome.ok) {
-        Alert.alert(
-          gt`Plugin updated`,
-          `${nextInspection.manifest.name} v${nextInspection.manifest.version}`,
-        );
-      } else {
-        Alert.alert(gt`Failed to update plugin`, installOutcome.message);
-      }
-    } finally {
-      setBusyPluginId(null);
-    }
+      await installInspectedUpdate(nextInspection);
+    });
   };
 
-  const handleClearCache = async (plugin: T4InstalledPluginSummary) => {
-    setBusyPluginId(plugin.id);
-    try {
+  const handleClearCache = (plugin: T4InstalledPluginSummary) =>
+    runPluginAction(plugin.id, async () => {
       const outcome = await runMobilePluginCommand(environmentId, {
         kind: "clearCache",
         pluginId: plugin.id,
@@ -161,10 +143,7 @@ function EnvironmentPluginsSection({
       if (!outcome.ok) {
         Alert.alert(gt`Failed to clear cache`, outcome.message);
       }
-    } finally {
-      setBusyPluginId(null);
-    }
-  };
+    });
 
   const plugins = snapshot?.plugins ?? [];
 
