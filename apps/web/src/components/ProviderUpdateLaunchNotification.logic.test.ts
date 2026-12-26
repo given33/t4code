@@ -435,7 +435,7 @@ describe("getProviderUpdateRunToastView", () => {
       ]),
     ).toMatchObject({
       type: "success",
-      description: `Linux · OpenCode: ${message}\nLaptop · OpenCode: ${message}`,
+      description: `Linux | OpenCode: ${message}\nLaptop | OpenCode: ${message}`,
     });
     expect(
       getProviderUpdateSidebarPillView([updated], {
@@ -484,7 +484,7 @@ describe("getProviderUpdateRunToastView", () => {
     expect(view).toEqual({
       type: "error",
       title: "2 of 3 provider updates failed",
-      description: "Mac Studio · Claude: npm exited with code 1.\nLaptop · Codex: WebSocket closed",
+      description: "Mac Studio | Claude: npm exited with code 1.\nLaptop | Codex: WebSocket closed",
     });
   });
 });

@@ -17,19 +17,6 @@ import { getLocale, mSource, msg, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import { reuseProvidersIgnoringCheckedAt } from "../state/serverProviders.logic";
 
-export type { ProviderUpdateCandidate } from "@t3tools/client-runtime/provider-update-all";
-export {
-  canOneClickUpdateProviderCandidate,
-  hasOneClickUpdateProviderCandidate,
-  isProviderUpdateCandidate,
-} from "@t3tools/client-runtime/provider-update-all";
-
-export type ProviderSettingsUpdateCandidate = ServerProvider & {
-  readonly versionAdvisory: NonNullable<ServerProvider["versionAdvisory"]> & {
-    readonly canUpdate: true;
-  };
-};
-
 export type ProviderUpdateSidebarPillTone = "loading" | "warning" | "error" | "success";
 
 export interface ProviderUpdateSidebarPillView {
@@ -75,18 +62,6 @@ function getProviderFailedUpdateTitle(
         msg`${{ provider: providerName }} ${{ version: formatVersion(attemptedVersion) }} update failed`,
       )
     : resolve(msg`${{ provider: providerName }} update failed`);
-}
-
-export function isProviderSettingsUpdateCandidate(
-  provider: ServerProvider,
-): provider is ProviderSettingsUpdateCandidate {
-  return (
-    provider.enabled &&
-    provider.compatibilityAdvisory?.latestVersionStatus !== "broken" &&
-    provider.compatibilityAdvisory?.latestVersionStatus !== "unsupported" &&
-    provider.versionAdvisory?.status === "behind_latest" &&
-    provider.versionAdvisory.canUpdate === true
-  );
 }
 
 /** Picks targets from fresh check times, then keeps `previous` while only check times change. */
