@@ -6,7 +6,41 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as ServerConfig from "../../config.ts";
+import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as T4Sqlite from "./T4Sqlite.ts";
+
+it.effect("keeps T4 migrations in a separate file when the upstream database is also open", () =>
+  Effect.gen(function* () {
+    const { stateDir, dbPath } = yield* ServerConfig.ServerConfig;
+    const path = yield* Path.Path;
+    const native = yield* SqlClient.SqlClient;
+    const t4 = yield* (yield* T4Sqlite.T4Sqlite).getClient;
+    const mainPath = Effect.fn(function* (sql: SqlClient.SqlClient) {
+      const [row] = yield* sql<{
+        file: string;
+      }>`SELECT file FROM pragma_database_list WHERE name = 'main'`;
+      return row?.file;
+    });
+    expect(yield* mainPath(native)).toBe(dbPath);
+    expect(yield* mainPath(t4)).toBe(path.join(stateDir, "t4", "t4.sqlite"));
+    expect(
+      yield* native`SELECT name FROM sqlite_schema WHERE type='table' AND name GLOB 't4_*'`,
+    ).toEqual([]);
+    const tables = yield* t4<{ name: string }>`
+      SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'
+    `;
+    expect(tables.map((row) => row.name)).toContain("t4_schema_migrations");
+    expect(tables.filter((row) => !row.name.startsWith("t4_"))).toEqual([]);
+  }).pipe(
+    Effect.provide(
+      Layer.merge(Sqlite.layerConfig, T4Sqlite.layerConfig).pipe(
+        Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t4-isolation-" })),
+        Layer.provideMerge(NodeServices.layer),
+      ),
+    ),
+  ),
+);
 
 it.effect("migrates thread tasks after existing T4 data and prunes all four tables together", () =>
   Effect.gen(function* () {
