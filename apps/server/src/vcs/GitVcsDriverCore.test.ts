@@ -806,6 +806,27 @@ it.effect.each([
           })
           .pipe(Effect.result);
 
+        if (commonDirFailure === "error") {
+          // Creation now resolves the shared lock key before it can write the branch.
+          assert.isTrue(Result.isFailure(created));
+          if (Result.isFailure(created)) {
+            assert.equal(
+              created.failure.operation,
+              "GitVcsDriver.resolveRepositoryPaths.commonDir",
+            );
+          }
+          assert.isFalse(yield* fs.exists(worktreePath));
+          assert.isFalse(
+            spawnedArgs.some((args) => args.includes("add") && args.includes(worktreePath)),
+          );
+          invalidationFailure = "none";
+          assert.isFalse(
+            (yield* driver.listRefs({ cwd: siblingPath })).refs.some(
+              (ref) => ref.name === "feature/cache-created",
+            ),
+          );
+          return;
+        }
         assert.equal(Result.isSuccess(created), hookExitCode === 0);
         if (Result.isFailure(created)) {
           assert.equal(created.failure.operation, "GitVcsDriver.createWorktree");
@@ -813,7 +834,14 @@ it.effect.each([
           assert.equal(created.failure.exitCode, hookExitCode);
         }
         const metadataQueries = spawnedArgs.filter((args) => args.includes("--git-common-dir"));
-        assert.deepStrictEqual(metadataQueries, [["rev-parse", "--git-common-dir"]]);
+        // Only successful lookups are cached across creation, unlock, and invalidation.
+        assert.deepStrictEqual(
+          metadataQueries,
+          Array.from({ length: commonDirFailure === "none" ? 1 : 3 }, () => [
+            "rev-parse",
+            "--git-common-dir",
+          ]),
+        );
         assert.isFalse(spawnedArgs.some((args) => args.includes("symbolic-ref")));
         invalidationFailure = "none";
 
@@ -2152,6 +2180,8 @@ it.effect("matches an ASCII query against accented and differently cased branche
     const cwd = yield* makeTmpDir();
     yield* initRepoWithCommit(cwd);
     yield* git(cwd, ["branch", "Feature/Cafe-menu"]);
+    // Keep the first spelling out of the loose refs directory on case-insensitive filesystems.
+    yield* git(cwd, ["pack-refs", "--all"]);
     yield* git(cwd, ["branch", "feature/café"]);
     yield* git(cwd, ["branch", "other"]);
     const driver = yield* GitVcsDriver.GitVcsDriver;
