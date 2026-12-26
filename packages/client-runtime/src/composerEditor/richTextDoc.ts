@@ -43,7 +43,7 @@ import {
 } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 
-import { type ComposerPromptSegment, splitPromptIntoComposerSegments } from "./mentions.ts";
+import { splitPromptIntoComposerSegments } from "./mentions.ts";
 import { contentColumn, indentWidth, nextOrderedMarkerText } from "./listContinuation.ts";
 import {
   MARKDOWN_SOURCE_MARK,
@@ -1997,7 +1997,8 @@ export function skillChipReplacements(
     segments: (
       map: RichDocMap,
     ) => ReadonlyArray<
-      ComposerPromptSegment | { type: "plugin-link"; url: string; source: string }
+      | ReturnType<typeof splitPromptIntoComposerSegments>[number]
+      | { type: "plugin-link"; url: string; source: string }
     >;
   },
 ): SkillChipReplacement[] {
