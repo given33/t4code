@@ -1352,7 +1352,10 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
             );
           if (usageReads === 1)
             return Deferred.succeed(usageStarted, undefined).pipe(Effect.andThen(Effect.never));
-          const window = { percent: 10, resetsAt: "2026-11-01T00:00:00.000Z" };
+          const window = {
+            percent: usageReads === 2 ? 10 : 20,
+            resetsAt: "2026-11-01T00:00:00.000Z",
+          };
           return Effect.succeed(
             HttpClientResponse.fromWeb(
               request,
@@ -1490,8 +1493,14 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
       );
       assert.strictEqual(modelReads, catalogReads);
       assert.strictEqual(serverStarts, starts);
+      if (shouldRecover) assert.strictEqual(recovered.usageLimits?.windows[0]?.usedPercent, 10);
+      // A healthy Go window refreshes from the stored key without reopening the catalog.
       yield* TestClock.adjust("15 minutes");
-      assert.strictEqual(usageReads, expectedReads);
+      assert.strictEqual(usageReads, shouldRecover ? expectedReads + 1 : expectedReads);
+      if (shouldRecover) {
+        const refreshed = yield* instance.snapshot.getSnapshot;
+        assert.strictEqual(refreshed.usageLimits?.windows[0]?.usedPercent, 20);
+      }
       assert.strictEqual(modelReads, catalogReads);
       assert.strictEqual(serverStarts, starts);
     }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
