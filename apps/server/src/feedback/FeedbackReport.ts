@@ -130,7 +130,7 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
 export const FEEDBACK_CLI_CLIENT_LABEL = "t3 feedback cli";
 
 /** Listed `t3` command paths a report may name. A CLI test keeps this in step with binCli. */
-export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
+const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3",
   "t3 help",
   "t3 serve",
@@ -199,6 +199,10 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 service uninstall",
   "t3 service status",
   "t3 service protect",
+  "t3 service auto-update",
+  "t3 tailscale",
+  "t3 tailscale status",
+  "t3 tailscale require-grant",
   "t3 update",
   "t3 install",
   "t3 uninstall",
