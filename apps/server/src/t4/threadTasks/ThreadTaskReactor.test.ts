@@ -1,5 +1,16 @@
 import { expect, it } from "@effect/vitest";
-import { CommandId, EventId, IsoDateTime, MessageId, NodeId, NonNegativeInt, ProviderSessionId, RuntimeRequestId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  EventId,
+  IsoDateTime,
+  MessageId,
+  NodeId,
+  NonNegativeInt,
+  ProviderSessionId,
+  RuntimeRequestId,
+  type RunId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2RuntimeRequest } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -858,4 +869,75 @@ it.effect.each([
         yield* sql`SELECT delivery_status,error_reason,updated_at FROM t4_thread_task_wakes`,
       ).toEqual([settled]);
     }).pipe(Effect.provide(layer)),
+);
+
+it.effect("keeps an unmaterialized dispatching task alive during its creation grace window", () =>
+  Effect.gen(function* () {
+    const { caller } = yield* taskPair;
+    const reactor = yield* Reactor.ThreadTaskReactor;
+    const sql = yield* sqlClient;
+    const now = yield* DateTime.now;
+    const createdAt = DateTime.formatIso(now);
+    const expiresAt = DateTime.formatIso(DateTime.add(now, { hours: 24 }));
+    const missingTarget = "thread:t4-bot-task:creating" as ThreadId;
+    yield* sql`INSERT INTO t4_thread_tasks(id,subscriber_thread_id,subscriber_project_id,target_thread_id,target_project_id,state,current_round,chain_depth,created_at,updated_at,expires_at)
+      VALUES ('task_grace',${caller.id},'project-1',${missingTarget},'project-1','dispatching',1,1,${createdAt},${createdAt},${expiresAt})`;
+    yield* sql`INSERT INTO t4_thread_task_rounds(task_id,round,subscriber_thread_id,target_thread_id,request_key,request_fingerprint,target_command_id,target_message_id,chain_depth,expects_output,notify_on_blocked,state,created_at,updated_at)
+      VALUES ('task_grace',1,${caller.id},${missingTarget},'req_grace','fp_grace','cmd_grace','msg_grace',1,0,1,'dispatching',${createdAt},${createdAt})`;
+    yield* reactor.reconcileTask("task_grace" as never);
+    expect(yield* sql`SELECT state FROM t4_thread_tasks WHERE id='task_grace'`).toEqual([
+      { state: "dispatching" },
+    ]);
+    yield* TestClock.adjust("61 seconds");
+    yield* reactor.reconcileTask("task_grace" as never);
+    expect(
+      yield* sql`SELECT state, terminal_reason FROM t4_thread_tasks WHERE id='task_grace'`,
+    ).toEqual([{ state: "failed", terminal_reason: "dispatch_lost" }]);
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("settles an expects_output task when its owning card is skipped or expires", () =>
+  Effect.gen(function* () {
+    const { caller, target, service } = yield* taskPair;
+    const reactor = yield* Reactor.ThreadTaskReactor;
+    const sql = yield* sqlClient;
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const task = yield* service.dispatch(
+      caller,
+      {
+        targetThreadId: target.id,
+        clientRequestId: "skip-card",
+        message: "Review this.",
+        outputSchema: { type: "object" },
+      },
+      target.title,
+    );
+    yield* updateRun(target.id, task.targetRunId, { status: "completed" });
+    yield* sql`INSERT INTO t4_bots(thread_id,project_id,name,created_at,updated_at)
+      VALUES (${target.id},'project-1','Owner Bot',${now},${now})`;
+    yield* sql`INSERT INTO t4_bot_inbox(id,bot_thread_id,project_id,level,title,summary_md,delivery_status,resolution_status,resume_status,thread_task_id,thread_task_round,created_at,updated_at)
+      VALUES ('inb_skip',${target.id},'project-1','decision','Ack only','Body','delivered','answered','skipped',${task.threadTaskId},${task.round},${now},${now})`;
+    yield* reactor.reconcileTask(task.threadTaskId);
+    expect(
+      yield* sql`SELECT state, terminal_reason FROM t4_thread_tasks WHERE id=${task.threadTaskId}`,
+    ).toEqual([{ state: "completed", terminal_reason: "inbox_acknowledged" }]);
+
+    const task2 = yield* service.dispatch(
+      caller,
+      {
+        targetThreadId: target.id,
+        clientRequestId: "expire-card",
+        message: "Review again.",
+        outputSchema: { type: "object" },
+      },
+      target.title,
+    );
+    yield* updateRun(target.id, task2.targetRunId, { status: "completed" });
+    yield* sql`INSERT INTO t4_bot_inbox(id,bot_thread_id,project_id,level,title,summary_md,delivery_status,resolution_status,resume_status,thread_task_id,thread_task_round,created_at,updated_at)
+      VALUES ('inb_exp',${target.id},'project-1','decision','Expired','Body','delivered','expired','none',${task2.threadTaskId},${task2.round},${now},${now})`;
+    yield* reactor.reconcileTask(task2.threadTaskId);
+    expect(
+      yield* sql`SELECT state, terminal_reason FROM t4_thread_tasks WHERE id=${task2.threadTaskId}`,
+    ).toEqual([{ state: "failed", terminal_reason: "inbox_card_expired" }]);
+  }).pipe(Effect.provide(layer)),
 );

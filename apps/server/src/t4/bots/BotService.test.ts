@@ -38,6 +38,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
+import { vi } from "vite-plus/test";
 
 import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
 import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
@@ -2742,4 +2743,265 @@ it.live(
         Effect.provide(NodeHttpServer.layerTest),
       );
     }),
+);
+
+it.effect(
+  "isolates concurrent shared bot_thread decision rebinds, preserves per-task outputSchema, and scopes dedupeKey across isolated tasks",
+  () =>
+    Effect.gen(function* () {
+      const bots = yield* BotService.BotService;
+      const tasks = yield* ThreadTaskService.ThreadTaskService;
+      const taskReactor = yield* ThreadTaskReactor.ThreadTaskReactor;
+      const orch = yield* Orchestrator.OrchestratorV2;
+      const sql = yield* (yield* T4Sqlite.T4Sqlite).getClient;
+
+      const botThread = yield* createThread("Shared Specialist");
+      const callerA = yield* createThread("Caller A");
+      const callerB = yield* createThread("Caller B");
+      yield* bots.upsertBot({
+        threadId: botThread.id,
+        projectId: ProjectId.make("project-1"),
+        name: "Shared Specialist",
+        autonomyLevel: "bounded",
+        charterMd: "Require approval before irreversible actions.",
+      });
+
+      const schemaA = {
+        type: "object" as const,
+        properties: { review: { type: "string" } },
+        required: ["review"],
+      };
+      const schemaB = {
+        type: "object" as const,
+        properties: { build: { type: "string" } },
+        required: ["build"],
+      };
+
+      const callerAShell = (yield* orch.getThreadShell(callerA.id))!;
+      const callerBShell = (yield* orch.getThreadShell(callerB.id))!;
+      const taskA = yield* tasks.dispatch(
+        callerAShell,
+        {
+          targetThreadId: botThread.id,
+          message: "Review PR A",
+          outputSchema: schemaA,
+          clientRequestId: "shared-a",
+        },
+        `[bot](${botThread.id})`,
+      );
+      const taskB = yield* tasks.dispatch(
+        callerBShell,
+        {
+          targetThreadId: botThread.id,
+          message: "Build target B",
+          outputSchema: schemaB,
+          clientRequestId: "shared-b",
+        },
+        `[bot](${botThread.id})`,
+      );
+
+      const cardA = yield* bots.submitInboxAsBot(botThread.id, taskA.targetRunId, {
+        level: "decision",
+        title: "Approve task A?",
+        summaryMd: "Need decision for A.",
+        dedupeKey: "approval",
+        options: [
+          { id: "approve", label: "Approve" },
+          { id: "reject", label: "Reject" },
+        ],
+      });
+      const [storedCardA] = yield* sql<{
+        readonly origin_run_id: string | null;
+        readonly thread_task_id: string | null;
+        readonly thread_task_round: number | null;
+      }>`SELECT origin_run_id, thread_task_id, thread_task_round FROM t4_bot_inbox WHERE id = ${cardA.item.id}`;
+      expect(storedCardA).toEqual({
+        origin_run_id: taskA.targetRunId,
+        thread_task_id: taskA.threadTaskId,
+        thread_task_round: taskA.round,
+      });
+
+      const responded = yield* bots.respondInbox({
+        inboxId: cardA.item.id,
+        selectedOptionId: "approve",
+      });
+      expect(responded.wokeBot).toBe(true);
+
+      const [roundAAfter] = yield* sql<{
+        readonly target_message_id: string;
+        readonly target_run_id: string | null;
+      }>`SELECT target_message_id, target_run_id FROM t4_thread_task_rounds WHERE task_id = ${taskA.threadTaskId} AND round = ${taskA.round}`;
+      const [roundBAfter] = yield* sql<{
+        readonly target_message_id: string;
+        readonly target_run_id: string | null;
+      }>`SELECT target_message_id, target_run_id FROM t4_thread_task_rounds WHERE task_id = ${taskB.threadTaskId} AND round = ${taskB.round}`;
+      expect(roundAAfter?.target_message_id).toBe(`message:t4-bot-inbox-answer:${cardA.item.id}`);
+      expect(roundBAfter?.target_message_id).toBe(taskB.targetMessageId);
+      expect(roundBAfter?.target_run_id).toBe(taskB.targetRunId);
+
+      const botRuns = (yield* orch.getThreadRecords(botThread.id, ["runs"])).runs;
+      const resumeRun = botRuns.find((run) => run.userMessageId === roundAAfter?.target_message_id);
+      expect(resumeRun?.outputSchema).toEqual(schemaA);
+
+      // Cancelled tasks must not be revived by late resume rebinds.
+      yield* taskReactor.cancel(callerA.id, "user_cancelled", taskA.threadTaskId);
+      yield* taskReactor.rebindTargetOnInboxResume({
+        targetThreadId: botThread.id,
+        threadTaskId: taskA.threadTaskId,
+        threadTaskRound: taskA.round,
+        commandId: CommandId.make("server:late-resume-cmd"),
+        messageId: MessageId.make("message:late-resume-msg"),
+      });
+      const [cancelledRow] = yield* sql<{ readonly state: string }>`
+        SELECT state FROM t4_thread_tasks WHERE id = ${taskA.threadTaskId}`;
+      expect(cancelledRow?.state).toBe("cancelled");
+
+      // Concurrent isolated tasks with the same dedupeKey must not supersede each other.
+      const iso1 = yield* createThread("Iso Task 1");
+      const iso2 = yield* createThread("Iso Task 2");
+      const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const occurredAt = yield* DateTime.now;
+      for (const iso of [iso1, iso2]) {
+        const doc = yield* projectionStore.getThread(iso.id);
+        yield* eventSink.write({
+          events: [
+            {
+              id: EventId.make(`iso-meta:${iso.id}`),
+              type: "thread.metadata-updated",
+              threadId: iso.id,
+              providerInstanceId: instanceId,
+              occurredAt,
+              payload: {
+                ...doc,
+                lineage: {
+                  parentThreadId: botThread.id,
+                  rootThreadId: botThread.id,
+                  relationshipToParent: "subagent",
+                },
+                tags: [T4_BOT_TASK_THREAD_TAG],
+              },
+            },
+          ],
+        });
+      }
+      const isoCard1 = yield* bots.submitInboxAsBot(iso1.id, null, {
+        level: "decision",
+        title: "Iso 1 approval",
+        summaryMd: "Body 1",
+        dedupeKey: "approval",
+        options: [
+          { id: "ok", label: "OK" },
+          { id: "no", label: "No" },
+        ],
+      });
+      const isoCard2 = yield* bots.submitInboxAsBot(iso2.id, null, {
+        level: "decision",
+        title: "Iso 2 approval",
+        summaryMd: "Body 2",
+        dedupeKey: "approval",
+        options: [
+          { id: "ok", label: "OK" },
+          { id: "no", label: "No" },
+        ],
+      });
+      const statuses = yield* sql<{
+        readonly id: string;
+        readonly resolution_status: string;
+      }>`SELECT id, resolution_status FROM t4_bot_inbox WHERE id IN (${isoCard1.item.id}, ${isoCard2.item.id}) ORDER BY id`;
+      expect(statuses.map((row) => row.resolution_status)).toEqual(["open", "open"]);
+    }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect(
+  "recovers pending inbox resumes on sweep and ignores stale alarm triggers after reschedule",
+  () =>
+    Effect.gen(function* () {
+      const bots = yield* BotService.BotService;
+      const sentinelReactor = yield* BotSentinelReactor.BotSentinelReactor;
+      const orch = yield* Orchestrator.OrchestratorV2;
+      const sql = yield* (yield* T4Sqlite.T4Sqlite).getClient;
+
+      const botThread = yield* createThread("Recovery Bot");
+      yield* bots.upsertBot({
+        threadId: botThread.id,
+        projectId: ProjectId.make("project-1"),
+        name: "Recovery Bot",
+        autonomyLevel: "bounded",
+      });
+
+      const card = yield* bots.submitInboxAsBot(botThread.id, null, {
+        level: "decision",
+        title: "Recover me",
+        summaryMd: "Transient failure during resume.",
+        options: [
+          { id: "go", label: "Go" },
+          { id: "stop", label: "Stop" },
+        ],
+      });
+      const origDispatch = orch.dispatch;
+      {
+        using _failOnce = vi.spyOn(orch, "dispatch").mockImplementation((command) => {
+          if (command.commandId === `server:t4-bot-inbox-answer:${card.item.id}`) {
+            return Effect.fail({
+              _tag: "OrchestratorCommandError" as const,
+              message: "SQLITE_BUSY: database locked",
+            } as never);
+          }
+          return origDispatch(command);
+        });
+        const first = yield* bots.respondInbox({
+          inboxId: card.item.id,
+          selectedOptionId: "go",
+        });
+        expect(first.wokeBot).toBe(false);
+      }
+      const [pendingRow] = yield* sql<{ readonly resume_status: string }>`
+        SELECT resume_status FROM t4_bot_inbox WHERE id = ${card.item.id}`;
+      expect(pendingRow?.resume_status).toBe("pending");
+
+      yield* sentinelReactor.sweep();
+      const [dispatchedRow] = yield* sql<{ readonly resume_status: string }>`
+        SELECT resume_status FROM t4_bot_inbox WHERE id = ${card.item.id}`;
+      expect(dispatchedRow?.resume_status).toBe("dispatched");
+      const resumeMessages = yield* wakeMessages(botThread.id);
+      expect(resumeMessages.some((msg) => msg.text.includes(`id="${card.item.id}"`))).toBe(true);
+
+      // Alarm concurrent reschedule must not be overwritten by the stale firing update.
+      const scheduled = yield* bots.setAlarmAsBot(botThread.id, null, {
+        alarmKey: "cas-alarm",
+        delaySeconds: 60,
+        reason: "First firing",
+      });
+      const originalDue = scheduled.sentinel.nextDueAt!;
+      yield* TestClock.adjust("61 seconds");
+      {
+        using _reschedule = vi.spyOn(orch, "dispatch").mockImplementation((command) => {
+          if (command.type === "message.dispatch" && command.text.includes('key="cas-alarm"')) {
+            return TestClock.adjust("1 second").pipe(
+              Effect.andThen(
+                bots
+                  .setAlarmAsBot(botThread.id, null, {
+                    alarmKey: "cas-alarm",
+                    delaySeconds: 3600,
+                    reason: "Rescheduled during dispatch",
+                  })
+                  .pipe(Effect.orDie),
+              ),
+              Effect.andThen(origDispatch(command)),
+            );
+          }
+          return origDispatch(command);
+        });
+        yield* sentinelReactor.sweep();
+      }
+      const [alarmRow] = yield* sql<{
+        readonly state: string;
+        readonly next_due_at: string | null;
+        readonly alarm_reason: string | null;
+      }>`SELECT state, next_due_at, alarm_reason FROM t4_bot_sentinels WHERE id = ${scheduled.sentinel.id}`;
+      expect(alarmRow?.state).toBe("active");
+      expect(alarmRow?.next_due_at).not.toBe(originalDue);
+      expect(alarmRow?.alarm_reason).toBe("Rescheduled during dispatch");
+    }).pipe(Effect.provide(makeBotTestLayer())),
 );

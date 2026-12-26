@@ -401,6 +401,67 @@ const migrateBotInboxResumeThread = Effect.fn("T4Sqlite.migration.010_BotInboxRe
   },
 );
 
+const migrateBotInboxTaskOwnership = Effect.fn("T4Sqlite.migration.011_BotInboxTaskOwnership")(
+  function* (sql: SqlClient.SqlClient) {
+    const tables = new Set(
+      (yield* sql<{ readonly name: string }>`
+          SELECT name FROM sqlite_master WHERE type = 'table'
+        `).map((row) => row.name),
+    );
+    if (tables.has("t4_thread_task_rounds")) {
+      const roundColumns = yield* sql<{ readonly name: string }>`
+        PRAGMA table_info(t4_thread_task_rounds)
+      `;
+      if (!roundColumns.some((col) => col.name === "output_schema_json")) {
+        yield* sql`ALTER TABLE t4_thread_task_rounds ADD COLUMN output_schema_json TEXT`;
+      }
+    }
+
+    if (tables.has("t4_bot_inbox")) {
+      const inboxColumns = yield* sql<{ readonly name: string }>`PRAGMA table_info(t4_bot_inbox)`;
+      const inboxNames = new Set(inboxColumns.map((col) => col.name));
+      if (!inboxNames.has("origin_run_id")) {
+        yield* sql`ALTER TABLE t4_bot_inbox ADD COLUMN origin_run_id TEXT`;
+      }
+      if (!inboxNames.has("thread_task_id")) {
+        yield* sql`ALTER TABLE t4_bot_inbox ADD COLUMN thread_task_id TEXT`;
+      }
+      if (!inboxNames.has("thread_task_round")) {
+        yield* sql`ALTER TABLE t4_bot_inbox ADD COLUMN thread_task_round INTEGER`;
+      }
+      if (!inboxNames.has("resume_status")) {
+        yield* sql`ALTER TABLE t4_bot_inbox ADD COLUMN resume_status TEXT NOT NULL DEFAULT 'none' CHECK (resume_status IN ('none','pending','dispatched','skipped','failed'))`;
+      }
+      if (!inboxNames.has("resume_error")) {
+        yield* sql`ALTER TABLE t4_bot_inbox ADD COLUMN resume_error TEXT`;
+      }
+      if (!inboxNames.has("resume_command_id")) {
+        yield* sql`ALTER TABLE t4_bot_inbox ADD COLUMN resume_command_id TEXT`;
+      }
+      if (!inboxNames.has("resume_message_id")) {
+        yield* sql`ALTER TABLE t4_bot_inbox ADD COLUMN resume_message_id TEXT`;
+      }
+
+      yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bot_inbox_task_round_open
+        ON t4_bot_inbox (thread_task_id, thread_task_round, resolution_status)
+        WHERE thread_task_id IS NOT NULL AND resolution_status = 'open'`;
+      yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bot_inbox_resume_pending
+        ON t4_bot_inbox (resume_status, updated_at)
+        WHERE resume_status = 'pending'`;
+    }
+    if (tables.has("t4_thread_task_wakes")) {
+      yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_thread_task_wakes_pending_subscriber
+        ON t4_thread_task_wakes (subscriber_thread_id, delivery_status)
+        WHERE delivery_status = 'pending'`;
+    }
+    if (tables.has("t4_external_watch_wakes")) {
+      yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_external_watch_wakes_pending_subscriber
+        ON t4_external_watch_wakes (subscriber_thread_id, delivery_status)
+        WHERE delivery_status = 'pending'`;
+    }
+  },
+);
+
 const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   {
     id: 1,
@@ -420,6 +481,7 @@ const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   { id: 8, name: "008_BotAvatarSpec", up: migrateBotAvatarSpec },
   { id: 9, name: "009_BotSlugs", up: migrateBotSlugs },
   { id: 10, name: "010_BotInboxResumeThread", up: migrateBotInboxResumeThread },
+  { id: 11, name: "011_BotInboxTaskOwnership", up: migrateBotInboxTaskOwnership },
 ];
 
 export class T4Sqlite extends Context.Service<

@@ -1,6 +1,16 @@
-import type { CommandId, MessageId, RunId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  CommandId,
+  MessageId,
+  RunId,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV2";
-import { type T4ThreadTaskId, type T4ThreadTaskState, T4ThreadTaskError } from "@t3tools/contracts/t4/threadTask";
+import {
+  type T4ThreadTaskId,
+  type T4ThreadTaskState,
+  T4ThreadTaskError,
+} from "@t3tools/contracts/t4/threadTask";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
@@ -30,6 +40,7 @@ export interface Round {
   request_fingerprint: string;
   chain_depth: number;
   expects_output: number;
+  output_schema_json: string | null;
   notify_on_blocked: number;
   notified_block_keys_json: string;
   created_at: string;

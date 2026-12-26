@@ -33,7 +33,7 @@ export const WITHDRAWABLE_WAKE =
  * committed until the drain learns whether their run executed.
  */
 export const WITHDRAW_WAKE = `delivery_status=CASE delivery_status WHEN 'pending' THEN 'voided' ELSE delivery_status END,
-  error_reason=CASE WHEN delivery_status='pending' THEN NULL WHEN error_reason='interrupt_raced' THEN error_reason ELSE 'cancel_queued' END`;
+  error_reason=CASE WHEN error_reason='interrupt_raced' THEN error_reason ELSE 'cancel_queued' END`;
 
 const cancelRun = Effect.fn("WakeCancellation.cancelRun")(function* (
   store: ProjectionStore.ProjectionStoreV2["Service"],

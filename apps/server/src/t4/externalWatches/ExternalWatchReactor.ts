@@ -1,6 +1,10 @@
 import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2Notification } from "@t3tools/contracts/orchestrationV2";
-import type { T4CiFailedJob, T4ExternalWatchError, T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
+import type {
+  T4CiFailedJob,
+  T4ExternalWatchError,
+  T4ExternalWatchId,
+} from "@t3tools/contracts/t4/externalWatch";
 import type {
   SourceControlWorkflowRunsApi,
   WorkflowRunSummary,
@@ -1037,7 +1041,7 @@ const make = Effect.gen(function* () {
     const owners = yield* sql<{
       subscriber_thread_id: ThreadId;
       delivery_status: string;
-    }>`SELECT DISTINCT subscriber_thread_id, delivery_status FROM t4_external_watch_wakes WHERE ${sql.literal(WITHDRAWABLE_WAKE)}`;
+    }>`SELECT DISTINCT subscriber_thread_id, delivery_status FROM t4_external_watch_wakes WHERE ${sql.literal(WITHDRAWABLE_WAKE)} OR error_reason IN ${sql.in(UNDRAINED_REASONS)}`;
     wakeSubscribers.clear();
     pendingWakeSubscribers.clear();
     for (const owner of owners) {

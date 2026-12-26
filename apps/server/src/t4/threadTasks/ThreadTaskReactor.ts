@@ -258,6 +258,10 @@ const make = Effect.gen(function* () {
               yield* sql<CurrentRound>`SELECT r.* FROM t4_thread_task_rounds r WHERE (task_id,round) IN (${rounds}) AND state IN ${sql.in(activeStates)}`;
             yield* sql`UPDATE t4_thread_task_rounds SET state='cancelled',terminal_reason=${reason},updated_at=${now} WHERE (task_id,round) IN (${rounds}) AND state IN ${sql.in(activeStates)}`;
             yield* sql`UPDATE t4_thread_tasks SET state='cancelled',terminal_reason=${reason},updated_at=${now} WHERE (id,current_round) IN (${rounds}) AND state IN ${sql.in(activeStates)}`;
+            yield* sql`UPDATE t4_bot_inbox SET resolution_status='expired',next_delivery_at=NULL,updated_at=${now}
+              WHERE (thread_task_id,thread_task_round) IN (${rounds})
+                AND resolution_status='open'
+                AND level IN ('decision','question')`;
             const wakes =
               yield* sql<Wake>`UPDATE t4_thread_task_wakes SET ${sql.literal(WITHDRAW_WAKE)},updated_at=${now} WHERE (task_id,round) IN (${rounds}) AND ${sql.literal(WITHDRAWABLE_WAKE)} RETURNING *`;
             return { rows, wakes };
@@ -429,9 +433,21 @@ const make = Effect.gen(function* () {
     let holdingForBotInbox = false;
     let blocks: Block[] = [];
     if (initial.expires_at <= at) decisions.push({ outcome: "expired", reason: "ttl_expired" });
-    else if (!target || target.deletedAt)
-      decisions.push({ outcome: "failed", reason: "target_deleted" });
-    else if (target.archivedAt) decisions.push({ outcome: "failed", reason: "target_archived" });
+    else if (target?.deletedAt) decisions.push({ outcome: "failed", reason: "target_deleted" });
+    else if (!target) {
+      if (!initial.target_run_id && initial.state === "dispatching") {
+        if (
+          !sending.has(initial.target_command_id) &&
+          now - DateTime.toEpochMillis(DateTime.makeUnsafe(initial.created_at)) >= 60_000
+        ) {
+          const receipt = yield* receipts.getByCommandId(initial.target_command_id);
+          if (Option.isNone(receipt) || receipt.value.status === "rejected")
+            decisions.push({ outcome: "failed", reason: "dispatch_lost" });
+        }
+      } else {
+        decisions.push({ outcome: "failed", reason: "target_deleted" });
+      }
+    } else if (target.archivedAt) decisions.push({ outcome: "failed", reason: "target_archived" });
     else {
       const data = yield* store.getThreadRecords(
         initial.target_thread_id,
@@ -491,24 +507,78 @@ const make = Effect.gen(function* () {
         else if (isTerminalRunStatus(effective.status)) {
           if (yield* orch.restartContinuationPending(effective)) waitFor = effective;
           else {
-            const openBotCards =
+            const botCards =
               effective.status === "completed"
-                ? yield* sql<{ readonly id: string }>`
-                    SELECT id FROM t4_bot_inbox
-                    WHERE resolution_status = 'open'
-                      AND level IN ('decision', 'question')
-                      AND COALESCE(resume_thread_id, bot_thread_id) = ${initial.target_thread_id}
-                      AND created_at >= ${initial.created_at}
-                    LIMIT 1
+                ? yield* sql<{
+                    readonly resolution_status: string;
+                    readonly resume_status: string;
+                    readonly level: string;
+                  }>`
+                    SELECT resolution_status, resume_status, level FROM t4_bot_inbox
+                    WHERE (
+                      (thread_task_id = ${initial.task_id} AND thread_task_round = ${initial.round})
+                      OR (
+                        thread_task_id IS NULL
+                        AND COALESCE(resume_thread_id, bot_thread_id) = ${initial.target_thread_id}
+                        AND created_at >= ${initial.created_at}
+                      )
+                    )
+                    AND (
+                      (resolution_status = 'open' AND level IN ('decision', 'question'))
+                      OR (resolution_status = 'answered' AND resume_status IN ('pending', 'skipped', 'failed'))
+                      OR (resolution_status = 'expired' AND level IN ('decision', 'question'))
+                    )
                   `
                 : [];
-            if (openBotCards.length > 0) {
+            const hasActiveBotHold = botCards.some(
+              (card) =>
+                (card.resolution_status === "open" &&
+                  (card.level === "decision" || card.level === "question")) ||
+                (card.resolution_status === "answered" && card.resume_status === "pending"),
+            );
+            if (hasActiveBotHold) {
               holdingForBotInbox = true;
-            } else if (!(
+            } else if (
               initial.expects_output &&
               effective.status === "completed" &&
               effective.output === undefined
-            )) {
+            ) {
+              if (
+                botCards.some(
+                  (card) =>
+                    card.resolution_status === "answered" && card.resume_status === "skipped",
+                )
+              ) {
+                decisions.push({
+                  outcome: "completed",
+                  reason: "inbox_acknowledged",
+                  run: effective,
+                });
+              } else if (
+                botCards.some(
+                  (card) =>
+                    card.resolution_status === "expired" &&
+                    (card.level === "decision" || card.level === "question"),
+                )
+              ) {
+                decisions.push({
+                  outcome: "failed",
+                  reason: "inbox_card_expired",
+                  run: effective,
+                });
+              } else if (
+                botCards.some(
+                  (card) =>
+                    card.resolution_status === "answered" && card.resume_status === "failed",
+                )
+              ) {
+                decisions.push({
+                  outcome: "failed",
+                  reason: "inbox_resume_failed",
+                  run: effective,
+                });
+              }
+            } else {
               decisions.push({
                 outcome: effective.status === "completed" ? "completed" : "failed",
                 reason: effective.status,
@@ -580,6 +650,13 @@ const make = Effect.gen(function* () {
               if (key) notified.add(key);
               yield* enqueue(sql, row, decision, at, target?.title);
             }
+            if (terminal) {
+              yield* sql`UPDATE t4_bot_inbox SET resolution_status='expired',next_delivery_at=NULL,updated_at=${at}
+                WHERE thread_task_id=${taskId}
+                  AND thread_task_round=${row.round}
+                  AND resolution_status='open'
+                  AND level IN ('decision','question')`;
+            }
             const state =
               terminal?.outcome ??
               (blocks.length || holdingForBotInbox ? "blocked" : bound ? "working" : row.state);
@@ -638,7 +715,7 @@ const make = Effect.gen(function* () {
     yield* sql`DELETE FROM t4_thread_tasks WHERE state NOT IN ${sql.in(activeStates)} AND updated_at<${cutoff}`;
     const owners = yield* sql<{
       subscriber_thread_id: ThreadId;
-    }>`SELECT DISTINCT subscriber_thread_id FROM t4_thread_task_wakes WHERE ${sql.literal(WITHDRAWABLE_WAKE)}`;
+    }>`SELECT DISTINCT subscriber_thread_id FROM t4_thread_task_wakes WHERE ${sql.literal(WITHDRAWABLE_WAKE)} OR error_reason IN ${sql.in(UNDRAINED_REASONS)}`;
     wakeSubscribers.clear();
     for (const owner of owners) wakeSubscribers.add(owner.subscriber_thread_id);
     const rows =
@@ -755,48 +832,98 @@ const make = Effect.gen(function* () {
   const rebindTargetOnInboxResume = Effect.fn("ThreadTaskReactor.rebindTargetOnInboxResume")(
     function* (input: {
       readonly targetThreadId: ThreadId;
+      readonly threadTaskId: T4ThreadTaskId | null;
+      readonly threadTaskRound: number | null;
       readonly commandId: CommandId;
       readonly messageId: MessageId;
     }) {
       const sql = yield* db.getClient;
       const now = DateTime.formatIso(yield* DateTime.now);
-      const rows = yield* sql<CurrentRound>`
-        SELECT r.* FROM t4_thread_tasks t
-        JOIN t4_thread_task_rounds r ON t.id = r.task_id AND t.current_round = r.round
-        WHERE r.target_thread_id = ${input.targetThreadId}
-          AND t.state IN ${sql.in(activeStates)}
-      `;
-      const rebound: Array<T4ThreadTaskId> = [];
-      for (const row of rows) {
-        yield* lock.withLock(
-          row.subscriber_thread_id,
-          sql.withTransaction(
-            Effect.gen(function* () {
-              yield* sql`UPDATE t4_thread_task_rounds SET
+      let candidate: CurrentRound | undefined;
+      if (input.threadTaskId !== null && input.threadTaskRound !== null) {
+        const rows = yield* sql<CurrentRound>`
+          SELECT r.* FROM t4_thread_tasks t
+          JOIN t4_thread_task_rounds r ON t.id = r.task_id AND t.current_round = r.round
+          WHERE t.id = ${input.threadTaskId}
+            AND r.round = ${input.threadTaskRound}
+            AND r.target_thread_id = ${input.targetThreadId}
+            AND t.state IN ${sql.in(activeStates)}
+          LIMIT 1
+        `;
+        candidate = rows[0];
+      } else {
+        // Legacy pre-011 cards lack task ownership; refuse bulk rebinding when multiple tasks share the thread.
+        const rows = yield* sql<CurrentRound>`
+          SELECT r.* FROM t4_thread_tasks t
+          JOIN t4_thread_task_rounds r ON t.id = r.task_id AND t.current_round = r.round
+          WHERE r.target_thread_id = ${input.targetThreadId}
+            AND t.state IN ${sql.in(activeStates)}
+          LIMIT 2
+        `;
+        if (rows.length === 1) {
+          candidate = rows[0];
+        } else if (rows.length > 1) {
+          yield* Effect.logWarning(
+            "Skipping ambiguous inbox resume rebind across multiple active tasks on shared thread.",
+            { targetThreadId: input.targetThreadId, messageId: input.messageId },
+          );
+        }
+      }
+      if (!candidate) {
+        yield* reconcileTarget(input.targetThreadId);
+        return true;
+      }
+      const outcome = yield* lock.withLock(
+        candidate.subscriber_thread_id,
+        sql.withTransaction(
+          Effect.gen(function* () {
+            const current = yield* getRound(sql, candidate.task_id);
+            if (
+              !current ||
+              current.round !== candidate.round ||
+              current.target_thread_id !== input.targetThreadId ||
+              !isActive(current.state)
+            ) {
+              return "skipped" as const;
+            }
+            if (current.target_message_id === input.messageId) {
+              return "rebound" as const;
+            }
+            const updatedRounds = yield* sql<{ task_id: T4ThreadTaskId }>`
+              UPDATE t4_thread_task_rounds SET
                 target_command_id = ${input.commandId},
                 target_message_id = ${input.messageId},
                 target_run_id = NULL,
-                state = 'working',
+                state = 'dispatching',
                 terminal_reason = NULL,
+                notified_block_keys_json = '[]',
                 updated_at = ${now}
-              WHERE task_id = ${row.task_id} AND round = ${row.round}`;
-              yield* sql`UPDATE t4_thread_tasks SET
-                state = 'working',
-                terminal_reason = NULL,
-                updated_at = ${now}
-              WHERE id = ${row.task_id} AND current_round = ${row.round}`;
-            }),
-          ),
-        );
-        track(row, true);
-        rebound.push(row.task_id);
-        yield* bus.notify(row.subscriber_thread_id);
+              WHERE task_id = ${current.task_id}
+                AND round = ${current.round}
+                AND state IN ${sql.in(activeStates)}
+                AND target_message_id = ${current.target_message_id}
+              RETURNING task_id
+            `;
+            if (updatedRounds.length === 0) return "skipped" as const;
+            yield* sql`UPDATE t4_thread_tasks SET
+              state = 'dispatching',
+              terminal_reason = NULL,
+              updated_at = ${now}
+            WHERE id = ${current.task_id}
+              AND current_round = ${current.round}
+              AND state IN ${sql.in(activeStates)}`;
+            return "rebound" as const;
+          }),
+        ),
+      );
+      if (outcome === "rebound") {
+        track(candidate, true);
+        yield* bus.notify(candidate.subscriber_thread_id);
+        yield* reconcileTask(candidate.task_id).pipe(Effect.catch(observeError));
       }
-      for (const taskId of rebound) {
-        yield* reconcileTask(taskId).pipe(Effect.catch(observeError));
-      }
+      return true;
     },
-    Effect.catch(observeError),
+    Effect.catch((error) => observeError(error).pipe(Effect.as(false))),
   );
 
   return {

@@ -1,6 +1,6 @@
 import * as NodeOS from "node:os";
 
-import { CommandId, MessageId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2Notification } from "@t3tools/contracts/orchestrationV2";
 import type { T4BotInboxId, T4BotSentinelId } from "@t3tools/contracts/t4/bot";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -145,7 +145,7 @@ const make = Effect.gen(function* () {
 
           const wake = yield* dispatchBotWake({
             row,
-            wakeTag: `${row.id}:${row.updated_at}`,
+            wakeTag: `${row.id}:due:${row.next_due_at}`,
             payloadText: payload,
             summary: `Bot alarm "${row.sentinel_key}" fired.`,
           });
@@ -156,7 +156,7 @@ const make = Effect.gen(function* () {
             yield* sql`UPDATE t4_bot_sentinels SET
               next_due_at = ${retryIso},
               updated_at = ${nowIso}
-            WHERE id = ${row.id} AND state = 'active'`;
+            WHERE id = ${row.id} AND state = 'active' AND updated_at = ${row.updated_at} AND next_due_at = ${row.next_due_at}`;
           } else if (wake.outcome === "dispatched" || wake.outcome === "unavailable") {
             yield* sql`UPDATE t4_bot_sentinels SET
               state = ${wake.outcome === "dispatched" ? "fired" : "cancelled"},
@@ -164,7 +164,7 @@ const make = Effect.gen(function* () {
               last_triggered_at = ${wake.outcome === "dispatched" ? nowIso : row.last_triggered_at},
               next_due_at = NULL,
               updated_at = ${nowIso}
-            WHERE id = ${row.id} AND state = 'active'`;
+            WHERE id = ${row.id} AND state = 'active' AND updated_at = ${row.updated_at} AND next_due_at = ${row.next_due_at}`;
           } else {
             const nextFailures = row.consecutive_failures + 1;
             const backoffSec = Math.min(3_600, 60 * Math.pow(2, Math.min(nextFailures, 5)));
@@ -174,7 +174,7 @@ const make = Effect.gen(function* () {
               last_error = 'Failed to dispatch alarm wake.',
               next_due_at = ${retryIso},
               updated_at = ${nowIso}
-            WHERE id = ${row.id} AND state = 'active'`;
+            WHERE id = ${row.id} AND state = 'active' AND updated_at = ${row.updated_at} AND next_due_at = ${row.next_due_at}`;
           }
           yield* bus.notify;
           return;
@@ -193,7 +193,7 @@ const make = Effect.gen(function* () {
               last_error = 'ProcessRunner unavailable on this server.',
               next_due_at = ${nextScheduledIso},
               updated_at = ${nowIso}
-            WHERE id = ${row.id}`;
+            WHERE id = ${row.id} AND state = 'active' AND updated_at = ${row.updated_at}`;
             return;
           }
 
@@ -272,7 +272,7 @@ const make = Effect.gen(function* () {
                 last_error = ${errDetail.slice(0, 500)},
                 next_due_at = ${backoffNextIso},
                 updated_at = ${checkNowIso}
-              WHERE id = ${row.id}`;
+              WHERE id = ${row.id} AND state = 'active' AND updated_at = ${row.updated_at}`;
             } else {
               yield* sql`UPDATE t4_bot_sentinels SET
                 last_checked_at = ${checkNowIso},
@@ -280,7 +280,7 @@ const make = Effect.gen(function* () {
                 last_error = ${errDetail.slice(0, 500)},
                 next_due_at = ${backoffNextIso},
                 updated_at = ${checkNowIso}
-              WHERE id = ${row.id}`;
+              WHERE id = ${row.id} AND state = 'active' AND updated_at = ${row.updated_at}`;
             }
             yield* bus.notify;
             return;
@@ -318,7 +318,7 @@ const make = Effect.gen(function* () {
               last_checked_at = ${checkNowIso},
               next_due_at = ${checkNextIso},
               updated_at = ${checkNowIso}
-            WHERE id = ${row.id}`;
+            WHERE id = ${row.id} AND state = 'active' AND updated_at = ${row.updated_at}`;
             if (stateChanged) {
               yield* bus.notify;
             }
@@ -346,7 +346,7 @@ const make = Effect.gen(function* () {
               last_error = NULL,
               next_due_at = ${wake.retryAtIso},
               updated_at = ${checkNowIso}
-            WHERE id = ${row.id}`;
+            WHERE id = ${row.id} AND state = 'active' AND updated_at = ${row.updated_at}`;
           } else if (wake.outcome === "dispatched") {
             yield* sql`UPDATE t4_bot_sentinels SET
               cursor_value = ${nextCursor},
@@ -357,13 +357,13 @@ const make = Effect.gen(function* () {
               last_triggered_at = ${checkNowIso},
               next_due_at = ${checkNextIso},
               updated_at = ${checkNowIso}
-            WHERE id = ${row.id}`;
+            WHERE id = ${row.id} AND state = 'active' AND updated_at = ${row.updated_at}`;
           } else {
             yield* sql`UPDATE t4_bot_sentinels SET
               last_checked_at = ${checkNowIso},
               next_due_at = ${checkNextIso},
               updated_at = ${checkNowIso}
-            WHERE id = ${row.id}`;
+            WHERE id = ${row.id} AND state = 'active' AND updated_at = ${row.updated_at}`;
           }
           yield* bus.notify;
         }
@@ -434,6 +434,9 @@ const make = Effect.gen(function* () {
     const nowMs = yield* Clock.currentTimeMillis;
     const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
 
+    yield* botService.expireStaleInboxCards().pipe(Effect.catchCause(observeError));
+    yield* botService.recoverPendingInboxResumes().pipe(Effect.catchCause(observeError));
+
     const dueSentinels = yield* sql<{ readonly id: T4BotSentinelId }>`
       SELECT s.id FROM t4_bot_sentinels s
       JOIN t4_bots b ON b.thread_id = s.bot_thread_id
@@ -478,6 +481,10 @@ const make = Effect.gen(function* () {
         SELECT 1 FROM t4_bot_inbox i
         JOIN t4_bots b ON b.thread_id = i.bot_thread_id
         WHERE b.enabled = 1 AND i.resolution_status = 'open' AND i.delivery_status IN ('pending', 'failed_retrying')
+      )
+      OR EXISTS (
+        SELECT 1 FROM t4_bot_inbox i
+        WHERE i.resolution_status = 'answered' AND i.resume_status = 'pending'
       )`;
     return rows.length > 0;
   }).pipe(
@@ -498,16 +505,16 @@ const make = Effect.gen(function* () {
     }
   }).pipe(Effect.catchCause(observeError));
 
-  const hasBotDispatchedTasks = Effect.gen(function* () {
-    const sql = yield* db.getClient;
-    const rows = yield* sql`
-      SELECT 1 FROM t4_thread_tasks tt
-      JOIN t4_bots b ON b.thread_id = tt.subscriber_thread_id
-      WHERE tt.state IN ('dispatching', 'working', 'blocked')
-      LIMIT 1`;
-    return rows.length > 0;
-  }).pipe(
-    Effect.withTracerEnabled(false),
+  const hasBotSubscriber = Effect.fnUntraced(
+    function* (threadIds: ReadonlyArray<ThreadId>) {
+      if (threadIds.length === 0) return false;
+      const sql = yield* db.getClient;
+      const rows = yield* sql`
+        SELECT 1 FROM t4_bots
+        WHERE thread_id IN ${sql.in(threadIds)}
+        LIMIT 1`;
+      return rows.length > 0;
+    },
     Effect.orElseSucceed(() => false),
   );
 
@@ -544,8 +551,8 @@ const make = Effect.gen(function* () {
       const waitUpdates = yield* activeWaitBus.value.subscribe;
       yield* Stream.fromSubscription(waitUpdates).pipe(
         Stream.chunks,
-        Stream.runForEach(() =>
-          hasBotDispatchedTasks.pipe(
+        Stream.runForEach((chunk) =>
+          hasBotSubscriber([...new Set(chunk)]).pipe(
             Effect.flatMap((hasAny) => (hasAny ? bus.notifySubscribersOnly : Effect.void)),
           ),
         ),

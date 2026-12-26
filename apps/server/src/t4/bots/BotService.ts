@@ -10,6 +10,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2Notification,
+  OrchestrationV2Run,
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import {
@@ -72,6 +73,7 @@ import {
   type T4BotUpsertInput,
   type T4BotUpsertResult,
 } from "@t3tools/contracts/t4/bot";
+import { T4ThreadTaskId } from "@t3tools/contracts/t4/threadTask";
 import { utf8ByteLength } from "@t3tools/contracts/t4/projectTodo";
 import {
   formatT4BotConsultGuard,
@@ -154,6 +156,11 @@ const BotAvatarJson = Schema.fromJsonString(T4BotAvatar);
 const encodeBotAvatar = Schema.encodeEffect(BotAvatarJson);
 const decodeBotAvatar = Schema.decodeUnknownOption(BotAvatarJson);
 
+const OutputSchemaJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json));
+const decodeOutputSchema = Schema.decodeUnknownOption(OutputSchemaJson);
+
+const permanentInboxResumeFailure = /archived|deleted|cannot queue messages|not found|withdrawn/i;
+
 const VALID_AVATAR_COLORS = new Set<string>(T4_BOT_AVATAR_COLORS);
 const normalizeAvatarColor = (value: string | null | undefined, seed: string): T4BotAvatarColor =>
   value && VALID_AVATAR_COLORS.has(value)
@@ -227,6 +234,13 @@ export interface InboxRow {
   readonly id: T4BotInboxId;
   readonly bot_thread_id: ThreadId;
   readonly resume_thread_id: string | null;
+  readonly origin_run_id: string | null;
+  readonly thread_task_id: string | null;
+  readonly thread_task_round: number | null;
+  readonly resume_status: "none" | "pending" | "dispatched" | "skipped" | "failed";
+  readonly resume_error: string | null;
+  readonly resume_command_id: string | null;
+  readonly resume_message_id: string | null;
   readonly project_id: ProjectId;
   readonly level: T4BotInboxItem["level"];
   readonly title: string;
@@ -498,6 +512,8 @@ export class BotService extends Context.Service<
       readonly messageId: MessageId;
       readonly isWebhook: boolean;
     }) => Effect.Effect<void>;
+    readonly recoverPendingInboxResumes: () => Effect.Effect<void>;
+    readonly expireStaleInboxCards: () => Effect.Effect<void>;
     readonly reserveWakeSlot: (input: {
       readonly botThreadId: ThreadId;
       readonly messageId: MessageId;
@@ -597,6 +613,98 @@ const make = Effect.gen(function* () {
         "This thread is not configured as a T4 Bot. Promote the thread to Bot Duty before calling t4_bot_* tools.",
     });
   });
+
+  const resolveOwningThreadTaskRound = Effect.fn("BotService.resolveOwningThreadTaskRound")(
+    function* (input: {
+      readonly sql: SqlClient.SqlClient;
+      readonly targetThreadId: ThreadId;
+      readonly isIsolatedTaskThread: boolean;
+      readonly activeRunId: RunId | null;
+    }) {
+      const matchByRunId = (runId: RunId) =>
+        input.sql<{ readonly task_id: T4ThreadTaskId; readonly round: number }>`
+          SELECT r.task_id, r.round FROM t4_thread_tasks t
+          JOIN t4_thread_task_rounds r ON t.id = r.task_id AND t.current_round = r.round
+          WHERE r.target_thread_id = ${input.targetThreadId}
+            AND r.target_run_id = ${runId}
+            AND t.state IN ('dispatching', 'working', 'blocked')
+          ORDER BY r.round DESC
+          LIMIT 1
+        `.pipe(Effect.orElseSucceed(() => []));
+
+      const matchByMessageId = (messageId: MessageId) =>
+        input.sql<{ readonly task_id: T4ThreadTaskId; readonly round: number }>`
+          SELECT r.task_id, r.round FROM t4_thread_tasks t
+          JOIN t4_thread_task_rounds r ON t.id = r.task_id AND t.current_round = r.round
+          WHERE r.target_thread_id = ${input.targetThreadId}
+            AND r.target_message_id = ${messageId}
+            AND t.state IN ('dispatching', 'working', 'blocked')
+          ORDER BY r.round DESC
+          LIMIT 1
+        `.pipe(Effect.orElseSucceed(() => []));
+
+      if (input.activeRunId !== null) {
+        const visited = new Set<RunId>();
+        let cursorRunId: RunId | null = input.activeRunId;
+        for (let hop = 0; hop < 16 && cursorRunId !== null; hop++) {
+          if (visited.has(cursorRunId)) break;
+          visited.add(cursorRunId);
+          const byRun = yield* matchByRunId(cursorRunId);
+          if (byRun[0]) {
+            return {
+              originRunId: input.activeRunId,
+              threadTaskId: byRun[0].task_id,
+              threadTaskRound: byRun[0].round,
+            };
+          }
+          const runs: ReadonlyArray<OrchestrationV2Run> = yield* store
+            .getThreadRecords(input.targetThreadId, ["runs"], { runIds: [cursorRunId] })
+            .pipe(
+              Effect.map((records) => records.runs),
+              Effect.orElseSucceed(() => []),
+            );
+          const run = runs[0];
+          if (!run) break;
+          const byMessage = yield* matchByMessageId(run.userMessageId);
+          if (byMessage[0]) {
+            return {
+              originRunId: input.activeRunId,
+              threadTaskId: byMessage[0].task_id,
+              threadTaskRound: byMessage[0].round,
+            };
+          }
+          cursorRunId = run.restartContinuationOfRunId ?? null;
+        }
+      }
+
+      if (input.isIsolatedTaskThread) {
+        const activeRows = yield* input.sql<{
+          readonly task_id: T4ThreadTaskId;
+          readonly round: number;
+        }>`
+          SELECT r.task_id, r.round FROM t4_thread_tasks t
+          JOIN t4_thread_task_rounds r ON t.id = r.task_id AND t.current_round = r.round
+          WHERE r.target_thread_id = ${input.targetThreadId}
+            AND t.state IN ('dispatching', 'working', 'blocked')
+          ORDER BY r.round DESC
+          LIMIT 2
+        `.pipe(Effect.orElseSucceed(() => []));
+        if (activeRows.length === 1) {
+          return {
+            originRunId: input.activeRunId,
+            threadTaskId: activeRows[0]!.task_id,
+            threadTaskRound: activeRows[0]!.round,
+          };
+        }
+      }
+
+      return {
+        originRunId: input.activeRunId,
+        threadTaskId: null as T4ThreadTaskId | null,
+        threadTaskRound: null as number | null,
+      };
+    },
+  );
 
   const isMessageUntrustedOnBot = (
     row: BotRow,
@@ -1509,6 +1617,191 @@ const make = Effect.gen(function* () {
     };
   });
 
+  const deliverAnsweredInboxResume = Effect.fn("BotService.deliverAnsweredInboxResume")(function* (
+    inboxId: T4BotInboxId,
+  ) {
+    const sql = yield* getSql;
+    const [row] = yield* sql<InboxRow>`
+        SELECT * FROM t4_bot_inbox WHERE id = ${inboxId}
+      `.pipe(Effect.mapError(() => storageFailure()));
+    if (!row || row.resolution_status !== "answered" || row.resume_status !== "pending") {
+      return { wokeBot: false };
+    }
+
+    const targetResumeThreadId =
+      row.resume_thread_id !== null ? ThreadId.make(row.resume_thread_id) : row.bot_thread_id;
+    const taskId = row.thread_task_id !== null ? T4ThreadTaskId.make(row.thread_task_id) : null;
+    const taskRound = row.thread_task_round;
+    const answerCommandId = CommandId.make(
+      row.resume_command_id ?? `server:t4-bot-inbox-answer:${row.id}`,
+    );
+    const answerMessageId = MessageId.make(
+      row.resume_message_id ?? `message:t4-bot-inbox-answer:${row.id}`,
+    );
+
+    const markResumeTerminal = Effect.fn("BotService.markResumeTerminal")(function* (
+      status: "dispatched" | "failed",
+      error: string | null,
+    ) {
+      const updatedAt = DateTime.formatIso(yield* DateTime.now);
+      yield* sql`UPDATE t4_bot_inbox SET
+          resume_status = ${status},
+          resume_error = ${error},
+          resume_command_id = ${answerCommandId},
+          resume_message_id = ${answerMessageId},
+          updated_at = ${updatedAt}
+        WHERE id = ${row.id} AND resume_status = 'pending'`.pipe(Effect.ignore);
+    });
+
+    if (Option.isNone(orch)) {
+      return { wokeBot: false };
+    }
+
+    const shell = yield* store
+      .getThreadShell(targetResumeThreadId)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (shell === null || shell.deletedAt !== null || shell.archivedAt !== null) {
+      yield* markResumeTerminal("failed", "target_unavailable");
+      if (Option.isSome(threadTaskReactor)) {
+        if (taskId !== null) {
+          yield* threadTaskReactor.value.reconcileTask(taskId).pipe(Effect.ignore);
+        } else {
+          yield* threadTaskReactor.value.reconcileTarget(targetResumeThreadId);
+        }
+      }
+      return { wokeBot: false };
+    }
+
+    const snapshotCheck = yield* verifySnapshotFingerprint(
+      sql,
+      row.bot_thread_id,
+      row.project_id,
+      row.snapshot_fingerprint,
+    );
+    const mapped = mapInboxRow(row);
+    const selectedOptionId = mapped.selectedOptionId;
+    const answerNote = mapped.answerNote;
+    const chosenOption =
+      selectedOptionId === null
+        ? undefined
+        : mapped.options.find((opt) => opt.id === selectedOptionId);
+    const snapshotLine =
+      row.snapshot_fingerprint === null
+        ? "Snapshot: none recorded."
+        : snapshotCheck.status === "matched"
+          ? `Snapshot: SNAPSHOT_MATCHED (${row.snapshot_fingerprint} == ${snapshotCheck.current}). Safe to execute the approved action.`
+          : snapshotCheck.status === "drifted"
+            ? `Snapshot: SNAPSHOT_DRIFT_DETECTED (card recorded '${row.snapshot_fingerprint}', current state is '${snapshotCheck.current}'). Re-verify the diff/state before applying destructive or irreversible steps!`
+            : `Snapshot: SNAPSHOT_UNVERIFIED (recorded '${row.snapshot_fingerprint}'). Verify current state before acting.`;
+
+    const payload = [
+      `<t4_bot_inbox_response id="${row.id}" level="${row.level}" snapshot_status="${snapshotCheck.status}">`,
+      `Card title: ${row.title}`,
+      ...(chosenOption
+        ? [`Selected option: ${chosenOption.label} (id: ${chosenOption.id})`]
+        : selectedOptionId
+          ? [`Selected option id: ${selectedOptionId}`]
+          : ["User acknowledged the card."]),
+      ...(answerNote ? [`User note: ${answerNote}`] : []),
+      snapshotLine,
+      `</t4_bot_inbox_response>`,
+    ].join("\n");
+
+    const notification: OrchestrationV2Notification = {
+      source: { kind: "system" },
+      outcome: "updated",
+      summary: `User answered Bot card "${row.title}".`,
+      ...(row.origin_run_id !== null ? { sourceRunId: row.origin_run_id as RunId } : {}),
+    };
+
+    // Resolve exact outputSchema from the owning task round or origin run; never guess from thread history.
+    let inheritedOutputSchema: Record<string, Schema.Json> | undefined;
+    if (taskId !== null && taskRound !== null) {
+      const [roundRow] = yield* sql<{ readonly output_schema_json: string | null }>`
+          SELECT output_schema_json FROM t4_thread_task_rounds
+          WHERE task_id = ${taskId} AND round = ${taskRound}
+          LIMIT 1
+        `.pipe(Effect.orElseSucceed(() => []));
+      if (roundRow?.output_schema_json) {
+        inheritedOutputSchema = Option.getOrUndefined(
+          decodeOutputSchema(roundRow.output_schema_json),
+        );
+      }
+    } else if (row.origin_run_id !== null) {
+      const runRecords = yield* store
+        .getThreadRecords(targetResumeThreadId, ["runs"], {
+          runIds: [row.origin_run_id as RunId],
+        })
+        .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
+      const originRun = runRecords.runs[0];
+      if (originRun && originRun.output === undefined) {
+        inheritedOutputSchema = originRun.outputSchema;
+      }
+    }
+
+    const dispatchExit = yield* orch.value
+      .dispatch({
+        type: "message.dispatch",
+        threadId: targetResumeThreadId,
+        commandId: answerCommandId,
+        messageId: answerMessageId,
+        dispatchMode: { type: "queue_after_active" },
+        text: payload,
+        attachments: [],
+        ...(inheritedOutputSchema === undefined ? {} : { outputSchema: inheritedOutputSchema }),
+        createdBy: "agent",
+        creationSource: "server",
+        notification,
+      })
+      .pipe(Effect.provideService(DispatchModeLimit, undefined), Effect.result);
+
+    if (dispatchExit._tag === "Failure") {
+      const failure = dispatchExit.failure;
+      const detail =
+        "message" in failure && typeof failure.message === "string"
+          ? failure.message
+          : failure._tag;
+      const isPermanent =
+        failure._tag === "OrchestratorThreadAboveModeLimitError" ||
+        failure._tag === "OrchestratorRuntimeModeAboveCeilingError" ||
+        failure._tag === "OrchestratorThreadMovedError" ||
+        failure._tag === "OrchestratorCommandIdConflictError" ||
+        permanentInboxResumeFailure.test(detail);
+      if (isPermanent) {
+        yield* markResumeTerminal("failed", detail.slice(0, 500));
+        if (Option.isSome(threadTaskReactor)) {
+          if (taskId !== null) {
+            yield* threadTaskReactor.value.reconcileTask(taskId).pipe(Effect.ignore);
+          } else {
+            yield* threadTaskReactor.value.reconcileTarget(targetResumeThreadId);
+          }
+        }
+      } else {
+        const updatedAt = DateTime.formatIso(yield* DateTime.now);
+        yield* sql`UPDATE t4_bot_inbox SET
+            resume_error = ${detail.slice(0, 500)},
+            updated_at = ${updatedAt}
+          WHERE id = ${row.id} AND resume_status = 'pending'`.pipe(Effect.ignore);
+      }
+      return { wokeBot: false };
+    }
+
+    let reboundOk = true;
+    if (Option.isSome(threadTaskReactor)) {
+      reboundOk = yield* threadTaskReactor.value.rebindTargetOnInboxResume({
+        targetThreadId: targetResumeThreadId,
+        threadTaskId: taskId,
+        threadTaskRound: taskRound,
+        commandId: answerCommandId,
+        messageId: answerMessageId,
+      });
+    }
+    if (reboundOk) {
+      yield* markResumeTerminal("dispatched", null);
+    }
+    return { wokeBot: true };
+  });
+
   const respondInbox = Effect.fn("BotService.respondInbox")(function* (
     input: T4BotInboxRespondInput,
   ) {
@@ -1533,11 +1826,16 @@ const make = Effect.gen(function* () {
 
     if (
       mappedInitial.resolutionStatus === "answered" &&
-      mappedInitial.selectedOptionId === selectedOptionId
+      mappedInitial.selectedOptionId === selectedOptionId &&
+      (mappedInitial.answerNote ?? null) === answerNote
     ) {
+      const recovered =
+        initial.resume_status === "pending"
+          ? yield* deliverAnsweredInboxResume(initial.id)
+          : { wokeBot: false };
       return {
         item: mappedInitial,
-        wokeBot: false,
+        wokeBot: recovered.wokeBot,
         snapshotStatus: "unverified",
         currentSnapshotFingerprint: null,
       } satisfies T4BotInboxRespondResult;
@@ -1580,6 +1878,19 @@ const make = Effect.gen(function* () {
       } satisfies T4BotInboxRespondResult;
     }
 
+    const shouldWake =
+      input.wakeBot ??
+      (mappedInitial.level === "decision" ||
+        mappedInitial.level === "question" ||
+        selectedOptionId !== null ||
+        answerNote !== null);
+    const targetResumeThreadId =
+      initial.resume_thread_id !== null
+        ? ThreadId.make(initial.resume_thread_id)
+        : initial.bot_thread_id;
+    const answerCommandId = CommandId.make(`server:t4-bot-inbox-answer:${initial.id}`);
+    const answerMessageId = MessageId.make(`message:t4-bot-inbox-answer:${initial.id}`);
+
     const updatedRow = yield* lock.withLock(
       initial.bot_thread_id,
       sql
@@ -1595,6 +1906,10 @@ const make = Effect.gen(function* () {
               delivered_at = ${deliveredAt},
               delivery_error = NULL,
               next_delivery_at = NULL,
+              resume_status = ${shouldWake ? "pending" : "skipped"},
+              resume_error = NULL,
+              resume_command_id = ${shouldWake ? answerCommandId : null},
+              resume_message_id = ${shouldWake ? answerMessageId : null},
               updated_at = ${nowIso}
             WHERE id = ${input.inboxId} AND resolution_status = 'open'
             RETURNING *`;
@@ -1611,92 +1926,14 @@ const make = Effect.gen(function* () {
 
     yield* bus.notify;
 
-    const shouldWake =
-      input.wakeBot ??
-      (mappedInitial.level === "decision" ||
-        mappedInitial.level === "question" ||
-        selectedOptionId !== null ||
-        answerNote !== null);
-
-    const targetResumeThreadId =
-      initial.resume_thread_id !== null
-        ? ThreadId.make(initial.resume_thread_id)
-        : initial.bot_thread_id;
-    const answerCommandId = CommandId.make(`server:t4-bot-inbox-answer:${initial.id}`);
-    const answerMessageId = MessageId.make(`message:t4-bot-inbox-answer:${initial.id}`);
     let wokeBot = false;
-    if (shouldWake && Option.isSome(orch)) {
-      const shell = yield* store
-        .getThreadShell(targetResumeThreadId)
-        .pipe(Effect.orElseSucceed(() => null));
-      if (shell !== null && shell.deletedAt === null && shell.archivedAt === null) {
-        const snapshotLine =
-          initial.snapshot_fingerprint === null
-            ? "Snapshot: none recorded."
-            : snapshotCheck.status === "matched"
-              ? `Snapshot: SNAPSHOT_MATCHED (${initial.snapshot_fingerprint} == ${snapshotCheck.current}). Safe to execute the approved action.`
-              : snapshotCheck.status === "drifted"
-                ? `Snapshot: SNAPSHOT_DRIFT_DETECTED (card recorded '${initial.snapshot_fingerprint}', current state is '${snapshotCheck.current}'). Re-verify the diff/state before applying destructive or irreversible steps!`
-                : `Snapshot: SNAPSHOT_UNVERIFIED (recorded '${initial.snapshot_fingerprint}'). Verify current state before acting.`;
-
-        const payload = [
-          `<t4_bot_inbox_response id="${initial.id}" level="${initial.level}" snapshot_status="${snapshotCheck.status}">`,
-          `Card title: ${initial.title}`,
-          ...(chosenOption
-            ? [`Selected option: ${chosenOption.label} (id: ${chosenOption.id})`]
-            : selectedOptionId
-              ? [`Selected option id: ${selectedOptionId}`]
-              : ["User acknowledged the card."]),
-          ...(answerNote ? [`User note: ${answerNote}`] : []),
-          snapshotLine,
-          `</t4_bot_inbox_response>`,
-        ].join("\n");
-
-        const notification: OrchestrationV2Notification = {
-          source: { kind: "system" },
-          outcome: "updated",
-          summary: `User answered Bot card "${initial.title}".`,
-        };
-        const targetRuns = yield* store
-          .getThreadRecords(targetResumeThreadId, ["runs"])
-          .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
-        const owedSchemaRun = targetRuns.runs
-          .filter(
-            (candidate) =>
-              candidate.outputSchema !== undefined &&
-              candidate.output === undefined &&
-              candidate.status !== "failed" &&
-              candidate.status !== "cancelled" &&
-              candidate.status !== "interrupted" &&
-              candidate.status !== "rolled_back",
-          )
-          .toSorted((left, right) => right.ordinal - left.ordinal)[0];
-        const inheritedOutputSchema = owedSchemaRun?.outputSchema;
-        const dispatchExit = yield* orch.value
-          .dispatch({
-            type: "message.dispatch",
-            threadId: targetResumeThreadId,
-            commandId: answerCommandId,
-            messageId: answerMessageId,
-            dispatchMode: { type: "queue_after_active" },
-            text: payload,
-            attachments: [],
-            ...(inheritedOutputSchema === undefined ? {} : { outputSchema: inheritedOutputSchema }),
-            createdBy: "agent",
-            creationSource: "server",
-            notification,
-          })
-          .pipe(Effect.provideService(DispatchModeLimit, undefined), Effect.result);
-        wokeBot = dispatchExit._tag === "Success";
-      }
-    }
-    if (Option.isSome(threadTaskReactor)) {
-      if (wokeBot) {
-        yield* threadTaskReactor.value.rebindTargetOnInboxResume({
-          targetThreadId: targetResumeThreadId,
-          commandId: answerCommandId,
-          messageId: answerMessageId,
-        });
+    if (shouldWake) {
+      wokeBot = (yield* deliverAnsweredInboxResume(initial.id)).wokeBot;
+    } else if (Option.isSome(threadTaskReactor)) {
+      if (initial.thread_task_id !== null) {
+        yield* threadTaskReactor.value
+          .reconcileTask(T4ThreadTaskId.make(initial.thread_task_id))
+          .pipe(Effect.ignore);
       } else {
         yield* threadTaskReactor.value.reconcileTarget(targetResumeThreadId);
       }
@@ -1709,6 +1946,66 @@ const make = Effect.gen(function* () {
       currentSnapshotFingerprint: snapshotCheck.current,
     } satisfies T4BotInboxRespondResult;
   });
+
+  const recoverPendingInboxResumes = Effect.fn("BotService.recoverPendingInboxResumes")(
+    function* () {
+      const sql = yield* getSql;
+      const rows = yield* sql<{ readonly id: T4BotInboxId }>`
+        SELECT id FROM t4_bot_inbox
+        WHERE resolution_status = 'answered'
+          AND resume_status = 'pending'
+        ORDER BY updated_at ASC
+        LIMIT 20
+      `.pipe(Effect.orElseSucceed(() => []));
+      for (const row of rows) {
+        yield* deliverAnsweredInboxResume(row.id).pipe(Effect.ignore);
+      }
+    },
+    Effect.ignore,
+  );
+
+  const expireStaleInboxCards = Effect.fn("BotService.expireStaleInboxCards")(function* () {
+    const sql = yield* getSql;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+    const cutoffIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs - SEVEN_DAYS_MS));
+    const expired = yield* sql<{
+      readonly id: T4BotInboxId;
+      readonly bot_thread_id: ThreadId;
+      readonly resume_thread_id: string | null;
+      readonly thread_task_id: string | null;
+    }>`
+      UPDATE t4_bot_inbox SET
+        resolution_status = 'expired',
+        next_delivery_at = NULL,
+        updated_at = ${nowIso}
+      WHERE resolution_status = 'open'
+        AND level IN ('decision', 'question')
+        AND created_at < ${cutoffIso}
+      RETURNING id, bot_thread_id, resume_thread_id, thread_task_id
+    `.pipe(Effect.orElseSucceed(() => []));
+    if (expired.length === 0) return;
+    yield* bus.notify;
+    if (Option.isSome(threadTaskReactor)) {
+      const taskIds = new Set<T4ThreadTaskId>();
+      const fallbackTargets = new Set<ThreadId>();
+      for (const row of expired) {
+        if (row.thread_task_id !== null) {
+          taskIds.add(T4ThreadTaskId.make(row.thread_task_id));
+        } else {
+          fallbackTargets.add(
+            row.resume_thread_id !== null ? ThreadId.make(row.resume_thread_id) : row.bot_thread_id,
+          );
+        }
+      }
+      for (const taskId of taskIds) {
+        yield* threadTaskReactor.value.reconcileTask(taskId).pipe(Effect.ignore);
+      }
+      for (const targetThreadId of fallbackTargets) {
+        yield* threadTaskReactor.value.reconcileTarget(targetThreadId);
+      }
+    }
+  }, Effect.ignore);
 
   const ackInboxDelivery = Effect.fn("BotService.ackInboxDelivery")(function* (
     input: T4BotInboxAckDeliveryInput,
@@ -1984,6 +2281,12 @@ const make = Effect.gen(function* () {
     });
     const sql = yield* getSql;
     const { botThreadId, resumeThreadId } = yield* resolveBotOwnerForCaller(sql, callerThreadId);
+    const ownership = yield* resolveOwningThreadTaskRound({
+      sql,
+      targetThreadId: callerThreadId,
+      isIsolatedTaskThread: resumeThreadId !== null,
+      activeRunId,
+    });
     const nowMs = yield* Clock.currentTimeMillis;
     const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
     const inboxId = T4BotInboxId.make(`inbox_${yield* random.uuidV4()}`);
@@ -2007,11 +2310,13 @@ const make = Effect.gen(function* () {
                 WHERE bot_thread_id = ${botThreadId}
                   AND dedupe_key = ${dedupeKey}
                   AND resolution_status = 'open'
+                  AND COALESCE(resume_thread_id, '') = ${resumeThreadId ?? ""}
+                  AND COALESCE(thread_task_id, '') = ${ownership.threadTaskId ?? ""}
+                  AND COALESCE(thread_task_round, -1) = ${ownership.threadTaskRound ?? -1}
                 ORDER BY created_at DESC`;
               const latestOpen = openMatches[0];
               if (
                 latestOpen &&
-                (latestOpen.resume_thread_id ?? null) === resumeThreadId &&
                 latestOpen.level === input.level &&
                 latestOpen.title === input.title &&
                 latestOpen.summary_md === input.summaryMd &&
@@ -2032,7 +2337,10 @@ const make = Effect.gen(function* () {
                   updated_at = ${nowIso}
                 WHERE bot_thread_id = ${botThreadId}
                   AND dedupe_key = ${dedupeKey}
-                  AND resolution_status = 'open'`;
+                  AND resolution_status = 'open'
+                  AND COALESCE(resume_thread_id, '') = ${resumeThreadId ?? ""}
+                  AND COALESCE(thread_task_id, '') = ${ownership.threadTaskId ?? ""}
+                  AND COALESCE(thread_task_round, -1) = ${ownership.threadTaskRound ?? -1}`;
                 supersededCount = openMatches.length;
               }
             }
@@ -2042,16 +2350,19 @@ const make = Effect.gen(function* () {
             const initialNextDelivery = requiresPush ? nowIso : null;
 
             yield* sql`INSERT INTO t4_bot_inbox (
-              id, bot_thread_id, resume_thread_id, project_id, level, title, summary_md, options_json,
+              id, bot_thread_id, resume_thread_id, origin_run_id, thread_task_id, thread_task_round,
+              project_id, level, title, summary_md, options_json,
               snapshot_fingerprint, dedupe_key, untrusted_origin,
               delivery_status, delivery_attempts, next_delivery_at, delivered_at,
-              resolution_status, created_at, updated_at
+              resolution_status, resume_status, created_at, updated_at
             ) VALUES (
-              ${inboxId}, ${botThreadId}, ${resumeThreadId}, ${bot.project_id}, ${input.level},
+              ${inboxId}, ${botThreadId}, ${resumeThreadId}, ${ownership.originRunId},
+              ${ownership.threadTaskId}, ${ownership.threadTaskRound},
+              ${bot.project_id}, ${input.level},
               ${input.title}, ${input.summaryMd}, ${optionsJson},
               ${snapshotFp}, ${dedupeKey}, ${untrustedOrigin ? 1 : 0},
               ${initialDeliveryStatus}, 0, ${initialNextDelivery}, ${initialDeliveredAt},
-              'open', ${nowIso}, ${nowIso}
+              'open', 'none', ${nowIso}, ${nowIso}
             )`;
 
             const [inserted] = yield* sql<InboxRow>`
@@ -3145,6 +3456,8 @@ const make = Effect.gen(function* () {
     reconcileArchivedBots,
     recordScheduledGateCheck,
     recordScheduledWake,
+    recoverPendingInboxResumes,
+    expireStaleInboxCards,
     reserveWakeSlot,
   });
 

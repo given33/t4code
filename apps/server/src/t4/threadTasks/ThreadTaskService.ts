@@ -303,8 +303,11 @@ const make = Effect.gen(function* () {
                   yield* sql`INSERT INTO t4_thread_tasks (id,subscriber_thread_id,subscriber_project_id,target_thread_id,target_project_id,state,current_round,chain_depth,resume_hint,created_at,updated_at,expires_at)
           VALUES (${id},${caller.id},${caller.projectId},${target.id},${target.projectId},'dispatching',1,${depth},${input.resumeHint ?? null},${now},${now},${expires})`;
                 }
-                yield* sql`INSERT INTO t4_thread_task_rounds(task_id,round,subscriber_thread_id,target_thread_id,request_key,request_fingerprint,target_command_id,target_message_id,chain_depth,expects_output,notify_on_blocked,state,created_at,updated_at)
-        VALUES (${id},${round},${caller.id},${target.id},${key},${fingerprint},${command},${message},${depth},${input.outputSchema ? 1 : 0},${input.notifyOnBlocked === false ? 0 : 1},'dispatching',${now},${now})`;
+                const outputSchemaJson = input.outputSchema
+                  ? yield* encodeJson(input.outputSchema).pipe(Effect.mapError(storageError))
+                  : null;
+                yield* sql`INSERT INTO t4_thread_task_rounds(task_id,round,subscriber_thread_id,target_thread_id,request_key,request_fingerprint,target_command_id,target_message_id,chain_depth,expects_output,output_schema_json,notify_on_blocked,state,created_at,updated_at)
+        VALUES (${id},${round},${caller.id},${target.id},${key},${fingerprint},${command},${message},${depth},${input.outputSchema ? 1 : 0},${outputSchemaJson},${input.notifyOnBlocked === false ? 0 : 1},'dispatching',${now},${now})`;
                 yield* sql`INSERT INTO t4_thread_causal_budget VALUES (${message},${target.id},${id},'outbound_task',${depth},${now})`;
                 const row = yield* getRound(sql, id);
                 return { row: row!, replay: false, withdrawn };
@@ -710,8 +713,11 @@ const make = Effect.gen(function* () {
                   yield* sql`INSERT INTO t4_thread_tasks (id,subscriber_thread_id,subscriber_project_id,target_thread_id,target_project_id,state,current_round,chain_depth,resume_hint,created_at,updated_at,expires_at)
                   VALUES (${id},${caller.id},${caller.projectId},${targetThreadId},${targetProjectId},'dispatching',1,${depth},${input.resumeHint ?? null},${now},${now},${expires})`;
                 }
-                yield* sql`INSERT INTO t4_thread_task_rounds(task_id,round,subscriber_thread_id,target_thread_id,request_key,request_fingerprint,target_command_id,target_message_id,chain_depth,expects_output,notify_on_blocked,state,created_at,updated_at)
-                VALUES (${id},${round},${caller.id},${targetThreadId},${key},${fingerprint},${command},${message},${depth},${input.outputSchema ? 1 : 0},${input.notifyOnBlocked === false ? 0 : 1},'dispatching',${now},${now})`;
+                const outputSchemaJson = input.outputSchema
+                  ? yield* encodeJson(input.outputSchema).pipe(Effect.mapError(storageError))
+                  : null;
+                yield* sql`INSERT INTO t4_thread_task_rounds(task_id,round,subscriber_thread_id,target_thread_id,request_key,request_fingerprint,target_command_id,target_message_id,chain_depth,expects_output,output_schema_json,notify_on_blocked,state,created_at,updated_at)
+                VALUES (${id},${round},${caller.id},${targetThreadId},${key},${fingerprint},${command},${message},${depth},${input.outputSchema ? 1 : 0},${outputSchemaJson},${input.notifyOnBlocked === false ? 0 : 1},'dispatching',${now},${now})`;
                 yield* sql`INSERT INTO t4_thread_causal_budget VALUES (${message},${targetThreadId},${id},'outbound_task',${depth},${now})`;
                 const row = yield* getRound(sql, id);
                 return { row: row!, replay: false, withdrawn, isFollowUp: Boolean(previous) };

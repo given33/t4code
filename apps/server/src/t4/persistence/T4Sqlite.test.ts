@@ -26,7 +26,22 @@ it.effect("migrates thread tasks after existing T4 data and prunes all four tabl
       "008_BotAvatarSpec",
       "009_BotSlugs",
       "010_BotInboxResumeThread",
+      "011_BotInboxTaskOwnership",
     ]);
+    const roundColumns = yield* sql<{ name: string }>`PRAGMA table_info(t4_thread_task_rounds)`;
+    expect(roundColumns.map((col) => col.name)).toContain("output_schema_json");
+    const inboxColumns = yield* sql<{ name: string }>`PRAGMA table_info(t4_bot_inbox)`;
+    for (const col of [
+      "origin_run_id",
+      "thread_task_id",
+      "thread_task_round",
+      "resume_status",
+      "resume_error",
+      "resume_command_id",
+      "resume_message_id",
+    ]) {
+      expect(inboxColumns.map((entry) => entry.name)).toContain(col);
+    }
     yield* sql`INSERT INTO t4_bots(thread_id,project_id,name,created_at,updated_at) VALUES ('bot_1','p','Sync Bot','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
     yield* sql`INSERT INTO t4_bot_sentinels(id,bot_thread_id,kind,sentinel_key,created_at,updated_at) VALUES ('sent_1','bot_1','alarm','default','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
     yield* sql`INSERT INTO t4_bot_inbox(id,bot_thread_id,project_id,level,title,summary_md,delivery_status,resume_thread_id,created_at,updated_at) VALUES ('inb_1','bot_1','p','decision','Sync?','Body','pending','task_thread_1','2026-12-21T00:00:00.000Z','2026-12-21T00:00:00.000Z')`;
@@ -226,8 +241,11 @@ it.effect(
       `;
         expect(migrations.map((row) => row.name)).toContain("009_BotSlugs");
         expect(migrations.map((row) => row.name)).toContain("010_BotInboxResumeThread");
+        expect(migrations.map((row) => row.name)).toContain("011_BotInboxTaskOwnership");
         const inboxColumns = yield* sql<{ name: string }>`PRAGMA table_info(t4_bot_inbox)`;
         expect(inboxColumns.map((col) => col.name)).toContain("resume_thread_id");
+        expect(inboxColumns.map((col) => col.name)).toContain("thread_task_id");
+        expect(inboxColumns.map((col) => col.name)).toContain("resume_status");
 
         const rows = yield* sql<{ thread_id: string; slug: string }>`
         SELECT thread_id, slug FROM t4_bots ORDER BY thread_id
