@@ -2,6 +2,7 @@
 import * as NodeHttp from "node:http";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A peer with a certificate this machine does not trust.
 import * as NodeHttps from "node:https";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as Undici from "@effect/platform-node/Undici";
@@ -58,7 +59,8 @@ import {
 } from "./PeerLinks.testkit.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
 import * as PeerNameLookup from "./PeerNameLookup.ts";
-import { layerLocalThreadSession } from "./PeerTailnetTls.testkit.ts";
+import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
+import { issueLocalThreadToken } from "./PeerTailnetTls.testkit.ts";
 
 /** What B's probe saw: the calling client and the modes it may start work with. */
 const Probe = Schema.Struct({ caller: Schema.String, modes: Schema.String });
@@ -783,7 +785,6 @@ it.effect("links a picked machine at the https address its proxy answers at", ()
   Effect.scoped(
     Effect.gen(function* () {
       const b = yield* serveB(box);
-      const a = yield* makeA(laptop);
       const advertised = "https://t3.example.test";
       const podAddress = "http://10.42.0.17:3773";
       const proxy = yield* serveBehindProxy(b.url, new URL(advertised).host);
@@ -798,18 +799,22 @@ it.effect("links a picked machine at the https address its proxy answers at", ()
           init,
         );
       });
+      const loopback = yield* FetchHttpClient.layer.pipe(
+        Layer.build,
+        Effect.map((ctx) => Context.get(ctx, HttpClient.HttpClient)),
+      );
+      const client = HttpClient.transform(loopback, (response) => response.pipe(resolved));
+      const a = yield* makeA(laptop, undefined, Layer.succeed(HttpClient.HttpClient, client));
       const pairing = yield* b.auth.issuePairingCredential();
-      const linked = yield* a.links
-        .link({
-          url: advertised,
-          alternateUrls: [podAddress],
-          pairingCode: pairing.credential,
-          access: "auto",
-          expectedEnvironmentId: box.environmentId,
-        })
-        .pipe(resolved);
+      const linked = yield* a.links.link({
+        url: advertised,
+        alternateUrls: [podAddress],
+        pairingCode: pairing.credential,
+        access: "auto",
+        expectedEnvironmentId: box.environmentId,
+      });
       expect(linked).toMatchObject({ environmentId: box.environmentId, urls: [advertised] });
-      expect(yield* probe(a).pipe(resolved)).toMatchObject({ caller: "T3 Code · Laptop" });
+      expect(yield* probe(a)).toMatchObject({ caller: "T3 Code · Laptop" });
       expect((yield* linkedSessions(b)).length).toBe(1);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
@@ -1364,35 +1369,35 @@ it.live(
         );
         const authContext = yield* layerEnvironmentAuth("t3-peer-tls-mcp-").pipe(Layer.build);
         const auth = Context.get(authContext, EnvironmentAuth.EnvironmentAuth);
-        const localThreadToken = "local-thread-secret";
-
-        const layerRoutes = Layer.mergeAll(
-          McpHttpServer.layerMcpTransport(
-            McpHttpServer.toolkitRegistration(ProbeToolkit, probeHandlers),
-          ).pipe(
-            Layer.provide(layerLocalThreadSession(localThreadToken, box.environmentId)),
-            Layer.provide(McpOAuth.layerMcpClientAuthenticator),
-          ),
-          HttpRouter.add(
-            "POST",
-            "/api/auth/session",
-            Effect.succeed(HttpServerResponse.text("ok", { status: 200 })),
-          ),
-        ).pipe(
-          Layer.provide(
+        const sessions = yield* McpSessionRegistry.layer.pipe(
+          Layer.provideMerge(httpServerLayer),
+          Layer.provideMerge(
             Layer.succeed(ServerEnvironment.ServerEnvironment, {
               getEnvironmentId: Effect.succeed(box.environmentId),
               getDescriptor: Effect.succeed(box),
             }),
           ),
-          Layer.provide(Layer.succeedContext(authContext)),
+          Layer.provide(NodeCrypto.layer),
+          Layer.build,
         );
+        const localThreadToken = yield* issueLocalThreadToken.pipe(Effect.provideContext(sessions));
+
+        const layerRoutes = Layer.mergeAll(
+          McpHttpServer.layerMcpTransport(
+            McpHttpServer.toolkitRegistration(ProbeToolkit, probeHandlers),
+          ).pipe(Layer.provide(McpOAuth.layerMcpClientAuthenticator)),
+          HttpRouter.add(
+            "POST",
+            "/api/auth/session",
+            Effect.succeed(HttpServerResponse.text("ok", { status: 200 })),
+          ),
+        ).pipe(Layer.provide(Layer.succeedContext(authContext)));
 
         const httpCtx = yield* HttpRouter.serve(layerRoutes, {
           disableListenLog: true,
           disableLogger: true,
         }).pipe(
-          Layer.provideMerge(httpServerLayer),
+          Layer.provideMerge(Layer.succeedContext(sessions)),
           Layer.provide(Layer.succeedContext(authContext)),
           Layer.fresh,
           Layer.build,

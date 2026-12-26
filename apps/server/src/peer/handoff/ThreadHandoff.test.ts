@@ -517,21 +517,10 @@ const createThread = (
   });
 
 const seedThread = (laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>, laptopRepo: string) =>
+  createThread(laptopEnv, laptopRepo).pipe(Effect.andThen(() => sendFirstTurn(laptopEnv)));
+
+const sendFirstTurn = (laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>) =>
   Effect.gen(function* () {
-    yield* laptopEnv.orchestrator.dispatch({
-      type: "thread.create",
-      createdBy: "user",
-      creationSource: "web",
-      commandId: CommandId.make("command:create:laptop-login"),
-      threadId,
-      projectId: ProjectId.make("project:laptop"),
-      title: "Flaky login test",
-      modelSelection,
-      runtimeMode: "full-access",
-      interactionMode: "default",
-      branch: null,
-      worktreePath: laptopRepo,
-    });
     yield* laptopEnv.orchestrator.dispatch({
       type: "message.dispatch",
       createdBy: "user",
@@ -815,7 +804,8 @@ it.live("a thread whose subagents were stopped moves with their task and their w
       const releases = yield* Queue.unbounded<void>();
       const a = yield* makeLaptop(laptopRepo, turns, Queue.take(releases));
       yield* linkTo(a.links, b, "full-access");
-      const seeding = yield* seedThread(a, laptopRepo).pipe(Effect.forkScoped);
+      yield* createThread(a, laptopRepo);
+      const seeding = yield* sendFirstTurn(a).pipe(Effect.forkScoped);
       const asked = (yield* until(a.orchestrator, threadId, (projection) =>
         projection.runs.some((run) => run.status === "running"),
       )).runs.at(-1)!;
@@ -1475,6 +1465,7 @@ it.live("a move a restart left on an archived thread settles once it is unarchiv
         handoff: {
           state: "departing",
           handoffId: "active-move",
+          confirmingImport: false,
           environmentId: EnvironmentId.make("environment-gone"),
           label: "Gone",
         },
@@ -1929,7 +1920,7 @@ it.live("uploads handoff bundles through the resolved link's pinned httpClient",
         Layer.provide(VcsProcess.layer),
         Layer.provide(NodeCrypto.layer),
         Layer.provide(FetchHttpClient.layer),
-        Layer.provide(Layer.mock(TaskFolders.TaskFolders)({})),
+        Layer.provide(Layer.mock(TaskFolders.TaskFolders)({ find: () => Effect.succeed(null) })),
       );
       const here = yield* Layer.build(layerHere);
       const handoff = Context.get(here, ThreadHandoff.ThreadHandoff);

@@ -139,64 +139,13 @@ const layerOrchestrationCore = (name: string) => {
  * B's threads on real ThreadManagement + SQLite: one `auto` thread in `boxProject` that the
  * laptop's link started, and the box user's own. Every send, wait, read, and stop is recorded.
  */
-const wrapBoxThreads = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
+const wrapBoxThreads = (seen: Ref.Ref<Seen>) =>
   Layer.effect(
     ThreadManagement.ThreadManagementService,
     Effect.gen(function* () {
       const real = yield* ThreadManagement.ThreadManagementService;
-      const attachLinkOrigin = <T extends { readonly id: ThreadId }>(thread: T): Effect.Effect<T> =>
-        thread.id !== boxThread
-          ? Effect.succeed(thread)
-          : Ref.get(linkSession).pipe(
-              Effect.map((sessionId) => ({
-                ...thread,
-                linkOrigin: { sessionId, label: "T3 Code · Laptop" },
-              })),
-            );
       return ThreadManagement.ThreadManagementService.of({
         ...real,
-        getThreadShell: (threadId) =>
-          real
-            .getThreadShell(threadId)
-            .pipe(
-              Effect.flatMap((shell) =>
-                shell === null ? Effect.succeed(null) : attachLinkOrigin(shell),
-              ),
-            ),
-        getProjectThreadRecords: (input, kinds, options) =>
-          real
-            .getProjectThreadRecords(input, kinds, options)
-            .pipe(
-              Effect.flatMap((records) =>
-                attachLinkOrigin(records.thread).pipe(
-                  Effect.map((thread) => ({ ...records, thread })),
-                ),
-              ),
-            ),
-        getThreadRecords: (threadId, kinds, options) =>
-          real
-            .getThreadRecords(threadId, kinds, options)
-            .pipe(
-              Effect.flatMap((records) =>
-                attachLinkOrigin(records.thread).pipe(
-                  Effect.map((thread) => ({ ...records, thread })),
-                ),
-              ),
-            ),
-        listProjectThreads: (input) =>
-          real
-            .listProjectThreads(input)
-            .pipe(Effect.flatMap((threads) => Effect.forEach(threads, attachLinkOrigin))),
-        getShellSnapshot: () =>
-          real
-            .getShellSnapshot()
-            .pipe(
-              Effect.flatMap((snapshot) =>
-                Effect.forEach(snapshot.threads, attachLinkOrigin).pipe(
-                  Effect.map((threads) => ({ ...snapshot, threads })),
-                ),
-              ),
-            ),
         getTimelinePage: (threadId, options) =>
           Ref.update(seen, (current) => ({ ...current, reads: [...current.reads, options] })).pipe(
             Effect.andThen(real.getTimelinePage(threadId, options)),
@@ -370,7 +319,7 @@ const wrapBoxProjects = (seen: Ref.Ref<Seen>) =>
     ),
   );
 
-const seedBoxState = Layer.effectDiscard(
+const seedBoxState = (sessionId: string) =>
   Effect.gen(function* () {
     const projectStore = yield* ProjectStore.ProjectStoreV2;
     yield* projectStore.apply({
@@ -405,7 +354,10 @@ const seedBoxState = Layer.effectDiscard(
         type: "thread.created",
         threadId: boxThread,
         occurredAt: DateTime.makeUnsafe(0),
-        payload: idleThreadProjection(boxShell).thread,
+        payload: {
+          ...idleThreadProjection(boxShell).thread,
+          linkOrigin: { sessionId, label: "T3 Code \u00b7 Laptop" },
+        },
       },
       {
         id: EventId.make("seed:run:box"),
@@ -417,8 +369,7 @@ const seedBoxState = Layer.effectDiscard(
       },
     ];
     yield* eventSink.write({ events });
-  }),
-).pipe(Layer.provide(ProjectStore.layer));
+  }).pipe(Effect.provide(ProjectStore.layer));
 
 const layerNamedProjectsRoot = Layer.effect(
   ManagedProjectFolders.ManagedProjectFolders,
@@ -432,10 +383,9 @@ const layerNamedProjectsRoot = Layer.effect(
 
 /**
  * The orchestrator and project toolkits on B's real `/mcp`, behind its real
- * OAuth. `linkSession` is filled in once A links, so B's fixture thread reads
- * as one that link started.
+ * OAuth. Seed the thread after pairing so reads and writes see the same origin.
  */
-const serveBox = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
+const serveBox = (seen: Ref.Ref<Seen>) =>
   Effect.gen(function* () {
     const layerConfig = ServerConfig.layerTest(process.cwd(), {
       prefix: "t3-peer-forwarding-box-",
@@ -448,6 +398,7 @@ const serveBox = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
       Layer.provideMerge(layerBoxSecrets),
       Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     );
+    const core = yield* Layer.build(layerBoxCore);
     const layerBoxEnv = Layer.succeed(ServerEnvironment.ServerEnvironment, {
       getEnvironmentId: Effect.succeed(box.environmentId),
       getDescriptor: Effect.succeed(box),
@@ -457,7 +408,6 @@ const serveBox = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
       Layer.provide(FetchHttpClient.layer),
     );
     const layerBoxSupport = McpToolkitSupport.layerMcpToolkitSupport.pipe(
-      Layer.provideMerge(seedBoxState),
       Layer.provide(layerBoxPeerLinks),
       Layer.provide(layerBoxEnv),
       Layer.provide(FetchHttpClient.layer),
@@ -468,16 +418,23 @@ const serveBox = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
       McpHttpServer.layerThreadToolkit,
     ).pipe(
       Layer.provide(DocumentText.layer),
-      Layer.provide(wrapBoxThreads(seen, linkSession)),
+      Layer.provide(wrapBoxThreads(seen)),
       Layer.provide(wrapBoxLaunches(seen)),
       Layer.provide(wrapBoxProjects(seen)),
       Layer.provide(layerNamedProjectsRoot),
       Layer.provide(layerBoxSupport),
       Layer.provide(layerBoxPeerLinks),
-      Layer.provide(layerBoxCore),
+      Layer.provide(Layer.succeedContext(core)),
       Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     );
-    return yield* servePeer(box, tools);
+    const peer = yield* servePeer(box, tools);
+    return {
+      ...peer,
+      seed: peer.linkedSessions.pipe(
+        Effect.flatMap(([session]) => seedBoxState(session!.sessionId)),
+        Effect.provideContext(core),
+      ),
+    };
   });
 
 const mcpClient = McpSchema.McpServerClient.of({
@@ -619,11 +576,10 @@ const makeLaptop = Effect.gen(function* () {
 const setupLinked = (access: AuthMcpClientAccess = "auto") =>
   Effect.gen(function* () {
     const seen = yield* Ref.make<Seen>(nothingSeen);
-    const linkSession = yield* Ref.make("");
-    const b = yield* serveBox(seen, linkSession);
+    const b = yield* serveBox(seen);
     const a = yield* makeLaptop;
     yield* linkTo(a.links, b, access);
-    yield* Ref.set(linkSession, (yield* b.linkedSessions)[0]!.sessionId);
+    yield* b.seed;
     return { a, b, seen };
   });
 
@@ -743,11 +699,10 @@ it.effect(
     Effect.scoped(
       Effect.gen(function* () {
         const seen = yield* Ref.make<Seen>(nothingSeen);
-        const linkSession = yield* Ref.make("");
-        const b = yield* serveBox(seen, linkSession);
+        const b = yield* serveBox(seen);
         const linking = yield* Layer.build(layerLinkingEnvironment(laptop));
         yield* linkTo(Context.get(linking, PeerLinks.PeerLinks), b);
-        yield* Ref.set(linkSession, (yield* b.linkedSessions)[0]!.sessionId);
+        yield* b.seed;
 
         const readThread = Effect.gen(function* () {
           const forwarding = yield* PeerForwarding.PeerForwarding;
