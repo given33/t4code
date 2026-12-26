@@ -355,7 +355,7 @@ function compactWorkEntryText(value: string): string {
   return truncate(value.replace(/\s+/gu, " "), WORK_LOG_LABEL_MAX_LENGTH);
 }
 
-export function formatLiveThoughtPreview(markdown: string): string {
+function formatLiveThoughtPreview(markdown: string): string {
   return compactWorkEntryText(liveThoughtLine(markdown));
 }
 

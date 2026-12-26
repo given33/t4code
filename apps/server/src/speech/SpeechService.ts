@@ -1,4 +1,13 @@
-import { SPEECH_STREAM_MAX_CHUNK_BYTES, EnvironmentSpeechModel, EnvironmentSpeechModelDownload, EnvironmentSpeechStatus, SpeechAcceleration, SpeechAudioEncoding, SpeechModelUnloadTimeout, SpeechTranscriptionOptions } from "@t3tools/contracts/speech";
+import {
+  SPEECH_STREAM_MAX_CHUNK_BYTES,
+  EnvironmentSpeechModel,
+  EnvironmentSpeechModelDownload,
+  EnvironmentSpeechStatus,
+  SpeechAcceleration,
+  SpeechAudioEncoding,
+  SpeechModelUnloadTimeout,
+  SpeechTranscriptionOptions,
+} from "@t3tools/contracts/speech";
 import { makeVoiceDecoder } from "@t3tools/shared/m4a";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { speechPcm16ToFloat32 } from "@t3tools/shared/speech";
@@ -161,7 +170,7 @@ export type SpeechStreamWire = {
 };
 const DEFAULT_STREAM_WIRE: SpeechStreamWire = { audioEncoding: "float32", partialText: true };
 
-export const NativeSpeechRuntime = Context.Reference<{
+const NativeSpeechRuntime = Context.Reference<{
   readonly loadNativeSpeechModel: typeof loadNativeSpeechModel;
   readonly listNativeSpeechGpuDevices: typeof listNativeSpeechGpuDevices;
 }>("t3/speech/NativeSpeechRuntime", {

@@ -167,7 +167,7 @@ export const T4BotPinboardRevisionEntry = Schema.Struct({
 });
 export type T4BotPinboardRevisionEntry = typeof T4BotPinboardRevisionEntry.Type;
 
-export const T4_BOT_SLUG_REGEX = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+const T4_BOT_SLUG_REGEX = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 export const T4BotSlug = TrimmedNonEmptyString.check(Schema.isPattern(T4_BOT_SLUG_REGEX));
 export type T4BotSlug = typeof T4BotSlug.Type;
 

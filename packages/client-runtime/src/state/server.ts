@@ -106,7 +106,6 @@ export type { ServerConfigProjection } from "./serverConfigProjection.ts";
 export {
   type EnvironmentServerWelcomeState,
   type FetchedMachineCatalog,
-  makeEnvironmentServerConfigState,
   type ServerConfigSubscriptionOptions,
 } from "./environmentServers.ts";
 export * as EnvironmentServers from "./environmentServers.ts";

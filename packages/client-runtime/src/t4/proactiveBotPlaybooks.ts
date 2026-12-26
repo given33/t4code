@@ -1,12 +1,18 @@
-import { deriveBotMonogram, pickDefaultBotAvatarColor, recommendBotPlaybookId, T4_BOT_AVATAR_COLORS, T4_BOT_PLAYBOOKS, type T4BotAvatarColor, type T4BotPlaybookId, type T4BotPlaybookPreset, type T4BotPlaybookSentinelTemplate } from "@t3tools/contracts/t4/bot";
+import {
+  pickDefaultBotAvatarColor,
+  recommendBotPlaybookId,
+  T4_BOT_PLAYBOOKS,
+  type T4BotAvatarColor,
+  type T4BotPlaybookId,
+  type T4BotPlaybookPreset,
+  type T4BotPlaybookSentinelTemplate,
+} from "@t3tools/contracts/t4/bot";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export {
-  deriveBotMonogram,
   pickDefaultBotAvatarColor,
   recommendBotPlaybookId,
-  T4_BOT_AVATAR_COLORS,
   T4_BOT_PLAYBOOKS,
   type T4BotAvatarColor,
   type T4BotPlaybookId,

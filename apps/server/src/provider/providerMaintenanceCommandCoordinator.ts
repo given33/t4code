@@ -35,7 +35,7 @@ const lockDirectory = () => NodePath.join(NodeOS.tmpdir(), "t3code-provider-upda
 const hash = (value: string) =>
   NodeCrypto.createHash("sha256").update(value).digest("hex").slice(0, 32);
 
-/** @internal */ export const machineLockFile = (lockKey: string) =>
+/** @internal */ const machineLockFile = (lockKey: string) =>
   NodePath.join(lockDirectory(), hash(lockKey));
 
 const acquireMachineLock = (lockKey: string) =>

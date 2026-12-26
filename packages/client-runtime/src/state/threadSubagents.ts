@@ -214,7 +214,7 @@ export function subagentThreadTarget(
 }
 
 /** How an agent row's Stop reaches the agent, or null when it offers none. */
-export function resolveSubagentStopTarget(
+function resolveSubagentStopTarget(
   subagent: Pick<
     Subagent,
     | "id"

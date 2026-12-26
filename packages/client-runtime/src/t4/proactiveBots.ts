@@ -1,6 +1,5 @@
 import {
   deriveBotMonogram,
-  pickDefaultBotAvatarColor,
   T4_BOT_AVATAR_COLORS,
   T4_BOT_CONSULT_THREAD_TAG,
   T4_BOT_DISPATCHED_TASKS_LIMIT,
@@ -296,13 +295,7 @@ export function aggregateProactiveBotsAcrossEnvironments(
   };
 }
 
-export {
-  deriveBotMonogram,
-  pickDefaultBotAvatarColor,
-  T4_BOT_AVATAR_COLORS,
-  type T4BotAvatar,
-  type T4BotAvatarColor,
-};
+export { deriveBotMonogram, T4_BOT_AVATAR_COLORS, type T4BotAvatar, type T4BotAvatarColor };
 
 export function isBotGlobalScope(bot: Pick<T4Bot, "assignedProjectIds">): boolean {
   return bot.assignedProjectIds.length === 0;
@@ -435,7 +428,7 @@ export function collectQuietBotRunAndMessageIds(
   return { quietRunIds, quietUserMessageIds };
 }
 
-export function isBotNoUpdateToolName(toolName: string | null | undefined): boolean {
+function isBotNoUpdateToolName(toolName: string | null | undefined): boolean {
   if (!toolName) return false;
   const trimmed = toolName.trim().toLowerCase();
   return (

@@ -56,7 +56,7 @@ import {
   sessionHasScope,
 } from "./session";
 
-export const syncedDraftEnvironment = createSyncedDraftEnvironmentAtoms(connectionAtomRuntime);
+const syncedDraftEnvironment = createSyncedDraftEnvironmentAtoms(connectionAtomRuntime);
 
 const DEFAULT_HYDRATION_TIMEOUT_MS = 15_000;
 const SNAPSHOT_HYDRATION_CONCURRENCY = 4;

@@ -310,7 +310,7 @@ interface RepositoryOnHost {
   readonly host: string;
 }
 
-export function toActor(actor: Actor, host: string): PullRequestActor | null {
+function toActor(actor: Actor, host: string): PullRequestActor | null {
   if (actor.kind === "unavailable") return null;
   return {
     login: actor.kind === "local" ? actor.handle : actor.login,

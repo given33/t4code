@@ -276,7 +276,7 @@ export function hasDismissedResumeCompaction(
   });
 }
 
-export function resumeCompactionAvailableAtMs(input: {
+function resumeCompactionAvailableAtMs(input: {
   readonly provider: string | null | undefined;
   readonly usedTokens: number | null | undefined;
   readonly updatedAt: string | null | undefined;

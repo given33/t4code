@@ -40,7 +40,7 @@ import { environmentSession, sessionHasScope } from "./session";
 
 export const proactiveBotsEnvironment = createProactiveBotsEnvironmentAtoms(connectionAtomRuntime);
 
-export const environmentSupportsProactiveBotsAtom = Atom.family((environmentId: EnvironmentId) =>
+const environmentSupportsProactiveBotsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get): boolean => {
     const config = get(environmentServerConfigsAtom).get(environmentId);
     return config?.environment.capabilities.proactiveBots === true;
@@ -81,7 +81,7 @@ export function openBotDutySheetForThread(thread: EnvironmentThreadShell): void 
   });
 }
 
-export const environmentProactiveBotsAtom = Atom.family((environmentId: EnvironmentId) =>
+const environmentProactiveBotsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get): EnvironmentProactiveBotsState => {
     if (!get(environmentSupportsProactiveBotsAtom(environmentId))) {
       return EMPTY_PROACTIVE_BOTS_STATE;
@@ -116,7 +116,7 @@ export const threadBotAtom = Atom.family((scopedKey: string) => {
   }).pipe(Atom.withLabel(`web:thread-bot:${scopedKey}`));
 });
 
-export const threadBotSentinelsAtom = Atom.family((scopedKey: string) => {
+const threadBotSentinelsAtom = Atom.family((scopedKey: string) => {
   const ref = parseScopedThreadKey(scopedKey);
   return Atom.make((get): ReadonlyArray<T4BotSentinel> => {
     if (ref === null) return EMPTY_BOT_SENTINELS;
@@ -150,7 +150,7 @@ export const threadBotQuietChecksAtom = Atom.family((scopedKey: string) => {
   }).pipe(Atom.withLabel(`web:thread-bot-quiet-checks:${scopedKey}`));
 });
 
-export const threadBotDispatchedPeerTasksAtom = Atom.family((scopedKey: string) => {
+const threadBotDispatchedPeerTasksAtom = Atom.family((scopedKey: string) => {
   const ref = parseScopedThreadKey(scopedKey);
   return Atom.make((get): ReadonlyArray<T4BotDispatchedPeerTask> => {
     if (ref === null) return EMPTY_BOT_DISPATCHED_TASKS;

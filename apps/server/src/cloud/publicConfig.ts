@@ -231,6 +231,6 @@ export function makeCloudCliOAuthConfig({
   );
 }
 
-export const cloudCliOAuthConfig = makeCloudCliOAuthConfig();
+const cloudCliOAuthConfig = makeCloudCliOAuthConfig();
 
 export { hasCloudPublicConfig };

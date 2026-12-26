@@ -1,6 +1,6 @@
 import type { HostDiskSnapshot, HostResourcesSnapshot } from "@t3tools/contracts/resourceTelemetry";
 
-export const percentOf = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+const percentOf = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 
 const percentUsed = (used: number, total: number) => (total > 0 ? percentOf(used / total) : 0);
 
