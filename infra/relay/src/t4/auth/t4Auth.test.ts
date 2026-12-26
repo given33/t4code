@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Node crypto generates ephemeral Ed25519 test keys.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Node crypto generates ephemeral Ed25519 test keys.
 import * as NodeCrypto from "node:crypto";
 import * as NodeCryptoLayer from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
@@ -286,9 +286,7 @@ describe("Relay Api auth routing for T4 session JWTs", () => {
         consume: Effect.fn("mock.dpop.consume")(() => Effect.succeed(true)),
         pruneExpired: Effect.void,
       });
-      const identityProviderLayer = IdentityProvider.layerClerk.pipe(
-        Layer.provideMerge(RelayConfiguration.layer(googleOnlyRelayConfig)),
-      );
+      const identityProviderLayer = IdentityProvider.layerClerk.pipe(Layer.provide(baseLayers));
       const tokenHandlers = RelayHttpApi.layerTokenApi.pipe(
         HttpRouter.provideRequest(RelayConfiguration.layer(googleOnlyRelayConfig)),
         Layer.provide(

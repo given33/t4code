@@ -96,6 +96,7 @@ export class T4RelayAuthError extends Schema.TaggedError<T4RelayAuthError>()("T4
   ]),
   description: Schema.String,
   httpStatus: Schema.Int,
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
     return `${this.code}: ${this.description}`;
@@ -148,9 +149,7 @@ export class T4RelayAuthService extends Context.Service<
       },
       T4RelayAuthError
     >;
-    readonly startDeviceVerifyGoogleFlow: (input: {
-      readonly userCode: string;
-    }) => Effect.Effect<
+    readonly startDeviceVerifyGoogleFlow: (input: { readonly userCode: string }) => Effect.Effect<
       {
         readonly googleAuthorizeUrl: string;
         readonly browserBindingToken: string;
@@ -175,7 +174,10 @@ export class T4RelayAuthService extends Context.Service<
       readonly consentToken: string;
       readonly browserBindingCookie: string | null;
       readonly approve: boolean;
-    }) => Effect.Effect<{ readonly approved: boolean; readonly userCode: string }, T4RelayAuthError>;
+    }) => Effect.Effect<
+      { readonly approved: boolean; readonly userCode: string },
+      T4RelayAuthError
+    >;
     readonly exchangeAuthorizationCode: (input: {
       readonly clientId: string;
       readonly code: string;
@@ -242,15 +244,15 @@ function isAllowedClientId(value: string): value is T4RelayAuthClientId {
 }
 
 function normalizeUserCode(value: string): string {
-  const cleaned = value.trim().toUpperCase().replace(/[^A-Z0-9]/gu, "");
+  const cleaned = value
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/gu, "");
   if (cleaned.length !== 8) return value.trim().toUpperCase();
   return `${cleaned.slice(0, 4)}-${cleaned.slice(4)}`;
 }
 
-function appendQueryParams(
-  baseUri: string,
-  params: Readonly<Record<string, string>>,
-): string {
+function appendQueryParams(baseUri: string, params: Readonly<Record<string, string>>): string {
   const url = new URL(baseUri);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
@@ -294,9 +296,7 @@ const make = Effect.gen(function* () {
   const googleRedirectUri = `${issuer}${T4_RELAY_AUTH_GOOGLE_CALLBACK_PATH}`;
 
   const sha256Hex = (value: string) =>
-    digest
-      .digest(Digest.sha256, new TextEncoder().encode(value))
-      .pipe(Effect.map(Hex.encode));
+    digest.digest(Digest.sha256, new TextEncoder().encode(value)).pipe(Effect.map(Hex.encode));
 
   const sha256Base64Url = (value: string) =>
     digest
@@ -334,7 +334,11 @@ const make = Effect.gen(function* () {
   const isRedirectUriAllowed = (
     clientId: T4RelayAuthClientId,
     redirectUri: string,
-  ): { readonly allowed: boolean; readonly requiresConsent: boolean; readonly origin: string | null } => {
+  ): {
+    readonly allowed: boolean;
+    readonly requiresConsent: boolean;
+    readonly origin: string | null;
+  } => {
     if (isNativeSchemeRedirectUri(redirectUri)) {
       return {
         allowed: clientId === "t4-mobile" || clientId === "t4-desktop",
@@ -360,8 +364,7 @@ const make = Effect.gen(function* () {
       if (parsed.pathname !== "/auth/t4-callback") {
         return { allowed: false, requiresConsent: false, origin: null };
       }
-      const allowed =
-        parsed.origin === issuer || authConfig.allowedWebOrigins.has(parsed.origin);
+      const allowed = parsed.origin === issuer || authConfig.allowedWebOrigins.has(parsed.origin);
       return {
         allowed,
         requiresConsent: allowed && parsed.origin !== issuer,
@@ -424,7 +427,9 @@ const make = Effect.gen(function* () {
     const rows = yield* db
       .select()
       .from(t4RelayAuthIdentities)
-      .where(and(eq(t4RelayAuthIdentities.userId, userId), isNull(t4RelayAuthIdentities.disabledAt)))
+      .where(
+        and(eq(t4RelayAuthIdentities.userId, userId), isNull(t4RelayAuthIdentities.disabledAt)),
+      )
       .orderBy(desc(t4RelayAuthIdentities.lastLoginAt))
       .limit(1)
       .pipe(Effect.orElseSucceed(() => []));
@@ -464,8 +469,9 @@ const make = Effect.gen(function* () {
       })
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to sign access token.",
               httpStatus: 500,
@@ -537,8 +543,9 @@ const make = Effect.gen(function* () {
       })
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to persist auth session.",
               httpStatus: 500,
@@ -640,8 +647,9 @@ const make = Effect.gen(function* () {
       })
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to persist authorization flow.",
               httpStatus: 500,
@@ -672,8 +680,9 @@ const make = Effect.gen(function* () {
         .limit(1)
         .pipe(
           Effect.mapError(
-            () =>
+            (cause) =>
               new T4RelayAuthError({
+                cause,
                 code: "internal_error",
                 description: "Failed to load device code.",
                 httpStatus: 500,
@@ -720,8 +729,9 @@ const make = Effect.gen(function* () {
         })
         .pipe(
           Effect.mapError(
-            () =>
+            (cause) =>
               new T4RelayAuthError({
+                cause,
                 code: "internal_error",
                 description: "Failed to persist device verification flow.",
                 httpStatus: 500,
@@ -762,8 +772,9 @@ const make = Effect.gen(function* () {
       .limit(1)
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to query identity store.",
               httpStatus: 500,
@@ -804,8 +815,9 @@ const make = Effect.gen(function* () {
         )
         .pipe(
           Effect.mapError(
-            () =>
+            (cause) =>
               new T4RelayAuthError({
+                cause,
                 code: "internal_error",
                 description: "Failed to update identity login timestamp.",
                 httpStatus: 500,
@@ -858,8 +870,9 @@ const make = Effect.gen(function* () {
       })
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to persist new identity.",
               httpStatus: 500,
@@ -887,8 +900,9 @@ const make = Effect.gen(function* () {
       .limit(1)
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to load authorization flow.",
               httpStatus: 500,
@@ -968,8 +982,9 @@ const make = Effect.gen(function* () {
         : baseTokenRequest;
     const tokenHttpResponse = yield* httpClient.execute(tokenRequest).pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new T4RelayAuthError({
+            cause,
             code: "upstream_error",
             description: "Failed to contact Google token endpoint.",
             httpStatus: 502,
@@ -986,8 +1001,9 @@ const make = Effect.gen(function* () {
     const tokenJson = yield* tokenHttpResponse.json.pipe(
       Effect.flatMap(decodeGoogleTokenResponse),
       Effect.mapError(
-        () =>
+        (cause) =>
           new T4RelayAuthError({
+            cause,
             code: "upstream_error",
             description: "Google token response did not include a valid id_token.",
             httpStatus: 502,
@@ -1007,8 +1023,9 @@ const make = Effect.gen(function* () {
     }
     const claims = yield* decodeGoogleIdTokenClaims(payloadString).pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new T4RelayAuthError({
+            cause,
             code: "upstream_error",
             description: "Google id_token claims failed validation.",
             httpStatus: 502,
@@ -1060,8 +1077,9 @@ const make = Effect.gen(function* () {
         .returning({ id: t4RelayAuthFlows.id })
         .pipe(
           Effect.mapError(
-            () =>
+            (cause) =>
               new T4RelayAuthError({
+                cause,
                 code: "internal_error",
                 description: "Failed to record device verification identity.",
                 httpStatus: 500,
@@ -1119,8 +1137,9 @@ const make = Effect.gen(function* () {
         .returning({ id: t4RelayAuthFlows.id })
         .pipe(
           Effect.mapError(
-            () =>
+            (cause) =>
               new T4RelayAuthError({
+                cause,
                 code: "internal_error",
                 description: "Failed to persist consent token.",
                 httpStatus: 500,
@@ -1162,8 +1181,9 @@ const make = Effect.gen(function* () {
       .returning({ id: t4RelayAuthFlows.id })
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to issue authorization code.",
               httpStatus: 500,
@@ -1200,8 +1220,9 @@ const make = Effect.gen(function* () {
       .limit(1)
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to load consent flow.",
               httpStatus: 500,
@@ -1279,8 +1300,9 @@ const make = Effect.gen(function* () {
       .returning({ id: t4RelayAuthFlows.id })
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to finalize authorization code.",
               httpStatus: 500,
@@ -1315,8 +1337,9 @@ const make = Effect.gen(function* () {
       .limit(1)
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to load device verification flow.",
               httpStatus: 500,
@@ -1440,8 +1463,9 @@ const make = Effect.gen(function* () {
         .returning()
         .pipe(
           Effect.mapError(
-            () =>
+            (cause) =>
               new T4RelayAuthError({
+                cause,
                 code: "internal_error",
                 description: "Failed to consume authorization code.",
                 httpStatus: 500,
@@ -1506,8 +1530,9 @@ const make = Effect.gen(function* () {
       .limit(1)
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to query session store.",
               httpStatus: 500,
@@ -1585,9 +1610,12 @@ const make = Effect.gen(function* () {
       session.previousHash !== null && constantTimeEqual(session.previousHash, tokenHash);
 
     if (matchedPrevious) {
-      const rotatedAtMs = session.rotatedAt ? DateTime.makeUnsafe(session.rotatedAt).epochMilliseconds : 0;
+      const rotatedAtMs = session.rotatedAt
+        ? DateTime.makeUnsafe(session.rotatedAt).epochMilliseconds
+        : 0;
       const withinGraceWindow =
-        rotatedAtMs > 0 && now.epochMilliseconds - rotatedAtMs <= REFRESH_ROTATION_GRACE_SECONDS * 1_000;
+        rotatedAtMs > 0 &&
+        now.epochMilliseconds - rotatedAtMs <= REFRESH_ROTATION_GRACE_SECONDS * 1_000;
       if (!withinGraceWindow) {
         // Reuse outside grace window indicates possible token theft: revoke entire session family.
         yield* db
@@ -1623,8 +1651,9 @@ const make = Effect.gen(function* () {
         .where(and(eq(t4RelayAuthSessions.id, session.id), isNull(t4RelayAuthSessions.revokedAt)))
         .pipe(
           Effect.mapError(
-            () =>
+            (cause) =>
               new T4RelayAuthError({
+                cause,
                 code: "internal_error",
                 description: "Failed to extend session lifetime.",
                 httpStatus: 500,
@@ -1664,8 +1693,9 @@ const make = Effect.gen(function* () {
       .returning({ id: t4RelayAuthSessions.id })
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to rotate refresh token.",
               httpStatus: 500,
@@ -1732,8 +1762,9 @@ const make = Effect.gen(function* () {
         })
         .pipe(
           Effect.mapError(
-            () =>
+            (cause) =>
               new T4RelayAuthError({
+                cause,
                 code: "internal_error",
                 description: "Failed to persist device authorization request.",
                 httpStatus: 500,
@@ -1773,8 +1804,9 @@ const make = Effect.gen(function* () {
       .limit(1)
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to load device authorization.",
               httpStatus: 500,
@@ -1852,14 +1884,13 @@ const make = Effect.gen(function* () {
     const claimed = yield* db
       .update(t4RelayAuthDeviceCodes)
       .set({ consumedAt: nowIso })
-      .where(
-        and(eq(t4RelayAuthDeviceCodes.id, row.id), isNull(t4RelayAuthDeviceCodes.consumedAt)),
-      )
+      .where(and(eq(t4RelayAuthDeviceCodes.id, row.id), isNull(t4RelayAuthDeviceCodes.consumedAt)))
       .returning({ id: t4RelayAuthDeviceCodes.id })
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to claim approved device code.",
               httpStatus: 500,
@@ -1961,8 +1992,9 @@ const make = Effect.gen(function* () {
       .orderBy(desc(t4RelayAuthSessions.lastUsedAt))
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to list auth sessions.",
               httpStatus: 500,
@@ -1971,18 +2003,16 @@ const make = Effect.gen(function* () {
       );
     return rows
       .filter((row) => row.idleExpiresAt > nowIso && row.absoluteExpiresAt > nowIso)
-      .map(
-        (row): T4RelayAuthSessionRecord => ({
-          id: row.id,
-          clientId: row.clientId,
-          deviceLabel: row.deviceLabel ?? null,
-          createdAt: row.createdAt,
-          lastUsedAt: row.lastUsedAt,
-          idleExpiresAt: row.idleExpiresAt,
-          absoluteExpiresAt: row.absoluteExpiresAt,
-          current: row.id === input.currentSessionId,
-        }),
-      );
+      .map((row): T4RelayAuthSessionRecord => ({
+        id: row.id,
+        clientId: row.clientId,
+        deviceLabel: row.deviceLabel ?? null,
+        createdAt: row.createdAt,
+        lastUsedAt: row.lastUsedAt,
+        idleExpiresAt: row.idleExpiresAt,
+        absoluteExpiresAt: row.absoluteExpiresAt,
+        current: row.id === input.currentSessionId,
+      }));
   });
 
   const revokeSession: T4RelayAuthService["Service"]["revokeSession"] = Effect.fn(
@@ -2003,8 +2033,9 @@ const make = Effect.gen(function* () {
       .returning({ id: t4RelayAuthSessions.id })
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new T4RelayAuthError({
+              cause,
               code: "internal_error",
               description: "Failed to revoke auth session.",
               httpStatus: 500,
@@ -2114,13 +2145,17 @@ export const layerDisabled = Layer.succeed(T4RelayAuthService, {
   pollDeviceToken: Effect.fn("T4RelayAuthService.disabled.pollDeviceToken")(() =>
     Effect.fail(disabledAuthError),
   ),
-  revokeRefreshToken: Effect.fn("T4RelayAuthService.disabled.revokeRefreshToken")(() => Effect.void),
+  revokeRefreshToken: Effect.fn("T4RelayAuthService.disabled.revokeRefreshToken")(
+    () => Effect.void,
+  ),
   verifySessionAccessToken: Effect.fn("T4RelayAuthService.disabled.verifySessionAccessToken")(() =>
     Effect.succeed(null),
   ),
   getUserInfo: Effect.fn("T4RelayAuthService.disabled.getUserInfo")(() => Effect.succeed(null)),
   listSessions: Effect.fn("T4RelayAuthService.disabled.listSessions")(() => Effect.succeed([])),
-  revokeSession: Effect.fn("T4RelayAuthService.disabled.revokeSession")(() => Effect.succeed(false)),
+  revokeSession: Effect.fn("T4RelayAuthService.disabled.revokeSession")(() =>
+    Effect.succeed(false),
+  ),
   verifiedEmailDigests: Effect.fn("T4RelayAuthService.disabled.verifiedEmailDigests")(() =>
     Effect.succeed([]),
   ),

@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off -- Promise-based fetch timeout at browser/mobile boundary.
+// oxlint-disable effecttsgo/global-timers -- Promise-based fetch timeout at browser/mobile boundary.
 import {
   isOfficialRelayOrigin,
   normalizeRelayOrigin,
@@ -26,13 +26,7 @@ export type RelayAuthProbeResult =
       readonly detail?: string;
     };
 
-/**
- * Probes `<relayOrigin>/.well-known/t4-relay-auth` without credentials.
- * - Official `https://relay.t3.codes` immediately resolves to `"clerk"`.
- * - HTTP 200 with valid schema and matching `issuer === origin` resolves to `"relay-google"`.
- * - Explicit HTTP 404 resolves to `"clerk"` (legacy/official relay).
- * - Network/timeout/malformed responses fail closed without downgrading a cached mode.
- */
+/** Only an explicit 404 permits a legacy fallback. A failed probe must not downgrade cached auth. */
 export async function probeRelayAuthConfig(
   relayUrl: string,
   options?: {
@@ -72,6 +66,7 @@ export async function probeRelayAuthConfig(
     const raw: unknown = await response.json();
     const decoded = decodeDiscovery(raw);
     if (decoded._tag !== "Some") {
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- Machine diagnostics only. Clients localize the failure by reason.
       return { ok: false, reason: "invalid-response", detail: "Schema validation failed" };
     }
     const discoveryOrigin = normalizeRelayOrigin(decoded.value.issuer);
@@ -79,6 +74,7 @@ export async function probeRelayAuthConfig(
       return {
         ok: false,
         reason: "issuer-mismatch",
+        // oxlint-disable-next-line t3code/no-untranslated-copy -- Issuer mismatch diagnostics stay out of the sign-in UI.
         detail: `Expected issuer ${origin}, received ${decoded.value.issuer}`,
       };
     }

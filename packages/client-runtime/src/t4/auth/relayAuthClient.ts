@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- Promise-based OAuth token TTL checks at browser/mobile boundary.
+// oxlint-disable effecttsgo/global-date -- Promise-based OAuth token TTL checks at browser/mobile boundary.
 import {
   normalizeRelayOrigin,
   T4_RELAY_AUTH_AUTHORIZE_PATH,
@@ -13,6 +13,7 @@ import {
   type T4RelayAuthSessionRecord,
 } from "@t3tools/shared/t4RelayAuth";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-i18n";
 
 const decodeTokenResponse = Schema.decodeUnknownOption(T4RelayAuthTokenResponse);
 const decodeSessionsResponse = Schema.decodeUnknownOption(T4RelayAuthSessionsResponse);
@@ -108,10 +109,10 @@ function parseOAuthErrorCode(body: unknown): { code: string; description: string
           ? desc
           : typeof err === "string" && err
             ? err
-            : "Authentication request failed.",
+            : msg("Authentication request failed."),
     };
   }
-  return { code: "oauth_error", description: "Authentication request failed." };
+  return { code: "oauth_error", description: msg("Authentication request failed.") };
 }
 
 function isPermanentGrantCode(code: string): boolean {

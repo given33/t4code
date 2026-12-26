@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off -- Promise-based auth client unit test.
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const flushQueue = async () => {
@@ -128,7 +127,7 @@ describe("T4RelayAuthClient + RelayClerk + cloudAccountService", () => {
       relayOrigin,
       refreshToken: "t4rt_initial",
       accessToken: "expired_access",
-      accessTokenExpiresAtMs: Date.now() - 10_000,
+      accessTokenExpiresAtMs: 1,
       sessionId: "t4s_1",
       user: { id: "t4u_1", email: "user@example.com", name: "User", picture: null },
     });
@@ -206,7 +205,7 @@ describe("T4RelayAuthClient + RelayClerk + cloudAccountService", () => {
 
     // Force expiry in memory and trigger two concurrent refreshes -> only ONE network call.
     const current = sessions.get(relayOrigin)!;
-    sessions.set(relayOrigin, { ...current, accessTokenExpiresAtMs: Date.now() - 1_000 });
+    sessions.set(relayOrigin, { ...current, accessTokenExpiresAtMs: 1 });
     await authClient.syncFromStorage();
     const beforeRefresh = refreshCount;
     const [t1, t2] = await Promise.all([
@@ -228,7 +227,7 @@ describe("T4RelayAuthClient + RelayClerk + cloudAccountService", () => {
       relayOrigin,
       refreshToken: "t4rt_reauth",
       accessToken: "stale",
-      accessTokenExpiresAtMs: Date.now() - 1_000,
+      accessTokenExpiresAtMs: 1,
       sessionId: "t4s_2",
       user: { id: "t4u_1", email: "user@example.com", name: "User", picture: null },
     });

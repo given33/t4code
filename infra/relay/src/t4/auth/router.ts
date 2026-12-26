@@ -199,8 +199,9 @@ const parseFormOrJsonBody = Effect.fn("t4.auth.parseFormOrJsonBody")(function* (
   const contentType = (request.headers["content-type"] ?? "").toLowerCase();
   const text = yield* request.text.pipe(
     Effect.mapError(
-      () =>
+      (cause) =>
         new T4RelayAuthError({
+          cause,
           code: "invalid_request",
           description: "Could not read request body.",
           httpStatus: 400,
@@ -210,8 +211,9 @@ const parseFormOrJsonBody = Effect.fn("t4.auth.parseFormOrJsonBody")(function* (
   if (contentType.includes("application/json")) {
     const parsed = yield* decodeUnknownJson(text).pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new T4RelayAuthError({
+            cause,
             code: "invalid_request",
             description: "Invalid JSON request body.",
             httpStatus: 400,

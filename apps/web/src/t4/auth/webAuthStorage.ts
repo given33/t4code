@@ -1,3 +1,4 @@
+import { getMessages, msg } from "gt-react";
 import {
   generatePkcePair,
   generateRandomBase64Url,
@@ -12,7 +13,9 @@ const SESSION_PREFIX = "t4code:relay-session:";
 const PKCE_PREFIX = "t4code:relay-pkce:";
 const BROADCAST_CHANNEL_NAME = "t4code:relay-auth";
 
-export function readCachedWebRelayAuthMode(relayUrl: string | null | undefined): RelayAuthMode | null {
+export function readCachedWebRelayAuthMode(
+  relayUrl: string | null | undefined,
+): RelayAuthMode | null {
   if (typeof window === "undefined" || !relayUrl) return null;
   const origin = normalizeRelayOrigin(relayUrl);
   if (!origin) return null;
@@ -105,7 +108,10 @@ export async function withBrowserCrossTabLock<T>(key: string, fn: () => Promise<
   return fn();
 }
 
-export function createBrowserAuthBroadcast(relayOrigin: string, onRemoteChange: () => void): {
+export function createBrowserAuthBroadcast(
+  relayOrigin: string,
+  onRemoteChange: () => void,
+): {
   readonly notify: (event: "updated" | "signed-out") => void;
   readonly dispose: () => void;
 } {
@@ -123,6 +129,7 @@ export function createBrowserAuthBroadcast(relayOrigin: string, onRemoteChange: 
   return {
     notify(type) {
       try {
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- BroadcastChannel has no target origin argument.
         channel.postMessage({ relayOrigin, type });
       } catch {
         // Ignore closed channels.
@@ -161,7 +168,7 @@ export async function startBrowserGoogleSignIn(authClient: T4RelayAuthClient): P
     redirectUri,
     state,
     codeChallenge: pkce.challenge,
-    deviceLabel: "Web Browser",
+    deviceLabel: (await getMessages())(msg("Web Browser")),
   });
   window.location.assign(authorizeUrl);
 }
@@ -191,21 +198,25 @@ export async function consumePendingBrowserCallback(
     }
   }
 
-  const returnUrl = pending?.returnUrl && pending.returnUrl.startsWith("/") ? pending.returnUrl : "/";
+  const returnUrl =
+    pending?.returnUrl && pending.returnUrl.startsWith("/") ? pending.returnUrl : "/";
   window.history.replaceState({}, document.title, returnUrl);
 
   if (errorParam) {
     return { handled: true, error: errorDesc ?? errorParam };
   }
   if (!code || !pending || pending.relayOrigin !== authClient.relayOrigin) {
-    return { handled: true, error: "Sign-in callback state expired. Please try again." };
+    return {
+      handled: true,
+      error: (await getMessages())(msg("Sign-in callback state expired. Please try again.")),
+    };
   }
 
   await authClient.exchangeAuthorizationCode({
     code,
     redirectUri: pending.redirectUri,
     codeVerifier: pending.verifier,
-    deviceLabel: "Web Browser",
+    deviceLabel: (await getMessages())(msg("Web Browser")),
   });
   return { handled: true };
 }

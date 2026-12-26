@@ -64,7 +64,6 @@ function getSecureStore(): SyncSecureStore | null {
     return null;
   }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- guarded native-only lazy import
     return require("expo-secure-store") as SyncSecureStore;
   } catch {
     return null;

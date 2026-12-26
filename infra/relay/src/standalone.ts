@@ -1,10 +1,10 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Generates and persists Ed25519 signing keys and PEM JWKS conversion at standalone boot.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Generates and persists Ed25519 signing keys and PEM JWKS conversion at standalone boot.
 import * as NodeCrypto from "node:crypto";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Standalone CLI bootstrap reads local keyfile and migration SQL files synchronously before server start.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Standalone CLI bootstrap reads local keyfile and migration SQL files synchronously before server start.
 import * as NodeFS from "node:fs";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Required factory for NodeHttpServer.layer.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Required factory for NodeHttpServer.layer.
 import * as NodeHttp from "node:http";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Resolves standalone state and migration paths.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Resolves standalone state and migration paths.
 import * as NodePath from "node:path";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -267,7 +267,7 @@ const StandaloneConfig = Config.all({
   clerkSecretKey: Config.String("CLERK_SECRET_KEY").pipe(Config.withDefault("")),
   clerkJwtAudience: Config.String("CLERK_JWT_AUDIENCE").pipe(Config.withDefault("t3-code-relay")),
   clerkJwtKey: Config.String("CLERK_JWT_KEY").pipe(Config.withDefault("")),
-  cfApiToken: Config.String("CLOUDFLARE_API_TOKEN").pipe(Config.withDefault("")),
+  cfApiToken: Config.Redacted("CLOUDFLARE_API_TOKEN").pipe(Config.withDefault(Redacted.make(""))),
   cfAccountId: Config.String("CLOUDFLARE_ACCOUNT_ID").pipe(Config.withDefault("")),
   tunnelZoneName: Config.String("RELAY_TUNNEL_ZONE_NAME").pipe(Config.withDefault("")),
   tunnelZoneId: Config.String("RELAY_TUNNEL_ZONE_ID").pipe(Config.withDefault("")),
@@ -277,7 +277,9 @@ const StandaloneConfig = Config.all({
   exposeDocs: Config.Boolean("RELAY_EXPOSE_DOCS").pipe(Config.withDefault(false)),
   allowAllUsers: Config.Boolean("RELAY_ALLOW_ALL_USERS").pipe(Config.withDefault(false)),
   t4GoogleClientId: Config.String("T4_AUTH_GOOGLE_CLIENT_ID").pipe(Config.withDefault("")),
-  t4GoogleClientSecret: Config.String("T4_AUTH_GOOGLE_CLIENT_SECRET").pipe(Config.withDefault("")),
+  t4GoogleClientSecret: Config.Redacted("T4_AUTH_GOOGLE_CLIENT_SECRET").pipe(
+    Config.withDefault(Redacted.make("")),
+  ),
   t4IdentityMap: Config.String("T4_AUTH_IDENTITY_MAP").pipe(Config.withDefault("")),
   t4AllowedEmails: Config.String("T4_AUTH_ALLOWED_EMAILS").pipe(Config.withDefault("")),
   t4AllowPublicSignup: Config.Boolean("T4_AUTH_ALLOW_PUBLIC_SIGNUP").pipe(
@@ -289,7 +291,9 @@ const StandaloneConfig = Config.all({
   t4AccessTokenSeconds: Config.Number("T4_AUTH_ACCESS_TOKEN_SECONDS").pipe(Config.withDefault(900)),
   t4DisableClerk: Config.Boolean("T4_AUTH_DISABLE_CLERK").pipe(Config.withDefault(false)),
   t4GoogleTokenUrl: Config.String("T4_AUTH_GOOGLE_TOKEN_URL").pipe(Config.withDefault("")),
-  t4GoogleProxySecret: Config.String("T4_AUTH_GOOGLE_PROXY_SECRET").pipe(Config.withDefault("")),
+  t4GoogleProxySecret: Config.Redacted("T4_AUTH_GOOGLE_PROXY_SECRET").pipe(
+    Config.withDefault(Redacted.make("")),
+  ),
 });
 
 const program = Effect.scoped(
@@ -304,7 +308,7 @@ const program = Effect.scoped(
       );
 
     const t4GoogleClientId = env.t4GoogleClientId.trim();
-    const t4GoogleClientSecret = env.t4GoogleClientSecret.trim();
+    const t4GoogleClientSecret = Redacted.value(env.t4GoogleClientSecret).trim();
     const t4GoogleAuthEnabled = t4GoogleClientId.length > 0 && t4GoogleClientSecret.length > 0;
     const clerkSecretKey = env.t4DisableClerk ? "" : env.clerkSecretKey.trim();
     const explicitClerkJwtKey = env.t4DisableClerk ? "" : env.clerkJwtKey.trim();
@@ -318,7 +322,7 @@ const program = Effect.scoped(
           ? yield* fetchClerkJwksPublicKeyPem(env.clerkPublishableKey)
           : undefined);
 
-    const cfApiToken = env.cfApiToken.trim();
+    const cfApiToken = Redacted.value(env.cfApiToken).trim();
     const cfAccountId = env.cfAccountId.trim();
     const tunnelZoneName = env.tunnelZoneName.trim() || undefined;
     const tunnelNamespace = env.tunnelNamespace.trim() || "t4";
@@ -373,8 +377,8 @@ const program = Effect.scoped(
       ...(env.t4GoogleTokenUrl.trim().length > 0
         ? { googleTokenEndpoint: env.t4GoogleTokenUrl.trim() }
         : {}),
-      ...(env.t4GoogleProxySecret.trim().length > 0
-        ? { googleTokenProxySecret: Redacted.make(env.t4GoogleProxySecret.trim()) }
+      ...(Redacted.value(env.t4GoogleProxySecret).trim().length > 0
+        ? { googleTokenProxySecret: Redacted.make(Redacted.value(env.t4GoogleProxySecret).trim()) }
         : {}),
     };
 
@@ -530,7 +534,7 @@ const program = Effect.scoped(
     const layerReleaseQueueSender = Layer.succeed(
       ManagedEndpointReleaseQueue.ManagedEndpointReleaseQueueSender,
       ManagedEndpointReleaseQueue.ManagedEndpointReleaseQueueSender.of({
-        sendBatch: () => Effect.void,
+        sendBatch: Effect.fn("ManagedEndpointReleaseQueue.sendBatch")(() => Effect.void),
       }),
     );
 

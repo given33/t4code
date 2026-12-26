@@ -59,7 +59,7 @@ describe("RelayClerk inside real InternalClerkProvider contract", () => {
       relayOrigin,
       refreshToken: "t4rt_contract",
       accessToken: "t4_jwt_contract_123",
-      accessTokenExpiresAtMs: Date.now() + 600_000,
+      accessTokenExpiresAtMs: Number.MAX_SAFE_INTEGER,
       sessionId: "t4s_contract",
       user: {
         id: "t4u_contract",
@@ -68,8 +68,8 @@ describe("RelayClerk inside real InternalClerkProvider contract", () => {
         picture: null,
       },
     };
-    const fetchMock = vi.fn<typeof fetch>(async () =>
-      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    const fetchMock = vi.fn<typeof fetch>(
+      async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),
     );
     const mountedNodes: Array<HTMLElement> = [];
     const authClient = new T4RelayAuthClient({
@@ -109,7 +109,9 @@ describe("RelayClerk inside real InternalClerkProvider contract", () => {
     expect(mountedNodes.length).toBeGreaterThanOrEqual(1);
 
     await screen.getByTestId("fetch-token").click();
-    await expect.element(screen.getByTestId("token-state")).toHaveTextContent("t4_jwt_contract_123");
+    await expect
+      .element(screen.getByTestId("token-state"))
+      .toHaveTextContent("t4_jwt_contract_123");
     expect(receivedTokens).toEqual(["t4_jwt_contract_123"]);
 
     await screen.getByTestId("sign-out").click();

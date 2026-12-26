@@ -1,3 +1,4 @@
+import { getMessages, msg } from "gt-react-native";
 import type {
   PersistedT4RelaySession,
   T4RelayAuthClient,
@@ -169,12 +170,15 @@ export async function startMobileGoogleSignInFlow(
   });
 
   if (result.type !== "success" || !result.url) {
-    return { ok: false, message: "Sign-in was cancelled." };
+    return { ok: false, message: (await getMessages())(msg("Sign-in was cancelled.")) };
   }
 
   const params = parseCallbackQueryParams(result.url);
   if (!params) {
-    return { ok: false, message: "Invalid authorization callback URL." };
+    return {
+      ok: false,
+      message: (await getMessages())(msg("Invalid authorization callback URL.")),
+    };
   }
   const returnedState = params.state ?? null;
   const errorParam = params.error ?? null;
@@ -182,10 +186,16 @@ export async function startMobileGoogleSignInFlow(
   const code = params.code ?? null;
 
   if (returnedState !== state) {
-    return { ok: false, message: "Sign-in state mismatch. Please try again." };
+    return {
+      ok: false,
+      message: (await getMessages())(msg("Sign-in state mismatch. Please try again.")),
+    };
   }
   if (errorParam || !code) {
-    return { ok: false, message: errorDesc || errorParam || "Google sign-in failed." };
+    return {
+      ok: false,
+      message: errorDesc || errorParam || (await getMessages())(msg("Google sign-in failed.")),
+    };
   }
 
   await authClient.exchangeAuthorizationCode({

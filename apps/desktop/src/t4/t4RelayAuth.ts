@@ -1,16 +1,19 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalDate:off
-// @effect-diagnostics globalDateInEffect:off
-// @effect-diagnostics globalTimers:off
-// @effect-diagnostics globalFetch:off
-// @effect-diagnostics globalFetchInEffect:off
+// oxlint-disable effecttsgo/global-date -- The Electron OAuth callback server runs on Node HTTP and also serves non-Effect IPC clients.
+// oxlint-disable effecttsgo/global-fetch -- The Electron OAuth callback server runs on Node HTTP and also serves non-Effect IPC clients.
+// oxlint-disable effecttsgo/global-fetch-in-effect -- The Electron OAuth callback server runs on Node HTTP and also serves non-Effect IPC clients.
+// oxlint-disable effecttsgo/global-timers -- The Electron OAuth callback server runs on Node HTTP and also serves non-Effect IPC clients.
+// oxlint-disable effecttsgo/node-builtin-import -- The Electron OAuth callback server runs on Node HTTP and also serves non-Effect IPC clients.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { DesktopT4RelayAuthSessionSchema, type DesktopT4RelayAuthSession, type DesktopT4RelayAuthUser } from "@t3tools/contracts/ipc";
+import {
+  DesktopT4RelayAuthSessionSchema,
+  type DesktopT4RelayAuthSession,
+  type DesktopT4RelayAuthUser,
+} from "@t3tools/contracts/ipc";
 import {
   normalizeRelayOrigin,
   T4_RELAY_AUTH_AUTHORIZE_PATH,
@@ -20,6 +23,7 @@ import {
   T4RelayAuthTokenResponse,
   T4RelayAuthUser,
 } from "@t3tools/shared/t4RelayAuth";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { safeStorage } from "electron";
@@ -279,7 +283,9 @@ async function runDesktopLoopbackSignIn(input: {
 
     if (returnedState !== state) {
       res.writeHead(400);
-      res.end(renderLoopbackDoneHtml(false, "Invalid sign-in state. Please try again from T4 Code."));
+      res.end(
+        renderLoopbackDoneHtml(false, "Invalid sign-in state. Please try again from T4 Code."),
+      );
       return;
     }
     if (errorParam || !code) {
@@ -381,7 +387,7 @@ export const t4AuthGetSession = makeIpcMethod({
     if (
       entry.accessToken &&
       entry.user &&
-      entry.accessTokenExpiresAtMs > Date.now() + ACCESS_REFRESH_BUFFER_MS
+      entry.accessTokenExpiresAtMs > (yield* Clock.currentTimeMillis) + ACCESS_REFRESH_BUFFER_MS
     ) {
       return toPublicSession(entry);
     }
