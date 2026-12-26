@@ -5,15 +5,7 @@ import type { PeerLinkTransport } from "../peerLink.ts";
 export const T4ProjectRealm = Schema.Literals(["personal", "company", "local-only"]);
 export type T4ProjectRealm = typeof T4ProjectRealm.Type;
 
-export const DEFAULT_COMPANY_GIT_HOST_SUFFIXES = [
-  "code.byted.org",
-  "byted.org",
-  "bytedance.com",
-  "bytedance.net",
-  "feishu.cn",
-  "larksuite.com",
-  "volces.com",
-] as const;
+export const DEFAULT_COMPANY_GIT_HOST_SUFFIXES: ReadonlyArray<string> = [];
 
 export const PUBLIC_PERSONAL_GIT_HOST_SUFFIXES = [
   "github.com",
@@ -24,6 +16,8 @@ export const PUBLIC_PERSONAL_GIT_HOST_SUFFIXES = [
   "dev.azure.com",
   "visualstudio.com",
 ] as const;
+
+const PRIVATE_OR_LOCAL_GIT_HOST_SUFFIXES = ["local", "localhost", "home.arpa", "ts.net"] as const;
 
 export type RepositoryRealmInspectable = RepositoryIdentityMatchable & {
   readonly locator?: { readonly remoteUrl?: string | undefined } | undefined;
@@ -89,6 +83,31 @@ export function isPublicPersonalGitHost(hostOrHostname: string): boolean {
   return PUBLIC_PERSONAL_GIT_HOST_SUFFIXES.some((suffix) => matchesDomainSuffix(hostname, suffix));
 }
 
+export function isPrivateOrLocalGitHost(hostOrHostname: string): boolean {
+  const hostname = stripPortAndNormalizeHost(hostOrHostname);
+  if (!hostname) return false;
+  if (hostname === "localhost" || hostname === "::1" || /^127(?:\.\d{1,3}){3}$/.test(hostname)) {
+    return true;
+  }
+  if (PRIVATE_OR_LOCAL_GIT_HOST_SUFFIXES.some((suffix) => matchesDomainSuffix(hostname, suffix))) {
+    return true;
+  }
+  if (/^10(?:\.\d{1,3}){3}$/.test(hostname) || /^192\.168(?:\.\d{1,3}){2}$/.test(hostname)) {
+    return true;
+  }
+  const rfc172 = /^172\.(\d{1,3})(?:\.\d{1,3}){2}$/.exec(hostname);
+  if (rfc172) {
+    const second = Number(rfc172[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  const cgnat = /^100\.(\d{1,3})(?:\.\d{1,3}){2}$/.exec(hostname);
+  if (cgnat) {
+    const second = Number(cgnat[1]);
+    if (second >= 64 && second <= 127) return true;
+  }
+  return hostname.includes(":") && /^(?:fc|fd|fe[89ab])[0-9a-f]{0,2}:/i.test(hostname);
+}
+
 export function extractRepositoryHosts(
   identity: RepositoryRealmInspectable | null | undefined,
 ): ReadonlyArray<string> {
@@ -111,6 +130,7 @@ export function classifyIdentitiesRealm(
   options?: {
     readonly hasUnavailable?: boolean | undefined;
     readonly extraCompanyHosts?: ReadonlyArray<string> | undefined;
+    readonly extraPersonalHosts?: ReadonlyArray<string> | undefined;
   },
 ): T4ProjectRealm {
   const hosts = new Set<string>();
@@ -130,22 +150,26 @@ export function classifyIdentitiesRealm(
   if (hosts.size === 0) {
     return "local-only";
   }
+  let hasLocalHost = false;
   for (const host of hosts) {
-    if (!isPublicPersonalGitHost(host)) {
-      return "local-only";
+    if (
+      isPublicPersonalGitHost(host) ||
+      (options?.extraPersonalHosts ?? []).some((suffix) => matchesDomainSuffix(host, suffix))
+    ) {
+      continue;
     }
+    if (isPrivateOrLocalGitHost(host)) {
+      hasLocalHost = true;
+      continue;
+    }
+    // Fail closed for unrecognized non-public Git domains so self-hosted corporate remotes never slip onto relays.
+    return "company";
   }
-  return "personal";
+  return hasLocalHost ? "local-only" : "personal";
 }
 
 export function isDirectPeerTransport(
   transport: PeerLinkTransport | string | null | undefined,
 ): boolean {
-  return (
-    transport === "tailscale-direct" ||
-    transport === "tailscale-relay" ||
-    transport === "tailscale" ||
-    transport === "lan" ||
-    transport === "loopback"
-  );
+  return transport === "tailscale-direct" || transport === "lan" || transport === "loopback";
 }

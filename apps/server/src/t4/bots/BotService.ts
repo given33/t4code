@@ -610,13 +610,15 @@ const make = Effect.gen(function* () {
     return entries.some((entry) => entry.messageId === messageId);
   };
 
+  const MAX_LINEAGE_HOPS = 64;
+
   const isUntrustedCaller = Effect.fn("BotService.isUntrustedCaller")(function* (input: {
     readonly threadId: ThreadId | undefined;
     readonly activeRunId: RunId | null;
   }) {
     if (input.threadId === undefined) return false;
     const sqlOpt = yield* Effect.option(getSql);
-    if (Option.isNone(sqlOpt)) return false;
+    if (Option.isNone(sqlOpt)) return true;
     const sql = sqlOpt.value;
 
     // 1) Walk subagent lineage via lightweight in-memory thread shells ONLY.
@@ -625,13 +627,16 @@ const make = Effect.gen(function* () {
       readonly childCreatedAt: DateTime.Utc;
       readonly parentThreadId: ThreadId;
     }> = [];
+    const visited = new Set<ThreadId>();
     let currentThreadId = input.threadId;
     let rootShell: OrchestrationV2ThreadShell | null = null;
 
-    for (let hop = 0; hop < 8; hop++) {
-      const shell = yield* store
-        .getThreadShell(currentThreadId)
-        .pipe(Effect.orElseSucceed(() => null));
+    for (let hop = 0; hop < MAX_LINEAGE_HOPS; hop++) {
+      if (visited.has(currentThreadId)) return true;
+      visited.add(currentThreadId);
+      const shellResult = yield* Effect.result(store.getThreadShell(currentThreadId));
+      if (shellResult._tag === "Failure") return true;
+      const shell = shellResult.success;
       if (shell === null) return false;
       if (
         shell.lineage.relationshipToParent !== "subagent" ||
@@ -648,20 +653,25 @@ const make = Effect.gen(function* () {
       });
       currentThreadId = shell.lineage.parentThreadId;
     }
-    if (rootShell === null) return hops.length >= 8;
+    if (rootShell === null) return true;
 
     // 2) Short-circuit non-Bot threads immediately: ZERO getThreadRecords queries for normal threads!
-    const botRow = yield* loadBotRow(sql, currentThreadId).pipe(Effect.orElseSucceed(() => null));
+    const botRowResult = yield* Effect.result(loadBotRow(sql, currentThreadId));
+    if (botRowResult._tag === "Failure") return true;
+    const botRow = botRowResult.success;
     if (botRow === null) return false;
 
     // 3) Resolve the exact ancestor Bot run that owns this execution.
     let effectiveRunId: RunId | null =
       hops.length === 0 ? (input.activeRunId ?? rootShell.activeRunId) : null;
+    let sawAnyAncestorRun =
+      hops.length === 0 && (input.activeRunId !== null || rootShell.activeRunId !== null);
     for (const hop of hops) {
-      const childTransfers = yield* store
-        .getThreadRecords(hop.childThreadId, ["contextTransfers"])
-        .pipe(Effect.orElseSucceed(() => ({ contextTransfers: [] })));
-      const spawnTransfer = childTransfers.contextTransfers.find(
+      const childTransfersResult = yield* Effect.result(
+        store.getThreadRecords(hop.childThreadId, ["contextTransfers"]),
+      );
+      if (childTransfersResult._tag === "Failure") return true;
+      const spawnTransfer = childTransfersResult.success.contextTransfers.find(
         (transfer) =>
           transfer.type === "subagent_spawn" &&
           transfer.targetThreadId === hop.childThreadId &&
@@ -669,17 +679,26 @@ const make = Effect.gen(function* () {
       );
       if (spawnTransfer?.sourcePoint.runId !== undefined) {
         effectiveRunId = spawnTransfer.sourcePoint.runId;
+        sawAnyAncestorRun = true;
       } else {
-        const parentRecords = yield* store
-          .getThreadRecords(hop.parentThreadId, ["runs"])
-          .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
+        const parentRecordsResult = yield* Effect.result(
+          store.getThreadRecords(hop.parentThreadId, ["runs"]),
+        );
+        if (parentRecordsResult._tag === "Failure") return true;
         const parentShell =
           hop.parentThreadId === currentThreadId
             ? rootShell
             : yield* store
                 .getThreadShell(hop.parentThreadId)
                 .pipe(Effect.orElseSucceed(() => null));
-        const spawnedUnder = parentRecords.runs.findLast(
+        if (
+          parentRecordsResult.success.runs.length > 0 ||
+          parentShell?.activeRunId != null ||
+          parentShell?.latestRunId != null
+        ) {
+          sawAnyAncestorRun = true;
+        }
+        const spawnedUnder = parentRecordsResult.success.runs.findLast(
           (r) =>
             DateTime.toEpochMillis(r.requestedAt) <= DateTime.toEpochMillis(hop.childCreatedAt),
         );
@@ -687,33 +706,42 @@ const make = Effect.gen(function* () {
           spawnedUnder?.id ?? parentShell?.activeRunId ?? parentShell?.latestRunId ?? null;
       }
     }
-    if (effectiveRunId === null) return false;
+    if (effectiveRunId === null) return sawAnyAncestorRun;
 
     // 4) Fetch ONLY that single run row, then check lineage JSON before touching messages at all.
-    const runRecords = yield* store
-      .getThreadRecords(currentThreadId, ["runs"], { runIds: [effectiveRunId] })
-      .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
-    const userMessageId = runRecords.runs[0]?.userMessageId ?? null;
+    const runRecordsResult = yield* Effect.result(
+      store.getThreadRecords(currentThreadId, ["runs"], { runIds: [effectiveRunId] }),
+    );
+    if (runRecordsResult._tag === "Failure") return true;
+    const userMessageId = runRecordsResult.success.runs[0]?.userMessageId ?? null;
     if (userMessageId === null) return false;
     if (isMessageUntrustedOnBot(botRow, userMessageId)) return true;
     if (!userMessageId.startsWith("message:t4-bot-wake:")) return false;
 
     // 5) Only for Bot wake messages not in rolling lineage JSON, fetch that 1 message by ID.
-    const msgRecords = yield* store
-      .getThreadRecords(currentThreadId, ["messages"], { messageIds: [userMessageId] })
-      .pipe(Effect.orElseSucceed(() => ({ messages: [] })));
-    return isMessageUntrustedOnBot(botRow, userMessageId, msgRecords.messages[0]?.text ?? null);
+    const msgRecordsResult = yield* Effect.result(
+      store.getThreadRecords(currentThreadId, ["messages"], { messageIds: [userMessageId] }),
+    );
+    if (msgRecordsResult._tag === "Failure") return true;
+    return isMessageUntrustedOnBot(
+      botRow,
+      userMessageId,
+      msgRecordsResult.success.messages[0]?.text ?? null,
+    );
   });
 
   const isReadOnlyConsultCaller = Effect.fn("BotService.isReadOnlyConsultCaller")(
     function* (input: { readonly threadId: ThreadId | undefined }) {
       if (input.threadId === undefined) return false;
+      const visited = new Set<ThreadId>();
       let currentThreadId = input.threadId;
       let rootShell: OrchestrationV2ThreadShell | null = null;
-      for (let hop = 0; hop < 8; hop++) {
-        const shell = yield* store
-          .getThreadShell(currentThreadId)
-          .pipe(Effect.orElseSucceed(() => null));
+      for (let hop = 0; hop < MAX_LINEAGE_HOPS; hop++) {
+        if (visited.has(currentThreadId)) return true;
+        visited.add(currentThreadId);
+        const shellResult = yield* Effect.result(store.getThreadShell(currentThreadId));
+        if (shellResult._tag === "Failure") return true;
+        const shell = shellResult.success;
         if (shell === null) return false;
         if (shell.tags?.includes(T4_BOT_CONSULT_THREAD_TAG)) return true;
         if (

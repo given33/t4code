@@ -1311,6 +1311,7 @@ it.effect(
 
       const customRealmLayer = Layer.succeed(RealmGate.RealmGate, {
         extraCompanyHosts: [],
+        extraPersonalHosts: [],
         classifyIdentity: () => "personal",
         projectRealm: (id) => Effect.succeed(id === companyProjectId ? "company" : "personal"),
       });
@@ -1691,6 +1692,25 @@ it.effect(
         code: "capability_denied",
         message: expect.stringContaining("Untrusted Ingress Guard"),
       });
+
+      const taskCancelLaunder = yield* withCallerScope(
+        botThreadId,
+        Effect.gen(function* () {
+          const tk = yield* OrchestratorToolkit;
+          const res = yield* tk
+            .handle("task_cancel", {
+              taskId: "node:delegated-task:any",
+              reason: "Attempt cancel from untrusted wake",
+            })
+            .pipe(Stream.unwrap, Stream.runCollect);
+          return res.at(-1)!;
+        }),
+      );
+      expect(taskCancelLaunder.isFailure).toBe(true);
+      expect(taskCancelLaunder.result).toMatchObject({
+        code: "capability_denied",
+        message: expect.stringContaining("Untrusted Ingress Guard"),
+      });
     }).pipe(Effect.provide(makeRealMcpBotTestLayer())),
 );
 
@@ -1810,6 +1830,7 @@ it.live(
         RealmGate.RealmGate,
         RealmGate.RealmGate.of({
           extraCompanyHosts: [],
+          extraPersonalHosts: [],
           projectRealm: (pid) =>
             Effect.succeed(pid === companyProjectId ? ("company" as const) : ("personal" as const)),
           classifyIdentity: () => "personal",
@@ -2239,6 +2260,7 @@ it.live(
         RealmGate.RealmGate,
         RealmGate.RealmGate.of({
           extraCompanyHosts: [],
+          extraPersonalHosts: [],
           projectRealm: (pid) =>
             Effect.succeed(pid === companyProjectId ? ("company" as const) : ("personal" as const)),
           classifyIdentity: () => "personal",

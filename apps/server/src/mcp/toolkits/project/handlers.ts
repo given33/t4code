@@ -944,9 +944,14 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         const page = yield* projects
           .listPage({ cursor: input.cursor ?? 0, limit: input.limit ?? 20 })
           .pipe(Effect.mapError(unavailable));
+        const allowedProjects = yield* McpToolAccess.filterNonCompanyProjects(
+          scope,
+          page.projects,
+          (project) => project.id,
+        );
         if (scope.thread !== undefined)
-          return { ...page, projects: page.projects.map(agentProjectRow) };
-        return { ...page, projects: page.projects.map(yield* withSavedProjectSettings) };
+          return { ...page, projects: allowedProjects.map(agentProjectRow) };
+        return { ...page, projects: allowedProjects.map(yield* withSavedProjectSettings) };
       }),
     ),
     (_input, _environmentId, listed) =>

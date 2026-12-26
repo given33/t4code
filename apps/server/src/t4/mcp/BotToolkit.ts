@@ -280,6 +280,7 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
         .setAlarmAsBot(caller.id, activeRunId, params)
         .pipe(Effect.mapError(failure));
     }),
+    { allowUntrustedCaller: true },
   ),
   t4_bot_submit_inbox: McpToolAccess.actsAsCaller(
     Effect.fn("BotToolkit.submitInbox")(function* (params, activeRunId) {
@@ -288,6 +289,7 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
         .submitInboxAsBot(caller.id, activeRunId, params)
         .pipe(Effect.mapError(failure));
     }),
+    { allowUntrustedCaller: true },
   ),
   t4_bot_sentinel_status: McpToolAccess.actsAsCaller(
     Effect.fn("BotToolkit.sentinelStatus")(function* (params, activeRunId) {
@@ -296,6 +298,7 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
         .sentinelStatusAsBot(caller.id, activeRunId, params)
         .pipe(Effect.mapError(failure));
     }),
+    { allowUntrustedCaller: true },
   ),
   t4_bot_no_update: McpToolAccess.actsAsCaller(
     Effect.fn("BotToolkit.noUpdate")(function* (params, activeRunId) {
@@ -304,5 +307,6 @@ export const layer = McpToolAccess.toLayer(BotToolkit, {
         .recordNoUpdateAsBot(caller.id, activeRunId, params)
         .pipe(Effect.mapError(failure));
     }),
+    { allowUntrustedCaller: true },
   ),
 });

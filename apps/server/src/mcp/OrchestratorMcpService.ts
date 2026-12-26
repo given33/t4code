@@ -169,6 +169,7 @@ import {
   requireThreadScope,
   threadLinkFor,
 } from "./McpInvocationContext.ts";
+import * as McpToolAccess from "./McpToolAccess.ts";
 import * as SpawnGroup from "./spawnGroup.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as HistoryReads from "../diagnostics/HistoryReads.ts";
@@ -4260,6 +4261,9 @@ const make = Effect.gen(function* () {
                 : "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a T3 thread.",
             ),
           );
+      if (projectId !== null) {
+        yield* McpToolAccess.assertProjectAllowedForScope(scope, projectId);
+      }
       if (!input.allProjects && input.projectId !== undefined) {
         yield* requireProject(input.projectId);
       }
@@ -4281,7 +4285,9 @@ const make = Effect.gen(function* () {
             );
       const cursor = input.cursor ?? 0;
       const limit = input.limit ?? DEFAULT_THREAD_LIST_LIMIT;
+      const relayAllProjects = projectId === null && McpToolAccess.isInboundRelayScope(scope);
       const unfiltered =
+        !relayAllProjects &&
         !archived &&
         threadId === undefined &&
         input.includeSubagents !== false &&
@@ -4335,7 +4341,7 @@ const make = Effect.gen(function* () {
       } else {
         const titleContains =
           input.titleContains === undefined ? undefined : foldSearchText(input.titleContains);
-        const candidates = listing
+        const baseCandidates = listing
           .filter(
             (thread) =>
               input.settled === undefined || threadSettlement(thread).settled === input.settled,
@@ -4350,6 +4356,13 @@ const make = Effect.gen(function* () {
               input.snoozed !== true ||
               (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > nowMs),
           );
+        const candidates = relayAllProjects
+          ? yield* McpToolAccess.filterNonCompanyProjects(
+              scope,
+              baseCandidates,
+              (thread) => thread.projectId,
+            )
+          : baseCandidates;
         if (statuses === null && input.snoozed === undefined) {
           total = candidates.length;
           counted = candidates.slice(cursor, cursor + limit);

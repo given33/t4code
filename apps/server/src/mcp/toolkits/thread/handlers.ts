@@ -225,13 +225,22 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     Effect.gen(function* () {
       const { caller } = yield* readCaller();
       const scope = yield* McpInvocationContext.McpInvocationContext;
+      const targetProjectId = input.projectId ?? caller?.projectId;
+      if (targetProjectId !== undefined) {
+        yield* McpToolAccess.assertProjectAllowedForScope(scope, targetProjectId);
+      }
       const threadSearch = yield* ThreadSearch.ThreadSearch;
       const { matches } = yield* threadSearch
-        .searchThreads({ ...input, projectId: input.projectId ?? caller?.projectId })
+        .searchThreads({ ...input, projectId: targetProjectId })
         .pipe(Effect.mapError(unavailable));
+      const allowedMatches = yield* McpToolAccess.filterNonCompanyProjects(
+        scope,
+        matches,
+        (match) => match.projectId,
+      );
       return {
         currentThreadId: scope.thread?.threadId ?? null,
-        matches: matches.map((match) => ({
+        matches: allowedMatches.map((match) => ({
           ...match,
           link: McpInvocationContext.threadLinkFor(scope, match.threadId, match.title),
         })),
@@ -406,7 +415,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
             ),
           );
       }),
-    { allowInReadOnlyConsult: true },
+    { allowInReadOnlyConsult: true, allowUntrustedCaller: true },
   ),
   t3_queue: McpToolAccess.either(
     (input) => input.action === "list" || input.action === "read",

@@ -1,6 +1,9 @@
 import { expect, it } from "@effect/vitest";
 import { classifyIdentitiesRealm, isDirectPeerTransport } from "@t3tools/contracts/t4/realm";
-import { matchProjectsByRepositoryIdentity, repositoryIdentityKeysOf } from "@t3tools/contracts/environment";
+import {
+  matchProjectsByRepositoryIdentity,
+  repositoryIdentityKeysOf,
+} from "@t3tools/contracts/environment";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -80,13 +83,16 @@ it("classifies repository realms and direct peer transports fail-closed", () => 
   ).toBe("personal");
 
   expect(
-    classifyIdentitiesRealm([
-      null,
-      {
-        canonicalKey: "code.byted.org/zhaoyizhe/knowledge-page",
-        remoteKeys: ["code.byted.org/zhaoyizhe/know-chat"],
-      },
-    ]),
+    classifyIdentitiesRealm(
+      [
+        null,
+        {
+          canonicalKey: "git.acme-corp.internal/platform/knowledge-service",
+          remoteKeys: ["git.acme-corp.internal/platform/know-chat"],
+        },
+      ],
+      { extraCompanyHosts: ["acme-corp.internal"] },
+    ),
   ).toBe("company");
 
   // Company taint wins even inside a mixed multi-repo umbrella project or when one probe failed.
@@ -94,7 +100,7 @@ it("classifies repository realms and direct peer transports fail-closed", () => 
     classifyIdentitiesRealm(
       [
         { canonicalKey: "github.com/imetn/t4code" },
-        { canonicalKey: "code.byted.org/team/internal-service" },
+        { canonicalKey: "gitlab.corp.example/team/internal-service" },
       ],
       { hasUnavailable: true },
     ),
@@ -107,10 +113,25 @@ it("classifies repository realms and direct peer transports fail-closed", () => 
     }),
   ).toBe("company");
   expect(classifyIdentitiesRealm([null])).toBe("local-only");
-  expect(classifyIdentitiesRealm([{ canonicalKey: "git.corp.local/team/app" }])).toBe("local-only");
+  // Unknown non-public domains fail closed to company.
+  expect(classifyIdentitiesRealm([{ canonicalKey: "git.corp.example/team/app" }])).toBe("company");
+  // Private/LAN/tailnet hosts remain local-only unless explicitly listed as personal.
+  expect(classifyIdentitiesRealm([{ canonicalKey: "192.168.1.10/home/repo" }])).toBe("local-only");
+  expect(classifyIdentitiesRealm([{ canonicalKey: "gitea.home.local/me/notes" }])).toBe(
+    "local-only",
+  );
+  expect(classifyIdentitiesRealm([{ canonicalKey: "box.tailnet.ts.net/me/repo" }])).toBe(
+    "local-only",
+  );
+  expect(
+    classifyIdentitiesRealm([{ canonicalKey: "git.personal.example/me/app" }], {
+      extraPersonalHosts: ["git.personal.example"],
+    }),
+  ).toBe("personal");
 
   expect(isDirectPeerTransport("tailscale-direct")).toBe(true);
-  expect(isDirectPeerTransport("tailscale")).toBe(true);
+  expect(isDirectPeerTransport("tailscale-relay")).toBe(false);
+  expect(isDirectPeerTransport("tailscale")).toBe(false);
   expect(isDirectPeerTransport("lan")).toBe(true);
   expect(isDirectPeerTransport("loopback")).toBe(true);
   expect(isDirectPeerTransport("cloudflare-tunnel")).toBe(false);
@@ -126,7 +147,7 @@ it.effect(
         [
           "office-umbrella",
           makeProjectRow("office-umbrella", "/work/OfficeWork", [
-            { path: "/work/OfficeWork/Know-Chat", name: "Know-Chat" },
+            { path: "/work/OfficeWork/Knowledge-Service", name: "Knowledge-Service" },
             { path: "/work/OfficeWork/docs", name: "docs" },
           ]),
         ],
@@ -134,7 +155,7 @@ it.effect(
         ["scratch", makeProjectRow("scratch", "/work/scratch")],
       ]);
 
-      const gate = yield* RealmGate.make().pipe(
+      const gate = yield* RealmGate.make({ extraCompanyHosts: ["acme-corp.internal"] }).pipe(
         Effect.provideService(ProjectStore.ProjectStoreV2, {
           apply: () => Effect.void,
           get: (id) => Effect.succeed(Option.fromUndefinedOr(rows.get(id))),
@@ -146,15 +167,15 @@ it.effect(
         }),
         Effect.provideService(RepositoryIdentityResolver.RepositoryIdentityResolver, {
           resolve: (cwd) => {
-            if (cwd === "/work/OfficeWork/Know-Chat") {
+            if (cwd === "/work/OfficeWork/Knowledge-Service") {
               return Effect.succeed({
-                canonicalKey: "code.byted.org/zhaoyizhe/knowledge-page",
+                canonicalKey: "git.acme-corp.internal/platform/knowledge-service",
                 locator: {
                   source: "git-remote",
                   remoteName: "origin",
-                  remoteUrl: "git@code.byted.org:zhaoyizhe/knowledge-page.git",
+                  remoteUrl: "git@git.acme-corp.internal:platform/knowledge-service.git",
                 },
-                remoteKeys: ["code.byted.org/zhaoyizhe/know-chat"],
+                remoteKeys: ["git.acme-corp.internal/platform/know-chat"],
               });
             }
             if (cwd === "/work/t4code") {

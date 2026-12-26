@@ -203,25 +203,30 @@ export const readsAsCaller = <P, A, E, R>(handle: (params: P) => Effect.Effect<A
 
 export const actsAsCaller = <P, A, E, R>(
   handle: (params: P, activeRunId: RunId | null) => Effect.Effect<A, E, R>,
-  options?: { readonly allowInReadOnlyConsult?: boolean },
+  options?: {
+    readonly allowInReadOnlyConsult?: boolean;
+    readonly allowUntrustedCaller?: boolean;
+  },
 ) =>
   declare(
     (params: P) =>
       requireThreadCaller.pipe(
         Effect.andThen(writingCaller),
         Effect.tap((caller) =>
-          options?.allowInReadOnlyConsult === true
-            ? Effect.void
-            : UntrustedIngressGuard.pipe(
-                Effect.flatMap((guard) =>
-                  guard.isReadOnlyConsultCaller({
-                    threadId: caller.caller?.id ?? caller.scope.thread?.threadId,
-                  }),
-                ),
-                Effect.flatMap((isConsult) =>
-                  isConsult ? Effect.fail(readOnlyConsultDenied("thread_action")) : Effect.void,
-                ),
-              ),
+          Effect.gen(function* () {
+            if (options?.allowInReadOnlyConsult !== true) {
+              const guard = yield* UntrustedIngressGuard;
+              const isConsult = yield* guard.isReadOnlyConsultCaller({
+                threadId: caller.caller?.id ?? caller.scope.thread?.threadId,
+              });
+              if (isConsult) {
+                return yield* readOnlyConsultDenied("thread_action");
+              }
+            }
+            if (options?.allowUntrustedCaller !== true) {
+              yield* assertTrustedCallerWrite(caller, "thread_action");
+            }
+          }),
         ),
         Effect.flatMap(({ caller }) => handle(params, caller?.activeRunId ?? null)),
       ),
@@ -560,11 +565,51 @@ const THREAD_ONLY = new Set<unknown>([
  * environment, which checks the rest. The handler here never sees
  * `environmentId`, so it cannot leak into what it writes.
  */
+export const isInboundRelayScope = (scope: McpInvocationContext.McpInvocationScope): boolean =>
+  scope.client?.linked === true && scope.client.directTransport === false;
+
+export const assertProjectAllowedForScope = Effect.fn("McpToolAccess.assertProjectAllowedForScope")(
+  function* (scope: McpInvocationContext.McpInvocationScope, projectId: ProjectId) {
+    if (!isInboundRelayScope(scope)) return;
+    const realmGate = yield* RealmGate.RealmGate;
+    if ((yield* realmGate.projectRealm(projectId)) === "company") {
+      return yield* new OrchestratorMcpFailure({
+        code: "capability_denied",
+        message:
+          "Blocked by company RealmGate: company-isolated projects cannot be accessed over a relay connection.",
+      });
+    }
+  },
+);
+
+export const filterNonCompanyProjects = Effect.fn("McpToolAccess.filterNonCompanyProjects")(
+  function* <T>(
+    scope: McpInvocationContext.McpInvocationScope,
+    items: ReadonlyArray<T>,
+    getProjectId: (item: T) => ProjectId | null | undefined,
+  ): Effect.fn.Return<ReadonlyArray<T>> {
+    if (!isInboundRelayScope(scope)) return items;
+    const realmGate = yield* RealmGate.RealmGate;
+    const cache = new Map<ProjectId, string>();
+    const kept: Array<T> = [];
+    for (const item of items) {
+      const projectId = getProjectId(item);
+      if (projectId == null) continue;
+      let realm = cache.get(projectId);
+      if (realm === undefined) {
+        realm = yield* realmGate.projectRealm(projectId);
+        cache.set(projectId, realm);
+      }
+      if (realm !== "company") kept.push(item);
+    }
+    return kept;
+  },
+);
+
 const assertInboundRelayRealmAllowed = Effect.fn("McpToolAccess.assertInboundRelayRealmAllowed")(
   function* (scope: McpInvocationContext.McpInvocationScope, params: unknown) {
-    if (scope.client?.linked !== true || scope.client.directTransport !== false) return;
+    if (!isInboundRelayScope(scope)) return;
     if (!Predicate.isReadonlyObject(params)) return;
-    const realmGate = yield* RealmGate.RealmGate;
     const projectIds = new Set<ProjectId>();
     const rawProjectId =
       typeof params.projectId === "string" && params.projectId.trim().length > 0
@@ -588,13 +633,7 @@ const assertInboundRelayRealmAllowed = Effect.fn("McpToolAccess.assertInboundRel
     }
 
     for (const projectId of projectIds) {
-      if ((yield* realmGate.projectRealm(projectId)) === "company") {
-        return yield* new OrchestratorMcpFailure({
-          code: "capability_denied",
-          message:
-            "Blocked by company RealmGate: company-isolated projects cannot be accessed over a relay connection.",
-        });
-      }
+      yield* assertProjectAllowedForScope(scope, projectId);
     }
   },
 );

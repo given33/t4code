@@ -39,45 +39,49 @@ const handlers = {
       return yield* service.capabilities(scope, input);
     }),
   ),
-  delegate_task: McpToolAccess.actsAsCaller((input, activeRunId) =>
-    Effect.gen(function* () {
-      const scope = yield* McpInvocationContext.McpInvocationContext;
-      const guard = yield* UntrustedIngressGuard;
-      const untrusted = yield* guard.isUntrustedCaller({
-        threadId: scope.thread?.threadId,
-        activeRunId,
-      });
-      let effectiveInput = input;
-      if (untrusted) {
-        if (
-          input.target?.environmentId !== undefined &&
-          PeerForwarding.remoteTarget(scope, input.target.environmentId) !== undefined
-        ) {
-          return yield* untrustedIngressDenied("remote_delegate_task");
+  delegate_task: McpToolAccess.actsAsCaller(
+    (input, activeRunId) =>
+      Effect.gen(function* () {
+        const scope = yield* McpInvocationContext.McpInvocationContext;
+        const guard = yield* UntrustedIngressGuard;
+        const untrusted = yield* guard.isUntrustedCaller({
+          threadId: scope.thread?.threadId,
+          activeRunId,
+        });
+        let effectiveInput = input;
+        if (untrusted) {
+          if (
+            input.target?.environmentId !== undefined &&
+            PeerForwarding.remoteTarget(scope, input.target.environmentId) !== undefined
+          ) {
+            return yield* untrustedIngressDenied("remote_delegate_task");
+          }
+          if (
+            input.runtimeMode !== undefined &&
+            input.runtimeMode !== "inherit" &&
+            input.runtimeMode !== "approval-required"
+          ) {
+            return yield* new OrchestratorMcpFailure({
+              code: "runtime_mode_escalation_denied",
+              message:
+                "Untrusted Ingress Guard clamps delegated subagents to approval-required mode.",
+            });
+          }
+          effectiveInput = { ...input, runtimeMode: "approval-required" };
         }
-        if (
-          input.runtimeMode !== undefined &&
-          input.runtimeMode !== "inherit" &&
-          input.runtimeMode !== "approval-required"
-        ) {
-          return yield* new OrchestratorMcpFailure({
-            code: "runtime_mode_escalation_denied",
-            message:
-              "Untrusted Ingress Guard clamps delegated subagents to approval-required mode.",
-          });
-        }
-        effectiveInput = { ...input, runtimeMode: "approval-required" };
-      }
-      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-      return yield* service.delegateTask(scope, effectiveInput);
-    }),
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        return yield* service.delegateTask(scope, effectiveInput);
+      }),
+    { allowUntrustedCaller: true },
   ),
-  task_status: McpToolAccess.actsAsCaller(({ taskId }) =>
-    Effect.gen(function* () {
-      const scope = yield* McpInvocationContext.McpInvocationContext;
-      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-      return yield* service.taskStatus(scope, taskId);
-    }),
+  task_status: McpToolAccess.actsAsCaller(
+    ({ taskId }) =>
+      Effect.gen(function* () {
+        const scope = yield* McpInvocationContext.McpInvocationContext;
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        return yield* service.taskStatus(scope, taskId);
+      }),
+    { allowUntrustedCaller: true },
   ),
   task_cancel: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {

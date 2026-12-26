@@ -38,6 +38,8 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import * as RealmGate from "../t4/realm/RealmGate.ts";
+import { UntrustedIngressGuard } from "../t4/bots/UntrustedIngressGuard.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
@@ -743,4 +745,88 @@ it.effect("refuses to build a thread-bound tool that outside clients would be of
       "reads_as_caller acts as its calling thread",
     );
   }),
+);
+
+it.effect("actsAsCaller denies untrusted callers by default and allows opt-in tools", () =>
+  Effect.gen(function* () {
+    const UntrustedProbe = Toolkit.make(
+      Tool.make("blocked_action", probe).annotate(
+        McpSchema.EnabledWhen,
+        McpInvocationContext.hiddenFromOutsideClients,
+      ),
+      Tool.make("allowed_action", probe).annotate(
+        McpSchema.EnabledWhen,
+        McpInvocationContext.hiddenFromOutsideClients,
+      ),
+    );
+    const layer = McpHttpServer.toolkitRegistration(
+      UntrustedProbe,
+      McpToolAccess.toLayer(UntrustedProbe, {
+        blocked_action: McpToolAccess.actsAsCaller(() => ran),
+        allowed_action: McpToolAccess.actsAsCaller(() => ran, { allowUntrustedCaller: true }),
+      }),
+    ).pipe(
+      Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+      Layer.provideMerge(makeSeededThreadsLayer()),
+      Layer.provide(
+        Layer.succeed(UntrustedIngressGuard, {
+          isUntrustedCaller: () => Effect.succeed(true),
+          isReadOnlyConsultCaller: () => Effect.succeed(false),
+          assertTrustedWrite: () =>
+            Effect.fail(
+              new OrchestratorMcpFailure({
+                code: "capability_denied",
+                message: "Blocked by Untrusted Ingress Guard.",
+              }),
+            ),
+        }),
+      ),
+    );
+    const denied = yield* call("blocked_action", fullAccess).pipe(Effect.provide(layer));
+    const allowed = yield* call("allowed_action", fullAccess).pipe(Effect.provide(layer));
+    expect(denied).toBe("capability_denied");
+    expect(allowed).toBe("ran");
+  }),
+);
+
+it.effect(
+  "filters company projects and denies explicit company access on inbound relay scopes",
+  () =>
+    Effect.gen(function* () {
+      const companyProjectId = ProjectId.make("project:company");
+      const personalProjectId = ProjectId.make("project:personal");
+      const relayScope: McpInvocationContext.McpInvocationScope = {
+        ...linkedClient,
+        client: { ...linkedClient.client!, linked: true, directTransport: false },
+      };
+      const directScope: McpInvocationContext.McpInvocationScope = {
+        ...linkedClient,
+        client: { ...linkedClient.client!, linked: true, directTransport: true },
+      };
+      const realmLayer = Layer.succeed(RealmGate.RealmGate, {
+        extraCompanyHosts: [],
+        extraPersonalHosts: [],
+        projectRealm: (id) => Effect.succeed(id === companyProjectId ? "company" : "personal"),
+        classifyIdentity: () => "personal",
+      });
+      const rows = [{ projectId: companyProjectId }, { projectId: personalProjectId }];
+      const relayFiltered = yield* McpToolAccess.filterNonCompanyProjects(
+        relayScope,
+        rows,
+        (row) => row.projectId,
+      ).pipe(Effect.provide(realmLayer));
+      const directFiltered = yield* McpToolAccess.filterNonCompanyProjects(
+        directScope,
+        rows,
+        (row) => row.projectId,
+      ).pipe(Effect.provide(realmLayer));
+      const explicitDenied = yield* Effect.result(
+        McpToolAccess.assertProjectAllowedForScope(relayScope, companyProjectId).pipe(
+          Effect.provide(realmLayer),
+        ),
+      );
+      expect(relayFiltered).toEqual([{ projectId: personalProjectId }]);
+      expect(directFiltered).toEqual(rows);
+      expect(explicitDenied._tag).toBe("Failure");
+    }),
 );
