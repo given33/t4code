@@ -1,8 +1,8 @@
+import type { ModelPickerContent as UpstreamModelPickerContent } from "../ModelPickerContent";
 import { T, useGT, useLocale, useMessages, part, plural } from "gt-react";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
 import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
 import type { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   type ResolvedKeybindingsConfig,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
@@ -391,29 +391,9 @@ function WindowKeyDownListener({ onKeyDown }: { onKeyDown: (event: KeyboardEvent
   return null;
 }
 
-export const ModelPickerContent = memo(function ModelPickerContent(props: {
-  environmentId: EnvironmentId | null;
-  workspaceCwd?: string | null;
-  activeInstanceId: ProviderInstanceId;
-  model: string;
-  selectedModels?: ReadonlyArray<{ instanceId: ProviderInstanceId; model: string }>;
-  onToggleModel?: (instanceId: ProviderInstanceId, model: string) => void;
-  lockedProvider: ProviderDriverKind | null;
-  lockedContinuationGroupKey?: string | null;
-  instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
-  keybindings?: ResolvedKeybindingsConfig;
-  modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<ModelEsque>>;
-  terminalOpen: boolean;
-  onRequestClose?: () => void;
-  onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
-  getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null;
-  onInstanceModelChange: (instanceId: ProviderInstanceId, model: string) => void;
-  searchInputRef: RefObject<HTMLInputElement | null>;
-  docked?: boolean;
-  onFocusEffort?: () => void;
-  listFooter?: ReactNode;
-  onAddProvider?: () => void;
-}) {
+export const ModelPickerContent = memo(function ModelPickerContent(
+  props: Parameters<typeof UpstreamModelPickerContent>[0],
+) {
   const gt = useGT();
   const messages = useMessages();
   const locale = useLocale();

@@ -1,3 +1,4 @@
+import type { UsageLimitsPooled as UpstreamUsageLimitsPooled } from "../UsageLimitsPooled";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type {
@@ -1294,15 +1295,13 @@ export function UsageLimitsPooled({
   onHiddenWindowKeysChange,
   externalHistory,
   now,
-}: {
-  readonly presentations: Parameters<typeof collectLimitAccounts>[0];
+}: Parameters<typeof UpstreamUsageLimitsPooled>[0] & {
   readonly providerOrder?: readonly string[] | undefined;
   readonly onProviderOrderChange?: ((next: readonly string[]) => void) | undefined;
   readonly viewMode?: UsageLimitsViewMode | undefined;
   readonly hiddenWindowKeys?: readonly string[] | undefined;
   readonly onHiddenWindowKeysChange?: ((next: readonly string[]) => void) | undefined;
   readonly externalHistory?: ReadonlyArray<UsageLimitHistorySeries> | undefined;
-  readonly now: number;
 }) {
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();

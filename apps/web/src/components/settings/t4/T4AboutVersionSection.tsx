@@ -1,3 +1,4 @@
+import type { AboutVersionSection } from "../SettingsPanels";
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -73,7 +74,7 @@ const aboutRunningThreadCountAtom = Atom.family((environmentIds: string) =>
 
 type PendingAboutUpdateAction = "check" | "download" | "confirm-install" | "install" | null;
 
-export function T4AboutVersionSection() {
+export const T4AboutVersionSection: typeof AboutVersionSection = function T4AboutVersionSection() {
   const setting = useSearchableSetting();
   const gt = useGT();
   const messages = useMessages();
@@ -574,4 +575,4 @@ export function T4AboutVersionSection() {
       )}
     </>
   );
-}
+};

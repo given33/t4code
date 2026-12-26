@@ -1,11 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  ThreadDetailsUsage as UpstreamThreadDetailsUsage,
+  ThreadDetailsUsageInput as UpstreamUsageInput,
+} from "../ThreadDetailsUsage";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type {
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-  UsageLimitSourceSnapshots,
 } from "@t3tools/contracts/providerUsageLimits";
 import { resolveEnvironmentLabel } from "@t3tools/contracts/server";
 import {
@@ -23,7 +25,6 @@ import { useSyncExternalStore, type ReactNode } from "react";
 
 import { useClientSettings, usePrimarySettings } from "../../../hooks/useSettings";
 import { useNowMinute } from "../../../hooks/useNowMinute";
-import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { cn } from "../../../lib/utils";
 import { environmentPresentations } from "../../../state/presentation";
 import { formatUpcomingTimestamp } from "../../../timestampFormat";
@@ -115,13 +116,13 @@ function toggleUsageExpanded(): void {
 
 const readServerUsageExpanded = () => false;
 
-export interface ThreadDetailsUsageInput {
+export interface ThreadDetailsUsageInput extends Omit<
+  Parameters<typeof UpstreamThreadDetailsUsage>[0],
+  "cwd" | "environmentId"
+> {
   readonly environmentId?: EnvironmentId;
-  readonly providerInstanceId: ProviderInstanceId | null;
-  readonly model: string | null;
   readonly providers: readonly ServerProvider[];
-  readonly sources: UsageLimitSourceSnapshots;
-  readonly contextWindow: ContextWindowSnapshot | null;
+  readonly contextWindow: UpstreamUsageInput["contextWindow"];
 }
 
 function toneBarClass(tone: UsageLimitTone, muted = false): string {
