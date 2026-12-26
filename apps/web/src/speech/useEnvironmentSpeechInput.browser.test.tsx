@@ -8,7 +8,12 @@ import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { getEnvironmentSpeechModels } from "@t3tools/client-runtime/voice-input";
 import { DEFAULT_CLIENT_SETTINGS, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentSpeechModel, SpeechCustomWords, SpeechPostProcessingOptions, SpeechTranscriptionOptions } from "@t3tools/contracts/speech";
+import type {
+  EnvironmentSpeechModel,
+  SpeechCustomWords,
+  SpeechPostProcessingOptions,
+  SpeechTranscriptionOptions,
+} from "@t3tools/contracts/speech";
 
 import { act, render, stubGlobal } from "../../test/render";
 import { AppRouteModal } from "../components/AppRouteModal";
@@ -78,30 +83,22 @@ vi.mock("../state/session", () => ({
 vi.mock("../state/clientHostEnvironment", () => ({ useIsClientHostEnvironment: () => false }));
 vi.mock("../state/environments", () => ({
   usePrimaryEnvironmentId: () => mocks.primaryEnvironmentId,
+  useEnvironmentLabel: (id: string | null) => (id && mocks.connected.has(id) ? id : null),
+  useEnvironment: (environmentId: string | null) =>
+    environmentId && mocks.connected.has(environmentId)
+      ? {
+          entry: { target: { label: environmentId } },
+          serverConfig: {
+            environment: {
+              capabilities: {
+                voiceTranscription: mocks.voiceCapable.has(environmentId),
+                cloudVoiceTranscription: mocks.cloudVoiceCapable.has(environmentId),
+              },
+            },
+          },
+        }
+      : null,
 }));
-vi.mock("../state/presentation", async () => {
-  const { Atom } = await import("effect/reactivity");
-  return {
-    environmentPresentations: {
-      presentationAtom: (environmentId: string) =>
-        Atom.make(
-          mocks.connected.has(environmentId)
-            ? {
-                entry: { target: { label: environmentId } },
-                serverConfig: {
-                  environment: {
-                    capabilities: {
-                      voiceTranscription: mocks.voiceCapable.has(environmentId),
-                      cloudVoiceTranscription: mocks.cloudVoiceCapable.has(environmentId),
-                    },
-                  },
-                },
-              }
-            : null,
-        ),
-    },
-  };
-});
 vi.mock("../hooks/useSettings", () => ({
   updateClientSettings: vi.fn(),
   getClientSettings: () => ({ ...DEFAULT_CLIENT_SETTINGS, ...mocks.settings }),
@@ -692,7 +689,9 @@ it.each([true, false])(
       // Another client can finish setup while the catalog is offline.
       mocks.modelState = "ready";
       mocks.statusTier = "accelerated";
-      await userEvent.click(retry);
+      retry.element().focus();
+      await expect.element(retry).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
       await expect.element(wizard.getByRole("heading", { name: "german" })).toBeVisible();
       await expect.element(download).toBeEnabled();
     }
