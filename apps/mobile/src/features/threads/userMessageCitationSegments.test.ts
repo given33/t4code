@@ -65,6 +65,19 @@ describe("userMessageCitationSegments", () => {
     ]);
   });
 
+  it("keeps multiline code literal without shifting a following citation", () => {
+    const quoted = makeCitation("example");
+    const actual = makeCitation("outside code");
+    const code = `Example \`\`with a \`\n${quoted}\ninside\`\``;
+    const message = `${code}\n\n${actual}`;
+
+    expect(hasUserMessageCitations(code)).toBe(false);
+    expect(splitUserMessageCitationSegments(message, "seg")).toMatchObject([
+      { kind: "text", text: code },
+      { kind: "citation", source: actual, citation: { text: "outside code" } },
+    ]);
+  });
+
   it("keeps inline prose before and after a citation", () => {
     const citation = makeCitation("Keep latency low");
     const message = `Before\n\n${citation}\n\nAfter`;

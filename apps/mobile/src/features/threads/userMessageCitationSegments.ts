@@ -1,5 +1,6 @@
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
+import { maskMultilineCodeSpans } from "@t3tools/shared/markdownLinks";
 
 export type UserMessageCitationSegment =
   | {
@@ -22,8 +23,9 @@ function maskCodeRanges(markdown: string): string {
   if (!markdown.includes("`") && !markdown.includes("~")) {
     return markdown;
   }
-  const maskedFences = markdown.replace(FENCED_CODE_BLOCK_PATTERN, (match) =>
-    " ".repeat(match.length),
+  const maskedFences = maskMultilineCodeSpans(markdown).replace(
+    FENCED_CODE_BLOCK_PATTERN,
+    (match) => " ".repeat(match.length),
   );
   return maskedFences.replace(INLINE_CODE_SPAN_PATTERN, (match) => " ".repeat(match.length));
 }
