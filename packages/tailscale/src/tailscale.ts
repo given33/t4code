@@ -1,4 +1,5 @@
 import * as NodeNet from "node:net";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import {
@@ -1267,7 +1268,7 @@ export const releaseTailscaleServe = Effect.fn("tailscale.releaseTailscaleServe"
   return true;
 });
 
-const T3EnvironmentIdentity = Schema.Struct({ environmentId: Schema.String });
+const T3EnvironmentIdentity = Schema.Struct({ environmentId: EnvironmentId });
 
 /** The environment ID the T3 server at `baseUrl` reports, or none when nothing answers as one. */
 export const readT3EnvironmentId = Effect.fn("tailscale.readT3EnvironmentId")(
