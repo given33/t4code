@@ -8,14 +8,6 @@ import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import type { MessageResolver } from "../../i18n/messages";
 import { sortEnvironmentsWithPreferenceFallback } from "../../state/environmentOrder";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
-import {
-  THREAD_LIST_SECTION_PRESETS,
-  THREAD_LIST_SORT_OPTIONS,
-  sameThreadListSectionOrder,
-  type ThreadListSection,
-  type ThreadListSortOrder,
-} from "../threads/threadListSort";
-
 // Kept pure (no react-native imports) so filter menu tests run in Node.
 export function normalizeSelectedEnvironmentIds(
   ids: ReadonlyArray<EnvironmentId>,
@@ -142,15 +134,6 @@ export interface HomeListFilterMenuProject {
   readonly icon?: string | null;
 }
 
-export interface HomeListFilterMenuSort {
-  readonly sortOrder: ThreadListSortOrder;
-  readonly sectionOrder: readonly ThreadListSection[];
-  readonly workingShelfEnabled: boolean;
-  readonly onSortOrderChange: (order: ThreadListSortOrder) => void;
-  readonly onSectionOrderChange: (order: readonly ThreadListSection[]) => void;
-  readonly onOpenSortSettings?: () => void;
-}
-
 export function buildHomeListFilterMenuItems(
   props: {
     readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
@@ -165,7 +148,7 @@ export function buildHomeListFilterMenuItems(
     readonly onProjectChange: (projectKey: string | null) => void;
     readonly onToggleProject?: (projectKey: string) => void;
     readonly onClearProjects?: () => void;
-    readonly sort?: HomeListFilterMenuSort;
+    readonly onSelectThreads?: () => void;
   },
   resolve: MessageResolver = mSource,
 ): AppBarMenuItem[] {
@@ -184,6 +167,16 @@ export function buildHomeListFilterMenuItems(
         : [];
   const selectedProjectKeySet = new Set(selectedProjectKeys);
   const items: AppBarMenuItem[] = [
+    ...(props.onSelectThreads
+      ? [
+          {
+            id: "select-threads",
+            title: resolve(msg("Select threads")),
+            icon: "checkmark.circle",
+            onPress: props.onSelectThreads,
+          },
+        ]
+      : []),
     {
       id: "environment",
       title: resolve(msg({ context: "filter menu heading" })`Environment`),
@@ -241,46 +234,6 @@ export function buildHomeListFilterMenuItems(
         })),
       ],
     });
-  }
-
-  if (props.sort) {
-    const sort = props.sort;
-    items.push({
-      id: "sort",
-      title: resolve(msg({ context: "chat list sort menu heading" })`Sort by`),
-      icon: "arrow.up.arrow.down",
-      items: THREAD_LIST_SORT_OPTIONS.map((option) => ({
-        id: `sort:${option.order}`,
-        title: resolve(option.label),
-        selected: sort.sortOrder === option.order,
-        onPress: () => sort.onSortOrderChange(option.order),
-      })),
-    });
-    if (sort.workingShelfEnabled && sort.sortOrder !== "manual") {
-      items.push({
-        id: "section-order",
-        title: resolve(msg({ context: "chat list status group order heading" })`Group order`),
-        icon: "rectangle.3.group",
-        items: [
-          ...THREAD_LIST_SECTION_PRESETS.map((preset) => ({
-            id: `preset:${preset.id}`,
-            title: resolve(preset.label),
-            selected: sameThreadListSectionOrder(sort.sectionOrder, preset.order),
-            onPress: () => sort.onSectionOrderChange(preset.order),
-          })),
-          ...(sort.onOpenSortSettings
-            ? [
-                {
-                  id: "sort:settings",
-                  title: resolve(msg("Go to Settings")),
-                  icon: "gearshape",
-                  onPress: sort.onOpenSortSettings,
-                },
-              ]
-            : []),
-        ],
-      });
-    }
   }
 
   return items;

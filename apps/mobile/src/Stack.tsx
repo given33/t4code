@@ -70,6 +70,7 @@ import { GitCommitSheet } from "./features/threads/git/GitCommitSheet";
 import { GitConfirmSheet } from "./features/threads/git/GitConfirmSheet";
 import { GitOverviewSheet } from "./features/threads/git/GitOverviewSheet";
 import { ThreadPullRequestsSheet } from "./features/threads/ThreadPullRequestsSheet";
+import { ThreadGroupEditSheet } from "./features/threads/ThreadGroupEditSheet";
 import { ThreadAgentsSheet } from "./features/threads/ThreadAgentsSheet";
 import { LinkedThreadSheet } from "./features/threads/LinkedThreadSheet";
 import { ThreadGuestShareSheet } from "./features/threads/ThreadGuestShareSheet";
@@ -109,7 +110,6 @@ import { SettingsNavigationRouteScreen } from "./features/settings/SettingsNavig
 import { SettingsThreadRowsRouteScreen } from "./features/settings/SettingsThreadRowsRouteScreen";
 import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppearanceRouteScreen";
 import { SettingsClientStorageRouteScreen } from "./features/settings/SettingsClientStorageRouteScreen";
-import { SettingsICloudBackupRouteScreen } from "./features/settings/SettingsICloudBackupRouteScreen";
 import { SettingsDiagnosticsRouteScreen } from "./features/diagnostics/SettingsDiagnosticsRouteScreen";
 import { SettingsProviderEnvironmentsRouteScreen } from "./features/settings/SettingsProviderEnvironmentsRouteScreen";
 import { SettingsProviderAccountsRouteScreen } from "./features/settings/SettingsProviderAccountsRouteScreen";
@@ -245,7 +245,6 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsScheduledTaskBranch: msg("Base branch"),
   SettingsScheduledTaskThread: msg("Destination"),
   SettingsClientStorage: msg("Client Storage"),
-  SettingsICloudBackup: msg("iCloud Backup"),
   SettingsDiagnostics: msg("Diagnostics"),
   SettingsUsageAccount: msg("Account"),
   SettingsUsageCard: msg("Card settings"),
@@ -517,11 +516,6 @@ const SETTINGS_SCREENS = {
   SettingsClientStorage: createNativeStackScreen({
     screen: SettingsClientStorageRouteScreen,
     linking: "settings/client-storage",
-    options: settingsPage(),
-  }),
-  SettingsICloudBackup: createNativeStackScreen({
-    screen: SettingsICloudBackupRouteScreen,
-    linking: "settings/icloud-backup",
     options: settingsPage(),
   }),
   SettingsDiagnostics: createNativeStackScreen({
@@ -934,6 +928,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     ThreadBackgroundWork: createNativeStackScreen({
       screen: ThreadBackgroundWorkSheet,
       options: sheetRoute({ detent: 0.82, androidMaxDetent: 0.95, glass: true }),
+    }),
+    ThreadGroupEdit: createNativeStackScreen({
+      screen: ThreadGroupEditSheet,
+      options: sheetRoute({ detent: 0.82, itemStyle: "editor" }),
     }),
     ThreadAgents: createNativeStackScreen({
       screen: ThreadAgentsSheet,

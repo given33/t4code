@@ -12,7 +12,6 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import { translatableDetail } from "@t3tools/client-runtime/errors";
-import { icloudBackup } from "../persistence/icloud-backup";
 import * as MobileSecureStorage from "../persistence/mobile-secure-storage";
 import { migrateLegacyConnectionCatalog } from "./migration";
 
@@ -116,18 +115,6 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
       );
     } else {
       catalog = yield* loadLegacyCatalog();
-      if (catalog.targets.length === 0) {
-        const remoteCatalog = icloudBackup.readConnectionCatalogBackup();
-        if (remoteCatalog) {
-          const decoded = yield* decodeCatalog(remoteCatalog.payload).pipe(
-            Effect.orElseSucceed(() => null),
-          );
-          if (decoded && decoded.targets.length > 0) {
-            catalog = decoded;
-            yield* setItem(CONNECTION_CATALOG_KEY, remoteCatalog.payload);
-          }
-        }
-      }
     }
     yield* Ref.set(state, Option.some(catalog));
     return catalog;
@@ -142,7 +129,6 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
           const encoded = yield* encodeCatalog(next);
           yield* setItem(CONNECTION_CATALOG_KEY, encoded);
           yield* Ref.set(state, Option.some(next));
-          icloudBackup.scheduleConnectionCatalogBackup(encoded);
         }),
       );
     },

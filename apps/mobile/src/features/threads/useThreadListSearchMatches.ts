@@ -1,5 +1,4 @@
 import {
-  canLeadThreadList,
   filterSearchableThreads,
   groupProjectIdsByEnvironment,
   leadFor,
@@ -14,6 +13,7 @@ import type {
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { canLeadThreadList } from "@t3tools/client-runtime/state/thread-list";
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { useMemo, useState } from "react";
 
@@ -26,7 +26,7 @@ const NO_MATCHES: ReadonlyMap<string, EnvironmentThreadSearchMatch & { readonly 
 /**
  * Shared thread-list search state: scopes multi-environment server search,
  * matches non-scratch project titles and environment labels, and returns a
- * stable map of settled message matches for list rows and `useThreadListV2`.
+ * stable map of settled message matches for list rows and `useThreadList`.
  */
 export function useThreadListSearchMatches(input: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;

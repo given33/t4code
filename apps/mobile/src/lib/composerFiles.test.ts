@@ -842,6 +842,7 @@ describe("composer file attachments", () => {
       }));
       mocks.manipulate.mockImplementation(() => {
         const context = {
+          release: vi.fn(),
           resize: () => context,
           renderAsync,
         };

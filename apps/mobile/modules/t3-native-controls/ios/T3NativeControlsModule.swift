@@ -83,44 +83,6 @@ public final class T3NativeControlsModule: Module {
       try T3DpopKeys.sign(privateKey: privateKey, signingInput: signingInput)
     }
 
-    Function("icloudBackupStatus") { () -> [String: Any] in
-      T3ICloudBackupStore.status()
-    }
-
-    Function("icloudBackupGetItem") { (key: String) -> String? in
-      T3ICloudBackupStore.getItem(key: key)
-    }
-
-    Function("icloudBackupSetItem") { (key: String, value: String) -> Bool in
-      T3ICloudBackupStore.setItem(key: key, value: value)
-    }
-
-    Function("icloudBackupRemoveItem") { (key: String) -> Bool in
-      T3ICloudBackupStore.removeItem(key: key)
-    }
-
-    Function("icloudBackupClearAll") { () -> Bool in
-      T3ICloudBackupStore.clearAll()
-    }
-
-    AsyncFunction("icloudBackupStatusAsync") { (promise: Promise) in
-      T3ICloudBackupStore.queue.async {
-        promise.resolve(T3ICloudBackupStore.status())
-      }
-    }
-
-    AsyncFunction("icloudBackupGetItemAsync") { (key: String, promise: Promise) in
-      T3ICloudBackupStore.queue.async {
-        promise.resolve(T3ICloudBackupStore.getItem(key: key))
-      }
-    }
-
-    AsyncFunction("icloudBackupSetItemAsync") { (key: String, value: String, promise: Promise) in
-      T3ICloudBackupStore.queue.async {
-        promise.resolve(T3ICloudBackupStore.setItem(key: key, value: value))
-      }
-    }
-
     AsyncFunction("compressText") { (text: String) in
       try (Data(text.utf8) as NSData).compressed(using: .lzfse) as Data
     }

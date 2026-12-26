@@ -1,24 +1,19 @@
 import { formatActiveWaitBadge } from "@t3tools/client-runtime/t4/active-waits";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useMessages } from "gt-react-native";
 import { View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
-import { parseActiveWaitsBadgeKey, useThreadActiveWaitsBadgeKey } from "../../state/activeWaits";
-import { selectedThreadRowColors } from "./thread-list-v2-row-appearance";
+import { parseActiveWaitsBadgeKey } from "../../state/activeWaits";
+import { selectedThreadRowColors } from "./thread-list-row-appearance";
 
-/** Subscribes to its own primitive badge key so the list row never re-renders for other threads. */
 export function ActiveWaitsRowPill(props: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
+  readonly badgeKey: string;
   readonly selected: boolean;
 }) {
   const m = useMessages();
-  const badgeKey = useThreadActiveWaitsBadgeKey(props.environmentId, props.threadId);
-  if (badgeKey === null) return null;
-  const summary = parseActiveWaitsBadgeKey(badgeKey);
+  const summary = parseActiveWaitsBadgeKey(props.badgeKey);
   return (
     <View className="shrink-0 flex-row items-center gap-1">
       <SymbolView

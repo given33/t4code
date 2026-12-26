@@ -47,14 +47,13 @@ import {
   sortSettledThreads,
   sortSnoozedThreads,
 } from "@t3tools/client-runtime/state/thread-sort";
+import { canLeadThreadList, searchThreadList } from "@t3tools/client-runtime/state/thread-list";
 import { threadGroupDestinations } from "@t3tools/client-runtime/state/thread-groups";
 import {
-  canLeadThreadList,
   filterSearchableThreads,
   groupProjectIdsByEnvironment,
   leadFor,
   nextShownOrder,
-  searchThreadList,
   threadSearchMatchKey,
   threadSearchSubject,
   type ShownOrder,

@@ -36,10 +36,10 @@
       "lock": 5,
       "pathPatterns": [
         "^apps/mobile/src/features/home/homeThreadList\\.ts$",
-        "^apps/mobile/src/features/threads/thread-list-v2-items\\.tsx$"
+        "^apps/mobile/src/features/threads/thread-list-items\\.tsx$"
       ],
-      "resolution": "ours-adapted",
-      "note": "Upstream #64433 project-group name change targeted thread-list-items.tsx which does not exist in T4; mapped onto the V2/home list with homeProjectDisplayNamesByKey and a projectDisplayName prop."
+      "resolution": "hybrid",
+      "note": "Use the shared upstream list on mobile, including project display names. Preserve T4 multi-select filters, Bot menus, active waits, drafts and worktree deletion checks."
     },
     {
       "lock": 1,
@@ -324,11 +324,6 @@
       "reason": "Hide unused navigation entries; conflicts with Lock #3 Task Board and Lock #5 centered Mobile Tab Dock."
     },
     {
-      "sha": "bce7294f7b",
-      "pr": 48707,
-      "reason": "Mobile thread list rewrite sharing web sidebar shelves; conflicts heavily with Lock #5 and Lock #8."
-    },
-    {
       "sha": "faa07394bd",
       "pr": 49141,
       "reason": "Trial port of mobile app to React Nitro (apps/mobile-nitro, 1178 files); deferred under Option B."
@@ -477,11 +472,6 @@
       "sha": "153eef2b4e",
       "pr": 49680,
       "reason": "Follow-up fix for deferred apps/mobile-nitro (#49141)."
-    },
-    {
-      "sha": "6d7c23e409",
-      "pr": 49717,
-      "reason": "Depends on deferred #48707 mobile thread list rewrite (packages/client-runtime/src/state/threadListV2.ts, homeProjectScopes.ts)."
     },
     {
       "sha": "8ec98d1586",
@@ -654,16 +644,6 @@
       "reason": "Mobile T3 Connect Clerk welcome onboarding screen & T3 art assets conflict with Lock #10 T4 branding & self-hosted relay."
     },
     {
-      "sha": "c4ee2abc32",
-      "pr": 54214,
-      "reason": "Mobile collapsible thread groups depend on deferred #48707 threadListV2 (Lock #5/#8)."
-    },
-    {
-      "sha": "a8121c16bf",
-      "pr": 54583,
-      "reason": "Follow-up fix for deferred #54214 mobile collapsible thread groups."
-    },
-    {
       "sha": "fc9d1b57cf",
       "pr": 54972,
       "reason": "Follow-up feature for deferred apps/mobile-nitro (#49141)."
@@ -681,12 +661,7 @@
     {
       "sha": "8076a0da1a",
       "pr": 55040,
-      "reason": "Mobile thread-title snooze/settle UI depends on deferred #48707 threadListV2 & conflicts with Lock #5; non-UI parts synced."
-    },
-    {
-      "sha": "12de944f25",
-      "pr": 55043,
-      "reason": "Mobile customizable thread swipe actions UI depends on deferred #48707 threadListV2 & conflicts with Lock #5; non-UI parts synced."
+      "reason": "The shared list is available. The separate thread detail title menu and its navigation changes remain deferred."
     },
     {
       "sha": "92a3de5ac9",
@@ -769,7 +744,7 @@
     },
     {
       "sha": "b65b23e33d",
-      "reason": "Nitro group layout uses the deferred shared thread list. T4 retains its existing mobile list."
+      "reason": "Nitro-only group layout is still deferred with #49141. The React Native client uses the shared thread list."
     },
     {
       "sha": "d45b51089b",
@@ -788,11 +763,6 @@
     {
       "sha": "84246c6753",
       "reason": "T4 mobile versions follow the fork release pipeline."
-    },
-    {
-      "sha": "6f0bb52a57",
-      "pr": 55593,
-      "reason": "The upstream thread-list rename requires the deferred shared list. Port sidebar fixes to the current Web and Mobile implementations."
     },
     {
       "sha": "31bb356553",
@@ -908,29 +878,9 @@
       "reason": "Follow-up optimization for deferred #35910 Read Aloud (word offsets)."
     },
     {
-      "sha": "631e689d32",
-      "pr": 58658,
-      "reason": "Partially ported threadGroupIcons & projectMonogram; mobile ThreadGroupEditSheet UI depends on deferred shared threadList/mobileTheme."
-    },
-    {
-      "sha": "7069244d3e",
-      "pr": 58693,
-      "reason": "Depends on deferred shared threadListLayout.ts."
-    },
-    {
-      "sha": "704a041d1c",
-      "pr": 61472,
-      "reason": "Whole thread-group pin/settle/snooze depends on the deferred shared threadList/threadGroup foundations; T4 keeps its own ThreadListV2 grouping."
-    },
-    {
       "sha": "2f5ad6d58b",
       "pr": 61559,
       "reason": "Read bare file paths aloud as chips belongs to the deferred Read Aloud stack (readAloud.ts absent in T4)."
-    },
-    {
-      "sha": "666a16d6bc",
-      "pr": 61429,
-      "reason": "Relative-time threadListLayout portion deferred with the shared list; the shared relative-time helper and route usages were ported."
     },
     {
       "sha": "57358fff68",

@@ -1,9 +1,18 @@
 import * as Cause from "effect/Cause";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
 
+import { effectiveSnoozed, type ThreadSnoozeShell } from "./threadSettled.ts";
+
 // Shared across hook instances so sidebar, header and menu actions invalidate each other.
 const currentActions = new Map<string, symbol>();
 const listeners = new Set<() => void>();
+let actionSequence = 0;
+
+/** Monotonic token captured when an undoable action starts so slower batches cannot replace newer notices. */
+export function nextSequence(): number {
+  actionSequence += 1;
+  return actionSequence;
+}
 
 export function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -48,26 +57,44 @@ export type ThreadUndoStep =
 
 export type ThreadUndoPlan = readonly [ThreadUndoStep, ...ThreadUndoStep[]];
 
+export type ThreadUndoSource = {
+  readonly pinnedAt?: string | null;
+  readonly pinOrderKey?: string | null;
+  readonly activeOrderKey?: string | null;
+  readonly unsettledAt?: string | null;
+} & Partial<ThreadSnoozeShell>;
+
 export function planThreadUndo(
   action: "settle" | "snooze" | "unpin",
-  thread?: {
-    readonly pinnedAt?: string | null;
-    readonly pinOrderKey?: string | null;
-    readonly activeOrderKey?: string | null;
-    readonly unsettledAt?: string | null;
-    readonly snoozedUntil?: string | null;
-  } | null,
+  thread?: ThreadUndoSource | null,
+  options?: { readonly now?: string },
 ): ThreadUndoPlan {
-  if (action === "snooze") return [{ action: "unsnooze" }];
+  // oxlint-disable-next-line effecttsgo/global-date -- synchronous planner; callers can inject `now` and the wall clock is only the default
+  const now = options?.now ?? new Date().toISOString();
+  const snoozedUntil =
+    thread?.snoozedUntil != null &&
+    effectiveSnoozed(
+      {
+        ...thread,
+        hasPendingApprovals: thread.hasPendingApprovals ?? false,
+        hasPendingUserInput: thread.hasPendingUserInput ?? false,
+      },
+      { now },
+    )
+      ? thread.snoozedUntil
+      : null;
+  if (action === "snooze") {
+    if (snoozedUntil != null) {
+      return [{ action: "snooze", snoozedUntil }];
+    }
+    return [{ action: "unsnooze" }];
+  }
   const pin: ThreadUndoStep = {
     action: "pin",
     ...(thread != null ? { orderKey: thread.pinOrderKey ?? null } : {}),
   };
   // Pinning clears snooze on the server; restore it after restoring pin placement.
-  const snooze =
-    thread?.snoozedUntil != null
-      ? [{ action: "snooze" as const, snoozedUntil: thread.snoozedUntil }]
-      : [];
+  const snooze = snoozedUntil != null ? [{ action: "snooze" as const, snoozedUntil }] : [];
   if (action === "unpin") return [pin, ...snooze];
   // Settling clears the pin and the manual active position; a pinned thread keeps both for unpin.
   // The server rejects active reorders while pinned, so the active order goes first.
@@ -83,14 +110,6 @@ export function planThreadUndo(
   return [unsettle, ...placement, ...snooze];
 }
 
-/**
- * True when a step cancelled a change that was still waiting to sync. The server never applied
- * it, so the rest of the plan has nothing to restore and would fail against the offline host.
- */
-export function cancelledOnDevice(value: unknown): boolean {
-  return typeof value === "object" && value !== null && "cancelledOnDevice" in value;
-}
-
 /** True when a snooze restore failed because its prior wake time already elapsed. */
 export function isExpiredSnoozeRestoreFailure(error: unknown, snoozedUntil: string): boolean {
   // oxlint-disable-next-line effecttsgo/global-date -- synchronous predicate comparing a wake time with the wall clock
@@ -102,6 +121,14 @@ export function isExpiredSnoozeRestoreFailure(error: unknown, snoozedUntil: stri
         ? String((error as { readonly cause?: unknown }).cause)
         : String(error);
   return /is not in the future/i.test(message);
+}
+
+/**
+ * True when a step cancelled a change that was still waiting to sync. The server never applied
+ * it, so the rest of the plan has nothing to restore; see `restoresAfterDeviceCancel`.
+ */
+export function cancelledOnDevice(value: unknown): boolean {
+  return typeof value === "object" && value !== null && "cancelledOnDevice" in value;
 }
 
 /**

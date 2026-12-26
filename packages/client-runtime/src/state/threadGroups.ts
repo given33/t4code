@@ -11,8 +11,7 @@ import {
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
-
-export type ThreadListSection = "pinned" | "active" | "working" | "snoozed" | "settled";
+import type { ThreadListSection } from "./threadList.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
 

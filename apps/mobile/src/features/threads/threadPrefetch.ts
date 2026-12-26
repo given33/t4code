@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off - Runs in app-level atom subscriptions outside an Effect runtime.
 import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
@@ -10,7 +9,8 @@ import {
   hasUnseenRunFailure,
 } from "@t3tools/client-runtime/state/thread-settled";
 import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Option from "effect/Option";
 import * as Network from "expo-network";
 import { AppState } from "react-native";
@@ -25,7 +25,7 @@ import {
 import { environmentShell } from "../../state/shell";
 import { threadOutboxManager } from "../../state/thread-outbox";
 import { environmentThreadShells, environmentThreads } from "../../state/threads";
-import { threadHasUnseenCompletion } from "./threadListV2";
+import { threadHasUnseenCompletion } from "@t3tools/client-runtime/state/thread-list";
 
 const PREFETCH_SETTLE_DELAY_MS = 1_200;
 // Running threads push shell updates faster than the settle delay; without a cap the

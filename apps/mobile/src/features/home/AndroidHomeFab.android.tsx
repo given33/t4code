@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentProps } from "react";
+import { useCallback, useRef, useState, type ComponentProps } from "react";
 import {
   useWindowDimensions,
   View,
@@ -12,7 +12,7 @@ import {
   type AndroidHomeFabLayout as SharedAndroidHomeFabLayout,
 } from "./AndroidHomeFab.shared";
 import { useWorkspaceState } from "../../state/workspace";
-import { FabScrollContext, FabTopContext } from "./FabScrollContext";
+import { FabScrollContext, FabSuppressionContext, FabTopContext } from "./FabScrollContext";
 import { updateFabScroll } from "./fab-scroll";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { WorkspaceTabsContext, useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
@@ -55,7 +55,13 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
     scrollState.current = next;
   };
 
+  const [suppressionCount, setSuppressionCount] = useState(0);
+  const suppress = useCallback(() => {
+    setSuppressionCount((count) => count + 1);
+    return () => setSuppressionCount((count) => count - 1);
+  }, []);
   const showFab =
+    suppressionCount === 0 &&
     !props.disabled &&
     (!props.sidebar || floatingTabsEnabled) &&
     state.hasConnections &&
@@ -70,7 +76,9 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
     <View className="flex-1" onLayout={(event) => setLayoutWidth(event.nativeEvent.layout.width)}>
       <WorkspaceTabsContext value={context}>
         <FabScrollContext value={onScroll}>
-          <FabTopContext value={fabTop}>{props.children}</FabTopContext>
+          <FabTopContext value={fabTop}>
+            <FabSuppressionContext value={suppress}>{props.children}</FabSuppressionContext>
+          </FabTopContext>
         </FabScrollContext>
       </WorkspaceTabsContext>
       {showFab ? (

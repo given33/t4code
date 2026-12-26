@@ -8,7 +8,7 @@ import {
   effectiveSnoozed,
   hasUnseenRunFailure,
 } from "@t3tools/client-runtime/state/thread-settled";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { AppState, Platform } from "react-native";
 
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -22,7 +22,7 @@ import type {
   AgentActivityRowProps,
 } from "../../widgets/AgentActivity";
 import { agentActivityText } from "../../widgets/agentActivityWidgetTimeline";
-import { threadHasUnseenCompletion } from "../threads/threadListV2";
+import { threadHasUnseenCompletion } from "@t3tools/client-runtime/state/thread-list";
 import {
   dismissEndedAgentLiveActivities,
   getAgentLiveActivities,

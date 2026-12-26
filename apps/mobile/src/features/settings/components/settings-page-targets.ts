@@ -25,7 +25,6 @@ export const SETTINGS_PAGE_TARGETS = [
   "SettingsTools",
   "SettingsProjectGrouping",
   "SettingsClientStorage",
-  "SettingsICloudBackup",
   "SettingsDiagnostics",
   "SettingsOpenSourceLicenses",
   "SettingsUsage",

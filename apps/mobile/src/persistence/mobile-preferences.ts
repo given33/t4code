@@ -32,20 +32,11 @@ import {
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
 import type { FollowUpBehavior } from "../lib/followUpBehavior";
-import {
-  isThreadListGroupingMode,
-  isThreadListSection,
-  isThreadListSortOrder,
-  type ThreadListGroupingMode,
-  type ThreadListSection,
-  type ThreadListSortOrder,
-} from "../features/threads/threadListSort";
-import { ThreadSwipePreferences } from "../features/threads/thread-swipe-config";
+import { ThreadSwipePreferences } from "@t3tools/client-runtime/state/thread-list";
 import type { ReviewDefaultSection } from "../features/review/reviewModel";
 import { isMicrophoneKind, type MicrophoneEntry } from "../lib/microphonePriority";
 import { MOBILE_THEME_IDS, type MobileThemeId, type MobileThemeMode } from "../lib/mobileTheme";
 import * as MobileDatabase from "./mobile-database";
-import { icloudBackup } from "./icloud-backup";
 import * as MobileSecureStorage from "./mobile-secure-storage";
 import { MobileStorageDecodeError, MobileStorageEncodeError } from "./mobile-storage";
 
@@ -73,6 +64,28 @@ export const PullRequestSavedView = Schema.Struct({
 });
 export type PullRequestSavedView = typeof PullRequestSavedView.Type;
 const isPullRequestSavedView = Schema.is(PullRequestSavedView);
+// Older clients keep these preferences when switching between versions.
+const THREAD_LIST_SORT_ORDERS = ["updated_at", "created_at", "manual"] as const;
+type ThreadListSortOrder = (typeof THREAD_LIST_SORT_ORDERS)[number];
+
+const THREAD_LIST_SECTION_ORDER = ["completed", "working", "idle"] as const;
+type ThreadListSection = (typeof THREAD_LIST_SECTION_ORDER)[number];
+
+const THREAD_LIST_GROUPING_MODES = ["status", "project", "none"] as const;
+type ThreadListGroupingMode = (typeof THREAD_LIST_GROUPING_MODES)[number];
+
+function isThreadListGroupingMode(value: unknown): value is ThreadListGroupingMode {
+  return THREAD_LIST_GROUPING_MODES.some((mode) => mode === value);
+}
+
+function isThreadListSortOrder(value: unknown): value is ThreadListSortOrder {
+  return THREAD_LIST_SORT_ORDERS.some((order) => order === value);
+}
+
+function isThreadListSection(value: unknown): value is ThreadListSection {
+  return THREAD_LIST_SECTION_ORDER.some((section) => section === value);
+}
+
 const isThreadSwipePreferences = Schema.is(ThreadSwipePreferences);
 
 export const IssueSavedView = Schema.Struct({
@@ -258,6 +271,8 @@ export interface Preferences {
   readonly threadListIdleShelfExpanded?: boolean;
   readonly threadListSortOrder?: ThreadListSortOrder;
   readonly threadListSectionOrder?: readonly ThreadListSection[];
+  readonly threadListCollapsedProjectFolders?: readonly string[];
+  readonly threadListToggledGroups?: readonly string[];
   readonly threadListFilters?: ThreadListFilters;
   readonly threadSearchHistory?: ReadonlyArray<string>;
   readonly pullRequestListFilters?: PullRequestListPreferences;
@@ -391,6 +406,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListIdleShelfExpanded?: boolean;
     threadListSortOrder?: ThreadListSortOrder;
     threadListSectionOrder?: readonly ThreadListSection[];
+    threadListCollapsedProjectFolders?: readonly string[];
+    threadListToggledGroups?: readonly string[];
     threadListFilters?: ThreadListFilters;
     threadSearchHistory?: ReadonlyArray<string>;
     pullRequestListFilters?: PullRequestListPreferences;
@@ -671,9 +688,13 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.workingShelfEnabled === "boolean") {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;
+  } else if (parsed.threadListSortOrder === "manual" || parsed.threadListGroupingMode === "none") {
+    preferences.workingShelfEnabled = false;
   }
   if (typeof parsed.boringSidebarEnabled === "boolean") {
     preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;
+  } else if (preferences.threadListGroupingMode === "project") {
+    preferences.boringSidebarEnabled = true;
   }
   if (isThreadSwipePreferences(parsed.threadSwipes)) {
     preferences.threadSwipes = parsed.threadSwipes;
@@ -724,6 +745,18 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     if (sections.length > 0) {
       preferences.threadListSectionOrder = [...new Set(sections)];
     }
+  }
+  if (Array.isArray(parsed.threadListCollapsedProjectFolders)) {
+    preferences.threadListCollapsedProjectFolders = [
+      ...new Set(parsed.threadListCollapsedProjectFolders.filter((key) => typeof key === "string")),
+    ];
+  } else if (preferences.collapsedProjectGroupKeys) {
+    preferences.threadListCollapsedProjectFolders = preferences.collapsedProjectGroupKeys;
+  }
+  if (Array.isArray(parsed.threadListToggledGroups)) {
+    preferences.threadListToggledGroups = [
+      ...new Set(parsed.threadListToggledGroups.filter((key) => typeof key === "string")),
+    ];
   }
   if (isThreadListFilters(parsed.threadListFilters)) {
     preferences.threadListFilters = parsed.threadListFilters;
@@ -833,15 +866,11 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
   const saveJson = Effect.fn("MobilePreferencesStore.saveJson")(function* (
     payload: string,
     updatedAt?: number,
-    options?: { readonly syncToICloud?: boolean },
     fallbackAbsent = false,
   ) {
     const timestamp = updatedAt ?? (yield* nextUpdatedAt);
     yield* Ref.update(lastUpdatedAt, (last) => Math.max(last, timestamp));
     const databaseResult = yield* Effect.result(database.savePreferencesJson(payload, timestamp));
-    if (options?.syncToICloud !== false) {
-      icloudBackup.schedulePreferencesBackup(payload, timestamp);
-    }
     if (databaseResult._tag === "Failure") {
       yield* Effect.logWarning("Database unavailable; saving preferences to secure storage.").pipe(
         Effect.annotateLogs({ cause: databaseResult.failure }),
@@ -937,18 +966,6 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       }
     }
 
-    if (parsed === null) {
-      const remoteBackup = icloudBackup.readPreferencesBackup();
-      const restoredPreferences = remoteBackup ? parsePayload(remoteBackup.payload) : null;
-      if (remoteBackup && restoredPreferences !== null) {
-        parsed = restoredPreferences;
-        yield* Ref.update(lastUpdatedAt, (last) => Math.max(last, remoteBackup.updatedAt));
-        if (databaseAvailable) {
-          yield* saveJson(remoteBackup.payload, remoteBackup.updatedAt, { syncToICloud: false });
-        }
-      }
-    }
-
     const preferences = parsed === null ? {} : sanitizePreferences(parsed);
     const fallbackAbsent = fallbackResult._tag === "Success" && fallbackJson === null;
     const freshInstall = databaseAvailable && Option.isNone(storedJson) && legacyAbsent;
@@ -980,7 +997,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
             const next: Preferences = { ...current, ...patch };
             const payload = yield* encode(PREFERENCES_KEY, next);
             clean = null;
-            const savedToDatabase = yield* saveJson(payload, undefined, undefined, wasClean);
+            const savedToDatabase = yield* saveJson(payload, undefined, wasClean);
             if (wasClean && savedToDatabase) {
               const stored = parsePayload(payload);
               clean = stored === null ? null : sanitizePreferences(stored);

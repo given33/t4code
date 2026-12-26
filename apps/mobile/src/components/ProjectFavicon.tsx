@@ -119,7 +119,7 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
   );
 });
 
-function DashboardProjectFavicon(props: {
+export function DashboardProjectFavicon(props: {
   readonly icon: Extract<ProjectIconOverride, { kind: "dashboard-icon" }>;
   readonly open?: boolean;
   readonly projectTitle: string;

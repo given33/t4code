@@ -49,12 +49,15 @@ export function buildHomeProjectScopes(
   input: {
     readonly projects: ReadonlyArray<EnvironmentProject>;
     readonly environmentId: EnvironmentId | null;
+    readonly environmentIds?: ReadonlySet<EnvironmentId> | null;
     readonly projectGroupingMode: SidebarProjectGroupingMode;
   },
   resolve: M = mSource,
 ): ReadonlyArray<HomeProjectScope> {
-  const projects = input.projects.filter(
-    (project) => input.environmentId === null || project.environmentId === input.environmentId,
+  const projects = input.projects.filter((project) =>
+    input.environmentIds
+      ? input.environmentIds.has(project.environmentId)
+      : input.environmentId === null || project.environmentId === input.environmentId,
   );
   return buildProjectGroups(
     {
@@ -123,6 +126,43 @@ export function resolveHomeProjectFilterScope(
     sidebarProjectGroupingOverrides: {},
   });
   return pickableProjectGroups(scopes).find((scope) => scope.key === key) ?? null;
+}
+
+export function resolveHomeProjectFilterScopes(
+  scopes: ReadonlyArray<HomeProjectScope>,
+  projects: ReadonlyArray<EnvironmentProject>,
+  options: {
+    readonly selectedProjectKey?: string | null;
+    readonly selectedProjectKeys?: ReadonlyArray<string>;
+    readonly projectGroupingMode: SidebarProjectGroupingMode;
+  },
+): ReadonlyArray<HomeProjectScope> {
+  const rawKeys =
+    options.selectedProjectKeys !== undefined
+      ? options.selectedProjectKeys
+      : options.selectedProjectKey != null
+        ? [options.selectedProjectKey]
+        : [];
+  if (rawKeys.length === 0) return [];
+  const pickable = pickableProjectGroups(scopes);
+  const pickableByKey = new Map(pickable.map((scope) => [scope.key, scope]));
+  const seen = new Set<string>();
+  const resolved: HomeProjectScope[] = [];
+  for (const rawKey of rawKeys) {
+    const key = resolveScratchProjectScopeKey(rawKey, projects, {
+      sidebarProjectGroupingMode: options.projectGroupingMode,
+      sidebarProjectGroupingOverrides: {},
+    });
+    if (key === null || seen.has(key)) continue;
+    const scope = pickableByKey.get(key);
+    if (!scope) continue;
+    seen.add(key);
+    resolved.push(scope);
+  }
+  if (pickable.length > 0 && resolved.length >= pickable.length) {
+    return [];
+  }
+  return resolved;
 }
 
 export function findHomeProjectScope(

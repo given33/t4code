@@ -1,10 +1,14 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
+  isListedThreadLineage,
+  type OrchestrationV2SearchThreadsInput,
+  type OrchestrationV2SearchThreadsResult,
+  type OrchestrationV2ThreadFamily,
+} from "@t3tools/contracts/orchestrationV2";
+import {
   OrchestrationSearchThreadsInput,
   type OrchestrationThreadSearchMatch,
 } from "@t3tools/contracts/threadSearch";
-import { isListedThreadLineage, type OrchestrationV2SearchThreadsInput, type OrchestrationV2SearchThreadsResult, type OrchestrationV2ThreadFamily } from "@t3tools/contracts/orchestrationV2";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -14,17 +18,12 @@ import * as Atom from "effect/reactivity/Atom";
 import {
   foldSearchQuery,
   foldWords,
-  isMessageWordMatch,
   messageSearchTokens,
-  rankSearchItems,
-  scoreThreadSearch,
   THREAD_OPEN_DEDUPE_MS,
   type ThreadSearchSubject,
 } from "@t3tools/shared/paletteSearch";
 import { foldLatinDiacritics } from "@t3tools/shared/path";
 import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
-
-import { scopedThreadKey, scopeThreadRef } from "../environment/scoped.ts";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 import { getThreadSortTimestamp } from "./threadSort.ts";
@@ -559,90 +558,4 @@ export function visibleThreadSearch(
     (current.startsWith(before) || before.startsWith(current))
     ? previous
     : { query: "", matches: [] };
-}
-
-/** Message matches by `threadSearchMatchKey`, best first; `leads` marks `leadFor`. */
-export type ThreadListMessageMatches = ReadonlyMap<string, { readonly leads?: boolean }>;
-
-const NO_MESSAGE_MATCHES: ThreadListMessageMatches = new Map();
-
-export interface ThreadListSearchOptions<T> {
-  readonly projectTitleOf?: (thread: T) => string | null | undefined;
-  readonly environmentLabelOf?: (thread: T) => string | null | undefined;
-  readonly titleLimit?: number;
-}
-
-export function searchThreadList<
-  T extends ThreadSearchShell & {
-    readonly environmentId: EnvironmentId;
-    readonly id: ThreadId;
-  },
->(
-  threads: readonly T[],
-  query: string,
-  messageMatches: ThreadListMessageMatches = NO_MESSAGE_MATCHES,
-  // oxlint-disable-next-line effecttsgo/global-date -- Search recency uses wall-clock time outside an Effect runtime.
-  now = Date.now(),
-  searchOptions?: ThreadListSearchOptions<T>,
-): { readonly results: ReadonlyArray<T>; readonly contentMatches: ReadonlyArray<T> } {
-  const normalizedQuery = foldSearchQuery(query);
-  if (normalizedQuery.length === 0) return { results: [], contentMatches: [] };
-  const rankedTitles = rankSearchItems(threads, (thread, options) =>
-    scoreThreadSearch(
-      normalizedQuery,
-      threadSearchSubject(
-        thread,
-        searchOptions?.projectTitleOf?.(thread) ?? null,
-        searchOptions?.environmentLabelOf?.(thread),
-      ),
-      now,
-      {
-        ...options,
-        picks: false,
-      },
-    ),
-  );
-  const titleMatches =
-    searchOptions?.titleLimit === undefined
-      ? rankedTitles
-      : rankedTitles.slice(0, searchOptions.titleLimit);
-  const listed = new Set(titleMatches.map(({ item }) => item));
-  const threadByKey = new Map(
-    threads.map((thread) => [
-      threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
-      thread,
-    ]),
-  );
-  let lead: T | undefined;
-  const contentMatches = [...messageMatches].flatMap(([key, { leads }]) => {
-    const thread = threadByKey.get(key);
-    if (leads) lead = thread;
-    return thread && !listed.has(thread) ? [thread] : [];
-  });
-  const rows = [...titleMatches.map(({ item }) => item), ...contentMatches];
-  if (lead === undefined) return { results: rows, contentMatches };
-  const byName = new Set(
-    titleMatches.flatMap(({ item, match }) => (match.contextOnly ? [item] : [])),
-  );
-  const results = insertLead(rows, lead, (thread) => byName.has(thread));
-  return results !== rows && listed.has(lead)
-    ? { results, contentMatches: [lead, ...contentMatches] }
-    : { results, contentMatches };
-}
-
-export function canLeadThreadList(input: {
-  readonly match: EnvironmentThreadSearchMatch | undefined;
-  readonly subject: ThreadSearchSubject | undefined;
-  readonly openThreadKey: string | null;
-  readonly query: string;
-  readonly now: number;
-}): boolean {
-  const { match, subject } = input;
-  return (
-    match !== undefined &&
-    subject !== undefined &&
-    isMessageWordMatch(match.quality) &&
-    scopedThreadKey(scopeThreadRef(match.environmentId, match.threadId)) !== input.openThreadKey &&
-    scoreThreadSearch(foldSearchQuery(input.query), subject, input.now, { picks: false }) === null
-  );
 }

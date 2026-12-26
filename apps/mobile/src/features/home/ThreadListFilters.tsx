@@ -1,8 +1,7 @@
+import { useGT } from "gt-react-native";
 import { GlassView } from "expo-glass-effect";
-import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
-import type { MenuAction } from "@react-native-menu/menu";
 import { withUniwind } from "uniwind";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { Chip } from "../../components/ui/Chip";
@@ -11,16 +10,6 @@ import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import {
-  DEFAULT_THREAD_LIST_SECTION_ORDER,
-  DEFAULT_THREAD_LIST_SORT_ORDER,
-  THREAD_LIST_SECTION_PRESETS,
-  THREAD_LIST_SORT_OPTIONS,
-  isThreadListSortOrder,
-  sameThreadListSectionOrder,
-  type ThreadListSection,
-  type ThreadListSortOrder,
-} from "../threads/threadListSort";
 import {
   formatMultiSelectFilterLabel,
   type HomeListFilterMenuEnvironment,
@@ -31,12 +20,10 @@ const FilterResetGlass = withUniwind(GlassView, {
   style: { fromClassName: "className" },
 });
 
-type FilterMenuId = "sort" | "environment" | "project";
+type FilterMenuId = "environment" | "project";
 
 interface FrozenFilterBarLayout {
   readonly menuId: FilterMenuId;
-  readonly sortLabel: string;
-  readonly sortActive: boolean;
   readonly showNeedsDecision: boolean;
   readonly needsDecisionCount: number | undefined;
   readonly needsDecisionOnly: boolean;
@@ -55,22 +42,17 @@ export function ThreadListFilters(props: {
   readonly selectedProjectKeys: ReadonlyArray<string>;
   readonly needsDecisionOnly?: boolean;
   readonly needsDecisionCount?: number;
-  readonly sortOrder: ThreadListSortOrder;
-  readonly sectionOrder: readonly ThreadListSection[];
-  readonly workingShelfEnabled: boolean;
+  readonly selectionActive: boolean;
+  readonly onToggleSelectionMode?: (() => void) | undefined;
   readonly onToggleEnvironment: (environmentId: EnvironmentId) => void;
   readonly onClearEnvironments: () => void;
   readonly onToggleProject: (projectKey: string) => void;
   readonly onClearProjects: () => void;
   readonly onToggleNeedsDecision?: () => void;
-  readonly onSortOrderChange: (order: ThreadListSortOrder) => void;
-  readonly onSectionOrderChange: (order: readonly ThreadListSection[]) => void;
-  readonly onOpenSortSettings?: () => void;
   /** List padding the scroller bleeds through so pills start where row content does. */
   readonly gutter: number;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const { themeAppearance } = useAppearancePreferences();
   const selectedEnvironmentIdSet = new Set(props.selectedEnvironmentIds);
   const selectedEnvironments = props.environments.filter((environment) =>
@@ -94,48 +76,7 @@ export function ThreadListFilters(props: {
       count: (count) => gt`${{ count }} projects`,
     },
   );
-  const activeSortOption =
-    THREAD_LIST_SORT_OPTIONS.find((option) => option.order === props.sortOrder) ??
-    THREAD_LIST_SORT_OPTIONS[0]!;
-  const sortCustomized =
-    props.sortOrder !== DEFAULT_THREAD_LIST_SORT_ORDER ||
-    (props.workingShelfEnabled &&
-      props.sortOrder !== "manual" &&
-      !sameThreadListSectionOrder(props.sectionOrder, DEFAULT_THREAD_LIST_SECTION_ORDER));
-  const sortActions: MenuAction[] = [
-    ...THREAD_LIST_SORT_OPTIONS.map((option) => ({
-      id: `sort:${option.order}`,
-      title: m(option.label),
-      state: option.order === props.sortOrder ? ("on" as const) : ("off" as const),
-    })),
-    ...(props.workingShelfEnabled && props.sortOrder !== "manual"
-      ? [
-          {
-            id: "section-order",
-            title: gt({ context: "chat list status group order heading" })`Group order`,
-            displayInline: true,
-            subactions: THREAD_LIST_SECTION_PRESETS.map((preset) => ({
-              id: `preset:${preset.id}`,
-              title: m(preset.label),
-              state: sameThreadListSectionOrder(props.sectionOrder, preset.order)
-                ? ("on" as const)
-                : ("off" as const),
-            })),
-          },
-        ]
-      : []),
-    ...(props.onOpenSortSettings
-      ? [
-          {
-            id: "sort:settings",
-            title: gt`Go to Settings`,
-            image: Platform.OS === "ios" ? "gearshape" : undefined,
-          },
-        ]
-      : []),
-  ];
   const [frozenBar, setFrozenBar] = useState<FrozenFilterBarLayout | null>(null);
-  const sortLabel = m(activeSortOption.shortLabel);
   const showNeedsDecision = Boolean(
     props.onToggleNeedsDecision &&
     ((props.needsDecisionCount ?? 0) > 0 || Boolean(props.needsDecisionOnly)),
@@ -150,8 +91,6 @@ export function ThreadListFilters(props: {
   const projectActive = selectedProjects.length > 0;
   const showReset = environmentActive || projectActive || Boolean(props.needsDecisionOnly);
 
-  const displayedSortLabel = frozenBar?.sortLabel ?? sortLabel;
-  const displayedSortActive = frozenBar?.sortActive ?? sortCustomized;
   const displayedShowNeedsDecision = frozenBar?.showNeedsDecision ?? showNeedsDecision;
   const displayedNeedsDecisionCount = frozenBar
     ? frozenBar.needsDecisionCount
@@ -169,8 +108,6 @@ export function ThreadListFilters(props: {
     if (Platform.OS !== "ios") return;
     setFrozenBar({
       menuId,
-      sortLabel,
-      sortActive: sortCustomized,
       showNeedsDecision,
       needsDecisionCount: props.needsDecisionCount,
       needsDecisionOnly: Boolean(props.needsDecisionOnly),
@@ -199,32 +136,6 @@ export function ThreadListFilters(props: {
         alignItems: "center",
       }}
     >
-      <ListFilterMenu
-        label={displayedSortLabel}
-        accessibilityLabel={gt`Sort threads`}
-        active={displayedSortActive}
-        actions={sortActions}
-        onOpenMenu={() => freezeBarForMenu("sort")}
-        onCloseMenu={() => unfreezeBarForMenu("sort")}
-        onSelect={(id) => {
-          if (id === "sort:settings") {
-            props.onOpenSortSettings?.();
-            return;
-          }
-          if (id.startsWith("sort:")) {
-            const candidate = id.slice("sort:".length);
-            if (isThreadListSortOrder(candidate)) props.onSortOrderChange(candidate);
-            return;
-          }
-          if (id.startsWith("preset:")) {
-            const presetId = id.slice("preset:".length);
-            const preset = THREAD_LIST_SECTION_PRESETS.find(
-              (candidate) => candidate.id === presetId,
-            );
-            if (preset) props.onSectionOrderChange(preset.order);
-          }
-        }}
-      />
       {displayedShowNeedsDecision && props.onToggleNeedsDecision ? (
         <Chip
           label={gt`Needs decision`}
@@ -346,6 +257,17 @@ export function ThreadListFilters(props: {
             </View>
           )}
         </Pressable>
+      ) : null}
+      {props.onToggleSelectionMode ? (
+        <Chip
+          label={gt({ context: "verb, enters multi-select mode for threads" })`Select`}
+          accessibilityLabel={props.selectionActive ? gt`Cancel selection` : gt`Select threads`}
+          icon="checkmark.circle"
+          selected={props.selectionActive}
+          glass
+          colorScheme={themeAppearance}
+          onPress={props.onToggleSelectionMode}
+        />
       ) : null}
     </ScrollView>
   );

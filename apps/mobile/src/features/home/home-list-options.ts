@@ -8,8 +8,6 @@ import * as Atom from "effect/reactivity/Atom";
 import { createContext, createElement, useContext, useState, type PropsWithChildren } from "react";
 
 import type { ThreadListFilters } from "../../persistence/mobile-preferences";
-import { saveMobilePreferences } from "../../state/preferences";
-import { useAtomCommand } from "../../state/use-atom-command";
 import {
   normalizeSelectedEnvironmentIds,
   normalizeSelectedProjectKeys,
@@ -110,14 +108,15 @@ export function HomeListOptionsProvider({
   children,
   projectGroupingMode,
   savedFilters,
+  saveFilters,
 }: PropsWithChildren<{
   readonly projectGroupingMode: SidebarProjectGroupingMode;
   readonly savedFilters?: ThreadListFilters | undefined;
+  readonly saveFilters: (filters: ThreadListFilters) => void;
 }>) {
   const registry = useContext(RegistryContext);
   const [optionsAtom] = useState(() => Atom.make(defaultHomeListOptions(savedFilters)));
   const options = useAtomValue(optionsAtom);
-  const savePreferences = useAtomCommand(saveMobilePreferences);
   // Only the scope persists; the sort order is per session. Updates read the
   // registry, so several in one event each build on the last and save it.
   const updateOptions = (patch: Partial<HomeListOptions>) => {
@@ -128,13 +127,11 @@ export function HomeListOptionsProvider({
       !sameStringArray(next.selectedEnvironmentIds, current.selectedEnvironmentIds) ||
       !sameStringArray(next.selectedProjectKeys, current.selectedProjectKeys)
     ) {
-      void savePreferences({
-        threadListFilters: {
-          environmentId: next.selectedEnvironmentId,
-          environmentIds: next.selectedEnvironmentIds,
-          projectKey: next.selectedProjectKey,
-          projectKeys: next.selectedProjectKeys,
-        },
+      saveFilters({
+        environmentId: next.selectedEnvironmentId,
+        environmentIds: next.selectedEnvironmentIds,
+        projectKey: next.selectedProjectKey,
+        projectKeys: next.selectedProjectKeys,
       });
     }
   };

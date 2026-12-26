@@ -120,7 +120,6 @@ describe("mobile connection storage", () => {
         mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 17 }), 10);
         yield* setSecureItem("t3code.preferences", JSON.stringify({ baseFontSize: 19 }));
 
-
         const launch = yield* Effect.all(
           Array.from({ length: 5 }, () => loadPreferences),
           {
@@ -280,6 +279,36 @@ describe("mobile connection storage", () => {
         threadListSectionOrder: ["working", "completed", "idle"],
       });
     }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect(
+    "carries forward old project folders until the user changes the shared list settings",
+    () =>
+      Effect.gen(function* () {
+        mocks.setPreferencesJson(
+          JSON.stringify({
+            threadListGroupingMode: "project",
+            threadListSortOrder: "manual",
+            collapsedProjectGroupKeys: ["project-a"],
+          }),
+          2,
+        );
+        expect(yield* loadPreferences).toMatchObject({
+          workingShelfEnabled: false,
+          boringSidebarEnabled: true,
+          threadListCollapsedProjectFolders: ["project-a"],
+        });
+        yield* savePreferencesPatch({
+          workingShelfEnabled: true,
+          boringSidebarEnabled: false,
+          threadListCollapsedProjectFolders: [],
+        });
+        expect(yield* loadPreferences).toMatchObject({
+          workingShelfEnabled: true,
+          boringSidebarEnabled: false,
+          threadListCollapsedProjectFolders: [],
+        });
+      }).pipe(Effect.provide(PreferencesLayer)),
   );
 
   it.effect("sanitizes chat list sort and section order from a stored row", () =>

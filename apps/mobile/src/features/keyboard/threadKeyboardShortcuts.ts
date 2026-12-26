@@ -7,14 +7,14 @@ import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings"
 import { useSyncExternalStore } from "react";
 
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";
-import type { ThreadListV2ListItem } from "../threads/threadListV2";
+import type { ThreadListRowItem } from "../threads/threadList";
 import {
   useHardwareKeyboardCommand,
   type HardwareKeyboardCommand,
 } from "./hardwareKeyboardCommands";
 
-type ThreadShortcutListItem = ThreadListV2ListItem | { readonly type: "v2-show-more" };
-type ThreadJumpListItem = Extract<ThreadShortcutListItem, { type: "v2-thread" | "v2-pending" }>;
+type ThreadShortcutListItem = ThreadListRowItem | { readonly type: "list-show-more" };
+type ThreadJumpListItem = Extract<ThreadShortcutListItem, { type: "list-thread" | "list-pending" }>;
 
 export const threadJumpHints = createThreadJumpHints();
 
@@ -24,7 +24,8 @@ export function threadJumpIndex(command: HardwareKeyboardCommand) {
 
 function threadJumpItems(items: ReadonlyArray<ThreadShortcutListItem>) {
   return items.filter(
-    (item): item is ThreadJumpListItem => item.type === "v2-thread" || item.type === "v2-pending",
+    (item): item is ThreadJumpListItem =>
+      item.type === "list-thread" || item.type === "list-pending",
   );
 }
 
@@ -52,7 +53,7 @@ export function useThreadJumpShortcuts(
   const jumpToThread = (command: HardwareKeyboardCommand) => {
     const target = threadJumpTarget(items, command);
     if (!target) return false;
-    if (target.type === "v2-thread") onSelectThread(target.item.thread);
+    if (target.type === "list-thread") onSelectThread(target.item.thread);
     else onSelectPendingTask(target.pendingTask);
     return true;
   };

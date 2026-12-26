@@ -135,8 +135,6 @@ import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
 import { installAppUpdateChecks } from "./features/updates/app-updates";
 import { installStoreUpdateChecks } from "./features/app-store/storeUpdate";
-import { icloudBackup } from "./persistence/icloud-backup";
-import { installICloudBackupSync } from "./persistence/icloud-sync-runtime";
 import { markLaunchSettled } from "./lib/launchSettled";
 
 import "../global.css";
@@ -145,7 +143,6 @@ if (process.env.EXPO_PUBLIC_SHOWCASE === "1") {
   prepareNativeShowcaseCapture();
 }
 
-icloudBackup.restoreSecretsOnBootSync();
 void hydrateWorkspaceSelections();
 
 const linkingConfig = {
@@ -298,7 +295,6 @@ const appServiceDisposers = [
   installAgentNotificationNavigation(linkToAppPath),
   installLocalLiveActivitySync(),
   installThreadPrefetch(),
-  installICloudBackupSync(),
   installAppShortcuts(linkToAppPath),
   installAppUpdateChecks(),
   installStoreUpdateChecks(),
