@@ -840,9 +840,12 @@ export const make = Effect.gen(function* () {
 
   // A poll already checked the feed. Only explicit downloads and missing-file recovery refresh it.
   const downloadAvailableUpdate = Effect.fn("desktop.updates.downloadAvailableUpdate")(function* (
-    source: "background" | "explicit",
-    minimumVersion?: string,
+    request:
+      | { readonly source: "background"; readonly version: string }
+      | { readonly source: "explicit"; readonly minimumVersion?: string },
   ) {
+    const { source } = request;
+    const minimumVersion = source === "explicit" ? request.minimumVersion : undefined;
     const admission = yield* Effect.scoped(
       admitAfterCheck(
         Effect.gen(function* () {
@@ -850,6 +853,8 @@ export const make = Effect.gen(function* () {
           if (
             !state.enabled ||
             !(yield* Ref.get(updaterConfiguredRef)) ||
+            (source === "background" &&
+              (state.autoUpdateMode === "manual" || state.availableVersion !== request.version)) ||
             state.status !== "available"
           ) {
             return "refused" as const;
@@ -875,11 +880,9 @@ export const make = Effect.gen(function* () {
     return yield* Effect.gen(function* () {
       yield* Ref.set(lastLoggedDownloadMilestoneRef, -1);
       yield* Ref.set(lastProgressBroadcastAtRef, 0);
-      // Enter downloading immediately so renderers show connecting feedback during the refresh check.
-      yield* setState(
-        reduceDesktopUpdateStateOnDownloadStart(offered, source === "explicit" ? null : 0),
-      );
       if (source === "explicit") {
+        // Show connecting feedback during the refresh check. A deferred background retry keeps its error.
+        yield* setState(reduceDesktopUpdateStateOnDownloadStart(offered, null));
         // electron-updater downloads what its last check found, which can be hours old.
         yield* logUpdaterInfo("checking for updates", { reason: "download" });
         const checked = yield* runUpdaterCheck(
@@ -936,8 +939,6 @@ export const make = Effect.gen(function* () {
       // Record before transferring bytes. A quit or crash can skip every failure handler.
       const recorded = yield* updateDownloadAttempts(attemptPath, availableVersion, source);
       if (!recorded && source === "background") {
-        // The immediate connecting state must not linger when retry history defers this attempt.
-        yield* setState(restoreState);
         return { accepted: false, completed: false };
       }
       if (current.status !== "downloading") {
@@ -1356,7 +1357,10 @@ export const make = Effect.gen(function* () {
       yield* logUpdaterWarning("the downloaded update file is gone; downloading it again", {
         version: retainedVersion,
       });
-      const download = yield* downloadAvailableUpdate("explicit", retainedVersion);
+      const download = yield* downloadAvailableUpdate({
+        source: "explicit",
+        minimumVersion: retainedVersion,
+      });
       if (!download.completed) {
         return {
           accepted: download.accepted,
@@ -1400,7 +1404,7 @@ export const make = Effect.gen(function* () {
   const maybeStartAutoDownload = Effect.fn("desktop.updates.maybeStartAutoDownload")(function* (
     version: string,
   ) {
-    if (yield* Ref.get(installFlowActiveRef)) return;
+    if (version === previousInstallTarget || (yield* Ref.get(installFlowActiveRef))) return;
     const mode = yield* Ref.get(autoUpdateModeRef);
     if (mode !== "auto" && mode !== "notify") return;
     const state = yield* Ref.get(updateStateRef);
@@ -1411,8 +1415,12 @@ export const make = Effect.gen(function* () {
     if (Option.isNone(scope)) return;
 
     const task = Effect.gen(function* () {
+      if (yield* networkCost.isMetered()) {
+        yield* logUpdaterInfo("skipping background download on a metered network", { version });
+        return;
+      }
       yield* logUpdaterInfo("starting automatic update download", { version, mode });
-      const result = yield* downloadAvailableUpdate("background");
+      const result = yield* downloadAvailableUpdate({ source: "background", version });
       if (result.accepted && !result.completed) {
         yield* Ref.set(autoDownloadFailedVersionRef, Option.some(version));
       }
@@ -1572,6 +1580,7 @@ export const make = Effect.gen(function* () {
   const pollForUpdates = Effect.fn("desktop.updates.pollForUpdates")(function* (
     poller: DesktopUpdatePollerError["poller"],
   ) {
+    const prior = yield* Ref.get(updateStateRef);
     if (!(yield* checkForUpdates(poller))) return;
     if (yield* Ref.get(lastCheckFailedRef)) {
       yield* Effect.sleep(AUTO_UPDATE_RETRY_DELAY);
@@ -1580,21 +1589,21 @@ export const make = Effect.gen(function* () {
         return;
     }
     const state = yield* Ref.get(updateStateRef);
-    if (state.status !== "available" || state.availableVersion === previousInstallTarget) return;
-    // The offer stays on screen, so the user can still download it by hand.
+    // New offers start from update-available. Only retry a retained offer on an always-on host.
+    if (
+      prior.status !== "available" ||
+      state.status !== "available" ||
+      state.availableVersion === null ||
+      state.availableVersion !== prior.availableVersion
+    )
+      return;
     if (!(yield* alwaysOn.isAlwaysOn())) {
       yield* logUpdaterInfo("skipping background download on a machine that is not always on", {
         version: state.availableVersion,
       });
       return;
     }
-    if (yield* networkCost.isMetered()) {
-      yield* logUpdaterInfo("skipping background download on a metered network", {
-        version: state.availableVersion,
-      });
-      return;
-    }
-    yield* downloadAvailableUpdate("background");
+    yield* maybeStartAutoDownload(state.availableVersion);
   });
 
   const forkPoller = (
@@ -1676,9 +1685,6 @@ export const make = Effect.gen(function* () {
             (isOffered(state) || isRefreshingForDownload) &&
             state.availableVersion === info.version
           ) {
-            if (state.status === "available") {
-              yield* maybeStartAutoDownload(info.version);
-            }
             return;
           }
 
@@ -2174,7 +2180,7 @@ export const make = Effect.gen(function* () {
       };
     }),
     download: Effect.gen(function* () {
-      const result = yield* downloadAvailableUpdate("explicit");
+      const result = yield* downloadAvailableUpdate({ source: "explicit" });
       return {
         accepted: result.accepted,
         completed: result.completed,

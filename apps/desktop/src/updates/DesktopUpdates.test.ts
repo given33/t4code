@@ -317,6 +317,8 @@ describe("DesktopUpdates", () => {
     () => {
       let version = "1.2.4";
       const harness = makeHarness({
+        autoUpdateMode: "notify",
+        alwaysOn: false,
         checkForUpdates: Effect.sync(() => harness.emit("update-available", { version })),
         downloadUpdate: Effect.sync(() => harness.emit("update-downloaded", { version })),
       });
@@ -356,37 +358,77 @@ describe("DesktopUpdates", () => {
   );
 
   it.effect.each([
-    ["on a metered network", { metered: true }],
-    ["on a machine that is not always on", { alwaysOn: false }],
-  ] as const)("offers but does not download in the background %s", ([, options]) => {
-    const harness = makeHarness({
-      ...options,
-      checkForUpdates: Effect.sync(() => harness.emit("update-available", { version: "1.2.4" })),
-      downloadUpdate: Effect.sync(() => harness.emit("update-downloaded", { version: "1.2.4" })),
-    });
+    ["on a metered network", "auto", true, true],
+    ["in manual mode", "manual", true, false],
+    ["after leaving a metered network on a machine that is not always on", "notify", false, true],
+  ] as const)(
+    "offers but does not download in the background %s",
+    ([, autoUpdateMode, alwaysOn, initiallyMetered]) => {
+      let metered = initiallyMetered;
+      const harness = makeHarness({
+        autoUpdateMode,
+        alwaysOn,
+        isMetered: Effect.sync(() => metered),
+        checkForUpdates: Effect.sync(() => harness.emit("update-available", { version: "1.2.4" })),
+        downloadUpdate: Effect.sync(() => harness.emit("update-downloaded", { version: "1.2.4" })),
+      });
 
-    return Effect.scoped(
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+
+          yield* TestClock.adjust("15 seconds");
+          assert.equal(harness.downloadCount(), 0);
+          if (!alwaysOn) metered = false;
+          harness.emitPowerEvent("resume");
+          yield* TestClock.adjust("1 hour");
+          assert.equal(harness.checkCount(), 4);
+          assert.equal(harness.downloadCount(), 0);
+          assert.equal((yield* updates.getState).availableVersion, "1.2.4");
+
+          assert.isTrue((yield* updates.download).completed);
+          assert.equal(harness.downloadCount(), 1);
+          assert.equal((yield* updates.getState).downloadedVersion, "1.2.4");
+        }),
+      ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+    },
+  );
+
+  it.effect.each(["manual", "new offer"] as const)(
+    "rechecks a pending automatic download after switching to %s",
+    (change) =>
       Effect.gen(function* () {
-        const updates = yield* DesktopUpdates.DesktopUpdates;
-        yield* updates.configure;
-
-        yield* TestClock.adjust("15 seconds");
-        harness.emit("resume");
-        yield* TestClock.adjust("1 hour");
-        assert.equal(harness.checkCount(), 3);
-        assert.equal(harness.downloadCount(), 0);
-        assert.equal((yield* updates.getState).availableVersion, "1.2.4");
-
-        assert.isTrue((yield* updates.download).completed);
-        assert.equal(harness.downloadCount(), 1);
-        assert.equal((yield* updates.getState).downloadedVersion, "1.2.4");
+        const cost = yield* Deferred.make<boolean>();
+        let checks = 0;
+        const harness = makeHarness({
+          autoUpdateMode: "auto",
+          isMetered: Effect.suspend(() =>
+            ++checks === 1 ? Deferred.await(cost) : Effect.succeed(true),
+          ),
+        });
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const updates = yield* DesktopUpdates.DesktopUpdates;
+            yield* updates.configure;
+            harness.emit("update-available", { version: "1.2.4" });
+            yield* TestClock.adjust(0);
+            assert.equal(checks, 1);
+            if (change === "manual") yield* updates.setAutoUpdateMode("manual");
+            else harness.emit("update-available", { version: "1.2.5" });
+            yield* Deferred.succeed(cost, false);
+            yield* TestClock.adjust(0);
+            assert.equal(checks, change === "manual" ? 1 : 2);
+            assert.equal(harness.downloadCount(), 0);
+          }),
+        ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
       }),
-    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
-  });
+  );
 
   it.effect("limits retries for alternating failed offers across restarts", () => {
     let version = "1.2.4";
     const harness = makeHarness({
+      autoUpdateMode: "auto",
       platform: "win32",
       checkForUpdates: Effect.sync(() => harness.emit("update-available", { version })),
       downloadUpdate: Effect.fail(
@@ -445,6 +487,7 @@ describe("DesktopUpdates", () => {
   it.effect("retries an interrupted transfer after a day without installing", () => {
     const version = "1.2.4";
     const harness = makeHarness({
+      autoUpdateMode: "notify",
       platform: "win32",
       checkForUpdates: Effect.sync(() => harness.emit("update-available", { version })),
       downloadUpdate: Effect.suspend(() =>
@@ -476,8 +519,10 @@ describe("DesktopUpdates", () => {
   });
 
   it.effect("keeps an offered update and retries once when a poll fails", () => {
-    let online = true;
+    let online = false;
     const harness = makeHarness({
+      autoUpdateMode: "notify",
+      isMetered: Effect.sync(() => !online),
       checkForUpdates: Effect.suspend(() =>
         online
           ? Effect.void
@@ -500,9 +545,9 @@ describe("DesktopUpdates", () => {
         });
         yield* flushCallbacks;
 
-        online = false;
         yield* TestClock.adjust("15 seconds");
         assert.equal(harness.checkCount(), 1);
+        assert.equal(harness.downloadCount(), 0);
         const state = yield* updates.getState;
         assert.equal(state.status, "available");
         assert.equal(state.availableVersion, "1.2.4");
@@ -1151,6 +1196,7 @@ describe("DesktopUpdates", () => {
   // regression: #52086 a launch while the Windows installer was still running flagged a failure
   it.effect("waits for a recent install to finish before flagging it as not applied", () => {
     const harness = makeHarness({
+      autoUpdateMode: "auto",
       checkForUpdates: Effect.sync(() => harness.emit("update-available", { version: "1.2.4" })),
       installRecord: JSON.stringify({
         fromVersion: "1.2.3",
@@ -1648,7 +1694,7 @@ describe("DesktopUpdates", () => {
 
         const checks = harness.checkCount();
         yield* TestClock.adjust("1 hour");
-        assert.equal(harness.checkCount(), checks + 1);
+        assert.equal(harness.checkCount(), checks + 2);
         const state = yield* updates.getState;
         assert.equal(state.status, "available");
         assert.equal(state.availableVersion, "1.2.3");

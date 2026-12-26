@@ -58,7 +58,7 @@ export interface UpdatesHarnessOptions {
   readonly hasFocusedWindow?: boolean;
   /** Adds a WSL backend beside the primary, as on a Windows host with WSL enabled. */
   readonly wslBackend?: boolean;
-  readonly metered?: boolean;
+  readonly isMetered?: Effect.Effect<boolean>;
   readonly alwaysOn?: boolean;
 }
 
@@ -266,7 +266,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   };
   const setUpdateChannelError = options.setUpdateChannelError;
   const layerSettings =
-    setUpdateChannelError || options.beforeSetUpdateChannel || options.savedChannel
+    setUpdateChannelError || options.beforeSetUpdateChannel
       ? Layer.succeed(DesktopAppSettings.DesktopAppSettings, {
           get: Effect.sync(() => testSettings),
           getPreferences: Effect.sync(() => testSettings),
@@ -308,7 +308,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
           applyWslWindowsFallbackInMemory: Effect.die("unexpected WSL Windows fallback"),
           useWindowsForLaunch: Effect.die("unexpected WSL Windows fallback"),
         } satisfies DesktopAppSettings.DesktopAppSettings["Service"])
-      : DesktopAppSettings.layer;
+      : DesktopAppSettings.layerTest(testSettings);
 
   const updateRestartMarkers = new Set<string>();
   const updateMarkerContents = new Map<string, string>();
@@ -389,7 +389,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     Layer.provide(
       Layer.succeed(DesktopNetworkCost.DesktopNetworkCost, {
         isMetered: Effect.fn("DesktopNetworkCost.isMetered")(function* () {
-          return yield* Effect.succeed(options.metered === true);
+          return yield* options.isMetered ?? Effect.succeed(false);
         }),
       }),
     ),
