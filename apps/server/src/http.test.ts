@@ -299,6 +299,18 @@ const layerBrowserTraceAuth = EnvironmentAuth.layer.pipe(
 );
 
 it.layer(layerBrowserTraceAuth)("browser trace export", (it) => {
+  const json = JSON.stringify({
+    resourceSpans: [
+      {
+        scopeSpans: [
+          {
+            spans: [{ name: "browser.work", startTimeUnixNano: "0", endTimeUnixNano: "1000" }],
+          },
+        ],
+      },
+    ],
+  });
+
   it.effect("collects plain and gzip OTLP and caps the decoded size", () =>
     Effect.gen(function* () {
       const auth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -344,18 +356,6 @@ it.layer(layerBrowserTraceAuth)("browser trace export", (it) => {
                 : HttpBody.uint8Array(body, "application/json"),
           }),
         );
-      const json = JSON.stringify({
-        resourceSpans: [
-          {
-            scopeSpans: [
-              {
-                spans: [{ name: "browser.work", startTimeUnixNano: "0", endTimeUnixNano: "1000" }],
-              },
-            ],
-          },
-        ],
-      });
-
       expect((yield* post(json)).status).toBe(204);
       expect((yield* post(NodeZlib.gzipSync(json))).status).toBe(204);
       expect(
@@ -366,13 +366,14 @@ it.layer(layerBrowserTraceAuth)("browser trace export", (it) => {
     }),
   );
 
-  it.effect("keeps the collector URL's credentials out of the failed-export log", () =>
+  it.effect("keeps spans local and collector credentials out of logs", () =>
     Effect.gen(function* () {
       const auth = yield* EnvironmentAuth.EnvironmentAuth;
       const session = yield* auth.issueSession({ scopes: [AuthOrchestrationOperateScope] });
       const otlpTracesUrl =
         "https://user:url-password@collector.example/v1/traces?auth=query-secret";
       const logs: Array<string> = [];
+      const names: Array<string> = [];
       const requestedUrls: Array<string> = [];
       const config = yield* ServerConfig.ServerConfig;
       const route = yield* HttpRouter.toHttpEffect(ServerHttp.layerOtlpTracesProxyRoute);
@@ -386,7 +387,7 @@ it.layer(layerBrowserTraceAuth)("browser trace export", (it) => {
                 authorization: `Bearer ${session.token}`,
                 "content-type": "application/json",
               },
-              body: JSON.stringify({ resourceSpans: [] }),
+              body: json,
             }),
           ),
         ),
@@ -394,7 +395,12 @@ it.layer(layerBrowserTraceAuth)("browser trace export", (it) => {
           ServerConfig.layer({ ...config, otlpTracesUrl }),
           Layer.succeed(
             BrowserTraceCollector.BrowserTraceCollector,
-            BrowserTraceCollector.BrowserTraceCollector.of({ record: () => Effect.void }),
+            BrowserTraceCollector.BrowserTraceCollector.of({
+              record: (records) =>
+                Effect.sync(() => {
+                  for (const record of records) names.push(record.name);
+                }),
+            }),
           ),
           Layer.succeed(
             HttpClient.HttpClient,
@@ -413,9 +419,10 @@ it.layer(layerBrowserTraceAuth)("browser trace export", (it) => {
       );
 
       expect(response.status).toBe(204);
-      expect(requestedUrls).toEqual([otlpTracesUrl]);
+      expect(names).toEqual(["browser.work"]);
+      expect(requestedUrls).toEqual([]);
       const logged = logs.join("\n");
-      expect(logged).toContain("Failed to export browser OTLP traces");
+      expect(logged).not.toContain("Failed to export browser OTLP traces");
       expect(logged).not.toContain("url-password");
       expect(logged).not.toContain("query-secret");
     }),
