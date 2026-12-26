@@ -77,20 +77,6 @@ function localZonedStartOfDay(day: LocalCalendarDay): DateTime.Zoned {
   return DateTime.startOf(zoned, "day");
 }
 
-/** Local calendar day bounds `[dayStartIso, dayEndIso)`, safe across DST transitions. */
-export function localDayWindow(reference: DateTime.DateTime = DateTime.nowUnsafe()): {
-  readonly dayStartIso: IsoDateTime;
-  readonly dayEndIso: IsoDateTime;
-} {
-  const local = DateTime.setZone(reference, DateTime.zoneMakeLocal());
-  const start = DateTime.startOf(local, "day");
-  const end = DateTime.startOf(DateTime.add(start, { days: 1 }), "day");
-  return {
-    dayStartIso: IsoDateTime.make(DateTime.formatIso(DateTime.toUtc(start))),
-    dayEndIso: IsoDateTime.make(DateTime.formatIso(DateTime.toUtc(end))),
-  };
-}
-
 /** Local calendar day bounds for a chosen calendar date, safe across DST transitions. */
 export function localDayWindowForCalendarDay(day: LocalCalendarDay): {
   readonly dayStartIso: IsoDateTime;

@@ -57,13 +57,6 @@ export function useProjectTodoDetail(target: ProjectTodoGetTarget | null) {
   );
 }
 
-export function useProjectTodoDailyReview(target: ProjectTodoDailyReviewTarget | null) {
-  const supported = useEnvironmentSupportsProjectTodos(target?.environmentId ?? null);
-  return useEnvironmentQuery(
-    supported && target !== null ? projectTodoEnvironment.dailyReview(target) : null,
-  );
-}
-
 const EMPTY_MULTI_DAILY_REVIEW_ATOM = Atom.make<
   ReadonlyArray<{
     readonly environmentId: EnvironmentId;
