@@ -1,4 +1,8 @@
-import { ServerNpmReleaseError, ServerNpmReleaseInput, ServerNpmRelease } from "@t3tools/contracts/server";
+import {
+  ServerNpmReleaseError,
+  ServerNpmReleaseInput,
+  ServerNpmRelease,
+} from "@t3tools/contracts/server";
 import {
   cliReleaseChannelOf,
   cliReleaseIndexPageUrl,
@@ -17,7 +21,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as HttpClient from "effect/http/HttpClient";
-import { HttpClientRequest } from "effect/http";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 const RELEASE_LOOKUP_TIMEOUT = Duration.seconds(15);
 const RELEASE_INDEX_MAX_PAGES = 5;

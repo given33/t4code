@@ -2,7 +2,8 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import { Argument, Flag } from "effect/cli";
+import * as Argument from "effect/cli/Argument";
+import * as Flag from "effect/cli/Flag";
 import * as CliError from "effect/cli/CliError";
 
 import type { RuntimeMode } from "../config.ts";

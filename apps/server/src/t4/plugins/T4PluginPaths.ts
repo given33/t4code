@@ -3,13 +3,20 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { T4_PLUGIN_MAX_ICON_BYTES, T4_PLUGIN_MAX_TOTAL_ICONS_BYTES, T4_PLUGIN_SUPPORTED_CONTRIBUTES_KEYS, T4PluginError, T4PluginManifest, type T4PluginId } from "@t3tools/contracts/t4/plugin";
+import {
+  T4_PLUGIN_MAX_ICON_BYTES,
+  T4_PLUGIN_MAX_TOTAL_ICONS_BYTES,
+  T4_PLUGIN_SUPPORTED_CONTRIBUTES_KEYS,
+  T4PluginError,
+  T4PluginManifest,
+  type T4PluginId,
+} from "@t3tools/contracts/t4/plugin";
 import * as Schema from "effect/Schema";
 
 const decodeManifest = Schema.decodeUnknownSync(T4PluginManifest);
 
-export const T4_PLUGIN_MANIFEST_FILENAME = "t4-plugin.json";
-export const T4_PLUGIN_REGISTRY_FILENAME = "t4-registry.json";
+const T4_PLUGIN_MANIFEST_FILENAME = "t4-plugin.json";
+const T4_PLUGIN_REGISTRY_FILENAME = "t4-registry.json";
 
 export interface T4PluginLayoutPaths {
   readonly rootDir: string;
@@ -106,7 +113,7 @@ function collectDirectoryFiles(rootDir: string, currentDir = rootDir): string[] 
   return files;
 }
 
-export function computePackageDirectoryHash(packageDir: string): string {
+function computePackageDirectoryHash(packageDir: string): string {
   const resolvedRoot = NodePath.resolve(packageDir);
   const files = collectDirectoryFiles(resolvedRoot).toSorted((a, b) => a.localeCompare(b));
   const hash = NodeCrypto.createHash("sha256");

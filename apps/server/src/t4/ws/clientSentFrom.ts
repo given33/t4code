@@ -1,7 +1,12 @@
-import { ClientConnectionMethod, ClientDeviceType, ClientOs, ClientSurface } from "@t3tools/contracts/baseSchemas";
+import {
+  ClientConnectionMethod,
+  ClientDeviceType,
+  ClientOs,
+  ClientSurface,
+} from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type { HttpServerRequest } from "effect/http";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 
 import { requestUrl } from "../../requestUrl.ts";
 

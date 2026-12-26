@@ -1,6 +1,10 @@
 import * as NodeUtil from "node:util";
 
-import { type ServerTailscaleIssue, ServerTailscaleStatus, tailscaleIssueHeadline } from "@t3tools/contracts/server";
+import {
+  type ServerTailscaleIssue,
+  ServerTailscaleStatus,
+  tailscaleIssueHeadline,
+} from "@t3tools/contracts/server";
 import { TAILNET_APP_CAPABILITY, tailscaleStateFromBackend } from "@t3tools/contracts/tailnet";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
@@ -13,7 +17,10 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
 
 import { REQUIRE_GRANT_FILE } from "../auth/TailnetSignIn.ts";
 import { SERVICE_ENV_FILE } from "../cloud/serviceProtocol.ts";

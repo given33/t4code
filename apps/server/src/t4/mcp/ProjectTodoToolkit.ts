@@ -1,10 +1,24 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { PositiveInt } from "@t3tools/contracts/baseSchemas";
-import { PROJECT_TODO_MAX_LIST_LIMIT, ProjectTodoCursor, ProjectTodoDueDate, type ProjectTodoError, ProjectTodoFileRefs, ProjectTodoId, ProjectTodoItem, ProjectTodoKind, ProjectTodoPriority, ProjectTodoStateFilter, ProjectTodoSummary } from "@t3tools/contracts/t4/projectTodo";
+import {
+  PROJECT_TODO_MAX_LIST_LIMIT,
+  ProjectTodoCursor,
+  ProjectTodoDueDate,
+  type ProjectTodoError,
+  ProjectTodoFileRefs,
+  ProjectTodoId,
+  ProjectTodoItem,
+  ProjectTodoKind,
+  ProjectTodoPriority,
+  ProjectTodoStateFilter,
+  ProjectTodoSummary,
+} from "@t3tools/contracts/t4/projectTodo";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
@@ -25,7 +39,7 @@ const shared = {
   ],
 };
 
-export const ProjectTodoListTool = Tool.make("project_todo_list", {
+const ProjectTodoListTool = Tool.make("project_todo_list", {
   ...shared,
   description: "List or search todos and pinned notes for this thread's project.",
   parameters: Schema.Struct({
@@ -51,7 +65,7 @@ export const ProjectTodoListTool = Tool.make("project_todo_list", {
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
-export const ProjectTodoReadTool = Tool.make("project_todo_read", {
+const ProjectTodoReadTool = Tool.make("project_todo_read", {
   ...shared,
   description: "Read one todo or note in this thread's project, including full body and revision.",
   parameters: Schema.Struct({
@@ -63,7 +77,7 @@ export const ProjectTodoReadTool = Tool.make("project_todo_read", {
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
-export const ProjectTodoAddTool = Tool.make("project_todo_add", {
+const ProjectTodoAddTool = Tool.make("project_todo_add", {
   ...shared,
   description:
     "Save a deferred idea, follow-up todo (optionally scheduled for a local YYYY-MM-DD dueDate), or project note without executing it now.",
@@ -81,7 +95,7 @@ export const ProjectTodoAddTool = Tool.make("project_todo_add", {
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
-export const ProjectTodoUpdateTool = Tool.make("project_todo_update", {
+const ProjectTodoUpdateTool = Tool.make("project_todo_update", {
   ...shared,
   description:
     "Update a todo or note in this thread's project. Requires expectedRevision from list/read.",

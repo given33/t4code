@@ -1,5 +1,12 @@
 import { isOrchestrationV2WorkActive } from "@t3tools/contracts/orchestrationV2";
-import type { ProviderThreadId, ProviderTurnId, RunId, RuntimeRequestId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ProviderThreadId,
+  ProviderTurnId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
@@ -12,8 +19,8 @@ import {
   type DetectedInteractivePrompt,
 } from "./interactivePromptDetection.ts";
 
-export const DEFAULT_PROMPT_SILENCE_TIMEOUT = Duration.seconds(15);
-export const DEFAULT_SILENT_COMMAND_TIMEOUT = Duration.minutes(3);
+const DEFAULT_PROMPT_SILENCE_TIMEOUT = Duration.seconds(15);
+const DEFAULT_SILENT_COMMAND_TIMEOUT = Duration.minutes(3);
 
 const MAX_BUFFERED_OUTPUT_TAILS = 64;
 const MAX_NUDGED_TURNS = 256;

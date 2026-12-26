@@ -7,14 +7,7 @@ export type ReadSyncedDraftPendingAttachmentsResult =
   | { readonly ok: true; readonly protectedIds: ReadonlySet<string> }
   | { readonly ok: false; readonly reason: string };
 
-/**
- * Reads pending attachment IDs currently referenced by persisted synced composer drafts so the 24h
- * pending-upload sweep never deletes attachments belonging to active cross-device drafts.
- *
- * Fails closed (`ok: false`) whenever `t4.sqlite` exists but cannot be read cleanly (e.g.
- * `SQLITE_BUSY`, missing schema, or corrupted `attachments_json`), signaling callers to skip
- * completed pending attachment deletion rather than risking permanent data loss.
- */
+/** A failed read must block the cleanup sweep so pending uploads in synced drafts survive. */
 export function readSyncedDraftPendingAttachmentIds(
   stateDir: string,
 ): ReadSyncedDraftPendingAttachmentsResult {

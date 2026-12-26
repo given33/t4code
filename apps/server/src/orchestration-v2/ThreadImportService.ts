@@ -114,9 +114,6 @@ export const importedThreadIdForSource = (
       Effect.orDie,
     );
 
-/** Upstream name for the same deterministic import id; T4 keeps the JSON-tuple hash. */
-export const importedThreadId = importedThreadIdForSource;
-
 const make = Effect.gen(function* () {
   const sink = yield* EventSink.EventSinkV2;
   const threads = yield* ThreadManagement.ThreadManagementService;
@@ -139,7 +136,7 @@ const make = Effect.gen(function* () {
   const importThread: ThreadImportService["Service"]["importThread"] = Effect.fn(
     "ThreadImportService.importThread",
   )(function* (input) {
-    const threadId = yield* importedThreadId(crypto, input.source);
+    const threadId = yield* importedThreadIdForSource(crypto, input.source);
     const created = yield* imports.withLock(
       threadId,
       Effect.gen(function* () {

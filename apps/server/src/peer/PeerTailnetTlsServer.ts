@@ -17,7 +17,7 @@ const EPOCH_FILE_NAME = "tailnet-route-epoch";
 const peerTailnetTlsRequests = new WeakSet<object>();
 
 /** Marks an incoming Node request as originating from the peer-only Tailscale TLS listener. */
-export const markPeerTailnetTlsRequest = (req: NodeHttp.IncomingMessage): void => {
+const markPeerTailnetTlsRequest = (req: NodeHttp.IncomingMessage): void => {
   peerTailnetTlsRequests.add(req);
 };
 

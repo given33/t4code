@@ -1,5 +1,16 @@
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { UsageLimitSourceError, type DetectMagpieGatewayResult, type HttpQuotaAccount, type ServerProviderResetCredits, type ServerProviderUsageWindow, type UsageLimitHistoryPoint, type UsageLimitHistorySeries, type UsageLimitSourceAccount, type UsageLimitSourceBalance, type UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
+import {
+  UsageLimitSourceError,
+  type DetectMagpieGatewayResult,
+  type HttpQuotaAccount,
+  type ServerProviderResetCredits,
+  type ServerProviderUsageWindow,
+  type UsageLimitHistoryPoint,
+  type UsageLimitHistorySeries,
+  type UsageLimitSourceAccount,
+  type UsageLimitSourceBalance,
+  type UsageLimitSourceSnapshot,
+} from "@t3tools/contracts/providerUsageLimits";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   clampPercent,
@@ -14,13 +25,11 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpClientError,
-  HttpClientRequest,
-  HttpClientResponse,
-} from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { codexPlanLabel } from "../provider/CodexProvider.ts";
 
@@ -245,7 +254,7 @@ function describeMagpieFailure(error: unknown, errorCode?: string): string {
   return "Could not read quotas from Magpie.";
 }
 
-export function mapMagpieProviderToDriver(provider: string): ProviderDriverKind | undefined {
+function mapMagpieProviderToDriver(provider: string): ProviderDriverKind | undefined {
   switch (provider.trim().toLowerCase()) {
     case "claude":
       return ProviderDriverKind.make("claudeAgent");
@@ -300,7 +309,7 @@ function inferWindowKindAndDuration(
   return { kind: "other" };
 }
 
-export function mapMagpieWindowIdentity(
+function mapMagpieWindowIdentity(
   driver: ProviderDriverKind | undefined,
   rawName: string,
   sinceIso?: string,

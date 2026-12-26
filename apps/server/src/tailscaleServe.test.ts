@@ -11,8 +11,8 @@ import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcessSpawner } from "effect/process";
-import { TestClock } from "effect/testing";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as TailscaleServe from "./tailscaleServe.ts";
 import { layerServerAddress } from "./tailscaleServe.testkit.ts";

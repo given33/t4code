@@ -1,5 +1,11 @@
 import type { ServerAutoUpdateSettings, ServerSettingsError } from "@t3tools/contracts/settings";
-import type { ServerNpmReleaseError, ServerSelfUpdateError, ServerSelfUpdateInput, ServerSelfUpdateOutcome, ServerSelfUpdateResult } from "@t3tools/contracts/server";
+import type {
+  ServerNpmReleaseError,
+  ServerSelfUpdateError,
+  ServerSelfUpdateInput,
+  ServerSelfUpdateOutcome,
+  ServerSelfUpdateResult,
+} from "@t3tools/contracts/server";
 import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import {
@@ -24,7 +30,9 @@ import * as Random from "effect/Random";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { HttpClient, type HttpClientError, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import type * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import packageJson from "../../package.json" with { type: "json" };

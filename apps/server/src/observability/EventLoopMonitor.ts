@@ -127,7 +127,7 @@ const makeNodeSampler = Effect.gen(function* () {
   });
 });
 
-export const stallMs = ({ delayMaxMs, activeMs }: EventLoopReadings) => {
+const stallMs = ({ delayMaxMs, activeMs }: EventLoopReadings) => {
   // libuv clocks run during macOS/Windows sleep; idle poll time distinguishes it from stalls.
   if (delayMaxMs <= STALL_THRESHOLD_MS || activeMs < delayMaxMs) return undefined;
   return delayMaxMs;

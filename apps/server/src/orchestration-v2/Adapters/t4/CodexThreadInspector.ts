@@ -1,7 +1,13 @@
 import type { OrchestrationV2ProviderThread } from "@t3tools/contracts/orchestrationV2";
-import type { ProviderContextBreakdown, ProviderContextMcpTool, ProviderContextMemoryFile, ProviderMcpServerConnectionStatus, ProviderMcpServerEntry } from "@t3tools/contracts/provider";
+import type {
+  ProviderContextBreakdown,
+  ProviderContextMcpTool,
+  ProviderContextMemoryFile,
+  ProviderMcpServerConnectionStatus,
+  ProviderMcpServerEntry,
+} from "@t3tools/contracts/provider";
 
-export function mapCodexMcpServerStatus(
+function mapCodexMcpServerStatus(
   runtimeStatus: string | null | undefined,
 ): ProviderMcpServerConnectionStatus {
   switch (runtimeStatus) {

@@ -369,7 +369,7 @@ export function mapCodexModelCapabilities(model: CodexSchema.V2Model): ModelCapa
   });
 }
 
-export function parseCodexModelListResponse(
+function parseCodexModelListResponse(
   response: CodexSchema.V2ModelListResponse,
 ): ReadonlyArray<ServerProviderModel> {
   return response.data.map((model) => ({

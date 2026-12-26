@@ -13,7 +13,7 @@ export interface PreparedBotTurn {
   readonly markDelivered: (nativeThreadId: string | undefined) => Effect.Effect<void>;
 }
 
-export const noopPreparedBotTurn: PreparedBotTurn = {
+const noopPreparedBotTurn: PreparedBotTurn = {
   contextText: "",
   clampRuntimeModeToApprovalRequired: false,
   forceReadOnlySandbox: false,

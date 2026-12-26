@@ -23,7 +23,8 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { envTrampoline, supportsEnvChdir } from "@t3tools/shared/envTrampoline";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -255,7 +256,7 @@ const CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES = [
  * that stops answering freezes the server. `env` enters the cwd and finds the CLI in the child.
  * A shell would not do: dash drops the exported Bash functions a launcher may call.
  */
-export function spawnClaudeProbeThroughEnv(probeSignal: AbortSignal) {
+function spawnClaudeProbeThroughEnv(probeSignal: AbortSignal) {
   return ({ command, args, cwd, env, signal }: ClaudeSpawnOptions) => {
     const launch = envTrampoline(command, args, cwd) ?? { command, args, cwd };
     const child = NodeChildProcess.spawn(launch.command, launch.args, {

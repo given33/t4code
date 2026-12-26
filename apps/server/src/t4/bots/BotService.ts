@@ -123,7 +123,7 @@ const HOUR_MS = 60 * 60 * 1_000;
 const SEVEN_DAYS_MS = 7 * 24 * HOUR_MS;
 const MAX_STORED_WAKE_TIMESTAMPS = 64;
 const MAX_UNTRUSTED_LINEAGE_ENTRIES = 48;
-export const INBOX_RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 300_000, 900_000] as const;
+const INBOX_RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 300_000, 900_000] as const;
 
 const UntrustedLineageEntry = Schema.Struct({
   messageId: MessageId,
@@ -283,7 +283,7 @@ interface DispatchedPeerTaskRow {
   readonly updated_at: string;
 }
 
-export const mapQuietCheckRow = (row: QuietCheckRow): T4BotQuietCheck => ({
+const mapQuietCheckRow = (row: QuietCheckRow): T4BotQuietCheck => ({
   id: row.id,
   botThreadId: row.bot_thread_id,
   runId: row.run_id,
@@ -315,10 +315,7 @@ const invalidRequest = (
     ...revisions,
   });
 
-export const recentWakesInWindow = (
-  recentWakesJson: string,
-  nowMs: number,
-): ReadonlyArray<string> => {
+const recentWakesInWindow = (recentWakesJson: string, nowMs: number): ReadonlyArray<string> => {
   const cutoffIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs - HOUR_MS));
   const parsed = Option.getOrElse(decodeStringArray(recentWakesJson), () => []);
   return parsed.filter((ts) => ts > cutoffIso);
@@ -329,12 +326,10 @@ export const decodeAssignedProjectIds = (
 ): ReadonlyArray<ProjectId> =>
   json ? [...Option.getOrElse(decodeProjectIdArray(json), () => [])] : [];
 
-export const decodePeerEnvironmentIds = (
-  json: string | null | undefined,
-): ReadonlyArray<EnvironmentId> =>
+const decodePeerEnvironmentIds = (json: string | null | undefined): ReadonlyArray<EnvironmentId> =>
   json ? [...Option.getOrElse(decodeEnvironmentIdArray(json), () => [])] : [];
 
-export const mapBotRow = (row: BotRow, nowMs: number): T4Bot => ({
+const mapBotRow = (row: BotRow, nowMs: number): T4Bot => ({
   threadId: row.thread_id,
   projectId: row.project_id,
   assignedProjectIds: [...decodeAssignedProjectIds(row.assigned_project_ids_json)],
@@ -360,7 +355,7 @@ export const mapBotRow = (row: BotRow, nowMs: number): T4Bot => ({
   updatedAt: row.updated_at,
 });
 
-export const mapSentinelRow = (row: SentinelRow): T4BotSentinel => ({
+const mapSentinelRow = (row: SentinelRow): T4BotSentinel => ({
   id: row.id,
   botThreadId: row.bot_thread_id,
   kind: row.kind,

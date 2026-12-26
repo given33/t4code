@@ -1,6 +1,9 @@
 import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
 import type { AntigravitySettings } from "@t3tools/contracts/settings";
-import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
 import {
   clampPercent,
   makeUnavailableUsageLimits,
@@ -19,15 +22,15 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 // Pre-1.1.11 agy binaries do not handle `/usage` locally in `-p` mode and send it to the model.
-export const MIN_ANTIGRAVITY_USAGE_CLI_VERSION = [1, 1, 11] as const;
-export const ANTIGRAVITY_CLI_USAGE_COOLDOWN_MS = 60_000;
-export const DEFAULT_ANTIGRAVITY_CLI_USAGE_AUTO_INTERVAL_MINUTES = 60;
+const MIN_ANTIGRAVITY_USAGE_CLI_VERSION = [1, 1, 11] as const;
+const ANTIGRAVITY_CLI_USAGE_COOLDOWN_MS = 60_000;
+const DEFAULT_ANTIGRAVITY_CLI_USAGE_AUTO_INTERVAL_MINUTES = 60;
 const MIN_ANTIGRAVITY_CLI_USAGE_AUTO_INTERVAL_MINUTES = 15;
 const MAX_ANTIGRAVITY_CLI_USAGE_AUTO_INTERVAL_MINUTES = 24 * 60;
 const AUTO_FAILURE_BACKOFF_MS = 10 * 60_000;
 const AUTO_FAILURE_BACKOFF_MAX_MS = 6 * 60 * 60_000;
 
-export function resolveAntigravityCliUsageAutoIntervalMs(
+function resolveAntigravityCliUsageAutoIntervalMs(
   intervalMinutes?: AntigravitySettings["usageProbeIntervalMinutes"] | number,
 ): number {
   const parsed =
@@ -45,8 +48,8 @@ export function resolveAntigravityCliUsageAutoIntervalMs(
   return minutes * 60_000;
 }
 export const ANTIGRAVITY_CLI_USAGE_PRINT_TIMEOUT = "20s";
-export const ANTIGRAVITY_CLI_USAGE_PROCESS_TIMEOUT_MS = 25_000;
-export const ANTIGRAVITY_CLI_USAGE_MAX_OUTPUT_BYTES = 512 * 1024;
+const ANTIGRAVITY_CLI_USAGE_PROCESS_TIMEOUT_MS = 25_000;
+const ANTIGRAVITY_CLI_USAGE_MAX_OUTPUT_BYTES = 512 * 1024;
 
 const SUMMARY_WINDOW_MINS = new Map<string, number>([
   ["5h", 5 * 60],

@@ -9,9 +9,9 @@ import { T4PluginError } from "@t3tools/contracts/t4/plugin";
 
 export const T4_PLUGIN_DEFAULT_TIMEOUT_MS = 8_000;
 export const T4_PLUGIN_HEALTH_TIMEOUT_MS = 12_000;
-export const T4_PLUGIN_MAX_STDOUT_BYTES = 1024 * 1024; // 1 MiB
-export const T4_PLUGIN_MAX_STDERR_BYTES = 256 * 1024; // 256 KiB
-export const T4_PLUGIN_MAX_LOG_BYTES = 256 * 1024; // 256 KiB rolling log
+const T4_PLUGIN_MAX_STDOUT_BYTES = 1024 * 1024; // 1 MiB
+const T4_PLUGIN_MAX_STDERR_BYTES = 256 * 1024; // 256 KiB
+const T4_PLUGIN_MAX_LOG_BYTES = 256 * 1024; // 256 KiB rolling log
 
 const ENV_EXACT_WHITELIST_UPPER: ReadonlySet<string> = new Set([
   "PATH",

@@ -19,7 +19,7 @@ export interface WithdrawnWake {
 export const UNDRAINED_REASONS = ["cancel_queued", "interrupt_raced"] as const;
 
 /** Marks a committed wake whose run already executed so later cancels and polls skip it. */
-export const EXECUTED_WAKE_REASON = "executed";
+const EXECUTED_WAKE_REASON = "executed";
 
 export const isUndrainedWake = (wake: Pick<WithdrawnWake, "error_reason">) =>
   wake.error_reason === "cancel_queued" || wake.error_reason === "interrupt_raced";

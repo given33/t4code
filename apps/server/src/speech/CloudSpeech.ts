@@ -1,4 +1,14 @@
-import { CloudSpeechApiKey, CloudSpeechError, CloudSpeechModel, CloudSpeechModelId, EnvironmentSpeechTranscriptionResult, CloudSpeechKeys, CloudSpeechProvider, SpeechAudioEncoding, SpeechTranscriptionOptions } from "@t3tools/contracts/speech";
+import {
+  CloudSpeechApiKey,
+  CloudSpeechError,
+  CloudSpeechModel,
+  CloudSpeechModelId,
+  EnvironmentSpeechTranscriptionResult,
+  CloudSpeechKeys,
+  CloudSpeechProvider,
+  SpeechAudioEncoding,
+  SpeechTranscriptionOptions,
+} from "@t3tools/contracts/speech";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import {
   cloudSpeechLanguages,
@@ -11,7 +21,10 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ServerSettings from "../serverSettings.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import { applySpeechAliases, speechRecognitionWords } from "./customWords.ts";

@@ -1,5 +1,15 @@
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
-import { DeviceError, DeviceHostId, DeviceHostSummary, DeviceId, DevicePlatform, DeviceServiceState, DeviceSummary, DeviceToolUnavailableError, LOCAL_DEVICE_HOST_ID } from "@t3tools/contracts/device";
+import {
+  DeviceError,
+  DeviceHostId,
+  DeviceHostSummary,
+  DeviceId,
+  DevicePlatform,
+  DeviceServiceState,
+  DeviceSummary,
+  DeviceToolUnavailableError,
+  LOCAL_DEVICE_HOST_ID,
+} from "@t3tools/contracts/device";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -31,7 +41,7 @@ const commandWord = (value: string, platform: NodeJS.Platform) =>
     : shellWord(value);
 
 /** `targetArgs` are the flags the command still needs; a bound launcher needs none. */
-export function agentDeviceQuickStart(
+function agentDeviceQuickStart(
   device: DeviceSummary,
   targetArgs = agentDeviceTargetArgs(device),
   command = "agent-device",

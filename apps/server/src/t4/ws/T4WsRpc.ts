@@ -3,7 +3,7 @@ import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2"
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type { RpcGroup } from "effect/rpc";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
 
 import type * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as TailnetSignIn from "../../auth/TailnetSignIn.ts";

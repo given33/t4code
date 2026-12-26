@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The fixture creates directory junctions using the Windows-specific symlink type.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";

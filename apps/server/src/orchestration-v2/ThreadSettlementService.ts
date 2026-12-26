@@ -7,7 +7,12 @@ import { resolveProjectScripts, settleProjectScript } from "@t3tools/shared/proj
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import { CommandId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { isDelegatedAppThread, isOrchestrationV2WorkActive, OrchestrationV2DomainEvent, OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import {
+  isDelegatedAppThread,
+  isOrchestrationV2WorkActive,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import { ThreadPullRequestSnapshot } from "@t3tools/contracts/threadPullRequest";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
@@ -379,7 +384,7 @@ function autoSettlementConfigured(
 }
 
 /** @internal Exported for tests. */
-export function autoSettlementSettingsKey(
+function autoSettlementSettingsKey(
   settings: import("@t3tools/contracts/settings").ServerSettings,
 ): string {
   return JSON.stringify([

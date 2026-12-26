@@ -2,12 +2,18 @@ import type {
   McpServerStatus as ClaudeMcpServerStatus,
   SDKControlGetContextUsageResponse,
 } from "@anthropic-ai/claude-agent-sdk";
-import { type ProviderContextBreakdown, type ProviderContextCategory, type ProviderContextCategoryId, ProviderMcpControlError, type ProviderMcpServerEntry } from "@t3tools/contracts/provider";
+import {
+  type ProviderContextBreakdown,
+  type ProviderContextCategory,
+  type ProviderContextCategoryId,
+  ProviderMcpControlError,
+  type ProviderMcpServerEntry,
+} from "@t3tools/contracts/provider";
 import * as Effect from "effect/Effect";
 
 import type { ClaudeAgentSdkQuerySession } from "../ClaudeAdapter.ts";
 
-export const CLAUDE_CONTEXT_CATEGORY_IDS = new Set<ProviderContextCategoryId>([
+const CLAUDE_CONTEXT_CATEGORY_IDS = new Set<ProviderContextCategoryId>([
   "system_prompt",
   "system_tools",
   "mcp_tools",
@@ -41,7 +47,7 @@ function toClaudePositiveIntOrNull(value: number | undefined): number | null {
     : null;
 }
 
-export function toClaudeContextBreakdown(
+function toClaudeContextBreakdown(
   raw: SDKControlGetContextUsageResponse,
 ): ProviderContextBreakdown {
   const maxTokens =
@@ -121,7 +127,7 @@ export function toClaudeContextBreakdown(
   };
 }
 
-export function toClaudeMcpServerEntries(
+function toClaudeMcpServerEntries(
   statuses: ReadonlyArray<ClaudeMcpServerStatus>,
 ): ReadonlyArray<ProviderMcpServerEntry> {
   const entries: ProviderMcpServerEntry[] = [];

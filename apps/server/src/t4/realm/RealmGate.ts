@@ -22,7 +22,7 @@ export interface RealmGateService {
   ) => T4ProjectRealm;
 }
 
-export function parseExtraCompanyHosts(raw: string | undefined): ReadonlyArray<string> {
+function parseExtraCompanyHosts(raw: string | undefined): ReadonlyArray<string> {
   if (!raw) return [];
   return raw
     .split(",")
