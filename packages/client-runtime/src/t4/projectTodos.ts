@@ -1,10 +1,17 @@
 import { IsoDateTime, type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ProjectTodoDailyReviewInput, ProjectTodoGetInput, ProjectTodoItem, ProjectTodoListInput, ProjectTodoSummary } from "@t3tools/contracts/t4/projectTodo";
+import type {
+  ProjectTodoDailyReviewInput,
+  ProjectTodoGetInput,
+  ProjectTodoItem,
+  ProjectTodoListInput,
+  ProjectTodoSummary,
+} from "@t3tools/contracts/t4/projectTodo";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import type { Atom, AtomRegistry } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
@@ -54,7 +61,7 @@ export function todayLocalCalendarDay(
   return { year: parts.year, month: parts.month, day: parts.day };
 }
 
-export function localDateKeyFromIso(iso: IsoDateTime): string {
+function localDateKeyFromIso(iso: IsoDateTime): string {
   const parsed = DateTime.make(iso);
   if (Option.isNone(parsed)) return iso.slice(0, 10);
   const parts = DateTime.toParts(DateTime.setZone(parsed.value, DateTime.zoneMakeLocal()));

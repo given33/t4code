@@ -1,9 +1,14 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
-import { ORCHESTRATION_V2_WS_METHODS, type OrchestrationV2ShellSnapshot, type OrchestrationV2ShellStreamItem, type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2ShellStreamItem,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { describe, expect, it } from "@effect/vitest";
-import * as Cause from "effect/Cause";
+
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -20,14 +25,13 @@ import {
   AVAILABLE_CONNECTION_STATE,
   PrimaryConnectionTarget,
   type PreparedConnection,
-  type SupervisorConnectionState,
 } from "../connection/model.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
-import * as ConnectionWakeups from "../connection/wakeups.ts";
+
 import * as Persistence from "../platform/persistence.ts";
 import * as RpcSession from "../rpc/session.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
-import { type EnvironmentShellState, makeEnvironmentShellState } from "./environmentShells.ts";
+import { makeEnvironmentShellState } from "./environmentShells.ts";
 import * as ShellSnapshotLoader from "./shellSnapshotHttp.ts";
 import { v2Project, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 
@@ -813,17 +817,10 @@ describe("environment shell synchronization", () => {
 
 describe("environment shell cold start", () => {
   const NOW = 1_800_000_000_000;
-  const HOUR = 60 * 60 * 1000;
+
   const CACHED_SEQUENCE = 7;
   const HTTP_SEQUENCE = 9;
   // What `session()` advertises: server 1.0.0, no omissions, no migration.
-  const CURRENT_ORIGIN = {
-    serverVersion: "1.0.0",
-    databaseMigration: null,
-    omitIdleSubagents: false,
-    omitOlderSettled: false,
-  };
-  const RECENT_ORIGIN = { ...CURRENT_ORIGIN, snapshotAt: NOW - HOUR };
 
   // A server that names its shell flags in the descriptor, and the matching live config.
   const FAMILY_DESCRIPTOR = {
@@ -836,11 +833,6 @@ describe("environment shell cold start", () => {
     environment: { serverVersion: "1.0.0" },
   };
   const FAMILY_FLAGS = { omitIdleSubagents: true, omitOlderSettled: true };
-  const SHELL_WIRE_FLAGS = {
-    compactShell: true,
-    compactIds: true,
-    acceptShellDeltas: true,
-  };
 
   const makeColdStart = Effect.fn("test.makeColdStartShell")(function* (
     origin: Persistence.ShellCacheOrigin | undefined,

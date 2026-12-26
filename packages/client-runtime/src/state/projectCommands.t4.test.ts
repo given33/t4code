@@ -1,7 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import { AuthFilesystemWriteScope, type AuthSessionState } from "@t3tools/contracts/auth";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProjectReadFileError, ProjectReadFileInput, ProjectReadFileResult } from "@t3tools/contracts/project";
+import {
+  ProjectReadFileError,
+  ProjectReadFileInput,
+  ProjectReadFileResult,
+} from "@t3tools/contracts/project";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { vi } from "vite-plus/test";
@@ -14,7 +18,9 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Stream from "effect/Stream";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { AVAILABLE_CONNECTION_STATE, BearerConnectionTarget } from "../connection/model.ts";
 
 import * as EnvironmentRegistry from "../connection/registry.ts";
@@ -33,11 +39,6 @@ const sessions = Atom.family((_id: EnvironmentId) =>
   Atom.make<AsyncResult.AsyncResult<AuthSessionState>>(AsyncResult.initial()),
 );
 const PROJECT_ID = ProjectId.make("scratch");
-const PROJECT = {
-  id: PROJECT_ID,
-  environmentId: ENVIRONMENT_ID,
-  workspaceRoot: "/scratch",
-} as EnvironmentProject;
 
 const makeHarness = Effect.fn("TestProjectCommands.makeHarness")(function* () {
   const metadataRequests: string[][] = [];

@@ -11,7 +11,7 @@ import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as TestClock from "effect/testing/TestClock";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { afterEach, vi } from "vite-plus/test";
 
 import { hostRequestNotice, hostRequestPollMs } from "./hostRequestNotice.ts";

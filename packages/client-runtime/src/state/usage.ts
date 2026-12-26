@@ -1,7 +1,14 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { USAGE_CONTRACT_VERSION, UsageProviderKind, type UsageModelFilter, type UsageSummary, type UsageSummaryInput } from "@t3tools/contracts/usage";
+import {
+  USAGE_CONTRACT_VERSION,
+  UsageProviderKind,
+  type UsageModelFilter,
+  type UsageSummary,
+  type UsageSummaryInput,
+} from "@t3tools/contracts/usage";
 import * as Schema from "effect/Schema";
-import type { Atom, AtomRegistry } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import type { EnvironmentPresentation } from "../connection/presentation.ts";

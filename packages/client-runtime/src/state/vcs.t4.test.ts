@@ -3,8 +3,8 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { VcsProcessExitError } from "@t3tools/contracts/vcs";
-import type { VcsListRefsInput, VcsListRefsResult, VcsStatusResult, VcsStatusStreamEvent, VcsStatusSubscriptionInput } from "@t3tools/contracts/git";
-import type { ServerConfig } from "@t3tools/contracts/server";
+import type { VcsListRefsResult } from "@t3tools/contracts/git";
+
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -18,7 +18,9 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -29,17 +31,15 @@ import {
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as Persistence from "../platform/persistence.ts";
-import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
+
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import * as VcsStatuses from "./vcsStatuses.ts";
-import { createGitEnvironmentAtoms } from "./git.ts";
 
 import {
   commitVcsRefsRefresh,
   createVcsEnvironmentAtoms,
   makeCachedVcsRefsChanges,
-  resolveQuickAction,
 } from "./vcs.ts";
 import {
   invalidateCachedVcsRefs,
@@ -530,23 +530,3 @@ const grantedSessions = Atom.family((_id: EnvironmentId) =>
     }),
   ),
 );
-
-function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
-  return {
-    isRepo: true,
-    hasPrimaryRemote: true,
-    isDefaultRef: false,
-    refName: "feature/test",
-    hasWorkingTreeChanges: false,
-    workingTree: {
-      files: [],
-      insertions: 0,
-      deletions: 0,
-    },
-    hasUpstream: true,
-    aheadCount: 0,
-    behindCount: 0,
-    pr: null,
-    ...overrides,
-  };
-}

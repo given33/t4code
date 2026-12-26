@@ -1,5 +1,13 @@
-import type { ServerProviderUsageWindow, UsageLimitSourceBalance } from "@t3tools/contracts/providerUsageLimits";
-import type { UsageLimitsAccountDisplayPreference, UsageLimitsCardDisplayPreference, UsageLimitsDisplayPreferences, UsageLimitsDisplayPreferencesPatch } from "@t3tools/contracts/settings";
+import type {
+  ServerProviderUsageWindow,
+  UsageLimitSourceBalance,
+} from "@t3tools/contracts/providerUsageLimits";
+import type {
+  UsageLimitsAccountDisplayPreference,
+  UsageLimitsCardDisplayPreference,
+  UsageLimitsDisplayPreferences,
+  UsageLimitsDisplayPreferencesPatch,
+} from "@t3tools/contracts/settings";
 
 import {
   hasDuplicateCursorTotalWindows,
@@ -407,7 +415,7 @@ export function parseBalanceSplitSegments(
     }));
 }
 
-export function hasUsageLimitsDisplayPreferences(
+function hasUsageLimitsDisplayPreferences(
   prefs: UsageLimitsDisplayPreferences | undefined,
 ): boolean {
   if (!prefs) return false;

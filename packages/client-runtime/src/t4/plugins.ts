@@ -1,8 +1,16 @@
-import { matchPluginLinkUrl, type T4InstalledPluginSummary, type T4MatchedPluginLink, type T4PluginInspectLocalResult, type T4PluginRegistrySnapshot, type T4PluginResolvedLink, type T4PluginResolveLinksResult } from "@t3tools/contracts/t4/plugin";
+import {
+  matchPluginLinkUrl,
+  type T4InstalledPluginSummary,
+  type T4MatchedPluginLink,
+  type T4PluginInspectLocalResult,
+  type T4PluginRegistrySnapshot,
+  type T4PluginResolvedLink,
+  type T4PluginResolveLinksResult,
+} from "@t3tools/contracts/t4/plugin";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Stream from "effect/Stream";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
@@ -262,7 +270,7 @@ export class T4PluginLinkBatcher {
     }
 
     if (!this.timerByEnv.has(environmentId)) {
-      // @effect-diagnostics-next-line globalTimers:off -- 50ms client-side batch coalescing window
+      // oxlint-disable-next-line effecttsgo/global-timers -- 50ms client-side batch coalescing window
       const timer = setTimeout(() => {
         this.timerByEnv.delete(environmentId);
         this.flushEnvironment(environmentId);
@@ -313,7 +321,7 @@ export class T4PluginLinkBatcher {
     if (pending.size === 0) {
       this.pendingUrlsByEnv.delete(environmentId);
     } else {
-      // @effect-diagnostics-next-line globalTimers:off -- 50ms client-side batch coalescing window
+      // oxlint-disable-next-line effecttsgo/global-timers -- 50ms client-side batch coalescing window
       const nextTimer = setTimeout(() => {
         this.timerByEnv.delete(environmentId);
         this.flushEnvironment(environmentId);

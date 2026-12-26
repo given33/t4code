@@ -1,4 +1,3 @@
-import { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import * as NodeNet from "node:net";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";

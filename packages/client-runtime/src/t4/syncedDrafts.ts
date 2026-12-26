@@ -1,10 +1,14 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { SyncedComposerDraft, SyncedComposerDraftAttachment, SyncedDraftEvent } from "@t3tools/contracts/t4/syncedDraft";
+import type {
+  SyncedComposerDraft,
+  SyncedComposerDraftAttachment,
+  SyncedDraftEvent,
+} from "@t3tools/contracts/t4/syncedDraft";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { subscribe } from "../rpc/client.ts";
@@ -22,10 +26,10 @@ const DEFAULT_RETRY_JITTER_RATIO = 0.15;
 
 export function createSyncedDraftClientId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    // @effect-diagnostics-next-line cryptoRandomUUID:off - Ephemeral client id constructed outside an Effect runtime.
+    // oxlint-disable-next-line effecttsgo/crypto-random-uuid -- Ephemeral client id constructed outside an Effect runtime.
     return crypto.randomUUID();
   }
-  // @effect-diagnostics-next-line globalDate:off globalRandom:off - Fallback id outside an Effect runtime.
+  // oxlint-disable-next-line effecttsgo/global-date, effecttsgo/global-random -- Fallback id outside an Effect runtime.
   return `client-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -72,8 +76,10 @@ export function emitSyncedDraftDiagnostic(
   if (typeof console === "undefined") return;
   const isFailure = name.endsWith(".failed");
   if (isFailure) {
+    // oxlint-disable-next-line effecttsgo/global-console -- Local client diagnostic outside an Effect runtime.
     console.warn(`[${name}]`, payload);
   } else if (name.endsWith(".recovered")) {
+    // oxlint-disable-next-line effecttsgo/global-console -- Local client diagnostic outside an Effect runtime.
     console.info(`[${name}]`, payload);
   }
 }
@@ -95,17 +101,15 @@ export function syncedDraftFingerprint(
   attachments: ReadonlyArray<SyncedComposerDraftAttachment>,
 ): string {
   // Sort attachment tuples so Web ([...images, ...files]) and Mobile (mixed order) agree on identity.
-  const normalizedAttachments = [...attachments.map(normalizeAttachmentTuple)].sort(
-    (left, right) => {
-      for (let i = 0; i < left.length; i += 1) {
-        const a = String(left[i] ?? "");
-        const b = String(right[i] ?? "");
-        if (a < b) return -1;
-        if (a > b) return 1;
-      }
-      return 0;
-    },
-  );
+  const normalizedAttachments = attachments.map(normalizeAttachmentTuple).sort((left, right) => {
+    for (let i = 0; i < left.length; i += 1) {
+      const a = String(left[i] ?? "");
+      const b = String(right[i] ?? "");
+      if (a < b) return -1;
+      if (a > b) return 1;
+    }
+    return 0;
+  });
   return JSON.stringify([text, normalizedAttachments]);
 }
 
@@ -356,7 +360,6 @@ export function createSyncedDraftScheduler(
   const retryDelaysMs = options.retryDelaysMs ?? SYNCED_DRAFT_RETRY_DELAYS_MS;
   const jitterRatio = options.jitterRatio ?? DEFAULT_RETRY_JITTER_RATIO;
   const now = options.now ?? Date.now;
-  // @effect-diagnostics-next-line globalRandom:off - Jitter for retry backoff outside an Effect runtime.
   const random = options.random ?? Math.random;
   const reportDiagnostic = options.onDiagnostic ?? emitSyncedDraftDiagnostic;
 
@@ -433,7 +436,7 @@ export function createSyncedDraftScheduler(
     }
 
     retryCountByKey.set(key, attemptIndex + 1);
-    // @effect-diagnostics-next-line globalTimers:off - Synchronous retry backoff outside an Effect runtime.
+    // oxlint-disable-next-line effecttsgo/global-timers -- Synchronous retry backoff outside an Effect runtime.
     entry.retryTimer = setTimeout(() => {
       const current = pendingByKey.get(key);
       if (!current || current !== entry) return;
@@ -775,10 +778,10 @@ export function createSyncedDraftScheduler(
         if (existing.debounceTimer !== null) {
           clearTimeout(existing.debounceTimer);
         }
-        // @effect-diagnostics-next-line globalTimers:off - Synchronous UI debounce outside an Effect runtime.
+        // oxlint-disable-next-line effecttsgo/global-timers -- Synchronous UI debounce outside an Effect runtime.
         existing.debounceTimer = setTimeout(() => executeFlush(key), debounceMs);
         if (existing.maxWaitTimer === null) {
-          // @effect-diagnostics-next-line globalTimers:off - Synchronous UI max-wait cap outside an Effect runtime.
+          // oxlint-disable-next-line effecttsgo/global-timers -- Synchronous UI max-wait cap outside an Effect runtime.
           existing.maxWaitTimer = setTimeout(() => executeFlush(key), maxWaitMs);
         }
         return;
@@ -788,9 +791,9 @@ export function createSyncedDraftScheduler(
         payload,
         fingerprint,
         readyToFlush: false,
-        // @effect-diagnostics-next-line globalTimers:off - Synchronous UI debounce outside an Effect runtime.
+        // oxlint-disable-next-line effecttsgo/global-timers -- Synchronous UI debounce outside an Effect runtime.
         debounceTimer: setTimeout(() => executeFlush(key), debounceMs),
-        // @effect-diagnostics-next-line globalTimers:off - Synchronous UI max-wait cap outside an Effect runtime.
+        // oxlint-disable-next-line effecttsgo/global-timers -- Synchronous UI max-wait cap outside an Effect runtime.
         maxWaitTimer: setTimeout(() => executeFlush(key), maxWaitMs),
         retryTimer: null,
       };

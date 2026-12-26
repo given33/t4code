@@ -15,8 +15,10 @@ import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Command, Flag } from "effect/cli";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
 
 import { CASES, type MobileBehaviorCase } from "./cases.ts";
 import { APP_ID, DeviceError, makeDevice, SCHEME } from "./device.ts";

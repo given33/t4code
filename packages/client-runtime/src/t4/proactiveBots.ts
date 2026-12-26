@@ -60,7 +60,7 @@ const INBOX_LEVEL_PRIORITY: Record<T4BotInboxLevel, number> = {
   digest: 3,
 };
 
-export function compareBotInboxPriority(a: T4BotInboxItem, b: T4BotInboxItem): number {
+function compareBotInboxPriority(a: T4BotInboxItem, b: T4BotInboxItem): number {
   const aRetrying = a.deliveryStatus === "failed_retrying" ? 0 : 1;
   const bRetrying = b.deliveryStatus === "failed_retrying" ? 0 : 1;
   if (aRetrying !== bRetrying) return aRetrying - bRetrying;

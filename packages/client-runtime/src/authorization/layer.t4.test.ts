@@ -1,6 +1,6 @@
 import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ORCHESTRATION_PROTOCOL_VERSION, type ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts/environment";
 import { type RelayEnvironmentConnectResponse } from "@t3tools/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
@@ -18,16 +18,11 @@ import * as ClientCapabilities from "../platform/capabilities.ts";
 import * as RemoteEnvironmentAuthorization from "./service.ts";
 import * as TokenStore from "./tokenStore.ts";
 import {
-  BearerConnectionCredential,
-  BearerConnectionProfile,
   type ConnectionCredential,
   DpopConnectionCredential,
   TailnetConnectionCredential,
 } from "../connection/catalog.ts";
 import * as ConnectionCredentialStore from "../connection/credentialStore.ts";
-import { BearerConnectionTarget } from "../connection/model.ts";
-import * as ConnectionProfileStore from "../connection/profileStore.ts";
-import * as ConnectionResolver from "../connection/resolver.ts";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
 const ENDPOINT = {
@@ -86,17 +81,6 @@ const accessToken = (token: string, scope = AuthStandardClientScopes.join(" ")) 
     expires_in: 3_600,
     scope,
   });
-
-const authInvalid = () =>
-  Response.json(
-    {
-      _tag: "EnvironmentAuthInvalidError",
-      code: "auth_invalid",
-      reason: "invalid_credential",
-      traceId: "trace-auth-invalid",
-    },
-    { status: 401 },
-  );
 
 const persistedToken = (
   input: {
@@ -305,63 +289,6 @@ const makeHarness = Effect.fn("TestRemoteAuthorization.makeHarness")(function* (
     thumbprint,
     tokenReads,
   };
-});
-
-const requestsTo = (harness: Effect.Success<ReturnType<typeof makeHarness>>, path: string) =>
-  harness.fetch.calls.filter(([url]) => String(url).endsWith(path)).length;
-
-const prepareDirectBearer = Effect.fn("TestRemoteAuthorization.prepareDirectBearer")(function* (
-  harness: Effect.Success<ReturnType<typeof makeHarness>>,
-  times: number,
-) {
-  const target = new BearerConnectionTarget({
-    environmentId: ENVIRONMENT_ID,
-    label: DESCRIPTOR.label,
-    connectionId: "direct-1",
-  });
-  const entry = {
-    target,
-    profile: Option.some(
-      new BearerConnectionProfile({
-        connectionId: target.connectionId,
-        environmentId: ENVIRONMENT_ID,
-        label: target.label,
-        httpBaseUrl: ENDPOINT.httpBaseUrl,
-        wsBaseUrl: ENDPOINT.wsBaseUrl,
-      }),
-    ),
-    enabled: true,
-  };
-  const unused = () => Effect.die("unused");
-  const layer = ConnectionResolver.layer.pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        harness.layer,
-        Layer.succeed(ConnectionProfileStore.ConnectionProfileStore, {
-          get: () => Effect.succeed(entry.profile),
-          put: unused,
-          remove: unused,
-        }),
-        Layer.succeed(ConnectionCredentialStore.ConnectionCredentialStore, {
-          get: () => Effect.succeedSome(new BearerConnectionCredential({ token: "bearer-token" })),
-          put: unused,
-          remove: unused,
-        }),
-        Layer.succeed(ClientCapabilities.PrimaryEnvironmentAuth, {
-          bearerToken: Effect.succeedNone,
-        }),
-        Layer.succeed(ClientCapabilities.SshEnvironmentGateway, {
-          provision: unused,
-          prepare: unused,
-          disconnect: unused,
-        }),
-      ),
-    ),
-  );
-  const resolver = yield* ConnectionResolver.ConnectionResolver.pipe(Effect.provide(layer));
-  return yield* Effect.forEach(Array.from({ length: times }), () =>
-    resolver.prepare(entry).pipe(Effect.result),
-  );
 });
 
 describe("RemoteEnvironmentAuthorization", () => {

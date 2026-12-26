@@ -1,5 +1,13 @@
-import { GitRefName, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
-import { PullRequestActor, PullRequestCheck, PullRequestComment, PullRequestLabel, PullRequestMergeMethod, PullRequestMergeability, PullRequestState } from "@t3tools/contracts/pullRequest";
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import {
+  PullRequestActor,
+  PullRequestCheck,
+  PullRequestComment,
+  PullRequestLabel,
+  PullRequestMergeMethod,
+  PullRequestMergeability,
+  PullRequestState,
+} from "@t3tools/contracts/pullRequest";
 import {
   trimOptionalString as trimmed,
   normalizeRefName,

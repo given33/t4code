@@ -11,12 +11,7 @@ export const T4_RELAY_AUTH_SESSIONS_PATH = "/v1/t4/auth/sessions";
 export const T4_RELAY_AUTH_DEVICE_PATH = "/v1/t4/auth/device";
 export const T4_RELAY_AUTH_DEVICE_VERIFY_PATH = "/v1/t4/auth/device/verify";
 
-export const T4_RELAY_AUTH_CLIENT_IDS = [
-  "t4-web",
-  "t4-desktop",
-  "t4-mobile",
-  "t4-cli",
-] as const;
+export const T4_RELAY_AUTH_CLIENT_IDS = ["t4-web", "t4-desktop", "t4-mobile", "t4-cli"] as const;
 
 export const T4RelayAuthClientId = Schema.Literals(T4_RELAY_AUTH_CLIENT_IDS);
 export type T4RelayAuthClientId = typeof T4RelayAuthClientId.Type;
@@ -78,7 +73,7 @@ export type T4RelayAuthSessionsResponse = typeof T4RelayAuthSessionsResponse.Typ
 
 export type RelayAuthMode = "clerk" | "relay-google";
 
-export const OFFICIAL_T3_RELAY_ORIGIN = "https://relay.t3.codes";
+const OFFICIAL_T3_RELAY_ORIGIN = "https://relay.t3.codes";
 
 export function normalizeRelayOrigin(url: string): string | null {
   try {
@@ -97,7 +92,7 @@ export function isOfficialRelayOrigin(url: string | null | undefined): boolean {
   return normalizeRelayOrigin(url) === OFFICIAL_T3_RELAY_ORIGIN;
 }
 
-export const T4_RELAY_NATIVE_CALLBACK_REDIRECT_URIS = [
+const T4_RELAY_NATIVE_CALLBACK_REDIRECT_URIS = [
   "t4code://auth/callback",
   "t4code-dev://auth/callback",
   "t4code-preview://auth/callback",

@@ -3,10 +3,10 @@ import * as Schema from "effect/Schema";
 import { IsoDateTime, NonNegativeInt, PositiveInt, TrimmedNonEmptyString } from "../baseSchemas.ts";
 
 export const T4_PLUGIN_API_VERSION = "1.0.0";
-export const T4_PLUGIN_MAX_BATCH_URLS = 200;
+const T4_PLUGIN_MAX_BATCH_URLS = 200;
 export const T4_PLUGIN_MAX_ICON_BYTES = 32 * 1024;
 export const T4_PLUGIN_MAX_TOTAL_ICONS_BYTES = 256 * 1024;
-export const T4_PLUGIN_MAX_LOG_TAIL_LINES = 500;
+const T4_PLUGIN_MAX_LOG_TAIL_LINES = 500;
 export const T4_PLUGIN_DEFAULT_CACHE_MAX_ENTRIES = 5_000;
 export const T4_PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 
@@ -393,7 +393,7 @@ export function matchPluginRoutePath(
   return capturedToken ? { token: capturedToken } : null;
 }
 
-export function buildEffectiveLinkResolverHosts(
+function buildEffectiveLinkResolverHosts(
   resolver: T4PluginLinkResolverContribution,
   config: Readonly<Record<string, T4PluginConfigValue>>,
 ): ReadonlyArray<string> {

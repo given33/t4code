@@ -6,8 +6,8 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
 } from "../chatAttachment.ts";
 
-export const SYNCED_DRAFT_MAX_TEXT_CHARS = 65_536;
-export const SYNCED_DRAFT_MAX_CLIENT_ID_CHARS = 128;
+const SYNCED_DRAFT_MAX_TEXT_CHARS = 65_536;
+const SYNCED_DRAFT_MAX_CLIENT_ID_CHARS = 128;
 
 export const SyncedComposerDraftAttachment = Schema.Struct({
   id: Schema.String.check(Schema.isNonEmpty()),

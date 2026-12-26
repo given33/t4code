@@ -1,20 +1,21 @@
-import { DEFAULT_SERVER_SETTINGS, SERVER_SETTINGS_DEFAULTS_DIGEST, diffServerSettingsWire, encodeSparseServerSettings } from "@t3tools/contracts/settings";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { ServerConfig, type ServerConfig as ServerConfigType, ServerConfigStreamEvent, type ServerConfigStreamEvent as ServerConfigStreamEventType, ServerProvider, compactProviderModelCapabilities } from "@t3tools/contracts/server";
+
+import {
+  ServerConfig,
+  type ServerConfig as ServerConfigType,
+  ServerConfigStreamEvent,
+  type ServerConfigStreamEvent as ServerConfigStreamEventType,
+  ServerProvider,
+} from "@t3tools/contracts/server";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
-import {
-  DEFAULT_RESOLVED_KEYBINDINGS,
-  KEYBINDINGS_DEFAULTS_DIGEST,
-  compileResolvedKeybindingsConfig,
-} from "@t3tools/shared/keybindings";
-import { DEFAULT_SOCKET_ACK_WINDOW, splitSocketFrame } from "@t3tools/shared/socketFrameParts";
+
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
+
 import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
+
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -23,23 +24,14 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as SubscriptionRef from "effect/SubscriptionRef";
-import * as Socket from "effect/socket/Socket";
-import * as TestClock from "effect/testing/TestClock";
 
-import {
-  AVAILABLE_CONNECTION_STATE,
-  ConnectionBlockedError,
-  ConnectionTransientError,
-  PrimaryConnectionTarget,
-  RelayConnectionTarget,
-  type PreparedConnection,
-} from "../connection/model.ts";
-import * as EnvironmentSupervisor from "../connection/supervisor.ts";
-import * as Persistence from "../platform/persistence.ts";
+import * as Socket from "effect/socket/Socket";
+
+import { PrimaryConnectionTarget, type PreparedConnection } from "../connection/model.ts";
+
 import * as RpcSession from "./session.ts";
 import { toServerClock } from "../clock.ts";
-import { makeEnvironmentServerConfigState } from "../state/server.ts";
+
 import { applyServerConfigProjection } from "../state/serverConfigProjection.ts";
 
 type SocketEventType = "open" | "message" | "close" | "error";
@@ -164,17 +156,10 @@ const RpcRequest = Schema.TaggedStruct("Request", {
   payload: Schema.Unknown,
   tag: Schema.String,
 });
-const RpcAck = Schema.TaggedStruct("Ack", {
-  requestId: Schema.Union([Schema.String, Schema.Number]),
-});
+
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const isRpcRequest = Schema.is(RpcRequest);
-const isRpcAck = Schema.is(RpcAck);
-const sentAcks = (socket: TestWebSocket, requestId: string | number) =>
-  socket.sent
-    .map((message) => decodeJson(message))
-    .filter(isRpcAck)
-    .filter((ack) => String(ack.requestId) === String(requestId));
+
 const encodeJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const encodeServerConfig = Schema.encodeSync(ServerConfig);
 const encodeServerConfigStreamEvent = Schema.encodeSync(ServerConfigStreamEvent);
@@ -628,20 +613,6 @@ describe("RpcSessionFactory", () => {
       expect(toServerClock(PREPARED.environmentId, 0)).toBe(0);
     }),
   );
-
-  const COMPACT_TEST_PROVIDER: ServerConfigType["providers"][number] = {
-    instanceId: ProviderInstanceId.make("codex"),
-    driver: ProviderDriverKind.make("codex"),
-    enabled: true,
-    installed: true,
-    version: "1.0.0",
-    status: "ready",
-    auth: { status: "authenticated" },
-    checkedAt: "2026-04-10T00:00:00.000Z",
-    models: [{ slug: "gpt-a", name: "GPT A", isCustom: false, capabilities: null }],
-    slashCommands: [],
-    skills: [],
-  };
 
   it.effect("keeps the socket alive when an RPC response observer throws synchronously", () =>
     Effect.gen(function* () {

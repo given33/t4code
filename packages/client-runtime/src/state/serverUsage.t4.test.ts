@@ -1,10 +1,17 @@
 import { DEFAULT_SERVER_SETTINGS, ServerSettings } from "@t3tools/contracts/settings";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { UsageDay, UsageReadError, USAGE_CONTRACT_VERSION, type UsageSource, type UsageSummary, type UsageSummaryInput } from "@t3tools/contracts/usage";
+import {
+  UsageDay,
+  UsageReadError,
+  USAGE_CONTRACT_VERSION,
+  type UsageSource,
+  type UsageSummary,
+  type UsageSummaryInput,
+} from "@t3tools/contracts/usage";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { ServerConfig, ServerConfigStreamEvent } from "@t3tools/contracts/server";
 import { expect, it } from "@effect/vitest";
-import * as Deferred from "effect/Deferred";
+
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -13,7 +20,9 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import {
@@ -29,7 +38,7 @@ import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import * as EnvironmentServers from "./environmentServers.ts";
 import { EnvironmentQueryStore } from "./queryPersistence.ts";
-import { runAtomCommand } from "./runtime.ts";
+
 import { createServerEnvironmentAtoms } from "./server.ts";
 
 const TARGET = new PrimaryConnectionTarget({
@@ -52,22 +61,6 @@ const CONFIG = {
 } as ServerConfig;
 
 const PRICING = { status: "unavailable" as const, source: "test", fetchedAt: null, knownModels: 0 };
-
-const cursorSource = (refreshing: boolean): UsageSource => ({
-  fingerprint: {
-    hostId: "cursor.com",
-    provider: "cursor",
-    resolvedHomePath: "cursor-account:abc",
-    volumeId: "abc",
-  },
-  status: "ok",
-  scannedFiles: 1,
-  skippedFiles: 0,
-  malformedRecords: 0,
-  distinctSessions: 1,
-  message: null,
-  ...(refreshing ? { refreshing: true as const } : {}),
-});
 
 const sameServerSettings = Schema.toEquivalence(ServerSettings);
 
@@ -222,42 +215,6 @@ function settledSummary<E>(
     ),
     Stream.runHead,
     Effect.map(Option.getOrThrow),
-  );
-}
-
-const makeRefreshingHarness = Effect.fn("ServerUsageTest.makeRefreshingHarness")(function* (
-  followUp: Effect.Effect<void, UsageReadError>,
-) {
-  const followUpStarted = yield* Deferred.make<void>();
-  const harness = yield* makeHarness(
-    (_request, input) =>
-      input.awaitRefresh === true
-        ? Deferred.succeed(followUpStarted, undefined).pipe(Effect.andThen(followUp))
-        : Effect.void,
-    // The saved answer differs from the plain one, so a test can tell which was kept.
-    (input) => [
-      {
-        ...cursorSource(input.awaitRefresh !== true),
-        ...(input.provisional === true ? { scannedFiles: 0 } : {}),
-      },
-    ],
-  );
-  return { ...harness, followUpStarted };
-});
-
-function waitForCost<E>(
-  registry: AtomRegistry.AtomRegistry,
-  atom: Atom.Atom<AsyncResult.AsyncResult<UsageSummary, E>>,
-  cost: number,
-) {
-  return AtomRegistry.toStream(registry, atom).pipe(
-    Stream.filter(
-      (result) =>
-        AsyncResult.isSuccess(result) &&
-        !result.waiting &&
-        result.value.buckets[0]?.costUsd === cost,
-    ),
-    Stream.runHead,
   );
 }
 

@@ -1,13 +1,17 @@
+// oxlint-disable effecttsgo/node-builtin-import -- NodeHttpServer takes a node:http2 server; the proxy is raw.
 // A fake GitHub Enterprise host for the server-metrics soak: the GitHub API the server polls for a
 // web client, and a git remote it fetches from, both over HTTPS on loopback.
-// @effect-diagnostics nodeBuiltinImport:off - NodeHttpServer takes a node:http2 server; the proxy is raw.
 import * as NodeHttp from "node:http";
 import * as NodeHttp2 from "node:http2";
 import * as NodeNet from "node:net";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import type { PullRequestListInput, PullRequestListResult, PullRequestRef } from "@t3tools/contracts/pullRequest";
+import type {
+  PullRequestListInput,
+  PullRequestListResult,
+  PullRequestRef,
+} from "@t3tools/contracts/pullRequest";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
@@ -17,7 +21,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { run, ScenarioError } from "./scenarios/shell.ts";
 

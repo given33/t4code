@@ -37,7 +37,7 @@ export const DEFAULT_MOBILE_MENTION_MENU_SETTINGS: MentionMenuSettings = {
   files: "off",
 };
 
-export const ANTIGRAVITY_USAGE_PROBE_MODES = [
+const ANTIGRAVITY_USAGE_PROBE_MODES = [
   { value: "off", label: "Off (ACP only, recommended)" },
   { value: "manual", label: "Manual refresh via agy CLI" },
   { value: "auto", label: "Automatic via agy CLI" },
@@ -47,8 +47,8 @@ export const AntigravityUsageProbeMode = Schema.Literals(
 );
 export type AntigravityUsageProbeMode = typeof AntigravityUsageProbeMode.Type;
 
-export const DEFAULT_ANTIGRAVITY_USAGE_PROBE_INTERVAL_MINUTES = "60" as const;
-export const ANTIGRAVITY_USAGE_PROBE_INTERVAL_OPTIONS = [
+const DEFAULT_ANTIGRAVITY_USAGE_PROBE_INTERVAL_MINUTES = "60" as const;
+const ANTIGRAVITY_USAGE_PROBE_INTERVAL_OPTIONS = [
   { value: "15", label: "Every 15 minutes" },
   { value: "30", label: "Every 30 minutes" },
   { value: "60", label: "Every 1 hour (recommended)" },
@@ -116,7 +116,7 @@ export type AgentMessageSenderNoteSettings = typeof AgentMessageSenderNoteSettin
 export const ServerAutoUpdateMode = Schema.Literals(["off", "idle", "auto"]);
 export type ServerAutoUpdateMode = typeof ServerAutoUpdateMode.Type;
 
-export const DEFAULT_SERVER_AUTO_UPDATE_MODE: ServerAutoUpdateMode = "idle";
+const DEFAULT_SERVER_AUTO_UPDATE_MODE: ServerAutoUpdateMode = "idle";
 export const MIN_SERVER_AUTO_UPDATE_INTERVAL_MINUTES = 5;
 export const MAX_SERVER_AUTO_UPDATE_INTERVAL_MINUTES = 1440;
 export const DEFAULT_SERVER_AUTO_UPDATE_INTERVAL_MINUTES = 60;

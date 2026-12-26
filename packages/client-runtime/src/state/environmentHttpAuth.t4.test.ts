@@ -1,50 +1,41 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ORCHESTRATION_PROTOCOL_HEADER, ORCHESTRATION_PROTOCOL_VERSION_TEXT } from "@t3tools/contracts/environment";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+
 import type { AuthSessionState } from "@t3tools/contracts/auth";
-import { type OrchestrationV2ShellSnapshot, OrchestrationV2ThreadDetailSnapshot, OrchestrationV2ThreadBoundedSnapshot, OrchestrationV2ThreadTranscript, type OrchestrationV2ThreadHistoryPage } from "@t3tools/contracts/orchestrationV2";
-import * as Cause from "effect/Cause";
-import * as Deferred from "effect/Deferred";
+import {
+  type OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadDetailSnapshot,
+  OrchestrationV2ThreadBoundedSnapshot,
+  OrchestrationV2ThreadTranscript,
+  type OrchestrationV2ThreadHistoryPage,
+} from "@t3tools/contracts/orchestrationV2";
+
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
+
 import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
+
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
-import * as Ref from "effect/Ref";
+
 import * as Schema from "effect/Schema";
-import * as SubscriptionRef from "effect/SubscriptionRef";
+
 import * as TestClock from "effect/testing/TestClock";
-import type { HttpClient } from "effect/http";
-import { AsyncResult } from "effect/reactivity";
+import type * as HttpClient from "effect/http/HttpClient";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
-import {
-  AVAILABLE_CONNECTION_STATE,
-  ConnectionBlockedError,
-  ConnectionTransientError,
-  RelayConnectionTarget,
-  type PreparedConnection,
-  type PreparedHttpAuthorization,
-} from "../connection/model.ts";
-import * as EnvironmentRegistry from "../connection/registry.ts";
-import * as EnvironmentSupervisor from "../connection/supervisor.ts";
-import type * as RpcSession from "../rpc/session.ts";
-import {
-  executeAuthenticatedEnvironmentHttpRequest,
-  executeConnectedEnvironmentHttpRequest,
-} from "./environmentHttpAuth.ts";
+import { RelayConnectionTarget, type PreparedConnection } from "../connection/model.ts";
+
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import { type RemoteEnvironmentRequestError } from "../rpc/http.ts";
 import * as RpcHttp from "../rpc/http.ts";
-import { resolveDeviceHubAccess } from "./deviceHubAccess.ts";
+
 import * as PullRequestDiffLoader from "./pullRequestDiffHttp.ts";
-import { fetchEnvironmentSessionState, sessionDeniesScope } from "./session.ts";
+import { fetchEnvironmentSessionState } from "./session.ts";
 import { fetchEnvironmentShellSnapshot } from "./shellSnapshotHttp.ts";
-import * as ThreadSnapshotLoader from "./threadSnapshotHttp.ts";
+
 import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
 import { fetchEnvironmentBoundedThreadSnapshot } from "./boundedThreadSnapshotHttp.ts";
-import * as BoundedThreadSnapshotHttp from "./boundedThreadSnapshotHttp.ts";
+
 import { fetchEnvironmentThreadHistoryPage } from "./threadHistoryHttp.ts";
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 
@@ -83,7 +74,7 @@ const SESSION = {
   scopes: ["orchestration:read", "orchestration:operate"],
   sessionMethod: "dpop-access-token",
 } satisfies AuthSessionState;
-const UNAUTHENTICATED_SESSION = { authenticated: false, auth: AUTH } satisfies AuthSessionState;
+
 const SHELL = {
   schemaVersion: 1,
   snapshotSequence: 1,
@@ -113,18 +104,6 @@ const THREAD_HISTORY = {
   nextCursor: null,
   hasMoreHistory: false,
 } satisfies OrchestrationV2ThreadHistoryPage;
-
-function credentialRejectedResponse(reason = "invalid_credential") {
-  return Response.json(
-    {
-      _tag: "EnvironmentAuthInvalidError",
-      code: "auth_invalid",
-      reason,
-      traceId: "trace-rejected",
-    },
-    { status: 401 },
-  );
-}
 
 function makeHarness(reply: (requestNumber: number) => Response | Promise<Response>) {
   const calls: Array<{ readonly url: string; readonly init: RequestInit }> = [];
@@ -296,33 +275,6 @@ describe("authenticated environment HTTP requests", () => {
   // MCP-created thread ids contain ":", which the request path percent-encodes.
   // The DPoP proof must sign the URL that is actually sent, or the environment
   // rejects it as a URL mismatch.
-  const MCP_THREAD_ID = ThreadId.make("mcp:3534bc83-1c17-4a1e-9118-601c2766d355");
-  const MCP_THREAD_LOADERS: ReadonlyArray<
-    Pick<(typeof LOADERS)[number], "name" | "response" | "load">
-  > = [
-    {
-      name: "thread transcript",
-      response: encodeThreadTranscript(TRANSCRIPT),
-      load: (input: HttpInput) =>
-        fetchEnvironmentThreadTranscript({ ...input, threadId: MCP_THREAD_ID }),
-    },
-    {
-      name: "bounded thread snapshot",
-      response: encodeBoundedSnapshot(BOUNDED_THREAD),
-      load: (input: HttpInput) =>
-        fetchEnvironmentBoundedThreadSnapshot({ ...input, threadId: MCP_THREAD_ID }),
-    },
-    {
-      name: "older thread history",
-      response: THREAD_HISTORY,
-      load: (input: HttpInput) =>
-        fetchEnvironmentThreadHistoryPage({
-          ...input,
-          threadId: MCP_THREAD_ID,
-          cursor: "older-page",
-        }),
-    },
-  ];
 
   it.effect("gives up on session permissions once a 60 second wait also times out", () =>
     Effect.gen(function* () {

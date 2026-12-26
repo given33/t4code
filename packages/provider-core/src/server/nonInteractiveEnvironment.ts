@@ -53,7 +53,7 @@ function shellSingleQuote(value: string): string {
  * `-n`/`-S`/`-A`/`-V`/`-K`/`--help`/`--version` or standalone `-h`/`-k`.
  * Preserves `request_secret`'s `sudo -S -p ''` flow while failing fast on bare `sudo`.
  */
-export function buildAgentSudoShimScript(shimDir: string): string {
+function buildAgentSudoShimScript(shimDir: string): string {
   return `#!/bin/sh
 # T4 Code non-interactive fail-fast sudo shim.
 # Opt out via ${AGENT_SUDO_SHIM_ALLOW_ENV}=1 or explicit -S/--stdin, -A/--askpass, or -n/--non-interactive.

@@ -1,4 +1,4 @@
-export const T4_BOT_SLUG_MAX_LENGTH = 32;
+const T4_BOT_SLUG_MAX_LENGTH = 32;
 export const T4_BOT_SLUG_REGEX = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
 export function isValidBotSlug(value: string): boolean {

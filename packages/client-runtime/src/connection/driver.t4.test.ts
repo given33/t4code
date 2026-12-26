@@ -15,7 +15,6 @@ import * as ConnectionDriver from "./driver.ts";
 import {
   BearerConnectionTarget,
   RelayConnectionTarget,
-  ConnectionBlockedError,
   ConnectionTransientError,
   SshConnectionTarget,
   type PreparedConnection,

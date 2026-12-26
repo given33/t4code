@@ -1,9 +1,8 @@
-import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { ServerConfig, ServerConfigStreamEvent } from "@t3tools/contracts/server";
 import { describe, expect, it } from "@effect/vitest";
-import { RelayClientTracer } from "@t3tools/shared/relayTracing";
+
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -12,7 +11,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
-import * as Queue from "effect/Queue";
+
 import * as Random from "effect/Random";
 import * as Ref from "effect/Ref";
 import * as References from "effect/References";
@@ -21,16 +20,12 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Clock from "effect/Clock";
 import * as TestClock from "effect/testing/TestClock";
-import * as Tracer from "effect/Tracer";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
-import * as ConnectionCredentialStore from "./credentialStore.ts";
-import * as TokenStore from "../authorization/tokenStore.ts";
-import * as ClientCapabilities from "../platform/capabilities.ts";
-import * as ManagedRelay from "../relay/managedRelay.ts";
+
 import * as RpcHttp from "../rpc/http.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
-import { fetchEnvironmentSessionState } from "../state/session.ts";
+
 import type { ConnectionCatalogEntry, ConnectionRoute } from "./catalog.ts";
 import * as Connectivity from "./connectivity.ts";
 import { offTailnetHint } from "./diagnosis.ts";
@@ -52,10 +47,10 @@ import {
   type SupervisorConnectionState,
 } from "./model.ts";
 import * as RpcSession from "../rpc/session.ts";
-import { presentConnectionState } from "./presentation.ts";
+
 import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
-import { connectionRouteId, entryWithRoutes, isLearned, mergeLearnedRoutes } from "./routes.ts";
+import { connectionRouteId, entryWithRoutes, mergeLearnedRoutes } from "./routes.ts";
 
 const TARGET = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),
@@ -1770,8 +1765,7 @@ describe("EnvironmentSupervisor routes", () => {
       // adopts it once it answers, so settle the queue before asserting the takeover.
       for (let tick = 0; tick < 20; tick += 1) {
         yield* TestClock.adjust("1 second");
-        const tag = Option.getOrNull(yield* SubscriptionRef.get(supervisor.prepared))?.target
-          ._tag;
+        const tag = Option.getOrNull(yield* SubscriptionRef.get(supervisor.prepared))?.target._tag;
         if (tag === "BearerConnectionTarget") break;
       }
 
@@ -1781,17 +1775,6 @@ describe("EnvironmentSupervisor routes", () => {
       expect(yield* Ref.get(harness.releaseCount)).toBe(1);
     }).pipe(Effect.provide(TestClock.layer())),
   );
-
-  const directEndpointReports = [
-    "initial",
-    "late",
-    "late-delta",
-    "withdrawn",
-    "withdrawn-upgrade",
-    "omitted",
-    "retry",
-    "retry-disconnect",
-  ] as const;
 
   it.effect("drops the outcome of a route that learned routes replaced", () =>
     Effect.gen(function* () {

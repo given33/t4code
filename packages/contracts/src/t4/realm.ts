@@ -5,9 +5,9 @@ import type { PeerLinkTransport } from "../peerLink.ts";
 export const T4ProjectRealm = Schema.Literals(["personal", "company", "local-only"]);
 export type T4ProjectRealm = typeof T4ProjectRealm.Type;
 
-export const DEFAULT_COMPANY_GIT_HOST_SUFFIXES: ReadonlyArray<string> = [];
+const DEFAULT_COMPANY_GIT_HOST_SUFFIXES: ReadonlyArray<string> = [];
 
-export const PUBLIC_PERSONAL_GIT_HOST_SUFFIXES = [
+const PUBLIC_PERSONAL_GIT_HOST_SUFFIXES = [
   "github.com",
   "gitlab.com",
   "bitbucket.org",
@@ -64,7 +64,7 @@ function matchesDomainSuffix(hostname: string, domain: string): boolean {
   return hostname === normalizedDomain || hostname.endsWith(`.${normalizedDomain}`);
 }
 
-export function isCompanyGitHost(
+function isCompanyGitHost(
   hostOrHostname: string,
   extraCompanyHosts?: ReadonlyArray<string>,
 ): boolean {
@@ -77,13 +77,13 @@ export function isCompanyGitHost(
   return suffixes.some((suffix) => matchesDomainSuffix(hostname, suffix));
 }
 
-export function isPublicPersonalGitHost(hostOrHostname: string): boolean {
+function isPublicPersonalGitHost(hostOrHostname: string): boolean {
   const hostname = stripPortAndNormalizeHost(hostOrHostname);
   if (!hostname) return false;
   return PUBLIC_PERSONAL_GIT_HOST_SUFFIXES.some((suffix) => matchesDomainSuffix(hostname, suffix));
 }
 
-export function isPrivateOrLocalGitHost(hostOrHostname: string): boolean {
+function isPrivateOrLocalGitHost(hostOrHostname: string): boolean {
   const hostname = stripPortAndNormalizeHost(hostOrHostname);
   if (!hostname) return false;
   if (hostname === "localhost" || hostname === "::1" || /^127(?:\.\d{1,3}){3}$/.test(hostname)) {
@@ -108,7 +108,7 @@ export function isPrivateOrLocalGitHost(hostOrHostname: string): boolean {
   return hostname.includes(":") && /^(?:fc|fd|fe[89ab])[0-9a-f]{0,2}:/i.test(hostname);
 }
 
-export function extractRepositoryHosts(
+function extractRepositoryHosts(
   identity: RepositoryRealmInspectable | null | undefined,
 ): ReadonlyArray<string> {
   if (!identity) return [];

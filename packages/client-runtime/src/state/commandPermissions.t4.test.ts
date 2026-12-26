@@ -1,31 +1,34 @@
-import { requestGuarded, runStreamGuarded } from "../rpc/client.ts";
 import { EnvironmentSupervisor } from "../connection/supervisor.ts";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Option from "effect/Option";
-import * as Stream from "effect/Stream";
+
 import type { RpcSession } from "../rpc/session.ts";
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
-import { AuthAccessReadScope, AuthAccessWriteScope, AuthEnvironmentMaintainScope, AuthOrchestrationOperateScope, AuthTerminalOperateScope, AuthOrchestrationReadScope, AuthPreviewOperateScope, AuthProvidersManageScope, AuthSettingsWriteScope, AuthSourceControlWriteScope, type AuthSessionState } from "@t3tools/contracts/auth";
+import {
+  AuthAccessWriteScope,
+  AuthOrchestrationOperateScope,
+  AuthPreviewOperateScope,
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
+  type AuthSessionState,
+} from "@t3tools/contracts/auth";
 import { ThreadId, EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
-import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
+
 import { WS_METHODS } from "@t3tools/contracts/rpc";
-import type { PeerLinkSummary } from "@t3tools/contracts/peerLink";
-import * as Cause from "effect/Cause";
-import * as DateTime from "effect/DateTime";
+
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
+
 import * as Layer from "effect/Layer";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { EnvironmentRegistry } from "../connection/registry.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
 import { createEnvironmentRpcCommand, runAtomCommand } from "./runtime.ts";
-import { AVAILABLE_CONNECTION_STATE, BearerConnectionTarget } from "../connection/model.ts";
-import {
-  createPeerLinkEnvironmentAtoms,
-  createThreadHandoffEnvironmentAtoms,
-} from "./peerLinks.ts";
+import { AVAILABLE_CONNECTION_STATE } from "../connection/model.ts";
+import { createThreadHandoffEnvironmentAtoms } from "./peerLinks.ts";
 
 vi.mock("./session.ts", () => ({
   createEnvironmentSessionAtoms: () => ({ sessionStateAtom: sessions }),
@@ -51,7 +54,7 @@ const runtime = Atom.runtime(
     run: (_id: EnvironmentId, effect: Effect.Effect<unknown>) => effect,
   } as unknown as EnvironmentRegistry["Service"]),
 );
-const permissions = createCommandPermissions(runtime, WS_METHODS.scheduledTasksDelete);
+
 const setup = Effect.gen(function* () {
   const registry = AtomRegistry.make();
   registry.mount(sessions(env));

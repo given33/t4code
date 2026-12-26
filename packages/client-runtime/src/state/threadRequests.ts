@@ -148,7 +148,7 @@ const STANDARD_APPROVAL_OPTION_LABELS: Readonly<Record<string, string | Msg>> = 
 };
 
 /** Translates standard server-authored approval option labels while preserving dynamic/custom provider labels. */
-export function localizeApprovalOptionLabel(label: string, resolve: M = mSource): string {
+function localizeApprovalOptionLabel(label: string, resolve: M = mSource): string {
   const entry = Object.hasOwn(STANDARD_APPROVAL_OPTION_LABELS, label)
     ? STANDARD_APPROVAL_OPTION_LABELS[label]
     : undefined;

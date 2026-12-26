@@ -116,7 +116,7 @@ export function isLineReferenceQuery(query: string): boolean {
   return /[^:]:\d+(?:-\d+)?[^\w/\\]*$/u.test(query);
 }
 
-export function detectComposerPathTrigger(token: string, tokenStart: number, cursor: number) {
+function detectComposerPathTrigger(token: string, tokenStart: number, cursor: number) {
   return detectCjkComposerPathTrigger(token, tokenStart, cursor);
 }
 
@@ -126,7 +126,7 @@ const PULL_REQUEST_TRIGGER_PATTERN = new RegExp(
   "u",
 );
 
-export function detectComposerPullRequestTrigger(token: string, cursor: number) {
+function detectComposerPullRequestTrigger(token: string, cursor: number) {
   // Full-width @ starts a mention, even when followed by `#123`.
   if (/^[@＠\p{Sc}]/u.test(token)) return null;
   const match = PULL_REQUEST_TRIGGER_PATTERN.exec(token);

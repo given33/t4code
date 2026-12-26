@@ -12,7 +12,7 @@ import { DEFAULT_SERVER_SETTINGS, encodeSparseServerSettings } from "@t3tools/co
 import { splitSocketFrame } from "@t3tools/shared/socketFrameParts";
 import { expect } from "@effect/vitest";
 import * as Clock from "effect/Clock";
-import * as DateTime from "effect/DateTime";
+
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -40,12 +40,7 @@ import * as EnvironmentRegistry from "../../src/connection/registry.ts";
 import * as EnvironmentSupervisor from "../../src/connection/supervisor.ts";
 import * as RpcSession from "../../src/rpc/session.ts";
 import { makeEnvironmentServerConfigState } from "../../src/state/environmentServers.ts";
-import {
-  FakeWebSocket,
-  type FakeHost,
-  type FakeHostOptions,
-  type FakeRpcRequestFrame,
-} from "../FakeHost.ts";
+import { FakeWebSocket, type FakeHostOptions, type FakeRpcRequestFrame } from "../FakeHost.ts";
 import { Host, doStep, expectStep } from "./Actors.ts";
 import {
   awaitRef,
@@ -61,9 +56,6 @@ const encodeServerConfig = Schema.encodeSync(ServerConfig);
 const encodeServerConfigStreamEvent = Schema.encodeSync(ServerConfigStreamEvent);
 const encodeJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const encodeDefect = Schema.encodeSync(Schema.Defect());
-const decodeActivityReport = Schema.decodeUnknownSync(
-  Schema.toCodecJson(ClientActivityReportInput),
-);
 
 const snapshot = (config: ServerConfigType) => ({
   version: 1 as const,
@@ -245,9 +237,6 @@ const getBox = (state: ClientStoryState, box: HostRef): RpcBoxContext => {
   return ctx;
 };
 
-const resolveEnvId = (target: HostRef | string): EnvironmentId =>
-  typeof target === "string" ? EnvironmentId.make(target) : target.environmentId;
-
 const resolveSocket = (state: ClientStoryState, box: HostRef): FakeWebSocket => {
   const socket = getBox(state, box).directSocket ?? state.host(box).sockets.at(-1);
   if (socket === undefined) throw new Error(`No socket open on '${box.environmentId}'`);
@@ -281,82 +270,11 @@ const closeDirectSession = Effect.fn("RpcStory.closeDirectSession")(function* (c
   }
 });
 
-const closeActivityReporter = Effect.fn("RpcStory.closeActivityReporter")(function* (
-  actCtx: ActivityStoryContext,
-  expectedScope?: Scope.Closeable,
-) {
-  const scope = actCtx.reporterScope;
-  if (scope !== undefined && (expectedScope === undefined || scope === expectedScope)) {
-    actCtx.reporterScope = undefined;
-    yield* Scope.close(scope, Exit.void);
-  }
-});
-
 const requireStream = (state: ClientStoryState, box: HostRef, name: string): ActiveStreamHandle => {
   const handle = getBox(state, box).streams.get(name);
   if (handle === undefined) throw new Error(`No active stream '${name}' on '${box.environmentId}'`);
   return handle;
 };
-
-const requireActivity = (state: ClientStoryState) => {
-  const act = storyStore.get(state).activity.activity;
-  if (act === undefined) throw new Error("Background activity reporter has not been mounted yet");
-  return act;
-};
-
-const activityEntriesFor = (actCtx: ActivityStoryContext, box?: HostRef) =>
-  box === undefined
-    ? actCtx.deliveries
-    : actCtx.deliveries.filter((d) => d.envId === box.environmentId);
-
-const installActivityHandler = Effect.fn("RpcStory.installActivityHandler")(function* (
-  state: ClientStoryState,
-  host: FakeHost,
-) {
-  const actCtx = storyStore.get(state).activity;
-  if (actCtx.deliveryNotify === undefined) {
-    actCtx.deliveryNotify = yield* Queue.unbounded<void>();
-  }
-  if (actCtx.installedHosts.has(host.environmentId)) return;
-  actCtx.installedHosts.add(host.environmentId);
-  const envId = host.environmentId;
-  const notify = actCtx.deliveryNotify;
-
-  const record = (report: ClientActivityReportInput) =>
-    Clock.currentTimeMillis.pipe(
-      Effect.andThen((atMs) => {
-        host.activityReports.push(report);
-        actCtx.deliveries.push({ envId, report, visible: report.visible, atMs });
-        return Queue.offer(notify, undefined);
-      }),
-    );
-
-  host.setRpcHandler(WS_METHODS.serverReportClientActivity, ({ socket, request, interrupted }) =>
-    Effect.gen(function* () {
-      const report = decodeActivityReport(request.payload);
-      const mode = actCtx.deliveryModes.get(envId) ?? "normal";
-      if (mode === "delay-bg-2s" && !report.visible) {
-        yield* Effect.sleep("2 seconds");
-      } else if (mode === "slow-500ms") {
-        yield* Effect.sleep("500 millis");
-      } else if (mode === "fail-once" || mode === "fail-always") {
-        if (mode === "fail-once") actCtx.deliveryModes.set(envId, "normal");
-        yield* record(report);
-        socket.sendExitFailure(
-          request.id,
-          authErrorExit(mode === "fail-once" ? "transient" : "offline"),
-        );
-        return;
-      } else if (mode === "hang-once") {
-        actCtx.deliveryModes.set(envId, "normal");
-        yield* record(report);
-        return yield* Deferred.await(interrupted);
-      }
-      yield* record(report);
-      socket.sendExitSuccess(request.id, null);
-    }),
-  );
-});
 
 const runClientStream = <A, E>(
   stream: Stream.Stream<A, E>,

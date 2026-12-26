@@ -1,7 +1,10 @@
 import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
-import { ORCHESTRATION_PROTOCOL_VERSION, type ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import {
+  ORCHESTRATION_PROTOCOL_VERSION,
+  type ExecutionEnvironmentDescriptor,
+} from "@t3tools/contracts/environment";
 import type { ServerConfig, ServerConfigStreamEvent } from "@t3tools/contracts/server";
 import { describe, expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
@@ -13,7 +16,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
-import * as Result from "effect/Result";
+
 import * as Scheduler from "effect/Scheduler";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -43,12 +46,7 @@ import * as Connectivity from "./connectivity.ts";
 import * as ConnectionCredentialStore from "./credentialStore.ts";
 import * as ConnectionDriver from "./driver.ts";
 import type { RouteCheck } from "./driver.ts";
-import {
-  connectionRouteId,
-  connectionRouteKind,
-  connectionRoutes,
-  isRelayLearnedRoute,
-} from "./routes.ts";
+import { connectionRouteId, connectionRoutes } from "./routes.ts";
 import {
   ConnectionTransientError,
   ConnectionBlockedError,
@@ -65,17 +63,12 @@ import * as ConnectionProfileStore from "./profileStore.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import {
   PullRequestRoutingPermissions,
-  type StoredPullRequestRoutingPermission,
   makePullRequestRoutingPermissions,
 } from "./pullRequestRoutingPermissions.ts";
 import * as RpcSession from "../rpc/session.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
-import {
-  adoptDiscoveredEnvironments,
-  wakeBackedOffDiscoveredEnvironments,
-  watchDiscoveredCompatibility,
-} from "./layer.ts";
+import { watchDiscoveredCompatibility } from "./layer.ts";
 import * as RelayEnvironmentDiscovery from "../relay/discovery.ts";
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import { runDesktopCommitWithReconnectObserver } from "../state/server.ts";
@@ -86,12 +79,6 @@ const TARGET = new PrimaryConnectionTarget({
   label: "Test environment",
   httpBaseUrl: "https://environment.example.test",
   wsBaseUrl: "wss://environment.example.test",
-});
-const SECOND_TARGET = new PrimaryConnectionTarget({
-  environmentId: EnvironmentId.make("environment-2"),
-  label: "Second environment",
-  httpBaseUrl: "https://environment-2.example.test",
-  wsBaseUrl: "wss://environment-2.example.test",
 });
 
 const PREPARED: PreparedConnection = {
@@ -1500,25 +1487,6 @@ describe("EnvironmentRegistry routes", () => {
       }).pipe(Effect.provide(harness.layer), Effect.scoped);
     }),
   );
-
-  const makeRelayWithLan = () =>
-    makeHarness([RELAY_TARGET], [], [], {
-      directEndpoints: [{ kind: "lan", httpBaseUrl: LAN_PROFILE.httpBaseUrl }],
-    });
-  const discoverLan = Effect.gen(function* () {
-    const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-    yield* registry.start;
-    const route = yield* SubscriptionRef.changes(registry.entries).pipe(
-      Stream.map((entries) => {
-        const entry = entries.get(LAN_TARGET.environmentId);
-        return entry && connectionRoutes(entry).find(isRelayLearnedRoute);
-      }),
-      Stream.filter((route) => route !== undefined),
-      Stream.runHead,
-      Effect.map(Option.getOrThrow),
-    );
-    return connectionRouteId(route.target);
-  });
 
   it.effect(
     "saves a direct route when a later snapshot repeats an endpoint after a write failure",
