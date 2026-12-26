@@ -317,12 +317,6 @@ export default defineConfig({
     cache: taskCacheConfig,
     tasks: {
       ...cachedTestTasks(process.env.T3_CACHED_TESTS_FILE),
-      // The two knip passes read the same files and write nothing, so they run side by side.
-      "knip:check:all": {
-        command: 'node -e ""',
-        dependsOn: ["knip:check:files", "knip:check:exports"],
-        cache: false,
-      },
     },
   },
   resolve: {
