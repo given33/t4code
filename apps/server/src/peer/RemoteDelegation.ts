@@ -39,6 +39,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Tool from "effect/ai/Tool";
@@ -165,6 +166,8 @@ export class RemoteDelegation extends Context.Service<
         readonly title: string;
         readonly task: string;
         readonly queued?: boolean | undefined;
+        readonly sharedThread?: boolean | undefined;
+        readonly expectsOutput?: boolean | undefined;
         readonly clientRequestId?: string | undefined;
       },
     ) => Effect.Effect<{ readonly taskId: NodeId } | undefined, OrchestratorMcpFailure>;
@@ -175,6 +178,8 @@ export class RemoteDelegation extends Context.Service<
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
   }
 >()("t3/peer/RemoteDelegation") {}
+
+const encodeOutputJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 
 /** The other side refused because the thread there runs above this caller's modes. */
 const isModeRefusal = (error: OrchestratorMcpFailure) =>
@@ -735,6 +740,33 @@ const make = Effect.gen(function* () {
     reason?: string,
   ) => {
     const runId = remote.runId;
+    if (remote.sharedThread === true) {
+      if (runId === undefined) return Effect.void;
+      return forwarding
+        .readThread(scope, remote.environmentId, {
+          threadId: remote.threadId,
+          limit: 1,
+          runLimit: 50,
+        })
+        .pipe(
+          Effect.flatMap((read) => {
+            const matched = read.recentRuns.find((run) => run.runId === runId);
+            const stillActive =
+              read.thread.activeRunId === runId ||
+              (matched !== undefined && !isTerminal(matched.status));
+            return stillActive
+              ? forwarding
+                  .interruptThread(scope, remote.environmentId, {
+                    threadId: remote.threadId,
+                    runId,
+                    ...(reason === undefined ? {} : { reason }),
+                    clientRequestId: `${key}:${remote.threadId}`,
+                  })
+                  .pipe(Effect.asVoid)
+              : Effect.void;
+          }),
+        );
+    }
     if (runId === undefined) return stopThere(scope, remote, key, reason);
     return forwarding
       .readThread(scope, remote.environmentId, {
@@ -1028,19 +1060,21 @@ const make = Effect.gen(function* () {
         ((task.status === "cancelled" || task.status === "interrupted") &&
           remote.stoppedThere !== true)
       ) {
-        const count = remote.stopCount === undefined ? "stop" : `stop-${remote.stopCount}`;
-        // Named for its run too: a follow-up task shares the thread there and counts its own stops.
-        const key = remote.runId === undefined ? count : `${count}:${remote.runId}`;
-        yield* stopTaskThere(scope, remote, key).pipe(
-          // Its thread there now runs above what this side may touch, say
-          // because the parent here was lowered since; no retry changes that.
-          Effect.catchIf(isModeRefusal, (error) =>
-            Effect.logWarning("A linked environment refused to stop a delegated task", {
-              taskId,
-              reason: error.message,
-            }),
-          ),
-        );
+        if (remote.sharedThread !== true) {
+          const count = remote.stopCount === undefined ? "stop" : `stop-${remote.stopCount}`;
+          // Named for its run too: a follow-up task shares the thread there and counts its own stops.
+          const key = remote.runId === undefined ? count : `${count}:${remote.runId}`;
+          yield* stopTaskThere(scope, remote, key).pipe(
+            // Its thread there now runs above what this side may touch, say
+            // because the parent here was lowered since; no retry changes that.
+            Effect.catchIf(isModeRefusal, (error) =>
+              Effect.logWarning("A linked environment refused to stop a delegated task", {
+                taskId,
+                reason: error.message,
+              }),
+            ),
+          );
+        }
         yield* complete(
           parentThreadId,
           taskId,
@@ -1085,6 +1119,7 @@ const make = Effect.gen(function* () {
           // tasks to wake it for the answer, which a task here waits for too.
           // An older peer ignores this and reports the run alone.
           untilDelegatedWorkSettled: true,
+          ...(remote.expectsOutput === true ? { untilOutput: true } : {}),
         },
         canonicalJsonDigest([...questions].toSorted()),
       )
@@ -1175,11 +1210,19 @@ const make = Effect.gen(function* () {
           owner?.result == null
             ? yield* lastReply(scope, remote, runId, status === "failed", status === "completed")
             : { text: owner.result, executedModel: owner.executedModel };
+        const fallbackOutput =
+          remote.expectsOutput === true && waited.output !== undefined
+            ? yield* encodeOutputJson(waited.output).pipe(Effect.orElseSucceed(() => undefined))
+            : undefined;
+        const resolvedText =
+          reply.text !== undefined && reply.text.trim().length > 0
+            ? reply.text
+            : (fallbackOutput ?? reply.text ?? noReply);
         yield* complete(
           parentThreadId,
           taskId,
           terminalStatus(status),
-          reply.text ?? noReply,
+          resolvedText,
           "ran-out",
           undefined,
           { runId, executedModel: reply.executedModel },
@@ -1260,20 +1303,20 @@ const make = Effect.gen(function* () {
         input.clientRequestId ?? (yield* random.uuidV4())
       }`;
       if (task.result !== null) {
-        // Best effort: the result stands whether or not the stop gets there.
-        yield* stopThere(there, remote, key, reason).pipe(
-          Effect.andThen(
-            complete(
-              task.threadId,
-              task.id,
-              terminalStatus(task.status),
-              task.result,
-              "stopped",
-              remote.stopCount,
-            ),
-          ),
-          Effect.ignoreCause({ log: true }),
+        // Shared long-lived Bot threads must not receive a whole-thread stop once this task already finished.
+        const recordStopped = complete(
+          task.threadId,
+          task.id,
+          terminalStatus(task.status),
+          task.result,
+          "stopped",
+          remote.stopCount,
         );
+        yield* (
+          remote.sharedThread === true
+            ? recordStopped
+            : stopThere(there, remote, key, reason).pipe(Effect.andThen(recordStopped))
+        ).pipe(Effect.ignoreCause({ log: true }));
         return {
           taskId: task.id,
           status:
@@ -1424,6 +1467,8 @@ const make = Effect.gen(function* () {
           label: link?.label ?? input.environmentLabel ?? input.environmentId,
           title: input.title,
           ...(input.remoteRunId === null ? {} : { runId: input.remoteRunId }),
+          ...(input.sharedThread === true ? { sharedThread: true } : {}),
+          ...(input.expectsOutput === true ? { expectsOutput: true } : {}),
         },
         completionWake: "always",
         ...(input.queued === true ? { queued: true } : {}),
@@ -1453,7 +1498,7 @@ const make = Effect.gen(function* () {
         : yield* threads.getThreadRecords(parentThreadId, ["subagents"]).pipe(
             Effect.map(
               ({ subagents }) =>
-                subagents.find(
+                subagents.findLast(
                   (task) =>
                     task.remoteChild?.environmentId === input.environmentId &&
                     task.remoteChild.threadId === input.remoteThreadId &&

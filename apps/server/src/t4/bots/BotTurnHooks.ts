@@ -1,8 +1,9 @@
-import type { MessageId, ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MessageId, ProviderThreadId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
 
 export interface PreparedBotTurn {
   readonly contextText: string;
@@ -41,6 +42,12 @@ export interface BotTurnHooksImpl {
     readonly messageId: MessageId;
     readonly isWebhook: boolean;
   }) => Effect.Effect<boolean>;
+  readonly hasOpenBotInboxHold: (input: {
+    readonly threadId: ThreadId;
+    readonly runIds: ReadonlyArray<RunId>;
+    readonly sinceIso: string;
+  }) => Effect.Effect<boolean>;
+  readonly botStateChanges: Stream.Stream<"updated">;
 }
 
 export interface BotTurnHooksService extends BotTurnHooksImpl {
@@ -58,6 +65,8 @@ const noopImpl: BotTurnHooksImpl = {
           scheduledTaskId: input.scheduledTaskId,
         }).pipe(Effect.as(true))
       : Effect.succeed(true),
+  hasOpenBotInboxHold: () => Effect.succeed(false),
+  botStateChanges: Stream.empty,
 };
 
 export class BotTurnHooks extends Context.Reference<BotTurnHooksService>(
@@ -83,6 +92,9 @@ export const layer = Layer.effect(
         Ref.get(ref).pipe(Effect.flatMap((impl) => impl.recordScheduledGateCheck(input))),
       recordScheduledWake: (input) =>
         Ref.get(ref).pipe(Effect.flatMap((impl) => impl.recordScheduledWake(input))),
+      hasOpenBotInboxHold: (input) =>
+        Ref.get(ref).pipe(Effect.flatMap((impl) => impl.hasOpenBotInboxHold(input))),
+      botStateChanges: Stream.unwrap(Ref.get(ref).pipe(Effect.map((impl) => impl.botStateChanges))),
       register: (impl) => Ref.set(ref, impl),
     } satisfies BotTurnHooksService;
   }),

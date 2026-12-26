@@ -376,7 +376,11 @@ export const executeBotConsultation = Effect.fn("botConsultation.execute")(funct
         commandId: CommandId.make(`${commandId}:settle`),
         threadId: consultThreadId,
       })
-      .pipe(Effect.ignore),
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("botConsultation.cleanup settle failed", { consultThreadId, cause }),
+        ),
+      ),
   );
 
   const hardStopConsultThread = Effect.uninterruptible(
@@ -390,7 +394,11 @@ export const executeBotConsultation = Effect.fn("botConsultation.execute")(funct
           stopDelegatedTasks: true,
           reason: "Read-only Bot consultation ended",
         })
-        .pipe(Effect.ignore);
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("botConsultation.cleanup stop failed", { consultThreadId, cause }),
+          ),
+        );
       yield* threads
         .interruptThread({
           projectId: botShell.projectId,
@@ -400,7 +408,14 @@ export const executeBotConsultation = Effect.fn("botConsultation.execute")(funct
           followRestart: true,
           reason: "Read-only Bot consultation ended",
         })
-        .pipe(Effect.ignore);
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("botConsultation.cleanup interrupt failed", {
+              consultThreadId,
+              cause,
+            }),
+          ),
+        );
       yield* settleConsultThread;
     }),
   );
@@ -470,6 +485,7 @@ export const executeBotConsultation = Effect.fn("botConsultation.execute")(funct
         threadId: consultThreadId,
         runId: run.id,
         timeoutMs,
+        ...(params.outputSchema === undefined ? {} : { untilOutput: true }),
       })
       .pipe(
         Effect.map((waited) => ({ _tag: "waited" as const, waited })),
@@ -482,7 +498,7 @@ export const executeBotConsultation = Effect.fn("botConsultation.execute")(funct
         ),
       ),
     waitForPendingRequest.pipe(Effect.map(() => ({ _tag: "pending_request" as const }))),
-  ).pipe(Effect.onInterrupt(() => hardStopConsultThread));
+  ).pipe(Effect.onError(() => hardStopConsultThread));
 
   if (raceResult._tag === "pending_request" || raceResult.waited.run?.status === "waiting") {
     yield* hardStopConsultThread;

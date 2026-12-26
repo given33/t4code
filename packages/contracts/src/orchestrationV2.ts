@@ -1166,6 +1166,10 @@ export const OrchestrationV2RemoteTaskChild = Schema.Struct({
    * one owed, so each reaches the thread there once however often it is sent.
    */
   stopCount: Schema.optional(NonNegativeInt),
+  /** True when the task runs in a shared long-lived thread (such as a Bot 1v1 main chat). */
+  sharedThread: Schema.optional(Schema.Boolean),
+  /** True when the caller requested structured output via `outputSchema`. */
+  expectsOutput: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2RemoteTaskChild = typeof OrchestrationV2RemoteTaskChild.Type;
 

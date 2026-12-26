@@ -97,6 +97,7 @@ import {
 import { contextBoundaryOrdinal } from "./contextBoundary.ts";
 import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as BotTurnHooks from "../t4/bots/BotTurnHooks.ts";
 import { ThreadWorktreeRestore } from "../workspace/restoreMissingWorktree.ts";
 import { checkOutput, outputRequestProblem } from "./runOutput.ts";
 
@@ -733,6 +734,7 @@ const isRuntimeRequestId = Schema.is(RuntimeRequestId);
 
 const make = Effect.gen(function* () {
   const observe = yield* HistoryReads.HistoryReads;
+  const botTurnHooks = yield* BotTurnHooks.BotTurnHooks;
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
@@ -1411,6 +1413,7 @@ const make = Effect.gen(function* () {
         }
       }
       const owesOutput =
+        !untilDelegatedWorkSettled &&
         input.untilOutput === true &&
         run.status === "completed" &&
         run.outputSchema !== undefined &&
@@ -1573,11 +1576,18 @@ const make = Effect.gen(function* () {
         return last;
       });
       const progress = delegatedTaskProgress(records);
+      const checkBotInboxHold = () =>
+        botTurnHooks.hasOpenBotInboxHold({
+          threadId: input.threadId,
+          runIds: records.runs.map((r) => r.id),
+          sinceIso: DateTime.formatIso(anchorRun.requestedAt),
+        });
       // A thread rolled back past all its work, with nothing left running, has no answer to wait for.
       if (
         progress.resultRun === undefined &&
         records.runs.every((run) => isTerminalRunStatus(run.status))
       ) {
+        if (yield* checkBotInboxHold()) return { resultRun: undefined, runs: records.runs };
         return { resultRun: latestRun(records), runs: records.runs };
       }
       if (progress.state !== "result_available" || progress.resultRun === undefined)
@@ -1597,10 +1607,18 @@ const make = Effect.gen(function* () {
         const pending = yield* orchestrator
           .delegatedTaskResultPending(input.threadId, undefined, watchContinuation)
           .pipe(Effect.mapError(loadError));
-        return {
-          resultRun: pending ? undefined : yield* reportingRun(resultRun),
-          runs: records.runs,
-        };
+        if (pending) return { resultRun: undefined, runs: records.runs };
+        const chosen = yield* reportingRun(resultRun);
+        if (yield* checkBotInboxHold()) return { resultRun: undefined, runs: records.runs };
+        if (
+          input.untilOutput === true &&
+          chosen.status === "completed" &&
+          chosen.outputSchema !== undefined &&
+          chosen.output === undefined
+        ) {
+          return { resultRun: undefined, runs: records.runs };
+        }
+        return { resultRun: chosen, runs: records.runs };
       }
       const pending = yield* Effect.findFirst(
         all.runs.filter((run) =>
@@ -1610,11 +1628,21 @@ const make = Effect.gen(function* () {
         ),
         orchestrator.restartContinuationPending,
       );
-      if (Option.isSome(pending)) watchContinuation(pending.value);
-      return {
-        resultRun: Option.isSome(pending) ? undefined : yield* reportingRun(resultRun),
-        runs: records.runs,
-      };
+      if (Option.isSome(pending)) {
+        watchContinuation(pending.value);
+        return { resultRun: undefined, runs: records.runs };
+      }
+      const chosen = yield* reportingRun(resultRun);
+      if (yield* checkBotInboxHold()) return { resultRun: undefined, runs: records.runs };
+      if (
+        input.untilOutput === true &&
+        chosen.status === "completed" &&
+        chosen.outputSchema !== undefined &&
+        chosen.output === undefined
+      ) {
+        return { resultRun: undefined, runs: records.runs };
+      }
+      return { resultRun: chosen, runs: records.runs };
     });
     const blockingQuestions = Effect.fnUntraced(function* (
       runs: ReadonlyArray<OrchestrationV2Run>,
@@ -1755,6 +1783,7 @@ const make = Effect.gen(function* () {
       ),
     ).pipe(
       Stream.merge(steerDeliverySettled),
+      Stream.merge(untilDelegatedWorkSettled ? botTurnHooks.botStateChanges : Stream.empty),
       Stream.mapEffect(() => readRuns.pipe(Effect.flatMap(evaluate))),
       Stream.filter((current) => current.settled),
       Stream.runHead,

@@ -153,6 +153,8 @@ export const attachRemoteBotAskDelegation = Effect.fn("botAsk.attachRemoteDelega
       title: `Task @${result.botSlug}: ${taskTitlePreview(params.task)}`,
       task: params.task,
       queued: result.runDelivery === "queued",
+      ...(result.deliveryMode === "bot_thread" ? { sharedThread: true } : {}),
+      ...(params.outputSchema === undefined ? {} : { expectsOutput: true }),
       ...(params.clientRequestId === undefined ? {} : { clientRequestId: params.clientRequestId }),
     },
   );

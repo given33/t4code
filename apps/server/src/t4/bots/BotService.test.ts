@@ -3005,3 +3005,349 @@ it.effect(
       expect(alarmRow?.alarm_reason).toBe("Rescheduled during dispatch");
     }).pipe(Effect.provide(makeBotTestLayer())),
 );
+
+it.effect(
+  "holds waitForThread across open Bot inbox decisions, scopes sharedThread remote cancel, and passes untilOutput on consult",
+  () =>
+    Effect.suspend(() => {
+      const projectId = ProjectId.make("project-1");
+      const remoteEnvId = EnvironmentId.make("env-remote-home");
+      const scriptedAdapter = McpToolkitSupport.makeScriptedProviderAdapter({
+        instanceId,
+        driver: ProviderDriverKind.make("codex"),
+        model: "gpt-5",
+        cwd: process.cwd(),
+        capabilities: CodexProviderCapabilities,
+        turns: [],
+      });
+
+      const mcpBase = McpToolkitSupport.makeMcpTestBaseLayer({
+        name: "group3-regressions",
+        runEffectWorker: true,
+        botTurnHooks: BotTurnHooks.layer,
+        adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([scriptedAdapter]),
+      });
+      const realmLayer = Layer.succeed(
+        RealmGate.RealmGate,
+        RealmGate.RealmGate.of({
+          extraCompanyHosts: [],
+          extraPersonalHosts: [],
+          projectRealm: () => Effect.succeed("personal" as const),
+          classifyIdentity: () => "personal",
+        }),
+      );
+      const peerInfra = RemoteDelegation.layer.pipe(
+        Layer.provideMerge(PeerForwarding.layer),
+        Layer.provideMerge(Layer.succeed(PeerLinks.LoopbackHost, (host) => host === "localhost")),
+        Layer.provideMerge(realmLayer),
+        Layer.provideMerge(mcpBase),
+      );
+      const taskInfra = ThreadTaskService.layer.pipe(
+        Layer.provideMerge(ThreadTaskReactor.layer),
+        Layer.provideMerge(ActiveWaitBus.layer),
+        Layer.provideMerge(T4Sqlite.layerMemory),
+        Layer.provideMerge(peerInfra),
+      );
+      const botLayer = BotService.layer.pipe(
+        Layer.provideMerge(BotInboxDelivery.layerTest(() => Effect.succeed({ delivered: true }))),
+        Layer.provideMerge(BotBus.layer),
+        Layer.provideMerge(taskInfra),
+      );
+      const layer = Layer.mergeAll(
+        Access.HandlersLayer.layer(BotToolkit.layer),
+        Access.HandlersLayer.layer(ThreadToolkitHandlers.layer),
+      ).pipe(Layer.provideMerge(botLayer));
+
+      return Effect.gen(function* () {
+        const projectStore = yield* ProjectStore.ProjectStoreV2;
+        const nowIso = "2026-12-25T10:00:00.000Z";
+        yield* projectStore.apply({
+          sequence: 1,
+          eventId: EventId.make("seed:group3-project"),
+          aggregateKind: "project",
+          aggregateId: projectId,
+          occurredAt: nowIso,
+          commandId: null,
+          causationEventId: null,
+          correlationId: null,
+          metadata: {},
+          type: "project.created",
+          payload: {
+            projectId,
+            title: "Group 3 App",
+            workspaceRoot: process.cwd(),
+            defaultModelSelection: { instanceId, model: "gpt-5" },
+            scripts: [],
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          },
+        });
+
+        const orch = yield* Orchestrator.OrchestratorV2;
+        const bots = yield* BotService.BotService;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const forwarding = yield* PeerForwarding.PeerForwarding;
+        const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
+        const botThread = ThreadId.make("bot-thread-group3");
+        const callerThread = ThreadId.make("caller-thread-group3");
+        for (const [id, title] of [
+          [botThread, "Group 3 Bot"],
+          [callerThread, "Caller"],
+        ] as const) {
+          yield* orch.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make(`cmd:create:${id}`),
+            threadId: id,
+            projectId,
+            title,
+            modelSelection: { instanceId, model: "gpt-5" },
+            runtimeMode: "approval-required",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            createdBy: "user",
+            creationSource: "web",
+          });
+        }
+        yield* bots.upsertBot({
+          threadId: botThread,
+          projectId,
+          name: "Group 3 Bot",
+          autonomyLevel: "bounded",
+        });
+
+        // 1) Shared remote Bot task cancellation never issues whole-thread stop: true.
+        const callerSent = yield* threads.sendToThread({
+          projectId,
+          threadId: callerThread,
+          messageId: MessageId.make("msg-group3-caller"),
+          commandId: CommandId.make("cmd-group3-caller"),
+          mode: "queue",
+          createdBy: "user",
+          creationSource: "web",
+          text: "Ask shared remote bot",
+          attachments: [],
+        });
+        const callerRootNodeId = callerSent.run.rootNodeId!;
+        const interruptCalls: Array<{
+          readonly stop?: boolean | undefined;
+          readonly runId?: RunId | undefined;
+        }> = [];
+        using _readSpy = vi.spyOn(forwarding, "readThread").mockImplementation(() =>
+          Effect.succeed({
+            thread: {
+              threadId: ThreadId.make("remote-bot-shared"),
+              projectId,
+              title: "Shared Bot",
+              model: "gpt-5",
+              providerInstanceId: instanceId,
+              runtimeMode: "approval-required" as const,
+              interactionMode: "default" as const,
+              status: "running" as const,
+              activeRunId: RunId.make("other-active-run"),
+              archived: false,
+              itemCount: 1,
+              createdAt: "2026-12-25T10:00:00.000Z",
+              updatedAt: "2026-12-25T10:00:00.000Z",
+            },
+            items: [],
+            recentRuns: [
+              {
+                runId: RunId.make("remote-run-completed"),
+                ordinal: 1,
+                status: "completed" as const,
+                model: "gpt-5",
+                requestedAt: "2026-12-25T10:00:00.000Z",
+                startedAt: "2026-12-25T10:00:00.000Z",
+                completedAt: "2026-12-25T10:01:00.000Z",
+              },
+              {
+                runId: RunId.make("other-active-run"),
+                ordinal: 2,
+                status: "running" as const,
+                model: "gpt-5",
+                requestedAt: "2026-12-25T10:02:00.000Z",
+                startedAt: "2026-12-25T10:02:00.000Z",
+                completedAt: null,
+              },
+            ],
+            hasMore: false,
+            nextPosition: null,
+          } as never),
+        );
+        using _interruptSpy = vi
+          .spyOn(forwarding, "interruptThread")
+          .mockImplementation((_scope, _envId, input) => {
+            interruptCalls.push({ stop: input.stop, runId: input.runId });
+            return Effect.succeed({
+              threadId: input.threadId,
+              runId: input.runId ?? null,
+              interrupted: true,
+            } as never);
+          });
+
+        const reqDispatched = yield* orch.dispatch({
+          type: "delegated_task.remote.request",
+          commandId: CommandId.make("cmd:group3-shared-remote-task"),
+          parentThreadId: callerThread,
+          parentRunId: callerSent.run.id,
+          parentNodeId: callerRootNodeId,
+          task: "Shared remote Bot task",
+          title: "Shared remote Bot task",
+          driver: ProviderDriverKind.make("remote"),
+          modelSelection: { instanceId, model: "gpt-5" },
+          remoteChild: {
+            environmentId: remoteEnvId,
+            threadId: ThreadId.make("remote-bot-shared"),
+            label: "Home Mac",
+            runId: RunId.make("remote-run-completed"),
+            sharedThread: true,
+          },
+          completionWake: "always",
+        });
+        const realTaskEvent = reqDispatched.storedEvents.find(
+          (stored) => stored.event.type === "subagent.updated",
+        );
+        const realTask =
+          realTaskEvent?.event.type === "subagent.updated" ? realTaskEvent.event.payload : null;
+        expect(realTask).not.toBeNull();
+
+        const parentScope = {
+          environmentId: EnvironmentId.make("local"),
+          requestNamespace: "test-group3",
+          thread: {
+            threadId: callerThread,
+            providerSessionId: "sess-group3",
+            providerInstanceId: instanceId,
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration" as const]),
+          issuedAt: 0,
+        };
+        yield* remoteDelegation.cancel(
+          parentScope,
+          { ...realTask!, status: "completed", result: "Done." },
+          {},
+        );
+        expect(interruptCalls).toEqual([]);
+
+        yield* remoteDelegation.cancel(parentScope, realTask!, {});
+        expect(interruptCalls).toEqual([]);
+
+        // 2) waitForThread with untilDelegatedWorkSettled + untilOutput holds across open Decision Card and follows round 2 output.
+        const sent = yield* threads.sendToThread({
+          projectId,
+          threadId: botThread,
+          messageId: MessageId.make("msg-group3-r1"),
+          commandId: CommandId.make("cmd-group3-r1"),
+          mode: "queue",
+          createdBy: "agent",
+          creationSource: "mcp",
+          text: "Do stateful work",
+          attachments: [],
+          outputSchema: {
+            type: "object",
+            properties: { done: { type: "boolean" } },
+            required: ["done"],
+          },
+        });
+        const card = yield* bots.submitInboxAsBot(botThread, sent.run.id, {
+          level: "decision",
+          title: "Proceed?",
+          summaryMd: "Need go-ahead.",
+          options: [
+            { id: "yes", label: "Yes" },
+            { id: "no", label: "No" },
+          ],
+        });
+        const runDoneAt = yield* DateTime.now;
+        yield* updateRun(botThread, sent.run.id, {
+          status: "completed",
+          startedAt: runDoneAt,
+          completedAt: runDoneAt,
+        });
+        const heldFiber = yield* threads
+          .waitForThread({
+            projectId,
+            threadId: botThread,
+            runId: sent.run.id,
+            timeoutMs: 100,
+            untilDelegatedWorkSettled: true,
+            untilOutput: true,
+          })
+          .pipe(Effect.forkChild);
+        yield* Effect.yieldNow;
+        yield* TestClock.adjust("150 millis");
+        const heldWait = yield* Fiber.join(heldFiber);
+        expect(heldWait.timedOut).toBe(true);
+
+        const liveFiber = yield* threads
+          .waitForThread({
+            projectId,
+            threadId: botThread,
+            runId: sent.run.id,
+            timeoutMs: 5_000,
+            untilDelegatedWorkSettled: true,
+            untilOutput: true,
+          })
+          .pipe(Effect.forkChild);
+        yield* Effect.yieldNow;
+
+        const resumed = yield* bots.respondInbox({
+          inboxId: card.item.id,
+          selectedOptionId: "yes",
+        });
+        expect(resumed.wokeBot).toBe(true);
+        const runsAfterResume = (yield* orch.getThreadRecords(botThread, ["runs"])).runs;
+        const round2Run = runsAfterResume.find(
+          (run) => run.userMessageId === `message:t4-bot-inbox-answer:${card.item.id}`,
+        )!;
+        expect(round2Run).toBeDefined();
+        yield* updateRun(botThread, round2Run.id, {
+          status: "completed",
+          startedAt: runDoneAt,
+          completedAt: runDoneAt,
+          output: { value: { done: true }, submittedAt: nowIso },
+        });
+        const finalWait = yield* Fiber.join(liveFiber);
+        expect(finalWait.timedOut).toBe(false);
+        expect(finalWait.resultRun?.id).toBe(round2Run.id);
+        expect(finalWait.resultRun?.output?.value).toEqual({ done: true });
+
+        // 3) t4_bot_consult with outputSchema forwards untilOutput: true to waitForThread.
+        let sawConsultUntilOutput = false;
+        const origWaitForThread = threads.waitForThread;
+        using _waitSpy = vi.spyOn(threads, "waitForThread").mockImplementation((input) => {
+          if (input.threadId !== botThread && input.threadId !== callerThread) {
+            sawConsultUntilOutput = input.untilOutput === true;
+            return Effect.succeed({
+              threadId: input.threadId,
+              run: null,
+              timedOut: true,
+            });
+          }
+          return origWaitForThread(input);
+        });
+        const consultRes = yield* withCallerScope(
+          callerThread,
+          Effect.gen(function* () {
+            const tk = yield* BotToolkit.BotToolkit;
+            return (yield* tk
+              .handle("t4_bot_consult", {
+                target: botThread,
+                question: "Return schema output",
+                outputSchema: {
+                  type: "object",
+                  properties: { ok: { type: "boolean" } },
+                  required: ["ok"],
+                },
+                timeoutMs: 2_000,
+              })
+              .pipe(Stream.unwrap, Stream.runCollect)).at(-1)!;
+          }),
+        );
+        expect(consultRes).toBeDefined();
+        expect(sawConsultUntilOutput).toBe(true);
+      }).pipe(Effect.provide(layer), Effect.scoped);
+    }),
+);

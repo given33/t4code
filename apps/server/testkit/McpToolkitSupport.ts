@@ -224,7 +224,14 @@ export const makeMcpTestBaseLayer = (options?: {
   );
   const layerThreads = ThreadManagementService.layer.pipe(
     Layer.provideMerge(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
-    Layer.provideMerge(Layer.mergeAll(layerOrchestrator, layerSettings, layerManagedPolicy)),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        layerOrchestrator,
+        layerSettings,
+        layerManagedPolicy,
+        ...(options?.botTurnHooks === undefined ? [] : [options.botTurnHooks]),
+      ),
+    ),
     Layer.provideMerge(EventSink.layer.pipe(Layer.provide(layerStores))),
     Layer.provideMerge(layerStores),
     Layer.provideMerge(layerSecrets),

@@ -3234,12 +3234,44 @@ const make = Effect.gen(function* () {
     return outcome !== "failed";
   });
 
+  const hasOpenBotInboxHold = Effect.fnUntraced(
+    function* (input: {
+      readonly threadId: ThreadId;
+      readonly runIds: ReadonlyArray<RunId>;
+      readonly sinceIso: string;
+    }) {
+      const sql = yield* getSql;
+      const runIds = input.runIds.length > 0 ? input.runIds : [""];
+      const rows = yield* sql<{ readonly id: T4BotInboxId }>`
+        SELECT id FROM t4_bot_inbox
+        WHERE COALESCE(resume_thread_id, bot_thread_id) = ${input.threadId}
+          AND (
+            (resolution_status = 'open' AND level IN ('decision', 'question'))
+            OR (resolution_status = 'answered' AND resume_status = 'pending')
+          )
+          AND (
+            (${input.runIds.length > 0 ? 1 : 0} = 1 AND origin_run_id IN ${sql.in(runIds)})
+            OR (origin_run_id IS NULL AND created_at >= ${input.sinceIso})
+          )
+        LIMIT 1
+      `;
+      return rows.length > 0;
+    },
+    Effect.orElseSucceed(() => false),
+  );
+
+  const botStateChanges: Stream.Stream<"updated"> = Stream.unwrap(
+    bus.subscribe.pipe(Effect.map(Stream.fromSubscription)),
+  );
+
   const turnHooks = yield* BotTurnHooks.BotTurnHooks;
   yield* turnHooks.register({
     isOnDutyBot,
     prepareBotTurn,
     recordScheduledGateCheck,
     recordScheduledWake,
+    hasOpenBotInboxHold,
+    botStateChanges,
   });
 
   const listDirectory = Effect.fn("BotService.listDirectory")(function* (input: {
