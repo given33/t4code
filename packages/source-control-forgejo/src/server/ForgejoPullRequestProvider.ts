@@ -453,11 +453,20 @@ export const make = Effect.gen(function* () {
         // asked for. The service narrows the rest.
         const single = filters?.labels?.find((group) => group.length === 1)?.[0];
         if (single !== undefined) {
-          const labels = yield* readLabels(input);
-          const matches = labels.all.filter(
-            (candidate) => candidate.name.toLowerCase() === single.trim().toLowerCase(),
+          // The filter is only a narrowing hint, so an unreadable label list just skips it.
+          const labels = yield* Effect.catchIf(
+            readLabels(input),
+            (error) => error.reason !== "unauthenticated",
+            () => Effect.void,
           );
-          if (matches.length === 1) params.set("labels", String(matches[0]!.id));
+          const ids = new Set(
+            (labels?.all ?? [])
+              .filter((candidate) => candidate.name.toLowerCase() === single.trim().toLowerCase())
+              .map((candidate) => candidate.id),
+          );
+          // A name shared by a repository and an organization label is ambiguous: filter by neither.
+          const [id] = ids;
+          if (ids.size === 1 && id !== undefined) params.set("labels", String(id));
         }
         if (filters?.author !== undefined)
           params.set("poster", resolvePullRequestAuthorFilter(filters.author, input.viewer));
