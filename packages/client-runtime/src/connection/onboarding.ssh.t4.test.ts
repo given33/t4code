@@ -48,7 +48,9 @@ describe("SSH route onboarding (T4 persistence rollback)", () => {
         Layer.succeed(ClientCapabilities.ClientPresentation, { metadata: {} }),
         FetchHttpClient.layer,
         Layer.mock(RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization)({}),
-        Layer.mock(Persistence.ConnectionTargetStore)({
+        Layer.succeed(Persistence.ConnectionTargetStore, {
+          listLastConnectedRoutes: Effect.succeed(new Map<EnvironmentId, string>()),
+          listRemoved: Effect.succeed([]),
           list: Effect.succeed([saved]),
           listDisabled: Effect.succeed([]),
           listDismissed: Effect.succeed([]),

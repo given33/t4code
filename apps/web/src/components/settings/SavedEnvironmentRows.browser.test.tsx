@@ -22,33 +22,33 @@ function setup() {
   server.answer = Promise.resolve();
 }
 
-vi.mock(import("~/connection/runtime"), async (original) => {
-  const { Atom } = await import("effect/reactivity");
-  const Layer = await import("effect/Layer");
-  return { ...(await original()), connectionAtomRuntime: Atom.runtime(Layer.empty) as never };
-});
-vi.mock(import("~/cloud/linkEnvironment"), async (original) => {
+vi.mock(import("@t3tools/client-runtime/cloud-link"), async (original) => {
+  const Atom = await import("effect/reactivity/Atom");
   const Effect = await import("effect/Effect");
   return {
     ...(await original()),
-    readCloudLinkState: () =>
-      Effect.gen(function* () {
-        server.started += 1;
-        yield* Effect.promise(() => server.answer);
-        return {
-          linked: true,
-          cloudUserId: "account-1",
-          relayUrl: "https://relay.example.com",
-          relayIssuer: "https://relay.example.com",
-          managedTunnelActive: server.managedTunnelActive,
-          publishAgentActivity: false,
-        } satisfies EnvironmentCloudLinkStateResult;
-      }).pipe(
-        Effect.onInterrupt(() =>
-          Effect.sync(() => {
-            server.interrupted += 1;
-          }),
-        ),
+    createCloudLinkStateAtom: () =>
+      Atom.family((_environmentId: EnvironmentId) =>
+        Atom.make(
+          Effect.gen(function* () {
+            server.started += 1;
+            yield* Effect.promise(() => server.answer);
+            return {
+              linked: true,
+              cloudUserId: "account-1",
+              relayUrl: "https://relay.example.com",
+              relayIssuer: "https://relay.example.com",
+              managedTunnelActive: server.managedTunnelActive,
+              publishAgentActivity: false,
+            } satisfies EnvironmentCloudLinkStateResult;
+          }).pipe(
+            Effect.onInterrupt(() =>
+              Effect.sync(() => {
+                server.interrupted += 1;
+              }),
+            ),
+          ),
+        ).pipe(Atom.swr({ staleTime: 5_000, revalidateOnMount: true })),
       ),
   };
 });

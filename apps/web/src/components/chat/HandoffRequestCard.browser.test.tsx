@@ -27,7 +27,7 @@ const state = vi.hoisted(() => ({
   options: [] as Array<Record<string, unknown>>,
   sourceProject: null as Record<string, unknown> | null,
   projects: [] as Array<Record<string, unknown>>,
-  threadShell: null as Record<string, unknown> | null,
+  threadWorkspace: null as Record<string, unknown> | null,
 }));
 
 vi.mock("~/state/server", async () => {
@@ -64,7 +64,7 @@ vi.mock("~/state/session", () => ({ useEnvironmentsWithScope: () => new Set() })
 vi.mock("~/state/entities", () => ({
   useProject: () => state.sourceProject,
   useProjects: () => state.projects,
-  useThreadShell: () => state.threadShell,
+  useThreadWorkspace: () => state.threadWorkspace,
 }));
 vi.mock("~/hooks/useAddProjectTargets", () => ({ useAddProjectTargets: () => [] }));
 vi.mock("~/hooks/useLogicalProjectEnvironments", () => ({
@@ -86,7 +86,7 @@ function withCardState(overrides?: {
   options?: Array<Record<string, unknown>>;
   sourceProject?: Record<string, unknown> | null;
   projects?: Array<Record<string, unknown>>;
-  threadShell?: Record<string, unknown> | null;
+  threadWorkspace?: Record<string, unknown> | null;
 }): Disposable {
   state.start.mockClear();
   state.cancel.mockClear();
@@ -94,7 +94,7 @@ function withCardState(overrides?: {
   state.options = overrides?.options ?? defaultOptions();
   state.sourceProject = overrides?.sourceProject ?? null;
   state.projects = overrides?.projects ?? [];
-  state.threadShell = overrides?.threadShell ?? null;
+  state.threadWorkspace = overrides?.threadWorkspace ?? null;
   return {
     [Symbol.dispose]: () => {
       state.start.mockClear();
@@ -103,7 +103,7 @@ function withCardState(overrides?: {
       state.options = defaultOptions();
       state.sourceProject = null;
       state.projects = [];
-      state.threadShell = null;
+      state.threadWorkspace = null;
     },
   };
 }
@@ -154,7 +154,7 @@ it("requires an explicit pick when an older server omits projectChoices", async 
         projectSelectionRequired: true,
       },
     ],
-    threadShell: { projectId: "source-project" },
+    threadWorkspace: { projectId: "source-project" },
     sourceProject: {
       id: "source-project",
       environmentId: source,

@@ -103,11 +103,7 @@ describe("DesktopAutoUpdateCoordinator", () => {
       const installButton = page.getByRole("button", { name: "Install now" });
       await expect.element(installButton).toBeVisible();
       await userEvent.click(installButton);
-      expect(mocks.installLocalUpdate).toHaveBeenCalledWith(
-        window.desktopBridge,
-        undefined,
-        "0.1.12-t4.18",
-      );
+      expect(mocks.installLocalUpdate).toHaveBeenCalledWith(window.desktopBridge, "0.1.12-t4.18");
 
       // Move deadline inside the 60-second lead window to fire the imminent restart warning.
       await publish({
