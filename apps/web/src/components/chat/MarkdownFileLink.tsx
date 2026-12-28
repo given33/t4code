@@ -276,40 +276,30 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       const openInDiff = resolveOpenInDiff?.() ?? null;
       const clicked = await api.contextMenu.show(
         [
-          ...(onOpenMedia
-            ? ([{ id: "preview-media", label: gt`Preview media`, icon: "eye" }] as const)
-            : []),
-          ...(openInDiff
-            ? ([{ id: "open-in-diff", label: gt`Open diff`, icon: "git-branch" }] as const)
-            : []),
-          ...(onOpen
-            ? ([{ id: "open", label: openInEditorMenuLabel, icon: "file-text" }] as const)
-            : []),
+          ...(onOpenMedia ? ([{ id: "preview-media", label: gt`Preview media` }] as const) : []),
+          ...(openInDiff ? ([{ id: "open-in-diff", label: gt`Open diff` }] as const) : []),
+          ...(onOpen ? ([{ id: "open", label: openInEditorMenuLabel }] as const) : []),
           ...(onOpenInBrowser
             ? ([
                 {
                   id: "open-in-browser",
                   label: gt`Open in integrated browser`,
-                  icon: "globe",
                 },
               ] as const)
             : []),
-          ...(onReveal && revealLabel
-            ? ([{ id: "reveal", label: revealLabel, icon: "folder-tree" }] as const)
-            : []),
+          ...(onReveal && revealLabel ? ([{ id: "reveal", label: revealLabel }] as const) : []),
           ...(onDownload && !isDirectory
             ? ([
                 {
                   id: "download",
                   label: gt({ context: "verb, saves a file" })`Download`,
-                  icon: "download",
                 },
               ] as const)
             : []),
           ...(onCopyFile && !isDirectory
-            ? ([{ id: "copy-file", label: gt`Copy file`, icon: "copy" }] as const)
+            ? ([{ id: "copy-file", label: gt`Copy file` }] as const)
             : []),
-          ...copyItems.map(({ id, label }) => ({ id, label, icon: "copy" })),
+          ...copyItems.map(({ id, label }) => ({ id, label })),
         ] as const,
         position,
         source,

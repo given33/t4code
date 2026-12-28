@@ -281,9 +281,7 @@ export default function FileBrowserPanel({
         const clicked = await api.contextMenu.show(
           [
             ...(isFile ? [{ id: "open-in-new-tab", label: gt`Open in new tab` }] : []),
-            ...(canOpenPreview
-              ? [{ id: "open-preview", label: gt`Open preview`, icon: "eye" }]
-              : []),
+            ...(canOpenPreview ? [{ id: "open-preview", label: gt`Open preview` }] : []),
             ...fileMenuItems,
             ...(downloadFile && item.kind !== "directory"
               ? [
@@ -293,16 +291,15 @@ export default function FileBrowserPanel({
                       count > 1
                         ? gt`${plural({ count }, { one: part`Download ${{ count }} file`, other: part`Download ${{ count }} files` })}`
                         : gt({ context: "verb, saves a file" })`Download`,
-                    icon: "download",
                   },
                 ]
               : []),
             ...(copyFile && item.kind !== "directory"
-              ? [{ id: "copy-file", label: gt`Copy file`, icon: "copy" }]
+              ? [{ id: "copy-file", label: gt`Copy file` }]
               : []),
-            { id: "copy-path", label: gt`Copy path`, icon: "copy" },
-            { id: "copy-mention", label: gt`Copy mention`, icon: "hash" },
-            { id: "add-to-chat", label: gt`Add to chat`, icon: "message-square-plus" },
+            { id: "copy-path", label: gt`Copy path` },
+            { id: "copy-mention", label: gt`Copy mention` },
+            { id: "add-to-chat", label: gt`Add to chat` },
           ],
           position,
           pointerIsFresh ? pointer.source : undefined,

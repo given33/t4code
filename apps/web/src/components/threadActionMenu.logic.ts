@@ -570,7 +570,7 @@ export function buildThreadActionMenuItems(
           {
             id: "popout" as const,
             label: resolve(msg("Pop out into window")),
-            icon: "window-plus",
+            icon: "square-arrow-out-up-right",
           },
         ]
       : []),
@@ -637,7 +637,7 @@ export function buildThreadActionMenuItems(
         ]
       : []),
     ...(state.hasCompletedRun && !state.isRunning
-      ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")), icon: "eye" }]
+      ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")), icon: "mail-open" }]
       : []),
     ...(state.canShareWithGuest
       ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest")), icon: "user-plus" }]

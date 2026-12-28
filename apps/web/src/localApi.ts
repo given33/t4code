@@ -65,9 +65,6 @@ export function createLocalApi(): LocalApi {
         source?: ContextMenuSource,
         options?: { minWidth: number },
       ): Promise<T | null> => {
-        if (window.desktopBridge) {
-          return window.desktopBridge.showContextMenu(items, position, source);
-        }
         const m = await getMessages();
         return showContextMenuFallback(items, position, source, m, options?.minWidth);
       },

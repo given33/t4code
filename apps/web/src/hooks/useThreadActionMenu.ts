@@ -25,6 +25,7 @@ import { type M, useMessages, msg } from "gt-react";
 import { pickSnoozePreset, resolveSnoozePresets } from "../components/Sidebar.snooze";
 import {
   buildThreadActionMenuItems,
+  canMarkLatestRunUnread,
   isThreadTriageAction,
   threadActionRequiresOperate,
   type ThreadActionMenuId,
@@ -55,7 +56,6 @@ import {
   readThreadShell,
 } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
-import { showContextMenuFallback } from "../contextMenuFallback";
 import { readLocalApi } from "../localApi";
 import { settleAndAdvance, snoozeAndAdvance } from "../settleAndAdvance";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -171,8 +171,7 @@ export function useThreadActionMenu(input: {
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
         isRegeneratingTitle,
         isRunning: !threadRuntimeCanArchive(thread.runtime),
-        hasCompletedRun:
-          thread.latestRun?.completedAt != null && thread.source?.latestRunQuiet !== true,
+        hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
         supports,
         snoozePresets,
         canShareWithGuest,
@@ -459,11 +458,7 @@ export function useThreadActionMenu(input: {
     return { items, run };
   };
 
-  const openMenu = (
-    position: { x: number; y: number },
-    source?: ContextMenuSource,
-    trigger: "context" | "title" = "context",
-  ) => {
+  const openMenu = (position: { x: number; y: number }, source?: ContextMenuSource) => {
     void (async () => {
       const api = readLocalApi();
       if (!api || threadRef === null) return;
@@ -476,11 +471,7 @@ export function useThreadActionMenu(input: {
         );
         return;
       }
-      const clicked = await settlePromise(() =>
-        trigger === "title" && source === "mouse"
-          ? showContextMenuFallback(menu.items, position, source, m)
-          : api.contextMenu.show(menu.items, position, source),
-      );
+      const clicked = await settlePromise(() => api.contextMenu.show(menu.items, position, source));
       if (clicked._tag === "Failure" || clicked.value === null) return;
       await menu.run(clicked.value);
     })();

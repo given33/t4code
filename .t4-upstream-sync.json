@@ -105,18 +105,6 @@
       ],
       "resolution": "ours-preserved",
       "note": "html-render asset regeneration preserved T4 bootstrap resize-jitter fix (resizedFrom/reset from 690dee5aaa) alongside upstream selection asset; future html-render:generate runs must keep this T4 hunk."
-    },
-    {
-      "lock": 19,
-      "pathPatterns": [
-        "^packages/contracts/src/ipc\\.ts$",
-        "^apps/desktop/src/electron/ElectronMenu\\.ts$",
-        "^apps/desktop/src/ipc/(?:DesktopIpcHandlers|channels|methods/window)\\.ts$",
-        "^apps/desktop/src/preload\\.ts$",
-        "^apps/web/src/localApi\\.ts$"
-      ],
-      "resolution": "ours-preserved",
-      "note": "Lock #19 preserves native Electron context menus (DesktopBridge.showContextMenu) across desktop/contracts/preload/web while adopting upstream #66789 CSS/keyboard improvements in contextMenuFallback.ts."
     }
   ],
   "redlinePathPatterns": [

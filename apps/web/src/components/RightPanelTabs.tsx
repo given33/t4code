@@ -1403,16 +1403,15 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       items.push({
         id: "open-in-main-view",
         label: gt`Open in main view`,
-        icon: "external-link",
       });
     }
     if (isPreviewFileSurface(surface) && props.onKeepFile) {
       items.push({ id: "keep-open", label: gt`Keep open` });
     }
     if (surface.kind === "device" && props.onRenameDevice)
-      items.push({ id: "rename", label: gt`Rename`, icon: "pencil" });
+      items.push({ id: "rename", label: gt`Rename` });
     if (surface.kind === "file" && surface.attachment === undefined) {
-      items.push({ id: "copy-path", label: gt`Copy path`, icon: "copy" });
+      items.push({ id: "copy-path", label: gt`Copy path` });
     }
     const menuPreviewTabId = previewTabIdOf(surface, props.previewSessions);
     const menuOverlay = menuPreviewTabId ? (props.desktopByTabId[menuPreviewTabId] ?? null) : null;
@@ -1421,7 +1420,6 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       items.push({
         id: "duplicate",
         label: gt`Duplicate`,
-        icon: "window-plus",
         disabled: !props.browserAvailable || !menuPreviewTabId || !props.onDuplicateBrowser,
       });
       items.push({
@@ -1436,23 +1434,20 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       });
     }
     items.push(
-      { id: "close", label: gt`Close`, icon: "x", separatorBefore: items.length > 0 },
+      { id: "close", label: gt`Close`, separatorBefore: items.length > 0 },
       {
         id: "close-others",
         label: gt`Close others`,
-        icon: "x",
         disabled: props.surfaces.length <= 1,
       },
       {
         id: "close-to-right",
         label: gt`Close to the right`,
-        icon: "x",
         disabled: surfaceIndex >= props.surfaces.length - 1,
       },
       {
         id: "close-all",
         label: gt`Close all`,
-        icon: "x",
         disabled: props.surfaces.length === 0,
       },
     );
