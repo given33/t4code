@@ -526,6 +526,22 @@ const migrationEntries = [
   ],
   [186, "FewerEventIndexWrites", () => import("./Migrations/186_FewerEventIndexWrites.ts")],
   [187, "ResumingMessageIndex", () => import("./Migrations/187_ResumingMessageIndex.ts")],
+  [
+    188,
+    "RunningNativeSubagentIndex",
+    () => import("./Migrations/188_RunningNativeSubagentIndex.ts"),
+  ],
+  [
+    189,
+    "RefreshMultilineInlineCodeSearchText",
+    () => import("./Migrations/189_RefreshMultilineInlineCodeSearchText.ts"),
+  ],
+  [
+    190,
+    "SharedSessionSubagentIndexes",
+    () => import("./Migrations/190_SharedSessionSubagentIndexes.ts"),
+  ],
+  [191, "LaunchNotices", () => import("./Migrations/191_LaunchNotices.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -533,7 +549,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // Startup screens warn before steps that scan or rewrite every turn item, event, or message.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   60, 62, 64, 66, 68, 69, 72, 73, 81, 82, 85, 86, 88, 92, 94, 95, 99, 130, 133, 137, 142, 154, 162,
-  164, 166, 169, 182, 185, 186, 187,
+  164, 166, 169, 182, 185, 186, 187, 189,
 ]);
 
 // T4 numbers the deadline-breaking TurnItemFoldPlanningIndexes migration as 142 (upstream 139).
