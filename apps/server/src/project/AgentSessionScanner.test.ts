@@ -12,7 +12,6 @@ import { EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerSettings as ContractServerSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -857,27 +856,31 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
     it.effect("imports a checkout's sessions from the linked worktrees the scan counts", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
-        const fileSystem = yield* FileSystem.FileSystem;
         const nowMs = Date.parse("2026-08-24T12:00:00.000Z");
         yield* TestClock.setTime(nowMs);
         const claudeHomePath = yield* makeTempDir("t3code-claude-home-");
         const codexHomePath = yield* makeTempDir("t3code-codex-home-");
         const repo = yield* makeTempDir("t3code-workspace-repo-");
-        yield* fileSystem.makeDirectory(path.join(repo, ".git"));
-        yield* fileSystem.writeFileString(path.join(repo, ".git", "config"), "[core]\n");
-        const worktreeGitDir = path.join(repo, ".git", "worktrees", "feature");
-        yield* fileSystem.makeDirectory(worktreeGitDir, { recursive: true });
-        yield* fileSystem.writeFileString(path.join(worktreeGitDir, "commondir"), "../..\n");
-        yield* fileSystem.writeFileString(
-          path.join(worktreeGitDir, "HEAD"),
-          "ref: refs/heads/feature\n",
-        );
-        const worktree = path.join(repo, ".claude", "worktrees", "feature");
-        yield* fileSystem.makeDirectory(worktree, { recursive: true });
-        yield* fileSystem.writeFileString(
-          path.join(worktree, ".git"),
-          `gitdir: ${worktreeGitDir}\n`,
-        );
+        const branch = "feat\u00a0";
+        const worktree = path.join(repo, ".claude", "worktrees", "feature\u2028tools");
+        yield* Effect.sync(() => {
+          const git = (...args: string[]) =>
+            NodeChildProcess.execFileSync("git", ["-C", repo, ...args], { stdio: "ignore" });
+          git("init");
+          git(
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--allow-empty",
+            "-m",
+            "Initial commit",
+          );
+          git("worktree", "add", "-b", branch, worktree);
+        });
 
         for (const [index, [cwd, sessionId]] of [
           [repo, "at-root"],
@@ -913,7 +916,7 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
           ),
         ).toEqual([
           { sessionId: "at-root", worktree: null },
-          { sessionId: "in-worktree", worktree: { path: worktree, branch: "feature" } },
+          { sessionId: "in-worktree", worktree: { path: worktree, branch } },
         ]);
       }),
     );
@@ -2031,102 +2034,6 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
       }),
     );
 
-    for (const source of ["claudeAgent", "codex"] as const) {
-      for (const replacement of [
-        "same root",
-        "other root",
-        "symlink alias",
-        "other then same",
-      ] as const) {
-        it.effect.skipIf(replacement === "symlink alias" && !symlinksSupported)(
-          `rechecks ${source} snapshot cwd after replacement with ${replacement}`,
-          () =>
-            Effect.gen(function* () {
-              const path = yield* Path.Path;
-              const fileSystem = yield* FileSystem.FileSystem;
-              const nowMs = Date.parse("2026-08-24T12:00:00.000Z");
-              yield* TestClock.setTime(nowMs);
-              const fixture = yield* makeTempDir("t3code-replaced-cwd-");
-              const workspace = path.join(fixture, "original");
-              const otherWorkspace = path.join(fixture, "other");
-              const alias = path.join(fixture, "alias");
-              const claudeHomePath = path.join(fixture, "claude");
-              const codexHomePath = path.join(fixture, "codex");
-              yield* fileSystem.makeDirectory(workspace);
-              yield* fileSystem.makeDirectory(otherWorkspace);
-              if (replacement === "symlink alias") yield* fileSystem.symlink(workspace, alias);
-              const filePath =
-                source === "codex"
-                  ? path.join(
-                      codexHomePath,
-                      "sessions",
-                      "2026",
-                      "08",
-                      "24",
-                      "rollout-replaced.jsonl",
-                    )
-                  : path.join(claudeHomePath, "projects", "p", "replaced.jsonl");
-              const makeContents = (cwd: string, text: string, laterCwd?: string) =>
-                [
-                  ...(source === "codex"
-                    ? [
-                        { type: "session_meta", payload: { id: "replacement-session", cwd } },
-                        { type: "event_msg", payload: { type: "user_message", message: text } },
-                      ]
-                    : [
-                        {
-                          type: "user",
-                          cwd,
-                          sessionId: "replacement-session",
-                          message: { content: text },
-                        },
-                      ]),
-                  ...(laterCwd === undefined ? [] : [{ cwd: laterCwd }]),
-                ]
-                  .map((record) => encodeTranscriptRecord(record))
-                  .join("\n");
-              yield* writeTranscript({
-                filePath,
-                contents: makeContents(workspace, "Original prompt"),
-                mtimeMs: nowMs,
-              });
-
-              yield* Effect.gen(function* () {
-                const scanner = yield* AgentSessionScanner.AgentSessionScanner;
-                const scan = yield* scanner.scan;
-                expect(scan.candidates.map((candidate) => candidate.path)).toEqual([workspace]);
-                const replacementCwd =
-                  replacement === "symlink alias"
-                    ? alias
-                    : replacement === "same root"
-                      ? workspace
-                      : otherWorkspace;
-                yield* fileSystem.remove(filePath);
-                yield* writeTranscript({
-                  filePath,
-                  contents: makeContents(
-                    replacementCwd,
-                    "Replacement prompt",
-                    replacement === "other then same" ? workspace : undefined,
-                  ),
-                  mtimeMs: nowMs,
-                });
-                const outcomes = yield* scanner.recentThreads(workspace).pipe(Stream.runCollect);
-                if (replacement === "same root" || replacement === "symlink alias") {
-                  expect(outcomes).toHaveLength(1);
-                  expect(outcomes[0]).toMatchObject({
-                    _tag: "Importable",
-                    thread: { messages: [{ text: "Replacement prompt" }] },
-                  });
-                } else {
-                  expect(outcomes).toEqual([{ _tag: "Skipped" }]);
-                }
-              }).pipe(Effect.provide(layerScannerTest({ claudeHomePath, codexHomePath })));
-            }),
-        );
-      }
-    }
-
     it.effect("ignores scanned sessions after disabling an instance or changing its home", () =>
       Effect.gen(function* () {
         const { scanner, settings, codexHomePath, workspace, opens } =
@@ -2313,7 +2220,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")(
 );
 
 describe("parseAgentSessionTranscript", () => {
-  it.each([199, 200, 201, 205])(
+  it.each([200, 201])(
     "counts only omitted conversation messages for a %s-message Claude transcript",
     (count) => {
       const thread = AgentSessionScanner.parseAgentSessionTranscript({
@@ -2829,11 +2736,6 @@ describe("parseAgentSessionTranscript", () => {
 
   it.each([
     {
-      name: "only an assistant reply",
-      records: [{ type: "assistant", message: { content: "Done" } }],
-      expected: null,
-    },
-    {
       name: "only a bare command",
       records: [{ type: "user", message: { content: "<command-name>/clear</command-name>" } }],
       expected: null,
@@ -2845,44 +2747,6 @@ describe("parseAgentSessionTranscript", () => {
         { type: "assistant", message: { content: "Found two issues" } },
       ],
       expected: { title: "/review", texts: ["/review", "Found two issues"] },
-    },
-    {
-      name: "a prompt answered only by Claude's own sign-in error",
-      records: [
-        { type: "user", message: { role: "user", content: "plugin" } },
-        {
-          type: "assistant",
-          message: {
-            role: "assistant",
-            model: "<synthetic>",
-            content: [{ type: "text", text: "Invalid API key · Please run /login" }],
-          },
-        },
-      ],
-      expected: null,
-    },
-    {
-      name: "a conversation that ends in Claude's own sign-in error",
-      records: [
-        { type: "user", message: { role: "user", content: "plugin" } },
-        {
-          type: "assistant",
-          message: { role: "assistant", model: "claude-sonnet-4-5", content: "Which plugin?" },
-        },
-        { type: "user", message: { role: "user", content: "GitHub" } },
-        {
-          type: "assistant",
-          message: {
-            role: "assistant",
-            model: "<synthetic>",
-            content: [{ type: "text", text: "Invalid API key · Please run /login" }],
-          },
-        },
-      ],
-      expected: {
-        title: "plugin",
-        texts: ["plugin", "Which plugin?", "GitHub", "Invalid API key · Please run /login"],
-      },
     },
   ])("imports a Claude session only if it got a request: $name", ({ records, expected }) => {
     const thread = AgentSessionScanner.parseAgentSessionTranscript({

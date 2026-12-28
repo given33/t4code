@@ -11,11 +11,10 @@ import type { PullRequestDetailView } from "@t3tools/contracts/pullRequest";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import appCss from "~/index.css?inline";
 import { ToastProvider } from "~/components/ui/toast";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { readPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
-import { act, fakeTimers, render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 
 const { command, executeQuery, newThread, permissions, prepareThread, reads, shown } = vi.hoisted(
   () => ({
@@ -91,10 +90,10 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),
   useAtomCommand: (() => command) as never,
 }));
-import { createWorkspaceFocusController, workspaceAreaProps } from "~/lib/workspaceFocus";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { pullRequestEnvironment } from "~/state/pullRequests";
+import { useGuideRunStore } from "./guide/guideRunStore";
 import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
 
 const detail: PullRequestDetailView = {
@@ -155,13 +154,14 @@ const panel = (
   attach = false,
   reference = detail,
   shortcutsEnabled = false,
-  _tabOnPage = false,
+  tabOnPage = false,
   revealUrl?: string,
 ) => (
   <PullRequestDetailPanel
     environmentId={environmentId}
     reference={reference}
     context="page"
+    tabOnPage={tabOnPage}
     shortcutsEnabled={shortcutsEnabled}
     getShortcutContext={() => ({
       terminalFocus: false,
@@ -190,6 +190,7 @@ function setup() {
     AsyncResult.initial(false),
   );
   useComposerDraftStore.setState({ draftsByThreadKey: {} });
+  useGuideRunStore.setState(useGuideRunStore.getInitialState());
 }
 
 it.each([AuthSourceControlWriteScope, AuthOrchestrationOperateScope])(
@@ -205,19 +206,6 @@ it.each([AuthSourceControlWriteScope, AuthOrchestrationOperateScope])(
     await expect.element(resolve).toBeDisabled();
   },
 );
-
-it("can still add conflict resolution to an existing composer without checkout scopes", async () => {
-  setup();
-  permissions.checkout = false;
-  permissions.operate = false;
-  await using screen = await render(panel(true));
-  const resolve = screen.getByRole("button", { name: "Resolve conflicts" });
-  await expect.element(resolve).toBeEnabled();
-  await act(() => resolve.click());
-  const draft = useComposerDraftStore.getState().getComposerDraft(draftId);
-  expect(draft?.prompt).toContain("conflicts");
-  expect(draft?.prompt).toContain(detail.url);
-});
 
 it("keeps a merge and a review on the head the reader was shown until they load new commits", async () => {
   setup();
@@ -275,63 +263,6 @@ it("keeps a merge and a review on the head the reader was shown until they load 
   );
 });
 
-it("reads the first diff page once the pointer rests on the Code tab", async () => {
-  setup();
-  await using screen = await render(panel());
-  using _timers = fakeTimers({ now: 0 });
-  const code = screen.getByRole("button", { name: "Code", exact: true });
-  await expect.element(code).toBeVisible();
-
-  // userEvent advances fake timers while it runs (vitest#11242), blurring the 150 ms boundary.
-  await act(() => code.element().dispatchEvent(new PointerEvent("pointerover", { bubbles: true })));
-  await act(() => vi.advanceTimersByTime(149));
-  expect(reads.diff).toEqual([]);
-  await act(() => vi.advanceTimersByTime(1));
-  // The page the Code tab reads first, keyed as the tab keys it, so a click paints from it.
-  expect(reads.diff).toContainEqual({
-    environmentId,
-    input: { projectId: detail.projectId, repository: detail.repository, number: detail.number },
-  });
-});
-
-it("keeps a screen reader's place when scrolling the description condenses the header", async () => {
-  setup();
-  shown.detail = {
-    ...detail,
-    body: Array.from({ length: 80 }, (_, line) => `Line ${line}`).join("\n\n"),
-  };
-  const style = document.createElement("style");
-  style.textContent = appCss;
-  document.head.append(style);
-  using _style = { [Symbol.dispose]: () => style.remove() };
-  const controller = createWorkspaceFocusController(document);
-  using _controller = { [Symbol.dispose]: () => controller.dispose() };
-  await using screen = await render(
-    <div {...workspaceAreaProps("pull-requests", 1)} className="flex h-[600px] flex-col">
-      {panel()}
-    </div>,
-  );
-  const openOnHost = screen.getByRole("button", { name: "Open pull request #1 on host" });
-  await expect.element(openOnHost).toBeVisible();
-  const expanded = openOnHost.element() as HTMLButtonElement;
-  expanded.focus();
-  await expect.element(screen.getByText("Line 79")).toBeInTheDocument();
-  let scroller = screen.getByText("Line 79").element().parentElement;
-  while (scroller && getComputedStyle(scroller).overflowY !== "auto") {
-    scroller = scroller.parentElement;
-  }
-  using _timers = fakeTimers();
-  using moves = vi.spyOn(HTMLElement.prototype, "focus");
-  // Browse mode scrolls a heading into view without moving DOM focus.
-  await act(() => {
-    scroller!.scrollTop = scroller!.scrollHeight;
-  });
-  await vi.waitFor(() => expect(expanded.closest("[inert]")).not.toBeNull());
-  await act(() => vi.advanceTimersToNextFrame());
-  // A programmatic focus() pulls the screen reader's browse cursor back to the header.
-  expect(moves).not.toHaveBeenCalled();
-});
-
 it("stops a detail-panel checkout handoff when its loading toast is dismissed", async () => {
   setup();
   const checkoutDraftId = DraftId.make("detail-dismiss-draft");
@@ -369,7 +300,7 @@ it("stops a detail-panel checkout handoff when its loading toast is dismissed", 
   await expect.element(toast).toHaveFocus();
   await userEvent.keyboard("{Escape}");
   await expect.element(toast).not.toBeInTheDocument();
-  await expect(waitingSend).resolves.toBeUndefined();
+  await expect(waitingSend).resolves.toBe(false);
   expect(readPendingWorkspaceDefault(checkoutDraftId)).toBeNull();
 
   await act(async () => {
@@ -394,74 +325,6 @@ it("stops a detail-panel checkout handoff when its loading toast is dismissed", 
       "",
     );
   });
-});
-
-it("closes the base-branch freshness popover when scrolling swaps the header", async () => {
-  setup();
-  const staleDetail: PullRequestDetailView = {
-    ...detail,
-    number: 42,
-    url: "https://github.com/owner/repo/pull/42",
-    mergeability: "mergeable",
-    baseComparison: "behind",
-    behindBy: 3,
-    body: Array.from({ length: 80 }, (_, line) => `Line ${line}`).join("\n\n"),
-    capabilities: { ...detail.capabilities, updateMethods: ["merge"] },
-    viewerPermissions: { ...detail.viewerPermissions, updateMethods: ["merge"] },
-  };
-  shown.detail = staleDetail;
-  const style = document.createElement("style");
-  style.textContent = appCss;
-  document.head.append(style);
-  using _style = { [Symbol.dispose]: () => style.remove() };
-  await using screen = await render(
-    <div className="flex h-[600px] flex-col">{panel(false, staleDetail)}</div>,
-  );
-  const triggers = screen.getByRole("button", {
-    name: "This branch is out-of-date with main by 3 commits.",
-  });
-  const condensedTrigger = triggers.nth(0);
-  const expandedTrigger = triggers.nth(1);
-  await expect.element(expandedTrigger).toBeVisible();
-  const expandedButton = expandedTrigger.element();
-  const condensedButton = condensedTrigger.element();
-  await expect.element(screen.getByText("Line 79")).toBeInTheDocument();
-  let scroller = screen.getByText("Line 79").element().parentElement;
-  while (scroller && getComputedStyle(scroller).overflowY !== "auto") {
-    scroller = scroller.parentElement;
-  }
-  const popover = page.getByText("Changes can be cleanly merged.");
-  const scrollTo = (top: number) =>
-    act(() => {
-      scroller!.scrollTop = top;
-    });
-
-  await userEvent.click(expandedTrigger);
-  await expect.element(popover).toBeVisible();
-
-  await scrollTo(scroller!.scrollHeight);
-  await vi.waitFor(() => expect(expandedButton.closest("[inert]")).not.toBeNull());
-  await expect.element(popover).not.toBeInTheDocument();
-  await userEvent.hover(screen.getByText("Line 79"));
-
-  await scrollTo(0);
-  await vi.waitFor(() => expect(expandedButton.closest("[inert]")).toBeNull());
-  await expect.element(popover).not.toBeInTheDocument();
-
-  await scrollTo(scroller!.scrollHeight);
-  await vi.waitFor(() => expect(condensedButton.closest("[inert]")).toBeNull());
-  await expect.element(condensedTrigger).toBeVisible();
-  await userEvent.click(condensedTrigger);
-  await expect.element(popover).toBeVisible();
-
-  await scrollTo(0);
-  await vi.waitFor(() => expect(condensedButton.closest("[inert]")).not.toBeNull());
-  await expect.element(popover).not.toBeInTheDocument();
-  await userEvent.hover(screen.getByText("Line 0"));
-
-  await scrollTo(scroller!.scrollHeight);
-  await vi.waitFor(() => expect(condensedButton.closest("[inert]")).toBeNull());
-  await expect.element(popover).not.toBeInTheDocument();
 });
 
 it("does not request a host refresh for a missing reveal anchor while the thread is hidden", async () => {

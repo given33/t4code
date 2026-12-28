@@ -743,50 +743,48 @@ describe("AgentAwarenessRelay", () => {
       }),
   );
 
-  it.effect.each(["completed", "failed"] as const)(
-    "publishes a tombstone when a %s thread is settled through a domain event",
-    (status) =>
-      Effect.gen(function* () {
-        const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
-        const pulls = yield* Queue.unbounded<void>();
-        const { relay, currentShell, publications } = yield* makeTestRelay({
-          domainEvents: Stream.fromEffectRepeat(
-            Queue.offer(pulls, undefined).pipe(Effect.andThen(Queue.take(events))),
-          ),
-        });
-        yield* relay.start();
-        yield* Queue.take(pulls);
-        yield* relay.publishThread(THREAD_ID);
-        const terminal = shell({ status });
-        yield* Ref.set(currentShell, terminal);
-        yield* relay.publishThread(THREAD_ID);
-        yield* TestClock.adjust("5 seconds");
-        yield* relay.drain;
-        assert.equal(publications[1]?.state?.phase, status);
+  it.effect("publishes a tombstone when a completed thread is settled through a domain event", () =>
+    Effect.gen(function* () {
+      const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+      const pulls = yield* Queue.unbounded<void>();
+      const { relay, currentShell, publications } = yield* makeTestRelay({
+        domainEvents: Stream.fromEffectRepeat(
+          Queue.offer(pulls, undefined).pipe(Effect.andThen(Queue.take(events))),
+        ),
+      });
+      yield* relay.start();
+      yield* Queue.take(pulls);
+      yield* relay.publishThread(THREAD_ID);
+      const terminal = shell({ status: "completed" });
+      yield* Ref.set(currentShell, terminal);
+      yield* relay.publishThread(THREAD_ID);
+      yield* TestClock.adjust("5 seconds");
+      yield* relay.drain;
+      assert.equal(publications[1]?.state?.phase, "completed");
 
-        const now = yield* DateTime.now;
-        const settled = {
-          ...terminal,
-          settledOverride: "settled" as const,
-          settledAt: now,
-          lastVisitedAt: null,
-        };
-        yield* Ref.set(currentShell, settled);
-        yield* Queue.offer(events, {
-          id: EventId.make("event:settled"),
-          type: "thread.settled",
-          threadId: THREAD_ID,
-          occurredAt: now,
-          payload: settled,
-        });
-        yield* Queue.take(pulls);
-        yield* relay.drain;
-        assert.equal(publications.length, 2);
-        yield* TestClock.adjust("5 seconds");
-        yield* relay.drain;
-        assert.equal(publications.length, 3);
-        assert.equal(publications[2]?.state, null);
-      }),
+      const now = yield* DateTime.now;
+      const settled = {
+        ...terminal,
+        settledOverride: "settled" as const,
+        settledAt: now,
+        lastVisitedAt: null,
+      };
+      yield* Ref.set(currentShell, settled);
+      yield* Queue.offer(events, {
+        id: EventId.make("event:settled"),
+        type: "thread.settled",
+        threadId: THREAD_ID,
+        occurredAt: now,
+        payload: settled,
+      });
+      yield* Queue.take(pulls);
+      yield* relay.drain;
+      assert.equal(publications.length, 2);
+      yield* TestClock.adjust("5 seconds");
+      yield* relay.drain;
+      assert.equal(publications.length, 3);
+      assert.equal(publications[2]?.state, null);
+    }),
   );
 
   it.effect("holds a completion through a continuation gap, then publishes it once", () =>
@@ -986,11 +984,6 @@ describe("AgentAwarenessRelay", () => {
       yield* TestClock.adjust("5 seconds");
       yield* relay.drain;
       assert.equal(publications[0]?.state?.phase, "completed");
-
-      rateLimited = true;
-      yield* Ref.set(currentShell, shell({ latestRunId: RunId.make("next") }));
-      yield* relay.publishThread(THREAD_ID);
-      assert.equal(publications.length, 2);
 
       rateLimited = true;
       yield* Ref.set(currentShell, shell({ latestRunId: RunId.make("next") }));

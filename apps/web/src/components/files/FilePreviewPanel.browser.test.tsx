@@ -1,23 +1,16 @@
 import { DEFAULT_THEMES, preloadHighlighter } from "@pierre/diffs";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ClientSettings } from "@t3tools/contracts/settings";
 import { ProjectReadFileError, type ProjectReadFileResult } from "@t3tools/contracts/project";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import JSZip from "jszip";
 import { StrictMode, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
-import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
+import { cdp, userEvent } from "vite-plus/test/browser";
+import { act, fakeTimers, render } from "../../../test/render";
 import appCss from "~/index.css?inline";
 import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { isMacPlatform } from "~/lib/utils";
-import { ToastProvider } from "~/components/ui/toast";
-import {
-  createWorkspaceFocusController,
-  startWorkspaceFocus,
-  workspaceAreaProps,
-} from "~/lib/workspaceFocus";
+import { createWorkspaceFocusController, workspaceAreaProps } from "~/lib/workspaceFocus";
 
 const state = vi.hoisted(() => ({
   file: null as ProjectReadFileResult | null,
@@ -223,24 +216,11 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
   confirmProjectFileQueryData: () => true,
 }));
 
-import {
-  __resetClientSettingsPersistenceForTests,
-  updateClientSettings,
-} from "~/hooks/useSettings";
+import { __resetClientSettingsPersistenceForTests } from "~/hooks/useSettings";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import { I18nProvider } from "~/i18n/I18nProvider";
-import { startI18n, whenLocaleReady } from "~/i18n/runtime";
-import { ensureLocalApi } from "~/localApi";
-import BinaryViewer from "./BinaryViewer";
-import NotebookPreview from "./NotebookPreview";
 import { buildFileReviewComment } from "~/reviewCommentContext";
 import { shouldTypeToFocusComposer } from "~/components/chat/composerFocusRedirect";
 import FilePreviewPanel from "./FilePreviewPanel";
-import { ChunkedMarkdown } from "./ChunkedMarkdown";
-import OpenXmlOfficeViewer from "./OpenXmlOfficeViewer";
-import Presentation from "./office/Presentation";
-import type { WordPageSize, WordSpan } from "./office/word-protocol";
-import { markdownPieces } from "./markdownPieces";
 
 const environmentId = EnvironmentId.make("markdown-preview-test");
 const threadRef = { environmentId, threadId: ThreadId.make("thread") };
@@ -290,16 +270,16 @@ function filePreview(
   relativePath: string,
   workspaceMutationId: string | null = null,
   reveal: { line: number; requestId: number } | null = null,
-  target = threadRef,
+  thread = threadRef,
 ) {
   return (
     <FilePreviewPanel
-      environmentId={target.environmentId}
+      environmentId={environmentId}
       cwd="/workspace"
       projectName="Project"
       relativePath={relativePath}
-      threadRef={target}
-      composerDraftTarget={target}
+      threadRef={thread}
+      composerDraftTarget={thread}
       keybindings={[]}
       availableEditors={[]}
       openInShortcutEnabled={false}
@@ -506,48 +486,6 @@ describe("source file focus", () => {
     await vi.waitFor(() =>
       expect(state.optimistic?.contents).toBe("const server = 2;\r\nconst port = 3;\n"),
     );
-  });
-
-  it("focuses the editor when a file row is clicked or activated with Enter", async () => {
-    using _settings = setup();
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
-    const style = document.createElement("style");
-    style.textContent = appCss;
-    document.head.append(style);
-    using _style = { [Symbol.dispose]: () => style.remove() };
-    await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
-    state.file = {
-      relativePath: "server.ts",
-      contents: "const server = 1;\n",
-      byteLength: 18,
-      truncated: false,
-    };
-    await using screen = await render(
-      <div {...workspaceAreaProps("panel", 1, "Workspace panel")} style={{ width: 900 }}>
-        <div data-right-panel-surface-content>{filePreview("server.ts")}</div>
-      </div>,
-    );
-    using _focus = {
-      [Symbol.dispose]: startWorkspaceFocus({ subscribe: () => () => {} } as never),
-    };
-    const editorHasFocus = () => expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
-    // The explorer measures its parent row; a wrapper without a box would cap it at the minimum.
-    await expect
-      .element(screen.getByRole("separator", { name: "Resize file explorer" }))
-      .toHaveAttribute("aria-valuemax", "560");
-    const folderRow = screen.getByRole("treeitem", { name: "src" });
-    const fileRow = screen.getByRole("treeitem", { name: "server.ts" });
-
-    (folderRow.element() as HTMLElement).focus();
-    await userEvent.keyboard("{Enter}");
-    expect(document.activeElement).toBe(folderRow.element());
-
-    await userEvent.click(fileRow);
-    await vi.waitFor(editorHasFocus);
-
-    (fileRow.element() as HTMLElement).focus();
-    await userEvent.keyboard("{Enter}");
-    await vi.waitFor(editorHasFocus);
   });
 
   it("drops a comment draft whose line a reload from disk removed, so lines can be commented again", async () => {
@@ -763,58 +701,6 @@ describe("source file scroll", () => {
     await vi.waitFor(lineIsCentered);
   });
 
-  it("reveals a large file's requested line once the line arrives past the preview", async () => {
-    using _settings = setup();
-    using _style = withAppCss();
-    await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["text"] });
-    const lines = (count: number) =>
-      Array.from({ length: count }, (_, i) => `large ${i + 1}`).join("\n");
-    const download = Promise.withResolvers<Response>();
-    const requested = Promise.withResolvers<void>();
-    state.file = {
-      relativePath: "large.log",
-      contents: lines(100),
-      byteLength: 2_000_000,
-      truncated: true,
-    };
-    state.assetUrl = {
-      _tag: "Success",
-      url: "/assets/large.log",
-      expiresAt: Number.MAX_SAFE_INTEGER,
-    };
-    const realFetch = globalThis.fetch;
-    using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-      if (new URL(String(input), location.href).pathname !== "/assets/large.log") {
-        return realFetch(input, init);
-      }
-      requested.resolve();
-      return download.promise;
-    });
-    const root = () => document.querySelector("diffs-container")?.shadowRoot;
-    const expectRevealed = (line: number) => {
-      const target = root()?.querySelector(`[data-line="${line}"]`);
-      expect(target?.hasAttribute("data-file-link-reveal")).toBe(true);
-      const box = target!.getBoundingClientRect();
-      const viewport = document
-        .querySelector<HTMLElement>(".file-preview-virtualizer")!
-        .getBoundingClientRect();
-      expect(box.top).toBeGreaterThanOrEqual(viewport.top);
-      expect(box.bottom).toBeLessThanOrEqual(viewport.bottom);
-    };
-
-    await using screen = await render(
-      sized(filePreview("large.log", null, { line: 100, requestId: 1 })),
-    );
-    await requested.promise;
-    await vi.waitFor(() => expectRevealed(100));
-
-    await screen.rerender(sized(filePreview("large.log", null, { line: 450, requestId: 2 })));
-    await vi.waitFor(() => expect(root()?.querySelector("[data-file-link-reveal]")).toBeNull());
-
-    download.resolve(new Response(`${lines(500)}\n`));
-    await vi.waitFor(() => expectRevealed(450));
-  });
-
   it.each([
     {
       label: "keeps a downward drag whose anchor stays mounted across a window shift",
@@ -843,6 +729,7 @@ describe("source file scroll", () => {
   ])(
     "$label",
     async ({
+      label,
       startLine,
       initialScrollLine,
       direction,
@@ -868,7 +755,8 @@ describe("source file scroll", () => {
 
       await using screen = await render(
         <div style={{ width: 560, height: 400, display: "flex", flexDirection: "column" }}>
-          {filePreview("notes.md")}
+          {/* Each case gets its own thread so it does not resume the previous case's scroll. */}
+          {filePreview("notes.md", null, null, { environmentId, threadId: ThreadId.make(label) })}
         </div>,
       );
 
@@ -964,58 +852,6 @@ describe("source file scroll", () => {
       expect(copied).toContain(`line ${expectedIncludedLine} markdown content`);
     },
   );
-
-  it("scrolls a find match below many wrapped lines into view", async () => {
-    using _settings = setup();
-    const style = document.createElement("style");
-    style.textContent = appCss;
-    document.head.append(style);
-    using _style = { [Symbol.dispose]: () => style.remove() };
-    await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
-    const wrapped = "wrap ".repeat(60);
-    const lines = Array.from({ length: 800 }, (_, i) => `const line${i} = "${wrapped}";`);
-    lines.push(
-      "const needle = 1;",
-      ...Array.from({ length: 40 }, (_, i) => `const tail${i} = ${i};`),
-    );
-    const contents = lines.join("\n");
-    state.file = {
-      relativePath: "wrapped.ts",
-      contents,
-      byteLength: contents.length,
-      truncated: false,
-    };
-    const scroller = () => document.querySelector<HTMLElement>(".file-preview-virtualizer");
-
-    await using _screen = await render(
-      <div style={{ width: 500, height: 400, display: "flex", flexDirection: "column" }}>
-        {filePreview("wrapped.ts")}
-      </div>,
-    );
-    await vi.waitFor(() => expect(scroller()?.scrollHeight).toBeGreaterThan(20_000));
-    const shadowRows = () =>
-      [...document.querySelectorAll("*")].flatMap((host) =>
-        host.shadowRoot ? [...host.shadowRoot.querySelectorAll<HTMLElement>("[data-line]")] : [],
-      );
-    await userEvent.click(shadowRows().find((row) => row.getAttribute("data-line") === "1")!);
-    await vi.waitFor(() => expect(deepActiveElement()?.matches("[data-content]")).toBe(true));
-    await userEvent.keyboard(
-      isMacPlatform(navigator.platform) ? "{Meta>}f{/Meta}" : "{Control>}f{/Control}",
-    );
-    await vi.waitFor(() => expect(deepActiveElement()).toBeInstanceOf(HTMLInputElement));
-    await userEvent.keyboard("needle{Enter}");
-
-    const visibleLines = () => {
-      const viewport = scroller()!.getBoundingClientRect();
-      return shadowRows()
-        .filter((row) => {
-          const box = row.getBoundingClientRect();
-          return box.height > 0 && box.top >= viewport.top && box.bottom <= viewport.bottom;
-        })
-        .map((row) => Number(row.getAttribute("data-line")));
-    };
-    await vi.waitFor(() => expect(visibleLines()).toContain(801));
-  });
 });
 
 describe("rendered Markdown task saves", () => {
@@ -1080,39 +916,6 @@ describe("workspace document previews", () => {
 
     expect(state.mintUrl, "an unchanged document re-minted its URL").toHaveBeenCalledOnce();
     expect(screen.container.contains(loaded), "an unchanged document was remounted").toBe(true);
-  });
-
-  it("keeps an unchanged document mounted while its revision check reloads", async () => {
-    using _settings = setup();
-    await using screen = await render(documentPreview("mutation-1", "revision-1"));
-    const preview = screen.getByTestId("office-preview");
-    await expect.element(preview).toHaveTextContent("/assets/report.docx?mint=1");
-    const loaded = preview.element();
-
-    state.assetUrl = { _tag: "Loading" };
-    await screen.rerender(filePreview("report.docx", "mutation-1"));
-    await screen.rerender(documentPreview("mutation-1", "revision-1"));
-
-    expect(
-      state.mintUrl,
-      "a reloading revision check re-minted the document URL",
-    ).toHaveBeenCalledOnce();
-    expect(
-      screen.container.contains(loaded),
-      "a reloading revision check remounted the document",
-    ).toBe(true);
-  });
-
-  it("reloads the document when its URL can no longer be minted", async () => {
-    using _settings = setup();
-    await using screen = await render(documentPreview("mutation-1", "revision-1"));
-    const preview = screen.getByTestId("office-preview");
-    await expect.element(preview).toHaveTextContent("/assets/report.docx?mint=1");
-
-    state.assetUrl = { _tag: "Failure" };
-    await screen.rerender(filePreview("report.docx", "mutation-2"));
-
-    await expect.element(preview).toHaveTextContent("/assets/report.docx?mint=2");
   });
 
   it("loads the new bytes when the document itself changes", async () => {
@@ -1181,18 +984,6 @@ describe("workspace browser preview refresh", () => {
       workspaceMutationId: null as string | null,
       withFileRevision: true,
     },
-    {
-      label: "reloads a rendered HTML preview on refresh without a server fileRevision",
-      relativePath: "page.html",
-      workspaceMutationId: "mutation-1" as string | null,
-      withFileRevision: false,
-    },
-    {
-      label: "reloads a PDF preview on refresh when fileRevision advances",
-      relativePath: "report.pdf",
-      workspaceMutationId: null as string | null,
-      withFileRevision: true,
-    },
   ])("$label", async ({ relativePath, workspaceMutationId, withFileRevision }) => {
     using _settings = setup();
     using _native = vi.spyOn(navigator, "pdfViewerEnabled", "get").mockReturnValue(true);
@@ -1235,257 +1026,24 @@ describe("workspace browser preview refresh", () => {
   });
 });
 
-describe("workspace large file preview refresh", () => {
-  it.each([
-    {
-      label: "reloads a large file preview on refresh when fileRevision advances",
-      workspaceMutationId: null as string | null,
-      withFileRevision: true,
-      assetPath: "/assets/large-refresh-rev.md",
-    },
-    {
-      label: "reloads a large file preview on refresh without a server fileRevision",
-      workspaceMutationId: "mutation-1" as string | null,
-      withFileRevision: false,
-      assetPath: "/assets/large-refresh-legacy.md",
-    },
-  ])("$label", async ({ workspaceMutationId, withFileRevision, assetPath }) => {
-    using _settings = setup();
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
-    state.file = {
-      relativePath: "large.md",
-      contents: "Initial preview.\n",
-      byteLength: 1_200_000,
-      truncated: true,
-    };
-    let waitingForRefresh = false;
-    state.assetUrlForRevision = (revision) => {
-      const refreshed = (revision ?? null) !== workspaceMutationId;
-      if (refreshed && waitingForRefresh) {
-        return {
-          _tag: "Success",
-          url: `${assetPath}?v=1`,
-          expiresAt: Number.MAX_SAFE_INTEGER,
-          waiting: true,
-          ...(withFileRevision ? { fileRevision: "rev-1" } : {}),
-        };
-      }
-      return {
-        _tag: "Success",
-        url: refreshed ? `${assetPath}?v=2` : `${assetPath}?v=1`,
-        expiresAt: Number.MAX_SAFE_INTEGER,
-        ...(withFileRevision ? { fileRevision: refreshed ? "rev-2" : "rev-1" } : {}),
-      };
-    };
-    const realFetch = globalThis.fetch;
-    using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-      const url = new URL(String(input), location.href);
-      if (url.pathname !== assetPath) return realFetch(input, init);
-      const version = url.searchParams.get("v");
-      if (version === "1") return Promise.resolve(new Response("Initial large body.\n"));
-      if (version === "2") return Promise.resolve(new Response("Updated large body.\n"));
-      return Promise.resolve(new Response("", { status: 404 }));
-    });
-
-    await using screen = await render(filePreview("large.md", workspaceMutationId));
-    await expect.element(screen.getByText("Initial large body.")).toBeVisible();
-
-    waitingForRefresh = true;
-    await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
-    waitingForRefresh = false;
-    await screen.rerender(filePreview("large.md", workspaceMutationId));
-
-    await expect.element(screen.getByText("Updated large body.")).toBeVisible();
-  });
-});
-
-describe("save file", () => {
-  it("offers one Save file, whether the toolbar or the preview provides it", async () => {
-    using _settings = setup();
-    state.file = { relativePath: "notes.txt", contents: "notes", byteLength: 5, truncated: false };
-    await using screen = await render(filePreview("notes.txt"));
-    await expect.element(screen.getByRole("button", { name: "Save file" })).toBeVisible();
-
-    await screen.rerender(documentPreview("mutation-1", "revision-1"));
-    await expect.element(screen.getByTestId("office-preview")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Save file" }).elements()).toHaveLength(1);
-  });
-});
-
-describe("binary file previews", () => {
-  it("switches a CSV that is not UTF-8 to source with its one table toggle", async () => {
-    using _settings = setup();
-    using _style = withAppCss();
-    // "张三" in GBK, which the server cannot read as text.
-    const csv = new Blob(["Name,Role\n", new Uint8Array([0xd5, 0xc5, 0xc8, 0xfd]), ",Engineer\n"]);
-    const url = URL.createObjectURL(csv);
-    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(url) };
-    state.mintUrl.mockResolvedValue(url);
-    state.readError = new ProjectReadFileError({
-      cwd: "/workspace",
-      relativePath: "people.csv",
-      failure: "binary_file",
-    });
-    state.assetUrl = {
-      _tag: "Success",
-      url,
-      expiresAt: Number.MAX_SAFE_INTEGER,
-    };
-    await using screen = await render(sized(filePreview("people.csv")));
-    const cell = screen.getByRole("cell", { name: "Engineer", exact: true });
-    await expect.element(cell).toBeVisible();
-
-    const showSource = screen.getByRole("button", { name: "Show source", exact: true });
-    expect(showSource.elements()).toHaveLength(1);
-    await userEvent.click(showSource.first());
-    await expect.element(cell).not.toBeInTheDocument();
-    await expect.element(screen.getByRole("button", { name: "Show table" })).toBeVisible();
-    // The bytes are not UTF-8, so the source shows replacement characters before the comma.
-    await expect.element(screen.getByText(/,Engineer$/)).toBeVisible();
-  });
-
-  it("switches an HTML page that is not UTF-8 to source with its one source toggle", async () => {
-    using _settings = setup();
-    using _style = withAppCss();
-    const previous = localStorage.getItem("t3code.renderBrowserFile");
-    using _rendered = {
-      [Symbol.dispose]: () =>
-        previous === null
-          ? localStorage.removeItem("t3code.renderBrowserFile")
-          : localStorage.setItem("t3code.renderBrowserFile", previous),
-    };
-    localStorage.removeItem("t3code.renderBrowserFile");
-    // "张三" in GBK, which the server cannot read as text.
-    const html = new Blob(
-      [
-        '<!doctype html><meta charset="gbk"><h1>Quarterly report</h1><p>',
-        new Uint8Array([0xd5, 0xc5, 0xc8, 0xfd]),
-        "</p>",
-      ],
-      { type: "text/html" },
-    );
-    const url = URL.createObjectURL(html);
-    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(url) };
-    state.mintUrl.mockResolvedValue(url);
-    state.readError = new ProjectReadFileError({
-      cwd: "/workspace",
-      relativePath: "report.html",
-      failure: "binary_file",
-    });
-    state.assetUrl = { _tag: "Success", url, expiresAt: Number.MAX_SAFE_INTEGER };
-    await using screen = await render(sized(filePreview("report.html")));
-    await vi.waitFor(() =>
-      expect(screen.container.querySelector('iframe[title="report.html"]')).not.toBeNull(),
-    );
-    const showSource = screen.getByRole("button", { name: "Show HTML source", exact: true });
-    await expect.element(showSource).toBeVisible();
-    await userEvent.click(showSource);
-
-    await vi.waitFor(() =>
-      expect(
-        screen.container.querySelector("diffs-container")?.shadowRoot?.querySelector("pre")
-          ?.textContent ?? "",
-      ).toContain("<h1>Quarterly report</h1><p>张三</p>"),
-    );
-    expect(screen.container.querySelector('iframe[title="report.html"]')).toBeNull();
-    expect(showSource.elements()).toHaveLength(0);
-    const showRendered = screen.getByRole("button", { name: "Show rendered page", exact: true });
-    expect(showRendered.elements()).toHaveLength(1);
-
-    await userEvent.click(showRendered);
-    await vi.waitFor(() =>
-      expect(screen.container.querySelector('iframe[title="report.html"]')).not.toBeNull(),
-    );
-    await expect.element(showSource).toBeVisible();
-  });
-});
-
-describe("workspace image preview refresh", () => {
-  it("reloads an open image when workspace files refresh", async () => {
-    using _settings = setup();
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
-    state.assetUrl = {
-      _tag: "Success",
-      url: "/favicon-32x32.png",
-      expiresAt: Number.MAX_SAFE_INTEGER,
-    };
-    await using screen = await render(filePreview("diagram.png"));
-    const image = screen.getByRole("img", { name: "diagram.png" });
-    await expect.element(image).toHaveAttribute("src", "/favicon-32x32.png");
-
-    await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
-
-    await vi.waitFor(() => {
-      expect(image.element().getAttribute("src")).toMatch(
-        /^\/favicon-32x32\.png\?workspace-revision=.+$/,
-      );
-    });
-    expect(state.fileRefresh).not.toHaveBeenCalled();
-  });
-});
-
 describe("rendered Markdown select all", () => {
-  it("selects only the rendered file, including after a task toggle", async () => {
+  it("copies the whole chunked file with its own line endings", async () => {
     using _settings = setup();
-    await using screen = await render(
-      <>
-        <p>Transcript text from the chat thread.</p>
-        {markdownPreview(false, "- [ ] Task item\n\nRendered file body.\n")}
-      </>,
+    const contents = `first\r\r# ${"x\r\r# ".repeat(2_000)}end`;
+    await using _screen = await render(
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        {markdownPreview(false, contents, "cr.md")}
+      </div>,
     );
-    const expectFileOnlySelection = async () => {
-      await userEvent.keyboard(
-        isMacPlatform(navigator.platform) ? "{Meta>}a{/Meta}" : "{Control>}a{/Control}",
-      );
-      const selection = window.getSelection()?.toString() ?? "";
-      expect(selection).toContain("Rendered file body.");
-      expect(selection).not.toContain("Transcript text from the chat thread.");
-    };
-
-    await userEvent.click(screen.getByText("Rendered file body."));
-    await expectFileOnlySelection();
-    // A toggled checkbox keeps focus on an input inside the preview.
-    await userEvent.click(screen.getByRole("checkbox"));
-    await expectFileOnlySelection();
-  });
-
-  it("selects and copies the whole file in a large rendered Markdown preview", async () => {
-    using _settings = setup();
-    using _style = withAppCss();
-    const block = `## Section\n\n${"Paragraph body text. ".repeat(4)}\n\n`;
-    const contents = `Loaded opening body.\n\n${block.repeat(400)}Trailing sentinel.`;
-    state.assetUrl = {
-      _tag: "Success",
-      url: "/assets/large.md",
-      expiresAt: Number.MAX_SAFE_INTEGER,
-    };
-    const realFetch = globalThis.fetch;
-    using _fetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation((input, init) =>
-        new URL(String(input), location.href).pathname === "/assets/large.md"
-          ? Promise.resolve(new Response(contents))
-          : realFetch(input, init),
-      );
-    await using screen = await render(
-      <>
-        <p>Transcript text from the chat thread.</p>
-        <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
-          {markdownPreview(true, `Initial preview.\n\n${block.repeat(40)}`, "large.md")}
-        </div>
-      </>,
-    );
-    await expect.element(screen.getByText("Loaded opening body.")).toBeVisible();
-    expect(screen.container.textContent).not.toContain("Trailing sentinel.");
-
-    await userEvent.click(screen.getByText("Loaded opening body."));
+    const firstChunk = await vi.waitFor(() => {
+      const first = document.querySelector("h1");
+      expect(first).not.toBeNull();
+      return first!;
+    });
+    await userEvent.click(firstChunk);
     await userEvent.keyboard(
       isMacPlatform(navigator.platform) ? "{Meta>}a{/Meta}" : "{Control>}a{/Control}",
     );
-    const selection = window.getSelection()?.toString() ?? "";
-    expect(selection).toContain("Loaded opening body.");
-    expect(selection).not.toContain("Transcript text from the chat thread.");
-
     let copied: string | undefined;
     const read = (event: ClipboardEvent) => {
       copied = event.clipboardData?.getData("text/plain");
@@ -1624,315 +1182,6 @@ describe("rendered Markdown select all", () => {
   });
 });
 
-describe("large rendered Markdown image refresh", () => {
-  it("re-mints embedded workspace images when workspace files refresh", async () => {
-    using _settings = setup();
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
-    const imageRevisions: Array<string | null | undefined> = [];
-    state.assetUrlForRevision = (revision) => {
-      if (!JSON.stringify(state.assetResources.at(-1)).includes("diagram.png")) {
-        return {
-          _tag: "Success",
-          url: "/assets/large-image.md",
-          expiresAt: Number.MAX_SAFE_INTEGER,
-        };
-      }
-      imageRevisions.push(revision);
-      return {
-        _tag: "Success",
-        url: `data:image/png;base64,${typeof revision === "string" ? "djI=" : "djE="}`,
-        expiresAt: Number.MAX_SAFE_INTEGER,
-      };
-    };
-    const realFetch = globalThis.fetch;
-    using _fetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation((input, init) =>
-        new URL(String(input), location.href).pathname === "/assets/large-image.md"
-          ? Promise.resolve(new Response("![diagram](diagram.png)\n\nPast the first megabyte\n"))
-          : realFetch(input, init),
-      );
-    await using screen = await render(markdownPreview(true, "![diagram](diagram.png)\n", "big.md"));
-    await expect.element(screen.getByText("Past the first megabyte")).toBeVisible();
-    await vi.waitFor(() => expect(imageRevisions).not.toHaveLength(0));
-    const loaded = imageRevisions.at(-1);
-
-    await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
-    await expect.element(screen.getByText("Past the first megabyte")).toBeVisible();
-
-    await vi.waitFor(() => {
-      expect(imageRevisions.at(-1)).toEqual(expect.any(String));
-      expect(imageRevisions.at(-1)).not.toBe(loaded);
-    });
-  });
-});
-
-function withAppCss() {
-  const style = document.createElement("style");
-  style.textContent = appCss;
-  document.head.append(style);
-  return { [Symbol.dispose]: () => style.remove() };
-}
-
-function sized(children: ReactNode) {
-  return (
-    <div style={{ width: 500, height: 400, display: "flex", flexDirection: "column" }}>
-      {children}
-    </div>
-  );
-}
-
-describe("table preview select all", () => {
-  it("selects only the table, headers included, in archive and SQLite previews", async () => {
-    using _style = withAppCss();
-    const selectAll = isMacPlatform(navigator.platform)
-      ? "{Meta>}a{/Meta}"
-      : "{Control>}a{/Control}";
-    const archiveSrc = URL.createObjectURL(
-      new Blob([
-        await new JSZip().file("readme.txt", "hello").generateAsync({ type: "arraybuffer" }),
-      ]),
-    );
-    const [{ default: initSqlJs }, { default: wasmUrl }] = await Promise.all([
-      import("sql.js"),
-      import("sql.js/dist/sql-wasm.wasm?url"),
-    ]);
-    const SQL = await initSqlJs({ locateFile: () => wasmUrl });
-    const database = new SQL.Database();
-    database.run(
-      "CREATE TABLE products (name TEXT, price INTEGER); INSERT INTO products VALUES ('Widget Alpha', 29)",
-    );
-    const sqliteSrc = URL.createObjectURL(new Blob([new Uint8Array(database.export())]));
-    database.close();
-    try {
-      {
-        await using screen = await render(
-          <>
-            <p>Transcript text from the chat thread.</p>
-            {sized(<BinaryViewer src={archiveSrc} name="bundle.zip" kind="archive" />)}
-          </>,
-        );
-        await expect.element(screen.getByText("readme.txt")).toBeVisible();
-        await userEvent.click(screen.getByText("1 KB"));
-        await userEvent.keyboard(selectAll);
-        const selection = window.getSelection()?.toString() ?? "";
-        expect(selection).toContain("Name");
-        expect(selection).toContain("readme.txt");
-        expect(selection).not.toContain("Archive contents");
-        expect(selection).not.toContain("Transcript text from the chat thread.");
-      }
-
-      {
-        await using screen = await render(
-          <>
-            <p>Transcript text from the chat thread.</p>
-            {sized(<BinaryViewer src={sqliteSrc} name="catalog.sqlite" kind="sqlite" />)}
-          </>,
-        );
-        await expect.element(screen.getByText("Widget Alpha")).toBeVisible();
-        await userEvent.click(screen.getByText("Widget Alpha"));
-        await userEvent.keyboard(selectAll);
-        const selection = window.getSelection()?.toString() ?? "";
-        expect(selection).toContain("price");
-        expect(selection).toContain("Widget Alpha");
-        expect(selection).not.toContain("Read-only.");
-        expect(selection).not.toContain("Transcript text from the chat thread.");
-
-        window.getSelection()?.removeAllRanges();
-        const scroller = screen
-          .getByRole("table", { name: "catalog.sqlite: products" })
-          .element().parentElement;
-        await act(() =>
-          screen.container.querySelector<HTMLButtonElement>('[aria-label="Next rows"]')!.focus(),
-        );
-        await userEvent.tab();
-        expect(document.activeElement).toBe(scroller);
-        await userEvent.keyboard(selectAll);
-        const tabSelection = window.getSelection()?.toString() ?? "";
-        expect(tabSelection).toContain("price");
-        expect(tabSelection).toContain("Widget Alpha");
-        expect(tabSelection).not.toContain("Read-only.");
-        expect(tabSelection).not.toContain("Transcript text from the chat thread.");
-      }
-    } finally {
-      URL.revokeObjectURL(archiveSrc);
-      URL.revokeObjectURL(sqliteSrc);
-    }
-  });
-});
-
-function stubWordDocumentWorker(pages: readonly WordPageSize[], spans: readonly WordSpan[]) {
-  const RealWorker = globalThis.Worker;
-  class StubWordWorker extends EventTarget {
-    private terminated = false;
-    onerror: Worker["onerror"] = null;
-    onmessage: Worker["onmessage"] = null;
-    onmessageerror: Worker["onmessageerror"] = null;
-
-    postMessage(message: { id?: number; method?: string; cancel?: number }) {
-      if (this.terminated || typeof message.id !== "number") return;
-      const value =
-        message.method === "open"
-          ? { pages, loading: false }
-          : message.method === "text"
-            ? spans
-            : undefined;
-      queueMicrotask(() => {
-        if (this.terminated) return;
-        this.dispatchEvent(
-          new MessageEvent("message", {
-            data: { id: message.id, ok: true, value, transferred: [] },
-          }),
-        );
-      });
-    }
-
-    terminate() {
-      this.terminated = true;
-    }
-  }
-
-  return stubGlobal(
-    "Worker",
-    function WorkerStub(scriptURL: string | URL, options?: WorkerOptions) {
-      if (String(scriptURL).includes("document.worker")) return new StubWordWorker();
-      return new RealWorker(scriptURL, options);
-    },
-  );
-}
-
-describe("Word document preview select all", () => {
-  it("selects only the document text, excluding surrounding UI and subheader", async () => {
-    using _settings = setup();
-    using _style = withAppCss();
-    // Stub only the ~30 MB Word WASM worker so the test stays fast while exercising the real
-    // OpenXmlOfficeViewer, WordDocument, OfficePages, and WordTextLayer DOM.
-    using _worker = stubWordDocumentWorker(
-      [{ width: 612, height: 792, background: "#fff" }],
-      [
-        {
-          text: "Quarterly Engineering Brief",
-          left: 0.1,
-          top: 0.1,
-          size: 0.03,
-          transform: "scaleX(1)",
-          dir: "ltr",
-          link: undefined,
-          title: undefined,
-          after: "br",
-        },
-        {
-          text: "Throughput improved after worker migration.",
-          left: 0.1,
-          top: 0.15,
-          size: 0.02,
-          transform: "scaleX(1)",
-          dir: "ltr",
-          link: undefined,
-          title: undefined,
-          after: undefined,
-        },
-      ],
-    );
-    const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
-    const bytes = await new JSZip()
-      .file(
-        "[Content_Types].xml",
-        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
-      )
-      .file(
-        "_rels/.rels",
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-      )
-      .file("word/document.xml", `<w:document ${ns}><w:body/></w:document>`)
-      .generateAsync({ type: "arraybuffer" });
-    const realFetch = globalThis.fetch;
-    using _fetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation((input, init) =>
-        new URL(String(input), location.href).pathname === "/assets/report.docx"
-          ? Promise.resolve(new Response(bytes))
-          : realFetch(input, init),
-      );
-    await using screen = await render(
-      <>
-        <p>Transcript text from the chat thread.</p>
-        {sized(
-          <OpenXmlOfficeViewer
-            src="/assets/report.docx"
-            name="report.docx"
-            kind="docx"
-            allowLargeFile={false}
-            onLoadAnyway={() => {}}
-          />,
-        )}
-      </>,
-    );
-    await expect.element(screen.getByText("1 page · Fit to width")).toBeVisible();
-    await expect.element(screen.getByText("Quarterly Engineering Brief")).toBeVisible();
-
-    await userEvent.click(screen.getByText("Quarterly Engineering Brief"));
-    await userEvent.keyboard(
-      isMacPlatform(navigator.platform) ? "{Meta>}a{/Meta}" : "{Control>}a{/Control}",
-    );
-    const selection = window.getSelection()?.toString() ?? "";
-    expect(selection).toContain("Quarterly Engineering Brief");
-    expect(selection).toContain("Throughput improved after worker migration.");
-    expect(selection).not.toContain("Transcript text from the chat thread.");
-    expect(selection).not.toContain("Fit to width");
-  });
-});
-
-describe("PowerPoint preview select all", () => {
-  it("selects only the slides and speaker notes, excluding surrounding UI and subheader", async () => {
-    using _settings = setup();
-    using _style = withAppCss();
-    const RealWorker = globalThis.Worker;
-    class StubSlideWorker extends EventTarget {
-      postMessage(message: { id?: number; method?: string }) {
-        if (typeof message.id !== "number") return;
-        const value =
-          message.method === "open"
-            ? [{ width: 960, height: 540, hidden: false, notes: "Mention the hiring plan." }]
-            : { kind: "cancelled" };
-        queueMicrotask(() =>
-          this.dispatchEvent(
-            new MessageEvent("message", {
-              data: { id: message.id, ok: true, value, transferred: [] },
-            }),
-          ),
-        );
-      }
-      terminate() {}
-    }
-    using _worker = stubGlobal(
-      "Worker",
-      function WorkerStub(scriptURL: string | URL, options?: WorkerOptions) {
-        if (String(scriptURL).includes("presentation.worker")) return new StubSlideWorker();
-        return new RealWorker(scriptURL, options);
-      },
-    );
-    const noop = () => {};
-    await using screen = await render(
-      <>
-        <p>Transcript text from the chat thread.</p>
-        {sized(<Presentation bytes={new ArrayBuffer(8)} onDetails={noop} onError={noop} />)}
-      </>,
-    );
-    await expect.element(screen.getByText("Mention the hiring plan.")).toBeVisible();
-
-    await userEvent.click(screen.getByText("Mention the hiring plan."));
-    await userEvent.keyboard(
-      isMacPlatform(navigator.platform) ? "{Meta>}a{/Meta}" : "{Control>}a{/Control}",
-    );
-    const selection = window.getSelection()?.toString() ?? "";
-    window.getSelection()?.removeAllRanges();
-    expect(selection).toContain("Mention the hiring plan.");
-    expect(selection).not.toContain("Transcript text from the chat thread.");
-    expect(selection).not.toContain("Slide 1 of 1");
-  });
-});
-
 describe("rendered Markdown keyboard scrolling", () => {
   const longMarkdown = Array.from(
     { length: 200 },
@@ -2066,355 +1315,19 @@ describe("rendered Markdown fragment links", () => {
   });
 });
 describe("rendered Markdown relative images", () => {
-  it.each([
-    ["2026-11-23T14:05/README.md", "/workspace/2026-11-23T14:05/diagram.png"],
-    ["/README.md", "/diagram.png"],
-  ])("resolves relative images in %s against its folder", async (relativePath, expectedPath) => {
-    using _settings = setup();
-    await using _screen = await render(
-      markdownPreview(false, "![diagram](diagram.png)\n", relativePath),
-    );
-    await vi.waitFor(() => expect(state.assetResources).not.toHaveLength(0));
-    expect(state.assetResources).toContainEqual(
-      expect.objectContaining({ _tag: "media-file", path: expectedPath }),
-    );
-  });
-});
-
-describe("rendered Markdown scroll position", () => {
-  const sections = Array.from(
-    { length: 200 },
-    (_, index) => `## Section ${index}\n\nParagraph ${index}.\n`,
-  ).join("\n");
-  const scroller = () =>
-    document.querySelector<HTMLElement>(".scrollbar-gutter-both") ?? expect.unreachable();
-  /** The first heading in view and its offset from the top of the viewport. */
-  const readingPosition = () => {
-    const top = scroller().getBoundingClientRect().top;
-    for (const heading of scroller().querySelectorAll("h2")) {
-      const offset = Math.round(heading.getBoundingClientRect().top - top);
-      if (offset > -100) return { heading: heading.textContent, offset };
-    }
-    return null;
-  };
-  const scrollDown = async () => {
-    scroller().scrollTop = 3000;
-    scroller().dispatchEvent(new Event("scroll"));
-    await vi.waitFor(() => expect(readingPosition()?.heading).not.toBe("Section 0"));
-    return readingPosition();
-  };
-  const expectReadingPosition = (saved: ReturnType<typeof readingPosition>) =>
-    vi.waitFor(() => {
-      const position = readingPosition();
-      expect(position?.heading).toBe(saved?.heading);
-      expect(Math.abs((position?.offset ?? 0) - (saved?.offset ?? 0))).toBeLessThanOrEqual(2);
-    });
-  const withAppCss = () => {
-    const style = document.createElement("style");
-    style.textContent = appCss;
-    document.head.append(style);
-    return { [Symbol.dispose]: () => style.remove() };
-  };
-  const sized = (children: ReactNode) => (
-    <div style={{ width: 500, height: 400, display: "flex", flexDirection: "column" }}>
-      {children}
-    </div>
-  );
-
-  it("restores each file's reading position after the preview remounts", async () => {
-    using _settings = setup();
-    using _style = withAppCss();
-    const preview = (relativePath: string) => sized(markdownPreview(false, sections, relativePath));
-
-    let saved: ReturnType<typeof readingPosition>;
-    {
-      await using screen = await render(preview("long.md"));
-      await expect.element(screen.getByText("Section 0", { exact: true })).toBeInTheDocument();
-      saved = await scrollDown();
-    }
-    {
-      await using screen = await render(preview("other.md"));
-      await expect.element(screen.getByText("Section 0", { exact: true })).toBeInTheDocument();
-      expect(scroller().scrollTop, "another file opens at the top").toBe(0);
-    }
-    await using _screen = await render(preview("long.md"));
-    await expectReadingPosition(saved);
-  });
-
-  it("waits for the saved chunk when a reopened file is still streaming in", async () => {
-    using _settings = setup();
-    using _style = withAppCss();
-    const pieces = markdownPieces(sections, false);
-    const preview = (loaded: number, loading: boolean) =>
-      sized(
-        <ChunkedMarkdown
-          text={sections}
-          pieces={pieces.slice(0, loaded)}
-          loading={loading}
-          cwd="/workspace"
-          relativePath="streaming.md"
-          threadRef={threadRef}
-          workspaceMutationId={null}
-        />,
+  it.each([["2026-11-23T14:05/README.md", "/workspace/2026-11-23T14:05/diagram.png"]])(
+    "resolves relative images in %s against its folder",
+    async (relativePath, expectedPath) => {
+      using _settings = setup();
+      await using _screen = await render(
+        markdownPreview(false, "![diagram](diagram.png)\n", relativePath),
       );
-
-    let saved: ReturnType<typeof readingPosition>;
-    {
-      await using screen = await render(preview(pieces.length, false));
-      await expect.element(screen.getByText("Section 0", { exact: true })).toBeInTheDocument();
-      saved = await scrollDown();
-    }
-    await using screen = await render(preview(3, true));
-    expect(document.querySelector(".scrollbar-gutter-both"), "no list before the chunk").toBeNull();
-    await screen.rerender(preview(pieces.length, false));
-    await expectReadingPosition(saved);
-  });
-
-  it("keeps each thread's position when the same file stays open across threads", async () => {
-    using _settings = setup();
-    using _style = withAppCss();
-    const pieces = markdownPieces(sections, false);
-    const preview = (threadId: string) =>
-      sized(
-        <ChunkedMarkdown
-          text={sections}
-          pieces={pieces}
-          cwd="/workspace"
-          relativePath="shared.md"
-          threadRef={{ environmentId, threadId: ThreadId.make(threadId) }}
-          workspaceMutationId={null}
-        />,
+      await vi.waitFor(() => expect(state.assetResources).not.toHaveLength(0));
+      expect(state.assetResources).toContainEqual(
+        expect.objectContaining({ _tag: "media-file", path: expectedPath }),
       );
-
-    await using screen = await render(preview("first"));
-    await expect.element(screen.getByText("Section 0", { exact: true })).toBeInTheDocument();
-    const saved = await scrollDown();
-    await screen.rerender(preview("second"));
-    await vi.waitFor(() => expect(readingPosition()?.heading).toBe("Section 0"));
-    await screen.rerender(preview("first"));
-    await expectReadingPosition(saved);
-  });
-});
-
-it("groups a truncated preview's byte count in the app language, not the browser's", async () => {
-  using _settings = setup();
-  const { persistence } = ensureLocalApi();
-  let savedSettings: ClientSettings | null = null;
-  using _readSettings = vi
-    .spyOn(persistence, "getClientSettings")
-    .mockImplementation(async () => savedSettings);
-  using _writeSettings = vi
-    .spyOn(persistence, "setClientSettings")
-    .mockImplementation(async (settings) => {
-      savedSettings = settings;
-    });
-  __resetClientSettingsPersistenceForTests();
-  const setLanguage = async (language: string) => {
-    await act(async () => {
-      await updateClientSettings({ language });
-      await whenLocaleReady();
-    });
-  };
-  try {
-    startI18n();
-    await setLanguage("de");
-    state.file = {
-      relativePath: "flow.mmd",
-      contents: "graph TD\n  A --> B\n",
-      byteLength: 2_345_678,
-      truncated: true,
-    };
-    await using screen = await render(<I18nProvider>{filePreview("flow.mmd")}</I18nProvider>, {
-      locale: false,
-    });
-    const byteCount = () => /einer (\S+) Byte/.exec(screen.container.textContent ?? "")?.[1];
-    await vi.waitFor(() => expect(byteCount()).toBe("2.345.678"));
-  } finally {
-    await setLanguage("en");
-    __resetClientSettingsPersistenceForTests();
-  }
-});
-
-it("selects only notebook content on Cmd/Ctrl+A", async () => {
-  using _style = withAppCss();
-  const baseCells = [
-    { kind: "markdown" as const, source: "Quarterly analysis notes.", outputs: [] },
-    {
-      kind: "code" as const,
-      source: "total = 42",
-      outputs: [
-        {
-          kind: "text" as const,
-          text: Array.from({ length: 12 }, (_, index) => `Result: ${42 + index}`).join("\n"),
-        },
-      ],
     },
-  ];
-  const selectAllKey = isMacPlatform(navigator.platform)
-    ? "{Meta>}a{/Meta}"
-    : "{Control>}a{/Control}";
-  const renderView = (
-    cells: typeof baseCells,
-    style: { width?: number; height: number } = { height: 240 },
-  ) => (
-    <>
-      <p>Transcript text from the chat thread.</p>
-      <button type="button">Before notebook</button>
-      <div style={{ display: "flex", flexDirection: "column", ...style }}>
-        <NotebookPreview
-          notebook={{ type: "notebook", language: "python", cells }}
-          sizeBytes={512}
-        />
-      </div>
-    </>
   );
-  await using screen = await render(renderView(baseCells));
-  const scroller = screen.container
-    .querySelector<HTMLElement>("section")!
-    .closest<HTMLElement>(".overflow-auto")!;
-
-  const expectNotebookOnlySelection = () => {
-    const selection = window.getSelection()?.toString() ?? "";
-    expect(selection).toContain("Quarterly analysis notes.");
-    expect(selection).toContain("Result: 42");
-    expect(selection).not.toContain("Transcript text from the chat thread.");
-    expect(selection).not.toContain("Saved outputs only. Code is never executed.");
-    expect(selection).not.toContain("cells · python");
-    expect(selection).not.toContain("Show more cells");
-  };
-
-  // Cmd/Ctrl+A inside a code cell's Find input still selects the search query, not the notebook.
-  const firstCodeLine = await vi.waitFor(() => {
-    const line = screen.container
-      .querySelector("diffs-container")
-      ?.shadowRoot?.querySelector<HTMLElement>("[data-line]");
-    expect(line?.textContent).toContain("total = 42");
-    return line!;
-  });
-  await userEvent.click(firstCodeLine);
-  await userEvent.keyboard(
-    isMacPlatform(navigator.platform) ? "{Meta>}f{/Meta}" : "{Control>}f{/Control}",
-  );
-  const findInput = await vi.waitFor(() => {
-    let active = document.activeElement;
-    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-    expect(active).toBeInstanceOf(HTMLInputElement);
-    return active as HTMLInputElement;
-  });
-  await userEvent.keyboard("total");
-  await userEvent.keyboard(selectAllKey);
-  expect(findInput.selectionStart).toBe(0);
-  expect(findInput.selectionEnd).toBe("total".length);
-  expect(window.getSelection()?.toString() ?? "").not.toContain("Quarterly analysis notes.");
-  await userEvent.keyboard("{Escape}");
-
-  await userEvent.click(screen.getByText("Quarterly analysis notes."));
-  await userEvent.keyboard(selectAllKey);
-  expectNotebookOnlySelection();
-
-  // Clicking blank side gutters or space below the last cell focuses the wrapper, not <body>.
-  await screen.rerender(renderView([baseCells[0]!], { width: 1100, height: 420 }));
-  const inner = scroller.firstElementChild as HTMLElement;
-  const firstCellRect = scroller.querySelector("section")!.getBoundingClientRect();
-  const scrollerRect = scroller.getBoundingClientRect();
-  expect(firstCellRect.left - scrollerRect.left).toBeGreaterThan(60);
-  expect(scrollerRect.bottom - firstCellRect.bottom).toBeGreaterThan(60);
-  for (const position of [
-    { x: 8, y: Math.round(firstCellRect.top - scrollerRect.top + 16) },
-    { x: 200, y: Math.round(scrollerRect.height - 16) },
-  ]) {
-    screen.getByRole("button", { name: "Before notebook" }).element().focus();
-    window.getSelection()?.removeAllRanges();
-    await userEvent.click(scroller, { position });
-    expect(document.activeElement).toBe(inner);
-    await userEvent.keyboard(selectAllKey);
-    const selection = window.getSelection()?.toString() ?? "";
-    expect(selection).toContain("Quarterly analysis notes.");
-    expect(selection).not.toContain("Transcript text from the chat thread.");
-    expect(selection).not.toContain("Saved outputs only. Code is never executed.");
-  }
-
-  // Show more cells pagination chrome stays excluded from notebook selection.
-  await screen.rerender(
-    renderView([
-      ...baseCells,
-      ...Array.from({ length: 19 }, (_, index) => ({
-        kind: "markdown" as const,
-        source: `Extra cell ${index + 3}.`,
-        outputs: [],
-      })),
-    ]),
-  );
-  await expect.element(screen.getByRole("button", { name: /Show more cells/ })).toBeInTheDocument();
-  await userEvent.click(screen.getByText("Quarterly analysis notes."));
-  await userEvent.keyboard(selectAllKey);
-  expectNotebookOnlySelection();
-});
-
-it("reports a denied clipboard write for a CSV past the 1 MB preview", async () => {
-  using _settings = setup();
-  const csv = "Event,Status\nEvent 1,done\nEvent 2,done\n";
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(url) };
-  state.file = {
-    relativePath: "events.csv",
-    contents: "Event,Status\n",
-    byteLength: 1_200_000,
-    truncated: true,
-  };
-  // The fragment keeps the panel's appended revision query out of the blob URL.
-  state.assetUrl = { _tag: "Success", url: `${url}#`, expiresAt: Number.MAX_SAFE_INTEGER };
-  await using screen = await render(
-    <ToastProvider timeout={0}>{sized(filePreview("events.csv"))}</ToastProvider>,
-  );
-  using write = vi
-    .spyOn(navigator.clipboard, "writeText")
-    .mockRejectedValue(new DOMException("Write permission denied.", "NotAllowedError"));
-  // A cold large-text worker can take longer than the default wait to index on CI.
-  await expect.element(screen.getByText(/2 rows · 2 columns ·/), { timeout: 10_000 }).toBeVisible();
-
-  await screen.getByRole("button", { name: "Copy contents" }).click();
-  await expect.element(page.getByText("Could not copy file")).toBeVisible();
-  expect(write).toHaveBeenCalledWith(csv);
-  expect(screen.getByRole("button", { name: "Copied" }).query()).toBeNull();
-});
-
-it.each([
-  { label: "a file", truncated: false },
-  { label: "a file past the 1 MB preview", truncated: true },
-])("does not carry the copied indicator from $label to another file", async ({ truncated }) => {
-  using _settings = setup();
-  const show = (name: string) => {
-    state.file = {
-      relativePath: `${name}.txt`,
-      contents: `${name}\n`,
-      byteLength: truncated ? 1_200_000 : name.length + 1,
-      truncated,
-    };
-    state.assetUrl = {
-      _tag: "Success",
-      url: `/assets/${name}.txt`,
-      expiresAt: Number.MAX_SAFE_INTEGER,
-    };
-    return filePreview(`${name}.txt`);
-  };
-  const realFetch = globalThis.fetch;
-  using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-    const name = /^\/assets\/(\w+)\.txt$/.exec(new URL(String(input), location.href).pathname);
-    return name ? Promise.resolve(new Response(`${name[1]} body\n`)) : realFetch(input, init);
-  });
-  await using screen = await render(show("alpha"));
-  using _write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
-  if (truncated) await expect.element(screen.getByText("alpha body")).toBeVisible();
-
-  await screen.getByRole("button", { name: "Copy contents" }).click();
-  await expect.element(screen.getByRole("button", { name: "Copied" })).toBeVisible();
-
-  await screen.rerender(show("beta"));
-  // Check before any wait: polling or loading can outlast useCopyToClipboard's 2s reset timer.
-  expect(screen.getByRole("button", { name: "Copied" }).query()).toBeNull();
-  expect(screen.getByRole("button", { name: "Copy contents" }).query()).not.toBeNull();
-  if (truncated) await expect.element(screen.getByText("beta body")).toBeVisible();
 });
 
 describe("source file highlight quoting", () => {

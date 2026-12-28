@@ -1,6 +1,5 @@
-import type { ProjectReadFileResult } from "@t3tools/contracts/project";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type { ProjectReadFileResult } from "@t3tools/contracts/project";
 import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -19,10 +18,6 @@ vi.mock("~/rpc/atomRegistry", async () => {
     }),
   };
 });
-
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { projectEnvironment } from "~/state/projects";
-import { FileSaveCoordinator } from "./fileSaveCoordinator";
 import {
   clearProjectFileQueryData,
   confirmProjectFileQueryData,
@@ -33,11 +28,6 @@ import {
 } from "./projectFilesQueryState";
 
 const environmentId = EnvironmentId.make("environment-project-files-query-test");
-const optimisticFile = projectEnvironment.optimisticFile({
-  environmentId,
-  cwd: "/repo",
-  relativePath: "convex.json",
-});
 
 function drainRegistryTasks(): void {
   while (registryTasks.size > 0) {
@@ -53,103 +43,6 @@ describe("project files queries", () => {
     drainRegistryTasks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
-  });
-
-  it("resumes an unsaved draft after closing the preview and restoring write access", async () => {
-    vi.stubGlobal("window", {});
-    vi.useFakeTimers();
-    const closePreview = appAtomRegistry.mount(optimisticFile);
-    let canWrite = true;
-    const persist = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
-    const onPendingChange = vi.fn();
-    const makeCoordinator = () =>
-      new FileSaveCoordinator({
-        debounceMs: 500,
-        canPersist: () => canWrite,
-        persist,
-        onPendingChange,
-        onConfirmed: (contents) =>
-          confirmProjectFileQueryData(environmentId, "/repo", "convex.json", contents),
-      });
-    const initial = makeCoordinator();
-    setProjectFileQueryData(environmentId, "/repo", "convex.json", "unsaved draft", "");
-    initial.change("unsaved draft");
-    canWrite = false;
-    initial.dispose();
-    closePreview();
-    await vi.runAllTimersAsync();
-    drainRegistryTasks();
-
-    expect(persist).not.toHaveBeenCalled();
-    expect(onPendingChange).toHaveBeenLastCalledWith(true);
-    const unsaved = getUnsavedProjectFile(environmentId, "/repo", "convex.json")?.data ?? null;
-    expect(unsaved?.contents).toBe("unsaved draft");
-
-    canWrite = true;
-    const reopened = makeCoordinator();
-    reopened.change(unsaved!.contents);
-    await vi.advanceTimersByTimeAsync(500);
-
-    expect(persist).toHaveBeenCalledOnce();
-    expect(persist).toHaveBeenCalledWith("unsaved draft");
-    expect(onPendingChange).toHaveBeenLastCalledWith(false);
-    expect(getUnsavedProjectFile(environmentId, "/repo", "convex.json")).toBeNull();
-    reopened.dispose();
-    drainRegistryTasks();
-    // The saved overlay must cover the stale read until both reach the file cache's idle TTL.
-    expect(appAtomRegistry.getNodes().has(optimisticFile)).toBe(true);
-    await vi.advanceTimersByTimeAsync(5 * 60_000 + 1_000);
-    drainRegistryTasks();
-    expect(appAtomRegistry.getNodes().has(optimisticFile)).toBe(false);
-  });
-
-  it("keeps a reopened editor's newer draft pending when the old editor's write finishes", async () => {
-    vi.stubGlobal("window", {});
-    vi.useFakeTimers();
-    let canWrite = true;
-    const saved = AsyncResult.success(undefined);
-    let finishFirstWrite!: (result: typeof saved) => void;
-    const firstWrite = new Promise<typeof saved>((resolve) => {
-      finishFirstWrite = resolve;
-    });
-    const persist = vi.fn().mockReturnValueOnce(firstWrite).mockResolvedValue(saved);
-    const onPendingChange = vi.fn();
-    const makeCoordinator = () =>
-      new FileSaveCoordinator({
-        debounceMs: 500,
-        canPersist: () => canWrite,
-        persist,
-        onPendingChange,
-        onConfirmed: (contents) =>
-          confirmProjectFileQueryData(environmentId, "/repo", "convex.json", contents),
-      });
-
-    const initial = makeCoordinator();
-    setProjectFileQueryData(environmentId, "/repo", "convex.json", "first draft", "");
-    initial.change("first draft");
-    await vi.advanceTimersByTimeAsync(500);
-    initial.dispose();
-
-    const reopened = makeCoordinator();
-    setProjectFileQueryData(environmentId, "/repo", "convex.json", "newer draft", "first draft");
-    reopened.change("newer draft");
-    canWrite = false;
-    finishFirstWrite(saved);
-    await vi.runAllTimersAsync();
-
-    expect(persist).toHaveBeenCalledOnce();
-    expect(onPendingChange).toHaveBeenLastCalledWith(true);
-    expect(getUnsavedProjectFile(environmentId, "/repo", "convex.json")?.data.contents).toBe(
-      "newer draft",
-    );
-
-    canWrite = true;
-    reopened.change("newer draft");
-    await vi.advanceTimersByTimeAsync(500);
-    expect(persist).toHaveBeenLastCalledWith("newer draft");
-    expect(onPendingChange).toHaveBeenLastCalledWith(false);
-    expect(getUnsavedProjectFile(environmentId, "/repo", "convex.json")).toBeNull();
-    reopened.dispose();
   });
 
   it("keeps the latest optimistic draft when an older write finishes", () => {

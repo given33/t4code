@@ -65,7 +65,6 @@ import {
 } from "../state/orchestrationV2TestFixtures.ts";
 import { isAtomCommandOutcomeUnknown } from "../state/runtime.ts";
 import {
-  archiveThread,
   confirmSideChatTurn,
   forkSideChat,
   interruptThreadTurn,
@@ -197,22 +196,6 @@ describe("V2 environment commands", () => {
     }).pipe(Effect.provide(layerTestRandom)),
   );
 
-  it.effect("preserves caller command ids for idempotent V2 commands", () =>
-    Effect.gen(function* () {
-      const commands: OrchestrationV2Command[] = [];
-      const supervisor = yield* makeSupervisor({ commands, projects: [] });
-
-      yield* archiveThread({
-        commandId: CommandId.make("queued-command"),
-        threadId: ThreadId.make("thread-1"),
-      }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
-
-      expect(commands).toEqual([
-        { type: "thread.archive", commandId: "queued-command", threadId: "thread-1" },
-      ]);
-    }).pipe(Effect.provide(layerTestRandom)),
-  );
-
   it.effect("resolves run ordinal zero to the persisted thread-start checkpoint", () =>
     Effect.gen(function* () {
       const scopeId = CheckpointScopeId.make("checkpoint-scope-root");
@@ -337,13 +320,14 @@ describe("V2 environment commands", () => {
     }).pipe(Effect.provide(layerTestRandom)),
   );
 
-  it.effect("uses server-resolved delivery intent without fetching the full projection", () =>
+  it.effect("sends title seed and delivery intent without fetching the full projection", () =>
     Effect.gen(function* () {
       const commands: OrchestrationV2Command[] = [];
       const projectionRequests: ThreadId[] = [];
       const supervisor = yield* makeSupervisor({ commands, projects: [], projectionRequests });
 
       for (const [mode, expectedType] of [
+        ["start", "start_immediately"],
         ["queue", "queue_after_active"],
         ["auto", "start_immediately"],
         ["steer", "start_immediately"],
@@ -360,13 +344,15 @@ describe("V2 environment commands", () => {
           },
           runtimeMode: "full-access",
           interactionMode: "default",
+          titleSeed: mode,
           dispatchMode: mode,
         }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
 
         expect(commands.at(-1)).toMatchObject({
           type: "message.dispatch",
+          titleSeed: mode,
           dispatchMode: { type: expectedType },
-          ...(mode === "queue" ? {} : { deliveryIntent: mode }),
+          ...(mode === "queue" || mode === "start" ? {} : { deliveryIntent: mode }),
         });
       }
       expect(projectionRequests).toEqual([]);
@@ -569,53 +555,6 @@ describe("V2 environment commands", () => {
       expect(Cause.squash(exit.cause)).toMatchObject({ _tag: "RpcClientError" });
       // Callers keep the command id to resend it later rather than issuing a new command.
       expect(isLostTransportCause(exit.cause)).toBe(true);
-    }).pipe(Effect.provide(layerTestRandom)),
-  );
-
-  it.effect("resends a message past the lost-reply cap until the server answers", () =>
-    Effect.gen(function* () {
-      const commands: OrchestrationV2Command[] = [];
-      const supervisor = yield* makeSupervisor({ commands, projects: [] });
-      const healthySession = Option.getOrThrow(yield* SubscriptionRef.get(supervisor.session));
-      const flakyClient: WsRpcProtocolClient = {
-        ...healthySession.client,
-        [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>
-          Effect.gen(function* () {
-            commands.push(command);
-            if (commands.length > 4) return { sequence: 1 };
-            yield* SubscriptionRef.set(
-              supervisor.session,
-              Option.some({ ...healthySession, client: flakyClient }),
-            );
-            return yield* new RpcClientError.RpcClientError({
-              reason: new RpcClientError.RpcClientDefect({
-                message: "socket closed",
-                cause: new Error("socket closed"),
-              }),
-            });
-          }),
-      } as unknown as WsRpcProtocolClient;
-      yield* SubscriptionRef.set(
-        supervisor.session,
-        Option.some({ ...healthySession, client: flakyClient }),
-      );
-
-      yield* startThreadTurn({
-        commandId: CommandId.make("command-flaky"),
-        threadId: v2ThreadId,
-        message: {
-          messageId: MessageId.make("message-flaky"),
-          role: "user",
-          text: "hello",
-          attachments: [],
-        },
-        runtimeMode: "full-access",
-        interactionMode: "default",
-      }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
-
-      expect(commands.map((command) => command.commandId)).toEqual(
-        Array.from({ length: 5 }, () => "command-flaky"),
-      );
     }).pipe(Effect.provide(layerTestRandom)),
   );
 

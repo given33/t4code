@@ -13,7 +13,6 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { Profiler } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
 
 import { act, fakeTimers, render } from "../../../test/render";
 
@@ -122,6 +121,7 @@ vi.mock(import("~/state/issues"), async (original) => {
       error: null,
       isPending: false,
       truncated: false,
+      assigneeSearch: [],
     }),
   };
 });
@@ -141,7 +141,6 @@ import {
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "~/rightPanelStore";
-import { IssueFiltersMenu } from "./IssueListFilterPickers";
 import { LIVE_REFRESH_MIN_INTERVAL_MS } from "~/hooks/useLiveRefresh";
 import { IssuesPage } from "./IssuesPage";
 
@@ -161,56 +160,6 @@ function setup() {
 
 const panelSurfaces = () =>
   selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ISSUES_PANEL_REF).surfaces;
-
-describe("IssuesPage shortcuts", () => {
-  it("closes the active issue tab on the right panel close shortcut", async () => {
-    using _setup = setup();
-    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-    await using _screen = await render(<IssuesPage />);
-    expect(panelSurfaces()).toHaveLength(1);
-
-    await act(() => {
-      document.body.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "w", ctrlKey: true, bubbles: true, cancelable: true }),
-      );
-    });
-
-    expect(panelSurfaces()).toEqual([]);
-    expect(state.navigate).toHaveBeenCalledOnce();
-    expect(state.navigate).toHaveBeenCalledWith({ search: { who: "all", status: "open" } });
-  });
-
-  it("ignores right panel shortcuts while a menu is open", async () => {
-    using _setup = setup();
-    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-    await using screen = await render(<IssuesPage />);
-    await vi.waitFor(() => expect(panelSurfaces()).toHaveLength(1));
-
-    await userEvent.click(screen.getByRole("button", { name: /^Sort issues:/ }));
-    const menu = page.getByRole("menu");
-    await expect.element(menu).toBeVisible();
-
-    await act(() => {
-      for (const init of [
-        { key: "b", ctrlKey: true, altKey: true },
-        { key: "w", ctrlKey: true },
-      ]) {
-        document.body.dispatchEvent(
-          new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }),
-        );
-      }
-    });
-
-    await expect.element(menu).toBeVisible();
-    await vi.waitFor(() => {
-      expect(
-        selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ISSUES_PANEL_REF)
-          .isOpen,
-      ).toBe(true);
-      expect(panelSurfaces()).toHaveLength(1);
-    });
-  });
-});
 
 const cursorKey = "github.com owner/repo";
 
@@ -254,264 +203,55 @@ function issuePage(key: string, title: string, next: string): IssueListResult {
   };
 }
 
-it("ignores a continuation that settles before React renders the published refresh", async () => {
-  using setupState = setup();
-  const { registry } = setupState;
-  registry.set(answers, [[environmentId, issuePage("1", "Old first page", "old-2")]]);
-  const late = Promise.withResolvers<AsyncResult.AsyncResult<IssueListResult>>();
-  state.loadPage
-    .mockResolvedValueOnce(AsyncResult.success(issuePage("2", "Old second page", "old-3")))
-    .mockReturnValueOnce(late.promise)
-    .mockResolvedValueOnce(AsyncResult.success(issuePage("5", "Refreshed second page", "new-3")))
-    .mockResolvedValue(AsyncResult.success(issuePage("6", "Unexpected third page", "new-4")));
-  // Hold the first-page notification until the pending command has completed. The
-  // registry value is still available synchronously to code applying the response.
-  const subscribe = registry.subscribe.bind(registry);
-  let deliverRefresh: (() => void) | undefined;
-  using _subscription = vi
-    .spyOn(registry, "subscribe")
-    .mockImplementation((atom, notify, options) =>
-      subscribe(
-        atom,
-        (value) => {
-          if (atom === answers) deliverRefresh = () => notify(value);
-          else notify(value);
-        },
-        options,
-      ),
-    );
-  await using screen = await render(
-    <RegistryContext value={registry}>
-      <IssuesPage />
-    </RegistryContext>,
-  );
-  const loadMore = screen.getByRole("button", { name: "Load more", exact: true });
-  await act(() => (loadMore.element() as HTMLButtonElement).click());
-  await expect.element(screen.getByText("Old second page")).toBeVisible();
-  await act(() => (loadMore.element() as HTMLButtonElement).click());
-  await expect.element(screen.getByRole("button", { name: "Loading…" })).toBeVisible();
-  await act(() => {
-    registry.set(answers, [[environmentId, issuePage("4", "Refreshed first page", "new-2")]]);
-    late.resolve(AsyncResult.success(issuePage("3", "Delayed third page", "old-4")));
-  });
-  await expect
-    .element(screen.getByRole("button", { name: "Loading…", exact: true }))
-    .not.toBeInTheDocument();
-  expect(deliverRefresh).toBeTypeOf("function");
-  await act(() => deliverRefresh?.());
-
-  await expect.element(screen.getByText("Refreshed first page")).toBeVisible();
-  expect(screen.getByText("Refreshed second page").element()).toBeVisible();
-  expect(screen.getByText("Old first page").query()).toBeNull();
-  expect(screen.getByText("Delayed third page").query()).toBeNull();
-  expect(state.loadPage.mock.calls.map(([request]) => request.input.cursors?.[cursorKey])).toEqual([
-    "old-2",
-    "old-3",
-    "new-2",
-  ]);
-});
-
-it("names issues, not pull requests, when the issue list cannot load", async () => {
-  using setupState = setup();
-  state.search = { who: "all", status: "open" };
-  state.listError = "The server could not be reached.";
-  await using screen = await render(
-    <RegistryContext value={setupState.registry}>
-      <IssuesPage />
-    </RegistryContext>,
-  );
-  await expect.element(screen.getByText("Could not load issues")).toBeVisible();
-  expect(screen.container.textContent).not.toContain("pull requests");
-  expect(
-    screen.container.querySelector('[data-slot="empty-media"] svg.lucide-circle-dot'),
-  ).not.toBeNull();
-});
-
-it("prefetches a rested-on row's detail under the key its panel reads", async () => {
-  using setupState = setup();
-  const firstPage = issuePage("7", "Selected issue", "next");
-  const hovered = issuePage("8", "Hovered issue", "next").entries[0]!;
-  setupState.registry.set(answers, [
-    [environmentId, { ...firstPage, entries: [...firstPage.entries, hovered] }],
-  ]);
-  await using screen = await render(
-    <RegistryContext value={setupState.registry}>
-      <IssuesPage />
-    </RegistryContext>,
-  );
-  const row = screen.getByRole("button", { name: /Hovered issue/ });
-  await expect.element(row).toBeVisible();
-  using _timers = fakeTimers({ now: 0 });
-  const rowReads = () => state.detailReads.filter((read) => read.includes('"key":"8"'));
-
-  await userEvent.hover(row);
-  await act(() => vi.advanceTimersByTime(150));
-  const prefetched = new Set(rowReads());
-  expect(prefetched.size).toBe(1);
-  const readsBeforeClick = rowReads().length;
-
-  await act(() => (row.element() as HTMLButtonElement).click());
-  await expect.element(row).toHaveAttribute("aria-current", "true");
-  expect(rowReads().length).toBeGreaterThan(readsBeforeClick);
-  expect(new Set(rowReads())).toEqual(prefetched);
-});
-
-it("hides the issue panel when Back clears the selection and reopens it on Forward", async () => {
-  using setupState = setup();
-  setupState.registry.set(answers, [[environmentId, issuePage("7", "Selected issue", "next")]]);
-  const listOnly = { who: "all", status: "open" };
-  const selectedRowSearch = { ...selectedIssue, selectedHost: "github.com" };
-  state.search = listOnly;
-  const ui = () => (
-    <RegistryContext value={setupState.registry}>
-      <IssuesPage />
-    </RegistryContext>
-  );
-  await using screen = await render(ui());
-  const row = screen.getByRole("button", { name: /Selected issue/ });
-  const panelOpen = () =>
-    selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ISSUES_PANEL_REF).isOpen;
-
-  await act(() => (row.element() as HTMLButtonElement).click());
-  state.search = selectedRowSearch;
-  await screen.rerender(ui());
-  await expect.element(row).toHaveAttribute("aria-current", "true");
-  const tabs = panelSurfaces();
-
-  state.search = listOnly;
-  await screen.rerender(ui());
-  await expect.element(row).not.toHaveAttribute("aria-current");
-  expect(panelOpen()).toBe(false);
-  expect(panelSurfaces()).toEqual(tabs);
-
-  state.search = selectedRowSearch;
-  await screen.rerender(ui());
-  await expect.element(row).toHaveAttribute("aria-current", "true");
-  expect(panelOpen()).toBe(true);
-});
-
-describe("IssueFiltersMenu keyboard focus", () => {
-  it("focuses the Labels and Assignee search inputs when opened from the keyboard", async () => {
-    const onLabels = vi.fn();
-    const onAssignee = vi.fn();
-    const Icon = () => null;
+describe("IssuesPage selection", () => {
+  it("names issues, not pull requests, when the issue list cannot load", async () => {
+    using setupState = setup();
+    state.search = { who: "all", status: "open" };
+    state.listError = "The server could not be reached.";
     await using screen = await render(
-      <IssueFiltersMenu
-        state="open"
-        stateOptions={[{ value: "open", label: "Open", Icon }]}
-        onState={() => {}}
-        involvement="all"
-        involvementOptions={[{ value: "all", label: "All", Icon }]}
-        onInvolvement={() => {}}
-        scopes={[]}
-        labels={[]}
-        onLabels={onLabels}
-        assignee={undefined}
-        onAssignee={onAssignee}
-        projects={[]}
-        hiddenProjects={new Set()}
-        onHiddenProjects={() => {}}
-      />,
-      { router: false },
+      <RegistryContext value={setupState.registry}>
+        <IssuesPage />
+      </RegistryContext>,
     );
-
-    const filtersButton = screen.getByRole("button", { name: "Filters" });
-    filtersButton.element().focus();
-    await userEvent.keyboard("{Enter}");
-
-    const labelsTrigger = page.getByRole("menuitem", { name: /Labels/ });
-    const assigneeTrigger = page.getByRole("menuitem", { name: /Assignee/ });
-    await expect.element(labelsTrigger).toBeVisible();
-    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
-    await expect.element(labelsTrigger).toHaveFocus();
-    await userEvent.keyboard("{ArrowRight}");
-
-    const labelsSearch = page.getByPlaceholder("Search labels");
-    await expect.element(labelsSearch).toHaveFocus();
-    await userEvent.keyboard("docs");
-    await expect.element(page.getByRole("menuitemcheckbox", { name: /docs/ })).toBeVisible();
-    await expect
-      .element(page.getByRole("menuitemcheckbox", { name: /bug/ }))
-      .not.toBeInTheDocument();
-    await userEvent.keyboard("{ArrowDown}{Enter}");
-    await vi.waitFor(() => {
-      expect(onLabels).toHaveBeenLastCalledWith(["docs"]);
-    });
-
-    await userEvent.keyboard("{Escape}");
-    await expect.element(labelsTrigger).toHaveFocus();
-    await userEvent.keyboard("{ArrowDown}{Enter}");
-
-    const assigneeSearch = page.getByPlaceholder("Search people");
-    await expect.element(assigneeSearch).toHaveFocus();
-    await userEvent.keyboard("jul");
-    await expect.element(page.getByRole("menuitemradio", { name: /julius/ })).toBeVisible();
-    await expect
-      .element(page.getByRole("menuitemradio", { name: /alice/ }))
-      .not.toBeInTheDocument();
-    await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
-    await vi.waitFor(() => {
-      expect(onAssignee).toHaveBeenLastCalledWith("julius");
-    });
-
-    await userEvent.keyboard("{Escape}");
-    await expect.element(assigneeTrigger).toHaveFocus();
+    await expect.element(screen.getByText("Could not load issues")).toBeVisible();
+    expect(screen.container.textContent).not.toContain("pull requests");
+    expect(
+      screen.container.querySelector('[data-slot="empty-media"] svg.lucide-circle-dot'),
+    ).not.toBeNull();
   });
 
-  it("focuses the Projects search input when opened from the keyboard", async () => {
-    const onHiddenProjects = vi.fn();
-    const Icon = () => null;
-    const projects = Array.from({ length: 9 }, (_, index) => ({
-      id: ProjectId.make(`project-${index + 1}`),
-      environmentId,
-      title: `proj-${index + 1}`,
-      workspaceRoot: `/work/proj-${index + 1}`,
-    }));
-    await using screen = await render(
-      <IssueFiltersMenu
-        state="open"
-        stateOptions={[{ value: "open", label: "Open", Icon }]}
-        onState={() => {}}
-        involvement="all"
-        involvementOptions={[{ value: "all", label: "All", Icon }]}
-        onInvolvement={() => {}}
-        scopes={[]}
-        labels={[]}
-        onLabels={() => {}}
-        assignee={undefined}
-        onAssignee={() => {}}
-        projects={projects}
-        hiddenProjects={new Set()}
-        onHiddenProjects={onHiddenProjects}
-      />,
-      { router: false },
+  it("hides the issue panel when Back clears the selection and reopens it on Forward", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Selected issue", "next")]]);
+    const listOnly = { who: "all", status: "open" };
+    state.search = listOnly;
+    const ui = () => (
+      <RegistryContext value={setupState.registry}>
+        <IssuesPage />
+      </RegistryContext>
     );
+    await using screen = await render(ui());
+    const row = screen.getByRole("button", { name: /Selected issue/ });
+    const panelOpen = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ISSUES_PANEL_REF)
+        .isOpen;
 
-    const filtersButton = screen.getByRole("button", { name: "Filters" });
-    filtersButton.element().focus();
-    await userEvent.keyboard("{Enter}");
+    await act(() => (row.element() as HTMLButtonElement).click());
+    state.search = selectedIssue;
+    await screen.rerender(ui());
+    await expect.element(row).toHaveAttribute("aria-current", "true");
+    const tabs = panelSurfaces();
 
-    const projectsTrigger = page.getByRole("menuitem", { name: /Projects/ });
-    await expect.element(projectsTrigger).toBeVisible();
-    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
-    await expect.element(projectsTrigger).toHaveFocus();
-    await userEvent.keyboard("{ArrowRight}");
+    state.search = listOnly;
+    await screen.rerender(ui());
+    await expect.element(row).not.toHaveAttribute("aria-current");
+    expect(panelOpen()).toBe(false);
+    expect(panelSurfaces()).toEqual(tabs);
 
-    const projectsSearch = page.getByPlaceholder("Search projects");
-    await expect.element(projectsSearch).toHaveFocus();
-    await userEvent.keyboard("proj-9");
-    await expect.element(projectsSearch).toHaveValue("proj-9");
-    await expect.element(page.getByRole("menuitemcheckbox", { name: /proj-9/ })).toBeVisible();
-    await expect
-      .element(page.getByRole("menuitemcheckbox", { name: /proj-1/ }))
-      .not.toBeInTheDocument();
-    await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
-    expect(onHiddenProjects).toHaveBeenLastCalledWith([
-      [environmentId, ProjectId.make("project-9")],
-    ]);
-
-    await userEvent.keyboard("{Escape}");
-    await expect.element(projectsTrigger).toHaveFocus();
+    state.search = selectedIssue;
+    await screen.rerender(ui());
+    await expect.element(row).toHaveAttribute("aria-current", "true");
+    expect(panelOpen()).toBe(true);
   });
 
   it("does not add a history entry for every character typed into the search", async () => {

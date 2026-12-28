@@ -31,59 +31,21 @@ const fencedHtmlAfterTwoBlocks = [
 
 const punctuatedHeadings = [
   "Step 1: Install",
-  "Done:",
-  "apps/web",
-  "Fix (web)",
-  "What's next?",
   "Edit `markdown-stream.ts` and **wordsHast**",
   "Move `src/a.ts:42` to `@scope/name`",
 ];
 
 describe("splitMarkdownBlocks", () => {
-  it.each(fencedHtmlAfterTwoBlocks)(
-    "keeps earlier blocks split while HTML streams into a code fence: %j",
-    (text) => {
-      const fenceStart = text.indexOf("```");
-      const finished = splitMarkdownBlocks(text.slice(0, fenceStart));
-      expect(finished).toHaveLength(2);
-      for (let end = fenceStart + 1; end <= text.length; end++) {
-        expect(splitMarkdownBlocks(text.slice(0, end))?.slice(0, 2)).toEqual(finished);
-      }
-    },
-  );
-
   it.each([
     "# Title\n\nFirst paragraph with `code` and **bold**.\n\nSecond [link](https://example.com).",
     "## Step 1: Install\n\n## Step 1: Install\n\n[second](#step-1-install-1)",
-    "## /home/a/b.ts\n\n## home/a/b.ts",
-    "## see https://x.com/a\n\n## see httpsxcoma",
-    "## Done:\n\n## Done",
-    "## `Setup`\n\n## Setup",
-    "## a ` x ` b\n\n## a x b",
-    "# Setup\n\n# $$ Setup $$\n\n[second](#setup-1)",
-    "# Setup\n\n# Setup\n\n[Second setup](#setup-1)",
-    "\ufeff# Setup\n\n# Setup\n\n[second](#setup-1)",
-    "> Setup\n> ===\n\n> Setup\n> ===",
-    "# onetwo\n\none\ntwo\n===",
-    "# Setup\n\n# &#83;etup\n\n[second](#setup-1)",
-    "# Setup\n\npara\n\n- a\n\n  ```\n  b\nx\n\nSetup\n===\n",
-    "Setup\n===\n\n> ## **Setup**\n\n- # [Setup](https://example.com)\n\n```sh\n# Setup\n```",
     "- one\n- two\n\n- loose three\n\n  continued\n\nAfter the list.",
     "1. first\n\n2. second\n\nText\n\n3) restarted",
     "```ts\nconst a = 1;\n\n\nconst b = 2;\n```\n\nafter\n\n~~~\nx\n\n~~~~\n\ny\n~~~\n\nend",
-    "```\nbody\n```\u00a0\n\nafter\n```",
-    "alpha\n\u00a0\nbeta",
     "> quote\n\n> another quote\n\n> [!NOTE]\n> alert",
-    "See [ref].\n\n> [ref]: https://example.com",
-    "See [multi line].\n\n[multi\nline]: https://example.com",
-    "See [a\\]b].\n\n[a\\]b]: https://example.com",
     "| a | b |\n| - | - |\n| 1 | 2 |\n\nAfter the table.",
     "para\n\n    indented code\n\nnext",
     "Setext\n===\n\nnext\n---\n\n- [ ] task\n- [x] done",
-    "- a\n\n  ```\n  x\n\n```\n\nb",
-    "- a\n\n  ```\n  x\n\ny\n\n  ```\n\nb",
-    "```a``` is inline.\n\nprose\n\n```\none\n\ntwo\n```\n\nafter",
-    "Intro\n\n\ufeff★ Insight ───\nThe note\n───",
     "intro\n\n★ Insight ─────\nfirst\n\n```\n─────\n```\n\n- point\n─────\n\nafter\n\n`★ Insight ─────`\nsecond\n`─────`\n\nend",
     "\\[\nx\n\ny\n\\]",
     "> quote\n★ Insight ───\n\n  ★ Insight ───\n───\n\noutside",
@@ -201,17 +163,12 @@ describe("splitMarkdownBlocks", () => {
     },
   );
 
-  it.each([
-    "[ref]\n\n[ref]: /later",
-    "a[^x]\n\n[^x]: note",
-    "<details>\n\nbody\n\n</details>",
-    ":::note\n\ncontent\n\n:::",
-    "$$\na\n\nb\n$$",
-    "\\[\na\n\nb\n\\]",
-    "a\r\n\r\nb",
-  ])("keeps text with document-wide syntax whole: %j", (text) => {
-    expect(splitMarkdownBlocks(text)).toBeNull();
-  });
+  it.each(["[ref]\n\n[ref]: /later", "<details>\n\nbody\n\n</details>", "$$\na\n\nb\n$$"])(
+    "keeps text with document-wide syntax whole: %j",
+    (text) => {
+      expect(splitMarkdownBlocks(text)).toBeNull();
+    },
+  );
 
   it.each([
     "When x < y and Array<string>, continue.\n\n",

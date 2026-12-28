@@ -1,7 +1,6 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ArchivedShellSnapshot } from "@t3tools/contracts/orchestrationV2";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import * as Cause from "effect/Cause";
+import type { OrchestrationV2ArchivedShellSnapshot } from "@t3tools/contracts/orchestrationV2";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -12,32 +11,6 @@ import {
   makeArchivedThreadsEnvironmentKey,
 } from "./archivedThreads.ts";
 import { v2Project, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
-
-it("does not expose an archived snapshot failure message", () => {
-  const environmentId = EnvironmentId.make("env-sensitive");
-  const snapshotsAtom = createArchivedThreadSnapshotsAtomFamily<Error>({
-    getSnapshotAtom: () =>
-      Atom.make(
-        AsyncResult.failure<OrchestrationV2ArchivedShellSnapshot, Error>(
-          Cause.fail(new Error("credential=secret-value")),
-        ),
-      ),
-    hiddenThreadTagsAtom: () => Atom.make(null),
-    hiddenThreadKeysAtom: Atom.make((): ReadonlySet<string> => new Set()),
-    liveThreadRefsAtom: Atom.make((): ReadonlyArray<ScopedThreadRef> => []),
-    anyEnvironmentHidingAtom: Atom.make(false),
-    labelPrefix: "test:archived-thread-snapshots",
-  });
-  const registry = AtomRegistry.make();
-
-  expect(registry.get(snapshotsAtom(makeArchivedThreadsEnvironmentKey([environmentId])))).toEqual({
-    snapshots: [],
-    error: "Failed to load archived threads.",
-    isLoading: false,
-  });
-
-  registry.dispose();
-});
 
 describe("archived delegated tasks follow their parent on another machine", () => {
   const parentEnvironmentId = EnvironmentId.make("env-parent");

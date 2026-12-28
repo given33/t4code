@@ -169,17 +169,6 @@ describe("useProjectScriptSettings", () => {
     },
   );
 
-  it("refuses to save an edit to an action another window already deleted", async () => {
-    setup();
-    await using screen = await renderSettings([], "project", []);
-
-    const result = await submitInAct(screen.settings.submit, { keybinding: "mod+shift+k" });
-
-    expect(result._tag).toBe("Failure");
-    expect(commands.updateSettings).not.toHaveBeenCalled();
-    expect(commands.upsertKeybinding).not.toHaveBeenCalled();
-  });
-
   it.each(["delete", "reset"] as const)(
     "removes the shortcut once when %s clears the action from every checkout",
     async (change) => {

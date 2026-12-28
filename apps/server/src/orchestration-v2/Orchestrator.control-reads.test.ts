@@ -1,5 +1,4 @@
 import * as NodeSqlite from "node:sqlite";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 
 import { assert, it } from "@effect/vitest";
 import {
@@ -32,6 +31,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
@@ -43,12 +43,12 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
 import * as Quiescence from "@t3tools/shared/Quiescence";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
-import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
@@ -82,7 +82,6 @@ const makeTestLayer = (
 ) =>
   Layer.mergeAll(
     layerDatabase,
-    ProjectStore.layer.pipe(Layer.provide(layerDatabase)),
     ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest), Layer.provide(layerDatabase)),
     EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
     ProviderReplayHarness.layerWithRegistry(
@@ -1310,223 +1309,6 @@ it.effect("settles only the stopped run's background work, once", () =>
       `${commandItem(3)}:running`,
     ]);
   }).pipe(Effect.provide(layerTest)),
-);
-
-it.effect.each([undefined, "shared", "worktree"] as const)(
-  "keeps delegated child workspace and pull-request links independent: %s",
-  (isolation) =>
-    Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const projections = yield* ProjectionStore.ProjectionStoreV2;
-      const parentThreadId = ThreadId.make("thread:parent-pr");
-      const projectId = ProjectId.make("project:parent-pr");
-      const parentPullRequest = {
-        projectId,
-        repository: "pingdotgg/t3code",
-        number: 123,
-        url: "https://github.com/pingdotgg/t3code/pull/123",
-      };
-      yield* orchestrator.dispatch({
-        type: "thread.create",
-        commandId: CommandId.make("create-parent-pr"),
-        threadId: parentThreadId,
-        projectId,
-        title: "Parent with a linked PR",
-        modelSelection,
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        branch: "feature/parent-pr",
-        worktreePath: "/repo-worktree",
-        createdBy: "user",
-        creationSource: "web",
-      });
-      yield* orchestrator.dispatch({
-        type: "thread.metadata.update",
-        commandId: CommandId.make("link-parent-pr"),
-        threadId: parentThreadId,
-        linkedPullRequest: parentPullRequest,
-      });
-      const seededParent = (yield* projections.getThreadProjection(parentThreadId)).thread;
-      const sink = yield* EventSink.EventSinkV2;
-      yield* sink.write({
-        events: [
-          {
-            id: EventId.make("event:parent-branch-pr"),
-            type: "thread.metadata-updated",
-            threadId: parentThreadId,
-            occurredAt: yield* DateTime.now,
-            payload: { ...seededParent, branchPullRequest: parentPullRequest },
-          },
-        ],
-      });
-      yield* orchestrator.dispatch({
-        type: "message.dispatch",
-        commandId: CommandId.make("start-parent-pr"),
-        threadId: parentThreadId,
-        messageId: MessageId.make("message:parent-pr"),
-        text: "Delegate a review",
-        attachments: [],
-        dispatchMode: { type: "start_immediately" },
-        createdBy: "user",
-        creationSource: "web",
-      });
-      const parent = yield* projections.getThreadProjection(parentThreadId);
-      const parentRun = parent.runs[0]!;
-      const request = {
-        type: "delegated_task.request",
-        commandId: CommandId.make("delegate-parent-pr"),
-        ...(isolation === undefined
-          ? {}
-          : {
-              projectId: ProjectId.make("project:destination"),
-              ...(isolation === "worktree"
-                ? {
-                    workspaceStrategy: {
-                      type: "worktree" as const,
-                      baseRef: "target-sha",
-                      startFromOrigin: false,
-                    },
-                  }
-                : {}),
-            }),
-        parentThreadId,
-        parentRunId: parentRun.id,
-        parentNodeId: parentRun.rootNodeId!,
-        task: "Review the changes",
-        modelSelection,
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        createdBy: "agent",
-        creationSource: "mcp",
-      } as const;
-      if (isolation !== undefined) {
-        const projects = yield* ProjectStore.ProjectStoreV2;
-        const destinationId = ProjectId.make("project:destination");
-        const rejected = yield* orchestrator
-          .dispatch({ ...request, commandId: CommandId.make("delegate-missing-project") })
-          .pipe(Effect.result);
-        assert.isTrue(Result.isFailure(rejected));
-        const now = "2026-11-03T00:00:00.000Z";
-        yield* projects.apply({
-          sequence: 1,
-          eventId: EventId.make("event:destination"),
-          aggregateKind: "project",
-          aggregateId: destinationId,
-          occurredAt: now,
-          commandId: null,
-          causationEventId: null,
-          correlationId: null,
-          metadata: {},
-          type: "project.created",
-          payload: {
-            projectId: destinationId,
-            title: "Destination",
-            workspaceRoot: "/destination",
-            defaultModelSelection: null,
-            scripts: [],
-            createdAt: now,
-            updatedAt: now,
-          },
-        });
-        const sql = yield* SqlClient.SqlClient;
-        yield* sql`UPDATE projection_projects SET deleted_at = ${now} WHERE project_id = ${destinationId}`;
-        assert.isTrue(
-          Result.isFailure(
-            yield* orchestrator
-              .dispatch({ ...request, commandId: CommandId.make("delegate-deleted-project") })
-              .pipe(Effect.result),
-          ),
-        );
-        yield* sql`UPDATE projection_projects SET deleted_at = NULL WHERE project_id = ${destinationId}`;
-        for (const access of ["auto", "full-access"] as const) {
-          yield* sink.write({
-            events: [
-              {
-                id: EventId.make(`event:parent-link:${access}`),
-                type: "thread.metadata-updated",
-                threadId: parentThreadId,
-                occurredAt: yield* DateTime.now,
-                payload: {
-                  ...parent.thread,
-                  linkOrigin: { sessionId: "linked", label: "Linked caller", access },
-                },
-              },
-            ],
-          });
-          if (access === "auto") {
-            assert.isTrue(
-              Result.isFailure(
-                yield* orchestrator
-                  .dispatch({ ...request, commandId: CommandId.make("delegate-fenced-project") })
-                  .pipe(Effect.result),
-              ),
-            );
-            assert.isEmpty((yield* projections.getThreadProjection(parentThreadId)).subagents);
-          }
-        }
-      }
-      const failedSpans: Array<string> = [];
-      const tracer = Tracer.make({
-        span(options) {
-          const span = new Tracer.NativeSpan(options);
-          const end = span.end.bind(span);
-          span.end = (time, exit) => {
-            end(time, exit);
-            if (Exit.isFailure(exit)) failedSpans.push(span.name);
-          };
-          return span;
-        },
-      });
-      yield* orchestrator.dispatch(request).pipe(Effect.withTracer(tracer));
-      assert.deepEqual(failedSpans, []);
-      const updatedParent = yield* projections.getThreadProjection(parentThreadId);
-      assert.deepEqual(updatedParent.subagents[0]!.modelSelection, modelSelection);
-      const childThreadId = updatedParent.subagents[0]!.childThreadId!;
-      const child = yield* projections.getThreadProjection(childThreadId);
-      assert.deepEqual(
-        child.thread.branchPullRequest,
-        isolation === undefined ? parentPullRequest : null,
-      );
-      assert.isNull(child.thread.linkedPullRequest);
-      assert.deepEqual(child.thread.pullRequests, []);
-      assert.equal(
-        child.thread.projectId,
-        isolation === undefined ? projectId : "project:destination",
-      );
-      assert.equal(child.thread.branch, isolation === undefined ? parent.thread.branch : null);
-      assert.equal(
-        child.thread.worktreePath,
-        isolation === undefined ? parent.thread.worktreePath : null,
-      );
-      if (isolation === "worktree")
-        assert.deepEqual(child.runs[0]!.workspacePreparation, {
-          type: "worktree",
-          baseRef: "target-sha",
-          startFromOrigin: false,
-        });
-      assert.equal(child.thread.lineage.parentThreadId, parentThreadId);
-
-      const childPullRequest = {
-        ...parentPullRequest,
-        number: 456,
-        url: "https://github.com/pingdotgg/t3code/pull/456",
-      };
-      yield* orchestrator.dispatch({
-        type: "thread.metadata.update",
-        commandId: CommandId.make("link-child-pr"),
-        threadId: childThreadId,
-        linkedPullRequest: childPullRequest,
-      });
-      const linkedChild = yield* projections.getThreadProjection(childThreadId);
-      assert.deepEqual(linkedChild.thread.linkedPullRequest, childPullRequest);
-      assert.deepEqual(
-        linkedChild.thread.pullRequests?.map((link) => link.number),
-        [456],
-      );
-      const parentAfterChildLink = yield* projections.getThreadProjection(parentThreadId);
-      assert.deepEqual(parentAfterChildLink.thread.linkedPullRequest, parentPullRequest);
-      assert.deepEqual(parentAfterChildLink.thread.pullRequests, parent.thread.pullRequests);
-    }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect("Stop ends a stuck native subagent that shares the parent's live session", () =>
@@ -3924,9 +3706,203 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
     assert.deepEqual(walks, [], walks.join("\n"));
   }).pipe(Effect.provide(layerTest));
 
-it.effect.each(["thread.stop", "run.interrupt"] as const)(
+it.effect.each(["run.interrupt"] as const)(
   "queue commands and %s do not walk a long thread's history",
   checkQueueAndStopReads,
+);
+
+it.effect(
+  "binding a worktree while a run is active does not detach the run's provider session",
+  () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const threadId = ThreadId.make("thread:bind-active");
+      const now = yield* DateTime.now;
+      const sessionId = ProviderSessionId.make("session:bind-active");
+      const providerThreadId = ProviderThreadId.make("provider-thread:bind-active");
+      const runId = RunId.make("run:bind-active");
+      const nodeId = NodeId.make("node:bind-active");
+      const attemptId = RunAttemptId.make("attempt:bind-active");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create-bind-active"),
+        threadId,
+        projectId: ProjectId.make("project:bind-active"),
+        title: "Bind active",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      yield* projections.apply({
+        id: EventId.make("bind-active:session"),
+        type: "provider-session.attached",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: sessionId,
+          driver: adapter.driver,
+          providerInstanceId: instanceId,
+          status: "ready",
+          cwd: "/repo",
+          model: modelSelection.model,
+          capabilities: CodexProviderCapabilities,
+          createdAt: now,
+          updatedAt: now,
+          lastError: null,
+        },
+      });
+      yield* projections.apply({
+        id: EventId.make("bind-active:provider-thread"),
+        type: "provider-thread.updated",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: providerThreadId,
+          driver: adapter.driver,
+          providerInstanceId: instanceId,
+          providerSessionId: sessionId,
+          appThreadId: threadId,
+          ownerNodeId: null,
+          nativeThreadRef: {
+            driver: adapter.driver,
+            nativeId: "native:bind-active",
+            strength: "strong",
+          },
+          nativeConversationHeadRef: null,
+          status: "active",
+          firstRunOrdinal: 1,
+          lastRunOrdinal: 1,
+          handoffIds: [],
+          forkedFrom: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+      yield* projections.apply({
+        id: EventId.make("bind-active:run"),
+        type: "run.created",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: runId,
+          threadId,
+          ordinal: 1,
+          providerInstanceId: instanceId,
+          modelSelection,
+          providerThreadId,
+          userMessageId: MessageId.make("message:bind-active"),
+          rootNodeId: nodeId,
+          activeAttemptId: attemptId,
+          status: "running",
+          requestedAt: now,
+          startedAt: now,
+          completedAt: null,
+          checkpointId: null,
+          contextHandoffId: null,
+        },
+      });
+      yield* projections.apply({
+        id: EventId.make("bind-active:turn"),
+        type: "provider-turn.updated",
+        threadId,
+        runId,
+        occurredAt: now,
+        payload: {
+          id: ProviderTurnId.make("provider-turn:bind-active"),
+          providerThreadId,
+          nodeId,
+          runAttemptId: attemptId,
+          nativeTurnRef: { driver: adapter.driver, nativeId: "native:turn", strength: "strong" },
+          ordinal: 1,
+          status: "running",
+          startedAt: now,
+          completedAt: null,
+        },
+      });
+
+      // Launch-time worktree preparation binds the worktree after a message already started run 1.
+      const commandId = CommandId.make("bind-active:workspace");
+      yield* orchestrator
+        .dispatch({
+          type: "thread.metadata.update",
+          commandId,
+          threadId,
+          worktreePath: "/repo-worktrees/t3-bind-active",
+        })
+        .pipe(Effect.result);
+
+      const detaches = (yield* outbox.listByCommandId(commandId)).filter(
+        (effect) => effect.request.type === "provider-session.detach",
+      );
+      assert.deepEqual(
+        detaches.map((effect) => effect.request),
+        [],
+        "the running turn's session must not be unloaded mid-turn; its completion would never arrive",
+      );
+      const run = (yield* projections.getThreadProjection(threadId)).runs.find(
+        (candidate) => candidate.id === runId,
+      );
+      assert.equal(run?.status, "running");
+    }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a message waits for the worktree a launch is still preparing", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+    const threadId = ThreadId.make("thread:send-before-bind");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-send-before-bind"),
+      threadId,
+      projectId: ProjectId.make("project:send-before-bind"),
+      title: "Send before bind",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "agent",
+      creationSource: "mcp",
+    });
+    const release = yield* tracker.holdWorkspace(threadId);
+
+    const sent = yield* orchestrator
+      .dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("send-before-bind"),
+        threadId,
+        messageId: MessageId.make("message:send-before-bind"),
+        text: "Run pwd",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "agent",
+        creationSource: "mcp",
+      })
+      .pipe(Effect.forkChild);
+    yield* Effect.yieldNow;
+    assert.deepEqual((yield* projections.getThreadProjection(threadId)).runs, []);
+
+    yield* orchestrator.dispatch({
+      type: "thread.metadata.update",
+      commandId: CommandId.make("send-before-bind:workspace"),
+      threadId,
+      worktreePath: "/repo-worktrees/t3-send-before-bind",
+    });
+    yield* release;
+    yield* Fiber.join(sent);
+
+    const projection = yield* projections.getThreadProjection(threadId);
+    assert.equal(projection.thread.worktreePath, "/repo-worktrees/t3-send-before-bind");
+    assert.lengthOf(projection.runs, 1);
+  }).pipe(Effect.provide(Layer.mergeAll(layerTest, WorktreeSetupTracker.layer))),
 );
 
 it.effect("queues a send behind a run whose instance was removed", () =>

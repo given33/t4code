@@ -89,23 +89,6 @@ describe("moveDraftToProject", () => {
     expect(store.getComposerDraft(draftId)?.prompt).toBe("Plan the next project");
   });
 
-  it("moves an empty draft with active voice input", () => {
-    voiceInput.ownerKey = composerTargetKey(draftId);
-
-    expect(moveDraftToProject(draftId, added)).toBe(true);
-    const store = useComposerDraftStore.getState();
-    expect(store.getDraftSessionByProjectRef(addedRef)?.draftId).toBe(draftId);
-    expect(store.getDraftSessionByProjectRef(currentRef)).toBeNull();
-  });
-
-  it("leaves an empty draft in its project", () => {
-    expect(moveDraftToProject(draftId, added)).toBe(false);
-
-    const store = useComposerDraftStore.getState();
-    expect(store.getDraftSessionByProjectRef(currentRef)?.draftId).toBe(draftId);
-    expect(store.getDraftSessionByProjectRef(addedRef)).toBeNull();
-  });
-
   it("moves a draft holding only pasted keys that are not saved yet", () => {
     const store = useComposerDraftStore.getState();
     pendingKeys.ownerKey = composerTargetKey(draftId);

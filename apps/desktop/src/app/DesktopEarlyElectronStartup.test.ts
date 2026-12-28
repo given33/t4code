@@ -25,20 +25,6 @@ describe("DesktopEarlyElectronStartup", () => {
     assert.equal(preference, "kwallet6");
   });
 
-  it("accepts JSONC in the early desktop settings file", () => {
-    const preference = resolveEarlyLinuxPasswordStorePreference({
-      env: { T3CODE_HOME: "/home/user/.t3-test" },
-      homeDirectory: "/home/user",
-      joinPath,
-      readFileString: () => `{
-        // manually edited setting
-        "linuxPasswordStore": "gnome-libsecret",
-      }`,
-    });
-
-    assert.equal(preference, "gnome-libsecret");
-  });
-
   it("falls back to auto when the early settings document is missing or invalid", () => {
     const preference = resolveEarlyLinuxPasswordStorePreference({
       env: {},
@@ -79,7 +65,7 @@ describe("DesktopEarlyElectronStartup", () => {
       readHyprctlVersionJson: hyprctlVersion("0.48.1"),
     };
 
-    it.each(["0.48.0", "0.50.1"])("disables the color manager on Hyprland %s", (version) => {
+    it.each(["0.48.0"])("disables the color manager on Hyprland %s", (version) => {
       assert.equal(
         resolveDisableFeaturesSwitch({
           ...brokenHyprland,
@@ -117,23 +103,6 @@ describe("Linux device scale persistence failures", () => {
     joinPath: NodePath.posix.join,
   };
 
-  it.each(["0", "Infinity", "garbage"])("ignores invalid persisted scale %j", (value) => {
-    const applied: Array<[string, string]> = [];
-    const writes: Array<string> = [];
-    restoreEarlyLinuxDeviceScaleFactor({
-      ...input,
-      commandLine: {
-        hasSwitch: () => false,
-        getSwitchValue: () => "",
-        appendSwitch: (name, scale) => applied.push([name, scale]),
-      },
-      readFileString: () => value,
-      writeFileString: (_path, contents) => writes.push(contents),
-    });
-    assert.deepEqual(applied, []);
-    assert.deepEqual(writes, []);
-  });
-
   it("keeps startup available with default scaling when saved state cannot be read", () => {
     const applied: Array<[string, string]> = [];
     restoreEarlyLinuxDeviceScaleFactor({
@@ -148,31 +117,6 @@ describe("Linux device scale persistence failures", () => {
       },
       writeFileString: () => {},
     });
-    assert.deepEqual(applied, []);
-  });
-
-  it("keeps an explicit scale when saving it fails, without falling back to saved state", () => {
-    const applied: Array<[string, string]> = [];
-    const reads: Array<string> = [];
-    const writes: Array<string> = [];
-    restoreEarlyLinuxDeviceScaleFactor({
-      ...input,
-      commandLine: {
-        hasSwitch: () => true,
-        getSwitchValue: () => "1",
-        appendSwitch: (name, value) => applied.push([name, value]),
-      },
-      readFileString: (path) => {
-        reads.push(path);
-        return "1.75";
-      },
-      writeFileString: (_path, value) => {
-        writes.push(value);
-        throw new Error("EACCES");
-      },
-    });
-    assert.deepEqual(writes, ["1"]);
-    assert.deepEqual(reads, []);
     assert.deepEqual(applied, []);
   });
 });

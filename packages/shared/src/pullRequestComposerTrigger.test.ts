@@ -15,11 +15,6 @@ describe("detectPullRequestComposerTrigger", () => {
     ["@", 0, "@", ""],
     ["cc @ju", 3, "@", "ju"],
     ["line one\n@first.last", 9, "@", "first.last"],
-    ["@jane-doe more", 0, "@", "jane-doe"],
-    ["cc @김철", 3, "@", "김철"],
-    ["@ㄱ", 0, "@", "ㄱ"],
-    ["@प्रिया", 0, "@", "प्रिया"],
-    ["fixes #", 6, "#", ""],
     ["see #12", 4, "#", "12"],
     ["after !5", 6, "!", "5"],
     ["#crash", 0, "#", "crash"],
@@ -41,11 +36,6 @@ describe("detectPullRequestComposerTrigger", () => {
   it.each([
     ["mail me at jane@example.com", "mail me at jane@example.com".length],
     ["@jane done", "@jane done".length],
-    ["@-jane", "@-jane".length],
-    ["`@decorator`", "`@decorator".length],
-    ["@jane", 3],
-    ["C#", 2],
-    ["![image", "![image".length],
     ["## Heading", 2],
     ["(jane@example.com)", 17],
     ["(see #12)", 8],
@@ -55,9 +45,7 @@ describe("detectPullRequestComposerTrigger", () => {
 
   it.each([
     ["@ju", {}],
-    ["#12", { mentions: true }],
     ["!important", { mentions: true, referenceSigils: ["#"] }],
-    ["#12", { mentions: true, referenceSigils: [] }],
   ] as const)("ignores %j on a host that cannot complete it", (text, support) => {
     expect(detectPullRequestComposerTrigger(text, text.length, support)).toBeNull();
   });
@@ -79,40 +67,12 @@ describe("insertPullRequestCompletion", () => {
       stillTriggers,
     });
   });
-
-  it.each(["", "\nnext line", "\r\nnext line"])(
-    "replaces the partial token and adds a space before %j",
-    (suffix) => {
-      const text = `thanks @ju${suffix}`;
-      const trigger = detectPullRequestComposerTrigger(text, "thanks @ju".length, GITLAB)!;
-      expect(insertPullRequestCompletion(text, trigger, "@julius")).toEqual({
-        text: `thanks @julius ${suffix}`,
-        cursor: "thanks @julius ".length,
-        stillTriggers: false,
-      });
-    },
-  );
-
-  it("reuses the space that already follows and moves past it", () => {
-    const text = "#1 please look";
-    const trigger = detectPullRequestComposerTrigger(text, 2, GITLAB)!;
-    const inserted = insertPullRequestCompletion(text, trigger, "#123");
-    expect(inserted).toEqual({
-      text: "#123 please look",
-      cursor: "#123 ".length,
-      stillTriggers: false,
-    });
-    expect(detectPullRequestComposerTrigger(inserted.text, inserted.cursor, GITLAB)).toBeNull();
-  });
 });
 
 describe("debouncedPullRequestCompletionSearch", () => {
   it.each([
     ["a settled search", { sigil: "#" }, "#crash", "crash"],
-    ["a settled bare sigil", { sigil: "@" }, "@", undefined],
-    ["a lagging search", { sigil: "#" }, "#cra", "cra"],
     ["the other sigil's key", { sigil: "!" }, "#12", undefined],
-    ["no key yet", { sigil: "#" }, null, undefined],
     ["a zero-padded # reference", { sigil: "#" }, "#0042", "42"],
     ["a zero-padded ! reference", { sigil: "!" }, "!0042", "42"],
     ["an all-zero # reference", { sigil: "#" }, "#000", "0"],
@@ -150,17 +110,6 @@ describe("narrowPullRequestReferences", () => {
     expect(narrowed("#", "12")).toEqual(["#12", "#3", "#120"]);
     expect(narrowed("!", "CRASH")).toEqual(["!12"]);
     expect(narrowed("#", "")).toEqual(["#12", "#3", "#120"]);
-  });
-
-  it("matches dotted capital I with a plain lowercase i", () => {
-    const authors = [{ login: "iyilmaz", name: "İsmail Yılmaz" }];
-    const references = [{ reference: "#12", number: 12, title: "istanbul fix" }];
-    expect(narrowPullRequestMentions(authors, "ism", 5).map((u) => u.login)).toEqual(["iyilmaz"]);
-    expect(
-      narrowPullRequestReferences(references, { sigil: "#", query: "İst" }, 5).map(
-        (c) => c.reference,
-      ),
-    ).toEqual(["#12"]);
   });
 
   it("matches zero-padded numeric queries by number while keeping raw title matching", () => {

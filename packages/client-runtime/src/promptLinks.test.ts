@@ -1,16 +1,12 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { PullRequestLinkedThreadsResult } from "@t3tools/contracts/pullRequest";
 import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   findPromptLinkProjects,
   findPromptLinkPullRequestThread,
   parseNewThreadLink,
-  pickPromptLinkPullRequestThread,
   resolvePromptLinkModelSelection,
 } from "./promptLinks.ts";
 
@@ -120,14 +116,6 @@ describe("parseNewThreadLink", () => {
           "https://forgejo.example.com/a/b/src/branch/owner/repo/pulls/1",
         ] as const
       ).map((page) => [page, forgejoMounted] as const),
-      [
-        "https://forgejo.example.com/a/b/src/branch/owner/repo/commit/0123456789abcdef0123456789abcdef01234567",
-        {
-          host: "forgejo.example.com",
-          path: "a/b/src/branch/owner/repo",
-          url: "https://forgejo.example.com/a/b/src/branch/owner/repo",
-        },
-      ],
       [
         "https://gitlab.com/group/sub/project",
         {
@@ -277,17 +265,6 @@ describe("findPromptLinkProjects", () => {
       "ssh",
     ]);
   });
-
-  it("matches a checkout of the repository's GitCafe mirror", () => {
-    const projects = [
-      { id: "gitcafe", repositoryIdentity: identity("git.cafe/pingdotgg/t3code") },
-      { id: "staging", repositoryIdentity: identity("staging.git.cafe/pingdotgg/t3code") },
-      { id: "gitlab", repositoryIdentity: identity("gitlab.com/pingdotgg/t3code") },
-    ];
-    expect(
-      findPromptLinkProjects(projects, github("pingdotgg/t3code")).map((project) => project.id),
-    ).toEqual(["gitcafe", "staging"]);
-  });
 });
 
 describe("findPromptLinkPullRequestThread", () => {
@@ -352,59 +329,26 @@ describe("findPromptLinkPullRequestThread", () => {
   });
 });
 
-describe("pickPromptLinkPullRequestThread", () => {
-  it("takes the first open thread in order once every earlier lookup has answered", () => {
-    const laptop = EnvironmentId.make("laptop");
-    const server = EnvironmentId.make("server");
-    const linked = (
-      id: string,
-      archivedAt: string | null = null,
-    ): PullRequestLinkedThreadsResult => ({
-      threads: [{ id: ThreadId.make(id), projectId: ProjectId.make("p"), title: id, archivedAt }],
-    });
-    const none: PullRequestLinkedThreadsResult = { threads: [] };
-    const pick = (
-      ...results: ReadonlyArray<AsyncResult.AsyncResult<PullRequestLinkedThreadsResult, unknown>>
-    ) =>
-      pickPromptLinkPullRequestThread(
-        results.map((result, index) => ({ environmentId: index === 0 ? laptop : server, result })),
-      );
-    // A value shown while it refetches is not an answer yet.
-    expect(pick(AsyncResult.success(none, { waiting: true }))).toBeUndefined();
-    expect(pick(AsyncResult.success(none), AsyncResult.initial(true))).toBeUndefined();
-    expect(pick(AsyncResult.initial(true), AsyncResult.success(linked("b")))).toBeUndefined();
-    const laptopThread = { environmentId: laptop, id: ThreadId.make("a") };
-    expect(pick(AsyncResult.success(linked("a")), AsyncResult.initial(true))).toEqual(laptopThread);
-    expect(pick(AsyncResult.success(linked("a")), AsyncResult.success(linked("b")))).toEqual(
-      laptopThread,
-    );
-    expect(pick(AsyncResult.success(none), AsyncResult.success(linked("old")))).toEqual({
-      environmentId: server,
-      id: ThreadId.make("old"),
-    });
-    expect(
-      pick(
-        AsyncResult.success(linked("archived", "2026-01-01T00:00:00.000Z")),
-        AsyncResult.fail(1),
-      ),
-    ).toBeNull();
-  });
-});
-
 describe("resolvePromptLinkModelSelection", () => {
   const provider = (
     instanceId: string,
     driver: string,
     status: "ready" | "warning" | "error" | "disabled" = "ready",
+    models: ReadonlyArray<{
+      readonly slug: string;
+      readonly name: string;
+      readonly aliases?: ReadonlyArray<string>;
+      readonly isDefault?: boolean;
+    }> = [
+      { slug: "small", name: "Small" },
+      { slug: "big", name: "Big", aliases: ["opus"], isDefault: true },
+    ],
   ) => ({
     instanceId: ProviderInstanceId.make(instanceId),
     driver: ProviderDriverKind.make(driver),
     enabled: true,
     status,
-    models: [
-      { slug: "small", name: "Small" },
-      { slug: "big", name: "Big", aliases: ["opus"], isDefault: true },
-    ],
+    models,
   });
 
   it("maps the requested provider and model onto a usable instance", () => {

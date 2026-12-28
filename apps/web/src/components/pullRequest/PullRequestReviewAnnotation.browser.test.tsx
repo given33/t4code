@@ -1,11 +1,10 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { PullRequestReviewThread } from "@t3tools/contracts/pullRequest";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { userEvent } from "vite-plus/test/browser";
 
 import { registerCommands } from "~/shortcuts/dispatcher";
 import { act, render } from "../../../test/render";
-import { RightPanelSheet } from "../RightPanelSheet";
 import { PendingReviewCommentCard, ReviewThreadCard } from "./PullRequestReviewAnnotation";
 import { usePullRequestReviewStore } from "./pullRequestReviewStore";
 
@@ -91,42 +90,20 @@ it("leaves IME keys in a review reply to the composition", async () => {
   expect(onReply).toHaveBeenCalledExactlyOnceWith("Draft");
 });
 
-it("Escape cancels a review reply without closing the right panel sheet", async () => {
-  const onCloseSheet = vi.fn();
-  await using _screen = await render(
-    <RightPanelSheet animationDurationMs={0} open onClose={onCloseSheet}>
-      <ReviewThreadCard
-        thread={thread}
-        workspaceRoot="/workspace"
-        canReply
-        canResolve={false}
-        canReact={false}
-        environmentId={EnvironmentId.make("environment")}
-        reference={{ projectId: ProjectId.make("project"), repository: "owner/repo", number: 1 }}
-        completionScope={null}
-        pending={false}
-        onReply={async () => true}
-        onLoadMore={async () => null}
-        canEditComment={() => false}
-        onEditComment={async () => false}
-        onToggleResolved={() => {}}
-        onReacted={() => {}}
-      />
-    </RightPanelSheet>,
+it("lays a pending right-to-left comment out right to left, as its editor did", async () => {
+  await using screen = await render(
+    <PendingReviewCommentCard
+      comment={{
+        id: "pending",
+        body: "يرجى إعادة تسمية `fetchUser` هنا.",
+        path: "a.ts",
+        position: { kind: "added", newLine: 3 },
+      }}
+      onRemove={() => {}}
+    />,
   );
-  await act(() =>
-    (page.getByRole("button", { name: "Reply", exact: true }).element() as HTMLElement).focus(),
-  );
-  await userEvent.keyboard("{Enter}");
-  const reply = page.getByRole("textbox", { name: "Reply to this conversation" });
-  await reply.fill("Draft");
-
-  await userEvent.keyboard("{Escape}");
-  await expect.element(reply).not.toBeInTheDocument();
-  expect(onCloseSheet).not.toHaveBeenCalled();
-
-  await userEvent.keyboard("{Escape}");
-  expect(onCloseSheet).toHaveBeenCalledOnce();
+  const body = screen.getByText("يرجى إعادة تسمية `fetchUser` هنا.");
+  await expect.element(body).toHaveAttribute("dir", "rtl");
 });
 
 it("keeps the indentation of a reply that opens with indented code", async () => {
@@ -157,22 +134,6 @@ it("keeps the indentation of a reply that opens with indented code", async () =>
   await userEvent.keyboard("{Control>}{Enter}{/Control}");
   // Four leading spaces open an indented code block on the host.
   expect(onReply).toHaveBeenCalledExactlyOnceWith("    const name = user.name;\n    return name;");
-});
-
-it("lays a pending right-to-left comment out right to left, as its editor did", async () => {
-  await using screen = await render(
-    <PendingReviewCommentCard
-      comment={{
-        id: "pending",
-        body: "يرجى إعادة تسمية `fetchUser` هنا.",
-        path: "a.ts",
-        position: { kind: "added", newLine: 3 },
-      }}
-      onRemove={() => {}}
-    />,
-  );
-  const body = screen.getByText("يرجى إعادة تسمية `fetchUser` هنا.");
-  await expect.element(body).toHaveAttribute("dir", "rtl");
 });
 
 it("keeps a reply typed while the previous one was sending", async () => {

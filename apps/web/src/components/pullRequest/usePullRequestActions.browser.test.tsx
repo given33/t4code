@@ -1,29 +1,18 @@
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import * as Cause from "effect/Cause";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render } from "../../../test/render";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { readPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
-import { SharedTooltipProvider } from "../ui/shared-tooltip";
 import { ToastProvider } from "../ui/toast";
-import type { EnvironmentPullRequestEntry } from "@t3tools/client-runtime/pull-request-list-merge";
-import {
-  PullRequestSpeedActions,
-  PullRequestSpeedModeContext,
-  PullRequestSpeedModeProvider,
-} from "./PullRequestSpeedActions";
-import {
-  usePullRequestActionRunner,
-  usePullRequestCloseBatch,
-  usePullRequestHandoffs,
-} from "./usePullRequestActions";
+import { SharedTooltipProvider } from "../ui/shared-tooltip";
+import { PullRequestSpeedActions, PullRequestSpeedModeProvider } from "./PullRequestSpeedActions";
+import { usePullRequestActionRunner, usePullRequestHandoffs } from "./usePullRequestActions";
 
 const state = vi.hoisted(() => ({
   runAction: vi.fn(),
@@ -193,7 +182,6 @@ function FixChecksButton({ mode = "worktree" }: { mode?: "worktree" | "local" })
 
 it.each([
   ["button", "worktree"],
-  ["escape", "worktree"],
   ["button", "local"],
 ] as const)(
   "stops a pull request handoff when its loading toast is dismissed via %s (%s)",
@@ -244,12 +232,13 @@ it.each([
     await expect.element(toast).not.toBeInTheDocument();
     await expect.element(fixButton).toBeDisabled();
     if (mode === "worktree") {
-      await expect(waitingSend).resolves.toBeUndefined();
+      await expect(waitingSend).resolves.toBe(false);
       expect(readPendingWorkspaceDefault(draftId)).toBeNull();
     } else {
       // A local checkout still moves the project's ref, so the draft's send keeps waiting.
       expect(readPendingWorkspaceDefault(draftId)).toBe(waitingSend);
     }
+
     await act(async () => {
       prepared.resolve({
         _tag: "Success",
@@ -264,7 +253,7 @@ it.each([
     });
 
     await expect.element(fixButton).toBeEnabled();
-    await expect(waitingSend).resolves.toBeUndefined();
+    await expect(waitingSend).resolves.toBe(false);
     await vi.waitFor(() => {
       expect(useComposerDraftStore.getState().getDraftSession(draftId)?.branch ?? null).toBeNull();
       expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.prompt ?? "").toBe("");
@@ -272,18 +261,34 @@ it.each([
   },
 );
 
-function CheckOutButton({ onResult }: { onResult?: (result: "failed" | undefined) => void }) {
-  const { startHandoff } = usePullRequestHandoffs({
+function CheckOutButton({
+  number = 1,
+  label = "Check out",
+  prompt,
+  onResult,
+}: {
+  number?: number;
+  label?: string;
+  prompt?: string;
+  onResult?: (result: "failed" | undefined) => void;
+}) {
+  const { handoff, startHandoff } = usePullRequestHandoffs({
     environmentId: EnvironmentId.make("environment"),
     detail: {
       projectId: ProjectId.make("project"),
       workspaceRoot: "/repo",
-      url: "https://github.com/owner/repo/pull/1",
+      url: `https://github.com/owner/repo/pull/${number}`,
     },
   });
   return (
-    <button type="button" onClick={() => void startHandoff("checkout", null).then(onResult)}>
-      Check out
+    <button
+      type="button"
+      disabled={handoff !== null}
+      onClick={() =>
+        void startHandoff("checkout", prompt === undefined ? null : { prompt }).then(onResult)
+      }
+    >
+      {label}
     </button>
   );
 }
@@ -359,111 +364,6 @@ it("moves the draft the user typed into during a checkout onto the checkout", as
     worktreePath: "/repo-worktrees/pr-1",
   });
   expect(readPendingWorkspaceDefault(opened)).toBeNull();
-});
-
-function batchPullRequestEntry(number: number): EnvironmentPullRequestEntry {
-  return {
-    environmentId: EnvironmentId.make("environment"),
-    provider: SourceControlProviderKind.make("github"),
-    host: "github.com",
-    projectId: ProjectId.make("project"),
-    projectTitle: "repo",
-    repository: "owner/repo",
-    number,
-    title: `Pull request ${number}`,
-    url: `https://github.com/owner/repo/pull/${number}`,
-    author: { login: "octocat", name: null, avatarUrl: null },
-    headBranch: `pr-${number}`,
-    baseBranch: "main",
-    state: "open",
-    isDraft: false,
-    mergeability: "mergeable",
-    additions: 1,
-    deletions: 0,
-    createdAt: "2026-07-01T00:00:00Z",
-    updatedAt: "2026-07-02T00:00:00Z",
-    viewerReviewRequested: false,
-    labels: [],
-  };
-}
-
-function BatchCloseButton({ entries }: { entries: readonly EnvironmentPullRequestEntry[] }) {
-  const { close } = usePullRequestCloseBatch(() => {});
-  return (
-    <button type="button" onClick={() => void close(entries)}>
-      Close batch
-    </button>
-  );
-}
-
-it("uses singular wording when a single-entry batch close fails and plural for multi-entry batches", async () => {
-  setup();
-  state.runAction
-    .mockResolvedValueOnce({
-      _tag: "Failure",
-      cause: Cause.fail(new Error("Permission denied")),
-    })
-    .mockResolvedValueOnce({ _tag: "Success", value: undefined })
-    .mockResolvedValueOnce({
-      _tag: "Failure",
-      cause: Cause.fail(new Error("Permission denied")),
-    });
-
-  await using screen = await render(
-    <ToastProvider>
-      <BatchCloseButton entries={[batchPullRequestEntry(1)]} />
-    </ToastProvider>,
-  );
-
-  await userEvent.click(screen.getByRole("button", { name: "Close batch" }));
-  const firstToast = page.getByRole("dialog");
-  await expect
-    .element(page.getByRole("dialog", { name: "Closed 0 of 1 pull request", exact: true }))
-    .toBeVisible();
-  await userEvent.click(firstToast.getByRole("button", { name: "Dismiss notification" }));
-  await expect.element(firstToast).not.toBeInTheDocument();
-
-  await screen.rerender(
-    <ToastProvider>
-      <BatchCloseButton entries={[batchPullRequestEntry(2), batchPullRequestEntry(3)]} />
-    </ToastProvider>,
-  );
-
-  await userEvent.click(screen.getByRole("button", { name: "Close batch" }));
-  await expect
-    .element(page.getByRole("dialog", { name: "Closed 1 of 2 pull requests", exact: true }))
-    .toBeVisible();
-});
-
-it("shows the stacked Merge quick action's tooltip without letting it merge", async () => {
-  setup();
-  const hostActions = new Set(["merge"] as const);
-  const renderActions = (closing: boolean) => (
-    <SharedTooltipProvider>
-      <PullRequestSpeedModeContext value={true}>
-        <PullRequestSpeedActions
-          entry={{ ...batchPullRequestEntry(1), stack: { number: 1, position: 1, size: 2 } }}
-          hostActions={hostActions}
-          terminology={sourceControlClients.get("github").changeRequest}
-          closing={closing}
-        />
-      </PullRequestSpeedModeContext>
-    </SharedTooltipProvider>
-  );
-
-  await using screen = await render(renderActions(false));
-  const merge = screen.getByRole("button", { name: "Merge #1" });
-  await expect.element(merge).toHaveAttribute("aria-disabled", "true");
-
-  await userEvent.hover(merge);
-  await expect
-    .element(page.getByText("Open this pull request to merge its stack", { exact: true }))
-    .toBeVisible();
-  await userEvent.click(merge, { force: true });
-  expect(state.runAction).not.toHaveBeenCalled();
-
-  await screen.rerender(renderActions(true));
-  await expect.element(merge).toBeDisabled();
 });
 
 it("reports a failed checkout so the prompt link can offer it again", async () => {

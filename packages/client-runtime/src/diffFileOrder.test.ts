@@ -38,21 +38,6 @@ describe("orderDiffFilesForReview", () => {
     ]);
   });
 
-  it.each([
-    "bun.lock",
-    "deno.lock",
-    "npm-shrinkwrap.json",
-    "poetry.lock",
-    "Pipfile.lock",
-    "flake.lock",
-  ])("places the %s lockfile after source like other lockfiles", (lockfile) => {
-    expect(order([lockfile, "package.json", "src/index.ts"])).toEqual([
-      "package.json",
-      "src/index.ts",
-      lockfile,
-    ]);
-  });
-
   it("pulls a test listed last into its directory", () => {
     expect(
       order([

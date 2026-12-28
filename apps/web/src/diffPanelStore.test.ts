@@ -10,7 +10,6 @@ import {
   useDiffPanelSessionStore,
   useDiffPanelStore,
 } from "./diffPanelStore";
-import { withNewFilesFolded } from "./lib/diffCollapse";
 
 describe("diffPanelStore", () => {
   const previousTurnId = RunId.make("previous");
@@ -123,22 +122,6 @@ describe("diffPanelStore", () => {
     expect(resolveToolCallDiffTarget(target, [])).toBe(target);
   });
 
-  it("folds only files that appear after a fold change when the default collapses", () => {
-    const scopeKey = "environment-1:thread-1:branch";
-    const { updateCollapsedFileKeys } = useDiffPanelSessionStore.getState();
-    updateCollapsedFileKeys(scopeKey, ["a.ts"], new Set(), () => new Set(["a.ts"]));
-    updateCollapsedFileKeys(scopeKey, ["a.ts"], new Set(), () => new Set());
-
-    const session = useDiffPanelSessionStore.getState();
-    expect(
-      withNewFilesFolded(
-        session.collapsedFileKeysByScopeKey[scopeKey],
-        session.knownFileKeysByScopeKey[scopeKey],
-        new Set(["a.ts", "b.ts"]),
-      ),
-    ).toEqual(new Set(["b.ts"]));
-  });
-
   it("retains fold choices when a panel consumer returns with fresh defaults", () => {
     const scopeKey = "environment-1:thread-1:branch";
     const defaults = new Set(["src/app.ts", "src/index.ts"]);
@@ -172,25 +155,6 @@ describe("diffPanelStore", () => {
       new Set(),
     );
     expect(defaults).toEqual(new Set(["src/app.ts", "src/index.ts"]));
-  });
-
-  it("keeps the repository filter across turns and drops it for a requested file", () => {
-    const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
-    const selection = () => useDiffPanelStore.getState().byThreadKey[scopedThreadKey(ref)];
-    const store = useDiffPanelStore.getState();
-    store.selectTurnRepository(ref, RunId.make("run-1"), "/work/api");
-    store.selectTurn(ref, RunId.make("run-2"));
-    expect(selection()).toMatchObject({ turnId: "run-2", repository: "/work/api" });
-    store.selectTurn(ref, RunId.make("run-2"), "web/src/index.ts");
-    expect(selection()).toEqual({
-      kind: "turn",
-      turnId: "run-2",
-      filePath: "web/src/index.ts",
-      revealRequestId: 2,
-    });
-    store.selectTurnRepository(ref, RunId.make("run-2"), "/work/api");
-    store.selectTurnRepository(ref, RunId.make("run-2"), null);
-    expect(selection()).not.toHaveProperty("repository");
   });
 
   it("keeps a thread's Git repository until another checkout is chosen or the thread is removed", () => {

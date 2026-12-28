@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../test/render";
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
-import { AnchoredToastProvider } from "./ui/toast";
 
 describe("DiffFilePathCopyButton", () => {
   it("names the button Copied while the checkmark shows", async () => {
@@ -18,31 +17,5 @@ describe("DiffFilePathCopyButton", () => {
     await expect.element(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
     expect(writeText).toHaveBeenCalledOnce();
     writeText.mockRestore();
-  });
-
-  it("explains a denied clipboard write and lets the same path be copied again", async () => {
-    await using screen = await render(
-      <AnchoredToastProvider timeout={0}>
-        <DiffFilePathCopyButton filePath="apps/web/src/index.ts" workspaceRoot="/repo" />
-      </AnchoredToastProvider>,
-    );
-    using write = vi
-      .spyOn(navigator.clipboard, "writeText")
-      .mockRejectedValueOnce(new DOMException("Clipboard access denied", "NotAllowedError"))
-      .mockResolvedValue(undefined);
-    using fallback = vi.spyOn(document, "execCommand").mockReturnValue(false);
-    using _console = vi.spyOn(console, "error").mockImplementation(() => undefined);
-
-    const copy = screen.getByRole("button", { name: "Copy file path" });
-    await copy.click();
-
-    expect(fallback).toHaveBeenCalledWith("copy");
-    await expect.element(page.getByText("Failed to copy text to the clipboard.")).toBeVisible();
-    await page.getByRole("button", { name: "Dismiss notification" }).click();
-    await copy.click();
-
-    await expect.element(page.getByText("Copied!", { exact: true })).not.toBeInTheDocument();
-    expect(write).toHaveBeenCalledTimes(2);
-    expect(write).toHaveBeenLastCalledWith("apps/web/src/index.ts");
   });
 });

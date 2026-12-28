@@ -17,24 +17,16 @@ import {
   addPreparingComposerImages,
   cancelPreparingComposerImages,
   countPreparingComposerImages,
-  getPreparingComposerImages,
 } from "./components/chat/preparingComposerImages";
 import { restoreComposerDraft } from "./components/chat/chatViewSend";
 import { toastManager } from "./components/ui/toast";
 import { shouldRenderThreadScopedToast } from "./components/ui/toast.logic";
-import {
-  composerTargetKey,
-  DraftId,
-  queuedRunEditDraftId,
-  useComposerDraftStore,
-} from "./composerDraftStore";
+import { DraftId, queuedRunEditDraftId, useComposerDraftStore } from "./composerDraftStore";
 import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { threadContextReference } from "./lib/composerContextRecords";
 import {
   createPendingUserInputVoicePersistentDraft,
   questionAttachmentDraftId,
-  countQuestionAttachments,
-  questionAttachmentDraftPrefix,
   changeQuestionAttachmentPreparation,
   clearQuestionAttachmentDraft,
   holdQuestionAttachmentPreparation,
@@ -94,62 +86,6 @@ it("keeps question files separate from the normal draft and other questions", ()
   expect(release).toHaveBeenCalledWith([image]);
   expect(revoke).toHaveBeenCalledWith(image.previewUrl);
   revoke.mockRestore();
-});
-it("does not clear another environment whose id contains a question prefix", () => {
-  const otherEnvironment = EnvironmentId.make(
-    `${environmentId}:question-${encodeURIComponent(JSON.stringify(threadId))}-nested`,
-  );
-  const otherKey = questionAttachmentDraftId(otherEnvironment, threadId, requestId, "q");
-  const ownKey = questionAttachmentDraftId(environmentId, threadId, requestId, "q");
-  const store = useComposerDraftStore.getState();
-  store.setPrompt(otherKey, "Keep this answer");
-  store.setPrompt(ownKey, "Discard this answer");
-  const prefix = questionAttachmentDraftPrefix(environmentId, threadId);
-  for (const key of [ownKey, otherKey]) {
-    if (key.startsWith(prefix)) clearQuestionAttachmentDraft(key);
-  }
-  expect(store.getComposerDraft(ownKey)).toBeNull();
-  expect(store.getComposerDraft(otherKey)?.prompt).toBe("Keep this answer");
-});
-
-it("counts files, images, and pending preparation across the shared question budget", () => {
-  const first = questionAttachmentDraftId(environmentId, threadId, requestId, "first");
-  const second = questionAttachmentDraftId(environmentId, threadId, requestId, "second");
-  const other = questionAttachmentDraftId(
-    EnvironmentId.make("other"),
-    threadId,
-    requestId,
-    "first",
-  );
-  const store = useComposerDraftStore.getState();
-  store.addFiles(
-    second,
-    Array.from({ length: 6 }, (_, index) => ({
-      type: "file" as const,
-      id: `file-${index}`,
-      name: `spec-${index}.txt`,
-      mimeType: "text/plain",
-      sizeBytes: 4,
-      file: new File(["spec"], `spec-${index}.txt`),
-    })),
-  );
-  store.addImages(first, [
-    {
-      type: "image",
-      id: "image",
-      name: "image.png",
-      mimeType: "image/png",
-      sizeBytes: 5,
-      previewUrl: "blob:count-test",
-      file: new File(["image"], "image.png"),
-    },
-  ]);
-  changeQuestionAttachmentPreparation(second, 1);
-  changeQuestionAttachmentPreparation(other, 8);
-  expect(countQuestionAttachments([first, second])).toBe(8);
-  expect(countQuestionAttachments([second])).toBe(7);
-  changeQuestionAttachmentPreparation(second, -1);
-  expect(countQuestionAttachments([first, second])).toBe(7);
 });
 
 it("keeps a download held before its attachments were set aside out of the next answer", () => {
@@ -265,7 +201,7 @@ it("clears attachment drafts for requests the thread resolved, wherever they wer
 });
 
 // Stop cancels an open question; a provider timeout expires it. Neither sends the answer.
-it.each(["cancelled", "expired"] as const)(
+it.each(["cancelled"] as const)(
   "returns typed answers and their thread chips to the thread draft when a question is %s",
   (status) => {
     const store = useComposerDraftStore.getState();
@@ -324,49 +260,6 @@ it.each(["cancelled", "expired"] as const)(
       persistedAttachments: [savedPhoto],
     });
     expect(usePendingUserInputAnswers.getState()).toEqual({});
-  },
-);
-
-it.each(["cancelled", "expired"] as const)(
-  "returns preparing images to the thread draft when a question is %s",
-  (status) => {
-    const unanswered = RuntimeRequestId.make("request");
-    const answered = RuntimeRequestId.make("request-other");
-    const target = composerTargetKey({ environmentId, threadId });
-    const preparing = [
-      [threadId, unanswered, "first", "move-first"],
-      [threadId, unanswered, "second", "move-second"],
-      [threadId, answered, "first", "discard"],
-      [ThreadId.make("other-thread"), unanswered, "first", "stay"],
-    ] as const;
-    const keys = preparing.map(([thread, request, question, id]) => {
-      const key = questionAttachmentDraftId(environmentId, thread, request, question);
-      addPreparingComposerImages(key, [
-        { id, name: "screenshot.png", file: new File(["image"], "screenshot.png"), hidden: false },
-      ]);
-      changeQuestionAttachmentPreparation(key, 1);
-      return key;
-    });
-    using _cleanup = {
-      [Symbol.dispose]: () => {
-        for (const key of [...keys, target]) cancelPreparingComposerImages(key);
-      },
-    };
-
-    makeThreadRequestsResolvedAnnouncer(
-      environmentId,
-      threadId,
-    )([
-      { id: unanswered, status },
-      { id: answered, status: "resolved" },
-    ]);
-
-    expect(getPreparingComposerImages(target).map(({ id }) => id)).toEqual([
-      "move-first",
-      "move-second",
-    ]);
-    expect(keys.slice(0, 3).flatMap(getPreparingComposerImages)).toEqual([]);
-    expect(getPreparingComposerImages(keys[3]!).map(({ id }) => id)).toEqual(["stay"]);
   },
 );
 

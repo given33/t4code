@@ -13,6 +13,7 @@ import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Command from "effect/cli/Command";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 
 import * as BootService from "../cloud/bootService.ts";
@@ -99,6 +100,50 @@ const layerHost = Layer.mergeAll(
   Layer.succeed(HostProcess.Environment, {}),
 ).pipe(
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.layer)),
+);
+
+it.effect("doctor --dry-run leaves the data directory and uploads alone", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-doctor-dry-run-" });
+    const stateDir = path.join(baseDir, "userdata");
+    const attachmentsDir = path.join(stateDir, "attachments");
+    const upload = path.join(attachmentsDir, "upload.part");
+    yield* fs.makeDirectory(attachmentsDir, { recursive: true });
+    yield* fs.writeFileString(upload, "partial upload");
+    yield* fs.utimes(upload, 0, 0);
+    yield* TestClock.setTime(2 * 60 * 60 * 1_000);
+    yield* SqlClient.SqlClient.pipe(
+      Effect.flatMap((sql) => sql`CREATE TABLE fixture (id INTEGER)`),
+      Effect.provide(NodeSqliteClient.layer({ filename: path.join(stateDir, "statev2.sqlite") })),
+    );
+
+    yield* Command.runWith(doctorCommand, { version: "0.0.0" })([
+      "--base-dir",
+      baseDir,
+      "--fix",
+      "--dry-run",
+    ]).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({
+            env: {
+              T3CODE_PORT: "3773",
+              T3CODE_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
+            },
+          }),
+        ),
+      ),
+    );
+
+    assert.isTrue(yield* fs.exists(upload));
+    assert.deepEqual(yield* fs.readDirectory(baseDir), ["userdata"]);
+    assert.deepEqual((yield* fs.readDirectory(stateDir)).toSorted(), [
+      "attachments",
+      "statev2.sqlite",
+    ]);
+  }).pipe(Effect.provide(Layer.mergeAll(layerHost, NetService.layer))),
 );
 
 it.effect("doctor distinguishes missing, unreadable and invalid settings files", () =>

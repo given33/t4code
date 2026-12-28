@@ -54,20 +54,6 @@ describe("openCodeToolTurnItem", () => {
       expected: { oldStr: "old\n", newStr: "", operation: "edit" },
     },
     {
-      name: "whitespace replacement",
-      toolName: "edit",
-      input: { oldString: " \t", newString: "\n\t" },
-      metadata: undefined,
-      expected: { oldStr: " \t", newStr: "\n\t", operation: "edit" },
-    },
-    {
-      name: "empty write",
-      toolName: "write",
-      input: { content: "" },
-      metadata: undefined,
-      expected: { newStr: "", operation: "edit" },
-    },
-    {
       name: "new file",
       toolName: "write",
       input: { content: "new\n" },

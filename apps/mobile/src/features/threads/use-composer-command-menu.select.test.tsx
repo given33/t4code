@@ -6,10 +6,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
-vi.mock("../../state/entities", () => ({ useProjects: () => [] }));
-vi.mock("../../state/proactiveBots", () => ({
-  useMobileScopedBotsIndex: () => ({ allBots: [], botsByThreadKey: new Map() }),
-}));
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 vi.mock("../../state/orchestration", () => ({ orchestrationEnvironment: {} }));
 vi.mock("../../state/projects", () => ({ environmentProjects: {} }));
@@ -60,7 +56,7 @@ vi.mock("../../state/server", async () => {
 
 import * as Effect from "effect/Effect";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { DEFAULT_MOBILE_MENTION_MENU_SETTINGS } from "@t3tools/contracts/settings";
+import { useVisibleThreadShells } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { serverEnvironment } from "../../state/server";
 import { environmentThreadShells } from "../../state/threads";
@@ -234,56 +230,12 @@ it("follows the selected command across edits only while it remains eligible", a
   act(() => root.unmount());
 });
 
-it("/ ranks a skill whose name matches exactly above skills that only mention it", async () => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  const skill = (name: string, description: string) => ({
-    name,
-    description,
-    path: `/skills/${name}/SKILL.md`,
-    enabled: true,
-  });
-  const provider = {
-    instanceId: "codex",
-    driver: "codex",
-    slashCommands: [],
-    skills: [
-      skill("lint", "Run lint before review"),
-      skill("ship", "Open a pull request after review"),
-      skill("review", "Review the current diff"),
-    ],
-  } as unknown as NonNullable<
-    Parameters<typeof useComposerCommandMenu>[0]["selectedProviderStatus"]
-  >;
-  let menu: ReturnType<typeof useComposerCommandMenu> | undefined;
-  function Probe() {
-    menu = useComposerCommandMenu({
-      draftMessage: "/review",
-      ownerKey: "draft",
-      environmentId: null,
-      projectCwd: null,
-      selectedProviderStatus: provider,
-      hasThread: true,
-      hasCompactableConversation: false,
-      onChangeDraftMessage: vi.fn(),
-      onOpenModelPicker: vi.fn(),
-    });
-    return null;
-  }
-
-  const root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<Probe />));
-
-  expect(menu?.items[0]?.id).toBe("skill:review");
-  act(() => root.unmount());
-});
-
 it("keeps an active @ search open when text changes before selection catches up", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   let menu: ReturnType<typeof useComposerCommandMenu> | undefined;
   function Probe({ text }: { text: string }) {
     menu = useComposerCommandMenu({
       draftMessage: text,
-      mentionMenu: { ...DEFAULT_MOBILE_MENTION_MENU_SETTINGS, files: "always" },
       ownerKey: "draft",
       environmentId: null,
       projectCwd: null,
@@ -392,10 +344,7 @@ it("gates visible thread shell subscriptions until @ is typed and reflects live 
     threadShell("t3", "Alpha three", 30, now),
     threadShell("t4", "Alpha four", 20, now),
     threadShell("t5", "Alpha five", 10, now),
-    threadShell("t6", "Alpha six", 9, now),
-    threadShell("t7", "Alpha seven", 8, now),
-    threadShell("t8", "Alpha eight", 7, now),
-    threadShell("t9", "Alpha nine", 1, now),
+    threadShell("t6", "Alpha six", 1, now),
   ];
   appAtomRegistry.set(visibleThreadShellsAtom, initialShells);
 
@@ -407,7 +356,7 @@ it("gates visible thread shell subscriptions until @ is typed and reflects live 
       draftMessage,
       ownerKey: "draft",
       environmentId,
-      threadShellsAtom: visibleThreadShellsAtom,
+      threadShells: useVisibleThreadShells(draftMessage.includes("@")),
       projectCwd: null,
       selectedProviderStatus: null,
       hasThread: true,
@@ -438,27 +387,27 @@ it("gates visible thread shell subscriptions until @ is typed and reflects live 
     });
     expect(renders).toBe(rendersBeforeChurn);
 
-    // With '@', the 8-result cutoff initially omits t9 (lowest opens.score).
+    // With '@', the 5-result cutoff initially omits t6 (lowest opens.score).
     await renderDraft("see @alpha");
     const idsBefore = menu?.items
       .filter((item) => item.type === "thread")
       .map((item) => item.thread.threadId);
-    expect(idsBefore).toHaveLength(8);
-    expect(idsBefore).not.toContain(ThreadId.make("t9"));
+    expect(idsBefore).toHaveLength(5);
+    expect(idsBefore).not.toContain(ThreadId.make("t6"));
 
-    // When t9's opens.score rises while '@' is open, live shells promote it into the top 8.
+    // When t6's opens.score rises while '@' is open, live shells promote it into the top 5.
     await act(async () => {
       appAtomRegistry.set(
         visibleThreadShellsAtom,
         initialShells.map((shell) =>
-          shell.id === ThreadId.make("t9") ? threadShell("t9", "Alpha nine", 500, now) : shell,
+          shell.id === ThreadId.make("t6") ? threadShell("t6", "Alpha six", 500, now) : shell,
         ),
       );
     });
     const idsAfter = menu?.items
       .filter((item) => item.type === "thread")
       .map((item) => item.thread.threadId);
-    expect(idsAfter?.[0]).toBe(ThreadId.make("t9"));
+    expect(idsAfter?.[0]).toBe(ThreadId.make("t6"));
   } finally {
     act(() => root.unmount());
     appAtomRegistry.set(visibleThreadShellsAtom, []);

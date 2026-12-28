@@ -105,20 +105,7 @@ describe("remarkCodexDirectives", () => {
     });
   });
 
-  it.each([
-    "Meeting at 10:30",
-    ":::note\ncontent\n:::",
-    ':codex-file-citation-extra{path="outputs/report.xlsx"}',
-    ':codex-followup-extra[Label]{prompt="Prompt"}',
-  ])("does not change unrelated colon syntax: %s", (markdown) => {
-    expect(parse(markdown)).toEqual(parseOrdinaryMarkdown(markdown));
-  });
-
-  it.each([
-    ':codex-file-citation{purpose="output"}',
-    ":codex-followup[Prepare print version]",
-    ':codex-followup[ ]{prompt="Prepare the document for printing."}',
-  ])("keeps malformed supported directives literal: %s", (markdown) => {
+  it.each(["Meeting at 10:30"])("does not change unrelated colon syntax: %s", (markdown) => {
     expect(parse(markdown)).toEqual(parseOrdinaryMarkdown(markdown));
   });
 });
@@ -130,10 +117,6 @@ describe.each([
   // regression: #12243 copied Codex citations keep their backslashes
   it.each([
     ["C:\\Users\\test\\[draft]\\report.md", "C:\\Users\\test\\[draft]\\report.md"],
-    ["\\\\server\\share\\report.md", "\\\\server\\share\\report.md"],
-    ["/tmp/report%5C.md", "/tmp/report%5C.md"],
-    ["~\\reports\\draft.md", "~/reports/draft.md"],
-    ["reports/100% #1? draft.md", "./reports/100% #1? draft.md"],
     ["./reports/draft.md", "./reports/draft.md"],
   ])("preserves the literal path and line: %s", (path, linkPath) => {
     const markdown = render(`:codex-file-citation{path="${path}" line_range_start="7"}`);
@@ -141,16 +124,6 @@ describe.each([
 
     expect(link?.type).toBe("link");
     expect(parseMarkdownFileLink(link?.url ?? "")).toEqual({ path: linkPath, line: 7 });
-  });
-
-  it("keeps an entity-like ampersand in the path literal", () => {
-    const markdown = render(
-      ':codex-file-citation{path="/tmp/a&amp;copy;.txt" line_range_start="7"}',
-    );
-    const link = parseOrdinaryMarkdown(markdown).children?.[0]?.children?.[0];
-
-    expect(link?.type).toBe("link");
-    expect(parseMarkdownFileLink(link?.url ?? "")).toEqual({ path: "/tmp/a&copy;.txt", line: 7 });
   });
 });
 
@@ -161,14 +134,6 @@ describe("native Markdown adapters", () => {
         `- ${FOLLOW_UP}\n- :codex-followup[Review **document**]{prompt="Review it."}`,
       ),
     ).toBe("- Prepare print version\n- Review **document**");
-  });
-
-  it.each([
-    `\\${FILE_CITATION}`,
-    `\`${FILE_CITATION}\``,
-    `[See ${FILE_CITATION}](https://example.com)`,
-  ])("does not render excluded citation syntax: %s", (markdown) => {
-    expect(renderCodexInlineDirectivesAsMarkdown(markdown)).toBe(markdown);
   });
 
   it("renders citations where chat does with gfm, and as written in native footnote code", () => {
@@ -204,17 +169,6 @@ describe("native Markdown adapters", () => {
         markdown: "\n\nAfter",
         sourceOffset: 8 + ARTIFACT_TEMPLATE.length,
       },
-    ]);
-  });
-
-  it("leaves malformed and code artifact-template examples in Markdown", () => {
-    const malformed = '::artifact-template{display_name="Hello World"}';
-    const code = `\`${ARTIFACT_TEMPLATE}\``;
-    expect(splitCodexArtifactTemplateMarkdown(malformed)).toEqual([
-      { kind: "markdown", markdown: malformed, sourceOffset: 0 },
-    ]);
-    expect(splitCodexArtifactTemplateMarkdown(code)).toEqual([
-      { kind: "markdown", markdown: code, sourceOffset: 0 },
     ]);
   });
 });

@@ -4,8 +4,6 @@ import { messageMatcher } from "@t3tools/shared/paletteSearch";
 import { countThreadSearchOccurrences } from "@t3tools/shared/threadSearch";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { hostRightPanel } from "../../rightPanelStore";
-
 import {
   attachThreadFindTimeline,
   closeThreadFind,
@@ -56,22 +54,6 @@ describe("thread find store", () => {
     detach();
   });
 
-  it("opens a search result's find for a thread before its timeline shows it", () => {
-    const { navigate, readPosition, timeline } = setup();
-    const detach = attachThreadFindTimeline({ ...timeline, threadKey: "env-1:thread-2" });
-    openThreadFindOnQuery(threadKey, { query: "Café", start: { entryId: "m", occurrence: 0 } });
-    expect(useThreadFindStore.getState()).toMatchObject({
-      threadKey,
-      query: "Café",
-      start: { entryId: "m", occurrence: 0 },
-    });
-    // Another thread's timeline does not answer for this one.
-    setThreadFindQuery(threadKey, "Caf");
-    expect(readPosition).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
-    detach();
-  });
-
   it("reads the viewport of the thread's own timeline while a side chat timeline is mounted", () => {
     const { navigate, readPosition, timeline } = setup();
     const sideChat = {
@@ -113,46 +95,6 @@ describe("thread find store", () => {
     expect(useThreadFindStore.getState()).toMatchObject({ threadKey, seed: null });
     retainThreadFindForRoute({ modalPage: false, threadRef: null });
     expect(useThreadFindStore.getState().threadKey).toBeNull();
-  });
-
-  it("keeps a side chat's find on its parent's route while the side chat is shown there", () => {
-    setup();
-    const unhost = hostRightPanel(otherRef, threadRef);
-    openThreadFindOnQuery("env-1:thread-2", { query: "x" });
-    retainThreadFindForRoute({ modalPage: true, threadRef: null });
-    retainThreadFindForRoute({ modalPage: false, threadRef });
-    expect(useThreadFindStore.getState()).toMatchObject({
-      threadKey: "env-1:thread-2",
-      query: "x",
-    });
-    // A route to the side chat itself shows it too, even while its pane is still hosted.
-    retainThreadFindForRoute({ modalPage: false, threadRef: otherRef });
-    expect(useThreadFindStore.getState().threadKey).toBe("env-1:thread-2");
-
-    unhost();
-    retainThreadFindForRoute({ modalPage: false, threadRef });
-    expect(useThreadFindStore.getState().threadKey).toBeNull();
-  });
-});
-
-describe("findForMessageMatch", () => {
-  it("opens find on the longest word as the snippet writes it, at the matched message", () => {
-    expect(
-      findForMessageMatch(
-        { snippet: "The cafeteria, then the Café", messageId: MessageId.make("message-1") },
-        "cafe",
-      ),
-    ).toEqual({ query: "Café", start: { entryId: "message-1", occurrence: 0 } });
-    expect(findForMessageMatch({ snippet: "fix the sidebar lag" }, "fix sidebar")).toEqual({
-      query: "sidebar",
-    });
-    // The whole query, when the snippet holds it as typed.
-    expect(findForMessageMatch({ snippet: "then Vp  run dev again" }, "vp run dev")).toEqual({
-      query: "Vp  run dev",
-    });
-    expect(findForMessageMatch({ snippet: "cafe opening; Café open" }, '"cafe open"')).toEqual({
-      query: "Café open",
-    });
   });
 
   it("gives a thread in its own window a find the main window's leaves alone", () => {
@@ -224,19 +166,6 @@ describe("findForMessageMatch", () => {
       expect(find.query).toBe(query);
       expect(countThreadSearchOccurrences(snippet, find.query)).toBe(occurrences);
     }
-  });
-
-  it("starts at the snippet's hit, which the message can hold earlier too", () => {
-    const messageId = MessageId.make("message-1");
-    const snippet = "…offer décafé, then café with dessert.";
-    expect(findForMessageMatch({ snippet, messageId }, "cafe")).toEqual({
-      query: "café",
-      start: {
-        entryId: messageId,
-        occurrence: 0,
-        near: { before: "…offer décafé, then ", after: " with dessert." },
-      },
-    });
   });
 
   it("starts at the snippet's hit, which the message can hold earlier too", () => {

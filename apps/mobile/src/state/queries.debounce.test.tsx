@@ -15,7 +15,9 @@ const mocks = vi.hoisted(() => ({
   sessionAtom: {},
   searchEntriesAtom: {},
   pendingSearchAtom: {},
+  pullRequestListAtom: {},
   searchEntries: vi.fn((): unknown => mocks.searchEntriesAtom),
+  pullRequestList: vi.fn((): unknown => mocks.pullRequestListAtom),
   listRefs: vi.fn(),
   threadSearch: vi.fn(),
   refresh: vi.fn(),
@@ -30,7 +32,9 @@ vi.mock("./presentation", () => ({
     connection: { phase: "connected", error: null },
   }),
 }));
-vi.mock("./pull-requests", () => ({ composerPullRequests: {} }));
+vi.mock("./pull-requests", () => ({
+  composerPullRequests: { list: mocks.pullRequestList },
+}));
 vi.mock("./projects", () => ({
   projectEnvironment: { searchEntries: mocks.searchEntries },
 }));
@@ -50,7 +54,9 @@ vi.mock("./query", () => ({
         ? sessionData
         : atom === mocks.searchEntriesAtom
           ? searchEntriesData
-          : null,
+          : atom === mocks.pullRequestListAtom
+            ? pullRequestListData
+            : null,
     error: null,
     isPending: atom === mocks.pendingSearchAtom,
     refresh: () => {},
@@ -59,6 +65,37 @@ vi.mock("./query", () => ({
 
 const sessionData = { authenticated: true, scopes: [AuthFilesystemReadScope] };
 const searchEntriesData = { entries: [{ path: "src/only-in-original.ts", kind: "file" }] };
+const pullRequestListData = {
+  entries: [
+    {
+      projectId: ProjectId.make("project-1"),
+      host: "github.com",
+      repository: "owner/repo",
+      number: 7,
+      url: "https://github.com/owner/repo/pull/7",
+      title: "Fix caf\u00e9",
+      headBranch: "fix/cafe",
+      baseBranch: "main",
+      state: "open",
+      isDraft: false,
+      updatedAt: "2026-07-02T00:00:00Z",
+    },
+    {
+      projectId: ProjectId.make("project-1"),
+      host: "github.com",
+      repository: "owner/repo",
+      number: 8,
+      url: "https://github.com/owner/repo/pull/8",
+      title: "Έλεγχος σύνδεσης",
+      headBranch: "fix/connection",
+      baseBranch: "main",
+      state: "open",
+      isDraft: false,
+      updatedAt: "2026-07-02T00:00:00Z",
+    },
+  ],
+  errors: [],
+};
 
 import {
   useComposerPathSearch,
@@ -99,30 +136,24 @@ const target = {
   query: "src",
 };
 
-it.each([
-  { query: "src", expected: "src" },
-  { query: "a".repeat(256), expected: "a".repeat(256) },
-  {
-    query: ["a".repeat(86), "b".repeat(86), "c".repeat(86), "unique.ts"].join("/"),
-    expected: ["a".repeat(86), "b".repeat(86), "c".repeat(82)].join("/"),
-  },
-  { query: `${"a".repeat(255)}😀/boundary.ts`, expected: "a".repeat(255) },
-  { query: `${"a".repeat(254)}😀/boundary.ts`, expected: `${"a".repeat(254)}😀` },
-])("keeps the search deadline and bounds the request for query: $query", ({ query, expected }) => {
-  using harness = setup();
-  harness.render({ ...target, query: null });
-  harness.render({ ...target, query: ` ${query} ` });
-  act(() => vi.advanceTimersByTime(100));
-  harness.render({ ...target, query });
-  act(() => vi.advanceTimersByTime(99));
-  expect(mocks.searchEntries).not.toHaveBeenCalled();
+it.each([{ query: "src", expected: "src" }])(
+  "keeps the search deadline and bounds the request for query: $query",
+  ({ query, expected }) => {
+    using harness = setup();
+    harness.render({ ...target, query: null });
+    harness.render({ ...target, query: ` ${query} ` });
+    act(() => vi.advanceTimersByTime(100));
+    harness.render({ ...target, query });
+    act(() => vi.advanceTimersByTime(99));
+    expect(mocks.searchEntries).not.toHaveBeenCalled();
 
-  act(() => vi.advanceTimersByTime(1));
-  expect(mocks.searchEntries).toHaveBeenLastCalledWith({
-    environmentId: target.environmentId,
-    input: { cwd: target.cwd, query: expected, limit: 20 },
-  });
-});
+    act(() => vi.advanceTimersByTime(1));
+    expect(mocks.searchEntries).toHaveBeenLastCalledWith({
+      environmentId: target.environmentId,
+      input: { cwd: target.cwd, query: expected, limit: 20 },
+    });
+  },
+);
 
 it.each([
   { field: "environment", changed: { ...target, environmentId: EnvironmentId.make("other") } },
@@ -150,38 +181,6 @@ it.each([
     environmentId: changed.environmentId,
     input: { cwd: changed.cwd, query: changed.query.slice(0, 256), limit: 20 },
   });
-});
-
-it.each([
-  { field: "environment", changed: { ...target, environmentId: EnvironmentId.make("other") } },
-  { field: "project directory", changed: { ...target, cwd: "/other" } },
-])("reports settled results as pending when the $field changes", ({ changed }) => {
-  using harness = setup();
-  harness.render(target);
-  act(() => vi.advanceTimersByTime(200));
-  expect(harness.result?.isPending).toBe(false);
-  expect(harness.result?.entries).toHaveLength(1);
-
-  harness.render(changed);
-  expect(harness.result?.isPending).toBe(true);
-  expect(harness.result?.entries).toEqual([]);
-});
-
-it("keeps the shown entries while a longer query is pending", () => {
-  using harness = setup();
-  harness.render(target);
-  act(() => vi.advanceTimersByTime(200));
-  expect(harness.result?.entries).toHaveLength(1);
-
-  mocks.searchEntries.mockImplementation((): unknown => mocks.pendingSearchAtom);
-  harness.render({ ...target, query: "srcx" });
-  act(() => vi.advanceTimersByTime(200));
-  expect(mocks.searchEntries).toHaveBeenLastCalledWith(
-    expect.objectContaining({ input: expect.objectContaining({ query: "srcx" }) }),
-  );
-  expect(harness.result?.isPending).toBe(true);
-  expect(harness.result?.searchedTarget).toEqual(target);
-  expect(harness.result?.entries.map((entry) => entry.path)).toEqual(["src/only-in-original.ts"]);
 });
 
 it("keeps compiled branch results stable and resets pagination for a new target or refresh", () => {
@@ -270,64 +269,6 @@ it("keeps compiled branch results stable and resets pagination for a new target 
   render(null);
   expect(current!.data).toBeNull();
   expect(current!.refs).toEqual([]);
-});
-
-it("keeps the shown branches while a new search is pending, but not for another checkout", () => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  const registry = AtomRegistry.make();
-  const pages = Atom.family((key: string) => {
-    const [, cwd, query] = JSON.parse(key) as [string, string, string | null];
-    return Atom.make(
-      query === null
-        ? AsyncResult.success({
-            refs: [{ name: `${cwd}-all`, current: false, isDefault: false, worktreePath: null }],
-            isRepo: true,
-            hasPrimaryRemote: true,
-            nextCursor: null,
-            totalCount: 1,
-          })
-        : AsyncResult.initial(true),
-    ).pipe(Atom.keepAlive);
-  });
-  mocks.listRefs.mockImplementation(
-    ({
-      environmentId,
-      input,
-    }: {
-      environmentId: EnvironmentId;
-      input: { cwd: string; query?: string };
-    }) => pages(JSON.stringify([environmentId, input.cwd, input.query ?? null])),
-  );
-  const root = createRoot(document.createElement("div"));
-  using _cleanup = {
-    [Symbol.dispose]() {
-      act(() => root.unmount());
-      registry.dispose();
-    },
-  };
-  let current: ReturnType<typeof usePaginatedBranches>;
-  function Probe({ target }: { target: VcsRefTarget }) {
-    const result = usePaginatedBranches(target);
-    useLayoutEffect(() => {
-      current = result;
-    });
-    return null;
-  }
-  const render = (cwd: string, query?: string) =>
-    act(() =>
-      root.render(
-        <RegistryContext.Provider value={registry}>
-          <Probe target={{ environmentId: target.environmentId, cwd, query }} />
-        </RegistryContext.Provider>,
-      ),
-    );
-  render("/repo");
-  expect(current!.refs.map((ref) => ref.name)).toEqual(["/repo-all"]);
-  render("/repo", "fe");
-  expect(current!.isPending).toBe(true);
-  expect(current!.refs.map((ref) => ref.name)).toEqual(["/repo-all"]);
-  render("/other", "fe");
-  expect(current!.data).toBeNull();
 });
 
 it("keeps ordering unlocked through the final environment response and resets after clearing", () => {

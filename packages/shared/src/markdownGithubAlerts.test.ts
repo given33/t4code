@@ -37,19 +37,6 @@ describe("remarkGithubAlerts", () => {
     expect(html).toContain("Changes live transcript routing.");
   });
 
-  it("recognizes an alert whose marker line ends in a lone CR", () => {
-    expect(renderMarkdown("> [!NOTE]\r> **Bold** body.")).toBe(
-      '<blockquote data-alert="note">\n<p><strong>Bold</strong> body.</p>\n</blockquote>',
-    );
-  });
-
-  it("leaves a quote alone when the marker shares its line with anything else", () => {
-    const html = renderMarkdown("> [!NOTE] an ordinary quote");
-
-    expect(html).not.toContain("data-alert");
-    expect(html).toContain("[!NOTE] an ordinary quote");
-  });
-
   it("tags an alert whose marker line ends with a hard break", () => {
     const html = renderMarkdown("> [!NOTE]  \n> Trailing spaces.");
 

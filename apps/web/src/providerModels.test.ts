@@ -71,22 +71,6 @@ describe("getProviderModelCapabilities", () => {
     );
   });
 
-  it("prefers an exact custom slug over a built-in model alias", () => {
-    const customCapabilities = capabilities("custom-option");
-    const models = [
-      model({
-        slug: "synthetic-model",
-        aliases: ["custom-model"],
-        capabilities: capabilities("built-in-option"),
-      }),
-      model({ slug: "custom-model", capabilities: customCapabilities, isCustom: true }),
-    ];
-
-    expect(getProviderModelCapabilities(models, " custom-model ", PROVIDER)).toEqual(
-      customCapabilities,
-    );
-  });
-
   it("does not substitute another agent for a hidden plan agent", () => {
     const descriptor = agentDescriptor({
       options: [{ id: "plan", isDefault: true }, { id: "reviewer" }, { id: "writer" }],

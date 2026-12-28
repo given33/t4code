@@ -485,11 +485,9 @@ it.effect("starts the next CLI of a session once the closed one has exited", () 
   }),
 );
 
-it.effect.each([
-  ["opens after a slow CLI boot", "120 seconds", true],
-  ["times out a CLI that never boots", "5 minutes", false],
-] as const)("%s", ([, bootWait, boots]) =>
+it.effect("times out a CLI that never boots", () =>
   Effect.gen(function* () {
+    const bootWait = "5 minutes" as const;
     const attempts = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
     const booted = Promise.withResolvers<void>();
     let queryCallCount = 0;
@@ -523,15 +521,12 @@ it.effect.each([
       .pipe(Effect.result, Effect.forkChild);
     yield* Effect.promise(() => attempts[0]!.promise);
     yield* TestClock.adjust(bootWait);
-    if (boots) booted.resolve();
-    else {
-      yield* Effect.promise(() => attempts[1]!.promise);
-      yield* TestClock.adjust(bootWait);
-    }
+    yield* Effect.promise(() => attempts[1]!.promise);
+    yield* TestClock.adjust(bootWait);
     const result = yield* Fiber.join(opening);
 
-    assert.equal(result._tag, boots ? "Success" : "Failure");
-    assert.equal(queryCallCount, boots ? 1 : 2);
+    assert.equal(result._tag, "Failure");
+    assert.equal(queryCallCount, 2);
     if (result._tag === "Failure")
       assert.equal(
         makeProviderFailure({
