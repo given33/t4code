@@ -798,7 +798,7 @@ export function auditUpstreamFootprint(options: {
   };
 }
 
-async function main(): Promise<void> {
+function main(): void {
   const args = process.argv.slice(2).filter((a) => a !== "--");
   const asJson = args.includes("--json");
   const showDrift = args.includes("--drift");
@@ -845,17 +845,15 @@ async function main(): Promise<void> {
   }
 
   const report = auditUpstreamRange(rangeArg ? { rangeArg } : {});
-  const { reviewEarlyPorts } = await import("./t4-early-ports.ts");
-  const earlyPorts = await reviewEarlyPorts(defaultRepoRoot, asJson);
 
   if (asJson) {
-    console.log(JSON.stringify({ ...report, earlyPorts }, null, 2));
+    console.log(JSON.stringify(report, null, 2));
     return;
   }
 
   const { counts } = report;
   if (!counts.total) {
-    process.stdout.write(`[check:t4-upstream-audit] Range: ${report.range} (0 commits)\n`);
+    process.stdout.write(`[check:t4-upstream-audit] OK: ${report.range} (0 commits)\n`);
     return;
   }
   const pct = (n: number) => ((n / counts.total) * 100).toFixed(1);
@@ -919,5 +917,5 @@ const isMain =
   NodePath.resolve(process.argv[1]) === NodeURL.fileURLToPath(import.meta.url);
 
 if (isMain) {
-  await main();
+  main();
 }
