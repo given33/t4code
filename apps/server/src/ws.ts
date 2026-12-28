@@ -1,11 +1,16 @@
 import {
   AcpRegistryOperationError,
-  AcpRegistryDisableProviderInput,
-  AcpRegistryListProvidersInput,
-  AcpRegistrySetProviderInput,
+  type AcpRegistryDisableProviderInput,
+  type AcpRegistryListProvidersInput,
+  type AcpRegistrySetProviderInput,
 } from "@t3tools/contracts/acpRegistry";
 import { AgentToolsListError } from "@t3tools/contracts/agentTools";
 import type { ApplicationStoredEvent } from "@t3tools/contracts/applicationEvent";
+import {
+  AssetWorkspaceContextNotFoundError,
+  AssetWorkspaceContextResolutionError,
+  SOURCE_CONTROL_MEDIA_ASSET,
+} from "@t3tools/contracts/assets";
 import {
   authScopeResponse,
   AuthAccessStreamError,
@@ -14,8 +19,8 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   EnvironmentAuthorizationError,
-  AuthAccessStreamEvent,
-  AuthEnvironmentScope,
+  type AuthAccessStreamEvent,
+  type AuthEnvironmentScope,
 } from "@t3tools/contracts/auth";
 import {
   CommandId,
@@ -27,7 +32,7 @@ import {
   ClientWebDeployment,
   RpcClientId,
   ThreadId,
-  MessageId,
+  type MessageId,
 } from "@t3tools/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
@@ -38,34 +43,34 @@ import {
   OrchestrationGetFullThreadDiffError,
   OrchestrationGetTurnDiffError,
 } from "@t3tools/contracts/checkpointDiff";
-import { EditorId, FileManagerRevealKind } from "@t3tools/contracts/editor";
+import type { EditorId, FileManagerRevealKind } from "@t3tools/contracts/editor";
 import {
-  ExecutionEnvironmentCapabilities,
+  type ExecutionEnvironmentCapabilities,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   CLIENT_CAPABILITIES_QUERY_PARAM,
   HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
   SETTINGS_SECRET_REFERENCES_CAPABILITY,
   ORCHESTRATION_PROTOCOL_VERSION,
 } from "@t3tools/contracts/environment";
-import { FilesystemBrowseFailure, FilesystemBrowseError } from "@t3tools/contracts/filesystem";
+import { type FilesystemBrowseFailure, FilesystemBrowseError } from "@t3tools/contracts/filesystem";
 import {
   GitCommandError,
-  GitActionProgressEvent,
-  GitManagerServiceError,
-  GitRunStackedActionInput,
-  GitRunStackedActionResult,
+  type GitActionProgressEvent,
+  type GitManagerServiceError,
+  type GitRunStackedActionInput,
+  type GitRunStackedActionResult,
 } from "@t3tools/contracts/git";
-import { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
-import { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import {
-  OrchestrationV2Command,
-  OrchestrationV2SearchThreadInput,
-  OrchestrationV2ThreadProjection,
-  OrchestrationV2GetArchivedShellSnapshotInput,
-  OrchestrationV2ShellSnapshot,
-  OrchestrationV2ShellStreamItem,
-  OrchestrationV2ThreadStreamItem,
+  type OrchestrationV2Command,
+  type OrchestrationV2SearchThreadInput,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2GetArchivedShellSnapshotInput,
+  type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2ShellStreamItem,
+  type OrchestrationV2ThreadStreamItem,
   OrchestrationV2SearchThreadError,
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2DispatchCommandError,
@@ -73,12 +78,12 @@ import {
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2ThreadLaunchError,
 } from "@t3tools/contracts/orchestrationV2";
-import { DiscoveredLocalServerList } from "@t3tools/contracts/preview";
+import type { DiscoveredLocalServerList } from "@t3tools/contracts/preview";
 import {
-  ProjectEntriesFailure,
-  ProjectFileFailure,
-  ProjectFileOperation,
-  ProjectMutation,
+  type ProjectEntriesFailure,
+  type ProjectFileFailure,
+  type ProjectFileOperation,
+  type ProjectMutation,
   ProjectListEntriesError,
   ProjectReadFileError,
   ProjectSearchContentsError,
@@ -89,29 +94,29 @@ import {
 import { ProviderUploadFeedbackError } from "@t3tools/contracts/provider";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
-import { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
-import { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import {
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
 } from "@t3tools/contracts/relayClient";
-import { RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
-import { ScheduledTaskListResult } from "@t3tools/contracts/scheduledTask";
+import { type RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
+import type { ScheduledTaskListResult } from "@t3tools/contracts/scheduledTask";
 import {
-  CompactServerConfig,
-  ServerConfig as ClientServerConfig,
-  ServerConfigStreamEvent,
-  ServerDirectEndpoint,
-  ServerTelemetryStatus,
+  type CompactServerConfig,
+  type ServerConfig as ClientServerConfig,
+  type ServerConfigStreamEvent,
+  type ServerDirectEndpoint,
+  type ServerTelemetryStatus,
   type ServerUpdateRefusal,
-  ServerLifecycleStreamEvent,
-  ServerProvider,
+  type ServerLifecycleStreamEvent,
+  type ServerProvider,
+  type ServerTailscaleStatus,
   compactProviderModelCapabilities,
   serverConfigSnapshotDigest,
   serverConfigSnapshotUnchangedEvent,
   serverProviderCheckStamps,
   serverProviderDeltas,
-  ServerTailscaleStatus,
   usageLimitSourceCheckStamps,
 } from "@t3tools/contracts/server";
 import {
@@ -119,12 +124,18 @@ import {
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   diffServerSettingsWire,
   encodeSparseServerSettings,
-  ServerSettings as ContractServerSettings,
+  type ServerSettings as ContractServerSettings,
 } from "@t3tools/contracts/settings";
 import { TAILNET_SUBJECT_PREFIX } from "@t3tools/contracts/tailnet";
-import { TerminalMetadataStreamEvent } from "@t3tools/contracts/terminal";
+import type { TerminalMetadataStreamEvent } from "@t3tools/contracts/terminal";
 import { OrchestrationSearchThreadsError } from "@t3tools/contracts/threadSearch";
 import { WorkflowRequestError } from "@t3tools/contracts/workflow";
+
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
+import * as NodeCrypto from "node:crypto";
+import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HttpObservability from "@t3tools/shared/httpObservability";
 
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
@@ -162,12 +173,6 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
-
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
-import * as NodeCrypto from "node:crypto";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as HttpObservability from "@t3tools/shared/httpObservability";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
@@ -350,6 +355,11 @@ import * as IssueService from "./issue/IssueService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as T4WsRpc from "./t4/ws/T4WsRpc.ts";
 import {
+  refreshHumanManagedUsageLimits,
+  sameUsageLimitSourcesForWs,
+  tailscaleReadIsNews,
+} from "./t4/ws/t4WsHelpers.ts";
+import {
   type ClientSentFrom,
   formatClientSentFrom,
   readClientSentFrom,
@@ -392,11 +402,6 @@ import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
-import {
-  AssetWorkspaceContextNotFoundError,
-  AssetWorkspaceContextResolutionError,
-  SOURCE_CONTROL_MEDIA_ASSET,
-} from "@t3tools/contracts/assets";
 
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
@@ -443,19 +448,6 @@ const resolveEditorConfig = Effect.fn("ws.resolveEditorConfig")(function* <E, R>
         }),
   };
 });
-
-// `checkedAt` changes on every read, so it alone is worth a snapshot only now and then.
-const tailscaleFacts = (status: ServerTailscaleStatus | undefined) =>
-  status === undefined ? "" : JSON.stringify({ ...status, checkedAt: null });
-const TAILSCALE_CHECKED_AT_REFRESH_MS = 10 * 60_000;
-const tailscaleReadIsNews = (
-  previous: ServerTailscaleStatus | undefined,
-  next: ServerTailscaleStatus | undefined,
-) =>
-  tailscaleFacts(previous) !== tailscaleFacts(next) ||
-  (previous !== undefined &&
-    next !== undefined &&
-    Date.parse(next.checkedAt) - Date.parse(previous.checkedAt) >= TAILSCALE_CHECKED_AT_REFRESH_MS);
 
 export const withLateConfigDiscovery = <E, R>(
   config: ClientServerConfig,
@@ -2739,34 +2731,14 @@ export const layerServerConfigWsRpc = (options: {
                 providers = yield* providerRegistry.refreshInstance(instance.instanceId);
               }
             }
-            // Deliberately human-only and gated on provider-management scope (never exposed to
-            // MCP or scheduled tasks) so opt-in CLI quota probes stay compliant with provider ToS.
-            if (
-              input.refreshUsageLimits === true &&
-              currentSession.scopes.includes(AuthProvidersManageScope)
-            ) {
-              const instances = yield* providerInstances.listInstances;
-              const eligible = instances.filter(
-                (instance) =>
-                  instance.refreshUsageLimits !== undefined &&
-                  (input.instanceId === undefined || input.instanceId === instance.instanceId) &&
-                  providers.some(
-                    (provider) =>
-                      provider.instanceId === instance.instanceId &&
-                      provider.enabled &&
-                      provider.installed,
-                  ),
-              );
-              if (eligible.length > 0) {
-                yield* Effect.forEach(
-                  eligible,
-                  (instance) =>
-                    instance.refreshUsageLimits!().pipe(Effect.ignoreCause({ log: true })),
-                  { concurrency: 4, discard: true },
-                );
-                providers = yield* providerRegistry.getProviders;
-              }
-            }
+            providers = yield* refreshHumanManagedUsageLimits({
+              refreshUsageLimits: input.refreshUsageLimits,
+              instanceId: input.instanceId,
+              scopes: currentSession.scopes,
+              providers,
+              listInstances: providerInstances.listInstances,
+              getProviders: providerRegistry.getProviders,
+            });
             const { instanceId, cwd } = input;
             if (input.omitProviders === true && (instanceId === undefined || cwd === undefined)) {
               return { providers: [] };
@@ -2877,14 +2849,9 @@ export const layerServerConfigWsRpc = (options: {
                   providerRegistry.streamChanges,
                 ),
                 usageLimitSources.streamChanges.pipe(
-                  Stream.changesWith((previous, next) => {
-                    const prevMagpie = previous.some((source) => source.kind === "magpie");
-                    const nextMagpie = next.some((source) => source.kind === "magpie");
-                    if (prevMagpie !== nextMagpie) return false;
-                    return usageLimitsCommand
-                      ? sameUsageLimitCommandCoverage(previous, next)
-                      : true;
-                  }),
+                  Stream.changesWith((previous, next) =>
+                    sameUsageLimitSourcesForWs(previous, next, usageLimitsCommand),
+                  ),
                 ),
                 (providers, sources) => {
                   const filtered = suppressMagpieManagedNativeLimits(providers, sources);

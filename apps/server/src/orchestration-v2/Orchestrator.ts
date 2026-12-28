@@ -2,37 +2,68 @@ import { AccountFallback } from "./CommandPolicy.ts";
 import { graphemeSegmenter } from "@t3tools/shared/graphemes";
 
 import {
-  OrchestrationV2LinkOrigin,
-  OrchestrationV2ThreadLinkMetadata,
-  OrchestrationV2SearchThreadInput,
-  OrchestrationV2SearchThreadResult,
-  OrchestrationV2ThreadHistoryPage,
-  ThreadGroup,
-} from "@t3tools/contracts/orchestrationV2";
-import { GuestShareId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { ServerSettings as ServerSettingsValue } from "@t3tools/contracts/settings";
+  type GuestShareId,
+  type ProjectId,
+  type GuestMessageId,
+  type NodeId,
+  type ProviderSessionId,
+  type ProviderThreadId,
+  CommandId,
+  MessageId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+  TurnItemId,
+  TrimmedNonEmptyString,
+} from "@t3tools/contracts/baseSchemas";
 import {
-  latestExecutedRun,
-  latestRootProviderFailure,
-  orchestrationV2WorktreePending,
-  runRanAfter,
-  usageLimitBlockedRun,
-} from "@t3tools/shared/orchestrationV2ThreadError";
-import { isListedThreadLineage, sameThreadGroup } from "@t3tools/contracts/orchestrationV2";
+  type ChatAttachment,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+} from "@t3tools/contracts/chatAttachment";
 import type { GuestShareListResult } from "@t3tools/contracts/guestShare";
 import { threadIssueKeysEqual } from "@t3tools/contracts/issue";
-import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
-import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
+import { managedRuntimeModeCeilingMessage } from "@t3tools/contracts/managedPolicy";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  normalizeThreadPullRequestKey,
-  visibleThreadPullRequests,
-  threadPullRequestKeysEqual,
-  legacyThreadPullRequestKey,
-} from "../sourceControl/threadPullRequests.ts";
-import {
+  type OrchestrationV2LinkOrigin,
+  type OrchestrationV2ThreadLinkMetadata,
+  type OrchestrationV2SearchThreadInput,
+  type OrchestrationV2SearchThreadResult,
+  type OrchestrationV2ThreadHistoryPage,
+  type ThreadGroup,
+  type OrchestrationV2InternalCommand,
+  type OrchestrationV2LimitRecoveryUpdate,
+  type OrchestrationV2Notification,
+  type OrchestrationV2ServerCommand,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2ContextHandoff,
+  type OrchestrationV2ContextSourcePoint,
+  type OrchestrationV2ContextTransfer,
+  type OrchestrationV2ContextTransferResolution,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2DelegatedCompletionCohort,
+  type OrchestrationV2DelegatedCompletionDelivery,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2ExecutionNode,
+  type OrchestrationV2ProviderSession,
+  type OrchestrationV2ProviderThread,
+  type OrchestrationV2ProviderTurn,
+  type OrchestrationV2RemoteTaskChild,
+  type OrchestrationV2ModelSwitch,
+  type OrchestrationV2Run,
+  type OrchestrationV2RunAttempt,
+  type OrchestrationV2RuntimeRequest,
   type OrchestrationV2ShellThreadStatus,
-  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  type OrchestrationV2ThreadShell,
+  type OrchestrationV2ThreadShellSnapshot,
+  type OrchestrationV2StoredEvent,
+  type OrchestrationV2Subagent,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2TurnItem,
+  isListedThreadLineage,
+  sameThreadGroup,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
+  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   linkOriginIsFenced,
   idleCompactionOf,
   isCompactionCommandMessage,
@@ -42,32 +73,6 @@ import {
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
   OrchestrationV2Command,
-  OrchestrationV2LimitRecoveryUpdate,
-  OrchestrationV2Notification,
-  OrchestrationV2AppThread,
-  OrchestrationV2ContextHandoff,
-  OrchestrationV2ContextSourcePoint,
-  OrchestrationV2ContextTransfer,
-  OrchestrationV2ContextTransferResolution,
-  OrchestrationV2ConversationMessage,
-  OrchestrationV2DelegatedCompletionCohort,
-  OrchestrationV2DelegatedCompletionDelivery,
-  OrchestrationV2DomainEvent,
-  OrchestrationV2ExecutionNode,
-  OrchestrationV2ProviderSession,
-  OrchestrationV2ProviderThread,
-  OrchestrationV2ProviderTurn,
-  OrchestrationV2RemoteTaskChild,
-  OrchestrationV2RuntimeRequest,
-  OrchestrationV2ModelSwitch,
-  OrchestrationV2Run,
-  OrchestrationV2RunAttempt,
-  OrchestrationV2ThreadShell,
-  OrchestrationV2ThreadShellSnapshot,
-  OrchestrationV2StoredEvent,
-  OrchestrationV2Subagent,
-  OrchestrationV2ThreadProjection,
-  OrchestrationV2TurnItem,
   latestProviderTurnForAttempt,
   liveQuestionRequestIds,
   canStopNativeSubagent,
@@ -77,47 +82,40 @@ import {
   orchestrationV2RunWorkStartedAt,
   RUN_STOPPED_BY_USER_REASON,
 } from "@t3tools/contracts/orchestrationV2";
-import type {
-  OrchestrationV2InternalCommand,
-  OrchestrationV2ServerCommand,
-} from "@t3tools/contracts/orchestrationV2";
-import {
-  ChatAttachment,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-} from "@t3tools/contracts/chatAttachment";
-import {
-  CommandId,
-  GuestMessageId,
-  MessageId,
-  NodeId,
-  ProviderSessionId,
-  ProviderThreadId,
-  RunId,
-  RuntimeRequestId,
-  ThreadId,
-  TurnItemId,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts/baseSchemas";
-import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import {
-  ThreadPullRequestLink,
-  type ThreadPullRequestKey,
-  ThreadPullRequestWatch,
-  PullRequestWatchUntil,
-  ThreadLinkedPullRequest,
-} from "@t3tools/contracts/threadPullRequest";
 import { orchestratorMcpQuestionBlocksSend } from "@t3tools/contracts/orchestratorMcp";
-import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { ProviderInstanceId, type ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
   ProviderInteractionMode,
   isRuntimeModeAbove,
   RuntimeMode,
 } from "@t3tools/contracts/providerPolicy";
 import {
+  type ServerSettings as ServerSettingsValue,
   resolveProviderInstanceEnabled,
   resolveProjectProviderInstanceEnabled,
 } from "@t3tools/contracts/settings";
-import { managedRuntimeModeCeilingMessage } from "@t3tools/contracts/managedPolicy";
+import {
+  type ThreadPullRequestLink,
+  type ThreadPullRequestKey,
+  type ThreadPullRequestWatch,
+  type PullRequestWatchUntil,
+  ThreadLinkedPullRequest,
+} from "@t3tools/contracts/threadPullRequest";
+import {
+  latestExecutedRun,
+  latestRootProviderFailure,
+  orchestrationV2WorktreePending,
+  runRanAfter,
+  usageLimitBlockedRun,
+} from "@t3tools/shared/orchestrationV2ThreadError";
+import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
+import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
+import {
+  normalizeThreadPullRequestKey,
+  visibleThreadPullRequests,
+  threadPullRequestKeysEqual,
+  legacyThreadPullRequestKey,
+} from "../sourceControl/threadPullRequests.ts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
 import { modelSelectionsEqual } from "@t3tools/shared/model";

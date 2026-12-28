@@ -3,8 +3,8 @@ import {
   RunId,
   RunAttemptId,
   NodeId,
-  ThreadId,
-  ProviderTurnId,
+  type ThreadId,
+  type ProviderTurnId,
 } from "@t3tools/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
 import {
@@ -17,14 +17,14 @@ import {
   isDelegatedAppThread,
   isDeliveredProviderTurn,
   parseGoalCommand,
-  OrchestrationV2DomainEvent,
-  OrchestrationV2ContextHandoff,
-  OrchestrationV2ExecutionNode,
-  OrchestrationV2ProviderThread,
-  OrchestrationV2Run,
-  OrchestrationV2RunAttempt,
-  OrchestrationV2ThreadProjection,
-  OrchestrationV2TurnItem,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2ContextHandoff,
+  type OrchestrationV2ExecutionNode,
+  type OrchestrationV2ProviderThread,
+  type OrchestrationV2Run,
+  type OrchestrationV2RunAttempt,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import {
   classifyCodexManagedError,
@@ -535,22 +535,20 @@ export const layer: Layer.Layer<
           readonly threadId: ThreadId;
           readonly providerThreadId: OrchestrationV2ProviderThread["id"];
         }) =>
-          projectionStore.getThreadRecords(turn.threadId, ["providerTurns"]).pipe(
-            Effect.map((records) =>
-              Math.max(
-                0,
-                ...records.providerTurns
-                  .filter((stored) => stored.providerThreadId === turn.providerThreadId)
-                  .map((stored) => stored.ordinal),
+          projectionStore
+            .getThreadRecords(turn.threadId, ["providerTurns"], {
+              providerTurnThreadIds: [turn.providerThreadId],
+              latestProviderTurnOnly: true,
+            })
+            .pipe(
+              Effect.map((records) => records.providerTurns[0]?.ordinal ?? 0),
+              Effect.catchCause((cause) =>
+                Effect.logWarning("Failed to read stored provider turn ordinals.", {
+                  threadId: turn.threadId,
+                  cause,
+                }).pipe(Effect.as(0)),
               ),
             ),
-            Effect.catchCause((cause) =>
-              Effect.logWarning("Failed to read stored provider turn ordinals.", {
-                threadId: turn.threadId,
-                cause,
-              }).pipe(Effect.as(0)),
-            ),
-          ),
         shouldStartProviderTurn: () => isCurrentAttemptInStatus("running"),
         shouldFinalizeRun: () => isCurrentAttemptIn(["starting", "running"]),
         hasUnpairedRunInterruptRequest: () =>

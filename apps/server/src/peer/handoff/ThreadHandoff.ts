@@ -57,6 +57,10 @@ import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../../serverActivation.ts";
 import * as RealmGate from "../../t4/realm/RealmGate.ts";
+import {
+  resolveT4HandoffProjectMatches,
+  type T4RemoteProjectCandidate,
+} from "../../t4/handoff/t4HandoffHelpers.ts";
 import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { projectFolders } from "../../workspace/WorkspaceFolders.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
@@ -367,30 +371,19 @@ const make = Effect.gen(function* () {
         : yield* repositoryIdentities
             .resolve(here.workspaceRoot)
             .pipe(Effect.orElseSucceed(() => null));
-    const key = identity === null ? undefined : repositoryGroupingKeyOf(identity);
-    if (key === undefined) {
+    const key = identity === null ? null : repositoryGroupingKeyOf(identity);
+    if (identity === null || key === null) {
       return {
         projectId: null,
         projectSelectionRequired: true,
         reason: "Choose the destination project for this thread.",
       } as const;
     }
-    const candidatesById = new Map<
-      ProjectId,
-      ThreadHandoffProjectChoice & {
-        readonly repositoryIdentity?: RepositoryIdentityMatchable | null | undefined;
-        readonly archivedAt?: string | null | undefined;
-      }
-    >();
+    const candidatesById = new Map<ProjectId, T4RemoteProjectCandidate>();
     let cursor: number | null = 0;
     for (let pageIndex = 0; cursor !== null && pageIndex < 20; pageIndex += 1) {
       const page: {
-        readonly projects: ReadonlyArray<
-          ThreadHandoffProjectChoice & {
-            readonly repositoryIdentity?: RepositoryIdentityMatchable | null | undefined;
-            readonly archivedAt?: string | null | undefined;
-          }
-        >;
+        readonly projects: ReadonlyArray<T4RemoteProjectCandidate>;
         readonly nextCursor: number | null;
       } = yield* forwarding
         .call(scope, ProjectToolkit.tools.t3_project_list, environmentId, { limit: 100, cursor })
@@ -400,46 +393,14 @@ const make = Effect.gen(function* () {
       }
       cursor = page.nextCursor;
     }
-    const rawMatches = matchProjectsByRepositoryIdentity(identity, [...candidatesById.values()]);
-    const allowedMatches = requireCompanyRealm
-      ? rawMatches.filter(
-          (candidate) => realmGate.classifyIdentity(candidate.repositoryIdentity) === "company",
-        )
-      : rawMatches;
-    const activeMatches = allowedMatches.filter((candidate) => candidate.archivedAt == null);
-    const preferredMatches = activeMatches.length > 0 ? activeMatches : allowedMatches;
-    const matches = preferredMatches.map(({ id, title, workspaceRoot }) => ({
-      id,
-      title,
-      workspaceRoot,
-    }));
-    if (cursor !== null) {
-      return {
-        projectId: null,
-        projectSelectionRequired: true,
-        reason: "Choose the destination project for this thread.",
-        projectChoices: matches,
-      } as const;
-    }
-    if (matches.length === 1) {
-      return { projectId: matches[0]!.id, reason: null } as const;
-    }
-    if (requireCompanyRealm && rawMatches.length > 0 && matches.length === 0) {
-      return {
-        projectId: null,
-        reason:
-          "Company-isolated projects can only move to a company-realm project on a directly connected machine.",
-      } as const;
-    }
-    return {
-      projectId: null,
-      projectSelectionRequired: true,
-      reason:
-        matches.length === 0
-          ? `No project there has this repository (${key}). Add it there first.`
-          : `Several projects there have this repository; pick one: ${matches.map((p) => p.title).join(", ")}.`,
-      ...(matches.length > 1 ? { projectChoices: matches } : {}),
-    } as const;
+    return resolveT4HandoffProjectMatches({
+      identity,
+      key,
+      candidates: [...candidatesById.values()],
+      cursorIncomplete: cursor !== null,
+      requireCompanyRealm,
+      realmGate,
+    });
   });
 
   /** A scratch folder that has become a Git checkout still moves with its history. */

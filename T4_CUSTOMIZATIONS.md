@@ -1079,6 +1079,21 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 
 ---
 
+### 52. One-Click Remembered Secrets (`SecretRequestCard` Web & Mobile)
+
+<!-- t4-lock: remembered-secrets -->
+
+- **Status**: `Locked`
+- **Surfaces**: Web / Desktop, Mobile, Client-Runtime (`packages/client-runtime/src/t4/rememberedSecrets.ts`)
+- **Protected Paths**:
+  - `packages/client-runtime/src/t4/rememberedSecrets.ts`
+  - `apps/web/src/components/chat/t4/T4RememberedSecretControls.tsx`
+  - `apps/mobile/src/features/threads/t4/T4RememberedSecretControls.tsx`
+- **Non-Negotiable Invariants**:
+  - Preserve one-click approval with remembered machine secrets (`Approve with saved password`), `Remember on this machine for one-click approval next time`, `Enter manually`, `Forget`, `Use saved`, and automatic fallback to manual entry on `remembered_not_found`, while keeping host edits in Web and Mobile `SecretRequestCard.tsx` minimal.
+
+---
+
 ## Retired Customizations
 
 Reverted to upstream because upstream now covers the need (keep these out of future ports):
@@ -1086,3 +1101,4 @@ Reverted to upstream because upstream now covers the need (keep these out of fut
 - 2026-12-11: T4 launch groups (`groupedUnderThreadId`, from unmerged upstream #15988) → upstream named Thread groups (Labs). Compact pill composer (former #28) → upstream collapsed mobile composer. Update Everything dialog redesign (former #35) → upstream dialog. T4 standalone popout window → upstream pop-out. Selection-toolbar `Add to side chat` → upstream `Ask in side chat`. Custom `environmentLabel` → upstream `environmentName` (one-time carry-over in `ServerEnvironment.ts`).
 - 2026-12-11: Mobile model sheet redesign (half-sheet with tab strip, Std/Fast switcher, glass footer, 38pt rows) → upstream sheet; only the reasoning capsule slider and favorites order stay (#1). Mobile settings home colored tiles → upstream. Environment row tiles / status ring (`ConnectionEnvironmentRow`, `CloudEnvironmentRows`, `LocalEnvironmentList`) → upstream rows (#15). Mobile queued-messages Liquid Glass sheet (`ThreadQueueControl`) → upstream look. Web/desktop provider-card version header (`vX · Up to date`, refresh button, `↑` badge) → upstream update action (#16). Markdown table card view (`MarkdownTableCards`) → table view only (#26).
 - 2026-12-28: Removed dead zero-telemetry orphan `TelemetryExportSettings.tsx` (and its test), retired obsolete mobile duplicate utility copies (`formatBytes`, `guestShareAvailability`, `messageTimestamp`) in favor of upstream `@t3tools/shared` and `@t3tools/client-runtime` exports, aligned `ThemeSettings.tsx` / `DiagnosticsSettings.tsx` / `SharedTooltip` web components and pruned `c4c0b716c2` upstream test suites back to `b663429d68`, and extracted inline host hooks from `ThreadDetailScreen.tsx`, `ThreadHeader.tsx`, and `Sidebar.tsx` into isolated `*/t4/` modules.
+- 2026-12-28 (Round 2): Extracted inline T4 host blocks across Web, Mobile, Client-Runtime, and Server (`SecretRequestCard` remembered secrets, `ScheduledTasksSettings` sorting, `ThreadRouteScreen` Bot duty, `ThreadTimeline` Bot folding, `settingsSearch` entries, Web/Mobile safe-delete hooks, Mobile server auto-update settings, `ProjectionStore` silent-wake + fallback SQL, `ws.ts` Tailscale/usage helpers, `server.ts` Tailnet TLS wiring, `ThreadHandoff` project matching) into isolated `*/t4/` modules; aligned stale docs, pruned `#49319` upstream tests with standalone `*.t4.test.ts(x)` coverage, and aligned unlocked product drift (`RightPanelTabs` multi-select tabs, `PullRequestRouteScreen`, `ThreadGitControls`, `DesktopConnectionCatalogStore`, `threadRequests`, `HtmlRender`, `TaskFolders`, and server Top 7 import hygiene).

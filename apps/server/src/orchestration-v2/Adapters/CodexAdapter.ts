@@ -51,35 +51,35 @@ import {
 import { mcpServerVariableRecord, type ResolvedMcpServer } from "@t3tools/contracts/agentTools";
 import {
   ThreadId,
-  TurnItemId,
-  ProviderThreadId,
-  ProviderTurnId,
+  type TurnItemId,
+  type ProviderThreadId,
+  type ProviderTurnId,
 } from "@t3tools/contracts/baseSchemas";
-import { ChatAttachment } from "@t3tools/contracts/chatAttachment";
-import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   isOrchestrationV2WorkActive,
   OrchestrationV2ProviderGoal,
   parseGoalCommand,
   isDelegatedAppThread,
-  OrchestrationV2AppThread,
-  OrchestrationV2ConversationMessage,
-  OrchestrationV2ExecutionNode,
-  OrchestrationV2PlanArtifact,
-  OrchestrationV2ProviderFailure,
-  OrchestrationV2ProviderRetry,
-  OrchestrationV2ProviderSession,
-  OrchestrationV2ProviderThread,
-  OrchestrationV2ProviderTurn,
-  OrchestrationV2PlanStep,
-  OrchestrationV2RuntimeRequest,
-  OrchestrationV2Subagent,
-  OrchestrationV2TurnItem,
+  type OrchestrationV2GoalCommand,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2ExecutionNode,
+  type OrchestrationV2PlanArtifact,
+  type OrchestrationV2ProviderFailure,
+  type OrchestrationV2ProviderRetry,
+  type OrchestrationV2ProviderSession,
+  type OrchestrationV2ProviderThread,
+  type OrchestrationV2ProviderTurn,
+  type OrchestrationV2PlanStep,
+  type OrchestrationV2RuntimeRequest,
+  type OrchestrationV2Subagent,
+  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
-import type { OrchestrationV2GoalCommand } from "@t3tools/contracts/orchestrationV2";
 import { ProviderMcpSignInError } from "@t3tools/contracts/provider";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import {
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
   ProviderUserInputAnswers,
   ProviderApprovalDecision,
   ProviderApprovalOption,
@@ -88,14 +88,14 @@ import {
   RuntimeMode,
 } from "@t3tools/contracts/providerPolicy";
 import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
-import {
+import type {
   ServerProviderAuth,
   ServerProviderCompatibilityAdvisory,
   ServerProviderModel,
 } from "@t3tools/contracts/server";
 import {
-  AgentFeedbackMode,
-  CodexMcpToolApproval,
+  type AgentFeedbackMode,
+  type CodexMcpToolApproval,
   codexMcpToolApprovalKey,
   CodexSettings,
 } from "@t3tools/contracts/settings";
@@ -114,6 +114,7 @@ import {
   appendGeneratedImageEmbeds,
   generatedMediaEmbed,
 } from "@t3tools/shared/generatedImageMarkdown";
+import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import { parseSemver } from "@t3tools/shared/semver";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import { mcpToolResultOutput } from "@t3tools/shared/toolOutput";
@@ -259,6 +260,12 @@ function parseCodexGoalCommand(
     : command;
 }
 
+// Always quoted, so whitespace in a path stays inside its token.
+function quotedPatchPath(path: string): string {
+  const quoted = quoteGitPatchPath(path);
+  return quoted.startsWith('"') ? quoted : `"${quoted}"`;
+}
+
 // Diff parsers split at Git headers once one exists, so each file of a multi-file patch needs its own.
 function codexFileChangePatch(changes: ReadonlyArray<CodexSchema.V2FileUpdateChange>): string {
   return changes
@@ -269,13 +276,13 @@ function codexFileChangePatch(changes: ReadonlyArray<CodexSchema.V2FileUpdateCha
       const rename =
         newPath === oldPath
           ? ""
-          : `similarity index ${/^@@/m.test(diff) ? 0 : 100}%\nrename from ${JSON.stringify(oldPath)}\nrename to ${JSON.stringify(newPath)}\n`;
-      const git = `diff --git ${JSON.stringify(`a/${oldPath}`)} ${JSON.stringify(`b/${newPath}`)}\n${rename}`;
+          : `similarity index ${/^@@/m.test(diff) ? 0 : 100}%\nrename from ${quoteGitPatchPath(oldPath)}\nrename to ${quoteGitPatchPath(newPath)}\n`;
+      const git = `diff --git ${quotedPatchPath(`a/${oldPath}`)} ${quotedPatchPath(`b/${newPath}`)}\n${rename}`;
       if (kind.type === "update" && diff.startsWith("diff --git ")) return diff;
       if (kind.type === "update" && diff.startsWith("--- ")) return `${git}${diff}`;
       let hunks = diff;
-      // Codex records added and deleted files as their raw contents.
-      if (kind.type !== "update") {
+      // Codex records added and deleted files as their raw contents; Git gives an empty one no hunk.
+      if (kind.type !== "update" && diff.length > 0) {
         const lines = diff.split("\n");
         const hasFinalNewline = diff.endsWith("\n");
         if (hasFinalNewline) lines.pop();
@@ -283,8 +290,8 @@ function codexFileChangePatch(changes: ReadonlyArray<CodexSchema.V2FileUpdateCha
         const range = `1,${lines.length}`;
         hunks = `@@ -${added ? "0,0" : range} +${added ? range : "0,0"} @@\n${lines.map((line) => `${added ? "+" : "-"}${line}`).join("\n")}\n${hasFinalNewline ? "" : "\\ No newline at end of file\n"}`;
       }
-      const before = kind.type === "add" ? "/dev/null" : JSON.stringify(`a/${oldPath}`);
-      const after = kind.type === "delete" ? "/dev/null" : JSON.stringify(`b/${newPath}`);
+      const before = kind.type === "add" ? "/dev/null" : quotedPatchPath(`a/${oldPath}`);
+      const after = kind.type === "delete" ? "/dev/null" : quotedPatchPath(`b/${newPath}`);
       const mode =
         kind.type === "update"
           ? ""

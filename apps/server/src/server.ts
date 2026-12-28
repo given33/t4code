@@ -77,6 +77,7 @@ import { speechStreamRouteLayer } from "./speech/stream.ts";
 import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderRegistry.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
+import * as T4ServerHttpWiring from "./t4/T4ServerHttpWiring.ts";
 import * as T4Sqlite from "./t4/persistence/T4Sqlite.ts";
 import * as T4Services from "./t4/T4Services.ts";
 import * as RealmGate from "./t4/realm/RealmGate.ts";
@@ -303,7 +304,6 @@ import {
   closeNonPrivateNetworkConnections,
   isLoopbackHost,
   loopbackUrlHostForAddress,
-  makeTailnetConnectionFilter,
 } from "./startupAccess.ts";
 import * as TailscaleServe from "./tailscaleServe.ts";
 import * as OrchestrationHttp from "./orchestration-v2/http.ts";
@@ -471,13 +471,7 @@ const layerHttpServer = Layer.unwrap(
     const runSync = Effect.runSyncWith(yield* Effect.context<never>());
     const clock = yield* Clock.Clock;
     const makeFilter = () =>
-      makeTailnetConnectionFilter({
-        now: () => clock.currentTimeMillisUnsafe(),
-        readStatusLocalIpv4: tailscaleHost.currentLocalIpv4Addresses,
-        onRead: () => {
-          runSync(tailscaleHost.snapshot);
-        },
-      });
+      T4ServerHttpWiring.makeT4TailnetSocketFilter({ clock, tailscaleHost, runSync });
     let primaryHttpServer: NodeHttp.Server | undefined;
     const layerListen = NodeHttpServer.layer(
       () => {
@@ -511,43 +505,12 @@ const layerHttpServer = Layer.unwrap(
         websocket: { perMessageDeflate: true },
       },
     );
-    const layerPeerTailnetTls = Layer.effect(
-      PeerTailnetTlsServer.PeerTailnetTlsEndpoint,
-      peerTailnetTlsEnabled
-        ? PeerTailnetTlsServer.startPeerTailnetTlsServer({
-            stateDir: config.stateDir,
-            acceptsConnection: makeFilter(),
-            onRequest: (req, res) => {
-              if (primaryHttpServer !== undefined) {
-                primaryHttpServer.emit("request", req, res);
-              } else {
-                res.writeHead(503, { "cache-control": "no-store" });
-                res.end();
-              }
-            },
-          }).pipe(
-            Effect.catch((cause) =>
-              Effect.logWarning("Could not start peer-link Tailscale TLS listener.", {
-                cause,
-              }).pipe(
-                Effect.as(
-                  PeerTailnetTlsServer.makePeerTailnetTlsEndpoint({
-                    port: 0,
-                    certSha256: "",
-                    stateDir: config.stateDir,
-                  }),
-                ),
-              ),
-            ),
-          )
-        : Effect.succeed(
-            PeerTailnetTlsServer.makePeerTailnetTlsEndpoint({
-              port: 0,
-              certSha256: "",
-              stateDir: config.stateDir,
-            }),
-          ),
-    );
+    const layerPeerTailnetTls = T4ServerHttpWiring.makeT4PeerTailnetTlsLayer({
+      enabled: peerTailnetTlsEnabled,
+      stateDir: config.stateDir,
+      makeFilter,
+      getPrimaryHttpServer: () => primaryHttpServer,
+    });
     const httpLayer = needsLoopbackClaim(yield* HostProcess.Platform, bindHost)
       ? Layer.effectDiscard(Effect.suspend(() => claimLoopback(primaryHttpServer!))).pipe(
           Layer.provideMerge(layerListen),

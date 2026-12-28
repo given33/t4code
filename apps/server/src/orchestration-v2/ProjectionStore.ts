@@ -17,6 +17,15 @@ import {
   ProjectId,
 } from "@t3tools/contracts/baseSchemas";
 import { type GuestShareListResult, pendingGuestMessageCount } from "@t3tools/contracts/guestShare";
+import {
+  isQuietRunForShellWithBotWake,
+  quietShellRunToolsSql,
+} from "../t4/bots/botQuietWake.ts";
+import {
+  queryFallbackRestoreCandidates,
+  queryFallbackRestoreWakeMs,
+  type ProjectionFallbackRestoreCandidate,
+} from "../t4/usage/t4ProjectionFallback.ts";
 import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   isIntermediateCheckpointBaseline,
@@ -282,12 +291,7 @@ export type ProjectionLimitRecoveryCandidate = Pick<
   readonly refusedContinuationOfRunId?: RunId;
 };
 
-export interface ProjectionFallbackRestoreCandidate {
-  readonly id: ThreadId;
-  readonly projectId: ProjectId;
-  readonly modelSelection: ModelSelection;
-  readonly fallbackOrigin: OrchestrationV2FallbackOrigin;
-}
+export type { ProjectionFallbackRestoreCandidate };
 
 type LimitRecoveryRow = ProjectionLimitRecoveryCandidate & { readonly latestRunModel: string };
 
@@ -2908,54 +2912,6 @@ function isBackgroundWakeRunForShell(
   );
 }
 
-function matchesMcpToolSuffix(toolName: string | null | undefined, suffix: string): boolean {
-  if (!toolName) return false;
-  const trimmed = toolName.trim().toLowerCase();
-  return (
-    trimmed === suffix ||
-    (trimmed.length > suffix.length &&
-      trimmed.endsWith(suffix) &&
-      "_-.:/ ".includes(trimmed[trimmed.length - suffix.length - 1]!))
-  );
-}
-
-function isBotNoUpdateToolName(toolName: string | null | undefined): boolean {
-  return matchesMcpToolSuffix(toolName, "t4_bot_no_update");
-}
-
-function isDisqualifyingQuietWakeToolItem(item: {
-  readonly status: string;
-  readonly toolName: string | null;
-  readonly output?: unknown;
-}): boolean {
-  if (item.status === "failed") return true;
-  if (
-    typeof item.output === "object" &&
-    item.output !== null &&
-    "isError" in item.output &&
-    (item.output as { readonly isError?: unknown }).isError === true
-  ) {
-    return true;
-  }
-  return (
-    matchesMcpToolSuffix(item.toolName, "t4_bot_submit_inbox") ||
-    matchesMcpToolSuffix(item.toolName, "delegate_task") ||
-    matchesMcpToolSuffix(item.toolName, "t4_bot_ask") ||
-    matchesMcpToolSuffix(item.toolName, "t4_thread_dispatch")
-  );
-}
-
-function isBotNoUpdateToolItem(item: {
-  readonly toolName: string | null;
-  readonly output?: unknown;
-}): boolean {
-  if (!isBotNoUpdateToolName(item.toolName)) return false;
-  if (typeof item.output === "object" && item.output !== null && "isError" in item.output) {
-    return (item.output as { readonly isError?: unknown }).isError !== true;
-  }
-  return true;
-}
-
 /**
  * A scheduled task run that completed and said nothing, or a Bot sentinel/alarm wake run
  * explicitly concluded via `t4_bot_no_update` without user steers, attachments, or visible tool replies.
@@ -2964,62 +2920,7 @@ export function isQuietRunForShell(
   run: OrchestrationV2ThreadProjection["runs"][number],
   projection: Pick<OrchestrationV2ThreadProjection, "messages" | "turnItems">,
 ): boolean {
-  if (run.status !== "completed" || run.output !== undefined) return false;
-  const isWakePrompt = projection.messages.some(
-    (message) =>
-      message.id === run.userMessageId &&
-      (message.scheduledTaskId !== undefined || message.id.startsWith("message:t4-bot-wake:")),
-  );
-  if (!isWakePrompt) return false;
-  const hasUserSteer = projection.messages.some(
-    (message) =>
-      message.runId === run.id &&
-      message.id !== run.userMessageId &&
-      (message.role === "user" || message.createdBy === "user"),
-  );
-  if (hasUserSteer) return false;
-  const hasAttachments = projection.messages.some(
-    (message) =>
-      message.runId === run.id &&
-      message.id !== run.userMessageId &&
-      message.attachments.length > 0,
-  );
-  if (hasAttachments) return false;
-  const hasExplicitBotNoUpdate = projection.turnItems.some(
-    (item) =>
-      item.runId === run.id &&
-      item.type === "dynamic_tool" &&
-      item.status === "completed" &&
-      isBotNoUpdateToolItem(item),
-  );
-  if (hasExplicitBotNoUpdate) {
-    const hasDisqualifyingItem = projection.turnItems.some((item) => {
-      if (item.runId !== run.id) return false;
-      if (item.type === "error") return true;
-      if (item.type === "command_execution") {
-        return (
-          item.status === "failed" ||
-          item.outputIndicatesFailure === true ||
-          (typeof item.exitCode === "number" && item.exitCode !== 0)
-        );
-      }
-      return item.type === "dynamic_tool" && isDisqualifyingQuietWakeToolItem(item);
-    });
-    if (hasDisqualifyingItem) return false;
-  } else {
-    const hasNonEmptyReply = projection.messages.some(
-      (message) =>
-        message.runId === run.id && message.id !== run.userMessageId && message.text.trim() !== "",
-    );
-    if (hasNonEmptyReply) return false;
-  }
-  return !projection.turnItems.some(
-    (item) =>
-      item.runId === run.id &&
-      item.type === "dynamic_tool" &&
-      item.status === "completed" &&
-      isToolReply(item),
-  );
+  return isQuietRunForShellWithBotWake(run, projection, isToolReply);
 }
 
 /** A tool call that showed the user a message or page, which counts as the run's reply. */
@@ -8024,36 +7925,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
 
     const getFallbackRestoreCandidates = Effect.fn("ProjectionStore.getFallbackRestoreCandidates")(
       function* () {
-        const rows = yield* sql<ThreadPayloadRow>`
-          SELECT t.payload_json, t.updated_at
-          FROM orchestration_v2_projection_threads t
-          WHERE t.deleted_at IS NULL
-            AND t.archived_at IS NULL
-            AND json_valid(t.payload_json)
-            AND json_extract(t.payload_json, '$.fallbackOrigin') IS NOT NULL
-            AND NOT EXISTS (
-              SELECT 1 FROM orchestration_v2_projection_runs run
-              WHERE run.thread_id = t.thread_id
-                AND run.status IN ('preparing', 'starting', 'running', 'waiting', 'queued')
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM orchestration_v2_projection_runtime_requests request
-              WHERE request.thread_id = t.thread_id AND request.status = 'pending'
-            )
-          ORDER BY t.thread_id
-        `;
-        const candidates: Array<ProjectionFallbackRestoreCandidate> = [];
-        for (const row of rows) {
-          const thread = yield* decodeThreadRow(row).pipe(Effect.option);
-          if (Option.isNone(thread) || thread.value.fallbackOrigin == null) continue;
-          candidates.push({
-            id: thread.value.id,
-            projectId: thread.value.projectId,
-            modelSelection: thread.value.modelSelection,
-            fallbackOrigin: thread.value.fallbackOrigin,
-          });
-        }
-        return candidates;
+        return yield* queryFallbackRestoreCandidates<ThreadPayloadRow, unknown>(
+          sql,
+          decodeThreadRow,
+        );
       },
       Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
     );
@@ -8079,27 +7954,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.limitRecovery.autoResume') END = 1
           )
         `;
-        const fallbackRows = yield* sql<{
-          readonly fallback_ms: number | null;
-        }>`
-          SELECT
-            MIN(CASE WHEN wake_jd > julianday(${nowIso})
-              THEN (wake_jd - 2440587.5) * 86400000 END) AS fallback_ms
-          FROM (
-            SELECT CASE
-              WHEN json_extract(payload_json, '$.fallbackOrigin.resetAt') IS NOT NULL
-                THEN julianday(json_extract(payload_json, '$.fallbackOrigin.resetAt'))
-              WHEN json_extract(payload_json, '$.fallbackOrigin.switchedAt') IS NOT NULL
-                THEN julianday(json_extract(payload_json, '$.fallbackOrigin.switchedAt')) + (15.0 / 1440.0)
-              END AS wake_jd
-            FROM orchestration_v2_projection_threads
-            WHERE deleted_at IS NULL
-              AND archived_at IS NULL
-              AND json_valid(payload_json)
-              AND json_extract(payload_json, '$.fallbackOrigin') IS NOT NULL
-          )
-        `;
-        const wakes = [rows[0]?.reset_ms, rows[0]?.snooze_ms, fallbackRows[0]?.fallback_ms].filter(
+        const fallbackMs = yield* queryFallbackRestoreWakeMs(sql, nowIso);
+        const wakes = [rows[0]?.reset_ms, rows[0]?.snooze_ms, fallbackMs].filter(
           (value): value is number => value != null,
         );
         return wakes.length === 0 ? null : Math.round(Math.min(...wakes));
@@ -13560,118 +13416,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     // NULL when the run is not a quiet candidate, else a JSON array of its possible tool replies.
     // A sent message or rendered page always sets inline_work_output, and the markers keep
     // ordinary tool bodies off this path.
-    const quietShellRunTools = (alias: string) => {
-      const run = sql.literal(alias);
-      return sql`CASE
-        WHEN NOT (
-          ${run}.status = 'completed'
-          AND json_extract(${run}.payload_json, '$.output') IS NULL
-          AND EXISTS (
-            SELECT 1 FROM orchestration_v2_projection_messages prompt
-            WHERE prompt.message_id = json_extract(${run}.payload_json, '$.userMessageId')
-              AND (
-                json_extract(prompt.payload_json, '$.scheduledTaskId') IS NOT NULL
-                OR prompt.message_id LIKE 'message:t4-bot-wake:%'
-              )
-          )
-        ) THEN NULL
-        WHEN EXISTS (
-          SELECT 1 FROM orchestration_v2_projection_messages steered
-          WHERE steered.run_id = ${run}.run_id
-            AND steered.message_id <> json_extract(${run}.payload_json, '$.userMessageId')
-            AND (
-              json_extract(steered.payload_json, '$.role') = 'user'
-              OR json_extract(steered.payload_json, '$.createdBy') = 'user'
-            )
-        ) THEN NULL
-        WHEN EXISTS (
-          SELECT 1 FROM orchestration_v2_projection_messages said
-          WHERE said.run_id = ${run}.run_id
-            AND said.message_id <> json_extract(${run}.payload_json, '$.userMessageId')
-            AND coalesce(json_array_length(said.payload_json, '$.attachments'), 0) > 0
-        ) THEN NULL
-        WHEN NOT (
-          EXISTS (
-            SELECT 1 FROM orchestration_v2_projection_turn_items q
-            WHERE q.run_id = ${run}.run_id
-              AND q.type = 'dynamic_tool'
-              AND q.status = 'completed'
-              AND (
-                lower(trim(coalesce(json_extract(q.payload_json, '$.toolName'), ''))) = 't4_bot_no_update'
-                OR (
-                  length(trim(coalesce(json_extract(q.payload_json, '$.toolName'), ''))) > 16
-                  AND lower(substr(trim(json_extract(q.payload_json, '$.toolName')), -16)) = 't4_bot_no_update'
-                  AND substr(trim(json_extract(q.payload_json, '$.toolName')), -17, 1) IN ('_', '-', '.', ':', '/', ' ')
-                )
-              )
-              AND coalesce(json_extract(q.payload_json, '$.output.isError'), 0) != 1
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM orchestration_v2_projection_turn_items dq
-            WHERE dq.run_id = ${run}.run_id
-              AND (
-                dq.type = 'error'
-                OR (
-                  dq.type = 'command_execution'
-                  AND (
-                    dq.status = 'failed'
-                    OR coalesce(json_extract(dq.payload_json, '$.outputIndicatesFailure'), 0) = 1
-                    OR (
-                      json_type(dq.payload_json, '$.exitCode') IN ('integer', 'real')
-                      AND json_extract(dq.payload_json, '$.exitCode') != 0
-                    )
-                  )
-                )
-                OR (
-                  dq.type = 'dynamic_tool'
-                  AND (
-                    dq.status = 'failed'
-                    OR coalesce(json_extract(dq.payload_json, '$.output.isError'), 0) = 1
-                    OR lower(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) IN ('t4_bot_submit_inbox', 'delegate_task', 't4_bot_ask', 't4_thread_dispatch')
-                    OR (
-                      length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 19
-                      AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -19)) = 't4_bot_submit_inbox'
-                      AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -20, 1) IN ('_', '-', '.', ':', '/', ' ')
-                    )
-                    OR (
-                      length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 13
-                      AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -13)) = 'delegate_task'
-                      AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -14, 1) IN ('_', '-', '.', ':', '/', ' ')
-                    )
-                    OR (
-                      length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 10
-                      AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -10)) = 't4_bot_ask'
-                      AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -11, 1) IN ('_', '-', '.', ':', '/', ' ')
-                    )
-                    OR (
-                      length(trim(coalesce(json_extract(dq.payload_json, '$.toolName'), ''))) > 18
-                      AND lower(substr(trim(json_extract(dq.payload_json, '$.toolName')), -18)) = 't4_thread_dispatch'
-                      AND substr(trim(json_extract(dq.payload_json, '$.toolName')), -19, 1) IN ('_', '-', '.', ':', '/', ' ')
-                    )
-                  )
-                )
-              )
-          )
-        ) AND EXISTS (
-          SELECT 1 FROM orchestration_v2_projection_messages said
-          WHERE said.run_id = ${run}.run_id
-            AND said.message_id <> json_extract(${run}.payload_json, '$.userMessageId')
-            AND ${trimmedMessageText("said")} <> ''
-        ) THEN NULL
-        ELSE (
-          SELECT json_group_array(json_object(
-            'toolName', json_extract(shown.payload_json, '$.toolName'),
-            'output', json(shown.payload_json -> '$.output')
-          ))
-          FROM orchestration_v2_projection_turn_items shown
-          WHERE shown.run_id = ${run}.run_id
-            AND shown.inline_work_output = 1
-            AND shown.type = 'dynamic_tool'
-            AND shown.status = 'completed'
-            AND (shown.payload_json LIKE '%sentMessage%' OR shown.payload_json LIKE '%htmlRender%')
-        )
-      END`;
-    };
+    const quietShellRunTools = (alias: string) =>
+      quietShellRunToolsSql(sql, alias, trimmedMessageText);
 
     // Migrations 98, 138 and 150 index these exact expressions, so reads take them from the index
     // instead of parsing every active thread's payload. Changing one here needs a matching index change.
