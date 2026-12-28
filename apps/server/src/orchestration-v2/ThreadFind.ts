@@ -2,9 +2,9 @@ import { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import {
   OrchestrationV2TurnItemJson,
   OrchestrationV2SearchThreadInput,
-  OrchestrationV2ProjectedTurnItem,
-  OrchestrationV2SearchThreadResult,
-  OrchestrationV2TurnItem,
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2SearchThreadResult,
+  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import {
   countThreadSearchOccurrences,
@@ -29,7 +29,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { extractedTextPath } from "../attachmentPaths.ts";
 import { resolveAttachmentPathById } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
-
+import { JAVASCRIPT_TRIM_WHITESPACE } from "./deferredCommandMessage.ts";
 import { opensWindowsDrivePaths } from "../workspace/hostDrivePath.ts";
 import {
   ProjectionStoreReadError,
@@ -358,7 +358,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         COALESCE(json_extract(item.payload_json, '$.messageId'), item.turn_item_id) AS entry_id,
         json_extract(item.payload_json, '$.runId') AS run_id,
         json_extract(item.payload_json, '$.type') AS item_type,
-        json_extract(item.payload_json, '$.text') = '' AS empty_text
+        trim(json_extract(item.payload_json, '$.text'), ${JAVASCRIPT_TRIM_WHITESPACE}) = '' AS empty_text
       FROM orchestration_v2_projection_turn_items AS item
       JOIN json_each(${sources}) AS wanted
         ON item.thread_id = json_extract(wanted.value, '$.threadId')
@@ -677,7 +677,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
             const key = textKey(decoded.item, cwd, input.skills ?? [], input.theme);
             const segments =
               decoded.item.type === "assistant_message" &&
-              decoded.item.text === "" &&
+              row.emptyText &&
               embeddedResultRunIds.has(decoded.item.runId)
                 ? []
                 : key.text.length <= 32_768

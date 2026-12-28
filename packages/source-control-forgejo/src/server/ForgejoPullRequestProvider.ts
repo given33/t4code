@@ -1,8 +1,9 @@
 import {
   resolvePullRequestAuthorFilter,
-  PullRequestCapabilities,
-  PullRequestMergeMethod,
-  PullRequestViewerPermissions,
+  type PullRequestAction,
+  type PullRequestCapabilities,
+  type PullRequestMergeMethod,
+  type PullRequestViewerPermissions,
 } from "@t3tools/contracts/pullRequest";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as Arr from "effect/Array";
@@ -76,6 +77,13 @@ const CAPABILITIES: PullRequestCapabilities = {
   reviewers: { request: true, listCandidates: true, searchCandidates: false },
   edit: { changeRequest: true, comment: true },
 };
+/** Merging, and scheduling or cancelling a merge, need write access; the author's own edits do not. */
+const WRITE_ACTIONS: ReadonlySet<PullRequestAction> = new Set([
+  "merge",
+  "update-branch",
+  "enable-auto-merge",
+  "disable-auto-merge",
+]);
 /** Timeline rows read before giving up on finding the latest auto-merge event. */
 const TIMELINE_LIMIT = 500;
 const USER_SEARCH_LIMIT = 50;
@@ -85,9 +93,9 @@ const ForgejoUserSearch = Schema.Struct({
 
 const UNAVAILABLE_REQUIREMENT = {
   missing:
-    "Install Forgejo CLI (`fj` 0.6 or later) from https://codeberg.org/forgejo-contrib/forgejo-cli or Gitea CLI (`tea` 0.16 or later) from https://gitea.com/gitea/tea to browse Forgejo pull requests.",
+    "Install Forgejo CLI (`fj` 0.6 or later) from https://codeberg.org/forgejo-contrib/forgejo-cli or Gitea CLI (`gt` 2.0 or later) from https://gitea.com/gitea/cli to browse Forgejo pull requests.",
   unauthenticated:
-    "Authenticate your Forgejo or Gitea server with `fj --host <server-url> auth add-token` on the T3 Code server. If fj is missing or unconfigured for that server, use `tea login add`. A configured fj account must be repaired with fj.",
+    "Authenticate your Forgejo or Gitea server with `fj --host <server-url> auth add-token` on the T3 Code server. If fj is missing or unconfigured for that server, use `gt auth login`. A configured fj account must be repaired with fj.",
 };
 
 const repoPath = (input: ProviderRepositoryRef) =>
@@ -147,7 +155,7 @@ export const make = Effect.gen(function* () {
             detail: error.detail,
             cause: error,
             reason:
-              error.reason === "missing-cli"
+              error.reason === "missing-cli" || error.reason === "wrong-cli"
                 ? "missing-tool"
                 : error.reason === "authentication"
                   ? "unauthenticated"
@@ -244,9 +252,7 @@ export const make = Effect.gen(function* () {
     const active = !repo.archived;
     return {
       actions: active
-        ? CAPABILITIES.actions.filter((action) =>
-            action === "merge" || action === "update-branch" ? canWrite : canEdit,
-          )
+        ? CAPABILITIES.actions.filter((action) => (WRITE_ACTIONS.has(action) ? canWrite : canEdit))
         : [],
       comment: active && (!pr.is_locked || canWrite),
       resolve: false,
@@ -308,32 +314,6 @@ export const make = Effect.gen(function* () {
     );
     return markRequiredForgejoChecks(forgejoChecks(statuses.items, pr.html_url), policy);
   });
-  const readLabels = Effect.fn("ForgejoPullRequestProvider.readLabels")(function* (
-    input: ProviderRepositoryRef,
-  ) {
-    // A personal owner answers 404 and a token without the organization scope 403.
-    const orgLabels = page({ ...input, path: `${orgPath(input)}/labels` }, ForgejoLabel).pipe(
-      Effect.catchIf(isNoOrg, () => Effect.succeed({ items: [], truncated: false })),
-    );
-    const [repo, org] = yield* Effect.all(
-      [page({ ...input, path: `${repoPath(input)}/labels` }, ForgejoLabel), orgLabels],
-      { concurrency: 2 },
-    );
-    const all = [...repo.items, ...org.items];
-    const items = all.filter((label, i) => all.findIndex((x) => x.name === label.name) === i);
-    const orgIds = new Set(org.items.map((label) => label.id));
-    return { items, all, orgIds, truncated: repo.truncated || org.truncated };
-  });
-  const patchPullTitle = (
-    input: ProviderRepositoryRef & { readonly number: number },
-    title: string,
-  ) =>
-    request({ ...input, path: pullPath(input), method: "PATCH", body: { title } }).pipe(
-      Effect.flatMap((result) => {
-        const decoded = decodePullRequest(result.stdout);
-        return Result.isSuccess(decoded) ? Effect.succeed(decoded.success) : getPull(input);
-      }),
-    );
   /** Undefined when the timeline is too long to reach its end, or the server has none to read. */
   const readAutoMerge = Effect.fn("ForgejoPullRequestProvider.readAutoMerge")(
     function* (input: ProviderRepositoryRef & { readonly number: number }) {
@@ -354,6 +334,7 @@ export const make = Effect.gen(function* () {
         ),
     }),
   );
+  /** Forgejo's merge endpoint both merges and, with `merge_when_checks_succeed`, schedules one. */
   const merge = Effect.fn("ForgejoPullRequestProvider.merge")(function* (
     input: ProviderRepositoryRef & {
       readonly number: number;
@@ -389,6 +370,32 @@ export const make = Effect.gen(function* () {
       }),
     );
   });
+  const readLabels = Effect.fn("ForgejoPullRequestProvider.readLabels")(function* (
+    input: ProviderRepositoryRef,
+  ) {
+    // A personal owner answers 404 and a token without the organization scope 403.
+    const orgLabels = page({ ...input, path: `${orgPath(input)}/labels` }, ForgejoLabel).pipe(
+      Effect.catchIf(isNoOrg, () => Effect.succeed({ items: [], truncated: false })),
+    );
+    const [repo, org] = yield* Effect.all(
+      [page({ ...input, path: `${repoPath(input)}/labels` }, ForgejoLabel), orgLabels],
+      { concurrency: 2 },
+    );
+    const all = [...repo.items, ...org.items];
+    const items = all.filter((label, i) => all.findIndex((x) => x.name === label.name) === i);
+    const orgIds = new Set(org.items.map((label) => label.id));
+    return { items, all, orgIds, truncated: repo.truncated || org.truncated };
+  });
+  const patchPullTitle = (
+    input: ProviderRepositoryRef & { readonly number: number },
+    title: string,
+  ) =>
+    request({ ...input, path: pullPath(input), method: "PATCH", body: { title } }).pipe(
+      Effect.flatMap((result) => {
+        const decoded = decodePullRequest(result.stdout);
+        return Result.isSuccess(decoded) ? Effect.succeed(decoded.success) : getPull(input);
+      }),
+    );
   /** Forgejo has no draft API flag; a title starting with a WIP prefix is the draft. */
   const setDraft = Effect.fn("ForgejoPullRequestProvider.setDraft")(function* (
     input: ProviderRepositoryRef & { readonly number: number },

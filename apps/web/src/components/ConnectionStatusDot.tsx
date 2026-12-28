@@ -1,13 +1,7 @@
-import {
-  connectionStatusTitle,
-  type EnvironmentConnectionPhase,
-} from "@t3tools/client-runtime/connection";
-import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import { useMessages } from "gt-react";
+import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
-import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 export function connectionPhaseDotClassName(phase: EnvironmentConnectionPhase): string {
@@ -22,34 +16,6 @@ export function connectionPhaseDotClassName(phase: EnvironmentConnectionPhase): 
     default:
       return "bg-muted-foreground/40";
   }
-}
-
-/** A machine icon with a static connection dot on its corner. It never animates, so lists can hold many. */
-export function MachineStatusIcon({
-  kind,
-  phase,
-  className,
-}: {
-  readonly kind: EnvironmentMachineKind;
-  readonly phase: EnvironmentConnectionPhase | null;
-  readonly className?: string;
-}) {
-  const messages = useMessages();
-  return (
-    <span className="relative inline-flex shrink-0">
-      <EnvironmentMachineIcon aria-hidden kind={kind} className={className} />
-      {phase === null ? null : (
-        <span
-          role="img"
-          aria-label={connectionStatusTitle({ phase, error: null, traceId: null }, messages)}
-          className={cn(
-            "absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full ring-1 ring-background",
-            connectionPhaseDotClassName(phase),
-          )}
-        />
-      )}
-    </span>
-  );
 }
 
 type ConnectionStatusDotProps = {

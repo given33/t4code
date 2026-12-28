@@ -7,14 +7,19 @@ import {
   filterComposerPullRequestMatches,
   withLinkedComposerPullRequestsFirst,
 } from "@t3tools/shared/composerPullRequestMatches";
+import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
 import { environmentSession } from "./session";
 import { useEnvironmentConnection } from "./presentation";
 import { mergeBranchRefPages, type VcsRefTarget } from "@t3tools/client-runtime/state/vcs";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  trimAsciiWhitespace,
+} from "@t3tools/contracts/baseSchemas";
+import type { VcsListRefsInput, VcsListRefsResult, VcsRef } from "@t3tools/contracts/git";
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
-import type { VcsListRefsResult, VcsRef } from "@t3tools/contracts/git";
 import {
   createThreadSearchResultsAtomFamily,
   makeThreadSearchKey,
@@ -179,13 +184,17 @@ export function useComposerPullRequestSearch(input: {
         limit: 20,
       });
     }
-    const words = (query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+    const words = foldPullRequestCompletionSearch(query ?? "")
+      .split(/\s+/)
+      .filter(Boolean);
     const found = [...(exactEntry ? [exactEntry] : []), ...(list.data?.entries ?? [])].filter(
       (entry) =>
         entry.projectId === input.projectId &&
         entry.repository.toLowerCase() === input.repository?.toLowerCase() &&
         words.every((word) =>
-          `${entry.title} ${entry.headBranch} ${entry.baseBranch}`.toLowerCase().includes(word),
+          foldPullRequestCompletionSearch(
+            `${entry.title} ${entry.headBranch} ${entry.baseBranch}`,
+          ).includes(word),
         ),
     );
     const unique = new Map<string, (typeof found)[number]>();
@@ -327,7 +336,7 @@ export function useBranches(input: {
   readonly cwd: string | null;
   readonly query?: string | null;
 }) {
-  const query = input.query?.trim() ?? "";
+  const query = trimAsciiWhitespace(input.query ?? "");
   return useEnvironmentQuery(
     input.environmentId !== null && input.cwd !== null
       ? vcsEnvironment.listRefs({
@@ -342,12 +351,15 @@ export function useBranches(input: {
   );
 }
 
-export function usePaginatedBranches(target: VcsRefTarget) {
+export function usePaginatedBranches(
+  target: VcsRefTarget & { readonly refKind?: VcsListRefsInput["refKind"] },
+) {
   const resolve = useMessages();
-  const query = target.query?.trim() ?? "";
+  const query = trimAsciiWhitespace(target.query ?? "");
+  const { refKind } = target;
   const targetKey =
     target.environmentId !== null && target.cwd !== null
-      ? JSON.stringify([target.environmentId, target.cwd, query])
+      ? JSON.stringify([target.environmentId, target.cwd, query, refKind])
       : null;
   const [pagination, setPagination] = useState<{
     readonly targetKey: string | null;
@@ -367,12 +379,13 @@ export function usePaginatedBranches(target: VcsRefTarget) {
                 cwd: target.cwd!,
                 ...(query.length > 0 ? { query } : {}),
                 ...(cursor === undefined ? {} : { cursor }),
+                ...(refKind === undefined ? {} : { refKind }),
                 limit: VCS_REF_LIST_LIMIT,
               },
             }),
           )
         : [],
-    [target.environmentId, target.cwd, query, cursors],
+    [target.environmentId, target.cwd, query, refKind, cursors],
   );
   const pagesAtom = useMemo(
     () =>
@@ -480,12 +493,7 @@ export function useComposerPathSearch(target: ComposerPathSearchTarget) {
     resolve,
   );
   const { canReadFiles } = fileAccess;
-  const sameSource =
-    normalizedTarget.environmentId === debouncedTarget.environmentId &&
-    normalizedTarget.cwd === debouncedTarget.cwd;
   const searchTarget =
-    sameSource &&
-    normalizedTarget.query !== null &&
     debouncedTarget.environmentId !== null &&
     debouncedTarget.cwd !== null &&
     debouncedTarget.query !== null
@@ -502,29 +510,30 @@ export function useComposerPathSearch(target: ComposerPathSearchTarget) {
     canReadFiles && searchTarget !== null ? projectEnvironment.searchEntries(searchTarget) : null,
   );
   const hasTarget = searchTarget !== null;
+  const isSameCheckout =
+    normalizedTarget.environmentId === debouncedTarget.environmentId &&
+    normalizedTarget.cwd === debouncedTarget.cwd;
+  // A new query keeps showing the last entries from the same checkout until its answer arrives.
+  const sourceKey =
+    searchTarget === null
+      ? null
+      : JSON.stringify([searchTarget.environmentId, searchTarget.input.cwd]);
   const [settled, setSettled] = useState<{
-    readonly target: typeof debouncedTarget;
+    readonly sourceKey: string;
     readonly data: NonNullable<typeof result.data>;
   } | null>(null);
-  if (!hasTarget || !canReadFiles || result.error) {
-    if (settled !== null) setSettled(null);
-  } else if (
-    result.data !== null &&
-    (settled?.data !== result.data || settled.target.query !== debouncedTarget.query)
-  ) {
-    setSettled({ target: debouncedTarget, data: result.data });
+  if (result.data !== null && sourceKey !== null && settled?.data !== result.data) {
+    setSettled({ sourceKey, data: result.data });
   }
-  const kept =
-    hasTarget && canReadFiles && result.isPending && !result.error && result.data === null
-      ? settled
-      : null;
-  const shownData = kept?.data ?? result.data;
-  const shownTarget = kept?.target ?? debouncedTarget;
+  const shownData =
+    result.data === null && result.isPending && !result.error && settled?.sourceKey === sourceKey
+      ? settled.data
+      : result.data;
 
   return {
     // Entries from another checkout must not be offered while the new one is debounced.
-    entries: shownData?.entries ?? [],
-    searchedTarget: shownTarget,
+    entries: isSameCheckout ? (shownData?.entries ?? []) : [],
+    searchedTarget: debouncedTarget,
     error:
       !hasTarget || fileAccess.isPending
         ? null
@@ -532,7 +541,7 @@ export function useComposerPathSearch(target: ComposerPathSearchTarget) {
           ? result.error
           : (fileAccess.error ?? resolve(msg("This connection cannot search host files."))),
     isPending:
-      !sameSource ||
+      !isSameCheckout ||
       normalizedTarget.query !== debouncedTarget.query ||
       (hasTarget && (fileAccess.isPending || result.isPending)),
     refresh: result.refresh,

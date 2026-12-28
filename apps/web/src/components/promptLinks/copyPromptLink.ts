@@ -2,9 +2,12 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { promptLinkSourceControl } from "@t3tools/client-runtime/prompt-links";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { isAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  isAttachmentOnlyBootstrapPrompt,
+  replaceComposerContextReferences,
+} from "@t3tools/shared/composerContextReferences";
 import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { trimMessageText } from "@t3tools/shared/model";
 import {
@@ -23,7 +26,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { getMessages, msg } from "gt-react";
 
 /** A shareable link to a prompt on the hosted app, or null when the prompt cannot fit in one. */
-function promptLinkFor(
+export function promptLinkFor(
   prompt: string,
   context?: {
     readonly repository: PromptLinkRepository | null;
@@ -56,7 +59,9 @@ export function composerPromptLink(input: {
 }): string | null {
   const draft = useComposerDraftStore.getState().getComposerDraft(input.target);
   if (!draft) return null;
-  if (!input.withContext) return promptLinkFor(draft.prompt);
+  // A link carries plain text, so context chips become their labels, as on a sent message.
+  const prompt = replaceComposerContextReferences(draft.prompt, (reference) => reference.label);
+  if (!input.withContext) return promptLinkFor(prompt);
   const selection =
     (draft.activeProvider && draftModelSelectionApplies(draft, input.threadStarted)
       ? draft.modelSelectionByProvider[draft.activeProvider]
@@ -65,7 +70,7 @@ export function composerPromptLink(input: {
     ? (input.providers.find((candidate) => candidate.instanceId === selection.instanceId)?.driver ??
       null)
     : null;
-  return promptLinkFor(draft.prompt, {
+  return promptLinkFor(prompt, {
     repository: promptLinkRepositoryOf(input.project),
     provider,
     model: provider === null ? null : (selection?.model ?? null),

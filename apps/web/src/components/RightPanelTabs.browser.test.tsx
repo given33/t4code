@@ -70,6 +70,7 @@ function panel(
     terminalLabelsById: new Map(),
     onActivate: noop,
     onCloseSurface: noop,
+    onCloseSelectedSurfaces: noop,
     onCloseOtherSurfaces: noop,
     onCloseSurfacesToRight: noop,
     onCloseAllSurfaces: noop,
@@ -273,9 +274,9 @@ describe("side chat tab", () => {
 // regression: #19079
 it("closes the tab even when the pointer moves past the drag threshold", async () => {
   const onCloseSurface = vi.fn();
-  const onMoveSurface = vi.fn();
+  const onMoveSurfaces = vi.fn();
   await using screen = await render(
-    panel(BROWSER_SURFACE, undefined, { onCloseSurface, onMoveSurface }),
+    panel(BROWSER_SURFACE, undefined, { onCloseSurface, onMoveSurfaces }),
   );
   const close = screen.getByRole("button", { name: "Close Diff" }).element();
   const pointer = (type: string, clientX: number) =>
@@ -295,6 +296,6 @@ it("closes the tab even when the pointer moves past the drag threshold", async (
     pointer("pointerup", 20);
     close.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   });
-  expect(onMoveSurface).not.toHaveBeenCalled();
+  expect(onMoveSurfaces).not.toHaveBeenCalled();
   expect(onCloseSurface).toHaveBeenCalledExactlyOnceWith(DIFF_SURFACE);
 });

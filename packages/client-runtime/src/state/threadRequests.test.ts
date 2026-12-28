@@ -28,6 +28,7 @@ import {
   createChildThreadApprovalsAtom,
   type PendingThreadRequests,
   derivePendingThreadRequests,
+  approvalTextParts,
   declinePendingApprovals,
   sendApprovalFeedback,
   makeThreadRequestsResolvedAnnouncer,
@@ -542,4 +543,73 @@ it("loads only child approvals and retains their destination across environments
   expect(readDetails).not.toHaveBeenCalled();
   unmount();
   registry.dispose();
+});
+
+it("names the characters of an approval that a screen would not draw", () => {
+  const named = (text: string) =>
+    approvalTextParts(text)
+      .parts.map((part) => (part.named ? `<${part.text}>` : part.text))
+      .join("");
+  expect(named("echo one\rtwo\r\n\tthree")).toBe("echo one<\\r>two<\\r>\n\tthree");
+  expect(named("a\b\u001B[2K\u0000\u007F\u0085\u000B\u000C")).toBe(
+    "a<\\b\\e>[2K<U+0000U+007FU+0085U+000BU+000C>",
+  );
+  expect(named("a b c‮d⁧e​f‍g\u{E0072}")).toBe(
+    "a<U+2028>b<U+2029>c<U+202E>d<U+2067>e<U+200B>f<U+200D>g<U+E0072>",
+  );
+  expect(named("a︀ a\u{E0100} é͏ ㅤ a᠋ ᠎ ؜")).toBe(
+    "a<U+FE00> a<U+E0100> é<U+034F> <U+3164> a<U+180B> <U+180E> <U+061C>",
+  );
+  // Every drawn character stays: plain text, accents, a line feed and a tab.
+  const drawn = "git commit -m 'café é 漢字 نمی'\n\tgit push";
+  expect(approvalTextParts(drawn).parts).toEqual([{ text: drawn }]);
+  expect(approvalTextParts("")).toEqual({
+    parts: [],
+    tail: [],
+    shownLength: 0,
+    hiddenLength: 0,
+    length: 0,
+  });
+});
+
+it("shows the beginning and the end of approval text that passes its limit", () => {
+  const limit = { length: 8, namedRuns: 2, tailLength: 3, tailNamedRuns: 1 };
+  const read = (parts: ReadonlyArray<{ text: string; named?: true }>) =>
+    parts.map((part) => (part.named ? `<${part.text}>` : part.text)).join("");
+  const scan = (text: string) => {
+    const { parts, tail, hiddenLength } = approvalTextParts(text, limit);
+    return [read(parts), hiddenLength, read(tail)];
+  };
+  // Under the limit or at it, all of the text.
+  expect(scan("abcdefg")).toEqual(["abcdefg", 0, ""]);
+  expect(scan("abcdefgh")).toEqual(["abcdefgh", 0, ""]);
+  expect(scan("a\r\rb\rc")).toEqual(["a<\\r\\r>b<\\r>c", 0, ""]);
+  // Over it, the beginning and the end, which together are as long as the limit.
+  expect(scan("abcdefghi")).toEqual(["abcde", 1, "ghi"]);
+  expect(scan("abcdefghijklmnop sh x")).toEqual(["abcde", 13, "h x"]);
+  // Neither cut falls inside a code point.
+  expect(scan("abcd\u{1F469}fgh")).toEqual(["abcd", 2, "fgh"]);
+  expect(scan("abcdefg\u{1F469}h")).toEqual(["abcde", 2, "\u{1F469}h"]);
+  expect(scan("abcdef\u{1F469}hi")).toEqual(["abcde", 3, "hi"]);
+  // Characters in the end are named like those in the beginning, and its runs are the last ones.
+  expect(scan("abcdefg\r‮")).toEqual(["abcde", 1, "g<\\rU+202E>"]);
+  expect(scan("abcdefg\ra\r")).toEqual(["abcde", 3, "a<\\r>"]);
+  // Past the runs of the beginning, the text up to the next run and then the end.
+  expect(scan("\ra\rb\rcde")).toEqual(["<\\r>a<\\r>b", 1, "cde"]);
+  // An end that starts where the beginning stopped leaves nothing out, so the text is whole.
+  expect(scan("a\rb\rc\rd")).toEqual(["a<\\r>b<\\r>c<\\r>d", 0, ""]);
+
+  // Whatever the length, the two parts are the two ends of the text and no code point is split.
+  const unit = "a\u{1F469}bc\u{1F4BB}";
+  for (let length = 0; length <= 3 * unit.length; length += 1) {
+    const text = unit
+      .repeat(3)
+      .slice(0, length)
+      .replace(/[\uD800-\uDBFF]$/, "");
+    const { parts, tail, shownLength, hiddenLength } = approvalTextParts(text, limit);
+    expect(read(parts)).toBe(text.slice(0, shownLength));
+    expect(read(tail)).toBe(hiddenLength > 0 ? text.slice(shownLength + hiddenLength) : "");
+    expect(hiddenLength > 0).toBe(text.length > limit.length);
+    expect(`${read(parts)}|${read(tail)}`).not.toMatch(/\p{Cs}/u);
+  }
 });
