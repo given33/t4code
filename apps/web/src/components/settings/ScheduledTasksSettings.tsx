@@ -1,35 +1,3 @@
-import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
-import { EnvironmentId, ProjectId, ScheduledTaskId, ThreadId, trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import {
-  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  type OrchestrationV2ThreadReference,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import {
-  type ScheduledTask,
-  type ScheduledTaskThreadMode,
-  type ScheduledTaskSendMode,
-  type ScheduledTaskUpsertInput,
-  type ScheduledTaskWebhookDeliverySummary,
-  MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
-  MAX_WEBHOOK_FILTERS,
-  MIN_SCHEDULED_TASK_INTERVAL_MS,
-  reportedScheduledRunStatus,
-  scheduledTaskThreadMode,
-} from "@t3tools/contracts/scheduledTask";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import {
-  DndContext,
-  type DragEndEvent,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
@@ -46,7 +14,6 @@ import {
   Clock3Icon,
   CopyIcon,
   FlaskConicalIcon,
-  GripVerticalIcon,
   InboxIcon,
   MessageSquareIcon,
   MoreHorizontalIcon,
@@ -58,7 +25,33 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  type ScheduledTaskId,
+  type ThreadId,
+  trimAsciiWhitespace,
+} from "@t3tools/contracts/baseSchemas";
+import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
+import type {
+  OrchestrationV2ThreadLaunchWorkspaceStrategy,
+  OrchestrationV2ThreadReference,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  type ScheduledTask,
+  type ScheduledTaskThreadMode,
+  type ScheduledTaskSendMode,
+  type ScheduledTaskUpsertInput,
+  type ScheduledTaskWebhookDeliverySummary,
+  MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
+  MAX_WEBHOOK_FILTERS,
+  MIN_SCHEDULED_TASK_INTERVAL_MS,
+  reportedScheduledRunStatus,
+  scheduledTaskThreadMode,
+} from "@t3tools/contracts/scheduledTask";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import {
   DEFAULT_WEBHOOK_PROMPT,
   emptyWebhookFilterDraft,
@@ -73,11 +66,6 @@ import {
   nextLocalHour,
   scheduleTimeZoneLabel,
 } from "@t3tools/client-runtime/scheduled-task-time-zone";
-import {
-  moveScheduledTask,
-  orderScheduledTasks,
-  ScheduledTaskOrder,
-} from "@t3tools/client-runtime/scheduled-task-order";
 import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
 import {
   SCHEDULED_TASK_TEMPLATES,
@@ -114,7 +102,7 @@ import { requestConfirmDialog } from "../../confirmDialog";
 import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { T4SortableScheduledTaskList } from "./t4/T4SortableScheduledTaskList";
 import { ScheduledRelativeLabel } from "./ScheduledRelativeLabel";
 import {
   useEnvironment,
@@ -717,12 +705,19 @@ function ScheduledTaskEnvironmentList({
                   {connectionStatusTitle(environment.connection, messages)}
                 </span>
               </EnvironmentRow>
-              <ScheduledTaskRows
+              <T4SortableScheduledTaskList
                 environmentId={environment.environmentId}
                 allTasks={allTasks}
                 visibleTasks={tasks}
-                timeZone={timeZone}
-                onEdit={onEdit}
+                renderRow={(task, dragHandle) => (
+                  <ScheduledTaskRow
+                    environmentId={environment.environmentId}
+                    task={task}
+                    timeZone={timeZone}
+                    dragHandle={dragHandle}
+                    onEdit={() => onEdit(environment.environmentId, task)}
+                  />
+                )}
               />
             </div>
           );
@@ -838,7 +833,7 @@ function ScheduledTaskEnvironmentSection({
           />
         ) : tasksQuery.error ? (
           <SettingsRow title={gt`Could not load scheduled tasks`} description={tasksQuery.error} />
-        ) : !tasksQuery.data || !tasks ? (
+        ) : !tasks ? (
           <ScheduledTaskRowsSkeleton />
         ) : (
           <>
@@ -862,13 +857,15 @@ function ScheduledTaskEnvironmentSection({
                 description={gt`A task runs a prompt on a schedule, in a project checkout or a new worktree, and shows up in the sidebar as a thread when it runs.`}
               />
             ) : (
-              <ScheduledTaskRows
-                environmentId={environment.environmentId}
-                allTasks={tasksQuery.data.tasks}
-                visibleTasks={tasks}
-                timeZone={tasksQuery.data.timeZone}
-                onEdit={onEdit}
-              />
+              tasks.map((task) => (
+                <ScheduledTaskRow
+                  key={task.id}
+                  environmentId={environment.environmentId}
+                  task={task}
+                  timeZone={tasksQuery.data?.timeZone}
+                  onEdit={() => onEdit(environment.environmentId, task)}
+                />
+              ))
             )}
           </>
         )}
@@ -943,95 +940,6 @@ function ScheduledTaskRunTiles() {
   );
 }
 
-function ScheduledTaskRows({
-  environmentId,
-  allTasks,
-  visibleTasks,
-  timeZone,
-  onEdit,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly allTasks: readonly ScheduledTask[];
-  readonly visibleTasks: readonly ScheduledTask[];
-  readonly timeZone: string | undefined;
-  readonly onEdit: (environmentId: EnvironmentId, task: ScheduledTask) => void;
-}) {
-  const gt = useGT();
-  const [keyboardAnnouncement, setKeyboardAnnouncement] = useState("");
-  const [savedOrder, setSavedOrder] = useLocalStorage(
-    `t3code:scheduled-task-order:${environmentId}`,
-    [],
-    ScheduledTaskOrder,
-  );
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
-  const visibleIds = new Set(visibleTasks.map((task) => task.id));
-  const tasks = orderScheduledTasks(visibleTasks, savedOrder);
-  const announcePosition = (title: string, index: number) =>
-    gt`${{ title }}, position ${{ position: index + 1 }} of ${{ count: tasks.length }}.`;
-  const move = (from: ScheduledTaskId, to: ScheduledTaskId) => {
-    setSavedOrder(
-      (current) =>
-        moveScheduledTask(orderScheduledTasks(allTasks, current), visibleIds, from, to) ?? current,
-    );
-  };
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    const from = tasks.find((task) => task.id === active.id);
-    const to = tasks.find((task) => task.id === over?.id);
-    if (from && to && from !== to) move(from.id, to.id);
-  };
-  return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      modifiers={[restrictToVerticalAxis, restrictToParentElement]}
-      onDragEnd={onDragEnd}
-      accessibility={{
-        announcements: {
-          onDragStart: ({ active }) => {
-            const index = tasks.findIndex((task) => task.id === active.id);
-            const task = tasks[index];
-            return task ? announcePosition(task.title, index) : undefined;
-          },
-          onDragOver: ({ active, over }) => {
-            const task = tasks.find((task) => task.id === active.id);
-            const index = tasks.findIndex((task) => task.id === over?.id);
-            return task && index >= 0 ? announcePosition(task.title, index) : undefined;
-          },
-          onDragEnd: ({ over }) => (over ? undefined : gt`Reorder canceled.`),
-          onDragCancel: () => gt`Reorder canceled.`,
-        },
-        screenReaderInstructions: {
-          draggable: gt`Use the Up and Down arrow keys to move this task.`,
-        },
-      }}
-    >
-      <SortableContext items={tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
-        <div className="divide-y divide-border/50">
-          {tasks.map((task, index) => (
-            <ScheduledTaskRow
-              key={task.id}
-              environmentId={environmentId}
-              task={task}
-              timeZone={timeZone}
-              reorderable={tasks.length > 1}
-              onStep={(step) => {
-                const target = tasks[index + step];
-                if (!target) return;
-                move(task.id, target.id);
-                setKeyboardAnnouncement(announcePosition(task.title, index + step));
-              }}
-              onEdit={() => onEdit(environmentId, task)}
-            />
-          ))}
-        </div>
-      </SortableContext>
-      <div role="status" aria-atomic="true" className="sr-only">
-        {keyboardAnnouncement}
-      </div>
-    </DndContext>
-  );
-}
-
 const SKELETON_ROWS = [0, 1] as const;
 
 function ScheduledTaskRowsSkeleton() {
@@ -1071,29 +979,18 @@ function ScheduledTaskRow({
   environmentId,
   task,
   timeZone,
-  reorderable,
-  onStep,
+  dragHandle,
   onEdit,
 }: {
   readonly environmentId: EnvironmentId;
   readonly task: ScheduledTask;
   readonly timeZone: string | undefined;
-  readonly reorderable: boolean;
-  readonly onStep: (step: -1 | 1) => void;
+  readonly dragHandle?: ReactNode;
   readonly onEdit: () => void;
 }) {
   const messages = useMessages();
   const locale = useLocale();
   const gt = useGT();
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: task.id, disabled: !reorderable });
   const canOperate = useAtomValue(
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
@@ -1138,7 +1035,7 @@ function ScheduledTaskRow({
       );
     }
   };
-  const row = (
+  return (
     <SettingsRow
       title={<span dir={textDirection(task.title)}>{task.title}</span>}
       description={
@@ -1246,27 +1143,7 @@ function ScheduledTaskRow({
               </MenuItem>
             </MenuPopup>
           </Menu>
-          {reorderable ? (
-            <button
-              type="button"
-              ref={setActivatorNodeRef}
-              {...attributes}
-              {...listeners}
-              aria-roledescription={undefined}
-              aria-label={gt`Reorder ${{ item: task.title }}`}
-              aria-keyshortcuts="ArrowUp ArrowDown"
-              onKeyDown={(event) => {
-                if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-                event.preventDefault();
-                const handle = event.currentTarget;
-                flushSync(() => onStep(event.key === "ArrowUp" ? -1 : 1));
-                handle.focus();
-              }}
-              className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:cursor-grabbing"
-            >
-              <GripVerticalIcon className="size-4" />
-            </button>
-          ) : null}
+          {dragHandle}
           {deliveriesOpen ? (
             <WebhookDeliveriesDialog
               environmentId={environmentId}
@@ -1277,15 +1154,6 @@ function ScheduledTaskRow({
         </div>
       }
     />
-  );
-  return (
-    <div
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={isDragging ? "relative z-10 rounded-xl bg-card shadow-md" : undefined}
-    >
-      {row}
-    </div>
   );
 }
 

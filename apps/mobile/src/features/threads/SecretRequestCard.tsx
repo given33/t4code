@@ -1,8 +1,4 @@
-import * as Option from "effect/Option";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
-import * as Atom from "effect/reactivity/Atom";
 import {
-  resolveRememberedSecretCandidate,
   secretRequestAnswerInput,
   secretRequestDisplay,
   secretRequestFailureMessage,
@@ -24,7 +20,6 @@ import {
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ListRememberedSecretsResult } from "@t3tools/contracts/t4/rememberedSecret";
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import type { SecretProviderId } from "@t3tools/contracts/secretReference";
 import type { ServerSettings } from "@t3tools/contracts/settings";
@@ -48,6 +43,12 @@ import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { resolveRememberedSecretSubmitReply } from "@t3tools/client-runtime/t4/remembered-secrets";
+import {
+  T4MobileRememberedSecretBanner,
+  T4MobileRememberSecretToggle,
+  useMobileRememberedSecret,
+} from "./t4/T4RememberedSecretControls";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 
@@ -67,9 +68,6 @@ export function fillPendingSecretRequest(
 }
 
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
-const IDLE_REMEMBERED_SECRETS_ATOM = Atom.make(
-  AsyncResult.initial<ListRememberedSecretsResult, never>(),
-).pipe(Atom.withLabel("mobile:secret-request:remembered:idle"));
 const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
 
 export function SecretRequestCard(props: {
@@ -120,25 +118,8 @@ function PendingSecretRequestForm(props: {
     reportFailure: false,
     reportDefect: false,
   });
-  const forgetRemembered = useAtomCommand(serverEnvironment.forgetRememberedSecret, {
-    label: "forget remembered secret",
-    reportFailure: false,
-    reportDefect: false,
-  });
   const inputs = secretRequestInputs(item, m);
   const multiple = item.fields !== undefined;
-  const candidate = resolveRememberedSecretCandidate(item);
-  const rememberedResult = useAtomValue(
-    candidate !== null
-      ? serverEnvironment.listRememberedSecrets({ environmentId: props.environmentId, input: {} })
-      : IDLE_REMEMBERED_SECRETS_ATOM,
-  );
-  const rememberedMatch =
-    candidate !== null
-      ? (Option.getOrNull(AsyncResult.value(rememberedResult))?.secrets.find(
-          (entry) => entry.key === candidate.key,
-        ) ?? null)
-      : null;
   const configAtom = serverEnvironment.configValueAtom(props.environmentId);
   const supportsReferences = useAtomValue(
     configAtom,
@@ -160,16 +141,21 @@ function PendingSecretRequestForm(props: {
   const source = sources.find((candidate) => candidate.id === sourceId) ?? null;
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const [reference, setReference] = useState("");
-  const [enterManually, setEnterManually] = useState(false);
-  const [remember, setRemember] = useState(() => candidate?.defaultRemember ?? false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Submit then a tap can both run before a re-render; this guard is synchronous.
   const inFlight = useRef(false);
   const inputRefs = useRef<Array<SecretTextInputHandle | null>>([]);
-  const usingRemembered = source === null && rememberedMatch !== null && !enterManually;
+  const remembered = useMobileRememberedSecret({
+    environmentId: props.environmentId,
+    item,
+    source,
+    inFlight,
+    setSubmitting,
+    setError,
+  });
   const fill = useEffectEvent((value: string) => {
-    if (inFlight.current || source !== null || usingRemembered) return false;
+    if (inFlight.current || source !== null || remembered.usingRemembered) return false;
     const input = inputs.find(
       (candidate) => candidate.secret && !secretRequestValue(values, candidate.key).trim(),
     );
@@ -211,50 +197,20 @@ function PendingSecretRequestForm(props: {
     setValues(typed);
     if (!isAtomCommandInterrupted(result)) {
       const failure = squashAtomCommandFailure(result);
-      if (
-        reply.type === "remembered" &&
-        typeof failure === "object" &&
-        failure !== null &&
-        "reason" in failure &&
-        failure.reason === "remembered_not_found"
-      ) {
-        setEnterManually(true);
-      }
+      remembered.handleSendFailure(reply, failure);
       setError(secretRequestFailureMessage(failure, m));
     }
   };
-  const handleForget = async () => {
-    if (rememberedMatch === null || inFlight.current) return;
-    inFlight.current = true;
-    setSubmitting(true);
-    setError(null);
-    const result = await forgetRemembered({
-      environmentId: props.environmentId,
-      input: { key: rememberedMatch.key },
-    }).finally(() => {
-      inFlight.current = false;
-      setSubmitting(false);
-    });
-    if (result._tag === "Success") {
-      setEnterManually(true);
-      return;
-    }
-    if (!isAtomCommandInterrupted(result)) {
-      setError(secretRequestFailureMessage(squashAtomCommandFailure(result), m));
-    }
-  };
   const save = (typed: Readonly<Record<string, string>>) => {
-    if (usingRemembered && rememberedMatch !== null) {
-      void send({ type: "remembered", key: rememberedMatch.key });
-    } else if (source === null) {
-      void send({ type: "save", values: typed, remember: candidate !== null && remember });
+    if (remembered.usingRemembered || source === null) {
+      void send(resolveRememberedSecretSubmitReply({ ...remembered, values: typed }));
     } else if (secretRequestReference(source, reference) === undefined) {
       setError(source.invalidReferenceMessage);
     } else {
       void send({ type: "reference", source, reference });
     }
   };
-  const canSave = usingRemembered
+  const canSave = remembered.usingRemembered
     ? true
     : source === null
       ? secretRequestAnswerInput(item, { type: "save", values }) !== null
@@ -324,121 +280,66 @@ function PendingSecretRequestForm(props: {
           ))}
         </View>
       ) : null}
-      {usingRemembered ? (
-        <View className="gap-2.5">
-          <View className="flex-row items-center justify-between gap-2 rounded-xl border border-border bg-subtle/60 px-3 py-2.5">
-            <View className="flex-1 flex-row items-center gap-2">
-              <SymbolView
-                name={LOCK_SYMBOL}
-                size={14}
-                tintColor={props.iconColor}
-                type="monochrome"
-              />
-              <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={1}>
-                {gt`Saved on this machine`}
-              </Text>
-            </View>
-            <View className="flex-row items-center gap-2">
-              <Button
-                label={gt`Enter manually`}
-                tone="text"
-                disabled={submitting}
-                onPress={() => {
-                  setEnterManually(true);
-                  setError(null);
-                }}
-              />
-              <Button
-                label={gt`Forget`}
-                tone="text"
-                disabled={submitting}
-                onPress={() => void handleForget()}
-              />
-            </View>
-          </View>
-        </View>
+      {remembered.usingRemembered ? (
+        <T4MobileRememberedSecretBanner
+          iconColor={props.iconColor}
+          submitting={submitting}
+          onEnterManually={() => {
+            remembered.setEnterManually(true);
+            setError(null);
+          }}
+          onForget={() => void remembered.handleForget()}
+        />
       ) : source === null ? (
         <>
           {inputs.map((input, index) => {
-            const last = index === inputs.length - 1;
-            const field = (
-              <SecretTextInput
-                key={input.key}
-                // A single input is labelled by the card title.
-                accessibilityLabel={multiple ? input.label : item.label}
-                secret={input.secret}
-                onMount={(handle) => {
-                  inputRefs.current[index] = handle;
-                }}
-                placeholder={input.placeholder}
-                value={secretRequestValue(values, input.key)}
-                onChangeText={(value) =>
-                  setValues((current) => ({ ...current, [input.key]: value }))
-                }
-                editable={!submitting}
-                returnKeyType={last ? "done" : "next"}
-                onSubmitEditing={(value) =>
-                  last
-                    ? save({ ...values, [input.key]: value })
-                    : inputRefs.current[index + 1]?.focus()
-                }
-              />
-            );
-            return multiple ? (
-              <View key={input.key} className="gap-1.5">
-                <Text
-                  className="font-t3-medium text-sm text-foreground-muted"
-                  style={{ writingDirection: input.labelDirection }}
-                >
-                  {withTextDirectionMark(input.label, input.labelDirection)}
-                </Text>
-                {field}
-              </View>
-            ) : (
-              field
-            );
-          })}
-          {candidate !== null ? (
-            <View className="flex-row items-center justify-between gap-2">
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: remember, disabled: submitting }}
-                disabled={submitting}
-                className="flex-1 flex-row items-center gap-2 py-0.5"
-                onPress={() => setRemember((current) => !current)}
+          const last = index === inputs.length - 1;
+          const field = (
+            <SecretTextInput
+              key={input.key}
+              // A single input is labelled by the card title.
+              accessibilityLabel={multiple ? input.label : item.label}
+              secret={input.secret}
+              onMount={(handle) => {
+                inputRefs.current[index] = handle;
+              }}
+              placeholder={input.placeholder}
+              value={secretRequestValue(values, input.key)}
+              onChangeText={(value) => setValues((current) => ({ ...current, [input.key]: value }))}
+              editable={!submitting}
+              returnKeyType={last ? "done" : "next"}
+              onSubmitEditing={(value) =>
+                last
+                  ? save({ ...values, [input.key]: value })
+                  : inputRefs.current[index + 1]?.focus()
+              }
+            />
+          );
+          return multiple ? (
+            <View key={input.key} className="gap-1.5">
+              <Text
+                className="font-t3-medium text-sm text-foreground-muted"
+                style={{ writingDirection: input.labelDirection }}
               >
-                <View
-                  className={
-                    remember
-                      ? "size-4 items-center justify-center rounded border border-foreground bg-foreground"
-                      : "size-4 items-center justify-center rounded border border-border bg-transparent"
-                  }
-                >
-                  {remember ? (
-                    <SymbolView
-                      name="checkmark"
-                      size={10}
-                      tintColorClassName="accent-background"
-                      type="monochrome"
-                    />
-                  ) : null}
-                </View>
-                <Text className="flex-1 font-sans text-xs text-foreground-muted">
-                  {gt`Remember on this machine for one-click approval next time`}
-                </Text>
-              </Pressable>
-              {rememberedMatch !== null ? (
-                <Button
-                  label={gt`Use saved`}
-                  tone="text"
-                  disabled={submitting}
-                  onPress={() => {
-                    setEnterManually(false);
-                    setError(null);
-                  }}
-                />
-              ) : null}
+                {withTextDirectionMark(input.label, input.labelDirection)}
+              </Text>
+              {field}
             </View>
+          ) : (
+            field
+          );
+        })}
+          {remembered.candidate !== null ? (
+            <T4MobileRememberSecretToggle
+              remember={remembered.remember}
+              submitting={submitting}
+              hasSaved={remembered.rememberedMatch !== null}
+              onToggleRemember={() => remembered.setRemember((current) => !current)}
+              onUseSaved={() => {
+                remembered.setEnterManually(false);
+                setError(null);
+              }}
+            />
           ) : null}
         </>
       ) : (
@@ -472,7 +373,7 @@ function PendingSecretRequestForm(props: {
         </Text>
       ) : null}
       <Button
-        label={usingRemembered ? gt`Approve with saved password` : gt`Save securely`}
+        label={remembered.usingRemembered ? gt`Approve with saved password` : gt`Save securely`}
         tone="primary"
         fullWidth
         disabled={submitting || !canSave}

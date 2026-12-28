@@ -26,6 +26,7 @@
     "./t4/plugins": "./src/t4/plugins.ts",
     "./t4/proactive-bots": "./src/t4/proactiveBots.ts",
     "./t4/proactive-bot-playbooks": "./src/t4/proactiveBotPlaybooks.ts",
+    "./t4/remembered-secrets": "./src/t4/rememberedSecrets.ts",
     "./t4/bot-avatar": "./src/t4/botAvatar.ts",
     "./t4/google-directory": "./src/t4/googleDirectory.ts",
     "./t4/auth": "./src/t4/auth/index.ts",

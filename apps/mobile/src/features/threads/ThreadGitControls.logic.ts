@@ -1,30 +1,39 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
+import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import {
+  linkedPullRequestMenuIcon as resolveLinkedPullRequestMenuIcon,
+  MAX_LINKED_PR_SUBTITLE_LENGTH,
+  truncateEnd,
+} from "@t3tools/client-runtime/thread-pull-requests";
 import type { VcsStatusResult } from "@t3tools/contracts/git";
-import { compactBranchLabel as compactMenuBranchLabel } from "@t3tools/client-runtime/checkout-branch";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { mSource, msg, part, plural } from "gt-react-native";
 
+import type { AppSymbolName, SFSymbol } from "../../components/ui/AppSymbol";
 import type { MessageResolver } from "../../i18n/messages";
+import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 
-export { compactMenuBranchLabel };
+export function linkedPullRequestMenuIcon(
+  link: ThreadPullRequestLink,
+): Extract<AppSymbolName, SFSymbol> {
+  return resolveLinkedPullRequestMenuIcon(link);
+}
 
-/** Keeps the branch row's primary title compact on one line and places git counts in the subtitle. */
-export function formatBranchMenuCopy(input: {
-  readonly branchHeading: string;
-  readonly branchName: string;
-  readonly statusSummary?: string | null;
-  readonly maxBranchLength?: number;
-}): { readonly title: string; readonly subtitle?: string } {
-  const shortBranch = compactMenuBranchLabel(input.branchName, input.maxBranchLength ?? 16);
-  const subtitle = input.statusSummary?.trim();
-  return {
-    title: `${input.branchHeading} · ${shortBranch}`,
-    ...(subtitle ? { subtitle } : {}),
-  };
+export function linkedPullRequestMenuSubtitle(
+  link: ThreadPullRequestLink,
+  resolve: MessageResolver = mSource,
+): string {
+  if (link.snapshot === null) {
+    return resolve(msg("Waiting for host state"));
+  }
+  return truncateEnd(
+    `${pullRequestStatus(link.snapshot, resolve).label} | ${link.snapshot.title}`,
+    MAX_LINKED_PR_SUBTITLE_LENGTH,
+  );
 }
 
 export function threadHandoffMenuAction(
@@ -102,5 +111,5 @@ export function compactMenuStatus(
     parts.push(`${shortLabel} #${gitStatus.pr.number}`);
   }
 
-  return parts.join(" · ");
+  return parts.join(" | ");
 }

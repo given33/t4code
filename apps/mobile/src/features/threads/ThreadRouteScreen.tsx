@@ -1,5 +1,3 @@
-import { isBotRootThread } from "@t3tools/client-runtime/t4/proactive-bots";
-import { MobileBotHeader } from "./t4/BotInboxCard";
 import * as Dialog from "../../components/ui/Dialog";
 import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -68,13 +66,7 @@ import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-cr
 import { recoverFailedThreadDraft } from "../../state/recover-failed-thread-draft";
 import { useEnvironmentQuery } from "../../state/query";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
-import { appAtomRegistry } from "../../state/atom-registry";
-import {
-  pendingBotDutyAtom,
-  threadBotAtom,
-  useEnvironmentSupportsProactiveBots,
-} from "../../state/proactiveBots";
-import { BotDutySheet } from "./t4/BotDutySheet";
+import { useT4ThreadBotDuty } from "./t4/t4ThreadBotDuty";
 import { vcsEnvironment } from "../../state/vcs";
 import { LoadingScreen } from "../../components/LoadingScreen";
 import { Platform, Pressable, View } from "react-native";
@@ -1648,33 +1640,19 @@ function ThreadRouteContent(
   const hasSubagents = useThreadHasSubagents(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
-  const supportsProactiveBots = useEnvironmentSupportsProactiveBots(environmentId ?? null);
-  const activeThreadBot = useAtomValue(
-    threadBotAtom(selectedThread ? `${selectedThread.environmentId}:${selectedThread.id}` : ""),
-  );
-  const [botDutyThreadKey, setBotDutyThreadKey] = useState<string | null>(null);
-  const pendingBotDuty = useAtomValue(pendingBotDutyAtom);
-  const isBotDutySheetOpen =
-    routeThreadIdentity !== null &&
-    (botDutyThreadKey === routeThreadIdentity || pendingBotDuty?.threadKey === routeThreadIdentity);
-  const canConfigureBotDuty =
-    supportsProactiveBots &&
-    !props.inspectorPresentation &&
-    selectedThread !== null &&
-    isBotRootThread(selectedThread);
+  const botDuty = useT4ThreadBotDuty({
+    environmentId: environmentId ?? null,
+    selectedThread,
+    selectedThreadProject,
+    routeThreadIdentity,
+    inspectorPresentation: props.inspectorPresentation,
+    environmentLabel: selectedEnvironmentConnection?.environmentLabel,
+    threadStatusLabel,
+    canOperateThread,
+  });
   const activityItems: AppBarMenuItem[] = [];
-  if (canConfigureBotDuty) {
-    activityItems.push({
-      id: "thread-bot-duty",
-      title: activeThreadBot
-        ? activeThreadBot.enabled
-          ? gt`Bot Settings`
-          : gt`Bot Settings (Paused)`
-        : gt`Convert to Bot`,
-      icon: "bolt.fill",
-      selected: isBotDutySheetOpen,
-      onPress: () => setBotDutyThreadKey(routeThreadIdentity),
-    });
+  if (botDuty.activityMenuItem) {
+    activityItems.push(botDuty.activityMenuItem);
   }
   if (hasSubagents && !props.inspectorPresentation) {
     activityItems.push({
@@ -1723,152 +1701,6 @@ function ThreadRouteContent(
   }
 
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
-  const renderThreadRouteBody = () => (
-    <>
-      <GitActionProgressOverlay
-        progress={gitActionProgress}
-        onDismiss={() => dismissGitActionResult(gitActionThreadRef)}
-        onOpenPullRequest={openPullRequest}
-      />
-
-      <>
-        <ThreadScreenBinding
-          header={
-            props.inspectorPresentation ? null : (
-              <ThreadRouteHeader
-                title={activeThreadBot?.name ?? selectedThread.title}
-                botTitle={
-                  activeThreadBot && canConfigureBotDuty ? (
-                    <MobileBotHeader
-                      bot={activeThreadBot}
-                      thread={selectedThread}
-                      host={selectedEnvironmentConnection?.environmentLabel}
-                      connectionStatus={threadStatusLabel}
-                      onPress={() => setBotDutyThreadKey(routeThreadIdentity)}
-                    />
-                  ) : null
-                }
-                environmentId={selectedThread.environmentId}
-                connected={routeConnectionState === "connected"}
-                project={selectedThreadProject}
-                statusLabel={threadStatusLabel}
-                statusAccent={syncingMessages}
-                environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
-                originLabel={headerOriginLabel}
-                gitControls={threadGitControlProps}
-                activityMenu={activityMenu}
-                hasThreadCwd={selectedThreadCwd !== null}
-                inspectorMode={inspectorMode}
-                onOpenFilesInspector={handleOpenFilesInspector}
-                onRenameThread={handleRenameThread}
-                canRenameThread={canOperateThread}
-                onReturnToThread={props.onReturnToThread}
-              />
-            )
-          }
-          canOperateThread={canOperateThread}
-          selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
-          selectedThreadDetailRef={selectedThreadDetailRef}
-          sideChats={activity?.kind === "side-chats" ? sideChats : pendingSideChats}
-          onCloseSideChats={activity?.kind === "side-chats" ? hideActivity : undefined}
-          onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
-          onOpenAgentsInspector={
-            props.inspectorPresentation ? undefined : handleOpenAgentsInspector
-          }
-          contentPresentation={contentPresentation}
-          syncing={syncingMessages}
-          screenTone={connectionTone(
-            routeConnectionState,
-            routeEnvironmentRuntime?.connectionAwaitingApproval === true,
-            m,
-          )}
-          connectionError={routeConnectionError}
-          environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
-          feedbackSubmissions={composer.feedbackSubmissions}
-          onDismissFeedback={composer.dismissFeedback}
-          pendingHandoff={composer.pendingHandoff}
-          activityRun={composer.selectedThreadActivityRun}
-          activeWorkStartedAt={
-            creationState?.kind === "preparing" ||
-            (worktreeSetup !== null && setupTurnStartedAt === null)
-              ? null
-              : composer.activeWorkStartedAt
-          }
-          isCompacting={composer.isCompacting}
-          compactBeforeSend={composer.compactBeforeSend}
-          runlessWorkActive={composer.runlessWorkActive}
-          extensionStatuses={composer.extensionStatuses}
-          providerSubagentStatus={composer.providerSubagentStatus}
-          creationState={creationState}
-          worktreeSetup={
-            worktreeSetup
-              ? {
-                  environmentId: selectedThread.environmentId,
-                  snapshot: worktreeSetup,
-                  turnStarted: setupTurnStartedAt !== null,
-                  onCancel: () => void handleCancelWorktreeSetup(),
-                  onWorkLocally: setupMessage && selectedThreadProject ? handleWorkLocally : null,
-                }
-              : null
-          }
-          activePendingApproval={requests.activePendingApproval}
-          activePendingApprovals={requests.activePendingApprovals}
-          respondingApprovalId={requests.respondingApprovalId}
-          activePendingUserInput={requests.activePendingUserInput}
-          activePendingUserInputDrafts={requests.activePendingUserInputDrafts}
-          activePendingUserInputAnswers={requests.activePendingUserInputAnswers}
-          respondingUserInputId={requests.respondingUserInputId}
-          connectionStateLabel={routeConnectionState}
-          historyControls={historyControls}
-          activeThreadBusy={composer.activeThreadBusy}
-          canStopThread={stopTarget !== null}
-          queuedRunEdit={composer.queuedRunEdit}
-          composerDraftKey={composer.composerDraftKey}
-          followUpBehavior={composer.followUpBehavior}
-          canSteerActiveTurn={composer.canSteerActiveTurn}
-          isSavingQueuedEdit={composer.isSavingQueuedEdit}
-          onCancelQueuedRunEdit={composer.cancelQueuedRunEdit}
-          onRemoveQueuedEditAttachment={composer.onRemoveQueuedEditAttachment}
-          environmentId={selectedThread.environmentId}
-          projectWorkspaceRoot={selectedThreadProject?.workspaceRoot ?? null}
-          threadCwd={selectedThreadCwd}
-          selectedThreadQueueCount={composer.selectedThreadQueueCount}
-          promptSuggestion={composer.promptSuggestion}
-          queuedMessages={
-            selectedThreadCreation && selectedThreadCreation.outcome?.kind !== "delivered"
-              ? [selectedThreadCreation.message, ...composer.selectedThreadQueuedMessages]
-              : composer.selectedThreadQueuedMessages
-          }
-          dispatchingMessageId={composer.dispatchingQueuedMessageId}
-          layoutVariant={layout.variant}
-          usesAutomaticContentInsets={usesNativeHeaderGlass}
-          onOpenConnectionEditor={handleOpenConnectionEditor}
-          onChangeDraftMessage={composer.onChangeDraftMessage}
-          onPickDraftMedia={composer.onPickDraftMedia}
-          onPickDraftFiles={composer.onPickDraftFiles}
-          onNativePasteImages={composer.onNativePasteImages}
-          onAttachPreviewFile={composer.onAttachPreviewFile}
-          onNativePasteText={composer.onNativePasteText}
-          onQuoteImage={composer.onQuoteImage}
-          onRemoveDraftImage={composer.onRemoveDraftImage}
-          serverConfig={serverConfig}
-          onStopThread={handleRequestStopThread}
-          missingWorkspace={missingWorkspace}
-          onResumeQueue={composer.canResume && missingWorkspace === null ? handleResumeQueue : null}
-          onSendMessage={composer.onSendMessage}
-          offersSideChat={composer.sideChatUnavailableReason === null}
-          onSendCommand={composer.onSendCommand}
-          onReconnectEnvironment={handleReconnectEnvironment}
-          canSwitchThreadProvider={composer.canSwitchThreadProvider}
-          onRespondToApproval={requests.onRespondToApproval}
-          onSelectUserInputOption={requests.onSelectUserInputOption}
-          onChangeUserInputCustomAnswer={requests.onChangeUserInputCustomAnswer}
-          onSubmitUserInput={requests.onSubmitUserInput}
-          onDismissUserInput={requests.onDismissUserInput}
-        />
-      </>
-    </>
-  );
 
   return (
     <>
@@ -1884,30 +1716,134 @@ function ThreadRouteContent(
           content={inspectorContent}
         />
       ) : null}
-      {renderThreadRouteBody()}
-      {canConfigureBotDuty && selectedThread !== null && isBotDutySheetOpen ? (
-        <BotDutySheet
-          initialTab={
-            pendingBotDuty?.threadKey === routeThreadIdentity ? pendingBotDuty.tab : undefined
-          }
-          environmentId={selectedThread.environmentId}
-          projectId={selectedThread.projectId}
-          projectHint={
-            selectedThreadProject?.repositoryIdentity?.canonicalKey ??
-            selectedThreadProject?.title ??
-            null
-          }
-          threadId={selectedThread.id}
-          threadTitle={selectedThread.title}
-          canOperate={canOperateThread}
-          onClose={() => {
-            setBotDutyThreadKey(null);
-            if (pendingBotDuty?.threadKey === routeThreadIdentity) {
-              appAtomRegistry.set(pendingBotDutyAtom, null);
-            }
-          }}
-        />
-      ) : null}
+      <GitActionProgressOverlay
+        progress={gitActionProgress}
+        onDismiss={() => dismissGitActionResult(gitActionThreadRef)}
+        onOpenPullRequest={openPullRequest}
+      />
+      <ThreadScreenBinding
+        header={
+          props.inspectorPresentation ? null : (
+            <ThreadRouteHeader
+              title={botDuty.titleOverride ?? selectedThread.title}
+              botTitle={botDuty.botTitle}
+              environmentId={selectedThread.environmentId}
+              connected={routeConnectionState === "connected"}
+              project={selectedThreadProject}
+              statusLabel={threadStatusLabel}
+              statusAccent={syncingMessages}
+              environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
+              originLabel={headerOriginLabel}
+              gitControls={threadGitControlProps}
+              activityMenu={activityMenu}
+              hasThreadCwd={selectedThreadCwd !== null}
+              inspectorMode={inspectorMode}
+              onOpenFilesInspector={handleOpenFilesInspector}
+              onRenameThread={handleRenameThread}
+              canRenameThread={canOperateThread}
+              onReturnToThread={props.onReturnToThread}
+            />
+          )
+        }
+        canOperateThread={canOperateThread}
+        selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
+        selectedThreadDetailRef={selectedThreadDetailRef}
+        sideChats={activity?.kind === "side-chats" ? sideChats : pendingSideChats}
+        onCloseSideChats={activity?.kind === "side-chats" ? hideActivity : undefined}
+        onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
+        onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
+        contentPresentation={contentPresentation}
+        syncing={syncingMessages}
+        screenTone={connectionTone(
+          routeConnectionState,
+          routeEnvironmentRuntime?.connectionAwaitingApproval === true,
+          m,
+        )}
+        connectionError={routeConnectionError}
+        environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
+        feedbackSubmissions={composer.feedbackSubmissions}
+        onDismissFeedback={composer.dismissFeedback}
+        pendingHandoff={composer.pendingHandoff}
+        activityRun={composer.selectedThreadActivityRun}
+        activeWorkStartedAt={
+          creationState?.kind === "preparing" ||
+          (worktreeSetup !== null && setupTurnStartedAt === null)
+            ? null
+            : composer.activeWorkStartedAt
+        }
+        isCompacting={composer.isCompacting}
+        compactBeforeSend={composer.compactBeforeSend}
+        runlessWorkActive={composer.runlessWorkActive}
+        extensionStatuses={composer.extensionStatuses}
+        providerSubagentStatus={composer.providerSubagentStatus}
+        creationState={creationState}
+        worktreeSetup={
+          worktreeSetup
+            ? {
+                environmentId: selectedThread.environmentId,
+                snapshot: worktreeSetup,
+                turnStarted: setupTurnStartedAt !== null,
+                onCancel: () => void handleCancelWorktreeSetup(),
+                onWorkLocally: setupMessage && selectedThreadProject ? handleWorkLocally : null,
+              }
+            : null
+        }
+        activePendingApproval={requests.activePendingApproval}
+        activePendingApprovals={requests.activePendingApprovals}
+        respondingApprovalId={requests.respondingApprovalId}
+        activePendingUserInput={requests.activePendingUserInput}
+        activePendingUserInputDrafts={requests.activePendingUserInputDrafts}
+        activePendingUserInputAnswers={requests.activePendingUserInputAnswers}
+        respondingUserInputId={requests.respondingUserInputId}
+        connectionStateLabel={routeConnectionState}
+        historyControls={historyControls}
+        activeThreadBusy={composer.activeThreadBusy}
+        canStopThread={stopTarget !== null}
+        queuedRunEdit={composer.queuedRunEdit}
+        composerDraftKey={composer.composerDraftKey}
+        followUpBehavior={composer.followUpBehavior}
+        canSteerActiveTurn={composer.canSteerActiveTurn}
+        isSavingQueuedEdit={composer.isSavingQueuedEdit}
+        onCancelQueuedRunEdit={composer.cancelQueuedRunEdit}
+        onRemoveQueuedEditAttachment={composer.onRemoveQueuedEditAttachment}
+        environmentId={selectedThread.environmentId}
+        projectWorkspaceRoot={selectedThreadProject?.workspaceRoot ?? null}
+        threadCwd={selectedThreadCwd}
+        selectedThreadQueueCount={composer.selectedThreadQueueCount}
+        promptSuggestion={composer.promptSuggestion}
+        queuedMessages={
+          selectedThreadCreation && selectedThreadCreation.outcome?.kind !== "delivered"
+            ? [selectedThreadCreation.message, ...composer.selectedThreadQueuedMessages]
+            : composer.selectedThreadQueuedMessages
+        }
+        dispatchingMessageId={composer.dispatchingQueuedMessageId}
+        layoutVariant={layout.variant}
+        usesAutomaticContentInsets={usesNativeHeaderGlass}
+        onOpenConnectionEditor={handleOpenConnectionEditor}
+        onChangeDraftMessage={composer.onChangeDraftMessage}
+        onPickDraftMedia={composer.onPickDraftMedia}
+        onPickDraftFiles={composer.onPickDraftFiles}
+        onNativePasteImages={composer.onNativePasteImages}
+        onAttachPreviewFile={composer.onAttachPreviewFile}
+        onNativePasteText={composer.onNativePasteText}
+        onQuoteImage={composer.onQuoteImage}
+        onRemoveDraftImage={composer.onRemoveDraftImage}
+        serverConfig={serverConfig}
+        onStopThread={handleRequestStopThread}
+        missingWorkspace={missingWorkspace}
+        onResumeQueue={composer.canResume && missingWorkspace === null ? handleResumeQueue : null}
+        onSendMessage={composer.onSendMessage}
+        offersSideChat={composer.sideChatUnavailableReason === null}
+        onSendCommand={composer.onSendCommand}
+        onReconnectEnvironment={handleReconnectEnvironment}
+        canSwitchThreadProvider={composer.canSwitchThreadProvider}
+        onRespondToApproval={requests.onRespondToApproval}
+        onSelectUserInputOption={requests.onSelectUserInputOption}
+        onChangeUserInputCustomAnswer={requests.onChangeUserInputCustomAnswer}
+        onSubmitUserInput={requests.onSubmitUserInput}
+        onDismissUserInput={requests.onDismissUserInput}
+      />
+      {botDuty.botDutySheet}
     </>
   );
 }
