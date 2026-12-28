@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Plain Node CLI script that runs outside any Effect runtime.
 // Guards T4 upstream syncs against leftover merge backups (*.orig/*.rej), partial multi-file PR ports,
-// untouched locked partner files, and silent unlocked drift.
+// untouched locked partner files, resurrected/bloated upstream tests, and silent unlocked drift.
 // Usage:
 //   vp run check:t4-sync-hygiene [--range <start>..<end>] [--base <ref>] [--exclude-pr=<n,...>] [--exclude-path=<re>] [--drift <upstreamRef>] [--strict]
 import * as NodeChildProcess from "node:child_process";
@@ -54,6 +54,35 @@ function isEligibleProdFile(file: string): boolean {
   if (!/\.(?:ts|tsx|mts|cts|js|mjs|cjs|swift|kt|c|h|rs)$/u.test(file)) return false;
   if (/(?:\.test|\.spec|\.browser\.test|\.testkit|\.d)\.[cm]?[jt]sx?$/u.test(file)) return false;
   return true;
+}
+
+const TEST_FILE_PATTERN = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
+const T4_TEST_SIGNAL_PATTERN =
+  /\b(?:t4|T4|magpie|Magpie|proactiveBot|tailnet|fallbackOrigin|dsh|RealmGate|Nowdex|T4 Code|T4 Connect)\b/u;
+
+function isEligibleUpstreamTestFile(file: string): boolean {
+  if (!TEST_FILE_PATTERN.test(file)) return false;
+  if (file.includes("/t4/") || /\.t4\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(file)) return false;
+  if (
+    file.startsWith(".repos/") ||
+    file.startsWith("apps/mobile-nitro/") ||
+    file.startsWith("apps/marketing/") ||
+    file.startsWith("apps/docs/") ||
+    file.startsWith("packages/audio-cpp/") ||
+    file.startsWith("packages/issue-tracker-jira/")
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function fileExistsInRef(repoRoot: string, ref: string, file: string): boolean {
+  const res = NodeChildProcess.spawnSync("git", ["cat-file", "-e", `${ref}:${file}`], {
+    cwd: repoRoot,
+    timeout: 15000,
+    stdio: "ignore",
+  });
+  return res.status === 0;
 }
 
 function patchAlreadyInHead(repoRoot: string, sha: string, file: string): boolean {
@@ -178,6 +207,193 @@ export function checkPrAtomicity(options: {
   }
 
   return findings;
+}
+
+export interface ResurrectedTestFinding {
+  readonly sha: string;
+  readonly pr: number | null;
+  readonly subject: string;
+  readonly file: string;
+  readonly kind: "deleted-still-present" | "pruned-lines-retained";
+  readonly retainedLines: number;
+}
+
+export function findResurrectedUpstreamTests(options: {
+  readonly repoRoot: string;
+  readonly range: string;
+  readonly excludePrs: ReadonlySet<number>;
+  readonly excludePathPatterns: readonly RegExp[];
+}): ResurrectedTestFinding[] {
+  const { repoRoot, range, excludePrs, excludePathPatterns } = options;
+  const syncConfig = JSON.parse(
+    NodeFS.readFileSync(NodePath.join(repoRoot, ".t4-upstream-sync.json"), "utf8"),
+  ) as SyncConfig;
+  const redlines = compileExcludedSyncPathRegexes(syncConfig);
+  const skippedPrs = new Set<number>([
+    ...syncConfig.permanentlySkippedPrs.map((e) => e.pr),
+    ...(syncConfig.deferredPrs ?? [])
+      .map((e) => e.pr)
+      .filter((pr): pr is number => typeof pr === "number"),
+    ...excludePrs,
+  ]);
+  const deferredShas = new Set<string>(
+    (syncConfig.deferredPrs ?? []).map((e) => e.sha.slice(0, 10)),
+  );
+
+  const commits = splitLines(
+    gitExec(repoRoot, ["log", "--no-merges", "--format=%H\t%s", range]),
+  ).map((line) => {
+    const tab = line.indexOf("\t");
+    const sha = line.slice(0, tab);
+    const subject = line.slice(tab + 1);
+    return { sha, subject, pr: extractPrNumber(subject) };
+  });
+
+  const findings: ResurrectedTestFinding[] = [];
+  const seenFiles = new Set<string>();
+
+  for (const commit of commits) {
+    if (commit.pr !== null && skippedPrs.has(commit.pr)) continue;
+    if (deferredShas.has(commit.sha.slice(0, 10))) continue;
+
+    // 1. Deleted upstream test files still present in HEAD without T4 markers.
+    const deletedRows = splitLines(
+      gitExec(repoRoot, [
+        "diff-tree",
+        "--no-commit-id",
+        "--name-status",
+        "--diff-filter=D",
+        "--no-renames",
+        "-r",
+        commit.sha,
+      ]),
+    );
+    for (const row of deletedRows) {
+      const file = row.split("\t")[1]?.trim();
+      if (!file || seenFiles.has(file) || !isEligibleUpstreamTestFile(file)) continue;
+      if (redlines.some((r) => r.test(file)) || excludePathPatterns.some((r) => r.test(file))) {
+        continue;
+      }
+      if (!fileExistsInRef(repoRoot, "HEAD", file)) continue;
+      const headBody = gitExec(repoRoot, ["show", `HEAD:${file}`]);
+      if (T4_TEST_SIGNAL_PATTERN.test(headBody)) continue;
+      seenFiles.add(file);
+      findings.push({
+        sha: commit.sha,
+        pr: commit.pr,
+        subject: commit.subject,
+        file,
+        kind: "deleted-still-present",
+        retainedLines: headBody.split(/\r?\n/u).length,
+      });
+    }
+
+    // 2. Heavily pruned upstream test files (>=100 lines removed, >=3x deletions over additions)
+    //    where HEAD retained >=80% of those removed lines with zero T4 markers.
+    const numstatRows = splitLines(
+      gitExec(repoRoot, [
+        "diff-tree",
+        "--no-commit-id",
+        "--numstat",
+        "--diff-filter=M",
+        "--no-renames",
+        "-r",
+        commit.sha,
+      ]),
+    );
+    for (const row of numstatRows) {
+      const parts = row.split("\t");
+      if (parts.length !== 3) continue;
+      const [aRaw, dRaw, file] = parts as [string, string, string];
+      if (aRaw === "-" || seenFiles.has(file) || !isEligibleUpstreamTestFile(file)) continue;
+      const upAdd = Number(aRaw);
+      const upDel = Number(dRaw);
+      if (upDel < 100 || upDel < upAdd * 3) continue;
+      if (redlines.some((r) => r.test(file)) || excludePathPatterns.some((r) => r.test(file))) {
+        continue;
+      }
+      if (!fileExistsInRef(repoRoot, "HEAD", file)) continue;
+      const headDiff = gitExec(repoRoot, ["diff", "--no-renames", commit.sha, "HEAD", "--", file]);
+      if (!headDiff || T4_TEST_SIGNAL_PATTERN.test(headDiff)) continue;
+      const headAdded = headDiff
+        .split(/\r?\n/u)
+        .filter((l) => l.startsWith("+") && !l.startsWith("+++") && l.slice(1).trim().length > 6)
+        .map((l) => l.slice(1).trim());
+      if (headAdded.length < 100) continue;
+      const upDiff = gitExec(repoRoot, [
+        "diff",
+        "--no-renames",
+        `${commit.sha}^`,
+        commit.sha,
+        "--",
+        file,
+      ]);
+      const upDeletedSet = new Set(
+        upDiff
+          .split(/\r?\n/u)
+          .filter((l) => l.startsWith("-") && !l.startsWith("---") && l.slice(1).trim().length > 6)
+          .map((l) => l.slice(1).trim()),
+      );
+      const matched = headAdded.filter((line) => upDeletedSet.has(line)).length;
+      if (matched / headAdded.length >= 0.8) {
+        seenFiles.add(file);
+        findings.push({
+          sha: commit.sha,
+          pr: commit.pr,
+          subject: commit.subject,
+          file,
+          kind: "pruned-lines-retained",
+          retainedLines: headAdded.length,
+        });
+      }
+    }
+  }
+
+  return findings;
+}
+
+export interface TestBloatEntry {
+  readonly file: string;
+  readonly added: number;
+  readonly deleted: number;
+}
+
+export function scanUpstreamTestBloat(
+  repoRoot: string,
+  upstreamRef: string,
+  minAddedLines = 200,
+): TestBloatEntry[] {
+  const syncConfig = JSON.parse(
+    NodeFS.readFileSync(NodePath.join(repoRoot, ".t4-upstream-sync.json"), "utf8"),
+  ) as SyncConfig;
+  const redlines = compileExcludedSyncPathRegexes(syncConfig);
+  const numstatLines = splitLines(
+    gitExec(repoRoot, [
+      "diff",
+      "--no-renames",
+      "--diff-filter=M",
+      "--numstat",
+      upstreamRef,
+      "HEAD",
+    ]),
+  );
+
+  const entries: TestBloatEntry[] = [];
+  for (const line of numstatLines) {
+    const parts = line.split("\t");
+    if (parts.length !== 3) continue;
+    const [aRaw, dRaw, file] = parts as [string, string, string];
+    if (aRaw === "-" || !isEligibleUpstreamTestFile(file)) continue;
+    if (redlines.some((r) => r.test(file))) continue;
+    const added = Number(aRaw);
+    const deleted = Number(dRaw);
+    if (added < minAddedLines) continue;
+    const diff = gitExec(repoRoot, ["diff", "--no-renames", upstreamRef, "HEAD", "--", file]);
+    if (T4_TEST_SIGNAL_PATTERN.test(diff)) continue;
+    entries.push({ file, added, deleted });
+  }
+
+  return entries.toSorted((a, b) => b.added - a.added || a.file.localeCompare(b.file));
 }
 
 export interface DriftEntry {
@@ -330,6 +546,29 @@ function main(): void {
         }
       }
     }
+
+    const resurrectedTests = findResurrectedUpstreamTests({
+      repoRoot: defaultRepoRoot,
+      range,
+      excludePrs,
+      excludePathPatterns,
+    });
+    if (resurrectedTests.length === 0) {
+      console.log(
+        `[check:t4-sync-hygiene] OK — 0 resurrected or zombie-pruned upstream test files across ${range}.`,
+      );
+    } else {
+      if (strict) failed = true;
+      console.warn(
+        `[check:t4-sync-hygiene] WARNING — ${resurrectedTests.length} upstream test file(s) deleted/pruned in ${range} are still retained in HEAD with zero T4 markers (take upstream / theirs instead of ours):`,
+      );
+      for (const item of resurrectedTests.slice(0, 30)) {
+        const prLabel = item.pr ? ` #${item.pr}` : "";
+        console.warn(
+          `  - [${item.kind}] +${item.retainedLines}L ${item.file} (${item.sha.slice(0, 10)}${prLabel})`,
+        );
+      }
+    }
   }
 
   if (driftRef) {
@@ -343,6 +582,14 @@ function main(): void {
       console.log(
         `  ${tag.padEnd(10)} +${String(e.added).padEnd(4)} -${String(e.deleted).padEnd(4)} ${e.file}`,
       );
+    }
+
+    const testBloat = scanUpstreamTestBloat(defaultRepoRoot, driftRef);
+    console.log(
+      `[check:t4-sync-hygiene] TEST BLOAT vs ${driftRef} — ${testBloat.length} zero-T4 upstream test file(s) with >=200 added lines (total +${testBloat.reduce((sum, e) => sum + e.added, 0)}L):`,
+    );
+    for (const e of testBloat.slice(0, 20)) {
+      console.log(`  +${String(e.added).padStart(5)} -${String(e.deleted).padStart(4)} ${e.file}`);
     }
   }
 
