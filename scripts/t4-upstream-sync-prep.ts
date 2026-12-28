@@ -10,7 +10,6 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 import { I18N_DIRS, scanSourceText } from "./check-t4-branding.ts";
-import type { EarlyPortReview } from "./t4-early-ports.ts";
 import {
   auditUpstreamRange,
   buildCommitPatch,
@@ -121,7 +120,6 @@ export interface AppliedCleanLockedCommit {
 }
 
 export interface SyncPrepResult {
-  readonly earlyPorts?: EarlyPortReview;
   readonly range: string;
   readonly startSha: string;
   readonly endSha: string;
@@ -1535,7 +1533,6 @@ export function preExpandBucket(options: {
 }
 
 export function runSyncPrep(options: {
-  readonly earlyPorts?: EarlyPortReview;
   readonly repoRoot?: string;
   readonly rangeArg?: string;
   readonly apply?: boolean;
@@ -1826,7 +1823,6 @@ export function runSyncPrep(options: {
   });
 
   const result: SyncPrepResult = {
-    ...(options.earlyPorts ? { earlyPorts: options.earlyPorts } : {}),
     range: report.range,
     startSha: report.startSha,
     endSha: report.endSha,
@@ -2461,7 +2457,7 @@ export function verifyDeferredCommits(
   return results;
 }
 
-async function main(): Promise<void> {
+function main(): void {
   const parsed = parseSyncPrepArgs(process.argv.slice(2));
 
   if (parsed.mode === "verify-deferred" && parsed.verifyDeferredPath) {
@@ -2554,9 +2550,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const { reviewEarlyPorts } = await import("./t4-early-ports.ts");
   const result = runSyncPrep({
-    earlyPorts: await reviewEarlyPorts(defaultRepoRoot, parsed.asJson),
     ...(parsed.rangeArg ? { rangeArg: parsed.rangeArg } : {}),
     apply: parsed.apply,
     includeCleanLocked: parsed.includeCleanLocked,
@@ -2620,5 +2614,5 @@ const isMain =
   NodePath.resolve(process.argv[1]) === NodeURL.fileURLToPath(import.meta.url);
 
 if (isMain) {
-  await main();
+  main();
 }

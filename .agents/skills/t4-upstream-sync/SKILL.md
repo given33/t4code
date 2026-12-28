@@ -33,16 +33,6 @@ Never wait more than 2 minutes on a silent script. Check its PID, children and e
    Revisitable engineering deferrals live separately in `deferredFeatures` (currently `read-aloud`, `status: "deferred-revisitable"`), keeping evidence-backed deferrals distinct from user-mandated permanent exclusions.
    Both sets strip only their own files from mixed commits; shared issue-tracker, voice-dictation/STT, and other non-excluded files inside mixed PRs must still be ported, and `auditSingleCommit` evaluates `effectiveFiles` so already-ported mixed PRs classify as `ALREADY_ABSORBED`.
 
-### Early upstream PRs
-
-When porting a PR before it lands on T3 main, register its number and the T4 port commit (`pr`, `sha`) in `earlyPorts` in `.t4-upstream-sync.json` before pushing. A PR closed without merging leaves no deletion commit on main.
-
-The initial sync plan and the regular upstream audit check these PRs through the authenticated GitHub CLI even for an empty range. Inspect `earlyPorts` in `summary.json` or audit `--json`. The offline `--footprint` command only measures file changes.
-
-- `WATCH` keeps open PRs on the list. For `REVIEW_CLOSED`, compare the T4 commit and current behavior with the pinned upstream tree. Check for replacement fixes and locked features. Never delete code based on PR state alone. After the decision, record `closedDecision` with `action` (`keep` or `removed`) and a concrete `reason`. `REVIEWED` only applies while closed.
-- For `COMPARE_MERGE`, verify the final upstream change reached the pinned version and compare the actual T4 implementation before retiring the entry. A merge alone does not prove parity.
-- Report `UNVERIFIED` separately and retry after restoring GitHub access. Leave unresolved entries in the ledger and report them independently of the mainline commit count.
-
 ## 2. Resolve
 
 1. Run once from the same worktree:
