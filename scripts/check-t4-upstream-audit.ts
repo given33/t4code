@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Plain Node CLI script that runs outside any Effect runtime.
 // Audits upstream commits against .t4-upstream-sync.json, T4 locks, redlines, and patch cleanliness (sans i18n).
-// Usage: vp run check:t4-upstream-audit [start..end] [--drift] [--json]
+// Usage: vp run check:t4-upstream-audit [start..end] [--drift] [--footprint] [--json]
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -124,6 +124,34 @@ export interface AuditReport {
   readonly topDriftFiles: readonly { readonly file: string; readonly failCount: number }[];
   readonly deferredAudits: readonly DeferredPrAudit[];
   readonly audits: readonly CommitAudit[];
+}
+
+export interface FootprintBucket {
+  readonly files: number;
+  readonly add: number;
+  readonly del: number;
+  readonly churn: number;
+}
+
+export interface FootprintHotspot {
+  readonly file: string;
+  readonly add: number;
+  readonly del: number;
+  readonly churn: number;
+}
+
+export interface UpstreamFootprintReport {
+  readonly baseRef: string;
+  readonly baseSha: string;
+  readonly headSha: string;
+  readonly productModifiedUpstream: FootprintBucket;
+  readonly productModifiedLocked: FootprintBucket;
+  readonly productModifiedUnlocked: FootprintBucket;
+  readonly mobileModifiedUpstream: FootprintBucket;
+  readonly productNewT4: FootprintBucket;
+  readonly testModifiedUpstream: FootprintBucket;
+  readonly testNewT4: FootprintBucket;
+  readonly topUnlockedDriftFiles: readonly FootprintHotspot[];
 }
 
 const defaultRepoRoot = NodePath.resolve(
@@ -626,11 +654,156 @@ export function auditUpstreamRange(options: {
   };
 }
 
+const BINARY_ASSET_EXTENSIONS =
+  /\.(?:png|jpe?g|webp|gif|ico|icns|woff2?|ttf|otf|mp4|mov|pdf|zip|gz|tar)$/iu;
+const TEST_PATH_PATTERN =
+  /(?:\.(?:test|spec)\.|(?:^|\/)(?:test|tests|__tests__|testkit|fixtures)\/|\.stories\.tsx$|^evals\/)/u;
+const FOOTPRINT_META_PATHS = new Set([
+  "pnpm-lock.yaml",
+  "T4_CUSTOMIZATIONS.md",
+  ".t4-upstream-sync.json",
+]);
+
+function addBucket(
+  acc: { files: number; add: number; del: number; churn: number },
+  add: number,
+  del: number,
+): void {
+  acc.files += 1;
+  acc.add += add;
+  acc.del += del;
+  acc.churn += add + del;
+}
+
+export function auditUpstreamFootprint(options: {
+  readonly repoRoot?: string;
+  readonly baseRef?: string;
+  readonly syncConfig?: SyncConfig;
+  readonly locks?: readonly LockEntry[];
+}): UpstreamFootprintReport {
+  const repoRoot = options.repoRoot ?? defaultRepoRoot;
+  const syncConfig =
+    options.syncConfig ??
+    (JSON.parse(
+      NodeFS.readFileSync(NodePath.join(repoRoot, ".t4-upstream-sync.json"), "utf8"),
+    ) as SyncConfig);
+  const locks =
+    options.locks ??
+    parseT4LocksManifest(
+      NodeFS.readFileSync(NodePath.join(repoRoot, "T4_CUSTOMIZATIONS.md"), "utf8"),
+    );
+
+  const baseRef = options.baseRef ?? syncConfig.lastSyncedUpstreamCommit;
+  const baseSha = gitExec(repoRoot, ["rev-parse", "--verify", `${baseRef}^{commit}`]).trim();
+  const headSha = gitExec(repoRoot, ["rev-parse", "--verify", "HEAD^{commit}"]).trim();
+  const excludedRegexes = compileExcludedSyncPathRegexes(syncConfig);
+
+  const isExcluded = (file: string): boolean =>
+    file.startsWith(".repos/") ||
+    isI18nTranslationFile(file) ||
+    FOOTPRINT_META_PATHS.has(file) ||
+    BINARY_ASSET_EXTENSIONS.test(file) ||
+    excludedRegexes.some((rx) => rx.test(file));
+
+  const statusMap = new Map<string, string>();
+  const statusRaw = gitExec(repoRoot, [
+    "diff",
+    "--no-renames",
+    "--name-status",
+    "-z",
+    baseSha,
+    headSha,
+  ]);
+  const statusTokens = statusRaw.split("\0");
+  for (let i = 0; i + 1 < statusTokens.length; i += 2) {
+    const code = statusTokens[i]?.trim();
+    const file = statusTokens[i + 1]?.trim();
+    if (code && file) statusMap.set(file, code);
+  }
+
+  const productModifiedUpstream = { files: 0, add: 0, del: 0, churn: 0 };
+  const productModifiedLocked = { files: 0, add: 0, del: 0, churn: 0 };
+  const productModifiedUnlocked = { files: 0, add: 0, del: 0, churn: 0 };
+  const mobileModifiedUpstream = { files: 0, add: 0, del: 0, churn: 0 };
+  const productNewT4 = { files: 0, add: 0, del: 0, churn: 0 };
+  const testModifiedUpstream = { files: 0, add: 0, del: 0, churn: 0 };
+  const testNewT4 = { files: 0, add: 0, del: 0, churn: 0 };
+  const unlockedHotspots: FootprintHotspot[] = [];
+
+  const numstatRaw = gitExec(repoRoot, [
+    "diff",
+    "--no-renames",
+    "--numstat",
+    "-z",
+    baseSha,
+    headSha,
+  ]);
+  for (const record of numstatRaw.split("\0")) {
+    if (!record) continue;
+    const tab1 = record.indexOf("\t");
+    const tab2 = tab1 >= 0 ? record.indexOf("\t", tab1 + 1) : -1;
+    if (tab1 < 0 || tab2 < 0) continue;
+    const addRaw = record.slice(0, tab1);
+    const delRaw = record.slice(tab1 + 1, tab2);
+    const file = record.slice(tab2 + 1);
+    if (!file || addRaw === "-" || delRaw === "-" || isExcluded(file)) continue;
+    const add = Number(addRaw);
+    const del = Number(delRaw);
+    if (!Number.isFinite(add) || !Number.isFinite(del)) continue;
+    const status = statusMap.get(file);
+    const isTest = TEST_PATH_PATTERN.test(file);
+
+    if (status === "A") {
+      if (isTest) {
+        addBucket(testNewT4, add, del);
+      } else {
+        addBucket(productNewT4, add, del);
+      }
+      continue;
+    }
+    if (status !== "M") continue;
+
+    if (isTest) {
+      addBucket(testModifiedUpstream, add, del);
+      continue;
+    }
+
+    addBucket(productModifiedUpstream, add, del);
+    if (file.startsWith("apps/mobile/")) {
+      addBucket(mobileModifiedUpstream, add, del);
+    }
+    const isLocked = locks.some((lock) => lock.paths.some((p) => matchesProtectedPath(file, p)));
+    if (isLocked) {
+      addBucket(productModifiedLocked, add, del);
+    } else {
+      addBucket(productModifiedUnlocked, add, del);
+      unlockedHotspots.push({ file, add, del, churn: add + del });
+    }
+  }
+
+  unlockedHotspots.sort((a, b) => b.churn - a.churn || a.file.localeCompare(b.file));
+
+  return {
+    baseRef,
+    baseSha,
+    headSha,
+    productModifiedUpstream,
+    productModifiedLocked,
+    productModifiedUnlocked,
+    mobileModifiedUpstream,
+    productNewT4,
+    testModifiedUpstream,
+    testNewT4,
+    topUnlockedDriftFiles: unlockedHotspots.slice(0, 25),
+  };
+}
+
 function main(): void {
   const args = process.argv.slice(2).filter((a) => a !== "--");
   const asJson = args.includes("--json");
   const showDrift = args.includes("--drift");
-  const knownFlags = new Set(["--json", "--drift"]);
+  const showFootprint = args.includes("--footprint");
+  const knownFlags = new Set(["--json", "--drift", "--footprint"]);
   const positional = args.filter((a) => !knownFlags.has(a));
   if (positional.length > 1) {
     throw new Error(
@@ -638,6 +811,35 @@ function main(): void {
     );
   }
   const rangeArg = positional[0];
+
+  if (showFootprint) {
+    const baseRef = rangeArg && !rangeArg.includes("..") ? rangeArg : undefined;
+    const footprint = auditUpstreamFootprint(baseRef ? { baseRef } : {});
+    if (asJson) {
+      console.log(JSON.stringify(footprint, null, 2));
+      return;
+    }
+    const fmt = (b: FootprintBucket) => `${b.files} files (+${b.add} / -${b.del}, churn ${b.churn})`;
+    console.log(
+      `[check:t4-upstream-audit] Upstream diff footprint: ${footprint.baseSha.slice(0, 10)}..${footprint.headSha.slice(0, 10)}`,
+    );
+    console.log(`  - Product modified upstream: ${fmt(footprint.productModifiedUpstream)}`);
+    console.log(`    - Locked:                  ${fmt(footprint.productModifiedLocked)}`);
+    console.log(`    - Unlocked:                ${fmt(footprint.productModifiedUnlocked)}`);
+    console.log(`    - Mobile (subset):         ${fmt(footprint.mobileModifiedUpstream)}`);
+    console.log(`  - New T4 product files:      ${fmt(footprint.productNewT4)}`);
+    console.log(`  - Test modified upstream:    ${fmt(footprint.testModifiedUpstream)}`);
+    console.log(`  - New T4 test files:         ${fmt(footprint.testNewT4)}`);
+    if (footprint.topUnlockedDriftFiles.length > 0) {
+      console.log(`\n=== TOP UNLOCKED PRODUCT DRIFT HOTSPOTS (${footprint.topUnlockedDriftFiles.length}) ===`);
+      for (const h of footprint.topUnlockedDriftFiles) {
+        console.log(
+          `  ${String(h.churn).padStart(5)} (+${String(h.add).padStart(4)}/-${String(h.del).padStart(4)}) | ${h.file}`,
+        );
+      }
+    }
+    return;
+  }
 
   const report = auditUpstreamRange(rangeArg ? { rangeArg } : {});
 

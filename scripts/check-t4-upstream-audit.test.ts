@@ -5,6 +5,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  auditUpstreamFootprint,
   auditUpstreamRange,
   parseAndResolveRange,
   type SyncConfig,
@@ -298,6 +299,62 @@ describe("check-t4-upstream-audit", () => {
       });
       const absorbedBySha = new Map(absorbed.audits.map((a) => [a.sha, a]));
       expect(absorbedBySha.get(mixedReadAloudSha)?.bucket).toBe("ALREADY_ABSORBED");
+    } finally {
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("computes upstream diff footprint separating locked, unlocked, mobile, new T4, and test drift while excluding redline/i18n paths", () => {
+    const { dir, write, commit, baseSha } = setupTempRepo();
+    try {
+      // Modify locked product file, unlocked product file, unlocked mobile file, redline telemetry, i18n, and add new T4 files + test.
+      write("apps/web/src/locked/Board.tsx", "export const Board = () => 1;\nexport const B2 = 2;\n");
+      write("apps/web/src/normal.ts", "export const x = 2;\nexport const y = 3;\nexport const z = 4;\n");
+      write("apps/mobile/src/Home.tsx", "export const Home = () => 1;\n");
+      write("apps/server/src/telemetry/AnalyticsService.ts", "export const send = () => 0;\n");
+      write("apps/web/src/i18n/translations/zh.json", '{"a": "更新"}\n');
+      write("apps/web/src/t4/NewFeature.tsx", "export const NewFeature = () => null;\n");
+      write("apps/web/src/normal.test.ts", "export const t = 1;\n");
+      const baseWithMobileSha = commit("chore: seed upstream mobile & test baseline");
+
+      // Now simulate T4 diverging from baseWithMobileSha
+      write("apps/web/src/locked/Board.tsx", "export const Board = () => 99;\nexport const B2 = 2;\n");
+      write(
+        "apps/web/src/normal.ts",
+        "export const x = 10;\nexport const y = 20;\nexport const z = 30;\nexport const extra = 40;\n",
+      );
+      write("apps/mobile/src/Home.tsx", "export const Home = () => 2;\nexport const m = 3;\n");
+      write("apps/web/src/t4/Another.tsx", "export const Another = () => 1;\n");
+      write("apps/web/src/normal.test.ts", "export const t = 1;\nexport const t2 = 2;\n");
+      write("apps/web/src/t4/Another.test.ts", "export const at = 1;\n");
+      // Redline and i18n edits must be ignored
+      write("apps/server/src/telemetry/AnalyticsService.ts", "export const send = () => 42;\n");
+      write("apps/web/src/i18n/translations/zh.json", '{"a": "再更新"}\n');
+      commit("feat: t4 divergence");
+
+      const locks: LockEntry[] = [
+        { number: 3, id: "task-board", title: "Task Board", paths: ["apps/web/src/locked/"] },
+      ];
+      const syncConfig: SyncConfig = {
+        upstreamRemote: "upstream",
+        upstreamBranch: "main",
+        lastSyncedUpstreamCommit: baseWithMobileSha,
+        lastSyncedAt: "2026-12-28",
+        redlinePathPatterns: ["^apps/server/src/telemetry/"],
+        permanentlySkippedPrs: [],
+      };
+
+      const fp = auditUpstreamFootprint({ repoRoot: dir, syncConfig, locks });
+      expect(fp.baseSha).toBe(baseWithMobileSha);
+      expect(fp.productModifiedUpstream.files).toBe(3);
+      expect(fp.productModifiedLocked.files).toBe(1);
+      expect(fp.productModifiedUnlocked.files).toBe(2);
+      expect(fp.mobileModifiedUpstream.files).toBe(1);
+      expect(fp.productNewT4.files).toBe(1);
+      expect(fp.testModifiedUpstream.files).toBe(1);
+      expect(fp.testNewT4.files).toBe(1);
+      expect(fp.topUnlockedDriftFiles[0]?.file).toBe("apps/web/src/normal.ts");
+      expect(baseSha).not.toBe(baseWithMobileSha);
     } finally {
       NodeFS.rmSync(dir, { recursive: true, force: true });
     }
