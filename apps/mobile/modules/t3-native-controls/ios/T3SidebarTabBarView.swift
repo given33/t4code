@@ -3,6 +3,29 @@ import UIKit
 
 private final class WorkspaceTabBar: UITabBar {
   var onContentLayout: ((CGRect) -> Void)?
+  var preferredWidth: CGFloat? {
+    didSet {
+      guard preferredWidth != oldValue else { return }
+      invalidateIntrinsicContentSize()
+      setNeedsLayout()
+    }
+  }
+
+  override var intrinsicContentSize: CGSize {
+    var size = super.intrinsicContentSize
+    if let preferredWidth, preferredWidth > 0 {
+      size.width = preferredWidth
+    }
+    return size
+  }
+
+  override func sizeThatFits(_ size: CGSize) -> CGSize {
+    var fitted = super.sizeThatFits(size)
+    if let preferredWidth, preferredWidth > 0 {
+      fitted.width = size.width > 0 ? min(size.width, preferredWidth) : preferredWidth
+    }
+    return fitted
+  }
 
   override func layoutSubviews() {
     super.layoutSubviews()
@@ -38,7 +61,11 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
   let onCompose = EventDispatcher()
   private let tabBar = WorkspaceTabBar()
   private let composeButton = UIButton(type: .system)
+  private lazy var tabBarLeading = tabBar.leadingAnchor.constraint(equalTo: leadingAnchor)
   private lazy var tabBarTrailing = tabBar.trailingAnchor.constraint(equalTo: trailingAnchor)
+  private lazy var tabBarCenterX = tabBar.centerXAnchor.constraint(equalTo: centerXAnchor)
+  private lazy var tabBarWidth = tabBar.widthAnchor.constraint(equalToConstant: 0)
+  private var reapplyGeneration: UInt = 0
   private var itemsByTab: [String: UITabBarItem] = [:]
   var tabs = ["threads", "pullRequests", "issues", "usage", "settings"] {
     didSet { if tabs != oldValue { updateItems() } }
@@ -48,20 +75,21 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
     didSet { itemsByTab.forEach { tab, item in item.accessibilityLabel = tabLabels[tab] } }
   }
   var selectedColor: UIColor = .systemBlue { didSet { tabBar.tintColor = selectedColor } }
+  var preferredWidth: CGFloat = 0 {
+    didSet {
+      guard abs(preferredWidth - oldValue) > 0.5 else { return }
+      applyBarWidthConstraints()
+    }
+  }
   var compact = false {
     didSet {
-      tabBarTrailing.constant = showsCompose ? (compact ? -64 : -74) : 0
-      tabBar.setNeedsLayout()
+      applyBarWidthConstraints()
     }
   }
   var showsCompose = false {
     didSet {
       composeButton.isHidden = !showsCompose
-      tabBarTrailing.constant = showsCompose ? (compact ? -64 : -74) : 0
-      setNeedsLayout()
-      // JS moves this view's edge by the same amount, so the bar keeps its frame and won't lay
-      // itself out; compose is placed only from that layout.
-      tabBar.setNeedsLayout()
+      applyBarWidthConstraints()
     }
   }
   var composeLabel = "" {
@@ -82,11 +110,8 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
     tabBar.delegate = self
     tabBar.translatesAutoresizingMaskIntoConstraints = false
     addSubview(tabBar)
-    NSLayoutConstraint.activate([
-      tabBar.leadingAnchor.constraint(equalTo: leadingAnchor),
-      tabBarTrailing,
-      tabBar.bottomAnchor.constraint(equalTo: bottomAnchor),
-    ])
+    tabBar.bottomAnchor.constraint(equalTo: bottomAnchor).isActive = true
+    applyBarWidthConstraints()
     // UIKit's floating row changes with window geometry. Follow its laid-out items
     // instead of estimating their position from a second set of safe-area updates.
     tabBar.onContentLayout = { [weak self] frame in self?.layoutCompose(alongside: frame) }
@@ -132,12 +157,32 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
     }
   }
 
+  private func applyBarWidthConstraints() {
+    if preferredWidth > 0, !showsCompose {
+      let targetWidth = bounds.width > 0 ? min(bounds.width, preferredWidth) : preferredWidth
+      NSLayoutConstraint.deactivate([tabBarLeading, tabBarTrailing])
+      tabBarWidth.constant = targetWidth
+      tabBar.preferredWidth = targetWidth
+      NSLayoutConstraint.activate([tabBarCenterX, tabBarWidth])
+    } else {
+      NSLayoutConstraint.deactivate([tabBarCenterX, tabBarWidth])
+      tabBar.preferredWidth = nil
+      tabBarTrailing.constant = showsCompose ? (compact ? -64 : -74) : 0
+      NSLayoutConstraint.activate([tabBarLeading, tabBarTrailing])
+    }
+    tabBar.invalidateIntrinsicContentSize()
+    tabBar.setNeedsLayout()
+    setNeedsLayout()
+  }
+
   private func updateItems() {
     tabBar.items = tabs.enumerated().compactMap { index, tab in
       guard let item = itemsByTab[tab] else { return nil }
       item.tag = index
       return item
     }
+    tabBar.invalidateIntrinsicContentSize()
+    tabBar.setNeedsLayout()
     updateSelection()
   }
 
@@ -161,9 +206,39 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
     return tabBar.hitTest(convert(point, to: tabBar), with: event)
   }
 
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    if preferredWidth > 0, !showsCompose {
+      let targetWidth = bounds.width > 0 ? min(bounds.width, preferredWidth) : preferredWidth
+      if abs(tabBarWidth.constant - targetWidth) > 0.5 || tabBar.preferredWidth != targetWidth {
+        tabBarWidth.constant = targetWidth
+        tabBar.preferredWidth = targetWidth
+        tabBar.invalidateIntrinsicContentSize()
+        tabBar.setNeedsLayout()
+      }
+    }
+  }
+
   override func didMoveToWindow() {
     super.didMoveToWindow()
+    reapplyGeneration &+= 1
+    applyBarWidthConstraints()
     updateSelection()
+    guard window != nil, preferredWidth > 0, !showsCompose else { return }
+    let generation = reapplyGeneration
+    // Re-clamp after UIKit pop/tab transitions finish so Liquid Glass bars stay at compact width.
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.reapplyGeneration == generation, self.window != nil else { return }
+      self.applyBarWidthConstraints()
+      self.tabBar.layoutIfNeeded()
+      self.updateSelection()
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.38) { [weak self] in
+      guard let self, self.reapplyGeneration == generation, self.window != nil else { return }
+      self.applyBarWidthConstraints()
+      self.tabBar.layoutIfNeeded()
+      self.updateSelection()
+    }
   }
 
   // Give symbols and bitmap assets the same image box; UIKit otherwise scales symbols independently.
@@ -190,10 +265,12 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
 }
 
 /// Keeps a nested UITabBarController's system tab bar hidden across iOS 26/27 `setTabs(_:animated:)`
-/// updates and initial window attachment when JS hides the host bar in favor of `WorkspaceTabDock`.
+/// updates, tab switches, and stack push/pop returns when JS hides the host bar for `WorkspaceTabDock`.
 final class T3TabBarVisibilityGuardView: ExpoView {
   private weak var observedController: UITabBarController?
   private var tabBarHiddenObservation: NSKeyValueObservation?
+  private var tabBarAlphaObservation: NSKeyValueObservation?
+  private var enforceGeneration: UInt = 0
   private var forcedHidden = false
   private var isApplying = false
 
@@ -212,8 +289,8 @@ final class T3TabBarVisibilityGuardView: ExpoView {
   var tabsKey = "" {
     didSet {
       guard tabsKey != oldValue, tabBarHidden else { return }
-      // `RNSTabsHostComponentView` applies `setTabs(_:animated:)` during `mountingTransactionDidMount`,
-      // right after prop updates; re-enforce on the next main-queue turn after UIKit rebuilds the bar.
+      // `RNSTabsHostComponentView` applies `setTabs(_:animated:)` and UIKit runs push/pop
+      // transitions asynchronously; re-enforce after the transition settles.
       scheduleEnforce(forceReset: true)
     }
   }
@@ -222,14 +299,19 @@ final class T3TabBarVisibilityGuardView: ExpoView {
     MainActor.assumeIsolated {
       tabBarHiddenObservation?.invalidate()
       tabBarHiddenObservation = nil
+      tabBarAlphaObservation?.invalidate()
+      tabBarAlphaObservation = nil
     }
   }
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
     if window == nil {
+      enforceGeneration &+= 1
       tabBarHiddenObservation?.invalidate()
       tabBarHiddenObservation = nil
+      tabBarAlphaObservation?.invalidate()
+      tabBarAlphaObservation = nil
       return
     }
     if tabBarHidden {
@@ -246,9 +328,20 @@ final class T3TabBarVisibilityGuardView: ExpoView {
   }
 
   private func scheduleEnforce(forceReset: Bool) {
+    enforceGeneration &+= 1
+    let generation = enforceGeneration
     DispatchQueue.main.async { [weak self] in
-      guard let self, self.window != nil, self.tabBarHidden else { return }
+      guard let self, self.enforceGeneration == generation, self.window != nil, self.tabBarHidden
+      else { return }
       self.enforceTabBarHidden(forceReset: forceReset)
+    }
+    let followUps: [(TimeInterval, Bool)] = [(0.15, false), (0.42, forceReset)]
+    for (delay, shouldForceReset) in followUps {
+      DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        guard let self, self.enforceGeneration == generation, self.window != nil, self.tabBarHidden
+        else { return }
+        self.enforceTabBarHidden(forceReset: shouldForceReset)
+      }
     }
   }
 
@@ -276,8 +369,10 @@ final class T3TabBarVisibilityGuardView: ExpoView {
 
   private func observeTabBar(of controller: UITabBarController) {
     tabBarHiddenObservation?.invalidate()
+    tabBarAlphaObservation?.invalidate()
     guard tabBarHidden else {
       tabBarHiddenObservation = nil
+      tabBarAlphaObservation = nil
       return
     }
     tabBarHiddenObservation = controller.tabBar.observe(\.isHidden, options: [.new]) {
@@ -285,41 +380,65 @@ final class T3TabBarVisibilityGuardView: ExpoView {
       MainActor.assumeIsolated {
         guard let self, self.tabBarHidden, !self.isApplying else { return }
         self.enforceTabBarHidden(forceReset: false)
+        self.scheduleEnforce(forceReset: false)
+      }
+    }
+    tabBarAlphaObservation = controller.tabBar.observe(\.alpha, options: [.new]) {
+      [weak self] _, _ in
+      MainActor.assumeIsolated {
+        guard let self, self.tabBarHidden, !self.isApplying else { return }
+        self.enforceTabBarHidden(forceReset: false)
+        self.scheduleEnforce(forceReset: false)
       }
     }
   }
 
   private func enforceTabBarHidden(forceReset: Bool) {
     guard tabBarHidden, !isApplying, let controller = resolveTabBarController() else { return }
-    if tabBarHiddenObservation == nil {
+    if tabBarHiddenObservation == nil || tabBarAlphaObservation == nil {
       observeTabBar(of: controller)
     }
     isApplying = true
     defer { isApplying = false }
-    if #available(iOS 18.0, *) {
-      if !controller.isTabBarHidden {
-        controller.setTabBarHidden(true, animated: false)
-      } else if forceReset || !controller.tabBar.isHidden {
-        controller.setTabBarHidden(false, animated: false)
-        controller.setTabBarHidden(true, animated: false)
+    UIView.performWithoutAnimation {
+      if #available(iOS 18.0, *) {
+        if !controller.isTabBarHidden {
+          controller.setTabBarHidden(true, animated: false)
+        } else if forceReset || !controller.tabBar.isHidden || controller.tabBar.alpha > 0.01 {
+          controller.setTabBarHidden(false, animated: false)
+          controller.setTabBarHidden(true, animated: false)
+        }
       }
-    }
-    if !controller.tabBar.isHidden {
-      controller.tabBar.isHidden = true
+      if !controller.tabBar.isHidden {
+        controller.tabBar.isHidden = true
+      }
+      if controller.tabBar.alpha != 0 {
+        controller.tabBar.alpha = 0
+      }
+      if controller.tabBar.isUserInteractionEnabled {
+        controller.tabBar.isUserInteractionEnabled = false
+      }
     }
     forcedHidden = true
   }
 
   private func releaseTabBarHidden() {
+    enforceGeneration &+= 1
     tabBarHiddenObservation?.invalidate()
     tabBarHiddenObservation = nil
+    tabBarAlphaObservation?.invalidate()
+    tabBarAlphaObservation = nil
     guard forcedHidden, let controller = observedController else { return }
     isApplying = true
     defer { isApplying = false }
-    if #available(iOS 18.0, *), controller.isTabBarHidden {
-      controller.setTabBarHidden(false, animated: false)
+    UIView.performWithoutAnimation {
+      if #available(iOS 18.0, *), controller.isTabBarHidden {
+        controller.setTabBarHidden(false, animated: false)
+      }
+      controller.tabBar.isHidden = false
+      controller.tabBar.alpha = 1
+      controller.tabBar.isUserInteractionEnabled = true
     }
-    controller.tabBar.isHidden = false
     forcedHidden = false
   }
 }
