@@ -1,7 +1,10 @@
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import {
   EnvironmentId,
+  ForwardCompatibleUnion,
+  isUnknownUnionMember,
   IsoDateTime,
   MessageId,
   NodeId,
@@ -11,6 +14,7 @@ import {
   RunId,
   ThreadId,
   TrimmedNonEmptyString,
+  type UnknownUnionMember,
 } from "../baseSchemas.ts";
 import { OrchestrationV2RunStatus } from "../orchestrationV2.ts";
 import {
@@ -18,6 +22,7 @@ import {
   OrchestratorMcpFailure,
   OrchestratorMcpThreadSendInput,
 } from "../orchestratorMcp.ts";
+import { ProjectIconOverride, ReceivedProjectIcon } from "../project.ts";
 import { T4ThreadDispatchInput, T4ThreadTaskId } from "./threadTask.ts";
 
 export const T4_BOT_CHARTER_MAX_BYTES = 2 * 1024;
@@ -112,17 +117,63 @@ export const T4BotAvatarHexColor = TrimmedNonEmptyString.check(
 );
 export type T4BotAvatarHexColor = typeof T4BotAvatarHexColor.Type;
 
-export const T4BotAvatar = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("winkfold"),
-    avatarId: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
-    bgColor: Schema.optional(Schema.NullOr(T4BotAvatarHexColor)),
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("monogram"),
-  }),
-]);
+const T4BotWinkfoldAvatar = Schema.Struct({
+  kind: Schema.Literal("winkfold"),
+  avatarId: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
+  bgColor: Schema.optional(Schema.NullOr(T4BotAvatarHexColor)),
+});
+const T4BotMonogramAvatar = Schema.Struct({
+  kind: Schema.Literal("monogram"),
+});
+const T4BotProjectAvatar = Schema.Struct({
+  kind: Schema.Literal("project"),
+  projectId: ProjectId,
+});
+const T4BotIconAvatar = Schema.Struct({
+  kind: Schema.Literal("icon"),
+  icon: ProjectIconOverride,
+});
+
+const t4BotAvatarMembers = [
+  T4BotWinkfoldAvatar,
+  T4BotMonogramAvatar,
+  T4BotProjectAvatar,
+  T4BotIconAvatar,
+] as const;
+
+export const T4BotAvatar = Schema.Union(t4BotAvatarMembers);
 export type T4BotAvatar = typeof T4BotAvatar.Type;
+
+const ReceivedT4BotIconAvatar = Schema.Struct({
+  kind: Schema.Literal("icon"),
+  icon: ReceivedProjectIcon,
+});
+const receivedT4BotAvatarMembers = [
+  T4BotWinkfoldAvatar,
+  T4BotMonogramAvatar,
+  T4BotProjectAvatar,
+  ReceivedT4BotIconAvatar,
+] as const;
+type ReceivedT4BotAvatarMember = (typeof receivedT4BotAvatarMembers)[number]["Type"];
+
+export const ReceivedT4BotAvatar = ForwardCompatibleUnion(receivedT4BotAvatarMembers, "kind").pipe(
+  Schema.decodeTo(
+    Schema.NullOr(Schema.toType(T4BotAvatar)),
+    SchemaTransformation.transform<
+      T4BotAvatar | null,
+      ReceivedT4BotAvatarMember | UnknownUnionMember<"kind">
+    >({
+      decode: (avatar) => {
+        if (isUnknownUnionMember(avatar)) return null;
+        if (avatar.kind === "icon") {
+          return avatar.icon === null ? null : { kind: "icon", icon: avatar.icon };
+        }
+        return avatar;
+      },
+      encode: (avatar) => avatar as ReceivedT4BotAvatarMember,
+    }),
+  ),
+);
 
 export function pickDefaultBotAvatarColor(seed: string): T4BotAvatarColor {
   let hash = 0;
@@ -205,7 +256,7 @@ export const T4Bot = Schema.Struct({
   roleSubtitle: Schema.String,
   avatarText: Schema.NullOr(Schema.String),
   avatarColor: T4BotAvatarColor,
-  avatar: Schema.optional(Schema.NullOr(T4BotAvatar)),
+  avatar: Schema.optional(Schema.NullOr(ReceivedT4BotAvatar)),
   enabled: Schema.Boolean,
   autonomyLevel: T4BotAutonomyLevel,
   charterMd: Schema.String,

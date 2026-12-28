@@ -458,6 +458,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           <BotAvatarBadge
             name={props.item.label}
             seed={props.item.thread.threadId}
+            environmentId={props.item.thread.environmentId}
             avatar={props.item.botAvatar}
             avatarText={props.item.botAvatarText}
             avatarColor={props.item.botAvatarColor}

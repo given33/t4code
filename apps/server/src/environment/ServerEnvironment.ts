@@ -255,6 +255,7 @@ export const make = Effect.gen(function* () {
       proactiveBots: true,
       botShortNames: true,
       botReceivedTasks: true,
+      botRichAvatars: true,
       linkedThreadRefreshes: true,
       issueLinkedThreads: true,
       guestShareList: true,

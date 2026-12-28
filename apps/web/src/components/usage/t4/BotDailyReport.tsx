@@ -117,7 +117,13 @@ function BotReportRow({
       onClick={() => onOpen(scopeThreadRef(environmentId, bot.threadId))}
     >
       <span className="flex w-full min-w-0 items-center gap-2">
-        <BotAvatarBadge {...bot} seed={bot.threadId} size="md" status={status} />
+        <BotAvatarBadge
+          {...bot}
+          seed={bot.threadId}
+          environmentId={environmentId}
+          size="md"
+          status={status}
+        />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{bot.name}</span>
           <span className="block truncate text-xs text-muted-foreground">

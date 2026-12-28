@@ -44,6 +44,7 @@ export function BotHome(props: { bot: T4Bot; environmentId: EnvironmentId; compa
         >
           <MobileBotAvatar
             name={bot.name}
+            environmentId={environmentId}
             avatar={bot.avatar}
             avatarText={bot.avatarText}
             avatarColor={bot.avatarColor}

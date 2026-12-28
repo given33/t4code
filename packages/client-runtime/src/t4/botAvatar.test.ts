@@ -1,3 +1,6 @@
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ReceivedT4BotAvatar } from "@t3tools/contracts/t4/bot";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -65,6 +68,32 @@ describe("botAvatar", () => {
         avatarText: "RB",
       }),
     ).toEqual({ kind: "monogram" });
+
+    expect(
+      resolveBotAvatarDisplay({
+        name: "Release Bot",
+        avatar: { kind: "project", projectId: ProjectId.make("proj-calends") },
+      }),
+    ).toEqual({ kind: "project", projectId: ProjectId.make("proj-calends") });
+
+    expect(
+      resolveBotAvatarDisplay({
+        name: "Release Bot",
+        avatar: { kind: "icon", icon: { kind: "lucide", name: "rocket", color: "blue" } },
+      }),
+    ).toEqual({
+      kind: "icon",
+      icon: { kind: "lucide", name: "rocket", color: "blue" },
+    });
+
+    // Forward-compatible decoding degrades unknown future avatar kinds to null instead of failing.
+    const decodeAvatar = Schema.decodeUnknownSync(ReceivedT4BotAvatar);
+    expect(decodeAvatar({ kind: "future-kind", value: 1 })).toBeNull();
+    expect(decodeAvatar({ kind: "icon", icon: { kind: "future-icon" } })).toBeNull();
+    expect(decodeAvatar({ kind: "project", projectId: "proj-calends" })).toEqual({
+      kind: "project",
+      projectId: "proj-calends",
+    });
 
     // Legacy Bot with custom monogram text keeps monogram.
     expect(

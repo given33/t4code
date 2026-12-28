@@ -181,6 +181,7 @@ function BotInboxDecisionCard(props: {
       <BotAvatarBadge
         name={card.botName}
         seed={item.botThreadId}
+        environmentId={card.environmentId}
         avatar={bot?.avatar}
         avatarText={bot?.avatarText}
         avatarColor={bot?.avatarColor}
@@ -530,7 +531,12 @@ function HeartbeatPill(props: {
           : "border-border/70 bg-card text-muted-foreground hover:text-foreground",
       )}
     >
-      <BotAvatarBadge {...summary.bot} seed={summary.bot.threadId} size="xs" />
+      <BotAvatarBadge
+        {...summary.bot}
+        seed={summary.bot.threadId}
+        environmentId={summary.environmentId}
+        size="xs"
+      />
       <span className="max-w-44 truncate font-medium text-foreground">
         {props.showEnvironmentLabel
           ? `${summary.environmentLabel} / ${summary.bot.name}`

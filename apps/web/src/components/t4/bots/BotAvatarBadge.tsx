@@ -8,8 +8,19 @@ import {
   type BotDutyStatus,
   type T4BotAvatarColor,
 } from "@t3tools/client-runtime/t4/proactive-bots";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { lazy, Suspense } from "react";
 
 import { cn } from "~/lib/utils";
+
+// Lazy-load project/icon renderers so pure UI surfaces (e.g. ComposerCommandMenu) do not pull
+// environment state atoms into import graphs unless a Bot actually renders a project/icon avatar.
+const LazyBotProjectAvatarContent = lazy(() =>
+  import("./BotAvatarRichContent").then((mod) => ({ default: mod.BotProjectAvatarContent })),
+);
+const LazyBotIconAvatarContent = lazy(() =>
+  import("./BotAvatarRichContent").then((mod) => ({ default: mod.BotIconAvatarContent })),
+);
 
 export type BotLiveStatusKind = BotDutyStatus | "idle";
 
@@ -62,6 +73,7 @@ const DOT_SIZE_CLASSES = {
 export function BotAvatarBadge(props: {
   readonly name: string;
   readonly seed?: string | null | undefined;
+  readonly environmentId?: EnvironmentId | null | undefined;
   readonly avatar?: T4BotAvatar | null | undefined;
   readonly avatarText?: string | null | undefined;
   readonly avatarColor?: T4BotAvatarColor | undefined;
@@ -86,6 +98,54 @@ export function BotAvatarBadge(props: {
         )}
       />
     ) : null;
+
+  const monogram = deriveBotMonogram(props.name, props.avatarText);
+  const monogramNode = (
+    <span
+      aria-hidden
+      className={cn(
+        "relative inline-flex shrink-0 items-center justify-center border font-bold tracking-tight select-none",
+        AVATAR_SIZE_CLASSES[size],
+        AVATAR_COLOR_CLASSES[color],
+        props.className,
+      )}
+    >
+      <span className="leading-none">{monogram}</span>
+      {workingDot}
+    </span>
+  );
+
+  if (display.kind === "project" && props.environmentId) {
+    return (
+      <Suspense fallback={monogramNode}>
+        <LazyBotProjectAvatarContent
+          environmentId={props.environmentId}
+          projectId={display.projectId}
+          sizeClassName={AVATAR_SIZE_CLASSES[size]}
+          imageRadiusClassName={AVATAR_IMAGE_RADIUS_CLASSES[size]}
+          isInline={size === "inline"}
+          className={props.className}
+          workingDot={workingDot}
+          fallback={monogramNode}
+        />
+      </Suspense>
+    );
+  }
+
+  if (display.kind === "icon") {
+    return (
+      <Suspense fallback={monogramNode}>
+        <LazyBotIconAvatarContent
+          icon={display.icon}
+          sizeClassName={AVATAR_SIZE_CLASSES[size]}
+          imageRadiusClassName={AVATAR_IMAGE_RADIUS_CLASSES[size]}
+          isInline={size === "inline"}
+          className={props.className}
+          workingDot={workingDot}
+        />
+      </Suspense>
+    );
+  }
 
   if (display.kind === "winkfold") {
     const uri = renderBotWinkfoldDataUri({
@@ -122,20 +182,5 @@ export function BotAvatarBadge(props: {
     );
   }
 
-  const monogram = deriveBotMonogram(props.name, props.avatarText);
-
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "relative inline-flex shrink-0 items-center justify-center border font-bold tracking-tight select-none",
-        AVATAR_SIZE_CLASSES[size],
-        AVATAR_COLOR_CLASSES[color],
-        props.className,
-      )}
-    >
-      <span className="leading-none">{monogram}</span>
-      {workingDot}
-    </span>
-  );
+  return monogramNode;
 }

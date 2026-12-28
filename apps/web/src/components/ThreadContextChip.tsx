@@ -95,6 +95,7 @@ export function ThreadContextChip(props: {
               <BotAvatarBadge
                 name={bot.name}
                 seed={threadId}
+                environmentId={threadRef.environmentId}
                 avatar={bot.avatar}
                 avatarText={bot.avatarText}
                 avatarColor={bot.avatarColor}

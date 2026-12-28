@@ -115,6 +115,7 @@ function BotReportRow({
         <MobileBotAvatar
           name={bot.name}
           seed={bot.threadId}
+          environmentId={environmentId}
           avatar={bot.avatar}
           avatarText={bot.avatarText}
           avatarColor={bot.avatarColor}

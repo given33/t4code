@@ -170,10 +170,45 @@ const threadChipIconsAtom = Atom.family((key: string) => {
         scopeThreadRef(target.environmentId, target.threadId);
       const bot = get(threadBotAtom(scopedThreadKey(ref)));
       const icon = bot
-        ? AsyncResult.getOrElse(
-            get(projectGlyphImageAtom(projectGlyphKey(botChipGlyph(bot)))),
-            () => null,
-          )
+        ? (() => {
+            if (bot.avatar?.kind === "project") {
+              const linkedProject = get(
+                environmentProjects.projectAtom({
+                  environmentId: ref.environmentId,
+                  projectId: bot.avatar.projectId,
+                }),
+              );
+              const projectIcon = resolveProjectChipIcon(
+                linkedProject,
+                get(serverEnvironment.configValueAtom(ref.environmentId))?.scratchWorkspaceRoot,
+                () =>
+                  linkedProject
+                    ? get(
+                        projectFaviconUrlAtom({
+                          environmentId: ref.environmentId,
+                          cwd: linkedProject.workspaceRoot,
+                          faviconPath: linkedProject.faviconPath,
+                        }),
+                      )
+                    : null,
+              );
+              if (projectIcon) {
+                return projectIcon.kind === "favicon"
+                  ? projectIcon.uri
+                  : AsyncResult.getOrElse(
+                      get(projectGlyphImageAtom(projectGlyphKey(projectIcon))),
+                      () => null,
+                    );
+              }
+            }
+            const glyph = botChipGlyph(bot);
+            return glyph.kind === "favicon"
+              ? glyph.uri
+              : AsyncResult.getOrElse(
+                  get(projectGlyphImageAtom(projectGlyphKey(glyph))),
+                  () => null,
+                );
+          })()
         : target.botOnly
           ? null
           : get(threadProjectChipIconAtom(threadKey(ref)));

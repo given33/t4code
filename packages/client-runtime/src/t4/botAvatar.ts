@@ -1,3 +1,5 @@
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectIconOverride } from "@t3tools/contracts/project";
 import {
   T4_BOT_WINKFOLD_PACKS,
   type T4BotAvatar,
@@ -246,12 +248,20 @@ export type ResolvedBotAvatarDisplay =
       readonly bgColor: string | null;
     }
   | {
+      readonly kind: "project";
+      readonly projectId: ProjectId;
+    }
+  | {
+      readonly kind: "icon";
+      readonly icon: ProjectIconOverride;
+    }
+  | {
       readonly kind: "monogram";
     };
 
 /**
  * Resolves what avatar to render for a Bot.
- * Explicit Winkfold or Monogram choices always win; legacy Bots without an explicit
+ * Explicit Project, Icon, Winkfold, or Monogram choices always win; legacy Bots without an explicit
  * avatar keep custom monogram text if set, otherwise receive a deterministic Winkfold face.
  */
 export function resolveBotAvatarDisplay(input: {
@@ -262,6 +272,12 @@ export function resolveBotAvatarDisplay(input: {
 }): ResolvedBotAvatarDisplay {
   if (input.avatar?.kind === "monogram") {
     return { kind: "monogram" };
+  }
+  if (input.avatar?.kind === "project") {
+    return { kind: "project", projectId: input.avatar.projectId };
+  }
+  if (input.avatar?.kind === "icon") {
+    return { kind: "icon", icon: input.avatar.icon };
   }
   if (input.avatar?.kind === "winkfold" && isValidBotWinkfoldAvatarId(input.avatar.avatarId)) {
     return {

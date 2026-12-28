@@ -231,6 +231,7 @@ const CommandRow = memo(function CommandRow(props: {
         <MobileBotAvatar
           name={props.item.label}
           seed={props.item.thread.threadId}
+          environmentId={props.item.thread.environmentId}
           avatar={props.item.botAvatar}
           avatarText={props.item.botAvatarText}
           avatarColor={props.item.botAvatarColor}

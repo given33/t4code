@@ -84,6 +84,7 @@ export function MobileBotHeader(props: {
     >
       <MobileBotAvatar
         name={bot.name}
+        environmentId={thread.environmentId}
         avatar={bot.avatar}
         avatarText={bot.avatarText}
         avatarColor={bot.avatarColor}
@@ -299,6 +300,7 @@ export function MobileBotInboxDecisionCard(props: {
             <MobileBotAvatar
               name={card.botName}
               seed={item.botThreadId}
+              environmentId={card.environmentId}
               avatar={bot?.avatar}
               avatarText={bot?.avatarText}
               avatarColor={bot?.avatarColor}

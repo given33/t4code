@@ -87,6 +87,7 @@ function ActivityContent({ result }: { readonly result: T4BotAskResult | T4BotCo
         <MobileBotAvatar
           name={result.botName}
           seed={result.botThreadId}
+          environmentId={result.environmentId}
           avatar={bot?.avatar}
           avatarText={bot?.avatarText}
           avatarColor={bot?.avatarColor}
@@ -175,6 +176,7 @@ function ReceivedTask({
         <MobileBotAvatar
           name={sender.name}
           seed={sender.threadId}
+          environmentId={task.senderEnvironmentId ?? environmentId}
           avatar={sender.avatar}
           avatarText={sender.avatarText}
           avatarColor={sender.avatarColor}

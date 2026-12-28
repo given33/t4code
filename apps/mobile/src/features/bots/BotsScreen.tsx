@@ -82,7 +82,6 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { openSettings } from "../settings/settings-navigation";
 import { MobileBotInboxDecisionCard } from "../threads/t4/BotInboxCard";
 import { MobileBotAvatar } from "./MobileBotAvatar";
-import { MobileBotAvatarPicker } from "./MobileBotAvatarPicker";
 
 export { MobileBotAvatar };
 
@@ -164,6 +163,7 @@ function MobileBotContactRow(props: {
       <MobileBotAvatar
         name={bot.name}
         seed={bot.threadId}
+        environmentId={record.environmentId}
         avatar={bot.avatar}
         avatarText={bot.avatarText}
         avatarColor={bot.avatarColor}
@@ -175,7 +175,7 @@ function MobileBotContactRow(props: {
             numberOfLines={1}
             className="min-w-0 flex-1 font-t3-semibold text-sm text-foreground"
           >
-            {bot.shortName ?? bot.name}
+            {bot.name}
           </Text>
           <View className="shrink-0 flex-row items-center gap-1.5">
             {cached ? (
@@ -266,7 +266,6 @@ function MobileHireBotSheet(props: {
   const [avatar, setAvatar] = useState<T4BotAvatar>(
     () => firstPreset.defaultAvatar ?? pickRandomBotWinkfoldAvatar(),
   );
-  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [avatarText, setAvatarText] = useState(firstPreset.defaultAvatarText);
   const [avatarColor, setAvatarColor] = useState<T4BotAvatarColor>(firstPreset.defaultAvatarColor);
   const [assignedProjectIds, setAssignedProjectIds] = useState<ReadonlyArray<ProjectId>>([]);
@@ -418,16 +417,10 @@ function MobileHireBotSheet(props: {
       }
     }
 
-    const avatarUnsupportedByServer = promoted.value.bot.avatar === undefined;
     pendingHire.current = null;
     setBusy(false);
     if (sentinelError !== null) {
       Dialog.alert(gt`Specialist hired, but sentinel could not start`, sentinelError);
-    } else if (avatarUnsupportedByServer) {
-      Dialog.alert(
-        gt`Bot saved, but custom avatar was not saved`,
-        gt`Update this environment to save custom Bot avatars.`,
-      );
     }
     props.onHired(effectiveEnvId, threadId);
   };
@@ -478,23 +471,16 @@ function MobileHireBotSheet(props: {
           </View>
         </FormSection>
 
-        <FormSection title={gt`Identity & Avatar`}>
+        <FormSection title={gt`Identity`}>
           <View className="flex-row items-center gap-2.5">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={gt`Choose avatar`}
-              disabled={busy}
-              onPress={() => setAvatarPickerOpen((open) => !open)}
-              className="active:opacity-75"
-            >
-              <MobileBotAvatar
-                name={name || gt`New Bot`}
-                avatar={avatar}
-                avatarText={avatarText || null}
-                avatarColor={avatarColor}
-                statusTone="armed"
-              />
-            </Pressable>
+            <MobileBotAvatar
+              name={name || gt`New Bot`}
+              environmentId={effectiveEnvId}
+              avatar={avatar}
+              avatarText={avatarText || null}
+              avatarColor={avatarColor}
+              statusTone="armed"
+            />
             <TextInput
               value={name}
               editable={!busy}
@@ -502,28 +488,7 @@ function MobileHireBotSheet(props: {
               placeholder={gt`Bot name (e.g. Release Assistant)`}
               className="flex-1 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
             />
-            <Button
-              label={gt`Avatar`}
-              size="compact"
-              tone={avatarPickerOpen ? "primary" : "secondary"}
-              disabled={busy}
-              onPress={() => setAvatarPickerOpen((open) => !open)}
-            />
           </View>
-          {avatarPickerOpen ? (
-            <View className="mt-2">
-              <MobileBotAvatarPicker
-                name={name}
-                avatar={avatar}
-                avatarText={avatarText}
-                avatarColor={avatarColor}
-                disabled={busy}
-                onChangeAvatar={setAvatar}
-                onChangeAvatarText={setAvatarText}
-                onChangeAvatarColor={setAvatarColor}
-              />
-            </View>
-          ) : null}
           {canSetShortName ? (
             <TextInput
               value={shortName}

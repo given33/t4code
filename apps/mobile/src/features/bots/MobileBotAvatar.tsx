@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import {
   renderBotWinkfoldSvg,
   resolveBotAvatarDisplay,
@@ -8,12 +10,23 @@ import {
   type BotDutyStatus,
   type T4BotAvatarColor,
 } from "@t3tools/client-runtime/t4/proactive-bots";
+import { groupIconSvg } from "@t3tools/client-runtime/thread-group-editor";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { View } from "react-native";
 import { SvgXml } from "react-native-svg";
 
+import {
+  DashboardProjectFavicon,
+  ProjectFavicon,
+  ProjectIconGlyphView,
+} from "../../components/ProjectFavicon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { AVATAR_SURFACE_CLASSES } from "../../lib/botAvatar";
 import { cn } from "../../lib/cn";
+import { environmentProjects } from "../../state/projects";
+
+const EMPTY_PROJECT_ATOM = Atom.make<EnvironmentProject | null>(null);
 
 const AVATAR_SIZE_SPEC = {
   inline: {
@@ -31,6 +44,7 @@ const AVATAR_SIZE_SPEC = {
 export function MobileBotAvatar(props: {
   readonly name: string;
   readonly seed?: string | null | undefined;
+  readonly environmentId?: EnvironmentId | null | undefined;
   readonly avatar?: T4BotAvatar | null | undefined;
   readonly avatarText?: string | null | undefined;
   readonly avatarColor?: T4BotAvatarColor | undefined;
@@ -45,6 +59,14 @@ export function MobileBotAvatar(props: {
     avatar: props.avatar,
     avatarText: props.avatarText,
   });
+  const linkedProject = useAtomValue(
+    display.kind === "project" && props.environmentId
+      ? environmentProjects.projectAtom({
+          environmentId: props.environmentId,
+          projectId: display.projectId,
+        })
+      : EMPTY_PROJECT_ATOM,
+  );
 
   const workingDot =
     props.statusTone === "working" ? (
@@ -55,6 +77,67 @@ export function MobileBotAvatar(props: {
         )}
       />
     ) : null;
+
+  if (display.kind === "project" && linkedProject !== null) {
+    const usesGlyphSurface =
+      linkedProject.projectIcon?.kind === "lucide" || linkedProject.projectIcon?.kind === "emoji";
+    const innerSize = usesGlyphSurface ? Math.round(spec.px * 0.68) : spec.px;
+    return (
+      <View className={cn("relative shrink-0 items-center justify-center", spec.boxClass)}>
+        <View
+          className={cn(
+            "items-center justify-center overflow-hidden border border-border/50",
+            spec.boxClass,
+            usesGlyphSurface && "bg-card",
+          )}
+          style={{ width: spec.px, height: spec.px }}
+        >
+          <ProjectFavicon
+            environmentId={linkedProject.environmentId}
+            workspaceRoot={linkedProject.workspaceRoot}
+            faviconPath={linkedProject.faviconPath}
+            projectIcon={linkedProject.projectIcon}
+            projectTitle={linkedProject.title}
+            size={innerSize}
+          />
+        </View>
+        {workingDot}
+      </View>
+    );
+  }
+
+  if (display.kind === "icon") {
+    const icon = display.icon;
+    const usesGlyphSurface = icon.kind === "lucide" || icon.kind === "emoji";
+    return (
+      <View className={cn("relative shrink-0 items-center justify-center", spec.boxClass)}>
+        <View
+          className={cn(
+            "items-center justify-center overflow-hidden border border-border/50",
+            spec.boxClass,
+            usesGlyphSurface && "bg-card",
+          )}
+          style={{ width: spec.px, height: spec.px }}
+        >
+          {icon.kind === "dashboard-icon" ? (
+            <DashboardProjectFavicon icon={icon} projectTitle={icon.name} size={spec.px} />
+          ) : icon.kind === "lucide" ? (
+            <SvgXml
+              xml={groupIconSvg(icon)}
+              width={Math.round(spec.px * 0.62)}
+              height={Math.round(spec.px * 0.62)}
+            />
+          ) : (
+            <ProjectIconGlyphView
+              glyph={icon}
+              size={icon.kind === "emoji" ? Math.round(spec.px * 0.72) : spec.px}
+            />
+          )}
+        </View>
+        {workingDot}
+      </View>
+    );
+  }
 
   if (display.kind === "winkfold") {
     const xml = renderBotWinkfoldSvg({

@@ -57,6 +57,7 @@ export function BotHome(props: {
         >
           <BotAvatarBadge
             name={bot.name}
+            environmentId={environmentId}
             avatar={bot.avatar}
             avatarText={bot.avatarText}
             avatarColor={bot.avatarColor}

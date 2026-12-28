@@ -393,6 +393,9 @@ function BotDutyForm(props: {
   const supportsShortName =
     useAtomValue(environmentServerConfigsAtom).get(props.environmentId)?.environment.capabilities
       .botShortNames === true;
+  const supportsRichAvatars =
+    useAtomValue(environmentServerConfigsAtom).get(props.environmentId)?.environment.capabilities
+      .botRichAvatars === true;
   const [draftSlug, setDraftSlug] = useState<string | null>(null);
   const [draftRoleSubtitle, setDraftRoleSubtitle] = useState<string | null>(null);
   const [draftAvatar, setDraftAvatar] = useState<T4BotAvatar | null | undefined>(undefined);
@@ -740,6 +743,7 @@ function BotDutyForm(props: {
             <BotAvatarBadge
               name={name}
               seed={props.threadId}
+              environmentId={props.environmentId}
               avatar={avatar}
               avatarText={avatarText || null}
               avatarColor={avatarColor}
@@ -1353,6 +1357,9 @@ function BotDutyForm(props: {
               <BotAvatarPicker
                 name={name}
                 seed={props.threadId}
+                environmentId={props.environmentId}
+                assignedProjectIds={assignedProjectIds}
+                supportsRichAvatars={supportsRichAvatars}
                 avatar={avatar}
                 avatarText={avatarText}
                 avatarColor={avatarColor}
@@ -1787,6 +1794,9 @@ export function HireBotDialogHost() {
   const canSetShortName =
     effectiveEnvId !== null &&
     serverConfigs.get(effectiveEnvId)?.environment.capabilities.botShortNames === true;
+  const canSetRichAvatars =
+    effectiveEnvId !== null &&
+    serverConfigs.get(effectiveEnvId)?.environment.capabilities.botRichAvatars === true;
   const [roleSubtitle, setRoleSubtitle] = useState(() =>
     formatBotPlaybookDefaultSubtitle(initialPreset.id, m),
   );
@@ -1806,6 +1816,7 @@ export function HireBotDialogHost() {
     setSelectedEnvId(environmentId);
     setAssignedProjectIds([]);
     setPeerEnvironmentIds([]);
+    setAvatar((current) => (current.kind === "project" ? pickRandomBotWinkfoldAvatar() : current));
   };
 
   const selectPreset = (preset: T4BotPlaybookPreset) => {
@@ -1911,7 +1922,10 @@ export function HireBotDialogHost() {
         roleSubtitle: roleSubtitle.trim(),
         avatarText: avatarText.trim() ? avatarText.trim().slice(0, 4) : null,
         avatarColor,
-        avatar,
+        avatar:
+          !canSetRichAvatars && (avatar.kind === "project" || avatar.kind === "icon")
+            ? pickRandomBotWinkfoldAvatar()
+            : avatar,
         enabled: true,
         autonomyLevel: preset.autonomyLevel,
         charterMd: preset.charterMd,
@@ -2070,6 +2084,7 @@ export function HireBotDialogHost() {
               >
                 <BotAvatarBadge
                   name={name || gt`New Bot`}
+                  environmentId={effectiveEnvId}
                   avatar={avatar}
                   avatarText={avatarText || null}
                   avatarColor={avatarColor}
@@ -2134,6 +2149,9 @@ export function HireBotDialogHost() {
             {avatarPickerOpen ? (
               <BotAvatarPicker
                 name={name}
+                environmentId={effectiveEnvId}
+                assignedProjectIds={assignedProjectIds}
+                supportsRichAvatars={canSetRichAvatars}
                 avatar={avatar}
                 avatarText={avatarText}
                 avatarColor={avatarColor}

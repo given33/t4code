@@ -50,6 +50,7 @@ export function ThreadNameLink(props: {
         <BotAvatarBadge
           name={bot.name}
           seed={bot.threadId}
+          environmentId={ref.environmentId}
           avatar={bot.avatar}
           avatarText={bot.avatarText}
           avatarColor={bot.avatarColor}
