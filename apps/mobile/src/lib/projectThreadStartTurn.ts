@@ -10,7 +10,7 @@ import {
 } from "@t3tools/client-runtime/operations";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
-import { mSource, msg } from "gt-react-native";
+import { mSource, msg, plural, part } from "gt-react-native";
 
 import type { MessageResolver } from "../i18n/messages";
 import type { UploadedMobileAttachment } from "./attachmentUpload";
@@ -104,4 +104,23 @@ export function deriveThreadTitleFromPrompt(
   const cut = Array.from(title.slice(0, splitsSurrogatePair(title, 69) ? 68 : 69)).length;
   const end = graphemeCutIndex(characters, cut);
   return `${trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "")}...`;
+}
+
+/** Titles a new task the server has not created yet; one with only attachments shows their count. */
+export function deriveUnsentThreadTitle(
+  input: { readonly text: string; readonly attachments: ReadonlyArray<unknown> },
+  resolve: MessageResolver = mSource,
+): string {
+  if (input.text.trim().length > 0 || input.attachments.length === 0) {
+    return deriveThreadTitleFromPrompt(input.text, resolve);
+  }
+  return resolve(
+    msg`${plural(
+      { count: input.attachments.length },
+      {
+        one: part`${{ count: input.attachments.length }} attachment`,
+        other: part`${{ count: input.attachments.length }} attachments`,
+      },
+    )}`,
+  );
 }

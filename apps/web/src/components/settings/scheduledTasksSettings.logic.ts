@@ -1,6 +1,8 @@
-import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { EnvironmentId, ProjectId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { EnvironmentId, ScheduledTaskId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { RuntimeMode, ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import {
   isWebhookDedupeTemplate,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
@@ -11,7 +13,6 @@ import {
   type ScheduledTaskSendMode,
   type ScheduledTaskUpsertSchedule,
 } from "@t3tools/contracts/scheduledTask";
-import { type TimestampFormat } from "@t3tools/contracts/settings";
 import {
   parseMaxDeliveryAge,
   parseWebhookFilterDrafts,
@@ -24,6 +25,7 @@ import {
 } from "@t3tools/client-runtime/scheduled-task-webhook";
 import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { weekdayShortLabel as sharedWeekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
+import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { type M, mSource, getLocale, msg, type Msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -57,10 +59,12 @@ export function scheduleLabel(
       ? resolve(msg`Every ${{ minutes }} min`)
       : resolve(msg`Every ${{ seconds: Math.round(schedule.everyMs / 1000) }} sec`);
   }
-  const weekdays = schedule.weekdays ?? [];
+  const weekdays = [...new Set(schedule.weekdays ?? [])]
+    .filter((day) => day >= 0 && day <= 6)
+    .toSorted((a, b) => a - b);
   const time = formatTimeOfDay(schedule.timeOfDay, timestampFormat);
   const zone = scheduleTimeZoneLabel(timeZone, runAt);
-  if (weekdays.length === 0) {
+  if (weekdays.length === 0 || weekdays.length === 7) {
     return zone === undefined
       ? resolve(msg`Daily at ${{ time }}`)
       : resolve(msg`Daily at ${{ time }} ${{ zone }}`);
@@ -70,9 +74,7 @@ export function scheduleLabel(
       ? resolve(msg`Weekdays at ${{ time }}`)
       : resolve(msg`Weekdays at ${{ time }} ${{ zone }}`);
   }
-  const days = weekdays
-    .map((day) => (day >= 0 && day <= 6 ? weekdayShortLabel(day, locale) : ""))
-    .join(", ");
+  const days = weekdays.map((day) => weekdayShortLabel(day, locale)).join(", ");
   return zone === undefined
     ? resolve(msg`${{ days }} at ${{ time }}`)
     : resolve(msg`${{ days }} at ${{ time }} ${{ zone }}`);
@@ -92,13 +94,21 @@ export function matchesScheduledTaskScope(
   return true;
 }
 
-export function validateScheduledTasksSearch(raw: Record<string, unknown>) {
+const decodeEnvironmentId = Schema.decodeUnknownOption(EnvironmentId);
+const decodeScheduledTaskId = Schema.decodeUnknownOption(ScheduledTaskId);
+
+export function validateScheduledTasksSearch(raw: Record<string, unknown>): {
+  environmentId?: EnvironmentId | undefined;
+  taskId?: ScheduledTaskId | undefined;
+} {
+  // A present but invalid key decodes to explicit undefined so the router's search merge cannot
+  // keep the raw value; an absent key stays absent so retainSettingsScope still carries the scope.
   return {
-    ...(typeof raw.environmentId === "string" && raw.environmentId.trim()
-      ? { environmentId: EnvironmentId.make(raw.environmentId) }
+    ...(Object.hasOwn(raw, "environmentId")
+      ? { environmentId: Option.getOrUndefined(decodeEnvironmentId(raw.environmentId)) }
       : {}),
-    ...(typeof raw.taskId === "string" && raw.taskId.trim()
-      ? { taskId: ScheduledTaskId.make(raw.taskId) }
+    ...(Object.hasOwn(raw, "taskId")
+      ? { taskId: Option.getOrUndefined(decodeScheduledTaskId(raw.taskId)) }
       : {}),
   };
 }

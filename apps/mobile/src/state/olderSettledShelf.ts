@@ -9,7 +9,7 @@ import {
   type OlderSettledScope,
 } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { appAtomRegistry } from "./atom-registry";
 import { olderSettledThreads, threadFamilies } from "./threads";
@@ -57,30 +57,19 @@ export function useOlderSettledShelf(input: {
     };
   }, [shelfKey]);
 
+  const olderOf = (environmentId: EnvironmentId) => shelf.get(environmentId)?.older ?? null;
   const pagesOf = (environmentId: EnvironmentId) => shelf.get(environmentId)?.pages;
-  const frontier = useMemo(() => settledShelfFrontier([...shelf.values()]), [shelf]);
-  const isListed = useCallback(
-    (thread: EnvironmentThreadShell) => isListedSettledThread(thread.source, frontier),
-    [frontier],
-  );
-  const unloadedCount = useCallback(
-    (threads: ReadonlyArray<EnvironmentThreadShell>) =>
-      unloadedOlderSettledCount({
-        olderSettled: (environmentId: EnvironmentId) => shelf.get(environmentId)?.older ?? null,
-        scopes,
-        threads,
-      }),
-    [shelf, scopes],
-  );
+  const frontier = settledShelfFrontier([...shelf.values()]);
   const loaded = shelfScopes.filter(({ pages }) => pages > 0);
   return {
     environments: shelf,
     visibleCount: input.expanded ? input.visibleCount : 0,
     pages,
     grow: (next: ReadonlyMap<EnvironmentId, number>) => setRequested({ scopeKey, pages: next }),
-    isListed,
+    isListed: (thread: EnvironmentThreadShell) => isListedSettledThread(thread.source, frontier),
     /** Older settled threads in scope that are not local; add it to the local Settled rows. */
-    unloadedCount,
+    unloadedCount: (threads: ReadonlyArray<EnvironmentThreadShell>) =>
+      unloadedOlderSettledCount({ olderSettled: olderOf, scopes, threads }),
     loading: loaded.some(({ scope }) => pagesOf(scope.environmentId)?.status === "pending"),
     failed: loaded.some(({ scope }) => pagesOf(scope.environmentId)?.status === "failed"),
     retry: () => {

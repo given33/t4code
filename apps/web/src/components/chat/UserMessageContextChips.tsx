@@ -42,7 +42,6 @@ import { MessageCircleIcon, MousePointerClickIcon, PaintbrushIcon } from "lucide
 import { buildExpandedImagePreview } from "./ExpandedImagePreview";
 import { WorkspaceEntryIcon, WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
 import { TerminalContextInlineChip } from "./TerminalContextInlineChip";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   ContextChipPopover as UserMessageContextPopover,
   FileChip,
@@ -70,6 +69,7 @@ import {
 import { preloadChunk, trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { userMessageFileLabel } from "./TimelineUserMessageRow.logic";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const loadUserMessageReviewCommentCard = () => import("./UserMessageReviewCommentCard");
 
@@ -147,38 +147,39 @@ function UserMessageMentionChip(props: {
     resolvePathLinkTarget(props.record.path, ctx.workspaceRoot ?? ""),
   );
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <ContextChip
-            {...nativeDrag}
-            kind={documentChipKindForFileName(props.record.path) ?? "mention"}
-            render={<button type="button" />}
-            aria-label={gt`Preview ${{ name: props.record.path }}`}
-            data-markdown-copy={props.copyMarkdown}
-            onClick={() => {
-              if (ctx.threadRef)
-                useRightPanelStore.getState().openFile(ctx.threadRef, props.record.path);
-            }}
-          >
-            <WorkspaceEntryIcon
-              path={props.record.path}
-              environmentId={ctx.activeThreadEnvironmentId}
-              cwd={ctx.workspaceRoot}
-              theme={ctx.resolvedTheme}
-            />
-            <ContextChipLabel>{props.record.label}</ContextChipLabel>
-          </ContextChip>
-        }
-      />
-      <TooltipPopup className="pointer-events-auto select-text">
-        <WorkspaceEntryTooltip
-          path={props.record.path}
-          environmentId={ctx.activeThreadEnvironmentId}
-          cwd={ctx.workspaceRoot}
-        />
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <ContextChip
+          {...nativeDrag}
+          kind={documentChipKindForFileName(props.record.path) ?? "mention"}
+          render={<button type="button" />}
+          aria-label={gt`Preview ${{ name: props.record.path }}`}
+          data-markdown-copy={props.copyMarkdown}
+          onClick={() => {
+            if (ctx.threadRef)
+              useRightPanelStore.getState().openFile(ctx.threadRef, props.record.path);
+          }}
+        >
+          <WorkspaceEntryIcon
+            path={props.record.path}
+            environmentId={ctx.activeThreadEnvironmentId}
+            cwd={ctx.workspaceRoot}
+            theme={ctx.resolvedTheme}
+          />
+          <ContextChipLabel>{props.record.label}</ContextChipLabel>
+        </ContextChip>
+      }
+      label={
+        <>
+          <WorkspaceEntryTooltip
+            path={props.record.path}
+            environmentId={ctx.activeThreadEnvironmentId}
+            cwd={ctx.workspaceRoot}
+          />
+        </>
+      }
+      className="pointer-events-auto"
+    />
   );
 }
 

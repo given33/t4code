@@ -110,34 +110,13 @@ function exitQueuedRunEdit(threadKey: string, edit: QueuedRunEdit): void {
   const editDraftKey = queuedEditDraftKey(threadKey, edit.runId);
   const editDraft = getComposerDraftSnapshot(editDraftKey);
   const threadDraft = getComposerDraftSnapshot(threadKey);
-  // The started message keeps its own attachments, so their chips (including pasted copies that
-  // received a new contextId) must not follow the edit back.
-  const startedAttachmentIds = new Set([
-    ...edit.existingAttachments.map((attachment) => attachment.id),
-    ...attachmentIdsInContext(edit.context),
-  ]);
-  const startedContextIds = new Set([
-    ...(edit.context?.records.flatMap((record) =>
-      "attachmentId" in record ? [record.contextId] : [],
-    ) ?? []),
-    ...(editDraft.context?.records.flatMap((record) =>
-      "attachmentId" in record && startedAttachmentIds.has(record.attachmentId)
-        ? [record.contextId]
-        : [],
-    ) ?? []),
-  ]);
+  // The started message keeps its own attachments, so their chips must not follow the edit back.
+  const startedIds = new Set(
+    edit.context?.records.flatMap((record) => ("attachmentId" in record ? [record.contextId] : [])),
+  );
   const recoveredText = replaceComposerContextReferences(editDraft.text, (ref) =>
-    startedContextIds.has(ref.contextId) ? "" : ref.source,
+    startedIds.has(ref.contextId) ? "" : ref.source,
   );
-  const recoveredContextRecords = editDraft.context?.records.filter(
-    (record) =>
-      !startedContextIds.has(record.contextId) &&
-      !("attachmentId" in record && startedAttachmentIds.has(record.attachmentId)),
-  );
-  const recoveredContext =
-    recoveredContextRecords && recoveredContextRecords.length > 0
-      ? { version: 1 as const, records: recoveredContextRecords }
-      : undefined;
   const importing = hasComposerAttachmentImports(editDraftKey);
   const editRestorable =
     recoveredText.trim().length > 0 || editDraft.attachments.length > 0 || importing;
@@ -165,7 +144,7 @@ function exitQueuedRunEdit(threadKey: string, edit: QueuedRunEdit): void {
     mergeComposerDraftContent(threadKey, {
       text: recoveredText,
       attachments: editDraft.attachments,
-      ...(recoveredContext ? { context: recoveredContext } : {}),
+      ...(editDraft.context ? { context: editDraft.context } : {}),
     }).catch((error: unknown) => {
       console.warn("[queued-run-edit] could not persist the recovered edit", error);
     });

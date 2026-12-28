@@ -1486,7 +1486,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         liveStatus={leaseLiveStatus}
         onOpenList={openLinkedItems}
         side="right"
-        hideRows={props.preview}
         onActivate={() => {
           if (!props.isRouteThread) onThreadActivate(threadRef);
         }}

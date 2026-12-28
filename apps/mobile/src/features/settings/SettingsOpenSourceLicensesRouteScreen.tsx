@@ -51,6 +51,7 @@ function LicenseRow(props: {
 
 export function SettingsOpenSourceLicensesRouteScreen() {
   const gt = useGT();
+  const messages = useMessages();
   const navigation = useNavigation();
   const [query, setQuery] = useState("");
   const search = {
@@ -63,7 +64,7 @@ export function SettingsOpenSourceLicensesRouteScreen() {
   const paddingBottom = useSearchListBottomInset(search);
   const manifest = useMobileThirdPartyLicenses();
   const entries = manifest?.entries ?? [];
-  const filteredEntries = filterThirdPartyLicenseEntries(entries, query);
+  const filteredEntries = filterThirdPartyLicenseEntries(entries, query, messages);
   const renderItem = ({ item }: { readonly item: ThirdPartyLicenseEntry }) => (
     <LicenseRow
       entry={item}

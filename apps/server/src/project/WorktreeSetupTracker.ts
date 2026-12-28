@@ -22,7 +22,13 @@ import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+
+export class WorkspaceRetryStopped extends Context.Reference<Effect.Effect<boolean>>(
+  "t3/project/WorktreeSetupTracker/WorkspaceRetryStopped",
+  { defaultValue: () => Effect.succeed(false) },
+) {}
 
 export class WorktreeSetupTracker extends Context.Service<
   WorktreeSetupTracker,
@@ -71,6 +77,14 @@ export class WorktreeSetupTracker extends Context.Service<
     readonly failWorkspace: (threadId: ThreadId, detail: string) => Effect.Effect<void>;
     readonly clearWorkspaceFailure: (threadId: ThreadId) => Effect.Effect<void>;
     readonly workspaceFailure: (threadId: ThreadId) => Effect.Effect<string | null>;
+    readonly trackWorkspaceRetry: (
+      threadId: ThreadId,
+    ) => Effect.Effect<
+      { readonly awaitStop: Effect.Effect<void>; readonly isStopped: Effect.Effect<boolean> },
+      never,
+      Scope.Scope
+    >;
+    readonly stopWorkspaceRetries: (threadId: ThreadId) => Effect.Effect<void>;
     readonly get: (threadId: ThreadId) => Effect.Effect<WorktreeSetupSnapshot | null>;
     readonly stream: (
       input: WorktreeSetupSubscribeInput,
@@ -102,6 +116,7 @@ export const make = Effect.gen(function* () {
     ThreadId,
     { count: number; readonly released: Deferred.Deferred<void> }
   >();
+  const workspaceRetries = new Map<ThreadId, Set<Deferred.Deferred<void>>>();
   const workspaceFailures = new Map<ThreadId, string>();
   const changes = yield* PubSub.unbounded<{
     readonly threadId: ThreadId;
@@ -355,6 +370,40 @@ export const make = Effect.gen(function* () {
   const workspaceFailure = (threadId: ThreadId) =>
     Effect.sync(() => workspaceFailures.get(threadId) ?? null);
 
+  const trackWorkspaceRetry = Effect.fn("WorktreeSetupTracker.trackWorkspaceRetry")(function* (
+    threadId: ThreadId,
+  ) {
+    const stopped = yield* Effect.acquireRelease(
+      Effect.sync(() => {
+        const stopped = Deferred.makeUnsafe<void>();
+        let retries = workspaceRetries.get(threadId);
+        if (retries === undefined) workspaceRetries.set(threadId, (retries = new Set()));
+        retries.add(stopped);
+        return stopped;
+      }),
+      (stopped) =>
+        Effect.sync(() => {
+          const retries = workspaceRetries.get(threadId);
+          retries?.delete(stopped);
+          if (retries?.size === 0) workspaceRetries.delete(threadId);
+        }),
+    );
+    return {
+      awaitStop: Deferred.await(stopped),
+      isStopped: Deferred.isDone(stopped),
+    };
+  });
+
+  const stopWorkspaceRetries = Effect.fn("WorktreeSetupTracker.stopWorkspaceRetries")(function* (
+    threadId: ThreadId,
+  ) {
+    yield* Effect.sync(() => {
+      for (const stopped of workspaceRetries.get(threadId) ?? []) {
+        Deferred.doneUnsafe(stopped, Effect.void);
+      }
+    });
+  });
+
   // One-slot sliding mailboxes bound slow WebSockets to the newest setup snapshot.
   const stream: WorktreeSetupTracker["Service"]["stream"] = ({ threadId, includeProjectCheck }) =>
     Stream.callback<WorktreeSetupSnapshot | null>(
@@ -401,6 +450,8 @@ export const make = Effect.gen(function* () {
     failWorkspace,
     clearWorkspaceFailure,
     workspaceFailure,
+    trackWorkspaceRetry,
+    stopWorkspaceRetries,
     get,
     stream,
   });

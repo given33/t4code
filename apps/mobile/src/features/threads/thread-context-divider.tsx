@@ -122,7 +122,7 @@ export function ThreadStatusLine(props: {
       )}
       {action ? (
         <>
-          <Text className="text-xs text-foreground-muted">/</Text>
+          <Text className="text-xs text-foreground-muted">·</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={action.accessibilityLabel}

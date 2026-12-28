@@ -581,26 +581,25 @@ const make = Effect.gen(function* () {
       // Only ::1 is probed: a dual-stack :: probe collides with this very 127.0.0.1 bind.
       const bindEphemeral = Effect.gen(function* () {
         const rejected = yield* Scope.fork(scope);
-        return yield* Effect.gen(function* () {
-          for (let attempt = 0; attempt < EPHEMERAL_BIND_ATTEMPTS; attempt++) {
-            const kept = yield* Scope.fork(scope);
-            const server = yield* bind(0, kept);
-            const port = (server.address as NetAddress.InetAddress).port;
-            if (yield* net.canListenOnHost(port, "::1")) {
-              return server;
-            }
-            yield* Scope.addFinalizer(rejected, Scope.close(kept, Exit.void));
+        for (let attempt = 0; attempt < EPHEMERAL_BIND_ATTEMPTS; attempt++) {
+          const kept = yield* Scope.fork(scope);
+          const server = yield* bind(0, kept);
+          const port = (server.address as NetAddress.InetAddress).port;
+          if (yield* net.canListenOnHost(port, "::1")) {
+            yield* Scope.close(rejected, Exit.void);
+            return server;
           }
-          return yield* new NetService.NetError({
-            message: "Every ephemeral port tried is already served over IPv6 here.",
-          });
-        }).pipe(Effect.ensuring(Scope.close(rejected, Exit.void)));
+          yield* Scope.addFinalizer(rejected, Scope.close(kept, Exit.void));
+        }
+        return yield* new NetService.NetError({
+          message: "Every ephemeral port tried is already served over IPv6 here.",
+        });
       });
       const server = yield* (
-        (yield* servedOverIpv6(remotePort))
-          ? bindEphemeral
-          : bind(remotePort).pipe(Effect.catch(() => bindEphemeral))
+        (yield* servedOverIpv6(remotePort)) ? bindEphemeral : bind(remotePort)
       ).pipe(
+        // Taken here, or privileged: any free port still reaches the environment's.
+        Effect.catch(() => bindEphemeral),
         Effect.onError(() => Scope.close(scope, Exit.void)),
         Effect.mapError(
           (cause) => new LoopbackTunnelForwardError({ environmentId, port: remotePort, cause }),

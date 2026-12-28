@@ -49,7 +49,7 @@ export function parseDelimitedPreview(
   let rowStart = stripBom && text.charCodeAt(0) === 0xfeff ? 1 : 0;
   // At the start of a file, skip blank lines so the first nonempty record is the header.
   // Worker pages pass stripBom: false and can start on an interior blank record.
-  if (stripBom) while (text[rowStart] === "\r" || text[rowStart] === "\n") rowStart++;
+  while (stripBom && (text[rowStart] === "\r" || text[rowStart] === "\n")) rowStart++;
   const endCell = () => {
     if (cell.length > maxCellLength) {
       let end = maxCellLength;

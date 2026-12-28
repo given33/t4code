@@ -1,6 +1,18 @@
-import { isIntermediateCheckpointBaseline } from "@t3tools/contracts/orchestrationV2";
-import { CheckpointId, MessageId, NodeId } from "@t3tools/contracts/baseSchemas";
-import { OrchestrationV2Checkpoint, OrchestrationV2CheckpointFileTotals, OrchestrationV2ConversationMessage, OrchestrationV2DomainEvent, OrchestrationV2ContextHandoff, OrchestrationV2ProjectedTurnItem, OrchestrationV2StoredEvent, OrchestrationV2Subagent, OrchestrationV2ThreadProjection, OrchestrationV2ThreadStreamItem, OrchestrationV2TurnItem, OrchestrationV2TurnItemStatus } from "@t3tools/contracts/orchestrationV2";
+import type { CheckpointId, MessageId, NodeId } from "@t3tools/contracts/baseSchemas";
+import {
+  isIntermediateCheckpointBaseline,
+  type OrchestrationV2Checkpoint,
+  type OrchestrationV2CheckpointFileTotals,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2ContextHandoff,
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2StoredEvent,
+  type OrchestrationV2Subagent,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2ThreadStreamItem,
+  type OrchestrationV2TurnItem,
+  type OrchestrationV2TurnItemStatus,
+} from "@t3tools/contracts/orchestrationV2";
 import {
   dedupeSubagentBodies,
   dedupeTurnItemBodies,
@@ -459,6 +471,11 @@ function capCheckpointItemFiles(item: OrchestrationV2TurnItem): OrchestrationV2T
 
 function projectTurnItemForWireBase(item: OrchestrationV2TurnItem): OrchestrationV2TurnItem {
   switch (item.type) {
+    case "notification": {
+      if (item.source.kind !== "command") return item;
+      const detail = truncateDetail(item.detail);
+      return detail === item.detail ? item : { ...item, detail, detailTruncated: true };
+    }
     case "checkpoint":
       return capCheckpointFiles(item);
     case "handoff": {
@@ -491,7 +508,7 @@ function projectTurnItemForWireBase(item: OrchestrationV2TurnItem): Orchestratio
       };
     case "dynamic_tool": {
       const { output: rawOutput, ...projected } = item;
-      const output = compactDynamicToolOutput(rawOutput);
+      const output = compactDynamicToolOutput(rawOutput, item.toolName);
       return {
         ...projected,
         input: summarizeDynamicValue(item.input),
@@ -616,6 +633,10 @@ export const isToolOutputExpired = (item: OrchestrationV2TurnItem): boolean =>
 
 export function projectTurnItemForDetail(item: OrchestrationV2TurnItem): OrchestrationV2TurnItem {
   switch (item.type) {
+    case "notification":
+      return item.source.kind === "command" && item.detail !== undefined
+        ? { ...item, detail: truncateDetail(item.detail, MAX_ON_DEMAND_BYTES) ?? "" }
+        : item;
     case "command_execution":
       return {
         ...item,
@@ -688,14 +709,6 @@ export function projectContextHandoffForWire(
   };
 }
 
-function projectMessageForWire(
-  message: OrchestrationV2ConversationMessage,
-): OrchestrationV2ConversationMessage {
-  if (message.sentFrom === undefined) return message;
-  const { sentFrom: _sentFrom, ...projected } = message;
-  return projected;
-}
-
 export function projectThreadProjectionForWire(
   projection: OrchestrationV2ThreadProjection,
   options?: WireProjectionOptions,
@@ -711,7 +724,6 @@ export function projectThreadProjectionForWire(
   };
   return {
     ...projection,
-    messages: projection.messages.map(projectMessageForWire),
     checkpoints: projection.checkpoints.map(projectRewindCheckpoint),
     contextHandoffs: projection.contextHandoffs.map(projectContextHandoffForWire),
     ...(options?.compactItemBodies === true
@@ -728,10 +740,6 @@ export function projectThreadProjectionForWire(
 export function projectDomainEventForWire(
   event: OrchestrationV2DomainEvent,
 ): OrchestrationV2DomainEvent {
-  if (event.type === "message.updated") {
-    const payload = projectMessageForWire(event.payload);
-    return payload === event.payload ? event : { ...event, payload };
-  }
   return event.type === "turn-item.updated"
     ? { ...event, payload: projectTurnItemForWire(event.payload) }
     : event.type === "context-handoff.updated"

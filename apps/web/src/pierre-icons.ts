@@ -56,10 +56,9 @@ const LANGUAGE_FILE_NAMES: Record<string, string> = {
 
 export function syntheticFileNameForLanguageId(languageId: string): string {
   const normalized = languageId.toLowerCase();
-  return (
-    LANGUAGE_FILE_NAMES[normalized] ??
-    `file.${LANGUAGE_EXTENSION_ALIASES[normalized] ?? normalized}`
-  );
+  const lookup = (names: Record<string, string>) =>
+    Object.hasOwn(names, normalized) ? names[normalized] : undefined;
+  return lookup(LANGUAGE_FILE_NAMES) ?? `file.${lookup(LANGUAGE_EXTENSION_ALIASES) ?? normalized}`;
 }
 
 export function resolvePierreIconForEntry(
@@ -70,10 +69,7 @@ export function resolvePierreIconForEntry(
   if (kind === "directory") return null;
   const icon = resolveFileIcon(pathValue);
   return icon?.token === "default" && mimeType
-    ? completeIconResolver.resolveIcon(
-        "file-tree-icon-file",
-        fileIconPathForMimeType(pathValue, mimeType),
-      )
+    ? resolveFileIcon(fileIconPathForMimeType(pathValue, mimeType))
     : icon;
 }
 

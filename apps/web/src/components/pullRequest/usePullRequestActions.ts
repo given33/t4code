@@ -6,7 +6,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   PullRequestAction,
   PullRequestDetail,
@@ -399,15 +399,15 @@ export function writeHandoffToComposer(
 type PreparedCheckout = Awaited<
   ReturnType<ReturnType<typeof usePreparePullRequestThreadAction>["run"]>
 >;
+type DraftCheckoutResult = PreparedCheckout | { readonly _tag: "Cancelled" };
 
 /**
  * Moves the draft opened for a checkout onto it once it is ready, keeping whatever the user
  * typed meanwhile. A send from that draft waits for this so it starts in the checkout.
  */
-type DraftCheckoutResult = PreparedCheckout | { readonly _tag: "Cancelled" };
-
 export function prepareDraftCheckout(
   draftId: DraftId,
+  projectRef: ScopedProjectRef,
   mode: "local" | "worktree",
   checkout: Promise<PreparedCheckout>,
   signal?: AbortSignal,
@@ -420,7 +420,7 @@ export function prepareDraftCheckout(
     .then(
       (prepared) => {
         signal?.removeEventListener("abort", onAbort);
-        if (signal?.aborted) return resolve({ _tag: "Cancelled" });
+        if (!isCurrent() || signal?.aborted) return resolve({ _tag: "Cancelled" });
         if (prepared._tag === "Failure") return resolve(prepared);
         const { branch, worktreePath, pullRequest } = prepared.value;
         // A waiting send resumes right after this and must render the checkout first.
@@ -438,12 +438,16 @@ export function prepareDraftCheckout(
       },
       (error) => {
         signal?.removeEventListener("abort", onAbort);
-        if (signal?.aborted) return resolve({ _tag: "Cancelled" });
+        if (!isCurrent() || signal?.aborted) return resolve({ _tag: "Cancelled" });
         reject(error);
       },
     )
     .catch(reject);
-  trackPendingDraftCheckout(draftId, result);
+  const isCurrent = trackPendingDraftCheckout(
+    draftId,
+    projectRef,
+    result.then((prepared) => prepared._tag === "Success"),
+  );
   return result;
 }
 
@@ -523,7 +527,13 @@ export function usePullRequestHandoffs({
       mode,
       threadId: opened.threadId,
     });
-    const prepared = await prepareDraftCheckout(opened.draftId, mode, checkout, cancel.signal);
+    const prepared = await prepareDraftCheckout(
+      opened.draftId,
+      projectRef,
+      mode,
+      checkout,
+      cancel.signal,
+    );
     if (cancel.signal.aborted || prepared._tag === "Cancelled") {
       if (!cancel.signal.aborted) toastManager.close(toastId);
       // Dismissal frees the draft, but the server checkout runs on and a retry would race it.
@@ -533,8 +543,8 @@ export function usePullRequestHandoffs({
       );
       return;
     }
+    setHandoff(null);
     if (prepared._tag === "Failure") {
-      setHandoff(null);
       toastManager.update(toastId, {
         type: "error",
         title: m(
@@ -554,7 +564,6 @@ export function usePullRequestHandoffs({
       });
       return "failed";
     }
-    setHandoff(null);
     if (task === null) {
       toastManager.update(
         toastId,

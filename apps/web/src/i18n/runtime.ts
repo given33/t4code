@@ -32,17 +32,12 @@ function applyFormatting(next: string | undefined) {
   for (const listener of listeners) listener();
 }
 
-let appliedLanguageSetting: string | undefined;
-
-function applyLanguageSetting(force = false): void {
-  const language = getClientSettings().language;
-  if (!force && language === appliedLanguageSetting) return;
-  appliedLanguageSetting = language;
+function applyLanguageSetting(): void {
   // Not desktopBridge.getSystemLocale(): that is the regional/time locale, not the UI language.
   const selection = resolveWebLocaleSelection(
-    language,
+    getClientSettings().language,
     navigator.languages,
-    language === "system" ? window.desktopBridge?.getPreferredSystemLanguages() : undefined,
+    window.desktopBridge?.getPreferredSystemLanguages(),
   );
   if (
     requested?.catalogLocale === selection.catalogLocale &&
@@ -58,9 +53,9 @@ export function startI18n(): void {
   onLocaleChange((locale) => {
     if (requested?.catalogLocale === locale) applyFormatting(requested.formattingLocale);
   });
-  subscribeClientSettings(() => applyLanguageSetting(false));
-  window.addEventListener("languagechange", () => applyLanguageSetting(true));
-  applyLanguageSetting(true);
+  subscribeClientSettings(applyLanguageSetting);
+  window.addEventListener("languagechange", applyLanguageSetting);
+  applyLanguageSetting();
 }
 
 export async function whenLocaleReady(): Promise<void> {

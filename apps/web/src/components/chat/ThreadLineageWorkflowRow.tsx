@@ -8,7 +8,7 @@ import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
-import { msg, T, useGT, useMessages, part, plural, type Msg } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { ChevronDownIcon, SquareIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -21,7 +21,8 @@ import { cn } from "../../lib/utils";
 import { textDirection } from "~/textDirection";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { CollapsibleSectionHeader, SectionHeaderStatus } from "../ui/collapsible-section-header";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { Tooltip, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import {
   THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
@@ -111,7 +112,7 @@ function WorkflowMemberRow({
           </span>
           <span className="sr-only">{member.status}</span>
           {member.cached || member.startedAt ? (
-            <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
+            <span className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">
               <WorkflowMemberElapsed environmentId={environmentId} member={member} />
             </span>
           ) : null}
@@ -176,30 +177,31 @@ export function ThreadLineageWorkflowRow({
         {header}
         {onStop ? (
           <div className="pointer-events-none absolute right-9 top-1/2 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <ThreadDetailsControl
-                    size="icon-xs"
-                    variant="ghost"
-                    part="icon"
-                    tone="destructive"
-                    aria-label={gt`Stop workflow ${{ label }}`}
-                    disabled={stopDisabled}
-                    onClick={onStop}
-                  />
-                }
-              >
-                {stopping ? (
-                  <Spinner aria-hidden size="xs" />
-                ) : (
-                  <SquareIcon aria-hidden className="size-3 fill-current" />
-                )}
-              </TooltipTrigger>
-              <TooltipPopup side="left">
-                <T>Stop entire workflow</T>
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={
+                <ThreadDetailsControl
+                  size="icon-xs"
+                  variant="ghost"
+                  part="icon"
+                  tone="destructive"
+                  aria-label={gt`Stop workflow ${{ label }}`}
+                  disabled={stopDisabled}
+                  onClick={onStop}
+                />
+              }
+              label={
+                <>
+                  <T>Stop entire workflow</T>
+                </>
+              }
+              side="left"
+            >
+              {stopping ? (
+                <Spinner aria-hidden size="xs" />
+              ) : (
+                <SquareIcon aria-hidden className="size-3 fill-current" />
+              )}
+            </SharedTooltipTrigger>
           </div>
         ) : null}
         <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
@@ -245,7 +247,13 @@ export function ThreadLineageWorkflowRow({
                         </SectionHeaderStatus>
                       ) : null}
                       <span className="shrink-0 text-2xs font-normal tabular-nums">
-                        {gt`${plural({ count: phase.members.length }, { one: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} agent`, other: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} agents` })}`}
+                        {gt`${plural(
+                          { count: phase.members.length },
+                          {
+                            one: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} agent`,
+                            other: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} agents`,
+                          },
+                        )}`}
                       </span>
                       <span className="shrink-0 text-2xs font-normal tabular-nums empty:hidden">
                         <AgentElapsed environmentId={environmentId} agent={phaseElapsed(phase)} />

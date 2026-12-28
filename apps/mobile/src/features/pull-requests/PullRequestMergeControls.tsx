@@ -29,7 +29,11 @@ import {
   pullRequestActionLabel,
   resolveMergeMethod,
 } from "./pullRequestActions";
-import { pullRequestStackMerge, singlePullRequestMergeAllowed } from "./pullRequestStack";
+import {
+  pullRequestStackMerge,
+  pullRequestStackMergeLabel,
+  singlePullRequestMergeAllowed,
+} from "./pullRequestStack";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestAction } from "./usePullRequestAction";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
@@ -363,7 +367,7 @@ export function PullRequestMergeControls(props: {
           status
             ? status.label
             : scope
-              ? gt`${plural({ count: scope.layers.length }, { one: part`${{ label }}, ${{ count: scope.layers.length }} stack layers through #${{ number: pr.number }}`, other: part`${{ label }}, ${{ count: scope.layers.length }} stack layers through #${{ number: pr.number }}` })}`
+              ? pullRequestStackMergeLabel(label, scope.layers.length, pr.number, m)
               : label
         }
         icon={status?.icon ?? PullRequestGlyph.merged}

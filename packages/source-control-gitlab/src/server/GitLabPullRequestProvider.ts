@@ -73,7 +73,7 @@ const MERGE_ACTIONS: ReadonlySet<string> = new Set([
 ]);
 
 /** Authors may close/reopen/change draft state regardless of role; REST omits authorship. */
-export function gitLabViewerPermissions(input: {
+function gitLabViewerPermissions(input: {
   readonly viewerCanMerge: boolean;
   readonly viewerCanEditMaintainerEdits?: boolean | undefined;
   readonly viewerCanDeleteBranch?: boolean;
@@ -451,6 +451,17 @@ export const make = Effect.gen(function* () {
         Effect.map(({ state, checks }) => ({ state, checks })),
         Effect.mapError(fail("getChangeRequestChecks")),
       ),
+
+    getCheckLogs: (input) => cli.readCheckLogs(input).pipe(Effect.mapError(fail("getCheckLogs"))),
+
+    rerunChecks: (input) => {
+      const invalidate = forgetChangeRequestReads({ repository: input.repository });
+      return invalidate.pipe(
+        Effect.andThen(cli.rerunChecks(input)),
+        Effect.ensuring(invalidate),
+        Effect.mapError(fail("rerunChecks")),
+      );
+    },
 
     getChangeRequestPreview: (input) =>
       cli.getMergeRequestPreview(input).pipe(Effect.mapError(fail("getChangeRequestPreview"))),

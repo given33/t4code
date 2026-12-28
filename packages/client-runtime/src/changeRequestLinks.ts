@@ -1,6 +1,6 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { canonicalRepositoryPath } from "@t3tools/shared/git";
 import type { ChangeRequestLink } from "@t3tools/source-control-core/shared/definition";
@@ -11,15 +11,7 @@ interface ChangeRequestProject {
   readonly id: ProjectId;
   readonly environmentId: EnvironmentId;
   readonly repositoryIdentity?: RepositoryIdentity | null | undefined;
-  readonly trackedFolders?: ReadonlyArray<{ readonly path: string }> | null | undefined;
 }
-
-const PUBLIC_WITHOUT_CHECKOUT_PROVIDERS = new Set([
-  "github",
-  "bitbucket",
-  "tanstack-source",
-  "forgejo",
-]);
 
 /** The project whose own repository holds the change request, not just one on its host. */
 export function findProjectForChangeRequest<Project extends ChangeRequestProject>(
@@ -81,9 +73,8 @@ export function resolveChangeRequestLinkTarget<Project extends ChangeRequestProj
   readonly number: number;
   readonly host?: string;
 } | null {
-  const parsed = sourceControlClients.parseChangeRequestUrl(url);
-  const link = parsed?.link;
-  if (parsed === null || link === undefined) return null;
+  const link = sourceControlClients.parseChangeRequestUrl(url)?.link;
+  if (link === undefined) return null;
   // Matching remotes do not make project ids usable outside the link's environment.
   const candidates = (
     environmentId === undefined
@@ -100,14 +91,8 @@ export function resolveChangeRequestLinkTarget<Project extends ChangeRequestProj
     (lendHostProject
       ? (findProjectOnChangeRequestHost(candidates, link) ??
         // A folder of several repositories has no remote of its own; the server reads its
-        // pull requests through its tracked folders (or public hosts without a checkout).
-        candidates.find(
-          (candidate) =>
-            candidate.id === projectId &&
-            !candidate.repositoryIdentity &&
-            ((candidate.trackedFolders?.length ?? 0) > 0 ||
-              PUBLIC_WITHOUT_CHECKOUT_PROVIDERS.has(parsed.definition.kind)),
-        ))
+        // pull requests through its tracked folders.
+        candidates.find((candidate) => candidate.id === projectId && !candidate.repositoryIdentity))
       : undefined);
   if (project === undefined || !configLoaded(project.environmentId)) return null;
   return {

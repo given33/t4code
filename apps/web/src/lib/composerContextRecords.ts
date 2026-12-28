@@ -122,9 +122,7 @@ export function reviewCommentContextLabel(
   const diffRange = /^([+-]?)(\d+)(?: to \1(\d+))?$/u.exec(comment.rangeLabel);
   const rangeLabel = diffRange
     ? diffRangeLabel(diffRange[2]!, diffRange[3], diffRange[1] === "-", resolve)
-    : comment.rangeLabel === "Selection" && resolve !== undefined
-      ? resolve(msg({ context: "noun, a highlighted text excerpt in a file" })`Selection`)
-      : comment.rangeLabel;
+    : comment.rangeLabel;
   const sectionPullRequest = /^pull-request:(\d+)$/u.exec(comment.sectionId)?.[1];
   const prefix = sectionPullRequest === undefined ? "" : `#${sectionPullRequest} `;
   return `${prefix}${basename(comment.filePath)} ${rangeLabel}`;
@@ -146,9 +144,6 @@ export function reviewCommentSectionText(sectionTitle: string, resolve: MessageR
 
 /** A stored `rangeLabel` such as "+12 to +15" or "L3 to L9" for display. */
 export function reviewCommentRangeText(rangeLabel: string, resolve: MessageResolver): string {
-  if (rangeLabel === "Selection") {
-    return resolve(msg({ context: "noun, a highlighted text excerpt in a file" })`Selection`);
-  }
   const range = /^([+-]?L?\d+) to ([+-]?L?\d+)$/u.exec(rangeLabel);
   return range === null
     ? rangeLabel

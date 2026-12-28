@@ -109,7 +109,7 @@ export type SourceControlPublishStatus = typeof SourceControlPublishStatus.Type;
 
 export const SourceControlPublishRepositoryResult = Schema.Struct({
   repository: SourceControlRepositoryInfo,
-  remoteName: TrimmedNonEmptyString,
+  remoteName: GitRefName,
   remoteUrl: TrimmedNonEmptyString,
   branch: GitRefName,
   status: SourceControlPublishStatus,
@@ -178,7 +178,7 @@ export const SourceControlDiscoveryResult = Schema.Struct({
 });
 export type SourceControlDiscoveryResult = typeof SourceControlDiscoveryResult.Type;
 
-/** Why a host refused or could not serve a call, where the provider can tell. */
+/** Why a host refused or could not serve a call, where the provider can tell. Reported in analytics. */
 export const SourceControlFailureReason = Schema.Literals([
   "missing-tool",
   "unauthenticated",

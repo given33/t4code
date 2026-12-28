@@ -117,7 +117,10 @@ export function useProjects(): ReadonlyArray<EnvironmentProject> {
   return useAtomValue(environmentProjects.projectsAtom);
 }
 
-/** Providers are left out; read them with `useEnvironmentProviders()`. */
+/**
+ * Providers and host pressure are left out; read them with `useEnvironmentProviders()` and
+ * `environmentHostPressureAtom`.
+ */
 export function useServerConfigs() {
   return useAtomValue(environmentPresentations.serverConfigsAtom);
 }
@@ -803,9 +806,7 @@ const reopenedRemoteTasksAtomFamily = Atom.family((key: string) => {
       const shell = get(environmentThreadShells.quietThreadShellAtom(child));
       if (
         task.completedAt !== null &&
-        shell != null &&
-        get(environmentPresentations.presentationAtom(child.environmentId))?.connection.phase ===
-          "connected" &&
+        shell?.connectionPhase === "connected" &&
         delegatedChildIsWorking(shell.source)
       ) {
         reopened.add(task.id);

@@ -3,6 +3,7 @@ import {
   getProjectOrderKey,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import {
   getThreadSortTimestamp,
   toSortableTimestamp,
@@ -13,10 +14,7 @@ import type { SidebarProjectSortOrder } from "@t3tools/contracts/settings";
 import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react";
 
-import {
-  filterSidebarV2VisibleThreads,
-  orderItemsByPreferredIds,
-} from "../components/Sidebar.logic";
+import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../state/environments";
 import { useProjects } from "../state/entities";
@@ -77,11 +75,9 @@ const projectSortRanksAtomFamily = Atom.family(
       const rawThreads = get(environmentThreadShells.quietThreadShellsAtom);
       const threads =
         scope === "visible"
-          ? filterSidebarV2VisibleThreads(
-              rawThreads,
-              null,
-              get(environmentThreadShells.delegatedUnderParentAtom),
-            )
+          ? filterVisibleThreadListThreads(rawThreads, {
+              delegatedUnderParent: get(environmentThreadShells.delegatedUnderParentAtom),
+            })
           : rawThreads;
 
       const maxThreadTimestampByKey = new Map<string, number>();

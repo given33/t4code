@@ -16,7 +16,7 @@ import {
   type WorkspaceFolder,
 } from "@t3tools/contracts/workspaceFolders";
 import { quoteGitPatchPath, unquoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
-import { isAbsolutePath } from "@t3tools/shared/path";
+import { fileBasename, isAbsolutePath } from "@t3tools/shared/path";
 
 type ChangedFiles = OrchestrationV2Checkpoint["files"];
 
@@ -124,9 +124,10 @@ export function rewindFileRestore(input: {
 }
 
 function pathSegments(path: string): { root: string; segments: string[] } | undefined {
-  const normalized = path.replaceAll("\\", "/");
-  const segments = normalized.split("/").filter((segment) => segment.length > 0);
-  if (normalized.startsWith("/")) return { root: "/", segments };
+  // A backslash is a separator on Windows but an ordinary filename character on POSIX.
+  if (path.startsWith("/")) return { root: "/", segments: path.split("/").filter(Boolean) };
+  const segments = path.replaceAll("\\", "/").split("/").filter(Boolean);
+  if (path.startsWith("\\")) return { root: "\\", segments };
   const drive = segments[0];
   if (drive === undefined || !/^[a-zA-Z]:$/.test(drive)) return undefined;
   return { root: drive.toLowerCase(), segments: segments.slice(1) };
@@ -171,7 +172,7 @@ function repositoryScope(
     threadCwd === undefined ? undefined : relativeFolderPath(threadCwd, scope.cwd);
   return {
     scopeId: scope.id,
-    name: scope.label ?? scope.cwd.replaceAll("\\", "/").split("/").findLast(Boolean) ?? scope.cwd,
+    name: scope.label ?? fileBasename(scope.cwd),
     repositoryPath,
     cwd: scope.cwd,
     ...(relativePath === undefined ? {} : { relativePath }),
@@ -513,7 +514,7 @@ function taskFolderSections(
     const relative = relativeFolderPath(taskFolder.root, scope.cwd);
     return byPath.has(scope.repositoryPath) ||
       relative === undefined ||
-      !isRelativePathInsideFolder(relative)
+      !isRelativePathInsideFolder(relative, taskFolder.root)
       ? []
       : [
           {
@@ -650,7 +651,7 @@ export function worktreeRepositoryChoices(input: {
         name: folder.name,
         ...(relativePath === undefined ||
         relativePath === "" ||
-        !isRelativePathInsideFolder(relativePath)
+        !isRelativePathInsideFolder(relativePath, input.projectRoot)
           ? {}
           : { relativePath }),
       },

@@ -1,5 +1,4 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import type {
   PullRequestRef,
   PullRequestStack,
@@ -7,7 +6,7 @@ import type {
 } from "@t3tools/contracts/pullRequest";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { ClockIcon, RefreshCwIcon, TriangleAlertIcon, XIcon } from "lucide-react";
-import { useMessages, msg, T, useGT, Var, part, plural, select } from "gt-react";
+import { useMessages, msg, T, useGT, Var, plural, part, select } from "gt-react";
 import { useState } from "react";
 
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -32,6 +31,7 @@ import { PullRequestGlyph } from "./pullRequestIcons";
 import { mergeHeadPin, readableFailure } from "./pullRequestDetail.logic";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function PullRequestStackMenu({
   hostLabel,
@@ -217,32 +217,32 @@ export function PullRequestStackMenu({
   return (
     <>
       <Menu open={open} onOpenChange={setOpen}>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <MenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    aria-label={gt`Stack ${{ number: stack.number }}, layer ${{ position }} of ${{ size: stack.layers.length }}`}
-                  />
-                }
-              >
-                <PullRequestGlyph.stack aria-hidden className="size-3.5" /> {position}/
-                {stack.layers.length}
-                {onRetry ? <TriangleAlertIcon aria-hidden className="size-3 text-warning" /> : null}
-              </MenuTrigger>
-            }
-          />
-          <TooltipPopup>
-            <T>
-              View stack #<Var>{stack.number}</Var>, layer <Var>{position}</Var> of{" "}
-              <Var>{stack.layers.length}</Var>
-            </T>
-            {notice ? ` · ${notice}` : null}
-          </TooltipPopup>
-        </Tooltip>
+        <SharedTooltipTrigger
+          render={
+            <MenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  aria-label={gt`Stack ${{ number: stack.number }}, layer ${{ position }} of ${{ size: stack.layers.length }}`}
+                />
+              }
+            >
+              <PullRequestGlyph.stack aria-hidden className="size-3.5" /> {position}/
+              {stack.layers.length}
+              {onRetry ? <TriangleAlertIcon aria-hidden className="size-3 text-warning" /> : null}
+            </MenuTrigger>
+          }
+          label={
+            <>
+              <T>
+                View stack #<Var>{stack.number}</Var>, layer <Var>{position}</Var> of{" "}
+                <Var>{stack.layers.length}</Var>
+              </T>
+              {notice ? ` · ${notice}` : null}
+            </>
+          }
+        />
         <MenuPopup align="start">
           <MenuGroup>
             <PullRequestStackHeader number={stack.number} notice={notice} stale={!!onRetry} />
@@ -312,38 +312,56 @@ export function PullRequestStackMenu({
         </MenuPopup>
       </Menu>
       {(leadsWithAutoMerge || canMerge) && !autoMergeArmed && selectedLayer?.state === "open" ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <span className="inline-flex">
-                <Button
-                  variant="default"
-                  size="xs"
-                  disabled={mergeDisabled && !stale}
-                  aria-disabled={mergeDisabled || undefined}
-                  aria-description={stale ? staleReason : undefined}
-                  onClick={
-                    mergeDisabled
-                      ? undefined
-                      : () => setConfirmation(leadsWithAutoMerge ? "enable-auto-merge" : "merge")
-                  }
-                >
-                  {leadsWithAutoMerge ? (
-                    <ClockIcon aria-hidden className="size-3.5" />
-                  ) : (
-                    <PullRequestGlyph.merged aria-hidden className="size-3.5" />
-                  )}
-                  {leadsWithAutoMerge ? <T>Auto-merge stack</T> : <T>Merge stack</T>}
-                </Button>
-              </span>
-            }
-          />
-          <TooltipPopup>
-            {stale
+        <SharedTooltipTrigger
+          render={
+            <span className="inline-flex">
+              <Button
+                variant="default"
+                size="xs"
+                disabled={mergeDisabled && !stale}
+                aria-disabled={mergeDisabled || undefined}
+                aria-description={stale ? staleReason : undefined}
+                onClick={
+                  mergeDisabled
+                    ? undefined
+                    : () => setConfirmation(leadsWithAutoMerge ? "enable-auto-merge" : "merge")
+                }
+              >
+                {leadsWithAutoMerge ? (
+                  <ClockIcon aria-hidden className="size-3.5" />
+                ) : (
+                  <PullRequestGlyph.merged aria-hidden className="size-3.5" />
+                )}
+                {leadsWithAutoMerge ? <T>Auto-merge stack</T> : <T>Merge stack</T>}
+              </Button>
+            </span>
+          }
+          label={
+            stale
               ? staleReason
-              : gt`${plural({ count: mergeLayers.length }, { one: part`Merge stack through #${{ number: reference.number }} into ${{ base: stack.base }} (${{ count: mergeLayers.length }} ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })})`, other: part`Merge stack through #${{ number: reference.number }} into ${{ base: stack.base }} (${{ count: mergeLayers.length }} ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge requests", cr: "change requests", other: "pull requests" })})` })}`}
-          </TooltipPopup>
-        </Tooltip>
+              : gt`${plural(
+                  { count: mergeLayers.length },
+                  {
+                    one: part`Merge stack through #${{ number: reference.number }} into ${{ base: stack.base }} (${{ count: mergeLayers.length }} ${select(
+                      { term: changeRequestTermKind(terminology) },
+                      {
+                        mr: "merge request",
+                        cr: "change request",
+                        other: "pull request",
+                      },
+                    )})`,
+                    other: part`Merge stack through #${{ number: reference.number }} into ${{ base: stack.base }} (${{ count: mergeLayers.length }} ${select(
+                      { term: changeRequestTermKind(terminology) },
+                      {
+                        mr: "merge requests",
+                        cr: "change requests",
+                        other: "pull requests",
+                      },
+                    )})`,
+                  },
+                )}`
+          }
+        />
       ) : null}
       <Dialog
         open={confirmation !== null}
@@ -355,10 +373,70 @@ export function PullRequestStackMenu({
           <DialogHeader>
             <DialogTitle>
               {confirmation === "merge"
-                ? gt`${plural({ count: mergeLayers.length }, { one: part`Merge ${{ count: mergeLayers.length }} ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}?`, other: part`Merge ${{ count: mergeLayers.length }} ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}?` })}`
+                ? gt`${plural(
+                    { count: mergeLayers.length },
+                    {
+                      one: part`Merge ${{ count: mergeLayers.length }} ${select(
+                        { term: changeRequestTermKind(terminology) },
+                        {
+                          mr: "merge request",
+                          cr: "change request",
+                          other: "pull request",
+                        },
+                      )}?`,
+                      other: part`Merge ${{ count: mergeLayers.length }} ${select(
+                        { term: changeRequestTermKind(terminology) },
+                        {
+                          mr: "merge requests",
+                          cr: "change requests",
+                          other: "pull requests",
+                        },
+                      )}?`,
+                    },
+                  )}`
                 : confirmation === "enable-auto-merge"
-                  ? gt`${plural({ count: mergeLayers.length }, { one: part`Auto-merge ${{ count: mergeLayers.length }} ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}?`, other: part`Auto-merge ${{ count: mergeLayers.length }} ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}?` })}`
-                  : gt`${plural({ count: unmerged.length }, { one: part`Rebase ${{ count: unmerged.length }} ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}?`, other: part`Rebase ${{ count: unmerged.length }} ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}?` })}`}
+                  ? gt`${plural(
+                      { count: mergeLayers.length },
+                      {
+                        one: part`Auto-merge ${{ count: mergeLayers.length }} ${select(
+                          { term: changeRequestTermKind(terminology) },
+                          {
+                            mr: "merge request",
+                            cr: "change request",
+                            other: "pull request",
+                          },
+                        )}?`,
+                        other: part`Auto-merge ${{ count: mergeLayers.length }} ${select(
+                          { term: changeRequestTermKind(terminology) },
+                          {
+                            mr: "merge requests",
+                            cr: "change requests",
+                            other: "pull requests",
+                          },
+                        )}?`,
+                      },
+                    )}`
+                  : gt`${plural(
+                      { count: unmerged.length },
+                      {
+                        one: part`Rebase ${{ count: unmerged.length }} ${select(
+                          { term: changeRequestTermKind(terminology) },
+                          {
+                            mr: "merge request",
+                            cr: "change request",
+                            other: "pull request",
+                          },
+                        )}?`,
+                        other: part`Rebase ${{ count: unmerged.length }} ${select(
+                          { term: changeRequestTermKind(terminology) },
+                          {
+                            mr: "merge requests",
+                            cr: "change requests",
+                            other: "pull requests",
+                          },
+                        )}?`,
+                      },
+                    )}`}
             </DialogTitle>
             <DialogDescription>
               {confirmation === "merge"

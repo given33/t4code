@@ -62,9 +62,11 @@ function canonicalRepositoryKey(key: string): string | null {
       "dev.azure.com/$1/$2/_git/$3",
     )
     .replace(
-      /^([^.]+)\.visualstudio\.com\/(?:defaultcollection\/)?([^/]+)\/_git\/([^/]+)$/u,
-      "dev.azure.com/$1/$2/_git/$3",
-    );
+      /^([^./]+)\.visualstudio\.com\/(?:defaultcollection\/)?((?:[^/]+\/)?_git\/[^/]+)$/u,
+      "dev.azure.com/$1/$2",
+    )
+    // Shorthand URLs omit a project named like its repository; DefaultCollection is reserved.
+    .replace(/^(dev\.azure\.com\/[^/]+)\/(?:defaultcollection\/)?_git\/([^/]+)$/u, "$1/$2/_git/$2");
   return canonical.startsWith("dev.azure.com/") ? canonical : null;
 }
 
@@ -165,14 +167,7 @@ export const definition = defineSourceControl({
   // A project or repository named with spaces is pasted as written; its URL encodes them.
   isChangeRequestReference: (url) => {
     try {
-      const parsedUrl = new URL(url);
-      if (parseChangeRequestPath(parsedUrl, CHANGE_REQUEST_PATH) === null) return false;
-      // The SaaS host requires the organization segment before `_git`; legacy
-      // *.visualstudio.com keeps the organization in the hostname and may go straight to `_git`.
-      if (parsedUrl.hostname === "dev.azure.com" && !/^\/[^/]+\/_git\//u.test(parsedUrl.pathname)) {
-        return false;
-      }
-      return true;
+      return parseChangeRequestPath(new URL(url), CHANGE_REQUEST_PATH) !== null;
     } catch {
       return false;
     }

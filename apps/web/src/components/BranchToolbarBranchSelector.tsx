@@ -13,10 +13,14 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
 } from "@t3tools/contracts/auth";
-import type { ContextMenuItem } from "@t3tools/contracts/ipc";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  trimAsciiWhitespace,
+  type EnvironmentId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import type { VcsRef } from "@t3tools/contracts/git";
-import { msg, T, useGT, useMessages, Var, part, plural, select } from "gt-react";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 import { GitBranchIcon } from "lucide-react";
 import {
   useEffect,
@@ -163,10 +167,6 @@ export function BranchToolbarBranchSelector({
   const createRefMutation = useAtomCommand(vcsEnvironment.createRef, {
     reportFailure: false,
   });
-  const deleteLocalBranch = useAtomCommand(vcsEnvironment.deleteLocalBranch, {
-    reportFailure: false,
-  });
-  const deletingBranchRef = useRef(false);
   const threadRef = scopeThreadRef(environmentId, threadId);
   const serverThread = useQuietThreadShell(threadRef);
   const serverSession = serverThread?.runtime ?? null;
@@ -320,7 +320,7 @@ export function BranchToolbarBranchSelector({
       : null,
   );
   const activeProjectCheckoutRoot = projectStatusQuery.data?.workingTree.rootPath;
-  const trimmedBranchQuery = branchQuery.trim();
+  const trimmedBranchQuery = trimAsciiWhitespace(branchQuery);
   const branchRefState = usePaginatedBranches(
     {
       environmentId,
@@ -561,7 +561,7 @@ export function BranchToolbarBranchSelector({
       return;
     }
 
-    setIsBranchMenuOpen(false);
+    handleOpenChange(false);
     onComposerFocusRequest?.();
 
     const refName = listedRef.worktreePath
@@ -670,7 +670,7 @@ export function BranchToolbarBranchSelector({
     if (!branchCwd || !name || isBranchActionPending) return;
     const isCurrentPick = beginBranchPick();
 
-    setIsBranchMenuOpen(false);
+    handleOpenChange(false);
     onComposerFocusRequest?.();
 
     runBranchAction(async () => {
@@ -844,36 +844,10 @@ export function BranchToolbarBranchSelector({
   const openPrLink = useOpenPrLink(threadRef);
   const linkedIssues = serverThread?.issues ?? [];
 
-  async function confirmDeleteLocalBranch(branch: VcsRef) {
-    if (!branchCwd || deletingBranchRef.current) return;
-    deletingBranchRef.current = true;
-    setIsBranchMenuOpen(false);
-    const confirmed = await readLocalApi()?.dialogs.confirm(
-      gt`Delete local branch ${{ branch: branch.name }}?`,
-      { variant: "destructive" },
-    );
-    if (confirmed) {
-      const result = await deleteLocalBranch({
-        environmentId,
-        input: { cwd: branchCwd, refName: branch.name },
-      });
-      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        toastManager.add({
-          type: "error",
-          title: gt`Could not delete branch`,
-          description: toBranchActionErrorMessage(squashAtomCommandFailure(result), messages),
-        });
-      }
-    }
-    deletingBranchRef.current = false;
-    setIsBranchMenuOpen(true);
-  }
-
   function selectPickerItem(itemValue: string) {
     if (itemValue === checkoutPullRequestItemValue && prReference && onCheckoutPullRequestRequest) {
       beginBranchPick();
       handleOpenChange(false);
-      onComposerFocusRequest?.();
       onCheckoutPullRequestRequest(prReference);
     } else if (itemValue === createBranchItemValue) {
       createRef(trimmedBranchQuery);
@@ -898,7 +872,14 @@ export function BranchToolbarBranchSelector({
             icon={<SourceControlIcon className="size-3.5 shrink-0 text-muted-foreground" />}
             title={
               <span className="truncate font-medium">
-                {gt`Checkout ${select({ term: changeRequestTermKind(sourceControlPresentation.terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}`}
+                {gt`Checkout ${select(
+                  { term: changeRequestTermKind(sourceControlPresentation.terminology) },
+                  {
+                    mr: "merge request",
+                    cr: "change request",
+                    other: "pull request",
+                  },
+                )}`}
               </span>
             }
             description={
@@ -950,15 +931,6 @@ export function BranchToolbarBranchSelector({
         }
         onClick={() => selectPickerItem(itemValue)}
         onContextMenu={(event) => handleBranchContextMenu(event, itemValue)}
-        onDelete={
-          canWriteSourceControl &&
-          refName.name !== currentGitBranch &&
-          !refName.isRemote &&
-          !refName.current &&
-          refName.worktreePath === null
-            ? () => void confirmDeleteLocalBranch(refName)
-            : undefined
-        }
       />
     );
   }
@@ -975,9 +947,9 @@ export function BranchToolbarBranchSelector({
       onQueryChange={setBranchQuery}
       hasNextPage={hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
-      isLoadingRefs={isInitialBranchesLoadPending}
       onLoadNext={branchRefState.loadNext}
       statusText={branchStatusText}
+      isLoadingRefs={branchRefState.isLoadingFirstPage}
       notice={
         refs.some((refName) => isWorktreeChangeBlockedForRef(refName))
           ? messages(WORKTREE_CHANGE_BLOCKED_MESSAGE)

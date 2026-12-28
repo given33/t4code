@@ -1,4 +1,4 @@
-import { Select, T, useGT, Var, part, plural } from "gt-react-native";
+import { Select, T, useGT, Var, plural, part } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
@@ -14,7 +14,13 @@ export function BrowserPreviewButton(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt`${plural({ count: props.count }, { "=1": "View browser", other: part`View ${{ count: props.count }} browser tabs` })}`}
+      accessibilityLabel={gt`${plural(
+        { count: props.count },
+        {
+          "=1": "View browser",
+          other: part`View ${{ count: props.count }} browser tabs`,
+        },
+      )}`}
       accessibilityHint={gt`Watch and control browser tabs open in this thread`}
       onPress={props.onPress}
       className={

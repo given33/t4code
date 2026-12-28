@@ -3,9 +3,7 @@ import type { VcsRef } from "@t3tools/contracts/git";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { T, useGT } from "gt-react";
-import { Trash2Icon } from "lucide-react";
 
-import { Button } from "./ui/button";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { cn } from "../lib/utils";
 import { RefreshIcon } from "./ui/refresh-icon";
@@ -20,7 +18,7 @@ import {
   ComboboxPopup,
   ComboboxStatus,
 } from "./ui/combobox";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 export function BranchPicker({
   items,
@@ -33,9 +31,9 @@ export function BranchPicker({
   onSelectItem,
   hasNextPage,
   isFetchingNextPage,
-  isLoadingRefs = false,
   onLoadNext,
   statusText,
+  isLoadingRefs = false,
   notice,
   originControl,
   popupProps,
@@ -53,9 +51,9 @@ export function BranchPicker({
   onSelectItem: (value: string) => void;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
-  isLoadingRefs?: boolean | undefined;
   onLoadNext: () => void;
   statusText: string | null;
+  isLoadingRefs?: boolean;
   notice?: string | null | undefined;
   originControl?: { checked: boolean; onCheckedChange: (checked: boolean) => void } | undefined;
   popupProps: Omit<ComponentProps<typeof ComboboxPopup>, "children">;
@@ -165,37 +163,38 @@ export function BranchPicker({
             </ComboboxListVirtualized>
           </div>
           {originControl ? (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <label
-                    htmlFor={startFromOriginSwitchId}
-                    className="flex cursor-pointer items-center justify-between gap-3 border-t border-border/60 px-3 py-2 text-xs"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5 font-medium text-muted-foreground">
-                      <RefreshIcon aria-hidden="true" className="size-3 shrink-0" />
-                      <span className="truncate">
-                        <T>Start from remote</T>
-                      </span>
+            <SharedTooltipTrigger
+              render={
+                <label
+                  htmlFor={startFromOriginSwitchId}
+                  className="flex cursor-pointer items-center justify-between gap-3 border-t border-border/60 px-3 py-2 text-xs"
+                >
+                  <span className="flex min-w-0 items-center gap-1.5 font-medium text-muted-foreground">
+                    <RefreshIcon aria-hidden="true" className="size-3 shrink-0" />
+                    <span className="truncate">
+                      <T>Start from remote</T>
                     </span>
-                    <Switch
-                      id={startFromOriginSwitchId}
-                      checked={originControl.checked}
-                      size="sm"
-                      aria-label={gt`Start worktree from remote`}
-                      onCheckedChange={(checked) => originControl.onCheckedChange(Boolean(checked))}
-                    />
-                  </label>
-                }
-              />
-              <TooltipPopup side="top" className="max-w-72 whitespace-normal">
-                <T>
-                  Uses the latest commit of the base branch’s tracked remote branch, even if its
-                  name differs. Otherwise uses the same-named branch on origin. Uses your local
-                  branch if that remote branch is missing.
-                </T>
-              </TooltipPopup>
-            </Tooltip>
+                  </span>
+                  <Switch
+                    id={startFromOriginSwitchId}
+                    checked={originControl.checked}
+                    size="sm"
+                    aria-label={gt`Start worktree from remote`}
+                    onCheckedChange={(checked) => originControl.onCheckedChange(Boolean(checked))}
+                  />
+                </label>
+              }
+              label={
+                <>
+                  <T>
+                    Uses the latest commit of the base branch’s tracked remote branch, even if its
+                    name differs. Otherwise uses the same-named branch on origin. Uses your local
+                    branch if that remote branch is missing.
+                  </T>
+                </>
+              }
+              className="max-w-72 whitespace-normal"
+            />
           ) : null}
           {notice ? <ComboboxStatus>{notice}</ComboboxStatus> : null}
           {isFetchingNextPage ? (
@@ -217,7 +216,6 @@ export function BranchPickerRefItem({
   disabled,
   onClick,
   onContextMenu,
-  onDelete,
 }: {
   branch: VcsRef;
   projectCwd: string | null;
@@ -226,7 +224,6 @@ export function BranchPickerRefItem({
   disabled?: boolean;
   onClick: ComponentProps<typeof ComboboxItem>["onClick"];
   onContextMenu?: ComponentProps<typeof ComboboxItem>["onContextMenu"];
-  onDelete?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const itemValue = refName.name;
@@ -242,44 +239,19 @@ export function BranchPickerRefItem({
           ? gt({ context: "git ref badge, the default branch" })`default`
           : null;
   return (
-    <div className="group relative">
-      <ComboboxItem
-        disabled={disabled}
-        hideIndicator
-        key={itemValue}
-        index={index}
-        value={value ?? itemValue}
-        onClick={onClick}
-        onContextMenu={onContextMenu}
-      >
-        <div
-          className={cn(
-            "flex w-full min-w-0 items-center justify-between gap-2",
-            onDelete && "pe-6",
-          )}
-        >
-          <MiddleTruncate value={itemValue} className="flex-1" />
-          {badge && <span className="shrink-0 text-3xs text-muted-foreground/45">{badge}</span>}
-        </div>
-      </ComboboxItem>
-      {onDelete ? (
-        <div className="absolute inset-y-0 end-1 flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-          <Button
-            variant="ghost-destructive"
-            size="icon-micro"
-            aria-label={gt`Delete local branch ${{ branch: itemValue }}`}
-            aria-haspopup="dialog"
-            // Base UI redirects list focus to the search input and handles activation as selection.
-            onFocus={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") event.stopPropagation();
-            }}
-            onClick={onDelete}
-          >
-            <Trash2Icon aria-hidden="true" />
-          </Button>
-        </div>
-      ) : null}
-    </div>
+    <ComboboxItem
+      disabled={disabled}
+      hideIndicator
+      key={itemValue}
+      index={index}
+      value={value ?? itemValue}
+      onClick={onClick}
+      onContextMenu={onContextMenu}
+    >
+      <div className="flex w-full min-w-0 items-center justify-between gap-2">
+        <MiddleTruncate value={itemValue} className="flex-1" />
+        {badge && <span className="shrink-0 text-3xs text-muted-foreground/45">{badge}</span>}
+      </div>
+    </ComboboxItem>
   );
 }

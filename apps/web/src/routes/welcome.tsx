@@ -56,7 +56,7 @@ function WelcomeRouteView() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const environments = useEnvironmentIdentities();
   const isReady = useEnvironmentCatalogReady();
-  // Trust the id only once the catalog has it; an unknown computer falls back to this one.
+  // Trust the id only once the catalog has it.
   const waitingForCatalog =
     !isReady && (resumeEnvironmentId !== undefined || primaryEnvironmentId === null);
   const resumeKnown =

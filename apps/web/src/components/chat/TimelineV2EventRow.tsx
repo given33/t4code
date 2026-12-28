@@ -13,6 +13,13 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const { item, visibility } = row.projectedItem;
+  const retryRunId =
+    visibility === "local" &&
+    item.type === "run_interrupt_result" &&
+    item.runId !== null &&
+    ctx.retryableWorkspacePreparationRunIds.has(item.runId)
+      ? item.runId
+      : null;
   if (item.type === "subagent") {
     const disclosure = row.agentDisclosure;
     const Chevron = disclosure?.expanded ? ChevronUpIcon : ChevronDownIcon;
@@ -86,6 +93,9 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       stoppedBy={row.stoppedBy}
       runs={ctx.runs}
       onOpenThread={ctx.onOpenThread}
+      onRetryWorkspacePreparation={
+        retryRunId === null ? undefined : () => ctx.onRetryWorkspacePreparation?.(retryRunId)
+      }
     />
   );
   return item.type === "run_interrupt_result" ? (

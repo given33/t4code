@@ -92,6 +92,7 @@ export function decodeThirdPartyLicenseManifest(
 export function filterThirdPartyLicenseEntries(
   entries: ReadonlyArray<ThirdPartyLicenseEntry>,
   query: string,
+  resolve: M = mSource,
 ): ReadonlyArray<ThirdPartyLicenseEntry> {
   const terms = foldSearchText(query.trim())
     .split(/\s+/)
@@ -99,7 +100,13 @@ export function filterThirdPartyLicenseEntries(
   if (terms.length === 0) return entries;
   return entries.filter((entry) => {
     const searchable = foldSearchText(
-      [entry.name, entry.version, entry.license, ...entry.bundles]
+      [
+        entry.name,
+        entry.version,
+        entry.license,
+        ...entry.bundles,
+        formatLicenseBundles(entry.bundles, resolve),
+      ]
         .filter((value): value is string => value !== null)
         .join(" "),
     );

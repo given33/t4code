@@ -131,7 +131,7 @@ export function pullRequestFilterChoices(input: {
 }
 
 /** Each value once whatever its case; the first spelling wins. Hosts match labels and logins that way. */
-function distinctIgnoringCase(values: readonly string[]) {
+export function distinctIgnoringCase(values: readonly string[]) {
   const seen = new Set<string>();
   return values.filter((value) => {
     const key = value.toLowerCase();
@@ -141,7 +141,7 @@ function distinctIgnoringCase(values: readonly string[]) {
   });
 }
 
-const includesIgnoringCase = (values: readonly string[], value: string) =>
+export const includesIgnoringCase = (values: readonly string[], value: string) =>
   values.some((held) => held.toLowerCase() === value.toLowerCase());
 
 /** The labels picked after `label` is tapped: tapping one already picked, in any case, drops it. */

@@ -43,7 +43,7 @@ const requestError = (cause: unknown) => {
   return isAcpRequestError(unwrapped) ? unwrapped : undefined;
 };
 
-export const formatFailureDetail = (detail: string, cause?: unknown): string => {
+const formatFailureDetail = (detail: string, cause?: unknown): string => {
   const error = requestError(cause);
   return error ? appendDetail(detail, error.errorMessage) : detail;
 };

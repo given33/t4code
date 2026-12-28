@@ -13,8 +13,8 @@ import { create } from "zustand";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { suggestAppAccessForRemote } from "../components/sourceControlAppAccessToast";
-import { projectEnvironment } from "../state/projects";
 import { environmentProjectClonesAtom } from "../state/projectClones";
+import { projectEnvironment } from "../state/projects";
 import { sourceControlEnvironment } from "../state/sourceControl";
 
 /** Matches the server's read cap: a larger file would arrive truncated. */
@@ -63,9 +63,8 @@ function failureMessage(result: Parameters<typeof squashAtomCommandFailure>[0], 
 }
 
 /**
- * Resolves when the clone finishes, or null once it is removed (or missing from a fresh
- * snapshot after reconnect). A failed or cancelled clone keeps waiting when `stopOnFailure`
- * is false, since the composer offers a retry.
+ * Resolves when the clone finishes, or null once it is removed. A failed or
+ * cancelled clone keeps waiting, since the composer offers a retry.
  */
 function waitForClone(
   environmentId: EnvironmentId,
@@ -73,40 +72,31 @@ function waitForClone(
   stopOnFailure: boolean,
   earlierStart: string | undefined,
 ) {
-  const atom = sourceControlEnvironment.projectClones({ environmentId, input: {} });
   return new Promise<ProjectCloneSnapshot | null>((resolve) => {
+    const atom = environmentProjectClonesAtom(environmentId);
+    let seen = false;
     let settled = false;
     let unsubscribe: (() => void) | null = null;
-    const read = () => appAtomRegistry.get(atom);
-    // The start reply follows server registration, but the cached stream value can predate it.
-    const cached = read();
-    appAtomRegistry.refresh(atom);
-    const check = (result: ReturnType<typeof read>) => {
-      if (settled || result === cached || result.waiting || result._tag === "Initial") return;
-      if (result._tag === "Failure") {
-        if (!stopOnFailure) return;
-        settled = true;
-        unsubscribe?.();
-        resolve(null);
-        return;
-      }
-      const clone = result.value.find(
+    const check = (clones: ReadonlyArray<ProjectCloneSnapshot>) => {
+      if (settled) return;
+      const clone = clones.find(
         (candidate) => candidate.projectId === projectId && candidate.startedAt !== earlierStart,
       );
-      const resolved =
+      if (clone) seen = true;
+      const result =
         clone?.phase === "done" || (stopOnFailure && clone && clone.phase !== "running")
           ? clone
-          : !clone
+          : !clone && seen
             ? null
             : undefined;
-      if (resolved === undefined) return;
+      if (result === undefined) return;
       settled = true;
       unsubscribe?.();
-      resolve(resolved);
+      resolve(result);
     };
     unsubscribe = appAtomRegistry.subscribe(atom, check);
     if (settled) unsubscribe();
-    else check(read());
+    else check(appAtomRegistry.get(atom));
   });
 }
 

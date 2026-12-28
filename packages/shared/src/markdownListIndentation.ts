@@ -10,6 +10,7 @@ interface MarkdownPosition {
 
 interface MarkdownAstNode {
   readonly type: string;
+  readonly identifier?: unknown;
   readonly value?: unknown;
   readonly position?: MarkdownPosition;
   children?: MarkdownAstNode[];
@@ -28,7 +29,7 @@ interface RecoveredMarkdown {
   readonly source: string;
 }
 
-const INLINE_PARSE_PREFIX = "t3-markdown-inline-prefix:";
+const INLINE_PARSE_PREFIX = "t3-markdown-inline-prefix ";
 export const recoveredListItemBlocks = new WeakMap<object, ReadonlySet<object>>();
 
 function isSameLineOverIndentedCode(
@@ -51,6 +52,7 @@ function isSameLineOverIndentedCode(
     nodeStart?.line === undefined ||
     nodeStart.offset === undefined ||
     parentStart?.line === undefined ||
+    parentStart.offset === undefined ||
     nodeStart.line !== parentStart.line
   ) {
     return false;
@@ -60,16 +62,17 @@ function isSameLineOverIndentedCode(
   return sourceCharacter !== "`" && sourceCharacter !== "~";
 }
 
-function parseRecoveredMarkdown(value: string, parser: MarkdownParser): RecoveredMarkdown {
+function parseRecoveredMarkdown(value: string, parser: MarkdownParser, refs: string) {
   // Prefix block-looking input to parse inline extensions; retain later block children after blank lines.
-  const source = `${INLINE_PARSE_PREFIX}${value}`;
+  const source = `${refs}${INLINE_PARSE_PREFIX}${value}`;
   const document = parser.parse(source) as MarkdownAstNode;
-  const blocks = document.children;
-  const paragraph = blocks?.[0];
-  const children = paragraph?.type === "paragraph" ? paragraph.children : undefined;
+  const blocks = document.children?.filter((n) => (n.position?.start?.offset ?? 0) >= refs.length);
+  const block = blocks?.[0];
+  const children = block?.children;
   const first = children?.[0];
   if (
     !blocks ||
+    (block?.type !== "paragraph" && block?.type !== "heading") ||
     !children ||
     first?.type !== "text" ||
     typeof first.value !== "string" ||
@@ -82,8 +85,7 @@ function parseRecoveredMarkdown(value: string, parser: MarkdownParser): Recovere
   return {
     blocks: [
       {
-        ...paragraph,
-        type: "paragraph",
+        ...block,
         children: [...(firstValue ? [{ ...first, value: firstValue }] : []), ...children.slice(1)],
       },
       ...blocks.slice(1),
@@ -121,9 +123,13 @@ export function expandIndentedCodeTabs(value: string, source: string, start: num
   });
 }
 
-function blocksFromIndentedCode(node: MarkdownAstNode, parser: MarkdownParser): RecoveredMarkdown {
+function blocksFromIndentedCode(
+  node: MarkdownAstNode,
+  parser: MarkdownParser,
+  refs: string,
+): RecoveredMarkdown {
   const value = typeof node.value === "string" ? node.value.trim() : "";
-  const recovered = parseRecoveredMarkdown(value, parser);
+  const recovered = parseRecoveredMarkdown(value, parser, refs);
   if (keepsOrderedListNumbers(parser)) {
     for (const block of recovered.blocks) keepOrderedListNumbers(block, recovered.source);
   }
@@ -146,13 +152,44 @@ function blocksFromIndentedCode(node: MarkdownAstNode, parser: MarkdownParser): 
   };
 }
 
+function definitionIdentifiers(tree: MarkdownAstNode): string[] {
+  const identifiers: string[] = [];
+  const collect = (node: MarkdownAstNode) => {
+    if (node.type === "definition" && typeof node.identifier === "string") {
+      identifiers.push(node.identifier);
+    }
+    node.children?.forEach(collect);
+  };
+  collect(tree);
+  return identifiers;
+}
+
 // CommonMark treats four or more spaces after a list marker as code.
 function attachListItemIndentationNormalizer(this: MarkdownParser) {
   return (tree: MarkdownAstNode, file: MarkdownFile) => {
     if (typeof file.value !== "string") {
       return;
     }
-    const markdown = file.value;
+    // Remark omits the leading BOM from its offsets.
+    const markdown = file.value.replace(/^\uFEFF/, "");
+    let identifiers: string[] | undefined;
+    // micromark only parses `[text][label]` as a reference when the label is defined; the href
+    // still comes from the document's own definition when mdast becomes hast. Stubs are limited
+    // to labels the text can name, matched as mdast normalizes identifiers, to keep reparses small.
+    const definitionsFor = (value: string) => {
+      // First called before any item is replaced, so recovered definitions are never collected.
+      identifiers ??= definitionIdentifiers(tree);
+      if (identifiers.length === 0) return "";
+      const text = value
+        .replace(/[\t\n\r ]+/g, " ")
+        .toLowerCase()
+        .toUpperCase()
+        .toLowerCase();
+      return identifiers
+        .filter((identifier) => text.includes(identifier))
+        .map((identifier) => `[${identifier}]: <>\n\n`)
+        .join("");
+    };
 
     const visit = (node: MarkdownAstNode, source: string) => {
       if (
@@ -172,16 +209,12 @@ function attachListItemIndentationNormalizer(this: MarkdownParser) {
       }
       node.children = node.children.flatMap((child) => {
         if (isSameLineOverIndentedCode(child, node, source)) {
+          const start = node.position!.start!.offset!;
+          const value = expandIndentedCodeTabs(String(child.value), source, start);
           const recovered = blocksFromIndentedCode(
-            {
-              ...child,
-              value: expandIndentedCodeTabs(
-                String(child.value),
-                source,
-                node.position!.start!.offset!,
-              ),
-            },
+            { ...child, value },
             this,
+            definitionsFor(value),
           );
           if (recovered.blocks[0]?.type === "paragraph" || recovered.blocks[0]?.type === "heading")
             recoveredListItemBlocks.set(node, new Set(recovered.blocks));

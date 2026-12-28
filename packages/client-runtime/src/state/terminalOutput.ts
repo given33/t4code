@@ -394,6 +394,7 @@ function appendRetainedOutput(
     resetVersion: current.resetVersion,
     nextOffset: appended.nextOffset,
     sequenceState,
+    pendingSnapshotSequenceState: current.pendingSnapshotSequenceState,
     textStartOffset: current.textStartOffset,
   };
 }

@@ -93,7 +93,7 @@ function Alert({
     >
       <div
         className={cn(
-          "flex gap-2",
+          "flex flex-wrap gap-2",
           controlAlignment === "first-line" ? "items-start" : "items-center",
           controlAlignment === "first-line" &&
             action.length > 0 &&
@@ -121,7 +121,7 @@ function Alert({
         {action.length > 0 && (
           <div
             className={cn(
-              "flex shrink-0 items-center",
+              "ml-auto flex shrink-0 items-center",
               controlAlignment === "first-line" ? "h-lh self-start" : "self-center",
             )}
           >

@@ -214,7 +214,6 @@ export default function ReadOnlySourcePreview(props: {
       {onQuoteSelection ? (
         <FileSelectionToolbar
           container={scrollContainer}
-          disabled
           resetKey={`${props.name}:${resolvedTheme}:${sourceRevision.version}`}
           resolveSelection={resolveQuoteSelection}
           onQuote={(range) => {

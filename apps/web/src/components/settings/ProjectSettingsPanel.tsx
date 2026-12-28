@@ -10,7 +10,7 @@ import { useRemoveProjectMembers } from "../../hooks/useRemoveProjectMembers";
 import { Navigate, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { InfoIcon, Trash2Icon } from "lucide-react";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
-import { T, useGT, useMessages, part, plural } from "gt-react";
+import { T, useGT, useMessages, plural, part } from "gt-react";
 
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { derivePhysicalProjectKey } from "@t3tools/client-runtime/state/project-grouping";
@@ -30,7 +30,6 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { Tooltip, TooltipPath, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   SettingResetButton,
   SettingsPageContainer,
@@ -53,6 +52,8 @@ import {
 } from "./ProjectSettingsPanel.logic";
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { TooltipPath } from "../ui/tooltip";
 
 const ProjectIconPickerDialog = lazy(() =>
   import("./ProjectIconPickerDialog").then((module) => ({
@@ -417,14 +418,12 @@ function ProjectDetail({
                   <span className="block truncate">{labels.secondary}</span>
                 ) : null}
                 {!hasMultiple ? (
-                  <Tooltip>
-                    <TooltipTrigger render={<span dir="ltr" className="block truncate" />}>
-                      {firstMember.workspaceRoot}
-                    </TooltipTrigger>
-                    <TooltipPopup>
-                      <TooltipPath>{firstMember.workspaceRoot}</TooltipPath>
-                    </TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={<span dir="ltr" className="block truncate" />}
+                    label={<TooltipPath>{firstMember.workspaceRoot}</TooltipPath>}
+                  >
+                    {firstMember.workspaceRoot}
+                  </SharedTooltipTrigger>
                 ) : null}
               </>
             }
@@ -437,21 +436,17 @@ function ProjectDetail({
                     key={member.physicalProjectKey}
                     className="flex min-w-0 flex-col gap-1.5 @min-[36rem]/settings-row:flex-row @min-[36rem]/settings-row:items-center @min-[36rem]/settings-row:justify-between @min-[36rem]/settings-row:gap-3"
                   >
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <span
-                            dir="ltr"
-                            className="min-w-0 max-w-full truncate text-xs text-muted-foreground/80"
-                          />
-                        }
-                      >
-                        {member.workspaceRoot}
-                      </TooltipTrigger>
-                      <TooltipPopup>
-                        <TooltipPath>{member.workspaceRoot}</TooltipPath>
-                      </TooltipPopup>
-                    </Tooltip>
+                    <SharedTooltipTrigger
+                      render={
+                        <span
+                          dir="ltr"
+                          className="min-w-0 max-w-full truncate text-xs text-muted-foreground/80"
+                        />
+                      }
+                      label={<TooltipPath>{member.workspaceRoot}</TooltipPath>}
+                    >
+                      {member.workspaceRoot}
+                    </SharedTooltipTrigger>
                     <div className="shrink-0">{checkoutControls(member)}</div>
                   </div>
                 ))}
@@ -538,9 +533,7 @@ function ProjectDetail({
                   ? `${projectIcon.text} · ${projectIcon.color}`
                   : projectIcon?.kind === "emoji"
                     ? projectIcon.emoji
-                    : projectIcon?.kind === "dashboard-icon"
-                      ? projectIcon.name
-                      : (faviconPath ?? gt`Automatic`)
+                    : (faviconPath ?? gt`Automatic`)
             }
             resetAction={
               group.memberProjects.some((member) => !hasDefaultProjectIcon(member)) ? (
@@ -644,7 +637,12 @@ function ProjectDetail({
               hasOtherMembers
                 ? gt`Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.`
                 : group.memberProjects.length > 1
-                  ? gt`${plural({ count: group.memberProjects.length }, { other: part`Deletes all ${{ count: group.memberProjects.length }} checkout entries and their threads on every machine. Files on disk are not touched.` })}`
+                  ? gt`${plural(
+                      { count: group.memberProjects.length },
+                      {
+                        other: part`Deletes all ${{ count: group.memberProjects.length }} checkout entries and their threads on every machine. Files on disk are not touched.`,
+                      },
+                    )}`
                   : gt`Deletes the project entry and its threads. Files on disk are not touched.`
             }
             control={

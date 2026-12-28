@@ -400,7 +400,7 @@ function ModelRow(props: {
     ...(model.name.toLowerCase() === model.slug.toLowerCase() ? [] : [model.slug]),
     ...describeModelCapabilities(model, props.flagMissingReasoning, m),
     ...(model.isCustom ? [gt({ context: "badge, user-added model" })`custom`] : []),
-  ].join(" | ");
+  ].join(" · ");
   const moves = canMove ? rowMoves(place) : [];
   // A press that lasted this long was meant as a drag, also when the row never moved.
   const hold = canMove && count > 1 ? { delayLongPress: LONG_PRESS_MS, onLongPress: () => {} } : {};

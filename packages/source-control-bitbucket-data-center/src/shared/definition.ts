@@ -212,7 +212,7 @@ export const definition = defineSourceControl({
       : null;
   },
   // A page is found by the user's slug, which equals a plain name in lower case.
-  authorProfileUrl: (login, repositoryUrl) => {
+  authorProfileUrl: ({ login }, repositoryUrl) => {
     const url = httpUrl(repositoryUrl);
     const repository = url && parseWebPath(url.pathname);
     return url && repository && PLAIN_USER_NAME.test(login)

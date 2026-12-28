@@ -236,12 +236,14 @@ export type AcpRegistryPlatformTarget =
   | "darwin-x86_64"
   | "linux-aarch64"
   | "linux-x86_64"
+  | `linux-${"aarch64" | "x86_64"}-musl`
   | "windows-aarch64"
   | "windows-x86_64";
 
 function resolveAcpRegistryPlatformTarget(
   platform: NodeJS.Platform,
   architecture: NodeJS.Architecture,
+  linuxLibc: "gnu" | "musl" | undefined,
 ): AcpRegistryPlatformTarget | undefined {
   const os =
     platform === "darwin"
@@ -252,7 +254,8 @@ function resolveAcpRegistryPlatformTarget(
           ? "windows"
           : undefined;
   const arch = architecture === "arm64" ? "aarch64" : architecture === "x64" ? "x86_64" : undefined;
-  return os && arch ? (`${os}-${arch}` as AcpRegistryPlatformTarget) : undefined;
+  const libc = os === "linux" && linuxLibc === "musl" ? "-musl" : "";
+  return os && arch ? (`${os}-${arch}${libc}` as AcpRegistryPlatformTarget) : undefined;
 }
 
 function resolveAcpRegistryPlatformTargetCandidates(
@@ -360,7 +363,8 @@ export const acpRegistryManagedBinaryDirectories = Effect.fn("acpRegistryManaged
   > {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const target = resolveAcpRegistryPlatformTarget(input.platform, input.architecture);
+    const libc = input.platform === "linux" ? yield* HostProcess.LinuxLibc : undefined;
+    const target = resolveAcpRegistryPlatformTarget(input.platform, input.architecture, libc);
     const registryDirectory = path.join(input.cacheDir, "acp-registry");
     const installsDirectory = input.toolsDir;
     const packageReceiptsDirectory = path.join(registryDirectory, "package-installs");
@@ -482,9 +486,11 @@ export function resolveAcpRegistryDistribution(input: {
   readonly agent: AcpRegistryAgent;
   readonly preference: AcpRegistryDistributionPreference;
   readonly platformTarget: AcpRegistryPlatformTarget | undefined;
+  readonly commandOverride?: boolean;
 }): ResolvedAcpRegistryDistribution | undefined {
   const { agent, platformTarget } = input;
   const binary = resolveAcpRegistryPlatformTargetCandidates(platformTarget)
+    .flatMap((target) => (input.commandOverride ? [target, target.replace("-musl", "")] : [target]))
     .map((candidate) => agent.distribution.binary?.[candidate])
     .find((entry) => entry !== undefined);
   const candidates: ReadonlyArray<AcpRegistryDistributionKind> =
@@ -762,7 +768,8 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
     const expanded = expandHomePath(command, homeDirectory);
     return yield* Effect.promise(async () => executableResolver(expanded, platform, environment));
   });
-  const platformTarget = resolveAcpRegistryPlatformTarget(platform, architecture);
+  const linuxLibc = platform === "linux" ? yield* HostProcess.LinuxLibc : undefined;
+  const platformTarget = resolveAcpRegistryPlatformTarget(platform, architecture, linuxLibc);
   const registryUrl = input.registryUrl ?? ACP_REGISTRY_URL;
   const registryDirectory = path.join(input.cacheDir, "acp-registry");
   const registryCachePath = path.join(registryDirectory, "registry.json");
@@ -2173,11 +2180,13 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
   const compatibleDistribution = Effect.fn("AcpRegistryCatalog.compatibleDistribution")(function* (
     agent: AcpRegistryAgent,
     preference: AcpRegistryDistributionPreference,
+    commandOverride = "",
   ) {
     const distribution = resolveAcpRegistryDistribution({
       agent,
       preference,
       platformTarget,
+      commandOverride: commandOverride.trim() !== "",
     });
     if (distribution === undefined) {
       return yield* new AcpRegistryError({
@@ -2293,6 +2302,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
         agent,
         preference: settings.distribution,
         platformTarget,
+        commandOverride: settings.commandPath.trim() !== "",
       });
       if (distribution === undefined) {
         return { status: "unsupported", agentId, version: agent.version } as const;
@@ -2406,7 +2416,11 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
       });
     }
     const agent = yield* findAgent(registry, agentId);
-    const distribution = yield* compatibleDistribution(agent, settings.distribution);
+    const distribution = yield* compatibleDistribution(
+      agent,
+      settings.distribution,
+      settings.commandPath,
+    );
 
     let command: string;
     let args: ReadonlyArray<string>;
@@ -2617,7 +2631,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
               for (const version of yield* fileSystem.readDirectory(agentRoot)) {
                 const versionRoot = path.join(agentRoot, version);
                 for (const entry of yield* fileSystem.readDirectory(versionRoot)) {
-                  if (!/^(?:darwin|linux|windows)-(?:aarch64|x86_64)$/u.test(entry)) continue;
+                  if (!/^(darwin|linux|windows)-(aarch64|x86_64)(-musl)?$/u.test(entry)) continue;
                   yield* fileSystem.remove(path.join(versionRoot, entry), {
                     recursive: true,
                     force: true,

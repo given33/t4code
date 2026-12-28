@@ -3,8 +3,10 @@ import { Spinner } from "~/components/ui/spinner";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
+  PullRequestActor,
   PullRequestFilterOptionsInput,
   PullRequestInvolvement,
+  PullRequestLabel,
   PullRequestListFilters,
   PullRequestListState,
 } from "@t3tools/contracts/pullRequest";
@@ -22,7 +24,7 @@ import {
   TagIcon,
   UserRoundIcon,
 } from "lucide-react";
-import { msg, T, useGT, useMessages, part, plural } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { type ElementType, useState } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";
@@ -51,19 +53,21 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "../ui/menu";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   pullRequestAuthorChoices,
   selectedPullRequestAuthor,
   selectedPullRequestLabels,
   pullRequestLabelChoices,
   pullRequestLabelColor,
+  rememberPullRequestAuthors,
+  rememberPullRequestLabels,
   type PullRequestAuthorFacet,
   type PullRequestLabelFacet,
 } from "./pullRequestList.logic";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestActorAvatar } from "./pullRequestPresentation";
 import { PullRequestGlyph } from "./pullRequestIcons";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { Unresolved } from "~/i18n/messages";
 
 type ProjectFilterProject = ProjectFaviconProject & { readonly id: ProjectId };
@@ -253,10 +257,12 @@ function PullRequestFilterRadioGroup<Value extends string>({
         );
         if (!option.unavailable) return item;
         return (
-          <Tooltip key={option.value}>
-            <TooltipTrigger render={item} />
-            <TooltipPopup side="top">{option.unavailable}</TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            key={option.value}
+            render={item}
+            label={option.unavailable}
+            disabled={false}
+          />
         );
       })}
     </MenuRadioGroup>
@@ -335,8 +341,11 @@ function PullRequestAuthorChoices({
   const gt = useGT();
   const [query, setQuery] = useState("");
   const hosted = useHostedFilterOptions(scope, "authors", query);
+  const [seen, setSeen] = useState<ReadonlyArray<PullRequestActor>>([]);
+  const remembered = rememberPullRequestAuthors(seen, hosted.authors);
+  if (remembered !== seen) setSeen(remembered);
   const login = value?.toLowerCase() ?? "";
-  const selected = selectedPullRequestAuthor(options, hosted.authors, value);
+  const selected = selectedPullRequestAuthor(options, remembered, value);
   const visible = [
     ...(selected ? [selected] : []),
     ...pullRequestAuthorChoices(options, hosted.authors, query).filter(
@@ -370,7 +379,13 @@ function PullRequestAuthorChoices({
                 <span className="min-w-0 flex-1 truncate">{option.actor.login}</span>
                 {option.mergedCount > 0 ? (
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {gt`${plural({ count: option.mergedCount }, { one: part`${{ count: option.mergedCount }} merge loaded`, other: part`${{ count: option.mergedCount }} merges loaded` })}`}
+                    {gt`${plural(
+                      { count: option.mergedCount },
+                      {
+                        one: part`${{ count: option.mergedCount }} merge loaded`,
+                        other: part`${{ count: option.mergedCount }} merges loaded`,
+                      },
+                    )}`}
                   </span>
                 ) : null}
               </span>
@@ -440,10 +455,13 @@ function PullRequestLabelChoices({
   const gt = useGT();
   const [query, setQuery] = useState("");
   const hosted = useHostedFilterOptions(scope, "labels", query);
+  const [seen, setSeen] = useState<ReadonlyArray<PullRequestLabel>>([]);
+  const remembered = rememberPullRequestLabels(seen, hosted.labels);
+  if (remembered !== seen) setSeen(remembered);
   const selected = new Set(value.map((name) => name.toLowerCase()));
   const choices = pullRequestLabelChoices(options, hosted.labels, query);
   const visible = [
-    ...selectedPullRequestLabels(options, hosted.labels, value).filter(
+    ...selectedPullRequestLabels(options, remembered, value).filter(
       (label) => !choices.some((option) => option.name.toLowerCase() === label.name.toLowerCase()),
     ),
     ...choices,
@@ -529,7 +547,13 @@ function PullRequestLabelFilter({
           <span className="text-xs text-muted-foreground">
             {value.length === 0
               ? gt({ context: "no label filter" })`Any`
-              : gt`${plural({ count: value.length }, { one: part`${{ count: value.length }} selected`, other: part`${{ count: value.length }} selected` })}`}
+              : gt`${plural(
+                  { count: value.length },
+                  {
+                    one: part`${{ count: value.length }} selected`,
+                    other: part`${{ count: value.length }} selected`,
+                  },
+                )}`}
           </span>
         </MenuSubTrigger>
         <MenuSubPopup>

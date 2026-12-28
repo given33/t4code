@@ -1,10 +1,3 @@
-import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
-import { SourceControlRepositoryVisibility } from "@t3tools/contracts/sourceControl";
-import {
-  VcsProcessExitError,
-  type VcsError,
-  type VcsProcessExitFailureKind,
-} from "@t3tools/contracts/vcs";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -14,6 +7,14 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as DateTime from "effect/DateTime";
+
+import { GitRefName, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import type { SourceControlRepositoryVisibility } from "@t3tools/contracts/sourceControl";
+import {
+  VcsProcessExitError,
+  type VcsError,
+  type VcsProcessExitFailureKind,
+} from "@t3tools/contracts/vcs";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { parseGitRemoteHost } from "@t3tools/source-control-core/shared/definition";
@@ -383,7 +384,7 @@ const RawGitLabRepositoryCloneUrlsSchema = Schema.Struct({
 });
 
 const RawGitLabDefaultBranchSchema = Schema.Struct({
-  default_branch: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  default_branch: Schema.optional(Schema.NullOr(GitRefName)),
 });
 
 const decodeGitLabMergeRequestProject = Schema.decodeEffect(

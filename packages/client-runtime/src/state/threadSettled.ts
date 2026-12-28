@@ -97,7 +97,7 @@ function pendingQuestionAt(shell: ThreadSnoozeShell): string | null {
  * a snoozed long-running thread keeps waking itself for background work and stays hidden
  * until its timer.
  */
-export function threadRaisedHandWhileSnoozed(shell: ThreadSnoozeShell): boolean {
+function threadRaisedHandWhileSnoozed(shell: ThreadSnoozeShell): boolean {
   const request = shell.source?.pendingRuntimeRequest;
   if (shell.hasPendingApprovals || (request != null && request.kind !== "user_input")) return true;
   const questionAt = pendingQuestionAt(shell);
@@ -213,9 +213,6 @@ const WEEKDAY_INDEX = {
   saturday: 6,
 } as const;
 
-/** A wake so far out it never comes; the thread stays snoozed until woken by hand. */
-export { INDEFINITE_SNOOZE_UNTIL };
-
 export function isIndefiniteSnooze(snoozedUntil: string): boolean {
   return Date.parse(snoozedUntil) >= Date.parse(INDEFINITE_SNOOZE_UNTIL);
 }
@@ -233,8 +230,11 @@ export interface SnoozePresetOptions {
   readonly locale?: string | undefined;
 }
 
+// toLocaleTimeString builds a new ICU formatter per call, which is slow on Hermes.
+let timeOfDayFormat: Intl.DateTimeFormat | undefined;
 function snoozeTimeOfDayLabel(date: Date): string {
-  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  timeOfDayFormat ??= new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+  return timeOfDayFormat.format(date);
 }
 
 // Build the local date and time in one constructor call: advancing a Date that sits

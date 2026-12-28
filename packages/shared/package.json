@@ -5,6 +5,7 @@
   "exports": {
     "./t4/botMentions": "./src/t4/botMentions.ts",
     "./directoryEntries": "./src/directoryEntries.ts",
+    "./formatBytes": "./src/formatBytes.ts",
     "./png": "./src/png.ts",
     "./pullRequestAnchor": "./src/pullRequestAnchor.ts",
     "./pullRequestArtifact": "./src/pullRequestArtifact.ts",

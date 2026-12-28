@@ -58,6 +58,10 @@ function withCanonicalKey<Identity extends { readonly canonicalKey: string }>(
   return canonicalKey === null ? identity : { ...identity, canonicalKey };
 }
 
+function webHost(host: string): string {
+  return host === "altssh.gitlab.com" ? "gitlab.com" : host;
+}
+
 export const definition = defineSourceControl({
   kind: KIND,
   label: "GitLab",
@@ -78,10 +82,10 @@ export const definition = defineSourceControl({
   changeRequestUrl: ({ host, repository, number, remoteUrl, webUrl }) =>
     webUrl
       ? changeRequestUrlBelow(webUrl, `-/merge_requests/${number}`)
-      : `${remoteWebOrigin(host, remoteUrl)}/${repository}/-/merge_requests/${number}`,
+      : `${remoteWebOrigin(webHost(host), remoteUrl)}/${repository}/-/merge_requests/${number}`,
   parseChangeRequestUrl: (url) => parseChangeRequestPath(url, CHANGE_REQUEST_PATH),
   parseIssueUrl: (url) => parseIssuePath(url, ISSUE_PATH),
-  commitUrl: (input) => buildCommitUrl(input, "-/commit"),
+  commitUrl: (input) => buildCommitUrl({ ...input, host: webHost(input.host) }, "-/commit"),
   parseCommitUrl: (url) => parseCommitPath(url, COMMIT_PATH),
   repositoryUrlFromPage: (url, known) =>
     repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH) ??
@@ -107,7 +111,7 @@ export const definition = defineSourceControl({
   // `new` is glab's alias for `create`.
   changeRequestCreateCommand: /\bglab\s+mr\s+(?:create|new)\b/u,
   // Bot users, unlike GitHub's, have real profile pages.
-  authorProfileUrl: (login, repositoryUrl) =>
+  authorProfileUrl: ({ login }, repositoryUrl) =>
     new URL(`/${encodeURIComponent(login)}`, repositoryUrl).toString(),
   referenceAutolinks: gitLabReferenceAutolinks,
   githubEmoji: true,

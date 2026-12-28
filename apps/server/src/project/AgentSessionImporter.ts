@@ -462,30 +462,11 @@ const make = Effect.gen(function* () {
             },
             ...(thread.omittedMessageCount > 0
               ? [
-                  {
-                    id: EventId.make(`${IMPORT_EVENT_PREFIX}:history-truncated:${threadId}`),
-                    type: "turn-item.updated" as const,
+                  historyTruncatedEvent({
                     threadId,
-                    occurredAt: createdAt,
-                    payload: {
-                      id: TurnItemId.make(`${IMPORT_EVENT_PREFIX}:history-truncated:${threadId}`),
-                      threadId,
-                      runId: null,
-                      nodeId: null,
-                      providerThreadId: null,
-                      providerTurnId: null,
-                      nativeItemRef: null,
-                      parentItemId: null,
-                      ordinal: 0,
-                      status: "completed" as const,
-                      title: null,
-                      startedAt: createdAt,
-                      completedAt: createdAt,
-                      updatedAt: createdAt,
-                      type: "system_notice" as const,
-                      message: `${thread.omittedMessageCount} earlier ${thread.omittedMessageCount === 1 ? "message was" : "messages were"} not imported. This thread keeps the first user message and the most recent history. The original session transcript is unchanged.`,
-                    },
-                  },
+                    at: createdAt,
+                    omittedMessageCount: thread.omittedMessageCount,
+                  }),
                 ]
               : []),
             ...thread.messages.flatMap((message, index) =>

@@ -16,13 +16,15 @@ import type {
   PullRequestListResult,
   PullRequestListStatsInput,
 } from "@t3tools/contracts/pullRequest";
-import { mSource, msg } from "gt-react-native";
+import { mSource, msg, plural, part } from "gt-react-native";
 import type { MessageResolver } from "../../i18n/messages";
 
 export const PR_LIST_PAGE_SIZE = 30;
 export {
   DEFAULT_PR_LIST_CONTROLS,
+  distinctIgnoringCase,
   filterPullRequestList,
+  includesIgnoringCase,
   pullRequestFilterChoices,
   pullRequestLabelColor,
   pullRequestLabelColors,
@@ -318,4 +320,25 @@ export function pullRequestListReviewStatus(
       tint: "accent-icon-muted",
     } as const;
   return null;
+}
+
+export function pullRequestListDiffStatsLabel(
+  entry: Pick<PullRequestListEntry, "additions" | "deletions">,
+  resolve: MessageResolver = mSource,
+) {
+  return resolve(
+    msg`${plural(
+      { additions: entry.additions },
+      {
+        one: part`${{ additions: entry.additions }} addition`,
+        other: part`${{ additions: entry.additions }} additions`,
+      },
+    )}, ${plural(
+      { deletions: entry.deletions },
+      {
+        one: part`${{ deletions: entry.deletions }} deletion`,
+        other: part`${{ deletions: entry.deletions }} deletions`,
+      },
+    )}`,
+  );
 }

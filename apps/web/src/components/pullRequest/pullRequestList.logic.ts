@@ -24,7 +24,6 @@ import {
 } from "@t3tools/contracts/pullRequest";
 import type { ThreadPullRequestSnapshot } from "@t3tools/contracts/threadPullRequest";
 
-import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
 import { isStalePullRequestReply } from "@t3tools/client-runtime/pull-request-reply";
 import {
   compareUpdateTimestamps,
@@ -34,6 +33,7 @@ import {
 } from "@t3tools/client-runtime/pull-request-list-merge";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { resolveEventKeys, type ShortcutEventLike } from "@t3tools/shared/keybindingMatching";
+import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
 import type { PullRequestListSort } from "./pullRequestListPreferences";
 
 export interface EnvironmentPullRequestStat extends PullRequestDiffStat {
@@ -207,6 +207,61 @@ export function selectedPullRequestLabels(
   });
 }
 
+/**
+ * The host's answers across a picker's searches, one per key with the newest answer first, so a
+ * choice found by an earlier search keeps its color or avatar. Returns `seen` itself when nothing
+ * changed.
+ */
+function rememberHostAnswers<Item>(
+  seen: ReadonlyArray<Item>,
+  hosted: ReadonlyArray<Item>,
+  key: (item: Item) => string | null,
+  same: (left: Item, right: Item) => boolean,
+): ReadonlyArray<Item> {
+  if (hosted.length === 0) return seen;
+  const answered = new Map<string | null, Item>();
+  for (const item of hosted) {
+    const itemKey = key(item);
+    if (!answered.has(itemKey)) answered.set(itemKey, item);
+  }
+  const next = [...answered.values(), ...seen.filter((held) => !answered.has(key(held)))];
+  const unchanged =
+    next.length === seen.length &&
+    next.every((item, index) => {
+      const held = seen[index];
+      return held !== undefined && same(item, held);
+    });
+  return unchanged ? seen : next;
+}
+
+export function rememberPullRequestLabels(
+  seen: ReadonlyArray<PullRequestLabel>,
+  hosted: ReadonlyArray<PullRequestLabel>,
+): ReadonlyArray<PullRequestLabel> {
+  return rememberHostAnswers(
+    seen,
+    hosted,
+    (label) => normalize(label.name),
+    (left, right) => left.name === right.name && left.color === right.color,
+  );
+}
+
+export function rememberPullRequestAuthors(
+  seen: ReadonlyArray<PullRequestActor>,
+  hosted: ReadonlyArray<PullRequestActor>,
+): ReadonlyArray<PullRequestActor> {
+  return rememberHostAnswers(
+    seen,
+    hosted,
+    (actor) => normalize(actor.login),
+    (left, right) =>
+      left.login === right.login &&
+      left.name === right.name &&
+      left.avatarUrl === right.avatarUrl &&
+      left.isBot === right.isBot,
+  );
+}
+
 export function pullRequestLabelChoices(
   facets: ReadonlyArray<PullRequestLabelFacet>,
   hosted: ReadonlyArray<PullRequestLabel>,
@@ -281,6 +336,9 @@ export function matchesPullRequestFilters(
       (filters.review === "none"
         ? entry.reviewDecision === undefined
         : entry.reviewDecision === filters.review)) &&
+    (filters.checks === undefined ||
+      entry.checksState === undefined ||
+      entry.checksState === filters.checks) &&
     (filters.labels === undefined || filters.labels.every((group) => group.some(holds))) &&
     (filters.excludedLabels === undefined || !filters.excludedLabels.some(holds)) &&
     (filters.author === undefined ||
@@ -643,19 +701,19 @@ export function resolveSelectedEnvironmentId<Id extends string>(
 
 /** Host search also matches bodies and commits absent from visible row fields. */
 export function scorePullRequestMatch(entry: PullRequestListEntry, query: string): number {
-  const needle = query.trim().toLowerCase();
+  const needle = foldPullRequestCompletionSearch(query.trim());
   if (needle.length === 0) return 0;
   const number = needle.replace(/^#/u, "");
   if (String(entry.number) === number) return 100;
 
-  const title = entry.title.toLowerCase();
+  const title = foldPullRequestCompletionSearch(entry.title);
   const terms = needle.split(/\s+/u).filter((term) => term.length > 0);
   if (title === needle) return 90;
   if (title.includes(needle)) return 80;
   if (terms.length > 1 && terms.every((term) => title.includes(term))) return 70;
-  if (entry.headBranch.toLowerCase().includes(needle)) return 60;
-  if ((entry.author?.login ?? "").toLowerCase().includes(needle)) return 50;
-  if (entry.repository.toLowerCase().includes(needle)) return 40;
+  if (foldPullRequestCompletionSearch(entry.headBranch).includes(needle)) return 60;
+  if (foldPullRequestCompletionSearch(entry.author?.login ?? "").includes(needle)) return 50;
+  if (foldPullRequestCompletionSearch(entry.repository).includes(needle)) return 40;
   if (terms.some((term) => title.includes(term))) return 30;
   return 10;
 }
@@ -710,7 +768,7 @@ function rankByTierThenRecency<Entry extends PullRequestListEntry>(
     .map(({ entry }) => entry);
 }
 
-export function rankPullRequestsBlockedOnAuthor<Entry extends PullRequestListEntry>(
+function rankPullRequestsBlockedOnAuthor<Entry extends PullRequestListEntry>(
   entries: ReadonlyArray<Entry>,
 ): ReadonlyArray<Entry> {
   return rankByTierThenRecency(entries, pullRequestAuthorPriority);
@@ -999,7 +1057,6 @@ export function findProjectForRepository<
   return scoped ?? candidates[0];
 }
 
-export { UNDATED_PULL_REQUEST_UPDATED_AT } from "./pullRequestSnapshotStorage";
 import { UNDATED_PULL_REQUEST_UPDATED_AT } from "./pullRequestSnapshotStorage";
 
 // The live summary wins; null in it is an explicit clear, absent falls back to the saved snapshot.

@@ -118,7 +118,7 @@ export const resolveDiscoveredServerUrl = (environmentId: EnvironmentId, rawUrl:
 export const resolveExternalServerUrl = (environmentId: EnvironmentId, rawUrl: string): string =>
   resolveLoopbackUrl(environmentId, rawUrl, false);
 
-/** Like `resolveExternalServerUrl`, but throws when the client has no route to the target environment. */
+/** Like `resolveExternalServerUrl`, but throws when this machine has no route to the environment's loopback. */
 export const resolveReachableExternalServerUrl = (
   environmentId: EnvironmentId,
   rawUrl: string,

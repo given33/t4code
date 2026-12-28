@@ -1,4 +1,7 @@
-import { pullRequestStackMergeScope } from "@t3tools/client-runtime/pull-request-stack";
+import {
+  pullRequestStackMergeLabel as sharedPullRequestStackMergeLabel,
+  pullRequestStackMergeScope,
+} from "@t3tools/client-runtime/pull-request-stack";
 import type { ChangeRequestTerminology } from "@t3tools/client-runtime/source-control-clients";
 import type { PullRequestStack } from "@t3tools/contracts/pullRequest";
 import { mSource, msg, select } from "gt-react-native";
@@ -37,4 +40,13 @@ export function pullRequestStackMerge(
               ? resolve(msg("Refresh the stack to load its latest revisions before merging."))
               : null;
   return { ...scope, reason };
+}
+
+export function pullRequestStackMergeLabel(
+  label: string,
+  count: number,
+  number: number,
+  resolve: MessageResolver = mSource,
+) {
+  return sharedPullRequestStackMergeLabel(label, count, number, resolve);
 }

@@ -23,7 +23,7 @@ import {
   MessageSquareIcon,
   MessageSquarePlusIcon,
 } from "lucide-react";
-import { msg, T, useGT, useMessages, Var, part, plural, select } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 
 import {
   useEffect,
@@ -47,7 +47,6 @@ import { Button } from "../ui/button";
 import { PullRequestEditButton } from "./PullRequestEditButton";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   buildPullRequestTimeline,
   groupPullRequestTimelineConversations,
@@ -87,6 +86,7 @@ import {
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeRequestTerm";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ReactionSurface {
   revealAnchor?: string | null;
@@ -124,7 +124,7 @@ function TimelineBody({
           threadRef={threadRef}
         />
       ) : (
-        <p className="select-text whitespace-pre-wrap text-xs text-muted-foreground">{body}</p>
+        <p className="whitespace-pre-wrap text-xs text-muted-foreground">{body}</p>
       )}
     </div>
   );
@@ -211,24 +211,24 @@ function AddToChatButton({
   const gt = useGT();
   const onAddToChat = reactions.onAddToChat;
   return onAddToChat === undefined ? null : (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            size="icon-xs"
-            variant="ghost-muted"
-            className="-mt-1 shrink-0"
-            aria-label={gt`Add to chat`}
-            onClick={() => onAddToChat(comment)}
-          />
-        }
-      >
-        <MessageSquarePlusIcon className="size-3" />
-      </TooltipTrigger>
-      <TooltipPopup>
-        <T>Add to chat</T>
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          className="-mt-1 shrink-0"
+          aria-label={gt`Add to chat`}
+          onClick={() => onAddToChat(comment)}
+        />
+      }
+      label={
+        <>
+          <T>Add to chat</T>
+        </>
+      }
+    >
+      <MessageSquarePlusIcon className="size-3" />
+    </SharedTooltipTrigger>
   );
 }
 
@@ -729,16 +729,37 @@ function LifecycleEvent({
     event.kind === "opened"
       ? {
           icon: <PullRequestGlyph.pullRequest className="size-3.5" />,
-          label: gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} opened`,
+          label: gt`${select(
+            { term },
+            {
+              mr: "Merge request",
+              cr: "Change request",
+              other: "Pull request",
+            },
+          )} opened`,
         }
       : event.kind === "merged"
         ? {
             icon: <PullRequestGlyph.merged className="size-3.5" />,
-            label: gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} merged`,
+            label: gt`${select(
+              { term },
+              {
+                mr: "Merge request",
+                cr: "Change request",
+                other: "Pull request",
+              },
+            )} merged`,
           }
         : {
             icon: <PullRequestGlyph.closed className="size-3.5" />,
-            label: gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} closed`,
+            label: gt`${select(
+              { term },
+              {
+                mr: "Merge request",
+                cr: "Change request",
+                other: "Pull request",
+              },
+            )} closed`,
           };
 
   return (
@@ -790,11 +811,24 @@ function ReviewVerdictEvent({
   const stale = freshness === "outdated";
   const resolve = useMessages();
   const canReact = reactions.canReact(event);
+  const isTarget =
+    reactions.revealAnchor != null &&
+    pullRequestAnchorMatchesUrl(reactions.revealAnchor, event.url);
   return (
-    <div className="group relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
+    <div
+      data-pr-link-target={isTarget ? "true" : undefined}
+      tabIndex={isTarget ? -1 : undefined}
+      className={cn(
+        "group relative mb-5",
+        isTarget
+          ? "ml-12 rounded-lg px-2 ring-1 ring-inset ring-primary/40 outline-none"
+          : "pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]",
+        isTarget && event.body && "pb-2",
+      )}
+    >
       <ActorTimelineMarker
         actors={event.actor ? [event.actor] : []}
-        className="top-6"
+        className={cn("top-6", isTarget && "-left-12")}
         fallback={
           freshness === "historical" ? (
             <CircleCheckIcon aria-hidden className="size-3.5" />
@@ -807,32 +841,31 @@ function ReviewVerdictEvent({
         <div className="min-w-0 flex-1">
           <h2 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
             <ActorName actor={event.actor} />
-            <Tooltip disabled={!stale}>
-              <TooltipTrigger
-                render={
-                  <span
-                    className={cn(
-                      "font-medium lowercase",
-                      freshness !== "current"
-                        ? "text-muted-foreground opacity-70"
-                        : pullRequestReviewOutcomeToneClassName(outcome),
-                    )}
-                  />
-                }
-              >
-                {freshness === "historical" ? (
-                  gt`Previously approved`
-                ) : stale ? (
-                  <>
-                    <span aria-hidden>{pullRequestReviewOutcomeLabel(outcome, resolve)}</span>
-                    <span className="sr-only">{staleReviewOutcomeLabel(outcome, gt)}</span>
-                  </>
-                ) : (
-                  pullRequestReviewOutcomeLabel(outcome, resolve)
-                )}
-              </TooltipTrigger>
-              <TooltipPopup>{pullRequestReviewOutcomeStaleLabel(outcome, resolve)}</TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              disabled={!stale}
+              render={
+                <span
+                  className={cn(
+                    "font-medium lowercase",
+                    freshness !== "current"
+                      ? "text-muted-foreground opacity-70"
+                      : pullRequestReviewOutcomeToneClassName(outcome),
+                  )}
+                />
+              }
+              label={pullRequestReviewOutcomeStaleLabel(outcome, resolve)}
+            >
+              {freshness === "historical" ? (
+                gt`Previously approved`
+              ) : stale ? (
+                <>
+                  <span aria-hidden>{pullRequestReviewOutcomeLabel(outcome, resolve)}</span>
+                  <span className="sr-only">{staleReviewOutcomeLabel(outcome, gt)}</span>
+                </>
+              ) : (
+                pullRequestReviewOutcomeLabel(outcome, resolve)
+              )}
+            </SharedTooltipTrigger>
           </h2>
           <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <PullRequestMetaLine className="flex-wrap text-2xs text-muted-foreground">

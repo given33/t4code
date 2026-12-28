@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { threadIssueKeyOf, type ThreadIssueLink } from "@t3tools/contracts/issue";
 import { formatCount } from "@t3tools/shared/usageFormat";
-import { useGT, part, plural } from "gt-react";
+import { useGT, useLocale, plural, part } from "gt-react";
 import { MessageSquareIcon } from "lucide-react";
 import { memo, type MouseEvent } from "react";
 
@@ -25,10 +25,13 @@ import {
   PULL_REQUEST_ROW_NUMBER_CLASS,
   PullRequestRowLines,
 } from "../pullRequest/PullRequestListRow";
-import { PullRequestActorLabel } from "../pullRequest/pullRequestPresentation";
+import {
+  PullRequestActorAvatar,
+  PullRequestActorLabel,
+} from "../pullRequest/pullRequestPresentation";
 import { ThreadDetailsControl, ThreadDetailsMoreButton } from "./ThreadDetailsControl";
 import { preloadIssueDetailPanel } from "./rightPanelSurfacePreload";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 function LinkedIssueRow({
   link,
@@ -44,6 +47,7 @@ function LinkedIssueRow({
   onOpen: (() => void) | undefined;
 }) {
   const gt = useGT();
+  const locale = useLocale();
   const formattingLocale = useFormattingLocale();
   const offersIssues = useAtomValue(
     environmentPresentations.serverConfigsAtom,
@@ -82,12 +86,54 @@ function LinkedIssueRow({
     detail !== null && detail.commentCount > 0 ? (
       <span
         role="img"
-        aria-label={gt`${plural({ count: detail.commentCount }, { one: part`${{ count: detail.commentCount }} comment`, other: part`${{ count: detail.commentCount }} comments` })}`}
+        aria-label={gt`${plural(
+          { count: detail.commentCount },
+          {
+            one: part`${{ count: detail.commentCount }} comment`,
+            other: part`${{ count: detail.commentCount }} comments`,
+          },
+        )}`}
         className="inline-flex shrink-0 items-center gap-0.5 tabular-nums"
       >
         <MessageSquareIcon aria-hidden className="size-3" />
         <span aria-hidden>{formatCount(detail.commentCount, formattingLocale)}</span>
       </span>
+    ) : null;
+  const assignedActors = detail?.assignees ?? [];
+  const [firstAssignee] = assignedActors;
+  const assigneeLabel = firstAssignee
+    ? gt`Assignees: ${{
+        names: new Intl.ListFormat(locale).format(
+          assignedActors.map((assignee) => assignee.name || assignee.login),
+        ),
+      }}`
+    : undefined;
+  const assignees = firstAssignee ? (
+    <SharedTooltipTrigger
+      render={
+        <span role="img" aria-label={assigneeLabel} className="flex shrink-0 items-center gap-1" />
+      }
+      label={assigneeLabel}
+      disabled={mountScope === "sidebar-tooltip"}
+    >
+      <span className="flex items-center -space-x-1">
+        {assignedActors.slice(0, 3).map((assignee) => (
+          <PullRequestActorAvatar
+            key={assignee.login}
+            actor={assignee}
+            className="ring-1 ring-background"
+          />
+        ))}
+      </span>
+      {assignedActors.length > 3 ? <span aria-hidden>+{assignedActors.length - 3}</span> : null}
+    </SharedTooltipTrigger>
+  ) : null;
+  const status =
+    assignees || comments ? (
+      <>
+        {assignees}
+        {comments}
+      </>
     ) : null;
   const trackerIcon = (
     <trackerPresentation.Icon
@@ -102,7 +148,7 @@ function LinkedIssueRow({
       <PullRequestRowLines
         number={<span className={PULL_REQUEST_ROW_NUMBER_CLASS}>{link.displayKey}</span>}
         title={title}
-        status={comments}
+        status={status}
         meta={
           <>
             {detail?.author ? (
@@ -118,33 +164,31 @@ function LinkedIssueRow({
   );
   return compact ? (
     <div className="pb-1.5">
-      <Tooltip>
-        <TooltipTrigger
-          render={<ThreadDetailsControl part="title" render={<a {...anchorProps} />} />}
+      <SharedTooltipTrigger
+        render={<ThreadDetailsControl part="title" render={<a {...anchorProps} />} />}
+        label={
+          <>
+            <div className="flex min-w-0 items-center gap-2">{lines}</div>
+          </>
+        }
+        align="start"
+        variant="glass"
+        className="w-80 max-w-[calc(100vw-2rem)]"
+      >
+        {glyph}
+        <span
+          className="min-w-0 flex-1 line-clamp-2 whitespace-normal text-start leading-4.5"
+          dir={textDirection(title)}
         >
-          {glyph}
-          <span
-            className="min-w-0 flex-1 line-clamp-2 whitespace-normal text-start leading-4.5"
-            dir={textDirection(title)}
-          >
-            {title}
-          </span>
-        </TooltipTrigger>
-        <TooltipPopup
-          side="top"
-          align="start"
-          variant="glass"
-          className="w-80 max-w-[calc(100vw-2rem)]"
-        >
-          <div className="flex min-w-0 items-center gap-2">{lines}</div>
-        </TooltipPopup>
-      </Tooltip>
+          {title}
+        </span>
+      </SharedTooltipTrigger>
       <div className="flex h-5 min-w-0 items-center gap-1.5 ps-9 pe-2.5 text-xs text-muted-foreground">
         <span aria-hidden className="shrink-0 tabular-nums">
           {link.displayKey}
         </span>
         {trackerIcon}
-        {comments}
+        {status}
       </div>
     </div>
   ) : (

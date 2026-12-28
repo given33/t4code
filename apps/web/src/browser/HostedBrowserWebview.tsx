@@ -17,6 +17,7 @@ import { cn } from "~/lib/utils";
 
 import { leaveBrowserSurface } from "./browserSurfaceFocus";
 import {
+  browserSurfaceElementId,
   resolveBrowserSurfacePanelRect,
   useBrowserSurfaceStore,
 } from "./browserSurfaceStore";
@@ -429,6 +430,7 @@ export function HostedBrowserWebview(props: {
   return (
     <div
       ref={wrapperRef}
+      id={browserSurfaceElementId(runtimeTabId)}
       className="fixed overflow-hidden bg-muted/35"
       style={{ ...wrapperStyle, overscrollBehavior: "contain" }}
       onScroll={syncContentPresentation}

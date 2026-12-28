@@ -67,7 +67,7 @@ export interface MuseSdkHostOptions {
 import { makeMuseEnvironment } from "./capabilities.ts";
 export { makeMuseEnvironment };
 
-export function museVerbatimPath(path: string): string {
+function museVerbatimPath(path: string): string {
   if (path.startsWith("\\\\?\\")) return path;
   return path.startsWith("\\\\") ? `\\\\?\\UNC\\${path.slice(2)}` : `\\\\?\\${path}`;
 }

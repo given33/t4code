@@ -81,6 +81,26 @@ const mergeTaggedObjects = (branches: ReadonlyArray<Json>): JsonObject | undefin
   return { type: "object", properties, required: [tag, ...requiredByAll] };
 };
 
+const isObjectMap = (branch: Json): branch is JsonObject =>
+  Predicate.isObject(branch) &&
+  branch.type === "object" &&
+  (branch.properties === undefined ||
+    (Predicate.isObject(branch.properties) && Object.keys(branch.properties).length === 0));
+
+const isArrayOfObjects = (branch: Json) =>
+  Predicate.isObject(branch) &&
+  branch.type === "array" &&
+  Predicate.isObject(branch.items) &&
+  branch.items.type === "object";
+
+/** Cursor's CallDynamicTool strips or corrupts a nested array-or-object union. Advertise the object map. */
+const preferObjectMapOverItemArray = (branches: ReadonlyArray<Json>): JsonObject | undefined => {
+  if (branches.length !== 2) return undefined;
+  const objectMap = branches.find(isObjectMap);
+  const itemArray = branches.find(isArrayOfObjects);
+  return objectMap && itemArray ? objectMap : undefined;
+};
+
 const compact = (
   schema: Json,
   optional: boolean,
@@ -119,7 +139,10 @@ const compact = (
           all.findIndex((other) => JSON.stringify(other) === JSON.stringify(branch)) === index,
       );
     const { anyOf: _anyOf, ...rest } = result;
-    const only = branches.length === 1 ? branches[0] : mergeTaggedObjects(branches);
+    const only =
+      branches.length === 1
+        ? branches[0]
+        : (mergeTaggedObjects(branches) ?? preferObjectMapOverItemArray(branches));
     result = Predicate.isObject(only) ? { ...only, ...rest } : { ...rest, anyOf: branches };
   }
   return result;
@@ -140,8 +163,8 @@ const advertiseNullPaths = (ast: SchemaAST.AST, path = ""): ReadonlyArray<string
 
 /**
  * The input schema T3 advertises for a tool, without JSON noise every thread pays for. Optional
- * properties lose their `null` branch unless annotated `advertiseNull`. A tagged union of objects
- * becomes one object. Decoding still uses the full schema, so each tag's own required fields still apply.
+ * properties lose their `null` branch unless annotated `advertiseNull`. Tagged unions become one
+ * object, array-or-object maps the object map. Decoding still uses the full schema.
  */
 export const advertisedJsonSchema = (tool: Tool.Any) => {
   const keepsNull = new Set(advertiseNullPaths(tool.parametersSchema.ast));

@@ -118,6 +118,10 @@ const listCommand = Command.make("list", {
     Flag.withDescription("Only runs their workflow tagged with this."),
     Flag.optional,
   ),
+  subject: Flag.String("subject").pipe(
+    Flag.withDescription("Only runs about this: the web address of their subject, or a thread id."),
+    Flag.optional,
+  ),
   limit: Flag.Int("limit").pipe(
     Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 }))),
     Flag.withDescription("List at most this many runs, 1 to 500. Says on stderr when more follow."),
@@ -140,6 +144,7 @@ const listCommand = Command.make("list", {
             action: "list",
             ...(Option.isSome(flags.status) ? { status: flags.status.value } : {}),
             ...(Option.isSome(flags.tag) ? { tag: flags.tag.value } : {}),
+            ...(Option.isSome(flags.subject) ? { subject: flags.subject.value } : {}),
             ...(Option.isSome(flags.limit) ? { limit: flags.limit.value } : {}),
             ...(Option.isSome(flags.before) ? { before: flags.before.value } : {}),
           },

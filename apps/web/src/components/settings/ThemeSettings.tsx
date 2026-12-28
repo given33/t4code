@@ -41,7 +41,6 @@ import {
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { ThemeImportDialog } from "./ThemeImportDialog";
 import { useSearchableSetting } from "./settingsSearch";
 import { useThemeEditorStore } from "./themeEditorStore";
@@ -55,7 +54,7 @@ import {
   type ThemeMode,
 } from "./ThemePreviewCircles";
 import { ThemeWireframe } from "./ThemeWireframe";
-import { T, useGT, part, plural } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 
 const MAINTAINER_THEMES: ReadonlyArray<ThemeDefinition> = [
   T3_CHAT_THEME,
@@ -90,8 +89,18 @@ function downloadThemeFile(filename: string, contents: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-function ThemeVariantTooltip({ label, children }: { label: string; children: ReactElement }) {
-  return <SharedTooltipTrigger render={children} label={label} />;
+function ThemeVariantTooltip({
+  label,
+  children,
+  holdPositionOnExit = false,
+}: {
+  label: string;
+  children: ReactElement;
+  holdPositionOnExit?: boolean;
+}) {
+  return (
+    <SharedTooltipTrigger render={children} label={label} holdPositionOnExit={holdPositionOnExit} />
+  );
 }
 
 function ThemeLibraryCard({
@@ -257,6 +266,7 @@ function ThemeLibraryCard({
                             return (
                               <ThemeVariantTooltip
                                 key={option.label}
+                                holdPositionOnExit
                                 label={
                                   mode === "light"
                                     ? gt`Use ${{ label: option.label }} for light mode`
@@ -347,96 +357,92 @@ function ThemeLibraryCard({
             {onEdit || onDuplicate || onDownload || onRemove ? (
               <div className="flex shrink-0 items-center gap-1">
                 {onDuplicate ? (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          aria-label={gt`Duplicate ${{ label: theme.label }}`}
-                          size="icon-xs"
-                          variant="ghost"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onDuplicate();
-                          }}
-                        >
-                          <CopyIcon />
-                        </Button>
-                      }
-                    />
-                    <TooltipPopup>
-                      <T>Duplicate theme</T>
-                    </TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={
+                      <Button
+                        aria-label={gt`Duplicate ${{ label: theme.label }}`}
+                        size="icon-xs"
+                        variant="ghost"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onDuplicate();
+                        }}
+                      >
+                        <CopyIcon />
+                      </Button>
+                    }
+                    label={
+                      <>
+                        <T>Duplicate theme</T>
+                      </>
+                    }
+                  />
                 ) : null}
                 {onEdit ? (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          aria-label={gt`Edit ${{ label: theme.label }}`}
-                          size="icon-xs"
-                          variant="ghost"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onEdit();
-                          }}
-                        >
-                          <PenLineIcon />
-                        </Button>
-                      }
-                    />
-                    <TooltipPopup>
-                      <T>Edit theme</T>
-                    </TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={
+                      <Button
+                        aria-label={gt`Edit ${{ label: theme.label }}`}
+                        size="icon-xs"
+                        variant="ghost"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onEdit();
+                        }}
+                      >
+                        <PenLineIcon />
+                      </Button>
+                    }
+                    label={
+                      <>
+                        <T>Edit theme</T>
+                      </>
+                    }
+                  />
                 ) : null}
                 {onDownload ? (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          aria-label={gt`Export ${{ label: theme.label }}`}
-                          size="icon-xs"
-                          variant="ghost"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onDownload();
-                          }}
-                        >
-                          <UploadIcon />
-                        </Button>
-                      }
-                    />
-                    <TooltipPopup>
-                      <T>Export theme file</T>
-                    </TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={
+                      <Button
+                        aria-label={gt`Export ${{ label: theme.label }}`}
+                        size="icon-xs"
+                        variant="ghost"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onDownload();
+                        }}
+                      >
+                        <UploadIcon />
+                      </Button>
+                    }
+                    label={
+                      <>
+                        <T>Export theme file</T>
+                      </>
+                    }
+                  />
                 ) : null}
                 {onRemove ? (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          aria-label={
-                            variantNavigation
-                              ? gt`Remove themes from ${{ collectionLabel: variantNavigation.collectionLabel }}`
-                              : gt`Remove ${{ label: theme.label }}`
-                          }
-                          size="icon-xs"
-                          variant="ghost-destructive"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onRemove();
-                          }}
-                        >
-                          <Trash2Icon />
-                        </Button>
-                      }
-                    />
-                    <TooltipPopup>
-                      {variantNavigation ? gt`Remove themes` : gt`Remove theme`}
-                    </TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={
+                      <Button
+                        aria-label={
+                          variantNavigation
+                            ? gt`Remove themes from ${{ collectionLabel: variantNavigation.collectionLabel }}`
+                            : gt`Remove ${{ label: theme.label }}`
+                        }
+                        size="icon-xs"
+                        variant="ghost-destructive"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onRemove();
+                        }}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    }
+                    label={variantNavigation ? gt`Remove themes` : gt`Remove theme`}
+                  />
                 ) : null}
               </div>
             ) : null}
@@ -766,112 +772,110 @@ export function ThemeLibrary({
   ];
 
   const renderPairGrid = () => (
-    <TooltipProvider>
-      <div
-        className="grid w-full gap-2"
-        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
-      >
-        {STANDARD_THEME_CARDS.map((standardTheme) => (
+    <div
+      className="grid w-full gap-2"
+      style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
+    >
+      {STANDARD_THEME_CARDS.map((standardTheme) => (
+        <ThemeLibraryCard
+          activeModes={pickedModesFor(null)}
+          isActive={false}
+          key={standardTheme.id}
+          onDuplicate={() =>
+            openThemeEditor({
+              editingThemeId: null,
+              seedThemeId: null,
+              seedName: gt`${{ label: standardTheme.label }} copy`,
+              initialAppearance,
+            })
+          }
+          onUse={() => persistTheme(appearanceMode === "system" ? "system" : appearanceMode)}
+          onUseMode={handlePairPick(null)}
+          theme={standardTheme}
+        />
+      ))}
+      {MAINTAINER_THEMES.map((maintainerTheme) => {
+        const card = getThemeCardDefinition(maintainerTheme);
+        return (
           <ThemeLibraryCard
-            activeModes={pickedModesFor(null)}
+            activeModes={pickedModesFor(maintainerTheme.id)}
             isActive={false}
-            key={standardTheme.id}
+            key={maintainerTheme.id}
             onDuplicate={() =>
               openThemeEditor({
                 editingThemeId: null,
-                seedThemeId: null,
-                seedName: `${standardTheme.label} copy`,
+                seedThemeId: maintainerTheme.id,
+                seedName: gt`${{ label: maintainerTheme.label }} copy`,
                 initialAppearance,
               })
             }
-            onUse={() => persistTheme(appearanceMode === "system" ? "system" : appearanceMode)}
-            onUseMode={handlePairPick(null)}
-            theme={standardTheme}
+            onUse={() => persistTheme(maintainerTheme.id)}
+            onUseMode={handlePairPick(maintainerTheme.id)}
+            theme={card}
           />
-        ))}
-        {MAINTAINER_THEMES.map((maintainerTheme) => {
-          const card = getThemeCardDefinition(maintainerTheme);
-          return (
-            <ThemeLibraryCard
-              activeModes={pickedModesFor(maintainerTheme.id)}
-              isActive={false}
-              key={maintainerTheme.id}
-              onDuplicate={() =>
-                openThemeEditor({
-                  editingThemeId: null,
-                  seedThemeId: maintainerTheme.id,
-                  seedName: `${maintainerTheme.label} copy`,
-                  initialAppearance,
-                })
-              }
-              onUse={() => persistTheme(maintainerTheme.id)}
-              onUseMode={handlePairPick(maintainerTheme.id)}
-              theme={card}
-            />
-          );
-        })}
-        {environmentThemes
-          .filter(
-            // Saved themes win id resolution; show only their card to avoid duplicate keys.
-            (environmentTheme) => !customThemes.some((theme) => theme.id === environmentTheme.id),
-          )
-          .map((environmentTheme) => (
-            <ThemeLibraryCard
-              activeModes={pickedModesFor(environmentTheme.id)}
-              isActive={false}
-              key={environmentTheme.id}
-              onDuplicate={() =>
-                openThemeEditor({
-                  editingThemeId: null,
-                  seedThemeId: environmentTheme.id,
-                  seedName: `${environmentTheme.label} copy`,
-                  initialAppearance,
-                })
-              }
-              onUse={() => {
-                const half = singleAppearanceOf(environmentTheme);
-                if (half === null) persistTheme(environmentTheme.id);
-                else assignHalf(half, environmentTheme.id);
-              }}
-              onUseMode={handlePairPick(environmentTheme.id)}
-              theme={getThemeCardDefinition(environmentTheme)}
-            />
-          ))}
-        {customThemeCollections.map(([collectionId, themes]) => (
-          <CustomThemeCollectionCard
-            activeModesFor={pickedModesFor}
-            key={collectionId}
-            onDownload={(customTheme) =>
-              downloadThemeFile(`${customTheme.id}.json`, serializeThemeFile(customTheme))
-            }
-            onDuplicate={(customTheme) =>
+        );
+      })}
+      {environmentThemes
+        .filter(
+          // Saved themes win id resolution; show only their card to avoid duplicate keys.
+          (environmentTheme) => !customThemes.some((theme) => theme.id === environmentTheme.id),
+        )
+        .map((environmentTheme) => (
+          <ThemeLibraryCard
+            activeModes={pickedModesFor(environmentTheme.id)}
+            isActive={false}
+            key={environmentTheme.id}
+            onDuplicate={() =>
               openThemeEditor({
                 editingThemeId: null,
-                seedThemeId: customTheme.id,
-                seedName: `${customTheme.label} copy`,
+                seedThemeId: environmentTheme.id,
+                seedName: gt`${{ label: environmentTheme.label }} copy`,
                 initialAppearance,
               })
             }
-            onEdit={(customTheme) =>
-              openThemeEditor({
-                editingThemeId: customTheme.id,
-                seedThemeId: null,
-                seedName: null,
-                initialAppearance,
-              })
-            }
-            onRemove={(customTheme) => handleRemoveTheme(customTheme, themes)}
-            onUse={(customTheme) => {
-              const modes = getThemeModes(customTheme);
-              if (modes.length === 1) assignHalf(modes[0]!, customTheme.id);
-              else persistTheme(customTheme.id);
+            onUse={() => {
+              const half = singleAppearanceOf(environmentTheme);
+              if (half === null) persistTheme(environmentTheme.id);
+              else assignHalf(half, environmentTheme.id);
             }}
-            onUseMode={(customTheme, mode) => handlePairPick(customTheme.id)(mode)}
-            themes={themes}
+            onUseMode={handlePairPick(environmentTheme.id)}
+            theme={getThemeCardDefinition(environmentTheme)}
           />
         ))}
-      </div>
-    </TooltipProvider>
+      {customThemeCollections.map(([collectionId, themes]) => (
+        <CustomThemeCollectionCard
+          activeModesFor={pickedModesFor}
+          key={collectionId}
+          onDownload={(customTheme) =>
+            downloadThemeFile(`${customTheme.id}.json`, serializeThemeFile(customTheme))
+          }
+          onDuplicate={(customTheme) =>
+            openThemeEditor({
+              editingThemeId: null,
+              seedThemeId: customTheme.id,
+              seedName: gt`${{ label: customTheme.label }} copy`,
+              initialAppearance,
+            })
+          }
+          onEdit={(customTheme) =>
+            openThemeEditor({
+              editingThemeId: customTheme.id,
+              seedThemeId: null,
+              seedName: null,
+              initialAppearance,
+            })
+          }
+          onRemove={(customTheme) => handleRemoveTheme(customTheme, themes)}
+          onUse={(customTheme) => {
+            const modes = getThemeModes(customTheme);
+            if (modes.length === 1) assignHalf(modes[0]!, customTheme.id);
+            else persistTheme(customTheme.id);
+          }}
+          onUseMode={(customTheme, mode) => handlePairPick(customTheme.id)(mode)}
+          themes={themes}
+        />
+      ))}
+    </div>
   );
 
   return (
@@ -909,8 +913,20 @@ export function ThemeLibrary({
         onImportedMany={(importedThemes, { updated }) => {
           if (updated) refreshTheme();
           const title = updated
-            ? gt`${plural({ count: importedThemes.length }, { "=1": part`${{ label: importedThemes[0]!.label }} updated`, other: part`${{ count: importedThemes.length }} themes updated` })}`
-            : gt`${plural({ count: importedThemes.length }, { "=1": part`${{ label: importedThemes[0]!.label }} added`, other: part`${{ count: importedThemes.length }} themes added` })}`;
+            ? gt`${plural(
+                { count: importedThemes.length },
+                {
+                  "=1": part`${{ label: importedThemes[0]!.label }} updated`,
+                  other: part`${{ count: importedThemes.length }} themes updated`,
+                },
+              )}`
+            : gt`${plural(
+                { count: importedThemes.length },
+                {
+                  "=1": part`${{ label: importedThemes[0]!.label }} added`,
+                  other: part`${{ count: importedThemes.length }} themes added`,
+                },
+              )}`;
           toastManager.add(
             stackedThreadToast({
               type: "success",
@@ -939,7 +955,7 @@ export function ThemeLibrary({
           toastManager.add(
             stackedThreadToast({
               type: "success",
-              title: `${importedTheme.label} added`,
+              title: gt`${{ label: importedTheme.label }} added`,
               description: gt`It’s now active.`,
             }),
           );

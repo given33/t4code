@@ -1,8 +1,9 @@
 import type { PullRequestUpdateMethod } from "@t3tools/contracts/pullRequest";
-import { T, useGT, part, plural } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
@@ -35,12 +36,19 @@ function PullRequestBaseFreshnessWarning({
   readonly children?: ReactNode;
 }) {
   const gt = useGT();
+  const countFormat = new Intl.NumberFormat(useFormattingLocale());
   const [open, setOpen] = useState(false);
   if (hidden && open) setOpen(false);
   const summary =
     freshness.behindBy === null
       ? gt`This branch is out-of-date with ${{ baseBranch }}.`
-      : gt`${plural({ count: freshness.behindBy }, { one: part`This branch is out-of-date with ${{ baseBranch }} by ${{ formatted: freshness.behindBy.toLocaleString() }} commit.`, other: part`This branch is out-of-date with ${{ baseBranch }} by ${{ formatted: freshness.behindBy.toLocaleString() }} commits.` })}`;
+      : gt`${plural(
+          { count: freshness.behindBy },
+          {
+            one: part`This branch is out-of-date with ${{ baseBranch }} by ${{ formatted: countFormat.format(freshness.behindBy) }} commit.`,
+            other: part`This branch is out-of-date with ${{ baseBranch }} by ${{ formatted: countFormat.format(freshness.behindBy) }} commits.`,
+          },
+        )}`;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger

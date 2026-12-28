@@ -113,7 +113,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   const mixedWorkspace = useScopedSettingsMixed(["defaultThreadEnvMode"]);
   const mixedAutoPull = useScopedSettingsMixed(["defaultAutoPull"]);
   const mixedAgentCredits = useScopedSettingsMixed(["removeAgentCreditsOnMerge"]);
-  const mixedAvailableAccounts = useScopedSettingsMixed(["fallbackToAvailableAccounts"]);
   const mixedMergeMethod = useScopedSettingsMixed(["pullRequestMergeMethod"]);
   const modelSource = useScopedSettingSource(["defaultModelSelection"]);
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
@@ -289,7 +288,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       settingKeys={["fallbackModelSelection"]}
       mixed={mixedFallback}
       {...searchableSetting("fallback-model")}
-      description={gt`Used for new threads, and for active threads when automatic usage-limit switching is enabled, when a provider is out of usage.`}
+      description={gt`Used for new threads when the default model's provider is out of usage.`}
       resetAction={
         mixedFallback || settings.fallbackModelSelection !== null ? (
           <SettingResetButton
@@ -363,31 +362,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       }
     />
   ) : null;
-  const availableAccountsRow = !isProjectScope ? (
-    <SettingsRow
-      serverScoped
-      settingKeys={["fallbackToAvailableAccounts"]}
-      mixed={mixedAvailableAccounts}
-      {...searchableSetting("fallback-available-accounts")}
-      description={gt`When usage runs out, continue on another account with the same model, then another provider. New threads try the fallback model first.`}
-      resetAction={
-        settings.fallbackToAvailableAccounts ? (
-          <SettingResetButton
-            ariaLabel={gt`Reset switching to available accounts to default`}
-            onClick={() => updateSettings({ fallbackToAvailableAccounts: false })}
-          />
-        ) : null
-      }
-      control={
-        <Switch
-          aria-label={gt`Switch to an account with usage left`}
-          mixed={mixedAvailableAccounts}
-          checked={mixedAvailableAccounts ? false : settings.fallbackToAvailableAccounts}
-          onCheckedChange={(enabled) => updateSettings({ fallbackToAvailableAccounts: enabled })}
-        />
-      }
-    />
-  ) : null;
 
   return (
     <SettingsSection
@@ -398,14 +372,12 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         <>
           {modelRow}
           {fallbackRow}
-          {availableAccountsRow}
           {workspaceRow}
         </>
       ) : category === "general" ? (
         <>
           {modelRow}
           {fallbackRow}
-          {availableAccountsRow}
           <SettingsRow
             serverScoped
             settingKeys={["defaultRuntimeMode"]}

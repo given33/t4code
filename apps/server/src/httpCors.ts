@@ -8,7 +8,6 @@ export const browserApiCorsAllowedHeaders = [
   "content-type",
   "content-encoding",
   "dpop",
-  "range",
   "if-none-match",
   "if-modified-since",
   // Disk-image previews probe with a suffix range (`bytes=-512`), which is not CORS-safelisted.

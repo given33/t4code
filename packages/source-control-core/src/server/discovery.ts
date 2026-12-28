@@ -416,13 +416,16 @@ export const failedProbeHint = Effect.fn("discovery.failedProbeHint")(function* 
   probe: {
     readonly executable: string;
     readonly versionArgs: ReadonlyArray<string>;
+    readonly rejectedVersionMeansMissing?: boolean;
     readonly installHint: string;
   },
   cause: unknown,
 ) {
   const hint = yield* unavailableInstallHint(probe.executable, probe.installHint, cause);
   // A wrong-CPU hint or an absent executable keeps its advice; other failures need repair.
-  return hint !== probe.installHint || isMissingExecutable(cause)
+  return hint !== probe.installHint ||
+    isMissingExecutable(cause) ||
+    (probe.rejectedVersionMeansMissing === true && isVcsProcessExitError(cause))
     ? hint
     : probeFailureHint(probe, cause);
 });

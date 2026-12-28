@@ -1,7 +1,7 @@
 import { resolvePullRequestDetailChecks } from "@t3tools/client-runtime/pull-request-checks";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../pullRequest/changeRequestTerm";
-import { T, useGT, useMessages, Var, part, plural, select } from "gt-react";
+import { T, useGT, useMessages, Var, select, plural, part as gtPart } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { PullRequestChangeBreakdownRows } from "../pullRequest/PullRequestChangeBreakdownStat";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -294,19 +294,54 @@ export function ThreadDetailsPrRow({
   const title = (detail?.title ?? pr?.title)?.trim();
   const openAriaLabel =
     stateLabel && title
-      ? gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}, ${{ state: stateLabel }}: ${{ title }}`
+      ? gt`${select(
+          { term },
+          {
+            mr: "Merge request",
+            cr: "Change request",
+            other: "Pull request",
+          },
+        )} #${{ number }}, ${{ state: stateLabel }}: ${{ title }}`
       : stateLabel
-        ? gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}, ${{ state: stateLabel }}`
+        ? gt`${select(
+            { term },
+            {
+              mr: "Merge request",
+              cr: "Change request",
+              other: "Pull request",
+            },
+          )} #${{ number }}, ${{ state: stateLabel }}`
         : title
-          ? gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}: ${{ title }}`
-          : gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}`;
+          ? gt`${select(
+              { term },
+              {
+                mr: "Merge request",
+                cr: "Change request",
+                other: "Pull request",
+              },
+            )} #${{ number }}: ${{ title }}`
+          : gt`${select(
+              { term },
+              {
+                mr: "Merge request",
+                cr: "Change request",
+                other: "Pull request",
+              },
+            )} #${{ number }}`;
 
   const rowTooltip =
     detail === null || statePresentation === null
       ? {
           label:
             status?.tooltip ??
-            gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}`,
+            gt`${select(
+              { term },
+              {
+                mr: "Merge request",
+                cr: "Change request",
+                other: "Pull request",
+              },
+            )} #${{ number }}`,
         }
       : ({
           align: "start",
@@ -372,7 +407,13 @@ export function ThreadDetailsPrRow({
                 <div className="flex min-w-0 items-center gap-2">
                   <FileDiffIcon className="size-3 shrink-0 stroke-muted-foreground" />
                   <div className="min-w-0 flex items-baseline gap-1 truncate text-foreground/75">
-                    {gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: formatCount(detail.changedFiles) }} file`, other: part`${{ formatted: formatCount(detail.changedFiles) }} files` })}`}
+                    {gt`${plural(
+                      { count: detail.changedFiles },
+                      {
+                        one: gtPart`${{ formatted: formatCount(detail.changedFiles) }} file`,
+                        other: gtPart`${{ formatted: formatCount(detail.changedFiles) }} files`,
+                      },
+                    )}`}
                     <PullRequestDiffStat
                       formatCount={formatCount}
                       additions={detail.additions}
@@ -418,7 +459,14 @@ export function ThreadDetailsPrRow({
             pending: actionPending,
             destructive: false,
             suffix: null,
-            tooltip: gt`Mark this ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} as ready for review`,
+            tooltip: gt`Mark this ${select(
+              { term },
+              {
+                mr: "merge request",
+                cr: "change request",
+                other: "pull request",
+              },
+            )} as ready for review`,
             onClick: () => void perform("ready"),
           }
         : rowAction === "fix"
@@ -446,7 +494,23 @@ export function ThreadDetailsPrRow({
                 pending: actionPending,
                 destructive: false,
                 suffix: null,
-                tooltip: gt`Merge this ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} (${select({ method: mergeMethodKey }, { merge: "merge", squash: "squash", rebase: "rebase", fastForward: "fast-forward", other: "merge" })})`,
+                tooltip: gt`Merge this ${select(
+                  { term },
+                  {
+                    mr: "merge request",
+                    cr: "change request",
+                    other: "pull request",
+                  },
+                )} (${select(
+                  { method: mergeMethodKey },
+                  {
+                    merge: "merge",
+                    squash: "squash",
+                    rebase: "rebase",
+                    fastForward: "fast-forward",
+                    other: "merge",
+                  },
+                )})`,
                 onClick: () => {
                   setArmedMergeHead(detail?.headSha);
                   setConfirmingMerge(true);
@@ -586,10 +650,26 @@ export function ThreadDetailsPrRow({
           <AlertDialogPopup>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                {gt`Merge ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}?`}
+                {gt`Merge ${select(
+                  { term },
+                  {
+                    mr: "merge request",
+                    cr: "change request",
+                    other: "pull request",
+                  },
+                )}?`}
               </AlertDialogTitle>
               <AlertDialogDescription>
-                {gt`This merges #${{ number }} using ${select({ method: mergeMethodKey }, { merge: "merge", squash: "squash", rebase: "rebase", fastForward: "fast-forward", other: "merge" })}.`}
+                {gt`This merges #${{ number }} using ${select(
+                  { method: mergeMethodKey },
+                  {
+                    merge: "merge",
+                    squash: "squash",
+                    rebase: "rebase",
+                    fastForward: "fast-forward",
+                    other: "merge",
+                  },
+                )}.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

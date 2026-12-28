@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import {
+  GitRefName,
   NonNegativeInt,
   TrimmedNonEmptyString,
   trimAsciiWhitespace,
@@ -346,7 +347,7 @@ const RawBitbucketRepositorySchema = Schema.Struct({
   mainbranch: Schema.optional(
     Schema.NullOr(
       Schema.Struct({
-        name: TrimmedNonEmptyString,
+        name: GitRefName,
       }),
     ),
   ),
@@ -358,7 +359,7 @@ const RawBitbucketBranchingModelSchema = Schema.Struct({
       branch: Schema.optional(
         Schema.NullOr(
           Schema.Struct({
-            name: Schema.optional(TrimmedNonEmptyString),
+            name: Schema.optional(GitRefName),
           }),
         ),
       ),
@@ -505,7 +506,7 @@ function requireRepositoryLocator(
 
 function parseBitbucketRemoteUrl(remoteUrl: string): BitbucketRepositoryLocator | null {
   const trimmed = remoteUrl.trim();
-  const scpMatch = /^[a-zA-Z0-9._-]+@[^:/]+:(.+)$/.exec(trimmed);
+  const scpMatch = /^[^-@/\\:\s][^/\\:\s]*@[^@:/]+:(.+)$/.exec(trimmed);
   if (scpMatch?.[1]) {
     return parseBitbucketRepositorySlug(scpMatch[1]);
   }

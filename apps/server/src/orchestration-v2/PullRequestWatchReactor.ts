@@ -1,15 +1,15 @@
-import { CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isOrchestrationV2WorkActive,
-  OrchestrationV2Notification,
+  type OrchestrationV2Notification,
 } from "@t3tools/contracts/orchestrationV2";
-import {
+import type {
   PullRequestComment,
   PullRequestDetail,
   PullRequestRef,
   PullRequestThreadCommentsResult,
 } from "@t3tools/contracts/pullRequest";
-import {
+import type {
   ThreadPullRequestLink,
   ThreadPullRequestWatch,
 } from "@t3tools/contracts/threadPullRequest";

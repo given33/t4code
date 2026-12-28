@@ -10,7 +10,7 @@ const FLAG_KEPT = "b".repeat(46);
 const FLAG_QUERY = `${FLAG_KEPT}🇺🇸 and the rest of the search`;
 
 test(
-  "A long pull request search that matches nothing ends without a broken character",
+  "A long pull request search that matches nothing ends without a broken character or a stray space",
   WEB,
   async ({ t3, app, screen }) => {
     await t3.project("demo");

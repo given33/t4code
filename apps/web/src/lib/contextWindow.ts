@@ -13,7 +13,7 @@ function formatNumber(value: number, locale: string | undefined): string {
 // Callers pass `useFormattingLocale()` so the React Compiler re-formats on a language switch.
 export function formatContextWindowTokens(
   value: number | null,
-  locale?: string | undefined,
+  locale: string | undefined,
 ): string {
   if (value === null || !Number.isFinite(value)) {
     return formatNumber(0, locale);

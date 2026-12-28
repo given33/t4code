@@ -111,8 +111,9 @@ export function ThreadDetailsContext({
   const view = buildContextBreakdownView(breakdown, usage);
   if (view === null) return null;
 
-  const usedTokensText = formatContextWindowTokens(view.totalTokens);
-  const maxTokensText = view.maxTokens !== null ? formatContextWindowTokens(view.maxTokens) : null;
+  const usedTokensText = formatContextWindowTokens(view.totalTokens, locale);
+  const maxTokensText =
+    view.maxTokens !== null ? formatContextWindowTokens(view.maxTokens, locale) : null;
   const compactValue =
     maxTokensText !== null ? `${usedTokensText} / ${maxTokensText}` : usedTokensText;
   const tone =
@@ -348,7 +349,7 @@ export function ThreadDetailsContext({
                       {categoryDisplayName(segment, m)}
                     </span>
                     <span className="text-end font-medium text-foreground/80 tabular-nums">
-                      {formatContextWindowTokens(segment.tokens)}
+                      {formatContextWindowTokens(segment.tokens, locale)}
                     </span>
                     <span className="w-10 text-end text-muted-foreground tabular-nums">
                       {segment.percent !== null ? `${segment.percent.toFixed(1)}%` : "-"}
@@ -371,7 +372,7 @@ export function ThreadDetailsContext({
                     />
                     <span className="truncate">{categoryDisplayName(segment, m)}</span>
                     <span className="text-end tabular-nums">
-                      {formatContextWindowTokens(segment.tokens)}
+                      {formatContextWindowTokens(segment.tokens, locale)}
                     </span>
                     <span className="w-10 text-end tabular-nums">
                       {segment.percent !== null ? `${segment.percent.toFixed(1)}%` : "-"}
@@ -394,7 +395,7 @@ export function ThreadDetailsContext({
                     />
                     <span className="truncate">{categoryDisplayName(segment, m)}</span>
                     <span className="text-end tabular-nums">
-                      {formatContextWindowTokens(segment.tokens)}
+                      {formatContextWindowTokens(segment.tokens, locale)}
                     </span>
                     <span className="w-10 text-end tabular-nums">-</span>
                   </div>
@@ -435,7 +436,7 @@ export function ThreadDetailsContext({
                               <span className="truncate">{group.serverName}</span>
                               <span className="shrink-0 text-muted-foreground tabular-nums">
                                 {group.totalTokens !== null
-                                  ? formatContextWindowTokens(group.totalTokens)
+                                  ? formatContextWindowTokens(group.totalTokens, locale)
                                   : group.tools.length}
                               </span>
                             </div>
@@ -447,7 +448,7 @@ export function ThreadDetailsContext({
                                 <span className="truncate font-mono">{tool.displayName}</span>
                                 {tool.tokens !== undefined && tool.tokens > 0 ? (
                                   <span className="shrink-0 tabular-nums">
-                                    {formatContextWindowTokens(tool.tokens)}
+                                    {formatContextWindowTokens(tool.tokens, locale)}
                                   </span>
                                 ) : null}
                               </div>
@@ -500,7 +501,7 @@ export function ThreadDetailsContext({
                                 <span className="min-w-0 truncate font-mono">{displayPath}</span>
                                 <span className="shrink-0 tabular-nums">
                                   {file.tokens !== undefined && file.tokens > 0
-                                    ? formatContextWindowTokens(file.tokens)
+                                    ? formatContextWindowTokens(file.tokens, locale)
                                     : file.type}
                                 </span>
                               </TooltipTrigger>
@@ -544,7 +545,7 @@ export function ThreadDetailsContext({
                           const key = `${skill.source}:${skill.pluginName ?? ""}:${skill.name}`;
                           const rightLabel =
                             skill.tokens !== undefined && skill.tokens > 0
-                              ? formatContextWindowTokens(skill.tokens)
+                              ? formatContextWindowTokens(skill.tokens, locale)
                               : (skill.pluginName ?? skill.source);
                           return skill.path ? (
                             <Tooltip key={key}>
@@ -594,7 +595,7 @@ export function ThreadDetailsContext({
                           : "text-muted-foreground",
                     )}
                   >
-                    {gt`${{ tokens: formatContextWindowTokens(view.tokensUntilAutoCompact) }} until auto-compact`}
+                    {gt`${{ tokens: formatContextWindowTokens(view.tokensUntilAutoCompact, locale) }} until auto-compact`}
                   </span>
                 ) : (
                   <span />

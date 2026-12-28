@@ -1,17 +1,17 @@
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderApprovalDecision, ProviderApprovalOption } from "@t3tools/contracts/providerPolicy";
-import {
-  localizeApprovalOptions,
-  PROJECT_APPROVAL_LABEL,
-} from "@t3tools/client-runtime/state/thread-requests";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@t3tools/contracts/providerPolicy";
+import { PROJECT_APPROVAL_LABEL } from "@t3tools/client-runtime/state/thread-requests";
 import { msg, useGT, useMessages } from "gt-react";
 import { memo } from "react";
 import { EllipsisIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { composerFloatingLayerProps } from "./composerEventScope";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { Unresolved } from "~/i18n/messages";
 import { useEnvironmentScope } from "../../state/session";
 
@@ -56,9 +56,10 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
   const gt = useGT();
   const m = useMessages();
   const canRememberApproval = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const options: ReadonlyArray<ProviderApprovalOption> = providerOptions
-    ? localizeApprovalOptions(providerOptions, m)
-    : DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
+  // Provider options carry server-authored labels; only the built-in defaults are translated.
+  const options: ReadonlyArray<ProviderApprovalOption> =
+    providerOptions ??
+    DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
   const primaryOptions = options.filter(
     (option) => option.decision === "decline" || option.decision === "accept",
   );
@@ -98,10 +99,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
           </Button>
         );
         return option.warning ? (
-          <Tooltip key={option.decision}>
-            <TooltipTrigger render={button} />
-            <TooltipPopup side="top">{option.warning}</TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger key={option.decision} render={button} label={option.warning} />
         ) : (
           button
         );
@@ -135,10 +133,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
                 </MenuItem>
               );
               return option.warning ? (
-                <Tooltip key={option.decision}>
-                  <TooltipTrigger render={item} />
-                  <TooltipPopup side="top">{option.warning}</TooltipPopup>
-                </Tooltip>
+                <SharedTooltipTrigger key={option.decision} render={item} label={option.warning} />
               ) : (
                 item
               );

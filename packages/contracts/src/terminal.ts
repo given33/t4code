@@ -115,12 +115,16 @@ function scanSnapshotContinuation(state: number, data: string, limit = data.leng
     }
     replacementCount = remainingBytes;
   };
+  // Inside a CSI Ghostty executes 0x00-0x0F as they arrive, so a dropped CSI keeps them.
+  let executed = "";
   let end = 0;
   while (state !== TERMINAL_SEQUENCE_GROUND && end < limit) {
-    state = nextTerminalSequenceState(state, data.charCodeAt(end), replayC1);
+    const unit = data.charCodeAt(end);
+    if ((state & 7) === SEQUENCE_CSI && unit < 0x10) executed += data[end];
+    state = nextTerminalSequenceState(state, unit, replayC1);
     end += 1;
   }
-  return { state, end, control, replacementCount };
+  return { state, end, control: executed + control, replacementCount };
 }
 
 /** Skip the continuation of an omitted snapshot prefix, retaining any new escape sequence. */
@@ -144,10 +148,10 @@ export function skipTerminalSnapshotContinuation(state: number, data: string) {
     return { state: next, data: control + "\ufffd".repeat(replacementCount) + data.slice(end) };
   }
   // Hold a final ESC until we know whether it starts a new sequence or completes ST.
-  if (end + 1 === data.length) return { state: SEQUENCE_ESCAPE, data: "" };
+  if (end + 1 === data.length) return { state: SEQUENCE_ESCAPE, data: control };
   return {
     state: TERMINAL_SEQUENCE_GROUND,
-    data: data.slice(data[end + 1] === "\\" ? end + 2 : end),
+    data: control + data.slice(data[end + 1] === "\\" ? end + 2 : end),
   };
 }
 

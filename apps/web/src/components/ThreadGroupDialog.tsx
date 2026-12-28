@@ -9,6 +9,7 @@ import {
   threadGroupName,
   threadGroupSearch,
 } from "@t3tools/client-runtime/state/thread-groups";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
@@ -73,10 +74,6 @@ export function ungrouped(threads: readonly Thread[]): GroupChange[] {
   return threads.flatMap((thread) => (thread.group ? [{ thread, group: null }] : []));
 }
 
-// Groups are named from listed threads only; archived members do not keep a group offered.
-const listedThreads = <T extends { readonly archivedAt: string | null }>(threads: readonly T[]) =>
-  threads.filter((thread) => thread.archivedAt === null);
-
 /**
  * The groups a menu offers for `threads`, by name: each unsettled group that does not hold all
  * of them.
@@ -136,7 +133,9 @@ const EMPTY_SEARCHABLE_GROUPS_ATOM = Atom.make<Atom.Type<typeof searchableGroups
 const ZERO_MEMBER_COUNT_ATOM = Atom.make(0);
 
 const visibleThreadsAtom = Atom.make((get) =>
-  listedThreads(get(environmentThreadShells.threadShellsAtom)),
+  filterVisibleThreadListThreads(get(environmentThreadShells.threadShellsAtom), {
+    delegatedUnderParent: get(environmentThreadShells.delegatedUnderParentAtom),
+  }),
 );
 
 const visibleGroupMemberCountAtom = Atom.family((groupId: string) =>

@@ -97,7 +97,8 @@ export function GuideTour({
   const step = (delta: 1 | -1) => goTo(stepTourPosition(position, delta, stopCount));
 
   const stepFromKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || isCommandPaletteOpen(view)) return;
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (isCommandPaletteOpen(view)) return;
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     // A configured shortcut on this key keeps it: only the typed letter counts then.
     const bound =

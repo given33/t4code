@@ -10,8 +10,9 @@ import { PullRequestLabelDot } from "../pull-requests/PullRequestLabelDot";
 import { PullRequestAvatar } from "../pull-requests/PullRequestPresentation";
 import { pullRequestLabelColor } from "../pull-requests/pullRequestList";
 import { IssueCandidatesSheet } from "./IssueCandidatesSheet";
+import { unofferedIssueFilters } from "@t3tools/client-runtime/issue-list";
 import { withTextDirectionMark } from "@t3tools/shared/textDirection";
-import { issueListFiltersAtom, unofferedIssueFilters } from "./issueListFilters";
+import { issueListFiltersAtom } from "./issueListFilters";
 
 const matches = (needle: string, ...fields: ReadonlyArray<string | null | undefined>) =>
   needle.length === 0 ||

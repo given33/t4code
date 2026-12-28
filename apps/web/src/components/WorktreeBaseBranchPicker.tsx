@@ -1,6 +1,6 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { trimAsciiWhitespace, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
-import { useGT, useMessages, part, plural } from "gt-react";
+import { useGT, useMessages, plural, part } from "gt-react";
 import { ChevronDownIcon, GitBranchIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
@@ -67,7 +67,7 @@ export function WorktreeBaseBranchPicker({
     {
       environmentId,
       cwd: open ? cwd : null,
-      query: sanitizeNewRefName(query.trim()),
+      query: sanitizeNewRefName(query),
     },
     messages,
   );
@@ -96,7 +96,7 @@ export function WorktreeBaseBranchPicker({
   );
   const branchByName = new Map(branches.refs.map((branch) => [branch.name, branch]));
   const items = [...branchByName.keys()];
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedQuery = trimAsciiWhitespace(query).toLowerCase();
   const filteredItems = items.filter((itemValue) =>
     shouldIncludeBranchPickerItem({
       itemValue,
@@ -138,9 +138,9 @@ export function WorktreeBaseBranchPicker({
       }}
       hasNextPage={hasNextPage}
       isFetchingNextPage={branches.isFetchingNextPage}
-      isLoadingRefs={branches.isPending && branches.data === null}
       onLoadNext={branches.loadNext}
       statusText={statusText}
+      isLoadingRefs={branches.isLoadingFirstPage}
       originControl={{ checked: startFromOrigin, onCheckedChange: onStartFromOriginChange }}
       popupProps={{ align: "start", side: "bottom", className: "flex w-80 flex-col" }}
       renderItem={(name, index) => {

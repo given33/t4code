@@ -1,20 +1,3 @@
-import {
-  type EnvironmentId,
-  type ThreadId,
-  type TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import {
-  type VcsListRefsResult,
-  type VcsRef,
-} from "@t3tools/contracts/git";
-import { type OrchestrationV2GetTurnItemResult } from "@t3tools/contracts/orchestrationV2";
-import {
-  ProjectSearchContentsError,
-  PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH,
-  ProjectContentMatch,
-  ProjectEntry,
-  ProjectEntryKind,
-} from "@t3tools/contracts/project";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages, msg } from "gt-react";
@@ -32,6 +15,21 @@ import {
   type ThreadSearchResultsState,
   type ThreadSearchScope,
 } from "@t3tools/client-runtime/state/thread-search";
+import {
+  trimAsciiWhitespace,
+  type EnvironmentId,
+  type ThreadId,
+  type TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import type { VcsListRefsResult, VcsRef } from "@t3tools/contracts/git";
+import type { OrchestrationV2GetTurnItemResult } from "@t3tools/contracts/orchestrationV2";
+import {
+  ProjectSearchContentsError,
+  PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH,
+  type ProjectContentMatch,
+  type ProjectEntry,
+  type ProjectEntryKind,
+} from "@t3tools/contracts/project";
 import { messageSearchTokens } from "@t3tools/shared/paletteSearch";
 import { normalizeThreadSearchQuery } from "@t3tools/shared/String";
 import { mergeBranchRefPages, type VcsRefTarget } from "@t3tools/client-runtime/state/vcs";
@@ -280,7 +278,7 @@ export function usePaginatedBranches(target: VcsRefTarget, providedResolve?: Mes
     cursors: INITIAL_BRANCH_CURSORS,
   });
   const { environmentId, cwd } = target;
-  const query = target.query?.trim() ?? "";
+  const query = trimAsciiWhitespace(target.query ?? "");
   const targetKey =
     environmentId !== null && cwd !== null ? JSON.stringify([environmentId, cwd, query]) : null;
   const cursors = pagination.targetKey === targetKey ? pagination.cursors : INITIAL_BRANCH_CURSORS;
@@ -306,6 +304,7 @@ export function usePaginatedBranches(target: VcsRefTarget, providedResolve?: Mes
         };
   const failed = results.find((result) => result._tag === "Failure");
   const isPending = results.some((result) => result.waiting);
+  const isLoadingFirstPage = data === null && isPending && failed === undefined;
   // A new search keeps showing the last refs from the same checkout until its first page arrives.
   const sourceKey = targetKey === null ? null : JSON.stringify([environmentId, cwd]);
   const [settled, setSettled] = useState<{
@@ -316,10 +315,7 @@ export function usePaginatedBranches(target: VcsRefTarget, providedResolve?: Mes
   if (data !== null && sourceKey !== null && settled?.results !== results) {
     setSettled({ sourceKey, results, data });
   }
-  const shownData =
-    data === null && isPending && failed === undefined && settled?.sourceKey === sourceKey
-      ? settled.data
-      : data;
+  const shownData = isLoadingFirstPage && settled?.sourceKey === sourceKey ? settled.data : data;
   const isFetchingNextPage = isPaginatedBranchesNextPagePending(results);
   const error =
     failed?._tag === "Failure"
@@ -356,6 +352,7 @@ export function usePaginatedBranches(target: VcsRefTarget, providedResolve?: Mes
     refs: shownData?.refs ?? EMPTY_REFS,
     error,
     isPending,
+    isLoadingFirstPage,
     isFetchingNextPage,
     refresh,
     loadNext,
@@ -399,15 +396,7 @@ export function useProjectPathSearch(
   const debouncedTarget = useDebouncedValue(normalizedTarget, PROJECT_PATH_SEARCH_DEBOUNCE_MS);
   const fileAccess = useFilesystemReadAccess(debouncedTarget.environmentId, resolve);
   const { canReadFiles } = fileAccess;
-  const sameSource =
-    normalizedTarget.environmentId === debouncedTarget.environmentId &&
-    normalizedTarget.cwd === debouncedTarget.cwd &&
-    normalizedTarget.kind === debouncedTarget.kind &&
-    normalizedTarget.imageOnly === debouncedTarget.imageOnly;
   const searchTarget =
-    (allowEmptyQuery || !!normalizedTarget.query) &&
-    sameSource &&
-    normalizedTarget.query !== null &&
     debouncedTarget.environmentId !== null &&
     debouncedTarget.cwd !== null &&
     debouncedTarget.query !== null &&
@@ -428,23 +417,30 @@ export function useProjectPathSearch(
     resolve,
   );
   const hasTarget = searchTarget !== null;
+  // A new query keeps showing the last entries from the same folder until its answer arrives.
+  const sourceKey =
+    searchTarget === null
+      ? null
+      : JSON.stringify([
+          searchTarget.environmentId,
+          searchTarget.input.cwd,
+          debouncedTarget.kind ?? null,
+          debouncedTarget.imageOnly === true,
+        ]);
   const [settled, setSettled] = useState<{
-    readonly target: typeof debouncedTarget;
+    readonly sourceKey: string;
     readonly data: NonNullable<typeof result.data>;
+    readonly target: typeof debouncedTarget;
   } | null>(null);
-  if (!hasTarget || !canReadFiles || result.error) {
-    if (settled !== null) setSettled(null);
-  } else if (
-    result.data !== null &&
-    (settled?.data !== result.data || settled.target.query !== debouncedTarget.query)
-  ) {
-    setSettled({ target: debouncedTarget, data: result.data });
+  if (result.data !== null && sourceKey !== null && settled?.data !== result.data) {
+    setSettled({ sourceKey, data: result.data, target: debouncedTarget });
   }
   const kept =
-    hasTarget && canReadFiles && result.isPending && !result.error && result.data === null
+    result.data === null && result.isPending && !result.error && settled?.sourceKey === sourceKey
       ? settled
       : null;
   const shownData = kept?.data ?? result.data;
+  // Kept entries answer the earlier query, so stale picks stay rejectable by their target.
   const shownTarget = kept?.target ?? debouncedTarget;
 
   return {

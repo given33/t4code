@@ -38,7 +38,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { openDiscoveredPort } from "../preview/openDiscoveredPort";
 import { Spinner } from "../ui/spinner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./threadDetailsPanelStyles";
@@ -57,7 +58,12 @@ interface ThreadServersPanelProps {
  * details card builds this element inside a render prop, so each server config push re-creates it.
  */
 export const ThreadServersPanel = memo(function ThreadServersPanel(props: ThreadServersPanelProps) {
-  return <ThreadServersList key={`${props.environmentId}:${props.threadId}`} {...props} />;
+  return (
+    // Adjacent rows share the hover delay, so the next row's tooltip opens at once.
+    <TooltipProvider>
+      <ThreadServersList key={`${props.environmentId}:${props.threadId}`} {...props} />
+    </TooltipProvider>
+  );
 });
 
 function ThreadServersList(props: ThreadServersPanelProps) {
@@ -217,10 +223,10 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                       actionCount === 2 && "pe-12",
                     )}
                   >
-                    <span className="truncate font-medium leading-4 text-foreground/85">
+                    <span className="truncate text-sm font-medium leading-4 text-foreground/85">
                       localhost:{server.port}
                     </span>
-                    <span className="truncate text-xs font-normal leading-4 text-muted-foreground">
+                    <span className="truncate text-2xs font-normal leading-4 text-muted-foreground">
                       {[
                         // First, so the narrow panel truncates the less useful parts.
                         forward
@@ -254,70 +260,70 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                   )}
                 >
                   {canForward ? (
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <ThreadDetailsControl
-                            size="icon-xs"
-                            variant="ghost"
-                            part="icon"
-                            aria-pressed={forward !== undefined}
-                            aria-label={
-                              forward
-                                ? gt`Stop forwarding localhost:${{ port: server.port }}`
-                                : gt`Forward localhost:${{ port: server.port }} to this machine`
-                            }
-                            disabled={forwardingPort !== null}
-                            onClick={() => void toggleForward(server, forward !== undefined)}
-                          />
-                        }
-                      >
-                        {forwardingPort === server.port ? (
-                          <Spinner aria-hidden size="xs" />
-                        ) : (
-                          <CableIcon
-                            aria-hidden
-                            className={cn("size-3.5", forward && "text-primary")}
-                          />
-                        )}
-                      </TooltipTrigger>
-                      <TooltipPopup side="left">
-                        {forward ? (
+                    <SharedTooltipTrigger
+                      render={
+                        <ThreadDetailsControl
+                          size="icon-xs"
+                          variant="ghost"
+                          part="icon"
+                          aria-pressed={forward !== undefined}
+                          aria-label={
+                            forward
+                              ? gt`Stop forwarding localhost:${{ port: server.port }}`
+                              : gt`Forward localhost:${{ port: server.port }} to this machine`
+                          }
+                          disabled={forwardingPort !== null}
+                          onClick={() => void toggleForward(server, forward !== undefined)}
+                        />
+                      }
+                      label={
+                        forward ? (
                           <T>
                             Forwarded to localhost:<Var>{forward.localPort}</Var> on this machine.
                             Click to stop.
                           </T>
                         ) : (
                           <T>Forward to this machine, for any app here</T>
-                        )}
-                      </TooltipPopup>
-                    </Tooltip>
+                        )
+                      }
+                      side="left"
+                    >
+                      {forwardingPort === server.port ? (
+                        <Spinner aria-hidden size="xs" />
+                      ) : (
+                        <CableIcon
+                          aria-hidden
+                          className={cn("size-3.5", forward && "text-primary")}
+                        />
+                      )}
+                    </SharedTooltipTrigger>
                   ) : null}
                   {stoppable ? (
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <ThreadDetailsControl
-                            size="icon-xs"
-                            variant="ghost"
-                            part="icon"
-                            tone="destructive"
-                            aria-label={gt`Stop localhost:${{ port: server.port }}`}
-                            disabled={stoppingKey !== null}
-                            onClick={() => void stop(server)}
-                          />
-                        }
-                      >
-                        {stoppingKey === key ? (
-                          <Spinner aria-hidden size="xs" />
-                        ) : (
-                          <SquareIcon aria-hidden className="size-3 fill-current" />
-                        )}
-                      </TooltipTrigger>
-                      <TooltipPopup side="left">
-                        <T>Stop server</T>
-                      </TooltipPopup>
-                    </Tooltip>
+                    <SharedTooltipTrigger
+                      render={
+                        <ThreadDetailsControl
+                          size="icon-xs"
+                          variant="ghost"
+                          part="icon"
+                          tone="destructive"
+                          aria-label={gt`Stop localhost:${{ port: server.port }}`}
+                          disabled={stoppingKey !== null}
+                          onClick={() => void stop(server)}
+                        />
+                      }
+                      label={
+                        <>
+                          <T>Stop server</T>
+                        </>
+                      }
+                      side="left"
+                    >
+                      {stoppingKey === key ? (
+                        <Spinner aria-hidden size="xs" />
+                      ) : (
+                        <SquareIcon aria-hidden className="size-3 fill-current" />
+                      )}
+                    </SharedTooltipTrigger>
                   ) : null}
                 </div>
               ) : null}

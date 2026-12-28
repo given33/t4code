@@ -18,75 +18,76 @@ import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import {
   PullRequestOperationError,
   PullRequestUnavailableError,
   resolvePullRequestAuthorFilter,
   PullRequestStack,
   PullRequestSummary,
-  PullRequestAction,
-  PullRequestActionInput,
-  PullRequestActivity,
-  PullRequestArtifactsInput,
-  PullRequestCommentInput,
-  PullRequestCommentUpdateInput,
-  PullRequestDetail,
-  PullRequestPreview,
-  PullRequestChecks,
-  PullRequestDiffFileContentsInput,
-  PullRequestDiffFileContentsResult,
-  PullRequestDiffStat,
-  PullRequestDiffInput,
-  PullRequestChangeBreakdown,
-  PullRequestFilesViewedResult,
-  PullRequestDiffResult,
-  PullRequestInvalidateInput,
-  PullRequestReportStateInput,
-  PullRequestListEntry,
-  PullRequestListFilters,
-  PullRequestListInput,
-  PullRequestListProjectError,
-  PullRequestListResult,
-  PullRequestListStatsInput,
-  PullRequestFilterOptions,
-  PullRequestFilterOptionsInput,
-  PullRequestActor,
-  PullRequestReferenceCandidate,
-  PullRequestLabel,
-  PullRequestListStatsResult,
-  PullRequestProviderSummary,
-  PullRequestReactionInput,
-  PullRequestRef,
-  PullRequestRefreshEvent,
-  PullRequestRefreshReason,
-  PullRequestRefreshRepository,
-  PullRequestRefreshScope,
-  PullRequestRoutingResult,
-  PullRequestRoutingIdentityInput,
-  PullRequestRoutingIdentityResult,
-  PullRequestReviewVerdict,
-  PullRequestReviewerCandidateList,
-  PullRequestReviewerCandidatesInput,
-  PullRequestReviewerRequestInput,
-  PullRequestLabelCandidateList,
-  PullRequestLabelChangeInput,
-  PullRequestSetFilesViewedInput,
-  PullRequestState,
-  PullRequestSubmitReviewInput,
-  PullRequestThreadReplyInput,
-  PullRequestThreadResolutionInput,
-  PullRequestThreadCommentsInput,
-  PullRequestThreadCommentsResult,
-  PullRequestUpdateInput,
+  type PullRequestAction,
+  type PullRequestActionInput,
+  type PullRequestActivity,
+  type PullRequestArtifactsInput,
+  type PullRequestCommentInput,
+  type PullRequestCommentUpdateInput,
+  type PullRequestDetail,
+  type PullRequestPreview,
+  type PullRequestChecks,
+  type PullRequestDiffFileContentsInput,
+  type PullRequestDiffFileContentsResult,
+  type PullRequestDiffStat,
+  type PullRequestDiffInput,
+  type PullRequestChangeBreakdown,
+  type PullRequestFilesViewedResult,
+  type PullRequestDiffResult,
+  type PullRequestInvalidateInput,
+  type PullRequestReportStateInput,
+  type PullRequestListEntry,
+  type PullRequestListFilters,
+  type PullRequestListInput,
+  type PullRequestListProjectError,
+  type PullRequestListResult,
+  type PullRequestListStatsInput,
+  type PullRequestFilterOptions,
+  type PullRequestFilterOptionsInput,
+  type PullRequestActor,
+  type PullRequestReferenceCandidate,
+  type PullRequestLabel,
+  type PullRequestListStatsResult,
+  type PullRequestProviderSummary,
+  type PullRequestReactionInput,
+  type PullRequestRef,
+  type PullRequestRefreshEvent,
+  type PullRequestRefreshReason,
+  type PullRequestRefreshRepository,
+  type PullRequestRefreshScope,
+  type PullRequestRoutingResult,
+  type PullRequestRoutingIdentityInput,
+  type PullRequestRoutingIdentityResult,
+  type PullRequestReviewVerdict,
+  type PullRequestReviewerCandidateList,
+  type PullRequestReviewerCandidatesInput,
+  type PullRequestReviewerRequestInput,
+  type PullRequestLabelCandidateList,
+  type PullRequestLabelChangeInput,
+  type PullRequestSetFilesViewedInput,
+  type PullRequestState,
+  type PullRequestSubmitReviewInput,
+  type PullRequestThreadReplyInput,
+  type PullRequestThreadResolutionInput,
+  type PullRequestThreadCommentsInput,
+  type PullRequestThreadCommentsResult,
+  type PullRequestUpdateInput,
 } from "@t3tools/contracts/pullRequest";
 import {
-  SourceControlProviderInfo,
+  type SourceControlProviderInfo,
   SourceControlProviderKind,
 } from "@t3tools/contracts/sourceControl";
-import { ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
+import type { ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
 import { mergeListSlices, parseResumePoint } from "../sourceControl/mergedListPage.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 
@@ -882,7 +883,7 @@ function rankFilterOptions<A>(
     readonly hostOrder?: boolean;
   },
 ): { readonly items: ReadonlyArray<A>; readonly truncated: boolean } {
-  const query = input.query?.trim().toLowerCase() ?? "";
+  const query = foldPullRequestCompletionSearch(input.query?.trim() ?? "");
   const unique = new Map<string, A>();
   for (const page of pages) {
     for (const item of page.items) {
@@ -892,7 +893,9 @@ function rankFilterOptions<A>(
   }
   const rank = (item: A) => {
     if (query.length === 0) return 0;
-    const texts = input.textsOf(item).flatMap((text) => (text ? [text.toLowerCase()] : []));
+    const texts = input
+      .textsOf(item)
+      .flatMap((text) => (text ? [foldPullRequestCompletionSearch(text)] : []));
     if (texts.includes(query)) return 0;
     if (texts.some((text) => text.startsWith(query))) return 1;
     if (texts.some((text) => text.includes(query))) return 2;
@@ -2556,7 +2559,7 @@ const make = Effect.gen(function* () {
             closedAt: changeRequest.closedAt,
             reviewers: changeRequest.reviewers,
             labels: changeRequest.labels,
-            checks: changeRequest.checks,
+            checks: changeRequest.checks.map(({ nativeId: _, ...check }) => check),
             mergeCapabilities: changeRequest.mergeCapabilities,
             viewerPermissions: changeRequest.viewerPermissions,
             ...(viewer === null || viewer.trim().length === 0 ? {} : { viewer }),
@@ -4117,7 +4120,16 @@ const make = Effect.gen(function* () {
                 .pipe(
                   Effect.mapError(toPullRequestError("checks")),
                   observeRead,
-                  Effect.map(({ value, observedAt }) => ({ ...value, observedAt })),
+                  Effect.map(
+                    ({
+                      value,
+                      observedAt,
+                    }): PullRequestChecks & { readonly observedAt: number } => ({
+                      ...value,
+                      checks: value.checks.map(({ nativeId: _, ...check }) => check),
+                      observedAt,
+                    }),
+                  ),
                   (read) => orChecksOfRunningDetail(project.api.kind, key, read),
                 ),
         ),
@@ -5046,19 +5058,21 @@ const make = Effect.gen(function* () {
         : project.api.getChangeRequestChecks(ref)
     ).pipe(Effect.mapError(toPullRequestError(operation)));
     const named = input.check?.trim().toLowerCase();
-    if (named === undefined) {
-      return checks
-        .filter((check) => check.status === "failure" || check.status === "cancelled")
-        .map(({ name, url }) => ({ name, url }));
-    }
-    const matches = checks.filter((check) => check.name.toLowerCase() === named);
-    if (matches.length === 0) {
+    const matches =
+      named === undefined
+        ? checks.filter((check) => check.status === "failure" || check.status === "cancelled")
+        : checks.filter((check) => check.name.toLowerCase() === named);
+    if (named !== undefined && matches.length === 0) {
       return yield* new PullRequestOperationError({
         operation,
         detail: `No check is named ${input.check}. Checks: ${checks.map((check) => check.name).join(", ") || "none"}.`,
       });
     }
-    return matches.map(({ name, url }) => ({ name, url }));
+    return matches.map(({ name, url, nativeId }) => ({
+      name,
+      url,
+      ...(nativeId === undefined ? {} : { nativeId }),
+    }));
   });
 
   const DEFAULT_CHECK_LOGS = 5;
@@ -5089,8 +5103,9 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.mapError(toPullRequestError("checkLogs")));
     return [
       ...logs,
-      ...rest.map((check) => ({
-        ...check,
+      ...rest.map(({ name, url }) => ({
+        name,
+        url,
         log: null,
         truncated: false,
         detail: "Not read, to keep the reply short. Ask for this check by name.",
@@ -5109,6 +5124,13 @@ const make = Effect.gen(function* () {
         detail: "This host cannot re-run checks.",
       });
     }
+    // A cached failed job may have been retried or superseded since it was displayed.
+    yield* (
+      project.api.forgetChangeRequestReads?.({
+        repository: project.repository,
+        number: input.number,
+      }) ?? Effect.void
+    );
     const checks = yield* selectChecks(project, input, "rerunChecks");
     if (checks.length === 0) return [];
     const ref = {

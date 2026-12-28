@@ -1,7 +1,18 @@
-import { AuthAdministrativeClientScopes, AuthStandardClientScopes, mcpApprovalCode, PAIRING_CODE_ALPHABET, PAIRING_CODE_LENGTH, parseMcpApprovalCode, connectDeviceVerificationCode, AuthClientMetadata, AuthConnectDevice, AuthEnvironmentScope, AuthMcpClientAccess, AuthPairingLink, ServerAuthBootstrapMethod } from "@t3tools/contracts/auth";
-import { TAILNET_SUBJECT_PREFIX } from "@t3tools/contracts/tailnet";
-
-
+import {
+  AuthAdministrativeClientScopes,
+  AuthStandardClientScopes,
+  mcpApprovalCode,
+  PAIRING_CODE_ALPHABET,
+  PAIRING_CODE_LENGTH,
+  parseMcpApprovalCode,
+  connectDeviceVerificationCode,
+  type AuthClientMetadata,
+  type AuthConnectDevice,
+  type AuthEnvironmentScope,
+  type AuthMcpClientAccess,
+  type AuthPairingLink,
+  type ServerAuthBootstrapMethod,
+} from "@t3tools/contracts/auth";
 import {
   DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS,
   isValidDesktopBootstrapToken,
@@ -340,11 +351,6 @@ const PAIRING_TOKEN_PATTERN = new RegExp(
   "i",
 );
 
-// Tailscale sign-in mints a grant per sign-in and renewal; they are not links anyone shares.
-const isListedSubject = (subject: string) =>
-  !subject.startsWith(TAILNET_SUBJECT_PREFIX) &&
-  !subject.startsWith(AuthPairingLinks.MCP_APPROVAL_SUBJECT_PREFIX);
-
 const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const config = yield* ServerConfig.ServerConfig;
@@ -427,11 +433,7 @@ const make = Effect.gen(function* () {
       const rows = yield* pairingLinks.listActive({ now });
       // An approved request only waits for its device to come back and spend it.
       return rows
-        .filter(
-          (row) =>
-            isListedSubject(row.subject) &&
-            !(row.requiresConnectApproval === 1 && row.connectApproved === 1),
-        )
+        .filter((row) => !(row.requiresConnectApproval === 1 && row.connectApproved === 1))
         .map(toPairingLink);
     },
     Effect.mapError((cause) => new ActivePairingLinksLoadError({ cause })),
@@ -507,8 +509,8 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
-    // Purpose-bound and Tailscale codes stay out of the pairing links and QR codes that clients show.
-    if (isListedSubject(subject)) {
+    // Purpose-bound codes stay out of the pairing links and QR codes that clients show.
+    if (!subject.startsWith(AuthPairingLinks.MCP_APPROVAL_SUBJECT_PREFIX)) {
       yield* emitUpsert({
         id,
         scopes: input?.scopes ?? AuthStandardClientScopes,
@@ -657,7 +659,7 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError((cause) => new BootstrapCredentialConsumeAvailableError({ cause })));
 
       if (Option.isSome(consumed)) {
-        if (isListedSubject(consumed.value.subject)) {
+        if (!consumed.value.subject.startsWith(AuthPairingLinks.MCP_APPROVAL_SUBJECT_PREFIX)) {
           yield* emitRemoved(consumed.value.id);
         }
         return {

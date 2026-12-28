@@ -62,7 +62,7 @@ export function ScopedSettingChoice<
     shown === null ? m(msg({ context: "values differ across targets" })`Mixed`) : props.text(shown);
   // Under the title: beside it, a label and its value don't both fit on a small phone.
   const line =
-    pending?.busy === true ? m(msg("Saving…")) : [text, state.note].filter(Boolean).join(" | ");
+    pending?.busy === true ? m(msg("Saving…")) : [text, state.note].filter(Boolean).join(" · ");
   const disabled = state.disabled || pending?.busy === true;
   const pick = (id: string) => {
     const value = props.options.find((option) => String(option) === id);

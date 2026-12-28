@@ -1,8 +1,8 @@
 // The MCP result of a failed tool call keeps the failure's message and drops its code. So the
-// code travels beside the result: the handler leaves it in the call's cell, and the latest one
-// per thread and tool stays in memory for local diagnostics.
+// code travels beside the result: the handler leaves it in the call's cell for analytics, and the
+// latest one per thread and tool stays in memory for a feedback report to name.
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -35,7 +35,7 @@ export const declaredFailureCode = (error: unknown) => {
   return typeof tag === "string" ? tag : undefined;
 };
 
-/** How long after a tool failed a report about that tool is taken to mean that failure. */
+/** How long after a tool failed a feedback report about that tool is taken to mean that failure. */
 export const TOOL_FAILURE_REPORT_WINDOW_MS = 10 * 60_000;
 const MAX_THREADS = 256;
 

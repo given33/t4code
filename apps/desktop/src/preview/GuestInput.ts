@@ -184,7 +184,7 @@ interface FrameRoute {
 export type PointerRoute = (params: Record<string, unknown>) => Promise<FrameRoute | null>;
 
 const FRAME_GONE_MESSAGE =
-  "The frame under the pointer went away before it took this input. Check the page before retrying.";
+  "The frame went away before it took this input. Check the page before retrying.";
 
 const MAX_FRAME_DEPTH = 8;
 const ROUTE_DEADLINE = "1 second";

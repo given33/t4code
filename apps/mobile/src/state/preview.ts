@@ -157,20 +157,39 @@ export const serverBrowserTabsAtom = Atom.family((threadKey: string) =>
     };
   }).pipe(Atom.withEquality(sameServerBrowserTabs), Atom.setIdleTTL(1_000)),
 );
+const emptyServerBrowserTabsAtom = Atom.make<ServerBrowserTabs>({ tabs: [], loaded: false });
+const serverBrowserTabCountAtom = Atom.family((threadKey: string) =>
+  Atom.make((get) => get(serverBrowserTabsAtom(threadKey)).tabs.length),
+);
+const noServerBrowserTabsAtom = Atom.make(0);
+
 export function useThreadServerBrowserTabs(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly enabled: boolean;
-}) {
-  const tabs = useAtomValue(
+}): ServerBrowserTabs {
+  return useAtomValue(
     input.enabled
-      ? threadPreviewTabsAtom(
+      ? serverBrowserTabsAtom(
           scopedThreadKey({ environmentId: input.environmentId, threadId: input.threadId }),
         )
-      : emptyTabsAtom,
+      : emptyServerBrowserTabsAtom,
   );
-  const sessions = tabs.sessions.filter((session) => session.runtime === "server");
-  return { tabs: sessions, loaded: tabs.listed };
+}
+
+/** How many server browser tabs the thread has, for screens that only show the count. */
+export function useThreadServerBrowserTabCount(input: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly enabled: boolean;
+}): number {
+  return useAtomValue(
+    input.enabled
+      ? serverBrowserTabCountAtom(
+          scopedThreadKey({ environmentId: input.environmentId, threadId: input.threadId }),
+        )
+      : noServerBrowserTabsAtom,
+  );
 }
 
 // The earliest time the next access request may go out.
