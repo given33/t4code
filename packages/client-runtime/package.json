@@ -23,6 +23,7 @@
     "./t4/thread-task-notice": "./src/t4/threadTaskNotice.ts",
     "./t4/project-todos": "./src/t4/projectTodos.ts",
     "./t4/synced-drafts": "./src/t4/syncedDrafts.ts",
+    "./t4/top-shelves": "./src/t4/topShelves.ts",
     "./t4/plugins": "./src/t4/plugins.ts",
     "./t4/proactive-bots": "./src/t4/proactiveBots.ts",
     "./t4/proactive-bot-playbooks": "./src/t4/proactiveBotPlaybooks.ts",

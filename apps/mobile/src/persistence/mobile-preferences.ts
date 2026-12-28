@@ -22,7 +22,10 @@ import {
   PullRequestMergeMethod,
 } from "@t3tools/contracts/pullRequest";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
+import type {
+  SidebarProjectGroupingMode,
+  SidebarWorkingShelfPosition,
+} from "@t3tools/contracts/settings";
 import {
   DEFAULT_MOBILE_MENTION_MENU_SETTINGS,
   MentionMenuSettings,
@@ -252,6 +255,7 @@ export interface Preferences {
   readonly threadRowLayoutSetAt?: string;
   readonly sidebarThreadGroupTint?: boolean;
   readonly workingShelfEnabled?: boolean;
+  readonly workingShelfPosition?: SidebarWorkingShelfPosition;
   readonly boringSidebarEnabled?: boolean;
   /** User-configured full/secondary thread swipe actions. */
   readonly threadSwipes?: ThreadSwipePreferences;
@@ -395,6 +399,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadRowLayoutSetAt?: string;
     sidebarThreadGroupTint?: boolean;
     workingShelfEnabled?: boolean;
+    workingShelfPosition?: SidebarWorkingShelfPosition;
     boringSidebarEnabled?: boolean;
     threadSwipes?: ThreadSwipePreferences;
     foldBackgroundUpdates?: boolean;
@@ -697,6 +702,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;
   } else if (parsed.threadListSortOrder === "manual" || parsed.threadListGroupingMode === "none") {
     preferences.workingShelfEnabled = false;
+  }
+  if (parsed.workingShelfPosition === "top" || parsed.workingShelfPosition === "bottom") {
+    preferences.workingShelfPosition = parsed.workingShelfPosition;
   }
   if (typeof parsed.boringSidebarEnabled === "boolean") {
     preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;

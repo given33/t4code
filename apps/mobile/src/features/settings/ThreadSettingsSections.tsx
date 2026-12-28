@@ -21,6 +21,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSelectRow } from "./components/SettingsSelectRow";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { planAutoSettleSettingsSync, type AutoSettleSettings } from "./autoSettleSettingsSync";
@@ -283,6 +284,10 @@ export function WorkingSectionSettings() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const workingShelfEnabled =
     AsyncResult.isSuccess(preferences) && preferences.value.workingShelfEnabled !== false;
+  const workingShelfPosition =
+    AsyncResult.isSuccess(preferences) && preferences.value.workingShelfPosition === "bottom"
+      ? "bottom"
+      : "top";
 
   return (
     <View className="gap-3">
@@ -295,6 +300,33 @@ export function WorkingSectionSettings() {
             void savePreferences({ workingShelfEnabled: value });
           }}
         />
+        {workingShelfEnabled ? (
+          <SettingsSelectRow
+            borderTop
+            label={gt`Working section position`}
+            value={workingShelfPosition === "top" ? gt`Top` : gt`Bottom`}
+            actions={[
+              {
+                id: "top",
+                title: gt`Top`,
+                state: workingShelfPosition === "top" ? "on" : "off",
+              },
+              {
+                id: "bottom",
+                title: gt`Bottom`,
+                state: workingShelfPosition === "bottom" ? "on" : "off",
+              },
+            ]}
+            onSelect={(id) => {
+              if (id === "top" || id === "bottom") {
+                void savePreferences({
+                  workingShelfPosition: id,
+                  threadListWorkingShelfExpanded: id === "top",
+                });
+              }
+            }}
+          />
+        ) : null}
       </SettingsSection>
       <Text className="px-2 text-sm text-foreground-muted">
         <T>
