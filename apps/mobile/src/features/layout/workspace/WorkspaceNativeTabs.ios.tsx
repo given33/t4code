@@ -163,6 +163,8 @@ export function WorkspaceNativeTabs(props: {
   /** Renders a slot's tree for its own tab, which can lay out differently from the shown one. */
   readonly children: (workspace: SlotWorkspace, headerOnly: boolean, active: boolean) => ReactNode;
   readonly hidden: boolean;
+  /** Identifies the active detail stack so the guard re-hides the system tab bar after push/pop. */
+  readonly detailKey?: string;
   /** The sidebar column draws the tabs itself, so they leave with it. */
   readonly tabsInSidebarColumn?: boolean;
 }) {
@@ -221,6 +223,9 @@ export function WorkspaceNativeTabs(props: {
   const request = { selectedScreenKey, baseProvenance: provenance };
   const hostTabBarHidden = props.hidden || !systemTabBar;
   const tabsKey = primaryTabs.join(":");
+  // Re-trigger the native guard on tab switches and detail push/pop returns so UIKit cannot re-show
+  // the full-width UITabBar over our compact floating dock.
+  const visibilityGuardKey = `${tabsKey}|${selectedScreenKey}|${props.hidden ? "1" : "0"}|${props.detailKey ?? ""}`;
   const tabsHost = (
     <Tabs.Host
       navStateRequest={request}
@@ -299,7 +304,7 @@ export function WorkspaceNativeTabs(props: {
         {TabBarVisibilityGuard ? (
           <TabBarVisibilityGuard
             tabBarHidden={hostTabBarHidden}
-            tabsKey={tabsKey}
+            tabsKey={visibilityGuardKey}
             style={{ flex: 1 }}
           >
             {tabsHost}

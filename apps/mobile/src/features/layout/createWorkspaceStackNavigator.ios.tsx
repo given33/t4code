@@ -563,6 +563,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
     render: () => (
       <WorkspaceNativeTabs
         tabsInSidebarColumn={cardStackOwnsTabDock}
+        detailKey={topDetailKey ? `${projection.detail.length}:${topDetailKey}` : ""}
         hidden={
           projection.detail.length > 0 &&
           !primaryVisible &&
