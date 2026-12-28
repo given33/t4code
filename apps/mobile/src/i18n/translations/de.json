@@ -27193,24 +27193,24 @@
   "0b7e489f907bdf1a": "Neueste laden",
   "ffabb1ff16b27895": "Meine Änderungen behalten",
   "1f95832ba43ac6e8": "Bot aktivieren",
-  "3ebbac3f0636514e": "Bot-Entscheidung konnte nicht gesendet werden",
-  "0a0db598e9d397b2": "Snapshot hat sich vor der Freigabe geändert",
-  "90eaf99d766eb82a": [
-    "Zustand hat sich seit Erstellung der Karte geändert (jetzt ",
-    [
-      "currentFp"
-    ],
-    "). Trotzdem freigeben?"
-  ],
-  "7073059e053f92af": "Trotz Abweichung bestätigen",
-  "b28b91f53389dae9": "Alarm bestätigen",
   "b348a393617fb057": "Aufgabe öffnen",
   "e9c2003216e4dd4d": "Bot öffnen",
+  "3ebbac3f0636514e": "Bot-Entscheidung konnte nicht gesendet werden",
+  "0ed03c3434e9ef93": "Die Aufgabe hat sich geändert. Auswahl trotzdem bestätigen?",
+  "8e64db450d54430a": "Kopieren fehlgeschlagen",
   "a72f441b774b0f55": "Externer Auslöser",
+  "5b2a43b8c00a4a02": "Push wird wiederholt",
+  "88520f583bd9918c": "Details ausblenden",
+  "97040363f1f62ee7": "Details anzeigen",
+  "e3b99c9a019594b3": "Wiederholungen für diese Benachrichtigung stoppen",
+  "73e8b461a9d43596": "Erweitern",
+  "9fe82cc5ff72fe82": "Zuklappen",
+  "28664d4271fa43e1": "Optionale Notiz für den Bot",
   "5742369cde28328b": "Optionale Notiz für den Bot...",
-  "b8007c2b5ebab0fd": "Morgen um 9 Uhr",
   "c8f99ceed69bfa90": "Notiz ausblenden",
   "0f1cf0d6e93cc59d": "Notiz hinzufügen",
+  "b8007c2b5ebab0fd": "Morgen um 9 Uhr",
+  "5a369c61f7928f08": "Auswahl bestätigen",
   "53a6c16cfe3c7402": [
     [
       "count"
@@ -27224,7 +27224,6 @@
     " stille Prüfungen eingeklappt"
   ],
   "38e758e253c73f97": "Einklappen",
-  "73e8b461a9d43596": "Erweitern",
   "95067f26d87ee849": "Stille Prüfungen",
   "e4afa195b7afb9b7": "Im Chat einklappen",
   "bacf85f757d30017": "Roh-Durchläufe anzeigen",

@@ -27352,24 +27352,24 @@
   "0b7e489f907bdf1a": "Cargar última versión",
   "ffabb1ff16b27895": "Mantener mis cambios",
   "1f95832ba43ac6e8": "Habilitar bot",
-  "3ebbac3f0636514e": "No se pudo enviar la decisión al Bot",
-  "0a0db598e9d397b2": "La instantánea cambió antes de la aprobación",
-  "90eaf99d766eb82a": [
-    "El estado cambió desde que se creó esta tarjeta (ahora ",
-    [
-      "currentFp"
-    ],
-    "). ¿Aprobar de todos modos?"
-  ],
-  "7073059e053f92af": "Confirmar pese al cambio",
-  "b28b91f53389dae9": "Confirmar alerta",
   "b348a393617fb057": "Abrir tarea",
   "e9c2003216e4dd4d": "Abrir Bot",
+  "3ebbac3f0636514e": "No se pudo enviar la decisión al Bot",
+  "0ed03c3434e9ef93": "La tarea ha cambiado. ¿Quieres confirmar esta opción de todos modos?",
+  "8e64db450d54430a": "Error al copiar",
   "a72f441b774b0f55": "Disparador externo",
+  "5b2a43b8c00a4a02": "Reintentando push",
+  "88520f583bd9918c": "Ocultar detalles",
+  "97040363f1f62ee7": "Mostrar detalles",
+  "e3b99c9a019594b3": "Dejar de reintentar esta notificación",
+  "73e8b461a9d43596": "Expandir",
+  "9fe82cc5ff72fe82": "Contraer",
+  "28664d4271fa43e1": "Nota opcional para el Bot",
   "5742369cde28328b": "Nota opcional para el Bot...",
-  "b8007c2b5ebab0fd": "Mañana a las 9",
   "c8f99ceed69bfa90": "Ocultar nota",
   "0f1cf0d6e93cc59d": "Añadir nota",
+  "b8007c2b5ebab0fd": "Mañana a las 9",
+  "5a369c61f7928f08": "Confirmar opción",
   "53a6c16cfe3c7402": [
     "Mostrando ",
     [
@@ -27384,7 +27384,6 @@
     " revisiones silenciosas plegadas"
   ],
   "38e758e253c73f97": "Plegar",
-  "73e8b461a9d43596": "Expandir",
   "95067f26d87ee849": "Comprobaciones silenciosas",
   "e4afa195b7afb9b7": "Plegar en el chat",
   "bacf85f757d30017": "Mostrar turnos originales",

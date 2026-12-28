@@ -1,7 +1,10 @@
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { pendingBotDutyAtom } from "../../../state/proactiveBots";
 import { LatestDecision } from "./BotOperations";
-import { botDeadline } from "@t3tools/client-runtime/t4/proactive-bots";
+import { RadioIndicator } from "../../../components/ui/RadioIndicator";
+import { Menu } from "../../../components/ui/Menu";
+import * as Clipboard from "expo-clipboard";
+import { notifyClipboardWriteStart } from "../../../lib/clipboardWriteObserver";
 import type { T4Bot } from "@t3tools/contracts/t4/bot";
 import { MobileBotAvatar } from "../../bots/MobileBotAvatar";
 import { useAtomValue } from "@effect/atom-react";
@@ -12,6 +15,13 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
+  botDeadline,
+  botInboxPage,
+  botInboxAnswer,
+  botInboxCopyText,
+  type BotInboxDraft,
+  type BotInboxPager,
+  botFollowUpDraft,
   botSummarySpans,
   formatBotInboxLevelLabel,
   botStatusLabel,
@@ -21,8 +31,9 @@ import {
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { useState, type ComponentProps } from "react";
+import { Platform, Pressable, ScrollView, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { RelativeTime } from "../../../components/RelativeTime";
 import { SymbolView } from "../../../components/ui/AppSymbol";
@@ -40,7 +51,6 @@ import {
   useThreadBotOpenInbox,
   useThreadBotQuietChecks,
 } from "../../../state/proactiveBots";
-import { botFollowUpDraft } from "@t3tools/client-runtime/t4/proactive-bots";
 import { getComposerDraftSnapshot, setComposerDraftText } from "../../../state/use-composer-drafts";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useOpenLinkedThread } from "../useOpenLinkedThread";
@@ -95,48 +105,62 @@ export function MobileBotHeader(props: {
 
 export function MobileBotInboxDecisionCard(props: {
   readonly card: ScopedBotInboxCard;
+  readonly pager?: BotInboxPager;
+  readonly heightStyle?: ComponentProps<typeof Animated.View>["style"];
   readonly showEnvironmentLabel?: boolean;
   readonly onOpenThread?: (environmentId: EnvironmentId, threadId: ThreadId) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { card } = props;
+  const { card, pager, onOpenThread } = props;
   const { item } = card;
   const bot = useThreadBot(card.environmentId, item.botThreadId);
   const canRespond = useAtomValue(
     proactiveBotsEnvironment.respondInbox.permissionAtom(card.environmentId),
   );
+  const canAck = useAtomValue(
+    proactiveBotsEnvironment.ackInboxDelivery.permissionAtom(card.environmentId),
+  );
+  const canSchedule = useAtomValue(
+    proactiveBotsEnvironment.schedule.permissionAtom(card.environmentId),
+  );
   const respond = useAtomCommand(proactiveBotsEnvironment.respondInbox, { reportFailure: false });
-  const ackDelivery = useAtomCommand(proactiveBotsEnvironment.ackInboxDelivery, {
-    reportFailure: false,
-  });
-  const [note, setNote] = useState("");
-  const [showNote, setShowNote] = useState(false);
-  const [busyOptionId, setBusyOptionId] = useState<string | null>(null);
-
+  const ackDelivery = useAtomCommand(proactiveBotsEnvironment.ackInboxDelivery);
   const schedule = useAtomCommand(proactiveBotsEnvironment.schedule);
-  const [later, setLater] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, BotInboxDraft>>({});
+  const [collapsed, setCollapsed] = useState(false);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const draft = drafts[item.id] ?? {};
+  const answer = botInboxAnswer(item, draft);
+  const selected = item.options.find((opt) => opt.id === draft.choice);
+  const retrying = item.deliveryStatus === "failed_retrying";
+  const showDetails = detailsId === item.id;
+  const name = props.showEnvironmentLabel
+    ? `${card.environmentLabel} / ${card.botName}`
+    : card.botName;
+  const openLabel =
+    item.resumeThreadId && item.resumeThreadId !== item.botThreadId ? gt`Open task` : gt`Open Bot`;
+  const edit = (patch: BotInboxDraft) => {
+    pager?.select(item.id);
+    setDrafts((all) => ({ ...all, [item.id]: { ...all[item.id], ...patch } }));
+  };
   const snooze = async (delay: "hour" | "morning") => {
-    setBusyOptionId("__snooze__");
+    setBusy(true);
     await schedule({
       environmentId: card.environmentId,
       input: { kind: "snooze", inboxId: item.id, until: botDeadline(delay) },
     });
-    setBusyOptionId(null);
+    setBusy(false);
   };
-  const submitAnswer = async (selectedOptionId: string | null, acknowledgeDrift = false) => {
-    setBusyOptionId(selectedOptionId ?? "__ack__");
-    const trimmedNote = note.trim();
+  const submitAnswer = async (acknowledgeDrift = false) => {
+    if (busy || !canRespond || !answer) return;
+    setBusy(true);
     const result = await respond({
       environmentId: card.environmentId,
-      input: {
-        inboxId: item.id,
-        selectedOptionId,
-        ...(trimmedNote.length > 0 ? { answerNote: trimmedNote } : {}),
-        ...(acknowledgeDrift ? { acknowledgeDrift: true } : {}),
-      },
+      input: { ...answer, ...(acknowledgeDrift ? { acknowledgeDrift: true } : {}) },
     });
-    setBusyOptionId(null);
+    setBusy(false);
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return;
       const failure = squashAtomCommandFailure(result);
@@ -146,120 +170,43 @@ export function MobileBotInboxDecisionCard(props: {
       );
       return;
     }
-    if (result.value.requiresDriftConfirmation) {
-      const currentFp = result.value.currentSnapshotFingerprint ?? "updated";
+    if (result.value.requiresDriftConfirmation && !acknowledgeDrift) {
       void Dialog.confirm({
-        title: gt`Snapshot drifted before approval`,
-        message: gt`State changed since this card was created (now ${{ currentFp }}). Approve anyway?`,
-        confirmText: gt`Confirm despite drift`,
-        onConfirm: () => {
-          void submitAnswer(selectedOptionId, true);
-        },
+        title: gt`The task has changed. Confirm this choice anyway?`,
+        message: [
+          item.title,
+          selected?.label,
+          answer.answerNote,
+          result.value.currentSnapshotFingerprint,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+        confirmText: gt`Confirm`,
+        destructive: !!selected?.destructive,
+        onConfirm: () => void submitAnswer(true),
       });
     }
   };
-
   const confirmPushReceipt = async () => {
-    setBusyOptionId("__receipt__");
-    await ackDelivery({
-      environmentId: card.environmentId,
-      input: { inboxIds: [item.id] },
-    });
-    setBusyOptionId(null);
+    setBusy(true);
+    await ackDelivery({ environmentId: card.environmentId, input: { inboxIds: [item.id] } });
+    setBusy(false);
+  };
+  const copyCard = async () => {
+    notifyClipboardWriteStart();
+    const copied = await Clipboard.setStringAsync(botInboxCopyText(item)).catch(() => false);
+    if (!copied) Dialog.alert(gt`Copy failed`);
   };
 
-  return (
-    <View
-      className={cn(
-        "gap-2.5 rounded-2xl border bg-card p-3.5",
-        item.level === "critical" ? "border-danger" : "border-border-subtle",
-      )}
-    >
-      <View className="flex-row items-center justify-between gap-2">
-        <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
-          <MobileBotAvatar
-            name={card.botName}
-            seed={item.botThreadId}
-            avatar={bot?.avatar}
-            avatarText={bot?.avatarText}
-            avatarColor={bot?.avatarColor}
-            size="sm"
-          />
-          <Text className="text-xs font-t3-bold text-foreground" numberOfLines={1}>
-            {formatBotInboxLevelLabel(item.level, m)}
-          </Text>
-          {props.onOpenThread ? (
-            <Pressable
-              accessibilityRole="button"
-              className="min-w-0 flex-1 active:opacity-70"
-              onPress={() => props.onOpenThread?.(card.environmentId, item.botThreadId)}
-            >
-              <Text className="text-xs text-foreground-secondary" numberOfLines={1}>
-                {props.showEnvironmentLabel
-                  ? `/ ${card.environmentLabel} / ${card.botName}`
-                  : `/ ${card.botName}`}
-              </Text>
-            </Pressable>
-          ) : (
-            <Text className="min-w-0 flex-1 text-xs text-foreground-secondary" numberOfLines={1}>
-              {props.showEnvironmentLabel
-                ? `/ ${card.environmentLabel} / ${card.botName}`
-                : `/ ${card.botName}`}
-            </Text>
-          )}
-        </View>
-
-        <View className="flex-row items-center gap-1">
-          {item.deliveryStatus === "failed_retrying" && canRespond ? (
-            <Button
-              label={gt`Ack alert`}
-              size="compact"
-              tone="text"
-              disabled={busyOptionId !== null}
-              onPress={() => void confirmPushReceipt()}
-            />
-          ) : null}
-          {props.onOpenThread ? (
-            <Button
-              label={
-                item.resumeThreadId && item.resumeThreadId !== item.botThreadId
-                  ? gt`Open task`
-                  : gt`Open Bot`
-              }
-              size="compact"
-              tone="text"
-              onPress={() =>
-                props.onOpenThread?.(card.environmentId, item.resumeThreadId ?? item.botThreadId)
-              }
-            />
-          ) : null}
-        </View>
-      </View>
-
-      {item.untrustedOrigin || item.snapshotFingerprint ? (
-        <View className="flex-row flex-wrap items-center gap-2">
-          {item.untrustedOrigin ? (
-            <Text className="text-2xs font-t3-medium text-foreground-secondary">
-              {gt`External trigger`}
-            </Text>
-          ) : null}
-          {item.snapshotFingerprint ? (
-            <Text className="text-2xs text-foreground-muted" numberOfLines={1}>
-              {item.snapshotFingerprint}
-            </Text>
-          ) : null}
-        </View>
+  const scrollBody = Platform.OS === "ios" && !!pager;
+  const content = (
+    <View className="gap-2">
+      {item.untrustedOrigin ? (
+        <Text className="font-t3-medium text-2xs leading-4 text-warning-foreground">{gt`External trigger`}</Text>
       ) : null}
-
-      <Pressable
-        disabled={!props.onOpenThread}
-        className="gap-1 active:opacity-70"
-        onPress={() =>
-          props.onOpenThread?.(card.environmentId, item.resumeThreadId ?? item.botThreadId)
-        }
-      >
-        <Text className="text-sm font-t3-bold text-foreground">{item.title}</Text>
-        <Text className="text-xs text-foreground-secondary" numberOfLines={4}>
+      <View className="gap-1">
+        <Text className="font-t3-semibold text-base text-foreground">{item.title}</Text>
+        <Text className="text-sm leading-5 text-foreground-secondary">
           {botSummarySpans(item.summaryMd).map(({ text, marks, start }) =>
             marks.length === 0 ? (
               text
@@ -278,91 +225,286 @@ export function MobileBotInboxDecisionCard(props: {
             ),
           )}
         </Text>
-      </Pressable>
-
-      {canRespond ? (
-        <View className="gap-2">
-          {showNote ? (
-            <TextInput
-              value={note}
-              onChangeText={setNote}
-              placeholder={gt`Optional note for the Bot...`}
-              className="rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground"
+        {showDetails && item.snapshotFingerprint ? (
+          <Text
+            selectable
+            className="rounded-lg bg-subtle p-2 font-t3-mono text-xs text-foreground-secondary"
+          >
+            {item.snapshotFingerprint}
+          </Text>
+        ) : null}
+      </View>
+      {item.options.map((opt) => (
+        <Pressable
+          key={opt.id}
+          accessibilityRole="radio"
+          accessibilityState={{
+            checked: draft.choice === opt.id,
+            disabled: busy || !canRespond,
+          }}
+          disabled={busy || !canRespond}
+          className={cn(
+            "flex-row items-center gap-2 rounded-xl border px-3 py-2.5 active:opacity-70",
+            draft.choice !== opt.id
+              ? "border-border"
+              : opt.destructive
+                ? "border-danger-border bg-danger"
+                : "border-primary/50 bg-primary/10",
+          )}
+          onPress={() => edit({ choice: opt.id })}
+        >
+          <View className="min-w-0 flex-1 gap-0.5">
+            <Text
+              className={cn(
+                "font-t3-medium text-sm",
+                opt.destructive ? "text-danger-foreground" : "text-foreground",
+              )}
+            >
+              {opt.label}
+            </Text>
+            {opt.description ? (
+              <Text className="text-xs text-foreground-secondary">{opt.description}</Text>
+            ) : null}
+          </View>
+          <View className="size-6 items-center justify-center">
+            <RadioIndicator selected={draft.choice === opt.id} />
+          </View>
+        </Pressable>
+      ))}
+    </View>
+  );
+  return (
+    <Animated.View
+      style={scrollBody ? props.heightStyle : undefined}
+      className={cn(
+        "gap-2 overflow-hidden rounded-2xl border bg-card px-3 py-2",
+        item.level === "critical" ? "border-danger-border" : "border-border-subtle",
+      )}
+    >
+      <View className="flex-row items-center">
+        <View className="min-w-0 flex-1 flex-row items-center gap-2 pe-1">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={collapsed ? item.title : name}
+            disabled={!collapsed && !onOpenThread}
+            hitSlop={{ top: 6, bottom: 6 }}
+            className={cn(
+              "min-w-0 shrink flex-row items-center gap-1.5 rounded-full py-1 active:opacity-70",
+              !collapsed && "bg-foreground/8 ps-1 pe-2.5",
+            )}
+            onPress={() =>
+              collapsed ? setCollapsed(false) : onOpenThread?.(card.environmentId, item.botThreadId)
+            }
+          >
+            <MobileBotAvatar
+              name={card.botName}
+              seed={item.botThreadId}
+              avatar={bot?.avatar}
+              avatarText={bot?.avatarText}
+              avatarColor={bot?.avatarColor}
+              size="inline"
             />
+            <Text
+              className="min-w-0 shrink font-t3-medium text-2xs leading-4 text-foreground"
+              numberOfLines={1}
+            >
+              {collapsed ? item.title : name}
+            </Text>
+          </Pressable>
+          {!collapsed ? (
+            <Text
+              numberOfLines={1}
+              className={cn(
+                "max-w-1/2 font-t3-medium text-2xs leading-4",
+                item.level === "critical"
+                  ? "text-danger-foreground"
+                  : item.level === "decision"
+                    ? "text-warning-foreground"
+                    : "text-foreground-secondary",
+              )}
+            >
+              {formatBotInboxLevelLabel(item.level, m)}
+            </Text>
           ) : null}
-          <View className="flex-row flex-wrap items-center gap-2">
-            {item.options.map((opt, idx) => (
-              <Button
-                key={opt.id}
-                label={opt.label}
-                size="compact"
-                tone={opt.destructive ? "danger" : idx === 0 ? "primary" : "secondary"}
-                loading={busyOptionId === opt.id}
-                disabled={busyOptionId !== null}
-                onPress={() => void submitAnswer(opt.id)}
+        </View>
+        {pager && pager.count > 1 ? (
+          <View className="flex-row items-center">
+            <Pressable
+              className="size-8 items-center justify-center active:opacity-60 disabled:opacity-30"
+              disabled={busy || !pager.previous}
+              accessibilityRole="button"
+              accessibilityLabel={gt`Previous`}
+              onPress={() => pager.previous && pager.select(pager.previous)}
+            >
+              <SymbolView
+                name="chevron.left"
+                size={16}
+                tintColorClassName="accent-foreground-secondary"
               />
-            ))}
-            {bot?.pausedUntil !== undefined && item.level !== "digest" ? (
-              <>
+            </Pressable>
+            <Text className="font-t3-medium text-2xs leading-4 tabular-nums text-foreground-secondary">
+              {pager.position} / {pager.count}
+            </Text>
+            <Pressable
+              className="size-8 items-center justify-center active:opacity-60 disabled:opacity-30"
+              disabled={busy || !pager.next}
+              accessibilityRole="button"
+              accessibilityLabel={gt`Next`}
+              onPress={() => pager.next && pager.select(pager.next)}
+            >
+              <SymbolView
+                name="chevron.right"
+                size={16}
+                tintColorClassName="accent-foreground-secondary"
+              />
+            </Pressable>
+          </View>
+        ) : null}
+        <Menu
+          {...(retrying ? { title: gt`Push retrying` } : {})}
+          actions={[
+            ...(onOpenThread ? [{ id: "open", title: openLabel, image: "arrow.up.right" }] : []),
+            { id: "copy", title: gt`Copy`, image: "doc.on.doc" },
+            ...(item.snapshotFingerprint
+              ? [
+                  {
+                    id: "details",
+                    title: showDetails ? gt`Hide details` : gt`Show details`,
+                    image: "info.circle",
+                  },
+                ]
+              : []),
+            ...(retrying && canAck && !busy
+              ? [{ id: "ack", title: gt`Stop retrying this notification`, image: "bell.slash" }]
+              : []),
+          ]}
+          onPressAction={({ nativeEvent }) => {
+            if (nativeEvent.event === "open")
+              onOpenThread?.(card.environmentId, item.resumeThreadId ?? item.botThreadId);
+            if (nativeEvent.event === "copy") void copyCard();
+            if (nativeEvent.event === "details") {
+              setDetailsId(showDetails ? null : item.id);
+              setCollapsed(false);
+            }
+            if (nativeEvent.event === "ack") void confirmPushReceipt();
+          }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`More actions`}
+            className="size-8 items-center justify-center active:opacity-60"
+          >
+            <SymbolView
+              name="ellipsis"
+              size={16}
+              tintColorClassName="accent-foreground-secondary"
+            />
+          </Pressable>
+        </Menu>
+        {pager ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: !collapsed }}
+            accessibilityLabel={collapsed ? gt`Expand` : gt`Collapse`}
+            className="size-8 items-center justify-center active:opacity-60"
+            onPress={() => setCollapsed(!collapsed)}
+          >
+            <SymbolView
+              name={collapsed ? "chevron.up" : "chevron.down"}
+              size={16}
+              tintColorClassName="accent-foreground-secondary"
+            />
+          </Pressable>
+        ) : null}
+      </View>
+      {!collapsed ? (
+        <>
+          {scrollBody ? (
+            <ScrollView
+              key={item.id}
+              style={{ flexGrow: 0, flexShrink: 1 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {content}
+            </ScrollView>
+          ) : (
+            content
+          )}
+          {canRespond ? (
+            <>
+              {draft.showNote ? (
+                <TextInput
+                  key={item.id}
+                  multiline
+                  maxLength={1000}
+                  editable={!busy}
+                  value={draft.note ?? ""}
+                  onChangeText={(note) => edit({ note })}
+                  accessibilityLabel={gt`Optional note for the Bot`}
+                  placeholder={gt`Optional note for the Bot...`}
+                  className="min-h-10 max-h-20 rounded-xl border border-border-subtle bg-screen px-3 py-2 text-sm text-foreground"
+                />
+              ) : null}
+              <View className="flex-row flex-wrap items-center gap-1 border-t border-border-subtle pt-2">
                 <Button
                   size="compact"
                   tone="text"
-                  disabled={busyOptionId !== null}
-                  label={later ? gt`Cancel` : gt`Later`}
-                  onPress={() => setLater(!later)}
+                  disabled={busy}
+                  label={draft.showNote ? gt`Hide note` : gt`Add note`}
+                  onPress={() => edit({ showNote: !draft.showNote })}
                 />
-                {later ? (
-                  <>
-                    <Button
-                      size="compact"
-                      tone="secondary"
-                      disabled={busyOptionId !== null}
-                      label={gt`1 hour`}
-                      onPress={() => void snooze("hour")}
-                    />
-                    <Button
-                      size="compact"
-                      tone="secondary"
-                      disabled={busyOptionId !== null}
-                      label={gt`Tomorrow at 9 AM`}
-                      onPress={() => void snooze("morning")}
-                    />
-                  </>
+                {canSchedule && bot?.pausedUntil !== undefined && item.level !== "digest" ? (
+                  <Button
+                    size="compact"
+                    tone="text"
+                    disabled={busy}
+                    label={gt`Later`}
+                    onPress={() =>
+                      void Dialog.choose(gt`Later`, [
+                        { text: gt`1 hour`, onPress: () => void snooze("hour") },
+                        { text: gt`Tomorrow at 9 AM`, onPress: () => void snooze("morning") },
+                      ])
+                    }
+                  />
                 ) : null}
-              </>
-            ) : null}
-            {item.options.length === 0 ? (
-              <Button
-                label={showNote && note.trim().length > 0 ? gt`Send` : gt`Dismiss`}
-                size="compact"
-                tone="secondary"
-                loading={busyOptionId === "__ack__"}
-                disabled={busyOptionId !== null}
-                onPress={() => void submitAnswer(null)}
-              />
-            ) : null}
-            <Button
-              label={showNote ? gt`Hide note` : gt`Add note`}
-              size="compact"
-              tone="text"
-              disabled={busyOptionId !== null}
-              onPress={() => setShowNote((current) => !current)}
-            />
-          </View>
-        </View>
+                <View className="ml-auto">
+                  <Button
+                    size="compact"
+                    tone={selected?.destructive ? "danger" : "primary"}
+                    disabled={busy || !answer}
+                    label={
+                      item.options.length
+                        ? gt`Confirm choice`
+                        : answer?.answerNote
+                          ? gt`Send`
+                          : gt`Got it`
+                    }
+                    onPress={() => void submitAnswer()}
+                  />
+                </View>
+              </View>
+            </>
+          ) : null}
+        </>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
-export function BotInboxThreadCard({ thread }: { readonly thread: EnvironmentThreadShell }) {
-  const gt = useGT();
+export function BotInboxThreadCard({
+  thread,
+  heightStyle,
+}: {
+  readonly thread: EnvironmentThreadShell;
+  readonly heightStyle: ComponentProps<typeof Animated.View>["style"];
+}) {
   const bot = useThreadBot(thread.environmentId, thread.id);
   const items = useThreadBotOpenInbox(thread.environmentId, thread.id);
   const openLinkedThread = useOpenLinkedThread();
-  const [showAll, setShowAll] = useState(false);
-  const actionable = items.filter((item) => item.level !== "digest");
-  if (actionable.length === 0)
+  const [focus, select] = useState<string | null>(null);
+  const page = botInboxPage(items, focus);
+  const item = page.item;
+  if (!item)
     return bot ? (
       <LatestDecision
         environmentId={thread.environmentId}
@@ -380,32 +522,24 @@ export function BotInboxThreadCard({ thread }: { readonly thread: EnvironmentThr
     ) : null;
 
   return (
-    <View className="mx-3 mb-2 gap-2">
-      {(showAll ? actionable : actionable.slice(0, 2)).map((item) => (
-        <MobileBotInboxDecisionCard
-          key={item.id}
-          card={{
-            environmentId: thread.environmentId,
-            environmentLabel: "",
-            botName: bot?.name ?? "Bot",
-            item,
-          }}
-          {...(item.resumeThreadId && item.resumeThreadId !== thread.id
-            ? {
-                onOpenThread: (environmentId: EnvironmentId, threadId: ThreadId) =>
-                  openLinkedThread({ environmentId, threadId }),
-              }
-            : {})}
-        />
-      ))}
-      {actionable.length > 2 ? (
-        <Button
-          label={showAll ? gt`Show fewer` : gt`Show all (${{ count: actionable.length }})`}
-          size="compact"
-          tone="text"
-          onPress={() => setShowAll((current) => !current)}
-        />
-      ) : null}
+    <View className="mx-3 mb-2">
+      <MobileBotInboxDecisionCard
+        key={scopedThreadKey({ environmentId: thread.environmentId, threadId: thread.id })}
+        pager={{ ...page, select }}
+        heightStyle={heightStyle}
+        card={{
+          environmentId: thread.environmentId,
+          environmentLabel: "",
+          botName: bot?.name ?? "Bot",
+          item,
+        }}
+        {...(item.resumeThreadId && item.resumeThreadId !== thread.id
+          ? {
+              onOpenThread: (environmentId: EnvironmentId, threadId: ThreadId) =>
+                openLinkedThread({ environmentId, threadId }),
+            }
+          : {})}
+      />
     </View>
   );
 }

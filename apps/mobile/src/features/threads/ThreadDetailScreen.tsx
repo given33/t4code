@@ -2264,7 +2264,10 @@ function ThreadDetailBody(
                       }
                     >
                       <ThreadHandoffCard thread={props.selectedThread} />
-                      <BotInboxThreadCard thread={props.selectedThread} />
+                      <BotInboxThreadCard
+                        thread={props.selectedThread}
+                        heightStyle={approvalHeightStyle}
+                      />
                       <ActiveWaitsCard thread={props.selectedThread} />
                     </View>
                     <UsageLimitRecoveryCard

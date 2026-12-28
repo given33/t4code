@@ -27252,24 +27252,24 @@
   "0b7e489f907bdf1a": "Load latest",
   "ffabb1ff16b27895": "Keep my edits",
   "1f95832ba43ac6e8": "Enable Bot",
-  "3ebbac3f0636514e": "Could not submit Bot decision",
-  "0a0db598e9d397b2": "Snapshot drifted before approval",
-  "90eaf99d766eb82a": [
-    "State changed since this card was created (now ",
-    [
-      "currentFp"
-    ],
-    "). Approve anyway?"
-  ],
-  "7073059e053f92af": "Confirm despite drift",
-  "b28b91f53389dae9": "Ack alert",
   "b348a393617fb057": "Open task",
   "e9c2003216e4dd4d": "Open Bot",
+  "3ebbac3f0636514e": "Could not submit Bot decision",
+  "0ed03c3434e9ef93": "The task has changed. Confirm this choice anyway?",
+  "8e64db450d54430a": "Copy failed",
   "a72f441b774b0f55": "External trigger",
+  "5b2a43b8c00a4a02": "Push retrying",
+  "88520f583bd9918c": "Hide details",
+  "97040363f1f62ee7": "Show details",
+  "e3b99c9a019594b3": "Stop retrying this notification",
+  "73e8b461a9d43596": "Expand",
+  "9fe82cc5ff72fe82": "Collapse",
+  "28664d4271fa43e1": "Optional note for the Bot",
   "5742369cde28328b": "Optional note for the Bot...",
-  "b8007c2b5ebab0fd": "Tomorrow at 9 AM",
   "c8f99ceed69bfa90": "Hide note",
   "0f1cf0d6e93cc59d": "Add note",
+  "b8007c2b5ebab0fd": "Tomorrow at 9 AM",
+  "5a369c61f7928f08": "Confirm choice",
   "53a6c16cfe3c7402": [
     "Showing ",
     [
@@ -27284,7 +27284,6 @@
     " silent checks folded"
   ],
   "38e758e253c73f97": "Fold",
-  "73e8b461a9d43596": "Expand",
   "95067f26d87ee849": "Silent checks",
   "e4afa195b7afb9b7": "Fold in chat",
   "bacf85f757d30017": "Show raw turns",

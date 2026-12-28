@@ -53,6 +53,9 @@ import {
   botFollowUpDraft,
   latestBotReceipt,
   botReceiptDetail,
+  botInboxPage,
+  botInboxAnswer,
+  botInboxCopyText,
   botDeadline,
   botHomeRows,
   botHireRetryThread,
@@ -170,6 +173,33 @@ const makeInbox = (
 });
 
 describe("proactiveBots client-runtime aggregation", () => {
+  it("keeps a focused decision through reordering and submits only visible, valid answers", () => {
+    const digest = makeInbox("digest", "bot", { level: "digest" });
+    const a = makeInbox("a", "bot");
+    const b = makeInbox("b", "bot", { options: [] });
+    expect(botInboxPage([digest, b, a], a.id)).toMatchObject({
+      item: a,
+      position: 2,
+      count: 2,
+      previous: b.id,
+      next: undefined,
+    });
+    expect(botInboxPage([digest, b], a.id).item).toBe(b);
+    expect(botInboxPage([digest], null).item).toBeUndefined();
+    expect(botInboxAnswer(a, {})).toBeNull();
+    expect(botInboxAnswer(a, { choice: "removed" })).toBeNull();
+    expect(botInboxAnswer(a, { choice: "hold", note: "draft", showNote: false })).toEqual({
+      inboxId: a.id,
+      selectedOptionId: "hold",
+    });
+    expect(botInboxAnswer(b, { note: "  Review first  ", showNote: true })).toEqual({
+      inboxId: b.id,
+      selectedOptionId: null,
+      answerNote: "Review first",
+    });
+    expect(botInboxCopyText(a)).toBe("Ship release?\n\nAll checks green.\n\n- Ship\n- Hold");
+  });
+
   it.effect(
     "retains the previous Bot list on a transient read error, replaces it after recovery and stops on denied access",
     () =>

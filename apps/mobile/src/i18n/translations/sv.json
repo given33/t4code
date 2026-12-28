@@ -27319,24 +27319,24 @@
   "0b7e489f907bdf1a": "Ladda senaste",
   "ffabb1ff16b27895": "Behåll mina ändringar",
   "1f95832ba43ac6e8": "Aktivera bot",
-  "3ebbac3f0636514e": "Kunde inte skicka Bot-beslut",
-  "0a0db598e9d397b2": "Ögonblicksbilden ändrades före godkännande",
-  "90eaf99d766eb82a": [
-    "Tillståndet har ändrats sedan kortet skapades (nu ",
-    [
-      "currentFp"
-    ],
-    "). Godkänn ändå?"
-  ],
-  "7073059e053f92af": "Bekräfta trots avvikelse",
-  "b28b91f53389dae9": "Bekräfta larm",
   "b348a393617fb057": "Öppna uppgift",
   "e9c2003216e4dd4d": "Öppna Bot",
+  "3ebbac3f0636514e": "Kunde inte skicka Bot-beslut",
+  "0ed03c3434e9ef93": "Uppgiften har ändrats. Vill du ändå bekräfta valet?",
+  "8e64db450d54430a": "Kopiering misslyckades",
   "a72f441b774b0f55": "Extern utlösare",
+  "5b2a43b8c00a4a02": "Försöker push igen",
+  "88520f583bd9918c": "Dölj detaljer",
+  "97040363f1f62ee7": "Visa detaljer",
+  "e3b99c9a019594b3": "Sluta försöka skicka den här aviseringen",
+  "73e8b461a9d43596": "Expandera",
+  "9fe82cc5ff72fe82": "Fäll ihop",
+  "28664d4271fa43e1": "Valfri anteckning till Boten",
   "5742369cde28328b": "Valfri anteckning till Boten...",
-  "b8007c2b5ebab0fd": "I morgon kl. 9",
   "c8f99ceed69bfa90": "Dölj anteckning",
   "0f1cf0d6e93cc59d": "Lägg till anteckning",
+  "b8007c2b5ebab0fd": "I morgon kl. 9",
+  "5a369c61f7928f08": "Bekräfta val",
   "53a6c16cfe3c7402": [
     "Visar ",
     [
@@ -27351,7 +27351,6 @@
     " tysta kontroller ihopfällda"
   ],
   "38e758e253c73f97": "Fäll ihop",
-  "73e8b461a9d43596": "Expandera",
   "95067f26d87ee849": "Tysta kontroller",
   "e4afa195b7afb9b7": "Fäll ihop i chatten",
   "bacf85f757d30017": "Visa råa rundor",

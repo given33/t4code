@@ -27208,24 +27208,24 @@
   "0b7e489f907bdf1a": "Charger la dernière version",
   "ffabb1ff16b27895": "Conserver mes modifications",
   "1f95832ba43ac6e8": "Activer le bot",
-  "3ebbac3f0636514e": "Impossible d’envoyer la décision au Bot",
-  "0a0db598e9d397b2": "L’instantané a dérivé avant l’approbation",
-  "90eaf99d766eb82a": [
-    "L’état a changé depuis la création de cette carte (maintenant ",
-    [
-      "currentFp"
-    ],
-    "). Approuver ?"
-  ],
-  "7073059e053f92af": "Confirmer malgré l’écart",
-  "b28b91f53389dae9": "Acquitter l’alerte",
   "b348a393617fb057": "Ouvrir la tâche",
   "e9c2003216e4dd4d": "Ouvrir le Bot",
+  "3ebbac3f0636514e": "Impossible d’envoyer la décision au Bot",
+  "0ed03c3434e9ef93": "La tâche a changé. Confirmer ce choix malgré tout ?",
+  "8e64db450d54430a": "Échec de la copie",
   "a72f441b774b0f55": "Déclencheur externe",
+  "5b2a43b8c00a4a02": "Nouvel essai push",
+  "88520f583bd9918c": "Masquer les détails",
+  "97040363f1f62ee7": "Afficher les détails",
+  "e3b99c9a019594b3": "Ne plus réessayer d’envoyer cette notification",
+  "73e8b461a9d43596": "Développer",
+  "9fe82cc5ff72fe82": "Replier",
+  "28664d4271fa43e1": "Note facultative pour le Bot",
   "5742369cde28328b": "Note facultative pour le Bot...",
-  "b8007c2b5ebab0fd": "Demain à 9 h",
   "c8f99ceed69bfa90": "Masquer la note",
   "0f1cf0d6e93cc59d": "Ajouter une note",
+  "b8007c2b5ebab0fd": "Demain à 9 h",
+  "5a369c61f7928f08": "Confirmer le choix",
   "53a6c16cfe3c7402": [
     [
       "count"
@@ -27239,7 +27239,6 @@
     " contrôles silencieux repliés"
   ],
   "38e758e253c73f97": "Replier",
-  "73e8b461a9d43596": "Développer",
   "95067f26d87ee849": "Vérifications silencieuses",
   "e4afa195b7afb9b7": "Replier dans le chat",
   "bacf85f757d30017": "Afficher les tours bruts",

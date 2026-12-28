@@ -504,6 +504,54 @@ export function botDeadline(delay: "hour" | "morning", now = DateTime.nowUnsafe(
   );
 }
 
+export function botInboxPage(items: readonly T4BotInboxItem[], focus: string | null) {
+  const requests = items.filter((item) => item.level !== "digest");
+  const index = Math.max(
+    0,
+    requests.findIndex((item) => item.id === focus),
+  );
+  return {
+    item: requests[index],
+    position: index + 1,
+    count: requests.length,
+    previous: requests[index - 1]?.id,
+    next: requests[index + 1]?.id,
+  };
+}
+
+export type BotInboxPager = ReturnType<typeof botInboxPage> & {
+  readonly select: (id: string) => void;
+};
+
+export interface BotInboxDraft {
+  readonly choice?: string;
+  readonly note?: string;
+  readonly showNote?: boolean;
+}
+
+export function botInboxAnswer(item: T4BotInboxItem, draft: BotInboxDraft) {
+  const choice = item.options.find((option) => option.id === draft.choice);
+  const note = draft.showNote ? draft.note?.trim() : undefined;
+  if (item.options.length && !choice) return null;
+  return {
+    inboxId: item.id,
+    selectedOptionId: choice?.id ?? null,
+    ...(note ? { answerNote: note } : {}),
+  };
+}
+
+export function botInboxCopyText(item: T4BotInboxItem) {
+  return [
+    item.title,
+    item.summaryMd,
+    item.options
+      .map((option) => "- " + [option.label, option.description].filter(Boolean).join(" / "))
+      .join("\n"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 export function botTime(iso: string, locale: string) {
   return new Intl.DateTimeFormat(locale, {
     month: "short",

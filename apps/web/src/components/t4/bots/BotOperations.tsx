@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { XIcon } from "lucide-react";
 import { useState } from "react";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
@@ -138,23 +139,25 @@ export function LatestDecision({
   const key = item.id + detail;
   if (hidden === key) return null;
   return (
-    <div className="mb-1 flex min-w-0 items-center gap-1 rounded-lg bg-muted/60 px-2 py-1 text-xs">
-      <button
-        type="button"
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded px-1 py-1 text-left hover:bg-accent"
-        onClick={onOpen}
-      >
-        <span className="min-w-0 flex-1 truncate">{item.title}</span>
-        <span className="max-w-1/2 truncate text-muted-foreground">{detail}</span>
-      </button>
-      <Button
-        size="icon-xs"
-        variant="ghost"
-        aria-label={gt`Dismiss`}
-        onClick={() => setHidden(key)}
-      >
-        ×
-      </Button>
+    <div className="bg-background pb-1">
+      <div className="flex min-w-0 items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-xs">
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded px-1 py-1 text-left hover:bg-accent"
+          onClick={onOpen}
+        >
+          <span className="min-w-0 flex-1 truncate">{item.title}</span>
+          <span className="max-w-1/2 truncate text-muted-foreground">{detail}</span>
+        </button>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label={gt`Dismiss`}
+          onClick={() => setHidden(key)}
+        >
+          <XIcon />
+        </Button>
+      </div>
     </div>
   );
 }
