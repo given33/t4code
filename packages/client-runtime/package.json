@@ -49,6 +49,7 @@
     "./composer-model-mentions": "./src/composerModelMentions.ts",
     "./contract-labels": "./src/contractLabels.ts",
     "./argument-rows": "./src/argumentRows.ts",
+    "./color-picker": "./src/colorPicker.ts",
     "./custom-model-editor": "./src/customModelEditor.ts",
     "./grouped-row-drag": "./src/groupedRowDrag.ts",
     "./model-option-memory": "./src/modelOptionMemory.ts",
