@@ -357,11 +357,16 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
       hasActiveWatch: () => false,
     }),
     Layer.mock(ProjectTodoService.ProjectTodoService)({}),
-    Layer.mock(SyncedDraftService.SyncedDraftService)({}),
+    Layer.mock(SyncedDraftService.SyncedDraftService)({
+      clearOnMessageDispatch: () => Effect.succeed({ cleared: false }),
+    }),
     Layer.mock(T4PluginService.T4PluginService)({}),
     Layer.mock(TailnetPeers.TailnetPeers)({}),
     Layer.mock(TailnetSignIn.TailnetSignIn)({}),
-    Layer.mock(TailscaleHealth.TailscaleHealth)({}),
+    Layer.mock(TailscaleHealth.TailscaleHealth)({
+      check: Effect.undefined,
+      reads: Stream.never,
+    }),
     Layer.mock(ThreadInspector.ThreadInspector)({}),
     Layer.mock(ThreadLifecycleService.ThreadLifecycleService)({}),
     Layer.mock(ThreadTaskService.ThreadTaskService)({}),
