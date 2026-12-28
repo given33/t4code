@@ -232,14 +232,6 @@ import {
 } from "../../lib/clipboardWriteObserver";
 import { useDeadlinePassed } from "../../lib/clock";
 import { copyTextWithHaptic, tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
-import {
-  PullActionWheel,
-  usePullActionWheel,
-  type PullAction,
-} from "../../components/PullActionWheel";
-import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
-import { useWorkspacePaneState } from "../layout/adaptive-workspace-context";
-import { T3ScrollPull } from "../../native/T3ScrollPull";
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import { splitMarkdownDetails } from "../../lib/markdownDetails";
@@ -566,8 +558,6 @@ export interface ThreadFeedProps {
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly canCiteInThread?: boolean;
   readonly onCiteAssistantText?: (citation: AssistantCitation) => boolean;
-  readonly pullActions?: ReadonlyArray<PullAction>;
-  readonly pullDefaultAction?: number;
   readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
 }
 
@@ -1321,14 +1311,6 @@ function ThreadFeedScrollView(props: ComponentPropsWithRef<typeof Animated.Scrol
     </NativeScrollViewMarker>
   );
 }
-
-// A visible sidebar shows the notice itself.
-function ThreadFeedUndoNotice(props: { readonly bottom: number }) {
-  const { panes } = useWorkspacePaneState();
-  return <ThreadUndoNotice visible={!panes.primarySidebarVisible} bottom={props.bottom} />;
-}
-
-const NO_PULL_ACTIONS: ReadonlyArray<PullAction> = [];
 
 function feedRowNeedsMediaVisibility(entry: GroupedThreadFeedRow): boolean {
   if (entry.type === "viewed-images") return true;
@@ -4546,7 +4528,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const feedThreadKey = scopedThreadKey(props.environmentId, props.threadId);
   const [loadedListKey, setLoadedListKey] = useState<string | null>(null);
   const [landedListKey, setLandedListKey] = useState<string | null>(null);
-  const [isAtEndForPull, setIsAtEndForPull] = useState(true);
   // LegendList reports ready, and shows its rows, while rows measured during its initial scroll can
   // still leave it hundreds of points short of the end; isAtEnd stays true through that.
   const settling = props.feed.length > 0 && landedListKey !== feedThreadKey;
@@ -4563,11 +4544,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     ) {
       setLandedListKey(feedThreadKey);
     }
-    const atEnd = settling || state.isAtEnd || state.isFollowingEnd;
-    setIsAtEndForPull((current) => (current === atEnd ? current : atEnd));
     // Offset 0 before the first positioning, and the gaps while rows measure in, are not the
     // user leaving the end; only a scroll away stops end following.
-    onIsAtEndChange?.(atEnd);
+    onIsAtEndChange?.(settling || state.isAtEnd || state.isFollowingEnd);
   };
   const handleMetricsChange = () => reportMetrics(loadedListKey === feedThreadKey);
   const historyAutoLoadRef = useRef<ThreadHistoryAutoLoadState>(
@@ -4596,12 +4575,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     },
     [],
   );
-  const {
-    scrollRef: pullScrollRef,
-    stretchEvents: pullStretchEvents,
-    onFinger: pullFinger,
-    wheel: pullWheel,
-  } = usePullActionWheel(props.pullActions ?? NO_PULL_ACTIONS, props.pullDefaultAction ?? 0);
   const [workGroupScrollPositions] = useState(
     () => new Map<string, ThreadWorkGroupScrollPosition>(),
   );
@@ -5514,15 +5487,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         {/* In a split, rows only re-wrap in the render that hands the list its new width. A native
             column resize would re-wrap them first, and the list would place the taller or shorter
             rows at their old offsets until their measurements came back. */}
-        <T3ScrollPull
-          style={splitLayout && viewportWidth > 0 ? { flex: 1, width: viewportWidth } : { flex: 1 }}
-          onPull={pullStretchEvents}
-          onFinger={isAtEndForPull ? pullFinger : undefined}
+        <View
+          className="flex-1"
+          style={splitLayout && viewportWidth > 0 ? { width: viewportWidth } : undefined}
         >
           {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- ThreadFeedScrollView is passed through the iOS-only spread below; the prop rejects undefined. */}
           <KeyboardAwareLegendList
             ref={attachList}
-            refScrollView={pullScrollRef}
             dataKey={feedThreadKey}
             style={settling ? { flex: 1, opacity: 0 } : { flex: 1 }}
             // RN 0.81+ drops inset-area touches (facebook/react-native#54123), making blank post-send space unscrollable.
@@ -5668,7 +5639,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               paddingRight: contentHorizontalPadding + contentRightInset,
             }}
           />
-        </T3ScrollPull>
+        </View>
         {presentedFeed.length === 0 &&
         !props.footer &&
         !props.introduction &&
@@ -5687,16 +5658,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               horizontalPadding={horizontalPadding}
             />
           </View>
-        ) : null}
-        {pullWheel ? (
-          <>
-            <PullActionWheel
-              wheel={pullWheel}
-              bottom={bottomContentInset + 12}
-              screenColor={screenColor}
-            />
-            <ThreadFeedUndoNotice bottom={bottomContentInset + 12} />
-          </>
         ) : null}
         <VideoPreviewModal
           source={expandedVideo}

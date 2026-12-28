@@ -40,13 +40,11 @@ import {
   isIndefiniteSnooze,
   isThreadWokeUnseen,
   snoozeWakeLabel,
-  canSnooze,
 } from "@t3tools/client-runtime/state/thread-settled";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
 import { ActiveWaitsCard } from "./ActiveWaitsCard";
 import { BotInboxThreadCard } from "./t4/BotInboxCard";
-import { THREAD_PULL_DEFAULT_ACTION, useThreadPullActions } from "./useThreadPullActions";
 import type { WorktreeSetupCardProps } from "./worktree-setup-card";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -870,14 +868,6 @@ function ThreadDetailBody(
   const lifecycleSnoozed =
     snoozed && !threadLimitRecoveryOwnsSnooze(props.selectedThread, Date.parse(lifecycleNow));
   const settled = configLoaded && props.selectedThread.settledOverride === "settled";
-  const pullActions = useThreadPullActions({
-    environmentId: props.environmentId,
-    threadId: props.selectedThread.id,
-    canSettle: configLoaded && !settled,
-    canSnooze: configLoaded && !snoozed && canSnooze(props.selectedThread, { now: lifecycleNow }),
-    now: lifecycleNow,
-    snoozePresets: props.serverConfig?.settings.snoozePresets,
-  });
   const wokeAt = configLoaded ? threadWokeAt(props.selectedThread, { now: lifecycleNow }) : null;
   const woke = isThreadWokeUnseen({
     wokeAt,
@@ -2026,8 +2016,6 @@ function ThreadDetailBody(
                           : undefined
                       }
                       onUseArtifactTemplate={handleUseArtifactTemplate}
-                      pullActions={props.canOperateThread ? pullActions : undefined}
-                      pullDefaultAction={THREAD_PULL_DEFAULT_ACTION}
                     />
                   ) : (
                     <ThreadTimelineFeed
@@ -2120,8 +2108,6 @@ function ThreadDetailBody(
                           : undefined
                       }
                       onUseArtifactTemplate={handleUseArtifactTemplate}
-                      pullActions={props.canOperateThread ? pullActions : undefined}
-                      pullDefaultAction={THREAD_PULL_DEFAULT_ACTION}
                       pendingCreationMessage={props.pendingCreationMessage ?? null}
                     />
                   )}

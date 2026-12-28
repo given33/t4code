@@ -94,6 +94,13 @@ vi.mock("../../state/presentation", () => ({
 vi.mock("../../state/server", () => ({
   environmentServerConfigsAtom: "server-configs",
 }));
+vi.mock("../../state/proactiveBots", async () => {
+  const Atom = await import("effect/reactivity/Atom");
+  return {
+    proactiveBotsEnvironment: { upsert: vi.fn() },
+    threadBotAtom: () => Atom.make(null),
+  };
+});
 vi.mock("../../state/atom-registry", async () => {
   const registry = (await import("effect/reactivity")).AtomRegistry.make();
   const stub = {

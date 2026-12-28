@@ -133,9 +133,6 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/features/layout/workspace/navigation-tab-order.ts`
   - `apps/mobile/src/features/layout/workspace/workspace-tab-navigation.ts`
   - `apps/mobile/modules/t3-composer-editor/ios/T3ComposerEditorView.swift`
-  - `apps/mobile/modules/t3-native-controls/android/build.gradle`
-  - `apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3ScrollPullModule.kt`
-  - `apps/mobile/modules/t3-native-controls/expo-module.config.json`
   - `apps/mobile/modules/t3-native-controls/ios/T3FrostedCutoutView.swift`
   - `apps/mobile/modules/t3-native-controls/ios/T3KeyboardCommandsModule.swift`
   - `apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift`
