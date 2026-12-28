@@ -315,6 +315,9 @@ describe("check-t4-upstream-audit", () => {
       write("apps/web/src/i18n/translations/zh.json", '{"a": "更新"}\n');
       write("apps/web/src/t4/NewFeature.tsx", "export const NewFeature = () => null;\n");
       write("apps/web/src/normal.test.ts", "export const t = 1;\n");
+      write("apps/web/src/brand.ts", 'export const APP = "T3 Code";\n');
+      write("docs/user/guide.md", "# T3 Code guide\n");
+      write("scripts/helper.ts", "export const h = 1;\n");
       const baseWithMobileSha = commit("chore: seed upstream mobile & test baseline");
 
       // Now simulate T4 diverging from baseWithMobileSha
@@ -324,13 +327,16 @@ describe("check-t4-upstream-audit", () => {
         "export const x = 10;\nexport const y = 20;\nexport const z = 30;\nexport const extra = 40;\n",
       );
       write("apps/mobile/src/Home.tsx", "export const Home = () => 2;\nexport const m = 3;\n");
+      write("apps/web/src/brand.ts", 'export const APP = "T4 Code";\n');
+      write("docs/user/guide.md", "# T4 Code guide\nExtra line\n");
+      write("scripts/helper.ts", "export const h = 2;\n");
       write("apps/web/src/t4/Another.tsx", "export const Another = () => 1;\n");
       write("apps/web/src/normal.test.ts", "export const t = 1;\nexport const t2 = 2;\n");
       write("apps/web/src/t4/Another.test.ts", "export const at = 1;\n");
       // Redline and i18n edits must be ignored
       write("apps/server/src/telemetry/AnalyticsService.ts", "export const send = () => 42;\n");
       write("apps/web/src/i18n/translations/zh.json", '{"a": "再更新"}\n');
-      commit("feat: t4 divergence");
+      const divSha = commit("feat: t4 divergence");
 
       const locks: LockEntry[] = [
         { number: 3, id: "task-board", title: "Task Board", paths: ["apps/web/src/locked/"] },
@@ -344,16 +350,23 @@ describe("check-t4-upstream-audit", () => {
         permanentlySkippedPrs: [],
       };
 
-      const fp = auditUpstreamFootprint({ repoRoot: dir, syncConfig, locks });
+      const fp = auditUpstreamFootprint({ repoRoot: dir, headRef: divSha, syncConfig, locks });
       expect(fp.baseSha).toBe(baseWithMobileSha);
-      expect(fp.productModifiedUpstream.files).toBe(3);
+      expect(fp.headSha).toBe(divSha);
+      expect(fp.productModifiedUpstream.files).toBe(6);
       expect(fp.productModifiedLocked.files).toBe(1);
-      expect(fp.productModifiedUnlocked.files).toBe(2);
+      expect(fp.productModifiedUnlocked.files).toBe(5);
+      expect(fp.unlockedBrandingOnly.files).toBe(1);
+      expect(fp.unlockedTiny.files).toBe(1);
+      expect(fp.unlockedDocs.files).toBe(1);
+      expect(fp.unlockedScripts.files).toBe(1);
+      expect(fp.unlockedCoreDrift.files).toBe(1);
       expect(fp.mobileModifiedUpstream.files).toBe(1);
       expect(fp.productNewT4.files).toBe(1);
       expect(fp.testModifiedUpstream.files).toBe(1);
       expect(fp.testNewT4.files).toBe(1);
       expect(fp.topUnlockedDriftFiles[0]?.file).toBe("apps/web/src/normal.ts");
+      expect(fp.topHotOverlapFiles.length).toBeGreaterThan(0);
       expect(baseSha).not.toBe(baseWithMobileSha);
     } finally {
       NodeFS.rmSync(dir, { recursive: true, force: true });

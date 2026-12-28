@@ -138,6 +138,9 @@ export interface FootprintHotspot {
   readonly add: number;
   readonly del: number;
   readonly churn: number;
+  readonly ignoreWsChurn?: number;
+  readonly touches30d?: number;
+  readonly locked?: boolean;
 }
 
 export interface UpstreamFootprintReport {
@@ -147,11 +150,17 @@ export interface UpstreamFootprintReport {
   readonly productModifiedUpstream: FootprintBucket;
   readonly productModifiedLocked: FootprintBucket;
   readonly productModifiedUnlocked: FootprintBucket;
+  readonly unlockedBrandingOnly: FootprintBucket;
+  readonly unlockedTiny: FootprintBucket;
+  readonly unlockedDocs: FootprintBucket;
+  readonly unlockedScripts: FootprintBucket;
+  readonly unlockedCoreDrift: FootprintBucket;
   readonly mobileModifiedUpstream: FootprintBucket;
   readonly productNewT4: FootprintBucket;
   readonly testModifiedUpstream: FootprintBucket;
   readonly testNewT4: FootprintBucket;
   readonly topUnlockedDriftFiles: readonly FootprintHotspot[];
+  readonly topHotOverlapFiles: readonly FootprintHotspot[];
 }
 
 const defaultRepoRoot = NodePath.resolve(
@@ -675,9 +684,32 @@ function addBucket(
   acc.churn += add + del;
 }
 
+function normalizeBrandForComparison(text: string): string {
+  return text
+    .replace(/\bT4([\s-])Code\b/g, "T3$1Code")
+    .replace(/\bT4([\s-])Connect\b/g, "T3$1Connect")
+    .replace(/\bt4code\b/gi, "t3code");
+}
+
+function isBrandingOnlyDiff(
+  repoRoot: string,
+  baseSha: string,
+  headSha: string,
+  file: string,
+): boolean {
+  try {
+    const baseText = gitExec(repoRoot, ["show", `${baseSha}:${file}`]);
+    const headText = gitExec(repoRoot, ["show", `${headSha}:${file}`]);
+    return normalizeBrandForComparison(baseText) === normalizeBrandForComparison(headText);
+  } catch {
+    return false;
+  }
+}
+
 export function auditUpstreamFootprint(options: {
   readonly repoRoot?: string;
   readonly baseRef?: string;
+  readonly headRef?: string;
   readonly syncConfig?: SyncConfig;
   readonly locks?: readonly LockEntry[];
 }): UpstreamFootprintReport {
@@ -695,7 +727,11 @@ export function auditUpstreamFootprint(options: {
 
   const baseRef = options.baseRef ?? syncConfig.lastSyncedUpstreamCommit;
   const baseSha = gitExec(repoRoot, ["rev-parse", "--verify", `${baseRef}^{commit}`]).trim();
-  const headSha = gitExec(repoRoot, ["rev-parse", "--verify", "HEAD^{commit}"]).trim();
+  const headSha = gitExec(repoRoot, [
+    "rev-parse",
+    "--verify",
+    `${options.headRef ?? "HEAD"}^{commit}`,
+  ]).trim();
   const excludedRegexes = compileExcludedSyncPathRegexes(syncConfig);
 
   const isExcluded = (file: string): boolean =>
@@ -721,14 +757,66 @@ export function auditUpstreamFootprint(options: {
     if (code && file) statusMap.set(file, code);
   }
 
+  const ignoreWsChurnMap = new Map<string, number>();
+  const nowsRaw = gitExec(repoRoot, [
+    "diff",
+    "-w",
+    "--no-renames",
+    "--numstat",
+    "-z",
+    baseSha,
+    headSha,
+  ]);
+  for (const record of nowsRaw.split("\0")) {
+    if (!record) continue;
+    const tab1 = record.indexOf("\t");
+    const tab2 = tab1 >= 0 ? record.indexOf("\t", tab1 + 1) : -1;
+    if (tab1 < 0 || tab2 < 0) continue;
+    const addRaw = record.slice(0, tab1);
+    const delRaw = record.slice(tab1 + 1, tab2);
+    const file = record.slice(tab2 + 1);
+    if (!file || addRaw === "-" || delRaw === "-") continue;
+    const a = Number(addRaw);
+    const d = Number(delRaw);
+    if (Number.isFinite(a) && Number.isFinite(d)) ignoreWsChurnMap.set(file, a + d);
+  }
+
+  const touches30d = new Map<string, number>();
+  try {
+    const baseEpoch = Number(gitExec(repoRoot, ["show", "-s", "--format=%ct", baseSha]).trim());
+    if (Number.isFinite(baseEpoch) && baseEpoch > 0) {
+      const sinceEpoch = Math.max(0, baseEpoch - 30 * 86_400);
+      const hotRaw = gitExec(repoRoot, [
+        "log",
+        "--first-parent",
+        `--since=${sinceEpoch}`,
+        "--name-only",
+        "--pretty=format:",
+        baseSha,
+      ]);
+      for (const line of hotRaw.split("\n")) {
+        const f = line.trim();
+        if (f) touches30d.set(f, (touches30d.get(f) ?? 0) + 1);
+      }
+    }
+  } catch {
+    // Shallow repos without 30d history simply report 0 touches.
+  }
+
   const productModifiedUpstream = { files: 0, add: 0, del: 0, churn: 0 };
   const productModifiedLocked = { files: 0, add: 0, del: 0, churn: 0 };
   const productModifiedUnlocked = { files: 0, add: 0, del: 0, churn: 0 };
+  const unlockedBrandingOnly = { files: 0, add: 0, del: 0, churn: 0 };
+  const unlockedTiny = { files: 0, add: 0, del: 0, churn: 0 };
+  const unlockedDocs = { files: 0, add: 0, del: 0, churn: 0 };
+  const unlockedScripts = { files: 0, add: 0, del: 0, churn: 0 };
+  const unlockedCoreDrift = { files: 0, add: 0, del: 0, churn: 0 };
   const mobileModifiedUpstream = { files: 0, add: 0, del: 0, churn: 0 };
   const productNewT4 = { files: 0, add: 0, del: 0, churn: 0 };
   const testModifiedUpstream = { files: 0, add: 0, del: 0, churn: 0 };
   const testNewT4 = { files: 0, add: 0, del: 0, churn: 0 };
   const unlockedHotspots: FootprintHotspot[] = [];
+  const hotOverlapCandidates: FootprintHotspot[] = [];
 
   const numstatRaw = gitExec(repoRoot, [
     "diff",
@@ -768,20 +856,61 @@ export function auditUpstreamFootprint(options: {
       continue;
     }
 
+    const churn = add + del;
+    const ignoreWsChurn = ignoreWsChurnMap.get(file) ?? churn;
+    const fileTouches = touches30d.get(file) ?? 0;
+
     addBucket(productModifiedUpstream, add, del);
     if (file.startsWith("apps/mobile/")) {
       addBucket(mobileModifiedUpstream, add, del);
     }
     const isLocked = locks.some((lock) => lock.paths.some((p) => matchesProtectedPath(file, p)));
+    if (fileTouches > 0) {
+      hotOverlapCandidates.push({
+        file,
+        add,
+        del,
+        churn,
+        ignoreWsChurn,
+        touches30d: fileTouches,
+        locked: isLocked,
+      });
+    }
     if (isLocked) {
       addBucket(productModifiedLocked, add, del);
     } else {
       addBucket(productModifiedUnlocked, add, del);
-      unlockedHotspots.push({ file, add, del, churn: add + del });
+      const isDoc = file.startsWith("docs/") || (!file.includes("/") && file.endsWith(".md"));
+      const isScript = file.startsWith("scripts/");
+      if (isDoc) {
+        addBucket(unlockedDocs, add, del);
+      } else if (isScript) {
+        addBucket(unlockedScripts, add, del);
+      } else if (churn <= 40 && isBrandingOnlyDiff(repoRoot, baseSha, headSha, file)) {
+        addBucket(unlockedBrandingOnly, add, del);
+      } else if (churn <= 6) {
+        addBucket(unlockedTiny, add, del);
+      } else {
+        addBucket(unlockedCoreDrift, add, del);
+      }
+      unlockedHotspots.push({
+        file,
+        add,
+        del,
+        churn,
+        ignoreWsChurn,
+        touches30d: fileTouches,
+        locked: false,
+      });
     }
   }
 
   unlockedHotspots.sort((a, b) => b.churn - a.churn || a.file.localeCompare(b.file));
+  hotOverlapCandidates.sort((a, b) => {
+    const scoreA = (a.touches30d ?? 0) * Math.log2(a.churn + 2);
+    const scoreB = (b.touches30d ?? 0) * Math.log2(b.churn + 2);
+    return scoreB - scoreA || b.churn - a.churn || a.file.localeCompare(b.file);
+  });
 
   return {
     baseRef,
@@ -790,11 +919,17 @@ export function auditUpstreamFootprint(options: {
     productModifiedUpstream,
     productModifiedLocked,
     productModifiedUnlocked,
+    unlockedBrandingOnly,
+    unlockedTiny,
+    unlockedDocs,
+    unlockedScripts,
+    unlockedCoreDrift,
     mobileModifiedUpstream,
     productNewT4,
     testModifiedUpstream,
     testNewT4,
     topUnlockedDriftFiles: unlockedHotspots.slice(0, 25),
+    topHotOverlapFiles: hotOverlapCandidates.slice(0, 20),
   };
 }
 
@@ -803,8 +938,25 @@ function main(): void {
   const asJson = args.includes("--json");
   const showDrift = args.includes("--drift");
   const showFootprint = args.includes("--footprint");
-  const knownFlags = new Set(["--json", "--drift", "--footprint"]);
-  const positional = args.filter((a) => !knownFlags.has(a));
+  let headRef: string | undefined;
+  const positional: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === "--json" || arg === "--drift" || arg === "--footprint") continue;
+    if (arg === "--head") {
+      headRef = args[i + 1];
+      if (!headRef) {
+        throw new Error("[check:t4-upstream-audit] Missing value for --head");
+      }
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith("--head=")) {
+      headRef = arg.slice("--head=".length);
+      continue;
+    }
+    positional.push(arg);
+  }
   if (positional.length > 1) {
     throw new Error(
       `[check:t4-upstream-audit] Unexpected extra arguments: ${positional.join(" ")}`,
@@ -814,7 +966,10 @@ function main(): void {
 
   if (showFootprint) {
     const baseRef = rangeArg && !rangeArg.includes("..") ? rangeArg : undefined;
-    const footprint = auditUpstreamFootprint(baseRef ? { baseRef } : {});
+    const footprint = auditUpstreamFootprint({
+      ...(baseRef ? { baseRef } : {}),
+      ...(headRef ? { headRef } : {}),
+    });
     if (asJson) {
       console.log(JSON.stringify(footprint, null, 2));
       return;
@@ -827,10 +982,30 @@ function main(): void {
     console.log(`  - Product modified upstream: ${fmt(footprint.productModifiedUpstream)}`);
     console.log(`    - Locked:                  ${fmt(footprint.productModifiedLocked)}`);
     console.log(`    - Unlocked:                ${fmt(footprint.productModifiedUnlocked)}`);
+    console.log(`      - Core source drift:     ${fmt(footprint.unlockedCoreDrift)}`);
+    console.log(`      - Docs:                  ${fmt(footprint.unlockedDocs)}`);
+    console.log(`      - Scripts:               ${fmt(footprint.unlockedScripts)}`);
+    console.log(`      - Branding-only:         ${fmt(footprint.unlockedBrandingOnly)}`);
+    console.log(`      - Tiny (<=6 churn):      ${fmt(footprint.unlockedTiny)}`);
     console.log(`    - Mobile (subset):         ${fmt(footprint.mobileModifiedUpstream)}`);
     console.log(`  - New T4 product files:      ${fmt(footprint.productNewT4)}`);
     console.log(`  - Test modified upstream:    ${fmt(footprint.testModifiedUpstream)}`);
     console.log(`  - New T4 test files:         ${fmt(footprint.testNewT4)}`);
+    if (footprint.topHotOverlapFiles.length > 0) {
+      console.log(
+        `\n=== TOP 30D UPSTREAM HOT-OVERLAP FILES (${footprint.topHotOverlapFiles.length}) ===`,
+      );
+      for (const h of footprint.topHotOverlapFiles) {
+        const tag = h.locked ? "L" : "U";
+        const wPart =
+          h.ignoreWsChurn !== undefined && h.ignoreWsChurn !== h.churn
+            ? ` w:${String(h.ignoreWsChurn).padStart(4)}`
+            : "       ";
+        console.log(
+          `  [${tag}] ${String(h.touches30d ?? 0).padStart(3)}x | ${String(h.churn).padStart(5)}${wPart} (+${String(h.add).padStart(4)}/-${String(h.del).padStart(4)}) | ${h.file}`,
+        );
+      }
+    }
     if (footprint.topUnlockedDriftFiles.length > 0) {
       console.log(
         `\n=== TOP UNLOCKED PRODUCT DRIFT HOTSPOTS (${footprint.topUnlockedDriftFiles.length}) ===`,
