@@ -164,6 +164,11 @@ export const threadBotOpenInboxAtom = Atom.family((scopedKey: string) => {
   }).pipe(Atom.withLabel(`web:thread-bot-open-inbox:${scopedKey}`));
 });
 
+export const threadBotReceivedTasksAtom = proactiveBotsEnvironment.receivedTasksByThread(
+  environmentServerConfigsAtom,
+  threadBotAtom,
+);
+
 export const threadBotQuietChecksAtom = Atom.family((scopedKey: string) => {
   const ref = parseScopedThreadKey(scopedKey);
   return Atom.make((get): ReadonlyArray<T4BotQuietCheck> => {

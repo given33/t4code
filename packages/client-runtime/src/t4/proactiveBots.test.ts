@@ -37,6 +37,9 @@ import {
   botActivityTarget,
   botActivityState,
   indexBotActivity,
+  receivedTaskGroup,
+  receivedTaskSenderKey,
+  receivedTaskState,
   indexBotWork,
   withoutBotRoots,
   matchesBotSearch,
@@ -491,6 +494,35 @@ describe("proactiveBots client-runtime aggregation", () => {
     expect(indexBotActivity([{ kind: "work", id: "last", entry: activity }]).tail).toEqual([row]);
   });
 
+  it("keeps incoming rounds in both timelines, including a specialist with no main messages", () => {
+    const tasks = [1, 2, 3, 4].map((n) => ({
+      taskThreadId: ThreadId.make("task-child"),
+      senderTitle: "Reviewer",
+      senderThreadId: ThreadId.make("source"),
+      senderEnvironmentId: EnvironmentId.make("remote"),
+      messageId: MessageId.make("request-" + n),
+      runId: RunId.make("run-" + n),
+      preview: "Check " + n,
+      status: "completed" as const,
+      createdAt: `2026-01-01T00:00:0${n}.000Z`,
+    }));
+    const anchor = { id: "reply", createdAt: "2026-01-01T00:00:02.500Z" };
+    for (const entry of [
+      { ...anchor, kind: "message" },
+      { ...anchor, type: "message" },
+    ]) {
+      const index = indexBotActivity([entry], tasks);
+      expect(index.before.get(anchor.id)).toEqual([{ received: tasks.slice(0, 2) }]);
+      expect(index.tail).toEqual([{ received: tasks.slice(2) }]);
+    }
+    expect(indexBotActivity([], tasks).tail).toEqual([{ received: tasks }]);
+    expect(receivedTaskGroup(tasks, false, mSource).visible).toEqual(tasks.slice(1));
+    expect(receivedTaskGroup(tasks, true, mSource).visible).toEqual(tasks);
+    const busy = [{ ...tasks[0]!, status: "waiting" as const }, ...tasks.slice(1)];
+    expect(receivedTaskGroup(busy, false, mSource)).toEqual({ visible: busy, toggle: null });
+    expect(receivedTaskSenderKey(tasks[0]!, EnvironmentId.make("local"))).toBe("remote:source");
+  });
+
   it("only offers run-scoped stop for a verified isolated task on the right machine", () => {
     const environmentId = EnvironmentId.make("env");
     const botThreadId = ThreadId.make("bot");
@@ -554,6 +586,33 @@ describe("proactiveBots client-runtime aggregation", () => {
       remoteWorking: false,
       runtime: null,
     };
+    const receipt = {
+      messageId: data.targetMessageId,
+      taskThreadId: id,
+      runId,
+      status: "running",
+      senderEnvironmentId: null,
+      senderThreadId: null,
+      senderTitle: null,
+      preview: "Review",
+      createdAt: now,
+    } as const;
+    expect(
+      receivedTaskState(receipt, environmentId, { ...child, blockedOnThreadWait: true }).label,
+    ).toBe("Waiting");
+    expect(
+      receivedTaskState(
+        { ...receipt, runId: RunId.make("previous"), status: "completed" },
+        environmentId,
+        child,
+      ).label,
+    ).toBe("Completed");
+    expect(
+      receivedTaskState({ ...receipt, status: "waiting" }, environmentId, {
+        ...child,
+        latestRun: { ...child.latestRun, status: "completed" },
+      }).label,
+    ).toBe("Waiting");
     const ownerKey = scopedThreadKey({ environmentId, threadId: botThreadId });
     expect(indexBotWork([child]).get(ownerKey)).toBe("working");
     expect(botActivityState(data, child).label).toBe("Working");

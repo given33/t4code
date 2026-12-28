@@ -1,5 +1,5 @@
 import { BotHome } from "../t4/bots/BotHome";
-import { BotActivityCard } from "../t4/bots/BotActivityCard";
+import { BotActivityCards } from "../t4/bots/BotActivityCard";
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
@@ -13,7 +13,11 @@ import { type ComponentProps, useLayoutEffect } from "react";
 import { useIncrementalTimelineEntries } from "../../hooks/useIncrementalTimelineEntries";
 import type { TimelineEntriesInput, TimelineEntry } from "../../session-logic";
 import { useThreadNodes, useTimelineVisibleTurnItems } from "../../state/entities";
-import { threadBotAtom, threadBotQuietChecksAtom } from "../../state/proactiveBots";
+import {
+  threadBotAtom,
+  threadBotQuietChecksAtom,
+  threadBotReceivedTasksAtom,
+} from "../../state/proactiveBots";
 import {
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -159,6 +163,7 @@ export function ThreadTimeline({
   const quietKey = threadDetailRef ? scopedThreadKey(threadDetailRef) : "";
   const quietChecks = useAtomValue(threadBotQuietChecksAtom(quietKey));
   const bot = useAtomValue(threadBotAtom(quietKey));
+  const received = useAtomValue(threadBotReceivedTasksAtom(quietKey));
   const revealQuiet = useBotSheetStore((state) =>
     quietKey !== "" ? state.revealedQuietThreadKeys.has(quietKey) : false,
   );
@@ -200,16 +205,14 @@ export function ThreadTimeline({
     inspectEntry: inspectWebTimelineEntry,
   });
 
-  const activity = indexBotActivity(foldResult.entries);
-  const cards = (rows: typeof activity.tail | undefined) =>
-    rows?.map((row) => (
-      <BotActivityCard
-        key={row.item.id}
-        row={row}
-        environmentId={timelineProps.activeThreadEnvironmentId}
-        source={timelineProps.turnItemSource}
-      />
-    ));
+  const activity = indexBotActivity(foldResult.entries, received);
+  const cards = (rows: typeof activity.tail | undefined) => (
+    <BotActivityCards
+      rows={rows}
+      environmentId={timelineProps.activeThreadEnvironmentId}
+      source={timelineProps.turnItemSource}
+    />
+  );
   const renderBeforeRow =
     (activity.before.size > 0 || foldResult.foldedSeamsByBeforeId.size > 0) && quietKey !== ""
       ? (rowId: string) => {
@@ -271,7 +274,9 @@ export function ThreadTimeline({
               bot={bot}
               environmentId={timelineProps.activeThreadEnvironmentId}
               timestampFormat={timelineProps.timestampFormat}
-              compact={foldResult.entries.length > 0 || timelineProps.isWorking}
+              compact={
+                received.length > 0 || foldResult.entries.length > 0 || timelineProps.isWorking
+              }
             />
           ) : null
         }

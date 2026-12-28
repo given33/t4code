@@ -204,6 +204,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.pluginsResolveLinks]: AuthOrchestrationReadScope,
   [WS_METHODS.pluginsCommand]: AuthEnvironmentMaintainScope,
   [WS_METHODS.botsSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.botsSubscribeReceivedTasks]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsPreview]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsChecks]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsActivity]: AuthOrchestrationReadScope,

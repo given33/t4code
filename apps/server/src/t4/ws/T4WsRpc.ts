@@ -42,6 +42,7 @@ type T4WsMethod =
   | typeof WS_METHODS.pluginsResolveLinks
   | typeof WS_METHODS.pluginsCommand
   | typeof WS_METHODS.botsSubscribe
+  | typeof WS_METHODS.botsSubscribeReceivedTasks
   | typeof WS_METHODS.botsUpsert
   | typeof WS_METHODS.botsDemote
   | typeof WS_METHODS.botsUndoPinboard
@@ -104,6 +105,8 @@ export const makeHandlers = Effect.fn("T4WsRpc.makeHandlers")(function* (
     [WS_METHODS.pluginsResolveLinks]: (input) => t4Plugins.resolveLinks(input),
     [WS_METHODS.pluginsCommand]: (input) => t4Plugins.runCommand(input),
     [WS_METHODS.botsSubscribe]: () => bots.subscribe(),
+    [WS_METHODS.botsSubscribeReceivedTasks]: ({ threadId }) =>
+      bots.subscribeReceivedTasks(threadId),
     [WS_METHODS.botsUpsert]: (input) => bots.upsertBot(input),
     [WS_METHODS.botsDemote]: (input) => bots.demoteBot(input),
     [WS_METHODS.botsUndoPinboard]: (input) => bots.undoPinboard(input),

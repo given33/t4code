@@ -993,6 +993,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/server/src/t4/bots/BotBus.ts`
   - `apps/server/src/t4/bots/BotFollowUps.ts`
   - `apps/server/src/t4/bots/BotInboxDelivery.ts`
+  - `apps/server/src/t4/bots/BotReceivedTasks.ts`
   - `apps/server/src/t4/bots/BotSentinelReactor.ts`
   - `apps/server/src/t4/bots/BotService.ts`
   - `apps/server/src/t4/bots/BotService.test.ts`
@@ -1041,6 +1042,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Non-Negotiable Invariants**:
   - Resolve Bot mentions and links by environment and root thread ID. Use the specialist's configured avatar in the composer, sent messages and replies. A known Bot awaiting its profile keeps a neutral icon. Other threads retain their project icons.
   - Show the avatar dot only while the Bot is working, including an incoming isolated task even when a separate decision is pending. Keep the decision count and alert priority. A queued task or a task waiting on another thread shows as waiting on both the task card and the receiving Bot.
+  - Show incoming isolated assignments in the receiving Bot’s main chat on web, desktop and mobile. Read the latest 40 requests per Bot from its task threads on demand, including follow-up rounds. Show the sender, task preview, time and run state, and open the original task locally. Keep private context, consultations and direct chat messages out of this feed. Never post a second prompt or wake the Bot for a receipt.
   - Health checks follow scheduled work, delegated runs, and dated commitments across the Bot’s assigned projects within its realm. Detect 15 minutes of stalled progress or backlog and three distinct failures. Waiting on a person exempts that run alone. Never resume held work, stop the original job, or replay it. Track skipped slots separately from the last execution result. Report each missed fixed slot once.
   - Observe mode posts a local digest. Autonomous mode may recheck an ongoing problem once after 15 minutes. After 30 minutes, unresolved work reaches the local inbox even when the coordinator is busy. A manual stop applies to the interrupted work. Honor wake quotas and reconcile T3 command receipts before retrying a rejected notification.
   - Renaming a Bot from its chat updates the Bot profile and preserves the underlying thread, its title, history, and the Bot handle. When the Bots tab is available, exclude its roots from ordinary chat lists and count them as already loaded. Web remembers only scoped root IDs within the tab. Attribute isolated tasks and descendants to the receiving parent in the same environment and show outgoing waits separately.

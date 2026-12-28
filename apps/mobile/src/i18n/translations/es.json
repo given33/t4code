@@ -11132,6 +11132,15 @@
   "714a7c8a99a29e38": "Comprobaciones de CI, pull requests y mantenimiento del repositorio",
   "d11a4fa47c87b6e6": "Resúmenes entre proyectos, seguimiento y borradores de respuesta",
   "d730c75e15171b69": "Comprobaciones programadas, alertas de umbral y seguimientos",
+  "bc303387c184b93d": [
+    "Tarea de ",
+    [
+      "sender"
+    ]
+  ],
+  "35179ebd5982be08": "Tarea recibida",
+  "a23adc330fb9a3a3": "Mostrar menos",
+  "c269e209043238c5": "Mostrar más",
   "7bf80b0f25115d02": "Tarea",
   "7c3b6f250a94ba3c": "Consulta",
   "1471c1a627424816": "Tiempo agotado",
@@ -18505,8 +18514,6 @@
     ]
   ],
   "b8a8a3eef202d4c7": "Más antiguos",
-  "a23adc330fb9a3a3": "Mostrar menos",
-  "c269e209043238c5": "Mostrar más",
   "3446540566683f55": "Mencionar a un usuario",
   "1e69f6a7c7aabdb9": "Buscando usuarios...",
   "ed3ad83cd5f9a146": "No se pudieron buscar usuarios en el host",

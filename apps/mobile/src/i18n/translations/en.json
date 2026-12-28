@@ -11076,6 +11076,15 @@
   "714a7c8a99a29e38": "CI checks, pull requests & repository maintenance",
   "d11a4fa47c87b6e6": "Cross-project digests, scheduling & drafted replies",
   "d730c75e15171b69": "Scheduled health checks, threshold alerts & follow-ups",
+  "bc303387c184b93d": [
+    "Task from ",
+    [
+      "sender"
+    ]
+  ],
+  "35179ebd5982be08": "Received task",
+  "a23adc330fb9a3a3": "Show less",
+  "c269e209043238c5": "Show more",
   "7bf80b0f25115d02": "Task",
   "7c3b6f250a94ba3c": "Consultation",
   "1471c1a627424816": "Timed out",
@@ -18427,8 +18436,6 @@
     ]
   ],
   "b8a8a3eef202d4c7": "Oldest",
-  "a23adc330fb9a3a3": "Show less",
-  "c269e209043238c5": "Show more",
   "3446540566683f55": "Mention a user",
   "1e69f6a7c7aabdb9": "Searching users...",
   "ed3ad83cd5f9a146": "Couldn't search users on the host",

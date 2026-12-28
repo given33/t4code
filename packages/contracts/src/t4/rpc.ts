@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 
 import { EnvironmentAuthorizationError } from "../auth.ts";
-import { NonNegativeInt } from "../baseSchemas.ts";
+import { NonNegativeInt, ThreadId } from "../baseSchemas.ts";
 import { GitCommandError, VcsDeleteLocalBranchInput } from "../git.ts";
 import {
   ProviderMcpControlError,
@@ -38,6 +38,7 @@ import {
   T4BotDemoteResult,
   T4BotError,
   T4BotEvent,
+  T4BotReceivedTask,
   T4BotInboxAckDeliveryInput,
   T4BotInboxAckDeliveryResult,
   T4BotInboxRespondInput,
@@ -130,6 +131,7 @@ export const T4_WS_METHODS = {
   pluginsResolveLinks: "t4.plugins.resolveLinks",
   pluginsCommand: "t4.plugins.command",
   botsSubscribe: "t4.bots.subscribe",
+  botsSubscribeReceivedTasks: "t4.bots.subscribeReceivedTasks",
   botsUpsert: "t4.bots.upsert",
   botsDemote: "t4.bots.demote",
   botsUndoPinboard: "t4.bots.undoPinboard",
@@ -298,6 +300,12 @@ export const T4WsRpcs = [
   }),
   Rpc.make(M.botsSubscribe, {
     success: T4BotEvent,
+    error: BotRpcError,
+    stream: true,
+  }),
+  Rpc.make(M.botsSubscribeReceivedTasks, {
+    payload: { threadId: ThreadId },
+    success: Schema.Array(T4BotReceivedTask),
     error: BotRpcError,
     stream: true,
   }),

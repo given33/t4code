@@ -58,6 +58,7 @@ import {
   T4BotPinboardRevisionEntry,
   T4BotQuietCheckId,
   type T4BotQuietCheck,
+  type T4BotReceivedTask,
   type T4BotRegistrySnapshot,
   T4BotSentinelId,
   type T4BotSentinel,
@@ -105,7 +106,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import { DispatchModeLimit } from "../../orchestration-v2/DispatchModeLimit.ts";
@@ -118,6 +119,7 @@ import * as RealmGate from "../realm/RealmGate.ts";
 import * as ThreadTaskReactor from "../threadTasks/ThreadTaskReactor.ts";
 import * as BotBus from "./BotBus.ts";
 import * as BotInboxDelivery from "./BotInboxDelivery.ts";
+import { readBotReceivedTasks } from "./BotReceivedTasks.ts";
 import * as BotTurnHooks from "./BotTurnHooks.ts";
 import {
   readOnlyConsultDenied,
@@ -456,6 +458,9 @@ export class BotService extends Context.Service<
     }) => Effect.Effect<Option.Option<ResolvedLocalBotConsultTarget>, T4BotError>;
     readonly getSnapshot: () => Effect.Effect<T4BotRegistrySnapshot, T4BotError>;
     readonly subscribe: () => Stream.Stream<T4BotEvent, T4BotError>;
+    readonly subscribeReceivedTasks: (
+      threadId: ThreadId,
+    ) => Stream.Stream<ReadonlyArray<T4BotReceivedTask>, T4BotError>;
     readonly upsertBot: (input: T4BotUpsertInput) => Effect.Effect<T4BotUpsertResult, T4BotError>;
     readonly demoteBot: (input: T4BotDemoteInput) => Effect.Effect<T4BotDemoteResult, T4BotError>;
     readonly undoPinboard: (
@@ -546,6 +551,7 @@ export class BotService extends Context.Service<
 
 const make = Effect.gen(function* () {
   const db = yield* T4Sqlite.T4Sqlite;
+  const core = yield* SqlClient.SqlClient;
   const bus = yield* BotBus.BotBus;
   const delivery = yield* BotInboxDelivery.BotInboxDelivery;
   const store = yield* ProjectionStore.ProjectionStoreV2;
@@ -907,6 +913,39 @@ const make = Effect.gen(function* () {
     const row = yield* loadBotRow(sql, threadId);
     return row === null ? null : mapBotRow(row, nowMs);
   });
+
+  const subscribeReceivedTasks = (threadId: ThreadId) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const read = Effect.gen(function* () {
+          if (!(yield* getBot(threadId))) return [];
+          return yield* readBotReceivedTasks(core, yield* getSql, threadId);
+        });
+        if (Option.isNone(orch)) return Stream.fromEffect(read);
+        const cards = yield* bus.subscribe;
+        const sequence = yield* orch.value.getLatestEventSequence();
+        const updates = orch.value.streamReactorEvents("lifecycle", sequence).pipe(
+          Stream.filter((event) => {
+            if (!event.threadId.startsWith("thread:t4-bot-task:")) return false;
+            if (event.type === "run.created" || event.type === "run.updated") {
+              return (
+                event.payload.userMessageId.startsWith("message:t4-thread-dispatch:") ||
+                event.payload.userMessageId.startsWith("message:t4-bot-inbox-answer:") ||
+                event.payload.userMessageId.startsWith("message:restart-continuation:") ||
+                event.payload.userMessageId.startsWith("message:t4-bot-ask:")
+              );
+            }
+            return event.type === "thread.deleted" || event.type === "thread.tags-updated";
+          }),
+          Stream.merge(Stream.fromSubscription(cards)),
+          Stream.debounce("150 millis"),
+          Stream.mapEffect(() => read),
+        );
+        return Stream.concat(Stream.fromEffect(read), updates).pipe(
+          Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+        );
+      }),
+    ).pipe(Stream.mapError(storageFailure));
 
   const readActivity = Effect.fn("BotService.readActivity")(function* (
     nowMs: number,
@@ -3801,6 +3840,7 @@ const make = Effect.gen(function* () {
     resolveConsultTarget,
     getSnapshot,
     subscribe,
+    subscribeReceivedTasks,
     upsertBot,
     demoteBot,
     undoPinboard,

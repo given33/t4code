@@ -3127,6 +3127,9 @@ it.live(
         expect(escalatedBotThread.isFailure).toBe(true);
         expect(escalatedBotThread.result.code).toBe("runtime_mode_escalation_denied");
 
+        const openChat = yield* Stream.toPull(bots.subscribeReceivedTasks(botThreadId));
+        expect(yield* openChat).toEqual([[]]);
+
         const clampedIsolated = yield* callBotTool(lowModeCallerId, "t4_bot_ask", {
           target: "@release-ops",
           task: "Run safely in isolated task",
@@ -3135,6 +3138,13 @@ it.live(
         expect(clampedIsolated.isFailure).toBe(false);
         const clampedStart = yield* Queue.take(turnStarted);
         expect(clampedStart.turn.runtimePolicy.runtimeMode).toBe("approval-required");
+        expect((yield* openChat)[0]).toMatchObject([
+          {
+            taskThreadId: clampedIsolated.result.targetThreadId,
+            senderThreadId: lowModeCallerId,
+            preview: "Run safely in isolated task",
+          },
+        ]);
         yield* completeScriptedTurn(clampedStart, "Done safely.");
 
         // 3) isolated_task happy path + duty injection + PinBoard update + set_alarm/no_update denial + Decision Card hold & resume.
@@ -3164,6 +3174,41 @@ it.live(
           relationshipToParent: "subagent",
         });
         expect(taskShell?.tags).toContain(T4_BOT_TASK_THREAD_TAG);
+        const received = bots.subscribeReceivedTasks(botThreadId).pipe(
+          Stream.take(1),
+          Stream.runCollect,
+          Effect.map((pages) => pages[0]!),
+        );
+        expect((yield* received).find((row) => row.taskThreadId === taskThreadId)).toMatchObject({
+          messageId: askRes.result.targetMessageId,
+          runId: askRes.result.targetRunId,
+          senderThreadId: callerThreadId,
+          senderTitle: "Personal Caller",
+          senderEnvironmentId: null,
+          preview: "Prepare release tag v1.1",
+        });
+
+        const forwarded = yield* callBotTool(taskThreadId, "t4_bot_ask", {
+          target: untrustedCallerId,
+          task: "Review the release checklist",
+          clientRequestId: "ask-forwarded",
+        });
+        expect(forwarded.isFailure).toBe(false);
+        const reviewer = yield* Queue.take(turnStarted);
+        expect(
+          yield* bots
+            .subscribeReceivedTasks(untrustedCallerId)
+            .pipe(Stream.take(1), Stream.runCollect),
+        ).toMatchObject([
+          [
+            {
+              senderThreadId: botThreadId,
+              taskThreadId: reviewer.turn.threadId,
+              preview: "Review the release checklist",
+            },
+          ],
+        ]);
+        yield* completeScriptedTurn(reviewer, "Reviewed.");
 
         // Self-ask via subagent lineage resolves back to botThreadId and is rejected without touching its main timeline.
         const selfAskRes = yield* callBotTool(taskThreadId, "t4_bot_ask", {
@@ -3225,6 +3270,9 @@ it.live(
         const [taskWhileHeld] = yield* sql<{ readonly state: string }>`
           SELECT state FROM t4_thread_tasks WHERE id = ${threadTaskId}`;
         expect(taskWhileHeld?.state).toBe("blocked");
+        expect(
+          (yield* received).find((row) => row.messageId === askRes.result.targetMessageId)?.status,
+        ).toBe("waiting");
         expect(yield* wakeMessages(callerThreadId)).toHaveLength(0);
 
         // User answers Decision Card -> resumes taskThreadId directly (NOT botThreadId main chat).
@@ -3236,6 +3284,12 @@ it.live(
         const resumedTurn = yield* Queue.take(turnStarted);
         expect(resumedTurn.turn.threadId).toBe(taskThreadId);
         expect(resumedTurn.turn.message.text).toContain("Selected option: Approve tag");
+        expect(
+          (yield* received).find((row) => row.messageId === askRes.result.targetMessageId),
+        ).toMatchObject({
+          runId: resumedTurn.turn.runId,
+          status: "running",
+        });
         const mainBotRecords = yield* threads.getThreadRecords(botThreadId, ["runs", "messages"]);
         expect(mainBotRecords.runs).toHaveLength(0);
         expect(mainBotRecords.messages).toHaveLength(0);
@@ -3263,6 +3317,9 @@ it.live(
         expect(wakesAfterDone).toHaveLength(1);
         expect(wakesAfterDone[0]?.text).toContain('"outcome":"completed"');
         expect(wakesAfterDone[0]?.text).toContain('"tagged":true');
+        expect(
+          (yield* received).find((row) => row.messageId === askRes.result.targetMessageId)?.status,
+        ).toBe("completed");
 
         // 4) Follow-up round 2 with threadTaskId reuses taskThreadId.
         const round2 = yield* callBotTool(callerThreadId, "t4_bot_ask", {
@@ -3290,6 +3347,13 @@ it.live(
         const directTurn = yield* Queue.take(turnStarted);
         expect(directTurn.turn.threadId).toBe(botThreadId);
         yield* completeScriptedTurn(directTurn, "Posted in 1v1 chat.");
+        const afterDirect = yield* received;
+        expect(
+          afterDirect.filter((row) => row.taskThreadId === taskThreadId).map((row) => row.preview),
+        ).toEqual(["Prepare release tag v1.1", "Summarize release notes"]);
+        expect(afterDirect.some((row) => row.messageId === directAsk.result.targetMessageId)).toBe(
+          false,
+        );
 
         // 5) Cross-machine t4_bot_ask auto-resolves remote @slug over real HTTP peer links and attaches RemoteDelegation.trackExternalTask.
         const remotePeer = yield* servePeer(remoteDescriptor, remoteTools);
@@ -3313,6 +3377,13 @@ it.live(
           threadId: "remote-task-thread-1",
           runId: "remote-run-1",
         });
+
+        yield* orch.dispatch({
+          type: "thread.delete",
+          commandId: CommandId.make("delete:bot-task"),
+          threadId: taskThreadId,
+        });
+        expect((yield* received).some((row) => row.taskThreadId === taskThreadId)).toBe(false);
       });
 
       return yield* testEffect.pipe(

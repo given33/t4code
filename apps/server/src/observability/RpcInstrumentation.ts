@@ -325,6 +325,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.pluginsResolveLinks]: "plugins",
   [WS_METHODS.pluginsCommand]: "plugins",
   [WS_METHODS.botsSubscribe]: "proactiveBots",
+  [WS_METHODS.botsSubscribeReceivedTasks]: "proactiveBots",
   [WS_METHODS.botsUpsert]: "proactiveBots",
   [WS_METHODS.botsDemote]: "proactiveBots",
   [WS_METHODS.botsUndoPinboard]: "proactiveBots",

@@ -11119,6 +11119,15 @@
   "714a7c8a99a29e38": "Verificações de CI, pull requests e manutenção do repositório",
   "d11a4fa47c87b6e6": "Resumos entre projetos, acompanhamento e rascunhos de resposta",
   "d730c75e15171b69": "Verificações agendadas, alertas de limite e acompanhamentos",
+  "bc303387c184b93d": [
+    "Tarefa de ",
+    [
+      "sender"
+    ]
+  ],
+  "35179ebd5982be08": "Tarefa recebida",
+  "a23adc330fb9a3a3": "Mostrar menos",
+  "c269e209043238c5": "Mostrar mais",
   "7bf80b0f25115d02": "Tarefa",
   "7c3b6f250a94ba3c": "Consulta",
   "1471c1a627424816": "Tempo esgotado",
@@ -18485,8 +18494,6 @@
     ]
   ],
   "b8a8a3eef202d4c7": "Mais antigos",
-  "a23adc330fb9a3a3": "Mostrar menos",
-  "c269e209043238c5": "Mostrar mais",
   "3446540566683f55": "Mencionar um usuário",
   "1e69f6a7c7aabdb9": "Pesquisando usuários...",
   "ed3ad83cd5f9a146": "Não foi possível pesquisar usuários no host",

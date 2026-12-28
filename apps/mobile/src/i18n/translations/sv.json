@@ -11105,6 +11105,15 @@
   "714a7c8a99a29e38": "CI-kontroller, pull requests och repo-underhåll",
   "d11a4fa47c87b6e6": "Projektövergripande sammanfattningar, planering och svarsutkast",
   "d730c75e15171b69": "Schemalagda hälsokontroller, tröskelvarningar och uppföljningar",
+  "bc303387c184b93d": [
+    "Uppgift från ",
+    [
+      "sender"
+    ]
+  ],
+  "35179ebd5982be08": "Mottagen uppgift",
+  "a23adc330fb9a3a3": "Visa mindre",
+  "c269e209043238c5": "Visa mer",
   "7bf80b0f25115d02": "Uppgift",
   "7c3b6f250a94ba3c": "Rådgivning",
   "1471c1a627424816": "Tidsgränsen överskreds",
@@ -18478,8 +18487,6 @@
     ]
   ],
   "b8a8a3eef202d4c7": "Äldsta",
-  "a23adc330fb9a3a3": "Visa mindre",
-  "c269e209043238c5": "Visa mer",
   "3446540566683f55": "Nämn en användare",
   "1e69f6a7c7aabdb9": "Söker användare...",
   "ed3ad83cd5f9a146": "Kunde inte söka efter användare på värden",

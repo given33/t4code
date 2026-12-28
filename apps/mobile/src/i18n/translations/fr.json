@@ -11019,6 +11019,15 @@
   "714a7c8a99a29e38": "Vérifications CI, pull requests et maintenance du dépôt",
   "d11a4fa47c87b6e6": "Synthèses multi-projets, suivi et brouillons de réponse",
   "d730c75e15171b69": "Contrôles planifiés, alertes de seuil et suivis",
+  "bc303387c184b93d": [
+    "Tâche de ",
+    [
+      "sender"
+    ]
+  ],
+  "35179ebd5982be08": "Tâche reçue",
+  "a23adc330fb9a3a3": "Afficher moins",
+  "c269e209043238c5": "Afficher plus",
   "7bf80b0f25115d02": "Tâche",
   "7c3b6f250a94ba3c": "Consultation",
   "1471c1a627424816": "Délai dépassé",
@@ -18371,8 +18380,6 @@
     ]
   ],
   "b8a8a3eef202d4c7": "Plus anciens",
-  "a23adc330fb9a3a3": "Afficher moins",
-  "c269e209043238c5": "Afficher plus",
   "3446540566683f55": "Mentionner un utilisateur",
   "1e69f6a7c7aabdb9": "Recherche d’utilisateurs...",
   "ed3ad83cd5f9a146": "Impossible de rechercher des utilisateurs sur l’hôte",

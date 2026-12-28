@@ -24,6 +24,7 @@ import {
   type T4BotInboxItem,
   type T4BotInboxLevel,
   type T4BotQuietCheck,
+  type T4BotReceivedTask,
   type T4BotSentinel,
 } from "@t3tools/contracts/t4/bot";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -31,12 +32,13 @@ import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as DateTime from "effect/DateTime";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
-import type * as Atom from "effect/reactivity/Atom";
+import * as Atom from "effect/reactivity/Atom";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { scopedThreadKey } from "../environment/scoped.ts";
+import { parseScopedThreadKey, scopedThreadKey } from "../environment/scoped.ts";
+import type { createEnvironmentServerConfigsAtom } from "../state/shell.ts";
 import type { EnvironmentThreadShell } from "../state/models.ts";
 import {
   createEnvironmentRpcCommand,
@@ -197,9 +199,16 @@ export function observeBotRegistry<E, R>(stream: Stream.Stream<T4BotEvent, E, R>
   );
 }
 
+const EMPTY_RECEIVED_TASKS: readonly T4BotReceivedTask[] = [];
+
 export function createProactiveBotsEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
+  const receivedTasks = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-subscription:bots:received-tasks",
+    tag: WS_METHODS.botsSubscribeReceivedTasks,
+    idleTtlMs: 5_000,
+  });
   return {
     subscribe: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-subscription:proactive-bots",
@@ -207,6 +216,26 @@ export function createProactiveBotsEnvironmentAtoms<R, E>(
       idleTtlMs: 5_000,
       transform: observeBotRegistry,
     }),
+    receivedTasksByThread: (
+      configs: ReturnType<typeof createEnvironmentServerConfigsAtom>,
+      bot: (key: string) => Atom.Atom<T4Bot | null>,
+    ) =>
+      Atom.family((key: string) => {
+        const ref = parseScopedThreadKey(key);
+        return Atom.make((get) => {
+          if (
+            !ref ||
+            !get(bot(key)) ||
+            !get(configs).get(ref.environmentId)?.environment.capabilities.botReceivedTasks
+          ) {
+            return EMPTY_RECEIVED_TASKS;
+          }
+          const result = get(
+            receivedTasks({ environmentId: ref.environmentId, input: { threadId: ref.threadId } }),
+          );
+          return result._tag === "Success" ? result.value : EMPTY_RECEIVED_TASKS;
+        }).pipe(Atom.withLabel("bot:received-tasks:" + key));
+      }),
     upsert: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:bots:upsert",
       tag: WS_METHODS.botsUpsert,
@@ -259,10 +288,24 @@ type BotTimelineEntry =
       readonly activities?: readonly { readonly projectedItem: OrchestrationV2ProjectedTurnItem }[];
     };
 
+export type BotActivityRow =
+  | OrchestrationV2ProjectedTurnItem
+  | { readonly received: readonly T4BotReceivedTask[] };
+
 // Work groups get different ids when expanded. Anchor their results to the following message instead.
-export function indexBotActivity(entries: readonly BotTimelineEntry[]) {
-  const before = new Map<string, OrchestrationV2ProjectedTurnItem[]>();
-  let pending: OrchestrationV2ProjectedTurnItem[] = [];
+export function indexBotActivity(
+  entries: readonly (BotTimelineEntry & { readonly createdAt?: string })[],
+  received: readonly T4BotReceivedTask[] = EMPTY_RECEIVED_TASKS,
+) {
+  const before = new Map<string, BotActivityRow[]>();
+  let pending: BotActivityRow[] = [];
+  let cursor = 0;
+  function includeReceived(through?: string) {
+    const start = cursor;
+    while (cursor < received.length && (!through || received[cursor]!.createdAt <= through))
+      cursor++;
+    if (cursor > start) pending.push({ received: received.slice(start, cursor) });
+  }
   function collect(row: OrchestrationV2ProjectedTurnItem | undefined) {
     const item = row?.item;
     if (
@@ -273,10 +316,15 @@ export function indexBotActivity(entries: readonly BotTimelineEntry[]) {
     )
       return;
     const tool = resolveT3McpToolId(item.toolName);
-    if (tool === "t4_bot_ask" || tool === "t4_bot_consult") pending.push(row);
+    if (tool === "t4_bot_ask" || tool === "t4_bot_consult") {
+      if (cursor < received.length)
+        includeReceived(DateTime.formatIso(item.startedAt ?? item.updatedAt));
+      pending.push(row);
+    }
   }
   for (const entry of entries) {
     if (("kind" in entry ? entry.kind : entry.type) === "message") {
+      if (cursor < received.length) includeReceived(entry.createdAt);
       if (pending.length) {
         before.set(entry.id, pending);
         pending = [];
@@ -287,6 +335,7 @@ export function indexBotActivity(entries: readonly BotTimelineEntry[]) {
       for (const activity of entry.activities) collect(activity.projectedItem);
     }
   }
+  if (cursor < received.length) includeReceived();
   return { before, tail: pending };
 }
 
@@ -329,6 +378,55 @@ type ActivityShell = Pick<
   "environmentId" | "id" | "latestRun" | "lineage" | "tags" | "archivedAt"
 > &
   Partial<ThreadShellForDispatchedTasks>;
+
+export function receivedTaskSenderKey(task: T4BotReceivedTask, environmentId: EnvironmentId) {
+  return task.senderThreadId
+    ? scopedThreadKey({
+        environmentId: task.senderEnvironmentId ?? environmentId,
+        threadId: task.senderThreadId,
+      })
+    : "";
+}
+
+export function receivedTaskState(
+  task: T4BotReceivedTask,
+  environmentId: EnvironmentId,
+  shell: ActivityShell | null,
+  m: M = mSource,
+  sender = task.senderTitle,
+) {
+  const current =
+    task.status !== "waiting" &&
+    task.runId &&
+    shell?.environmentId === environmentId &&
+    shell.id === task.taskThreadId &&
+    shell.latestRun?.runId === task.runId
+      ? shell.latestRun
+      : null;
+  const status =
+    current && shell && isExecutingTaskRun(current.status) && taskIsWaiting(shell)
+      ? "waiting"
+      : (current?.status ?? task.status);
+  return {
+    title: sender ? m(msg`Task from ${{ sender }}`) : m(msg("Received task")),
+    label: status ? botTaskStatusLabel(status, m) : null,
+  };
+}
+
+export function receivedTaskGroup(rows: readonly T4BotReceivedTask[], expanded: boolean, m: M) {
+  const recent = rows.filter(
+    (row, i) =>
+      i >= rows.length - 3 ||
+      isExecutingTaskRun(row.status ?? undefined) ||
+      row.status === "queued" ||
+      row.status === "waiting",
+  );
+  return {
+    visible: expanded ? rows : recent,
+    toggle:
+      rows.length > recent.length ? (expanded ? m(msg("Show less")) : m(msg("Show more"))) : null,
+  };
+}
 
 export function botActivityState(
   result: T4BotAskResult | T4BotConsultResult,

@@ -11119,6 +11119,15 @@
   "714a7c8a99a29e38": "Verificações de CI, pull requests e manutenção do repositório",
   "d11a4fa47c87b6e6": "Resumos entre projetos, acompanhamento e rascunhos de resposta",
   "d730c75e15171b69": "Verificações agendadas, alertas de limite e acompanhamentos",
+  "bc303387c184b93d": [
+    "Tarefa de ",
+    [
+      "sender"
+    ]
+  ],
+  "35179ebd5982be08": "Tarefa recebida",
+  "a23adc330fb9a3a3": "Mostrar menos",
+  "c269e209043238c5": "Mostrar mais",
   "7bf80b0f25115d02": "Tarefa",
   "7c3b6f250a94ba3c": "Consulta",
   "1471c1a627424816": "Tempo esgotado",
@@ -15044,6 +15053,7 @@
   ],
   "fbeef3b406bf39c9": "Mídia indisponível",
   "4d4e2fa1517a8cca": "Esta conexão não pode mostrar arquivos neste ambiente.",
+  "e466d85b01957916": "Não foi possível abrir no navegador",
   "c00775d498d71156": "O acesso à pré-visualização não está disponível para este cliente.",
   "054ca52ab294553c": "Não foi possível abrir o link no navegador",
   "ff5390ce987074ee": "O ambiente não está conectado.",
@@ -22032,8 +22042,6 @@
   "a704c039b8de1d09": "Lembrar neste dispositivo para aprovar com um clique na próxima vez",
   "3d7bb338164c04e5": "Usar salvo",
   "0d0ebe731397aaf5": "Saída",
-  "a23adc330fb9a3a3": "Mostrar menos",
-  "c269e209043238c5": "Mostrar mais",
   "37369a29116b293b": "Voltar para subagentes",
   "c4e024a0269050de": [
     "Excluir o chat paralelo \"",
@@ -23103,7 +23111,6 @@
       "port"
     ]
   ],
-  "e466d85b01957916": "Não foi possível abrir no navegador",
   "b59db11faa0ed7ac": "Não foi possível abrir a pré-visualização",
   "db2ab9179ba7afa9": "Não foi possível parar o servidor",
   "09592a930d28bb13": "Servidores",

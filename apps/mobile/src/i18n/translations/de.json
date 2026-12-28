@@ -11010,6 +11010,15 @@
   "714a7c8a99a29e38": "CI-Prüfungen, Pull Requests und Repository-Pflege",
   "d11a4fa47c87b6e6": "Projektübergreifende Zusammenfassungen, Planung und Antwortentwürfe",
   "d730c75e15171b69": "Geplante Statusprüfungen, Schwellenwertwarnungen und Nachkontrollen",
+  "bc303387c184b93d": [
+    "Aufgabe von ",
+    [
+      "sender"
+    ]
+  ],
+  "35179ebd5982be08": "Erhaltene Aufgabe",
+  "a23adc330fb9a3a3": "Weniger anzeigen",
+  "c269e209043238c5": "Mehr anzeigen",
   "7bf80b0f25115d02": "Aufgabe",
   "7c3b6f250a94ba3c": "Rückfrage",
   "1471c1a627424816": "Zeitüberschreitung",
@@ -18344,8 +18353,6 @@
     ]
   ],
   "b8a8a3eef202d4c7": "Älteste",
-  "a23adc330fb9a3a3": "Weniger anzeigen",
-  "c269e209043238c5": "Mehr anzeigen",
   "3446540566683f55": "Eine Person erwähnen",
   "1e69f6a7c7aabdb9": "Personen werden gesucht...",
   "ed3ad83cd5f9a146": "Personen konnten auf dem Host nicht gesucht werden",

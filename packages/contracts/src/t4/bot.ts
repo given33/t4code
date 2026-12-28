@@ -538,6 +538,19 @@ export const T4BotDispatchedPeerTask = Schema.Struct({
 });
 export type T4BotDispatchedPeerTask = typeof T4BotDispatchedPeerTask.Type;
 
+export const T4BotReceivedTask = Schema.Struct({
+  messageId: MessageId,
+  taskThreadId: ThreadId,
+  runId: Schema.NullOr(RunId),
+  status: Schema.NullOr(OrchestrationV2RunStatus),
+  senderThreadId: Schema.NullOr(ThreadId),
+  senderEnvironmentId: Schema.NullOr(EnvironmentId),
+  senderTitle: Schema.NullOr(Schema.String),
+  preview: Schema.String,
+  createdAt: IsoDateTime,
+});
+export type T4BotReceivedTask = typeof T4BotReceivedTask.Type;
+
 export const T4BotRegistrySnapshot = Schema.Struct({
   bots: Schema.Array(T4Bot),
   sentinels: Schema.Array(T4BotSentinel),

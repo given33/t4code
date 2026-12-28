@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { ComponentProps, ReactNode } from "react";
 import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/models";
 import {
@@ -7,12 +8,13 @@ import {
 
 import {
   toggleMobileRevealQuietBotTurns,
+  threadBotReceivedTasksAtom,
   useIsBotQuietTurnsRevealed,
   useThreadBot,
   useThreadBotQuietChecks,
 } from "../../../state/proactiveBots";
 import type { ThreadFeed } from "../ThreadFeed";
-import { BotActivityCard } from "./BotActivityCard";
+import { BotActivityCards } from "./BotActivityCard";
 import { BotHome } from "./BotHome";
 import { MobileBotQuietFoldDivider } from "./BotInboxCard";
 
@@ -31,6 +33,7 @@ export function useThreadDetailBotFeed(input: {
 } {
   const { feedProps, threadKey, feed, timelineVisibleTurnItems } = input;
   const bot = useThreadBot(feedProps.environmentId, feedProps.threadId);
+  const received = useAtomValue(threadBotReceivedTasksAtom(threadKey));
   const quietChecks = useThreadBotQuietChecks(feedProps.environmentId, feedProps.threadId);
   const revealQuiet = useIsBotQuietTurnsRevealed(threadKey);
   const nonCompletedRunIds = (() => {
@@ -89,11 +92,10 @@ export function useThreadDetailBotFeed(input: {
       };
     },
   });
-  const activity = indexBotActivity(foldResult.entries);
-  const cards = (rows: typeof activity.tail | undefined) =>
-    rows?.map((row) => (
-      <BotActivityCard key={row.item.id} row={row} environmentId={feedProps.environmentId} />
-    ));
+  const activity = indexBotActivity(foldResult.entries, received);
+  const cards = (rows: typeof activity.tail | undefined) => (
+    <BotActivityCards rows={rows} environmentId={feedProps.environmentId} />
+  );
   const renderBeforeRow =
     activity.before.size > 0 || foldResult.foldedSeamsByBeforeId.size > 0
       ? (rowId: string) => {
@@ -139,7 +141,11 @@ export function useThreadDetailBotFeed(input: {
       <BotHome
         bot={bot}
         environmentId={feedProps.environmentId}
-        compact={foldResult.entries.length > 0 || feedProps.activeWorkStartedAt !== null}
+        compact={
+          received.length > 0 ||
+          foldResult.entries.length > 0 ||
+          feedProps.activeWorkStartedAt !== null
+        }
       />
     ) : null;
   return {

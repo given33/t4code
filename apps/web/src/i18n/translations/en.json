@@ -11076,6 +11076,15 @@
   "714a7c8a99a29e38": "CI checks, pull requests & repository maintenance",
   "d11a4fa47c87b6e6": "Cross-project digests, scheduling & drafted replies",
   "d730c75e15171b69": "Scheduled health checks, threshold alerts & follow-ups",
+  "bc303387c184b93d": [
+    "Task from ",
+    [
+      "sender"
+    ]
+  ],
+  "35179ebd5982be08": "Received task",
+  "a23adc330fb9a3a3": "Show less",
+  "c269e209043238c5": "Show more",
   "7bf80b0f25115d02": "Task",
   "7c3b6f250a94ba3c": "Consultation",
   "1471c1a627424816": "Timed out",
@@ -15017,6 +15026,7 @@
   ],
   "fbeef3b406bf39c9": "Media unavailable",
   "4d4e2fa1517a8cca": "This connection cannot reveal files on this environment.",
+  "e466d85b01957916": "Unable to open in browser",
   "c00775d498d71156": "Preview access is unavailable for this client.",
   "054ca52ab294553c": "Unable to open link in browser",
   "ff5390ce987074ee": "Environment is not connected.",
@@ -22003,8 +22013,6 @@
   "a704c039b8de1d09": "Remember on this machine for one-click approval next time",
   "3d7bb338164c04e5": "Use saved",
   "0d0ebe731397aaf5": "Output",
-  "a23adc330fb9a3a3": "Show less",
-  "c269e209043238c5": "Show more",
   "37369a29116b293b": "Back to subagents",
   "c4e024a0269050de": [
     "Delete side chat \"",
@@ -23080,7 +23088,6 @@
       "port"
     ]
   ],
-  "e466d85b01957916": "Unable to open in browser",
   "b59db11faa0ed7ac": "Unable to open preview",
   "db2ab9179ba7afa9": "Could not stop server",
   "09592a930d28bb13": "Servers",
