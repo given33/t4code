@@ -37,6 +37,12 @@ const AVATAR_SIZE_SPEC = {
   },
   xs: { px: 20, boxClass: "h-5 w-5 rounded-md", textClass: "text-[9px]", dotClass: "h-2 w-2" },
   sm: { px: 28, boxClass: "h-7 w-7 rounded-lg", textClass: "text-3xs", dotClass: "h-2.5 w-2.5" },
+  row: {
+    px: 32,
+    boxClass: "h-8 w-8 rounded-[9px]",
+    textClass: "text-2xs",
+    dotClass: "h-2.5 w-2.5",
+  },
   md: { px: 40, boxClass: "h-10 w-10 rounded-xl", textClass: "text-xs", dotClass: "h-3 w-3" },
   lg: { px: 52, boxClass: "h-13 w-13 rounded-2xl", textClass: "text-sm", dotClass: "h-3.5 w-3.5" },
 } as const;

@@ -2444,7 +2444,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const muteTitle =
     status === "ready" &&
     recede &&
-    !botRow &&
     !multiSelected &&
     !syncing &&
     !pendingSync &&
@@ -2459,11 +2458,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     title: botRow ? botRow.name : thread.title,
     titleClassName: cn(
       "text-base",
-      botRow ? "font-t3-semibold" : !recede && "font-t3-medium",
+      !recede && "font-t3-medium",
       titleColor,
       isRegeneratingTitle && "opacity-55",
     ),
     botBadgeLabel,
+    botBadgeMuted: muteTitle && !selected,
     selected,
     project: props.project,
     projectDisplayName: props.projectDisplayName,
@@ -2676,7 +2676,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   );
 
   const cardContent = botRow ? (
-    <View className="flex-row items-center gap-3">
+    <View className="flex-row items-center gap-2.5">
       <MobileBotAvatar
         name={botRow.name}
         seed={botRow.threadId}
@@ -2685,7 +2685,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         avatarText={botRow.avatarText}
         avatarColor={botRow.avatarColor}
         statusTone={status === "working" || status === "preparing" ? "working" : null}
-        size="md"
+        size="row"
       />
       <View className="min-w-0 flex-1">{cardLines}</View>
     </View>
@@ -2699,7 +2699,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const dimmedCardContent = (
     <View
       collapsable={false}
-      style={fadeCard && !botRow ? FADED_CARD_STYLE : syncDimmed ? SYNC_DIMMED_STYLE : undefined}
+      style={fadeCard ? FADED_CARD_STYLE : syncDimmed ? SYNC_DIMMED_STYLE : undefined}
     >
       {cardContent}
     </View>
@@ -2913,9 +2913,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                 <Text
                   className={cn(
                     "shrink text-base",
-                    inFolder ? "font-t3-semibold" : "font-t3-medium",
-                    inFolder || selected ? titleColor : rowAppearance.foregroundClassName,
-                    isRegeneratingTitle && "opacity-55",
+                    inFolder && !recede && "font-t3-medium",
+                    inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName,
+                    (isRegeneratingTitle || (inFolder && fadeCard)) && "opacity-55",
                   )}
                   numberOfLines={1}
                 >
@@ -2924,13 +2924,15 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                 <View
                   className={cn(
                     "shrink-0 rounded-md px-1.5 py-0.5",
-                    selected ? "bg-white/20" : "bg-primary/12",
+                    selected ? "bg-white/20" : "bg-foreground/10",
                   )}
                 >
                   <Text
                     className={cn(
-                      "font-t3-semibold text-[10px] leading-tight",
-                      selected ? selectedThreadRowColors.foregroundClassName : "text-primary-text",
+                      "font-t3-medium text-[10px] leading-tight",
+                      selected
+                        ? selectedThreadRowColors.foregroundClassName
+                        : rowAppearance.mutedForegroundClassName,
                     )}
                     numberOfLines={1}
                   >
@@ -3141,6 +3143,7 @@ export interface ThreadRowItemContent {
   readonly title: string;
   readonly titleClassName: string;
   readonly botBadgeLabel?: string | null;
+  readonly botBadgeMuted?: boolean;
   readonly selected?: boolean;
   readonly project:
     | (Pick<
@@ -3231,15 +3234,21 @@ export function threadRowItemNode(
           <View
             className={cn(
               "shrink-0 rounded-md px-1.5 py-0.5",
-              content.selected ? "bg-white/20" : "bg-primary/12",
+              content.selected
+                ? "bg-white/20"
+                : content.botBadgeMuted
+                  ? "bg-foreground/[0.08]"
+                  : "bg-foreground/12",
             )}
           >
             <Text
               className={cn(
-                "font-t3-semibold text-[10px] leading-tight",
+                "font-t3-medium text-[10px] leading-tight",
                 content.selected
                   ? selectedThreadRowColors.foregroundClassName
-                  : "text-primary-text",
+                  : content.botBadgeMuted
+                    ? content.tone.text
+                    : "text-foreground",
               )}
               numberOfLines={1}
             >
