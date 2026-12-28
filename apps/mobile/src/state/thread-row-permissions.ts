@@ -10,7 +10,7 @@ import type { ServerConfig } from "@t3tools/contracts/server";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 
-import { canShareWithGuest } from "../features/threads/guestShareAvailability";
+import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
 
 export interface ThreadRowPermissions {
   readonly canOperateThread: boolean;

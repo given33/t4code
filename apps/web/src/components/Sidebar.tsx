@@ -293,6 +293,7 @@ import {
   useEnabledEnvironmentLabelById,
 } from "./sidebar/t4/SidebarEnvironmentFilter";
 import { SidebarBotsRosterView, useSidebarBotItems } from "./sidebar/t4/SidebarBotsRosterView";
+import { useSidebarBotRoots, useSidebarDraftPromotion } from "./sidebar/t4/useSidebarT4Extensions";
 import {
   canConfigureThreadBot,
   openBotDutySheetForThread,
@@ -300,17 +301,11 @@ import {
   useBotHireEnvironment,
   useScopedBotsIndex,
 } from "../state/proactiveBots";
-import {
-  advanceDraftPromotionRouteState,
-  INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
-  promoteDraftThreadsFirst,
-  resolvePromotedDraftThreadKeys,
-} from "@t3tools/client-runtime/t4/synced-drafts";
+import { promoteDraftThreadsFirst } from "@t3tools/client-runtime/t4/synced-drafts";
 import {
   composerDraftHasUserContent,
   DraftId,
   useComposerDraftStore,
-  useComposerDraftThreadKeysSignature,
   usePromotingDraftThreadKeys,
 } from "../composerDraftStore";
 import { useComposerHandleContext } from "../composerHandleContext";
@@ -523,40 +518,6 @@ function routeThreadOnly(
   return routeThread === undefined ? EMPTY_THREADS : [routeThread];
 }
 
-// Only remember scoped root IDs in this tab. They suppress duplicates while the
-// registry connects, never supply a name, a badge, or permission to act.
-const ROOTS_KEY = "t4.sidebar.bot-roots";
-function useSidebarBotRoots(
-  active: Iterable<string>,
-  pending: ReadonlySet<EnvironmentId>,
-  initialized: boolean,
-) {
-  const [saved, setSaved] = useState(() => {
-    try {
-      return sessionStorage.getItem(ROOTS_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  });
-  const roots = new Set(active);
-  for (const key of saved.split("\n")) {
-    const ref = key && parseScopedThreadKey(key);
-    if (ref && pending.has(ref.environmentId)) roots.add(key);
-  }
-  const next = initialized ? [...roots].sort().join("\n") : saved;
-  if (next !== saved) setSaved(next);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persist the list's exclusions across a tab reload
-  useEffect(() => {
-    try {
-      if (next) sessionStorage.setItem(ROOTS_KEY, next);
-      else sessionStorage.removeItem(ROOTS_KEY);
-    } catch {
-      /* Tab storage may be disabled. */
-    }
-  }, [next]);
-  return roots;
-}
-
 // Separate hooks cache maps independently of later Sidebar hooks and preserve dnd-kit inputs.
 function useSidebarThreads(input: {
   readonly projectScopeKey: string | null;
@@ -638,26 +599,7 @@ function useSidebarThreads(input: {
   const settledVisibleCount =
     settledTail.scopeKey === projectScopeKey ? settledTail.count : SETTLED_TAIL_INITIAL_COUNT;
 
-  const draftThreadKeysSignature = useComposerDraftThreadKeysSignature();
-  const draftThreadKeys: ReadonlySet<string> =
-    draftThreadKeysSignature.length === 0
-      ? EMPTY_STRING_SET
-      : new Set(draftThreadKeysSignature.split("\n"));
-  const [draftPromotionState, setDraftPromotionState] = useState(
-    INITIAL_DRAFT_PROMOTION_ROUTE_STATE,
-  );
-  const nextDraftPromotionState = advanceDraftPromotionRouteState(
-    draftPromotionState,
-    routeRowThreadKey,
-    draftThreadKeys,
-  );
-  if (nextDraftPromotionState !== draftPromotionState) {
-    setDraftPromotionState(nextDraftPromotionState);
-  }
-  const promotedDraftThreadKeys = resolvePromotedDraftThreadKeys(
-    draftThreadKeys,
-    nextDraftPromotionState,
-  );
+  const promotedDraftThreadKeys = useSidebarDraftPromotion(routeRowThreadKey);
 
   const [sortSettled] = useState(createMemoizedSettledThreadSorter<EnvironmentThreadShell>);
   const partition = partitionSidebarThreads({

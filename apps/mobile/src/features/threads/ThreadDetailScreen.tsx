@@ -1,5 +1,4 @@
-import { BotHome } from "./t4/BotHome";
-import { BotActivityCard } from "./t4/BotActivityCard";
+import { useThreadDetailBotFeed } from "./t4/useThreadDetailBotFeed";
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { QuoteMediaContext, type QuoteMediaHandler } from "../../state/mediaActions";
 import type { ComposerMediaSource } from "../../lib/composerImages";
@@ -46,17 +45,7 @@ import {
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
 import { ActiveWaitsCard } from "./ActiveWaitsCard";
-import {
-  foldQuietBotTimelineEntries,
-  indexBotActivity,
-} from "@t3tools/client-runtime/t4/proactive-bots";
-import { BotInboxThreadCard, MobileBotQuietFoldDivider } from "./t4/BotInboxCard";
-import {
-  toggleMobileRevealQuietBotTurns,
-  useIsBotQuietTurnsRevealed,
-  useThreadBot,
-  useThreadBotQuietChecks,
-} from "../../state/proactiveBots";
+import { BotInboxThreadCard } from "./t4/BotInboxCard";
 import { THREAD_PULL_DEFAULT_ACTION, useThreadPullActions } from "./useThreadPullActions";
 import type { WorktreeSetupCardProps } from "./worktree-setup-card";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
@@ -564,129 +553,23 @@ function ThreadTimelineFeed(
     feedProps.queuedMessages.length === 0 &&
     pendingAcknowledgments.length === 0 &&
     hasPendingMergeBack(feedProps.threadId, structure?.projection.contextTransfers);
-  const bot = useThreadBot(feedProps.environmentId, feedProps.threadId);
-  const quietChecks = useThreadBotQuietChecks(feedProps.environmentId, feedProps.threadId);
-  const revealQuiet = useIsBotQuietTurnsRevealed(threadKey);
-  const nonCompletedRunIds = (() => {
-    const ids = new Set<string>();
-    if (feedProps.latestRun && feedProps.latestRun.status !== "completed") {
-      ids.add(feedProps.latestRun.runId);
-    }
-    return ids;
-  })();
-  const foldResult = foldQuietBotTimelineEntries({
-    entries: feed,
-    turnItems: timelineVisibleTurnItems,
-    quietChecks,
-    nonCompletedRunIds,
-    revealQuiet,
-    inspectEntry: (entry) => {
-      if (entry.type === "message") {
-        const msg = entry.message;
-        const isWakePrompt =
-          msg.role === "user" &&
-          (msg.id.startsWith("message:t4-bot-wake:") || msg.scheduledTaskId !== undefined);
-        return {
-          id: entry.id,
-          runId: msg.runId,
-          isAnchorRow: true,
-          message: {
-            id: msg.id,
-            role: msg.role,
-            streaming: msg.streaming,
-            hasAttachments: msg.attachments.length > 0,
-            isScheduledOrBotWakePrompt: isWakePrompt,
-          },
-        };
-      }
-      if (entry.type === "activity-group") {
-        return {
-          id: entry.id,
-          runId: entry.runId,
-          isAnchorRow: false,
-          isErrorEntry: entry.activities.some((act) => {
-            const item = act.projectedItem.item;
-            return (
-              item.type === "error" ||
-              (item.type === "command_execution" &&
-                (item.status === "failed" ||
-                  item.outputIndicatesFailure === true ||
-                  (typeof item.exitCode === "number" && item.exitCode !== 0)))
-            );
-          }),
-        };
-      }
-      return {
-        id: entry.id,
-        runId: entry.runId,
-        isAnchorRow: true,
-      };
-    },
+  const botFeed = useThreadDetailBotFeed({
+    feedProps,
+    threadKey,
+    feed,
+    timelineVisibleTurnItems,
   });
-  const activity = indexBotActivity(foldResult.entries);
-  const cards = (rows: typeof activity.tail | undefined) =>
-    rows?.map((row) => (
-      <BotActivityCard key={row.item.id} row={row} environmentId={feedProps.environmentId} />
-    ));
-  const renderBeforeRow =
-    activity.before.size > 0 || foldResult.foldedSeamsByBeforeId.size > 0
-      ? (rowId: string) => {
-          const count = foldResult.foldedSeamsByBeforeId.get(rowId);
-          return (
-            <>
-              {cards(activity.before.get(rowId))}
-              {count ? (
-                <MobileBotQuietFoldDivider
-                  count={count}
-                  expanded={false}
-                  onToggle={() => toggleMobileRevealQuietBotTurns(threadKey)}
-                />
-              ) : null}
-            </>
-          );
-        }
-      : undefined;
-  const quietTailDivider =
-    !revealQuiet && foldResult.tailFoldedCount > 0 ? (
-      <MobileBotQuietFoldDivider
-        count={foldResult.tailFoldedCount}
-        expanded={false}
-        onToggle={() => toggleMobileRevealQuietBotTurns(threadKey)}
-      />
-    ) : revealQuiet && foldResult.totalQuietRunCount > 0 ? (
-      <MobileBotQuietFoldDivider
-        count={foldResult.totalQuietRunCount}
-        expanded
-        onToggle={() => toggleMobileRevealQuietBotTurns(threadKey)}
-      />
-    ) : null;
-  const mergedFooter =
-    activity.tail.length > 0 || quietTailDivider !== null || feedProps.footer != null ? (
-      <>
-        {cards(activity.tail)}
-        {quietTailDivider}
-        {feedProps.footer}
-      </>
-    ) : undefined;
   return (
     <ThreadFeed
       {...feedProps}
-      introduction={
-        bot && feedProps.contentPresentation.kind === "ready" && !feedProps.historyControls ? (
-          <BotHome
-            bot={bot}
-            environmentId={feedProps.environmentId}
-            compact={foldResult.entries.length > 0 || feedProps.activeWorkStartedAt !== null}
-          />
-        ) : null
-      }
-      feed={foldResult.entries}
+      introduction={botFeed.introduction}
+      feed={botFeed.feed}
       cutOffRun={cutOffRun(
         feedProps.historyControls?.hasMoreHistory ? timelineVisibleTurnItems[0]?.item : undefined,
         structure?.projection.runs ?? [],
       )}
-      renderBeforeRow={renderBeforeRow}
-      footer={mergedFooter}
+      renderBeforeRow={botFeed.renderBeforeRow}
+      footer={botFeed.footer}
       mergeBackPending={mergeBackPending}
     />
   );

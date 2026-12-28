@@ -21,7 +21,7 @@ import {
   type HostPressureAgent,
   type HostPressureKind,
 } from "@t3tools/contracts/resourceTelemetry";
-import { formatBytes } from "../../lib/formatBytes";
+import { formatBytes } from "@t3tools/shared/formatBytes";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { createContext, type ReactNode, use, useState } from "react";
