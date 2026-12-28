@@ -18,6 +18,7 @@ import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
+import { T4_EXCLUDED_SETTINGS_ROW_IDS, T4_SETTINGS_ROWS } from "./t4/t4SettingsSearch";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -360,14 +361,6 @@ const SETTINGS_ROWS = [
     environmentOnly: true,
   },
   {
-    id: "fallback-available-accounts",
-    title: msg("Switch to an account with usage left"),
-    to: "/settings/threads",
-    scope: "environment-defaults",
-    searchTerms: [msg("automatic account provider out of usage limit new threads")],
-    environmentOnly: true,
-  },
-  {
     id: "default-permissions",
     title: msg("Permissions"),
     to: "/settings/threads",
@@ -531,6 +524,12 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("combine matching repositories environments sidebar")],
   },
   {
+    id: "navigation-entries",
+    title: msg("Navigation entries"),
+    to: "/settings/general",
+    searchTerms: [msg("hide show sidebar tabs pull requests issues usage")],
+  },
+  {
     id: "project-order",
     title: msg("Project order"),
     to: "/settings/general",
@@ -558,42 +557,10 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
-    id: "agent-usage-limits",
-    title: msg("Agents see usage limits"),
-    to: "/settings/threads",
-    searchTerms: [msg("usage quota rate limit remaining delegate subagent mcp")],
-  },
-  {
-    id: "switch-to-fallback-on-usage-limits",
-    title: msg("Switch to fallback model on usage limits"),
-    to: "/settings/threads",
-    searchTerms: [msg("usage quota rate limit fallback switch provider agent auto restore reset")],
-  },
-  {
     id: "working-shelf",
     title: msg("Working section"),
     to: "/settings/general",
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
-  },
-  {
-    id: "working-shelf-position",
-    title: msg("Working section position"),
-    to: "/settings/general",
-    searchTerms: [msg("top bottom running working threads sidebar position order")],
-  },
-  {
-    id: "remember-project-model-and-mode",
-    title: msg("Remember model & mode per project"),
-    to: "/settings/general",
-    searchTerms: [msg("remember last model provider mode plan full access per project new thread")],
-  },
-  {
-    id: "menu-bar-icon",
-    title: msg("Menu bar icon"),
-    to: "/settings/general",
-    desktopOnly: true,
-    macOnly: true,
-    searchTerms: [msg("macOS tray status bar top menu bar icon working count")],
   },
   {
     id: "boring-sidebar",
@@ -750,6 +717,21 @@ const SETTINGS_ROWS = [
     ],
   },
   {
+    id: "read-aloud",
+    title: msg("Read aloud"),
+    to: "/settings/voice",
+    searchTerms: [
+      msg("tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback"),
+      msg("Speech provider"),
+      msg("Models"),
+      msg({ context: "text-to-speech model setting" })`Model`,
+      msg("Speed"),
+      msg("Skip code blocks"),
+      msg({ context: "noun, a sample of the voice" })`Preview`,
+      msg("Word timing"),
+    ],
+  },
+  {
     id: "voice-microphone",
     title: msg("Microphone"),
     to: "/settings/voice",
@@ -776,7 +758,10 @@ const SETTINGS_ROWS = [
     id: "speech-dictionary",
     title: msg("Dictionary"),
     to: "/settings/voice",
-    searchTerms: [msg("speech voice transcription vocabulary names glossary alias")],
+    searchTerms: [
+      msg("Your dictionary"),
+      msg("speech voice transcription vocabulary names glossary alias"),
+    ],
   },
   {
     id: "speech-project-dictionary",
@@ -1028,30 +1013,6 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("command menu dollar $ slash /")],
   },
   {
-    id: "mention-menu-threads",
-    title: msg("@ mention threads"),
-    to: "/settings/chat",
-    searchTerms: [msg("at mention @ menu threads sessions recent search composer")],
-  },
-  {
-    id: "mention-menu-machines",
-    title: msg("@ mention machines"),
-    to: "/settings/chat",
-    searchTerms: [msg("at mention @ menu machines environments linked search composer")],
-  },
-  {
-    id: "mention-menu-models",
-    title: msg("@ mention models"),
-    to: "/settings/chat",
-    searchTerms: [msg("at mention @ menu models favorites search all composer")],
-  },
-  {
-    id: "mention-menu-files",
-    title: msg("@ mention workspace files"),
-    to: "/settings/chat",
-    searchTerms: [msg("at mention @ menu files folders workspace search composer")],
-  },
-  {
     id: "composer-rich-text",
     title: msg("Rich text composer"),
     to: "/settings/chat",
@@ -1117,15 +1078,6 @@ const SETTINGS_ROWS = [
       msg(
         "resume running active interrupted work restart reboot machine crash desktop update automatically",
       ),
-    ],
-  },
-  {
-    id: "server-auto-update",
-    title: msg("Background server auto-update"),
-    to: "/settings/maintenance",
-    scope: "environment-defaults",
-    searchTerms: [
-      msg("headless linux service auto update idle interval frequency terminal boot-service"),
     ],
   },
   {
@@ -1219,26 +1171,6 @@ const SETTINGS_ROWS = [
     desktopOnly: true,
   },
   {
-    id: "history-swipe-navigation",
-    title: msg("Swipe to navigate"),
-    to: "/settings/general",
-    searchTerms: [
-      msg(
-        "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
-      ),
-    ],
-    desktopOnly: true,
-    macOnly: true,
-  },
-  {
-    id: "wheel-zoom",
-    title: msg("Scroll-wheel zoom"),
-    to: "/settings/general",
-    searchTerms: [
-      msg("zoom mouse wheel scroll command cmd ctrl pinch trackpad accidental magnification"),
-    ],
-  },
-  {
     id: "text-generation-model",
     title: msg("Text generation model"),
     to: "/settings/threads",
@@ -1264,17 +1196,6 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("generated thread titles prompt custom style naming rename regenerate")],
   },
   {
-    id: "agent-message-sender-note",
-    title: msg("Agent message sender note"),
-    to: "/settings/threads",
-    scope: "environment-defaults",
-    searchTerms: [
-      msg(
-        "mcp tool cross thread scheduled prompt prefix sender notice treat as user custom device client remote source",
-      ),
-    ],
-  },
-  {
     id: "app-version",
     title: msg("Version"),
     to: "/settings/about",
@@ -1286,13 +1207,6 @@ const SETTINGS_ROWS = [
     to: "/settings/about",
     searchTerms: [msg("release channel stable latest nightly prerelease")],
     releaseChannelOnly: true,
-  },
-  {
-    id: "auto-update-mode",
-    title: msg("Automatic updates"),
-    to: "/settings/about",
-    searchTerms: [msg("auto download install silent idle schedule notify manual upgrade")],
-    desktopOnly: true,
   },
   {
     id: "cli-command",
@@ -1319,6 +1233,14 @@ const SETTINGS_ROWS = [
     title: msg("Privacy policy"),
     to: "/settings/about",
     searchTerms: [msg("Legal"), msg("privacy data legal")],
+  },
+  {
+    id: "telemetry-export",
+    title: msg("OpenTelemetry export"),
+    to: "/settings/diagnostics",
+    targetId: "telemetry-export",
+    scope: "environment",
+    searchTerms: [msg("OTel OTLP telemetry export endpoints logs traces metrics Grafana")],
   },
   {
     id: "diagnostics",
@@ -1354,7 +1276,7 @@ const SETTINGS_ROWS = [
     id: "open-source-licenses",
     title: msg("Open source licenses"),
     to: "/settings/about",
-    searchTerms: [msg("Legal")],
+    searchTerms: [msg("Legal"), msg("Third-party notices")],
   },
   {
     id: "keybindings",
@@ -1430,7 +1352,6 @@ const SETTINGS_ROWS = [
       msg(
         "usage providers CLIProxyAPI CLI proxy hub HTTP quota subscription limits management key bearer token add edit remove",
       ),
-      "magpie",
     ],
     providerSettingsOnly: true,
   },
@@ -1754,16 +1675,6 @@ const SETTINGS_ROWS = [
     desktopOnly: true,
   },
   {
-    id: "custom-relay-url",
-    title: msg("Self-hosted relay"),
-    to: "/settings/connections",
-    searchTerms: [
-      msg(
-        "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
-      ),
-    ],
-  },
-  {
     id: "network-access",
     title: msg("Network access"),
     to: "/settings/access",
@@ -1777,24 +1688,6 @@ const SETTINGS_ROWS = [
     to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [msg("serve magicdns endpoint remote secure network")],
-    desktopOnly: true,
-    localBackendManagementOnly: true,
-  },
-  {
-    id: "tailscale-direct",
-    title: msg("Tailscale direct access"),
-    to: "/settings/access",
-    targetId: "connections-environment",
-    searchTerms: [msg("tailnet direct ipv4 low latency linked environments peer fallback")],
-    desktopOnly: true,
-    localBackendManagementOnly: true,
-  },
-  {
-    id: "tailscale-sign-in",
-    title: msg("Tailscale sign-in"),
-    to: "/settings/access",
-    targetId: "connections-environment",
-    searchTerms: ["tailnet no pairing code own devices phone port 3773 block"],
     desktopOnly: true,
     localBackendManagementOnly: true,
   },
@@ -1821,6 +1714,14 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("managed tunnel cloud other devices remote tunnels limit t3 chat")],
     desktopOnly: true,
     cloudOnly: true,
+  },
+  {
+    id: "mcp-url",
+    localEnvironmentOnly: true,
+    title: msg("MCP URL"),
+    to: "/settings/access",
+    targetId: "connections-environment",
+    searchTerms: [msg("outside agents chatgpt claude codex hosted bot oauth server address copy")],
   },
   {
     id: "connect-device-approval",
@@ -1924,6 +1825,7 @@ const SETTINGS_ROWS = [
     to: "/settings/archived",
     searchTerms: [msg("restore reopen deleted history projects")],
   },
+  ...T4_SETTINGS_ROWS,
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;
 
 export type SettingsSearchItemId = (typeof SETTINGS_ROWS)[number]["id"];
@@ -1941,7 +1843,7 @@ const SETTINGS_SUBSECTIONS = {
   },
   sidebar: {
     title: msg("Sidebar"),
-    rows: ["project-grouping", "project-order", "working-shelf"],
+    rows: ["navigation-entries", "project-grouping", "project-order", "working-shelf"],
   },
   confirmations: {
     title: msg("Confirmations"),
@@ -2151,7 +2053,9 @@ const headingByRow = new Map<string, string | Msg>(
   ),
 );
 
-const SETTINGS_SEARCH_ITEMS = SETTINGS_ROWS.map((item: SettingsSearchItem) => {
+const SETTINGS_SEARCH_ITEMS = SETTINGS_ROWS.filter(
+  (item) => !T4_EXCLUDED_SETTINGS_ROW_IDS.has(item.id),
+).map((item: SettingsSearchItem) => {
   const heading = headingByRow.get(item.id);
   return heading ? { ...item, searchTerms: [heading, ...(item.searchTerms ?? [])] } : item;
 });
