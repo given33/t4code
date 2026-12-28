@@ -182,6 +182,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `packages/shared/src/usageLimitsDisplay.ts`
   - `packages/shared/src/providerBrandIcons.ts`
   - `apps/desktop/src/window/DesktopTray.ts`
+  - `apps/desktop/src/t4/desktopMacTray.ts`
   - `apps/web/src/components/usage/t4/UsageLimitsPooled.tsx`
   - `apps/web/src/components/usage/t4/UsageLimitsViewMode.tsx`
   - `apps/web/src/components/settings/t4/ProviderInstanceOrdering.tsx`
@@ -274,6 +275,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `packages/contracts/src/t4/googleDirectory.ts`
   - `packages/client-runtime/src/t4/googleDirectory.ts`
   - `apps/web/src/t4/auth/`
+  - `apps/web/src/components/clerk/t4/electronClerkRuntime.ts`
   - `apps/mobile/src/t4/auth/`
   - `apps/web/src/components/settings/t4/T4AboutVersionSection.tsx`
   - `apps/mobile/src/features/settings/t4/settingsListRows.ts`
@@ -692,6 +694,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/SelectionActionCapsule.tsx`
   - `apps/web/src/components/files/fileSelectionQuote.ts`
   - `apps/web/src/components/files/FileSelectionToolbar.tsx`
+  - `apps/web/src/components/files/t4/T4FileSelectionToolbar.tsx`
   - `apps/web/src/components/files/FilePreviewPanel.tsx`
   - `apps/web/src/components/diffs/DiffSelectionToolbar.tsx`
   - `apps/web/src/components/DiffPanel.tsx`
