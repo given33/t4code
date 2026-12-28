@@ -30,6 +30,7 @@ import {
 } from "@t3tools/client-runtime/t4/proactive-bot-playbooks";
 import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
 import { ThreadId, type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { T4_BOT_SHORT_NAME_MAX_LENGTH } from "@t3tools/contracts/t4/bot";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { GlassView } from "expo-glass-effect";
@@ -174,7 +175,7 @@ function MobileBotContactRow(props: {
             numberOfLines={1}
             className="min-w-0 flex-1 font-t3-semibold text-sm text-foreground"
           >
-            {bot.name}
+            {bot.shortName ?? bot.name}
           </Text>
           <View className="shrink-0 flex-row items-center gap-1.5">
             {cached ? (
@@ -254,6 +255,10 @@ function MobileHireBotSheet(props: {
   const firstPreset = T4_BOT_PLAYBOOKS[0]!;
   const [playbookId, setPlaybookId] = useState<T4BotPlaybookId>(firstPreset.id);
   const [name, setName] = useState(() => formatBotPlaybookDefaultName(firstPreset.id, m));
+  const [shortName, setShortName] = useState("");
+  const canSetShortName =
+    effectiveEnvId !== null &&
+    serverConfigs.get(effectiveEnvId)?.environment.capabilities.botShortNames === true;
   const [roleSubtitle, setRoleSubtitle] = useState(() =>
     formatBotPlaybookDefaultSubtitle(firstPreset.id, m),
   );
@@ -367,6 +372,7 @@ function MobileHireBotSheet(props: {
         projectId: anchorProjectId,
         assignedProjectIds: [...assignedProjectIds],
         name: trimmedName,
+        ...(canSetShortName && shortName.trim() ? { shortName: shortName.trim() } : {}),
         roleSubtitle: roleSubtitle.trim(),
         avatarText: avatarText.trim() ? avatarText.trim().slice(0, 4) : null,
         avatarColor,
@@ -516,6 +522,17 @@ function MobileHireBotSheet(props: {
                 onChangeAvatarColor={setAvatarColor}
               />
             </View>
+          ) : null}
+          {canSetShortName ? (
+            <TextInput
+              value={shortName}
+              editable={!busy}
+              onChangeText={setShortName}
+              maxLength={T4_BOT_SHORT_NAME_MAX_LENGTH}
+              accessibilityLabel={gt`Short name`}
+              placeholder={gt`Short name`}
+              className="mt-2 rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+            />
           ) : null}
           <TextInput
             value={roleSubtitle}
@@ -730,7 +747,7 @@ export function BotsScreen(
     const subtitle = formatBotScopeSummary(card, (id) => resolveProjectTitle(environmentId, id), m);
     if (
       normalizedQuery &&
-      ![environmentLabel, card.name, card.slug && `@${card.slug}`, subtitle]
+      ![environmentLabel, card.name, card.shortName, card.slug && `@${card.slug}`, subtitle]
         .join(" ")
         .toLowerCase()
         .includes(normalizedQuery)

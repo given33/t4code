@@ -39,6 +39,7 @@ import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
 import {
   T4_BOT_CHARTER_MAX_BYTES,
   T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
+  T4_BOT_SHORT_NAME_MAX_LENGTH,
   T4_BOT_PINBOARD_MAX_BYTES,
   type T4Bot,
   type T4BotAutonomyLevel,
@@ -388,6 +389,10 @@ function BotDutyForm(props: {
   });
 
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftShortName, setDraftShortName] = useState<string | null>(null);
+  const supportsShortName =
+    useAtomValue(environmentServerConfigsAtom).get(props.environmentId)?.environment.capabilities
+      .botShortNames === true;
   const [draftSlug, setDraftSlug] = useState<string | null>(null);
   const [draftRoleSubtitle, setDraftRoleSubtitle] = useState<string | null>(null);
   const [draftAvatar, setDraftAvatar] = useState<T4BotAvatar | null | undefined>(undefined);
@@ -470,6 +475,7 @@ function BotDutyForm(props: {
     draftAvatar !== undefined ||
     [
       draftName,
+      draftShortName,
       draftSlug,
       draftRoleSubtitle,
       draftAvatarText,
@@ -525,6 +531,9 @@ function BotDutyForm(props: {
         peerEnvironmentIds: [...peerEnvironmentIds],
         ...(cleanSlug ? { slug: cleanSlug } : {}),
         name: name.trim() || "Proactive Bot",
+        ...(supportsShortName && draftShortName !== null
+          ? { shortName: draftShortName.trim() || null }
+          : {}),
         roleSubtitle: roleSubtitle.trim(),
         avatarText: trimmedAvatar.length > 0 ? trimmedAvatar.slice(0, 4) : null,
         avatarColor,
@@ -589,6 +598,7 @@ function BotDutyForm(props: {
       draftAvatar !== undefined && result.value.bot.avatar === undefined;
     setBusy(false);
     setDraftName(null);
+    setDraftShortName(null);
     setDraftSlug(null);
     setDraftRoleSubtitle(null);
     setDraftAvatar(undefined);
@@ -1280,16 +1290,30 @@ function BotDutyForm(props: {
 
         {activeTab === "settings" ? (
           <>
-            <div className="flex flex-col gap-1.5">
-              <Label>
-                <T>Bot name</T>
-              </Label>
-              <Input
-                value={name}
-                disabled={!props.canOperate || busy}
-                onChange={(event) => setDraftName(event.currentTarget.value)}
-                placeholder={gt`e.g. Release Assistant`}
-              />
+            <div className="flex items-end gap-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <Label>
+                  <T>Bot name</T>
+                </Label>
+                <Input
+                  value={name}
+                  disabled={!props.canOperate || busy}
+                  onChange={(event) => setDraftName(event.currentTarget.value)}
+                  placeholder={gt`e.g. Release Assistant`}
+                />
+              </div>
+              {supportsShortName ? (
+                <div className="flex w-28 flex-col gap-1.5">
+                  <Label htmlFor="bot-short-name">{gt`Short name`}</Label>
+                  <Input
+                    id="bot-short-name"
+                    value={draftShortName ?? bot?.shortName ?? ""}
+                    disabled={!props.canOperate || busy}
+                    maxLength={T4_BOT_SHORT_NAME_MAX_LENGTH}
+                    onChange={(event) => setDraftShortName(event.currentTarget.value)}
+                  />
+                </div>
+              ) : null}
             </div>
 
             {bot === null || bot.slug ? (
@@ -1759,6 +1783,10 @@ export function HireBotDialogHost() {
   const initialPreset = T4_BOT_PLAYBOOKS[0]!;
   const [playbookId, setPlaybookId] = useState<T4BotPlaybookId>(initialPreset.id);
   const [name, setName] = useState(() => formatBotPlaybookDefaultName(initialPreset.id, m));
+  const [shortName, setShortName] = useState("");
+  const canSetShortName =
+    effectiveEnvId !== null &&
+    serverConfigs.get(effectiveEnvId)?.environment.capabilities.botShortNames === true;
   const [roleSubtitle, setRoleSubtitle] = useState(() =>
     formatBotPlaybookDefaultSubtitle(initialPreset.id, m),
   );
@@ -1879,6 +1907,7 @@ export function HireBotDialogHost() {
         assignedProjectIds: [...assignedProjectIds],
         peerEnvironmentIds: [...peerEnvironmentIds],
         name: trimmedName,
+        ...(canSetShortName && shortName.trim() ? { shortName: shortName.trim() } : {}),
         roleSubtitle: roleSubtitle.trim(),
         avatarText: avatarText.trim() ? avatarText.trim().slice(0, 4) : null,
         avatarColor,
@@ -1929,6 +1958,9 @@ export function HireBotDialogHost() {
     setBusy(false);
     setAvatarPickerOpen(false);
     closeHireDialog();
+    selectPreset(initialPreset);
+    setShortName("");
+    setAvatar(initialPreset.defaultAvatar ?? pickRandomBotWinkfoldAvatar());
     if (sentinelError !== null) {
       toastManager.add({
         type: "error",
@@ -2052,6 +2084,17 @@ export function HireBotDialogHost() {
                 placeholder={gt`Bot name (e.g. Release Assistant)`}
                 className="flex-1"
               />
+              {canSetShortName ? (
+                <Input
+                  aria-label={gt`Short name`}
+                  placeholder={gt`Short name`}
+                  value={shortName}
+                  disabled={busy}
+                  maxLength={T4_BOT_SHORT_NAME_MAX_LENGTH}
+                  onChange={(event) => setShortName(event.currentTarget.value)}
+                  className="w-24"
+                />
+              ) : null}
               <Tooltip>
                 <TooltipTrigger
                   render={

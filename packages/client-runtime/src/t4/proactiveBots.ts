@@ -724,6 +724,7 @@ export function matchesBotSearch(
   const { bot } = record;
   return [
     bot.name,
+    bot.shortName,
     bot.roleSubtitle,
     bot.slug && `@${bot.slug}`,
     record.environmentLabel,

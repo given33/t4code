@@ -2269,10 +2269,13 @@ it.effect("renames only the Bot profile and rejects a stale rename after demotio
       assignedProjectIds: [],
       charterMd: "Keep watch",
     });
+    expect(bot.shortName).toBeNull();
+    yield* bots.upsertBot({ threadId: owner.id, shortName: "夜班" });
     const rename = { threadId: owner.id, name: "Night shift", expectedCharterRev: bot.charterRev };
     yield* bots.upsertBot(rename);
     expect((yield* bots.getSnapshot()).bots[0]).toMatchObject({
       name: rename.name,
+      shortName: "夜班",
       slug: bot.slug,
       projectId,
       assignedProjectIds: [],
@@ -2281,6 +2284,9 @@ it.effect("renames only the Bot profile and rejects a stale rename after demotio
     expect(
       (yield* (yield* ProjectionStore.ProjectionStoreV2).getThreadShell(owner.id))?.title,
     ).toBe(owner.title);
+    expect((yield* bots.listDirectory({ query: "夜班" }))[0]?.threadId).toBe(owner.id);
+    const cleared = yield* bots.upsertBot({ threadId: owner.id, shortName: null });
+    expect(cleared.bot).toMatchObject({ shortName: null, name: rename.name, slug: bot.slug });
     yield* bots.demoteBot({ threadId: owner.id, remove: true });
     expect((yield* Effect.result(bots.upsertBot(rename)))._tag).toBe("Failure");
     expect((yield* bots.getSnapshot()).bots).toEqual([]);

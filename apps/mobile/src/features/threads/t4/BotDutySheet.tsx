@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { environmentServerConfigsAtom } from "../../../state/server";
 import { DutyTimes, CheckTrial, DecisionHistory } from "./BotOperations";
 import { botTime } from "@t3tools/client-runtime/t4/proactive-bots";
 import { useLocale } from "gt-react-native";
@@ -33,6 +35,7 @@ import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
 import {
   T4_BOT_CHARTER_MAX_BYTES,
   T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR,
+  T4_BOT_SHORT_NAME_MAX_LENGTH,
   T4_BOT_PINBOARD_MAX_BYTES,
   type T4BotAutonomyLevel,
   type T4BotSentinel,
@@ -117,6 +120,10 @@ export function BotDutySheet(props: {
   });
 
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftShortName, setDraftShortName] = useState<string | null>(null);
+  const supportsShortName =
+    useAtomValue(environmentServerConfigsAtom).get(props.environmentId)?.environment.capabilities
+      .botShortNames === true;
   const [draftSlug, setDraftSlug] = useState<string | null>(null);
   const [draftRoleSubtitle, setDraftRoleSubtitle] = useState<string | null>(null);
   const [draftAvatar, setDraftAvatar] = useState<T4BotAvatar | null | undefined>(undefined);
@@ -206,6 +213,7 @@ export function BotDutySheet(props: {
     draftAvatar !== undefined ||
     [
       draftName,
+      draftShortName,
       draftSlug,
       draftRoleSubtitle,
       draftAvatarText,
@@ -259,6 +267,9 @@ export function BotDutySheet(props: {
         peerEnvironmentIds: locksCompany ? [] : [...peerEnvironmentIds],
         ...(cleanSlug ? { slug: cleanSlug } : {}),
         name: name.trim() || "Proactive Bot",
+        ...(supportsShortName && draftShortName !== null
+          ? { shortName: draftShortName.trim() || null }
+          : {}),
         roleSubtitle: roleSubtitle.trim(),
         avatarText: avatarText.trim() ? avatarText.trim().slice(0, 4) : null,
         avatarColor,
@@ -326,6 +337,7 @@ export function BotDutySheet(props: {
       draftAvatar !== undefined && result.value.bot.avatar === undefined;
     setBusy(false);
     setDraftName(null);
+    setDraftShortName(null);
     setDraftSlug(null);
     setDraftRoleSubtitle(null);
     setDraftAvatar(undefined);
@@ -826,6 +838,17 @@ export function BotDutySheet(props: {
                 placeholder={gt`Bot name`}
                 className="rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
               />
+              {supportsShortName ? (
+                <TextInput
+                  value={draftShortName ?? bot?.shortName ?? ""}
+                  onChangeText={setDraftShortName}
+                  editable={props.canOperate && !busy}
+                  maxLength={T4_BOT_SHORT_NAME_MAX_LENGTH}
+                  accessibilityLabel={gt`Short name`}
+                  placeholder={gt`Short name`}
+                  className="rounded-xl border border-border-subtle bg-screen px-3 py-2.5 text-sm text-foreground"
+                />
+              ) : null}
               {bot === null || bot.slug ? (
                 <TextInput
                   value={slugValue}

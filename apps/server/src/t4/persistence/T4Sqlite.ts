@@ -526,6 +526,15 @@ const migrateBotFollowUps = Effect.fn("T4Sqlite.migration.013_BotFollowUps")(fun
   yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bot_follow_ups_owner ON t4_bot_follow_ups(bot_thread_id,next_review_at) WHERE closed_at IS NULL`;
 });
 
+const migrateBotShortNames = Effect.fn("T4Sqlite.migration.014_BotShortNames")(function* (
+  sql: SqlClient.SqlClient,
+) {
+  const columns = yield* sql<{ readonly name: string }>`PRAGMA table_info(t4_bots)`;
+  if (!columns.some((column) => column.name === "short_name")) {
+    yield* sql`ALTER TABLE t4_bots ADD COLUMN short_name TEXT`;
+  }
+});
+
 const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   {
     id: 1,
@@ -548,6 +557,7 @@ const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   { id: 11, name: "011_BotInboxTaskOwnership", up: migrateBotInboxTaskOwnership },
   { id: 12, name: "012_BotDutyTimers", up: migrateBotDutyTimers },
   { id: 13, name: "013_BotFollowUps", up: migrateBotFollowUps },
+  { id: 14, name: "014_BotShortNames", up: migrateBotShortNames },
 ];
 
 export class T4Sqlite extends Context.Service<

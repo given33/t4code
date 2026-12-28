@@ -140,7 +140,7 @@ export function matchComposerBotItems(
         ...(candidate.extraEnvironmentLabels ?? []),
       ].join(" ");
       const haystack = foldSearchQuery(
-        `${candidate.bot.name} @${candidate.bot.slug} ${candidate.bot.slug} ${candidate.bot.roleSubtitle} ${machines}`,
+        `${candidate.bot.name} ${candidate.bot.shortName ?? ""} @${candidate.bot.slug} ${candidate.bot.slug} ${candidate.bot.roleSubtitle} ${machines}`,
       );
       if (normalizedQuery.length > 0 && !haystack.includes(normalizedQuery)) return false;
     }

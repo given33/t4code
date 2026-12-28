@@ -253,6 +253,7 @@ export const make = Effect.gen(function* () {
       threadSafeKill: true,
       plugins: true,
       proactiveBots: true,
+      botShortNames: true,
       linkedThreadRefreshes: true,
       issueLinkedThreads: true,
       guestShareList: true,

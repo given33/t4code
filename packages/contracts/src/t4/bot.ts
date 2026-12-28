@@ -26,6 +26,15 @@ export const T4_BOT_PINBOARD_HISTORY_LIMIT = 10;
 export const T4_BOT_QUIET_CHECKS_HISTORY_LIMIT = 50;
 export const T4_BOT_DISPATCHED_TASKS_LIMIT = 40;
 export const T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR = 6;
+export const T4_BOT_SHORT_NAME_MAX_LENGTH = 8;
+const T4BotShortName = Schema.optional(
+  Schema.NullOr(
+    TrimmedNonEmptyString.check(
+      Schema.isMaxLength(T4_BOT_SHORT_NAME_MAX_LENGTH),
+      Schema.isPattern(/^[^\r\n]+$/),
+    ),
+  ),
+);
 const T4_BOT_MAX_WAKES_PER_HOUR_LIMIT = 60;
 export const T4_BOT_MAX_ACTIVE_ALARMS = 8;
 const T4_BOT_MIN_ALARM_DELAY_SECONDS = 30;
@@ -192,6 +201,7 @@ export const T4Bot = Schema.Struct({
   pausedUntil: Schema.optional(Schema.NullOr(IsoDateTime)),
   activity: Schema.optional(Schema.Array(T4BotDailyActivity)),
   name: TrimmedNonEmptyString,
+  shortName: T4BotShortName,
   roleSubtitle: Schema.String,
   avatarText: Schema.NullOr(Schema.String),
   avatarColor: T4BotAvatarColor,
@@ -401,6 +411,7 @@ export const T4BotDirectoryEntry = Schema.Struct({
   threadId: ThreadId,
   slug: T4BotSlug,
   name: TrimmedNonEmptyString,
+  shortName: T4BotShortName,
   roleSubtitle: Schema.String,
   autonomyLevel: T4BotAutonomyLevel,
   enabled: Schema.Boolean,
@@ -549,6 +560,7 @@ export const T4BotUpsertInput = Schema.Struct({
   peerEnvironmentIds: Schema.optional(Schema.Array(EnvironmentId)),
   slug: Schema.optional(T4BotSlug),
   name: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(120))),
+  shortName: T4BotShortName,
   roleSubtitle: Schema.optional(Schema.String.check(Schema.isMaxLength(160))),
   avatarText: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(4)))),
   avatarColor: Schema.optional(T4BotAvatarColor),

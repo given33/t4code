@@ -105,13 +105,13 @@ export function SidebarBotRow({
           type="button"
           data-bot-item={record.threadKey}
           aria-current={active || undefined}
-          aria-label={`${bot.name}, ${machine}, ${label}`}
+          aria-label={`${bot.shortName ? `${bot.shortName}, ` : ""}${bot.name}, ${machine}, ${label}`}
           onContextMenu={handleMenu}
           onClick={() => onActivate(scopeThreadRef(environmentId, bot.threadId))}
           className={cn(
-            "flex h-14 w-16 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none",
+            "flex h-15 w-12 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none",
             active
-              ? "bg-sidebar-row-active text-sidebar-foreground ring-1 ring-inset ring-sidebar-border/70"
+              ? "bg-sidebar-row-active text-sidebar-foreground"
               : "text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
           )}
         />
@@ -127,6 +127,7 @@ export function SidebarBotRow({
           size="md"
           status={status}
           className={cn(
+            "size-9",
             !bot.enabled && "opacity-60 grayscale",
             status === "decision" && "ring-2 ring-warning",
           )}
@@ -137,8 +138,14 @@ export function SidebarBotRow({
           </span>
         ) : null}
       </span>
-      <span className="w-full truncate px-1 text-center text-2xs leading-3 font-medium">
-        {bot.name}
+      <span
+        dir="auto"
+        className={cn(
+          "w-full truncate px-0.5 text-center text-3xs leading-3.5",
+          active ? "font-medium" : "font-normal",
+        )}
+      >
+        {bot.shortName ?? bot.name}
       </span>
     </SharedTooltipTrigger>
   );

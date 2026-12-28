@@ -407,12 +407,13 @@ describe("proactiveBots client-runtime aggregation", () => {
 
   it("keeps decisions above working Bots and searches duplicate names by handle, host and scope", () => {
     const a = {
-      bot: makeBot("docs", "Reviewer", false),
+      bot: { ...makeBot("docs", "Reviewer", false), shortName: "校对" },
       environmentId: EnvironmentId.make("work"),
       environmentLabel: "Work",
       extraEnvironmentLabels: ["Tablet"],
     };
     const b = { ...a, bot: makeBot("build", "Reviewer") };
+    expect(matchesBotSearch(a, "校对", () => "Notes")).toBe(true);
     expect(matchesBotSearch(a, " @DOCS ", () => "Notes")).toBe(true);
     expect(matchesBotSearch(b, "@docs", () => "Notes")).toBe(false);
     expect(matchesBotSearch(a, "tablet", () => "Notes")).toBe(true);

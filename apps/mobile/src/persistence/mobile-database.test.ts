@@ -57,6 +57,7 @@ describe("offline pull request cache", () => {
             assignedProjectIds: [],
             peerEnvironmentIds: [],
             name: "Owner",
+            shortName: "Ops",
             roleSubtitle: "",
             avatarText: null,
             avatarColor: "blue",
@@ -82,7 +83,7 @@ describe("offline pull request cache", () => {
         yield* restore(snapshot);
         const raw = Option.getOrThrow(yield* database.loadCache(environmentId, "bot-roster", "v1"));
         expect(raw).not.toMatch(/private|charter|pinboard|updatedAt|enabled/i);
-        expect(yield* restore("pending")).toMatchObject([{ name: "Owner" }]);
+        expect(yield* restore("pending")).toMatchObject([{ name: "Owner", shortName: "Ops" }]);
         expect(yield* restore("pending", otherEnvironment)).toEqual([]);
         yield* restore([]);
         expect(yield* restore("pending")).toEqual([]);

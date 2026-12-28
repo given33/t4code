@@ -6,12 +6,14 @@ import * as Stream from "effect/Stream";
 import * as Option from "effect/Option";
 import { MobileDatabase } from "./mobile-database";
 
-const { threadId, assignedProjectIds, slug, name, avatar, avatarText, avatarColor } = T4Bot.fields;
+const { threadId, assignedProjectIds, slug, name, shortName, avatar, avatarText, avatarColor } =
+  T4Bot.fields;
 const Card = Schema.Struct({
   threadId,
   assignedProjectIds,
   slug,
   name,
+  shortName,
   avatar,
   avatarText,
   avatarColor,
@@ -64,6 +66,7 @@ export function observeBotRoster(
                       assignedProjectIds,
                       slug,
                       name,
+                      shortName,
                       avatar,
                       avatarText,
                       avatarColor,
@@ -72,6 +75,7 @@ export function observeBotRoster(
                       assignedProjectIds,
                       slug,
                       name,
+                      shortName,
                       avatar,
                       avatarText,
                       avatarColor,

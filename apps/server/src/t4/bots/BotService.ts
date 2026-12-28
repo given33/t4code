@@ -192,6 +192,7 @@ export interface BotRow {
   readonly peer_environment_ids_json: string;
   readonly slug: string;
   readonly name: string;
+  readonly short_name: string | null;
   readonly role_subtitle: string;
   readonly avatar_text: string | null;
   readonly avatar_color: string;
@@ -347,6 +348,7 @@ const mapBotRow = (row: BotRow, nowMs: number): T4Bot => ({
   peerEnvironmentIds: [...decodePeerEnvironmentIds(row.peer_environment_ids_json)],
   slug: isValidBotSlug(row.slug) ? row.slug : deriveDefaultBotSlug(row.name, row.thread_id),
   name: row.name,
+  shortName: row.short_name,
   roleSubtitle: row.role_subtitle ?? "",
   avatarText: row.avatar_text ?? null,
   avatarColor: normalizeAvatarColor(row.avatar_color, row.name),
@@ -1194,12 +1196,12 @@ const make = Effect.gen(function* () {
               const pinboardMd = input.pinboardMd ?? "";
               const maxWakesPerHour = input.maxWakesPerHour ?? T4_BOT_DEFAULT_MAX_WAKES_PER_HOUR;
               yield* sql`INSERT INTO t4_bots (
-                thread_id, project_id, assigned_project_ids_json, peer_environment_ids_json, slug, name,
+                thread_id, project_id, assigned_project_ids_json, peer_environment_ids_json, slug, name, short_name,
                 role_subtitle, avatar_text, avatar_color, avatar_spec, enabled, archived_paused, autonomy_level,
                 charter_md, pinboard_md, pinboard_history_json, max_wakes_per_hour,
                 charter_rev, pinboard_rev, created_at, updated_at
               ) VALUES (
-                ${input.threadId}, ${projectId}, ${assignedJson}, ${peerEnvJson}, ${slug}, ${name},
+                ${input.threadId}, ${projectId}, ${assignedJson}, ${peerEnvJson}, ${slug}, ${name}, ${input.shortName?.trim() || null},
                 ${roleSubtitle}, ${avatarText}, ${avatarColor}, ${avatarSpec}, ${enabled}, ${archivedPaused}, ${autonomyLevel},
                 ${charterMd}, ${pinboardMd}, '[]', ${maxWakesPerHour},
                 1, 1, ${nowIso}, ${nowIso}
@@ -1357,6 +1359,7 @@ const make = Effect.gen(function* () {
               peer_environment_ids_json = ${peerEnvJson},
               slug = ${nextSlug},
               name = ${nextName},
+              short_name = ${input.shortName === undefined ? existing.short_name : input.shortName?.trim() || null},
               role_subtitle = ${nextRoleSubtitle},
               avatar_text = ${nextAvatarText},
               avatar_color = ${nextAvatarColor},
@@ -3669,7 +3672,7 @@ const make = Effect.gen(function* () {
 
       if (normalizedQuery.length > 0) {
         const haystack =
-          `${slug} ${row.name} ${row.role_subtitle ?? ""} ${scopeSummary} ${environmentLabel}`.toLowerCase();
+          `${slug} ${row.name} ${row.short_name ?? ""} ${row.role_subtitle ?? ""} ${scopeSummary} ${environmentLabel}`.toLowerCase();
         if (!haystack.includes(normalizedQuery)) continue;
       }
 
@@ -3679,6 +3682,7 @@ const make = Effect.gen(function* () {
         threadId: row.thread_id,
         slug,
         name: row.name,
+        shortName: row.short_name,
         roleSubtitle: row.role_subtitle ?? "",
         autonomyLevel: row.autonomy_level,
         enabled: row.enabled === 1,

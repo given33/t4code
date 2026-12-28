@@ -122,6 +122,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   plugins: Schema.optionalKey(Schema.Boolean),
   /** T4 Code zero-hook proactive bots, 0-token sentinels, and snapshot-bound inbox cards. */
   proactiveBots: Schema.optionalKey(Schema.Boolean),
+  botShortNames: Schema.optionalKey(Schema.Boolean),
   /** Side chats: hidden `lineage.sideChat` forks. Older servers ignore the fork flag. */
   sideChats: Schema.optionalKey(Schema.Boolean),
   vcsBranchStatus: Schema.optionalKey(Schema.Boolean),
