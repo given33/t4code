@@ -28,7 +28,6 @@ import {
   SnapShotContentsButton,
   snapShotAccessibilityDetails,
 } from "./SnapShotAttachmentDetails";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ZoomableImage, type ZoomableImageHandle } from "./ZoomableImage";
 import {
   type EditedImage,
@@ -43,6 +42,7 @@ import { expandedImageKey } from "./ExpandedImagePreview";
 import { registerChatOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 
 interface ExpandedImageDialogProps {
@@ -162,9 +162,6 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     const { target, focusVisible } = returnFocus;
     if (target?.isConnected) target.focus({ preventScroll: true, focusVisible });
   };
-  const closeWithoutRestoringFocus = () => {
-    flushSync(onClose);
-  };
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   // Only a press that starts and ends on the empty area closes; a drag across it does not.
   const emptyAreaPressRef = useRef(false);
@@ -178,31 +175,35 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
       ? {
           ...previewItem,
           src: editedImage.src,
-          ...(previewItem.edit ? { edit: { ...previewItem.edit, file: editedImage.file } } : {}),
+          name: editedImage.file.name,
+          mimeType: editedImage.file.type,
+          ...(previewItem.edit
+            ? {
+                edit: {
+                  ...previewItem.edit,
+                  file: editedImage.file,
+                  name: editedImage.file.name,
+                  mimeType: editedImage.file.type,
+                },
+              }
+            : {}),
         }
       : previewItem;
   const source: MediaActionSource = item?.actionsSource ?? {
     kind: item?.type === "video" ? "video" : "image",
     name: item?.name ?? gt`Media`,
-    mimeType: item ? itemMimeType(item) : undefined,
     src: item?.src ?? null,
   };
   const openFile = source.onOpenFile;
-  const actionsSource: MediaActionSource = {
-    ...source,
-    ...(openFile
-      ? {
-          onOpenFile: () => {
-            openFile();
-            close();
-          },
-        }
-      : {}),
-    onQuoted: () => {
-      source.onQuoted?.();
-      closeWithoutRestoringFocus();
-    },
-  };
+  const actionsSource: MediaActionSource = openFile
+    ? {
+        ...source,
+        onOpenFile: () => {
+          openFile();
+          close();
+        },
+      }
+    : source;
 
   const exitEdit = () => {
     // Commit the exit before focusing so the hidden header and its draw button show again.

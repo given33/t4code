@@ -15,12 +15,13 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { getClientSettings } from "../../hooks/useSettings";
 import {
   browserMiniPlayerSource,
+  type PreviewMiniPlayerSource,
   previewMiniPlayerSourceKey,
   previewMiniPlayerSourceThreadRef,
-  type PreviewMiniPlayerSource,
   usePreviewMiniPlayerStore,
 } from "../../previewMiniPlayerStore";
 import {
+  previewNavStatus,
   previewStateAtom,
   previewThreadRefsAtom,
   setActivePreviewTab,
@@ -186,9 +187,11 @@ function followThread(threadKey: string, threadRef: ScopedThreadRef): () => void
         autoShowFloatingPreview: getClientSettings().browserAutoShowFloatingPreview,
       });
     }
-    // A closing mark only keeps a tab from being added, so it needs no reconcile: running one there
-    // would add back the rest of a bulk close before their own marks land.
-    if (before.sessions !== next.sessions || before.listLoaded !== next.listLoaded) {
+    if (
+      before.sessions !== next.sessions ||
+      before.listLoaded !== next.listLoaded ||
+      before.closingTabIds !== next.closingTabIds
+    ) {
       followPreviewSessions(threadRef, next, before);
     }
   });
@@ -311,7 +314,7 @@ export function applyDeviceSnapshot(
  * ended has nothing to stream, so it only closes the panel. Before the first
  * device snapshot the tab floats, and that snapshot closes it if needed.
  */
-export function floatDeviceSurface(
+function floatDeviceSurface(
   threadRef: ScopedThreadRef,
   source: Extract<PreviewMiniPlayerSource, { kind: "device" }>,
   state: DeviceServiceState | null,
@@ -320,23 +323,18 @@ export function floatDeviceSurface(
   usePreviewMiniPlayerStore.getState().open(threadRef, source);
 }
 
-/** Floats a panel's browser or device as the panel closes, when Auto-show floating preview is on. */
-export function floatPanelSurfaceOnClose(
+/** Floats a browser panel tab over chat, unless it never navigated. */
+function floatBrowserSurface(
   threadRef: ScopedThreadRef,
-  source: PreviewMiniPlayerSource,
-  options: {
-    readonly autoShowFloatingPreview: boolean;
-    readonly deviceState: DeviceServiceState | null;
-  },
+  tabId: string,
+  state: ThreadPreviewState,
 ): void {
-  if (!options.autoShowFloatingPreview) return;
-  if (source.kind === "browser") {
-    usePreviewMiniPlayerStore.getState().open(threadRef, source);
-  } else {
-    floatDeviceSurface(threadRef, source, options.deviceState);
-  }
+  const snapshot = state.sessions[tabId] ?? null;
+  if (previewNavStatus(snapshot, state.desktopByTabId[tabId] ?? null)._tag === "Idle") return;
+  usePreviewMiniPlayerStore.getState().open(threadRef, browserMiniPlayerSource(tabId));
 }
 
+/** The floating source a panel tab would become: its browser or device, if it has one. */
 export function panelSurfaceMiniPlayerSource(
   surface: RightPanelSurface | null,
 ): PreviewMiniPlayerSource | null {
@@ -357,6 +355,24 @@ export function dockFloatingPreviewInPanel(threadRef: ScopedThreadRef): void {
   );
   if (docked && previewMiniPlayerSourceKey(docked) === previewMiniPlayerSourceKey(floating)) {
     miniPlayer.close(threadRef);
+  }
+}
+
+/** Floats a panel's browser or device as the panel closes, when Auto-show floating preview is on. */
+export function floatPanelSurfaceOnClose(
+  threadRef: ScopedThreadRef,
+  source: PreviewMiniPlayerSource,
+  options: {
+    readonly autoShowFloatingPreview: boolean;
+    readonly previewState: ThreadPreviewState;
+    readonly deviceState: DeviceServiceState | null;
+  },
+): void {
+  if (!options.autoShowFloatingPreview) return;
+  if (source.kind === "browser") {
+    floatBrowserSurface(threadRef, source.tabId, options.previewState);
+  } else {
+    floatDeviceSurface(threadRef, source, options.deviceState);
   }
 }
 

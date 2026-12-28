@@ -6,6 +6,7 @@ import {
   panelSurfaceMiniPlayerSource,
 } from "../components/preview/agentOpenedPreviews";
 import { getClientSettings } from "../hooks/useSettings";
+import { readThreadPreviewState } from "../previewStateStore";
 import { type RightPanelSurface, useRightPanelStore } from "../rightPanelStore";
 import { readLoadedDeviceState } from "../state/device";
 
@@ -21,6 +22,7 @@ export function closeRightPanel(
   if (source) {
     floatPanelSurfaceOnClose(threadRef, source, {
       autoShowFloatingPreview: getClientSettings().browserAutoShowFloatingPreview,
+      previewState: readThreadPreviewState(threadRef),
       deviceState: source.kind === "device" ? readLoadedDeviceState(threadRef.environmentId) : null,
     });
   }

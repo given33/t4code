@@ -17,7 +17,7 @@ import {
   useNavigation,
   type StaticScreenProps,
 } from "@react-navigation/native";
-import { useGT, useMessages, part, plural, select } from "gt-react-native";
+import { useGT, useMessages, plural, part, select } from "gt-react-native";
 import { use, useEffect, useState } from "react";
 import { RefreshControl } from "../../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../../native/NativeScrollViewMarker";
@@ -28,7 +28,6 @@ import { ListRow } from "../../../components/ui/ListRow";
 import { ListSection } from "../../../components/ui/ListSection";
 import { groupedListInsets } from "../../../components/ui/listMetrics";
 import { ScreenContent } from "../../../components/ui/ScreenContent";
-import { BottomSheetContext } from "../../../components/ui/BottomSheetContext";
 import { SheetPane } from "../../../components/ui/SheetPane";
 import { InspectorSheetContext } from "../../layout/workspace-inspector-sheet";
 import { AppText as Text } from "../../../components/ui/AppText";
@@ -85,7 +84,6 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   const insets = useSafeAreaInsets();
   const presentation = props.presentation ?? "sheet";
   const isInspector = presentation === "inspector";
-  const inBottomSheet = use(BottomSheetContext);
   const closeInspectorSheet = use(InspectorSheetContext);
   const presentRoute = (present: () => void) =>
     closeInspectorSheet ? closeInspectorSheet(present) : present();
@@ -161,9 +159,21 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
         ? `${gitStatus.data.refName ?? gt`Detached HEAD`} · ${statusSummary(gitStatus.data, m)}`
         : statusSummary(gitStatus.data, m)
       : taskFolder !== null && trackedRepositoryCount > 0
-        ? gt`${plural({ count: taskFolder.repositories.length }, { one: part`${{ count: taskFolder.repositories.length }} repository worktree`, other: part`${{ count: taskFolder.repositories.length }} repository worktrees` })}`
+        ? gt`${plural(
+            { count: taskFolder.repositories.length },
+            {
+              one: part`${{ count: taskFolder.repositories.length }} repository worktree`,
+              other: part`${{ count: taskFolder.repositories.length }} repository worktrees`,
+            },
+          )}`
         : trackedRepositoryCount > 0
-          ? gt`${plural({ count: trackedRepositoryCount }, { one: part`${{ count: trackedRepositoryCount }} repository`, other: part`${{ count: trackedRepositoryCount }} repositories` })}`
+          ? gt`${plural(
+              { count: trackedRepositoryCount },
+              {
+                one: part`${{ count: trackedRepositoryCount }} repository`,
+                other: part`${{ count: trackedRepositoryCount }} repositories`,
+              },
+            )}`
           : statusSummary(gitStatus.data, m);
   const currentWorktreePath = repository === undefined ? selectedThreadWorktreePath : null;
   const gitOperationLabel = gitState.gitOperationLabel;
@@ -200,15 +210,43 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     const prUrl = gitStatus.data?.pr?.state === "open" ? gitStatus.data.pr.url : null;
     if (!prUrl) {
       Dialog.alert(
-        gt`${select({ term }, { mr: "No open MR", cr: "No open change request", other: "No open PR" })}`,
-        gt`${select({ term }, { mr: "This branch does not have an open merge request.", cr: "This branch does not have an open change request.", other: "This branch does not have an open pull request." })}`,
+        gt`${select(
+          { term },
+          {
+            mr: "No open MR",
+            cr: "No open change request",
+            other: "No open PR",
+          },
+        )}`,
+        gt`${select(
+          { term },
+          {
+            mr: "This branch does not have an open merge request.",
+            cr: "This branch does not have an open change request.",
+            other: "This branch does not have an open pull request.",
+          },
+        )}`,
       );
       return;
     }
     if (!(await openPullRequest(prUrl))) {
       Dialog.alert(
-        gt`${select({ term }, { mr: "Unable to open MR", cr: "Unable to open change request", other: "Unable to open PR" })}`,
-        gt`${select({ term }, { mr: "The merge request could not be opened.", cr: "The change request could not be opened.", other: "The pull request could not be opened." })}`,
+        gt`${select(
+          { term },
+          {
+            mr: "Unable to open MR",
+            cr: "Unable to open change request",
+            other: "Unable to open PR",
+          },
+        )}`,
+        gt`${select(
+          { term },
+          {
+            mr: "The merge request could not be opened.",
+            cr: "The change request could not be opened.",
+            other: "The pull request could not be opened.",
+          },
+        )}`,
       );
     }
   };
@@ -289,10 +327,47 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     }
     if (item.dialogAction === "push" && (status.aheadCount ?? 0) > 0) {
       const ahead = status.aheadCount ?? 0;
-      return gt`${plural({ count: ahead }, { one: part`${{ count: ahead }} commit ahead`, other: part`${{ count: ahead }} commits ahead` })}`;
+      return gt`${plural(
+        { count: ahead },
+        {
+          one: part`${{ count: ahead }} commit ahead`,
+          other: part`${{ count: ahead }} commits ahead`,
+        },
+      )}`;
     }
     if (item.kind === "open_pr" && status.pr?.number != null) {
-      return gt`${select({ term }, { mr: part`MR #${{ number: status.pr.number }} ${select({ state: status.pr.state ?? "open" }, { open: "open", closed: "closed", merged: "merged", other: part`${{ state: status.pr.state ?? "open" }}` })}`, cr: part`change request #${{ number: status.pr.number }} ${select({ state: status.pr.state ?? "open" }, { open: "open", closed: "closed", merged: "merged", other: part`${{ state: status.pr.state ?? "open" }}` })}`, other: part`PR #${{ number: status.pr.number }} ${select({ state: status.pr.state ?? "open" }, { open: "open", closed: "closed", merged: "merged", other: part`${{ state: status.pr.state ?? "open" }}` })}` })}`;
+      return gt`${select(
+        { term },
+        {
+          mr: part`MR #${{ number: status.pr.number }} ${select(
+            { state: status.pr.state ?? "open" },
+            {
+              open: "open",
+              closed: "closed",
+              merged: "merged",
+              other: part`${{ state: status.pr.state ?? "open" }}`,
+            },
+          )}`,
+          cr: part`change request #${{ number: status.pr.number }} ${select(
+            { state: status.pr.state ?? "open" },
+            {
+              open: "open",
+              closed: "closed",
+              merged: "merged",
+              other: part`${{ state: status.pr.state ?? "open" }}`,
+            },
+          )}`,
+          other: part`PR #${{ number: status.pr.number }} ${select(
+            { state: status.pr.state ?? "open" },
+            {
+              open: "open",
+              closed: "closed",
+              merged: "merged",
+              other: part`${{ state: status.pr.state ?? "open" }}`,
+            },
+          )}`,
+        },
+      )}`;
     }
     return undefined;
   };
@@ -338,6 +413,30 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
         <RefreshControl refreshing={isRefreshing} onRefresh={() => void handleRefresh()} />
       }
     >
+      {repository === undefined && linkedPrLines.length > 0 ? (
+        <ListSection
+          title={gt`${select(
+            { term: changeRequestTermKind(linkedPrActions.terminology) },
+            {
+              mr: "Linked merge requests",
+              cr: "Linked change requests",
+              other: "Linked pull requests",
+            },
+          )}`}
+        >
+          {linkedPrLines.map((line, index) => (
+            <LinkedPullRequestRow
+              key={linkedPullRequestKey(line)}
+              line={line}
+              separator={index < linkedPrLines.length - 1}
+              surfaceClassName="text-grouped-card"
+              openPullRequest={openPullRequest}
+              actions={linkedPrActions}
+            />
+          ))}
+        </ListSection>
+      ) : null}
+
       {sheetMenuItems.length > 0 || behindCount > 0 ? (
         <ListSection>
           {sheetMenuItems.map(({ item, disabledReason }) => (
@@ -356,7 +455,13 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               label={gt`Pull latest`}
               description={
                 canWriteSourceControl
-                  ? gt`${plural({ count: behindCount }, { one: part`${{ count: behindCount }} commit behind upstream`, other: part`${{ count: behindCount }} commits behind upstream` })}`
+                  ? gt`${plural(
+                      { count: behindCount },
+                      {
+                        one: part`${{ count: behindCount }} commit behind upstream`,
+                        other: part`${{ count: behindCount }} commits behind upstream`,
+                      },
+                    )}`
                   : gt`This connection cannot change source control.`
               }
               disabled={!canWriteSourceControl || busy || !isRepo}
@@ -424,8 +529,22 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               {linkedPrActions.canLink ? (
                 <ListRow
                   icon="link"
-                  label={gt`${select({ term: changeRequestTermKind(linkedPrActions.terminology) }, { mr: "Link merge request", cr: "Link change request", other: "Link pull request" })}`}
-                  description={gt`${select({ term: changeRequestTermKind(linkedPrActions.terminology) }, { mr: "Attach a merge request by URL or number", cr: "Attach a change request by URL or number", other: "Attach a pull request by URL or number" })}`}
+                  label={gt`${select(
+                    { term: changeRequestTermKind(linkedPrActions.terminology) },
+                    {
+                      mr: "Link merge request",
+                      cr: "Link change request",
+                      other: "Link pull request",
+                    },
+                  )}`}
+                  description={gt`${select(
+                    { term: changeRequestTermKind(linkedPrActions.terminology) },
+                    {
+                      mr: "Attach a merge request by URL or number",
+                      cr: "Attach a change request by URL or number",
+                      other: "Attach a pull request by URL or number",
+                    },
+                  )}`}
                   onPress={linkedPrActions.promptLink}
                 />
               ) : null}
@@ -442,21 +561,6 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               }}
             />
           ) : null}
-        </ListSection>
-      ) : null}
-
-      {repository === undefined && linkedPrLines.length > 0 ? (
-        <ListSection title={gt`Linked ${{ terms: linkedPrActions.terminology.plural }}`}>
-          {linkedPrLines.map((line, index) => (
-            <LinkedPullRequestRow
-              key={linkedPullRequestKey(line)}
-              line={line}
-              separator={index < linkedPrLines.length - 1}
-              surfaceClassName="text-grouped-card"
-              openPullRequest={openPullRequest}
-              actions={linkedPrActions}
-            />
-          ))}
         </ListSection>
       ) : null}
 
@@ -477,7 +581,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   };
 
   return (
-    <SheetPane surface={isInspector && !inBottomSheet ? "screen" : "glass"}>
+    <SheetPane surface={isInspector ? "screen" : "sheet"}>
       <AppBar
         title={currentBranchLabel}
         subtitle={currentStatusSummary}

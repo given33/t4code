@@ -21,7 +21,7 @@ import {
 } from "./subagentRuntime.ts";
 import { selectLatestSubagentsByChildThread } from "./threadRelationships.ts";
 import { resolveActiveThreadRun } from "./threadWorkflows.ts";
-import { mSource, msg, part, plural } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 type Projection = OrchestrationV2ThreadProjection;
@@ -166,16 +166,31 @@ export function resolveSubagentPillSegment(
   if (turn.liveCount > 0) {
     return {
       label: `${turn.liveCount}/${total}`,
-      accessibilityLabel: resolve(msg`${{ live: turn.liveCount }} of ${{ total }} agents working`),
+      accessibilityLabel: resolve(
+        msg`${plural(
+          { total },
+          {
+            one: part`${{ live: turn.liveCount }} of ${{ total }} agent working`,
+            other: part`${{ live: turn.liveCount }} of ${{ total }} agents working`,
+          },
+        )}`,
+      ),
     };
   }
   return {
     label: resolve(msg`${{ count: turn.settledCount }} done`),
     accessibilityLabel: resolve(
-      msg`${plural({ count: turn.settledCount }, { one: part`${{ count: turn.settledCount }} agent done`, other: part`${{ count: turn.settledCount }} agents done` })}`,
+      msg`${plural(
+        { count: turn.settledCount },
+        {
+          one: part`${{ count: turn.settledCount }} agent done`,
+          other: part`${{ count: turn.settledCount }} agents done`,
+        },
+      )}`,
     ),
   };
 }
+
 export interface SubagentThreadTarget {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -214,7 +229,7 @@ export function subagentThreadTarget(
 }
 
 /** How an agent row's Stop reaches the agent, or null when it offers none. */
-function resolveSubagentStopTarget(
+export function resolveSubagentStopTarget(
   subagent: Pick<
     Subagent,
     | "id"

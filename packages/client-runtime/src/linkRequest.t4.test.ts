@@ -79,6 +79,7 @@ const discovered = (
     linkedAt: "2026-10-01T00:00:00.000Z",
   },
   availability: "online",
+  error: Option.none(),
   status:
     machine === undefined
       ? Option.none()
