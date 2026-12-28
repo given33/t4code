@@ -1,4 +1,4 @@
-import type { BranchNamingOptions } from "@t3tools/contracts/settings";
+import { trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
 import type {
   VcsRef,
   VcsStatusLocalResult,
@@ -6,6 +6,7 @@ import type {
   VcsStatusResult,
   VcsStatusStreamEvent,
 } from "@t3tools/contracts/git";
+import type { BranchNamingOptions } from "@t3tools/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 
@@ -207,13 +208,12 @@ export function parseGitRemoteRepository(
     try {
       // Apply suffix policy to the path: `.git` may sit before a query or fragment.
       const url = new URL(value.trim().toLowerCase());
-      const repositorySegments = dropSuffix(url.pathname.replace(/\/+$/, ""))
-        .split("/")
-        .filter((segment) => segment.length > 0);
+      const path = canonicalRepositoryPath(url.pathname.replace(/\/+$/, ""));
+      const repositorySegments = path.split("/").filter((segment) => segment.length > 0);
       if (url.hostname && repositorySegments.length > 1) {
         return {
           host: asciiHost(url.hostname),
-          path: canonicalRepositoryPath(repositorySegments.join("/")),
+          path: dropSuffix(repositorySegments.join("/")).replace(/\/+$/, ""),
         };
       }
     } catch {
@@ -224,13 +224,16 @@ export function parseGitRemoteRepository(
   // A userless one-letter prefix is a Windows drive, not an SCP host.
   const scpStyleHostAndPath = /^[a-z]:/i.test(normalized)
     ? null
-    : /^(?:[a-zA-Z0-9._-]+@)?(\[[0-9a-f:.]+\]|[^@:/\\\s[\]]+):\/?([^/\s]+(?:\/[^/\s]+)+)$/i.exec(
+    : /^(?:[^-@/\\:\s][^/\\:\s]*@)?(\[[0-9a-f:.]+\]|[^@:/\\\s[\]]+):\/?((?:[^/\s]| )+(?:\/+(?:[^/\s]| )+)+)$/i.exec(
         normalized,
       );
   const scpHost = scpStyleHostAndPath?.[1];
   const scpPath = scpStyleHostAndPath?.[2];
   if (!scpHost || !scpPath) return null;
-  const path = dropSuffix(canonicalRepositoryPath(scpPath)).replace(/\/+$/, "");
+  const path = dropSuffix(canonicalRepositoryPath(scpPath.replace(/\/+/g, "/"))).replace(
+    /\/+$/,
+    "",
+  );
   if (!scpHost.startsWith("[")) return { host: asciiHost(scpHost), path };
   try {
     // Spell an IPv6 host as the URL branch does, so `[::1]:a/b` and `ssh://[::1]/a/b` share a key.
@@ -373,7 +376,7 @@ export function parseOriginUrlFromGitConfig(configText: string): string | null {
     if (line.length === 0 || line.startsWith("#") || line.startsWith(";")) continue;
     // Git preserves case in quoted remote subsections but lowercases legacy dotted ones,
     // and accepts the first setting on the section header's own line.
-    const header = /^\[\s*remote(?:\s+"([^"]+)"|\.([^\]\s]+))\s*\](.*)$/i.exec(line);
+    const header = /^\[\s*remote(?:\s+"((?:\\.|[^"\\])+)"|\.([^\]\s]+))\s*\](.*)$/is.exec(line);
     if (header) {
       section = header[1]?.replace(/\\(.)/g, "$1") ?? header[2]?.toLowerCase() ?? null;
       line = trimGitWhitespaceStart(header[3]!);
@@ -429,7 +432,7 @@ export function refSearchMatcher(query: string): (name: string) => boolean {
 
 // Replace only Git-rejected whitespace; nonbreaking spaces are valid ref characters.
 export function sanitizeNewRefName(rawName: string): string {
-  return rawName.trim().replace(/[ \t\n\r\f\v]+/g, "-");
+  return trimAsciiWhitespace(rawName).replace(/[ \t\n\r\f\v]+/g, "-");
 }
 
 export function dedupeRemoteBranchesWithLocalMatches(
