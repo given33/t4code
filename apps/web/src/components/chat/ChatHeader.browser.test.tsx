@@ -2,6 +2,33 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
+const botProfile = vi.hoisted(() => ({
+  active: false,
+  save: vi.fn().mockResolvedValue({ _tag: "Success" }),
+}));
+vi.mock(import("../../state/proactiveBots"), async (original) => ({
+  ...(await original()),
+  useThreadBot: (_environmentId, threadId) =>
+    botProfile.active
+      ? ({
+          threadId,
+          name: "Build coordinator",
+          charterRev: 4,
+          enabled: true,
+          avatarColor: "blue",
+        } as import("@t3tools/contracts/t4/bot").T4Bot)
+      : null,
+}));
+vi.mock(import("../../state/use-atom-command"), async (original) => {
+  const hooks = await original();
+  return {
+    ...hooks,
+    useAtomCommand: (command, options) => {
+      const run = hooks.useAtomCommand(command, options);
+      return command.label === proactiveBotsEnvironment.upsert.label ? botProfile.save : run;
+    },
+  };
+});
 const persisted = vi.hoisted(() => ({ title: "" }));
 const openMenu = vi.hoisted(() => vi.fn());
 vi.mock(import("../../state/session"), async (importOriginal) => ({
@@ -27,6 +54,7 @@ vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
 
 import { render, stubGlobal } from "../../../test/render";
 import { ChatHeader } from "./ChatHeader";
+import { proactiveBotsEnvironment } from "../../state/proactiveBots";
 
 function header(title: string) {
   return (
@@ -47,6 +75,26 @@ function header(title: string) {
     </>
   );
 }
+
+it("edits the displayed Bot name without renaming its underlying thread", async () => {
+  botProfile.active = true;
+  persisted.title = "Original conversation";
+  try {
+    await using screen = await render(header(persisted.title));
+    await screen.getByRole("button", { name: "Thread actions for Build coordinator" }).dblClick();
+    const input = screen.getByRole("textbox", { name: "Bot name" });
+    await expect.element(input).toHaveValue("Build coordinator");
+    await input.fill("  Release coordinator  ");
+    await userEvent.keyboard("{Enter}");
+    expect(botProfile.save).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "environment",
+      input: { threadId: "thread", name: "Release coordinator", expectedCharterRev: 4 },
+    });
+    expect(persisted.title).toBe("Original conversation");
+  } finally {
+    botProfile.active = false;
+  }
+});
 
 it.each(["blur", "Enter"] as const)(
   "preserves a concurrent title update when an untouched rename ends with %s",

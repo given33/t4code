@@ -1,3 +1,4 @@
+import { useChatThreads } from "../home/useChatThreads";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -196,7 +197,8 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     baseFontSize: appearance.baseFontSize,
     fontScale,
   });
-  const threads = useAtomValue(steadyNavigationThreadShellsAtom);
+  const loadedThreads = useAtomValue(steadyNavigationThreadShellsAtom);
+  const threads = useChatThreads(loadedThreads);
   const configs = useAtomValue(environmentServerConfigsAtom);
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const queuedThreadKeys = useAtomValue(queuedThreadKeysAtom);
@@ -249,7 +251,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   const listedSettled = sections.settled.filter(olderSettledShelf.isListed);
   const olderSettledFailed = useOlderSettledShelfGrowth(olderSettledShelf, listedSettled);
   const visibleSettled = listedSettled.slice(0, settledVisibleCount);
-  const settledCount = sections.settled.length + olderSettledShelf.unloadedCount(threads);
+  const settledCount = sections.settled.length + olderSettledShelf.unloadedCount(loadedThreads);
   const activeAutoSorted = workingShelfEnabled || boringSidebarEnabled;
   const planners = useMemo(() => {
     const planner = (section: "pinned" | "active") =>

@@ -1,3 +1,4 @@
+import { useChatThreads } from "./useChatThreads";
 import { AndroidHomeFabLayout } from "./AndroidHomeFab";
 import { environmentOrderAtom } from "../../state/use-environment-order";
 import { useAtomValue } from "@effect/atom-react";
@@ -84,12 +85,11 @@ export function HomeRouteScreen() {
   useThreadListOnScreen(
     visible && !searching && (!layout.usesSplitView || Boolean(nativePrimaryColumn)),
   );
-  const threads = useLaunchingThreads(
-    useAtomValueWhileVisible(
-      searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
-      visible,
-    ),
+  const loadedThreads = useAtomValueWhileVisible(
+    searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
+    visible,
   );
+  const threads = useLaunchingThreads(useChatThreads(loadedThreads));
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
@@ -337,6 +337,7 @@ export function HomeRouteScreen() {
         selectedProjectKeys={selectedProjectKeys}
         selection={effectiveSelection}
         threads={threads}
+        loadedThreads={loadedThreads}
         visible={visible}
       />
     </AndroidHomeFabLayout>

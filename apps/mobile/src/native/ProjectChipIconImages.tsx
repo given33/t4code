@@ -1,19 +1,22 @@
-import type { ProjectIconColor } from "@t3tools/contracts/project";
+import { renderBotWinkfoldSvg } from "@t3tools/client-runtime/t4/bot-avatar";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
 import { useRef, useSyncExternalStore } from "react";
 import { Platform, View } from "react-native";
-import Svg, { Rect, Text } from "react-native-svg";
+import Svg, { Rect, SvgXml, Text } from "react-native-svg";
 import { useResolveClassNames } from "uniwind";
 
+import { AVATAR_SURFACE_CLASSES, type botChipGlyph } from "../lib/botAvatar";
 import { countGlyphs, projectIconColorClassNames, type ProjectIconGlyph } from "../lib/projectIcon";
 
 const TILE_SIZE = 48;
 
+type ChipGlyph = ProjectIconGlyph | ReturnType<typeof botChipGlyph>;
+
 interface PendingTile {
   readonly key: string;
-  readonly glyph: ProjectIconGlyph;
+  readonly glyph: ChipGlyph;
   readonly promise: Promise<string>;
   readonly resolve: (uri: string) => void;
   readonly reject: () => void;
@@ -23,15 +26,8 @@ const tiles = new Map<string, PendingTile>();
 let pendingTiles: ReadonlyArray<PendingTile> = [];
 const listeners = new Set<() => void>();
 
-export function projectGlyphKey(glyph: ProjectIconGlyph): string {
-  return JSON.stringify(
-    glyph.kind === "emoji" ? ["emoji", glyph.emoji] : ["monogram", glyph.text, glyph.color],
-  );
-}
-
-function decodeGlyphKey(key: string): ProjectIconGlyph {
-  const [kind, text, color] = JSON.parse(key) as [string, string, ProjectIconColor];
-  return kind === "emoji" ? { kind: "emoji", emoji: text } : { kind: "monogram", text, color };
+export function projectGlyphKey(glyph: ChipGlyph): string {
+  return JSON.stringify(glyph);
 }
 
 function rasterize(key: string): Promise<string> {
@@ -43,7 +39,7 @@ function rasterize(key: string): Promise<string> {
     resolve = done;
     reject = fail;
   });
-  const tile = { key, glyph: decodeGlyphKey(key), promise, resolve, reject };
+  const tile = { key, glyph: JSON.parse(key) as ChipGlyph, promise, resolve, reject };
   tiles.set(key, tile);
   pendingTiles = [...pendingTiles, tile];
   queueMicrotask(notify);
@@ -104,6 +100,7 @@ function captureTile(svg: Svg, tile: PendingTile) {
 }
 
 function GlyphCapture(props: { readonly tile: PendingTile }) {
+  const glyph = props.tile.glyph;
   const started = useRef(false);
   const capture = (svg: Svg | null) => {
     if (!svg || started.current) return;
@@ -115,29 +112,51 @@ function GlyphCapture(props: { readonly tile: PendingTile }) {
       pointerEvents="none"
       style={{ position: "absolute", left: -TILE_SIZE * 4, top: 0, opacity: 0 }}
     >
-      <Svg ref={capture} width={TILE_SIZE} height={TILE_SIZE}>
-        {props.tile.glyph.kind === "emoji" ? (
-          <Text
-            x={TILE_SIZE / 2}
-            y={TILE_SIZE * 0.8}
-            textAnchor="middle"
-            fontSize={TILE_SIZE * 0.8}
-          >
-            {props.tile.glyph.emoji}
-          </Text>
-        ) : (
-          <MonogramTile text={props.tile.glyph.text} color={props.tile.glyph.color} />
-        )}
-      </Svg>
+      {glyph.kind === "winkfold" ? (
+        <SvgXml
+          xml={renderBotWinkfoldSvg({
+            avatarId: glyph.avatarId,
+            bgColor: glyph.bgColor,
+            size: TILE_SIZE,
+          })}
+          override={{ ref: capture, width: TILE_SIZE, height: TILE_SIZE }}
+        />
+      ) : (
+        <Svg ref={capture} width={TILE_SIZE} height={TILE_SIZE}>
+          {glyph.kind === "emoji" ? (
+            <Text
+              x={TILE_SIZE / 2}
+              y={TILE_SIZE * 0.8}
+              textAnchor="middle"
+              fontSize={TILE_SIZE * 0.8}
+            >
+              {glyph.emoji}
+            </Text>
+          ) : (
+            <MonogramTile glyph={glyph} />
+          )}
+        </Svg>
+      )}
     </View>
   );
 }
 
-function MonogramTile(props: { readonly text: string; readonly color: ProjectIconColor }) {
-  const classNames = projectIconColorClassNames(props.color);
-  const background = useResolveClassNames(classNames.background);
-  const foreground = useResolveClassNames(`font-mono ${classNames.text}`);
-  const fontSize = TILE_SIZE * (countGlyphs(props.text) === 1 ? 0.6 : 0.515625);
+function MonogramTile({
+  glyph,
+}: {
+  readonly glyph: Extract<ChipGlyph, { kind: "monogram" | "bot-monogram" }>;
+}) {
+  const classNames =
+    glyph.kind === "monogram"
+      ? projectIconColorClassNames(glyph.color)
+      : AVATAR_SURFACE_CLASSES[glyph.color];
+  const background = useResolveClassNames(
+    "surface" in classNames ? classNames.surface : classNames.background,
+  );
+  const foreground = useResolveClassNames(
+    `${glyph.kind === "monogram" ? "font-mono" : "font-t3-bold"} ${classNames.text}`,
+  );
+  const fontSize = TILE_SIZE * (countGlyphs(glyph.text) === 1 ? 0.6 : 0.515625);
   return (
     <>
       <Rect
@@ -155,7 +174,7 @@ function MonogramTile(props: { readonly text: string; readonly color: ProjectIco
         fontWeight="700"
         fontSize={fontSize}
       >
-        {props.text}
+        {glyph.text}
       </Text>
     </>
   );

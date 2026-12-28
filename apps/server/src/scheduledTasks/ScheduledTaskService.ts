@@ -90,6 +90,7 @@ import {
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import { MAX_OVERDUE_ARM_MS } from "../orchestration-v2/usageLimitRecovery.ts";
 import {
+  MISSED_FIXED_TIME_ERROR,
   currentFixedTimeSlot,
   isMissedFixedTimeRun,
   isSameSchedule,
@@ -1610,7 +1611,13 @@ export const layer = Layer.effect(
               ),
             ))
           ) {
-            yield* rescheduleMissedRun(active, startedAt, "previous steer still unread");
+            yield* rescheduleMissedRun(
+              active,
+              startedAt,
+              "previous steer still unread",
+              undefined,
+              true,
+            );
             return { task: active, threadId: null, dispatchFailed: false };
           }
           const occurrence = yield* unfinishedOccurrence(
@@ -1657,6 +1664,7 @@ export const layer = Layer.effect(
                   ? "previous occurrence still awaiting background work"
                   : "previous occurrence still queued",
               occurrence.state === "held" ? HELD_OCCURRENCE_ERROR : undefined,
+              !steered && occurrence.state !== "held",
             );
             return { task: active, threadId: null, dispatchFailed: false };
           }
@@ -1665,7 +1673,13 @@ export const layer = Layer.effect(
               Effect.orElseSucceed(() => false),
             )
           ) {
-            yield* rescheduleMissedRun(active, startedAt, "thread waits for its usage limit reset");
+            yield* rescheduleMissedRun(
+              active,
+              startedAt,
+              "thread waits for its usage limit reset",
+              undefined,
+              true,
+            );
             return { task: active, threadId: null, dispatchFailed: false };
           }
         }
@@ -1999,6 +2013,7 @@ export const layer = Layer.effect(
       now: DateTime.DateTime,
       reason = "missed",
       runError?: string,
+      skippedByPriorWork = false,
     ) {
       const next = nextRunAt(task, now, task.nextRunAt);
       yield* Effect.logInfo("Skipping schedule task run", {
@@ -2032,7 +2047,12 @@ export const layer = Layer.effect(
           taskError("Could not reschedule missed schedule task run.", { taskId: task.id, cause }),
         ),
       );
-      if (updated.length > 0) yield* notifyChanged;
+      if (updated.length > 0) {
+        if (skippedByPriorWork && task.nextRunAt && next) {
+          yield* botTurnHooks.recordSkippedSlot({ taskId: task.id, slot: task.nextRunAt, next });
+        }
+        yield* notifyChanged;
+      }
     });
 
     const slotCorrections = makeSlotCorrections();
@@ -2141,12 +2161,7 @@ export const layer = Layer.effect(
                 ? currentFixedTimeSlot(task.schedule, now)
                 : dueAt;
               return slot === null
-                ? rescheduleMissedRun(
-                    task,
-                    now,
-                    "missed",
-                    "Missed a scheduled run because the server was not running at that time.",
-                  )
+                ? rescheduleMissedRun(task, now, "missed", MISSED_FIXED_TIME_ERROR)
                 : runTask(task, "scheduled", undefined, slot);
             }).pipe(
               Effect.catch((cause) =>

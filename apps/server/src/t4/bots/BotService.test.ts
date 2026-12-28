@@ -1,3 +1,4 @@
+import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -55,6 +56,7 @@ import { ThreadToolkit } from "../../mcp/toolkits/thread/tools.ts";
 import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
+import { MISSED_FIXED_TIME_ERROR } from "../../scheduledTasks/Schedule.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
@@ -224,6 +226,447 @@ const callBotTool = <N extends keyof typeof BotToolkit.BotToolkit.tools>(
       };
     }),
   );
+
+const scheduledPeer = Effect.fn("BotTest.scheduledPeer")(function* (
+  ownerMode: "observe" | "bounded" | "autonomous" = "bounded",
+) {
+  const owner = yield* createThread("owner");
+  const peer = yield* createThread("specialist");
+  const bots = yield* BotService.BotService;
+  yield* bots.upsertBot({ threadId: owner.id, name: "Coordinator", autonomyLevel: ownerMode });
+  const reactor = yield* BotSentinelReactor.BotSentinelReactor;
+  const core = yield* SqlClient.SqlClient;
+  const now = DateTime.formatIso(yield* DateTime.now);
+  yield* core`INSERT INTO scheduled_tasks
+    (task_id,title,prompt,enabled,schedule_json,project_id,thread_id,workspace_strategy_json,
+    model_selection_json,runtime_mode,interaction_mode,created_by,creation_source,created_at,updated_at,
+    last_run_status,run_count)
+    VALUES ('daily','Daily check','private schedule body',1,'{"type":"interval"}',${peer.projectId},${peer.id},
+    '{}','{}','auto','default','user','web',${now},${now},'succeeded',0)`;
+  const status = () =>
+    bots.sentinelStatusAsBot(owner.id, null, {}).pipe(Effect.map((r) => r.followUps ?? []));
+  return { owner, peer, bots, core, reactor, status };
+});
+
+it.effect(
+  "detects a stalled scheduled peer despite new enqueues, rechecks once and retires on recovery",
+  () =>
+    Effect.gen(function* () {
+      const { owner, peer, core, reactor, status, bots } = yield* scheduledPeer("autonomous");
+      const run = yield* sendMessage(peer.id, "scheduled-task-message:daily:0:scheduled");
+      yield* updateRun(peer.id, run.id, { status: "running", startedAt: yield* DateTime.now });
+      yield* reactor.sweep();
+      yield* TestClock.adjust("14 minutes");
+      yield* reactor.sweep();
+      expect(yield* wakeMessages(owner.id)).toHaveLength(0);
+      const queued = yield* sendMessage(peer.id, "scheduled-task-message:daily:1:scheduled");
+      yield* TestClock.adjust("1 minute");
+      yield* Effect.all([reactor.sweep(), reactor.sweep()], { concurrency: 2 });
+      const messages = yield* wakeMessages(owner.id);
+      expect(messages).toHaveLength(1);
+      expect(messages[0]?.text).toContain("No progress");
+      expect(messages[0]?.text).not.toContain("private schedule body");
+      expect(yield* status()).toContainEqual(
+        expect.objectContaining({
+          issue: "stalled",
+          queued: 1,
+          subjectThreadId: peer.id,
+          ownerThreadId: owner.id,
+        }),
+      );
+      yield* updateRun(owner.id, messages[0]!.runId!, {
+        status: "completed",
+        completedAt: yield* DateTime.now,
+      });
+      yield* TestClock.adjust("16 minutes");
+      yield* reactor.sweep();
+      expect(yield* wakeMessages(owner.id)).toHaveLength(2);
+      yield* TestClock.adjust("16 minutes");
+      yield* reactor.sweep();
+      expect(
+        (yield* bots.getSnapshot()).inbox.filter((i) => i.resolutionStatus === "open"),
+      ).toHaveLength(1);
+      yield* updateRun(peer.id, run.id, { status: "completed", completedAt: yield* DateTime.now });
+      yield* updateRun(peer.id, queued.id, {
+        status: "completed",
+        completedAt: yield* DateTime.now,
+      });
+      yield* TestClock.adjust("2 minutes");
+      yield* reactor.sweep();
+      expect((yield* status()).filter((r) => r.issue !== null)).toEqual([]);
+      expect(
+        (yield* bots.getSnapshot()).inbox.filter((i) => i.resolutionStatus === "open"),
+      ).toHaveLength(0);
+      expect(yield* wakeMessages(owner.id)).toHaveLength(2);
+      expect(
+        yield* core`SELECT run_id FROM orchestration_v2_projection_runs WHERE thread_id=${peer.id}`,
+      ).toHaveLength(2);
+    }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect("sees queued work behind a waiting specialist, ignoring only the held entry", () =>
+  Effect.gen(function* () {
+    const { owner, peer, reactor, status, bots } = yield* scheduledPeer("observe");
+    yield* bots.upsertBot({ threadId: peer.id, name: "Duty" });
+    const active = yield* sendMessage(peer.id, "approval");
+    const queued = yield* sendMessage(peer.id, "scheduled-task-message:daily:0:scheduled");
+    const held = yield* sendMessage(peer.id, "paused");
+    yield* updateRun(peer.id, held.id, { status: "queued", queueHeld: true });
+    yield* updateRun(peer.id, queued.id, { status: "queued", queueHeld: false });
+    yield* updateRun(peer.id, active.id, { status: "waiting" });
+    yield* TestClock.adjust("16 minutes");
+    yield* reactor.sweep();
+    expect(yield* status()).toContainEqual(
+      expect.objectContaining({
+        issue: "backlog",
+        ownerThreadId: owner.id,
+        subjectThreadId: peer.id,
+        queued: 1,
+      }),
+    );
+    yield* bots.upsertBot({ threadId: peer.id, enabled: false });
+    yield* updateRun(peer.id, active.id, { status: "running" });
+    yield* TestClock.adjust("16 minutes");
+    yield* reactor.sweep();
+    expect(yield* status()).toContainEqual(
+      expect.objectContaining({ issue: "stalled", queued: 1 }),
+    );
+    expect(yield* wakeMessages(peer.id)).toEqual([]);
+  }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect("reports its own blocked schedule locally without waking itself", () =>
+  Effect.gen(function* () {
+    const { owner, reactor, status, bots, core } = yield* scheduledPeer("autonomous");
+    yield* core`UPDATE scheduled_tasks SET thread_id=${owner.id}`;
+    const active = yield* sendMessage(owner.id, "scheduled-task-message:daily:0:scheduled");
+    yield* updateRun(owner.id, active.id, { status: "running" });
+    yield* TestClock.adjust("16 minutes");
+    yield* reactor.sweep();
+    expect(yield* status()).toContainEqual(
+      expect.objectContaining({ issue: "stalled", ownerThreadId: owner.id }),
+    );
+    yield* TestClock.adjust("31 minutes");
+    yield* reactor.sweep();
+    expect((yield* bots.getSnapshot()).inbox).toHaveLength(1);
+    expect(yield* wakeMessages(owner.id)).toEqual([]);
+  }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect("preserves a missed slot through rescheduling and alerts once for each missed day", () =>
+  Effect.gen(function* () {
+    const { owner, reactor, bots, core } = yield* scheduledPeer("autonomous");
+    const other = ProjectId.make("another");
+    yield* bots.upsertBot({ threadId: owner.id, assignedProjectIds: [other, owner.projectId] });
+    yield* core`UPDATE scheduled_tasks SET last_run_status='failed',last_run_error=${MISSED_FIXED_TIME_ERROR},next_run_at='1970-01-02T00:00:00.000Z'`;
+    yield* reactor.sweep();
+    const messages = yield* wakeMessages(owner.id);
+    expect(messages).toHaveLength(1);
+    yield* updateRun(owner.id, messages[0]!.runId!, {
+      status: "completed",
+      completedAt: yield* DateTime.now,
+    });
+    yield* TestClock.adjust("16 minutes");
+    yield* reactor.sweep();
+    yield* TestClock.adjust("16 minutes");
+    yield* reactor.sweep();
+    expect(yield* wakeMessages(owner.id)).toHaveLength(1);
+    expect((yield* bots.getSnapshot()).inbox).toEqual([]);
+    yield* core`UPDATE scheduled_tasks SET next_run_at='1970-01-03T00:00:00.000Z'`;
+    yield* TestClock.adjust("1 day");
+    yield* reactor.sweep();
+    expect(yield* wakeMessages(owner.id)).toHaveLength(2);
+  }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect("retains a skipped occurrence with no run count change and retires it on recovery", () =>
+  Effect.gen(function* () {
+    const { core, reactor, status } = yield* scheduledPeer("observe");
+    const hooks = yield* BotTurnHooks.BotTurnHooks;
+    const next = "1970-01-02T00:00:00.000Z";
+    yield* core`UPDATE scheduled_tasks SET next_run_at=${next}`;
+    yield* hooks.recordSkippedSlot({ taskId: "daily", slot: "1970-01-01T00:00:00.000Z", next });
+    yield* reactor.sweep();
+    const [missed] = yield* status();
+    expect(missed?.issue).toBe("missed");
+    yield* TestClock.adjust("5 minutes");
+    yield* reactor.sweep();
+    expect(yield* status()).toEqual([missed]);
+    const later = "1970-01-02T00:01:00.000Z";
+    yield* hooks.recordSkippedSlot({
+      taskId: "daily",
+      slot: "1970-01-01T00:01:00.000Z",
+      next: later,
+    });
+    yield* core`UPDATE scheduled_tasks SET next_run_at=${later}`;
+    yield* TestClock.adjust("1 minute");
+    yield* reactor.sweep();
+    expect((yield* (yield* BotService.BotService).getSnapshot()).inbox).toHaveLength(1);
+    yield* core`UPDATE scheduled_tasks SET next_run_at='1970-01-03T00:00:00.000Z',run_count=1`;
+    yield* TestClock.adjust("5 minutes");
+    yield* reactor.sweep();
+    expect((yield* status())[0]?.issue).toBeNull();
+  }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect("does not silence unrelated follow-ups when the coordinator stops a different run", () =>
+  Effect.gen(function* () {
+    const { owner, peer, reactor, bots } = yield* scheduledPeer();
+    yield* sendMessage(owner.id, "unrelated");
+    const peerRun = yield* sendMessage(peer.id, "stale");
+    yield* updateRun(peer.id, peerRun.id, { status: "running" });
+    yield* TestClock.adjust("16 minutes");
+    yield* reactor.sweep();
+    expect(yield* wakeMessages(owner.id)).toHaveLength(0);
+    yield* TestClock.adjust("1 minute");
+    yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+      type: "thread.stop",
+      threadId: owner.id,
+      commandId: CommandId.make("stop-other"),
+    });
+    yield* TestClock.adjust("31 minutes");
+    yield* reactor.sweep();
+    expect((yield* bots.getSnapshot()).inbox).toContainEqual(
+      expect.objectContaining({ botThreadId: owner.id, resolutionStatus: "open" }),
+    );
+  }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect("backs off on quota and never replays a rejected health command ID", () =>
+  Effect.gen(function* () {
+    const { owner, peer, core, reactor, bots, status } = yield* scheduledPeer();
+    yield* bots.upsertBot({ threadId: owner.id, maxWakesPerHour: 1 });
+    const run = yield* sendMessage(peer.id, "slow");
+    yield* updateRun(peer.id, run.id, { status: "running" });
+    const reserved = yield* bots.reserveWakeSlot({
+      botThreadId: owner.id,
+      messageId: MessageId.make("slot"),
+      sentinelId: null,
+      trustLevel: "untrusted_external",
+    });
+    if (!reserved.allowed) throw new Error("Expected wake reservation");
+    yield* TestClock.adjust("45 minutes");
+    yield* reactor.sweep();
+    const sql = yield* (yield* T4Sqlite.T4Sqlite).getClient;
+    const [row] = yield* sql<{
+      incident_id: string;
+    }>`SELECT incident_id FROM t4_bot_follow_ups WHERE issue='stalled'`;
+    const firstTag = "health:" + row!.incident_id + ":initial";
+    yield* reserved.release;
+    const [prior] = yield* status();
+    yield* TestClock.adjust("5 minutes");
+    yield* reactor.sweep();
+    expect((yield* status())[0]).toEqual(prior);
+    expect(yield* wakeMessages(owner.id)).toEqual([]);
+    yield* TestClock.adjust("11 minutes");
+    const orch = yield* Orchestrator.OrchestratorV2;
+    const rejectedAt = DateTime.formatIso(yield* DateTime.now);
+    const dispatch = vi.spyOn(orch, "dispatch").mockImplementationOnce((cmd) =>
+      core`INSERT INTO orchestration_command_receipts(command_id,command_type,aggregate_kind,aggregate_id,accepted_at,result_sequence,status)
+      VALUES(${cmd.commandId},${cmd.type},'thread',${owner.id},${rejectedAt},1,'rejected')`.pipe(
+        Effect.orDie,
+        Effect.andThen(
+          Effect.fail(
+            new Orchestrator.OrchestratorCommandRejectedError({
+              commandId: cmd.commandId,
+              commandType: cmd.type,
+            }),
+          ),
+        ),
+      ),
+    );
+    try {
+      yield* reactor.sweep();
+      expect(dispatch).toHaveBeenCalledOnce();
+      expect((yield* bots.getSnapshot()).bots[0]?.wakesLastHour).toBe(0);
+    } finally {
+      dispatch.mockRestore();
+    }
+    yield* TestClock.adjust("2 minutes");
+    yield* reactor.sweep();
+    const wakes = yield* wakeMessages(owner.id);
+    expect(wakes.map((m) => m.id)).toEqual(["message:t4-bot-wake:" + firstTag + ":retry:1"]);
+    expect((yield* bots.getSnapshot()).bots[0]?.wakesLastHour).toBe(1);
+  }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect(
+  "never wakes a manually stopped owner or an intentionally held follow-up after restart",
+  () =>
+    Effect.gen(function* () {
+      const { owner, peer, reactor, status } = yield* scheduledPeer();
+      const run = yield* sendMessage(peer.id, "held-peer");
+      yield* updateRun(peer.id, run.id, { status: "queued", queueHeld: true });
+      yield* TestClock.adjust("20 minutes");
+      yield* reactor.sweep();
+      expect(yield* wakeMessages(owner.id)).toHaveLength(0);
+      yield* updateRun(peer.id, run.id, { status: "queued", queueHeld: false });
+      yield* TestClock.adjust("2 minutes");
+      yield* reactor.sweep();
+      expect(yield* status()).toContainEqual(expect.objectContaining({ issue: "backlog" }));
+      const messages = yield* wakeMessages(owner.id);
+      expect(messages).toHaveLength(1);
+      expect(messages[0]!.text).toContain('trust="untrusted_external"');
+      yield* TestClock.adjust("1 minute");
+      const orch = yield* Orchestrator.OrchestratorV2;
+      yield* orch.dispatch({
+        type: "thread.stop",
+        threadId: owner.id,
+        commandId: CommandId.make("stop-owner"),
+      });
+      yield* TestClock.adjust("40 minutes");
+      yield* Effect.gen(function* () {
+        const restarted = yield* BotSentinelReactor.BotSentinelReactor;
+        yield* restarted.sweep();
+      }).pipe(Effect.provide(BotSentinelReactor.layer));
+      expect(yield* wakeMessages(owner.id)).toHaveLength(1);
+      expect((yield* (yield* BotService.BotService).getSnapshot()).inbox).toHaveLength(0);
+    }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect("tracks a specialist child under its receiving Bot even without a local wait", () =>
+  Effect.gen(function* () {
+    const { owner, bots, reactor, status } = yield* scheduledPeer("observe");
+    const receiver = yield* createThread("receiver");
+    yield* bots.upsertBot({ threadId: receiver.id, name: "Receiver", autonomyLevel: "observe" });
+    const child = yield* createThread("worker");
+    const doc = yield* (yield* ProjectionStore.ProjectionStoreV2).getThread(child.id);
+    yield* (yield* EventSink.EventSinkV2).write({
+      events: [
+        {
+          id: EventId.make("assign:worker"),
+          type: "thread.metadata-updated",
+          threadId: child.id,
+          providerInstanceId: instanceId,
+          occurredAt: yield* DateTime.now,
+          payload: {
+            ...doc,
+            lineage: {
+              parentThreadId: receiver.id,
+              rootThreadId: receiver.id,
+              relationshipToParent: "subagent",
+            },
+            tags: [T4_BOT_TASK_THREAD_TAG],
+          },
+        },
+      ],
+    });
+    const run = yield* sendMessage(child.id, "handoff");
+    yield* updateRun(child.id, run.id, { status: "running", startedAt: yield* DateTime.now });
+    yield* TestClock.adjust("16 minutes");
+    yield* reactor.sweep();
+    expect((yield* status()).some((row) => row.subjectThreadId === child.id)).toBe(false);
+    const received = yield* bots.sentinelStatusAsBot(receiver.id, null, {});
+    expect(received.followUps).toContainEqual(
+      expect.objectContaining({
+        issue: "stalled",
+        ownerThreadId: receiver.id,
+        subjectThreadId: child.id,
+      }),
+    );
+    expect((yield* bots.getSnapshot()).inbox.map((i) => i.botThreadId)).toEqual([receiver.id]);
+    expect((yield* bots.sentinelStatusAsBot(child.id, null, {})).followUps).toEqual(
+      received.followUps,
+    );
+    const sql = yield* (yield* T4Sqlite.T4Sqlite).getClient;
+    const now = DateTime.formatIso(yield* DateTime.now);
+    yield* sql`INSERT INTO t4_thread_tasks(id,subscriber_thread_id,subscriber_project_id,target_thread_id,target_project_id,state,created_at,updated_at,expires_at)
+       VALUES('nested',${child.id},${child.projectId},${owner.id},${owner.projectId},'working',${now},${now},${now})`;
+    expect((yield* bots.getSnapshot()).dispatchedTasks).toMatchObject([
+      { botThreadId: receiver.id, targetThreadId: owner.id },
+    ]);
+    yield* sql`DELETE FROM t4_thread_tasks WHERE id='nested'`;
+    yield* bots.upsertBot({
+      threadId: receiver.id,
+      assignedProjectIds: [ProjectId.make("different")],
+    });
+    expect((yield* bots.sentinelStatusAsBot(receiver.id, null, {})).followUps).toEqual([]);
+    yield* TestClock.adjust("2 minutes");
+    yield* reactor.sweep();
+    expect(
+      (yield* bots.getSnapshot()).inbox.filter((i) => i.resolutionStatus === "open"),
+    ).toHaveLength(0);
+    expect(yield* wakeMessages(owner.id)).toHaveLength(0);
+  }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect("counts distinct failures, flags missed schedules and keeps observation passive", () =>
+  Effect.gen(function* () {
+    const { owner, core, reactor, status, bots } = yield* scheduledPeer("observe");
+    for (const n of [1, 1, 2, 3]) {
+      yield* TestClock.adjust("2 minutes");
+      yield* core`UPDATE scheduled_tasks SET last_run_at=${DateTime.formatIso(yield* DateTime.now)},last_run_status='failed',run_count=${n}`;
+      yield* reactor.sweep();
+      expect((yield* status())[0]).toMatchObject({
+        failures: n,
+        issue: n === 3 ? "failures" : null,
+      });
+    }
+    expect(
+      (yield* bots.getSnapshot()).inbox.filter((i) => i.resolutionStatus === "open"),
+    ).toHaveLength(1);
+    yield* core`UPDATE scheduled_tasks SET last_run_status='succeeded',run_count=4,next_run_at=${DateTime.formatIso(yield* DateTime.now)}`;
+    yield* TestClock.adjust("16 minutes");
+    yield* reactor.sweep();
+    expect((yield* status())[0]).toMatchObject({ failures: 0, issue: "missed" });
+    expect(
+      (yield* bots.getSnapshot()).inbox.filter((i) => i.resolutionStatus === "open"),
+    ).toHaveLength(1);
+    // T3 rolls a missed slot forward before the first post-restart scan, without incrementing run_count.
+    yield* core`UPDATE scheduled_tasks SET last_run_status='failed', last_run_error=${MISSED_FIXED_TIME_ERROR},next_run_at='2030-01-01T00:00:00.000Z'`;
+    yield* TestClock.adjust("1 minute");
+    yield* reactor.sweep();
+    expect((yield* status())[0]).toMatchObject({ failures: 0, issue: "missed" });
+    expect(
+      (yield* bots.getSnapshot()).inbox.filter((i) => i.resolutionStatus === "open"),
+    ).toHaveLength(1);
+    yield* core`UPDATE scheduled_tasks SET enabled=0`;
+    yield* TestClock.adjust("2 minutes");
+    yield* reactor.sweep();
+    expect(yield* status()).toEqual([]);
+    expect(
+      (yield* bots.getSnapshot()).inbox.filter((i) => i.resolutionStatus === "open"),
+    ).toHaveLength(0);
+    expect(yield* wakeMessages(owner.id)).toHaveLength(0);
+  }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect(
+  "follows dated commitments through postponement and completion without taking unrelated todos",
+  () =>
+    Effect.gen(function* () {
+      const { owner, peer, reactor, status, bots } = yield* scheduledPeer("observe");
+      const sql = yield* (yield* T4Sqlite.T4Sqlite).getClient;
+      for (const id of [owner.id, peer.id]) {
+        yield* sql`INSERT INTO t4_project_todos(id,project_id,title,linked_thread_id,due_date,kind,created_at,updated_at)
+       VALUES(${id},${peer.projectId},'Check delivery',${id},'1969-12-30','todo','a','a')`;
+      }
+      yield* reactor.sweep();
+      const tracked = () =>
+        status().pipe(
+          Effect.map((rows) => rows.filter((row) => row.sourceKey.startsWith("todo:"))),
+        );
+      expect(yield* tracked()).toMatchObject([
+        {
+          ownerThreadId: owner.id,
+          issue: "due",
+          dueAt: expect.any(String),
+          nextReviewAt: expect.any(String),
+        },
+      ]);
+      yield* sql`UPDATE t4_project_todos SET due_date='2080-01-01'`;
+      yield* TestClock.adjust("2 minutes");
+      yield* reactor.sweep();
+      expect(yield* tracked()).toMatchObject([{ issue: null }]);
+      expect(
+        (yield* bots.getSnapshot()).inbox.filter((i) => i.resolutionStatus === "open"),
+      ).toEqual([]);
+      yield* sql`UPDATE t4_project_todos SET completed_at='done'`;
+      yield* TestClock.adjust("2 minutes");
+      yield* reactor.sweep();
+      expect(yield* tracked()).toEqual([]);
+    }).pipe(Effect.provide(makeBotTestLayer())),
+);
 
 it.effect(
   "injects Charter + PinBoard once per session, preserves prefix cache across turns, and enforces PinBoard CAS + Undo",
@@ -1814,6 +2257,34 @@ it.effect(
         message: expect.stringContaining("Untrusted Ingress Guard"),
       });
     }).pipe(Effect.provide(makeRealMcpBotTestLayer())),
+);
+
+it.effect("renames only the Bot profile and rejects a stale rename after demotion", () =>
+  Effect.gen(function* () {
+    const { owner, bots } = yield* scheduledPeer();
+    const projectId = ProjectId.make("governed");
+    const { bot } = yield* bots.upsertBot({
+      threadId: owner.id,
+      projectId,
+      assignedProjectIds: [],
+      charterMd: "Keep watch",
+    });
+    const rename = { threadId: owner.id, name: "Night shift", expectedCharterRev: bot.charterRev };
+    yield* bots.upsertBot(rename);
+    expect((yield* bots.getSnapshot()).bots[0]).toMatchObject({
+      name: rename.name,
+      slug: bot.slug,
+      projectId,
+      assignedProjectIds: [],
+      charterMd: bot.charterMd,
+    });
+    expect(
+      (yield* (yield* ProjectionStore.ProjectionStoreV2).getThreadShell(owner.id))?.title,
+    ).toBe(owner.title);
+    yield* bots.demoteBot({ threadId: owner.id, remove: true });
+    expect((yield* Effect.result(bots.upsertBot(rename)))._tag).toBe("Failure");
+    expect((yield* bots.getSnapshot()).bots).toEqual([]);
+  }).pipe(Effect.provide(makeBotTestLayer())),
 );
 
 it.effect(

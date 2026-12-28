@@ -168,6 +168,8 @@ function observeInbox(
  * its own memo boundary to preserve the list's identity during unrelated navigation renders.
  */
 export function useThreadList(input: {
+  // Server shelf totals include loaded Bot roots even when the chat list hides them.
+  readonly loadedThreads: LayoutInput["threads"];
   readonly threads: LayoutInput["threads"];
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
   readonly environmentId: EnvironmentId | null;
@@ -343,7 +345,7 @@ export function useThreadList(input: {
         toggledGroupKeys: input.toggledGroupKeys,
         isListedSettled: isListed,
         unloadedSettledCount: unloadedCount(
-          threads.filter(
+          input.loadedThreads.filter(
             (thread) =>
               thread.archivedAt === null &&
               scopes.some(
@@ -357,6 +359,7 @@ export function useThreadList(input: {
     [
       input.pendingOrder,
       threads,
+      input.loadedThreads,
       input.environmentId,
       input.projectRefs,
       input.searchQuery,

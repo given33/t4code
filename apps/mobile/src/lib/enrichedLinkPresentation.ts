@@ -59,6 +59,28 @@ export interface ThreadChipTarget {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly link: boolean;
+  readonly botOnly?: true;
+}
+
+export function contextThreadChipTargets(
+  records: ReadonlyArray<ComposerContextRecord> | undefined,
+  surface: "editor" | "message",
+): ReadonlyArray<ThreadChipTarget> {
+  const targets: ThreadChipTarget[] = [];
+  for (const record of records ?? []) {
+    if (record.kind !== "thread" || !("threadId" in record)) continue;
+    targets.push({
+      href:
+        surface === "editor"
+          ? record.contextId
+          : formatComposerContextHref("thread", record.contextId),
+      environmentId: record.environmentId,
+      threadId: record.threadId,
+      link: false,
+      ...(surface === "editor" || record.isBot ? { botOnly: true } : {}),
+    });
+  }
+  return targets;
 }
 
 export function threadChipTargets(
@@ -80,15 +102,8 @@ export function threadChipTargets(
       }
     }
   }
-  for (const record of records ?? []) {
-    if (record.kind !== "thread" || !("threadId" in record)) continue;
-    const href = formatComposerContextHref("thread", record.contextId);
-    targets.set(href, {
-      href,
-      environmentId: record.environmentId,
-      threadId: record.threadId,
-      link: false,
-    });
+  for (const target of contextThreadChipTargets(records, "message")) {
+    targets.set(target.href, target);
   }
   return [...targets.values()];
 }

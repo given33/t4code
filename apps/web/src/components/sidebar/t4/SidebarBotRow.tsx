@@ -125,7 +125,7 @@ export function SidebarBotRow({
           avatarText={bot.avatarText}
           avatarColor={bot.avatarColor}
           size="md"
-          status={status === "decision" ? null : status}
+          status={status}
           className={cn(
             !bot.enabled && "opacity-60 grayscale",
             status === "decision" && "ring-2 ring-warning",

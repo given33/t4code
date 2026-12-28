@@ -78,7 +78,10 @@ it.effect(
       yield* reactor.reconcileTask(first.threadTaskId);
       const wakes = (yield* orch.getThreadRecords(a!.id, ["messages"])).messages;
       expect(wakes).toHaveLength(1);
-      expect(wakes[0]?.notification?.source).toEqual({ kind: "system" });
+      expect(wakes[0]?.notification?.source).toEqual({
+        kind: "system",
+        threadTask: { round: 1, outcome: "completed" },
+      });
       expect(yield* decodePayload(wakes[0]!.text)).toMatchObject({
         outcome: "completed",
         effectiveRunId: run.id,

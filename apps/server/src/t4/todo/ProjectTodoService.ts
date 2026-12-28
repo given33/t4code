@@ -1,5 +1,50 @@
-import { buildProjectTodoBodyPreview, isValidProjectTodoDueDate, PROJECT_TODO_CALENDAR_MAX_BYTES, PROJECT_TODO_CALENDAR_MAX_ITEMS, PROJECT_TODO_DAILY_REVIEW_BUCKET_LIMIT, PROJECT_TODO_DAILY_REVIEW_MAX_BYTES, PROJECT_TODO_LIST_MAX_BYTES, PROJECT_TODO_MAX_BODY_BYTES, PROJECT_TODO_MAX_FILE_REFS, PROJECT_TODO_MAX_FILE_REF_LENGTH, PROJECT_TODO_MAX_LIST_LIMIT, PROJECT_TODO_MAX_TITLE_LENGTH, ProjectTodoConflictError, type ProjectTodoCreatedBy, type ProjectTodoCreateInput, type ProjectTodoCreateResult, type ProjectTodoDailyReviewInput, type ProjectTodoDailyReviewResult, type ProjectTodoDeleteInput, type ProjectTodoDeleteResult, type ProjectTodoError, type ProjectTodoGetInput, type ProjectTodoGetResult, ProjectTodoId, type ProjectTodoItem, type ProjectTodoKind, type ProjectTodoListInput, type ProjectTodoListResult, ProjectTodoNotFoundError, ProjectTodoOperationError, type ProjectTodoPriority, type ProjectTodoSummary, type ProjectTodoUpdateInput, type ProjectTodoUpdateResult, ProjectTodoValidationError, utf8ByteLength } from "@t3tools/contracts/t4/projectTodo";
-import { IsoDateTime, NonNegativeInt, PositiveInt, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { T4_BOT_TASK_THREAD_TAG } from "@t3tools/contracts/t4/bot";
+import {
+  buildProjectTodoBodyPreview,
+  isValidProjectTodoDueDate,
+  PROJECT_TODO_CALENDAR_MAX_BYTES,
+  PROJECT_TODO_CALENDAR_MAX_ITEMS,
+  PROJECT_TODO_DAILY_REVIEW_BUCKET_LIMIT,
+  PROJECT_TODO_DAILY_REVIEW_MAX_BYTES,
+  PROJECT_TODO_LIST_MAX_BYTES,
+  PROJECT_TODO_MAX_BODY_BYTES,
+  PROJECT_TODO_MAX_FILE_REFS,
+  PROJECT_TODO_MAX_FILE_REF_LENGTH,
+  PROJECT_TODO_MAX_LIST_LIMIT,
+  PROJECT_TODO_MAX_TITLE_LENGTH,
+  ProjectTodoConflictError,
+  type ProjectTodoCreatedBy,
+  type ProjectTodoCreateInput,
+  type ProjectTodoCreateResult,
+  type ProjectTodoDailyReviewInput,
+  type ProjectTodoDailyReviewResult,
+  type ProjectTodoDeleteInput,
+  type ProjectTodoDeleteResult,
+  type ProjectTodoError,
+  type ProjectTodoGetInput,
+  type ProjectTodoGetResult,
+  ProjectTodoId,
+  type ProjectTodoItem,
+  type ProjectTodoKind,
+  type ProjectTodoListInput,
+  type ProjectTodoListResult,
+  ProjectTodoNotFoundError,
+  ProjectTodoOperationError,
+  type ProjectTodoPriority,
+  type ProjectTodoSummary,
+  type ProjectTodoUpdateInput,
+  type ProjectTodoUpdateResult,
+  ProjectTodoValidationError,
+  utf8ByteLength,
+} from "@t3tools/contracts/t4/projectTodo";
+import {
+  IsoDateTime,
+  NonNegativeInt,
+  PositiveInt,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -219,6 +264,7 @@ export class ProjectTodoService extends Context.Service<
     ) => Effect.Effect<ProjectTodoCreateResult, ProjectTodoError>;
     readonly update: (
       input: ProjectTodoUpdateInput,
+      actor?: ProjectTodoWriteActor,
     ) => Effect.Effect<ProjectTodoUpdateResult, ProjectTodoError>;
     readonly remove: (
       input: ProjectTodoDeleteInput,
@@ -263,6 +309,32 @@ const make = Effect.gen(function* () {
       return shell;
     },
   );
+
+  const botOwner = Effect.fn("ProjectTodoService.botOwner")(function* (
+    sql: SqlClient.SqlClient,
+    source: OrchestrationV2ThreadShell,
+  ) {
+    if (
+      source.linkOrigin ||
+      source.delegatedFrom ||
+      source.archivedAt ||
+      source.handoff?.state === "departed"
+    )
+      return null;
+    const parent =
+      source.tags?.includes(T4_BOT_TASK_THREAD_TAG) &&
+      source.lineage.relationshipToParent === "subagent" &&
+      !source.lineage.sideChat
+        ? source.lineage.parentThreadId
+        : null;
+    const [row] = yield* sql<{ thread_id: ThreadId }>`SELECT thread_id FROM t4_bots
+      WHERE thread_id=${parent ?? source.id} AND enabled=1
+        AND (thread_id=${source.id} OR project_id=${source.projectId} OR assigned_project_ids_json='[]'
+          OR EXISTS(SELECT 1 FROM json_each(assigned_project_ids_json) WHERE value=${source.projectId}))`.pipe(
+      Effect.mapError(toOperationError("resolveBotOwner")),
+    );
+    return row?.thread_id ?? null;
+  });
 
   const selectRowById = Effect.fn("ProjectTodoService.selectRowById")(function* (
     sql: SqlClient.SqlClient,
@@ -602,16 +674,24 @@ const make = Effect.gen(function* () {
 
     const sourceThreadId =
       actor.sourceThreadId !== undefined ? actor.sourceThreadId : (input.sourceThreadId ?? null);
-    if (sourceThreadId !== null) {
-      yield* requireSameProjectThread(input.projectId, sourceThreadId, "sourceThreadId");
-    }
-
-    const linkedThreadId = input.linkedThreadId ?? null;
-    if (linkedThreadId !== null) {
+    const source =
+      sourceThreadId === null
+        ? null
+        : yield* requireSameProjectThread(input.projectId, sourceThreadId, "sourceThreadId");
+    const sql = yield* t4Sqlite.getClient;
+    // Resolve the default once, at creation. A subsequent explicit unlink must stick.
+    const linkedThreadId =
+      actor.createdBy === "agent" &&
+      input.linkedThreadId === undefined &&
+      kind === "todo" &&
+      dueDate &&
+      source
+        ? yield* botOwner(sql, source)
+        : (input.linkedThreadId ?? null);
+    if (input.linkedThreadId != null && linkedThreadId !== null) {
       yield* requireSameProjectThread(input.projectId, linkedThreadId, "linkedThreadId");
     }
 
-    const sql = yield* t4Sqlite.getClient;
     const nowIso = DateTime.formatIso(yield* DateTime.now);
 
     const insertResult = yield* sql`
@@ -679,7 +759,10 @@ const make = Effect.gen(function* () {
     } satisfies ProjectTodoCreateResult;
   });
 
-  const update = Effect.fn("ProjectTodoService.update")(function* (input: ProjectTodoUpdateInput) {
+  const update = Effect.fn("ProjectTodoService.update")(function* (
+    input: ProjectTodoUpdateInput,
+    actor?: ProjectTodoWriteActor,
+  ) {
     yield* requireActiveProject(input.projectId);
     const sql = yield* t4Sqlite.getClient;
 
@@ -717,10 +800,17 @@ const make = Effect.gen(function* () {
 
     let nextLinkedThreadId = current.linkedThreadId;
     if (input.linkedThreadId !== undefined) {
-      if (input.linkedThreadId !== null) {
-        yield* requireSameProjectThread(input.projectId, input.linkedThreadId, "linkedThreadId");
-      }
       nextLinkedThreadId = input.linkedThreadId;
+      if (input.linkedThreadId !== null) {
+        const source = yield* requireSameProjectThread(
+          input.projectId,
+          input.linkedThreadId,
+          "linkedThreadId",
+        );
+        if (actor?.createdBy === "agent" && actor.sourceThreadId === source.id) {
+          nextLinkedThreadId = (yield* botOwner(sql, source)) ?? source.id;
+        }
+      }
     }
 
     const nowIso = DateTime.formatIso(yield* DateTime.now);

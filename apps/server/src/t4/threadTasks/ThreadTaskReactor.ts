@@ -200,9 +200,18 @@ const make = Effect.gen(function* () {
       guidance,
     });
     const notification: OrchestrationV2Notification = {
-      source: { kind: "system" },
-      outcome: outcome === "completed" ? "completed" : outcome === "blocked" ? "updated" : "failed",
-      summary: `Thread task ${row.task_id}, round ${row.round}: ${outcome}.`,
+      source: { kind: "system", threadTask: { round: row.round, outcome } },
+      outcome:
+        outcome === "completed"
+          ? "completed"
+          : outcome === "blocked" || outcome === "redirected"
+            ? "updated"
+            : "failed",
+      summary:
+        outcome === "redirected"
+          ? `The other thread switched requests in round ${row.round}.`
+          : `Thread task, round ${row.round}: ${outcome}.`,
+      threads: [{ threadId: row.target_thread_id, ...(targetTitle ? { title: targetTitle } : {}) }],
     };
     yield* nextWake(
       sql,

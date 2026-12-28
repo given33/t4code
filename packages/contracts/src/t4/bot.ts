@@ -338,7 +338,23 @@ export const T4BotSentinelStatusInput = Schema.Struct({
 });
 export type T4BotSentinelStatusInput = typeof T4BotSentinelStatusInput.Type;
 
+export const T4BotFollowUp = Schema.Struct({
+  sourceKey: Schema.String,
+  projectId: ProjectId,
+  ownerThreadId: ThreadId,
+  subjectThreadId: Schema.NullOr(ThreadId),
+  dueAt: Schema.NullOr(IsoDateTime),
+  nextReviewAt: IsoDateTime,
+  issue: Schema.NullOr(Schema.Literals(["stalled", "backlog", "missed", "failures", "due"])),
+  evidenceAt: Schema.NullOr(IsoDateTime),
+  queued: NonNegativeInt,
+  failures: NonNegativeInt,
+  checkedAt: IsoDateTime,
+});
+export type T4BotFollowUp = typeof T4BotFollowUp.Type;
+
 export const T4BotSentinelStatusResult = Schema.Struct({
+  followUps: Schema.optional(Schema.Array(T4BotFollowUp)),
   bot: Schema.Struct({
     threadId: ThreadId,
     name: TrimmedNonEmptyString,

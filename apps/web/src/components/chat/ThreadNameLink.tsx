@@ -5,8 +5,10 @@ import { useGT } from "gt-react";
 import { use, type KeyboardEvent } from "react";
 
 import { SideThreadsOpenContext } from "../../hooks/useSideThreadTrigger";
+import { useThreadBot } from "../../state/proactiveBots";
 import { useThreadTitle } from "../../state/threadTitles";
 import { textDirection } from "../../textDirection";
+import { BotAvatarBadge } from "../t4/bots/BotAvatarBadge";
 import { InlineButton } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -22,8 +24,9 @@ export function ThreadNameLink(props: {
   const gt = useGT();
   const canOpen = use(SideThreadsOpenContext);
   const ref = threadReferenceRef(props.reference, props.environmentId);
-  const known =
-    useThreadTitle(canOpen ? ref : null, props.environmentId) ?? props.reference.title?.trim();
+  const bot = useThreadBot(ref.environmentId, ref.threadId);
+  const threadTitle = useThreadTitle(canOpen && !bot ? ref : null, props.environmentId);
+  const known = bot?.name ?? threadTitle ?? props.reference.title?.trim();
   if (!canOpen) return null;
   const title = known || gt`Open thread`;
   return (
@@ -43,6 +46,16 @@ export function ThreadNameLink(props: {
       }
       label={known ? gt`Open thread ${{ title: known }}` : gt`Open thread`}
     >
+      {bot ? (
+        <BotAvatarBadge
+          name={bot.name}
+          seed={bot.threadId}
+          avatar={bot.avatar}
+          avatarText={bot.avatarText}
+          avatarColor={bot.avatarColor}
+          size="inline"
+        />
+      ) : null}
       <span className="truncate" dir={textDirection(title)}>
         {title}
       </span>

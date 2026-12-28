@@ -1,3 +1,4 @@
+import { isBotRootThread } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
   threadGroupRowLayout,
   type ThreadGroupDestination,
@@ -40,10 +41,7 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind, ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ThreadIssueLink } from "@t3tools/contracts/issue";
-import {
-  isProviderNativeSubagentThread,
-  type ThreadGroup,
-} from "@t3tools/contracts/orchestrationV2";
+import { type ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import {
   clearComposerDraftContent,
   useHasThreadComposerDraft,
@@ -1970,11 +1968,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const supportsProactiveBots = useEnvironmentSupportsProactiveBots(thread.environmentId);
   const threadBot = useThreadBot(thread.environmentId, thread.id);
   const canConfigureBot =
-    !props.preview &&
-    canOperateThread &&
-    supportsProactiveBots &&
-    !isProviderNativeSubagentThread(thread.source) &&
-    thread.lineage === null;
+    !props.preview && canOperateThread && supportsProactiveBots && isBotRootThread(thread);
   const canMarkUnread = canMarkThreadUnread(thread);
   const secondaryMetaItems = useMemo<MenuAction[]>(
     () => [

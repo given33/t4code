@@ -5,23 +5,15 @@ import {
 } from "@t3tools/client-runtime/t4/bot-avatar";
 import {
   deriveBotMonogram,
+  type BotDutyStatus,
   type T4BotAvatarColor,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import { View } from "react-native";
 import { SvgXml } from "react-native-svg";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { AVATAR_SURFACE_CLASSES } from "../../lib/botAvatar";
 import { cn } from "../../lib/cn";
-
-const AVATAR_SURFACE_CLASSES: Record<T4BotAvatarColor, { surface: string; text: string }> = {
-  blue: { surface: "bg-primary/15 border-primary/25", text: "text-primary" },
-  amber: { surface: "bg-warning/20 border-warning/35", text: "text-warning-foreground" },
-  rose: { surface: "bg-danger/15 border-danger/25", text: "text-danger-foreground" },
-  emerald: { surface: "bg-success/15 border-success/30", text: "text-success-foreground" },
-  violet: { surface: "bg-subtle-strong border-border", text: "text-foreground" },
-  cyan: { surface: "bg-primary/12 border-primary/20", text: "text-primary" },
-  slate: { surface: "bg-subtle-strong border-border", text: "text-foreground-secondary" },
-};
 
 const AVATAR_SIZE_SPEC = {
   xs: { px: 20, boxClass: "h-5 w-5 rounded-md", textClass: "text-[9px]", dotClass: "h-2 w-2" },
@@ -36,7 +28,7 @@ export function MobileBotAvatar(props: {
   readonly avatar?: T4BotAvatar | null | undefined;
   readonly avatarText?: string | null | undefined;
   readonly avatarColor?: T4BotAvatarColor | undefined;
-  readonly statusTone?: "decision" | "armed" | "paused" | null | undefined;
+  readonly statusTone?: BotDutyStatus | null | undefined;
   readonly size?: keyof typeof AVATAR_SIZE_SPEC | undefined;
 }) {
   const sizeKey = props.size ?? "md";
@@ -48,12 +40,15 @@ export function MobileBotAvatar(props: {
     avatarText: props.avatarText,
   });
 
-  const dotClass =
-    props.statusTone === "decision"
-      ? "bg-warning"
-      : props.statusTone === "paused"
-        ? "bg-foreground-muted"
-        : "bg-success";
+  const workingDot =
+    props.statusTone === "working" ? (
+      <View
+        className={cn(
+          "absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-card bg-primary",
+          spec.dotClass,
+        )}
+      />
+    ) : null;
 
   if (display.kind === "winkfold") {
     const xml = renderBotWinkfoldSvg({
@@ -73,15 +68,7 @@ export function MobileBotAvatar(props: {
         >
           <SvgXml xml={xml} width={spec.px} height={spec.px} />
         </View>
-        {props.statusTone ? (
-          <View
-            className={cn(
-              "absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-card",
-              spec.dotClass,
-              dotClass,
-            )}
-          />
-        ) : null}
+        {workingDot}
       </View>
     );
   }
@@ -98,15 +85,7 @@ export function MobileBotAvatar(props: {
       )}
     >
       <Text className={cn("font-t3-bold", spec.textClass, palette.text)}>{monogram}</Text>
-      {props.statusTone ? (
-        <View
-          className={cn(
-            "absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-card",
-            spec.dotClass,
-            dotClass,
-          )}
-        />
-      ) : null}
+      {workingDot}
     </View>
   );
 }

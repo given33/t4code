@@ -508,6 +508,24 @@ const migrateBotDutyTimers = Effect.fn("T4Sqlite.migration.012_BotDutyTimers")(f
       BEGIN DELETE FROM t4_bot_daily WHERE thread_id=NEW.thread_id AND day < date(NEW.day,'-7 days'); END`;
 });
 
+const migrateBotFollowUps = Effect.fn("T4Sqlite.migration.013_BotFollowUps")(function* (
+  sql: SqlClient.SqlClient,
+) {
+  yield* sql`CREATE TABLE IF NOT EXISTS t4_bot_skipped_slots (
+    task_id TEXT PRIMARY KEY, slot TEXT NOT NULL, next_run_at TEXT NOT NULL
+  )`;
+  yield* sql`CREATE TABLE IF NOT EXISTS t4_bot_follow_ups (
+    source_key TEXT PRIMARY KEY,
+    bot_thread_id TEXT NOT NULL REFERENCES t4_bots(thread_id) ON DELETE CASCADE,
+    project_id TEXT NOT NULL, subject_thread_id TEXT,
+    source_version TEXT NOT NULL, due_at TEXT, next_review_at TEXT,
+    issue TEXT, incident_id TEXT, opened_at TEXT, notified_at TEXT, reviewed_at TEXT, settled_at TEXT,
+    failures INTEGER NOT NULL DEFAULT 0, evidence_at TEXT, queued INTEGER NOT NULL DEFAULT 0,
+    closed_at TEXT, checked_at TEXT NOT NULL
+  )`;
+  yield* sql`CREATE INDEX IF NOT EXISTS idx_t4_bot_follow_ups_owner ON t4_bot_follow_ups(bot_thread_id,next_review_at) WHERE closed_at IS NULL`;
+});
+
 const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   {
     id: 1,
@@ -529,6 +547,7 @@ const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   { id: 10, name: "010_BotInboxResumeThread", up: migrateBotInboxResumeThread },
   { id: 11, name: "011_BotInboxTaskOwnership", up: migrateBotInboxTaskOwnership },
   { id: 12, name: "012_BotDutyTimers", up: migrateBotDutyTimers },
+  { id: 13, name: "013_BotFollowUps", up: migrateBotFollowUps },
 ];
 
 export class T4Sqlite extends Context.Service<

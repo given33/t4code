@@ -12,7 +12,7 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ComposerContextRecord } from "@t3tools/contracts/composerContext";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ServerConfig } from "@t3tools/contracts/server";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
 import {
   guessThreadLinkRef,
@@ -28,11 +28,13 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, useGT, useMessages } from "gt-react-native";
 
-import { threadChipTargets } from "../lib/enrichedLinkPresentation";
+import { botChipGlyph } from "../lib/botAvatar";
+import { contextThreadChipTargets, threadChipTargets } from "../lib/enrichedLinkPresentation";
 import { resolveProjectChipIcon } from "../lib/projectIcon";
 import { projectGlyphImageAtom, projectGlyphKey } from "../native/ProjectChipIconImages";
 import { projectFaviconUrlAtom } from "./assets";
 import { orchestrationEnvironment } from "./orchestration";
+import { threadBotAtom } from "./proactiveBots";
 import { environmentProjects } from "./projects";
 import { environmentServerConfigsAtom, serverEnvironment } from "./server";
 import { environmentThreadDetails, environmentThreadShells } from "./threads";
@@ -67,6 +69,8 @@ const threadKey = (ref: ScopedThreadRef) => JSON.stringify([ref.environmentId, r
 const threadTitleAtom = Atom.family((key: string) => {
   const ref = scopeThreadRef(...decodeThreadKey(JSON.parse(key)));
   return Atom.make((get): ThreadLinkTitle | null => {
+    const bot = get(threadBotAtom(scopedThreadKey(ref)));
+    if (bot) return bot.name;
     const shell = get(environmentThreadShells.threadShellAtom(ref));
     if (shell !== null) return shell.title;
     const titles = get(
@@ -102,6 +106,7 @@ const decodeThreadChipTargets = Schema.decodeUnknownSync(
       environmentId: EnvironmentId,
       threadId: ThreadId,
       link: Schema.Boolean,
+      botOnly: Schema.optionalKey(Schema.Boolean),
     }),
   ),
 );
@@ -163,7 +168,15 @@ const threadChipIconsAtom = Atom.family((key: string) => {
       const ref =
         (link ? resolveThreadLink(get, link, target.environmentId) : null) ??
         scopeThreadRef(target.environmentId, target.threadId);
-      const icon = get(threadProjectChipIconAtom(threadKey(ref)));
+      const bot = get(threadBotAtom(scopedThreadKey(ref)));
+      const icon = bot
+        ? AsyncResult.getOrElse(
+            get(projectGlyphImageAtom(projectGlyphKey(botChipGlyph(bot)))),
+            () => null,
+          )
+        : target.botOnly
+          ? null
+          : get(threadProjectChipIconAtom(threadKey(ref)));
       if (icon) icons.set(target.href, icon);
     }
     return icons;
@@ -334,6 +347,15 @@ export function resolveThreadLink(
   return link.environmentId === null
     ? guessThreadLinkRef(link, read(environmentThreadShells.threadRefsAtom))
     : scopeThreadRef(link.environmentId, link.threadId);
+}
+
+export function useComposerBotIcons(records: ReadonlyArray<ComposerContextRecord> | undefined) {
+  const targets = contextThreadChipTargets(records, "editor");
+  return useAtomValue(
+    targets.length === 0
+      ? EMPTY_THREAD_CHIP_ICONS_ATOM
+      : threadChipIconsAtom(JSON.stringify(targets)),
+  );
 }
 
 export function useThreadChipIcons(

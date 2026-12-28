@@ -1,3 +1,4 @@
+import { isBotRootThread } from "@t3tools/client-runtime/t4/proactive-bots";
 import { MobileBotHeader } from "./t4/BotInboxCard";
 import * as Dialog from "../../components/ui/Dialog";
 import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
@@ -35,7 +36,6 @@ import {
   type ReactNode,
 } from "react";
 import { msg, useGT, useMessages } from "gt-react-native";
-import * as Haptics from "expo-haptics";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
@@ -176,7 +176,7 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
-import { resolveThreadTitleRename } from "./thread-title-rename";
+import { useRenameThread } from "./thread-title-rename";
 import { resumeThread } from "./resume-thread";
 import {
   useAndroidWorkspaceBack,
@@ -1465,40 +1465,9 @@ function ThreadRouteContent(
     });
   };
   const startLocalThread = useAtomCommand(threadEnvironment.startTurn, "work locally");
-  const updateThreadMetadata = useAtomCommand(threadEnvironment.updateMetadata, {
-    reportFailure: false,
-  });
+  const renameThread = useRenameThread();
   const handleRenameThread = () => {
-    if (!selectedThread || !canOperateThread) return;
-    const commit = (title: string) => {
-      const resolution = resolveThreadTitleRename({ title, originalTitle: selectedThread.title });
-      if (resolution.action === "reject-empty") {
-        Dialog.alert(gt`Could not rename thread`, gt`Thread title cannot be empty.`);
-        return;
-      }
-      if (resolution.action === "noop") return;
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      void updateThreadMetadata({
-        environmentId: selectedThread.environmentId,
-        input: { threadId: selectedThread.id, title: resolution.title },
-      }).then((result) => {
-        if (result._tag === "Success") return;
-        const error = squashAtomCommandFailure(result);
-        Dialog.alert(
-          gt`Could not rename thread`,
-          error instanceof Error && errorDisplayMessage(error, m) !== null
-            ? (errorDisplayMessage(error, m) ?? error.message)
-            : gt`The thread could not be renamed.`,
-        );
-      });
-    };
-
-    Dialog.prompt({
-      title: gt`Rename thread`,
-      initialValue: selectedThread.title,
-      confirmText: gt({ context: "verb, confirms renaming a thread" })`Rename`,
-      onConfirm: commit,
-    });
+    if (selectedThread && canOperateThread) renameThread(selectedThread);
   };
   const localResendBusy = useRef(false);
   const setupMessage = selectedThreadDetail?.messages.find((message) => message.role === "user");
@@ -1692,8 +1661,7 @@ function ThreadRouteContent(
     supportsProactiveBots &&
     !props.inspectorPresentation &&
     selectedThread !== null &&
-    !isProviderNativeSubagentThread(selectedThread.source) &&
-    selectedThread.lineage === null;
+    isBotRootThread(selectedThread);
   const activityItems: AppBarMenuItem[] = [];
   if (canConfigureBotDuty) {
     activityItems.push({

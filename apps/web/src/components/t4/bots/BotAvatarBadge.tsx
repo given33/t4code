@@ -5,12 +5,13 @@ import {
 } from "@t3tools/client-runtime/t4/bot-avatar";
 import {
   deriveBotMonogram,
+  type BotDutyStatus,
   type T4BotAvatarColor,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 
 import { cn } from "~/lib/utils";
 
-export type BotLiveStatusKind = "decision" | "working" | "armed" | "paused" | "idle";
+export type BotLiveStatusKind = BotDutyStatus | "idle";
 
 const AVATAR_COLOR_CLASSES: Record<T4BotAvatarColor, string> = {
   blue: "border-primary/25 bg-primary/12 text-primary",
@@ -58,14 +59,6 @@ const DOT_SIZE_CLASSES = {
   xl: "size-3 -right-0.5 -bottom-0.5 ring-2",
 } as const;
 
-const STATUS_DOT_CLASSES: Record<BotLiveStatusKind, string> = {
-  decision: "bg-warning",
-  working: "bg-info",
-  armed: "bg-success",
-  idle: "bg-success/75",
-  paused: "bg-muted-foreground/45",
-};
-
 export function BotAvatarBadge(props: {
   readonly name: string;
   readonly seed?: string | null | undefined;
@@ -84,6 +77,15 @@ export function BotAvatarBadge(props: {
     avatar: props.avatar,
     avatarText: props.avatarText,
   });
+  const workingDot =
+    props.status === "working" ? (
+      <span
+        className={cn(
+          "pointer-events-none absolute rounded-full bg-info ring-sidebar",
+          DOT_SIZE_CLASSES[size],
+        )}
+      />
+    ) : null;
 
   if (display.kind === "winkfold") {
     const uri = renderBotWinkfoldDataUri({
@@ -115,15 +117,7 @@ export function BotAvatarBadge(props: {
                 ),
           )}
         />
-        {props.status ? (
-          <span
-            className={cn(
-              "pointer-events-none absolute rounded-full ring-sidebar",
-              DOT_SIZE_CLASSES[size],
-              STATUS_DOT_CLASSES[props.status],
-            )}
-          />
-        ) : null}
+        {workingDot}
       </span>
     );
   }
@@ -141,15 +135,7 @@ export function BotAvatarBadge(props: {
       )}
     >
       <span className="leading-none">{monogram}</span>
-      {props.status ? (
-        <span
-          className={cn(
-            "pointer-events-none absolute rounded-full ring-sidebar",
-            DOT_SIZE_CLASSES[size],
-            STATUS_DOT_CLASSES[props.status],
-          )}
-        />
-      ) : null}
+      {workingDot}
     </span>
   );
 }

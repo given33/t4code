@@ -43,6 +43,7 @@ import {
   makeScheduledTaskServiceLayer,
   makeStubLaunchResult,
 } from "../../testkit/ScheduledTaskHarness.ts";
+import { BotTurnHooks } from "../t4/bots/BotTurnHooks.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
 
 const decodeUpsertInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
@@ -60,6 +61,8 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
     const outcomeDuringLookup = yield* Ref.make(false);
     const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
     const sentNow: Array<RunId> = [];
+    const skippedSlots: string[] = [];
+    const hooks = yield* BotTurnHooks;
     const sql = yield* SqlClient.SqlClient;
     const modelSelection = {
       instanceId: ProviderInstanceId.make("codex"),
@@ -214,6 +217,7 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
         );
       const queuedOccurrences = queuedOccurrencesOf(task.id);
       expect(yield* queuedOccurrences).toBe(1);
+      expect(skippedSlots).toEqual(["2026-07-01T09:02:00.000Z", "2026-07-01T09:03:00.000Z"]);
       // Skipped intervals still move the schedule forward.
       const [listed] = (yield* service.list()).tasks;
       expect(Date.parse(listed?.nextRunAt ?? "")).toBeGreaterThan(
@@ -234,6 +238,7 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
       yield* sql`DELETE FROM orchestration_v2_projection_provider_turns
         WHERE provider_turn_id = 'provider-turn:old'`;
       expect(sentNow).toHaveLength(1);
+      expect(skippedSlots).toHaveLength(2);
 
       // Promotion removed the queued run while the unread steer is still in flight; the next
       // interval sees the unread steer and does not enqueue a second copy.
@@ -337,7 +342,16 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
       yield* TestClock.adjust("61 seconds");
       yield* runPoll(once.id);
       expect(yield* queuedOccurrencesOf(once.id)).toBe(2);
-    }).pipe(Effect.provide(serviceLayer));
+    }).pipe(
+      Effect.provide(serviceLayer),
+      Effect.provideService(BotTurnHooks, {
+        ...hooks,
+        recordSkippedSlot: ({ slot }) =>
+          Effect.sync(() => {
+            skippedSlots.push(slot);
+          }),
+      }),
+    );
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 

@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as PubSub from "effect/PubSub";
+import * as Stream from "effect/Stream";
 import type { SQLiteDatabase } from "expo-sqlite";
 
 import { decompressText } from "../native/textCompression";
@@ -14,6 +16,7 @@ const DATABASE_SCHEMA_VERSION = 2;
 
 export const ClientCacheKind = Schema.Literals([
   "shell",
+  "bot-roster",
   "thread",
   "server-config",
   "vcs-refs",
@@ -103,6 +106,7 @@ export class MobileDatabase extends Context.Service<
       environmentId: EnvironmentId,
       kind: ClientCacheKind,
     ) => Effect.Effect<void, MobileDatabaseError>;
+    readonly cacheCleared: Stream.Stream<EnvironmentId | null>;
     readonly clearEnvironmentCache: (
       environmentId: EnvironmentId,
     ) => Effect.Effect<void, MobileDatabaseError>;
@@ -215,9 +219,14 @@ const makeLazy = Effect.gen(function* () {
       ),
     );
 
+  const cleared = yield* Effect.acquireRelease(
+    PubSub.unbounded<EnvironmentId | null>(),
+    PubSub.shutdown,
+  );
   return {
     readyPromise,
     service: MobileDatabase.of({
+      cacheCleared: Stream.fromPubSub(cleared),
       loadCache: Effect.fn("MobileDatabase.loadCache")(function* (environmentId, kind, cacheKey) {
         const now = yield* Clock.currentTimeMillis;
         const payload = yield* withDatabase("load-cache", async (database) => {
@@ -315,11 +324,11 @@ const makeLazy = Effect.gen(function* () {
       clearEnvironmentCache: Effect.fn("MobileDatabase.clearEnvironmentCache")((environmentId) =>
         withDatabase("clear-environment-cache", (database) =>
           database.runAsync("DELETE FROM client_cache WHERE environment_id = ?", environmentId),
-        ).pipe(Effect.asVoid),
+        ).pipe(Effect.andThen(PubSub.publish(cleared, environmentId)), Effect.asVoid),
       ),
       clearAllCaches: withDatabase("clear-all-caches", (database) =>
         database.runAsync("DELETE FROM client_cache"),
-      ).pipe(Effect.asVoid),
+      ).pipe(Effect.andThen(PubSub.publish(cleared, null)), Effect.asVoid),
       inspectCaches: withDatabase("inspect-caches", (database) =>
         database.getAllAsync<unknown>(`
               SELECT

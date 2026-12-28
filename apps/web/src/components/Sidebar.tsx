@@ -47,7 +47,11 @@ import {
   sortSettledThreads,
   sortSnoozedThreads,
 } from "@t3tools/client-runtime/state/thread-sort";
-import { canLeadThreadList, searchThreadList } from "@t3tools/client-runtime/state/thread-list";
+import {
+  canLeadThreadList,
+  createMemoizedSettledThreadSorter,
+  searchThreadList,
+} from "@t3tools/client-runtime/state/thread-list";
 import { threadGroupDestinations } from "@t3tools/client-runtime/state/thread-groups";
 import {
   filterSearchableThreads,
@@ -293,6 +297,7 @@ import {
   canConfigureThreadBot,
   openBotDutySheetForThread,
   readThreadBot,
+  useBotHireEnvironment,
   useScopedBotsIndex,
 } from "../state/proactiveBots";
 import {
@@ -466,6 +471,9 @@ type SidebarOptimisticDrop = {
 };
 
 interface SidebarThreadPartitionInput {
+  readonly sortSettled: ReturnType<
+    typeof createMemoizedSettledThreadSorter<EnvironmentThreadShell>
+  >;
   readonly threads: readonly EnvironmentThreadShell[];
   readonly scopedProjectKeys: ReadonlySet<string> | null;
   readonly scopedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
@@ -515,6 +523,40 @@ function routeThreadOnly(
   return routeThread === undefined ? EMPTY_THREADS : [routeThread];
 }
 
+// Only remember scoped root IDs in this tab. They suppress duplicates while the
+// registry connects, never supply a name, a badge, or permission to act.
+const ROOTS_KEY = "t4.sidebar.bot-roots";
+function useSidebarBotRoots(
+  active: Iterable<string>,
+  pending: ReadonlySet<EnvironmentId>,
+  initialized: boolean,
+) {
+  const [saved, setSaved] = useState(() => {
+    try {
+      return sessionStorage.getItem(ROOTS_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const roots = new Set(active);
+  for (const key of saved.split("\n")) {
+    const ref = key && parseScopedThreadKey(key);
+    if (ref && pending.has(ref.environmentId)) roots.add(key);
+  }
+  const next = initialized ? [...roots].sort().join("\n") : saved;
+  if (next !== saved) setSaved(next);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persist the list's exclusions across a tab reload
+  useEffect(() => {
+    try {
+      if (next) sessionStorage.setItem(ROOTS_KEY, next);
+      else sessionStorage.removeItem(ROOTS_KEY);
+    } catch {
+      /* Tab storage may be disabled. */
+    }
+  }, [next]);
+  return roots;
+}
+
 // Separate hooks cache maps independently of later Sidebar hooks and preserve dnd-kit inputs.
 function useSidebarThreads(input: {
   readonly projectScopeKey: string | null;
@@ -524,6 +566,7 @@ function useSidebarThreads(input: {
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly threads: readonly EnvironmentThreadShell[];
+  readonly loadedThreads: readonly EnvironmentThreadShell[];
   readonly delegatedUnderParent: ReadonlySet<string>;
   readonly routeRowThreadKey: string | null;
   readonly departingThreadKey: string | null;
@@ -616,7 +659,9 @@ function useSidebarThreads(input: {
     nextDraftPromotionState,
   );
 
+  const [sortSettled] = useState(createMemoizedSettledThreadSorter<EnvironmentThreadShell>);
   const partition = partitionSidebarThreads({
+    sortSettled,
     threads,
     scopedProjectKeys,
     scopedEnvironmentIds,
@@ -646,8 +691,7 @@ function useSidebarThreads(input: {
   });
   const listedSettledThreads = settledThreads.filter(olderSettledShelf.isListed);
   const olderSettledFailed = useOlderSettledShelfGrowth(olderSettledShelf, listedSettledThreads);
-  const settledCount =
-    settledThreads.length + olderSettledShelf.unloadedCount(partition.visibleThreads);
+  const settledCount = settledThreads.length + olderSettledShelf.unloadedCount(input.loadedThreads);
   const visibleSettledThreads = (() => {
     const visible = listedSettledThreads.slice(0, settledVisibleCount);
     if (
@@ -932,7 +976,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
           }),
     workingThreads: adjacentGroupMembers(sortWorkingThreadsBySend(working), true),
     snoozedThreads: adjacentGroupMembers(sortSnoozedThreads(snoozed), true),
-    settledThreads: adjacentGroupMembers(sortSettledThreads(settled)),
+    settledThreads: adjacentGroupMembers(input.sortSettled(settled)),
     visibleThreads: visible,
     snoozeNow: preciseNow,
     inboxReturnAt: inboxObservation.returnedAt,
@@ -1364,7 +1408,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     excludedEnvironmentIds.size === 0
       ? allThreads
       : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
-  const { botsByThreadKey, retryingHosts, allBots: allScopedBots } = useScopedBotsIndex();
+  const {
+    botsByThreadKey,
+    pendingRosterHosts,
+    retryingHosts,
+    allBots: allScopedBots,
+  } = useScopedBotsIndex();
+  const botRoots = useSidebarBotRoots(
+    botsByThreadKey.keys(),
+    pendingRosterHosts,
+    environments.length > 0,
+  );
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const baseListedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1375,9 +1429,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             : thread,
         );
   const listedThreads =
-    botsByThreadKey.size === 0
+    botRoots.size === 0
       ? baseListedThreads
-      : baseListedThreads.filter((thread) => !botsByThreadKey.has(threadShellKey(thread)));
+      : baseListedThreads.filter((thread) => !botRoots.has(threadShellKey(thread)));
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
@@ -1440,6 +1494,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ? chosenProjectScope
     : resolveProjectScope(widenedProjectScopeKeys);
   const environmentScopeIds = revealWidensEnvironmentScope ? [] : chosenEnvironmentScopeIds;
+  const hireEnvironmentId = useBotHireEnvironment(environmentScopeIds[0] ?? primaryEnvironmentId);
   const scopedEnvironmentIds = revealWidensEnvironmentScope ? null : chosenScopedEnvironmentIds;
   const projectScopeKey =
     projectScopeKeys.length === 0 && environmentScopeIds.length === 0 && excludedIds.length === 0
@@ -1669,6 +1724,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     connectedEnvironmentIds,
     optimisticDrop,
     threads: listedThreads,
+    loadedThreads: baseListedThreads,
     delegatedUnderParent,
     routeRowThreadKey,
     departingThreadKey,
@@ -1717,7 +1773,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // lock in place once multi-environment responses settle or the user navigates.
   const botItems = useSidebarBotItems({
     allBots: allScopedBots,
-    threads: baseListedThreads,
     scopedEnvironmentIds,
     scopedProjectKeys,
     excludedEnvironmentIds,
@@ -1957,7 +2012,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
     );
     const query = threadSearch.query;
-    clearThreadSearch();
     navigateToThread(ref);
     if (match) openThreadFindOnQuery(scopedThreadKey(ref), findForMessageMatch(match, query));
   });
@@ -4000,7 +4054,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }}
           >
             <SidebarThreadHeader
-              hasProjects={projects.length > 0 || excludedIds.length > 0}
+              hasProjects={
+                projects.length > 0 || excludedIds.length > 0 || hireEnvironmentId !== null
+              }
               projectScope={
                 <SidebarProjectScopeMenu
                   triggerRef={projectScopeTriggerRef}
@@ -4012,6 +4068,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   projectScopeKeys={projectScopeKeys}
                   showProjectEnvironments={showProjectEnvironments}
                   primaryEnvironmentId={primaryEnvironmentId}
+                  hireEnvironmentId={hireEnvironmentId}
                   environmentMachineById={environmentMachineById}
                   keybindings={keybindings}
                   onSetProjectScopeKeys={setProjectScopeKeys}
@@ -4051,9 +4108,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     (!scopedEnvironmentIds || scopedEnvironmentIds.has(environmentId)),
                 )
                 .map(({ label }) => label)}
-              searching={isSearchingThreads}
               routeRowThreadKey={routeRowThreadKey}
-              defaultHireEnvironmentId={environmentScopeIds[0] ?? primaryEnvironmentId}
               onActivate={activateBot}
             />
             {scopedProjectGroups.length > 0 && !showEmptyState ? (

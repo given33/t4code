@@ -228,25 +228,28 @@ export const layer = McpToolAccess.toLayer(ProjectTodoToolkit, {
       const caller = yield* resolveCallerProject();
       const todos = yield* ProjectTodoService.ProjectTodoService;
       const result = yield* todos
-        .update({
-          id: params.id,
-          projectId: caller.projectId,
-          expectedRevision: params.expectedRevision,
-          ...(params.title !== undefined ? { title: params.title } : {}),
-          ...(params.body !== undefined ? { body: params.body } : {}),
-          ...(params.kind !== undefined ? { kind: params.kind } : {}),
-          ...(params.priority !== undefined ? { priority: params.priority } : {}),
-          ...(params.pinned !== undefined ? { pinned: params.pinned } : {}),
-          ...(params.dueDate !== undefined ? { dueDate: params.dueDate } : {}),
-          ...(params.completed !== undefined ? { completed: params.completed } : {}),
-          ...(params.archived !== undefined ? { archived: params.archived } : {}),
-          ...(params.linkCurrentThread === true
-            ? { linkedThreadId: caller.id }
-            : params.linkCurrentThread === false
-              ? { linkedThreadId: null }
-              : {}),
-          ...(params.fileRefs !== undefined ? { fileRefs: params.fileRefs } : {}),
-        })
+        .update(
+          {
+            id: params.id,
+            projectId: caller.projectId,
+            expectedRevision: params.expectedRevision,
+            ...(params.title !== undefined ? { title: params.title } : {}),
+            ...(params.body !== undefined ? { body: params.body } : {}),
+            ...(params.kind !== undefined ? { kind: params.kind } : {}),
+            ...(params.priority !== undefined ? { priority: params.priority } : {}),
+            ...(params.pinned !== undefined ? { pinned: params.pinned } : {}),
+            ...(params.dueDate !== undefined ? { dueDate: params.dueDate } : {}),
+            ...(params.completed !== undefined ? { completed: params.completed } : {}),
+            ...(params.archived !== undefined ? { archived: params.archived } : {}),
+            ...(params.linkCurrentThread === true
+              ? { linkedThreadId: caller.id }
+              : params.linkCurrentThread === false
+                ? { linkedThreadId: null }
+                : {}),
+            ...(params.fileRefs !== undefined ? { fileRefs: params.fileRefs } : {}),
+          },
+          { createdBy: "agent", sourceThreadId: caller.id },
+        )
         .pipe(Effect.mapError(mapTodoError));
       return result.item;
     }),

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ComposerContextId } from "@t3tools/contracts/composerContext";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
+  contextThreadChipTargets,
   enrichedLinkVariantPattern,
   buildEnrichedModelReferences,
   enrichedModelLinkRegex,
@@ -160,6 +161,26 @@ describe("Enriched link presentation", () => {
       },
     ]);
     expect(threadChipTargets(here, "No links here.")).toEqual([]);
+  });
+
+  it("keeps specialist mentions scoped to their host without substituting a project icon", () => {
+    const record = {
+      version: 1,
+      contextId: "specialist" as ComposerContextId,
+      kind: "thread",
+      label: "Reviewer",
+      environmentId: "remote" as EnvironmentId,
+      threadId: "review" as ThreadId,
+      title: "Reviewer",
+      isBot: true,
+    } as const;
+    const target = { environmentId: "remote", threadId: "review", link: false, botOnly: true };
+    expect(contextThreadChipTargets([record], "editor")).toEqual([
+      { ...target, href: record.contextId },
+    ]);
+    expect(threadChipTargets("here" as EnvironmentId, "", [record])).toEqual([
+      { ...target, href: "t3-context://v1/thread/specialist" },
+    ]);
   });
 
   it("finds thread links with angle-bracketed destinations", () => {

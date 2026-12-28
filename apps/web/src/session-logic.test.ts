@@ -190,7 +190,7 @@ describe("V2 session presentation", () => {
     expect(workEntryDisplayIndicatesToolFailure(recoveredEntry.entry)).toBe(false);
     expect(providerErrorPresentation(retryItem)).toEqual({
       label: "Retrying provider (2/10)",
-      detail: "Claude API overloaded. Retrying in 1.5s.",
+      detail: "Claude API overloaded. Waiting 1.5s before retry.",
     });
     expect(
       providerErrorPresentation({
@@ -1770,6 +1770,36 @@ describe("incremental v2 timeline entries", () => {
     const restoredMessage = restored.entries.at(-1)!;
     if (restoredMessage.kind !== "message") throw new Error("Expected assistant entry");
     expect(restoredMessage.message.attachments?.[0]).not.toHaveProperty("previewUrl");
+  });
+
+  it("displays a historical peer redirect as an update without leaking its task ID", () => {
+    const fixture = makeStreamingTimelineFixture("Partial");
+    const row: OrchestrationV2ProjectedTurnItem = {
+      position: 0,
+      visibility: "local",
+      sourceThreadId: fixture.threadId,
+      sourceItemId: TurnItemId.make("peer-wake"),
+      item: {
+        ...fixture.base("peer-wake", fixture.historyRunId, 0),
+        type: "notification",
+        source: { kind: "system" },
+        outcome: "failed",
+        summary: `Thread task task_${"b".repeat(64)}, round 4: redirected.`,
+      },
+    };
+    const { entries } = deriveTimelineEntriesFromVisibleTurnItemsWithState({
+      visibleTurnItems: [row],
+      optimisticMessages: [],
+    });
+    expect(entries).toMatchObject([
+      {
+        kind: "work",
+        entry: {
+          label: "The other thread switched requests in round 4. Check that thread for progress.",
+          structuredPayload: { outcome: "updated" },
+        },
+      },
+    ]);
   });
 
   it("reuses exact unchanged work entries when a turn end rebuilds every entry", () => {

@@ -1,11 +1,6 @@
-import {
-  botDailyStats,
-  botWorkSummary,
-  botStatusLabel,
-} from "@t3tools/client-runtime/t4/proactive-bots";
-import { SegmentedControl } from "../../components/ui/SegmentedControl";
-import { useThreadShell } from "../../state/entities";
-import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { BotContact } from "../../persistence/botRoster";
+import { botStatusLabel } from "@t3tools/client-runtime/t4/proactive-bots";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import {
@@ -21,7 +16,6 @@ import {
   formatBotScopeSummary,
   summarizeBotHeartbeat,
   matchesBotSearch,
-  botDutyStatus,
   botHireRetryThread,
   type PendingBotHire,
   type T4BotAvatarColor,
@@ -70,8 +64,8 @@ import { threadListEnvironmentsAtom } from "../../state/presentation";
 import {
   mobileHireBotSheetOpenAtom,
   proactiveBotsEnvironment,
-  useThreadBotDispatchedTasks,
   useMobileScopedBotsIndex,
+  mobileRosterAtom,
   type MobileScopedBotRecord,
 } from "../../state/proactiveBots";
 import { environmentServerConfigsAtom } from "../../state/server";
@@ -111,102 +105,18 @@ function resolveFirstProviderModelSelection(
   return null;
 }
 
-function BotReportRow({
-  record,
-  day,
-  onOpen,
-}: {
-  record: MobileScopedBotRecord;
-  day: number;
-  onOpen: () => void;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const { bot, environmentId } = record;
-  const shell = useThreadShell({ environmentId, threadId: bot.threadId });
-  const activity = botDailyStats(bot, day, m);
-  const tasks = useThreadBotDispatchedTasks(environmentId, bot.threadId);
-  const summary = botWorkSummary(record, tasks, m);
-  const working = bot.enabled && shell && isThreadWorking(shell);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onOpen}
-      className="gap-3 rounded-2xl border border-border-subtle bg-card p-3.5 active:opacity-70"
-    >
-      <View className="flex-row items-center gap-2.5">
-        <MobileBotAvatar
-          name={bot.name}
-          seed={bot.threadId}
-          avatar={bot.avatar}
-          avatarText={bot.avatarText}
-          avatarColor={bot.avatarColor}
-          size="md"
-          statusTone={bot.enabled ? "armed" : "paused"}
-        />
-        <View className="min-w-0 flex-1 gap-0.5">
-          <Text className="font-t3-semibold text-sm text-foreground" numberOfLines={1}>
-            {bot.name}
-          </Text>
-          <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-            {record.environmentLabel} / {activity?.day ?? gt`Update required`}
-          </Text>
-        </View>
-        {day === 0 ? (
-          <View className="max-w-[48%] items-end">
-            <Text
-              className={
-                summary.alert
-                  ? "text-xs text-warning-foreground"
-                  : "text-xs text-foreground-secondary"
-              }
-            >
-              {working ? botStatusLabel("working", m) : summary.state}
-            </Text>
-            <Text className="text-xs text-foreground-muted" numberOfLines={1} adjustsFontSizeToFit>
-              {summary.budget}
-            </Text>
-          </View>
-        ) : null}
-        <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
-      </View>
-      {activity ? (
-        <View className="flex-row gap-0.5 rounded-xl bg-subtle py-2">
-          {activity.cells.map(([label, value]) => (
-            <View key={label} className="min-w-0 flex-1 items-center gap-0.5">
-              <Text className="font-t3-semibold text-sm text-foreground">{value}</Text>
-              <Text
-                className="text-2xs text-foreground-muted"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-      {day === 0 && summary.workload ? (
-        <Text className="text-xs text-foreground-secondary" numberOfLines={1}>
-          {summary.workload}
-        </Text>
-      ) : null}
-      {day === 0 && summary.alert ? (
-        <Text numberOfLines={2} className="text-xs text-warning-foreground">
-          {summary.alert}
-        </Text>
-      ) : null}
-      {activity?.highlight && (day !== 0 || activity.highlight !== summary.alert) ? (
-        <Text className="text-xs text-foreground-secondary" numberOfLines={3}>
-          {activity.highlight}
-        </Text>
-      ) : null}
-    </Pressable>
-  );
-}
-
 function MobileBotContactRow(props: {
-  readonly record: MobileScopedBotRecord;
+  readonly record:
+    | MobileScopedBotRecord
+    | {
+        bot: BotContact;
+        environmentId: EnvironmentId;
+        environmentLabel: string;
+        threadKey: string;
+        offline: boolean;
+        extraEnvironmentLabels: string[];
+        urgentInbox: [];
+      };
   readonly selected?: boolean;
   readonly resolveProjectTitle: (
     environmentId: EnvironmentId,
@@ -218,12 +128,15 @@ function MobileBotContactRow(props: {
   const m = useMessages();
   const { record } = props;
   const { bot } = record;
-  const heartbeat = summarizeBotHeartbeat(
-    record.environmentId,
-    record.environmentLabel,
-    bot,
-    record.sentinels,
-  );
+  const cached = "offline" in record;
+  const heartbeat = cached
+    ? null
+    : summarizeBotHeartbeat(
+        record.environmentId,
+        record.environmentLabel,
+        record.bot,
+        record.sentinels,
+      );
   const scopeLabel = formatBotScopeSummary(
     bot,
     (projectId) => props.resolveProjectTitle(record.environmentId, projectId),
@@ -234,14 +147,13 @@ function MobileBotContactRow(props: {
     record.extraEnvironmentLabels,
   );
   const urgentTop = record.urgentInbox[0] ?? null;
-  const shell = useThreadShell({ environmentId: record.environmentId, threadId: bot.threadId });
-  const status = botDutyStatus(bot, record.urgentInbox.length, !!shell && isThreadWorking(shell));
-  const statusTone = status === "working" ? "armed" : status;
+  const status = cached ? null : record.dutyStatus;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={props.selected ? { selected: true } : undefined}
+      disabled={cached}
+      accessibilityState={{ disabled: cached, selected: props.selected ?? false }}
       onPress={props.onPress}
       className={cn(
         "flex-row items-center gap-3 rounded-2xl border px-3.5 py-3 active:opacity-85",
@@ -254,7 +166,7 @@ function MobileBotContactRow(props: {
         avatar={bot.avatar}
         avatarText={bot.avatarText}
         avatarColor={bot.avatarColor}
-        statusTone={statusTone}
+        statusTone={status}
       />
       <View className="min-w-0 flex-1 gap-1">
         <View className="flex-row items-center justify-between gap-2">
@@ -265,7 +177,11 @@ function MobileBotContactRow(props: {
             {bot.name}
           </Text>
           <View className="shrink-0 flex-row items-center gap-1.5">
-            {status === "paused" ? (
+            {cached ? (
+              <Text className="text-2xs text-foreground-muted">
+                {record.offline ? gt`Offline` : gt`Connecting`}
+              </Text>
+            ) : status === "paused" ? (
               <Text className="text-2xs text-foreground-muted">{gt`Paused`}</Text>
             ) : record.urgentInbox.length > 0 ? (
               <View className="rounded-full bg-warning/20 px-1.5 py-0.5">
@@ -275,11 +191,13 @@ function MobileBotContactRow(props: {
               </View>
             ) : status === "working" ? (
               <Text className="text-2xs text-primary-text">{gt`Working`}</Text>
-            ) : heartbeat.failingSentinelCount > 0 ? (
+            ) : status === "waiting" ? (
+              <Text className="text-2xs text-foreground-muted">{botStatusLabel(status, m)}</Text>
+            ) : heartbeat && heartbeat.failingSentinelCount > 0 ? (
               <Text className="font-t3-medium text-2xs text-danger-foreground">
                 {gt`Check failed`}
               </Text>
-            ) : heartbeat.latestCheckedAt ? (
+            ) : heartbeat?.latestCheckedAt ? (
               <Text className="text-2xs text-foreground-muted">
                 <RelativeTime timestamp={heartbeat.latestCheckedAt} />
               </Text>
@@ -691,9 +609,16 @@ export function BotsScreen(
   const hireOpen = useAtomValue(mobileHireBotSheetOpenAtom);
   const setHireOpen = (open: boolean) => registry.set(mobileHireBotSheetOpenAtom, open);
 
+  const roster = useAtomValue(mobileRosterAtom);
   const environments = useMemo(() => {
     const orderIndex = new Map(environmentOrder.map((id, index) => [id, index]));
-    return [...rawEnvironments]
+    const choices = new Map<
+      EnvironmentId,
+      { environmentId: EnvironmentId; environmentLabel: string }
+    >();
+    for (const entry of [...rawEnvironments, ...retryingEnvironments, ...roster.cached])
+      choices.set(entry.environmentId, entry);
+    return [...choices.values()]
       .sort((left, right) => {
         const leftOrder = orderIndex.get(left.environmentId) ?? Number.MAX_SAFE_INTEGER;
         const rightOrder = orderIndex.get(right.environmentId) ?? Number.MAX_SAFE_INTEGER;
@@ -704,7 +629,7 @@ export function BotsScreen(
         ...env,
         machineKind: machines.get(env.environmentId) ?? null,
       }));
-  }, [rawEnvironments, environmentOrder, machines]);
+  }, [rawEnvironments, retryingEnvironments, roster.cached, environmentOrder, machines]);
 
   const [selectedEnvironmentIds, setSelectedEnvironmentIds] = useState<
     ReadonlyArray<EnvironmentId>
@@ -793,8 +718,39 @@ export function BotsScreen(
     return matchesBotSearch(record, normalizedQuery, resolveProjectTitle);
   });
 
-  const globalBots = filteredBots.filter((record) => record.bot.assignedProjectIds.length === 0);
-  const projectBots = filteredBots.filter((record) => record.bot.assignedProjectIds.length > 0);
+  const m = useMessages();
+  const saved = roster.cached.flatMap(({ environmentId, environmentLabel, card, offline }) => {
+    if (
+      needsDecisionOnly ||
+      (selectedEnvironmentIdSet && !selectedEnvironmentIdSet.has(environmentId)) ||
+      (scopeFilter === "global" && card.assignedProjectIds.length) ||
+      (scopeFilter === "workspace" && !card.assignedProjectIds.length)
+    )
+      return [];
+    const subtitle = formatBotScopeSummary(card, (id) => resolveProjectTitle(environmentId, id), m);
+    if (
+      normalizedQuery &&
+      ![environmentLabel, card.name, card.slug && `@${card.slug}`, subtitle]
+        .join(" ")
+        .toLowerCase()
+        .includes(normalizedQuery)
+    )
+      return [];
+    return [
+      {
+        bot: card,
+        environmentId,
+        environmentLabel,
+        threadKey: scopedThreadKey({ environmentId, threadId: card.threadId }),
+        offline,
+        extraEnvironmentLabels: [],
+        urgentInbox: [] as [],
+      },
+    ];
+  });
+  const contacts = [...filteredBots, ...saved];
+  const globalBots = contacts.filter((record) => record.bot.assignedProjectIds.length === 0);
+  const projectBots = contacts.filter((record) => record.bot.assignedProjectIds.length > 0);
 
   const environmentFilterLabel = formatMultiSelectFilterLabel(
     selectedEnvironments.map((env) => env.environmentLabel),
@@ -853,8 +809,6 @@ export function BotsScreen(
   const defaultHireEnvironmentId =
     effectiveSelectedEnvironmentIds.length === 1 ? effectiveSelectedEnvironmentIds[0]! : null;
 
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reportDay, setReportDay] = useState<"today" | "yesterday">("today");
   const retryingHosts = retryingEnvironments
     .filter(
       (env) => !selectedEnvironmentIds.length || selectedEnvironmentIds.includes(env.environmentId),
@@ -1008,16 +962,6 @@ export function BotsScreen(
             }}
           />
 
-          {filteredBots.length ? (
-            <Chip
-              label={gt`Daily report`}
-              accessibilityLabel={gt`Daily report`}
-              onPress={() => {
-                setReportDay("today");
-                setReportOpen(true);
-              }}
-            />
-          ) : null}
           {showNeedsDecision ? (
             <Chip
               label={gt`Needs decision`}
@@ -1130,7 +1074,11 @@ export function BotsScreen(
             </View>
           ) : null}
 
-          {filteredBots.length === 0 && !retryingHosts.length ? (
+          {!contacts.length && roster.pending.length && !retryingHosts.length ? (
+            <Text className="text-xs text-foreground-muted">
+              {gt`Connecting`} / {roster.pending.join(", ")}
+            </Text>
+          ) : !contacts.length && !retryingHosts.length ? (
             <EmptyState
               title={
                 normalizedQuery.length > 0
@@ -1201,40 +1149,6 @@ export function BotsScreen(
         </View>
       </ScreenScrollView>
 
-      {reportOpen ? (
-        <Sheet title={gt`Daily report`} onClose={() => setReportOpen(false)}>
-          <SheetScrollView
-            contentContainerStyle={{
-              paddingHorizontal: 20,
-              paddingTop: 12,
-              paddingBottom: 32,
-              gap: 12,
-            }}
-          >
-            <SegmentedControl
-              variant="card"
-              size="compact"
-              selected={reportDay}
-              onSelect={setReportDay}
-              options={[
-                { value: "today", label: gt`Today` },
-                { value: "yesterday", label: gt`Yesterday` },
-              ]}
-            />
-            {filteredBots.map((record) => (
-              <BotReportRow
-                key={record.threadKey}
-                record={record}
-                day={reportDay === "today" ? 0 : 1}
-                onOpen={() => {
-                  setReportOpen(false);
-                  selectBotThread(record.environmentId, record.bot.threadId);
-                }}
-              />
-            ))}
-          </SheetScrollView>
-        </Sheet>
-      ) : null}
       {hireOpen ? (
         <MobileHireBotSheet
           defaultEnvironmentId={defaultHireEnvironmentId}

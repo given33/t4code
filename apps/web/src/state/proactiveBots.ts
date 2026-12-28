@@ -1,7 +1,14 @@
+import { sessionDeniesScope } from "@t3tools/client-runtime/state/session";
+import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
+import { environmentThreadShells } from "./threads";
 import { useAtomValue } from "@effect/atom-react";
 import { presentConnectionState } from "@t3tools/client-runtime/connection";
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
+  botDutyStatus,
+  indexBotWork,
+  isBotRootThread,
+  type BotDutyStatus,
   aggregateProactiveBotsAcrossEnvironments,
   collectBotDispatchedTasks,
   createProactiveBotsEnvironmentAtoms,
@@ -18,7 +25,6 @@ import {
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
-import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   T4Bot,
@@ -53,6 +59,20 @@ export function useEnvironmentSupportsProactiveBots(environmentId: EnvironmentId
   return useAtomValue(environmentSupportsProactiveBotsAtom(environmentId));
 }
 
+const botHireEnvironmentAtom = Atom.family((environmentId: EnvironmentId | null) =>
+  Atom.make((get) =>
+    environmentId !== null &&
+    get(environmentSupportsProactiveBotsAtom(environmentId)) &&
+    get(proactiveBotsEnvironment.upsert.permissionAtom(environmentId))
+      ? environmentId
+      : null,
+  ),
+);
+
+export function useBotHireEnvironment(environmentId: EnvironmentId | null) {
+  return useAtomValue(botHireEnvironmentAtom(environmentId));
+}
+
 function readEnvironmentSupportsProactiveBots(environmentId: EnvironmentId): boolean {
   return appAtomRegistry.get(environmentSupportsProactiveBotsAtom(environmentId));
 }
@@ -62,11 +82,7 @@ export function readThreadBot(environmentId: EnvironmentId, threadId: ThreadId):
 }
 
 export function canConfigureThreadBot(thread: EnvironmentThreadShell): boolean {
-  return (
-    thread.lineage === null &&
-    !isProviderNativeSubagentThread(thread.source) &&
-    readEnvironmentSupportsProactiveBots(thread.environmentId)
-  );
+  return isBotRootThread(thread) && readEnvironmentSupportsProactiveBots(thread.environmentId);
 }
 
 export function openBotDutySheetForThread(
@@ -87,33 +103,32 @@ export function openBotDutySheetForThread(
   });
 }
 
+// Keep a pending first frame distinct from an authoritative empty roster.
+const PENDING_ROSTER = { ...EMPTY_PROACTIVE_BOTS_STATE };
+
 export const environmentProactiveBotsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get): EnvironmentProactiveBotsState => {
-    if (!get(environmentSupportsProactiveBotsAtom(environmentId))) {
-      return EMPTY_PROACTIVE_BOTS_STATE;
-    }
+    const config = get(environmentServerConfigsAtom).get(environmentId);
+    if (config && !config.environment.capabilities.proactiveBots) return EMPTY_PROACTIVE_BOTS_STATE;
     const connection = AsyncResult.getOrElse(
       get(environmentCatalog.stateAtom(environmentId)),
       () => null,
     );
     const display = connection && presentConnectionState(connection);
+    if (display?.awaitingApproval || display?.signInMissing || connection?.phase === "blocked")
+      return EMPTY_PROACTIVE_BOTS_STATE;
+    const session = get(environmentSession.sessionStateAtom(environmentId));
+    if (sessionDeniesScope(session, AuthOrchestrationReadScope)) return EMPTY_PROACTIVE_BOTS_STATE;
     if (
-      display?.phase !== "connected" &&
-      (display?.phase !== "reconnecting" || display.awaitingApproval)
+      !config ||
+      (display?.phase !== "connected" && display?.phase !== "reconnecting") ||
+      !sessionHasScope(session, AuthOrchestrationReadScope)
     )
-      return EMPTY_PROACTIVE_BOTS_STATE;
-    if (
-      !sessionHasScope(
-        get(environmentSession.sessionStateAtom(environmentId)),
-        AuthOrchestrationReadScope,
-      )
-    ) {
-      return EMPTY_PROACTIVE_BOTS_STATE;
-    }
-    return AsyncResult.getOrElse(
-      get(proactiveBotsEnvironment.subscribe({ environmentId, input: undefined })),
-      () => EMPTY_PROACTIVE_BOTS_STATE,
-    );
+      return PENDING_ROSTER;
+    const live = get(proactiveBotsEnvironment.subscribe({ environmentId, input: undefined }));
+    if (live._tag === "Failure") return EMPTY_PROACTIVE_BOTS_STATE;
+    if (live._tag === "Initial") return PENDING_ROSTER;
+    return live.value;
   }).pipe(Atom.withLabel(`web:proactive-bots:${environmentId}`)),
 );
 
@@ -172,6 +187,16 @@ const threadBotDispatchedPeerTasksAtom = Atom.family((scopedKey: string) => {
     );
   }).pipe(Atom.withLabel(`web:thread-bot-dispatched-tasks:${scopedKey}`));
 });
+
+const quietBotThreadShellsAtom = quietThreadShellList(environmentThreadShells.threadShellsAtom);
+export const botWorkAtom = Atom.make((get) => indexBotWork(get(quietBotThreadShellsAtom)));
+
+export function useBotDutyStatus(environmentId: EnvironmentId, bot: T4Bot | null, pending: number) {
+  const key = bot ? scopedThreadKey({ environmentId, threadId: bot.threadId }) : "";
+  const activity = useAtomValue(botWorkAtom, (work) => work.get(key));
+  const dispatched = useAtomValue(threadBotDispatchedPeerTasksAtom(key));
+  return bot ? botDutyStatus(bot, pending, activity, dispatched) : "armed";
+}
 
 export function useThreadBot(environmentId: EnvironmentId, threadId: ThreadId): T4Bot | null {
   return useAtomValue(threadBotAtom(scopedThreadKey({ environmentId, threadId })));
@@ -261,9 +286,11 @@ export interface ScopedBotRecord {
   readonly sentinels: ReadonlyArray<T4BotSentinel>;
   readonly openInbox: ReadonlyArray<T4BotInboxItem>;
   readonly urgentInbox: ReadonlyArray<T4BotInboxItem>;
+  readonly dutyStatus: BotDutyStatus;
 }
 
 export interface ScopedBotsIndex {
+  readonly pendingRosterHosts: ReadonlySet<EnvironmentId>;
   readonly retryingHosts: readonly { environmentId: EnvironmentId; label: string }[];
   readonly botsByThreadKey: ReadonlyMap<string, ScopedBotRecord>;
   readonly allBots: ReadonlyArray<ScopedBotRecord>;
@@ -295,6 +322,7 @@ export function useScopedBotsIndex(): ScopedBotsIndex {
     else envIdsByCanonicalKey.set(canonicalKey, new Set([project.environmentId]));
   }
 
+  const work = useAtomValue(botWorkAtom);
   const botsByThreadKey = new Map<string, ScopedBotRecord>();
   const allBots: ScopedBotRecord[] = [];
   let actionableCount = 0;
@@ -353,6 +381,12 @@ export function useScopedBotsIndex(): ScopedBotsIndex {
         sentinels,
         openInbox,
         urgentInbox,
+        dutyStatus: botDutyStatus(
+          bot,
+          urgentInbox.length,
+          work.get(threadKey),
+          entry.state.dispatchedTasksByThreadId.get(bot.threadId),
+        ),
       };
       botsByThreadKey.set(threadKey, record);
       allBots.push(record);
@@ -379,6 +413,11 @@ export function useScopedBotsIndex(): ScopedBotsIndex {
             env.serverConfig?.environment.capabilities.proactiveBots !== false),
       )
       .map(({ environmentId, label }) => ({ environmentId, label })),
+    pendingRosterHosts: new Set(
+      states
+        .filter(({ state }) => state === PENDING_ROSTER || state.retrying)
+        .map(({ environmentId }) => environmentId),
+    ),
     botsByThreadKey,
     allBots,
     actionableCount,

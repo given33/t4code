@@ -2,7 +2,6 @@ import { appAtomRegistry } from "../../../state/atom-registry";
 import { pendingBotDutyAtom } from "../../../state/proactiveBots";
 import { LatestDecision } from "./BotOperations";
 import { botDeadline } from "@t3tools/client-runtime/t4/proactive-bots";
-import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import type { T4Bot } from "@t3tools/contracts/t4/bot";
 import { MobileBotAvatar } from "../../bots/MobileBotAvatar";
 import { useAtomValue } from "@effect/atom-react";
@@ -16,7 +15,6 @@ import {
   botSummarySpans,
   formatBotInboxLevelLabel,
   botStatusLabel,
-  botDutyStatus,
   botTaskStatusLabel,
   type ScopedBotInboxCard,
   type UnifiedBotDispatchedTask,
@@ -37,6 +35,7 @@ import {
   toggleMobileRevealQuietBotTurns,
   useIsBotQuietTurnsRevealed,
   useThreadBot,
+  useBotDutyStatus,
   useThreadBotDispatchedTasks,
   useThreadBotOpenInbox,
   useThreadBotQuietChecks,
@@ -57,10 +56,10 @@ export function MobileBotHeader(props: {
   const gt = useGT();
   const m = useMessages();
   const inbox = useThreadBotOpenInbox(thread.environmentId, thread.id);
-  const status = botDutyStatus(
+  const status = useBotDutyStatus(
+    thread.environmentId,
     bot,
     inbox.filter((item) => item.level !== "digest").length,
-    isThreadWorking(thread),
   );
   const detail = [
     bot.slug ? `@${bot.slug}` : null,
@@ -83,7 +82,7 @@ export function MobileBotHeader(props: {
         avatarColor={bot.avatarColor}
         seed={thread.id}
         size="xs"
-        statusTone={status === "working" ? "armed" : status}
+        statusTone={status}
       />
       <View className="min-w-0 shrink">
         <Text numberOfLines={1} className="font-t3-semibold text-sm text-foreground">

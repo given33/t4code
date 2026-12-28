@@ -161,7 +161,7 @@ export function ThreadHeader(props: {
   const compactToolsMenu = deviceType !== "pad";
   const renameAction: AppBarAction | null = props.onRenameThread
     ? {
-        accessibilityLabel: gt`Rename thread`,
+        accessibilityLabel: props.botTitle ? gt`Bot name` : gt`Rename thread`,
         icon: "pencil",
         disabled: props.canRenameThread === false,
         separateBackground: false,

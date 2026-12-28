@@ -36,6 +36,11 @@ export interface BotTurnHooksImpl {
     readonly forceRedeliver: boolean;
     readonly isCompactionTurn?: boolean | undefined;
   }) => Effect.Effect<PreparedBotTurn>;
+  readonly recordSkippedSlot: (input: {
+    readonly taskId: string;
+    readonly slot: string;
+    readonly next: string;
+  }) => Effect.Effect<void>;
   readonly recordScheduledGateCheck: (input: {
     readonly botThreadId: ThreadId;
     readonly scheduledTaskId: string;
@@ -62,6 +67,7 @@ export interface BotTurnHooksService extends BotTurnHooksImpl {
 const noopImpl: BotTurnHooksImpl = {
   isOnDutyBot: () => Effect.succeed(false),
   prepareBotTurn: () => Effect.succeed(noopPreparedBotTurn),
+  recordSkippedSlot: () => Effect.void,
   recordScheduledGateCheck: () => Effect.void,
   recordScheduledWake: (input) =>
     input.isWebhook
@@ -93,6 +99,8 @@ export const layer = Layer.effect(
         Ref.get(ref).pipe(Effect.flatMap((impl) => impl.isOnDutyBot(threadId))),
       prepareBotTurn: (input) =>
         Ref.get(ref).pipe(Effect.flatMap((impl) => impl.prepareBotTurn(input))),
+      recordSkippedSlot: (input) =>
+        Ref.get(ref).pipe(Effect.flatMap((impl) => impl.recordSkippedSlot(input))),
       recordScheduledGateCheck: (input) =>
         Ref.get(ref).pipe(Effect.flatMap((impl) => impl.recordScheduledGateCheck(input))),
       recordScheduledWake: (input) =>

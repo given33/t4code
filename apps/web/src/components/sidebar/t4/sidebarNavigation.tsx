@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { AnyRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 
@@ -120,8 +121,13 @@ export function handleSidebarBotShortcut(
       const target =
         dock?.querySelector<HTMLElement>("[aria-current=true]") ??
         dock?.querySelector<HTMLElement>("button:not(:disabled)");
-      if (target) target.focus();
-      else useBotSheetStore.getState().openHireDialog();
+      if (target) {
+        target.focus();
+        return;
+      }
+      const host = document.querySelector<HTMLElement>("[data-bot-hire-environment]")?.dataset
+        .botHireEnvironment;
+      if (host) useBotSheetStore.getState().openHireDialog(EnvironmentId.make(host));
     });
     return true;
   }

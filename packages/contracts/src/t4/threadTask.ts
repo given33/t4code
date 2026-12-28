@@ -25,14 +25,7 @@ export const T4ThreadTaskState = Schema.Literals([
   "expired",
 ]);
 export type T4ThreadTaskState = typeof T4ThreadTaskState.Type;
-export const T4ThreadTaskOutcome = Schema.Literals([
-  "blocked",
-  "completed",
-  "failed",
-  "redirected",
-  "expired",
-]);
-export type T4ThreadTaskOutcome = typeof T4ThreadTaskOutcome.Type;
+export { T4ThreadTaskOutcome } from "./threadTaskNotice.ts";
 
 export class T4ThreadTaskError extends Schema.TaggedError<T4ThreadTaskError>()(
   "T4ThreadTaskError",

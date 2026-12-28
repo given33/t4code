@@ -49,7 +49,7 @@ import {
   threadDropLifecycle,
 } from "../threads/threadOrder";
 import { threadCanArchive } from "./threadArchive";
-import { resolveThreadTitleRename } from "../threads/thread-title-rename";
+import { useRenameThread } from "../threads/thread-title-rename";
 import { useStableCallback } from "../../lib/useStableCallback";
 
 function environmentConfigLoaded(environmentId: EnvironmentThreadShell["environmentId"]) {
@@ -434,9 +434,7 @@ export function useThreadListActions(): {
   const setAutoSettleMutation = useAtomCommand(threadEnvironment.setAutoSettle, {
     reportFailure: false,
   });
-  const updateThreadMetadata = useAtomCommand(threadEnvironment.updateMetadata, {
-    reportFailure: false,
-  });
+  const renameThread = useRenameThread();
   const regenerateTitle = useAtomCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
   });
@@ -893,38 +891,6 @@ export function useThreadListActions(): {
       titleRegenerationInFlightThreadKeys.current.delete(key);
     });
   };
-  const renameThread = (thread: EnvironmentThreadShell) => {
-    const commit = (title: string) => {
-      const resolution = resolveThreadTitleRename({ title, originalTitle: thread.title });
-      if (resolution.action === "reject-empty") {
-        Dialog.alert(m(msg("Could not rename thread")), m(msg("Thread title cannot be empty.")));
-        return;
-      }
-      if (resolution.action === "noop") return;
-      selectionHaptic();
-      void updateThreadMetadata({
-        environmentId: thread.environmentId,
-        input: { threadId: thread.id, title: resolution.title },
-      }).then((result) => {
-        if (result._tag === "Success") return;
-        const error = Cause.squash(result.cause);
-        Dialog.alert(
-          m(msg("Could not rename thread")),
-          error instanceof Error && errorDisplayMessage(error, m) !== null
-            ? (errorDisplayMessage(error, m) ?? error.message)
-            : m(msg("The thread could not be renamed.")),
-        );
-      });
-    };
-
-    Dialog.prompt({
-      title: m(msg("Rename thread")),
-      initialValue: thread.title,
-      confirmText: m(msg({ context: "verb, confirms renaming a thread" })`Rename`),
-      onConfirm: commit,
-    });
-  };
-
   // Plan against the complete section so filtering does not change a move.
   const reorderPinnedMutation = useAtomCommand(threadEnvironment.reorderPin, {
     reportFailure: false,

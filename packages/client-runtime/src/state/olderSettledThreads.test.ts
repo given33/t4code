@@ -572,6 +572,8 @@ describe("createOlderSettledThreadAtoms", () => {
       expect((yield* Queue.take(requestLog)).input).toEqual({
         before: { settledAt: before },
         limit: 25,
+        compactShell: true,
+        compactIds: true,
       });
       yield* Queue.offer(
         replies,
@@ -587,6 +589,8 @@ describe("createOlderSettledThreadAtoms", () => {
       expect(second.input).toEqual({
         before: { settledAt: DateTime.formatIso(full[24]!.settledAt!), threadId: full[24]!.id },
         limit: 25,
+        compactShell: true,
+        compactIds: true,
       });
 
       // Collapsing stops the pending read: nothing is left to run again on a reconnect.

@@ -23,6 +23,7 @@ import {
 } from "../lib/composerChipPresentation";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { contextChipIconUri, modelChipIcon, modelChipIconUri } from "../lib/contextChipIconSource";
+import { useComposerBotIcons } from "../state/entities";
 import { MOBILE_TYPOGRAPHY } from "../lib/typography";
 import { useNativePaste } from "../lib/useNativePaste";
 import { FONT_FAMILIES } from "../lib/fontFamilies";
@@ -163,6 +164,7 @@ export function ComposerEditor({
 
   const skillLabels = useMemo(() => composerSkillLabels(skills), [skills]);
   const { modelsBySource, modelTokens } = useComposerModelTokens(props.value, models);
+  const botIcons = useComposerBotIcons(props.context?.records);
   const chipTextColor = createNativeComposerTheme(theme).text;
   const tokensJson = useMemo(() => {
     const baseTokens = composerContextEditorTokens(props.value, tokens, skillLabels, modelTokens);
@@ -172,6 +174,7 @@ export function ComposerEditor({
         token.type === "context"
           ? props.context?.records.find((record) => record.contextId === token.contextId)
           : undefined;
+      const botIcon = record?.kind === "thread" ? botIcons.get(record.contextId) : undefined;
       const presentation = contextChipPresentation(
         token.type === "context" ? token.kind : token.type,
         record,
@@ -214,8 +217,8 @@ export function ComposerEditor({
             ? undefined
             : model
               ? modelChipIconUri(model)
-              : contextChipIconUri(icon),
-        tintsIcon: model ? modelChipIcon(model).tintsIcon : icon.kind === "chip",
+              : (botIcon ?? contextChipIconUri(icon)),
+        tintsIcon: model ? modelChipIcon(model).tintsIcon : !botIcon && icon.kind === "chip",
       };
     });
 
@@ -256,6 +259,7 @@ export function ComposerEditor({
     props.value,
     tokens,
     props.context,
+    botIcons,
     skillLabels,
     modelsBySource,
     modelTokens,

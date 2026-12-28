@@ -64,6 +64,7 @@ import {
   type T4BotSentinelRemoveInput,
   type T4BotSentinelRemoveResult,
   type T4BotSentinelStatusInput,
+  type T4BotFollowUp,
   type T4BotSentinelStatusResult,
   type T4BotSentinelUpsertInput,
   type T4BotSentinelUpsertResult,
@@ -532,8 +533,10 @@ export class BotService extends Context.Service<
       readonly messageId: MessageId;
       readonly sentinelId: string | null;
       readonly trustLevel: T4BotTrustLevel;
+      readonly expectedBot?: BotRow;
     }) => Effect.Effect<
-      { readonly allowed: true } | { readonly allowed: false; readonly retryAtIso: string },
+      | { readonly allowed: true; readonly release: Effect.Effect<void, T4BotError> }
+      | { readonly allowed: false; readonly retryAtIso: string },
       T4BotError
     >;
   }
@@ -952,7 +955,9 @@ const make = Effect.gen(function* () {
       sql<DispatchedPeerTaskRow>`SELECT tt.id, tt.subscriber_thread_id, tt.target_thread_id,
           tt.current_round, tt.state, tt.resume_hint, tt.created_at, tt.updated_at
         FROM t4_thread_tasks tt
-        JOIN t4_bots b ON b.thread_id = tt.subscriber_thread_id
+        WHERE EXISTS (SELECT 1 FROM t4_bots)
+          AND (tt.subscriber_thread_id IN (SELECT thread_id FROM t4_bots)
+              OR tt.state IN ('dispatching','working','blocked'))
         ORDER BY CASE WHEN tt.state IN ('dispatching','working','blocked') THEN 0 ELSE 1 END,
           tt.updated_at DESC
         LIMIT ${T4_BOT_DISPATCHED_TASKS_LIMIT * 2}`,
@@ -997,7 +1002,38 @@ const make = Effect.gen(function* () {
       return status ? { ...item, resumedRunStatus: status } : item;
     });
 
-    const uniqueTargetIds = [...new Set(dispatchedRows.map((row) => row.target_thread_id))];
+    // A nested dispatch waits on its isolated subscriber. Attribute that wait to
+    // the parent locally, leaving the actual wake destination unchanged.
+    const botIds = new Set(botRows.map((row) => row.thread_id));
+    const subscribers = [...new Set(dispatchedRows.map((r) => r.subscriber_thread_id))];
+    const owners = new Map<ThreadId, ThreadId>();
+    yield* Effect.forEach(
+      subscribers,
+      Effect.fnUntraced(function* (id) {
+        if (botIds.has(id)) {
+          owners.set(id, id);
+          return;
+        }
+        const shell = yield* store.getThreadShell(id).pipe(Effect.orElseSucceed(() => null));
+        const parent = shell?.lineage.parentThreadId;
+        if (
+          shell &&
+          !shell.archivedAt &&
+          !shell.deletedAt &&
+          !shell.linkOrigin &&
+          !shell.delegatedFrom &&
+          shell.tags?.includes(T4_BOT_TASK_THREAD_TAG) &&
+          shell.lineage.relationshipToParent === "subagent" &&
+          !shell.lineage.sideChat &&
+          parent &&
+          botIds.has(parent)
+        )
+          owners.set(id, parent);
+      }),
+      { concurrency: 6, discard: true },
+    );
+    const owned = dispatchedRows.filter((row) => owners.has(row.subscriber_thread_id));
+    const uniqueTargetIds = [...new Set(owned.map((row) => row.target_thread_id))];
     const titlePairs = yield* Effect.forEach(
       uniqueTargetIds,
       (targetId) =>
@@ -1011,9 +1047,9 @@ const make = Effect.gen(function* () {
     );
     const titleByTargetId = new Map(titlePairs);
 
-    const dispatchedTasks: T4BotDispatchedPeerTask[] = dispatchedRows.map((row) => ({
+    const dispatchedTasks: T4BotDispatchedPeerTask[] = owned.map((row) => ({
       taskId: row.id,
-      botThreadId: row.subscriber_thread_id,
+      botThreadId: owners.get(row.subscriber_thread_id)!,
       targetThreadId: row.target_thread_id,
       targetTitle: titleByTargetId.get(row.target_thread_id) ?? null,
       round: PositiveInt.make(Math.max(1, Number(row.current_round) || 1)),
@@ -1099,6 +1135,9 @@ const make = Effect.gen(function* () {
           Effect.gen(function* () {
             const existing = yield* loadBotRow(sql, input.threadId);
             if (existing === null) {
+              if ((input.expectedCharterRev ?? 0) > 0 || (input.expectedPinboardRev ?? 0) > 0) {
+                return yield* invalidRequest("Bot no longer exists.");
+              }
               const projectId = input.projectId ?? normalizedAssignedIds?.[0] ?? shell?.projectId;
               if (projectId === undefined) {
                 return yield* new T4BotError({
@@ -1269,7 +1308,10 @@ const make = Effect.gen(function* () {
               nextSlug = input.slug;
             }
             const nextProjectId =
-              input.projectId ?? nextAssignedIds[0] ?? shell?.projectId ?? existing.project_id;
+              input.projectId ??
+              (normalizedAssignedIds === undefined
+                ? existing.project_id
+                : (nextAssignedIds[0] ?? shell?.projectId ?? existing.project_id));
             const nextName = input.name ?? existing.name;
             const nextRoleSubtitle =
               input.roleSubtitle === undefined ? existing.role_subtitle : input.roleSubtitle.trim();
@@ -1296,6 +1338,12 @@ const make = Effect.gen(function* () {
               input.enabled === undefined
                 ? existing.enabled === 1 || existing.archived_paused === 1
                 : input.enabled;
+            if (scopeChanged || nextProjectId !== existing.project_id) {
+              yield* sql`UPDATE t4_bot_inbox SET resolution_status='superseded',updated_at=${nowIso}
+                WHERE bot_thread_id=${input.threadId} AND resolution_status='open'
+                AND id IN (SELECT 'health_'||incident_id FROM t4_bot_follow_ups WHERE bot_thread_id=${input.threadId})`;
+              yield* sql`DELETE FROM t4_bot_follow_ups WHERE bot_thread_id=${input.threadId}`;
+            }
             const nextEnabled = desiredEnabled && !isArchived ? 1 : 0;
             const nextArchivedPaused = desiredEnabled && isArchived ? 1 : 0;
             const nextAutonomy = input.autonomyLevel ?? existing.autonomy_level;
@@ -2645,20 +2693,24 @@ const make = Effect.gen(function* () {
     }
 
     const sql = yield* getSql;
+    const { botThreadId } = yield* resolveBotOwnerForCaller(sql, callerThreadId);
+    if (wantsMutation && botThreadId !== callerThreadId) {
+      return yield* invalidRequest("Only the Bot's main thread can change a sentinel cursor.");
+    }
     const nowMs = yield* Clock.currentTimeMillis;
     const nowIso = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
     const fallbackId = T4BotSentinelId.make(`sentinel_${yield* random.uuidV4()}`);
 
     const result = yield* lock.withLock(
-      callerThreadId,
+      botThreadId,
       sql
         .withTransaction(
           Effect.gen(function* () {
-            const bot = yield* loadActiveBotRow(sql, callerThreadId);
+            const bot = yield* loadActiveBotRow(sql, botThreadId);
             if (wantsMutation && input.sentinelKey !== undefined) {
               const existing = yield* sql<SentinelRow>`
                 SELECT * FROM t4_bot_sentinels
-                WHERE bot_thread_id = ${callerThreadId}
+                WHERE bot_thread_id = ${botThreadId}
                   AND sentinel_key = ${input.sentinelKey}
                 ORDER BY updated_at DESC`;
               if (existing.length === 0) {
@@ -2666,7 +2718,7 @@ const make = Effect.gen(function* () {
                   id, bot_thread_id, kind, sentinel_key, trust_level, state,
                   cursor_value, active_incident_key, last_checked_at, created_at, updated_at
                 ) VALUES (
-                  ${fallbackId}, ${callerThreadId}, 'scheduled_gate', ${input.sentinelKey},
+                  ${fallbackId}, ${botThreadId}, 'scheduled_gate', ${input.sentinelKey},
                   'trusted', 'active',
                   ${input.cursorValue ?? null}, ${input.activeIncidentKey ?? null},
                   ${nowIso}, ${nowIso}, ${nowIso}
@@ -2691,11 +2743,11 @@ const make = Effect.gen(function* () {
               input.sentinelKey === undefined
                 ? yield* sql<SentinelRow>`
                     SELECT * FROM t4_bot_sentinels
-                    WHERE bot_thread_id = ${callerThreadId}
+                    WHERE bot_thread_id = ${botThreadId}
                     ORDER BY updated_at DESC`
                 : yield* sql<SentinelRow>`
                     SELECT * FROM t4_bot_sentinels
-                    WHERE bot_thread_id = ${callerThreadId}
+                    WHERE bot_thread_id = ${botThreadId}
                       AND sentinel_key = ${input.sentinelKey}
                     ORDER BY updated_at DESC`;
 
@@ -2710,7 +2762,15 @@ const make = Effect.gen(function* () {
 
     if (wantsMutation) yield* bus.notify;
     const mappedBot = mapBotRow(result.bot, nowMs);
-    const activity = yield* readActivity(nowMs, callerThreadId);
+    const activity = yield* readActivity(nowMs, botThreadId);
+    const followUps = yield* sql<T4BotFollowUp>`
+      SELECT source_key AS sourceKey, project_id AS projectId,bot_thread_id AS ownerThreadId,
+        subject_thread_id AS subjectThreadId, due_at AS dueAt,next_review_at AS nextReviewAt,issue,
+        evidence_at AS evidenceAt,queued,failures,checked_at AS checkedAt
+      FROM t4_bot_follow_ups WHERE bot_thread_id=${botThreadId} AND closed_at IS NULL
+      ORDER BY issue IS NULL, next_review_at, source_key LIMIT 40`.pipe(
+      Effect.mapError(mapBotStorageError),
+    );
     return {
       bot: {
         threadId: mappedBot.threadId,
@@ -2721,9 +2781,10 @@ const make = Effect.gen(function* () {
         pinboardRev: mappedBot.pinboardRev,
         maxWakesPerHour: mappedBot.maxWakesPerHour,
         wakesLastHour: mappedBot.wakesLastHour,
-        activity: activity.get(callerThreadId)?.map((day) => ({ ...day, highlight: null })) ?? [],
+        activity: activity.get(botThreadId)?.map((day) => ({ ...day, highlight: null })) ?? [],
       },
       sentinels: result.rows.map(mapSentinelRow),
+      followUps,
     } satisfies T4BotSentinelStatusResult;
   });
 
@@ -3249,6 +3310,7 @@ const make = Effect.gen(function* () {
     readonly messageId: MessageId;
     readonly sentinelId: string | null;
     readonly trustLevel: T4BotTrustLevel;
+    readonly expectedBot?: BotRow;
   }) {
     const sql = yield* getSql;
     const nowMs = yield* Clock.currentTimeMillis;
@@ -3261,7 +3323,15 @@ const make = Effect.gen(function* () {
         .withTransaction(
           Effect.gen(function* () {
             const bot = yield* loadBotRow(sql, input.botThreadId);
-            if (bot === null || bot.enabled !== 1) {
+            if (
+              bot === null ||
+              bot.enabled !== 1 ||
+              (input.expectedBot &&
+                (bot.project_id !== input.expectedBot.project_id ||
+                  bot.assigned_project_ids_json !== input.expectedBot.assigned_project_ids_json ||
+                  bot.autonomy_level !== input.expectedBot.autonomy_level ||
+                  bot.charter_rev !== input.expectedBot.charter_rev))
+            ) {
               return {
                 allowed: false as const,
                 retryAtIso: DateTime.formatIso(DateTime.makeUnsafe(nowMs + HOUR_MS)),
@@ -3308,7 +3378,33 @@ const make = Effect.gen(function* () {
               updated_at = ${nowIso}
             WHERE thread_id = ${input.botThreadId}`;
 
-            return { allowed: true as const };
+            const release = lock.withLock(
+              input.botThreadId,
+              sql
+                .withTransaction(
+                  Effect.gen(function* () {
+                    const current = yield* loadBotRow(sql, input.botThreadId);
+                    if (!current) return;
+                    const wakes = [...recentWakesInWindow(current.recent_wakes_json, nowMs)];
+                    const index = wakes.lastIndexOf(nowIso);
+                    if (index < 0) return;
+                    wakes.splice(index, 1);
+                    const lineage = decodeUntrustedLineage(current.untrusted_lineage_json);
+                    const remaining = Option.isSome(lineage)
+                      ? yield* encodeUntrustedLineage(
+                          lineage.value.filter(
+                            (entry) =>
+                              entry.messageId !== input.messageId || entry.createdAt !== nowIso,
+                          ),
+                        )
+                      : current.untrusted_lineage_json;
+                    yield* sql`UPDATE t4_bots SET recent_wakes_json=${yield* encodeStringArray(wakes)},
+                  untrusted_lineage_json=${remaining} WHERE thread_id=${input.botThreadId}`;
+                  }),
+                )
+                .pipe(Effect.mapError(mapBotStorageError)),
+            );
+            return { allowed: true as const, release };
           }),
         )
         .pipe(Effect.mapError(mapBotStorageError)),
@@ -3480,6 +3576,23 @@ const make = Effect.gen(function* () {
 
   const turnHooks = yield* BotTurnHooks.BotTurnHooks;
   yield* turnHooks.register({
+    // Keep the outcome of the previous run intact when T3 skips a later slot.
+    recordSkippedSlot: Effect.fn("BotService.recordSkippedSlot")(
+      function* ({
+        taskId,
+        slot,
+        next,
+      }: Parameters<BotTurnHooks.BotTurnHooksImpl["recordSkippedSlot"]>[0]) {
+        const sql = yield* getSql;
+        yield* sql`INSERT INTO t4_bot_skipped_slots(task_id,slot,next_run_at)
+        SELECT ${taskId},${slot},${next} WHERE EXISTS (SELECT 1 FROM t4_bots WHERE enabled=1)
+        ON CONFLICT(task_id) DO UPDATE SET slot=excluded.slot, next_run_at=excluded.next_run_at
+          WHERE excluded.slot > t4_bot_skipped_slots.slot`;
+      },
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Could not record missed Bot schedule", { cause }),
+      ),
+    ),
     isOnDutyBot,
     prepareBotTurn,
     recordScheduledGateCheck,

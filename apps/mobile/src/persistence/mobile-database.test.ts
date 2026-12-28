@@ -1,3 +1,6 @@
+import * as Stream from "effect/Stream";
+import { ThreadId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { observeBotRoster, type RosterUpdate } from "./botRoster";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -39,6 +42,73 @@ describe("offline pull request cache", () => {
     openDatabaseAsync.mockResolvedValueOnce(database);
     return sqlite;
   }
+
+  it.effect(
+    "restores display-only Bot contacts before connection and honors removal and access loss",
+    () =>
+      Effect.gen(function* () {
+        yield* Effect.promise(sqliteDatabase);
+        const database = yield* MobileDatabase.make;
+        const time = "2026-01-01T00:00:00.000Z";
+        const snapshot: RosterUpdate = [
+          {
+            threadId: ThreadId.make("bot-1"),
+            projectId: ProjectId.make("p"),
+            assignedProjectIds: [],
+            peerEnvironmentIds: [],
+            name: "Owner",
+            roleSubtitle: "",
+            avatarText: null,
+            avatarColor: "blue",
+            enabled: true,
+            autonomyLevel: "bounded",
+            charterMd: "private charter",
+            pinboardMd: "private notes",
+            pinboardHistory: [],
+            maxWakesPerHour: 3,
+            wakesLastHour: 0,
+            charterRev: 1,
+            pinboardRev: 1,
+            createdAt: time,
+            updatedAt: time,
+          },
+        ];
+        const restore = (update: RosterUpdate, id = environmentId) =>
+          observeBotRoster(id, Stream.succeed(update)).pipe(
+            Stream.runCollect,
+            Effect.provideService(MobileDatabase.MobileDatabase, database),
+            Effect.map((rows) => rows[0]!),
+          );
+        yield* restore(snapshot);
+        const raw = Option.getOrThrow(yield* database.loadCache(environmentId, "bot-roster", "v1"));
+        expect(raw).not.toMatch(/private|charter|pinboard|updatedAt|enabled/i);
+        expect(yield* restore("pending")).toMatchObject([{ name: "Owner" }]);
+        expect(yield* restore("pending", otherEnvironment)).toEqual([]);
+        yield* restore([]);
+        expect(yield* restore("pending")).toEqual([]);
+        yield* restore(snapshot);
+        yield* restore("clear");
+        expect(yield* restore("pending")).toEqual([]);
+        yield* restore(snapshot);
+        yield* observeBotRoster(environmentId, Stream.make<RosterUpdate[]>("pending", [])).pipe(
+          Stream.runDrain,
+          Effect.provideService(MobileDatabase.MobileDatabase, {
+            ...database,
+            loadCache: () =>
+              Effect.fail(
+                new MobileDatabase.MobileDatabaseError({
+                  operation: "load-cache",
+                  cause: "read failed",
+                }),
+              ),
+          }),
+        );
+        expect(yield* restore("pending")).toEqual([]);
+        yield* restore(snapshot);
+        yield* database.clearEnvironmentCache(environmentId);
+        expect(yield* restore("pending")).toEqual([]);
+      }),
+  );
 
   it.effect("restores saved records and clears them with the environment", () =>
     Effect.gen(function* () {

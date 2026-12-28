@@ -1,6 +1,6 @@
 import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2Notification } from "@t3tools/contracts/orchestrationV2";
-import type { T4BotInboxId, T4BotSentinelId } from "@t3tools/contracts/t4/bot";
+import { type T4BotInboxId, T4BotSentinelId } from "@t3tools/contracts/t4/bot";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -11,6 +11,7 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { DispatchModeLimit } from "../../orchestration-v2/DispatchModeLimit.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
@@ -18,12 +19,13 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ActiveWaitBus from "../activeWaits/ActiveWaitBus.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
 import * as BotBus from "./BotBus.ts";
+import * as BotFollowUps from "./BotFollowUps.ts";
 import * as BotInboxDelivery from "./BotInboxDelivery.ts";
 import * as BotService from "./BotService.ts";
 
 const PROBE_FAILURE_ALERT_THRESHOLD = 3;
 const BUSY_POLL_INTERVAL = "15 seconds";
-const IDLE_WAIT_INTERVAL = "2 minutes";
+const IDLE_WAIT_INTERVAL = "1 minute";
 
 const observeError = (error: unknown) =>
   Effect.logWarning("Bot sentinel reactor sweep will retry.", { error });
@@ -33,6 +35,7 @@ const quoteAttr = (value: string) =>
 
 const make = Effect.gen(function* () {
   const db = yield* T4Sqlite.T4Sqlite;
+  const core = yield* SqlClient.SqlClient;
   const botService = yield* BotService.BotService;
   const bus = yield* BotBus.BotBus;
   const delivery = yield* BotInboxDelivery.BotInboxDelivery;
@@ -40,10 +43,12 @@ const make = Effect.gen(function* () {
   const orch = yield* Orchestrator.OrchestratorV2;
   const activeWaitBus = yield* Effect.serviceOption(ActiveWaitBus.ActiveWaitBus);
   const sentinelLock = yield* KeyedLock.make<T4BotSentinelId>();
+  const scan = yield* BotFollowUps.make;
   const inboxLock = yield* KeyedLock.make<T4BotInboxId>();
 
   const dispatchBotWake = Effect.fn("BotSentinelReactor.dispatchBotWake")(function* (input: {
-    readonly row: BotService.SentinelRow;
+    readonly row: Pick<BotService.SentinelRow, "bot_thread_id" | "trust_level" | "id">;
+    readonly expectedBot?: BotService.BotRow;
     readonly wakeTag: string;
     readonly payloadText: string;
     readonly summary: string;
@@ -64,6 +69,7 @@ const make = Effect.gen(function* () {
         messageId,
         sentinelId: input.row.id,
         trustLevel: input.row.trust_level,
+        ...(input.expectedBot ? { expectedBot: input.expectedBot } : {}),
       })
       .pipe(
         Effect.orElseSucceed(() => ({
@@ -100,9 +106,19 @@ const make = Effect.gen(function* () {
       })
       .pipe(Effect.provideService(DispatchModeLimit, undefined), Effect.result);
 
-    return result._tag === "Success"
-      ? { outcome: "dispatched" as const }
-      : { outcome: "failed" as const };
+    if (result._tag === "Success") return { outcome: "dispatched" as const };
+    // Failed transport can still mean the command committed. Never drop the
+    // untrusted guard or refund a slot unless T3 confirms rejection.
+    const [receipt] = yield* core<{
+      status: string;
+    }>`SELECT status FROM orchestration_command_receipts
+      WHERE command_id=${commandId} AND aggregate_id=${input.row.bot_thread_id}`.pipe(
+      Effect.orElseSucceed(() => []),
+    );
+    if (receipt?.status === "accepted") return { outcome: "dispatched" as const };
+    if (receipt?.status === "rejected")
+      yield* reservation.release.pipe(Effect.catchCause(observeError));
+    return { outcome: "failed" as const };
   });
 
   const evaluateDueSentinel = Effect.fn("BotSentinelReactor.evaluateDueSentinel")(function* (
@@ -392,6 +408,18 @@ const make = Effect.gen(function* () {
       { concurrency: 4, discard: true },
     );
 
+    yield* scan(nowMs, ({ owner, trustLevel, ...wake }) =>
+      dispatchBotWake({
+        ...wake,
+        expectedBot: owner,
+        row: {
+          id: T4BotSentinelId.make("health"),
+          bot_thread_id: owner.thread_id,
+          trust_level: trustLevel,
+        },
+      }),
+    ).pipe(Effect.catchCause(observeError));
+
     const dueInbox = yield* sql<{ readonly id: T4BotInboxId }>`
       SELECT i.id FROM t4_bot_inbox i
       JOIN t4_bots b ON b.thread_id = i.bot_thread_id
@@ -443,7 +471,11 @@ const make = Effect.gen(function* () {
       return;
     }
     yield* bus.workArrived.await.pipe(Effect.timeoutOption(IDLE_WAIT_INTERVAL));
-    if (yield* hasPendingWork) {
+    const sql = yield* db.getClient;
+    if (
+      (yield* hasPendingWork) ||
+      (yield* sql`SELECT 1 FROM t4_bots WHERE enabled=1 LIMIT 1`).length
+    ) {
       yield* sweep();
     }
   }).pipe(Effect.catchCause(observeError));

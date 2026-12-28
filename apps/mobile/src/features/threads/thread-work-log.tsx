@@ -1285,11 +1285,15 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       </View>
     );
   }
-  const notifiedSubagentThreadId =
-    row.projectedItem.item.type === "notification"
-      ? notificationChildThreadId(row.projectedItem.item.source)
-      : undefined;
   const notice = row.projectedItem.item;
+  const peer =
+    notice.type === "notification" && notice.source.kind === "system" && notice.source.threadTask
+      ? notice.threads?.[0]
+      : undefined;
+  const notifiedThreadId =
+    notice.type === "notification"
+      ? (peer?.threadId ?? notificationChildThreadId(notice.source))
+      : undefined;
   const mcpSignInTarget: McpSignInTarget | null =
     canSignInToMcp &&
     notice.type === "system_notice" &&
@@ -1304,7 +1308,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   // Signed in or turned off, the notice is an ordinary row again.
   const opensMcpSignIn = mcpSignInTarget !== null && !mcpSignedIn && !mcpTurnedOff;
   // A sign-in notice opens its sheet instead; a nested button would be out of VoiceOver's reach.
-  const canExpand = row.canExpand && notifiedSubagentThreadId === undefined && !opensMcpSignIn;
+  const canExpand = row.canExpand && notifiedThreadId === undefined && !opensMcpSignIn;
   const reasoning = row.projectedItem.item.type === "reasoning" ? row.projectedItem.item : null;
   const fetchedItem = fetchedDetail.data?.item ?? null;
   const fetchedReasoning = fetchedItem?.type === "reasoning" ? fetchedItem : null;
@@ -1437,7 +1441,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
     >
       <WorkLogPressable
         accessibilityRole={
-          notifiedSubagentThreadId !== undefined
+          notifiedThreadId !== undefined
             ? "link"
             : canExpand || opensMcpSignIn
               ? "button"
@@ -1453,7 +1457,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                 : accessiblePreview
         }
         accessibilityHint={
-          notifiedSubagentThreadId !== undefined
+          notifiedThreadId !== undefined
             ? gt`Opens this agent's thread. Long press to copy.`
             : opensMcpSignIn
               ? gt`Opens the sign-in. Long press to copy.`
@@ -1465,10 +1469,10 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         }
         accessibilityState={canExpand ? { expanded } : undefined}
         onPress={() => {
-          if (notifiedSubagentThreadId !== undefined) {
+          if (notifiedThreadId !== undefined) {
             openLinkedThread({
-              environmentId: String(props.environmentId),
-              threadId: String(notifiedSubagentThreadId),
+              environmentId: String(peer?.environmentId ?? props.environmentId),
+              threadId: String(notifiedThreadId),
             });
             return;
           }

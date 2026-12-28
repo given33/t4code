@@ -52,7 +52,14 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useEnvironmentMachines, useEnvironments } from "../../state/environments";
-import { useThreadBot, useThreadBotOpenInbox } from "../../state/proactiveBots";
+import { botRenameInput } from "@t3tools/client-runtime/t4/proactive-bots";
+import { useAtomCommand } from "~/state/use-atom-command";
+import {
+  proactiveBotsEnvironment,
+  useBotDutyStatus,
+  useThreadBot,
+  useThreadBotOpenInbox,
+} from "../../state/proactiveBots";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { BotAvatarBadge } from "../t4/bots/BotAvatarBadge";
 import { BotDutyHeaderTrigger } from "../t4/bots/BotDutySheet";
@@ -142,6 +149,9 @@ export const ChatHeader = memo(function ChatHeader({
     canShareWithGuestAtom(originThreadEnvironmentId ?? activeThreadEnvironmentId),
   );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const activeBot = useThreadBot(activeThreadEnvironmentId, activeThreadId);
+  const displayHeaderTitle = activeBot?.name ?? activeThreadTitle;
+  const renameBot = useAtomCommand(proactiveBotsEnvironment.upsert, { reportFailure: false });
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
@@ -149,6 +159,7 @@ export const ChatHeader = memo(function ChatHeader({
     threadId: ThreadId;
     environmentId: EnvironmentId;
     title: string;
+    bot: typeof activeBot;
   } | null>(null);
   if (
     renaming !== null &&
@@ -200,7 +211,7 @@ export const ChatHeader = memo(function ChatHeader({
   }, [
     // Title, font and rename changes resize the breadcrumb text without resizing the list, so it re-measures.
     activeProjectName,
-    activeThreadTitle,
+    displayHeaderTitle,
     originTitle,
     interfaceFont,
     isRenamingTitle,
@@ -217,7 +228,8 @@ export const ChatHeader = memo(function ChatHeader({
     setRenaming({
       environmentId: activeThreadEnvironmentId,
       threadId: activeThreadId,
-      title: activeThreadTitle,
+      title: displayHeaderTitle,
+      bot: activeBot,
     });
   };
   const closeRename = () => {
@@ -229,17 +241,23 @@ export const ChatHeader = memo(function ChatHeader({
     if (!readEnvironmentScope(activeThreadEnvironmentId, AuthOrchestrationOperateScope)) return;
     const resolution = resolveRenameCommit({
       title,
-      originalTitle: renamingTitle ?? activeThreadTitle,
+      originalTitle: renamingTitle ?? displayHeaderTitle,
     });
     if (resolution.action === "reject-empty") {
       toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
       return;
     }
     if (resolution.action === "noop") return;
-    void updateThreadMetadata({
-      environmentId: activeThreadEnvironmentId,
-      input: { threadId: activeThreadId, title: resolution.title },
-    }).then((result) => {
+    const save = renaming?.bot
+      ? renameBot({
+          environmentId: activeThreadEnvironmentId,
+          input: botRenameInput(renaming.bot, resolution.title),
+        })
+      : updateThreadMetadata({
+          environmentId: activeThreadEnvironmentId,
+          input: { threadId: activeThreadId, title: resolution.title },
+        });
+    void save.then((result) => {
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         toastManager.add({
@@ -315,7 +333,6 @@ export const ChatHeader = memo(function ChatHeader({
       closeRename();
     }
   };
-  const activeBot = useThreadBot(activeThreadEnvironmentId, activeThreadId);
   const activeBotInbox = useThreadBotOpenInbox(activeThreadEnvironmentId, activeThreadId);
   const { environments } = useEnvironments();
   const machineById = useEnvironmentMachines();
@@ -323,7 +340,11 @@ export const ChatHeader = memo(function ChatHeader({
     environments.find((env) => env.environmentId === activeThreadEnvironmentId)?.label ?? null;
   const stationedMachineKind = machineById.get(activeThreadEnvironmentId) ?? "desktop";
   const showProjectBreadcrumb = activeProject !== null && activeBot === null;
-  const displayHeaderTitle = activeBot ? activeBot.name : activeThreadTitle;
+  const botStatus = useBotDutyStatus(
+    activeThreadEnvironmentId,
+    activeBot,
+    activeBotInbox.filter((item) => item.level !== "digest").length,
+  );
   const projectLabel = activeProject ? (
     <>
       <ProjectFavicon
@@ -432,7 +453,7 @@ export const ChatHeader = memo(function ChatHeader({
             <input
               autoFocus
               dir="auto"
-              aria-label={gt`Thread title`}
+              aria-label={renaming?.bot ? gt`Bot name` : gt`Thread title`}
               className="min-w-0 flex-1 rounded-sm bg-transparent text-sm font-medium text-foreground outline-none ring-1 ring-inset ring-ring/50 focus:ring-ring"
               defaultValue={renamingTitle}
               onBlur={(event) => {
@@ -457,7 +478,7 @@ export const ChatHeader = memo(function ChatHeader({
                   ref={titleButtonRef}
                   type="button"
                   data-task-board-pane-title={boardPaneTitleTarget ? "" : undefined}
-                  aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
+                  aria-label={gt`Thread actions for ${{ title: displayHeaderTitle }}`}
                   aria-haspopup="menu"
                   onClick={openMenuFromTitle}
                   onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}
@@ -473,13 +494,7 @@ export const ChatHeader = memo(function ChatHeader({
                   avatar={activeBot.avatar}
                   avatarText={activeBot.avatarText}
                   avatarColor={activeBot.avatarColor}
-                  status={
-                    activeBotInbox.some((item) => item.level !== "digest")
-                      ? "decision"
-                      : !activeBot.enabled
-                        ? "paused"
-                        : "armed"
-                  }
+                  status={botStatus}
                   size="inline"
                   className="mr-0.5"
                 />
@@ -508,14 +523,14 @@ export const ChatHeader = memo(function ChatHeader({
             <SharedTooltipTrigger
               render={
                 <h2
-                  aria-label={activeThreadTitle}
+                  aria-label={displayHeaderTitle}
                   className="min-w-0 flex-1"
-                  dir={textDirection(activeThreadTitle)}
+                  dir={textDirection(displayHeaderTitle)}
                 />
               }
               label={<div dir={textDirection(displayHeaderTitle)}>{displayHeaderTitle}</div>}
             >
-              <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
+              <WorkspaceBreadcrumbText>{displayHeaderTitle}</WorkspaceBreadcrumbText>
             </SharedTooltipTrigger>
           )}
           {renamingTitle === null && activeThreadLinkOrigin ? (

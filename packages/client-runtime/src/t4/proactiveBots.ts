@@ -486,6 +486,17 @@ export function botWorkSummary(
     budget: m(msg`Used ${{ used: bot.wakesLastHour }} / ${{ cap: bot.maxWakesPerHour }} this hour`),
   };
 }
+
+// Daily counts belong to the host that ran the checks, even for Bots spanning several machines.
+export function botReportRecords<
+  T extends { readonly environmentId: EnvironmentId; readonly dutyStatus: BotDutyStatus },
+>(bots: readonly T[], environments: readonly { readonly environmentId: EnvironmentId }[]) {
+  const hosts = new Set(environments.map((env) => env.environmentId));
+  return bots
+    .filter((record) => hosts.has(record.environmentId))
+    .sort((a, b) => compareBotDuty(a.dutyStatus, b.dutyStatus));
+}
+
 export function botDailyStats(bot: T4Bot, index: number, m: M) {
   const day = bot.activity?.[index];
   if (!day) return null;
@@ -640,15 +651,44 @@ export function botHomeRows(
   return rows;
 }
 
-export type BotDutyStatus = "decision" | "working" | "armed" | "paused";
-
-export function botDutyStatus(bot: T4Bot, pending: number, working: boolean): BotDutyStatus {
-  if (pending > 0) return "decision";
-  if (!bot.enabled) return "paused";
-  return working ? "working" : "armed";
+export function isBotRootThread({ lineage }: Pick<EnvironmentThreadShell, "lineage">) {
+  return (
+    lineage.parentThreadId === null &&
+    lineage.relationshipToParent === null &&
+    !lineage.sideChat &&
+    !lineage.workflowStep
+  );
 }
 
-const dutyPriority = { decision: 0, working: 1, armed: 2, paused: 3 };
+export function botRenameInput(bot: Pick<T4Bot, "threadId" | "charterRev">, name: string) {
+  return { threadId: bot.threadId, name: name.trim(), expectedCharterRev: bot.charterRev };
+}
+
+export type BotDutyStatus = "decision" | "working" | "waiting" | "armed" | "paused";
+type LiveDuty = "working" | "waiting";
+
+export function botDutyStatus(
+  bot: T4Bot,
+  pending: number,
+  activity: LiveDuty | boolean | undefined,
+  dispatched: readonly T4BotDispatchedPeerTask[] = [],
+): BotDutyStatus {
+  if (pending > 0) return "decision";
+  if (!bot.enabled) return "paused";
+  if (activity === true || activity === "working") return "working";
+  if (
+    activity === "waiting" ||
+    dispatched.some(
+      (task) =>
+        task.botThreadId === bot.threadId &&
+        (task.state === "working" || task.state === "blocked" || task.state === "dispatching"),
+    )
+  )
+    return "waiting";
+  return "armed";
+}
+
+const dutyPriority = { decision: 0, working: 1, waiting: 2, armed: 3, paused: 4 };
 
 export function compareBotDuty(a: BotDutyStatus, b: BotDutyStatus) {
   return dutyPriority[a] - dutyPriority[b];
@@ -660,6 +700,8 @@ export function botStatusLabel(status: BotDutyStatus, m: M) {
       return m(msg("Needs decision"));
     case "working":
       return m(msg("Working"));
+    case "waiting":
+      return m(msg("Waiting"));
     case "armed":
       return m(msg("On duty"));
     case "paused":
@@ -884,9 +926,8 @@ export function formatBotScopeSummary(
   const titles = bot.assignedProjectIds
     .map((id) => resolveProjectTitle(id)?.trim() || "")
     .filter((title) => title.length > 0);
-  if (bot.assignedProjectIds.length === 0 || titles.length === 0) {
-    return resolve(msg("Global"));
-  }
+  if (bot.assignedProjectIds.length === 0) return resolve(msg("Global"));
+  if (titles.length === 0) return resolve(msg("Project"));
   if (titles.length === 1) {
     return titles[0]!;
   }
@@ -1177,6 +1218,7 @@ type ThreadShellForDispatchedTasks = Pick<
   | "latestRun"
   | "updatedAt"
 > & {
+  readonly blockedOnThreadWait?: boolean | undefined;
   readonly delegatedFrom?: EnvironmentThreadShell["delegatedFrom"] | undefined;
   readonly interactionMode?: EnvironmentThreadShell["interactionMode"] | undefined;
   readonly hasActionableProposedPlan?: boolean | undefined;
@@ -1184,6 +1226,63 @@ type ThreadShellForDispatchedTasks = Pick<
   readonly tags?: ReadonlyArray<string> | undefined;
   readonly source?: { readonly tags?: ReadonlyArray<string> | undefined } | undefined;
 };
+
+function parentOfTask(shell: ThreadShellForDispatchedTasks) {
+  if (
+    shell.archivedAt !== null ||
+    shell.lineage.relationshipToParent !== "subagent" ||
+    shell.lineage.sideChat ||
+    shell.tags?.includes(T4_BOT_CONSULT_THREAD_TAG) ||
+    shell.source?.tags?.includes(T4_BOT_CONSULT_THREAD_TAG)
+  )
+    return null;
+  return shell.lineage.parentThreadId;
+}
+
+// Credit local descendants to the receiving Bot. A remote caller owns only its wait.
+export function indexBotWork(shells: readonly ThreadShellForDispatchedTasks[]) {
+  const work = new Map<string, LiveDuty>();
+  const byKey = new Map(
+    shells.map((shell) => [
+      scopedThreadKey({ environmentId: shell.environmentId, threadId: shell.id }),
+      shell,
+    ]),
+  );
+  for (const shell of shells) {
+    if (
+      shell.archivedAt !== null ||
+      shell.tags?.includes(T4_BOT_CONSULT_THREAD_TAG) ||
+      shell.source?.tags?.includes(T4_BOT_CONSULT_THREAD_TAG)
+    )
+      continue;
+    const status = deriveShellTaskStatus(shell);
+    if (status !== "blocked" && status !== "working") continue;
+    const activity = status === "working" ? "working" : "waiting";
+    const mark = (threadId: ThreadId) => {
+      const key = scopedThreadKey({ environmentId: shell.environmentId, threadId });
+      if (activity === "working" || !work.has(key)) work.set(key, activity);
+      return key;
+    };
+    mark(shell.id);
+    let parentId = parentOfTask(shell);
+    for (let hop = 0; hop < 8 && parentId; hop++) {
+      const parent = byKey.get(mark(parentId));
+      parentId = parent ? parentOfTask(parent) : null;
+    }
+  }
+  return work;
+}
+
+export function withoutBotRoots<T extends { environmentId: EnvironmentId; id: ThreadId }>(
+  threads: readonly T[],
+  roots: ReadonlySet<string>,
+): readonly T[] {
+  return roots.size
+    ? threads.filter(
+        ({ environmentId, id }) => !roots.has(scopedThreadKey({ environmentId, threadId: id })),
+      )
+    : threads;
+}
 
 function deriveShellTaskStatus(shell: ThreadShellForDispatchedTasks): BotDispatchedTaskStatus {
   if (
@@ -1193,6 +1292,23 @@ function deriveShellTaskStatus(shell: ThreadShellForDispatchedTasks): BotDispatc
   ) {
     return "blocked";
   }
+  if (
+    shell.blockedOnThreadWait ||
+    shell.runtime?.status === "idle" ||
+    shell.latestRun?.status === "waiting"
+  )
+    return "blocked";
+  if (
+    shell.latestRun?.status === "queued" &&
+    !(shell.runtime?.activeRunId && shell.runtime.activeRunId !== shell.latestRun.runId)
+  )
+    return "blocked";
+  if (
+    shell.latestRun?.status === "running" ||
+    shell.latestRun?.status === "starting" ||
+    shell.latestRun?.status === "preparing"
+  )
+    return "working";
   if (
     isThreadWorking({
       ...shell,
@@ -1253,17 +1369,10 @@ function isSubagentDescendantOfBot(
 ): boolean {
   let current: ThreadShellForDispatchedTasks | undefined = shell;
   for (let hop = 0; hop < 8 && current !== undefined; hop++) {
-    if (
-      current.lineage.relationshipToParent !== "subagent" ||
-      current.lineage.parentThreadId === null ||
-      current.lineage.sideChat === true
-    ) {
-      return false;
-    }
-    if (current.lineage.parentThreadId === botThreadId) {
-      return true;
-    }
-    current = localShellsById.get(current.lineage.parentThreadId);
+    const parentId = parentOfTask(current);
+    if (!parentId) return false;
+    if (parentId === botThreadId) return true;
+    current = localShellsById.get(parentId);
   }
   return false;
 }

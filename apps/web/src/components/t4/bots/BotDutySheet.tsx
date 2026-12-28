@@ -3,8 +3,6 @@ import { botTime } from "@t3tools/client-runtime/t4/proactive-bots";
 import { useLocale } from "gt-react";
 import type { BotDutyTab } from "@t3tools/client-runtime/t4/proactive-bots";
 import ChatMarkdown from "../../ChatMarkdown";
-import { useThreadShell } from "~/state/entities";
-import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -19,7 +17,6 @@ import {
 } from "@t3tools/client-runtime/t4/bot-avatar";
 import {
   formatBotAutonomyLabel,
-  botDutyStatus,
   botHireRetryThread,
   type PendingBotHire,
   botTaskStatusLabel,
@@ -117,6 +114,7 @@ import {
   proactiveBotsEnvironment,
   useEnvironmentSupportsProactiveBots,
   useThreadBot,
+  useBotDutyStatus,
   useThreadBotDispatchedTasks,
   useThreadBotOpenInbox,
   useThreadBotQuietChecks,
@@ -1458,13 +1456,10 @@ export function BotDutyHeaderTrigger(props: {
   const supported = useEnvironmentSupportsProactiveBots(props.environmentId);
   const bot = useThreadBot(props.environmentId, props.threadId);
   const openInbox = useThreadBotOpenInbox(props.environmentId, props.threadId);
-  const shell = useThreadShell({ environmentId: props.environmentId, threadId: props.threadId });
   const openDutySheet = useBotSheetStore((state) => state.openDutySheet);
-
-  if (!supported || !bot) return null;
-
   const urgentCount = openInbox.filter((item) => item.level !== "digest").length;
-  const status = botDutyStatus(bot, urgentCount, shell !== null && isThreadWorking(shell));
+  const status = useBotDutyStatus(props.environmentId, bot, urgentCount);
+  if (!supported || !bot) return null;
   const handleOpen = () => {
     openDutySheet({
       environmentId: props.environmentId,
@@ -1779,6 +1774,12 @@ export function HireBotDialogHost() {
   const [peerEnvironmentIds, setPeerEnvironmentIds] = useState<ReadonlyArray<EnvironmentId>>([]);
   const [busy, setBusy] = useState(false);
 
+  const selectHost = (environmentId: EnvironmentId | null) => {
+    setSelectedEnvId(environmentId);
+    setAssignedProjectIds([]);
+    setPeerEnvironmentIds([]);
+  };
+
   const selectPreset = (preset: T4BotPlaybookPreset) => {
     setPlaybookId(preset.id);
     setName(formatBotPlaybookDefaultName(preset.id, m));
@@ -1955,6 +1956,9 @@ export function HireBotDialogHost() {
   return (
     <Dialog
       open={hireOpen}
+      onOpenChangeComplete={(open) => {
+        if (!open) selectHost(null);
+      }}
       onOpenChange={(open) => {
         if (!open && pendingHire.current !== "busy") {
           pendingHire.current = null;
@@ -1988,12 +1992,9 @@ export function HireBotDialogHost() {
                       type="button"
                       size="xs"
                       variant={effectiveEnvId === env.environmentId ? "default" : "outline"}
+                      aria-pressed={effectiveEnvId === env.environmentId}
                       disabled={busy}
-                      onClick={() => {
-                        setSelectedEnvId(env.environmentId);
-                        setAssignedProjectIds([]);
-                        setPeerEnvironmentIds([]);
-                      }}
+                      onClick={() => selectHost(env.environmentId)}
                     >
                       <EnvironmentMachineIcon
                         kind={machineById.get(env.environmentId) ?? "desktop"}

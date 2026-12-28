@@ -5,9 +5,21 @@ import {
   type ThreadStructure,
 } from "@t3tools/client-runtime/state/models";
 import { AssetResource } from "@t3tools/contracts/assets";
-import { OrchestrationV2Checkpoint, OrchestrationV2ExecutionNode, OrchestrationV2PlanArtifact, OrchestrationV2ProjectedTurnItem, OrchestrationV2RunAttempt, OrchestrationV2TurnItem, OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV2";
+import {
+  OrchestrationV2Checkpoint,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2RunAttempt,
+  OrchestrationV2TurnItem,
+  OrchestrationV2RunStatus,
+} from "@t3tools/contracts/orchestrationV2";
 import { RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
-import { ToolActivitySurface, ToolActivityIcon, ToolActivitySource } from "@t3tools/contracts/providerRuntime";
+import {
+  ToolActivitySurface,
+  ToolActivityIcon,
+  ToolActivitySource,
+} from "@t3tools/contracts/providerRuntime";
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
@@ -34,6 +46,7 @@ import type {
 } from "@t3tools/client-runtime/state/thread-requests";
 import type { ThreadRunSummary, ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
+import { presentThreadTaskNotice } from "@t3tools/client-runtime/t4/thread-task-notice";
 import {
   turnItemIsWithdrawnReply,
   turnItemIsWorkspacePreparation,
@@ -608,6 +621,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     const attempt = resolveAttempt(item);
     const attemptMetadata = attempt === undefined ? {} : { attempt };
     if (item.type === "notification") {
+      const notice = presentThreadTaskNotice(item, input.resolve ?? mSource);
       entries.push({
         id: item.id,
         kind: "work",
@@ -616,10 +630,10 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           id: item.id,
           createdAt,
           runId: item.runId,
-          label: item.summary,
+          label: notice.summary,
           tone: "info",
           itemType: item.type,
-          structuredPayload: item,
+          structuredPayload: notice,
           projectedItem: row,
         },
         ...attemptMetadata,

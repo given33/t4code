@@ -267,6 +267,12 @@ it.effect(
       yield* reactor.reconcileTask(task.threadTaskId);
       const wakes = yield* wakeMessages(caller.id);
       expect(wakes).toHaveLength(1);
+      expect(wakes[0]!.notification).toMatchObject({
+        source: { kind: "system", threadTask: { round: 1, outcome: "redirected" } },
+        outcome: "updated",
+        threads: [{ threadId: target.id }],
+      });
+      expect(wakes[0]!.notification?.summary).not.toContain(task.threadTaskId);
       const payload = yield* decodePayload(wakes[0]!.text);
       expect(payload).toMatchObject({
         effectiveRunId: task.targetRunId,

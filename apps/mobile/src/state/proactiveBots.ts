@@ -1,8 +1,17 @@
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+import { environmentPresentations } from "./presentation";
+import { sessionDeniesScope } from "@t3tools/client-runtime/state/session";
+import * as Runtime from "../lib/runtime";
+import { observeBotRoster, type RosterUpdate, type BotContact } from "../persistence/botRoster";
 import type { BotDutyTab } from "@t3tools/client-runtime/t4/proactive-bots";
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
 import {
+  botDutyStatus,
+  indexBotWork,
+  type BotDutyStatus,
   aggregateProactiveBotsAcrossEnvironments,
   collectBotDispatchedTasks,
   createProactiveBotsEnvironmentAtoms,
@@ -28,12 +37,11 @@ import type {
   T4BotQuietCheck,
   T4BotSentinel,
 } from "@t3tools/contracts/t4/bot";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useSyncExternalStore } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { useProjects } from "./entities";
+import { environmentProjects } from "./projects";
 import { environmentServerConfigsAtom } from "./server";
 import { environmentSession, sessionHasScope } from "./session";
 import { environmentThreadShells } from "./threads";
@@ -65,32 +73,45 @@ export function useEnvironmentSupportsProactiveBots(environmentId: EnvironmentId
   return useAtomValue(environmentSupportsProactiveBotsAtom(environmentId));
 }
 
+type RosterSource = "pending" | "clear" | EnvironmentProactiveBotsState;
+const rosterSource = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get): RosterSource => {
+    const host = get(workspaceConnections.environmentsAtom).find(
+      (e) => e.environmentId === environmentId,
+    );
+    // A blocked handshake never produces a new session. The previous session may
+    // still grant read access while the transport has already revoked it.
+    if (
+      !host?.isEnabled ||
+      host.awaitingApproval ||
+      host.connectionState === "unsupported" ||
+      host.connectionState === "error" ||
+      get(environmentPresentations.connectionAtom(environmentId))?.signInMissing
+    )
+      return "clear";
+    const session = get(environmentSession.sessionStateAtom(environmentId));
+    if (sessionDeniesScope(session, AuthOrchestrationReadScope)) return "clear";
+    const connected = host.connectionState === "connected";
+    if (!connected && (host.connectionState !== "reconnecting" || host.isExpectedOffline))
+      return "pending";
+    const config = get(environmentServerConfigsAtom).get(environmentId);
+    if (config && config.environment.capabilities.proactiveBots !== true) return "clear";
+    const last = Option.getOrNull(get.self<RosterSource>());
+    const previous = last && typeof last !== "string" ? last : null;
+    const liveAccess = connected && config && sessionHasScope(session, AuthOrchestrationReadScope);
+    if (!liveAccess && !previous) return "pending";
+    const live = get(proactiveBotsEnvironment.subscribe({ environmentId, input: undefined }));
+    if (live._tag === "Failure") return "clear";
+    if (liveAccess && live._tag === "Success" && !live.value.retrying) return live.value;
+    if (!previous) return "pending";
+    return previous.retrying ? previous : { ...previous, retrying: true };
+  }),
+);
+
 export const environmentProactiveBotsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get): EnvironmentProactiveBotsState => {
-    const host = get(workspaceConnections.environmentsAtom).find(
-      (environment) => environment.environmentId === environmentId && environment.isEnabled,
-    );
-    if (
-      !host ||
-      (host.connectionState !== "connected" &&
-        (host.connectionState !== "reconnecting" || host.awaitingApproval))
-    )
-      return EMPTY_PROACTIVE_BOTS_STATE;
-    if (!get(environmentSupportsProactiveBotsAtom(environmentId))) {
-      return EMPTY_PROACTIVE_BOTS_STATE;
-    }
-    if (
-      !sessionHasScope(
-        get(environmentSession.sessionStateAtom(environmentId)),
-        AuthOrchestrationReadScope,
-      )
-    ) {
-      return EMPTY_PROACTIVE_BOTS_STATE;
-    }
-    return AsyncResult.getOrElse(
-      get(proactiveBotsEnvironment.subscribe({ environmentId, input: undefined })),
-      () => EMPTY_PROACTIVE_BOTS_STATE,
-    );
+    const source = get(rosterSource(environmentId));
+    return typeof source === "string" ? EMPTY_PROACTIVE_BOTS_STATE : source;
   }).pipe(Atom.withLabel(`mobile:proactive-bots:${environmentId}`)),
 );
 
@@ -149,6 +170,15 @@ export const threadBotDispatchedPeerTasksAtom = Atom.family((scopedKey: string) 
     );
   }).pipe(Atom.withLabel(`mobile:thread-bot-dispatched-tasks:${scopedKey}`));
 });
+
+export const botWorkAtom = Atom.make((get) => indexBotWork(get(quietBotThreadShellsAtom)));
+
+export function useBotDutyStatus(environmentId: EnvironmentId, bot: T4Bot | null, pending: number) {
+  const key = bot ? scopedThreadKey({ environmentId, threadId: bot.threadId }) : "";
+  const activity = useAtomValue(botWorkAtom, (work) => work.get(key));
+  const dispatched = useAtomValue(threadBotDispatchedPeerTasksAtom(key));
+  return bot ? botDutyStatus(bot, pending, activity, dispatched) : "armed";
+}
 
 export function useThreadBot(environmentId: EnvironmentId, threadId: ThreadId): T4Bot | null {
   return useAtomValue(threadBotAtom(scopedThreadKey({ environmentId, threadId })));
@@ -268,7 +298,57 @@ export interface MobileScopedBotRecord {
   readonly sentinels: ReadonlyArray<T4BotSentinel>;
   readonly openInbox: ReadonlyArray<T4BotInboxItem>;
   readonly urgentInbox: ReadonlyArray<T4BotInboxItem>;
+  readonly dutyStatus: BotDutyStatus;
 }
+
+const rosterRuntime = Atom.runtime(Runtime.layer);
+const savedRoster = Atom.family((environmentId: EnvironmentId) =>
+  rosterRuntime.atom((get) =>
+    observeBotRoster(
+      environmentId,
+      get.stream(rosterSource(environmentId)).pipe(
+        Stream.filter((source) => typeof source === "string" || !source.retrying),
+        Stream.map((source): RosterUpdate =>
+          typeof source === "string" ? source : [...source.botsByThreadId.values()],
+        ),
+      ),
+    ),
+  ),
+);
+
+export const mobileRosterAtom = Atom.make((get) => {
+  let ready = true;
+  const cached: {
+    environmentId: EnvironmentId;
+    environmentLabel: string;
+    card: BotContact;
+    offline: boolean;
+  }[] = [];
+  const pending: string[] = [];
+  const configs = get(environmentServerConfigsAtom);
+  for (const host of get(workspaceConnections.environmentsAtom)) {
+    const { environmentId } = host;
+    const source = get(rosterSource(environmentId));
+    const saved = get(savedRoster(environmentId));
+    if (source !== "pending" || !host.isEnabled) continue;
+    if (saved._tag === "Initial") ready = false;
+    const environmentLabel = resolveEnvironmentLabel(
+      configs.get(environmentId) ?? null,
+      host.environmentLabel,
+    );
+    if (!host.isExpectedOffline) pending.push(environmentLabel);
+    if (saved._tag === "Success") {
+      for (const card of saved.value)
+        cached.push({
+          environmentId,
+          environmentLabel,
+          card,
+          offline: host.isExpectedOffline === true,
+        });
+    }
+  }
+  return { cached, pending, ready };
+}).pipe(Atom.withLabel("mobile:bot-roster"));
 
 const rawConnectedProactiveBotsAtom = Atom.make((get) => {
   const configs = get(environmentServerConfigsAtom);
@@ -285,16 +365,31 @@ const rawConnectedProactiveBotsAtom = Atom.make((get) => {
     return {
       environmentId: environment.environmentId,
       environmentLabel: resolveEnvironmentLabel(serverConfig, environment.environmentLabel),
-      reconnecting: environment.connectionState === "reconnecting",
+      reconnecting:
+        environment.connectionState === "reconnecting" ||
+        get(environmentProactiveBotsAtom(environment.environmentId)).retrying,
       supportsBots: serverConfig?.environment.capabilities.proactiveBots === true,
       state: get(environmentProactiveBotsAtom(environment.environmentId)),
     };
   });
 }).pipe(Atom.withLabel("mobile:raw-connected-proactive-bots"));
 
+export const mobileBotRootsAtom = Atom.make((get) => {
+  const roots = new Set<string>();
+  for (const { environmentId, card } of get(mobileRosterAtom).cached) {
+    roots.add(scopedThreadKey({ environmentId, threadId: card.threadId }));
+  }
+  for (const { environmentId, state } of get(rawConnectedProactiveBotsAtom)) {
+    for (const threadId of state.botsByThreadId.keys()) {
+      roots.add(scopedThreadKey({ environmentId, threadId }));
+    }
+  }
+  return roots;
+});
+
 export function useMobileScopedBotsIndex() {
   const entries = useAtomValue(rawConnectedProactiveBotsAtom);
-  const allProjects = useProjects();
+  const allProjects = useAtomValue(environmentProjects.projectsAtom);
 
   const labelById = new Map(entries.map((entry) => [entry.environmentId, entry.environmentLabel]));
   const enabledEnvIds = new Set(entries.map((entry) => entry.environmentId));
@@ -313,6 +408,7 @@ export function useMobileScopedBotsIndex() {
     else envIdsByCanonicalKey.set(canonical, new Set([project.environmentId]));
   }
 
+  const work = useAtomValue(botWorkAtom);
   const botsByThreadKey = new Map<string, MobileScopedBotRecord>();
   const allBots: MobileScopedBotRecord[] = [];
   const actionableInbox: ScopedBotInboxCard[] = [];
@@ -388,6 +484,12 @@ export function useMobileScopedBotsIndex() {
         sentinels,
         openInbox,
         urgentInbox,
+        dutyStatus: botDutyStatus(
+          bot,
+          urgentInbox.length,
+          work.get(threadKey),
+          entry.state.dispatchedTasksByThreadId.get(bot.threadId),
+        ),
       };
       botsByThreadKey.set(threadKey, record);
       allBots.push(record);
