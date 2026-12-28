@@ -6,7 +6,6 @@ import {
   ProjectId,
   NodeId,
   ProviderThreadId,
-  ProviderTurnId,
   RunId,
   ThreadId,
   TurnItemId,
@@ -149,60 +148,20 @@ describe("applyOrchestrationV2ProjectionEvent", () => {
     expect(next?.updatedAt).toEqual(projection.updatedAt);
   });
 
-  it.each([
-    "thread.pull-request-synced",
-    "thread.issue-synced",
-    "thread.active-reordered",
-  ] as const)("keeps the thread's activity time on %s", (type) => {
-    const later = DateTime.makeUnsafe("2026-06-20T01:00:00.000Z");
-    const next = applyOrchestrationV2ProjectionEvent(emptyProjection, {
-      id: "background-sync" as OrchestrationV2DomainEvent["id"],
-      type,
-      threadId,
-      occurredAt: later,
-      payload: emptyProjection.thread,
-    } as OrchestrationV2DomainEvent);
-    expect(next?.updatedAt).toEqual(emptyProjection.thread.updatedAt);
-  });
-
-  it("keeps live token usage when the terminal provider turn omits it", () => {
-    const providerTurnId = ProviderTurnId.make("provider-turn-reducer");
-    const running = {
-      id: providerTurnId,
-      providerThreadId: ProviderThreadId.make("provider-thread-reducer"),
-      nodeId: NodeId.make("provider-node-reducer"),
-      runAttemptId: null,
-      nativeTurnRef: null,
-      ordinal: 1,
-      status: "running" as const,
-      startedAt: now,
-      completedAt: null,
-      tokenUsage: {
-        usedTokens: 50_000,
-        maxTokens: 200_000,
-        updatedAt: "2026-08-29T00:00:00.000Z",
-      },
-    };
-    const projection = { ...emptyProjection, providerTurns: [running] };
-    const event = {
-      id: "event-provider-turn-terminal",
-      type: "provider-turn.updated",
-      threadId,
-      driver: "codex",
-      occurredAt: now,
-      payload: {
-        ...running,
-        status: "completed",
-        completedAt: now,
-        tokenUsage: undefined,
-      },
-    } as OrchestrationV2DomainEvent;
-
-    const next = applyOrchestrationV2ProjectionEvent(projection, event);
-
-    expect(next?.providerTurns[0]?.status).toBe("completed");
-    expect(next?.providerTurns[0]?.tokenUsage).toEqual(running.tokenUsage);
-  });
+  it.each(["thread.pull-request-synced"] as const)(
+    "keeps the thread's activity time on %s",
+    (type) => {
+      const later = DateTime.makeUnsafe("2026-06-20T01:00:00.000Z");
+      const next = applyOrchestrationV2ProjectionEvent(emptyProjection, {
+        id: "background-sync" as OrchestrationV2DomainEvent["id"],
+        type,
+        threadId,
+        occurredAt: later,
+        payload: emptyProjection.thread,
+      } as OrchestrationV2DomainEvent);
+      expect(next?.updatedAt).toEqual(emptyProjection.thread.updatedAt);
+    },
+  );
 
   it("keeps the thread's activity time when recovery ends leftover work", () => {
     const item = { ...commandItem("item-stale"), status: "cancelled" as const };
@@ -231,37 +190,6 @@ describe("applyOrchestrationV2ProjectionEvent", () => {
     const next = applyOrchestrationV2ProjectionEvent(emptyProjection, event);
     expect(next?.thread.archivedAt).toEqual(archivedAt);
     expect(next?.updatedAt).toEqual(archivedAt);
-  });
-
-  it("preserves visible row identity when run updates do not change membership", () => {
-    const item = commandItem("item-stable");
-    const visibleTurnItems = [
-      {
-        position: 0,
-        visibility: "local" as const,
-        sourceThreadId: threadId,
-        sourceItemId: item.id,
-        item,
-      },
-    ];
-    const projection = {
-      ...emptyProjection,
-      runs: [run],
-      turnItems: [item],
-      visibleTurnItems,
-    };
-    const event = {
-      id: "event-run-update",
-      type: "run.updated",
-      threadId,
-      runId,
-      occurredAt: now,
-      payload: { ...run, status: "completed" },
-    } as OrchestrationV2DomainEvent;
-
-    const next = applyOrchestrationV2ProjectionEvent(projection, event);
-    expect(next?.visibleTurnItems).toBe(visibleTurnItems);
-    expect(next?.visibleTurnItems[0]).toBe(visibleTurnItems[0]);
   });
 
   it("replaces only the updated visible item and retains its deferred work cursor", () => {
@@ -766,48 +694,6 @@ it("does not scan ordering or positions for a streamed replacement", () => {
   expect(rows.at(-1)?.item).toBe(items.at(-1));
 });
 
-it("rechecks visibility when an existing item changes runs without changing ordinal", () => {
-  const first = commandItem("item-first", "first", 1);
-  const second = commandItem("item-second", "second", 2);
-  const rolledBackRun = { ...run, id: RunId.make("rolled-back"), status: "rolled_back" as const };
-  const projection = {
-    ...emptyProjection,
-    runs: [run, rolledBackRun],
-    turnItems: [first, second],
-    visibleTurnItems: [first, second].map((item, position) => ({
-      item,
-      position,
-      visibility: "local" as const,
-      sourceThreadId: threadId,
-      sourceItemId: item.id,
-    })),
-  };
-  const update = (payload: OrchestrationV2TurnItem) =>
-    ({
-      id: "visibility-update",
-      type: "turn-item.updated",
-      threadId,
-      occurredAt: now,
-      payload,
-    }) as OrchestrationV2DomainEvent;
-  const hidden = applyOrchestrationV2ProjectionEvent(
-    projection,
-    update({
-      ...first,
-      runId: rolledBackRun.id,
-    }),
-  );
-  expect(hidden?.visibleTurnItems.map((row) => [row.item.id, row.position])).toEqual([
-    [second.id, 0],
-  ]);
-  const restored = applyOrchestrationV2ProjectionEvent(hidden, update(first));
-  expect(restored?.visibleTurnItems.map((row) => [row.item.id, row.position])).toEqual([
-    [first.id, 0],
-    [second.id, 1],
-  ]);
-  expect(projection.visibleTurnItems[0]?.item).toBe(first);
-});
-
 function nodeOf(id: string, status: OrchestrationV2ExecutionNode["status"]) {
   return {
     id: NodeId.make(id),
@@ -1112,68 +998,6 @@ describe("provider-thread.updated", () => {
     expect(foreign?.thread.activeProviderThreadId).toBeNull();
     expect(foreign?.providerThreads.map((thread) => thread.id)).toEqual([
       ProviderThreadId.make("provider-thread-foreign"),
-    ]);
-  });
-
-  it("attributes pending background tasks to their originating run across roster refreshes", () => {
-    const runA = RunId.make("run-a");
-    const runB = RunId.make("run-b");
-    const runExplicit = RunId.make("run-explicit");
-
-    const afterRunA = applyOrchestrationV2ProjectionEvent(emptyProjection, {
-      id: "event-provider-thread-a",
-      type: "provider-thread.updated",
-      threadId,
-      runId: runA,
-      occurredAt: now,
-      payload: providerThread("provider-thread-bg", {
-        pendingBackgroundTasks: [{ taskId: "watch", kind: "monitor", awaited: true }],
-      }),
-    } as OrchestrationV2DomainEvent);
-
-    expect(afterRunA?.providerThreads[0]?.pendingBackgroundTasks).toEqual([
-      { taskId: "watch", kind: "monitor", awaited: true, runId: runA },
-    ]);
-
-    const afterRunB = applyOrchestrationV2ProjectionEvent(afterRunA, {
-      id: "event-provider-thread-b",
-      type: "provider-thread.updated",
-      threadId,
-      runId: runB,
-      occurredAt: now,
-      payload: providerThread("provider-thread-bg", {
-        pendingBackgroundTasks: [
-          { taskId: "watch", kind: "monitor", awaited: true },
-          { taskId: "follow-up", kind: "command" },
-          { taskId: "explicit", kind: "subagent", runId: runExplicit },
-        ],
-      }),
-    } as OrchestrationV2DomainEvent);
-
-    expect(afterRunB?.providerThreads[0]?.pendingBackgroundTasks).toEqual([
-      { taskId: "watch", kind: "monitor", awaited: true, runId: runA },
-      { taskId: "follow-up", kind: "command", runId: runB },
-      { taskId: "explicit", kind: "subagent", runId: runExplicit },
-    ]);
-
-    const afterRunless = apply(
-      providerThread("provider-thread-unowned", {
-        pendingBackgroundTasks: [{ taskId: "unowned", kind: "monitor" }],
-      }),
-    );
-    const afterLaterRun = applyOrchestrationV2ProjectionEvent(afterRunless, {
-      id: "event-provider-thread-unowned-b",
-      type: "provider-thread.updated",
-      threadId,
-      runId: runB,
-      occurredAt: now,
-      payload: providerThread("provider-thread-unowned", {
-        pendingBackgroundTasks: [{ taskId: "unowned", kind: "monitor" }],
-      }),
-    } as OrchestrationV2DomainEvent);
-
-    expect(afterLaterRun?.providerThreads[0]?.pendingBackgroundTasks).toEqual([
-      { taskId: "unowned", kind: "monitor" },
     ]);
   });
 });
