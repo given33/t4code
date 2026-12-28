@@ -310,10 +310,26 @@ export function botActivityTarget(result: T4BotAskResult | T4BotConsultResult) {
   };
 }
 
+function isExecutingTaskRun(status: T4BotAskResult["status"] | undefined) {
+  return status === "running" || status === "starting" || status === "preparing";
+}
+
+function taskIsWaiting(shell: Partial<ThreadShellForDispatchedTasks>) {
+  return (
+    shell.hasPendingApprovals ||
+    shell.hasPendingUserInput ||
+    shell.pendingSubagentRequest != null ||
+    shell.blockedOnThreadWait ||
+    shell.runtime?.status === "idle"
+  );
+}
+
 type ActivityShell = Pick<
   EnvironmentThreadShell,
   "environmentId" | "id" | "latestRun" | "lineage" | "tags" | "archivedAt"
-> & { readonly source?: { readonly tags?: readonly string[] | undefined } | undefined };
+> &
+  Partial<ThreadShellForDispatchedTasks>;
+
 export function botActivityState(
   result: T4BotAskResult | T4BotConsultResult,
   shell: ActivityShell | null,
@@ -344,7 +360,10 @@ export function botActivityState(
     (current.status === "running" || current.status === "waiting" || current.status === "starting")
       ? { threadId: shell.id, runId: current.runId }
       : null;
-  const status = current?.status ?? result.status;
+  const status =
+    shell && isExecutingTaskRun(current?.status) && taskIsWaiting(shell)
+      ? "waiting"
+      : (current?.status ?? result.status);
   return {
     stop,
     label: botTaskStatusLabel(status, m, current !== null),
@@ -363,6 +382,8 @@ export function botTaskStatusLabel(
       return m(msg("Completed"));
     case "timed_out":
       return m(msg("Timed out"));
+    case "queued":
+      return live ? m(msg("Waiting")) : m(msg("Sent"));
     case "blocked":
     case "waiting":
       return m(msg("Waiting"));
@@ -489,12 +510,10 @@ export function botWorkSummary(
 
 // Daily counts belong to the host that ran the checks, even for Bots spanning several machines.
 export function botReportRecords<
-  T extends { readonly environmentId: EnvironmentId; readonly dutyStatus: BotDutyStatus },
+  T extends BotDutyRecord & { readonly environmentId: EnvironmentId },
 >(bots: readonly T[], environments: readonly { readonly environmentId: EnvironmentId }[]) {
   const hosts = new Set(environments.map((env) => env.environmentId));
-  return bots
-    .filter((record) => hosts.has(record.environmentId))
-    .sort((a, b) => compareBotDuty(a.dutyStatus, b.dutyStatus));
+  return bots.filter((record) => hosts.has(record.environmentId)).sort(compareBotDuty);
 }
 
 export function botDailyStats(bot: T4Bot, index: number, m: M) {
@@ -673,9 +692,9 @@ export function botDutyStatus(
   activity: LiveDuty | boolean | undefined,
   dispatched: readonly T4BotDispatchedPeerTask[] = [],
 ): BotDutyStatus {
+  if (bot.enabled && (activity === true || activity === "working")) return "working";
   if (pending > 0) return "decision";
   if (!bot.enabled) return "paused";
-  if (activity === true || activity === "working") return "working";
   if (
     activity === "waiting" ||
     dispatched.some(
@@ -688,18 +707,28 @@ export function botDutyStatus(
   return "armed";
 }
 
+type BotDutyRecord = {
+  readonly dutyStatus: BotDutyStatus;
+  readonly urgentInbox: readonly T4BotInboxItem[];
+};
+
 const dutyPriority = { decision: 0, working: 1, waiting: 2, armed: 3, paused: 4 };
 
-export function compareBotDuty(a: BotDutyStatus, b: BotDutyStatus) {
-  return dutyPriority[a] - dutyPriority[b];
+// A decision can be outstanding while another task runs. Keep its alert first.
+function dutyRank(record: BotDutyRecord) {
+  return record.urgentInbox.length ? dutyPriority.decision : dutyPriority[record.dutyStatus];
 }
 
-export function botStatusLabel(status: BotDutyStatus, m: M) {
+export function compareBotDuty(a: BotDutyRecord, b: BotDutyRecord) {
+  return dutyRank(a) - dutyRank(b);
+}
+
+export function botStatusLabel(status: BotDutyStatus, m: M, pending = 0) {
   switch (status) {
     case "decision":
       return m(msg("Needs decision"));
     case "working":
-      return m(msg("Working"));
+      return pending > 0 ? `${m(msg("Working"))} / ${m(msg("Needs decision"))}` : m(msg("Working"));
     case "waiting":
       return m(msg("Waiting"));
     case "armed":
@@ -1286,30 +1315,13 @@ export function withoutBotRoots<T extends { environmentId: EnvironmentId; id: Th
 }
 
 function deriveShellTaskStatus(shell: ThreadShellForDispatchedTasks): BotDispatchedTaskStatus {
-  if (
-    shell.hasPendingApprovals ||
-    shell.hasPendingUserInput ||
-    shell.pendingSubagentRequest !== null
-  ) {
-    return "blocked";
-  }
-  if (
-    shell.blockedOnThreadWait ||
-    shell.runtime?.status === "idle" ||
-    shell.latestRun?.status === "waiting"
-  )
-    return "blocked";
+  if (taskIsWaiting(shell) || shell.latestRun?.status === "waiting") return "blocked";
   if (
     shell.latestRun?.status === "queued" &&
     !(shell.runtime?.activeRunId && shell.runtime.activeRunId !== shell.latestRun.runId)
   )
     return "blocked";
-  if (
-    shell.latestRun?.status === "running" ||
-    shell.latestRun?.status === "starting" ||
-    shell.latestRun?.status === "preparing"
-  )
-    return "working";
+  if (isExecutingTaskRun(shell.latestRun?.status)) return "working";
   if (
     isThreadWorking({
       ...shell,

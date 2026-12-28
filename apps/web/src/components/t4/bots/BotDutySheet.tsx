@@ -1509,7 +1509,7 @@ export function BotDutyHeaderTrigger(props: {
       >
         <SlidersHorizontalIcon className="size-3" />
         <span>
-          {botStatusLabel(status, m)}
+          {botStatusLabel(urgentCount > 0 ? "decision" : status, m)}
           {urgentCount > 0 ? ` (${urgentCount})` : ""}
         </span>
       </TooltipTrigger>

@@ -41,6 +41,7 @@ import {
   withoutBotRoots,
   matchesBotSearch,
   botDutyStatus,
+  botStatusLabel,
   botRenameInput,
   isBotRootThread,
   observeBotRegistry,
@@ -373,7 +374,10 @@ describe("proactiveBots client-runtime aggregation", () => {
     expect(indexBotWork([{ ...grandchild, environmentId: work }, task]).get(key)).toBe("working");
     expect(botDutyStatus(bot, 0, activity({ ...task, hasPendingApprovals: true }))).toBe("waiting");
     expect(botDutyStatus(bot, 0, activity({ ...task, remoteWorking: false }))).toBe("armed");
-    expect(botDutyStatus(bot, 1, activity(task))).toBe("decision");
+    const busy = botDutyStatus(bot, 1, activity(task));
+    expect(busy).toBe("working");
+    expect(botStatusLabel(busy, mSource, 1)).toBe("Working / Needs decision");
+    expect(botDutyStatus(bot, 1, activity(parked))).toBe("decision");
     expect(botDutyStatus({ ...bot, enabled: false }, 0, activity(task))).toBe("paused");
     expect(activity({ ...task, environmentId: work })).toBeUndefined();
     expect(activity({ ...task, tags: ["t4:bot-consult"] })).toBeUndefined();
@@ -391,11 +395,13 @@ describe("proactiveBots client-runtime aggregation", () => {
       environmentId: first,
       reachableEnvironmentIds: [first, second],
       dutyStatus: "armed",
+      urgentInbox: [],
     } as const;
     const local = {
       environmentId: second,
       reachableEnvironmentIds: [second],
       dutyStatus: "decision",
+      urgentInbox: [makeInbox("decision", "local")],
     } as const;
     const records = [multi, local];
     expect(botReportRecords(records, [])).toEqual([]);
@@ -418,14 +424,22 @@ describe("proactiveBots client-runtime aggregation", () => {
     expect(matchesBotSearch(b, "@docs", () => "Notes")).toBe(false);
     expect(matchesBotSearch(a, "tablet", () => "Notes")).toBe(true);
     expect(matchesBotSearch(a, "notes", () => "Notes")).toBe(true);
-    expect(
-      [
-        botDutyStatus(a.bot, 0, false),
-        botDutyStatus(b.bot, 0, true),
-        botDutyStatus(a.bot, 1, false),
-        botDutyStatus(b.bot, 0, false),
-      ].sort(compareBotDuty),
-    ).toEqual(["decision", "working", "armed", "paused"]);
+    const row = (bot: T4Bot, working: boolean, urgentInbox: T4BotInboxItem[] = []) => ({
+      dutyStatus: botDutyStatus(bot, urgentInbox.length, working),
+      urgentInbox,
+    });
+    const working = row(b.bot, true);
+    const pending = row(a.bot, false, [makeInbox("first", a.bot.threadId)]);
+    const both = row(b.bot, true, [makeInbox("second", b.bot.threadId)]);
+    const idle = row(b.bot, false);
+    const paused = row(a.bot, false);
+    expect([paused, working, pending, idle, both].sort(compareBotDuty)).toEqual([
+      pending,
+      both,
+      working,
+      idle,
+      paused,
+    ]);
   });
 
   it("keeps grouped Bot calls by the following message on both clients, with unfinished groups at the tail", () => {
@@ -542,12 +556,38 @@ describe("proactiveBots client-runtime aggregation", () => {
     };
     const ownerKey = scopedThreadKey({ environmentId, threadId: botThreadId });
     expect(indexBotWork([child]).get(ownerKey)).toBe("working");
+    expect(botActivityState(data, child).label).toBe("Working");
+    const queued = { ...child, latestRun: { ...child.latestRun, status: "queued" as const } };
+    expect(botActivityState(data, queued).stop).toBeNull();
+    for (const waiting of [
+      queued,
+      { ...child, blockedOnThreadWait: true },
+      { ...child, hasPendingApprovals: true },
+      { ...child, hasPendingUserInput: true },
+      { ...child, pendingSubagentRequest: "approval" as const },
+    ]) {
+      expect(indexBotWork([waiting]).get(ownerKey)).toBe("waiting");
+      expect(botActivityState(data, waiting).label).toBe("Waiting");
+    }
     expect(
-      indexBotWork([{ ...child, latestRun: { ...child.latestRun, status: "queued" } }]).get(
-        ownerKey,
-      ),
-    ).toBe("waiting");
+      botActivityState(data, { ...queued, environmentId: EnvironmentId.make("other") }).label,
+    ).toBe("Sent");
     const owner = makeBot(botThreadId, "Owner");
+    const nextBot = makeBot("next", "Next");
+    const nextChild = {
+      ...child,
+      id: ThreadId.make("next-task"),
+      lineage: {
+        ...child.lineage,
+        rootThreadId: nextBot.threadId,
+        parentThreadId: nextBot.threadId,
+      },
+    };
+    const nextKey = scopedThreadKey({ environmentId, threadId: nextBot.threadId });
+    const relay = indexBotWork([{ ...child, blockedOnThreadWait: true }, nextChild]);
+    expect(relay.get(ownerKey)).toBe("waiting");
+    expect(relay.get(nextKey)).toBe("working");
+    expect(indexBotWork([child, nextChild]).get(ownerKey)).toBe("working");
     expect(
       botDutyStatus(owner, 0, undefined, [
         {

@@ -56,9 +56,8 @@ export function useSidebarBotItems(props: {
         (id) => props.resolveProjectTitle(record.environmentId, id),
         m,
       ),
-      status: record.dutyStatus,
     }))
-    .sort((a, b) => compareBotDuty(a.status, b.status));
+    .sort((a, b) => compareBotDuty(a.record, b.record));
 }
 
 export function SidebarBotsRosterView(props: {
@@ -96,11 +95,10 @@ export function SidebarBotsRosterView(props: {
             if (!event.deltaX && row.scrollWidth > row.clientWidth) row.scrollLeft += event.deltaY;
           }}
         >
-          {items.map(({ record, status, scope }) => (
+          {items.map(({ record, scope }) => (
             <SidebarBotRow
               key={record.threadKey}
               record={record}
-              status={status}
               scope={scope}
               active={routeRowThreadKey === record.threadKey}
               onActivate={props.onActivate}

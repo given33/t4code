@@ -184,17 +184,11 @@ function MobileBotContactRow(props: {
               </Text>
             ) : status === "paused" ? (
               <Text className="text-2xs text-foreground-muted">{gt`Paused`}</Text>
-            ) : record.urgentInbox.length > 0 ? (
-              <View className="rounded-full bg-warning/20 px-1.5 py-0.5">
-                <Text className="font-t3-bold text-3xs text-warning-foreground">
-                  {gt`${{ count: record.urgentInbox.length }} pending`}
-                </Text>
-              </View>
             ) : status === "working" ? (
               <Text className="text-2xs text-primary-text">{gt`Working`}</Text>
             ) : status === "waiting" ? (
               <Text className="text-2xs text-foreground-muted">{botStatusLabel(status, m)}</Text>
-            ) : heartbeat && heartbeat.failingSentinelCount > 0 ? (
+            ) : status === "decision" ? null : heartbeat && heartbeat.failingSentinelCount > 0 ? (
               <Text className="font-t3-medium text-2xs text-danger-foreground">
                 {gt`Check failed`}
               </Text>
@@ -205,6 +199,13 @@ function MobileBotContactRow(props: {
             ) : (
               <Text className="text-2xs text-foreground-muted">{gt`On duty`}</Text>
             )}
+            {record.urgentInbox.length > 0 ? (
+              <View className="rounded-full bg-warning/20 px-1.5 py-0.5">
+                <Text className="font-t3-bold text-3xs text-warning-foreground">
+                  {gt`${{ count: record.urgentInbox.length }} pending`}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </View>
 

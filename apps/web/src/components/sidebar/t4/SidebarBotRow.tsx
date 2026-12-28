@@ -1,11 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
-import {
-  botStatusLabel,
-  formatBotMachineBadge,
-  type BotDutyStatus,
-} from "@t3tools/client-runtime/t4/proactive-bots";
+import { botStatusLabel, formatBotMachineBadge } from "@t3tools/client-runtime/t4/proactive-bots";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT, useMessages } from "gt-react";
 import type { MouseEvent } from "react";
@@ -23,21 +19,19 @@ import { useAtomCommand } from "~/state/use-atom-command";
 
 export function SidebarBotRow({
   record,
-  status,
   active,
   scope,
   onActivate,
 }: {
   readonly record: ScopedBotRecord;
-  readonly status: BotDutyStatus;
   readonly active: boolean;
   readonly scope: string;
   readonly onActivate: (ref: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { bot, environmentId, urgentInbox } = record;
-  const label = botStatusLabel(status, m);
+  const { bot, environmentId, urgentInbox, dutyStatus: status } = record;
+  const label = botStatusLabel(status, m, urgentInbox.length);
   const machine = formatBotMachineBadge(record.environmentLabel, record.extraEnvironmentLabels);
   const canEdit = useAtomValue(proactiveBotsEnvironment.upsert.permissionAtom(environmentId));
   const upsert = useAtomCommand(proactiveBotsEnvironment.upsert);
@@ -129,7 +123,7 @@ export function SidebarBotRow({
           className={cn(
             "size-9",
             !bot.enabled && "opacity-60 grayscale",
-            status === "decision" && "ring-2 ring-warning",
+            urgentInbox.length > 0 && "ring-2 ring-warning",
           )}
         />
         {urgentInbox.length > 0 ? (

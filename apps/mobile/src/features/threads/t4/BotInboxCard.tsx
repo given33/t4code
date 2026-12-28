@@ -56,15 +56,12 @@ export function MobileBotHeader(props: {
   const gt = useGT();
   const m = useMessages();
   const inbox = useThreadBotOpenInbox(thread.environmentId, thread.id);
-  const status = useBotDutyStatus(
-    thread.environmentId,
-    bot,
-    inbox.filter((item) => item.level !== "digest").length,
-  );
+  const urgentCount = inbox.filter((item) => item.level !== "digest").length;
+  const status = useBotDutyStatus(thread.environmentId, bot, urgentCount);
   const detail = [
     bot.slug ? `@${bot.slug}` : null,
     props.host,
-    props.connectionStatus ?? botStatusLabel(status, m),
+    props.connectionStatus ?? botStatusLabel(status, m, urgentCount),
   ]
     .filter(Boolean)
     .join(" / ");
