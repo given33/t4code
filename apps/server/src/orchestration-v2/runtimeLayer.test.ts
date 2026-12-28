@@ -99,6 +99,14 @@ import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ProviderRuntimeRecoveryService from "./ProviderRuntimeRecoveryService.ts";
 import * as EventStore from "./EventStore.ts";
+import {
+  makeRun,
+  makeThread,
+  makeTurnItem,
+  runEvent,
+  threadCreatedEvent,
+  turnItemUpdatedEvent,
+} from "../../testkit/PersistenceFixtures.ts";
 import * as ProjectionReplay from "../../testkit/ProjectionReplay.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { resolveAutoSettlementAt } from "./ThreadSettlementService.ts";
@@ -2266,6 +2274,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
     threadId: ThreadId,
     runId: RunId | null,
     responseCapability: OrchestrationV2RuntimeRequest["responseCapability"],
+    colorOptions: ReadonlyArray<{ label: string; description: string; value: string }> = [],
   ) {
     const eventSink = yield* EventSink.EventSinkV2;
     const now = yield* DateTime.now;
@@ -2341,7 +2350,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
             updatedAt: now,
             requestId,
             questions: [
-              { id: "color", header: "Color", question: "Which color?", options: [] },
+              { id: "color", header: "Color", question: "Which color?", options: colorOptions },
               {
                 id: "sizes",
                 header: "Sizes",
@@ -2503,6 +2512,42 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       assert.equal(duplicate._tag, "Failure");
       assert.equal((yield* orchestrator.getThreadProjection(threadId)).messages.length, 1);
     }),
+  );
+
+  it.effect("answers a recovered question with an option whose value is empty", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("runtime-async-question-empty-value");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("runtime-async-question-empty-value-create"),
+        createdBy: "user",
+        creationSource: "web",
+        threadId,
+        projectId: ProjectId.make("runtime-async-question-empty-value-project"),
+        title: "Async question",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: process.cwd(),
+      });
+      const { requestId } = yield* seedPendingQuestion(threadId, null, { type: "message" }, [
+        { label: "Default", description: "Default", value: "" },
+      ]);
+      yield* orchestrator.dispatch({
+        type: "runtime-request.respond",
+        commandId: CommandId.make("runtime-async-question-empty-value-answer"),
+        threadId,
+        requestId,
+        answers: { color: "", sizes: [], note: "" },
+      });
+      const answered = yield* orchestrator.getThreadProjection(threadId);
+      assert.equal(
+        answered.messages[0]?.text,
+        "Which color?\nDefault\n\nWhich sizes?\nNone selected",
+      );
+    }).pipe(Effect.provide(Layer.fresh(layerTest))),
   );
 
   it.effect.each(["departing"] as const)(
@@ -4170,6 +4215,84 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const settled = (yield* orchestrator.getThreadProjection(threadId)).thread;
         assert.equal(settled.settledOverride, "settled");
       }),
+  );
+
+  it.effect("archives an agent's own thread when Stop ends its last subagent", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make("archive-after-stop");
+      const run = makeRun(threadId, RunId.make("archive-after-stop"), now, { status: "running" });
+      const item = makeTurnItem(threadId, TurnItemId.make("archive-after-stop"), now, {
+        type: "subagent",
+        runId: run.id,
+        status: "running",
+        subagentId: NodeId.make("archive-after-stop"),
+        origin: "provider_native",
+        driver,
+        providerInstanceId: run.providerInstanceId,
+        childThreadId: null,
+        prompt: "Review the change.",
+        result: null,
+      });
+      yield* eventSink.write({
+        events: [
+          threadCreatedEvent("archive-thread", makeThread(threadId, now)),
+          runEvent("archive-run", "run.created", run),
+          turnItemUpdatedEvent("archive-subagent", item),
+        ],
+      });
+
+      const attempted = yield* Deferred.make<void>();
+      const close = orchestrator.closeThreadIfUnchanged;
+      using _close = vi
+        .spyOn(orchestrator, "closeThreadIfUnchanged")
+        .mockImplementationOnce((input) =>
+          close(input).pipe(Effect.ensuring(Deferred.succeed(attempted, undefined))),
+        );
+      const result = yield* threadManagement.closeThread({
+        action: "archive",
+        threadId,
+        commandId: CommandId.make("archive-after-stop"),
+        byOwnAgent: true,
+      });
+      assert.deepEqual(result, { archivesWhenTurnEnds: true });
+      yield* eventSink.write({
+        events: [
+          runEvent("archive-completed", "run.updated", {
+            ...run,
+            status: "completed",
+            completedAt: now,
+          }),
+        ],
+      });
+      yield* Deferred.await(attempted);
+      assert.isNull((yield* orchestrator.getThreadProjection(threadId)).thread.archivedAt);
+
+      yield* eventSink.write({
+        events: [
+          turnItemUpdatedEvent(
+            "archive-stop-request",
+            makeTurnItem(threadId, TurnItemId.make("archive-stop-request"), now, {
+              type: "run_interrupt_request",
+              runId: run.id,
+              message: "Stopped by user",
+            }),
+          ),
+          turnItemUpdatedEvent("archive-stop", {
+            ...item,
+            status: "interrupted",
+            completedAt: now,
+          }),
+        ],
+      });
+      yield* orchestrator
+        .streamStoredEventsFrom({ threadId, afterSequence: 0, eventType: "thread.archived" })
+        .pipe(Stream.runHead);
+      assert.isNotNull((yield* orchestrator.getThreadProjection(threadId)).thread.archivedAt);
+    }),
   );
 
   it.effect.each([

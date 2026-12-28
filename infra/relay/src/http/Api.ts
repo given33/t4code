@@ -80,6 +80,7 @@ import * as LiveActivities from "../agentActivity/LiveActivities.ts";
 import * as CloudMintSigner from "../auth/CloudMintSigner.ts";
 import * as RelayConfiguration from "../Config.ts";
 import * as AgentActivityPublisher from "../agentActivity/AgentActivityPublisher.ts";
+import { isAgentActivityPublish, makePublishShedder } from "../agentActivity/publishShedding.ts";
 import * as EnvironmentConnector from "../environments/EnvironmentConnector.ts";
 import * as EnvironmentLinker from "../environments/EnvironmentLinker.ts";
 import * as HostRequests from "../environments/HostRequests.ts";
@@ -222,6 +223,22 @@ const relayRequestDeadline = <E, R>(
     ),
   );
 
+// Shared by every request in the isolate.
+const shedSlowPublishes = makePublishShedder();
+
+const publishShedResponse = Effect.gen(function* () {
+  yield* Effect.annotateCurrentSpan({ "relay.agent_activity.shed": true });
+  const retryAfterSeconds = AgentActivityPublisher.AGENT_ACTIVITY_PUBLISH_RATE_LIMIT.periodSeconds;
+  return yield* HttpServerResponse.schemaJson(RelayAgentActivityPublishRateLimitedError)(
+    new RelayAgentActivityPublishRateLimitedError({
+      code: "agent_activity_publish_rate_limited",
+      retryAfterSeconds,
+      traceId: yield* currentTraceId,
+    }),
+    { status: 429, headers: { "retry-after": String(retryAfterSeconds) } },
+  );
+}).pipe(Effect.orDie);
+
 const PRIVATE_REQUEST_HEADER =
   /^(user-agent|cf-connecting-ip|cf-connecting-ipv6|cf-pseudo-ipv4|x-forwarded-for|x-real-ip|true-client-ip|forwarded)$/i;
 const SENDER_TRACE_HEADER = /^(traceparent|tracestate|b3|x-b3-.*)$/i;
@@ -270,14 +287,15 @@ const traceRelayHttpRequest = Effect.fnUntraced(function* <E, R>(
         ? { url: redactT4AuthUrl(request.url) }
         : {}),
   });
+  const respond = relayRequestDeadline(
+    httpEffect.pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, request)),
+    isHook ? RELAY_HOOK_REQUEST_DEADLINE_MS : RELAY_REQUEST_DEADLINE_MS,
+  );
   return yield* HttpMiddleware.tracer(
     annotateRelayEdgeLocation.pipe(
       Effect.andThen(appendRelayTraceContextResponseHeader),
       Effect.andThen(
-        relayRequestDeadline(
-          httpEffect.pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, request)),
-          isHook ? RELAY_HOOK_REQUEST_DEADLINE_MS : RELAY_REQUEST_DEADLINE_MS,
-        ),
+        isAgentActivityPublish(request) ? shedSlowPublishes(respond, publishShedResponse) : respond,
       ),
     ),
   ).pipe(
@@ -1845,7 +1863,6 @@ const RelayCommonPersistenceError = Schema.Union([
   Devices.DeviceUnregistrationPersistenceError,
   Devices.DeviceListPersistenceError,
   LiveActivities.LiveActivityRegistrationPersistenceError,
-  EnvironmentLinks.EnvironmentLinkUserListPersistenceError,
   EnvironmentLinks.EnvironmentLinkListPersistenceError,
   EnvironmentLinks.EnvironmentLinkLookupPersistenceError,
   EnvironmentLinks.EnvironmentLinkRevokePersistenceError,

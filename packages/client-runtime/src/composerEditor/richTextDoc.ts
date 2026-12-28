@@ -43,6 +43,7 @@ import {
 } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 
+import { isClosingFence, parseOpeningFence } from "./codeFence.ts";
 import { splitPromptIntoComposerSegments } from "./mentions.ts";
 import { contentColumn, indentWidth, nextOrderedMarkerText } from "./listContinuation.ts";
 import {
@@ -626,23 +627,6 @@ function parseTaskPrefix(head: string): { prefix: TaskLinePrefix; markerLength: 
     },
     markerLength: match[0].length,
   };
-}
-
-export function parseOpeningFence(line: string): { fence: string; language: string } | null {
-  // Unlike `.`, `[^\n]` accepts the stored \r in CRLF lines.
-  const match = /^(`{3,}|~{3,})([^\n]*)$/.exec(line);
-  if (!match) return null;
-  const fence = match[1]!;
-  const language = match[2]!;
-  if (fence.startsWith("`") && language.includes("`")) return null;
-  return { fence, language };
-}
-
-export function isClosingFence(line: string, fence: string): boolean {
-  const match = /^(`{3,}|~{3,})[ \t]*\r?$/.exec(line);
-  if (!match) return false;
-  const run = match[1]!;
-  return run[0] === fence[0] && run.length >= fence.length;
 }
 
 type ListLinePrefix =
@@ -1657,6 +1641,23 @@ export function splitOrLiftListItem(editor: Editor, prepare: Command): boolean {
     const task = checkbox > 0 && $pos.parentOffset >= checkbox;
     const emptyTask = task && checkbox === $pos.parent.content.size;
     const empty = emptyItem || emptyTask;
+    const item = $pos.node(-1);
+    const box = $pos.parent.textContent.slice(0, checkbox);
+    if (
+      !empty &&
+      tr.selection.empty &&
+      $pos.parentOffset === checkbox &&
+      (item.attrs.checked || /x/i.test(box))
+    ) {
+      const text = box ? tr.doc.type.schema.text(box.replace(/x/i, " ")) : null;
+      const line = $pos.parent.type.create(null, text);
+      tr.insert(
+        $pos.before(-1),
+        item.type.create({ ...item.attrs, checked: false }, line),
+      ).scrollIntoView();
+      alignListItemWithSiblings(tr, itemType);
+      return true;
+    }
     // Lift before clearing the checkbox: liftListItem reads positions through tr.mapping.
     const before = empty && $pos.sameParent(tr.selection.$to) ? $pos : null;
     const moved =

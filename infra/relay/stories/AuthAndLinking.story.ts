@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import * as DpopProofs from "../src/auth/DpopProofs.ts";
 import * as EnvironmentCredentials from "../src/environments/EnvironmentCredentials.ts";
 import * as HostRequests from "../src/environments/HostRequests.ts";
 import * as RelaySchema from "../src/persistence/schema.ts";
@@ -198,6 +199,10 @@ describe("Spec: Auth, Linking, DPoP, and Headless Host Enrollment", () => {
         Story.User.checkStatus(alice, box, { dpop, iatOffsetSeconds: -301 }),
         Story.status(401),
 
+        // An ID too long to record is a bad proof, not a server error.
+        Story.User.checkStatus(alice, box, { dpop, jti: "x".repeat(256) }),
+        Story.status(401),
+
         // Future-skewed proof (+250s within ±300s tolerance) succeeds once and stays rejected
         // past +300s until its own window closes.
         Story.User.checkStatus(alice, box, { dpop, iatOffsetSeconds: 250, jti: "future-jti-1" }),
@@ -207,6 +212,103 @@ describe("Spec: Auth, Linking, DPoP, and Headless Host Enrollment", () => {
         Story.cron(),
         Story.User.checkStatus(alice, box, { dpop, replayLast: true }),
         Story.status(401),
+      );
+    },
+  );
+
+  it.effect("accepts a link challenge once, for as long as it could be accepted", () => {
+    const alice = Story.User.ref("user_challenge");
+    const box = Story.Host.ref("env-challenge");
+    /** `unused` was issued with the used challenge, so it shows the relay would still accept it. */
+    const useTwice = (hostClockOffsetSeconds: number) => {
+      let used: string | undefined;
+      let unused: string | undefined;
+      return [
+        Story.User.startLink(alice),
+        Story.ok(),
+        Story.do("keep an unused challenge", (state) =>
+          Effect.sync(() => {
+            unused = state.lastChallenge;
+          }),
+        ),
+        Story.User.startLink(alice),
+        Story.ok(),
+        Story.User.completeLink(alice, box, { hostClockOffsetSeconds }),
+        Story.ok(),
+        Story.advance("355 seconds"),
+        Story.cron(),
+        Story.User.completeLink(alice, box),
+        Story.status(400, { reason: "challenge_invalid" }),
+        Story.do("switch to the unused challenge", (state) =>
+          Effect.sync(() => {
+            used = state.lastChallenge;
+            state.lastChallenge = unused;
+            expect(unused).not.toBe(used);
+          }),
+        ),
+        Story.User.completeLink(alice, box),
+        Story.ok(),
+      ];
+    };
+    return story(
+      ...useTwice(0),
+      // A slow host clock signs a first proof that expires three minutes before the challenge.
+      ...useTwice(-180),
+    );
+  });
+
+  it.effect(
+    "keeps used proofs through every version's cleanup until no request can reuse them",
+    () => {
+      const start = Story.DEFAULT_START_TIME;
+      const proof = (jti: string) => ({
+        thumbprint: "thumbprint",
+        jti,
+        iat: 0,
+        expiresAt: DateTime.makeUnsafe(start + 1_000),
+      });
+      const consume = (input: ReturnType<typeof proof>, expected: boolean) =>
+        Story.do(`record ${input.jti}, expecting ${expected}`, ({ ctx }) =>
+          ctx
+            .run(Effect.flatMap(DpopProofs.DpopProofReplay, (proofs) => proofs.consume(input)))
+            .pipe(Effect.map((recorded) => expect(recorded).toBe(expected))),
+        );
+      const recorded = (jtis: ReadonlyArray<string>) =>
+        Story.expect(`recorded proofs are ${jtis.join(", ") || "gone"}`, ({ ctx }) =>
+          Effect.promise(() => ctx.db.select().from(RelaySchema.relayDpopProofs)).pipe(
+            Effect.map((rows) => expect(rows.map((row) => row.jti).toSorted()).toEqual(jtis)),
+          ),
+        );
+      return story(
+        consume(proof("this version"), true),
+        consume(proof("this version"), false),
+        Story.do("record one like the previous version, without the margin", ({ ctx }) =>
+          Effect.promise(() =>
+            ctx.db.insert(RelaySchema.relayDpopProofs).values({
+              ...proof("previous version"),
+              expiresAt: DateTime.formatIso(proof("").expiresAt),
+              createdAt: DateTime.formatIso(DateTime.makeUnsafe(start)),
+            }),
+          ),
+        ),
+        // Both have expired, and a request can take up to 9 seconds.
+        Story.advance("9 seconds"),
+        Story.cron(),
+        recorded(["previous version", "this version"]),
+
+        Story.do("clean up like the previous version", ({ ctx }) =>
+          Effect.promise(() =>
+            ctx.db
+              .delete(RelaySchema.relayDpopProofs)
+              .where(sql`${RelaySchema.relayDpopProofs.expiresAt} < '2026-07-01T12:00:09.000Z'`),
+          ),
+        ),
+        recorded(["this version"]),
+        consume(proof("this version"), false),
+
+        Story.advance("2 minutes"),
+        Story.cron(),
+        recorded([]),
       );
     },
   );

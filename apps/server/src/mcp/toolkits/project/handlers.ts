@@ -39,6 +39,7 @@ import { UntrustedIngressGuard } from "../../../t4/bots/UntrustedIngressGuard.ts
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as Repositories from "../../../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
+import * as WorkspacePaths from "../../../workspace/WorkspacePaths.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as DateTime from "effect/DateTime";
@@ -72,9 +73,14 @@ import { ThreadToolkit } from "../thread/tools.ts";
 import { type ProjectListRow, ProjectToolkit } from "./tools.ts";
 
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
+const isMissingFolderError = Schema.is(WorkspacePaths.WorkspaceRootNotExistsError);
+const isNotFolderError = Schema.is(WorkspacePaths.WorkspaceRootNotDirectoryError);
 
 function projectFailure(error: Project.ProjectServiceError) {
-  if (error._tag === "ProjectOperationError") return unavailable();
+  if (error._tag === "ProjectOperationError")
+    return isMissingFolderError(error.cause) || isNotFolderError(error.cause)
+      ? new OrchestratorMcpFailure({ code: "invalid_request", message: error.cause.message })
+      : unavailable();
   const message =
     error._tag === "ProjectInvalidError"
       ? error.detail
@@ -126,15 +132,10 @@ const projectWorktreePath = Effect.fn("mcp.assertProjectWorktree")(function* (
   worktreePath: string,
 ) {
   const git = yield* GitVcsDriver.GitVcsDriver;
-  const fileSystem = yield* FileSystem.FileSystem;
-  const real = (path: string) => fileSystem.realPath(path).pipe(Effect.orElseSucceed(() => null));
   const registered = yield* git
-    .listWorktreePaths(workspaceRoot)
-    .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-  const requested = yield* real(worktreePath);
-  for (const candidate of registered) {
-    if (requested !== null && (yield* real(candidate)) === requested) return candidate;
-  }
+    .findWorktreePath(workspaceRoot, worktreePath)
+    .pipe(Effect.orElseSucceed(() => null));
+  if (registered !== null) return registered;
   return yield* new OrchestratorMcpFailure({
     code: "invalid_request",
     message:

@@ -12,6 +12,7 @@ import {
 import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
+  isMovedThreadId,
   sideChatContextThreadId,
   idleCompactionOf,
   isOrchestrationV2WorkActive,
@@ -1389,6 +1390,8 @@ function threadDetail(
     creationSource: projection.thread.creationSource,
     status: threadStatus(shell),
     latestRunId: shell.latestRunId,
+    ...(shell.lastErrorClass == null ? {} : { lastErrorClass: shell.lastErrorClass }),
+    ...(shell.usageLimitResetAt == null ? {} : { usageLimitResetAt: shell.usageLimitResetAt }),
     activeRunId: detailActiveRunId(shell, projection),
     providerInstanceId: projection.thread.modelSelection.instanceId,
     model: projection.thread.modelSelection.model,
@@ -1612,34 +1615,53 @@ function textPageStart(text: string | null, offset: number): number {
 }
 
 function commandPage(
-  item: Extract<OrchestrationV2TurnItem, { type: "command_execution" }>,
+  { inputEnd, hasOutput }: { readonly inputEnd: number; readonly hasOutput: boolean },
   text: string,
   offset: number,
   end: number,
 ) {
-  // The legacy cursor counts "$ " and the separating newline, after redaction.
-  const inputEnd = COMMAND_PREFIX.length + withoutWebhookUrlToken(item.input).length;
   return {
     commandInput: text.slice(Math.max(offset, COMMAND_PREFIX.length), Math.min(end, inputEnd)),
-    ...(item.output !== undefined && end > inputEnd
+    ...(hasOutput && end > inputEnd
       ? { commandOutput: text.slice(Math.max(offset, inputEnd + 1), end) }
       : {}),
   };
 }
 
-function timelineItem(input: {
+// A single large item can take many budget probes. Format and redact the full source once.
+function prepareTimelineItem(input: {
   readonly row: OrchestrationV2ThreadProjection["visibleTurnItems"][number];
   readonly maxChars: number;
   readonly textOffset?: number;
   readonly pastedTextSources: string;
   readonly messagesByThreadId: ReadonlyMap<ThreadId, OrchestrationV2ThreadProjection["messages"]>;
-}): OrchestratorMcpThreadTimelineItem {
+}) {
   const { item } = input.row;
   const itemText = turnItemText(item);
   const text =
     itemText === null ? null : withoutWebhookUrlToken(itemText + input.pastedTextSources);
   const offset = textPageStart(text, input.textOffset ?? 0);
-  const end = textPageEnd(text, offset, input.maxChars);
+  const description =
+    offset === 0 && item.type === "command_execution" && item.description !== undefined
+      ? withoutWebhookUrlToken(item.description)
+      : undefined;
+  const command =
+    item.type === "command_execution"
+      ? {
+          // The legacy cursor counts "$ " and the separating newline, after redaction.
+          inputEnd: COMMAND_PREFIX.length + withoutWebhookUrlToken(item.input).length,
+          hasOutput: item.output !== undefined,
+        }
+      : undefined;
+  return { input, text, offset, description, command };
+}
+
+function timelineItem(
+  source: ReturnType<typeof prepareTimelineItem>,
+  maxChars = source.input.maxChars,
+): OrchestratorMcpThreadTimelineItem {
+  const { input, text, offset, description, command } = source;
+  const end = textPageEnd(text, offset, maxChars);
   const textTruncated = text !== null && text.length > end;
   const operation =
     input.row.item.type === "file_change" ? fileChangeOperation(input.row.item) : undefined;
@@ -1653,12 +1675,7 @@ function timelineItem(input: {
       : input.messagesByThreadId
           .get(input.row.sourceThreadId)
           ?.find((candidate) => candidate.id === messageId);
-  const activity = input.row.item;
-  const description =
-    offset === 0 && activity.type === "command_execution" && activity.description !== undefined
-      ? withoutWebhookUrlToken(activity.description)
-      : undefined;
-  const descriptionEnd = textPageEnd(description ?? null, 0, input.maxChars);
+  const descriptionEnd = textPageEnd(description ?? null, 0, maxChars);
   return {
     position: input.row.position,
     visibility: input.row.visibility,
@@ -1682,9 +1699,7 @@ function timelineItem(input: {
       ? { commandDescriptionTruncated: true }
       : {}),
     text: text === null ? null : text.slice(offset, end),
-    ...(item.type === "command_execution" && text !== null
-      ? commandPage(item, text, offset, end)
-      : {}),
+    ...(command !== undefined && text !== null ? commandPage(command, text, offset, end) : {}),
     textTruncated,
     ...(textTruncated ? { nextTextOffset: end } : {}),
     updatedAt: DateTime.formatIso(input.row.item.updatedAt),
@@ -1710,12 +1725,13 @@ function longestFitting(low: number, high: number, fits: (length: number) => boo
 
 /** The item with its text cut, and an oversized title too, until its JSON fits `maxBytes`. */
 function timelineItemWithin(
-  input: Parameters<typeof timelineItem>[0],
+  source: ReturnType<typeof prepareTimelineItem>,
   maxBytes: number,
   itemBytes: (item: OrchestratorMcpThreadTimelineItem) => number,
 ): OrchestratorMcpThreadTimelineItem {
+  const { input } = source;
   const longestText = (title: string | null) => {
-    const withText = (maxChars: number) => ({ ...timelineItem({ ...input, maxChars }), title });
+    const withText = (maxChars: number) => ({ ...timelineItem(source, maxChars), title });
     const chars = longestFitting(2, input.maxChars - 1, (n) => itemBytes(withText(n)) <= maxBytes);
     return withText(Math.max(chars, 1));
   };
@@ -1740,7 +1756,7 @@ function timelineItemWithin(
  */
 function timelineItemsWithinBudget(
   envelope: Omit<OrchestratorMcpThreadReadResult, "items">,
-  inputs: ReadonlyArray<Parameters<typeof timelineItem>[0]>,
+  inputs: ReadonlyArray<Parameters<typeof prepareTimelineItem>[0]>,
   newestFirst: boolean,
   pageFor: (read: OrchestratorMcpThreadReadResult) => OrchestratorMcpThreadReadPage,
 ): { readonly items: Array<OrchestratorMcpThreadTimelineItem>; readonly start: number } {
@@ -1752,13 +1768,14 @@ function timelineItemsWithinBudget(
   const items: Array<OrchestratorMcpThreadTimelineItem> = [];
   let bytes = 0;
   for (const input of newestFirst ? inputs.toReversed() : inputs) {
-    const item = timelineItem(input);
+    const source = prepareTimelineItem(input);
+    const item = timelineItem(source);
     bytes += itemBytes(item) + (items.length === 0 ? 0 : 1);
     if (bytes <= budget) {
       items.push(item);
       continue;
     }
-    if (items.length === 0) items.push(timelineItemWithin(input, budget, itemBytes));
+    if (items.length === 0) items.push(timelineItemWithin(source, budget, itemBytes));
     break;
   }
   return newestFirst
@@ -2043,7 +2060,10 @@ const make = Effect.gen(function* () {
         threadManagement,
         scope,
         threadId,
-        `Thread ${threadId} is no longer available.`,
+        // Handoff sources of every version match this exact text when an import never landed.
+        scope.client?.linked === true && isMovedThreadId(threadId)
+          ? `Thread ${threadId} is no longer available.`
+          : `Thread ${threadId} was not found.`,
       );
     }
     const input = { projectId: shell.projectId, threadId: shell.id };

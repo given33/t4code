@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ChatAttachmentId, ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -8,6 +9,7 @@ import * as Effect from "effect/Effect";
 import { CodexAppServerRequestError } from "effect-codex-app-server/errors";
 import { vi } from "vite-plus/test";
 import * as McpAppModelContext from "../src/mcpApps/McpAppModelContext.ts";
+import * as ProjectionStore from "../src/orchestration-v2/ProjectionStore.ts";
 
 const messageText = (projection: OrchestrationV2ThreadProjection, id: string) =>
   projection.messages.find((message) => message.id === id)?.text;
@@ -234,6 +236,51 @@ describe("Spec: Run Execution", () => {
           p.subagents.map((task) => task.status),
           ["completed"],
         );
+      }),
+    );
+  });
+
+  it.effect("starts a turn beside background work without reading its subagents' records", () => {
+    const parent = Thread.ref("roster-read-parent");
+    const child = Thread.ref("roster-read-child");
+    const rowsRead: Array<number> = [];
+    return Story.make({
+      name: "roster-read",
+      wrapProjectionStore: (store) => ({
+        ...store,
+        getThreadRecords: (threadId, fields, filter) =>
+          store.getThreadRecords(threadId, fields, filter).pipe(
+            Effect.tap((records) =>
+              Effect.sync(() => {
+                // The turn start's own read of the roster asks for nothing else.
+                if (threadId !== parent || fields.join() !== "providerThreads") return;
+                const { providerThreads } = records as {
+                  readonly providerThreads?: ReadonlyArray<unknown>;
+                };
+                rowsRead.push(providerThreads?.length ?? 0);
+              }),
+            ),
+          ),
+      }),
+    })(
+      Story.runningTurn(parent, "delegate the build"),
+      Story.when(Thread.delegate(parent, "build it", { as: child })),
+      Story.turnStarts(child, /build it/),
+      Story.emit(Provider.assistantMessage(child, "DONE")),
+      Story.emit(Provider.turnCompleted(child)),
+      Story.call(Provider.steerTurn, { threadId: parent, text: /DONE/, delegatedCompletion: true }),
+      Story.succeed(Provider.steerTurn),
+      Story.emit(Provider.backgroundTasks(parent, [{ taskId: "watcher", kind: "command" }])),
+      Story.emit(Provider.turnCompleted(parent)),
+      Story.projection(parent, () => {
+        rowsRead.length = 0;
+      }),
+
+      Story.when(Thread.send(parent, "also check the migration")),
+      Story.call(Provider.startTurn, { threadId: parent, pendingBackgroundTaskIds: ["watcher"] }),
+      Story.succeed(Provider.startTurn),
+      Story.projection(parent, () => {
+        assert.deepEqual(rowsRead, [1]);
       }),
     );
   });
@@ -476,6 +523,36 @@ describe("Spec: Turn Lifecycle & Runtime Requests", () => {
 const errorText = (projection: OrchestrationV2ThreadProjection) =>
   projection.turnItems.flatMap((item) => (item.type === "error" ? [item.failure.message] : []));
 
+// Fails run reads between `failNext(n)` and the next `recover`, as a locked database would.
+const unreadableRuns = (name: string, thread: ThreadId) => {
+  let remaining = 0;
+  const failNext = (reads: number) =>
+    Story.projection(thread, () => {
+      remaining = reads;
+    });
+  return {
+    failNext,
+    recover: failNext(0),
+    story: Story.make({
+      name,
+      wrapProjectionStore: (store) => ({
+        ...store,
+        getRun: (threadId, runId) =>
+          Effect.suspend(() => {
+            if (remaining === 0) return store.getRun(threadId, runId);
+            remaining -= 1;
+            return Effect.fail(
+              new ProjectionStore.ProjectionStoreReadError({
+                threadId,
+                cause: new Error("database is locked"),
+              }),
+            );
+          }),
+      }),
+    }),
+  };
+};
+
 /** High-consequence regression guards migrated from RunExecutionService. */
 describe("Regressions: Run Execution", () => {
   const story = Story.make({ name: "run-execution-regressions" });
@@ -528,6 +605,57 @@ describe("Regressions: Run Execution", () => {
         Story.emit(Provider.noWait(Provider.turnCompleted(t1))),
         Story.succeed(Provider.interruptTurn),
         Story.runs(t1, ["interrupted"]),
+      );
+    },
+  );
+
+  it.effect.each([true, false])(
+    "[#66243] one failed ownership read neither outruns Stop nor ends a live turn (stopped: %s)",
+    (stopped) => {
+      const t1 = Thread.ref(`ownership-read-once-${String(stopped)}`);
+      const runs = unreadableRuns("ownership-read-once", t1);
+      return runs.story(
+        Story.when(Thread.create(t1)),
+        Story.when(Thread.send(t1, "first")),
+        Story.call(Provider.startTurn, { threadId: t1 }),
+        Story.succeed(Provider.startTurn),
+        // Stop lands before the provider reports the turn, so it finds none to interrupt.
+        ...(stopped ? [Story.when(Thread.stop(t1))] : []),
+        runs.failNext(1),
+        Story.emit(Provider.turnRunning(t1)),
+        ...(stopped
+          ? [...Story.turnInterrupts(t1), Story.runs(t1, ["interrupted"])]
+          : [Story.emit(Provider.turnCompleted(t1)), Story.runs(t1, ["completed"])]),
+      );
+    },
+  );
+
+  it.effect(
+    "[#66243] a send waits for the stopped turn to end when the ownership read keeps failing",
+    () => {
+      const t1 = Thread.ref("ownership-read-down");
+      const runs = unreadableRuns("ownership-read-down", t1);
+      const ingestion = Story.tag("ingestion", Provider.interruptTurn);
+      const followUp = Story.tag("follow-up", Provider.interruptTurn);
+      return runs.story(
+        Story.when(Thread.create(t1)),
+        Story.when(Thread.send(t1, "first")),
+        Story.call(Provider.startTurn, { threadId: t1 }),
+        Story.succeed(Provider.startTurn),
+        Story.when(Thread.stop(t1)),
+        runs.failNext(Infinity),
+        Story.emit(Provider.noWait(Provider.turnRunning(t1))),
+        Story.call(ingestion, { threadId: t1, requestRuntimeRestart: true }),
+        runs.recover,
+        // Sent while the provider is still stopping the first turn, so it must not start yet.
+        Story.when(Thread.send(t1, "follow-up")),
+        Story.call(followUp, { threadId: t1, requestRuntimeRestart: true }),
+        Story.succeed(ingestion),
+        Story.runs(t1, ["interrupted", "starting"]),
+        Story.succeed(followUp),
+        Story.turnStarts(t1, /follow-up$/),
+        Story.emit(Provider.turnCompleted(t1)),
+        Story.runs(t1, ["interrupted", "completed"]),
       );
     },
   );
