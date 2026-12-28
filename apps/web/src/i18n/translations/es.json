@@ -21848,6 +21848,15 @@
     ]
   ],
   "95fcf13ff18f4fd5": "El selector de modelos está desactivado",
+  "fb9a968239b0bfc2": [
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "value"
+    ]
+  ],
   "3c51037d13118ac9": [
     "Abre la configuración del proveedor para instalar ",
     [
@@ -22855,15 +22864,6 @@
       "left"
     ],
     " % restante"
-  ],
-  "fb9a968239b0bfc2": [
-    [
-      "label"
-    ],
-    ": ",
-    [
-      "value"
-    ]
   ],
   "3484ce88f43275a5": "La API del portapapeles no está disponible al copiar la solicitud de administrador.",
   "2009fe299751c846": "No se pudo copiar la solicitud de administrador al portapapeles.",
@@ -34121,6 +34121,7 @@
   "7e128bf076790e29": "Los valores automáticos difieren. Selecciona un entorno o elige un modelo compartido para editar el esfuerzo.",
   "fccf8a01b9edab46": "Los valores predeterminados difieren. Selecciona un entorno o elige un modelo compartido para editar el esfuerzo.",
   "e3423ee388bf3849": "Restablecer el modelo predeterminado al valor predeterminado",
+  "6a8eb002d70c2a5f": "Modelo predeterminado",
   "0f9de8001f153304": "Automático (mixto)",
   "3ce0179b0a9e5c69": "No hay proveedores disponibles",
   "aee9e20e0eff89be": "Dónde empiezan los nuevos hilos de este proyecto.",
@@ -37340,29 +37341,102 @@
       }
     ]
   ],
-  "6281b40ab653c771": [
+  "99c7db649ad351d3": [
     [
-      "removed"
+      "removed",
+      "plural",
+      {
+        "one": [
+          [
+            "removed"
+          ],
+          " quitado"
+        ],
+        "other": [
+          [
+            "removed"
+          ],
+          " quitados"
+        ]
+      }
     ],
-    " quitados, ",
+    ", ",
     [
-      "kept"
+      "kept",
+      "plural",
+      {
+        "one": [
+          [
+            "kept"
+          ],
+          " conservado"
+        ],
+        "other": [
+          [
+            "kept"
+          ],
+          " conservados"
+        ]
+      }
     ],
-    " conservados, ",
+    ", ",
     [
-      "failed"
-    ],
-    " fallidos"
+      "failed",
+      "plural",
+      {
+        "one": [
+          [
+            "failed"
+          ],
+          " fallido"
+        ],
+        "other": [
+          [
+            "failed"
+          ],
+          " fallidos"
+        ]
+      }
+    ]
   ],
-  "4892f236ea587340": [
+  "4005eb60365acc88": [
     [
-      "removed"
+      "removed",
+      "plural",
+      {
+        "one": [
+          [
+            "removed"
+          ],
+          " quitado"
+        ],
+        "other": [
+          [
+            "removed"
+          ],
+          " quitados"
+        ]
+      }
     ],
-    " quitados, ",
+    ", ",
     [
-      "kept"
-    ],
-    " conservados"
+      "kept",
+      "plural",
+      {
+        "one": [
+          [
+            "kept"
+          ],
+          " conservado"
+        ],
+        "other": [
+          [
+            "kept"
+          ],
+          " conservados"
+        ]
+      }
+    ]
   ],
   "a34c210fdd0ac8e8": [
     [
@@ -38323,7 +38397,14 @@
     [
       "total"
     ],
-    " activados"
+    [
+      "enabled",
+      "plural",
+      {
+        "=1": " activado",
+        "other": " activados"
+      }
+    ]
   ],
   "7d79f3ae32610465": [
     {
@@ -39137,7 +39218,6 @@
   "7044ba9a74911be1": "Resumen del proyecto",
   "3da73251e71a30f9": "Archivados",
   "cb8537abe04821da": "nombre icono emoji imagen checkout quitar eliminar",
-  "6a8eb002d70c2a5f": "Modelo predeterminado",
   "467875da50db85b7": "hilo nuevo proyecto proveedor esfuerzo de razonamiento",
   "7faaa0f1c83fec5b": "alternativo agente proveedor sin uso hilos nuevos",
   "6d8e3d01a4c7a48f": "hilo nuevo modo de ejecución predeterminado supervisado aprobaciones aceptar ediciones automáticamente acceso total",

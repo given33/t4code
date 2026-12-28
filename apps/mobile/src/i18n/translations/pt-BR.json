@@ -15986,6 +15986,15 @@
   "bb48cde32e9806cb": "Fechar inspetor",
   "5f8a3e7eb86b1879": "Fechar pesquisa",
   "dacf5e91681c0bf1": "Voltar",
+  "1d2712edba0b66f1": "Padrão",
+  "1cc8fef50064a1d3": [
+    "Insira uma cor com seis dígitos hexadecimais, como ",
+    [
+      "example"
+    ],
+    "."
+  ],
+  "899e14262b23f0c3": "Cor hexadecimal",
   "e65bbe9fcd576a10": "OK",
   "cf980ee0edaa713d": "PDF",
   "07d9fc3607440c16": "Não foi possível abrir o documento",
@@ -20616,18 +20625,10 @@
     ", o que pode levar alguns minutos."
   ],
   "e99d1c1b9af739ef": "Ao adicionar, o agente é baixado para cada ambiente que você escolheu, o que pode levar alguns minutos.",
-  "1cc8fef50064a1d3": [
-    "Insira uma cor com seis dígitos hexadecimais, como ",
-    [
-      "example"
-    ],
-    "."
-  ],
   "1381f649a54865d2": "Nome",
   "c2beebce85252a36": "Nome de exibição",
   "a68b246164e32833": "Nome, ex.: Trabalho",
-  "899e14262b23f0c3": "Cor hexadecimal",
-  "340fc68974240080": "Cor de destaque hexadecimal personalizada",
+  "92dc35c84197a455": "Cor de destaque",
   "a8a9cf4dbacb6fa0": [
     "Sobre ",
     [
@@ -21661,10 +21662,8 @@
   ],
   "6b841ed86e53896b": "Driver",
   "502e1de56ce98af5": "Rótulo da instância",
-  "0c2070457f10893f": "Limpar cor",
   "90078c14e75a9abf": "Redefinir para os padrões",
   "7471dec1deaa688e": "Remover provedor",
-  "09455633d6d8eb3a": "Cor de destaque",
   "e516960215bf709e": "Adicione um projeto antes de importar sessões.",
   "c4f2e7b1283ce298": "Não foi possível importar a sessão ACP",
   "ad1ef7833f46d69f": "Excluir esta sessão?",

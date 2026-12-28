@@ -15876,6 +15876,15 @@
   "bb48cde32e9806cb": "Inspektor schließen",
   "5f8a3e7eb86b1879": "Suche schließen",
   "dacf5e91681c0bf1": "Zurück",
+  "1d2712edba0b66f1": "Standard",
+  "1cc8fef50064a1d3": [
+    "Gib eine Farbe als sechs Hex-Ziffern ein, zum Beispiel ",
+    [
+      "example"
+    ],
+    "."
+  ],
+  "899e14262b23f0c3": "Hex-Farbe",
   "e65bbe9fcd576a10": "OK",
   "cf980ee0edaa713d": "PDF",
   "07d9fc3607440c16": "Dokument konnte nicht geöffnet werden",
@@ -20443,18 +20452,10 @@
     " heruntergeladen. Das kann einige Minuten dauern."
   ],
   "e99d1c1b9af739ef": "Beim Hinzufügen wird der Agent auf jede ausgewählte Umgebung heruntergeladen. Das kann einige Minuten dauern.",
-  "1cc8fef50064a1d3": [
-    "Gib eine Farbe als sechs Hex-Ziffern ein, zum Beispiel ",
-    [
-      "example"
-    ],
-    "."
-  ],
   "1381f649a54865d2": "Name",
   "c2beebce85252a36": "Anzeigename",
   "a68b246164e32833": "Name, z. B. Arbeit",
-  "899e14262b23f0c3": "Hex-Farbe",
-  "340fc68974240080": "Eigene Akzentfarbe als Hex-Wert",
+  "92dc35c84197a455": "Akzentfarbe",
   "a8a9cf4dbacb6fa0": [
     "Über ",
     [
@@ -21496,10 +21497,8 @@
   ],
   "6b841ed86e53896b": "Treiber",
   "502e1de56ce98af5": "Instanzbezeichnung",
-  "0c2070457f10893f": "Farbe entfernen",
   "90078c14e75a9abf": "Auf Standardwerte zurücksetzen",
   "7471dec1deaa688e": "Anbieter entfernen",
-  "09455633d6d8eb3a": "Akzentfarbe",
   "e516960215bf709e": "Füge ein Projekt hinzu, bevor du Sitzungen importierst.",
   "c4f2e7b1283ce298": "ACP-Sitzung konnte nicht importiert werden",
   "ad1ef7833f46d69f": "Diese Sitzung löschen?",

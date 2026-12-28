@@ -21782,6 +21782,15 @@
     ]
   ],
   "95fcf13ff18f4fd5": "Model picker is disabled",
+  "fb9a968239b0bfc2": [
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "value"
+    ]
+  ],
   "3c51037d13118ac9": [
     "Open provider setup to install ",
     [
@@ -22791,15 +22800,6 @@
       "left"
     ],
     "% left"
-  ],
-  "fb9a968239b0bfc2": [
-    [
-      "label"
-    ],
-    ": ",
-    [
-      "value"
-    ]
   ],
   "3484ce88f43275a5": "Clipboard API is unavailable while copying admin request.",
   "2009fe299751c846": "Failed to copy admin request to the clipboard.",
@@ -34069,6 +34069,7 @@
   "7e128bf076790e29": "Automatic defaults differ. Select one environment or choose a shared model to edit effort.",
   "fccf8a01b9edab46": "Defaults differ. Select one environment or choose a shared model to edit effort.",
   "e3423ee388bf3849": "Reset default model to default",
+  "6a8eb002d70c2a5f": "Default model",
   "0f9de8001f153304": "Automatic (mixed)",
   "3ce0179b0a9e5c69": "No providers available",
   "aee9e20e0eff89be": "Where new threads in this project start.",
@@ -37297,29 +37298,102 @@
       }
     ]
   ],
-  "6281b40ab653c771": [
+  "99c7db649ad351d3": [
     [
-      "removed"
+      "removed",
+      "plural",
+      {
+        "one": [
+          [
+            "removed"
+          ],
+          " removed"
+        ],
+        "other": [
+          [
+            "removed"
+          ],
+          " removed"
+        ]
+      }
     ],
-    " removed, ",
+    ", ",
     [
-      "kept"
+      "kept",
+      "plural",
+      {
+        "one": [
+          [
+            "kept"
+          ],
+          " kept"
+        ],
+        "other": [
+          [
+            "kept"
+          ],
+          " kept"
+        ]
+      }
     ],
-    " kept, ",
+    ", ",
     [
-      "failed"
-    ],
-    " failed"
+      "failed",
+      "plural",
+      {
+        "one": [
+          [
+            "failed"
+          ],
+          " failed"
+        ],
+        "other": [
+          [
+            "failed"
+          ],
+          " failed"
+        ]
+      }
+    ]
   ],
-  "4892f236ea587340": [
+  "4005eb60365acc88": [
     [
-      "removed"
+      "removed",
+      "plural",
+      {
+        "one": [
+          [
+            "removed"
+          ],
+          " removed"
+        ],
+        "other": [
+          [
+            "removed"
+          ],
+          " removed"
+        ]
+      }
     ],
-    " removed, ",
+    ", ",
     [
-      "kept"
-    ],
-    " kept"
+      "kept",
+      "plural",
+      {
+        "one": [
+          [
+            "kept"
+          ],
+          " kept"
+        ],
+        "other": [
+          [
+            "kept"
+          ],
+          " kept"
+        ]
+      }
+    ]
   ],
   "a34c210fdd0ac8e8": [
     [
@@ -39106,7 +39180,6 @@
   "7044ba9a74911be1": "Project overview",
   "3da73251e71a30f9": "Archive",
   "cb8537abe04821da": "name icon emoji image checkout remove delete",
-  "6a8eb002d70c2a5f": "Default model",
   "467875da50db85b7": "new thread project provider reasoning effort",
   "7faaa0f1c83fec5b": "fallback agent provider out of usage new threads",
   "6d8e3d01a4c7a48f": "new thread default runtime mode supervised approvals auto accept edits full access",

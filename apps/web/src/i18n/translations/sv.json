@@ -21794,6 +21794,15 @@
     ]
   ],
   "95fcf13ff18f4fd5": "Modellväljaren är inaktiverad",
+  "fb9a968239b0bfc2": [
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "value"
+    ]
+  ],
   "3c51037d13118ac9": [
     "Öppna leverantörskonfigurationen för att installera ",
     [
@@ -22797,15 +22806,6 @@
       "left"
     ],
     " % kvar"
-  ],
-  "fb9a968239b0bfc2": [
-    [
-      "label"
-    ],
-    ": ",
-    [
-      "value"
-    ]
   ],
   "3484ce88f43275a5": "Urklipps-API:t är inte tillgängligt vid kopiering av administratörsbegäran.",
   "2009fe299751c846": "Kunde inte kopiera administratörsbegäran till urklipp.",
@@ -34049,6 +34049,7 @@
   "7e128bf076790e29": "De automatiska standardvärdena skiljer sig åt. Välj en miljö eller en gemensam modell för att redigera ansträngning.",
   "fccf8a01b9edab46": "Standardvärdena skiljer sig åt. Välj en miljö eller en gemensam modell för att redigera ansträngning.",
   "e3423ee388bf3849": "Återställ standardmodell till standard",
+  "6a8eb002d70c2a5f": "Standardmodell",
   "0f9de8001f153304": "Automatisk (blandad)",
   "3ce0179b0a9e5c69": "Inga leverantörer tillgängliga",
   "aee9e20e0eff89be": "Var nya trådar i det här projektet startar.",
@@ -37262,29 +37263,88 @@
       }
     ]
   ],
-  "6281b40ab653c771": [
+  "99c7db649ad351d3": [
     [
-      "removed"
+      "removed",
+      "plural",
+      {
+        "one": [
+          [
+            "removed"
+          ],
+          " borttagen"
+        ],
+        "other": [
+          [
+            "removed"
+          ],
+          " borttagna"
+        ]
+      }
     ],
-    " borttagna, ",
+    ", ",
     [
-      "kept"
+      "kept",
+      "plural",
+      {
+        "one": [
+          [
+            "kept"
+          ],
+          " behållen"
+        ],
+        "other": [
+          [
+            "kept"
+          ],
+          " behållna"
+        ]
+      }
     ],
-    " behållna, ",
+    ", ",
     [
       "failed"
     ],
     " misslyckades"
   ],
-  "4892f236ea587340": [
+  "4005eb60365acc88": [
     [
-      "removed"
+      "removed",
+      "plural",
+      {
+        "one": [
+          [
+            "removed"
+          ],
+          " borttagen"
+        ],
+        "other": [
+          [
+            "removed"
+          ],
+          " borttagna"
+        ]
+      }
     ],
-    " borttagna, ",
+    ", ",
     [
-      "kept"
-    ],
-    " behållna"
+      "kept",
+      "plural",
+      {
+        "one": [
+          [
+            "kept"
+          ],
+          " behållen"
+        ],
+        "other": [
+          [
+            "kept"
+          ],
+          " behållna"
+        ]
+      }
+    ]
   ],
   "a34c210fdd0ac8e8": [
     [
@@ -39062,7 +39122,6 @@
   "7044ba9a74911be1": "Projektöversikt",
   "3da73251e71a30f9": "Arkiv",
   "cb8537abe04821da": "namn ikon emoji bild utcheckning ta bort radera",
-  "6a8eb002d70c2a5f": "Standardmodell",
   "467875da50db85b7": "ny tråd projekt leverantör resonemang ansträngning reasoning effort",
   "7faaa0f1c83fec5b": "reserv agent leverantör slut på användning nya trådar fallback",
   "6d8e3d01a4c7a48f": "ny tråd standard körläge övervakad godkännanden godkänn ändringar automatiskt full åtkomst",

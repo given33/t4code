@@ -1,9 +1,31 @@
-import { authScopeRequiredResponse, AuthAccessTokenType, AuthAccessWriteScope, AuthStandardClientScopes, AuthGrantScope, mcpClientScopes, AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import {
+  authScopeRequiredResponse,
+  AuthAccessTokenType,
+  AuthAccessWriteScope,
+  AuthStandardClientScopes,
+  AuthGrantScope,
+  mcpClientScopes,
+  AuthEnvironmentScope,
+} from "@t3tools/contracts/auth";
 import { DpopFailureReason } from "@t3tools/contracts/baseSchemas";
-import { EnvironmentHttpForbiddenError, EnvironmentScopeRequiredError } from "@t3tools/contracts/environmentConnectHttp";
-import { EnvironmentAuthInvalidError, EnvironmentConnectApprovalPendingError, EnvironmentHttpApi, EnvironmentInternalError, EnvironmentOperationForbiddenError, EnvironmentRequestInvalidError, EnvironmentResourceNotFoundError, EnvironmentResourceNotFoundReason, EnvironmentTailnetSignInRefusedError, EnvironmentAuthenticatedAuth, EnvironmentAuthenticatedPrincipal } from "@t3tools/contracts/environmentHttp";
+import {
+  EnvironmentHttpForbiddenError,
+  EnvironmentScopeRequiredError,
+} from "@t3tools/contracts/environmentConnectHttp";
+import {
+  EnvironmentAuthInvalidError,
+  EnvironmentConnectApprovalPendingError,
+  EnvironmentHttpApi,
+  EnvironmentInternalError,
+  EnvironmentOperationForbiddenError,
+  EnvironmentRequestInvalidError,
+  EnvironmentResourceNotFoundError,
+  EnvironmentResourceNotFoundReason,
+  EnvironmentTailnetSignInRefusedError,
+  EnvironmentAuthenticatedAuth,
+  EnvironmentAuthenticatedPrincipal,
+} from "@t3tools/contracts/environmentHttp";
 import { TAILNET_SUBJECT_PREFIX, tailnetScopeDenial } from "@t3tools/contracts/tailnet";
-
 
 import { parseOAuthScope } from "@t3tools/shared/oauthScope";
 import { causeErrorTag } from "@t3tools/shared/observability";
@@ -27,7 +49,12 @@ import { traceAuthenticatedRelayRequest, traceRelayRequest } from "../cloud/trac
 import { deriveAuthClientMetadata } from "./utils.ts";
 import { checkRequestDpopProof } from "./dpop.ts";
 import { requestUrl } from "../requestUrl.ts";
-import { EnvironmentAuthCredentialFailureReason, EnvironmentAuthInvalidReason, EnvironmentInternalErrorReason, EnvironmentRequestInvalidReason } from "@t3tools/contracts/environmentHttp";
+import {
+  EnvironmentAuthCredentialFailureReason,
+  EnvironmentAuthInvalidReason,
+  EnvironmentInternalErrorReason,
+  EnvironmentRequestInvalidReason,
+} from "@t3tools/contracts/environmentHttp";
 
 const CREDENTIAL_RESPONSE_HEADERS = {
   "cache-control": "no-store",

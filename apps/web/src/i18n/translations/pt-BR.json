@@ -21818,6 +21818,15 @@
     ]
   ],
   "95fcf13ff18f4fd5": "O seletor de modelos está desativado",
+  "fb9a968239b0bfc2": [
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "value"
+    ]
+  ],
   "3c51037d13118ac9": [
     "Abra a configuração do provedor para instalar o ",
     [
@@ -22816,15 +22825,6 @@
       "left"
     ],
     "% restante"
-  ],
-  "fb9a968239b0bfc2": [
-    [
-      "label"
-    ],
-    ": ",
-    [
-      "value"
-    ]
   ],
   "3484ce88f43275a5": "A API da área de transferência não está disponível ao copiar o pedido para o administrador.",
   "2009fe299751c846": "Falha ao copiar o pedido para o administrador para a área de transferência.",
@@ -34063,6 +34063,7 @@
   "7e128bf076790e29": "Os padrões automáticos diferem. Selecione um ambiente ou escolha um modelo compartilhado para editar o esforço.",
   "fccf8a01b9edab46": "Os padrões diferem. Selecione um ambiente ou escolha um modelo compartilhado para editar o esforço.",
   "e3423ee388bf3849": "Redefinir o modelo padrão para o padrão",
+  "6a8eb002d70c2a5f": "Modelo padrão",
   "0f9de8001f153304": "Automático (misto)",
   "3ce0179b0a9e5c69": "Nenhum provedor disponível",
   "aee9e20e0eff89be": "Onde as novas threads deste projeto começam.",
@@ -37285,29 +37286,102 @@
       }
     ]
   ],
-  "6281b40ab653c771": [
+  "99c7db649ad351d3": [
     [
-      "removed"
+      "removed",
+      "plural",
+      {
+        "one": [
+          [
+            "removed"
+          ],
+          " removido"
+        ],
+        "other": [
+          [
+            "removed"
+          ],
+          " removidos"
+        ]
+      }
     ],
-    " removidos, ",
+    ", ",
     [
-      "kept"
+      "kept",
+      "plural",
+      {
+        "one": [
+          [
+            "kept"
+          ],
+          " mantido"
+        ],
+        "other": [
+          [
+            "kept"
+          ],
+          " mantidos"
+        ]
+      }
     ],
-    " mantidos, ",
+    ", ",
     [
-      "failed"
-    ],
-    " falharam"
+      "failed",
+      "plural",
+      {
+        "one": [
+          [
+            "failed"
+          ],
+          " falhou"
+        ],
+        "other": [
+          [
+            "failed"
+          ],
+          " falharam"
+        ]
+      }
+    ]
   ],
-  "4892f236ea587340": [
+  "4005eb60365acc88": [
     [
-      "removed"
+      "removed",
+      "plural",
+      {
+        "one": [
+          [
+            "removed"
+          ],
+          " removido"
+        ],
+        "other": [
+          [
+            "removed"
+          ],
+          " removidos"
+        ]
+      }
     ],
-    " removidos, ",
+    ", ",
     [
-      "kept"
-    ],
-    " mantidos"
+      "kept",
+      "plural",
+      {
+        "one": [
+          [
+            "kept"
+          ],
+          " mantido"
+        ],
+        "other": [
+          [
+            "kept"
+          ],
+          " mantidos"
+        ]
+      }
+    ]
   ],
   "a34c210fdd0ac8e8": [
     [
@@ -38268,7 +38342,14 @@
     [
       "total"
     ],
-    " ativados"
+    [
+      "enabled",
+      "plural",
+      {
+        "=1": " ativado",
+        "other": " ativados"
+      }
+    ]
   ],
   "7d79f3ae32610465": [
     {
@@ -39081,7 +39162,6 @@
   "7044ba9a74911be1": "Visão geral do projeto",
   "3da73251e71a30f9": "Arquivar",
   "cb8537abe04821da": "nome ícone emoji imagem checkout remover excluir",
-  "6a8eb002d70c2a5f": "Modelo padrão",
   "467875da50db85b7": "nova thread projeto provedor esforço de raciocínio",
   "7faaa0f1c83fec5b": "agente alternativo provedor limite de uso novas threads",
   "6d8e3d01a4c7a48f": "nova thread modo de execução padrão supervisionado aprovações aceitar edições automaticamente acesso total",
