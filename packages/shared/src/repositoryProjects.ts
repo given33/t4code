@@ -3,7 +3,7 @@ import {
   type RepositoryIdentityMatchable,
 } from "@t3tools/contracts/environment";
 
-/** Projects with this repository. Archived ones count only when no active project has it. */
+/** Prefer active clones over archived ones, then the same fork over a shared upstream. */
 export function projectsWithRepository<
   TProject extends {
     readonly repositoryIdentity?: RepositoryIdentityMatchable | null | undefined;
@@ -13,7 +13,9 @@ export function projectsWithRepository<
   projects: ReadonlyArray<TProject>,
   identity: RepositoryIdentityMatchable | null,
 ): ReadonlyArray<TProject> {
-  const matches = matchProjectsByRepositoryIdentity(identity, projects);
-  const active = matches.filter((project) => project.archivedAt == null);
-  return active.length > 0 ? active : matches;
+  const active = projects.filter((project) => project.archivedAt == null);
+  const activeMatches = matchProjectsByRepositoryIdentity(identity, active);
+  return activeMatches.length > 0
+    ? activeMatches
+    : matchProjectsByRepositoryIdentity(identity, projects);
 }

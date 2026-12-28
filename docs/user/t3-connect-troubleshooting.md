@@ -49,7 +49,9 @@ The host's T4 Connect address failed DNS, TLS, connection, or timed out.
 
 ## This device can't reach T4 Connect
 
-The issue is on the client device's network:
+If the app says **T4 Connect did not answer in time**, T4 Connect itself may be slow. Wait a few minutes while T4 Code retries.
+
+If it keeps failing, or the app says **This device can't reach T4 Connect**, check the client device's network:
 
 1. Check for captive portals or dead Wi-Fi.
 2. Temporarily disable VPNs, firewalls, ad blockers, or DNS filters (on iPhone, test turning off Wi-Fi **Connectivity Assist**).

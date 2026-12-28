@@ -981,6 +981,7 @@ const make = Effect.gen(function* () {
           },
         ),
       );
+
       // Persist the fence before sending an import whose reply may be lost.
       if (handoff.confirmingImport !== true) {
         yield* setHandoff(
@@ -998,7 +999,15 @@ const make = Effect.gen(function* () {
           Effect.uninterruptible,
         );
       }
-      const reply = yield* Effect.result(importThere);
+      const sendOrResend = Effect.gen(function* () {
+        const first = yield* Effect.result(importThere);
+        if (first._tag === "Success" || first.failure.code !== "orchestration_error") return first;
+        const second = yield* Effect.result(importThere);
+        return second._tag === "Failure" && second.failure.code === "orchestration_error"
+          ? first
+          : second;
+      });
+      const reply = yield* sendOrResend;
       if (reply._tag === "Success") return reply.success;
       if (reply.failure.code !== "orchestration_error") {
         // A retried import returns the thread an earlier one created, so a refusal means none landed.
@@ -1006,7 +1015,7 @@ const make = Effect.gen(function* () {
         return yield* fromRemote(reply.failure);
       }
       uncertain = true;
-      return yield* importThere.pipe(Effect.mapError(() => fromRemote(reply.failure)));
+      return yield* fromRemote(reply.failure);
     }).pipe(Effect.scoped, Effect.result);
     if (result._tag === "Failure") {
       if (uncertain) return yield* result.failure;

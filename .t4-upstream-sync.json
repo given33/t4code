@@ -1,7 +1,7 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "b663429d68987eb28ce7d2f5d7f2ee5f43da65d4",
+  "lastSyncedUpstreamCommit": "9a958f6d15aecdc7fe17b4df7960f29003d7caf8",
   "lastSyncedAt": "2026-12-28",
   "lockDecisions": [
     {
@@ -115,6 +115,8 @@
     "^apps/marketing/",
     "^apps/docs/",
     "^apps/website/",
+    "^infra/status/",
+    "^\\.github/workflows/deploy-status\\.yml$",
     "^apps/server/src/agentFeedback/",
     "^packages/contracts/src/agentFeedback\\.ts$",
     "posthog",
@@ -333,6 +335,16 @@
       "pr": 65872,
       "sha": "aec4f4056bb28321d87626285cf6076d5dd77631",
       "reason": "Upstream release upload script (.github/scripts/publish-release.cjs) does not exist in T4; T4 owns its own release-t4.ts / release-t4.yml pipeline."
+    },
+    {
+      "pr": 67424,
+      "sha": "1bf639dafa4a6443d3efbc8a6a1929f029f1582d",
+      "reason": "Upstream public status site (infra/status/* + deploy-status.yml for status.t3.codes); unrelated to T4 self-hosted relay."
+    },
+    {
+      "pr": 67262,
+      "sha": "0a83b4f855bb83718d45f508005e2e7e5f29de0f",
+      "reason": "Polish (pl) locale excluded from T4 gt.config.json; translations auto-synced via sync:t4-i18n."
     }
   ],
   "deferredPrs": [

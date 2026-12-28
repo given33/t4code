@@ -2335,7 +2335,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       focusEditorAfterReplace?: boolean;
       citationComment?: {
         start: number;
-        sourceAnchor: AssistantCitationSourceAnchor;
+        sourceAnchor: AssistantCitationSourceAnchor | undefined;
         insertedSpaces: ComposerCitationCommentRequest["insertedSpaces"];
       };
     },
@@ -3695,7 +3695,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     options?: {
       ensureLeadingBoundary?: boolean;
       ensureLeadingNewline?: boolean;
-      citationCommentAnchor?: AssistantCitationSourceAnchor;
+      /** Without an anchor the comment box opens at the quote's chip. */
+      citationComment?: { sourceAnchor: AssistantCitationSourceAnchor | undefined };
       clipboardPaste?: PastedComposerClipboard;
       reservedDraftKey?: string;
       focus?: boolean;
@@ -3705,7 +3706,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       text.length === 0 ||
       !acceptsComposerText ||
       (speechInput.freezesEditor && options?.reservedDraftKey !== attachmentTargetKey) ||
-      (options?.citationCommentAnchor && !composerEditorRef.current)
+      (options?.citationComment && !composerEditorRef.current)
     ) {
       return false;
     }
@@ -3725,11 +3726,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       lead.start,
       rangeEnd,
       `${lead.prefix}${text}`,
-      options?.citationCommentAnchor
+      options?.citationComment
         ? {
             citationComment: {
               start: lead.start + lead.prefix.length,
-              sourceAnchor: options.citationCommentAnchor,
+              sourceAnchor: options.citationComment.sourceAnchor,
               insertedSpaces: { ...lead.spaces, after: rangeEnd === cursor },
             },
             focusEditorAfterReplace: false,
@@ -4734,7 +4735,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           "cursor",
           {
             ensureLeadingNewline: true,
-            ...(sourceAnchor ? { citationCommentAnchor: sourceAnchor } : {}),
+            citationComment: { sourceAnchor },
           },
         ),
       citeAssistantImage: async ({ file, citation, sourceAnchor }) => {
@@ -4743,7 +4744,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         return insertComposerTextStable(
           formatAssistantCitationForComposer(citation, citation.comment),
           "cursor",
-          { ensureLeadingNewline: true, citationCommentAnchor: sourceAnchor },
+          { ensureLeadingNewline: true, citationComment: { sourceAnchor } },
         );
       },
       openCitationCommentByIndex: (ordinal, sourceAnchor) =>

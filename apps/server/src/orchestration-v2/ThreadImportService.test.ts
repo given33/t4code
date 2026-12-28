@@ -1,9 +1,12 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import { CommandId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -220,6 +223,80 @@ it.live("a retry finds a pre-upgrade T4 import before preparing a checkout", () 
         assert.equal(
           (yield* orchestrator.getThreadProjection(legacyId)).thread.title,
           "Existing import",
+        );
+      }).pipe(Effect.provide(layerFor(workspace, captured)));
+    }),
+  ),
+);
+
+it.live("an import whose request is cut finishes once, and a retry gets its outcome", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const workspace = yield* checkpointWorkspace("thread-import-cut");
+      const captured = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const request = {
+        source,
+        projectId: ProjectId.make("project:box"),
+        title: "Flaky login test",
+        modelSelection,
+        runtimeMode: "full-access" as const,
+        interactionMode: "default" as const,
+        linkOrigin: { sessionId: "session-laptop", label: "T4 Code · Laptop" },
+        messages: history,
+        continuationPrompt: continuation,
+      };
+      yield* Effect.gen(function* () {
+        const imports = yield* ThreadImportService.ThreadImportService;
+        const cutThenRetry = Effect.fnUntraced(function* (
+          handoffId: string,
+          checkout: Effect.Effect<ThreadImportService.ImportedWorkspace, OrchestratorMcpFailure>,
+        ) {
+          const started = yield* Deferred.make<void>();
+          const finish = yield* Deferred.make<void>();
+          const checkouts = yield* Ref.make(0);
+          const move = {
+            ...request,
+            source: { ...source, handoffId },
+            bundle: { attachmentId: `pending-${handoffId}`, branch: null, tip: "a", snapshot: "b" },
+            workspace: () =>
+              Ref.update(checkouts, (count) => count + 1).pipe(
+                Effect.andThen(Deferred.succeed(started, undefined)),
+                Effect.andThen(Deferred.await(finish)),
+                Effect.andThen(checkout),
+              ),
+          };
+          const cut = yield* Effect.forkChild(imports.importThread(move));
+          yield* Deferred.await(started);
+          yield* Fiber.interrupt(cut);
+          const waiting = yield* Effect.forkChild(Effect.result(imports.importThread(move)), {
+            startImmediately: true,
+          });
+          yield* Deferred.succeed(finish, undefined);
+          const outcomes = [
+            yield* Fiber.join(waiting),
+            yield* Effect.result(imports.importThread(move)),
+          ];
+          assert.equal(yield* Ref.get(checkouts), 1);
+          return outcomes;
+        });
+
+        const landed = yield* cutThenRetry(
+          "cut-lands",
+          Effect.succeed({ worktreePath: "/box/worktree", branch: null, undo: Effect.void }),
+        );
+        assert.deepEqual(
+          landed.map((outcome) => outcome._tag),
+          ["Success", "Success"],
+        );
+
+        const failure = new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "Checking out submodule lib took too long.",
+        });
+        const failed = yield* cutThenRetry("cut-fails", Effect.fail(failure));
+        assert.deepEqual(
+          failed.map((outcome) => outcome._tag === "Failure" && outcome.failure.message),
+          [failure.message, failure.message],
         );
       }).pipe(Effect.provide(layerFor(workspace, captured)));
     }),

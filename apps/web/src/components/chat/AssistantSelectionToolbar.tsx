@@ -18,6 +18,7 @@ import { createPortal } from "react-dom";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import {
   captureAssistantTextSelection,
+  withCiteClick,
   type AssistantCitationSourceAnchor,
 } from "~/lib/assistantTextSelection";
 import { isEditableFocused } from "~/lib/editableFocus";
@@ -64,7 +65,7 @@ export function AssistantSelectionToolbar({
       "bounds" | "selection" | "anchorLeft" | "release"
     >;
     // T4: the anchor type also covers image citations; selections are always text.
-    sourceAnchor: Extract<AssistantCitationSourceAnchor, { range: Range }>;
+    sourceAnchor: Extract<AssistantCitationSourceAnchor, { kind?: "text" }> & { range: Range };
   } | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const citeButtonRef = useRef<HTMLButtonElement>(null);
@@ -225,19 +226,8 @@ export function AssistantSelectionToolbar({
     setSelection(null);
   };
   const cite = (event: MouseEvent<HTMLButtonElement>) => {
-    let { sourceAnchor } = selection;
-    // Keyboard activation reports detail 0. Keep the editor clear of a tapping finger.
-    if (
-      event.detail > 0 &&
-      !("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch")
-    ) {
-      const source = sourceAnchor.source.getBoundingClientRect();
-      sourceAnchor = {
-        ...sourceAnchor,
-        clickedAt: { x: event.clientX - source.left, y: event.clientY - source.top },
-      };
-    }
-    if (tooLong || !onCite?.(selection.citation, sourceAnchor)) return false;
+    if (tooLong || !onCite?.(selection.citation, withCiteClick(selection.sourceAnchor, event)))
+      return false;
     view.getSelection()?.removeAllRanges();
     dismiss();
     return true;

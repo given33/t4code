@@ -5462,48 +5462,74 @@ describe("OrchestratorMcpService thread list", () => {
     }).pipe(Effect.provide(service)),
   );
 
-  it.effect("does not list the copy of a moved thread as an ordinary active thread", () => {
-    const destinationThreadId = ThreadId.make("thread:import:moved");
-    const threads: OrchestrationV2ThreadShell[] = [
-      shell("thread:stays", "project:a", false),
-      {
-        ...shell("thread:moved", "project:a", false),
-        handoff: {
-          state: "departed",
-          handoffId: "handoff:moved",
-          environmentId: EnvironmentId.make("environment:destination"),
-          label: "Destination",
-          threadId: destinationThreadId,
-        },
-      },
-    ];
-    const previousShells = activeShells;
-    const previousSnapshotShells = activeSnapshotShells;
-    activeShells = threads;
-    activeSnapshotShells = threads;
-    return Effect.gen(function* () {
-      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
-      const listed = yield* mcp.listThreads(client, { allProjects: true, settled: false });
-      // Leaving the copy out and naming its destination both tell the caller where the thread is.
-      const unmarked = listed.threads.filter(
-        (thread) =>
-          thread.threadId !== "thread:stays" &&
-          !JSON.stringify(thread).includes(destinationThreadId),
-      );
-      assert.deepStrictEqual(
-        unmarked.map((thread) => thread.threadId),
-        [],
-      );
-      assert.isTrue(listed.threads.some((thread) => thread.threadId === "thread:stays"));
-    }).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          activeShells = previousShells;
-          activeSnapshotShells = previousSnapshotShells;
+  it.effect("keeps tied archived threads on separate pages", () => {
+    const EPOCH = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
+    const layerDatabase = SqlitePersistence.layerMemory;
+    const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
+      { name: "mcp-archived-paging" },
+      ProviderAdapterRegistry.layerFromAdapters([]),
+      { databaseLayer: layerDatabase, runEffectWorker: false },
+    );
+    const layerSettings = ServerSettings.layerTest();
+    const layerThreads = ThreadManagementService.layer.pipe(
+      Layer.provideMerge(layerOrchestrator),
+      Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
+      Layer.provideMerge(layerSettings),
+    );
+    const archivedService = OrchestratorMcpService.layer.pipe(
+      Layer.provide(layerConfig),
+      Layer.provide(
+        Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+          isNonGitProject: () => Effect.succeed(false),
         }),
       ),
-      Effect.provide(service),
+      Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+      Layer.provideMerge(layerThreads),
+      Layer.provideMerge(layerOrchestrator),
+      Layer.provideMerge(layerDatabase),
+      Layer.provide(
+        Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          layerSettings,
+          Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+          Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+            list: () => Effect.succeed([]),
+          }),
+          Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+          Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+        ),
+      ),
     );
+    return Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const ids = [ThreadId.make("thread:archive-Z"), ThreadId.make("thread:archive-a")];
+      for (const id of ids) {
+        yield* store.apply(
+          threadCreatedEvent(`create:${id}`, { ...makeThread(id, EPOCH), archivedAt: EPOCH }),
+        );
+      }
+      ids.sort((a, b) => b.localeCompare(a));
+      for (const [cursor, id] of ids.entries()) {
+        const page = yield* mcp.listThreads(client, {
+          allProjects: true,
+          archived: true,
+          limit: 1,
+          cursor,
+        });
+        assert.equal(page.total, ids.length);
+        assert.equal(page.nextCursor, cursor === 0 ? 1 : null);
+        assert.deepStrictEqual(
+          page.threads.map((thread) => [thread.threadId, thread.archivedAt]),
+          [[id, DateTime.formatIso(EPOCH)]],
+        );
+      }
+      const active = yield* mcp.listThreads(client, { allProjects: true });
+      assert.isFalse(active.threads.some((thread) => ids.includes(thread.threadId)));
+    }).pipe(Effect.provide(archivedService));
   });
 
   it.effect("does not list the copy of a moved thread as an ordinary active thread", () => {

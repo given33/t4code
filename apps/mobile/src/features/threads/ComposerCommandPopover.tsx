@@ -10,6 +10,7 @@ import type { ServerProviderSkill, ServerProviderSlashCommand } from "@t3tools/c
 import type { T4BotAvatar, T4BotAvatarColor } from "@t3tools/contracts/t4/bot";
 import type { ComposerTriggerKind } from "@t3tools/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
+import { LegendList } from "@legendapp/list/react-native";
 import { type M, msg, useMessages } from "gt-react-native";
 import { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
@@ -26,6 +27,12 @@ import { cn } from "../../lib/cn";
 import type { ModelOption } from "../../lib/modelOptions";
 import { MobileBotAvatar } from "../bots/MobileBotAvatar";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
+
+const MAX_LIST_HEIGHT = 180;
+// Mounting every row only gets slow well past this; below it, plain rows cost less than a list.
+const MAX_PLAIN_ROWS = 50;
+const ESTIMATED_ROW_HEIGHT = 42;
+
 export type ComposerCommandItem =
   | {
       readonly id: string;
@@ -334,6 +341,15 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
       },
     ].filter((section) => section.items.length > 0);
   })();
+  const renderRow = ({ item, index }: { item: ComposerCommandItem; index: number }) => (
+    <CommandRow
+      key={item.id}
+      item={item}
+      onPress={() => props.onSelect(item)}
+      isLast={index === props.items.length - 1}
+      isSlashSkill={props.triggerKind === "slash-command" && item.type === "skill"}
+    />
+  );
 
   return (
     <PopoverSurface>
@@ -344,9 +360,24 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
           </Text>
         </View>
       ) : null}
-      {props.items.length > 0 ? (
+      {!isPathTrigger && props.items.length > MAX_PLAIN_ROWS ? (
+        // oxlint-disable-next-line t3code/require-registered-list-scroll -- Floats above the composer, outside the screen's own scroll view.
+        <LegendList
+          data={props.items}
+          keyExtractor={(item) => item.id}
+          renderItem={renderRow}
+          extraData={renderRow}
+          estimatedItemSize={ESTIMATED_ROW_HEIGHT}
+          estimatedListSize={{ height: MAX_LIST_HEIGHT, width: 0 }}
+          showImmediately
+          recycleItems={false}
+          keyboardShouldPersistTaps="always"
+          showsVerticalScrollIndicator={false}
+          style={{ height: MAX_LIST_HEIGHT, flexGrow: 0, flexShrink: 1 }}
+        />
+      ) : props.items.length > 0 ? (
         <ScrollView
-          className="max-h-[240px]"
+          style={{ maxHeight: isPathTrigger ? 240 : MAX_LIST_HEIGHT }}
           keyboardShouldPersistTaps="always"
           showsVerticalScrollIndicator={false}
         >
@@ -372,15 +403,7 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
                   ))}
                 </View>
               ))
-            : props.items.map((item, index) => (
-                <CommandRow
-                  key={item.id}
-                  item={item}
-                  onPress={() => props.onSelect(item)}
-                  isLast={index === props.items.length - 1}
-                  isSlashSkill={props.triggerKind === "slash-command" && item.type === "skill"}
-                />
-              ))}
+            : props.items.map((item, index) => renderRow({ item, index }))}
         </ScrollView>
       ) : (
         <View className="px-3.5 py-2.5">
