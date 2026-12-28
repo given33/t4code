@@ -119,6 +119,7 @@ function GlyphCapture(props: { readonly tile: PendingTile }) {
             avatarId: glyph.avatarId,
             bgColor: glyph.bgColor,
             size: TILE_SIZE,
+            rounded: true,
           })}
           override={{ ref: capture, width: TILE_SIZE, height: TILE_SIZE }}
         />

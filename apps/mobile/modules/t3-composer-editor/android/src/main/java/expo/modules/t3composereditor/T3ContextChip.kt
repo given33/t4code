@@ -3,6 +3,7 @@ package expo.modules.t3composereditor
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
@@ -65,6 +66,7 @@ class T3ContextChip(
   private val detailWidth = if (detailText.isEmpty()) 0f else detailPaint.measureText(detailText)
 
   val iconUri = content.iconUri
+  private val tintsIcon = content.tintsIcon
   private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
     if (content.tintsIcon) {
       colorFilter =
@@ -143,7 +145,17 @@ class T3ContextChip(
     } else {
       T3ChipIcons.cached(iconUri)?.let {
         val top = (height - em) / 2
-        canvas.drawBitmap(it, null, RectF(padding, top, padding + em, top + em), iconPaint)
+        val rect = RectF(padding, top, padding + em, top + em)
+        if (!tintsIcon) {
+          val radius = em * 0.24f
+          val clipPath = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+          canvas.save()
+          canvas.clipPath(clipPath)
+          canvas.drawBitmap(it, null, rect, iconPaint)
+          canvas.restore()
+        } else {
+          canvas.drawBitmap(it, null, rect, iconPaint)
+        }
       }
     }
     val baseline = -paint.fontMetrics.ascent

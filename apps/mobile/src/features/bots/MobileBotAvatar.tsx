@@ -31,7 +31,7 @@ const EMPTY_PROJECT_ATOM = Atom.make<EnvironmentProject | null>(null);
 const AVATAR_SIZE_SPEC = {
   inline: {
     px: 16,
-    boxClass: "size-4 rounded-full",
+    boxClass: "size-4 rounded-[4px]",
     textClass: "text-[8px]",
     dotClass: "size-1.5",
   },
@@ -153,7 +153,7 @@ export function MobileBotAvatar(props: {
             "items-center justify-center overflow-hidden",
             isStamp
               ? sizeKey === "inline"
-                ? "rounded-full"
+                ? "rounded-[4px]"
                 : "rounded-none"
               : cn(spec.boxClass, "border border-border/50"),
           )}

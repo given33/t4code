@@ -120,6 +120,18 @@ describe("botAvatar", () => {
     expect(uri.startsWith("data:image/svg+xml;utf8,")).toBe(true);
   });
 
+  it("renders native squircle rounded corners when rounded is true", () => {
+    for (const pack of T4_BOT_WINKFOLD_PACKS) {
+      const first = BOT_WINKFOLD_ENTRIES_BY_PACK[pack][0]!;
+      const roundedSvg = renderBotWinkfoldSvg({ avatarId: first.id, size: 48, rounded: true });
+      expect(roundedSvg).not.toContain("<filter");
+      expect(roundedSvg).not.toContain("<use");
+      if (pack !== "stamps") {
+        expect(roundedSvg).toMatch(/\brx="\d+(?:\.\d+)?"/u);
+      }
+    }
+  });
+
   it("ignores non-hex bgColor values so malformed XML or attribute injection cannot enter SVG", () => {
     for (const pack of ["pixels", "profiles", "bloom"] as const) {
       const avatarId = BOT_WINKFOLD_ENTRIES_BY_PACK[pack][0]!.id;

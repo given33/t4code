@@ -378,6 +378,7 @@ export function renderBotWinkfoldSvg(options: {
   readonly avatarId: string;
   readonly bgColor?: string | null | undefined;
   readonly size?: number | undefined;
+  readonly rounded?: boolean | undefined;
 }): string {
   const size = options.size ?? 44;
   const item = ART_BY_ID.get(options.avatarId) ?? ART_BY_ID.get("bloom/wink") ?? ALL_AVATAR_ART[0]!;
@@ -385,11 +386,12 @@ export function renderBotWinkfoldSvg(options: {
   const explicitBg = normalizeSafeBotBgColor(options.bgColor);
   const effectiveBg =
     explicitBg ?? (pack === "pixels" ? defaultPixelBackdropForAvatarId(item.id) : null);
-  const cacheKey = `${item.id}|${effectiveBg ?? ""}|${size}`;
+  const rounded = options.rounded === true && pack !== "stamps";
+  const cacheKey = `${item.id}|${effectiveBg ?? ""}|${size}|${rounded ? "squircle" : "square"}`;
   const cached = svgCache.get(cacheKey);
   if (cached !== undefined) return cached;
 
-  const shape = pack === "stamps" ? "auto" : "square";
+  const shape = pack === "stamps" ? "auto" : rounded ? "squircle" : "square";
   const colorProps =
     effectiveBg === null
       ? {}
@@ -418,9 +420,11 @@ export function renderBotWinkfoldDataUri(options: {
   readonly avatarId: string;
   readonly bgColor?: string | null | undefined;
   readonly size?: number | undefined;
+  readonly rounded?: boolean | undefined;
 }): string {
   const size = options.size ?? 44;
-  const cacheKey = `${options.avatarId}|${normalizeSafeBotBgColor(options.bgColor) ?? ""}|${size}`;
+  const rounded = options.rounded === true;
+  const cacheKey = `${options.avatarId}|${normalizeSafeBotBgColor(options.bgColor) ?? ""}|${size}|${rounded ? "1" : "0"}`;
   const cached = dataUriCache.get(cacheKey);
   if (cached !== undefined) return cached;
   const svg = renderBotWinkfoldSvg(options);
