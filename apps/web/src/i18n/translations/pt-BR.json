@@ -10654,22 +10654,6 @@
   "cd0fd292769f4198": "Arquivo de hook",
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
-  "c9abb1f1d73b02f5": "Aprovação de comando",
-  "477d148a74f0ac47": "Aprovação de alteração de arquivo",
-  "869abeccaab20e89": "Aprovação de leitura de arquivo",
-  "aeb4576691e3b4e5": "Aprovação de permissão do app",
-  "d59f43c16eeb635a": "Aprovação de acesso do app",
-  "fbef236c3cf1675d": "Permitir uma vez",
-  "53ba69bbc26f9ad6": "Permitir nesta conversa",
-  "29aad0c4404039a9": "Permitir nesta sessão",
-  "bf587ec07350b1ba": "Sempre permitir nesta sessão",
-  "3dcf75c8bedd5aa9": "Permitir todas as edições nesta sessão",
-  "24f078c46b1fd531": "Permitir na sessão",
-  "a33947f17a81a235": "Aprovar",
-  "9b21cb7d12ee73d7": "Negar",
-  "b4707ca271ed6492": "Recusar",
-  "279589bd0a3d40a6": "Rejeitar",
-  "c4a614427d045f96": "Cancelar",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
   "1d0de62afd4cec6a": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O T4 Code não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
   "1c7d050a23500052": [
@@ -10894,15 +10878,33 @@
     ]
   ],
   "45fefda8ed839d5d": "Não foi possível sincronizar a thread.",
-  "11be6b5769d32470": [
+  "435de8cfdaf4f8f6": [
     [
-      "live"
-    ],
-    " de ",
-    [
-      "total"
-    ],
-    " agentes trabalhando"
+      "total",
+      "plural",
+      {
+        "one": [
+          [
+            "live"
+          ],
+          " de ",
+          [
+            "total"
+          ],
+          " agente trabalhando"
+        ],
+        "other": [
+          [
+            "live"
+          ],
+          " de ",
+          [
+            "total"
+          ],
+          " agentes trabalhando"
+        ]
+      }
+    ]
   ],
   "fdef871fce25764a": [
     [
@@ -11104,6 +11106,22 @@
       }
     ]
   ],
+  "c9abb1f1d73b02f5": "Aprovação de comando",
+  "477d148a74f0ac47": "Aprovação de alteração de arquivo",
+  "869abeccaab20e89": "Aprovação de leitura de arquivo",
+  "aeb4576691e3b4e5": "Aprovação de permissão do app",
+  "d59f43c16eeb635a": "Aprovação de acesso do app",
+  "fbef236c3cf1675d": "Permitir uma vez",
+  "53ba69bbc26f9ad6": "Permitir nesta conversa",
+  "29aad0c4404039a9": "Permitir nesta sessão",
+  "bf587ec07350b1ba": "Sempre permitir nesta sessão",
+  "3dcf75c8bedd5aa9": "Permitir todas as edições nesta sessão",
+  "24f078c46b1fd531": "Permitir na sessão",
+  "a33947f17a81a235": "Aprovar",
+  "9b21cb7d12ee73d7": "Negar",
+  "b4707ca271ed6492": "Recusar",
+  "279589bd0a3d40a6": "Rejeitar",
+  "c4a614427d045f96": "Cancelar",
   "8b3732b19225bb15": "Bloom",
   "022a94448b375e6d": "Pixels",
   "6213b324f43d78a5": "Manchas",
@@ -16907,6 +16925,7 @@
   "21eea487049664c8": "Abrir na visualização principal",
   "c8f1a564df775b96": "Renomear",
   "59ae8adc37d6edc8": "Duplicar",
+  "0d1065ad89bd06ba": "Fechar as abas selecionadas",
   "7e29158b49610cfd": "Fechar as outras",
   "05ae06c83ad342f6": "Fechar à direita",
   "fc132d5a92ccc858": "Fechar todas",
@@ -19236,10 +19255,9 @@
   "e7948a6f2bea1555": "Falha ao desfazer o arquivamento",
   "99a1e8b0fadf39c2": "Esta é a única thread vinculada a este worktree:",
   "82c8341b89d7abbf": "Excluir o worktree também?",
-  "3599d3336a5a308f": "Worktree excluído, mas a atualização do status do Git falhou",
-  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "0ee960d023f87dd9": "Esta conexão não pode mais remover worktrees.",
   "e0cbb5c79ac6b295": "Falha ao excluir o worktree",
+  "3599d3336a5a308f": "Worktree excluído, mas a atualização do status do Git falhou",
   "172d26ad9ab3c6e3": [
     "Não foi possível remover ",
     [
@@ -22034,13 +22052,7 @@
   "e6e308f1b9da3bb9": "Atualize o servidor do T4 Code deste ambiente para navegar pelos pull requests.",
   "9d4dd7d1d3c2c1bf": "Issues indisponíveis",
   "f1f7a632b68e35da": "Atualize o servidor do T4 Code deste ambiente para navegar pelas issues.",
-  "fb9a8ebb95dc3751": "Salvo neste dispositivo",
-  "38c1697744ef934b": "Informar manualmente",
-  "813b80a5f5f5b855": "Esquecer",
-  "82a11eaa053d5000": "Aprovar com a senha salva",
   "993dcd04611f9571": "Salvar com segurança",
-  "a704c039b8de1d09": "Lembrar neste dispositivo para aprovar com um clique na próxima vez",
-  "3d7bb338164c04e5": "Usar salvo",
   "0d0ebe731397aaf5": "Saída",
   "37369a29116b293b": "Voltar para subagentes",
   "c4e024a0269050de": [
@@ -23180,23 +23192,6 @@
   "ab3eb29c2afd79f9": "Precisa de resposta",
   "bb587c71ad619254": "Não foi possível carregar os subagentes",
   "56a3cb02e961194c": "Nenhum subagente ainda",
-  "8843bf6d25e1adf2": [
-    "Mostrando ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " verificações silenciosas"
-  ],
-  "4f43fd81d0de88d8": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " verificações silenciosas recolhidas"
-  ],
-  "bf109d7c6cf64ffe": "Recolher",
-  "9d09a11ff4697af5": "Expandir",
   "0ee67c40e79362f8": "Pasta de trabalho ausente",
   "32cfc1bf9dd250a7": "Alterar pasta do projeto",
   "23e7449cfd05fb45": "Escolher pasta",
@@ -35295,22 +35290,6 @@
   "97a623ff8f124677": "Um checkout do projeto ou uma worktree nova, com o modelo que você escolheu.",
   "c5883735186dbe90": "Como uma thread",
   "f280632a884eba1f": "Ela aparece na barra lateral como uma thread, como qualquer outra execução.",
-  "95f3a7ad59db26a2": [
-    [
-      "title"
-    ],
-    ", position ",
-    [
-      "position"
-    ],
-    " of ",
-    [
-      "count"
-    ],
-    "."
-  ],
-  "c501b5e4aff07468": "Reorder canceled.",
-  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
   "cb7082b43eca91e3": "Carregando tarefas agendadas…",
   "5c31830a0107114a": [
     "Excluir \"",
@@ -35334,12 +35313,6 @@
     "Ações de ",
     [
       "title"
-    ]
-  ],
-  "640ef61ba6165793": [
-    "Reorder ",
-    [
-      "item"
     ]
   ],
   "8b56e0605e19e3dc": "Execução agendada",
@@ -35718,6 +35691,30 @@
   "d75009ff8e9d41d5": "Personalizado",
   "636bd8a40cf879c5": "Herda",
   "3c99f6570374198e": "Padrão",
+  "4a83e6aa0f812ca9": [
+    [
+      "summary"
+    ],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " substituição de projeto"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " substituições de projeto"
+        ]
+      }
+    ]
+  ],
   "0c12243b96d6ea87": [
     [
       "overrideSummary"
@@ -39087,8 +39084,6 @@
   "6a8eb002d70c2a5f": "Modelo padrão",
   "467875da50db85b7": "nova thread projeto provedor esforço de raciocínio",
   "7faaa0f1c83fec5b": "agente alternativo provedor limite de uso novas threads",
-  "d92184121a0077d9": "Mudar para uma conta com uso disponível",
-  "46986d51bed82042": "automático conta provedor uso limite novas conversas",
   "6d8e3d01a4c7a48f": "nova thread modo de execução padrão supervisionado aprovações aceitar edições automaticamente acesso total",
   "07b88f0e514ec75b": "Esquema de cores",
   "814fc53dfb629524": "aparência clara escura sistema modo",
@@ -39113,21 +39108,13 @@
   "11d55d2e33a6a8b3": "linhas longas blocos de código diffs pré-visualizações de arquivos",
   "0a29678f5952bd2d": "direito lateral painel diff alterações navegador redimensionar tamanho cada todas threads",
   "c545435b9a68df44": "combinar repositórios correspondentes ambientes barra lateral",
+  "36c7621ada1896ee": "Itens de navegação",
+  "39194bef4bf64ce3": "ocultar mostrar barra lateral abas pull requests issues uso",
   "097214df6550b5b2": "ordenar projetos barra lateral manual criação recentes",
   "f1057208d1899124": "adiar predefinições horários mais tarde hoje à noite amanhã próxima semana lembrar",
   "79cc709a153be9b7": "uso cota limite de taxa redefinir despertar recuperar continuar",
   "97159b8f9c3349a4": "uso cota limite de taxa redefinir recuperar continuar",
-  "4b7633215fa5791a": "Agentes veem limites de uso",
-  "e54f6898b39074e5": "uso cota limite de taxa restante delegar subagente mcp",
-  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
-  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
   "cac7d70a0cd22347": "ocultar agrupar em execução monitoramento threads caixa de entrada barra lateral prateleira",
-  "d7b3eb809150194e": "Working section position",
-  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
-  "03cf733b3765a294": "Remember model & mode per project",
-  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
-  "f8f1956d39c0d465": "Menu bar icon",
-  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
   "743dda5e37bdd614": "beta pastas projeto árvore barra lateral clássica",
   "5e44213d3518a6cd": "beta grupo threads relacionadas barra lateral máquinas adicionar ao grupo mover para o grupo organizar por assunto tema projetos forks subagentes",
   "0fe6e693462795bc": "beta grupo threads tom cor fundo destaque barra lateral tint colour background",
@@ -39149,6 +39136,13 @@
   "53893f6abff70b43": "beta rápido worktree checkout clonar apfs copy-on-write cache macos velocidade",
   "058e1fec997e39e2": "beta banco de dados tamanho disco armazenamento limpeza retenção ferramenta saída raciocínio",
   "7980d0b2268783f3": "enviar áudio do microfone ditado destino fala voz stt transcrição ambiente máquina consentimento privacidade nuvem OpenAI Grok OpenRouter",
+  "e7099a2abf7a2773": "tts texto para fala ler em voz alta voz reprodução Grok OpenRouter ElevenLabs",
+  "261386581f512a13": "Provedor de voz",
+  "b4ce3aedbbaf7da7": "Modelo",
+  "b971c34c2a6001c1": "Velocidade",
+  "06159fe223ae0433": "Pular blocos de código",
+  "c4bc14284dfb850e": "Prévia",
+  "71c234bec79ffadf": "Sincronização de palavras",
   "3645943f4c91d7ff": "microfone entrada áudio dispositivo ordem prioridade preferido",
   "a2fbf8687257120c": "fala voz teclado atalho manter pressionado alternar automático",
   "4313846f0ecda368": "fala voz traduzir inglês detectar automaticamente",
@@ -39189,14 +39183,6 @@
   "569646fa8c570d95": "empilhado dividido lado a lado unificado inline visualização",
   "03f05e395eb0ecad": "proativo abrir automaticamente subagentes agentes diff pull request pr painel direito agente conclusão",
   "4a474a930795b92a": "menu de comandos cifrão $ barra /",
-  "ec4d9b53b083ef28": "@ mention threads",
-  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
-  "5983d9d5d84cdbe4": "@ mention machines",
-  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
-  "556359a12a66a0bf": "@ mention models",
-  "184514d820869541": "at mention @ menu models favorites search all composer",
-  "be3624f3599bfeba": "@ mention workspace files",
-  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
   "6f260bda07e34519": "editor de mensagens rich text tiptap negrito itálico markdown estilizado wysiwyg",
   "6aa85bf2d9d5f5e1": "enter return command ctrl várias linhas prompt nova linha editor de mensagens",
   "299583213d216715": "redimensionar reduzir 2000px original resolução total foto captura envio compositor",
@@ -39205,8 +39191,6 @@
   "9c14669e3cb7e075": "clique arquivo caminho chip pré-visualização caixa de diálogo popup modal painel direito painel lateral",
   "ab41235eeda43783": "cli instaladas versões mais novas disponíveis codex claude cursor grok fx kiro opencode copilot",
   "e53f6cbec5550e10": "retomar em execução ativo interrompido trabalho reiniciar reboot máquina falha atualização do desktop automaticamente",
-  "89d78a05fbb43186": "Background server auto-update",
-  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
   "613eaeb9848690c9": "caffeinate repouso impedir manter acordado energia notebook tampa inibir",
   "97da9f198299a802": "equilibrado desempenho economia de bateria avançado git fetch verificação de provedores atualizar host energia monitor política de ociosidade",
   "bd96d1be6b0a3e4e": "Novas threads",
@@ -39222,18 +39206,11 @@
   "0c4d2d7a98d21e38": "perguntar antes thread segundo clique ação inline",
   "897996e9c77ad677": "perguntar antes thread histórico do chat",
   "d5a157cc8a5c372f": "confirmação app desktop sair imediato manter pressionado clique duplo pressionar duas vezes",
-  "b5f9274cedb13d7d": "Swipe to navigate",
-  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
-  "93c5a69377a0e1ce": "Zoom com a roda do mouse",
-  "ac886975a73b7258": "zoom roda mouse rolagem command cmd ctrl pinça trackpad ampliação",
   "2446344cc0192553": "títulos gerados de threads controle de versão conteúdo provedor padrão",
   "d2f2aa0fd4e21fc9": "tab complete autocompletar completar prever próximo prompt mensagem claude codex texto fantasma",
   "d503b7b5c884e329": "títulos gerados de threads prompt estilo personalizado nomenclatura renomear gerar novamente",
-  "867d1d514e838787": "mcp ferramenta entre threads agendado prompt prefixo aviso remetente tratar como usuário personalizado dispositivo cliente remoto origem",
   "4a586e2689f2d497": "sobre verificar atualizações baixar instalar atualizar versão",
   "44d8a71d6a8af6ff": "canal de versões estável latest nightly pré-lançamento",
-  "488894c9b68517b1": "Atualizações automáticas",
-  "be949bd90d3c2f5e": "automatico baixar instalar silencioso ocioso agendar notificar manual atualizar",
   "57e546f4a6e5972e": "Comando t3",
   "53950e7deed2d40e": "cli terminal shell path instalar linha de comando",
   "91b2507cf21becbe": "App móvel",
@@ -39242,6 +39219,8 @@
   "52cc0414cbdbfbcf": "integração configuração primeira execução primeiros passos agentes importar projetos",
   "c3bdc69d53bbc007": "Política de privacidade",
   "160dd590e8960ea9": "privacy data legal",
+  "ae8232a856c7a755": "Exportação OpenTelemetry",
+  "4a235d1b7925d25e": "OTel OTLP telemetria exportar endpoints logs traces métricas Grafana",
   "ed563ada609c0b4a": "logs traces processos histórico de recursos falhas spans cpu memória",
   "6d39b0ef101b8992": "relatório bug problema t3 equipe enviar feedback agentes ferramentas automático quando eu pedir",
   "5201b8c26ff58c79": "atalhos de teclado teclas de atalho comandos bindings json",
@@ -39302,15 +39281,13 @@
   "56530cce23d87a06": "Ícone do ambiente",
   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio notebook desktop servidor nuvem vm",
   "5c848638dd4603b3": "desligar ligar desativar ativar servidor local agentes só remoto reiniciar",
-  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
   "58a065da212cdd50": "Acesso à rede",
   "9664d6196205ab00": "expor backend remoto pareamento máquina local interfaces host reiniciar",
   "e40a92cba662a890": "serve magicdns endpoint remoto seguro rede",
-  "d9a99ba6a3809463": "Acesso direto pelo Tailscale",
-  "7353768f2a70b949": "tailnet direto ipv4 baixa latencia ambientes vinculados fallback",
-  "924b4b9b08ce0af3": "Tailscale sign-in",
   "da569a02e37e8e7a": "windows subsystem linux distro segundo servidor projetos parar backend do windows reiniciar só wsl",
   "8e35418e7d8df684": "túnel gerenciado nuvem outros dispositivos remoto túneis limite t3 chat",
+  "cbd886a9eb4918dc": "URL do MCP",
+  "7d0153532b939385": "agentes externos chatgpt claude codex hospedado bot oauth servidor endereço copiar",
   "837fdf5088c8882a": "t3 connect dispositivos aprovar negar confiar revogar código de pareamento segurança conta",
   "8ff171e5aaff7018": "Reter webhooks enquanto offline",
   "60669bf712200346": "webhook automações offline fila caixa de correio t3 connect",
@@ -43140,6 +43117,7 @@
   "eeb1387135b7fac1": "Tempo esgotado aguardando a sessão autenticada após a inicialização.",
   "aee0d3fc14ca731a": "Informe um token de pareamento para continuar.",
   "819c3ca502415a0b": "O ambiente local está desativado.",
+  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "fc348dbddf4b3ad4": "Não foi possível sincronizar os dispositivos com o Google Drive. Tente novamente.",
   "1528c8c978635604": "Falha ao entrar com o Google. Tente novamente.",
   "dce1e0808de34886": "Entre novamente para atualizar seus dispositivos.",
@@ -43192,6 +43170,12 @@
   "79183ccad52902e4": "Entrada do terminal",
   "44d5235a44eca3e1": "Histórico de rolagem do terminal",
   "1d32c07064d34e6a": "Velocidade",
+  "fb9a8ebb95dc3751": "Salvo neste dispositivo",
+  "38c1697744ef934b": "Informar manualmente",
+  "813b80a5f5f5b855": "Esquecer",
+  "82a11eaa053d5000": "Aprovar com a senha salva",
+  "a704c039b8de1d09": "Lembrar neste dispositivo para aprovar com um clique na próxima vez",
+  "3d7bb338164c04e5": "Usar salvo",
   "378baf0052fef265": [
     [
       "free"
@@ -43621,6 +43605,21 @@
     ]
   ],
   "921657839f047fa9": "Preencher",
+  "95f3a7ad59db26a2": [
+    [
+      "title"
+    ],
+    ", position ",
+    [
+      "position"
+    ],
+    " of ",
+    [
+      "count"
+    ],
+    "."
+  ],
+  "c501b5e4aff07468": "Reorder canceled.",
   "4e5062ee07628835": "Automático prioriza o Magpie quando disponível. Somente Magpie pula verificações nativas de cota.",
   "948d1109c4f74870": "Somente Magpie",
   "28bb2c8fef02149e": "Somente nativo",
@@ -43641,6 +43640,7 @@
   "18aed33c8e7f7b3f": "Conectando ao servidor de versões…",
   "22782545e1c6fa15": "Encerrando serviços e reiniciando o T4 Code…",
   "cad44dd3db67f7ab": "Baixada e pronta para reiniciar",
+  "488894c9b68517b1": "Atualizações automáticas",
   "8aeddd79a03a939e": "Baixar e notificar",
   "8a2987a9a3e57842": "When idle",
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
@@ -43655,8 +43655,47 @@
   "7abcb8005c471e4f": "Swipe horizontally with two fingers on a trackpad to go back or forward.",
   "1e8e07b9fc5b69a2": "Mantenha Command ou Control pressionado ao rolar para dar zoom na janela. Os atalhos de teclado (⌘+, ⌘−, ⌘0) continuam disponíveis.",
   "46762a54d2e352f2": "Mantenha Control pressionado ao rolar para dar zoom na janela. Os atalhos de teclado (Ctrl+, Ctrl−, Ctrl0) continuam disponíveis.",
+  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
+  "640ef61ba6165793": [
+    "Reorder ",
+    [
+      "item"
+    ]
+  ],
   "6f5bfe04ffa0bc77": "Preenche automaticamente o comando ACP local do DeepSeek Harness.",
   "11766a744a63d1c6": "The provider update could not be started.",
+  "d92184121a0077d9": "Mudar para uma conta com uso disponível",
+  "46986d51bed82042": "automático conta provedor uso limite novas conversas",
+  "4b7633215fa5791a": "Agentes veem limites de uso",
+  "e54f6898b39074e5": "uso cota limite de taxa restante delegar subagente mcp",
+  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
+  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
+  "d7b3eb809150194e": "Working section position",
+  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
+  "03cf733b3765a294": "Remember model & mode per project",
+  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
+  "f8f1956d39c0d465": "Menu bar icon",
+  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
+  "ec4d9b53b083ef28": "@ mention threads",
+  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
+  "5983d9d5d84cdbe4": "@ mention machines",
+  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
+  "556359a12a66a0bf": "@ mention models",
+  "184514d820869541": "at mention @ menu models favorites search all composer",
+  "be3624f3599bfeba": "@ mention workspace files",
+  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
+  "89d78a05fbb43186": "Background server auto-update",
+  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
+  "b5f9274cedb13d7d": "Swipe to navigate",
+  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
+  "93c5a69377a0e1ce": "Zoom com a roda do mouse",
+  "ac886975a73b7258": "zoom roda mouse rolagem command cmd ctrl pinça trackpad ampliação",
+  "867d1d514e838787": "mcp ferramenta entre threads agendado prompt prefixo aviso remetente tratar como usuário personalizado dispositivo cliente remoto origem",
+  "be949bd90d3c2f5e": "automatico baixar instalar silencioso ocioso agendar notificar manual atualizar",
+  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
+  "d9a99ba6a3809463": "Acesso direto pelo Tailscale",
+  "7353768f2a70b949": "tailnet direto ipv4 baixa latencia ambientes vinculados fallback",
+  "924b4b9b08ce0af3": "Tailscale sign-in",
   "5fd1464ec1c029ce": "@ mention menu",
   "983044665214ffb8": "Perfil do bot",
   "201d23b39a70d0df": "Retomar",
@@ -43883,6 +43922,23 @@
   "566bd45034e8eb90": "Executar uma vez",
   "d65273cff3b1ce41": "Decisões recentes",
   "106944092f848bcb": "Mostrar agora",
+  "8843bf6d25e1adf2": [
+    "Mostrando ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " verificações silenciosas"
+  ],
+  "4f43fd81d0de88d8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " verificações silenciosas recolhidas"
+  ],
+  "bf109d7c6cf64ffe": "Recolher",
+  "9d09a11ff4697af5": "Expandir",
   "e3c437551a964a7d": "Could not inspect thread state.",
   "4fcca15c74e24685": "Could not archive and clean thread",
   "aaf8d3347f250eb2": "Could not delete thread",

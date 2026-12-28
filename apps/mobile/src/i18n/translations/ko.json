@@ -8705,22 +8705,6 @@
   "cd0fd292769f4198": "훅 파일",
   "86fd5e56fce46f08": "설정된 훅",
   "983f531acc51c3c2": "왜 이 질문을 받나요?",
-  "c9abb1f1d73b02f5": "명령 승인",
-  "477d148a74f0ac47": "파일 변경 승인",
-  "869abeccaab20e89": "파일 읽기 승인",
-  "aeb4576691e3b4e5": "앱 권한 승인",
-  "d59f43c16eeb635a": "앱 액세스 승인",
-  "fbef236c3cf1675d": "한 번 허용",
-  "53ba69bbc26f9ad6": "이 스레드에서 허용",
-  "29aad0c4404039a9": "이 세션에서 허용",
-  "bf587ec07350b1ba": "이 세션에서 항상 허용",
-  "3dcf75c8bedd5aa9": "이 세션의 모든 편집 허용",
-  "24f078c46b1fd531": "세션 동안 허용",
-  "a33947f17a81a235": "승인",
-  "9b21cb7d12ee73d7": "거부",
-  "b4707ca271ed6492": "거부",
-  "279589bd0a3d40a6": "거절",
-  "c4a614427d045f96": "취소",
   "2f74dfe54d8347e3": "전체 액세스는 승인을 건너뛰지만, 에이전트 자체 설정의 ask 규칙이 이 작업과 일치하므로 계속 확인을 요청합니다. 이 메시지를 멈추려면 해당 규칙을 제거하거나 범위를 좁히세요.",
   "1d0de62afd4cec6a": "전체 액세스는 승인을 건너뛰지만, 에이전트는 경로를 확인할 수 없는 삭제처럼 어떤 설정으로도 건너뛸 수 없는 자체 안전 검사에서는 여전히 멈춥니다. T4 Code는 이를 끌 수 없으므로 요청을 확인하고 예상한 내용이면 승인하세요.",
   "1c7d050a23500052": [
@@ -8930,7 +8914,7 @@
     ]
   ],
   "45fefda8ed839d5d": "스레드를 동기화할 수 없습니다.",
-  "11be6b5769d32470": [
+  "435de8cfdaf4f8f6": [
     "에이전트 ",
     [
       "total"
@@ -9125,6 +9109,22 @@
       }
     ]
   ],
+  "c9abb1f1d73b02f5": "명령 승인",
+  "477d148a74f0ac47": "파일 변경 승인",
+  "869abeccaab20e89": "파일 읽기 승인",
+  "aeb4576691e3b4e5": "앱 권한 승인",
+  "d59f43c16eeb635a": "앱 액세스 승인",
+  "fbef236c3cf1675d": "한 번 허용",
+  "53ba69bbc26f9ad6": "이 스레드에서 허용",
+  "29aad0c4404039a9": "이 세션에서 허용",
+  "bf587ec07350b1ba": "이 세션에서 항상 허용",
+  "3dcf75c8bedd5aa9": "이 세션의 모든 편집 허용",
+  "24f078c46b1fd531": "세션 동안 허용",
+  "a33947f17a81a235": "승인",
+  "9b21cb7d12ee73d7": "거부",
+  "b4707ca271ed6492": "거부",
+  "279589bd0a3d40a6": "거절",
+  "c4a614427d045f96": "취소",
   "8b3732b19225bb15": "블룸",
   "022a94448b375e6d": "픽셀",
   "6213b324f43d78a5": "블롯",
@@ -15336,25 +15336,6 @@
   "e45dcf348dd8213e": "이 연결로는 스레드를 변경할 수 없습니다.",
   "00fd39155f15d018": "이 환경의 서버는 아직 정리를 지원하지 않습니다. 정리를 사용하려면 서버를 업데이트하세요.",
   "1bc98082547bea7b": "이 스레드가 작업 중입니다. 먼저 중단한 뒤 다시 시도하세요.",
-  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
-  "c81f48a1488d2e78": "스레드를 삭제할까요?",
-  "64030fb4a166c441": [
-    "“",
-    [
-      "title"
-    ],
-    "”이(가) 터미널 기록을 포함해 영구적으로 삭제됩니다."
-  ],
-  "b380e2b9067dce82": "삭제",
-  "b819d77858db25ab": [
-    "Its linked worktree (",
-    [
-      "label"
-    ],
-    ") will also be removed."
-  ],
-  "5158044c3a602c9e": "Its shared worktree will be kept for other threads.",
-  "b28663b11c47e780": "Delete & Clean",
   "d1d4186f433d5161": "다시 알림을 복원할 수 없습니다",
   "62665fcc9d0035d5": "고정 해제를 실행 취소할 수 없습니다",
   "462b43405ff77a6b": "정리를 실행 취소할 수 없습니다",
@@ -15516,6 +15497,7 @@
       }
     ]
   ],
+  "c81f48a1488d2e78": "스레드를 삭제할까요?",
   "67b15904fced4288": [
     [
       "count",
@@ -15530,6 +15512,13 @@
         ]
       }
     ]
+  ],
+  "64030fb4a166c441": [
+    "“",
+    [
+      "title"
+    ],
+    "”이(가) 터미널 기록을 포함해 영구적으로 삭제됩니다."
   ],
   "46d17a7af9b7dd41": [
     [
@@ -15546,6 +15535,7 @@
       }
     ]
   ],
+  "b380e2b9067dce82": "삭제",
   "5fb8231d1d42c797": [
     [
       "count",
@@ -16153,6 +16143,21 @@
       }
     ]
   ],
+  "1fa5848811dcc79d": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [
+          "확인한 파일 ",
+          [
+            "count"
+          ],
+          "개 숨겨짐"
+        ]
+      }
+    ]
+  ],
   "a23040dd4c83ab42": [
     [
       "count",
@@ -16183,7 +16188,7 @@
     ]
   ],
   "31de93afb846448c": "테스트 파일 포함",
-  "39d20c0681a7475a": [
+  "f7847c0b477ec483": [
     [
       "path"
     ],
@@ -16197,7 +16202,7 @@
     ],
     "줄, 확인함"
   ],
-  "279db454150dc083": [
+  "1e4d27a0e233f62a": [
     [
       "path"
     ],
@@ -16213,7 +16218,12 @@
   ],
   "c06689520944338f": "파일 검토",
   "f6cda4f7a8ff1ba6": "테스트 파일 숨기기",
+  "c4e6610982dd7794": "확인한 파일 숨기기",
   "58e23a6b8c7566f8": "검토 파일 필터",
+  "ede7243a4d410419": "아직 불러온 미확인 파일이 없습니다",
+  "6aa91844c16ae98a": "모든 파일이 숨겨져 있습니다",
+  "6f0b0faf488b3b8f": "이 검토에서는 확인한 파일이 숨겨져 있습니다.",
+  "a66e08aae1c0df14": "확인한 파일 표시",
   "e2806f0e024165ee": "아직 불러온 테스트 외 파일이 없습니다",
   "3c85d83c78b8d9d5": "테스트 파일만 변경됨",
   "f23504b38c62f3f3": "이 검토에서는 테스트 파일이 숨겨져 있습니다.",
@@ -16869,6 +16879,21 @@
       {
         "other": [
           "테스트 ",
+          [
+            "count"
+          ],
+          "개 숨김"
+        ]
+      }
+    ]
+  ],
+  "8b2ce8900d073683": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [
+          "확인함 ",
           [
             "count"
           ],
@@ -19217,17 +19242,6 @@
   "5289ecdc32c9f73d": "에이전트가 끝나면 답변을 표시합니다.",
   "edb858c509e59378": "완성된 단락",
   "4049cded13bd35e9": "각 단락이나 코드 블록이 완성될 때마다 표시합니다.",
-  "8a2987a9a3e57842": "When idle",
-  "370f9e47433b2864": "Stage updates in the background and restart only while the server is idle.",
-  "fe15c1ecffcfeb81": "Auto (idle, then continue)",
-  "0bf56eddf44a1722": "Prefer an idle window; if busy for hours and restart continuation is enabled, apply and resume.",
-  "830cff6cd71685a3": "Manual only",
-  "ee9bb7604b124206": "Disable automatic updates on headless background services.",
-  "51793704e1252cce": "Every 15 minutes",
-  "8ef52dfb6285131a": "Every 30 minutes",
-  "ea11cc4b2e5853c4": "매시간",
-  "e113540e3568fced": "Every 2 hours",
-  "1aba15d288267a0f": "Daily",
   "a0027242afc82925": "에이전트가 T3 팀에 피드백을 보내지 않습니다.",
   "67b629d0f2dcabdb": "내가 요청할 때",
   "0c642bfe7530bfda": "요청하면 짧은 보고서가 표시되며, 승인하면 보냅니다.",
@@ -19288,11 +19302,7 @@
   "cc219dda86f357ab": "업데이트나 다시 시작 후 중단된 스레드를 재개합니다.",
   "ed2b58aa84b4ca1c": "에이전트 작업 중 절전 방지",
   "6422aaf10e826a7a": "에이전트가 작업하는 동안 컴퓨터가 절전 모드로 전환되지 않게 합니다. 노트북 덮개를 닫으면 여전히 절전 모드로 전환됩니다.",
-  "89d78a05fbb43186": "Background server auto-update",
   "a3db588eaa8b5f79": "Applies to headless background services (`t3 service`). Desktop apps use desktop auto-update settings.",
-  "229d88d269d89a31": "Wait for active terminals",
-  "15af0688728fe60c": "Postpone automatic server restarts while a terminal is running a command.",
-  "8692b3e125042907": "Server update check frequency",
   "81db114dcfa23e26": "에이전트 피드백",
   "84629ebbe25ce4a5": [
     "에이전트 피드백 · ",
@@ -19835,6 +19845,7 @@
       }
     ]
   ],
+  "ea11cc4b2e5853c4": "매시간",
   "86df38dc79ddadb3": [
     [
       "count",
@@ -21137,10 +21148,6 @@
     ],
     " 열기"
   ],
-  "1c8c9e70a08b4a49": "이 기기에 저장됨",
-  "fe2704928c9f0189": "삭제",
-  "7f746c089ffbb140": "이 기기에 저장하여 다음부터 한 번에 승인",
-  "7418d8a839c123f3": "저장된 값 사용",
   "7a107d22578ec4fd": [
     [
       "source"
@@ -21535,10 +21542,37 @@
   ],
   "cf20397fb465d00d": "기능 브랜치 선택",
   "94518658fce7d46b": "이 초안의 변경 사항을 게시하기 전에 브랜치를 전환하세요.",
+  "b5140c5243da2f01": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "연결된 변경 요청",
+        "mr": "연결된 병합 요청",
+        "other": "연결된 풀 리퀘스트"
+      }
+    ]
+  ],
+  "44e4996990de19fe": [
+    [
+      "open"
+    ],
+    "개 열림 | ",
+    [
+      "linked"
+    ],
+    "개 연결됨"
+  ],
   "71c90c732af1b506": "Git 컨트롤",
+  "84d24bf68d37e3e5": "저장소 워크트리",
+  "724655f2f371ad8d": "턴 변경 사항",
+  "6903fa29c0537efd": "턴 변경 사항 및 워크트리 변경 사항",
   "95f83c7a8fca3def": "원본으로 다시 병합",
+  "4cdb2df34a972b7a": "이 스레드의 최신 턴을 원본으로 가져오기",
   "fede19a76d60aea1": "Continue on…",
   "40676cb9dd979252": "더 보기",
+  "2a91e070e09c10f2": "커밋, 브랜치, 저장소",
+  "0bd50ddaa62021e1": "커밋, 파일, 브랜치",
   "2a2fa55f8a6965af": "목표",
   "a49ef781dc54ea85": "목표 복사",
   "b647f53a6b1b9128": "아이콘",
@@ -21783,17 +21817,6 @@
     ],
     "에 스레드가 없습니다"
   ],
-  "b5140c5243da2f01": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "연결된 변경 요청",
-        "mr": "연결된 병합 요청",
-        "other": "연결된 풀 리퀘스트"
-      }
-    ]
-  ],
   "62f99ca5873199c0": [
     [
       "open"
@@ -21913,9 +21936,6 @@
     "을(를) 중지할까요?"
   ],
   "dbdf2bf688ab29ef": "중지",
-  "dc68db7541d8e0a7": "Bot 설정",
-  "c521a6c7b5f7b1ad": "Bot 설정(일시 중지됨)",
-  "aa2b3721e9b2b77f": "Bot으로 전환",
   "aaefb2f83f151149": "기본값",
   "0487e070e5500e83": "레거시",
   "d034ec1ac1e1d7ae": "숨김",
@@ -22424,6 +22444,8 @@
   "f5deed8066f7edd5": "그룹으로 이동",
   "56b266bf0bdd0a1c": "그룹에 추가",
   "675a7f43fe2f3eea": "이름 바꾸기",
+  "dc68db7541d8e0a7": "Bot 설정",
+  "aa2b3721e9b2b77f": "Bot으로 전환",
   "be9c6f9e4e9bd781": "프로젝트로 전환",
   "90b4f7b247511d54": "스레드 ID 복사",
   "76381aba1fa60acd": "이 스레드를 다시 복사해 보세요.",
@@ -23411,6 +23433,16 @@
   "a6f3ea3bc6ea439a": "Relay",
   "f16b2859911a0710": "Peer link",
   "050d3f17bdc875ca": "Attention",
+  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
+  "b819d77858db25ab": [
+    "Its linked worktree (",
+    [
+      "label"
+    ],
+    ") will also be removed."
+  ],
+  "5158044c3a602c9e": "Its shared worktree will be kept for other threads.",
+  "b28663b11c47e780": "Delete & Clean",
   "1cddd78588e82fc5": "채팅",
   "e680f3baa388d993": "이슈 검색",
   "f86e230035fbc5eb": "이슈 필터",
@@ -24087,6 +24119,20 @@
   "7489306a36fff015": "관리하려면 이 환경을 연결하세요.",
   "3766e16fba431170": "서버",
   "893bb44a7b9c9094": "새로 고침",
+  "8a2987a9a3e57842": "When idle",
+  "370f9e47433b2864": "Stage updates in the background and restart only while the server is idle.",
+  "fe15c1ecffcfeb81": "Auto (idle, then continue)",
+  "0bf56eddf44a1722": "Prefer an idle window; if busy for hours and restart continuation is enabled, apply and resume.",
+  "830cff6cd71685a3": "Manual only",
+  "ee9bb7604b124206": "Disable automatic updates on headless background services.",
+  "51793704e1252cce": "Every 15 minutes",
+  "8ef52dfb6285131a": "Every 30 minutes",
+  "e113540e3568fced": "Every 2 hours",
+  "1aba15d288267a0f": "Daily",
+  "89d78a05fbb43186": "Background server auto-update",
+  "229d88d269d89a31": "Wait for active terminals",
+  "15af0688728fe60c": "Postpone automatic server restarts while a terminal is running a command.",
+  "8692b3e125042907": "Server update check frequency",
   "6fe02f72ebeedc56": "Configure",
   "7ff599ce2f4147af": "브랜치 및 워크트리",
   "bd6c96d9e7947515": "새 브랜치",
@@ -24271,12 +24317,6 @@
   ],
   "a8820c942835b549": "이 스레드에서 제거",
   "91a95f78cd6ddb01": "저장소는 계속 프로젝트에서 추적됩니다",
-  "24686b45750bdb45": [
-    "연결된 ",
-    [
-      "terms"
-    ]
-  ],
   "cd3933c4d1740135": "워크트리",
   "7c0f0a7a9d297cfa": "저장소 상태 새로 고침",
   "7972b771c0723991": "Git 저장소가 아님",
@@ -24485,6 +24525,10 @@
       "model"
     ]
   ],
+  "1c8c9e70a08b4a49": "이 기기에 저장됨",
+  "fe2704928c9f0189": "삭제",
+  "7f746c089ffbb140": "이 기기에 저장하여 다음부터 한 번에 승인",
+  "7418d8a839c123f3": "저장된 값 사용",
   "3810eda57e4cf9bb": "레거시 모델 표시",
   "a146ee1d9ef69ff7": "숨긴 모델 관리",
   "480f20e643e73358": "모델 새로고침",
@@ -24504,6 +24548,7 @@
   "bff221736dc3a885": "파일 선택",
   "d6515e16e908a762": "사진 또는 동영상 촬영",
   "bb79a7ca8beeecaf": "시크릿 추가",
+  "c521a6c7b5f7b1ad": "Bot 설정(일시 중지됨)",
   "1c5a07ee94fe292f": "봇 일일 보고서",
   "d621a26cf037724a": "일일 보고서",
   "449d7c48b8113f6a": "오늘",

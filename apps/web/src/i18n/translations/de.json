@@ -10549,22 +10549,6 @@
   "cd0fd292769f4198": "Hook-Datei",
   "86fd5e56fce46f08": "Konfigurierter Hook",
   "983f531acc51c3c2": "Warum werde ich das gefragt?",
-  "c9abb1f1d73b02f5": "Befehlsgenehmigung",
-  "477d148a74f0ac47": "Genehmigung der Dateiänderung",
-  "869abeccaab20e89": "Genehmigung zum Lesen der Datei",
-  "aeb4576691e3b4e5": "Genehmigung der App-Berechtigung",
-  "d59f43c16eeb635a": "Genehmigung des App-Zugriffs",
-  "fbef236c3cf1675d": "Einmal erlauben",
-  "53ba69bbc26f9ad6": "Für diesen Thread erlauben",
-  "29aad0c4404039a9": "Für diese Sitzung erlauben",
-  "bf587ec07350b1ba": "In dieser Sitzung immer erlauben",
-  "3dcf75c8bedd5aa9": "Alle Änderungen in dieser Sitzung erlauben",
-  "24f078c46b1fd531": "Für die Sitzung erlauben",
-  "a33947f17a81a235": "Genehmigen",
-  "9b21cb7d12ee73d7": "Verweigern",
-  "b4707ca271ed6492": "Ablehnen",
-  "279589bd0a3d40a6": "Ablehnen",
-  "c4a614427d045f96": "Abbrechen",
   "2f74dfe54d8347e3": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
   "1d0de62afd4cec6a": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. T4 Code kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
   "1c7d050a23500052": [
@@ -10789,15 +10773,33 @@
     ]
   ],
   "45fefda8ed839d5d": "Der Thread konnte nicht synchronisiert werden.",
-  "11be6b5769d32470": [
+  "435de8cfdaf4f8f6": [
     [
-      "live"
-    ],
-    " von ",
-    [
-      "total"
-    ],
-    " Agenten arbeiten"
+      "total",
+      "plural",
+      {
+        "one": [
+          [
+            "live"
+          ],
+          " von ",
+          [
+            "total"
+          ],
+          " Agenten arbeitet"
+        ],
+        "other": [
+          [
+            "live"
+          ],
+          " von ",
+          [
+            "total"
+          ],
+          " Agenten arbeiten"
+        ]
+      }
+    ]
   ],
   "fdef871fce25764a": [
     [
@@ -10995,6 +10997,22 @@
       }
     ]
   ],
+  "c9abb1f1d73b02f5": "Befehlsgenehmigung",
+  "477d148a74f0ac47": "Genehmigung der Dateiänderung",
+  "869abeccaab20e89": "Genehmigung zum Lesen der Datei",
+  "aeb4576691e3b4e5": "Genehmigung der App-Berechtigung",
+  "d59f43c16eeb635a": "Genehmigung des App-Zugriffs",
+  "fbef236c3cf1675d": "Einmal erlauben",
+  "53ba69bbc26f9ad6": "Für diesen Thread erlauben",
+  "29aad0c4404039a9": "Für diese Sitzung erlauben",
+  "bf587ec07350b1ba": "In dieser Sitzung immer erlauben",
+  "3dcf75c8bedd5aa9": "Alle Änderungen in dieser Sitzung erlauben",
+  "24f078c46b1fd531": "Für die Sitzung erlauben",
+  "a33947f17a81a235": "Genehmigen",
+  "9b21cb7d12ee73d7": "Verweigern",
+  "b4707ca271ed6492": "Ablehnen",
+  "279589bd0a3d40a6": "Ablehnen",
+  "c4a614427d045f96": "Abbrechen",
   "8b3732b19225bb15": "Bloom",
   "022a94448b375e6d": "Pixel",
   "6213b324f43d78a5": "Blots",
@@ -16821,6 +16839,7 @@
   "21eea487049664c8": "In Hauptansicht öffnen",
   "c8f1a564df775b96": "Umbenennen",
   "59ae8adc37d6edc8": "Duplizieren",
+  "0d1065ad89bd06ba": "Ausgewählte Tabs schließen",
   "7e29158b49610cfd": "Andere schließen",
   "05ae06c83ad342f6": "Rechts davon schließen",
   "fc132d5a92ccc858": "Alle schließen",
@@ -19205,10 +19224,9 @@
   "e7948a6f2bea1555": "Archivieren konnte nicht rückgängig gemacht werden",
   "99a1e8b0fadf39c2": "Dieser Thread ist der einzige, der mit diesem Worktree verknüpft ist:",
   "82c8341b89d7abbf": "Den Worktree auch löschen?",
-  "3599d3336a5a308f": "Worktree gelöscht, aber der Git-Status konnte nicht aktualisiert werden",
-  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "0ee960d023f87dd9": "Diese Verbindung kann keine Worktrees mehr entfernen.",
   "e0cbb5c79ac6b295": "Worktree konnte nicht gelöscht werden",
+  "3599d3336a5a308f": "Worktree gelöscht, aber der Git-Status konnte nicht aktualisiert werden",
   "172d26ad9ab3c6e3": [
     [
       "path"
@@ -22010,13 +22028,7 @@
   "e6e308f1b9da3bb9": "Aktualisiere den T4-Code-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
   "9d4dd7d1d3c2c1bf": "Issues nicht verfügbar",
   "f1f7a632b68e35da": "Aktualisiere den T4-Code-Server dieser Umgebung, um Issues zu durchsuchen.",
-  "fb9a8ebb95dc3751": "Auf diesem Gerät gespeichert",
-  "38c1697744ef934b": "Manuell eingeben",
-  "813b80a5f5f5b855": "Vergessen",
-  "82a11eaa053d5000": "Mit gespeichertem Passwort bestätigen",
   "993dcd04611f9571": "Sicher speichern",
-  "a704c039b8de1d09": "Auf diesem Gerät für Ein-Klick-Bestätigung merken",
-  "3d7bb338164c04e5": "Gespeichertes verwenden",
   "0d0ebe731397aaf5": "Ausgabe",
   "37369a29116b293b": "Zurück zu Subagenten",
   "c4e024a0269050de": [
@@ -23198,22 +23210,6 @@
   "ab3eb29c2afd79f9": "Eingabe erforderlich",
   "bb587c71ad619254": "Subagenten konnten nicht geladen werden",
   "56a3cb02e961194c": "Noch keine Subagenten",
-  "8843bf6d25e1adf2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " stille Prüfungen eingeblendet"
-  ],
-  "4f43fd81d0de88d8": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " stille Prüfungen eingeklappt"
-  ],
-  "bf109d7c6cf64ffe": "Einklappen",
-  "9d09a11ff4697af5": "Ausklappen",
   "0ee67c40e79362f8": "Arbeitsordner fehlt",
   "32cfc1bf9dd250a7": "Projektordner ändern",
   "23e7449cfd05fb45": "Ordner auswählen",
@@ -35313,22 +35309,6 @@
   "97a623ff8f124677": "Ein Projekt-Checkout oder ein neuer Worktree, mit dem gewählten Modell.",
   "c5883735186dbe90": "Als Thread",
   "f280632a884eba1f": "Sie landet als Thread in der Seitenleiste, wie jede andere Ausführung.",
-  "95f3a7ad59db26a2": [
-    [
-      "title"
-    ],
-    ", position ",
-    [
-      "position"
-    ],
-    " of ",
-    [
-      "count"
-    ],
-    "."
-  ],
-  "c501b5e4aff07468": "Reorder canceled.",
-  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
   "cb7082b43eca91e3": "Geplante Aufgaben werden geladen…",
   "5c31830a0107114a": [
     "„",
@@ -35352,12 +35332,6 @@
     "Aktionen für ",
     [
       "title"
-    ]
-  ],
-  "640ef61ba6165793": [
-    "Reorder ",
-    [
-      "item"
     ]
   ],
   "8b56e0605e19e3dc": "Geplante Ausführung",
@@ -35735,6 +35709,30 @@
   "d75009ff8e9d41d5": "Benutzerdefiniert",
   "636bd8a40cf879c5": "Übernimmt",
   "3c99f6570374198e": "Standard",
+  "4a83e6aa0f812ca9": [
+    [
+      "summary"
+    ],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " Projektüberschreibung"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " Projektüberschreibungen"
+        ]
+      }
+    ]
+  ],
   "0c12243b96d6ea87": [
     [
       "overrideSummary"
@@ -39113,8 +39111,6 @@
   "6a8eb002d70c2a5f": "Standardmodell",
   "467875da50db85b7": "neuer thread projekt anbieter reasoning aufwand",
   "7faaa0f1c83fec5b": "ausweich agent anbieter nutzung aufgebraucht neue threads",
-  "d92184121a0077d9": "Zu einem Konto mit verbleibendem Kontingent wechseln",
-  "46986d51bed82042": "automatisch Konto Anbieter Kontingent Limit neue Threads",
   "6d8e3d01a4c7a48f": "neuer thread standard laufzeitmodus beaufsichtigt genehmigungen änderungen automatisch annehmen vollzugriff",
   "07b88f0e514ec75b": "Farbschema",
   "814fc53dfb629524": "darstellung hell dunkel system modus",
@@ -39139,21 +39135,13 @@
   "11d55d2e33a6a8b3": "lange zeilen codeblöcke diffs dateivorschauen umbruch",
   "0a29678f5952bd2d": "rechts Seite Panel Diff Änderungen Browser Größe anpassen alle jeder Threads",
   "c545435b9a68df44": "gleiche repositorys zusammenfassen umgebungen seitenleiste",
+  "36c7621ada1896ee": "Navigationseinträge",
+  "39194bef4bf64ce3": "ausblenden anzeigen Seitenleiste Tabs Pull Requests Issues Nutzung",
   "097214df6550b5b2": "projekte sortieren seitenleiste manuell erstellt zuletzt",
   "f1057208d1899124": "zurückstellen vorlagen zeiten später heute abend morgen nächste woche erinnern",
   "79cc709a153be9b7": "nutzung kontingent rate limit zurücksetzen aufwecken wiederherstellen fortsetzen",
   "97159b8f9c3349a4": "nutzung kontingent rate limit zurücksetzen wiederherstellen fortsetzen",
-  "4b7633215fa5791a": "Agenten sehen Nutzungslimits",
-  "e54f6898b39074e5": "nutzung kontingent ratenlimit verbleibend delegieren subagent mcp",
-  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
-  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
   "cac7d70a0cd22347": "ausblenden einklappen laufende überwachende threads posteingang seitenleiste in arbeit ablage",
-  "d7b3eb809150194e": "Working section position",
-  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
-  "03cf733b3765a294": "Remember model & mode per project",
-  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
-  "f8f1956d39c0d465": "Menu bar icon",
-  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
   "743dda5e37bdd614": "beta ordner projektbaum klassische seitenleiste",
   "5e44213d3518a6cd": "beta gruppe zusammengehörige threads seitenleiste rechner zur Gruppe hinzufügen in Gruppe verschieben organisieren nach Thema Projekte Forks Subagenten",
   "0fe6e693462795bc": "beta thread gruppe tönung farbe hintergrund hervorhebung seitenleiste tint colour background",
@@ -39175,6 +39163,13 @@
   "53893f6abff70b43": "beta schneller worktree checkout klonen apfs copy-on-write cache macos geschwindigkeit",
   "058e1fec997e39e2": "beta datenbank größe festplatte speicher bereinigung aufbewahrung tool ausgabe denkschritte",
   "7980d0b2268783f3": "mikrofon audio senden diktat ziel sprache spracheingabe stt transkription umgebung rechner einwilligung datenschutz cloud OpenAI Grok OpenRouter",
+  "e7099a2abf7a2773": "tts text to speech sprachausgabe vorlesen sprechen stimme wiedergabe Grok OpenRouter ElevenLabs",
+  "261386581f512a13": "Sprachanbieter",
+  "b4ce3aedbbaf7da7": "Modell",
+  "b971c34c2a6001c1": "Geschwindigkeit",
+  "06159fe223ae0433": "Codeblöcke überspringen",
+  "c4bc14284dfb850e": "Vorschau",
+  "71c234bec79ffadf": "Wort-Timing",
   "3645943f4c91d7ff": "mikrofon eingabe audio gerät reihenfolge priorität bevorzugt",
   "a2fbf8687257120c": "sprache spracheingabe tastatur hotkey halten umschalten auto",
   "4313846f0ecda368": "sprache spracheingabe übersetzen englisch automatisch erkennen",
@@ -39215,14 +39210,6 @@
   "569646fa8c570d95": "untereinander nebeneinander geteilt vereinheitlicht inline ansicht",
   "03f05e395eb0ecad": "proaktiv automatisch öffnen subagenten agenten diff pull request pr rechter bereich agent abschluss",
   "4a474a930795b92a": "befehlsmenü dollar $ slash /",
-  "ec4d9b53b083ef28": "@ mention threads",
-  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
-  "5983d9d5d84cdbe4": "@ mention machines",
-  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
-  "556359a12a66a0bf": "@ mention models",
-  "184514d820869541": "at mention @ menu models favorites search all composer",
-  "be3624f3599bfeba": "@ mention workspace files",
-  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
   "6f260bda07e34519": "eingabefeld rich text tiptap fett kursiv markdown formatiert wysiwyg",
   "6aa85bf2d9d5f5e1": "enter return befehl strg ctrl mehrzeilig prompt neue zeile eingabefeld",
   "299583213d216715": "skalieren verkleinern 2000px original volle auflösung foto screenshot upload eingabefeld",
@@ -39231,8 +39218,6 @@
   "9c14669e3cb7e075": "klick datei pfad chip vorschau dialog popup modal rechte seitenleiste panel",
   "ab41235eeda43783": "installierte cli versionen neuer verfügbar codex claude cursor grok fx kiro opencode copilot",
   "e53f6cbec5550e10": "fortsetzen laufende aktive unterbrochene arbeit neustart rechner absturz desktop update automatisch",
-  "89d78a05fbb43186": "Background server auto-update",
-  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
   "613eaeb9848690c9": "caffeinate ruhezustand verhindern wach bleiben energie laptop deckel inhibit",
   "97da9f198299a802": "ausgewogen leistung akku sparen erweitert git fetch anbieter zustand aktualisieren host energie überwachen inaktiv richtlinie",
   "bd96d1be6b0a3e4e": "Neue Threads",
@@ -39248,18 +39233,11 @@
   "0c4d2d7a98d21e38": "vorher fragen thread zweiter klick inline aktion",
   "897996e9c77ad677": "vorher fragen thread chatverlauf",
   "d5a157cc8a5c372f": "bestätigung desktop app beenden direkt halten doppelklick zweimal drücken",
-  "b5f9274cedb13d7d": "Swipe to navigate",
-  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
-  "93c5a69377a0e1ce": "Mausrad-Zoom",
-  "ac886975a73b7258": "zoom mausrad scrollen command cmd ctrl pinch trackpad vergrößern",
   "2446344cc0192553": "generierte thread-titel versionskontrolle inhalt standard anbieter",
   "d2f2aa0fd4e21fc9": "tab complete autovervollständigung vervollständigung nächsten prompt nächste nachricht vorhersagen claude codex ghost text",
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
-  "867d1d514e838787": "mcp tool thread-übergreifend geplant prompt präfix absenderhinweis als benutzer behandeln benutzerdefiniert gerät client remote quelle",
   "4a586e2689f2d497": "info nach updates suchen herunterladen installieren upgrade version",
   "44d8a71d6a8af6ff": "release-kanal stabil latest nightly vorabversion",
-  "488894c9b68517b1": "Automatische Updates",
-  "be949bd90d3c2f5e": "automatisch herunterladen installieren still leerlauf benachrichtigen manuell upgrade",
   "57e546f4a6e5972e": "t3-Befehl",
   "53950e7deed2d40e": "cli terminal shell pfad installieren kommandozeile",
   "91b2507cf21becbe": "Mobile App",
@@ -39268,6 +39246,8 @@
   "52cc0414cbdbfbcf": "onboarding einrichtung erster start erste schritte agenten import projekte",
   "c3bdc69d53bbc007": "Datenschutzerklärung",
   "160dd590e8960ea9": "privacy data legal",
+  "ae8232a856c7a755": "OpenTelemetry-Export",
+  "4a235d1b7925d25e": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
   "ed563ada609c0b4a": "logs traces prozesse ressourcenverlauf fehler spans cpu speicher",
   "6d39b0ef101b8992": "bericht fehler problem t3 team senden feedback agenten tools automatisch wenn ich darum bitte",
   "5201b8c26ff58c79": "tastenkürzel hotkeys befehle tastenzuweisungen json",
@@ -39328,15 +39308,13 @@
   "56530cce23d87a06": "Umgebungssymbol",
   "1101a5eddb2993e3": "rechner symbol seitenleiste mac mini studio laptop desktop server cloud vm",
   "5c848638dd4603b3": "ausschalten einschalten deaktivieren aktivieren lokaler server agenten nur remote neustart",
-  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
   "58a065da212cdd50": "Netzwerkzugriff",
   "9664d6196205ab00": "backend freigeben remote kopplung lokaler rechner schnittstellen host neustart",
   "e40a92cba662a890": "serve magicdns endpunkt remote sicher netzwerk",
-  "d9a99ba6a3809463": "Tailscale-Direktzugriff",
-  "7353768f2a70b949": "tailnet direkt ipv4 niedrige latenz verknüpfte umgebungen fallback",
-  "924b4b9b08ce0af3": "Tailscale sign-in",
   "da569a02e37e8e7a": "windows subsystem linux distro zweiter server projekte stoppen windows backend neustart nur wsl",
   "8e35418e7d8df684": "verwalteter tunnel cloud andere geräte remote tunnel limit t3 chat",
+  "cbd886a9eb4918dc": "MCP-URL",
+  "7d0153532b939385": "externe Agenten chatgpt claude codex gehostet Bot oauth Server Adresse kopieren",
   "837fdf5088c8882a": "t3 connect geräte genehmigen ablehnen vertrauen widerrufen kopplungscode sicherheit konto",
   "8ff171e5aaff7018": "Webhooks offline zurückhalten",
   "60669bf712200346": "webhook automatisierungen offline warteschlange postfach t3 connect",
@@ -43152,6 +43130,7 @@
   "eeb1387135b7fac1": "Zeitüberschreitung beim Warten auf eine authentifizierte Sitzung nach dem Bootstrap.",
   "aee0d3fc14ca731a": "Gib ein Kopplungstoken ein, um fortzufahren.",
   "819c3ca502415a0b": "Die lokale Umgebung ist deaktiviert.",
+  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "fc348dbddf4b3ad4": "Geräte konnten nicht mit Google Drive synchronisiert werden. Erneut versuchen.",
   "1528c8c978635604": "Google-Anmeldung fehlgeschlagen. Erneut versuchen.",
   "dce1e0808de34886": "Zum Aktualisieren der Geräte erneut anmelden.",
@@ -43202,6 +43181,12 @@
   "79183ccad52902e4": "Terminal-Eingabe",
   "44d5235a44eca3e1": "Terminal-Verlauf",
   "1d32c07064d34e6a": "Geschwindigkeit",
+  "fb9a8ebb95dc3751": "Auf diesem Gerät gespeichert",
+  "38c1697744ef934b": "Manuell eingeben",
+  "813b80a5f5f5b855": "Vergessen",
+  "82a11eaa053d5000": "Mit gespeichertem Passwort bestätigen",
+  "a704c039b8de1d09": "Auf diesem Gerät für Ein-Klick-Bestätigung merken",
+  "3d7bb338164c04e5": "Gespeichertes verwenden",
   "378baf0052fef265": [
     [
       "free"
@@ -43628,6 +43613,21 @@
     " vorausfüllen"
   ],
   "921657839f047fa9": "Vorausfüllen",
+  "95f3a7ad59db26a2": [
+    [
+      "title"
+    ],
+    ", position ",
+    [
+      "position"
+    ],
+    " of ",
+    [
+      "count"
+    ],
+    "."
+  ],
+  "c501b5e4aff07468": "Reorder canceled.",
   "4e5062ee07628835": "Auto bevorzugt Magpie, sofern verfügbar. Nur Magpie überspringt native Kontingentprüfungen für diesen Anbieter.",
   "948d1109c4f74870": "Nur Magpie",
   "28bb2c8fef02149e": "Nur nativ",
@@ -43648,6 +43648,7 @@
   "18aed33c8e7f7b3f": "Verbindung zum Release-Server wird hergestellt…",
   "22782545e1c6fa15": "Dienste werden beendet und T4 Code wird neu gestartet…",
   "cad44dd3db67f7ab": "Heruntergeladen und bereit zum Neustart",
+  "488894c9b68517b1": "Automatische Updates",
   "8aeddd79a03a939e": "Herunterladen & benachrichtigen",
   "8a2987a9a3e57842": "When idle",
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
@@ -43662,8 +43663,47 @@
   "7abcb8005c471e4f": "Swipe horizontally with two fingers on a trackpad to go back or forward.",
   "1e8e07b9fc5b69a2": "Halte Command oder Control beim Scrollen gedrückt, um das Fenster zu zoomen. Tastenkürzel (⌘+, ⌘−, ⌘0) bleiben verfügbar.",
   "46762a54d2e352f2": "Halte Control beim Scrollen gedrückt, um das Fenster zu zoomen. Tastenkürzel (Ctrl+, Ctrl−, Ctrl0) bleiben verfügbar.",
+  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
+  "640ef61ba6165793": [
+    "Reorder ",
+    [
+      "item"
+    ]
+  ],
   "6f5bfe04ffa0bc77": "Füllt den lokalen ACP-Befehl für DeepSeek Harness vorab aus.",
   "11766a744a63d1c6": "The provider update could not be started.",
+  "d92184121a0077d9": "Zu einem Konto mit verbleibendem Kontingent wechseln",
+  "46986d51bed82042": "automatisch Konto Anbieter Kontingent Limit neue Threads",
+  "4b7633215fa5791a": "Agenten sehen Nutzungslimits",
+  "e54f6898b39074e5": "nutzung kontingent ratenlimit verbleibend delegieren subagent mcp",
+  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
+  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
+  "d7b3eb809150194e": "Working section position",
+  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
+  "03cf733b3765a294": "Remember model & mode per project",
+  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
+  "f8f1956d39c0d465": "Menu bar icon",
+  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
+  "ec4d9b53b083ef28": "@ mention threads",
+  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
+  "5983d9d5d84cdbe4": "@ mention machines",
+  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
+  "556359a12a66a0bf": "@ mention models",
+  "184514d820869541": "at mention @ menu models favorites search all composer",
+  "be3624f3599bfeba": "@ mention workspace files",
+  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
+  "89d78a05fbb43186": "Background server auto-update",
+  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
+  "b5f9274cedb13d7d": "Swipe to navigate",
+  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
+  "93c5a69377a0e1ce": "Mausrad-Zoom",
+  "ac886975a73b7258": "zoom mausrad scrollen command cmd ctrl pinch trackpad vergrößern",
+  "867d1d514e838787": "mcp tool thread-übergreifend geplant prompt präfix absenderhinweis als benutzer behandeln benutzerdefiniert gerät client remote quelle",
+  "be949bd90d3c2f5e": "automatisch herunterladen installieren still leerlauf benachrichtigen manuell upgrade",
+  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
+  "d9a99ba6a3809463": "Tailscale-Direktzugriff",
+  "7353768f2a70b949": "tailnet direkt ipv4 niedrige latenz verknüpfte umgebungen fallback",
+  "924b4b9b08ce0af3": "Tailscale sign-in",
   "5fd1464ec1c029ce": "@ mention menu",
   "983044665214ffb8": "Bot-Profil",
   "201d23b39a70d0df": "Fortsetzen",
@@ -43890,6 +43930,22 @@
   "566bd45034e8eb90": "Einmal ausführen",
   "d65273cff3b1ce41": "Letzte Entscheidungen",
   "106944092f848bcb": "Jetzt zeigen",
+  "8843bf6d25e1adf2": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " stille Prüfungen eingeblendet"
+  ],
+  "4f43fd81d0de88d8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " stille Prüfungen eingeklappt"
+  ],
+  "bf109d7c6cf64ffe": "Einklappen",
+  "9d09a11ff4697af5": "Ausklappen",
   "e3c437551a964a7d": "Could not inspect thread state.",
   "4fcca15c74e24685": "Could not archive and clean thread",
   "aaf8d3347f250eb2": "Could not delete thread",

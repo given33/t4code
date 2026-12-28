@@ -10611,22 +10611,6 @@
   "cd0fd292769f4198": "Hook file",
   "86fd5e56fce46f08": "Configured hook",
   "983f531acc51c3c2": "Why am I being asked this?",
-  "c9abb1f1d73b02f5": "Command approval",
-  "477d148a74f0ac47": "File change approval",
-  "869abeccaab20e89": "File read approval",
-  "aeb4576691e3b4e5": "App permission approval",
-  "d59f43c16eeb635a": "App access approval",
-  "fbef236c3cf1675d": "Allow once",
-  "53ba69bbc26f9ad6": "Allow for this thread",
-  "29aad0c4404039a9": "Allow for this session",
-  "bf587ec07350b1ba": "Always allow this session",
-  "3dcf75c8bedd5aa9": "Allow all edits this session",
-  "24f078c46b1fd531": "Allow session",
-  "a33947f17a81a235": "Approve",
-  "9b21cb7d12ee73d7": "Deny",
-  "b4707ca271ed6492": "Decline",
-  "279589bd0a3d40a6": "Reject",
-  "c4a614427d045f96": "Cancel",
   "2f74dfe54d8347e3": "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
   "1d0de62afd4cec6a": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T4 Code can't turn these off, so check the request and approve it if it's what you expect.",
   "1c7d050a23500052": [
@@ -10851,15 +10835,33 @@
     ]
   ],
   "45fefda8ed839d5d": "Could not synchronize the thread.",
-  "11be6b5769d32470": [
+  "435de8cfdaf4f8f6": [
     [
-      "live"
-    ],
-    " of ",
-    [
-      "total"
-    ],
-    " agents working"
+      "total",
+      "plural",
+      {
+        "one": [
+          [
+            "live"
+          ],
+          " of ",
+          [
+            "total"
+          ],
+          " agent working"
+        ],
+        "other": [
+          [
+            "live"
+          ],
+          " of ",
+          [
+            "total"
+          ],
+          " agents working"
+        ]
+      }
+    ]
   ],
   "fdef871fce25764a": [
     [
@@ -11061,6 +11063,22 @@
       }
     ]
   ],
+  "c9abb1f1d73b02f5": "Command approval",
+  "477d148a74f0ac47": "File change approval",
+  "869abeccaab20e89": "File read approval",
+  "aeb4576691e3b4e5": "App permission approval",
+  "d59f43c16eeb635a": "App access approval",
+  "fbef236c3cf1675d": "Allow once",
+  "53ba69bbc26f9ad6": "Allow for this thread",
+  "29aad0c4404039a9": "Allow for this session",
+  "bf587ec07350b1ba": "Always allow this session",
+  "3dcf75c8bedd5aa9": "Allow all edits this session",
+  "24f078c46b1fd531": "Allow session",
+  "a33947f17a81a235": "Approve",
+  "9b21cb7d12ee73d7": "Deny",
+  "b4707ca271ed6492": "Decline",
+  "279589bd0a3d40a6": "Reject",
+  "c4a614427d045f96": "Cancel",
   "8b3732b19225bb15": "Bloom",
   "022a94448b375e6d": "Pixels",
   "6213b324f43d78a5": "Blots",
@@ -16884,6 +16902,7 @@
   "21eea487049664c8": "Open in main view",
   "c8f1a564df775b96": "Rename",
   "59ae8adc37d6edc8": "Duplicate",
+  "0d1065ad89bd06ba": "Close selected tabs",
   "7e29158b49610cfd": "Close others",
   "05ae06c83ad342f6": "Close to the right",
   "fc132d5a92ccc858": "Close all",
@@ -19190,10 +19209,9 @@
   "e7948a6f2bea1555": "Failed to undo archive",
   "99a1e8b0fadf39c2": "This thread is the only one linked to this worktree:",
   "82c8341b89d7abbf": "Delete the worktree too?",
-  "3599d3336a5a308f": "Worktree deleted, but Git status refresh failed",
-  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "0ee960d023f87dd9": "This connection can no longer remove worktrees.",
   "e0cbb5c79ac6b295": "Failed to delete worktree",
+  "3599d3336a5a308f": "Worktree deleted, but Git status refresh failed",
   "172d26ad9ab3c6e3": [
     "Could not remove ",
     [
@@ -22005,13 +22023,7 @@
   "e6e308f1b9da3bb9": "Update this environment's T4 Code server to browse pull requests.",
   "9d4dd7d1d3c2c1bf": "Issues unavailable",
   "f1f7a632b68e35da": "Update this environment's T4 Code server to browse issues.",
-  "fb9a8ebb95dc3751": "Saved on this machine",
-  "38c1697744ef934b": "Enter manually",
-  "813b80a5f5f5b855": "Forget",
-  "82a11eaa053d5000": "Approve with saved password",
   "993dcd04611f9571": "Save securely",
-  "a704c039b8de1d09": "Remember on this machine for one-click approval next time",
-  "3d7bb338164c04e5": "Use saved",
   "0d0ebe731397aaf5": "Output",
   "37369a29116b293b": "Back to subagents",
   "c4e024a0269050de": [
@@ -23158,23 +23170,6 @@
   "ab3eb29c2afd79f9": "Needs input",
   "bb587c71ad619254": "Could not load subagents",
   "56a3cb02e961194c": "No subagents yet",
-  "8843bf6d25e1adf2": [
-    "Showing ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " silent checks"
-  ],
-  "4f43fd81d0de88d8": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " silent checks folded"
-  ],
-  "bf109d7c6cf64ffe": "Fold",
-  "9d09a11ff4697af5": "Expand",
   "0ee67c40e79362f8": "Workspace folder missing",
   "32cfc1bf9dd250a7": "Change project folder",
   "23e7449cfd05fb45": "Choose folder",
@@ -35306,22 +35301,6 @@
   "97a623ff8f124677": "A project checkout or a fresh worktree, with the model you chose.",
   "c5883735186dbe90": "As a thread",
   "f280632a884eba1f": "It lands in the sidebar as a thread, like any other run.",
-  "95f3a7ad59db26a2": [
-    [
-      "title"
-    ],
-    ", position ",
-    [
-      "position"
-    ],
-    " of ",
-    [
-      "count"
-    ],
-    "."
-  ],
-  "c501b5e4aff07468": "Reorder canceled.",
-  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
   "cb7082b43eca91e3": "Loading scheduled tasks…",
   "5c31830a0107114a": [
     "Delete \"",
@@ -35345,12 +35324,6 @@
     "Actions for ",
     [
       "title"
-    ]
-  ],
-  "640ef61ba6165793": [
-    "Reorder ",
-    [
-      "item"
     ]
   ],
   "8b56e0605e19e3dc": "Scheduled run",
@@ -35729,6 +35702,30 @@
   "d75009ff8e9d41d5": "Custom",
   "636bd8a40cf879c5": "Inherits",
   "3c99f6570374198e": "Default",
+  "4a83e6aa0f812ca9": [
+    [
+      "summary"
+    ],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " project override"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " project overrides"
+        ]
+      }
+    ]
+  ],
   "0c12243b96d6ea87": [
     [
       "overrideSummary"
@@ -39112,8 +39109,6 @@
   "6a8eb002d70c2a5f": "Default model",
   "467875da50db85b7": "new thread project provider reasoning effort",
   "7faaa0f1c83fec5b": "fallback agent provider out of usage new threads",
-  "d92184121a0077d9": "Switch to an account with usage left",
-  "46986d51bed82042": "automatic account provider out of usage limit new threads",
   "6d8e3d01a4c7a48f": "new thread default runtime mode supervised approvals auto accept edits full access",
   "07b88f0e514ec75b": "Color scheme",
   "814fc53dfb629524": "appearance light dark system mode",
@@ -39138,21 +39133,13 @@
   "11d55d2e33a6a8b3": "long lines code blocks diffs file previews",
   "0a29678f5952bd2d": "right side panel diff changes browser resize size every all threads",
   "c545435b9a68df44": "combine matching repositories environments sidebar",
+  "36c7621ada1896ee": "Navigation entries",
+  "39194bef4bf64ce3": "hide show sidebar tabs pull requests issues usage",
   "097214df6550b5b2": "sort projects sidebar manual created recent",
   "f1057208d1899124": "snooze presets times later tonight tomorrow next week remind",
   "79cc709a153be9b7": "usage quota rate limit reset wake recover continue",
   "97159b8f9c3349a4": "usage quota rate limit reset recover continue",
-  "4b7633215fa5791a": "Agents see usage limits",
-  "e54f6898b39074e5": "usage quota rate limit remaining delegate subagent mcp",
-  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
-  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
   "cac7d70a0cd22347": "hide fold running monitoring threads inbox sidebar shelf",
-  "d7b3eb809150194e": "Working section position",
-  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
-  "03cf733b3765a294": "Remember model & mode per project",
-  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
-  "f8f1956d39c0d465": "Menu bar icon",
-  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
   "743dda5e37bdd614": "beta folders project tree classic sidebar",
   "5e44213d3518a6cd": "beta group related threads sidebar machines add to group move to group organize by topic projects forks subagents",
   "0fe6e693462795bc": "beta thread group tint colour background highlight sidebar",
@@ -39174,6 +39161,13 @@
   "53893f6abff70b43": "beta fast worktree checkout clone apfs copy-on-write cache macos speed",
   "058e1fec997e39e2": "beta database size disk storage cleanup retention tool output reasoning",
   "7980d0b2268783f3": "send microphone audio dictation destination speech voice stt transcription environment machine consent privacy cloud OpenAI Grok OpenRouter",
+  "e7099a2abf7a2773": "tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback",
+  "261386581f512a13": "Speech provider",
+  "b4ce3aedbbaf7da7": "Model",
+  "b971c34c2a6001c1": "Speed",
+  "06159fe223ae0433": "Skip code blocks",
+  "c4bc14284dfb850e": "Preview",
+  "71c234bec79ffadf": "Word timing",
   "3645943f4c91d7ff": "mic input audio device order priority preferred",
   "a2fbf8687257120c": "speech voice keyboard hotkey hold toggle auto",
   "4313846f0ecda368": "speech voice translate english auto detect",
@@ -39214,14 +39208,6 @@
   "569646fa8c570d95": "stacked split side by side unified inline view",
   "03f05e395eb0ecad": "proactive automatically open subagents agents diff pull request pr right panel agent completion",
   "4a474a930795b92a": "command menu dollar $ slash /",
-  "ec4d9b53b083ef28": "@ mention threads",
-  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
-  "5983d9d5d84cdbe4": "@ mention machines",
-  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
-  "556359a12a66a0bf": "@ mention models",
-  "184514d820869541": "at mention @ menu models favorites search all composer",
-  "be3624f3599bfeba": "@ mention workspace files",
-  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
   "6f260bda07e34519": "composer rich text tiptap bold italic markdown styled wysiwyg",
   "6aa85bf2d9d5f5e1": "enter return command ctrl multiline prompt new line composer",
   "299583213d216715": "downscale scale 2000px original full resolution photo screenshot upload composer",
@@ -39230,8 +39216,6 @@
   "9c14669e3cb7e075": "click file path chip preview dialog popup modal right panel side panel",
   "ab41235eeda43783": "installed cli versions newer available codex claude cursor grok fx kiro opencode copilot",
   "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
-  "89d78a05fbb43186": "Background server auto-update",
-  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
   "97da9f198299a802": "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
   "bd96d1be6b0a3e4e": "New threads",
@@ -39247,18 +39231,11 @@
   "0c4d2d7a98d21e38": "ask before thread second click inline action",
   "897996e9c77ad677": "ask before thread chat history",
   "d5a157cc8a5c372f": "confirmation desktop app exit direct hold double click press twice",
-  "b5f9274cedb13d7d": "Swipe to navigate",
-  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
-  "93c5a69377a0e1ce": "Scroll-wheel zoom",
-  "ac886975a73b7258": "zoom mouse wheel scroll command cmd ctrl pinch trackpad accidental magnification",
   "2446344cc0192553": "generated thread titles source control content default provider",
   "d2f2aa0fd4e21fc9": "tab complete autocomplete completion predict next prompt message claude codex ghost text",
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
-  "867d1d514e838787": "mcp tool cross thread scheduled prompt prefix sender notice treat as user custom device client remote source",
   "4a586e2689f2d497": "about check for updates download install upgrade release",
   "44d8a71d6a8af6ff": "release channel stable latest nightly prerelease",
-  "488894c9b68517b1": "Automatic updates",
-  "be949bd90d3c2f5e": "auto download install silent idle schedule notify manual upgrade",
   "57e546f4a6e5972e": "t3 command",
   "53950e7deed2d40e": "cli terminal shell path install command line",
   "91b2507cf21becbe": "Mobile app",
@@ -39267,6 +39244,8 @@
   "52cc0414cbdbfbcf": "onboarding setup first run getting started agents import projects",
   "c3bdc69d53bbc007": "Privacy policy",
   "160dd590e8960ea9": "privacy data legal",
+  "ae8232a856c7a755": "OpenTelemetry export",
+  "4a235d1b7925d25e": "OTel OTLP telemetry export endpoints logs traces metrics Grafana",
   "ed563ada609c0b4a": "logs traces processes resource history failures spans cpu memory",
   "6d39b0ef101b8992": "report bug problem t3 team send feedback agents tools automatic when i ask",
   "5201b8c26ff58c79": "keyboard shortcuts hotkeys commands bindings json",
@@ -39327,15 +39306,13 @@
   "56530cce23d87a06": "Environment icon",
   "1101a5eddb2993e3": "machine glyph sidebar mac mini studio laptop desktop server cloud vm",
   "5c848638dd4603b3": "turn off on disable enable local server agents remote only restart",
-  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
   "58a065da212cdd50": "Network access",
   "9664d6196205ab00": "expose backend remote pairing local machine interfaces host restart",
   "e40a92cba662a890": "serve magicdns endpoint remote secure network",
-  "d9a99ba6a3809463": "Tailscale direct access",
-  "7353768f2a70b949": "tailnet direct ipv4 low latency linked environments peer fallback",
-  "924b4b9b08ce0af3": "Tailscale sign-in",
   "da569a02e37e8e7a": "windows subsystem linux distro second server projects stop windows backend restart wsl only",
   "8e35418e7d8df684": "managed tunnel cloud other devices remote tunnels limit t3 chat",
+  "cbd886a9eb4918dc": "MCP URL",
+  "7d0153532b939385": "outside agents chatgpt claude codex hosted bot oauth server address copy",
   "837fdf5088c8882a": "t3 connect devices approve deny trust revoke pairing code security account",
   "8ff171e5aaff7018": "Hold webhooks while offline",
   "60669bf712200346": "webhook automations offline queue mailbox t3 connect",
@@ -43226,6 +43203,7 @@
   "eeb1387135b7fac1": "Timed out waiting for authenticated session after bootstrap.",
   "aee0d3fc14ca731a": "Enter a pairing token to continue.",
   "819c3ca502415a0b": "The local environment is disabled.",
+  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "fc348dbddf4b3ad4": "Could not sync devices with Google Drive. Try again.",
   "1528c8c978635604": "Google sign-in failed. Try again.",
   "dce1e0808de34886": "Sign in again to refresh your devices.",
@@ -43278,6 +43256,12 @@
   "79183ccad52902e4": "Terminal input",
   "44d5235a44eca3e1": "Terminal scrollback",
   "1d32c07064d34e6a": "Speed",
+  "fb9a8ebb95dc3751": "Saved on this machine",
+  "38c1697744ef934b": "Enter manually",
+  "813b80a5f5f5b855": "Forget",
+  "82a11eaa053d5000": "Approve with saved password",
+  "a704c039b8de1d09": "Remember on this machine for one-click approval next time",
+  "3d7bb338164c04e5": "Use saved",
   "378baf0052fef265": [
     [
       "free"
@@ -43707,6 +43691,21 @@
     ]
   ],
   "921657839f047fa9": "Pre-fill",
+  "95f3a7ad59db26a2": [
+    [
+      "title"
+    ],
+    ", position ",
+    [
+      "position"
+    ],
+    " of ",
+    [
+      "count"
+    ],
+    "."
+  ],
+  "c501b5e4aff07468": "Reorder canceled.",
   "4e5062ee07628835": "Auto prefers Magpie when available. Magpie only skips native quota checks for this provider.",
   "948d1109c4f74870": "Magpie only",
   "28bb2c8fef02149e": "Native only",
@@ -43727,6 +43726,7 @@
   "18aed33c8e7f7b3f": "Connecting to release server…",
   "22782545e1c6fa15": "Stopping services and restarting T4 Code…",
   "cad44dd3db67f7ab": "Downloaded and ready to restart",
+  "488894c9b68517b1": "Automatic updates",
   "8aeddd79a03a939e": "Download & notify",
   "8a2987a9a3e57842": "When idle",
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
@@ -43741,8 +43741,47 @@
   "7abcb8005c471e4f": "Swipe horizontally with two fingers on a trackpad to go back or forward.",
   "1e8e07b9fc5b69a2": "Hold Command or Control while scrolling to zoom the window. Keyboard shortcuts (⌘+, ⌘−, ⌘0) stay available.",
   "46762a54d2e352f2": "Hold Control while scrolling to zoom the window. Keyboard shortcuts (Ctrl+, Ctrl−, Ctrl0) stay available.",
+  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
+  "640ef61ba6165793": [
+    "Reorder ",
+    [
+      "item"
+    ]
+  ],
   "6f5bfe04ffa0bc77": "Pre-fills the local DeepSeek Harness ACP command.",
   "11766a744a63d1c6": "The provider update could not be started.",
+  "d92184121a0077d9": "Switch to an account with usage left",
+  "46986d51bed82042": "automatic account provider out of usage limit new threads",
+  "4b7633215fa5791a": "Agents see usage limits",
+  "e54f6898b39074e5": "usage quota rate limit remaining delegate subagent mcp",
+  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
+  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
+  "d7b3eb809150194e": "Working section position",
+  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
+  "03cf733b3765a294": "Remember model & mode per project",
+  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
+  "f8f1956d39c0d465": "Menu bar icon",
+  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
+  "ec4d9b53b083ef28": "@ mention threads",
+  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
+  "5983d9d5d84cdbe4": "@ mention machines",
+  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
+  "556359a12a66a0bf": "@ mention models",
+  "184514d820869541": "at mention @ menu models favorites search all composer",
+  "be3624f3599bfeba": "@ mention workspace files",
+  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
+  "89d78a05fbb43186": "Background server auto-update",
+  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
+  "b5f9274cedb13d7d": "Swipe to navigate",
+  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
+  "93c5a69377a0e1ce": "Scroll-wheel zoom",
+  "ac886975a73b7258": "zoom mouse wheel scroll command cmd ctrl pinch trackpad accidental magnification",
+  "867d1d514e838787": "mcp tool cross thread scheduled prompt prefix sender notice treat as user custom device client remote source",
+  "be949bd90d3c2f5e": "auto download install silent idle schedule notify manual upgrade",
+  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
+  "d9a99ba6a3809463": "Tailscale direct access",
+  "7353768f2a70b949": "tailnet direct ipv4 low latency linked environments peer fallback",
+  "924b4b9b08ce0af3": "Tailscale sign-in",
   "5fd1464ec1c029ce": "@ mention menu",
   "983044665214ffb8": "Bot profile",
   "201d23b39a70d0df": "Resume",
@@ -43970,6 +44009,23 @@
   "566bd45034e8eb90": "Run once",
   "d65273cff3b1ce41": "Recent decisions",
   "106944092f848bcb": "Show now",
+  "8843bf6d25e1adf2": [
+    "Showing ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " silent checks"
+  ],
+  "4f43fd81d0de88d8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " silent checks folded"
+  ],
+  "bf109d7c6cf64ffe": "Fold",
+  "9d09a11ff4697af5": "Expand",
   "e3c437551a964a7d": "Could not inspect thread state.",
   "4fcca15c74e24685": "Could not archive and clean thread",
   "aaf8d3347f250eb2": "Could not delete thread",

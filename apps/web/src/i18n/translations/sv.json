@@ -10640,22 +10640,6 @@
   "cd0fd292769f4198": "Hook-fil",
   "86fd5e56fce46f08": "Konfigurerad hook",
   "983f531acc51c3c2": "Varför får jag den här frågan?",
-  "c9abb1f1d73b02f5": "Godkännande av kommando",
-  "477d148a74f0ac47": "Godkännande av filändring",
-  "869abeccaab20e89": "Godkännande av filläsning",
-  "aeb4576691e3b4e5": "Godkännande av appbehörighet",
-  "d59f43c16eeb635a": "Godkännande av appåtkomst",
-  "fbef236c3cf1675d": "Tillåt en gång",
-  "53ba69bbc26f9ad6": "Tillåt för den här tråden",
-  "29aad0c4404039a9": "Tillåt för den här sessionen",
-  "bf587ec07350b1ba": "Tillåt alltid under den här sessionen",
-  "3dcf75c8bedd5aa9": "Tillåt alla redigeringar i denna session",
-  "24f078c46b1fd531": "Tillåt för sessionen",
-  "a33947f17a81a235": "Godkänn",
-  "9b21cb7d12ee73d7": "Neka",
-  "b4707ca271ed6492": "Avböj",
-  "279589bd0a3d40a6": "Avvisa",
-  "c4a614427d045f96": "Avbryt",
   "2f74dfe54d8347e3": "Full åtkomst hoppar över godkännanden, men en fråga-regel i agentens egna inställningar matchar den här åtgärden, så den frågar ändå. Ta bort eller begränsa regeln för att slippa de här frågorna.",
   "1d0de62afd4cec6a": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. T4 Code kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
   "1c7d050a23500052": [
@@ -10880,15 +10864,33 @@
     ]
   ],
   "45fefda8ed839d5d": "Kunde inte synkronisera tråden.",
-  "11be6b5769d32470": [
+  "435de8cfdaf4f8f6": [
     [
-      "live"
-    ],
-    " av ",
-    [
-      "total"
-    ],
-    " agenter arbetar"
+      "total",
+      "plural",
+      {
+        "one": [
+          [
+            "live"
+          ],
+          " av ",
+          [
+            "total"
+          ],
+          " agent arbetar"
+        ],
+        "other": [
+          [
+            "live"
+          ],
+          " av ",
+          [
+            "total"
+          ],
+          " agenter arbetar"
+        ]
+      }
+    ]
   ],
   "fdef871fce25764a": [
     [
@@ -11090,6 +11092,22 @@
       }
     ]
   ],
+  "c9abb1f1d73b02f5": "Godkännande av kommando",
+  "477d148a74f0ac47": "Godkännande av filändring",
+  "869abeccaab20e89": "Godkännande av filläsning",
+  "aeb4576691e3b4e5": "Godkännande av appbehörighet",
+  "d59f43c16eeb635a": "Godkännande av appåtkomst",
+  "fbef236c3cf1675d": "Tillåt en gång",
+  "53ba69bbc26f9ad6": "Tillåt för den här tråden",
+  "29aad0c4404039a9": "Tillåt för den här sessionen",
+  "bf587ec07350b1ba": "Tillåt alltid under den här sessionen",
+  "3dcf75c8bedd5aa9": "Tillåt alla redigeringar i denna session",
+  "24f078c46b1fd531": "Tillåt för sessionen",
+  "a33947f17a81a235": "Godkänn",
+  "9b21cb7d12ee73d7": "Neka",
+  "b4707ca271ed6492": "Avböj",
+  "279589bd0a3d40a6": "Avvisa",
+  "c4a614427d045f96": "Avbryt",
   "8b3732b19225bb15": "Bloom",
   "022a94448b375e6d": "Pixlar",
   "6213b324f43d78a5": "Bläckplumpar",
@@ -16900,6 +16918,7 @@
   "21eea487049664c8": "Öppna i huvudvyn",
   "c8f1a564df775b96": "Byt namn",
   "59ae8adc37d6edc8": "Duplicera",
+  "0d1065ad89bd06ba": "Stäng markerade flikar",
   "7e29158b49610cfd": "Stäng andra",
   "05ae06c83ad342f6": "Stäng till höger",
   "fc132d5a92ccc858": "Stäng alla",
@@ -19208,10 +19227,9 @@
   "e7948a6f2bea1555": "Det gick inte att ångra arkiveringen",
   "99a1e8b0fadf39c2": "Den här tråden är den enda som är länkad till den här worktree:n:",
   "82c8341b89d7abbf": "Ta bort worktree:n också?",
-  "3599d3336a5a308f": "Worktree:n togs bort, men Git-statusen kunde inte uppdateras",
-  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "0ee960d023f87dd9": "Den här anslutningen kan inte längre ta bort worktrees.",
   "e0cbb5c79ac6b295": "Det gick inte att ta bort worktree:n",
+  "3599d3336a5a308f": "Worktree:n togs bort, men Git-statusen kunde inte uppdateras",
   "172d26ad9ab3c6e3": [
     "Kunde inte ta bort ",
     [
@@ -22014,13 +22032,7 @@
   "e6e308f1b9da3bb9": "Uppdatera den här miljöns T4 Code-server för att bläddra bland pull requests.",
   "9d4dd7d1d3c2c1bf": "Ärenden är inte tillgängliga",
   "f1f7a632b68e35da": "Uppdatera T4 Code-servern i den här miljön för att bläddra bland ärenden.",
-  "fb9a8ebb95dc3751": "Sparad på den här enheten",
-  "38c1697744ef934b": "Ange manuellt",
-  "813b80a5f5f5b855": "Glöm",
-  "82a11eaa053d5000": "Godkänn med sparat lösenord",
   "993dcd04611f9571": "Spara säkert",
-  "a704c039b8de1d09": "Kom ihåg på den här enheten för ett-klicks-godkännande nästa gång",
-  "3d7bb338164c04e5": "Använd sparad",
   "0d0ebe731397aaf5": "Utdata",
   "37369a29116b293b": "Tillbaka till subagenter",
   "c4e024a0269050de": [
@@ -23163,23 +23175,6 @@
   "ab3eb29c2afd79f9": "Behöver svar",
   "bb587c71ad619254": "Kunde inte läsa in subagenter",
   "56a3cb02e961194c": "Inga subagenter ännu",
-  "8843bf6d25e1adf2": [
-    "Visar ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tysta kontroller"
-  ],
-  "4f43fd81d0de88d8": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tysta kontroller ihopfällda"
-  ],
-  "bf109d7c6cf64ffe": "Fäll ihop",
-  "9d09a11ff4697af5": "Visa",
   "0ee67c40e79362f8": "Arbetsmappen saknas",
   "32cfc1bf9dd250a7": "Byt projektmapp",
   "23e7449cfd05fb45": "Välj mapp",
@@ -35274,22 +35269,6 @@
   "97a623ff8f124677": "En projektutcheckning eller en ny worktree, med modellen du valde.",
   "c5883735186dbe90": "Som en tråd",
   "f280632a884eba1f": "Den hamnar i sidofältet som en tråd, som alla andra körningar.",
-  "95f3a7ad59db26a2": [
-    [
-      "title"
-    ],
-    ", position ",
-    [
-      "position"
-    ],
-    " of ",
-    [
-      "count"
-    ],
-    "."
-  ],
-  "c501b5e4aff07468": "Reorder canceled.",
-  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
   "cb7082b43eca91e3": "Läser in schemalagda uppgifter…",
   "5c31830a0107114a": [
     "Ta bort ”",
@@ -35313,12 +35292,6 @@
     "Åtgärder för ",
     [
       "title"
-    ]
-  ],
-  "640ef61ba6165793": [
-    "Reorder ",
-    [
-      "item"
     ]
   ],
   "8b56e0605e19e3dc": "Schemalagd körning",
@@ -35697,6 +35670,30 @@
   "d75009ff8e9d41d5": "Anpassad",
   "636bd8a40cf879c5": "Ärver",
   "3c99f6570374198e": "Standard",
+  "4a83e6aa0f812ca9": [
+    [
+      "summary"
+    ],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " projektåsidosättning"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " projektåsidosättningar"
+        ]
+      }
+    ]
+  ],
   "0c12243b96d6ea87": [
     [
       "overrideSummary"
@@ -39068,8 +39065,6 @@
   "6a8eb002d70c2a5f": "Standardmodell",
   "467875da50db85b7": "ny tråd projekt leverantör resonemang ansträngning reasoning effort",
   "7faaa0f1c83fec5b": "reserv agent leverantör slut på användning nya trådar fallback",
-  "d92184121a0077d9": "Byt till ett konto med användning kvar",
-  "46986d51bed82042": "automatiskt konto leverantör användning gräns nya trådar",
   "6d8e3d01a4c7a48f": "ny tråd standard körläge övervakad godkännanden godkänn ändringar automatiskt full åtkomst",
   "07b88f0e514ec75b": "Färgschema",
   "814fc53dfb629524": "utseende ljust mörkt system läge",
@@ -39094,21 +39089,13 @@
   "11d55d2e33a6a8b3": "långa rader kodblock diffar filförhandsvisningar radbrytning",
   "0a29678f5952bd2d": "höger sida panel diff ändringar webbläsare ändra storlek storlek varje alla trådar",
   "c545435b9a68df44": "kombinera matchande repon miljöer sidofält",
+  "36c7621ada1896ee": "Navigeringsposter",
+  "39194bef4bf64ce3": "dölj visa sidofält flikar pull requests ärenden användning",
   "097214df6550b5b2": "sortera projekt sidofält manuellt skapade senaste",
   "f1057208d1899124": "snooza förval tider senare i kväll i morgon nästa vecka påminn snooze",
   "79cc709a153be9b7": "användning kvot hastighetsbegränsning återställning vakna återhämta fortsätt",
   "97159b8f9c3349a4": "användning kvot hastighetsbegränsning återställning återhämta fortsätt",
-  "4b7633215fa5791a": "Agenter ser användningsgränser",
-  "e54f6898b39074e5": "användning kvot gräns återstående delegera subagent mcp",
-  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
-  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
   "cac7d70a0cd22347": "dölj fäll ihop pågående bevakning trådar inkorg sidofält hylla",
-  "d7b3eb809150194e": "Working section position",
-  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
-  "03cf733b3765a294": "Remember model & mode per project",
-  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
-  "f8f1956d39c0d465": "Menu bar icon",
-  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
   "743dda5e37bdd614": "beta mappar projektträd klassiskt sidofält",
   "5e44213d3518a6cd": "beta grupp relaterade trådar sidofält datorer lägg till i grupp flytta till grupp organisera efter ämne projekt förgreningar subagenter",
   "0fe6e693462795bc": "beta trådgrupp ton färg bakgrund markering sidofält tint colour background",
@@ -39130,6 +39117,13 @@
   "53893f6abff70b43": "beta snabb worktree utcheckning klon apfs copy-on-write cache macos hastighet",
   "058e1fec997e39e2": "beta databas storlek disk lagring rensning lagringstid verktyg utdata resonemang",
   "7980d0b2268783f3": "skicka mikrofonljud diktering mål tal röst stt transkribering miljö dator samtycke integritet moln OpenAI Grok OpenRouter",
+  "e7099a2abf7a2773": "tts text till tal uppläsning läs upp röst uppspelning Grok OpenRouter ElevenLabs",
+  "261386581f512a13": "Talleverantör",
+  "b4ce3aedbbaf7da7": "Modell",
+  "b971c34c2a6001c1": "Hastighet",
+  "06159fe223ae0433": "Hoppa över kodblock",
+  "c4bc14284dfb850e": "Förhandsvisning",
+  "71c234bec79ffadf": "Ordsynkronisering",
   "3645943f4c91d7ff": "mikrofon indata ljud enhet ordning prioritet föredragen",
   "a2fbf8687257120c": "tal röst tangentbord snabbtangent håll växla auto",
   "4313846f0ecda368": "tal röst översätt engelska identifiera automatiskt",
@@ -39170,14 +39164,6 @@
   "569646fa8c570d95": "staplad delad sida vid sida enhetlig inline vy",
   "03f05e395eb0ecad": "proaktiv öppna automatiskt subagenter agenter diff pull request pr högerpanel agent slutförd",
   "4a474a930795b92a": "kommandomeny dollar $ snedstreck /",
-  "ec4d9b53b083ef28": "@ mention threads",
-  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
-  "5983d9d5d84cdbe4": "@ mention machines",
-  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
-  "556359a12a66a0bf": "@ mention models",
-  "184514d820869541": "at mention @ menu models favorites search all composer",
-  "be3624f3599bfeba": "@ mention workspace files",
-  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
   "6f260bda07e34519": "inmatningsfält formaterad text tiptap fet kursiv markdown formaterad wysiwyg",
   "6aa85bf2d9d5f5e1": "enter retur command ctrl flera rader prompt ny rad inmatningsfält",
   "299583213d216715": "skala förminska 2000px original full upplösning foto skärmdump uppladdning redigerare",
@@ -39186,8 +39172,6 @@
   "9c14669e3cb7e075": "klick fil sökväg chip förhandsvisning dialogruta popup modal högerpanel sidopanel",
   "ab41235eeda43783": "installerade cli versioner nyare tillgänglig codex claude cursor grok fx kiro opencode copilot",
   "e53f6cbec5550e10": "återuppta pågående aktiv avbrutet arbete omstart starta om dator krasch skrivbord uppdatering automatiskt",
-  "89d78a05fbb43186": "Background server auto-update",
-  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
   "613eaeb9848690c9": "caffeinate viloläge förhindra håll vaken ström laptop lock förhindra",
   "97da9f198299a802": "balanserad prestanda batterisparläge avancerat git fetch leverantör hälsa uppdatera värd ström övervakning inaktiv policy",
   "bd96d1be6b0a3e4e": "Nya trådar",
@@ -39203,18 +39187,11 @@
   "0c4d2d7a98d21e38": "fråga före tråd andra klick inline-åtgärd",
   "897996e9c77ad677": "fråga före tråd chatthistorik",
   "d5a157cc8a5c372f": "bekräftelse skrivbordsapp avsluta direkt håll dubbelklicka tryck två gånger",
-  "b5f9274cedb13d7d": "Swipe to navigate",
-  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
-  "93c5a69377a0e1ce": "Zooma med mushjulet",
-  "ac886975a73b7258": "zooma mushjul skrolla command cmd ctrl nyp styrplatta förstoring",
   "2446344cc0192553": "genererade trådtitlar versionshantering innehåll standardleverantör",
   "d2f2aa0fd4e21fc9": "tab complete autokomplettering komplettering förutsäg nästa prompt meddelande claude codex spöktext",
   "d503b7b5c884e329": "genererade trådtitlar prompt anpassad stil namngivning byt namn generera om",
-  "867d1d514e838787": "mcp verktyg tvärtråd schemalagd prompt prefix avsändarmeddelande behandla som användare anpassad enhet klient fjärr källa",
   "4a586e2689f2d497": "om sök efter uppdateringar ladda ner installera uppgradera version",
   "44d8a71d6a8af6ff": "versionskanal stabil latest nightly förhandsversion",
-  "488894c9b68517b1": "Automatiska uppdateringar",
-  "be949bd90d3c2f5e": "automatisk hamta installera tyst inaktiv avisera manuell uppgradering",
   "57e546f4a6e5972e": "Kommandot t3",
   "53950e7deed2d40e": "cli terminal skal sökväg installera kommandorad",
   "91b2507cf21becbe": "Mobilapp",
@@ -39223,6 +39200,8 @@
   "52cc0414cbdbfbcf": "introduktion konfiguration första start kom igång agenter importera projekt",
   "c3bdc69d53bbc007": "Integritetspolicy",
   "160dd590e8960ea9": "privacy data legal",
+  "ae8232a856c7a755": "OpenTelemetry-export",
+  "4a235d1b7925d25e": "OTel OTLP telemetri export slutpunkter loggar spår mätvärden Grafana",
   "ed563ada609c0b4a": "loggar spår processer resurshistorik fel spans cpu minne",
   "6d39b0ef101b8992": "rapport bugg problem t3 team skicka återkoppling agenter verktyg automatiskt när jag ber om det",
   "5201b8c26ff58c79": "kortkommandon snabbtangenter kommandon tangentbindningar json",
@@ -39283,15 +39262,13 @@
   "56530cce23d87a06": "Miljöns ikon",
   "1101a5eddb2993e3": "dator symbol sidofält mac mini studio laptop skrivbord server moln vm",
   "5c848638dd4603b3": "stäng av slå på inaktivera aktivera lokal server agenter bara fjärr starta om",
-  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
   "58a065da212cdd50": "Nätverksåtkomst",
   "9664d6196205ab00": "exponera backend fjärr parkoppling lokal dator gränssnitt värd starta om",
   "e40a92cba662a890": "serve magicdns slutpunkt fjärr säkert nätverk",
-  "d9a99ba6a3809463": "Tailscale-direktåtkomst",
-  "7353768f2a70b949": "tailnet direkt ipv4 låg latens länkade miljöer reserv",
-  "924b4b9b08ce0af3": "Tailscale sign-in",
   "da569a02e37e8e7a": "windows subsystem linux distro andra server projekt stoppa windows backend starta om bara wsl",
   "8e35418e7d8df684": "hanterad tunnel moln andra enheter fjärr tunnlar gräns t3 chat",
+  "cbd886a9eb4918dc": "MCP-URL",
+  "7d0153532b939385": "externa agenter chatgpt claude codex molnbaserad bot oauth server adress kopiera",
   "837fdf5088c8882a": "t3 connect enheter godkänn neka lita på återkalla parkopplingskod säkerhet konto",
   "8ff171e5aaff7018": "Håll kvar webhooks i offlineläge",
   "60669bf712200346": "webhook automatiseringar offline kö brevlåda t3 connect",
@@ -43087,6 +43064,7 @@
   "eeb1387135b7fac1": "Tidsgränsen överskreds i väntan på en autentiserad session efter uppstart.",
   "aee0d3fc14ca731a": "Ange en parkopplingstoken för att fortsätta.",
   "819c3ca502415a0b": "Den lokala miljön är inaktiverad.",
+  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "fc348dbddf4b3ad4": "Det gick inte att synkronisera enheter med Google Drive. Försök igen.",
   "1528c8c978635604": "Det gick inte att logga in med Google. Försök igen.",
   "dce1e0808de34886": "Logga in igen för att uppdatera enheterna.",
@@ -43139,6 +43117,12 @@
   "79183ccad52902e4": "Terminalinmatning",
   "44d5235a44eca3e1": "Terminalens rullningshistorik",
   "1d32c07064d34e6a": "Hastighet",
+  "fb9a8ebb95dc3751": "Sparad på den här enheten",
+  "38c1697744ef934b": "Ange manuellt",
+  "813b80a5f5f5b855": "Glöm",
+  "82a11eaa053d5000": "Godkänn med sparat lösenord",
+  "a704c039b8de1d09": "Kom ihåg på den här enheten för ett-klicks-godkännande nästa gång",
+  "3d7bb338164c04e5": "Använd sparad",
   "378baf0052fef265": [
     [
       "free"
@@ -43567,6 +43551,21 @@
     ]
   ],
   "921657839f047fa9": "Förifyll",
+  "95f3a7ad59db26a2": [
+    [
+      "title"
+    ],
+    ", position ",
+    [
+      "position"
+    ],
+    " of ",
+    [
+      "count"
+    ],
+    "."
+  ],
+  "c501b5e4aff07468": "Reorder canceled.",
   "4e5062ee07628835": "Auto föredrar Magpie när det är tillgängligt. Endast Magpie hoppar över inbyggda kvotkontroller.",
   "948d1109c4f74870": "Endast Magpie",
   "28bb2c8fef02149e": "Endast inbyggd",
@@ -43587,6 +43586,7 @@
   "18aed33c8e7f7b3f": "Ansluter till uppdateringsservern…",
   "22782545e1c6fa15": "Stoppar tjänster och startar om T4 Code…",
   "cad44dd3db67f7ab": "Nedladdad och redo att starta om",
+  "488894c9b68517b1": "Automatiska uppdateringar",
   "8aeddd79a03a939e": "Hämta och avisera",
   "8a2987a9a3e57842": "When idle",
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
@@ -43601,8 +43601,47 @@
   "7abcb8005c471e4f": "Swipe horizontally with two fingers on a trackpad to go back or forward.",
   "1e8e07b9fc5b69a2": "Håll ned Command eller Control medan du skrollar för att zooma fönstret. Kortkommandon (⌘+, ⌘−, ⌘0) fungerar fortfarande.",
   "46762a54d2e352f2": "Håll ned Control medan du skrollar för att zooma fönstret. Kortkommandon (Ctrl+, Ctrl−, Ctrl0) fungerar fortfarande.",
+  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
+  "640ef61ba6165793": [
+    "Reorder ",
+    [
+      "item"
+    ]
+  ],
   "6f5bfe04ffa0bc77": "Förifyller det lokala ACP-kommandot för DeepSeek Harness.",
   "11766a744a63d1c6": "The provider update could not be started.",
+  "d92184121a0077d9": "Byt till ett konto med användning kvar",
+  "46986d51bed82042": "automatiskt konto leverantör användning gräns nya trådar",
+  "4b7633215fa5791a": "Agenter ser användningsgränser",
+  "e54f6898b39074e5": "användning kvot gräns återstående delegera subagent mcp",
+  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
+  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
+  "d7b3eb809150194e": "Working section position",
+  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
+  "03cf733b3765a294": "Remember model & mode per project",
+  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
+  "f8f1956d39c0d465": "Menu bar icon",
+  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
+  "ec4d9b53b083ef28": "@ mention threads",
+  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
+  "5983d9d5d84cdbe4": "@ mention machines",
+  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
+  "556359a12a66a0bf": "@ mention models",
+  "184514d820869541": "at mention @ menu models favorites search all composer",
+  "be3624f3599bfeba": "@ mention workspace files",
+  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
+  "89d78a05fbb43186": "Background server auto-update",
+  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
+  "b5f9274cedb13d7d": "Swipe to navigate",
+  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
+  "93c5a69377a0e1ce": "Zooma med mushjulet",
+  "ac886975a73b7258": "zooma mushjul skrolla command cmd ctrl nyp styrplatta förstoring",
+  "867d1d514e838787": "mcp verktyg tvärtråd schemalagd prompt prefix avsändarmeddelande behandla som användare anpassad enhet klient fjärr källa",
+  "be949bd90d3c2f5e": "automatisk hamta installera tyst inaktiv avisera manuell uppgradering",
+  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
+  "d9a99ba6a3809463": "Tailscale-direktåtkomst",
+  "7353768f2a70b949": "tailnet direkt ipv4 låg latens länkade miljöer reserv",
+  "924b4b9b08ce0af3": "Tailscale sign-in",
   "5fd1464ec1c029ce": "@ mention menu",
   "983044665214ffb8": "Botprofil",
   "201d23b39a70d0df": "Återuppta",
@@ -43829,6 +43868,23 @@
   "566bd45034e8eb90": "Kör en gång",
   "d65273cff3b1ce41": "Senaste beslut",
   "106944092f848bcb": "Visa nu",
+  "8843bf6d25e1adf2": [
+    "Visar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " tysta kontroller"
+  ],
+  "4f43fd81d0de88d8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " tysta kontroller ihopfällda"
+  ],
+  "bf109d7c6cf64ffe": "Fäll ihop",
+  "9d09a11ff4697af5": "Visa",
   "e3c437551a964a7d": "Could not inspect thread state.",
   "4fcca15c74e24685": "Could not archive and clean thread",
   "aaf8d3347f250eb2": "Could not delete thread",

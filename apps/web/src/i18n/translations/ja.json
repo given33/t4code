@@ -8588,22 +8588,6 @@
   "cd0fd292769f4198": "フックファイル",
   "86fd5e56fce46f08": "設定されたフック",
   "983f531acc51c3c2": "なぜこれを尋ねられているのですか？",
-  "c9abb1f1d73b02f5": "コマンドの承認",
-  "477d148a74f0ac47": "ファイル変更の承認",
-  "869abeccaab20e89": "ファイル読み取りの承認",
-  "aeb4576691e3b4e5": "アプリの権限の承認",
-  "d59f43c16eeb635a": "アプリのアクセスの承認",
-  "fbef236c3cf1675d": "1回のみ許可",
-  "53ba69bbc26f9ad6": "このスレッドで許可",
-  "29aad0c4404039a9": "このセッションで許可",
-  "bf587ec07350b1ba": "このセッションでは常に許可",
-  "3dcf75c8bedd5aa9": "このセッションのすべての編集を許可",
-  "24f078c46b1fd531": "セッション中は許可",
-  "a33947f17a81a235": "承認",
-  "9b21cb7d12ee73d7": "拒否",
-  "b4707ca271ed6492": "拒否",
-  "279589bd0a3d40a6": "却下",
-  "c4a614427d045f96": "キャンセル",
   "2f74dfe54d8347e3": "フルアクセスでは承認がスキップされますが、エージェント自身の設定にある確認ルールがこの操作に一致するため、確認が求められます。このプロンプトを止めるには、そのルールを削除するか対象を絞ってください。",
   "1d0de62afd4cec6a": "フルアクセスでは承認がスキップされますが、エージェントには設定でスキップできない独自の安全確認がいくつかあります (パスを検証できない削除など)。T4 Code ではオフにできないため、リクエスト内容を確認し、想定どおりであれば承認してください。",
   "1c7d050a23500052": [
@@ -8804,7 +8788,7 @@
     ]
   ],
   "45fefda8ed839d5d": "スレッドを同期できませんでした。",
-  "11be6b5769d32470": [
+  "435de8cfdaf4f8f6": [
     [
       "total"
     ],
@@ -8994,6 +8978,22 @@
       }
     ]
   ],
+  "c9abb1f1d73b02f5": "コマンドの承認",
+  "477d148a74f0ac47": "ファイル変更の承認",
+  "869abeccaab20e89": "ファイル読み取りの承認",
+  "aeb4576691e3b4e5": "アプリの権限の承認",
+  "d59f43c16eeb635a": "アプリのアクセスの承認",
+  "fbef236c3cf1675d": "1回のみ許可",
+  "53ba69bbc26f9ad6": "このスレッドで許可",
+  "29aad0c4404039a9": "このセッションで許可",
+  "bf587ec07350b1ba": "このセッションでは常に許可",
+  "3dcf75c8bedd5aa9": "このセッションのすべての編集を許可",
+  "24f078c46b1fd531": "セッション中は許可",
+  "a33947f17a81a235": "承認",
+  "9b21cb7d12ee73d7": "拒否",
+  "b4707ca271ed6492": "拒否",
+  "279589bd0a3d40a6": "却下",
+  "c4a614427d045f96": "キャンセル",
   "8b3732b19225bb15": "ブルーム",
   "022a94448b375e6d": "ピクセル",
   "6213b324f43d78a5": "ブロット",
@@ -14593,6 +14593,7 @@
   "21eea487049664c8": "メインビューで開く",
   "c8f1a564df775b96": "名前を変更",
   "59ae8adc37d6edc8": "複製",
+  "0d1065ad89bd06ba": "選択したタブを閉じる",
   "7e29158b49610cfd": "その他を閉じる",
   "05ae06c83ad342f6": "右側を閉じる",
   "fc132d5a92ccc858": "すべて閉じる",
@@ -16686,10 +16687,9 @@
   "e7948a6f2bea1555": "アーカイブを元に戻せませんでした",
   "99a1e8b0fadf39c2": "このワークツリーにリンクされているのは、このスレッドだけです:",
   "82c8341b89d7abbf": "ワークツリーも削除しますか？",
-  "3599d3336a5a308f": "ワークツリーは削除されましたが、Git の状態を更新できませんでした",
-  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "0ee960d023f87dd9": "この接続ではワークツリーを削除できなくなりました。",
   "e0cbb5c79ac6b295": "ワークツリーを削除できませんでした",
+  "3599d3336a5a308f": "ワークツリーは削除されましたが、Git の状態を更新できませんでした",
   "172d26ad9ab3c6e3": [
     [
       "path"
@@ -19345,13 +19345,7 @@
   "e6e308f1b9da3bb9": "プルリクエストを参照するには、この環境の T4 Code サーバーを更新してください。",
   "9d4dd7d1d3c2c1bf": "Issue を利用できません",
   "f1f7a632b68e35da": "Issue を参照するには、この環境の T4 Code サーバーを更新してください。",
-  "fb9a8ebb95dc3751": "このマシンに保存済み",
-  "38c1697744ef934b": "手動で入力",
-  "813b80a5f5f5b855": "削除",
-  "82a11eaa053d5000": "保存済みパスワードで承認",
   "993dcd04611f9571": "安全に保存",
-  "a704c039b8de1d09": "このマシンに保存して次回はワンクリックで承認する",
-  "3d7bb338164c04e5": "保存済みを使用",
   "0d0ebe731397aaf5": "出力",
   "37369a29116b293b": "サブエージェント一覧に戻る",
   "c4e024a0269050de": [
@@ -20495,22 +20489,6 @@
   "ab3eb29c2afd79f9": "入力待ち",
   "bb587c71ad619254": "サブエージェントを読み込めませんでした",
   "56a3cb02e961194c": "サブエージェントはまだありません",
-  "8843bf6d25e1adf2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 件のサイレント巡回を表示中"
-  ],
-  "4f43fd81d0de88d8": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 件のサイレント巡回を折りたたみ済み"
-  ],
-  "bf109d7c6cf64ffe": "折りたたむ",
-  "9d09a11ff4697af5": "展開",
   "0ee67c40e79362f8": "作業フォルダーが見つかりません",
   "32cfc1bf9dd250a7": "プロジェクトフォルダーを変更",
   "23e7449cfd05fb45": "フォルダーを選択",
@@ -31778,22 +31756,6 @@
   "97a623ff8f124677": "プロジェクトのチェックアウトまたは新しいワークツリーで、選んだモデルを使って実行します。",
   "c5883735186dbe90": "スレッドとして",
   "f280632a884eba1f": "ほかの実行と同様に、スレッドとしてサイドバーに表示されます。",
-  "95f3a7ad59db26a2": [
-    [
-      "title"
-    ],
-    ", position ",
-    [
-      "position"
-    ],
-    " of ",
-    [
-      "count"
-    ],
-    "."
-  ],
-  "c501b5e4aff07468": "Reorder canceled.",
-  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
   "cb7082b43eca91e3": "スケジュールタスクを読み込んでいます…",
   "5c31830a0107114a": [
     "「",
@@ -31818,12 +31780,6 @@
       "title"
     ],
     " の操作"
-  ],
-  "640ef61ba6165793": [
-    "Reorder ",
-    [
-      "item"
-    ]
   ],
   "8b56e0605e19e3dc": "スケジュール実行",
   "f0d49fad92e40d2e": "エージェントに送信したプロンプト",
@@ -32178,6 +32134,24 @@
   "d75009ff8e9d41d5": "カスタム",
   "636bd8a40cf879c5": "継承",
   "3c99f6570374198e": "デフォルト",
+  "4a83e6aa0f812ca9": [
+    [
+      "summary"
+    ],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "other": [
+          [
+            "count"
+          ],
+          " 件のプロジェクトの上書き"
+        ]
+      }
+    ]
+  ],
   "0c12243b96d6ea87": [
     [
       "overrideSummary"
@@ -35438,8 +35412,6 @@
   "6a8eb002d70c2a5f": "デフォルトのモデル",
   "467875da50db85b7": "新しいスレッド プロジェクト プロバイダー 推論レベル new thread reasoning effort",
   "7faaa0f1c83fec5b": "フォールバック エージェント プロバイダー 使用量切れ 新しいスレッド fallback",
-  "d92184121a0077d9": "使用枠が残っているアカウントに切り替える",
-  "46986d51bed82042": "自動 アカウント プロバイダー 使用枠 上限 新しいスレッド",
   "6d8e3d01a4c7a48f": "新しいスレッド デフォルト 実行モード 要承認 承認 編集を自動承認 フルアクセス supervised auto accept full access",
   "07b88f0e514ec75b": "配色",
   "814fc53dfb629524": "外観 ライト ダーク システム モード appearance light dark",
@@ -35464,21 +35436,13 @@
   "11d55d2e33a6a8b3": "長い行 コードブロック 差分 ファイルプレビュー 折り返し wrap",
   "0a29678f5952bd2d": "右 サイド パネル 差分 変更 ブラウザー リサイズ サイズ すべて 各 スレッド panel width",
   "c545435b9a68df44": "まとめる 同じ リポジトリ 環境 サイドバー combine repositories",
+  "36c7621ada1896ee": "ナビゲーション項目",
+  "39194bef4bf64ce3": "非表示 表示 サイドバー タブ プルリクエスト 課題 使用量",
   "097214df6550b5b2": "並べ替え プロジェクト サイドバー 手動 作成日 最近 sort",
   "f1057208d1899124": "スヌーズ プリセット 時刻 後で 今夜 明日 来週 リマインド snooze",
   "79cc709a153be9b7": "使用量 クォータ レート制限 リセット 再開 復旧 続行 usage limit",
   "97159b8f9c3349a4": "使用量 クォータ レート制限 リセット 復旧 続行 usage limit",
-  "4b7633215fa5791a": "エージェントに使用制限を表示",
-  "e54f6898b39074e5": "使用量 クォータ レート制限 残り 委任 サブエージェント mcp",
-  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
-  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
   "cac7d70a0cd22347": "非表示 折りたたみ 実行中 監視中 スレッド 受信トレイ サイドバー 棚 作業中 working",
-  "d7b3eb809150194e": "Working section position",
-  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
-  "03cf733b3765a294": "Remember model & mode per project",
-  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
-  "f8f1956d39c0d465": "Menu bar icon",
-  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
   "743dda5e37bdd614": "ベータ フォルダー プロジェクト ツリー クラシック サイドバー beta folders",
   "5e44213d3518a6cd": "ベータ グループ 関連 スレッド サイドバー マシン beta group グループに追加 グループに移動 整理 話題 トピック プロジェクト フォーク サブエージェント",
   "0fe6e693462795bc": "ベータ スレッド グループ 色付け 色 背景 ハイライト サイドバー tint colour background",
@@ -35500,6 +35464,13 @@
   "53893f6abff70b43": "ベータ 高速 ワークツリー チェックアウト クローン APFS コピーオンライト キャッシュ macOS 速度 fast worktree",
   "058e1fec997e39e2": "ベータ データベース サイズ ディスク ストレージ クリーンアップ 保持 ツール 出力 推論",
   "7980d0b2268783f3": "送信 マイク 音声 音声入力 送信先 発話 STT 文字起こし 環境 マシン 同意 プライバシー クラウド OpenAI Grok OpenRouter dictation",
+  "e7099a2abf7a2773": "tts 音声合成 読み上げ 音声 再生 Grok OpenRouter ElevenLabs",
+  "261386581f512a13": "音声プロバイダー",
+  "b4ce3aedbbaf7da7": "モデル",
+  "b971c34c2a6001c1": "速度",
+  "06159fe223ae0433": "コードブロックをスキップ",
+  "c4bc14284dfb850e": "プレビュー",
+  "71c234bec79ffadf": "単語のタイミング",
   "3645943f4c91d7ff": "マイク 入力 オーディオ デバイス 順序 優先 優先度 mic",
   "a2fbf8687257120c": "音声 キーボード ホットキー 長押し 切り替え 自動 hotkey",
   "4313846f0ecda368": "音声 翻訳 英語 自動検出 translate",
@@ -35540,14 +35511,6 @@
   "569646fa8c570d95": "縦並び 分割 左右 統合 インライン 表示 stacked split unified",
   "03f05e395eb0ecad": "自動 開く サブエージェント エージェント 差分 プルリクエスト PR 右パネル 完了 proactive",
   "4a474a930795b92a": "コマンドメニュー ドル $ スラッシュ / command menu",
-  "ec4d9b53b083ef28": "@ mention threads",
-  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
-  "5983d9d5d84cdbe4": "@ mention machines",
-  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
-  "556359a12a66a0bf": "@ mention models",
-  "184514d820869541": "at mention @ menu models favorites search all composer",
-  "be3624f3599bfeba": "@ mention workspace files",
-  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
   "6f260bda07e34519": "入力欄 リッチテキスト Tiptap 太字 斜体 Markdown スタイル WYSIWYG rich text",
   "6aa85bf2d9d5f5e1": "Enter Return Command Ctrl 複数行 プロンプト 改行 入力欄 shortcut",
   "299583213d216715": "縮小 リサイズ 2000px オリジナル フル解像度 写真 スクリーンショット アップロード コンポーザー",
@@ -35556,8 +35519,6 @@
   "9c14669e3cb7e075": "クリック ファイル パス チップ プレビュー ダイアログ ポップアップ モーダル 右パネル サイドパネル",
   "ab41235eeda43783": "インストール済み CLI バージョン 新しい 利用可能 Codex Claude Cursor Grok fx Kiro OpenCode copilot update",
   "e53f6cbec5550e10": "再開 実行中 アクティブ 中断 作業 再起動 マシン クラッシュ デスクトップ 更新 自動 resume",
-  "89d78a05fbb43186": "Background server auto-update",
-  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
   "613eaeb9848690c9": "caffeinate スリープ 防止 スリープしない 電源 ノートパソコン 蓋 inhibit sleep",
   "97da9f198299a802": "バランス パフォーマンス バッテリー節約 詳細 Git フェッチ プロバイダー ヘルス 更新 ホスト 電源 モニター アイドル ポリシー battery",
   "bd96d1be6b0a3e4e": "新しいスレッド",
@@ -35573,18 +35534,11 @@
   "0c4d2d7a98d21e38": "確認 スレッド 2 回目のクリック インライン 操作 archive",
   "897996e9c77ad677": "確認 スレッド チャット履歴 delete",
   "d5a157cc8a5c372f": "確認 デスクトップアプリ 終了 即時 長押し ダブルクリック 2 回押し quit",
-  "b5f9274cedb13d7d": "Swipe to navigate",
-  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
-  "93c5a69377a0e1ce": "スクロールホイールでズーム",
-  "ac886975a73b7258": "ズーム マウス ホイール スクロール command cmd ctrl ピンチ トラックパッド 拡大 縮小",
   "2446344cc0192553": "生成 スレッドタイトル ソース管理 コンテンツ デフォルト プロバイダー titles",
   "d2f2aa0fd4e21fc9": "tab complete Tab 補完 オートコンプリート 次のプロンプト 次のメッセージを予測 Claude Codex ゴーストテキスト",
   "d503b7b5c884e329": "生成 スレッドタイトル プロンプト カスタム スタイル 命名 名前の変更 再生成 titles",
-  "867d1d514e838787": "mcp ツール スレッド間 スケジュール プロンプト プレフィックス 送信元通知 ユーザーとして扱う カスタム デバイス クライアント リモート 送信元",
   "4a586e2689f2d497": "情報 更新を確認 アップデート ダウンロード インストール アップグレード リリース update",
   "44d8a71d6a8af6ff": "リリース チャンネル stable latest nightly プレリリース channel",
-  "488894c9b68517b1": "自動アップデート",
-  "be949bd90d3c2f5e": "自動 ダウンロード インストール サイレント アイドル 通知 手動 アップグレード",
   "57e546f4a6e5972e": "t3 コマンド",
   "53950e7deed2d40e": "CLI ターミナル シェル パス インストール コマンドライン cli",
   "91b2507cf21becbe": "モバイルアプリ",
@@ -35593,6 +35547,8 @@
   "52cc0414cbdbfbcf": "オンボーディング セットアップ 初回起動 はじめに エージェント インポート プロジェクト onboarding",
   "c3bdc69d53bbc007": "プライバシーポリシー",
   "160dd590e8960ea9": "privacy data legal",
+  "ae8232a856c7a755": "OpenTelemetry エクスポート",
+  "4a235d1b7925d25e": "OTel OTLP テレメトリー エクスポート エンドポイント ログ トレース メトリクス Grafana",
   "ed563ada609c0b4a": "ログ トレース プロセス リソース履歴 失敗 スパン CPU メモリ diagnostics",
   "6d39b0ef101b8992": "報告 不具合 問題 t3 チーム 送信 フィードバック エージェント ツール 自動 依頼したとき",
   "5201b8c26ff58c79": "キーボードショートカット ホットキー コマンド キーバインド JSON keybindings",
@@ -35653,15 +35609,13 @@
   "56530cce23d87a06": "環境のアイコン",
   "1101a5eddb2993e3": "マシン グリフ サイドバー Mac mini Studio ノートパソコン デスクトップ サーバー クラウド VM machine",
   "5c848638dd4603b3": "オフ オン 無効 有効 ローカルサーバー エージェント リモートのみ 再起動 local server",
-  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
   "58a065da212cdd50": "ネットワークアクセス",
   "9664d6196205ab00": "公開 バックエンド リモート ペアリング ローカルマシン インターフェイス ホスト 再起動 expose",
   "e40a92cba662a890": "serve MagicDNS エンドポイント リモート 安全 ネットワーク tailscale",
-  "d9a99ba6a3809463": "Tailscale 直接アクセス",
-  "7353768f2a70b949": "tailnet 直接接続 ipv4 低遅延 リンク済み環境 フォールバック",
-  "924b4b9b08ce0af3": "Tailscale sign-in",
   "da569a02e37e8e7a": "Windows Subsystem for Linux ディストリビューション 2 つ目のサーバー プロジェクト 停止 Windows バックエンド 再起動 WSL のみ wsl",
   "8e35418e7d8df684": "マネージドトンネル クラウド 他のデバイス リモート トンネル 上限 T3 Chat tunnel",
+  "cbd886a9eb4918dc": "MCP URL",
+  "7d0153532b939385": "外部 エージェント chatgpt claude codex ホスト型 ボット oauth サーバー アドレス コピー",
   "837fdf5088c8882a": "T4 Connect デバイス 承認 拒否 信頼 取り消し ペアリングコード セキュリティ アカウント devices",
   "8ff171e5aaff7018": "オフライン中の Webhook を保持",
   "60669bf712200346": "Webhook オートメーション オフライン キュー メールボックス T4 Connect webhook",
@@ -39135,6 +39089,7 @@
   "eeb1387135b7fac1": "ブートストラップ後、認証済みセッションの待機がタイムアウトしました。",
   "aee0d3fc14ca731a": "続行するにはペアリングトークンを入力してください。",
   "819c3ca502415a0b": "ローカル環境は無効になっています。",
+  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "fc348dbddf4b3ad4": "Google ドライブとデバイスを同期できません。もう一度お試しください。",
   "1528c8c978635604": "Google にログインできませんでした。もう一度お試しください。",
   "dce1e0808de34886": "再度ログインしてデバイスを更新してください。",
@@ -39186,6 +39141,12 @@
   "79183ccad52902e4": "ターミナルの入力",
   "44d5235a44eca3e1": "ターミナルのスクロールバック",
   "1d32c07064d34e6a": "速度",
+  "fb9a8ebb95dc3751": "このマシンに保存済み",
+  "38c1697744ef934b": "手動で入力",
+  "813b80a5f5f5b855": "削除",
+  "82a11eaa053d5000": "保存済みパスワードで承認",
+  "a704c039b8de1d09": "このマシンに保存して次回はワンクリックで承認する",
+  "3d7bb338164c04e5": "保存済みを使用",
   "378baf0052fef265": [
     [
       "count"
@@ -39540,6 +39501,21 @@
     " を自動入力"
   ],
   "921657839f047fa9": "自動入力",
+  "95f3a7ad59db26a2": [
+    [
+      "title"
+    ],
+    ", position ",
+    [
+      "position"
+    ],
+    " of ",
+    [
+      "count"
+    ],
+    "."
+  ],
+  "c501b5e4aff07468": "Reorder canceled.",
   "4e5062ee07628835": "自動は利用可能な場合に Magpie を優先します。Magpie のみはこのプロバイダのネイティブ枠確認をスキップします。",
   "948d1109c4f74870": "Magpie のみ",
   "28bb2c8fef02149e": "ネイティブのみ",
@@ -39559,6 +39535,7 @@
   "18aed33c8e7f7b3f": "リリースサーバーに接続しています…",
   "22782545e1c6fa15": "サービスを停止して T4 Code を再起動しています…",
   "cad44dd3db67f7ab": "ダウンロード完了・再起動の準備ができました",
+  "488894c9b68517b1": "自動アップデート",
   "8aeddd79a03a939e": "ダウンロードして通知",
   "8a2987a9a3e57842": "When idle",
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
@@ -39573,8 +39550,47 @@
   "7abcb8005c471e4f": "Swipe horizontally with two fingers on a trackpad to go back or forward.",
   "1e8e07b9fc5b69a2": "Command または Control を押しながらスクロールしてウィンドウをズームします。キーボードショートカット（⌘+、⌘−、⌘0）は引き続き利用できます。",
   "46762a54d2e352f2": "Control を押しながらスクロールしてウィンドウをズームします。キーボードショートカット（Ctrl+、Ctrl−、Ctrl0）は引き続き利用できます。",
+  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
+  "640ef61ba6165793": [
+    "Reorder ",
+    [
+      "item"
+    ]
+  ],
   "6f5bfe04ffa0bc77": "ローカルの DeepSeek Harness ACP コマンドを自動入力します。",
   "11766a744a63d1c6": "The provider update could not be started.",
+  "d92184121a0077d9": "使用枠が残っているアカウントに切り替える",
+  "46986d51bed82042": "自動 アカウント プロバイダー 使用枠 上限 新しいスレッド",
+  "4b7633215fa5791a": "エージェントに使用制限を表示",
+  "e54f6898b39074e5": "使用量 クォータ レート制限 残り 委任 サブエージェント mcp",
+  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
+  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
+  "d7b3eb809150194e": "Working section position",
+  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
+  "03cf733b3765a294": "Remember model & mode per project",
+  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
+  "f8f1956d39c0d465": "Menu bar icon",
+  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
+  "ec4d9b53b083ef28": "@ mention threads",
+  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
+  "5983d9d5d84cdbe4": "@ mention machines",
+  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
+  "556359a12a66a0bf": "@ mention models",
+  "184514d820869541": "at mention @ menu models favorites search all composer",
+  "be3624f3599bfeba": "@ mention workspace files",
+  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
+  "89d78a05fbb43186": "Background server auto-update",
+  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
+  "b5f9274cedb13d7d": "Swipe to navigate",
+  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
+  "93c5a69377a0e1ce": "スクロールホイールでズーム",
+  "ac886975a73b7258": "ズーム マウス ホイール スクロール command cmd ctrl ピンチ トラックパッド 拡大 縮小",
+  "867d1d514e838787": "mcp ツール スレッド間 スケジュール プロンプト プレフィックス 送信元通知 ユーザーとして扱う カスタム デバイス クライアント リモート 送信元",
+  "be949bd90d3c2f5e": "自動 ダウンロード インストール サイレント アイドル 通知 手動 アップグレード",
+  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
+  "d9a99ba6a3809463": "Tailscale 直接アクセス",
+  "7353768f2a70b949": "tailnet 直接接続 ipv4 低遅延 リンク済み環境 フォールバック",
+  "924b4b9b08ce0af3": "Tailscale sign-in",
   "5fd1464ec1c029ce": "@ mention menu",
   "983044665214ffb8": "ボットのプロフィール",
   "201d23b39a70d0df": "再開",
@@ -39801,6 +39817,22 @@
   "566bd45034e8eb90": "試しに実行",
   "d65273cff3b1ce41": "最近の判断",
   "106944092f848bcb": "今すぐ表示",
+  "8843bf6d25e1adf2": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 件のサイレント巡回を表示中"
+  ],
+  "4f43fd81d0de88d8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 件のサイレント巡回を折りたたみ済み"
+  ],
+  "bf109d7c6cf64ffe": "折りたたむ",
+  "9d09a11ff4697af5": "展開",
   "e3c437551a964a7d": "Could not inspect thread state.",
   "4fcca15c74e24685": "Could not archive and clean thread",
   "aaf8d3347f250eb2": "Could not delete thread",

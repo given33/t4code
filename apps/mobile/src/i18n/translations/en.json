@@ -10611,22 +10611,6 @@
   "cd0fd292769f4198": "Hook file",
   "86fd5e56fce46f08": "Configured hook",
   "983f531acc51c3c2": "Why am I being asked this?",
-  "c9abb1f1d73b02f5": "Command approval",
-  "477d148a74f0ac47": "File change approval",
-  "869abeccaab20e89": "File read approval",
-  "aeb4576691e3b4e5": "App permission approval",
-  "d59f43c16eeb635a": "App access approval",
-  "fbef236c3cf1675d": "Allow once",
-  "53ba69bbc26f9ad6": "Allow for this thread",
-  "29aad0c4404039a9": "Allow for this session",
-  "bf587ec07350b1ba": "Always allow this session",
-  "3dcf75c8bedd5aa9": "Allow all edits this session",
-  "24f078c46b1fd531": "Allow session",
-  "a33947f17a81a235": "Approve",
-  "9b21cb7d12ee73d7": "Deny",
-  "b4707ca271ed6492": "Decline",
-  "279589bd0a3d40a6": "Reject",
-  "c4a614427d045f96": "Cancel",
   "2f74dfe54d8347e3": "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
   "1d0de62afd4cec6a": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T4 Code can't turn these off, so check the request and approve it if it's what you expect.",
   "1c7d050a23500052": [
@@ -10851,15 +10835,33 @@
     ]
   ],
   "45fefda8ed839d5d": "Could not synchronize the thread.",
-  "11be6b5769d32470": [
+  "435de8cfdaf4f8f6": [
     [
-      "live"
-    ],
-    " of ",
-    [
-      "total"
-    ],
-    " agents working"
+      "total",
+      "plural",
+      {
+        "one": [
+          [
+            "live"
+          ],
+          " of ",
+          [
+            "total"
+          ],
+          " agent working"
+        ],
+        "other": [
+          [
+            "live"
+          ],
+          " of ",
+          [
+            "total"
+          ],
+          " agents working"
+        ]
+      }
+    ]
   ],
   "fdef871fce25764a": [
     [
@@ -11061,6 +11063,22 @@
       }
     ]
   ],
+  "c9abb1f1d73b02f5": "Command approval",
+  "477d148a74f0ac47": "File change approval",
+  "869abeccaab20e89": "File read approval",
+  "aeb4576691e3b4e5": "App permission approval",
+  "d59f43c16eeb635a": "App access approval",
+  "fbef236c3cf1675d": "Allow once",
+  "53ba69bbc26f9ad6": "Allow for this thread",
+  "29aad0c4404039a9": "Allow for this session",
+  "bf587ec07350b1ba": "Always allow this session",
+  "3dcf75c8bedd5aa9": "Allow all edits this session",
+  "24f078c46b1fd531": "Allow session",
+  "a33947f17a81a235": "Approve",
+  "9b21cb7d12ee73d7": "Deny",
+  "b4707ca271ed6492": "Decline",
+  "279589bd0a3d40a6": "Reject",
+  "c4a614427d045f96": "Cancel",
   "8b3732b19225bb15": "Bloom",
   "022a94448b375e6d": "Pixels",
   "6213b324f43d78a5": "Blots",
@@ -17643,25 +17661,6 @@
   "e45dcf348dd8213e": "This connection cannot change threads.",
   "00fd39155f15d018": "This environment's server does not support settling yet. Update the server to use Settle.",
   "1bc98082547bea7b": "This thread is working. Interrupt it first, then try again.",
-  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
-  "c81f48a1488d2e78": "Delete thread?",
-  "64030fb4a166c441": [
-    "“",
-    [
-      "title"
-    ],
-    "” will be permanently deleted, including its terminal history."
-  ],
-  "b380e2b9067dce82": "Delete",
-  "b819d77858db25ab": [
-    "Its linked worktree (",
-    [
-      "label"
-    ],
-    ") will also be removed."
-  ],
-  "5158044c3a602c9e": "Its shared worktree will be kept for other threads.",
-  "b28663b11c47e780": "Delete & Clean",
   "d1d4186f433d5161": "Could not restore snooze",
   "62665fcc9d0035d5": "Could not undo unpin",
   "462b43405ff77a6b": "Could not undo settle",
@@ -17886,6 +17885,7 @@
       }
     ]
   ],
+  "c81f48a1488d2e78": "Delete thread?",
   "67b15904fced4288": [
     [
       "count",
@@ -17907,6 +17907,13 @@
         ]
       }
     ]
+  ],
+  "64030fb4a166c441": [
+    "“",
+    [
+      "title"
+    ],
+    "” will be permanently deleted, including its terminal history."
   ],
   "46d17a7af9b7dd41": [
     [
@@ -17930,6 +17937,7 @@
       }
     ]
   ],
+  "b380e2b9067dce82": "Delete",
   "5fb8231d1d42c797": [
     [
       "count",
@@ -18573,6 +18581,26 @@
       }
     ]
   ],
+  "1fa5848811dcc79d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " viewed file hidden"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " viewed files hidden"
+        ]
+      }
+    ]
+  ],
   "a23040dd4c83ab42": [
     [
       "count",
@@ -18614,39 +18642,103 @@
     ]
   ],
   "31de93afb846448c": "Test files included",
-  "39d20c0681a7475a": [
+  "f7847c0b477ec483": [
     "View diff for ",
     [
       "path"
     ],
     ", ",
     [
-      "additions"
+      "additions",
+      "plural",
+      {
+        "one": [
+          [
+            "additions"
+          ],
+          " addition"
+        ],
+        "other": [
+          [
+            "additions"
+          ],
+          " additions"
+        ]
+      }
     ],
-    " additions, ",
+    ", ",
     [
-      "deletions"
+      "deletions",
+      "plural",
+      {
+        "one": [
+          [
+            "deletions"
+          ],
+          " deletion"
+        ],
+        "other": [
+          [
+            "deletions"
+          ],
+          " deletions"
+        ]
+      }
     ],
-    " deletions, viewed"
+    ", viewed"
   ],
-  "279db454150dc083": [
+  "1e4d27a0e233f62a": [
     "View diff for ",
     [
       "path"
     ],
     ", ",
     [
-      "additions"
+      "additions",
+      "plural",
+      {
+        "one": [
+          [
+            "additions"
+          ],
+          " addition"
+        ],
+        "other": [
+          [
+            "additions"
+          ],
+          " additions"
+        ]
+      }
     ],
-    " additions, ",
+    ", ",
     [
-      "deletions"
-    ],
-    " deletions"
+      "deletions",
+      "plural",
+      {
+        "one": [
+          [
+            "deletions"
+          ],
+          " deletion"
+        ],
+        "other": [
+          [
+            "deletions"
+          ],
+          " deletions"
+        ]
+      }
+    ]
   ],
   "c06689520944338f": "Review files",
   "f6cda4f7a8ff1ba6": "Hide test files",
+  "c4e6610982dd7794": "Hide viewed files",
   "58e23a6b8c7566f8": "Filter review files",
+  "ede7243a4d410419": "No unviewed files loaded yet",
+  "6aa91844c16ae98a": "All files are hidden",
+  "6f0b0faf488b3b8f": "Viewed files are hidden from this review.",
+  "a66e08aae1c0df14": "Show viewed files",
   "e2806f0e024165ee": "No non-test files loaded yet",
   "3c85d83c78b8d9d5": "Only test files changed",
   "f23504b38c62f3f3": "Test files are hidden from this review.",
@@ -19331,6 +19423,26 @@
             "count"
           ],
           " tests hidden"
+        ]
+      }
+    ]
+  ],
+  "8b2ce8900d073683": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " viewed hidden"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " viewed hidden"
         ]
       }
     ]
@@ -21801,17 +21913,6 @@
   "5289ecdc32c9f73d": "Show the answer when the agent finishes.",
   "edb858c509e59378": "Finished paragraphs",
   "4049cded13bd35e9": "Show each paragraph or code block as it completes.",
-  "8a2987a9a3e57842": "When idle",
-  "370f9e47433b2864": "Stage updates in the background and restart only while the server is idle.",
-  "fe15c1ecffcfeb81": "Auto (idle, then continue)",
-  "0bf56eddf44a1722": "Prefer an idle window; if busy for hours and restart continuation is enabled, apply and resume.",
-  "830cff6cd71685a3": "Manual only",
-  "ee9bb7604b124206": "Disable automatic updates on headless background services.",
-  "51793704e1252cce": "Every 15 minutes",
-  "8ef52dfb6285131a": "Every 30 minutes",
-  "ea11cc4b2e5853c4": "Every hour",
-  "e113540e3568fced": "Every 2 hours",
-  "1aba15d288267a0f": "Daily",
   "a0027242afc82925": "Agents send no feedback to the T3 team.",
   "67b629d0f2dcabdb": "When I ask",
   "0c642bfe7530bfda": "When you ask, you see a short report and send it if you approve.",
@@ -21873,11 +21974,7 @@
   "cc219dda86f357ab": "Resume interrupted threads after an update or restart.",
   "ed2b58aa84b4ca1c": "Keep awake while agents work",
   "6422aaf10e826a7a": "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
-  "89d78a05fbb43186": "Background server auto-update",
   "a3db588eaa8b5f79": "Applies to headless background services (`t3 service`). Desktop apps use desktop auto-update settings.",
-  "229d88d269d89a31": "Wait for active terminals",
-  "15af0688728fe60c": "Postpone automatic server restarts while a terminal is running a command.",
-  "8692b3e125042907": "Server update check frequency",
   "81db114dcfa23e26": "Agent feedback",
   "84629ebbe25ce4a5": [
     "Agent feedback · ",
@@ -22432,6 +22529,7 @@
       }
     ]
   ],
+  "ea11cc4b2e5853c4": "Every hour",
   "86df38dc79ddadb3": [
     [
       "count",
@@ -23811,10 +23909,6 @@
       "host"
     ]
   ],
-  "1c8c9e70a08b4a49": "Saved on this machine",
-  "fe2704928c9f0189": "Forget",
-  "7f746c089ffbb140": "Remember on this machine for one-click approval next time",
-  "7418d8a839c123f3": "Use saved",
   "7a107d22578ec4fd": [
     [
       "label"
@@ -24242,10 +24336,37 @@
   ],
   "cf20397fb465d00d": "Choose a feature branch",
   "94518658fce7d46b": "Switch branches before publishing changes from this draft.",
+  "b5140c5243da2f01": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Linked change requests",
+        "mr": "Linked merge requests",
+        "other": "Linked pull requests"
+      }
+    ]
+  ],
+  "44e4996990de19fe": [
+    [
+      "open"
+    ],
+    " open | ",
+    [
+      "linked"
+    ],
+    " linked"
+  ],
   "71c90c732af1b506": "Git controls",
+  "84d24bf68d37e3e5": "Repository worktrees",
+  "724655f2f371ad8d": "Turn diffs",
+  "6903fa29c0537efd": "Turn diffs and worktree changes",
   "95f83c7a8fca3def": "Merge back to source",
+  "4cdb2df34a972b7a": "Bring this thread's latest turn into its source",
   "fede19a76d60aea1": "Continue on…",
   "40676cb9dd979252": "More",
+  "2a91e070e09c10f2": "Commit, branches, repositories",
+  "0bd50ddaa62021e1": "Commit, files, branches",
   "2a2fa55f8a6965af": "Goal objective",
   "a49ef781dc54ea85": "Copy goal",
   "b647f53a6b1b9128": "Icon",
@@ -24497,17 +24618,6 @@
       "project"
     ]
   ],
-  "b5140c5243da2f01": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Linked change requests",
-        "mr": "Linked merge requests",
-        "other": "Linked pull requests"
-      }
-    ]
-  ],
   "62f99ca5873199c0": [
     [
       "open"
@@ -24627,9 +24737,6 @@
     "?"
   ],
   "dbdf2bf688ab29ef": "Stop",
-  "dc68db7541d8e0a7": "Bot Settings",
-  "c521a6c7b5f7b1ad": "Bot Settings (Paused)",
-  "aa2b3721e9b2b77f": "Convert to Bot",
   "aaefb2f83f151149": "Default",
   "0487e070e5500e83": "Legacy",
   "d034ec1ac1e1d7ae": "Hidden",
@@ -25173,6 +25280,8 @@
   "f5deed8066f7edd5": "Move to group",
   "56b266bf0bdd0a1c": "Add to group",
   "675a7f43fe2f3eea": "Rename",
+  "dc68db7541d8e0a7": "Bot Settings",
+  "aa2b3721e9b2b77f": "Convert to Bot",
   "be9c6f9e4e9bd781": "Turn into project",
   "90b4f7b247511d54": "Copy thread ID",
   "76381aba1fa60acd": "Try copying this thread again.",
@@ -26210,6 +26319,16 @@
   "a6f3ea3bc6ea439a": "Relay",
   "f16b2859911a0710": "Peer link",
   "050d3f17bdc875ca": "Attention",
+  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
+  "b819d77858db25ab": [
+    "Its linked worktree (",
+    [
+      "label"
+    ],
+    ") will also be removed."
+  ],
+  "5158044c3a602c9e": "Its shared worktree will be kept for other threads.",
+  "b28663b11c47e780": "Delete & Clean",
   "1cddd78588e82fc5": "Chats",
   "e680f3baa388d993": "Search issues",
   "f86e230035fbc5eb": "Filter issues",
@@ -26908,6 +27027,20 @@
   "7489306a36fff015": "Connect this environment to manage it.",
   "3766e16fba431170": "Server",
   "893bb44a7b9c9094": "Refresh",
+  "8a2987a9a3e57842": "When idle",
+  "370f9e47433b2864": "Stage updates in the background and restart only while the server is idle.",
+  "fe15c1ecffcfeb81": "Auto (idle, then continue)",
+  "0bf56eddf44a1722": "Prefer an idle window; if busy for hours and restart continuation is enabled, apply and resume.",
+  "830cff6cd71685a3": "Manual only",
+  "ee9bb7604b124206": "Disable automatic updates on headless background services.",
+  "51793704e1252cce": "Every 15 minutes",
+  "8ef52dfb6285131a": "Every 30 minutes",
+  "e113540e3568fced": "Every 2 hours",
+  "1aba15d288267a0f": "Daily",
+  "89d78a05fbb43186": "Background server auto-update",
+  "229d88d269d89a31": "Wait for active terminals",
+  "15af0688728fe60c": "Postpone automatic server restarts while a terminal is running a command.",
+  "8692b3e125042907": "Server update check frequency",
   "6fe02f72ebeedc56": "Configure",
   "7ff599ce2f4147af": "Branches & worktrees",
   "bd6c96d9e7947515": "New branch",
@@ -27107,12 +27240,6 @@
   ],
   "a8820c942835b549": "Remove from this thread",
   "91a95f78cd6ddb01": "The repository stays tracked by the project",
-  "24686b45750bdb45": [
-    "Linked ",
-    [
-      "terms"
-    ]
-  ],
   "cd3933c4d1740135": "Worktree",
   "7c0f0a7a9d297cfa": "Refresh repository status",
   "7972b771c0723991": "Not a Git repository",
@@ -27329,6 +27456,10 @@
       "model"
     ]
   ],
+  "1c8c9e70a08b4a49": "Saved on this machine",
+  "fe2704928c9f0189": "Forget",
+  "7f746c089ffbb140": "Remember on this machine for one-click approval next time",
+  "7418d8a839c123f3": "Use saved",
   "3810eda57e4cf9bb": "Show legacy models",
   "a146ee1d9ef69ff7": "Manage hidden models",
   "480f20e643e73358": "Refresh models",
@@ -27348,6 +27479,7 @@
   "bff221736dc3a885": "Choose Files",
   "d6515e16e908a762": "Take Photo or Video",
   "bb79a7ca8beeecaf": "Add Secret",
+  "c521a6c7b5f7b1ad": "Bot Settings (Paused)",
   "1c5a07ee94fe292f": "Bot daily report",
   "d621a26cf037724a": "Daily report",
   "449d7c48b8113f6a": "Today",

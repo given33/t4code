@@ -10554,22 +10554,6 @@
   "cd0fd292769f4198": "Fichier de hook",
   "86fd5e56fce46f08": "Hook configuré",
   "983f531acc51c3c2": "Pourquoi cette question ?",
-  "c9abb1f1d73b02f5": "Approbation de commande",
-  "477d148a74f0ac47": "Approbation de modification de fichier",
-  "869abeccaab20e89": "Approbation de lecture de fichier",
-  "aeb4576691e3b4e5": "Approbation d’autorisation d’app",
-  "d59f43c16eeb635a": "Approbation d’accès d’app",
-  "fbef236c3cf1675d": "Autoriser une fois",
-  "53ba69bbc26f9ad6": "Autoriser pour ce fil",
-  "29aad0c4404039a9": "Autoriser pour cette session",
-  "bf587ec07350b1ba": "Toujours autoriser pour cette session",
-  "3dcf75c8bedd5aa9": "Autoriser toutes les modifications pour cette session",
-  "24f078c46b1fd531": "Autoriser pour la session",
-  "a33947f17a81a235": "Approuver",
-  "9b21cb7d12ee73d7": "Refuser",
-  "b4707ca271ed6492": "Refuser",
-  "279589bd0a3d40a6": "Rejeter",
-  "c4a614427d045f96": "Annuler",
   "2f74dfe54d8347e3": "L’accès complet ignore les approbations, mais une règle « ask » dans les paramètres de l’agent correspond à cette action ; il demande donc quand même. Supprimez ou restreignez cette règle pour ne plus voir ces demandes.",
   "1d0de62afd4cec6a": "L’accès complet ignore les approbations, mais l’agent s’arrête quand même pour quelques contrôles de sécurité qui lui sont propres et qu’aucun paramètre ne peut ignorer, comme une suppression dont il ne peut pas vérifier le chemin. T4 Code ne peut pas les désactiver ; vérifiez donc la demande et approuvez-la si elle correspond à ce que vous attendez.",
   "1c7d050a23500052": [
@@ -10794,15 +10778,33 @@
     ]
   ],
   "45fefda8ed839d5d": "Impossible de synchroniser le fil.",
-  "11be6b5769d32470": [
+  "435de8cfdaf4f8f6": [
     [
-      "live"
-    ],
-    " agents sur ",
-    [
-      "total"
-    ],
-    " en cours"
+      "total",
+      "plural",
+      {
+        "one": [
+          [
+            "live"
+          ],
+          " agent sur ",
+          [
+            "total"
+          ],
+          " en cours"
+        ],
+        "other": [
+          [
+            "live"
+          ],
+          " agents sur ",
+          [
+            "total"
+          ],
+          " en cours"
+        ]
+      }
+    ]
   ],
   "fdef871fce25764a": [
     [
@@ -11004,6 +11006,22 @@
       }
     ]
   ],
+  "c9abb1f1d73b02f5": "Approbation de commande",
+  "477d148a74f0ac47": "Approbation de modification de fichier",
+  "869abeccaab20e89": "Approbation de lecture de fichier",
+  "aeb4576691e3b4e5": "Approbation d’autorisation d’app",
+  "d59f43c16eeb635a": "Approbation d’accès d’app",
+  "fbef236c3cf1675d": "Autoriser une fois",
+  "53ba69bbc26f9ad6": "Autoriser pour ce fil",
+  "29aad0c4404039a9": "Autoriser pour cette session",
+  "bf587ec07350b1ba": "Toujours autoriser pour cette session",
+  "3dcf75c8bedd5aa9": "Autoriser toutes les modifications pour cette session",
+  "24f078c46b1fd531": "Autoriser pour la session",
+  "a33947f17a81a235": "Approuver",
+  "9b21cb7d12ee73d7": "Refuser",
+  "b4707ca271ed6492": "Refuser",
+  "279589bd0a3d40a6": "Rejeter",
+  "c4a614427d045f96": "Annuler",
   "8b3732b19225bb15": "Bloom",
   "022a94448b375e6d": "Pixels",
   "6213b324f43d78a5": "Taches",
@@ -16799,6 +16817,7 @@
   "21eea487049664c8": "Ouvrir dans la vue principale",
   "c8f1a564df775b96": "Renommer",
   "59ae8adc37d6edc8": "Dupliquer",
+  "0d1065ad89bd06ba": "Fermer les onglets sélectionnés",
   "7e29158b49610cfd": "Fermer les autres",
   "05ae06c83ad342f6": "Fermer les onglets à droite",
   "fc132d5a92ccc858": "Tout fermer",
@@ -19091,10 +19110,9 @@
   "e7948a6f2bea1555": "Échec de l’annulation de l’archivage",
   "99a1e8b0fadf39c2": "Ce fil est le seul associé à ce worktree :",
   "82c8341b89d7abbf": "Supprimer aussi le worktree ?",
-  "3599d3336a5a308f": "Worktree supprimé, mais l’actualisation du statut Git a échoué",
-  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "0ee960d023f87dd9": "Cette connexion ne peut plus supprimer de worktrees.",
   "e0cbb5c79ac6b295": "Échec de la suppression du worktree",
+  "3599d3336a5a308f": "Worktree supprimé, mais l’actualisation du statut Git a échoué",
   "172d26ad9ab3c6e3": [
     "Impossible de supprimer ",
     [
@@ -21893,13 +21911,7 @@
   "e6e308f1b9da3bb9": "Mettez à jour le serveur T4 Code de cet environnement pour parcourir les pull requests.",
   "9d4dd7d1d3c2c1bf": "Tickets indisponibles",
   "f1f7a632b68e35da": "Mettez à jour le serveur T4 Code de cet environnement pour parcourir les tickets.",
-  "fb9a8ebb95dc3751": "Enregistré sur cet appareil",
-  "38c1697744ef934b": "Saisir manuellement",
-  "813b80a5f5f5b855": "Oublier",
-  "82a11eaa053d5000": "Approuver avec le mot de passe enregistré",
   "993dcd04611f9571": "Enregistrer de façon sécurisée",
-  "a704c039b8de1d09": "Mémoriser sur cet appareil pour approuver en un clic la prochaine fois",
-  "3d7bb338164c04e5": "Utiliser l’enregistré",
   "0d0ebe731397aaf5": "Sortie",
   "37369a29116b293b": "Retour aux sous-agents",
   "c4e024a0269050de": [
@@ -23041,22 +23053,6 @@
   "ab3eb29c2afd79f9": "Réponse requise",
   "bb587c71ad619254": "Impossible de charger les sous-agents",
   "56a3cb02e961194c": "Aucun sous-agent pour le moment",
-  "8843bf6d25e1adf2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " contrôles silencieux affichés"
-  ],
-  "4f43fd81d0de88d8": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " contrôles silencieux repliés"
-  ],
-  "bf109d7c6cf64ffe": "Replier",
-  "9d09a11ff4697af5": "Déplier",
   "0ee67c40e79362f8": "Dossier de travail introuvable",
   "32cfc1bf9dd250a7": "Changer le dossier du projet",
   "23e7449cfd05fb45": "Choisir un dossier",
@@ -35134,22 +35130,6 @@
   "97a623ff8f124677": "Un checkout du projet ou un nouveau worktree, avec le modèle choisi.",
   "c5883735186dbe90": "Sous forme de fil",
   "f280632a884eba1f": "Elle arrive dans la barre latérale comme un fil, comme toute autre exécution.",
-  "95f3a7ad59db26a2": [
-    [
-      "title"
-    ],
-    ", position ",
-    [
-      "position"
-    ],
-    " of ",
-    [
-      "count"
-    ],
-    "."
-  ],
-  "c501b5e4aff07468": "Reorder canceled.",
-  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
   "cb7082b43eca91e3": "Chargement des tâches planifiées…",
   "5c31830a0107114a": [
     "Supprimer « ",
@@ -35173,12 +35153,6 @@
     "Actions pour ",
     [
       "title"
-    ]
-  ],
-  "640ef61ba6165793": [
-    "Reorder ",
-    [
-      "item"
     ]
   ],
   "8b56e0605e19e3dc": "Exécution planifiée",
@@ -35557,6 +35531,30 @@
   "d75009ff8e9d41d5": "Personnalisé",
   "636bd8a40cf879c5": "Hérite",
   "3c99f6570374198e": "Par défaut",
+  "4a83e6aa0f812ca9": [
+    [
+      "summary"
+    ],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " remplacement de projet"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " remplacements de projet"
+        ]
+      }
+    ]
+  ],
   "0c12243b96d6ea87": [
     [
       "overrideSummary"
@@ -38929,8 +38927,6 @@
   "6a8eb002d70c2a5f": "Modèle par défaut",
   "467875da50db85b7": "nouveau fil projet fournisseur effort de raisonnement",
   "7faaa0f1c83fec5b": "secours agent fournisseur plus de quota nouveaux fils",
-  "d92184121a0077d9": "Passer à un compte avec du quota disponible",
-  "46986d51bed82042": "automatique compte fournisseur quota limite nouveaux fils",
   "6d8e3d01a4c7a48f": "nouveau fil mode d’exécution par défaut supervisé approbations acceptation auto des modifications accès complet",
   "07b88f0e514ec75b": "Jeu de couleurs",
   "814fc53dfb629524": "apparence clair sombre système mode",
@@ -38955,21 +38951,13 @@
   "11d55d2e33a6a8b3": "lignes longues blocs de code diffs aperçus de fichiers",
   "0a29678f5952bd2d": "droite latéral panneau diff modifications navigateur redimensionner taille chaque tous fils",
   "c545435b9a68df44": "combiner dépôts correspondants environnements barre latérale",
+  "36c7621ada1896ee": "Éléments de navigation",
+  "39194bef4bf64ce3": "masquer afficher barre latérale onglets pull requests tickets utilisation",
   "097214df6550b5b2": "trier projets barre latérale manuel créés récents",
   "f1057208d1899124": "reporter préréglages heures plus tard ce soir demain semaine prochaine rappel",
   "79cc709a153be9b7": "utilisation quota limite de débit réinitialisation réveil récupérer continuer",
   "97159b8f9c3349a4": "utilisation quota limite de débit réinitialisation récupérer continuer",
-  "4b7633215fa5791a": "Les agents voient les limites d’utilisation",
-  "e54f6898b39074e5": "utilisation quota limite de débit restant déléguer sous-agent mcp",
-  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
-  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
   "cac7d70a0cd22347": "masquer regrouper en cours surveillance fils boîte de réception barre latérale étagère",
-  "d7b3eb809150194e": "Working section position",
-  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
-  "03cf733b3765a294": "Remember model & mode per project",
-  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
-  "f8f1956d39c0d465": "Menu bar icon",
-  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
   "743dda5e37bdd614": "bêta dossiers arborescence de projets barre latérale classique",
   "5e44213d3518a6cd": "bêta groupe fils liés barre latérale machines ajouter à un groupe déplacer vers un groupe organiser par sujet projets forks sous-agents",
   "0fe6e693462795bc": "beta groupe fils teinte couleur fond surlignage barre latérale tint colour background",
@@ -38991,6 +38979,13 @@
   "53893f6abff70b43": "bêta rapide worktree extraction clone apfs copie sur écriture cache macos vitesse",
   "058e1fec997e39e2": "bêta base de données taille disque stockage nettoyage conservation outil sortie raisonnement",
   "7980d0b2268783f3": "envoyer microphone audio dictée destination parole voix stt transcription environnement machine consentement confidentialité cloud OpenAI Grok OpenRouter",
+  "e7099a2abf7a2773": "tts synthèse vocale parler lecture à voix haute voix lecture Grok OpenRouter ElevenLabs",
+  "261386581f512a13": "Fournisseur vocal",
+  "b4ce3aedbbaf7da7": "Modèle",
+  "b971c34c2a6001c1": "Vitesse",
+  "06159fe223ae0433": "Ignorer les blocs de code",
+  "c4bc14284dfb850e": "Aperçu",
+  "71c234bec79ffadf": "Synchronisation des mots",
   "3645943f4c91d7ff": "micro entrée audio appareil ordre priorité préféré",
   "a2fbf8687257120c": "parole voix clavier raccourci maintenir basculer auto",
   "4313846f0ecda368": "parole voix traduire anglais détection auto",
@@ -39031,14 +39026,6 @@
   "569646fa8c570d95": "empilé scindé côte à côte unifié vue en ligne",
   "03f05e395eb0ecad": "proactif ouvrir automatiquement sous-agents agents diff pull request pr panneau de droite agent fin",
   "4a474a930795b92a": "commande menu dollar $ slash /",
-  "ec4d9b53b083ef28": "@ mention threads",
-  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
-  "5983d9d5d84cdbe4": "@ mention machines",
-  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
-  "556359a12a66a0bf": "@ mention models",
-  "184514d820869541": "at mention @ menu models favorites search all composer",
-  "be3624f3599bfeba": "@ mention workspace files",
-  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
   "6f260bda07e34519": "zone de saisie texte enrichi tiptap gras italique markdown stylé wysiwyg",
   "6aa85bf2d9d5f5e1": "entrée retour commande ctrl multiligne prompt nouvelle ligne zone de saisie",
   "299583213d216715": "redimensionner réduire 2000px original pleine résolution photo capture envoi éditeur",
@@ -39047,8 +39034,6 @@
   "9c14669e3cb7e075": "clic fichier chemin puce aperçu boîte de dialogue popup modale panneau droit panneau latéral",
   "ab41235eeda43783": "installé cli versions plus récentes disponibles codex claude cursor grok fx kiro opencode copilot",
   "e53f6cbec5550e10": "reprendre en cours actif interrompu travail redémarrer redémarrage machine plantage mise à jour bureau automatiquement",
-  "89d78a05fbb43186": "Background server auto-update",
-  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
   "613eaeb9848690c9": "caffeinate veille empêcher rester éveillé alimentation portable capot inhiber",
   "97da9f198299a802": "équilibré performances économie batterie avancé git fetch fournisseur état actualisation hôte énergie surveillance inactif politique",
   "bd96d1be6b0a3e4e": "Nouveaux fils",
@@ -39064,18 +39049,11 @@
   "0c4d2d7a98d21e38": "demander avant fil second clic action en ligne",
   "897996e9c77ad677": "demander avant fil historique de discussion",
   "d5a157cc8a5c372f": "confirmation app de bureau quitter direct maintenir double clic appuyer deux fois",
-  "b5f9274cedb13d7d": "Swipe to navigate",
-  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
-  "93c5a69377a0e1ce": "Zoom à la molette",
-  "ac886975a73b7258": "zoom molette souris défilement commande cmd ctrl pincement trackpad agrandissement",
   "2446344cc0192553": "titres de fils générés gestion de versions contenu fournisseur par défaut",
   "d2f2aa0fd4e21fc9": "tab complete autocomplétion complétion prédire prochain prompt message claude codex texte fantôme",
   "d503b7b5c884e329": "titres de fils générés prompt style personnalisé nommage renommer régénérer",
-  "867d1d514e838787": "mcp outil inter-fils planifié prompt préfixe avis expéditeur traiter comme utilisateur personnalisé appareil client distant source",
   "4a586e2689f2d497": "à propos rechercher des mises à jour télécharger installer mettre à niveau version",
   "44d8a71d6a8af6ff": "canal de publication stable latest nightly préversion",
-  "488894c9b68517b1": "Mises à jour automatiques",
-  "be949bd90d3c2f5e": "automatique telecharger installer silencieux inactif planifier notifier manuel mise a jour",
   "57e546f4a6e5972e": "Commande t3",
   "53950e7deed2d40e": "cli terminal shell chemin installer ligne de commande",
   "91b2507cf21becbe": "App mobile",
@@ -39084,6 +39062,8 @@
   "52cc0414cbdbfbcf": "prise en main configuration premier lancement démarrer agents importer projets",
   "c3bdc69d53bbc007": "Politique de confidentialité",
   "160dd590e8960ea9": "privacy data legal",
+  "ae8232a856c7a755": "Export OpenTelemetry",
+  "4a235d1b7925d25e": "OTel OTLP télémétrie export points de terminaison journaux traces métriques Grafana",
   "ed563ada609c0b4a": "journaux traces processus historique des ressources échecs spans cpu mémoire",
   "6d39b0ef101b8992": "rapport bug problème t3 équipe envoyer retour agents outils automatique à ma demande",
   "5201b8c26ff58c79": "raccourcis clavier touches commandes associations json",
@@ -39144,15 +39124,13 @@
   "56530cce23d87a06": "Icône de l’environnement",
   "1101a5eddb2993e3": "machine glyphe barre latérale mac mini studio portable bureau serveur cloud vm",
   "5c848638dd4603b3": "désactiver activer serveur local agents distant uniquement redémarrer",
-  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
   "58a065da212cdd50": "Accès réseau",
   "9664d6196205ab00": "exposer backend distant appairage machine locale interfaces hôte redémarrer",
   "e40a92cba662a890": "serve magicdns point de terminaison distant sécurisé réseau",
-  "d9a99ba6a3809463": "Accès direct Tailscale",
-  "7353768f2a70b949": "tailnet direct ipv4 faible latence environnements liés bascule",
-  "924b4b9b08ce0af3": "Tailscale sign-in",
   "da569a02e37e8e7a": "windows sous-système linux distribution second serveur projets arrêter backend windows redémarrer wsl uniquement",
   "8e35418e7d8df684": "tunnel géré cloud autres appareils tunnels distants limite t3 chat",
+  "cbd886a9eb4918dc": "URL MCP",
+  "7d0153532b939385": "agents externes chatgpt claude codex hébergé bot oauth serveur adresse copier",
   "837fdf5088c8882a": "t3 connect appareils approuver refuser confiance révoquer code d’appairage sécurité compte",
   "8ff171e5aaff7018": "Conserver les webhooks hors ligne",
   "60669bf712200346": "webhook automatisations file d’attente hors ligne boîte aux lettres t3 connect",
@@ -42978,6 +42956,7 @@
   "eeb1387135b7fac1": "Délai dépassé en attendant la session authentifiée après l’amorçage.",
   "aee0d3fc14ca731a": "Saisissez un jeton d’appairage pour continuer.",
   "819c3ca502415a0b": "L’environnement local est désactivé.",
+  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
   "fc348dbddf4b3ad4": "Impossible de synchroniser les appareils avec Google Drive. Réessayez.",
   "1528c8c978635604": "Échec de la connexion à Google. Réessayez.",
   "dce1e0808de34886": "Reconnectez-vous pour actualiser vos appareils.",
@@ -43030,6 +43009,12 @@
   "79183ccad52902e4": "Saisie du terminal",
   "44d5235a44eca3e1": "Historique du terminal",
   "1d32c07064d34e6a": "Vitesse",
+  "fb9a8ebb95dc3751": "Enregistré sur cet appareil",
+  "38c1697744ef934b": "Saisir manuellement",
+  "813b80a5f5f5b855": "Oublier",
+  "82a11eaa053d5000": "Approuver avec le mot de passe enregistré",
+  "a704c039b8de1d09": "Mémoriser sur cet appareil pour approuver en un clic la prochaine fois",
+  "3d7bb338164c04e5": "Utiliser l’enregistré",
   "378baf0052fef265": [
     [
       "free"
@@ -43451,6 +43436,21 @@
     ]
   ],
   "921657839f047fa9": "Préremplir",
+  "95f3a7ad59db26a2": [
+    [
+      "title"
+    ],
+    ", position ",
+    [
+      "position"
+    ],
+    " of ",
+    [
+      "count"
+    ],
+    "."
+  ],
+  "c501b5e4aff07468": "Reorder canceled.",
   "4e5062ee07628835": "Auto privilégie Magpie lorsqu’il est disponible. Magpie uniquement ignore les vérifications natives de quota.",
   "948d1109c4f74870": "Magpie uniquement",
   "28bb2c8fef02149e": "Natif uniquement",
@@ -43471,6 +43471,7 @@
   "18aed33c8e7f7b3f": "Connexion au serveur de versions…",
   "22782545e1c6fa15": "Arrêt des services et redémarrage de T4 Code…",
   "cad44dd3db67f7ab": "Téléchargée et prête à redémarrer",
+  "488894c9b68517b1": "Mises à jour automatiques",
   "8aeddd79a03a939e": "Télécharger et notifier",
   "8a2987a9a3e57842": "When idle",
   "fe15c1ecffcfeb81": "Auto (idle, then continue)",
@@ -43485,8 +43486,47 @@
   "7abcb8005c471e4f": "Swipe horizontally with two fingers on a trackpad to go back or forward.",
   "1e8e07b9fc5b69a2": "Maintenez Commande ou Contrôle en faisant défiler pour zoomer la fenêtre. Les raccourcis clavier (⌘+, ⌘−, ⌘0) restent disponibles.",
   "46762a54d2e352f2": "Maintenez Contrôle en faisant défiler pour zoomer la fenêtre. Les raccourcis clavier (Ctrl+, Ctrl−, Ctrl0) restent disponibles.",
+  "1dc2272a6a012cfd": "Use the Up and Down arrow keys to move this task.",
+  "640ef61ba6165793": [
+    "Reorder ",
+    [
+      "item"
+    ]
+  ],
   "6f5bfe04ffa0bc77": "Préremplit la commande ACP locale de DeepSeek Harness.",
   "11766a744a63d1c6": "The provider update could not be started.",
+  "d92184121a0077d9": "Passer à un compte avec du quota disponible",
+  "46986d51bed82042": "automatique compte fournisseur quota limite nouveaux fils",
+  "4b7633215fa5791a": "Les agents voient les limites d’utilisation",
+  "e54f6898b39074e5": "utilisation quota limite de débit restant déléguer sous-agent mcp",
+  "8b98e8c8fea48ba8": "Switch to fallback model on usage limits",
+  "352c17e125a9f3af": "usage quota rate limit fallback switch provider agent auto restore reset",
+  "d7b3eb809150194e": "Working section position",
+  "ba7b549c2bcc680e": "top bottom running working threads sidebar position order",
+  "03cf733b3765a294": "Remember model & mode per project",
+  "4e44972ee502213c": "remember last model provider mode plan full access per project new thread",
+  "f8f1956d39c0d465": "Menu bar icon",
+  "fb4dc8ace142a316": "macOS tray status bar top menu bar icon working count",
+  "ec4d9b53b083ef28": "@ mention threads",
+  "b3bfb8c179726d12": "at mention @ menu threads sessions recent search composer",
+  "5983d9d5d84cdbe4": "@ mention machines",
+  "56de8b5847abce3f": "at mention @ menu machines environments linked search composer",
+  "556359a12a66a0bf": "@ mention models",
+  "184514d820869541": "at mention @ menu models favorites search all composer",
+  "be3624f3599bfeba": "@ mention workspace files",
+  "17b2d5d93ce4ec47": "at mention @ menu files folders workspace search composer",
+  "89d78a05fbb43186": "Background server auto-update",
+  "23a95f170e4026e3": "headless linux service auto update idle interval frequency terminal boot-service",
+  "b5f9274cedb13d7d": "Swipe to navigate",
+  "59d8685621fd619e": "two-finger horizontal trackpad gesture mouse wheel back forward thread history navigation",
+  "93c5a69377a0e1ce": "Zoom à la molette",
+  "ac886975a73b7258": "zoom molette souris défilement commande cmd ctrl pincement trackpad agrandissement",
+  "867d1d514e838787": "mcp outil inter-fils planifié prompt préfixe avis expéditeur traiter comme utilisateur personnalisé appareil client distant source",
+  "be949bd90d3c2f5e": "automatique telecharger installer silencieux inactif planifier notifier manuel mise a jour",
+  "66b6309620e4c5d9": "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
+  "d9a99ba6a3809463": "Accès direct Tailscale",
+  "7353768f2a70b949": "tailnet direct ipv4 faible latence environnements liés bascule",
+  "924b4b9b08ce0af3": "Tailscale sign-in",
   "5fd1464ec1c029ce": "@ mention menu",
   "983044665214ffb8": "Profil du bot",
   "201d23b39a70d0df": "Reprendre",
@@ -43713,6 +43753,22 @@
   "566bd45034e8eb90": "Exécuter une fois",
   "d65273cff3b1ce41": "Décisions récentes",
   "106944092f848bcb": "Afficher maintenant",
+  "8843bf6d25e1adf2": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " contrôles silencieux affichés"
+  ],
+  "4f43fd81d0de88d8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " contrôles silencieux repliés"
+  ],
+  "bf109d7c6cf64ffe": "Replier",
+  "9d09a11ff4697af5": "Déplier",
   "e3c437551a964a7d": "Could not inspect thread state.",
   "4fcca15c74e24685": "Could not archive and clean thread",
   "aaf8d3347f250eb2": "Could not delete thread",

@@ -10654,22 +10654,6 @@
   "cd0fd292769f4198": "Arquivo de hook",
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
-  "c9abb1f1d73b02f5": "Aprovação de comando",
-  "477d148a74f0ac47": "Aprovação de alteração de arquivo",
-  "869abeccaab20e89": "Aprovação de leitura de arquivo",
-  "aeb4576691e3b4e5": "Aprovação de permissão do app",
-  "d59f43c16eeb635a": "Aprovação de acesso do app",
-  "fbef236c3cf1675d": "Permitir uma vez",
-  "53ba69bbc26f9ad6": "Permitir nesta conversa",
-  "29aad0c4404039a9": "Permitir nesta sessão",
-  "bf587ec07350b1ba": "Sempre permitir nesta sessão",
-  "3dcf75c8bedd5aa9": "Permitir todas as edições nesta sessão",
-  "24f078c46b1fd531": "Permitir na sessão",
-  "a33947f17a81a235": "Aprovar",
-  "9b21cb7d12ee73d7": "Negar",
-  "b4707ca271ed6492": "Recusar",
-  "279589bd0a3d40a6": "Rejeitar",
-  "c4a614427d045f96": "Cancelar",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
   "1d0de62afd4cec6a": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O T4 Code não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
   "1c7d050a23500052": [
@@ -10894,15 +10878,33 @@
     ]
   ],
   "45fefda8ed839d5d": "Não foi possível sincronizar a thread.",
-  "11be6b5769d32470": [
+  "435de8cfdaf4f8f6": [
     [
-      "live"
-    ],
-    " de ",
-    [
-      "total"
-    ],
-    " agentes trabalhando"
+      "total",
+      "plural",
+      {
+        "one": [
+          [
+            "live"
+          ],
+          " de ",
+          [
+            "total"
+          ],
+          " agente trabalhando"
+        ],
+        "other": [
+          [
+            "live"
+          ],
+          " de ",
+          [
+            "total"
+          ],
+          " agentes trabalhando"
+        ]
+      }
+    ]
   ],
   "fdef871fce25764a": [
     [
@@ -11104,6 +11106,22 @@
       }
     ]
   ],
+  "c9abb1f1d73b02f5": "Aprovação de comando",
+  "477d148a74f0ac47": "Aprovação de alteração de arquivo",
+  "869abeccaab20e89": "Aprovação de leitura de arquivo",
+  "aeb4576691e3b4e5": "Aprovação de permissão do app",
+  "d59f43c16eeb635a": "Aprovação de acesso do app",
+  "fbef236c3cf1675d": "Permitir uma vez",
+  "53ba69bbc26f9ad6": "Permitir nesta conversa",
+  "29aad0c4404039a9": "Permitir nesta sessão",
+  "bf587ec07350b1ba": "Sempre permitir nesta sessão",
+  "3dcf75c8bedd5aa9": "Permitir todas as edições nesta sessão",
+  "24f078c46b1fd531": "Permitir na sessão",
+  "a33947f17a81a235": "Aprovar",
+  "9b21cb7d12ee73d7": "Negar",
+  "b4707ca271ed6492": "Recusar",
+  "279589bd0a3d40a6": "Rejeitar",
+  "c4a614427d045f96": "Cancelar",
   "8b3732b19225bb15": "Bloom",
   "022a94448b375e6d": "Pixels",
   "6213b324f43d78a5": "Manchas",
@@ -17701,25 +17719,6 @@
   "e45dcf348dd8213e": "Esta conexão não pode alterar threads.",
   "00fd39155f15d018": "O servidor deste ambiente ainda não permite concluir threads. Atualize o servidor para usar Concluir.",
   "1bc98082547bea7b": "Esta thread está trabalhando. Interrompa-a primeiro e tente novamente.",
-  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
-  "c81f48a1488d2e78": "Excluir thread?",
-  "64030fb4a166c441": [
-    "“",
-    [
-      "title"
-    ],
-    "” será excluída permanentemente, incluindo o histórico do terminal."
-  ],
-  "b380e2b9067dce82": "Excluir",
-  "b819d77858db25ab": [
-    "Its linked worktree (",
-    [
-      "label"
-    ],
-    ") will also be removed."
-  ],
-  "5158044c3a602c9e": "Its shared worktree will be kept for other threads.",
-  "b28663b11c47e780": "Delete & Clean",
   "d1d4186f433d5161": "Não foi possível restaurar o adiamento",
   "62665fcc9d0035d5": "Não foi possível desfazer o desafixar",
   "462b43405ff77a6b": "Não foi possível desfazer a conclusão",
@@ -17944,6 +17943,7 @@
       }
     ]
   ],
+  "c81f48a1488d2e78": "Excluir thread?",
   "67b15904fced4288": [
     [
       "count",
@@ -17965,6 +17965,13 @@
         ]
       }
     ]
+  ],
+  "64030fb4a166c441": [
+    "“",
+    [
+      "title"
+    ],
+    "” será excluída permanentemente, incluindo o histórico do terminal."
   ],
   "46d17a7af9b7dd41": [
     [
@@ -17988,6 +17995,7 @@
       }
     ]
   ],
+  "b380e2b9067dce82": "Excluir",
   "5fb8231d1d42c797": [
     [
       "count",
@@ -18631,6 +18639,26 @@
       }
     ]
   ],
+  "1fa5848811dcc79d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " arquivo visto oculto"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " arquivos vistos ocultos"
+        ]
+      }
+    ]
+  ],
   "a23040dd4c83ab42": [
     [
       "count",
@@ -18672,39 +18700,103 @@
     ]
   ],
   "31de93afb846448c": "Arquivos de teste incluídos",
-  "39d20c0681a7475a": [
+  "f7847c0b477ec483": [
     "Ver diff de ",
     [
       "path"
     ],
     ", ",
     [
-      "additions"
+      "additions",
+      "plural",
+      {
+        "=1": [
+          [
+            "additions"
+          ],
+          " adição"
+        ],
+        "other": [
+          [
+            "additions"
+          ],
+          " adições"
+        ]
+      }
     ],
-    " adições, ",
+    ", ",
     [
-      "deletions"
+      "deletions",
+      "plural",
+      {
+        "=1": [
+          [
+            "deletions"
+          ],
+          " exclusão"
+        ],
+        "other": [
+          [
+            "deletions"
+          ],
+          " exclusões"
+        ]
+      }
     ],
-    " exclusões, visualizado"
+    ", visualizado"
   ],
-  "279db454150dc083": [
+  "1e4d27a0e233f62a": [
     "Ver diff de ",
     [
       "path"
     ],
     ", ",
     [
-      "additions"
+      "additions",
+      "plural",
+      {
+        "=1": [
+          [
+            "additions"
+          ],
+          " adição"
+        ],
+        "other": [
+          [
+            "additions"
+          ],
+          " adições"
+        ]
+      }
     ],
-    " adições, ",
+    ", ",
     [
-      "deletions"
-    ],
-    " exclusões"
+      "deletions",
+      "plural",
+      {
+        "=1": [
+          [
+            "deletions"
+          ],
+          " exclusão"
+        ],
+        "other": [
+          [
+            "deletions"
+          ],
+          " exclusões"
+        ]
+      }
+    ]
   ],
   "c06689520944338f": "Revisar arquivos",
   "f6cda4f7a8ff1ba6": "Ocultar arquivos de teste",
+  "c4e6610982dd7794": "Ocultar arquivos vistos",
   "58e23a6b8c7566f8": "Filtrar arquivos da revisão",
+  "ede7243a4d410419": "Nenhum arquivo não visto carregado ainda",
+  "6aa91844c16ae98a": "Todos os arquivos estão ocultos",
+  "6f0b0faf488b3b8f": "Os arquivos vistos estão ocultos nesta revisão.",
+  "a66e08aae1c0df14": "Mostrar arquivos vistos",
   "e2806f0e024165ee": "Nenhum arquivo que não seja de teste carregado ainda",
   "3c85d83c78b8d9d5": "Só arquivos de teste foram alterados",
   "f23504b38c62f3f3": "Os arquivos de teste estão ocultos nesta revisão.",
@@ -19386,6 +19478,26 @@
             "count"
           ],
           " testes ocultos"
+        ]
+      }
+    ]
+  ],
+  "8b2ce8900d073683": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " visto oculto"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " vistos ocultos"
         ]
       }
     ]
@@ -21856,17 +21968,6 @@
   "5289ecdc32c9f73d": "Mostra a resposta quando o agente termina.",
   "edb858c509e59378": "Parágrafos concluídos",
   "4049cded13bd35e9": "Mostra cada parágrafo ou bloco de código assim que é concluído.",
-  "8a2987a9a3e57842": "When idle",
-  "370f9e47433b2864": "Stage updates in the background and restart only while the server is idle.",
-  "fe15c1ecffcfeb81": "Auto (idle, then continue)",
-  "0bf56eddf44a1722": "Prefer an idle window; if busy for hours and restart continuation is enabled, apply and resume.",
-  "830cff6cd71685a3": "Manual only",
-  "ee9bb7604b124206": "Disable automatic updates on headless background services.",
-  "51793704e1252cce": "Every 15 minutes",
-  "8ef52dfb6285131a": "Every 30 minutes",
-  "ea11cc4b2e5853c4": "Toda hora",
-  "e113540e3568fced": "Every 2 hours",
-  "1aba15d288267a0f": "Daily",
   "a0027242afc82925": "Os agentes não enviam feedback para a equipe do T3.",
   "67b629d0f2dcabdb": "Quando eu pedir",
   "0c642bfe7530bfda": "Quando você pede, vê um breve relatório e o envia se aprovar.",
@@ -21928,11 +22029,7 @@
   "cc219dda86f357ab": "Retoma as threads interrompidas após uma atualização ou reinicialização.",
   "ed2b58aa84b4ca1c": "Manter ativo enquanto os agentes trabalham",
   "6422aaf10e826a7a": "Impede que o computador entre em repouso enquanto os agentes trabalham. Fechar a tampa do notebook ainda o coloca em repouso.",
-  "89d78a05fbb43186": "Background server auto-update",
   "a3db588eaa8b5f79": "Applies to headless background services (`t3 service`). Desktop apps use desktop auto-update settings.",
-  "229d88d269d89a31": "Wait for active terminals",
-  "15af0688728fe60c": "Postpone automatic server restarts while a terminal is running a command.",
-  "8692b3e125042907": "Server update check frequency",
   "81db114dcfa23e26": "Feedback dos agentes",
   "84629ebbe25ce4a5": [
     "Feedback dos agentes · ",
@@ -22487,6 +22584,7 @@
       }
     ]
   ],
+  "ea11cc4b2e5853c4": "Toda hora",
   "86df38dc79ddadb3": [
     [
       "count",
@@ -23875,10 +23973,6 @@
       "host"
     ]
   ],
-  "1c8c9e70a08b4a49": "Salvo neste dispositivo",
-  "fe2704928c9f0189": "Esquecer",
-  "7f746c089ffbb140": "Lembrar neste dispositivo para aprovar com um clique na próxima vez",
-  "7418d8a839c123f3": "Usar salvo",
   "7a107d22578ec4fd": [
     "Referência de ",
     [
@@ -24304,10 +24398,37 @@
   ],
   "cf20397fb465d00d": "Escolha um branch de feature",
   "94518658fce7d46b": "Troque de branch antes de publicar as alterações deste rascunho.",
+  "b5140c5243da2f01": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Solicitações de alteração vinculadas",
+        "mr": "Merge requests vinculados",
+        "other": "Pull requests vinculados"
+      }
+    ]
+  ],
+  "44e4996990de19fe": [
+    [
+      "open"
+    ],
+    " abertos | ",
+    [
+      "linked"
+    ],
+    " vinculados"
+  ],
   "71c90c732af1b506": "Controles do Git",
+  "84d24bf68d37e3e5": "Worktrees de repositório",
+  "724655f2f371ad8d": "Diffs dos turnos",
+  "6903fa29c0537efd": "Diffs dos turnos e alterações do worktree",
   "95f83c7a8fca3def": "Mesclar de volta na origem",
+  "4cdb2df34a972b7a": "Leva o turno mais recente desta thread para a origem dela",
   "fede19a76d60aea1": "Continue on…",
   "40676cb9dd979252": "Mais",
+  "2a91e070e09c10f2": "Commit, branches, repositórios",
+  "0bd50ddaa62021e1": "Commit, arquivos, branches",
   "2a2fa55f8a6965af": "Objetivo",
   "a49ef781dc54ea85": "Copiar objetivo",
   "b647f53a6b1b9128": "Ícone",
@@ -24559,17 +24680,6 @@
       "project"
     ]
   ],
-  "b5140c5243da2f01": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Solicitações de alteração vinculadas",
-        "mr": "Merge requests vinculados",
-        "other": "Pull requests vinculados"
-      }
-    ]
-  ],
   "62f99ca5873199c0": [
     [
       "open"
@@ -24689,9 +24799,6 @@
     "?"
   ],
   "dbdf2bf688ab29ef": "Parar",
-  "dc68db7541d8e0a7": "Configurações do bot",
-  "c521a6c7b5f7b1ad": "Configurações do bot (pausado)",
-  "aa2b3721e9b2b77f": "Converter em bot",
   "aaefb2f83f151149": "Padrão",
   "0487e070e5500e83": "Legado",
   "d034ec1ac1e1d7ae": "Oculto",
@@ -25251,6 +25358,8 @@
   "f5deed8066f7edd5": "Mover para o grupo",
   "56b266bf0bdd0a1c": "Adicionar ao grupo",
   "675a7f43fe2f3eea": "Renomear",
+  "dc68db7541d8e0a7": "Configurações do bot",
+  "aa2b3721e9b2b77f": "Converter em bot",
   "be9c6f9e4e9bd781": "Transformar em projeto",
   "90b4f7b247511d54": "Copiar ID da thread",
   "76381aba1fa60acd": "Tente copiar esta thread novamente.",
@@ -26287,6 +26396,16 @@
   "a6f3ea3bc6ea439a": "Relay",
   "f16b2859911a0710": "Peer link",
   "050d3f17bdc875ca": "Attention",
+  "2f8a802e0df345fa": "Thread deleted; worktree was kept",
+  "b819d77858db25ab": [
+    "Its linked worktree (",
+    [
+      "label"
+    ],
+    ") will also be removed."
+  ],
+  "5158044c3a602c9e": "Its shared worktree will be kept for other threads.",
+  "b28663b11c47e780": "Delete & Clean",
   "1cddd78588e82fc5": "Chats",
   "e680f3baa388d993": "Pesquisar issues",
   "f86e230035fbc5eb": "Filtrar issues",
@@ -26985,6 +27104,20 @@
   "7489306a36fff015": "Conecte este ambiente para gerenciá-lo.",
   "3766e16fba431170": "Servidor",
   "893bb44a7b9c9094": "Atualizar",
+  "8a2987a9a3e57842": "When idle",
+  "370f9e47433b2864": "Stage updates in the background and restart only while the server is idle.",
+  "fe15c1ecffcfeb81": "Auto (idle, then continue)",
+  "0bf56eddf44a1722": "Prefer an idle window; if busy for hours and restart continuation is enabled, apply and resume.",
+  "830cff6cd71685a3": "Manual only",
+  "ee9bb7604b124206": "Disable automatic updates on headless background services.",
+  "51793704e1252cce": "Every 15 minutes",
+  "8ef52dfb6285131a": "Every 30 minutes",
+  "e113540e3568fced": "Every 2 hours",
+  "1aba15d288267a0f": "Daily",
+  "89d78a05fbb43186": "Background server auto-update",
+  "229d88d269d89a31": "Wait for active terminals",
+  "15af0688728fe60c": "Postpone automatic server restarts while a terminal is running a command.",
+  "8692b3e125042907": "Server update check frequency",
   "6fe02f72ebeedc56": "Configure",
   "7ff599ce2f4147af": "Branches e worktrees",
   "bd6c96d9e7947515": "Novo branch",
@@ -27184,12 +27317,6 @@
   ],
   "a8820c942835b549": "Remover desta thread",
   "91a95f78cd6ddb01": "O repositório continua rastreado pelo projeto",
-  "24686b45750bdb45": [
-    [
-      "terms"
-    ],
-    " vinculados"
-  ],
   "cd3933c4d1740135": "Worktree",
   "7c0f0a7a9d297cfa": "Atualizar status do repositório",
   "7972b771c0723991": "Não é um repositório Git",
@@ -27405,6 +27532,10 @@
       "model"
     ]
   ],
+  "1c8c9e70a08b4a49": "Salvo neste dispositivo",
+  "fe2704928c9f0189": "Esquecer",
+  "7f746c089ffbb140": "Lembrar neste dispositivo para aprovar com um clique na próxima vez",
+  "7418d8a839c123f3": "Usar salvo",
   "3810eda57e4cf9bb": "Mostrar modelos legados",
   "a146ee1d9ef69ff7": "Gerenciar modelos ocultos",
   "480f20e643e73358": "Atualizar modelos",
@@ -27424,6 +27555,7 @@
   "bff221736dc3a885": "Escolher arquivos",
   "d6515e16e908a762": "Tirar foto ou gravar vídeo",
   "bb79a7ca8beeecaf": "Adicionar segredo",
+  "c521a6c7b5f7b1ad": "Configurações do bot (pausado)",
   "1c5a07ee94fe292f": "Relatório diário dos bots",
   "d621a26cf037724a": "Relatório diário",
   "449d7c48b8113f6a": "Hoje",
