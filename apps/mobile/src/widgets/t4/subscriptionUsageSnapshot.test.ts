@@ -1,4 +1,10 @@
-import { applyServerProviderCheckStamps, applyUsageLimitSourceCheckStamps, serverProviderCheckStamps, usageLimitSourceCheckStamps, type ServerProvider } from "@t3tools/contracts/server";
+import {
+  applyServerProviderCheckStamps,
+  applyUsageLimitSourceCheckStamps,
+  serverProviderCheckStamps,
+  usageLimitSourceCheckStamps,
+  type ServerProvider,
+} from "@t3tools/contracts/server";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
@@ -183,7 +189,7 @@ describe("subscription widget snapshots", () => {
     expect(snapshot.providers[0]?.detail).toBe("Subscription remaining");
     expect(snapshot.providers[0]?.windows[0]?.remaining).toBe(20);
   });
-  it("includes Antigravity, Cursor, and Grok in configured order and filters Antigravity 3P limits by default", () => {
+  it("keeps provider order and honors per-account Antigravity quota selections", () => {
     const ag = provider({
       instanceId: ProviderInstanceId.make("antigravity"),
       driver: ProviderDriverKind.make("antigravity"),
@@ -194,7 +200,7 @@ describe("subscription widget snapshots", () => {
             id: "gemini-5h",
             kind: "session",
             label: "Gemini · 5-hour",
-            usedPercent: 20,
+            usedPercent: 19,
             resetsAt: "2026-09-05T14:30:00.000Z",
             windowDurationMins: 300,
           },
@@ -202,15 +208,21 @@ describe("subscription widget snapshots", () => {
             id: "gemini-weekly",
             kind: "weekly",
             label: "Gemini · Weekly",
-            usedPercent: 30,
+            usedPercent: 14,
             resetsAt: "2026-09-09T00:00:00.000Z",
             windowDurationMins: 10080,
+          },
+          {
+            id: "3p-5h",
+            kind: "session",
+            label: "Claude & GPT 5-hour",
+            usedPercent: 0,
           },
           {
             id: "3p-weekly",
             kind: "weekly",
             label: "Claude & GPT (shared) · Weekly",
-            usedPercent: 95,
+            usedPercent: 15,
           },
         ],
       },
@@ -236,7 +248,16 @@ describe("subscription widget snapshots", () => {
       deepLink,
       6,
       undefined,
-      { providerOrder: ["antigravity", "cursor", "codex", "grok"] },
+      {
+        providerOrder: ["antigravity", "cursor", "codex", "grok"],
+        displayPreferences: {
+          cards: {
+            antigravity: {
+              accounts: { "antigravity:private@example.com": { hiddenMetrics: ["3p-5h"] } },
+            },
+          },
+        },
+      },
     );
     expect(snapshot.providers.map((p) => p.driver)).toEqual([
       "antigravity",
@@ -245,22 +266,20 @@ describe("subscription widget snapshots", () => {
       "grok",
     ]);
     const agSnapshot = snapshot.providers[0]!;
-    expect(agSnapshot.windows.map((w) => w.id)).toEqual(["gemini-weekly", "gemini-5h"]);
+    expect(agSnapshot.windows.map((w) => [w.id, w.remaining])).toEqual([
+      ["gemini-weekly", 86],
+      ["gemini-5h", 81],
+      ["3p-weekly", 85],
+    ]);
     expect(agSnapshot.windows[0]?.paceTimeLeft).toBe(50);
     expect(agSnapshot.windows[0]?.durationMs).toBe(10080 * 60_000);
     expect(snapshot.text?.refresh).toContain("T4");
 
-    // Even when a third-party or sub-model bucket is more constrained, primary Gemini weekly still leads.
-    const withThirdParty = buildSubscriptionUsageSnapshot(
-      presentations([ag]),
-      deepLink,
-      6,
-      undefined,
-      { antigravityOwnModelsOnly: false },
-    );
-    expect(withThirdParty.providers[0]?.windows.map((w) => w.id)).toEqual([
+    const restored = buildSubscriptionUsageSnapshot(presentations([ag]), deepLink);
+    expect(restored.providers[0]?.windows.map((w) => w.id)).toEqual([
       "gemini-weekly",
       "gemini-5h",
+      "3p-5h",
       "3p-weekly",
     ]);
   });

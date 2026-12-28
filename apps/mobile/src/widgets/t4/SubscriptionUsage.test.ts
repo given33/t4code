@@ -300,8 +300,8 @@ describe("SubscriptionUsage iOS widget", () => {
         expect(serialized).toContain('"3d 5h"');
       }
       if (widgetFamily === "systemLarge") {
-        expect(serialized).not.toContain('"5-hour · 4h13m"');
-        expect(serialized).toContain('"Weekly · 3d 5h"');
+        expect(serialized).not.toContain('"5-hour 4h13m"');
+        expect(serialized).toContain('"Weekly 3d 5h"');
       }
     }
   });
@@ -469,7 +469,77 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(allExhaustedTree).toContain('{"$modifier":"foregroundStyle","value":"#ff3b30"}');
   });
 
-  it("renders 1-line optical 10.8pt rounded tiles with exact overlay pace needle, 3-line split single-hue capsules stripping Weekly prefix, and hides Antigravity 3P windows", () => {
+  const agWith3p: SubscriptionUsageSnapshot["providers"][number] = {
+    driver: "antigravity",
+    name: "Antigravity",
+    detail: "Subscription remaining",
+    expiresAt: now + 60 * 60_000,
+    totalWindows: 3,
+    windows: [
+      { id: "gemini-weekly", kind: "weekly", label: "Weekly", remaining: 86, reset: "" },
+      { id: "gemini-5h", kind: "session", label: "5-hour", remaining: 81, reset: "" },
+      { id: "3p-weekly", kind: "weekly", label: "Claude & GPT Weekly", remaining: 85, reset: "" },
+    ],
+  };
+
+  it("respects the period filter and updated Antigravity selections without mixing model families", () => {
+    const sharedSession = {
+      id: "3p-5h",
+      kind: "session" as const,
+      label: "Claude & GPT 5-hour",
+      remaining: 100,
+      reset: "",
+    };
+    const all = [...agWith3p.windows, sharedSession];
+    const render = (
+      windows: typeof agWith3p.windows,
+      period: "auto" | "session" | "weekly" | "both",
+      widgetFamily: "systemMedium" | "systemSmall" | "systemLarge" = "systemMedium",
+      grid = true,
+    ) =>
+      JSON.stringify(
+        SubscriptionUsage(
+          makeSnapshot([
+            { ...agWith3p, windows, totalWindows: windows.length },
+            ...(grid ? [coreProviders[0]!, coreProviders[3]!] : []),
+          ]),
+          {
+            widgetFamily,
+            colorScheme: "light",
+            widgetRenderingMode: "fullColor",
+            isLuminanceReduced: false,
+            date: new Date(now),
+            configuration: { period },
+          },
+        ),
+      );
+    const weekly = render(all, "weekly");
+    expect(weekly).toContain('"86"');
+    expect(weekly).toContain('"Claude & GPT W 85%"');
+    expect(weekly).not.toContain('"5h 81%"');
+    expect(weekly).not.toContain("Claude & GPT 5h");
+    const session = render(all, "session");
+    expect(session).toContain('"81"');
+    expect(session).toContain('"Claude & GPT 5h 100%"');
+    expect(session).not.toContain("Claude & GPT W");
+    const both = render(all, "both");
+    expect(both).toContain('"Claude & GPT 5h 100%"');
+    expect(both).toContain('"Claude & GPT W 85%"');
+    expect(render(agWith3p.windows.slice(0, 2), "auto")).not.toContain("Claude & GPT");
+    expect(render([agWith3p.windows[2]!], "auto")).toContain('"Claude & GPT W"');
+    const mixed = render(agWith3p.windows.slice(1), "auto");
+    expect(mixed).toContain('"85"');
+    expect(mixed).toContain('"Claude & GPT W"');
+    expect(mixed).toContain('"5h 81%"');
+    for (const family of ["systemSmall", "systemMedium", "systemLarge"] as const) {
+      const single = render(agWith3p.windows, "auto", family, false);
+      expect(single).toContain('"Claude & GPT W"');
+      expect(single).toContain('"85%"');
+      expect(single).not.toContain("Claude & GPT 5h");
+    }
+  });
+
+  it("renders 1-line optical 10.8pt rounded tiles with exact overlay pace needle, 3-line split capsules and selected Antigravity shared quotas", () => {
     const claudeThreeLine: SubscriptionUsageSnapshot["providers"][number] = {
       driver: "claudeAgent",
       name: "Claude",
@@ -502,18 +572,6 @@ describe("SubscriptionUsage iOS widget", () => {
           resetsAt: now + (3 * 60 + 52) * 60_000,
           durationMs: 5 * 60 * 60_000,
         },
-      ],
-    };
-    const agWith3p: SubscriptionUsageSnapshot["providers"][number] = {
-      driver: "antigravity",
-      name: "Antigravity",
-      detail: "Subscription remaining",
-      expiresAt: now + 60 * 60_000,
-      totalWindows: 3,
-      windows: [
-        { id: "gemini-weekly", kind: "weekly", label: "Weekly", remaining: 50, reset: "" },
-        { id: "gemini-5h", kind: "session", label: "5-hour", remaining: 97, reset: "" },
-        { id: "claude-weekly", kind: "other", label: "Claude Weekly", remaining: 12, reset: "" },
       ],
     };
     const codexSingle: SubscriptionUsageSnapshot["providers"][number] = {
@@ -562,8 +620,9 @@ describe("SubscriptionUsage iOS widget", () => {
     expect(
       serialized.indexOf('{"$modifier":"frame","value":{"width":1.8,"height":13.6}}'),
     ).toBeGreaterThan(serialized.indexOf('"cornerRadius":2.8'));
-    // Antigravity 3P Claude window must not leak into Antigravity's Medium cell.
-    expect(serialized).not.toContain('"Claude 12%"');
+    expect(serialized).toContain('"86"');
+    expect(serialized).toContain('"5h 81%"');
+    expect(serialized).toContain('"Claude & GPT W 85%"');
 
     // Past-reset 0% boundary (e.g. Antigravity 5h "已到重置时间") still renders its behind-bar pace needle at the leading edge.
     const agPastReset: SubscriptionUsageSnapshot["providers"][number] = {

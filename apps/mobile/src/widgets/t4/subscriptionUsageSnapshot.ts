@@ -104,7 +104,6 @@ export interface SubscriptionUsageSnapshot {
 
 export interface SubscriptionUsageSnapshotOptions {
   readonly providerOrder?: readonly string[];
-  readonly antigravityOwnModelsOnly?: boolean;
   readonly hiddenWindowKeys?: readonly string[];
   readonly displayPreferences?: UsageLimitsDisplayPreferences | undefined;
 }
@@ -351,7 +350,6 @@ function subscriptionUsageProps(
   const checked = accounts
     .filter((account) => driverSet.has(String(account.driver)))
     .map((account) => Date.parse(account.limits.checkedAt));
-  const antigravityOwnModelsOnly = options.antigravityOwnModelsOnly ?? true;
   return {
     checkedAt: checked.length > 0 && checked.every(Number.isFinite) ? Math.min(...checked) : 0,
     providers: drivers.map((driver) => {
@@ -369,7 +367,7 @@ function subscriptionUsageProps(
           expiresAt: 0,
           totalWindows: 0,
         };
-      const allVisibleWindows = displayLimitWindows(pool, { antigravityOwnModelsOnly });
+      const allVisibleWindows = displayLimitWindows(pool);
       const hiddenSet = new Set(options.hiddenWindowKeys ?? []);
       const unhiddenWindows =
         hiddenSet.size > 0
@@ -453,7 +451,6 @@ export function buildSubscriptionUsageSnapshot(
 ): SubscriptionUsageSnapshot {
   const cards = options.displayPreferences?.cards;
   const legacyHiddenSet = new Set(options.hiddenWindowKeys ?? []);
-  const antigravityOwnModelsOnly = options.antigravityOwnModelsOnly ?? true;
   const isCardHidden = (cardKey: string) =>
     cards?.[cardKey]?.hidden === true || (cardKey === "cursor" && cards?.grok?.hidden === true);
   const configuredDrivers = new Set(
@@ -498,7 +495,6 @@ export function buildSubscriptionUsageSnapshot(
         const sortedWindows = sortAccountUsageWindows(
           entry.account.account.limits.windows,
           driverKey,
-          { antigravityOwnModelsOnly },
         );
         const visibleWindows = resolveVisibleAccountWindows(
           sortedWindows,
