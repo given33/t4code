@@ -1108,11 +1108,12 @@ const readTailscaleServeRootHolders = (
   );
 
 // Read on every repair round, so it leaves out the peer list, which grows with the tailnet.
-const readCurrentMagicDnsName = readTailscaleOutput("status", [
+const readCurrentMagicDnsName = runTailscale(
   "status",
-  "--json",
-  "--peers=false",
-]).pipe(
+  ["status", "--json", "--peers=false"],
+  TAILSCALE_STATUS_TIMEOUT,
+  "passive",
+).pipe(
   Effect.flatMap(parseTailscaleStatus),
   Effect.map((status) => status.magicDnsName?.toLowerCase() ?? null),
 );
