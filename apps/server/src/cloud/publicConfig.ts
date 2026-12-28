@@ -49,21 +49,6 @@ function validateRelayUrl(value: string) {
     : Effect.succeed(relayUrl);
 }
 
-export function resolveRelayClientTracingConfig(
-  _env: Readonly<Record<string, string | undefined>> = process.env,
-  _fallback?: {
-    readonly tracesUrl: string;
-    readonly tracesDataset: string;
-    readonly tracesToken: string;
-  },
-): {
-  readonly tracesUrl: string;
-  readonly tracesDataset: string;
-  readonly tracesToken: string;
-} | null {
-  return null;
-}
-
 function makeRelayUrlConfig(fallback = buildTimeRelayUrl) {
   const runtimeConfig = Config.NonEmptyString("T3CODE_RELAY_URL");
   return (fallback ? runtimeConfig.pipe(Config.withDefault(fallback)) : runtimeConfig).pipe(

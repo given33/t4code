@@ -297,7 +297,7 @@ import {
   useEnvironmentSettings,
 } from "../hooks/useSettings";
 import { useNowMinute } from "../hooks/useNowMinute";
-import { useNowAfter } from "../hooks/useDeadline";
+import { useDeadlinePassed, useNowAfter, useNowAfterDeadlines } from "../hooks/useDeadline";
 import { usePanelAnimationSettings, usePanelPresence } from "../panelAnimations";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useWorktreeRepositoryChoices } from "../hooks/useWorktreeRepositoryChoices";
@@ -457,7 +457,7 @@ import {
   hasDismissedResumeCompaction,
   keptProviderTurns,
   latestProviderTurnTokenUsage,
-  shouldOfferResumeCompaction,
+  resumeCompactionAvailableAtMs,
 } from "@t3tools/client-runtime/state/context-window";
 import { MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME } from "./chat/draftHeroTransition";
 import {
@@ -513,6 +513,7 @@ import {
 } from "./ChatView.logic";
 
 const EMPTY_PROVIDERS: ServerProvider[] = [];
+const EMPTY_DEADLINES: ReadonlyArray<number> = [];
 const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
   "preparing",
   "queued",
@@ -1099,20 +1100,40 @@ export default function ChatView(props: ChatViewProps) {
         fallbackDraftProject ?? undefined,
       ).settings.defaultModelSelection
     : null;
+  const draftProviders = draftThread
+    ? (providersByEnvironment.get(draftThread.environmentId) ?? EMPTY_PROVIDERS)
+    : EMPTY_PROVIDERS;
+  const draftResolvedDefaultSelection = draftThread
+    ? (draftDefaultModelSelection ??
+      resolveProjectDefaultProviderModelSelection(draftProviders, settings, draftThread.projectId))
+    : null;
+  const draftFallbackResetDeadlines = (() => {
+    if (!draftThread || !draftResolvedDefaultSelection || !settings.fallbackModelSelection) {
+      return EMPTY_DEADLINES;
+    }
+    const deadlines: number[] = [];
+    for (const instanceId of [
+      draftResolvedDefaultSelection.instanceId,
+      settings.fallbackModelSelection.instanceId,
+    ]) {
+      const provider = draftProviders.find((entry) => entry.instanceId === instanceId);
+      for (const window of provider?.usageLimits?.windows ?? []) {
+        if ((window.usedPercent ?? 0) < 100 || !window.resetsAt) continue;
+        const resetsAtMs = Date.parse(window.resetsAt);
+        if (Number.isFinite(resetsAtMs)) deadlines.push(resetsAtMs);
+      }
+    }
+    return deadlines;
+  })();
+  const draftModelNowMs = useNowAfterDeadlines(draftFallbackResetDeadlines);
   const draftModelResolution = draftThread
     ? resolveNewThreadModelSelection({
-        defaultSelection:
-          draftDefaultModelSelection ??
-          resolveProjectDefaultProviderModelSelection(
-            providersByEnvironment.get(draftThread.environmentId) ?? [],
-            settings,
-            draftThread.projectId,
-          ),
+        defaultSelection: draftResolvedDefaultSelection,
         fallbackSelection: settings.fallbackModelSelection,
-        providers: providersByEnvironment.get(draftThread.environmentId) ?? [],
+        providers: draftProviders,
         settings,
         projectId: draftThread.projectId,
-        now: Date.parse(`${nowMinute}:00Z`),
+        now: draftModelNowMs,
       })
     : null;
   const draftFallback = draftModelResolution?.fallback ? draftModelResolution : null;
@@ -3152,7 +3173,7 @@ export default function ChatView(props: ChatViewProps) {
   const compactDisabled = compactThreadUnavailable || isWorking || missingWorkspace !== null;
   // The context window is the current conversation's, so neither a handoff destination nor
   // the fresh session armed by /clear inherits it.
-  const resumeCompactionTokens =
+  const resumeCompactionDeadlineMs =
     activeContextWindow &&
     pendingHandoff === null &&
     !freshSessionPending &&
@@ -3164,16 +3185,17 @@ export default function ChatView(props: ChatViewProps) {
     !nativeResumeCompactionDismissed &&
     !compactDisabled &&
     !hasHeldQueuedRuns &&
-    multipleModelSelections === null &&
-    shouldOfferResumeCompaction({
-      provider: selectedProvider,
-      usedTokens: activeContextWindow.usedTokens,
-      updatedAt: activeContextWindow.updatedAt,
-      promptCacheTtlMs: activeThreadLiveTokenUsage?.promptCacheTtlMs,
-      now: `${nowMinute}:00.000Z`,
-    })
-      ? activeContextWindow.usedTokens
+    multipleModelSelections === null
+      ? resumeCompactionAvailableAtMs({
+          provider: selectedProvider,
+          usedTokens: activeContextWindow.usedTokens,
+          updatedAt: activeContextWindow.updatedAt,
+          promptCacheTtlMs: activeThreadLiveTokenUsage?.promptCacheTtlMs,
+        })
       : null;
+  const resumeCompactionAvailable = useDeadlinePassed(resumeCompactionDeadlineMs);
+  const resumeCompactionTokens =
+    activeContextWindow && resumeCompactionAvailable ? activeContextWindow.usedTokens : null;
   const [fullHistoryThreadKeys, setFullHistoryThreadKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
   );

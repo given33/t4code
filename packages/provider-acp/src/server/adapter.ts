@@ -120,11 +120,15 @@ import {
   embeddedTerminalIdsFromSessionUpdate,
   extractMcpToolCallIdentity,
   findModelConfigOption,
+  makeAcpUnreadToolCalls,
   mergeToolCallState,
   parsePermissionRequest,
   parseSessionUpdateEvent,
   sessionUpdateIsReplay,
   toolCallVisibleOutputChanged,
+  unreadToolCallUpdate,
+  withTrackedChangedPaths,
+  withUnknownChangedPaths,
   withTrackedPermissionToolCall,
   type AcpPermissionRequest,
   type AcpPlanUpdate,
@@ -135,7 +139,9 @@ import {
 import {
   acpClientExecuteDisposition,
   acpMcpToolApprovalElicitationDisposition,
+  acpChangedPathsOfToolCall,
   acpPermissionDisposition,
+  mergeAcpChangedPaths,
   type AcpPermissionDisposition,
   makeAcpClientPolicyGrants,
   unknownRecord,
@@ -1772,7 +1778,7 @@ function resolvedPathInfo(
     for (const location of locations) {
       const path = unknownRecord(location)?.path;
       if (typeof path === "string" && path.trim().length > 0) {
-        return { path: path.trim(), fromQuery: false };
+        return { path, fromQuery: false };
       }
     }
   }
@@ -1780,7 +1786,7 @@ function resolvedPathInfo(
   for (const key of ["path", "filePath", "file_path", "url"]) {
     const candidate = rawInput?.[key];
     if (typeof candidate === "string" && candidate.trim().length > 0) {
-      return { path: candidate.trim(), fromQuery: false };
+      return { path: candidate, fromQuery: false };
     }
   }
   for (const key of ["query", "pattern"]) {
@@ -1793,7 +1799,7 @@ function resolvedPathInfo(
 }
 
 function pathFromToolCall(toolCall: AcpToolCallState): string | undefined {
-  return resolvedPathInfo(toolCall)?.path;
+  return resolvedPathInfo(toolCall)?.path.trim();
 }
 
 function acpBackendWebSearch(
@@ -2571,6 +2577,7 @@ function buildAcpStandardToolTurnItem(input: {
   }
   switch (toolCall.kind) {
     case "read": {
+      const readPath = resolvedPathInfo(toolCall)?.path;
       const viewedImagePath = viewedImagePreviewPath(path);
       return {
         ...base,
@@ -2579,10 +2586,10 @@ function buildAcpStandardToolTurnItem(input: {
         toolName: "Read",
         ...(viewedImagePath === undefined ? {} : { viewedImagePath }),
         input:
-          path === undefined ||
-          ["path", "filePath", "file_path"].some((key) => rawInputRecord?.[key] === path)
+          readPath === undefined ||
+          ["path", "filePath", "file_path"].some((key) => rawInputRecord?.[key] === readPath)
             ? (rawInputRecord ?? {})
-            : { ...rawInputRecord, path },
+            : { ...rawInputRecord, path: readPath },
         ...(rawOutput === undefined ? {} : { output: rawOutput }),
       };
     }
@@ -2655,13 +2662,11 @@ function buildAcpStandardToolTurnItem(input: {
       const diff = diffs.length === 1 ? diffs[0] : undefined;
       const snippet = acpToolCallSnippetEdit(diff);
       const fileName = path ?? nonEmptyText(diff?.path, toolCall.title ?? "File change");
-      // T4's runtime model predates `changedPaths`; read it defensively until the type lands.
-      const changedPaths = (toolCall as { changedPaths?: ReadonlyArray<string> }).changedPaths;
       const singleTarget =
         diffs.length <= 1 &&
-        Array.isArray(changedPaths) &&
-        changedPaths.length === 1 &&
-        changedPaths[0]?.trim() === fileName;
+        Array.isArray(toolCall.changedPaths) &&
+        toolCall.changedPaths.length === 1 &&
+        toolCall.changedPaths[0]?.trim() === fileName;
       const operation = !singleTarget
         ? undefined
         : toolCall.kind === "edit"
@@ -3297,6 +3302,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           context: ActiveAcpTurn,
           options?: { readonly allowIdle?: boolean; readonly rearmOnClear?: boolean },
         ) => Effect.Effect<void> = () => Effect.void;
+        const unreadToolCalls = makeAcpUnreadToolCalls();
         // session/load replays history before activeSessionId names the loaded session.
         const loadingSessionId = yield* Ref.make<string | null>(null);
         const contextUsageBySessionId = yield* Ref.make(
@@ -4504,6 +4510,21 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               }
             }),
           ).pipe(Effect.asVoid);
+        // A tool-call notification that was dropped may have named a path, so the calls it
+        // could describe are recorded before the next message is read.
+        const noteUndecodableNotification = Effect.fn("AcpAdapter.noteUndecodableNotification")(
+          function* (method: string, payload: unknown) {
+            const unread = unreadToolCallUpdate(method, payload);
+            if (unread === undefined) return;
+            const fromRootSession =
+              unread.sessionId === undefined ||
+              unread.sessionId === (yield* Ref.get(activeSessionId));
+            unreadToolCalls.add(
+              unread,
+              fromRootSession ? ((yield* Ref.get(activeTurn))?.tools.keys() ?? []) : [],
+            );
+          },
+        );
         const makeRuntimeInput = (
           runtimeGeneration: number,
           agentRequests: Set<string>,
@@ -4547,6 +4568,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                       agentRequests.add(requestId);
                     }),
                 }),
+            onUndecodableNotification: noteUndecodableNotification,
             onOutgoingResponseFailure: (requestId, error) =>
               Ref.modify(nativeResponseAcknowledgements, (current) => {
                 const entry = current.get(requestId);
@@ -8930,12 +8952,21 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                       ? update.content.patch?.text
                       : update.content.newText
                     : undefined;
-              if (text !== undefined) {
-                const previous = context.tools.get(update.toolCallId) ?? {
+              // A diff chunk names files the call changes; the tracked call keeps them for policy.
+              const chunkPaths = acpChangedPathsOfToolCall({ content: [update.content] });
+              const namesPaths = chunkPaths === "unknown" || chunkPaths.length > 0;
+              if (text !== undefined || namesPaths) {
+                const stored: AcpToolCallState = context.tools.get(update.toolCallId) ?? {
                   toolCallId: update.toolCallId,
                   status: "inProgress" as const,
                   data: { toolCallId: update.toolCallId },
                 };
+                const previous = namesPaths
+                  ? {
+                      ...stored,
+                      changedPaths: mergeAcpChangedPaths(stored.changedPaths, chunkPaths),
+                    }
+                  : stored;
                 // Text chunks extend the content list so a later content replacement still shows.
                 const next =
                   text === undefined
@@ -8954,7 +8985,9 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                             `${textFromUnknown(previous.data.content) ?? ""}${text}`,
                           )
                         : appendToolOutputText(previous, text);
-                if (context.liveCommandRows.has(next.toolCallId)) {
+                if (text === undefined || namesPaths) {
+                  yield* emitTool(context, next);
+                } else if (context.liveCommandRows.has(next.toolCallId)) {
                   // Unlike terminal chunks, content chunks have no upstream buffer limit.
                   // Leave space between trims to avoid copying the tail on every append.
                   yield* streamCommandOutput(
@@ -10050,10 +10083,30 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   : { ...params, options: flavor.answerablePermissionOptions(params) };
               const dispositionFor = (
                 policy: ProviderAdapter.ProviderAdapterRuntimePolicy,
-                request: EffectAcpSchema.RequestPermissionRequest = params,
+                request: EffectAcpSchema.RequestPermissionRequest,
               ) => (flavor.permissionDisposition ?? acpPermissionDisposition)(policy, request);
+              // Kiro leaves the kind off the permission request for a `tool_call` it already
+              // sent, so policy takes it and the call's changed paths from that tool. Tool ids
+              // are only unique within a session and these are the root session's tools, so
+              // callers pass no tool for another session's request.
+              const policyRequest = (knownTool: AcpToolCallState | undefined) =>
+                withTrackedChangedPaths(
+                  params.toolCall.kind == null &&
+                    knownTool?.kind !== undefined &&
+                    (params.subject?.type !== "command" || knownTool.kind === "execute")
+                    ? { ...params, toolCall: { ...params.toolCall, kind: knownTool.kind } }
+                    : params,
+                  unreadToolCalls.has(params.sessionId, params.toolCall.toolCallId)
+                    ? withUnknownChangedPaths(knownTool, params.toolCall.toolCallId)
+                    : knownTool,
+                );
+              const arrivalTool =
+                trackedTurn !== null && params.sessionId === (yield* Ref.get(activeSessionId))
+                  ? trackedTurn.tools.get(params.toolCall.toolCallId)
+                  : undefined;
               if (
-                (followsAgentWorkState && dispositionFor(latestRuntimePolicy) === "ask") ||
+                (followsAgentWorkState &&
+                  dispositionFor(latestRuntimePolicy, policyRequest(arrivalTool)) === "ask") ||
                 (postSettleContinuationEnabled && flavor.wakeOnDetachedRequest)
               ) {
                 if (!(yield* awaitRequestTurn(handlerGeneration)))
@@ -10065,18 +10118,13 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   const context = followsAgentWorkState
                     ? yield* Ref.get(activeTurn)
                     : yield* activeContext;
-                  // Kiro sends the tool's kind on its `tool_call` and leaves it
-                  // off the permission request for that call; take it from the
-                  // tool already seen under the same id so policy can tell a
-                  // read from a write.
-                  const knownKind = context?.tools.get(params.toolCall.toolCallId)?.kind;
                   const disposition = dispositionFor(
                     context?.input.runtimePolicy ?? latestRuntimePolicy,
-                    params.toolCall.kind == null &&
-                      knownKind !== undefined &&
-                      (params.subject?.type !== "command" || knownKind === "execute")
-                      ? { ...params, toolCall: { ...params.toolCall, kind: knownKind } }
-                      : params,
+                    policyRequest(
+                      params.sessionId === (yield* Ref.get(activeSessionId))
+                        ? context?.tools.get(params.toolCall.toolCallId)
+                        : undefined,
+                    ),
                   );
                   if (disposition !== "ask") {
                     const optionId =

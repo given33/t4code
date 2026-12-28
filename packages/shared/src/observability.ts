@@ -32,21 +32,6 @@ export interface SignalExport {
   readonly exportIntervalMs: number;
 }
 
-let generatedServiceInstanceId: string | undefined;
-
-/**
- * `service.instance.id` shared by every resource this process exports. Effect lets code
- * attributes beat `OTEL_RESOURCE_ATTRIBUTES`, so callers pass the operator's in to keep it winning.
- */
-export const processServiceInstanceId = (
-  operatorAttributes: Readonly<Record<string, string>> = {},
-): string => {
-  if (operatorAttributes["service.instance.id"]) return operatorAttributes["service.instance.id"];
-  // oxlint-disable-next-line effecttsgo/crypto-random-uuid -- Resources are built synchronously, outside any Effect.
-  generatedServiceInstanceId ??= crypto.randomUUID();
-  return generatedServiceInstanceId;
-};
-
 export const DEFAULT_SIGNAL_EXPORT: SignalExport = {
   protocol: "http/json",
   headers: undefined,
@@ -357,7 +342,7 @@ function truncateNestedValue(value: unknown): unknown {
 }
 
 /** Clones only when clamping; never mutates attributes shared with other tracers. */
-export function truncateTraceAttributes(attributes: TraceAttributes): TraceAttributes {
+function truncateTraceAttributes(attributes: TraceAttributes): TraceAttributes {
   let truncated: Record<string, unknown> | undefined;
   for (const [key, value] of Object.entries(attributes)) {
     if (typeof value === "string" && ALWAYS_TRUNCATED_TRACE_ATTRIBUTES.has(key)) {

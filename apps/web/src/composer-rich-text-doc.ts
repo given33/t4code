@@ -45,7 +45,6 @@ export {
   markdownToFlat,
   flatToPm,
   pmToFlat,
-  caretTakesMarksBefore,
   convertBulletItemToTask,
   serializedMarkdownOffset,
   stepCaretAcrossStyledEdge,

@@ -157,12 +157,6 @@ export const ISSUES_PANEL_REF = scopeThreadRef(
   ThreadId.make("issues-panel"),
 );
 
-/** The Workflows page's shared panel, which shows the open run. */
-export const WORKFLOWS_PANEL_REF = scopeThreadRef(
-  EnvironmentId.make("workflows-panel"),
-  ThreadId.make("workflows-panel"),
-);
-
 /**
  * The pull-request, issues and workflows pages' shared panels are session
  * state: reopening the app should show the list, not last session's tabs and detail fetches.
@@ -1842,6 +1836,15 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         ),
       }),
       migrate: migratePersistedRightPanelState,
+      onRehydrateStorage: () => (state) => {
+        for (const thread of Object.values(state?.byThreadKey ?? {})) {
+          for (const surface of thread.surfaces) {
+            if (surface.kind === "file") {
+              lastFileRevealRequestId = Math.max(lastFileRevealRequestId, surface.revealRequestId);
+            }
+          }
+        }
+      },
     },
   ),
 );

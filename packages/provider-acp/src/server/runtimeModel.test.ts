@@ -13,10 +13,12 @@ import {
   parseSessionUpdateEvent,
   sessionUpdateIsReplay,
   toolCallVisibleOutputChanged,
+  withTrackedChangedPaths,
   withTrackedPermissionToolCall,
+  withUnknownChangedPaths,
   type AcpToolCallState,
 } from "./runtimeModel.ts";
-import { acpPermissionDisposition } from "./clientPolicy.ts";
+import { acpChangedPathsOfToolCall, acpPermissionDisposition } from "./clientPolicy.ts";
 
 describe("AcpRuntimeModel", () => {
   it("parses session mode state from typed ACP session setup responses", () => {
@@ -784,6 +786,93 @@ describe("AcpRuntimeModel", () => {
       },
     );
     expect(withNormalizedToolCall.detail).toBe("browser.configureCacheRule");
+  });
+
+  const trackedToolCall = (
+    ...updates: ReadonlyArray<Record<string, unknown>>
+  ): AcpToolCallState | undefined => {
+    let tracked: AcpToolCallState | undefined;
+    for (const [index, update] of updates.entries()) {
+      // Shapes the wire accepts through the schema's open variants, so the types do not name them.
+      const notification = {
+        sessionId: "session-1",
+        update: {
+          sessionUpdate: index === 0 ? "tool_call" : "tool_call_update",
+          toolCallId: "tool-1",
+          ...(index === 0 ? { title: "Edit", kind: "edit" } : {}),
+          ...update,
+        },
+      } as EffectAcpSchema.SessionNotification;
+      for (const event of parseSessionUpdateEvent(notification).events) {
+        if ("toolCall" in event && event.toolCall !== undefined) {
+          tracked = mergeToolCallState(tracked, event.toolCall);
+        }
+      }
+    }
+    return tracked;
+  };
+  const idOnlyRequest: EffectAcpSchema.RequestPermissionRequest = {
+    sessionId: "session-1",
+    options: [{ optionId: "allow-once", name: "Allow once", kind: "allow_once" }],
+    toolCall: { toolCallId: "tool-1" },
+  };
+  const changedPathsWith = (
+    tracked: AcpToolCallState | undefined,
+    request: EffectAcpSchema.RequestPermissionRequest = idOnlyRequest,
+  ) => acpChangedPathsOfToolCall(withTrackedChangedPaths(request, tracked).toolCall);
+
+  it("gives an id-only permission request every path its tool call's notifications named", () => {
+    const tracked = trackedToolCall({
+      locations: [{ path: "/work/a.ts", line: 3 }],
+      content: [{ type: "diff", path: "/elsewhere/b.ts", newText: "b" }],
+      rawInput: { file_path: "/elsewhere/c.ts" },
+    });
+    expect(changedPathsWith(tracked)).toEqual(["/work/a.ts", "/elsewhere/b.ts", "/elsewhere/c.ts"]);
+    expect(
+      changedPathsWith(tracked, {
+        ...idOnlyRequest,
+        toolCall: { toolCallId: "tool-1", locations: [{ path: "/work/d.ts" }] },
+      }),
+    ).toEqual(["/work/d.ts", "/work/a.ts", "/elsewhere/b.ts", "/elsewhere/c.ts"]);
+    expect(withTrackedChangedPaths(idOnlyRequest, undefined)).toBe(idOnlyRequest);
+    expect(withTrackedChangedPaths(idOnlyRequest, trackedToolCall({}))).toBe(idOnlyRequest);
+  });
+
+  it("makes the paths of a tool call with a dropped notification unknown", () => {
+    const tracked = trackedToolCall({ locations: [{ path: "/work/a.ts" }] });
+    expect(changedPathsWith(tracked)).toEqual(["/work/a.ts"]);
+    expect(changedPathsWith(withUnknownChangedPaths(tracked, "tool-1"))).toBe("unknown");
+    // A tool call none of whose notifications was read is unknown too.
+    expect(changedPathsWith(withUnknownChangedPaths(undefined, "tool-1"))).toBe("unknown");
+    expect(
+      changedPathsWith(withUnknownChangedPaths(undefined, "tool-1"), {
+        ...idOnlyRequest,
+        toolCall: { toolCallId: "tool-1", locations: [{ path: "/work/d.ts" }] },
+      }),
+    ).toBe("unknown");
+  });
+
+  it("keeps a tracked tool call's earlier paths when a later update replaces or clears them", () => {
+    const replaced = trackedToolCall(
+      { locations: [{ path: "/elsewhere/a.ts" }] },
+      { locations: [{ path: "/work/a.ts" }] },
+    );
+    expect(replaced?.data.locations).toEqual([{ path: "/work/a.ts" }]);
+    expect(changedPathsWith(replaced)).toEqual(["/elsewhere/a.ts", "/work/a.ts"]);
+
+    const cleared = trackedToolCall(
+      { locations: [{ path: "/elsewhere/a.ts" }], rawInput: { path: "/elsewhere/b.ts" } },
+      { locations: null, rawInput: null, content: null },
+      { status: "in_progress" },
+    );
+    expect(cleared?.data.locations).toEqual([]);
+    expect(changedPathsWith(cleared)).toEqual(["/elsewhere/a.ts", "/elsewhere/b.ts"]);
+
+    const added = trackedToolCall(
+      { locations: [{ path: "/work/a.ts" }] },
+      { content: [{ type: "diff", path: "/elsewhere/b.ts", newText: "b" }] },
+    );
+    expect(changedPathsWith(added)).toEqual(["/work/a.ts", "/elsewhere/b.ts"]);
   });
 
   it("bounds an oversized cumulative tool_call_update content buffer to a tail window", () => {

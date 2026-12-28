@@ -1,3 +1,4 @@
+import { projectsWithRepository } from "@t3tools/shared/repositoryProjects";
 import {
   CommandId,
   MessageId,
@@ -9,10 +10,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
-import {
-  matchProjectsByRepositoryIdentity,
-  repositoryGroupingKeyOf,
-} from "@t3tools/contracts/environment";
+import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
 import {
   OrchestrationV2RemoteTaskChild,
   OrchestrationV2Subagent,
@@ -278,9 +276,7 @@ const make = Effect.gen(function* () {
       });
     }
     const candidates = yield* listRemoteProjects;
-    const matched = matchProjectsByRepositoryIdentity(identity, candidates);
-    const activeMatches = matched.filter((project) => project.archivedAt == null);
-    const matches = activeMatches.length > 0 ? activeMatches : matched;
+    const matches = projectsWithRepository(candidates, identity);
     if (matches.length === 1) {
       if (
         callerIsCompany &&

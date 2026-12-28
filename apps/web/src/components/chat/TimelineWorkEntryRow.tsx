@@ -95,7 +95,7 @@ import {
   thoughtPreviewDirection,
   thoughtPreviewMarkdown,
 } from "./TimelineWorkEntryRow.logic";
-import { inspectorHasDetail } from "./V2ItemInspector.logic";
+import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 
 export function useThreadReadTarget(entry: TimelineWorkEntry, environmentId: EnvironmentId) {
   const rawThreadId = threadReadTargetId(entry);
@@ -386,27 +386,31 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       ? workEntry.structuredPayload.message
       : null;
   const labelRef = useRef<HTMLSpanElement>(null);
-  const [noticeCutOff, setNoticeCutOff] = useState(false);
-  const [fileNameCutOff, setFileNameCutOff] = useState(false);
+  const [labelCutOff, setLabelCutOff] = useState(false);
+  const isReasoning = workEntry.itemType === "reasoning";
+  const questionHeading = workEntry.questionAnswer
+    ? getQuestionTextPreview(workEntry.questionAnswer)
+    : "";
+  const previewText =
+    isReasoning && expanded
+      ? workEntry.toolLifecycleStatus === "inProgress"
+        ? gt`Thinking`
+        : gt`Thought`
+      : questionHeading || (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m));
+  const item = workEntry.projectedItem?.item;
+  const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
   // An opened edit row wraps a cut-off file name, since its panel no longer repeats the path.
-  const opensFileName = expanded && workEntry.projectedItem?.item.type === "file_change";
+  const opensFileName = expanded && item?.type === "file_change";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- only layout knows whether the label fits on one line
   useLayoutEffect(() => {
     const label = labelRef.current;
-    if (!label) return;
-    const measureNotice = noticeMessage !== null;
-    const measureFileName = opensFileName && !fileNameCutOff;
-    if (!measureNotice && !measureFileName) return;
-    const measure = () => {
-      const cutOff = label.scrollWidth > label.clientWidth;
-      if (measureNotice) setNoticeCutOff(cutOff);
-      if (measureFileName) setFileNameCutOff(cutOff);
-    };
+    const measures = labelOnly ? !expanded : opensFileName && !labelCutOff;
+    if (!label || !measures || !previewText) return;
+    const measure = () => setLabelCutOff(label.scrollWidth > label.clientWidth);
     measure();
     return observeResize(label, measure);
-  }, [noticeMessage, opensFileName, fileNameCutOff]);
-  const fileNameWrapLabel = opensFileName && fileNameCutOff;
-  const selectableLabel = fileNameWrapLabel || opensFileName;
+  }, [labelOnly, expanded, opensFileName, labelCutOff, previewText]);
+  const labelUncut = expanded && (labelOnly || (opensFileName && labelCutOff));
   const onInitialOutputReady = () => {
     if (groupView) groupView.onContentReady?.(workEntry.id);
     else if (groupAnchorKey !== undefined) {
@@ -420,14 +424,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       ctx.onToggleWorkEntry(groupAnchorKey, !next, workEntry.id);
     if (next) expandedEntries.add(workEntry.id);
     else expandedEntries.delete(workEntry.id);
-    if (!next && workEntry.projectedItem?.item.type === "file_change") setFileNameCutOff(false);
+    if (!next && workEntry.projectedItem?.item.type === "file_change") setLabelCutOff(false);
     setExpanded(next);
   };
-  const failureItem = workEntry.projectedItem?.item;
   const pendingApproval =
-    failureItem?.type === "approval_request"
-      ? ctx.pendingApprovals.get(failureItem.requestId)
-      : undefined;
+    item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
   const notice = workEntry.structuredPayload;
   // The sign-in that finishes a server an agent added for the user; other notices stay rows.
@@ -446,10 +447,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       />
     );
   }
-  if (failureItem?.type === "error" && failureItem.status === "failed") {
-    const warning = failureItem.failure.class === "usage_limit";
-    const resetAt = failureItem.failure.resetAt;
-    const verificationUrl = failureItem.failure.verificationUrl;
+  if (item?.type === "error" && item.status === "failed") {
+    const warning = item.failure.class === "usage_limit";
+    const resetAt = item.failure.resetAt;
+    const verificationUrl = item.failure.verificationUrl;
     // The reset time is the viewer's local time; naming the zone keeps it
     // unambiguous. Both read the zone now, since the device's can change.
     const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -462,10 +463,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         : gt`Usage limit reached.`
       : workEntry.label;
     const retryRunId =
-      failureItem.runId !== null &&
-      retryableWorkspacePreparationRunIds.has(failureItem.runId) &&
-      failureItem.failure.code === ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE
-        ? failureItem.runId
+      item.runId !== null &&
+      retryableWorkspacePreparationRunIds.has(item.runId) &&
+      item.failure.code === ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE
+        ? item.runId
         : null;
     return (
       <WorkLogRow
@@ -497,7 +498,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       >
         {!warning ? (
           <p className="ms-7.5 whitespace-pre-wrap break-words py-1 text-sm leading-relaxed text-foreground/80">
-            {failureItem.failure.message}
+            {item.failure.message}
           </p>
         ) : null}
         {verificationUrl !== undefined ? (
@@ -542,18 +543,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     showWarningIndicator || showDestructiveRowStyle
       ? undefined
       : (workEntry.toolIcon ?? workEntry.toolSource?.icon ?? serverIcon);
-  const isReasoning = workEntry.itemType === "reasoning";
   const payload = workEntry.structuredPayload;
   const questionAnswerQuestions = userInputRequestQuestions(payload);
-  const questionHeading = workEntry.questionAnswer
-    ? getQuestionTextPreview(workEntry.questionAnswer)
-    : "";
-  const previewText =
-    isReasoning && expanded
-      ? workEntry.toolLifecycleStatus === "inProgress"
-        ? gt`Thinking`
-        : gt`Thought`
-      : questionHeading || (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m));
   const thoughtPreview =
     isReasoning && !expanded ? sliceThoughtPreviewSource(workEntry.detail ?? previewText) : null;
   const answerPreview = workEntry.questionAnswer
@@ -618,14 +609,14 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             m,
           )
       : null;
-  const item = workEntry.projectedItem?.item;
   // Only a notice's summary names its threads; a question can repeat a thread's title by chance.
   const threadNames =
     item?.type === "notification"
       ? splitThreadNames(previewText, relatedThreads)
       : { parts: [previewText], unnamed: relatedThreads };
   // Every name in the label is a link, so none may be cut off.
-  const wrapLabel = fileNameWrapLabel || threadNames.parts.length > 1;
+  const wrapLabel = labelUncut || threadNames.parts.length > 1;
+  const selectableLabel = labelUncut || opensFileName;
   const commandNotice =
     !wrapLabel && item?.type === "notification" && item.summary === previewText
       ? commandNotificationLabel(item)
@@ -638,10 +629,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     item !== undefined &&
     (turnItemNeedsDetailFetch(item) ||
       (fileRead && item.type === "dynamic_tool" && item.output != null));
-  // A notice's details repeat its row, so it expands only to show text the row cuts off.
-  const canExpandProjectedItem =
-    (noticeMessage === null || noticeCutOff) &&
-    (plainOutput !== undefined
+  const canExpandProjectedItem = labelOnly
+    ? expanded || labelCutOff
+    : plainOutput !== undefined
       ? Boolean(plainOutput || viewedImage || workEntry.questionAnswer || showsPlainToolOutput)
       : item === undefined
         ? canExpand
@@ -649,7 +639,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           ? Boolean(
               workEntry.detail?.trim() || (item.type === "reasoning" && item.textOmitted === true),
             )
-          : Boolean(viewedImage || workEntry.questionAnswer || inspectorHasDetail(item)));
+          : Boolean(viewedImage || workEntry.questionAnswer || inspectorHasDetail(item));
   const iconWrapperClass = cn(
     "flex size-4 items-center justify-center",
     showWarningIndicator
@@ -911,6 +901,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       {expanded && isReasoning ? <ReasoningTraceContent entries={[workEntry]} /> : null}
       {expanded &&
       !isReasoning &&
+      !labelOnly &&
       !workEntry.questionAnswer &&
       canExpandProjectedItem &&
       (expandedBody ||

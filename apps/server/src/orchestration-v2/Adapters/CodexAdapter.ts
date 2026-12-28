@@ -37,6 +37,7 @@ import {
   codexAppServerEnvironment,
   codexDefaultReasoningEffortOverride,
   makeCodexPluginSkillsReady,
+  resolveCodexAppServerArgs,
 } from "../../provider/CodexProvider.ts";
 import {
   codexRateLimitsToUpdate,
@@ -188,7 +189,7 @@ import {
   shouldPersistProviderEvent,
 } from "../../provider/EventNdjsonLogger.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import { codexAppServerArgs, resolveCodexLaunchArgs } from "../../provider/codexLaunchArgs.ts";
+import { resolveCodexLaunchArgs } from "../../provider/codexLaunchArgs.ts";
 import { withVendorCliInstallPath } from "@t3tools/provider-core/server/instanceEnvironment";
 import { mergeAgentProviderEnvironment } from "@t3tools/provider-core/server/nonInteractiveEnvironment";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
@@ -2473,9 +2474,16 @@ export const openCodexAppServerClient: (
     ...codexAppServerEnvironment(input.environment),
     ...(input.settings.homePath ? { CODEX_HOME: input.settings.homePath } : {}),
   };
+  const binaryPath = input.settings.binaryPath || "codex";
+  const args = yield* resolveCodexAppServerArgs({
+    binaryPath,
+    launchArgs: resolveCodexLaunchArgs(input.settings.launchArgs, input.environment),
+    cwd: yield* HostProcess.WorkingDirectory,
+    environment,
+  }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
   const { command, unit } = yield* makeCodexAppServerSpawnCommand({
-    command: input.settings.binaryPath || "codex",
-    args: codexAppServerArgs(resolveCodexLaunchArgs(input.settings.launchArgs, input.environment)),
+    command: binaryPath,
+    args,
     env: environment,
     threadId: input.threadId,
   }).pipe(Effect.provideService(AgentScope, agentScope));

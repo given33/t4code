@@ -61,10 +61,6 @@ export const sendsInClear = (url: string | URL) => {
 export const sendsInClearOutsideLan = (url: URL) =>
   sendsInClear(url) && !isRfc1918LanAddress(url.hostname);
 
-/** The origins a link made over `primary` keeps: an encrypted link never drops to plain LAN http. */
-export const keptOrigins = (primary: string, origins: ReadonlyArray<string>) =>
-  sendsInClear(primary) ? origins : origins.filter((origin) => !sendsInClear(origin));
-
 interface TailnetRow {
   readonly environment_id: string;
   readonly link_secret_name: string;

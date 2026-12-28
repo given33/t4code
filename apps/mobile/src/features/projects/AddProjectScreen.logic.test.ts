@@ -3,7 +3,8 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { newTaskFlowKey } from "../threads/new-task-flow-state";
-import { chooserDraftKey, resolveAddProjectEnvironment } from "./AddProjectScreen.logic";
+import { resolveAddProjectEnvironment } from "@t3tools/client-runtime/operations/projects";
+import { chooserDraftKey } from "./AddProjectScreen.logic";
 
 const ENVIRONMENT_A = EnvironmentId.make("environment-a");
 const ENVIRONMENT_B = EnvironmentId.make("environment-b");

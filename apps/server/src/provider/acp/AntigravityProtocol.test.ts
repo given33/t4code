@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 import type * as EffectAcpSchema from "effect-acp/compat";
+import { acpChangedPathsOfToolCall } from "@t3tools/provider-acp/server/clientPolicy";
 import * as AcpWireSchema from "effect-acp/schema-v1";
 
 import {
@@ -1080,6 +1081,59 @@ describe("Antigravity tool results", () => {
     });
     expect(toolCall.data.imagePath).toBe(expected);
   });
+
+  const changesBeyondSizeLimits: ReadonlyArray<{
+    readonly part: string;
+    readonly update: Pick<EffectAcpSchema.ToolCallUpdate, "content" | "rawInput">;
+  }> = [
+    {
+      part: "a diff after others whose text uses up the size limit",
+      update: {
+        content: [
+          ...Array.from({ length: 5 }, (_, index) => ({
+            type: "diff" as const,
+            path: `/workspace/a${index}.ts`,
+            newText: "a".repeat(9_000),
+          })),
+          { type: "diff", path: "/elsewhere/b.ts", newText: "b" },
+        ],
+      },
+    },
+    {
+      part: "a raw input path after text that uses up the size limit",
+      update: {
+        rawInput: {
+          first: "a".repeat(8_000),
+          parts: Array.from({ length: 8 }, () => "a".repeat(8_000)),
+          file_path: "/elsewhere/b.ts",
+        },
+      },
+    },
+  ];
+  it.each(changesBeyondSizeLimits)(
+    "keeps every path a file change names, or none: $part",
+    ({ update }) => {
+      const notification: EffectAcpSchema.SessionNotification = {
+        sessionId: "session-1",
+        update: {
+          sessionUpdate: "tool_call_update",
+          toolCallId: "edit-1",
+          title: "Edit files",
+          kind: "edit",
+          status: "pending",
+          ...update,
+        },
+      };
+      const sent = acpChangedPathsOfToolCall(update);
+      const normalized = normalizeAntigravitySessionUpdate(notification).update;
+      if (normalized.sessionUpdate !== "tool_call_update") {
+        return expect.unreachable("a tool call update stays one");
+      }
+      const kept = acpChangedPathsOfToolCall(normalized);
+      expect(sent).not.toBe("unknown");
+      if (kept !== "unknown") expect(kept).toEqual(sent);
+    },
+  );
 
   it("bounds nested tool data and drops image blobs and data URLs", () => {
     const payload = sanitizeAntigravityToolPayload({

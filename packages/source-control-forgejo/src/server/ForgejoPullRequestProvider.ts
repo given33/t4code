@@ -30,7 +30,9 @@ import {
   ForgejoStatus,
   ForgejoLabel,
   ForgejoReaction,
+  ForgejoTimelineEvent,
   FORGEJO_REACTIONS,
+  forgejoAutoMergeScheduled,
   forgejoChangeRequest,
   forgejoActor,
   forgejoComment,
@@ -74,6 +76,8 @@ const CAPABILITIES: PullRequestCapabilities = {
   reviewers: { request: true, listCandidates: true, searchCandidates: false },
   edit: { changeRequest: true, comment: true },
 };
+/** Timeline rows read before giving up on finding the latest auto-merge event. */
+const TIMELINE_LIMIT = 500;
 const USER_SEARCH_LIMIT = 50;
 const ForgejoUserSearch = Schema.Struct({
   data: Schema.optional(Schema.NullOr(Schema.Array(ForgejoUser))),
@@ -330,6 +334,26 @@ export const make = Effect.gen(function* () {
         return Result.isSuccess(decoded) ? Effect.succeed(decoded.success) : getPull(input);
       }),
     );
+  /** Undefined when the timeline is too long to reach its end, or the server has none to read. */
+  const readAutoMerge = Effect.fn("ForgejoPullRequestProvider.readAutoMerge")(
+    function* (input: ProviderRepositoryRef & { readonly number: number }) {
+      const { items, truncated } = yield* page(
+        { ...input, path: `${issuePath(input)}/timeline` },
+        // Forgejo sends null for an event it cannot render, such as a reference to a deleted issue.
+        Schema.NullOr(ForgejoTimelineEvent),
+        TIMELINE_LIMIT,
+      );
+      return truncated
+        ? undefined
+        : forgejoAutoMergeScheduled(items.filter((item) => item !== null));
+    },
+    Effect.catchTags({
+      PullRequestProviderError: (error) =>
+        Effect.logWarning("could not read Forgejo auto-merge state", { error }).pipe(
+          Effect.as(undefined),
+        ),
+    }),
+  );
   const merge = Effect.fn("ForgejoPullRequestProvider.merge")(function* (
     input: ProviderRepositoryRef & {
       readonly number: number;
@@ -525,9 +549,14 @@ export const make = Effect.gen(function* () {
         [getPull(input), getRepo(input), getViewer(input)],
         { concurrency: 3 },
       );
-      const checks = yield* readChecks(input, pr);
+      const summary = forgejoChangeRequest(pr);
+      const [checks, autoMergeEnabled] = yield* Effect.all(
+        [readChecks(input, pr), summary.state === "open" ? readAutoMerge(input) : Effect.undefined],
+        { concurrency: 2 },
+      );
       return {
-        ...forgejoChangeRequest(pr),
+        ...summary,
+        ...(autoMergeEnabled === undefined ? {} : { autoMergeEnabled }),
         headSha: pr.head.sha,
         mergeCommitSha: pr.merge_commit_sha || null,
         mergedBy: forgejoActor(pr.merged_by),

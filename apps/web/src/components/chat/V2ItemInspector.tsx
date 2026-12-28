@@ -31,7 +31,6 @@ import { cn } from "../../lib/utils";
 import { useDiffThemeName } from "../../lib/diffRendering";
 import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { useTurnItemDetail } from "../../state/queries";
-import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { Button } from "../ui/button";
 import ChatMarkdown from "../ChatMarkdown";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
@@ -49,6 +48,7 @@ import { ShellCommandBlock } from "./ShellCommandBlock";
 import { useInitialOutputReady, type TurnItemSource } from "./timelineRowContext";
 import {
   fileReadNotFoundText,
+  fileChangeInspectorPaths,
   fileSearchInspectorShowsPattern,
   labelNamesFile,
 } from "./V2ItemInspector.logic";
@@ -371,14 +371,12 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
     streamsOutput,
   );
   const item = fetched.item;
+  const filePaths =
+    item.type === "file_change" ? fileChangeInspectorPaths(item, props.workspaceRoot) : null;
   const showFileChangeCounts =
     item.type === "file_change" && (item.additions !== undefined || item.deletions !== undefined);
-  const fileChangePath =
-    item.type === "file_change"
-      ? formatWorkspaceRelativePath(item.fileName, props.workspaceRoot)
-      : null;
   const rowNamesFile =
-    fileChangePath !== null && labelNamesFile(props.rowLabel ?? "", fileChangePath);
+    filePaths?.filePath != null && labelNamesFile(props.rowLabel ?? "", filePaths.filePath);
   const outputState = fetched.output;
   useInitialOutputReady(streamsOutput || outputState.pending, props.onInitialOutputReady);
   const showsOutputStatus =
@@ -440,12 +438,13 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
         </ShellCommandBlock>
       ) : null}
 
-      {item.type === "file_change" ? (
+      {item.type === "file_change" && filePaths ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             {/* Skipped only when the row's label names the file and the panel shows something else. */}
-            {!(rowNamesFile && (showFileChangeCounts || props.onOpenToolDiff)) ? (
-              <span className="font-mono text-muted-foreground">{fileChangePath}</span>
+            {filePaths.filePath &&
+            !(rowNamesFile && (showFileChangeCounts || props.onOpenToolDiff)) ? (
+              <span className="font-mono text-muted-foreground">{filePaths.filePath}</span>
             ) : null}
             {showFileChangeCounts ? (
               <span
@@ -479,16 +478,10 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
           {item.status === "failed" && item.diffStr?.trim() ? (
             <StructuredValue value={item.diffStr} />
           ) : null}
-          {item.changes !== undefined && item.changes.length > 0 ? (
+          {filePaths.lines.length > 0 ? (
             <ul className="space-y-1 font-mono text-muted-foreground">
-              {item.changes.map((change) => (
-                <li key={JSON.stringify([change.operation, change.oldPath, change.path])}>
-                  {change.operation} {change.oldPath ? `${change.oldPath} → ` : ""}
-                  {formatWorkspaceRelativePath(change.path, props.workspaceRoot)}
-                  {change.fileType || change.mimeType
-                    ? ` (${[change.fileType, change.mimeType].filter(Boolean).join(", ")})`
-                    : ""}
-                </li>
+              {filePaths.lines.map(({ key, text }) => (
+                <li key={key}>{text}</li>
               ))}
             </ul>
           ) : null}

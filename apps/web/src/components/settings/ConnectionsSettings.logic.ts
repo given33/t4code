@@ -1,20 +1,12 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { mSource, msg } from "gt-react";
 
-import { isLocalLoopbackHost, isWildcardHost } from "@t3tools/shared/hostClassification";
-import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
+import { getPairingTokenFromUrl } from "@t3tools/shared/remote";
 import { readHostedPairingRequest } from "../../hostedPairing";
 import type { MessageResolver } from "../../i18n/messages";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
-import type { TimestampFormat } from "@t3tools/contracts/settings";
-import {
-  AuthTerminalOperateScope,
-  AuthTerminalReadScope,
-  type AuthClientMetadata,
-  type AuthGrantScope,
-  type ServerAuthPolicy,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AuthClientMetadata, ServerAuthPolicy } from "@t3tools/contracts/auth";
 import type {
   DesktopBridge,
   DesktopServerExposureState,
@@ -28,25 +20,6 @@ import {
   getDesktopUpdateDownloadedVersion,
   resolveDesktopUpdateButtonAction,
 } from "../desktopUpdate.logic";
-
-/** Keep terminal:read with terminal:operate to avoid creating unseen shells on every script run. */
-export function togglePairingScopeSelection(
-  current: ReadonlyArray<AuthGrantScope>,
-  scope: AuthGrantScope,
-  checked: boolean,
-): ReadonlyArray<AuthGrantScope> {
-  const without = (scopes: ReadonlyArray<AuthGrantScope>) =>
-    scopes.filter((currentScope) => currentScope !== scope);
-  if (!checked) {
-    return scope === AuthTerminalReadScope
-      ? without(current).filter((currentScope) => currentScope !== AuthTerminalOperateScope)
-      : without(current);
-  }
-  const next = [...without(current), scope];
-  return scope === AuthTerminalOperateScope && !next.includes(AuthTerminalReadScope)
-    ? [...next, AuthTerminalReadScope]
-    : next;
-}
 
 type WslEnableBridge = Pick<DesktopBridge, "setWslBackendEnabled" | "setWslDistro" | "setWslOnly">;
 
@@ -158,29 +131,6 @@ export function resolveLocalVersionStatusLabel(
       : resolve(msg("Update failed"));
   }
   return resolve(msg("Up to date"));
-}
-
-export type QrEndpointOption = {
-  readonly id: string;
-  /** Stable per endpoint type, not unique; used only to match the saved default. */
-  readonly preferenceKey: string;
-  readonly qrShareable: boolean;
-};
-
-export function selectQrEndpointOption<T extends QrEndpointOption>(
-  options: ReadonlyArray<T>,
-  selectedId: string | null,
-  defaultPreferenceKey: string | null,
-): T | null {
-  return (
-    (selectedId !== null ? options.find((option) => option.id === selectedId) : undefined) ??
-    (defaultPreferenceKey !== null
-      ? options.find((option) => option.preferenceKey === defaultPreferenceKey)
-      : undefined) ??
-    options.find((option) => option.qrShareable) ??
-    options[0] ??
-    null
-  );
 }
 
 export async function applyWslEnableSelection(input: {
@@ -358,45 +308,6 @@ export function isServerNetworkAccessible(input: {
 
 function isTailscaleHttpsEndpoint(endpoint: AdvertisedEndpoint): boolean {
   return endpoint.id.startsWith("tailscale-magicdns:");
-}
-
-export function resolveCurrentOriginPairingUrl(
-  credential: string,
-  currentHref: string = window.location.href,
-): string | null {
-  const url = new URL("/pair", currentHref);
-  // The packaged desktop window loads from t3code://app, which no other device can open.
-  if (
-    (url.protocol !== "http:" && url.protocol !== "https:") ||
-    isLocalLoopbackHost(url.hostname) ||
-    isWildcardHost(url.hostname)
-  ) {
-    return null;
-  }
-  // Every `.localhost` name resolves to loopback (RFC 6761), so it names the scanning device.
-  if (/(?:^|\.)localhost\.?$/u.test(url.hostname)) return null;
-  // WHATWG URL serializes IPv4-mapped IPv6 loopback (127.0.0.0/8) and wildcard (0.0.0.0) in hex.
-  if (/^\[::ffff:(?:7f[\da-f]{2}:|0:0\]$)/u.test(url.hostname)) return null;
-  return setPairingTokenOnUrl(url, credential).toString();
-}
-
-/** An explicit choice while it is listed, else the primary, else a connected environment. */
-export function resolveAccessEnvironmentId(input: {
-  readonly primaryEnvironmentId: EnvironmentId | null;
-  readonly environments: ReadonlyArray<{
-    readonly environmentId: EnvironmentId;
-    readonly connected: boolean;
-  }>;
-  readonly selected: EnvironmentId | null;
-}): EnvironmentId | null {
-  const isListed = (environmentId: EnvironmentId | null) =>
-    input.environments.some((environment) => environment.environmentId === environmentId);
-  if (isListed(input.selected)) return input.selected;
-  if (isListed(input.primaryEnvironmentId)) return input.primaryEnvironmentId;
-  return (
-    (input.environments.find((environment) => environment.connected) ?? input.environments[0])
-      ?.environmentId ?? null
-  );
 }
 
 /** How a T3 Connect device describes itself. It can say anything, so the code is what to trust. */

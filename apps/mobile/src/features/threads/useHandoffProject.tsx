@@ -1,3 +1,4 @@
+import { projectsWithRepository } from "@t3tools/shared/repositoryProjects";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import {
   getCloneDirectoryName,
@@ -8,10 +9,7 @@ import {
   AuthSourceControlWriteScope,
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ProjectId, TurnItemId } from "@t3tools/contracts/baseSchemas";
-import {
-  matchProjectsByRepositoryIdentity,
-  type ScopedThreadRef,
-} from "@t3tools/contracts/environment";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ThreadHandoffProjectChoice } from "@t3tools/contracts/rpc";
 import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import { useGT } from "gt-react-native";
@@ -57,12 +55,10 @@ export function useHandoffProject(
   // Never auto-pick a single local match when the server explicitly required manual selection
   // (for example, an older server that truncated project scanning without returning projectChoices).
   const requireExplicitSelection = options?.requireExplicitSelection === true;
-  const allMatches =
+  const matches =
     source?.repositoryIdentity && !projectChoices && !requireExplicitSelection
-      ? matchProjectsByRepositoryIdentity(source.repositoryIdentity, synced)
+      ? projectsWithRepository(synced, source.repositoryIdentity)
       : [];
-  const activeMatches = allMatches.filter((project) => project.archivedAt == null);
-  const matches = activeMatches.length > 0 ? activeMatches : allMatches;
   const defaultProject =
     options?.defaultProjectId === undefined
       ? undefined

@@ -1,5 +1,8 @@
 import { OrchestrationV2UserInputQuestion } from "@t3tools/contracts/orchestrationV2";
-import { ProviderApprovalOption, ProviderUserInputAnswers } from "@t3tools/contracts/providerPolicy";
+import {
+  ProviderApprovalOption,
+  ProviderUserInputAnswers,
+} from "@t3tools/contracts/providerPolicy";
 import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import { UserInputQuestion } from "@t3tools/contracts/providerRuntime";
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/filePreview";
@@ -13,6 +16,11 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as AcpWireSchema from "effect-acp/schema-v1";
+
+import {
+  ACP_RAW_INPUT_PATH_KEYS,
+  acpChangedPathsOfToolCall,
+} from "@t3tools/provider-acp/server/clientPolicy";
 
 import type {
   AcpAdapterFlavor,
@@ -698,6 +706,34 @@ function withoutT3McpToolSummary(
   return stripAntigravityToolSummary(rawInput);
 }
 
+/** Stands in for a content entry the size limits removed or cut, so its paths read as unknown. */
+const UNREAD_TOOL_CONTENT = { type: "_t3_unknown", originalType: "unread", raw: null } as const;
+
+function namesSamePaths(
+  sent: { readonly content: ReadonlyArray<unknown> },
+  kept: { readonly content: ReadonlyArray<unknown> },
+): boolean {
+  const sentPaths = acpChangedPathsOfToolCall(sent);
+  const keptPaths = acpChangedPathsOfToolCall(kept);
+  if (sentPaths === "unknown" || keptPaths === "unknown") return sentPaths === keptPaths;
+  return (
+    sentPaths.length === keptPaths.length &&
+    sentPaths.every((path, index) => path === keptPaths[index])
+  );
+}
+
+/** The bounded raw input with each path the agent sent put back, or blanked when it is too long. */
+function withSentRawInputPaths(sent: unknown, bounded: unknown): unknown {
+  if (!Predicate.isObject(sent) || !Predicate.isObject(bounded)) return bounded;
+  const paths: Record<string, string> = {};
+  for (const key of ACP_RAW_INPUT_PATH_KEYS) {
+    const path = sent[key];
+    if (path === undefined || path === null || path === bounded[key]) continue;
+    paths[key] = typeof path === "string" && path.length <= TOOL_TEXT_LIMIT ? path : "";
+  }
+  return { ...bounded, ...paths };
+}
+
 /** Keeps an in-flight command untruncated until `normalizeAntigravityToolCall` saves it for approval cards. */
 function withSentPendingCommand(
   sent: unknown,
@@ -735,7 +771,11 @@ export function normalizeAntigravitySessionUpdate(
       decodeToolCallContent(sanitizeToolValue(entry, contentBudget, 0)),
     );
     // ACP v1 subagent `session` content has no compat shape; drop it as before v1.35.
-    return decoded === undefined || decoded.type === "session" ? [] : [decoded];
+    const kept = decoded === undefined || decoded.type === "session" ? [] : [decoded];
+    // The size limits may drop an entry or cut its path; what is left is not the whole change.
+    return namesSamePaths({ content: [entry] }, { content: kept })
+      ? kept
+      : [...kept, UNREAD_TOOL_CONTENT];
   });
   const meta = sanitizeAntigravityToolPayload(update._meta);
   return {
@@ -747,7 +787,10 @@ export function normalizeAntigravitySessionUpdate(
         ? {
             rawInput: withSentPendingCommand(
               update.rawInput,
-              sanitizeAntigravityToolPayload(withoutT3McpToolSummary(update)),
+              withSentRawInputPaths(
+                update.rawInput,
+                sanitizeAntigravityToolPayload(withoutT3McpToolSummary(update)),
+              ),
               update.status,
             ),
           }

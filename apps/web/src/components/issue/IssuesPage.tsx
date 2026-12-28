@@ -4,6 +4,7 @@ import {
   groupIssues,
   holdIssuePages,
   issueCursorsForHost,
+  issueMoreFailureForHost,
   issueFilterScopes,
   issueTrackerKey,
   createIssuePageRereader,
@@ -718,21 +719,12 @@ export function IssuesPage() {
               </p>
             ) : null}
             {group.rows.map((row, index) => {
-              const key = issueEntryKey(row);
-              const selected =
-                renderedSurface?.kind === "issue" &&
-                renderedSurface.environmentId === row.environmentId &&
-                issueEntryKey({
-                  ...renderedSurface,
-                  host: renderedSurface.host ?? "",
-                  projectId: renderedSurface.projectId as ProjectId,
-                }) === key;
               return (
-                <Fragment key={`${row.environmentId}:${key}`}>
+                <Fragment key={`${row.environmentId}:${issueEntryKey(row)}`}>
                   {index > 0 ? <Separator /> : null}
                   <IssueRow
                     entry={row}
-                    selected={selected}
+                    selected={row === panelListEntry}
                     showScope={showScope}
                     showTracker={showTracker}
                     {...(capableEnvironments.length > 1 && environmentLabels.has(row.environmentId)
@@ -745,7 +737,8 @@ export function IssuesPage() {
               );
             })}
             {group.more.map((environmentId) => {
-              const moreFailure = held.get(environmentId)?.moreFailure ?? null;
+              const page = held.get(environmentId);
+              const moreFailure = page ? issueMoreFailureForHost(page, group.tracker.host) : null;
               return (
                 <Fragment key={environmentId}>
                   {moreFailure === null ? null : (

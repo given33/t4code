@@ -915,7 +915,7 @@ export function modelPreferencesMigrationPatch(
       };
 }
 
-export function modelFavoriteEntryKey(provider: ProviderInstanceId, model: string): string {
+function modelFavoriteEntryKey(provider: ProviderInstanceId, model: string): string {
   return `${provider}:${model}`;
 }
 

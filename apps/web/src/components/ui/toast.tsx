@@ -5,6 +5,7 @@ import { msg, useGT } from "gt-react";
 import {
   useEffect,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ComponentPropsWithoutRef,
   type KeyboardEvent,
@@ -36,6 +37,7 @@ import {
   shouldRenderThreadScopedToast,
 } from "./toast.logic";
 import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
+import { getEmbeddedToastThreadRef, subscribeEmbeddedToastThreadRef } from "./toastHelpers";
 import { useWorkingThreadPopout } from "~/threadPopoutStore";
 import { PortalContainerContext } from "./portal-container";
 import { SharedTooltipTrigger } from "./shared-tooltip";
@@ -520,6 +522,11 @@ function useActiveThreadRefFromRoute(): ScopedThreadRef | null {
   const activeDraftSession = useComposerDraftStore((store) =>
     routeTarget?.kind === "draft" ? store.getDraftSession(routeTarget.draftId) : null,
   );
+  const embeddedThreadRef = useSyncExternalStore(
+    subscribeEmbeddedToastThreadRef,
+    getEmbeddedToastThreadRef,
+    () => null,
+  );
 
   if (routeTarget?.kind === "server") {
     return routeTarget.threadRef;
@@ -530,7 +537,7 @@ function useActiveThreadRefFromRoute(): ScopedThreadRef | null {
       threadId: activeDraftSession.threadId,
     };
   }
-  return null;
+  return embeddedThreadRef;
 }
 
 function ThreadToastVisibleAutoDismiss({
