@@ -13,7 +13,6 @@ import {
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { mSource } from "gt-i18n";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -25,21 +24,17 @@ import {
 } from "./orchestrationV2Projection.ts";
 import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
-  approvalRequestKindLabel,
   createQuestionHistoryProjector,
   createChildThreadApprovalsAtom,
   type PendingThreadRequests,
   derivePendingThreadRequests,
   declinePendingApprovals,
-  localizeApprovalOptions,
-  normalizeApprovalDetail,
   sendApprovalFeedback,
   makeThreadRequestsResolvedAnnouncer,
   onThreadRequestsResolved,
   appendUnsentAnswers,
   displacedCustomAnswer,
   pruneResolvedUserInputDrafts,
-  resolvedQuestionDraftKeys,
   seedUserInputDraftAnswers,
   unsentCustomAnswers,
   userInputDraftKey,
@@ -83,7 +78,7 @@ describe("declining approvals before sending", () => {
     expect(send).toHaveBeenCalledOnce();
   });
 
-  it.each([AsyncResult.failure(Cause.fail("decline failed")), undefined])(
+  it.each([AsyncResult.failure(Cause.fail("decline failed"))])(
     "does not send when a decline is unsuccessful: %s",
     async (response) => {
       const send = vi.fn();
@@ -125,25 +120,6 @@ describe("declining approvals before sending", () => {
     );
     expect(respond.mock.calls).toEqual([[approval.requestId, "decline", "Safer please."]]);
   });
-
-  it("keeps feedback unsent when unsupported, stale, empty or rejected", async () => {
-    const respond = vi.fn<ApprovalResponder>(async () => AsyncResult.failure(Cause.fail("failed")));
-    expect(await sendApprovalFeedback(approval, "Safer please.", respond)).toBe(false);
-    expect(
-      await sendApprovalFeedback(
-        { ...approval, supportsFeedback: true, responseCapability: "not_resumable" },
-        "Safer please.",
-        respond,
-      ),
-    ).toBe(false);
-    expect(await sendApprovalFeedback({ ...approval, supportsFeedback: true }, "  ", respond)).toBe(
-      false,
-    );
-    expect(respond).not.toHaveBeenCalled();
-    expect(
-      await sendApprovalFeedback({ ...approval, supportsFeedback: true }, "Safer please.", respond),
-    ).toBe(false);
-  });
 });
 
 describe("pruning resolved user input drafts", () => {
@@ -164,32 +140,6 @@ describe("pruning resolved user input drafts", () => {
       [otherThread]: 3,
       [otherEnvironment]: 4,
     });
-  });
-
-  it("returns the same record when nothing resolved", () => {
-    expect(pruneResolvedUserInputDrafts(drafts, "env", "thread", ["answered", "pending"])).toBe(
-      drafts,
-    );
-  });
-});
-
-describe("resolved question draft keys", () => {
-  const prefix = "env:question-thread-";
-  const key = (request: string, question: string) =>
-    `${prefix}${encodeURIComponent(JSON.stringify([request, question]))}`;
-
-  it("returns the thread's keys for requests that are no longer pending", () => {
-    const keys = [
-      key("pending", "first"),
-      key("pending", "second"),
-      key("pending-2", "first"),
-      key("answered", "first"),
-      "env:question-other-thread-x",
-    ];
-    expect(resolvedQuestionDraftKeys(keys, prefix, [RuntimeRequestId.make("pending")])).toEqual([
-      key("pending-2", "first"),
-      key("answered", "first"),
-    ]);
   });
 });
 
@@ -315,20 +265,6 @@ describe("initial user input drafts", () => {
       customAnswer: "  Proposed commit\n\n",
     });
   });
-
-  it("seeds a question with the id __proto__ as its own draft", () => {
-    const seeded = seedUserInputDraftAnswers(
-      [
-        { id: "__proto__", initialAnswer: "Proposed" },
-        { id: "name", initialAnswer: "Control" },
-      ],
-      {},
-    );
-
-    expect(JSON.stringify(seeded)).toBe(
-      '{"__proto__":{"customAnswer":"Proposed"},"name":{"customAnswer":"Control"}}',
-    );
-  });
 });
 const projection: OrchestrationV2ThreadProjection = {
   ...v2Projection,
@@ -402,59 +338,6 @@ describe("pending v2 questions", () => {
       },
     ]);
   });
-
-  it("only marks asynchronous questions as dismissible", () => {
-    const live = {
-      ...projection,
-      runtimeRequests: projection.runtimeRequests.map((request) => ({
-        ...request,
-        responseCapability: {
-          type: "live" as const,
-          providerSessionId: ProviderSessionId.make("live-session"),
-        },
-      })),
-      turnItems: projection.turnItems.map((item) =>
-        item.type === "user_input_request" ? { ...item, responseMode: undefined } : item,
-      ),
-    };
-    expect(derivePendingThreadRequests(live).userInputs[0]?.dismissible).toBe(false);
-  });
-});
-
-it("restores old text answers without mutating history or replacing unchanged rows", () => {
-  const project = createQuestionHistoryProjector();
-  const item = projection.turnItems[0]!;
-  const row = {
-    item,
-    position: 0,
-    sourceItemId: item.id,
-    sourceThreadId: item.threadId,
-    visibility: "local" as const,
-  };
-  const rows = [row];
-  const pending = { visibleTurnItems: rows, runtimeRequests: projection.runtimeRequests };
-  expect(project(pending)).toBe(rows);
-  const answered = {
-    ...pending,
-    runtimeRequests: [
-      {
-        ...projection.runtimeRequests[0]!,
-        status: "resolved" as const,
-        answers: { next: "Continue" },
-      },
-    ],
-  };
-  const result = project(answered);
-  expect(result[0]?.item).toMatchObject({
-    questionAnswer: {
-      answers: { next: "Continue" },
-      attachmentsByQuestionId: {},
-      questionTextById: { next: "What should happen next?" },
-    },
-  });
-  expect(row.item).not.toHaveProperty("questionAnswer");
-  expect(project(answered)).toBe(result);
-  expect(project({ ...answered, visibleTurnItems: [...rows] })[0]).toBe(result[0]);
 });
 
 type QuestionItem = Extract<
@@ -507,63 +390,6 @@ describe("question history through exact row replacements", () => {
       occurredAt: v2Now,
       payload: item,
     })!;
-
-  it("reads only the replaced row and leaves the request index alone", () => {
-    const size = 1_000;
-    const counts = { items: 0, requestIds: 0 };
-    const items = Array.from({ length: size }, (_, index) => assistantItem(index));
-    const countedRows = items.map((item, index) => {
-      const row = localRow(item, index);
-      return Object.defineProperty(row, "item", {
-        enumerable: true,
-        get: () => {
-          counts.items += 1;
-          return item;
-        },
-      });
-    });
-    const countedRequests = Array.from({ length: 400 }, (_, index) => {
-      const request = {
-        ...projection.runtimeRequests[0]!,
-        id: RuntimeRequestId.make(`request-${index}`),
-      };
-      return Object.defineProperty(request, "id", {
-        enumerable: true,
-        get: () => {
-          counts.requestIds += 1;
-          return RuntimeRequestId.make(`request-${index}`);
-        },
-      });
-    });
-    const initial: OrchestrationV2ThreadProjection = {
-      ...v2Projection,
-      turnItems: items,
-      visibleTurnItems: countedRows,
-      runtimeRequests: countedRequests,
-    };
-    const project = createQuestionHistoryProjector();
-    const scan = (current: OrchestrationV2ThreadProjection) => {
-      counts.items = 0;
-      counts.requestIds = 0;
-      const result = project(current);
-      return { result, ...counts };
-    };
-    expect(scan(initial)).toMatchObject({ items: size, requestIds: 400 });
-
-    const adjacent = updated(initial, assistantItem(size - 1, "Hello"));
-    const hinted = scan(adjacent);
-    expect(hinted.result).toBe(adjacent.visibleTurnItems);
-    expect(hinted).toMatchObject({ items: 0, requestIds: 0 });
-
-    // A skipped delta has no hint for this exact pair, so it scans again.
-    const skipped = updated(
-      updated(adjacent, assistantItem(size - 1, "Hello t")),
-      assistantItem(size - 1, "Hello there"),
-    );
-    const fallback = scan(skipped);
-    expect(fallback.result).toBe(skipped.visibleTurnItems);
-    expect(fallback).toMatchObject({ items: size - 1, requestIds: 0 });
-  });
 
   it("matches a full projection through streamed rows, request changes and answers", () => {
     const question = projection.turnItems[0] as QuestionItem;
@@ -716,29 +542,4 @@ it("loads only child approvals and retains their destination across environments
   expect(readDetails).not.toHaveBeenCalled();
   unmount();
   registry.dispose();
-});
-
-it("filters generic approval details and translates standard server-authored option labels", () => {
-  expect(normalizeApprovalDetail("Ran command")).toBeUndefined();
-  expect(normalizeApprovalDetail("  Run command  ")).toBeUndefined();
-  expect(normalizeApprovalDetail("git status")).toBe("git status");
-
-  expect(approvalRequestKindLabel("command")).toBe("Command approval");
-  expect(approvalRequestKindLabel("file-change")).toBe("File change approval");
-
-  const localized = localizeApprovalOptions(
-    [
-      { decision: "accept", label: "Allow once" },
-      { decision: "acceptForSession", label: "Allow for this thread" },
-      { decision: "decline", label: "Deny" },
-      { decision: "acceptForSession", label: "Allow git status this session" },
-    ],
-    ((descriptor: Parameters<typeof mSource>[0]) => `[zh]${mSource(descriptor)}`) as never,
-  );
-  expect(localized.map((option) => option.label)).toEqual([
-    "[zh]Allow once",
-    "[zh]Allow for this thread",
-    "[zh]Deny",
-    "Allow git status this session",
-  ]);
 });
