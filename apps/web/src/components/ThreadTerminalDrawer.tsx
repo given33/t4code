@@ -26,7 +26,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { AuthPreviewOperateScope, AuthFilesystemReadScope, AuthOrchestrationOperateScope, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import {
+  AuthPreviewOperateScope,
+  AuthFilesystemReadScope,
+  AuthOrchestrationOperateScope,
+  AuthTerminalOperateScope,
+} from "@t3tools/contracts/auth";
 import { COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS } from "@t3tools/contracts/composerContext";
 import { TerminalProcessChangedError, TerminalWriteInput } from "@t3tools/contracts/terminal";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
@@ -1093,7 +1098,7 @@ function TerminalSessionViewport({
 
       const showTerminalContextMenu = async (event: MouseEvent) => {
         if (!localApi || !terminalRef.current) return;
-        // Prevent default before awaits; native menus offer a permanently disabled Paste over the canvas.
+        // Prevent default before awaits; Electron's text menu offers a permanently disabled Paste over the canvas.
         event.preventDefault();
         clearSelectionAction();
         const selectionAction = readSelectionAction();

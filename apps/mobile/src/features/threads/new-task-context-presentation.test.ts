@@ -100,7 +100,6 @@ describe("resolveNewTaskLocalWorkspaceSelection", () => {
     expect(
       resolveNewTaskLocalWorkspaceSelection({
         branches: [],
-        projectCwd: "/repo",
       }),
     ).toEqual({
       branch: null,
@@ -109,18 +108,17 @@ describe("resolveNewTaskLocalWorkspaceSelection", () => {
     });
   });
 
-  it("carries the worktree path when the current branch lives in another worktree", () => {
+  it("keeps the current checkout on the project folder itself", () => {
     expect(
       resolveNewTaskLocalWorkspaceSelection({
         branches: [
-          { name: "feature/split", current: true, worktreePath: "/repo/.t3/worktrees/split" },
-          { name: "main", current: false, worktreePath: "/repo" },
+          { name: "feature/split", current: true },
+          { name: "main", current: false },
         ],
-        projectCwd: "/repo",
       }),
     ).toEqual({
       branch: "feature/split",
-      worktreePath: "/repo/.t3/worktrees/split",
+      worktreePath: null,
       awaitsCurrentBranch: false,
     });
   });
@@ -141,11 +139,11 @@ describe("resolveNewTaskBranchWorktreePath", () => {
 describe("fillNewTaskWorkspaceBranch", () => {
   const branches = [
     { name: "origin/main", current: false, isDefault: true, isRemote: true },
-    { name: "feature", current: true, isDefault: false, worktreePath: "/repo-feature" },
+    { name: "feature", current: true, isDefault: false, worktreePath: "/repo" },
   ];
   const base = {
     branches,
-    projectCwd: "/repo",
+    projectCwd: "/repo/packages/app",
     worktreeDefaultSettled: true,
   };
 
@@ -165,7 +163,7 @@ describe("fillNewTaskWorkspaceBranch", () => {
     );
   });
 
-  it("follows the current checkout only for a local selection the user just chose", () => {
+  it("follows the project's own checkout only for a local selection the user just chose", () => {
     const selection = { mode: "local", branch: null, worktreePath: null } as const;
     expect(fillNewTaskWorkspaceBranch({ ...base, selection })).toBe(selection);
     expect(
@@ -176,7 +174,7 @@ describe("fillNewTaskWorkspaceBranch", () => {
     ).toEqual({
       mode: "local",
       branch: "feature",
-      worktreePath: "/repo-feature",
+      worktreePath: null,
       followsCurrentCheckout: true,
     });
   });
@@ -191,7 +189,7 @@ describe("fillNewTaskWorkspaceBranch", () => {
     expect(fillNewTaskWorkspaceBranch({ ...base, branches: [], selection })).toBe(selection);
     expect(fillNewTaskWorkspaceBranch({ ...base, selection })).toMatchObject({
       branch: "feature",
-      worktreePath: "/repo-feature",
+      worktreePath: null,
     });
   });
 

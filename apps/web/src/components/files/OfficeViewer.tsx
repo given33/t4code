@@ -381,6 +381,7 @@ export default function OfficeViewer(
                 columns={sheet.columns}
                 rowIndexes={sheet.rowIndexes}
                 columnIndexes={sheet.columnIndexes}
+                signedNumberColumns={sheet.signedNumberColumns}
                 {...(copyText === undefined
                   ? {}
                   : { onCopyAll: (clipboard) => clipboard.setData("text/plain", copyText) })}

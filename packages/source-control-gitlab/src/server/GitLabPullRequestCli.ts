@@ -104,6 +104,7 @@ import type {
   ProviderChangeRequestWatchFingerprint,
   ProviderFileStats,
   ProviderListCursor,
+  ProviderRepositoryRef,
 } from "@t3tools/source-control-core/server/PullRequestProvider";
 
 export class GitLabMergeRequestReadError extends Schema.TaggedError<GitLabMergeRequestReadError>()(
@@ -420,6 +421,10 @@ export class GitLabPullRequestCli extends Context.Service<
       readonly cwd: string;
       readonly host?: string | undefined;
     }) => Effect.Effect<boolean, GitLabPullRequestCliError>;
+
+    readonly getMergeRequestPreview: (
+      input: ProviderRepositoryRef & { readonly number: number },
+    ) => Effect.Effect<GitLabMergeRequestListItem, GitLabPullRequestCliError>;
 
     readonly getMergeRequestDetail: (input: {
       readonly cwd: string;
@@ -2290,6 +2295,9 @@ export const make = Effect.gen(function* () {
 
   return GitLabPullRequestCli.of({
     getViewerUsername: viewerUsername,
+    getMergeRequestPreview: Effect.fn("GitLabPullRequestCli.getMergeRequestPreview")(
+      mergeRequestDetail,
+    ),
 
     listMergeRequests: Effect.fn("GitLabPullRequestCli.listMergeRequests")(function (input) {
       const perPage = Math.min(input.limit + 1, MAX_PAGE_SIZE);

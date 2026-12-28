@@ -331,6 +331,15 @@ export function buildComposerModelItems(
       ? `${option.providerLabel} · ${option.subtitle}`
       : option.providerLabel,
     isFavorite,
+    modelSearchText: foldSearchText(
+      [
+        option.label,
+        option.slug,
+        option.subtitle,
+        option.providerDriver,
+        option.providerLabel,
+      ].join(" "),
+    ),
   }));
 }
 

@@ -1,4 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { providerUpdateCheckFailed } from "@t3tools/client-runtime/provider-update";
 import {
   connectionRouteAddress,
   connectionRouteId,
@@ -10,7 +11,7 @@ import {
 } from "@t3tools/client-runtime/connection";
 import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
+import { refusedUpdateReason, serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import {
@@ -88,6 +89,7 @@ import { TailnetDevicesSection } from "../../connection/TailnetDevicesSection";
 import { environmentStatusText } from "../../connection/environmentStatusText";
 import { EnvironmentRoutesSection } from "../EnvironmentRoutesSection";
 import { OutdatedServerUpdateSection } from "../OutdatedServerUpdateSection";
+import { SharedThreadsSection } from "../SharedThreadsSection";
 import { SettingsScreen } from "../components/SettingsScreen";
 import { SettingsSection } from "../components/SettingsSection";
 import { SettingsSwitchRow } from "../components/SettingsSwitchRow";
@@ -470,9 +472,13 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     ),
   );
 
+  const refusal = checkedRelease?.targetVersion
+    ? refusedUpdateReason(config, checkedRelease.targetVersion)
+    : null;
   const serverUpdateAvailable =
     Boolean(checkedRelease?.targetVersion) &&
     !updatesDenial &&
+    refusal === null &&
     config !== null &&
     supportsEnvironmentUpdate(config.environment.capabilities);
   const serverUpdateInProgress = pending === "server" || running;
@@ -806,6 +812,8 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
               />
             ) : null}
 
+            {connected ? <SharedThreadsSection environmentId={environmentId} /> : null}
+
             {config && !outdated ? (
               <>
                 <SettingsSection title="T4 Code" footer={serverSectionFooter}>
@@ -817,16 +825,24 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                       className="shrink text-right text-sm tabular-nums text-foreground-muted"
                       numberOfLines={1}
                     >
-                      {version ? `v${version}` : gt`Running normally`}
+                      {connected
+                        ? version
+                          ? `v${version}`
+                          : gt`Running normally`
+                        : version
+                          ? gt`Last known host version ${{ version }}`
+                          : gt`Offline`}
                     </Text>
                   </View>
 
-                  {updateState.status === "failed" ? (
+                  {updateState.status === "failed" || refusal !== null ? (
                     <>
                       <ListDivider inset="text" />
                       <View className="px-4 py-3">
                         <Text selectable className="text-xs leading-relaxed text-danger-foreground">
-                          {serverUpdateFailureText(updateState, messages)}
+                          {updateState.status === "failed"
+                            ? serverUpdateFailureText(updateState, messages)
+                            : refusal}
                         </Text>
                       </View>
                     </>
@@ -1002,11 +1018,16 @@ function ProviderStatusRow({
         }[provider.updateState.status])
       : null;
 
+  const updateCheckFailed = providerUpdateCheckFailed(
+    provider.versionAdvisory,
+    provider.compatibilityAdvisory,
+  );
   const diagnosticMessage = provider.unavailableReason ?? provider.message ?? null;
   const compatibilityMessage = provider.compatibilityAdvisory?.message ?? null;
   const canUpdate =
     canUpdateEnvironmentProvider(provider) || canManagedInstallUpdateProvider(provider);
   const isBehindLatest =
+    !updateCheckFailed &&
     provider.versionAdvisory?.status === "behind_latest" &&
     Boolean(provider.versionAdvisory.latestVersion);
   const isUpToDate =
@@ -1018,7 +1039,11 @@ function ProviderStatusRow({
         : gt`Update this provider on the environment's machine.`
       : null;
   const hasDiagnostics = Boolean(
-    diagnosticMessage || compatibilityMessage || manualUpdateHint || updateStatusText,
+    diagnosticMessage ||
+    compatibilityMessage ||
+    manualUpdateHint ||
+    updateStatusText ||
+    updateCheckFailed,
   );
   const formatVersion = (value: string | null | undefined) => {
     if (!value) return null;
@@ -1101,6 +1126,11 @@ function ProviderStatusRow({
               )}
             >
               {updateStatusText}
+            </Text>
+          ) : null}
+          {updateCheckFailed ? (
+            <Text className="text-xs leading-relaxed text-foreground-muted">
+              {gt`Could not check for updates`}
             </Text>
           ) : null}
           {compatibilityMessage ? (

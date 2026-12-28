@@ -58,6 +58,7 @@ import {
   OrchestrationV2RuntimeRequest,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -4843,13 +4844,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const dispatcher = yield* queueTestThread(dispatcherId);
       const witness = yield* queueTestThread(ThreadId.make("runtime-layer-held-queue-witness"));
       yield* dispatcher.send("setup", "agent", true);
-      yield* dispatcher.send("issue", "agent", false);
+      yield* dispatcher.send("/compact", "agent", false);
       yield* dispatcher.end("setup", "failed", "", {
         workspacePreparation: { type: "worktree", baseRef: "main" },
         startedAt: null,
       });
-      yield* dispatcher.awaitHeld("issue");
-      assert.isTrue((yield* dispatcher.runFor("issue")).queueHeld);
+      yield* dispatcher.awaitHeld("/compact");
+      assert.isTrue((yield* dispatcher.runFor("/compact")).queueHeld);
       yield* dispatcher.send("tick", "agent", true);
       assert.equal((yield* dispatcher.runFor("tick")).status, "starting");
       yield* witness.send("active", "agent", true);
@@ -4872,7 +4873,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       // means the tick's completion was handled too.
       yield* witness.end("active", "completed");
       assert.equal(yield* Queue.take(witness.startedRunIds), (yield* witness.runFor("queued")).id);
-      assert.isTrue((yield* dispatcher.runFor("issue")).queueHeld);
+      assert.isTrue((yield* dispatcher.runFor("/compact")).queueHeld);
       const resume = yield* orchestrator
         .dispatch({
           type: "queue.resume",
@@ -4881,7 +4882,17 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         })
         .pipe(Effect.flip);
       assert.include(String(resume.cause), "Retry worktree setup");
-      assert.isTrue((yield* dispatcher.runFor("issue")).queueHeld);
+      const sendNow = yield* orchestrator
+        .dispatch({
+          type: "queued-message.promote-to-steer",
+          commandId: CommandId.make(`${dispatcherId}:send-now`),
+          threadId: dispatcherId,
+          queuedRunId: (yield* dispatcher.runFor("/compact")).id,
+          targetRunId: (yield* dispatcher.runFor("tick")).id,
+        })
+        .pipe(Effect.flip);
+      assert.include(String(sendNow.cause), "Retry worktree setup");
+      assert.isTrue((yield* dispatcher.runFor("/compact")).queueHeld);
     }),
   );
 
@@ -5466,6 +5477,79 @@ it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
           ),
         ),
       ),
+  );
+
+  it.effect("starts a step without a model on a visible one when the default is hidden", () =>
+    Effect.gen(function* () {
+      const projects = yield* ProjectService.ProjectService;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projectId = ProjectId.make("workflow-hidden-default");
+      yield* projects.create({
+        commandId: CommandId.make(`${projectId}:project`),
+        projectId,
+        title: "Workflow hidden default",
+        workspaceRoot: `/tmp/${projectId}`,
+      });
+      const { instanceId } = modelSelection;
+      const provider: ServerProvider = {
+        instanceId,
+        driver: ProviderDriverKind.make("codex"),
+        enabled: true,
+        installed: true,
+        status: "ready",
+        version: null,
+        auth: { status: "authenticated" },
+        checkedAt: "2026-01-01T00:00:00Z",
+        models: ["hidden", "shown"].map((slug) => ({
+          slug,
+          name: slug,
+          isCustom: false,
+          capabilities: null,
+        })),
+        slashCommands: [],
+        skills: [],
+      };
+      const turn = yield* Effect.gen(function* () {
+        const agents = yield* WorkflowAgents;
+        return yield* agents.start({
+          key: "workflow-hidden-default/step/0",
+          origin: { runId: "workflow-hidden-default", workflow: "hidden", step: "step" },
+          title: "Step",
+          prompt: "Do the step.",
+          outputSchema: undefined,
+          model: undefined,
+          project: projectId,
+          environment: undefined,
+          thread: undefined,
+        });
+      }).pipe(
+        Effect.provide(
+          WorkflowAgentThreads.layer.pipe(
+            Layer.provide(
+              Layer.mergeAll(
+                layerWorkflowAgentThreadsDependencies,
+                Layer.succeed(WorkflowForge, unavailableForge),
+                Layer.effect(
+                  ProviderRegistry.ProviderRegistry,
+                  Effect.map(ProviderRegistry.ProviderRegistry, (registry) => ({
+                    ...registry,
+                    getProviders: Effect.succeed([provider]),
+                  })),
+                ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
+                ServerSettings.layerTest({
+                  defaultModelSelection: { instanceId, model: "hidden" },
+                  providerModelPreferences: {
+                    [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] },
+                  },
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+      const { thread } = yield* orchestrator.getThreadProjection(ThreadId.make(turn.threadId));
+      assert.deepEqual(thread.modelSelection, { instanceId, model: "shown" });
+    }),
   );
 
   it.effect("collects a step's reply without reading the rest of its thread", () =>

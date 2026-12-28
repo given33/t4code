@@ -265,6 +265,10 @@ export const ProviderAdapterEvent = Schema.Union([
     chunk: Schema.String,
     /** Replace any retained live tail before appending (e.g., cursor-zero shell recovery). */
     replace: Schema.optional(Schema.Boolean),
+    /** In-process recovery after hub eviction. Includes this chunk, never sent to clients. */
+    snapshot: Schema.optional(
+      Schema.declare<() => string>((value): value is () => string => typeof value === "function"),
+    ),
   }),
   /** Unpersisted predicted next prompt for the run; empty `text` withdraws it. */
   Schema.Struct({
@@ -297,6 +301,8 @@ export const ProviderAdapterEvent = Schema.Union([
     reason: Schema.optional(Schema.String),
     /** An answer-only interrupt leaves background agents reporting to this run. */
     childTurnsContinue: Schema.optional(Schema.Literal(true)),
+    /** The turn ended on tool calls the provider blocked without asking the user. */
+    permissionDenied: Schema.optional(Schema.Literal(true)),
     threadDisposition: Schema.Literals(["reusable", "broken"]),
     /** The provider dropped this turn's request before persisting it to native history. */
     promptDropped: Schema.optional(Schema.Literal(true)),
@@ -703,6 +709,16 @@ export interface ProviderAdapterTurnInput {
    * fails, fail the start without sending the prompt.
    */
   readonly onPromptOffer?: Effect.Effect<void, ProviderAdapterTurnStartError>;
+  /**
+   * Set when `message` carries pending context and the user's own text probably names a grouped
+   * command such as `/git/hello`. An adapter whose provider has that command now sends this text
+   * with no files instead, marks its provider turn `contextDeferred`, and runs `onSend` in place of
+   * `onPromptOffer`. Otherwise it sends `message` as usual.
+   */
+  readonly bareCommand?: {
+    readonly text: string;
+    readonly onSend: Effect.Effect<void>;
+  };
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapterRuntimePolicy;
   readonly appContext?: ReadonlyArray<{

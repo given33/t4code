@@ -66,6 +66,7 @@ import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observabil
 import { collapseBinaryFormatPatches, isBinaryFormat } from "./binaryFormatDiff.ts";
 import { gitBool } from "./checkpointCaptureIndex.ts";
 import { indexLockIdentity, releaseIndexLock } from "./gitIndexLock.ts";
+import { indexRefreshCopyPath, removeIndexRefreshCopy } from "./gitIndexRefreshCopy.ts";
 import { branchNameFromHeadRef } from "./gitRefs.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import { removeEmptyDirectory, type RemoveEmptyDirectoryError } from "./removeEmptyDirectory.ts";
@@ -5069,7 +5070,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     mayReuse: boolean,
     timeoutMs?: number,
   ) {
-    const nowSec = Math.floor((yield* Clock.currentTimeMillis) / 1000);
+    const now = yield* Clock.currentTimeMillis;
+    const nowSec = Math.floor(now / 1000);
     const cachedRefresh = mayReuse ? refreshedIndexKeys.get(indexPath) : undefined;
     const skipped =
       cachedRefresh !== undefined &&
@@ -5092,7 +5094,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       Effect.tryPromise({
         try: async () => {
           const original = await indexFileStamp(indexPath);
-          const copyPath = `${indexPath}.t3-refresh-${process.pid}-${++indexRefreshCopies}`;
+          const copyPath = indexRefreshCopyPath(indexPath, now, ++indexRefreshCopies);
           await NodeFS.promises.copyFile(indexPath, copyPath, NodeFS.constants.COPYFILE_EXCL);
           return { copyPath, original };
         },
@@ -5185,7 +5187,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             ),
           );
         }),
-      ({ copyPath }) => fileSystem.remove(copyPath, { force: true }).pipe(Effect.ignore),
+      ({ copyPath }) =>
+        removeIndexRefreshCopy(copyPath).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+        ),
     ).pipe(Effect.ignore({ log: "Debug" }));
     return false;
   });
@@ -10784,7 +10789,11 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     // Waiting here would hold up the thread's agent, and refreshing in place later would hold the
     // index lock while its setup script and agent run Git. So refresh a copy in the background and
     // take the lock only to swap it in, unless Git holds it or the index changed since the copy.
-    const copyPath = `${indexPath}.t3-refresh`;
+    const copyPath = indexRefreshCopyPath(
+      indexPath,
+      yield* Clock.currentTimeMillis,
+      ++indexRefreshCopies,
+    );
     const lockPath = `${indexPath}.lock`;
     const swapFailed = (cause: unknown) =>
       new GitCommandError({
@@ -10825,7 +10834,11 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         ),
       );
     }).pipe(
-      Effect.ensuring(fileSystem.remove(copyPath).pipe(Effect.ignore)),
+      Effect.ensuring(
+        removeIndexRefreshCopy(copyPath).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+        ),
+      ),
       Effect.ignore({ log: "Debug" }),
       FiberMap.run(indexRefreshes, path.resolve(worktreePath)),
     );

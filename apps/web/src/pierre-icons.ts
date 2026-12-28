@@ -5,6 +5,7 @@ import {
 } from "@pierre/trees";
 import { T3_FILE_ICON_SPRITE, T3_PIERRE_ICONS } from "@t3tools/shared/fileTreeIcons";
 import { fileIconPathForMimeType } from "@t3tools/shared/mediaPreview";
+import { fileBasename } from "@t3tools/shared/path";
 
 import type { ContextChipAccentKind } from "~/lib/contextChipAccents";
 
@@ -67,15 +68,23 @@ export function resolvePierreIconForEntry(
   mimeType?: string,
 ): PierreIconResolution | null {
   if (kind === "directory") return null;
-  const icon = completeIconResolver.resolveIcon("file-tree-icon-file", pathValue);
-  if (icon?.name === "file-tree-builtin-image" && icon.token === undefined)
-    return { ...icon, token: "image" };
+  const icon = resolveFileIcon(pathValue);
   return icon?.token === "default" && mimeType
     ? completeIconResolver.resolveIcon(
         "file-tree-icon-file",
         fileIconPathForMimeType(pathValue, mimeType),
       )
     : icon;
+}
+
+function resolveFileIcon(pathValue: string) {
+  // @pierre/trees only splits paths on `/` and reads extensions from plain objects
+  // (so `.constructor` resolves to Object.prototype).
+  const icon = completeIconResolver.resolveIcon("file-tree-icon-file", fileBasename(pathValue));
+  const token: unknown = icon?.token;
+  return token === undefined || typeof token === "string"
+    ? icon
+    : completeIconResolver.resolveIcon("file-tree-icon-file", "file");
 }
 
 const DOCUMENT_CHIP_KINDS: Readonly<Record<string, ContextChipAccentKind>> = {

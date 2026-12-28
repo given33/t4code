@@ -822,6 +822,8 @@ function ThreadDetailBody(
   const toolCallVisibility = AsyncResult.isSuccess(preferences)
     ? (preferences.value.toolCallVisibility ?? "showAll")
     : "showAll";
+  const foldBackgroundUpdates =
+    AsyncResult.isSuccess(preferences) && preferences.value.foldBackgroundUpdates === true;
   const openAtLastUserMessage = AsyncResult.isSuccess(preferences)
     ? preferences.value.openThreadsAtLastUserMessage === true
     : false;
@@ -2050,6 +2052,7 @@ function ThreadDetailBody(
                   {props.selectedThreadFeed !== undefined ? (
                     <ThreadFeed
                       toolCallVisibility={toolCallVisibility}
+                      foldBackgroundUpdates={foldBackgroundUpdates}
                       environmentId={props.environmentId}
                       threadId={props.selectedThread.id}
                       detailRef={props.selectedThreadDetailRef}
@@ -2146,6 +2149,7 @@ function ThreadDetailBody(
                   ) : (
                     <ThreadTimelineFeed
                       toolCallVisibility={toolCallVisibility}
+                      foldBackgroundUpdates={foldBackgroundUpdates}
                       environmentId={props.environmentId}
                       threadId={props.selectedThread.id}
                       detailRef={props.selectedThreadDetailRef}
@@ -2583,6 +2587,7 @@ function ThreadDetailBody(
                           providerSubagentProvider?.models,
                           reportedModelSelection,
                         )}
+                        environmentId={props.environmentId}
                         status={props.providerSubagentStatus ?? null}
                         inspect={
                           providerSubagentProvider?.driver === "antigravity"

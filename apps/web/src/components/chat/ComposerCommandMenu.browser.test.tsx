@@ -230,6 +230,7 @@ it("renders categorized section headers for @ mentions on bare and searched quer
       acpRegistryIconUrl: undefined,
       label: "GPT-6.2 Astra",
       description: "Codex",
+      modelSearchText: "gpt 6 2 astra codex",
       isFavorite: true,
     },
   ];

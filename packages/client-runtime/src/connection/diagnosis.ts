@@ -73,6 +73,7 @@ export interface ConnectionDiagnosisInput {
     "status" | "endpointFailure" | "endpointStatus" | "offlineReason"
   > | null;
   readonly clientVersion?: string | undefined;
+  /** From the last connection; the host may have been updated since. */
   readonly serverVersion?: string | null | undefined;
   /** Turns the Tailscale hint into a verdict on platforms that can read it. */
   readonly localTailscale?: LocalTailscaleStatus | null;
@@ -593,7 +594,7 @@ export function presentConnectionDiagnosis(
   }
   if (input.via !== "relay") add("T4 Connect", input.relayStatus?.status);
   add(resolve(msg("App version")), input.clientVersion);
-  add(resolve(msg("Host version")), input.serverVersion);
+  add(resolve(msg("Last known host version")), input.serverVersion);
   add(
     resolve(msg({ context: "diagnostics field label" })`Error`),
     refusal === undefined ? failure?.detail : undefined,

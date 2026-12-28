@@ -20,6 +20,14 @@ import {
   retainedMobileBackgroundScopes,
 } from "./background-activity-scopes";
 
+export const appState = {
+  current: () => AppState.currentState,
+  onChange: (listener: (state: string) => void) => {
+    const subscription = AppState.addEventListener("change", listener);
+    return () => subscription.remove();
+  },
+};
+
 const REPORT_INTERVAL_MS = 25_000;
 // Shorter than the interval, so a report that never settles cannot hold up the next one.
 const REPORT_TIMEOUT_MS = 15_000;

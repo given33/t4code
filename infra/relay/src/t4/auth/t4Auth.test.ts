@@ -280,6 +280,15 @@ describe("Relay Api auth routing for T4 session JWTs", () => {
       // 1. Verify layerClientAuth + layerTokenApi + layerT4AuthRoutes end-to-end via HttpRouter.
       const relayTokensLayer = RelayTokens.layer.pipe(Layer.provideMerge(baseLayers));
       const dpopReplayMock = Layer.succeed(DpopProofs.DpopProofReplay, {
+        verify: Effect.fn("mock.dpop.verify")(() =>
+          Effect.succeed({
+            thumbprint: "test-dpop-thumbprint",
+            jti: "test-dpop-jti",
+            iat: 0,
+            expiresAt: DateTime.makeUnsafe("2099-01-01T00:00:00.000Z"),
+          }),
+        ),
+        spend: Effect.fn("mock.dpop.spend")(() => Effect.void),
         verifyAndConsume: Effect.fn("mock.dpop.verifyAndConsume")(() =>
           Effect.succeed("test-dpop-thumbprint"),
         ),

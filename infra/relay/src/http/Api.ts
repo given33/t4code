@@ -1437,6 +1437,7 @@ export const layerDpopClientApi = HttpApiBuilder.group(
   "dpopClient",
   Effect.fnUntraced(function* (handlers) {
     const connector = yield* EnvironmentConnector.EnvironmentConnector;
+    const proofLimiter = yield* EnvironmentConnector.ConnectProofRateLimiter;
     const dpopProofs = yield* DpopProofs.DpopProofReplay;
     return handlers
       .handle(
@@ -1451,13 +1452,18 @@ export const layerDpopClientApi = HttpApiBuilder.group(
             if (!requestedThumbprint || requestedThumbprint !== proofKeyThumbprint) {
               return yield* new HttpApiError.Unauthorized({});
             }
-            const clientProofKeyThumbprint = yield* requireDpopThumbprint(proofKeyThumbprint, {
+            // The connector spends the proof once the machine answers.
+            const clientProof = yield* verifyDpopRequest({
+              expectedThumbprint: proofKeyThumbprint,
               expectedAccessToken: token,
             }).pipe(Effect.provideService(DpopProofs.DpopProofReplay, dpopProofs));
+            if (!(yield* proofLimiter.allow(`${clientProof.thumbprint}:${clientProof.jti}`))) {
+              return yield* new DpopProofs.DpopProofRejected({ code: "replayed" });
+            }
             return yield* connector.connect({
               userId,
               environmentId: params.environmentId,
-              clientProofKeyThumbprint,
+              clientProof,
               ...(payload.deviceId ? { deviceId: payload.deviceId } : {}),
             });
           },
@@ -2139,6 +2145,22 @@ const resolveDpopRequestUrl = Effect.fn("relay.api.resolve_dpop_request_url")(fu
   return url.value.href;
 });
 
+const verifyDpopRequest = Effect.fn("relay.api.verify_dpop_request")(function* (expected: {
+  readonly expectedThumbprint: string;
+  readonly expectedAccessToken: string;
+}) {
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  const now = yield* DateTime.now;
+  const requestUrl = yield* resolveDpopRequestUrl(request);
+  const dpopProofs = yield* DpopProofs.DpopProofReplay;
+  return yield* dpopProofs.verify({
+    proof: request.headers.dpop,
+    method: request.method,
+    url: requestUrl,
+    now,
+    ...expected,
+  });
+});
 const requireDpopThumbprint = Effect.fn("relay.api.require_dpop_thumbprint")(function* (
   expectedThumbprint: string,
   options?: {

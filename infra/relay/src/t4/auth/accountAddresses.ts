@@ -48,6 +48,7 @@ export const layerT4AccountAddresses = Layer.effect(
 
     return HostRequests.AccountAddresses.of({
       listDigests: verifiedDigests,
+      storedDigests: verifiedDigests,
       verifiedDigests,
     });
   }),

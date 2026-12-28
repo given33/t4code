@@ -47,7 +47,7 @@ import { withExecutedModelNote } from "@t3tools/provider-core/server/subagentPro
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
-import { ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
+import { type ProjectListRow, ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
 import {
   providerOptionDescriptors,
   resolveInteractionMode,
@@ -232,13 +232,7 @@ const make = Effect.gen(function* () {
   ) {
     const callerIsCompany = (yield* realmGate.projectRealm(parentProjectId)) === "company";
     const listRemoteProjects = Effect.gen(function* () {
-      const candidates: Array<{
-        readonly id: ProjectId;
-        readonly title: string;
-        readonly repositoryIdentity?: Tool.Success<
-          typeof ProjectToolkit.tools.t3_project_list
-        >["projects"][number]["repositoryIdentity"];
-      }> = [];
+      const candidates: Array<ProjectListRow> = [];
       let cursor: number | null = 0;
       while (cursor !== null) {
         const listed: Tool.Success<typeof ProjectToolkit.tools.t3_project_list> =
@@ -284,7 +278,9 @@ const make = Effect.gen(function* () {
       });
     }
     const candidates = yield* listRemoteProjects;
-    const matches = matchProjectsByRepositoryIdentity(identity, candidates);
+    const matched = matchProjectsByRepositoryIdentity(identity, candidates);
+    const activeMatches = matched.filter((project) => project.archivedAt == null);
+    const matches = activeMatches.length > 0 ? activeMatches : matched;
     if (matches.length === 1) {
       if (
         callerIsCompany &&

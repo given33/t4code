@@ -119,6 +119,7 @@ export type ComposerCommandItem =
       label: string;
       description: string;
       isFavorite?: boolean;
+      modelSearchText: string;
     };
 
 const HIDDEN_BY_MODAL = '[aria-hidden="true"], [inert]';

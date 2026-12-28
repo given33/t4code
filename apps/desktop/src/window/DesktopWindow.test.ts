@@ -56,7 +56,11 @@ import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
-import { QUIT_SHORTCUT_CHANNEL, SNAP_SHOT_EVENT_CHANNEL } from "../ipc/channels.ts";
+import {
+  MENU_ACTION_CHANNEL,
+  QUIT_SHORTCUT_CHANNEL,
+  SNAP_SHOT_EVENT_CHANNEL,
+} from "../ipc/channels.ts";
 import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 import { QUIT_HOLD_DURATION_MS } from "./QuitHold.ts";
@@ -104,16 +108,11 @@ function makeFakeBrowserWindow() {
       zoomLevel = level;
     }),
     isLoadingMainFrame: vi.fn(() => false),
-    navigationHistory: {
-      canGoBack: vi.fn(() => true),
-      canGoForward: vi.fn(() => true),
-      goBack: vi.fn(),
-      goForward: vi.fn(),
-    },
     on: vi.fn((eventName: string, listener: (...args: readonly unknown[]) => void) => {
       webContentsListeners.set(eventName, listener);
     }),
     once: vi.fn<(eventName: string, listener: (...args: readonly unknown[]) => void) => void>(),
+    mainFrame: { isDestroyed: () => false, visibilityState: "visible" },
     openDevTools: vi.fn(),
     reload: vi.fn(),
     reloadIgnoringCache: vi.fn(),
@@ -181,7 +180,6 @@ function makeFakeBrowserWindow() {
     reload: webContents.reload,
     reloadIgnoringCache: webContents.reloadIgnoringCache,
     toggleDevTools: webContents.toggleDevTools,
-    navigationHistory: webContents.navigationHistory,
     setIgnoreMenuShortcuts: webContents.setIgnoreMenuShortcuts,
     send: webContents.send,
     setZoomLevel: webContents.setZoomLevel,
@@ -1655,22 +1653,19 @@ describe("DesktopWindow", () => {
         const swipe = fakeWindow.windowListeners.get("swipe");
         assert.isDefined(swipe);
         if (!swipe) return;
-        const history = fakeWindow.navigationHistory;
+        fakeWindow.send.mockClear();
 
         swipe({}, "left");
-        assert.equal(history.goBack.mock.calls.length, 1);
-        assert.equal(history.goForward.mock.calls.length, 0);
+        assert.deepEqual(fakeWindow.send.mock.calls, [[MENU_ACTION_CHANNEL, "navigation.back"]]);
         swipe({}, "right");
-        assert.equal(history.goForward.mock.calls.length, 1);
+        assert.deepEqual(fakeWindow.send.mock.calls, [
+          [MENU_ACTION_CHANNEL, "navigation.back"],
+          [MENU_ACTION_CHANNEL, "navigation.forward"],
+        ]);
 
         swipe({}, "up");
         swipe({}, "down");
-        history.canGoBack.mockReturnValue(false);
-        history.canGoForward.mockReturnValue(false);
-        swipe({}, "left");
-        swipe({}, "right");
-        assert.equal(history.goBack.mock.calls.length, 1);
-        assert.equal(history.goForward.mock.calls.length, 1);
+        assert.equal(fakeWindow.send.mock.calls.length, 2);
       }).pipe(Effect.provide(layer));
     }),
   );

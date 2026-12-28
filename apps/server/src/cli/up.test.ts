@@ -35,6 +35,7 @@ import {
 
 const TAGGED_HOST: Tailscale.TailscaleStatus = {
   running: true,
+  stopped: false,
   version: "1.90.0",
   magicDnsName: "box.example.ts.net",
   tailnetIpv4Addresses: ["100.64.0.2"],

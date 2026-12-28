@@ -1,6 +1,7 @@
 import { selectComposerModelMentions } from "@t3tools/client-runtime/t4/composer-model-mentions";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { MentionModelMode } from "@t3tools/contracts/settings";
+import { foldSearchText } from "@t3tools/shared/path";
 
 import { providerModelKey } from "../../modelOrdering";
 import { isProviderInstancePickerReady, type ProviderInstanceEntry } from "../../providerInstances";
@@ -65,5 +66,15 @@ export function matchComposerModelItems(input: {
     label: getDisplayModelName(option),
     description: option.subProvider ?? entry.displayName,
     isFavorite,
+    modelSearchText: foldSearchText(
+      [
+        option.name,
+        option.shortName,
+        option.slug,
+        option.subProvider,
+        entry.driverKind,
+        entry.displayName,
+      ].join(" "),
+    ),
   }));
 }

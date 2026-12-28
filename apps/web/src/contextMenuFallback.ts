@@ -3,6 +3,7 @@ import { type M, mSource, msg } from "gt-react";
 
 import { watchBack } from "./components/ui/open-popups";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
+import { windowControlsOverlayHeight } from "./lib/windowControlsOverlay";
 import { focusedThreadPopout } from "./threadPopoutStore";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -335,7 +336,12 @@ function clampMenuPosition(
 ) {
   const rect = menu.getBoundingClientRect();
   const left = Math.min(Math.max(4, preferredLeft), Math.max(4, view.innerWidth - rect.width - 4));
-  const top = Math.min(Math.max(4, preferredTop), Math.max(4, view.innerHeight - rect.height - 4));
+  // Windows and Linux draw the window buttons over the page, whatever the menu's z-index.
+  const minTop = windowControlsOverlayHeight(view) + 4;
+  const top = Math.min(
+    Math.max(minTop, preferredTop),
+    Math.max(minTop, view.innerHeight - rect.height - 4),
+  );
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
 }
@@ -594,10 +600,9 @@ export function showContextMenuFallback<T extends string>(
       menu.tabIndex = -1;
 
       const inner = document.createElement("div");
-      inner.className =
-        "max-h-[calc(100vh-0.5rem)] min-w-0 max-w-sm overflow-y-auto overflow-x-hidden p-1.5";
+      inner.className = "min-w-0 max-w-sm overflow-y-auto overflow-x-hidden p-1.5";
       inner.style.cssText =
-        "max-height:calc(100vh - 0.5rem);min-width:0;max-width:24rem;overflow-x:hidden;overflow-y:auto;padding:0.375rem;";
+        "max-height:calc(100vh - 0.5rem - var(--native-titlebar-height, 0px));min-width:0;max-width:24rem;overflow-x:hidden;overflow-y:auto;padding:0.375rem;";
 
       const hasLeadingSlot = entries.some(
         (entry) =>
@@ -638,7 +643,7 @@ export function showContextMenuFallback<T extends string>(
         button.setAttribute("role", "menuitem");
         button.setAttribute("aria-disabled", String(isDisabled));
         const rowBase =
-          "flex w-full cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left outline-none transition-colors min-h-8 text-sm";
+          "flex w-full cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left outline-none transition-colors min-h-8 text-sm forced-colors:focus:outline-2 forced-colors:focus:outline-solid forced-colors:focus:-outline-offset-2";
         button.className = isDisabled
           ? `${rowBase} pointer-events-none cursor-not-allowed text-muted-foreground opacity-55`
           : isLeafDestructive
@@ -780,7 +785,10 @@ export function showContextMenuFallback<T extends string>(
               closeMenusFromLevel(level + 1);
             }
           };
-          button.addEventListener("mouseenter", () => {
+          // Not mouseenter: Chromium also sends that when a menu opens under a still pointer, and
+          // taking focus then would let Enter run an item the user never chose.
+          button.addEventListener("mousemove", () => {
+            if (isHovered && isFocused) return;
             const guard = safePolygonByLevel[level];
             if (guard) {
               if (guard.trigger === button) {

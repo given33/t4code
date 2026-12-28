@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "51985ebdc1b0e4ce53dcd666b19c3ea05edf992e",
-  "lastSyncedAt": "2026-12-26",
+  "lastSyncedUpstreamCommit": "b663429d68987eb28ce7d2f5d7f2ee5f43da65d4",
+  "lastSyncedAt": "2026-12-28",
   "lockDecisions": [
     {
       "lock": 31,
@@ -105,6 +105,18 @@
       ],
       "resolution": "ours-preserved",
       "note": "html-render asset regeneration preserved T4 bootstrap resize-jitter fix (resizedFrom/reset from 690dee5aaa) alongside upstream selection asset; future html-render:generate runs must keep this T4 hunk."
+    },
+    {
+      "lock": 19,
+      "pathPatterns": [
+        "^packages/contracts/src/ipc\\.ts$",
+        "^apps/desktop/src/electron/ElectronMenu\\.ts$",
+        "^apps/desktop/src/ipc/(?:DesktopIpcHandlers|channels|methods/window)\\.ts$",
+        "^apps/desktop/src/preload\\.ts$",
+        "^apps/web/src/localApi\\.ts$"
+      ],
+      "resolution": "ours-preserved",
+      "note": "Lock #19 preserves native Electron context menus (DesktopBridge.showContextMenu) across desktop/contracts/preload/web while adopting upstream #66789 CSS/keyboard improvements in contextMenuFallback.ts."
     }
   ],
   "redlinePathPatterns": [
@@ -328,6 +340,11 @@
       "pr": 60872,
       "sha": "7fdaf2604f370abfa4579bec9c29e7c4ccd0056e",
       "reason": "Pure Jira-exclusive fix (packages/issue-tracker-jira/src/server/adf.ts + adf.test.ts); the standalone Jira tracker package is permanently excluded from T4, so every Jira-only commit auto-skips via redlinePathPatterns."
+    },
+    {
+      "pr": 65872,
+      "sha": "aec4f4056bb28321d87626285cf6076d5dd77631",
+      "reason": "Upstream release upload script (.github/scripts/publish-release.cjs) does not exist in T4; T4 owns its own release-t4.ts / release-t4.yml pipeline."
     }
   ],
   "deferredPrs": [
@@ -1333,6 +1350,17 @@
       "ported": 262,
       "verification": "t4-typecheck-diff 0 new errors across all touched workspaces; i18n:check OK; check:t4-branding OK; check:t4-locks reviewed; check:t4-upstream-audit exit 0; desktop build 6/6; locale chunks match gt.config; isolated T3CODE_HOME server startup smoke HTTP 200 with migrations 184..186 clean.",
       "notes": "Upstream v0.1.18 release range (262/271 commits ported: 159 clean unlocked + 12 clean lock-adjacent + 91 resolved across 4 balanced workers; 3 pure mobile-nitro skipped, 1 Polish i18n-only, 5 excluded: v0.1.18 version bump 6acd58e849, Read Aloud #65325, upstream release CI #65181/#65168/#66010). Landed Wrapped 2026 (#56858/#65958/#65982 rebranded to T4 Code & T4 SVG wordmark, 100% local calculation, mobile bundle regenerated without deferred usageAccess), Provider Settings redesign (#65586 + Copilot CLI sign-out #65757 preserving Lock #1 FavoriteModelsSection, Lock #6 provider ordering, Lock #16 managed updates, Lock #24 Magpie usage sources & ProviderUsageLimitSourceRow, and DeepSeek local ACP presets), close-to-tray continuity (#65805 merged with Lock #6 DesktopTray), pre-warmed draft worktrees (#56559), move-thread project picker (#64033), mobile new-thread-in-group (#65495), ACP non-truncating rollback prewarm (#65927) & blank-reply detection (#64896), Effect 4.2.2 FD fix (#64888), and SQLite migrations 184_DeletedThreadCleanupClaims / 185_LatestAuthoredMessageIndex / 186_FewerEventIndexWrites (renumbered +1 after T4 182/183)."
+    },
+    {
+      "date": "2026-12-28",
+      "range": "51985ebdc1..b663429d68",
+      "commits": 505,
+      "alreadyAbsorbed": 0,
+      "i18nOnly": 1,
+      "excludedOrDeferred": 14,
+      "ported": 490,
+      "verification": "All 36 touched workspaces typecheck with 0 TS errors; i18n:check OK (10 locales); check:t4-branding OK; check:t4-locks reviewed; check:t4-upstream-audit 0 behind; check-t4-sync-hygiene OK; desktop build 6/6; locale chunks match gt.config (no pl); isolated T3CODE_HOME server startup smoke healthy with migrations 1..191; targeted server/web/mobile/shared/relay/desktop tests green.",
+      "notes": "Full sync of 505 upstream commits (490 ported: 293 clean unlocked + 25 clean lock-adjacent + 172 resolved across 4 balanced Gemini Neon workers with total weight 224.1 vs 859.4 on Dec 24; 11 auto-skipped redline/deferred [7 pure mobile-nitro, 1 mobile-nitro+i18n #66005 whose 9 mobile catalogs synced via sync:t4-i18n, 2 Read Aloud #66197/#67259, 1 release-desktop.yml #66755], 1 i18n-only, 2 net-zero cancelled-out #66778/#66815, 1 absent upstream release script #65872). Landed SQLite migrations 187..190 auto-mapped (+1) plus 191_LaunchNotices (#67080), Labs foldBackgroundUpdates (#63592 on shared work-log/threadFeed), Guest Links SharedThreadsSettings (#66787 across web/mobile/server), refused server updates & retryable provider update checks (#66385/#64432/#67360 adapted to T4 SettingsEnvironmentDetailRouteScreen), ACP streaming command output deltas & model-error command survival (#65904/#65747/#66724/#66894), Orchestrator delegated-wake holding / queue position / compaction retry / restart output recovery (#66328/#66470/#66580/#66786/#66922/#66995/#67005/#67315/#67045), relay SharedCache & ConnectProofRateLimiter (#67391/#67395 wired into T4 standalone.ts & accountAddresses.ts), Tailscale Serve httpsOwnsPort / stopped / shareable port (#66124/#66819/#66817), mobile Android theme & react-native-screens t3.64 (#67133/#66052), and @ model search space-continuation (#67051). Preserved all T4 locks including Lock #19 native Electron context menus (reverted #66789 desktop/contracts removal while keeping contextMenuFallback CSS/keyboard fixes)."
     }
   ],
   "rangeNotes": {
@@ -1345,6 +1373,7 @@
     "labsStepPruningReadSide": "PR #63120 (82b9c81219) Labs setting, StepRetention write-path, and ProjectionStore read-side withStepNodes/itemAttemptId reconstruction + Digest PR-sweep decode cache are fully aligned as of 2026-12-26.",
     "9f19d7c660": "Range d5f7a2f8e6..9f19d7c660 (114 commits): 45 content-absorbed, 1 i18n-only, 5 excluded by policy (3 pure mobile-nitro #64714/#64172/#64612, absent audio-cpp #64449, release workflow #64448), #64336 usage-access deferred (missing #43948 foundation; Magpie Lock #24 supersedes), #58067 docs target absent. Server migration upstream 182_WorkflowStepMessage renumbered to T4 183 because T4 182 is RefreshEscapeSearchText. Full typecheck-diff 0 new errors across 11 workspaces; desktop build 6/6; isolated T3CODE_HOME serve smoke OK.",
     "07d2547b1d": "Range 9f19d7c660..07d2547b1d (97 commits): 55 clean-applied (49 unlocked + 6 lock-adjacent) in two checkpoints, 34 remaining resolved via pre-expand + 4 workers; 8 excluded by policy (4 pure mobile-nitro #64811/#65002/#64545/#64435, 4 CI-only #64678/#65056/#64028/#65197). Copilot SDK provider fully integrated; #64336 usageAccess remains excluded behind Magpie Lock #24, and the #64466 shared work-log/threadFeed + threadMessageJumpStep follow-up was subsequently completed on 2026-12-26. Typecheck-diff 0 new across 15 workspaces; desktop build 6/6; isolated T3CODE_HOME smoke OK.",
-    "51985ebdc1": "Range 182530cb54..51985ebdc1 (271 commits, upstream v0.1.18): 171 clean-applied (159 unlocked + 12 lock-adjacent), 91 resolved via pre-expand + 4 balanced workers, 1 Polish i18n-only (#64817), 3 pure mobile-nitro (#65496/#65073/#65205), 5 excluded (6acd58e849 v0.1.18 bump, #65325 Read Aloud, #65181/#65168/#66010 upstream release CI). Server migrations 183..185 renumbered +1 to T4 184_DeletedThreadCleanupClaims, 185_LatestAuthoredMessageIndex, 186_FewerEventIndexWrites. Wrapped 2026 rebranded to T4 Code + T4 wordmark SVG and mobile bundle regenerated without deferred #64336 usageAccess."
+    "51985ebdc1": "Range 182530cb54..51985ebdc1 (271 commits, upstream v0.1.18): 171 clean-applied (159 unlocked + 12 lock-adjacent), 91 resolved via pre-expand + 4 balanced workers, 1 Polish i18n-only (#64817), 3 pure mobile-nitro (#65496/#65073/#65205), 5 excluded (6acd58e849 v0.1.18 bump, #65325 Read Aloud, #65181/#65168/#66010 upstream release CI). Server migrations 183..185 renumbered +1 to T4 184_DeletedThreadCleanupClaims, 185_LatestAuthoredMessageIndex, 186_FewerEventIndexWrites. Wrapped 2026 rebranded to T4 Code + T4 wordmark SVG and mobile bundle regenerated without deferred #64336 usageAccess.",
+    "b663429d68": "Range 51985ebdc1..b663429d68 (505 commits): 318 clean-applied (293 unlocked + 25 clean lock-adjacent), 172 resolved via pre-expand + 4 balanced workers (total weight 224.1), 11 auto-skipped redline/deferred (7 pure mobile-nitro, #66005 whose 9 mobile catalogs synced via sync:t4-i18n, #66197/#67259 Read Aloud, #66755 release-desktop.yml), 1 i18n-only, 2 net-zero cancelled-out (#66778/#66815), 1 absent release script (#65872). Upstream migrations 186..189 auto-mapped to T4 187..190 plus 191_LaunchNotices.ts (#67080). Preserved Lock #19 native Electron context menus across desktop/contracts/preload/web."
   }
 }

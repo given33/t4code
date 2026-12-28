@@ -254,7 +254,7 @@ it("copies a file link path over plain http, which has no async clipboard", asyn
   }
 });
 
-it("does not launch an editor after revocation during a native context menu", async () => {
+it("does not launch an editor after revocation during a context menu", async () => {
   using _setup = setup();
   let choose: (action: string) => void = () => {
     throw new Error("Menu not opened");

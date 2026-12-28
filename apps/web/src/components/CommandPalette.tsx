@@ -2061,7 +2061,7 @@ function OpenCommandPaletteDialog(props: {
         projectId: currentProjectId,
         sourceThreadId: activeThread?.id ?? null,
       },
-      closePalette: () => dispatchCommandPalette({ _tag: "SetOpen", open: false }),
+      closePalette: () => setOpen(false),
     }),
   );
 

@@ -25,6 +25,7 @@ const running: TailscaleStatus = {
   httpsServeEnabled: true,
   backendState: "Running",
   running: true,
+  stopped: false,
   version: "1.102.2",
   users: [],
   selfNodeId: "n1",

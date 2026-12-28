@@ -76,6 +76,7 @@ import * as HeldHooks from "./hooks/HeldHooks.ts";
 import * as HookForwarder from "./hooks/HookForwarder.ts";
 import * as HookInbox from "./hooks/HookInbox.ts";
 import * as RelayHttpApi from "./http/Api.ts";
+import * as SharedCache from "./SharedCache.ts";
 import * as MobileTelemetry from "./mobileTelemetry/MobileTelemetry.ts";
 import * as T3ChatAccounts from "./t3chat/T3ChatAccounts.ts";
 import { layerT4AccountAddresses } from "./t4/auth/accountAddresses.ts";
@@ -551,11 +552,40 @@ const program = Effect.scoped(
       Layer.provide(RelayConfiguration.layer(relaySettings)),
     );
 
+    const sharedCacheEntries = new Map<string, { value: string; expiresAtMs: number }>();
+    const layerSharedCache = Layer.succeed(SharedCache.SharedCache, {
+      get: Effect.fn("StandaloneSharedCache.get")(function* (key: string) {
+        const entry = sharedCacheEntries.get(key);
+        if (!entry) return undefined;
+        if (entry.expiresAtMs <= (yield* Clock.currentTimeMillis)) {
+          sharedCacheEntries.delete(key);
+          return undefined;
+        }
+        return entry.value;
+      }),
+      put: Effect.fn("StandaloneSharedCache.put")(function* (
+        key: string,
+        value: string,
+        ttlSeconds: number,
+      ) {
+        const nowMs = yield* Clock.currentTimeMillis;
+        if (sharedCacheEntries.size > 4_096) {
+          for (const [entryKey, entry] of sharedCacheEntries) {
+            if (entry.expiresAtMs <= nowMs) sharedCacheEntries.delete(entryKey);
+          }
+        }
+        sharedCacheEntries.set(key, { value, expiresAtMs: nowMs + ttlSeconds * 1_000 });
+      }),
+    });
+
     const layerRuntime = Layer.mergeAll(
       MobileRegistrations.layer,
       layerMemoryT4AuthRateLimiter,
+      layerSharedCache,
       HostRequests.layer.pipe(
-        Layer.provideMerge(Layer.mergeAll(HostRequests.layerStore, layerT4AccountAddresses)),
+        Layer.provideMerge(
+          Layer.mergeAll(HostRequests.layerStore, layerT4AccountAddresses, layerSharedCache),
+        ),
       ),
     ).pipe(Layer.provideMerge(layerRuntimeTier5), Layer.provideMerge(layerIdentityProvider));
 
@@ -609,6 +639,15 @@ const program = Effect.scoped(
       },
     );
 
+    const layerConnectProofRateLimiter = Layer.succeed(
+      EnvironmentConnector.ConnectProofRateLimiter,
+      {
+        allow: Effect.fn("ConnectProofRateLimiter.allow")(function () {
+          return Effect.succeed(true);
+        }),
+      },
+    );
+
     const layerHookRateLimiter = Layer.succeed(HookForwarder.HookRateLimiter, {
       allowHook: Effect.fn("HookRateLimiter.allowHook")(function () {
         return Effect.succeed(true);
@@ -628,6 +667,7 @@ const program = Effect.scoped(
       layerRelayApi.pipe(
         Layer.provide(layerHostRequestRateLimiter),
         Layer.provide(layerAgentActivityPublishRateLimiter),
+        Layer.provide(layerConnectProofRateLimiter),
       ),
       HookForwarder.layerApi.pipe(
         Layer.provide(HookForwarder.layer),

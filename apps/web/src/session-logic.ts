@@ -4,8 +4,9 @@ import {
   resolveThreadWorkingStartedAt,
   type ThreadStructure,
 } from "@t3tools/client-runtime/state/models";
-import { AssetResource } from "@t3tools/contracts/assets";
-import {
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type {
   OrchestrationV2Checkpoint,
   OrchestrationV2ExecutionNode,
   OrchestrationV2PlanArtifact,
@@ -14,12 +15,12 @@ import {
   OrchestrationV2TurnItem,
   OrchestrationV2RunStatus,
 } from "@t3tools/contracts/orchestrationV2";
-import { RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
-import {
+import type {
   ToolActivitySurface,
   ToolActivityIcon,
   ToolActivitySource,
 } from "@t3tools/contracts/providerRuntime";
+import { systemNoticeLabel } from "@t3tools/client-runtime/contract-labels";
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
@@ -465,7 +466,7 @@ function projectedWorkEntry(
     case "system_notice":
       return {
         ...common,
-        label: item.message,
+        label: systemNoticeLabel(item.message, resolve),
         ...(item.level === "info" ? {} : { sourceActivityKind: "runtime.warning" }),
       };
     case "error": {

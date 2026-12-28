@@ -44,7 +44,9 @@ export function selectComposerModelMentions<T>(
     return [...favorites, ...rest].slice(0, COMPOSER_BARE_ALL_MODEL_LIMIT);
   }
 
-  const ranked = rankComposerModelMentions(candidates, query, toSearchable);
+  const ranked = rankComposerModelMentions(candidates, query, toSearchable).map(
+    ({ candidate }) => candidate,
+  );
   if (!isFavorite) return ranked;
   const matchedFavorites = ranked.filter(isFavorite);
   const matchedRest = ranked.filter((candidate) => !isFavorite(candidate));

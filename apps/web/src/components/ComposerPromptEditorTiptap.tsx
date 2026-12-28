@@ -128,6 +128,7 @@ import {
   type SkillMeta,
 } from "~/composer-rich-text-doc";
 import {
+  closedCodeBlockNode,
   convertCodeFenceOnEnter,
   exitCodeBlockOnClosingFence,
   exitCodeBlockOnTrailingBlankLines,
@@ -1838,6 +1839,11 @@ function ComposerPromptEditorTiptapInner(
               $paste.node(-1),
             )
           : undefined;
+      // A list or quote cannot hold a code block, so a paste of exactly one closed block ends it.
+      const pastedCode =
+        nested && !onNewLine && !literalLength
+          ? closedCodeBlockNode(view.state.schema, text)
+          : null;
       insertMarkdownParagraphs(
         text,
         skillLabelFor,
@@ -1874,6 +1880,22 @@ function ComposerPromptEditorTiptapInner(
                   const marker = String($at.node(-1).attrs.marker);
                   renumberFollowingItems(tr, listPos, $at.index(-2), marker);
                 }
+                return true;
+              }
+              if (pastedCode) {
+                tr.delete(tr.selection.from, tr.selection.to);
+                const { $from, from } = tr.selection;
+                if ($from.depth < 4 && $from.parentOffset === 0 && $from.parent.content.size > 0) {
+                  // Before the first character it goes above the item, which keeps its marker.
+                  tr.insert($from.before($from.index(1) === 0 ? 1 : 2), pastedCode);
+                  return true;
+                }
+                // The rest of the caret's line goes on a new line below. Unlike replaceSelection,
+                // this keeps a list whose only item is empty.
+                const line = tr.doc.type.schema.nodes.paragraph!.create();
+                tr.replace(from, from, new Slice(Fragment.from([pastedCode, line]), 0, 1));
+                const below = from + $from.depth + pastedCode.nodeSize + 1;
+                tr.setSelection(TextSelection.create(tr.doc, below));
                 return true;
               }
               const nodes = Array.isArray(content)
@@ -2233,20 +2255,27 @@ function ComposerPromptEditorTiptapInner(
           }
           return handled;
         },
-        handleTextInput: (view, from, to, text) => {
+        handleTextInput: (view, inputFrom, inputTo, text) => {
           if (!richText || view.composing || text.length !== 1) return false;
           const closer = SURROUND_CLOSE[text];
           const { selection } = view.state;
+          const textSelection =
+            selection instanceof AllSelection
+              ? TextSelection.between(selection.$from, selection.$to)
+              : selection;
           // Compose preedit updates replace a range even without a user selection.
+          // After Select All, a key press reports the document's range and a DOM edit the text's.
           if (
             !closer ||
-            !(selection instanceof TextSelection) ||
-            selection.empty ||
-            selection.from !== from ||
-            selection.to !== to
+            !(textSelection instanceof TextSelection) ||
+            textSelection.empty ||
+            ![selection, textSelection].some(
+              (range) => range.from === inputFrom && range.to === inputTo,
+            )
           ) {
             return false;
           }
+          const { from, to } = textSelection;
           // Do not wrap chips, atoms, or styled text; default replacement preserves marks.
           // Shown Markdown source is plain text, so typed delimiters wrap it.
           let touchesSpecial = false;
@@ -2261,7 +2290,7 @@ function ComposerPromptEditorTiptapInner(
             return true;
           });
           if (touchesSpecial) return false;
-          if (!selectionInOneCodeBlock(view.state)) {
+          if (!selectionInOneCodeBlock({ selection: textSelection })) {
             const map = serializeEditorDoc(view.state.doc);
             const startMd = flatToMarkdown(map, pmToFlat(map, from));
             const endMd = flatToMarkdown(map, pmToFlat(map, to));

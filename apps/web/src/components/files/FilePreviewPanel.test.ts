@@ -742,6 +742,15 @@ Third}`;
           cells: [
             { cell_type: "markdown", source: ["# Results"] },
             {
+              cell_type: "markdown",
+              source: ["![plot](attachment:plot.png)"],
+              attachments: {
+                "plot.png": { "image/png": ["iVBORw0KGgoAAAAN\n", "SUhEUgAAAAIAAAAB"] },
+                "damaged.png": { "image/png": "not base64" },
+                "large.png": { "image/png": "a".repeat(4 * 1024 * 1024 + 4) },
+              },
+            },
+            {
               cell_type: "code",
               source: ["print(42)"],
               outputs: [
@@ -785,6 +794,51 @@ Third}`;
                 { output_type: "display_data", data: { "text/markdown": ["| a |\n", "|---|"] } },
                 { data: { "text/plain": "plain wins", "text/markdown": "**markdown**" } },
                 {
+                  data: {
+                    "text/plain": "<IPython.core.display.Markdown object>",
+                    "text/markdown": "**saved markdown**",
+                  },
+                },
+                {
+                  data: {
+                    "text/plain": "<IPython.core.display.Markdown object>",
+                    "text/markdown": " ",
+                  },
+                },
+                {
+                  data: {
+                    "text/plain": "<IPython.core.display.Markdown object>",
+                    "text/markdown": "a".repeat(256_001),
+                  },
+                },
+                {
+                  data: {
+                    "text/plain": "<IPython.core.display.Math object>",
+                    "text/latex": ["$\\displaystyle ", "x^2$"],
+                  },
+                },
+                {
+                  data: {
+                    "text/plain": "<IPython.core.display.Latex object>",
+                    "text/latex": "$y$",
+                  },
+                },
+                { data: { "text/plain": "x**2", "text/latex": "$x^{2}$" } },
+                { data: { "text/plain": "", "text/markdown": "**ready**" } },
+                {
+                  data: {
+                    "text/plain":
+                      "\u001b[0m\u001b[2K\u001b[?25l\u001b]0;title\u0007\u001b]0;title\u001b\\",
+                    "text/markdown": "ANSI fallback",
+                  },
+                },
+                { output_type: "stream", name: "stdout", text: "Status: 10%" },
+                { output_type: "stream", name: "stdout", text: ["\r", "Status: Done\n"] },
+                { output_type: "stream", name: "stderr", text: "\rDiagnostic" },
+                { output_type: "stream", name: "stdout", text: "Keep this" },
+                { output_type: "display_data", data: { "text/plain": "Saved result" } },
+                { output_type: "stream", name: "stdout", text: "\rNext" },
+                {
                   output_type: "display_data",
                   data: { "text/plain": "\u001b]0;Analysis\u0007Finished\u001b]2;x\u001b\\" },
                 },
@@ -800,6 +854,12 @@ Third}`;
       language: "python",
       cells: [
         { kind: "markdown", source: "# Results", outputs: [] },
+        {
+          kind: "markdown",
+          source: "![plot](attachment:plot.png)",
+          images: new Map([["plot.png", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAAB"]]),
+          outputs: [],
+        },
         {
           kind: "code",
           source: "print(42)",
@@ -828,6 +888,19 @@ Third}`;
             },
             { kind: "text", text: "| a |\n|---|" },
             { kind: "text", text: "plain wins" },
+            { kind: "text", text: "**saved markdown**" },
+            { kind: "text", text: "<IPython.core.display.Markdown object>" },
+            { kind: "text", text: "<IPython.core.display.Markdown object>" },
+            { kind: "text", text: "$\\displaystyle x^2$" },
+            { kind: "text", text: "$y$" },
+            { kind: "text", text: "x**2" },
+            { kind: "text", text: "**ready**" },
+            { kind: "text", text: "ANSI fallback" },
+            { kind: "text", text: "Status: Done\n" },
+            { kind: "text", text: "Diagnostic" },
+            { kind: "text", text: "Keep this" },
+            { kind: "text", text: "Saved result" },
+            { kind: "text", text: "Next" },
             { kind: "text", text: "Finished" },
             { kind: "text", text: "Streamed" },
           ],
@@ -1581,7 +1654,11 @@ Third}`;
     );
     if (notebook.type !== "notebook") throw new Error("Expected notebook");
     expect(notebook.cells[0]!.outputs).toEqual([
-      { kind: "image", text: `data:image/jpeg;base64,${jpeg.toString("base64")}` },
+      {
+        kind: "image",
+        text: `data:image/jpeg;base64,${jpeg.toString("base64")}`,
+        fallback: "Photo",
+      },
     ]);
   });
 

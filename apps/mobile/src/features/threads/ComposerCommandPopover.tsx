@@ -92,6 +92,7 @@ export type ComposerCommandItem =
       readonly label: string;
       readonly description: string;
       readonly isFavorite?: boolean;
+      readonly modelSearchText: string;
     };
 
 interface ComposerCommandPopoverProps {

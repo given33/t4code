@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -12,10 +11,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
-import { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
 import { PULL_REQUEST_WATCH_CANDIDATE_CONDITION } from "../orchestration-v2/pullRequestWatch.ts";
@@ -23,9 +20,26 @@ import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 import { forkParked } from "../serverActivation.ts";
 import * as Settings from "../serverSettings.ts";
+import { holdWindowsSleepInhibitorNative } from "./windowsKeepAwake.ts";
 
 // Bridges gaps between back-to-back runs, so a long-idle machine does not sleep mid-queue.
 const RELEASE_GRACE = Duration.seconds(60);
+
+// Events that can change whether a run, native subagent, background task or watch is holding work.
+const workEvents: ReadonlySet<OrchestrationV2DomainEvent["type"]> = new Set([
+  "run.created",
+  "run.updated",
+  "provider-thread.updated",
+  "subagent.updated",
+  "thread.pull-request-synced",
+  "thread.pull-request-link-updated",
+  // Carries a pull request unlink made through `thread.metadata.update`.
+  "thread.metadata-updated",
+  "thread.archived",
+  "thread.unarchived",
+  "thread.settled",
+  "thread.deleted",
+]);
 
 // ES_CONTINUOUS | ES_SYSTEM_REQUIRED, held by the calling thread until the script ends.
 const WINDOWS_HOLD_SCRIPT = `$t = Add-Type -Name Power -Namespace T3 -PassThru -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'; [void]$t::SetThreadExecutionState([uint32]2147483649); [Console]::Out.WriteLine()`;
@@ -72,7 +86,7 @@ function inhibitorCommand(
         command: "systemd-inhibit",
         args: [
           "--what=sleep",
-          "--who=T3 Code",
+          "--who=T4 Code",
           "--why=Agents are working",
           "--mode=block",
           // systemd-inhibit starts this only after logind grants the lock.
@@ -145,106 +159,8 @@ class KeepAwakeInhibitorExited extends Schema.TaggedError<KeepAwakeInhibitorExit
   }
 }
 
-// Every event that can change what hasActiveWork reads.
-const TRIGGER_EVENT_TYPES = new Set<OrchestrationV2DomainEvent["type"]>([
-  "run.created",
-  "run.updated",
-  "subagent.updated",
-  "provider-thread.updated",
-  "thread.pull-request-synced",
-  "thread.pull-request-link-updated",
-  // Carries a pull request unlink made through `thread.metadata.update`.
-  "thread.metadata-updated",
-  "thread.archived",
-  "thread.unarchived",
-  "thread.settled",
-  "thread.deleted",
-  "thread.provider-switched",
-]);
-
-const decodePendingTasksPayload = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Struct({
-      pendingBackgroundTasks: Schema.optional(Schema.Array(OrchestrationV2PendingBackgroundTask)),
-    }),
-  ),
-);
-
-/**
- * Active local work: non-waiting runs, active provider-native subagents, awaited provider background
- * tasks, and a pull request watch with checks running (one waiting on a person can stay open for
- * days, so it must not hold). json_each throws on a payload that is not JSON, hence the filter.
- */
-export const hasActiveWork = Effect.fn("KeepAwake.hasActiveWork")(function* (
-  sql: SqlClient.SqlClient,
-) {
-  const activeRows = yield* sql<{ readonly active: number }>`
-    SELECT (
-      EXISTS (
-        SELECT 1 FROM orchestration_v2_projection_runs
-          INDEXED BY orchestration_v2_projection_runs_recovery_idx
-        -- SQLite needs the index's own WHERE term to pick a partial index; the narrower IN does not count.
-        WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
-          AND status IN ('preparing', 'starting', 'running')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM orchestration_v2_projection_subagents AS subagent
-        JOIN orchestration_v2_projection_threads AS thread
-          ON thread.thread_id = subagent.thread_id
-        WHERE subagent.origin = 'provider_native'
-          AND subagent.status IN ('pending', 'running')
-          AND thread.deleted_at IS NULL
-          AND thread.archived_at IS NULL
-      )
-      OR EXISTS (
-        SELECT 1 FROM orchestration_v2_projection_threads AS thread
-          INDEXED BY orchestration_v2_projection_threads_pull_request_watch_idx
-        WHERE ${sql.literal(PULL_REQUEST_WATCH_CANDIDATE_CONDITION)}
-          AND (CASE WHEN json_valid(thread.payload_json)
-               THEN json_type(thread.payload_json, '$.pullRequests[0]')
-               END) IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM json_each(
-              CASE WHEN json_valid(thread.payload_json) THEN thread.payload_json ELSE '{}' END,
-              '$.pullRequests'
-            ) AS link
-            WHERE json_type(link.value, '$.watch') = 'object'
-              AND json_extract(link.value, '$.source') IS NOT 'stack-dismissed'
-              AND IFNULL(json_extract(link.value, '$.watch.checksPending'), 1) = 1
-          )
-      )
-    ) AS active
-  `.pipe(NodeSqliteClient.readOnly);
-  if (activeRows[0]?.active === 1) return true;
-
-  // The pendingBackgroundTasks condition matches migration 098's partial index; keep them identical.
-  const providerThreadRows = yield* sql<{ readonly payload_json: string }>`
-    SELECT pt.payload_json
-    FROM orchestration_v2_projection_provider_threads AS pt
-    LEFT JOIN orchestration_v2_projection_threads AS thread
-      ON thread.thread_id = pt.thread_id
-    WHERE CASE WHEN json_valid(pt.payload_json)
-        THEN json_array_length(pt.payload_json, '$.pendingBackgroundTasks') > 0
-        ELSE 0 END
-      AND (thread.thread_id IS NULL OR (thread.deleted_at IS NULL AND thread.archived_at IS NULL))
-      AND (
-        thread.thread_id IS NULL
-        OR thread.active_provider_thread_id IS NULL
-        OR thread.active_provider_thread_id = pt.provider_thread_id
-      )
-  `.pipe(NodeSqliteClient.readOnly);
-  return providerThreadRows.some((row) => {
-    const parsed = decodePendingTasksPayload(row.payload_json);
-    return (
-      Option.isSome(parsed) &&
-      backgroundWorkHoldsCompletion(parsed.value.pendingBackgroundTasks ?? [])
-    );
-  });
-});
-
-// Background work `backgroundWorkHoldsCompletion` holds a thread for.
-const pendingBackgroundWork = (sql: SqlClient.SqlClient) => sql`
+// Background work `backgroundWorkHoldsCompletion` holds a thread for, or a running native subagent.
+const backgroundWork = (sql: SqlClient.SqlClient) => sql`
       EXISTS (
         SELECT 1 FROM orchestration_v2_projection_provider_threads AS provider_thread
           INDEXED BY orchestration_v2_projection_provider_threads_pending_tasks_idx
@@ -266,7 +182,53 @@ const pendingBackgroundWork = (sql: SqlClient.SqlClient) => sql`
               OR json_extract(task.value, '$.kind') IN ('subagent', 'background_task')
           )
       )
+      -- Claude's background agents outlive their run without appearing in pendingBackgroundTasks.
+      OR EXISTS (
+        SELECT 1 FROM orchestration_v2_projection_subagents AS agent
+          INDEXED BY orchestration_v2_projection_subagents_running_native_idx
+        JOIN orchestration_v2_projection_threads AS owner ON owner.thread_id = agent.thread_id
+        WHERE agent.origin = 'provider_native' AND agent.status = 'running'
+          AND owner.deleted_at IS NULL AND owner.archived_at IS NULL
+      )
 `;
+
+// An active run, background work, or a pull request watch with checks running (or unanswered
+// after a push). One waiting on a person must not hold: it can stay open for days. Payload filters
+// match their partial indexes; json_each throws on a payload that is not JSON, which would stop run
+// detection too.
+export const hasActiveWork = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly active: number }>`
+    SELECT (
+      EXISTS (
+        SELECT 1 FROM orchestration_v2_projection_runs
+          INDEXED BY orchestration_v2_projection_runs_recovery_idx
+        -- SQLite needs the index's own WHERE term to pick a partial index; the narrower IN does not count.
+        WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+          AND status IN ('preparing', 'starting', 'running')
+      )
+      OR ${backgroundWork(sql)}
+      OR EXISTS (
+        SELECT 1 FROM orchestration_v2_projection_threads AS thread
+          INDEXED BY orchestration_v2_projection_threads_pull_request_watch_idx
+        WHERE ${sql.literal(PULL_REQUEST_WATCH_CANDIDATE_CONDITION)}
+          AND (CASE WHEN json_valid(thread.payload_json)
+               THEN json_type(thread.payload_json, '$.pullRequests[0]')
+               END) IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM json_each(
+              CASE WHEN json_valid(thread.payload_json) THEN thread.payload_json ELSE '{}' END,
+              '$.pullRequests'
+            ) AS link
+            WHERE json_type(link.value, '$.watch') = 'object'
+              AND json_extract(link.value, '$.source') IS NOT 'stack-dismissed'
+              AND IFNULL(json_extract(link.value, '$.watch.checksPending'), 1) = 1
+          )
+      )
+    ) AS active
+  `.pipe(NodeSqliteClient.readOnly);
+  return rows[0]?.active === 1;
+});
 
 /**
  * Whether a provider CLI may be in use: a run, including one waiting on a person, or background
@@ -283,7 +245,7 @@ export const hasProviderWork = Effect.gen(function* () {
           AND NOT (status = 'queued' AND json_valid(payload_json)
             AND json_extract(payload_json, '$.queueHeld') IS 1)
       )
-      OR ${pendingBackgroundWork(sql)}
+      OR ${backgroundWork(sql)}
     ) AS active
   `.pipe(NodeSqliteClient.readOnly);
   return rows[0]?.active === 1;
@@ -291,7 +253,7 @@ export const hasProviderWork = Effect.gen(function* () {
 
 /** Whether this server has active work, read again on every event that can change it. */
 export const activeWork = Effect.fn("KeepAwake.activeWork")(function* (
-  check: typeof hasProviderWork,
+  check: typeof hasActiveWork,
 ) {
   const events = yield* OrchestrationEventStore.OrchestrationEventStore;
   const sql = yield* SqlClient.SqlClient;
@@ -303,17 +265,41 @@ export const activeWork = Effect.fn("KeepAwake.activeWork")(function* (
   return Stream.unwrap(
     events.latestApplicationSequence.pipe(
       retryWithBackoff("keep-awake could not read the event cursor"),
-      Effect.map((afterSequence) =>
-        Stream.concat(
+      Effect.map((afterSequence) => {
+        const runningAgents = new Set<string>();
+        return Stream.concat(
           Stream.succeed(undefined),
           // Filter before the live buffer so streaming message updates are never queued or sized.
-          events.streamProjectedApplicationEvents({
-            afterSequence,
-            filter: (stored) => "event" in stored && TRIGGER_EVENT_TYPES.has(stored.event.type),
-            project: ({ sequence }) => ({ sequence }),
-          }),
-        ),
-      ),
+          events
+            .streamProjectedApplicationEvents({
+              afterSequence,
+              filter: (stored) => "event" in stored && workEvents.has(stored.event.type),
+              project: (stored) => ({
+                sequence: stored.sequence,
+                agent:
+                  "event" in stored && stored.event.type === "subagent.updated"
+                    ? {
+                        id: stored.event.payload.id,
+                        running: stored.event.payload.status === "running",
+                      }
+                    : undefined,
+              }),
+            })
+            .pipe(
+              // An agent also updates on every progress note; only starting or ending changes work.
+              Stream.filter(({ agent }) => {
+                if (agent === undefined) return true;
+                if (!agent.running) {
+                  runningAgents.delete(agent.id);
+                  return true;
+                }
+                const started = !runningAgents.has(agent.id);
+                runningAgents.add(agent.id);
+                return started;
+              }),
+            ),
+        );
+      }),
     ),
   ).pipe(
     Stream.mapEffect(() => hasWork),
@@ -337,35 +323,8 @@ export const layer = Layer.effectDiscard(
     const command = inhibitorCommand(platform, process.pid, isWsl, yield* HostProcess.Environment);
     if (command === undefined) return;
     const settings = yield* Settings.ServerSettingsService;
-    const events = yield* OrchestrationEventStore.OrchestrationEventStore;
-    const sql = yield* SqlClient.SqlClient;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-
-    const checkActiveWork = hasActiveWork(sql).pipe(
-      retryWithBackoff("keep-awake could not read active work"),
-    );
-    // Read the cursor before the snapshot so work changing in between is replayed, not missed.
-    const active = Stream.unwrap(
-      events.latestApplicationSequence.pipe(
-        retryWithBackoff("keep-awake could not read the event cursor"),
-        Effect.map((afterSequence) =>
-          Stream.concat(
-            Stream.succeed(undefined),
-            // Filter before the live buffer so streaming message updates are never queued or sized.
-            events.streamProjectedApplicationEvents({
-              afterSequence,
-              filter: (stored) => "event" in stored && TRIGGER_EVENT_TYPES.has(stored.event.type),
-              project: ({ sequence }) => ({ sequence }),
-            }),
-          ),
-        ),
-      ),
-    ).pipe(
-      Stream.mapEffect(() => checkActiveWork),
-      // A failed subscription resubscribes, which re-reads the cursor and the snapshot.
-      Stream.tapCause((cause) => Effect.logWarning("keep-awake event stream failed", { cause })),
-      Stream.retry(backoff),
-    );
+    const active = yield* activeWork(hasActiveWork);
     const enabled = Stream.unwrap(
       Effect.gen(function* () {
         const changes = yield* settings.subscribeChanges;
@@ -380,7 +339,7 @@ export const layer = Layer.effectDiscard(
       }),
     );
 
-    const holdOnce = Effect.gen(function* () {
+    const holdSubprocess = Effect.gen(function* () {
       const child = yield* spawner.spawn(
         ChildProcess.make(command.command, command.args, {
           detached: false,
@@ -416,6 +375,13 @@ export const layer = Layer.effectDiscard(
         stderr: (yield* Fiber.join(stderr)).trim(),
       });
     }).pipe(Effect.scoped);
+    const holdOnce = Effect.gen(function* () {
+      if (platform === "win32") {
+        // Holds until interrupted on success; returns false when FFI is unavailable or rejected.
+        yield* holdWindowsSleepInhibitorNative();
+      }
+      return yield* holdSubprocess;
+    });
     const hold = holdOnce.pipe(
       retryWithBackoff("keep-awake sleep inhibitor stopped"),
       Effect.ignore,

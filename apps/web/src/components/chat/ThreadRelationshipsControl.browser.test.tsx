@@ -86,7 +86,8 @@ vi.mock(import("../../state/entities"), () => ({
     select(
       ref ? (state.remoteShells.get(`${ref.environmentId}/${ref.threadId}`) ?? null) : null,
     )) as never,
-  useQuietThreadProjection: function useQuietThreadProjection(ref: unknown) {
+  useQuietThreadProjection: () => null,
+  useThreadOutline: function useThreadOutline(ref: unknown) {
     useSyncExternalStore(subscribe, () => revision);
     return ref === null ? null : { projection: state.projection };
   } as never,

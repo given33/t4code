@@ -452,11 +452,8 @@ export const make = Effect.gen(function* () {
         Effect.mapError(fail("getChangeRequestChecks")),
       ),
 
-    // Merge settings only affect the detail panel's actions.
     getChangeRequestPreview: (input) =>
-      cli
-        .getMergeRequestDetail({ ...input, maintainerEdits: false })
-        .pipe(Effect.mapError(fail("getChangeRequestPreview"))),
+      cli.getMergeRequestPreview(input).pipe(Effect.mapError(fail("getChangeRequestPreview"))),
 
     getChangeRequestSummary: (input) =>
       Effect.all(

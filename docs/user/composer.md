@@ -93,9 +93,10 @@ unlisted model with a custom name and options. On mobile, open the provider in S
 Providers and tap **Models**. Only options supported by the provider integration affect turns.
 Antigravity uses its account catalog and does not support custom models.
 
-To rename a built-in model on every client, edit the server's `settings.json` in its `userdata`
-directory. Add a custom model entry with the built-in model ID and a new name under that provider
-instance:
+- **New thread model**: New threads use the project's default model, or the environment's if the project has none or its provider is turned off. Set either in **Settings → Threads** on web or desktop. With no default set, web and desktop reuse the current thread's model or your last pick, and mobile reuses the last model you picked for a new thread. If there is nothing to reuse, T4 Code chooses a model automatically.
+- **Remembered options**: T4 Code remembers the options you last used with a model. Leaving reasoning level or service tier unset uses the provider's default.
+- **Custom models**: Add unlisted models under **Models** on a provider's page in **Settings → Providers** (not supported for Antigravity, which uses its account catalog).
+- **Rename a built-in model across all clients**: Add an entry in the server's `userdata/settings.json`:
 
 ```json
 {
@@ -281,6 +282,10 @@ composer when it is empty, and is discarded otherwise.
 Type `/` for commands or `$` to add a skill from the selected environment and
 provider. On mobile, both are also available before starting a thread on
 **New task**.
+
+If you stop the agent, the server restarts, or you use **Edit from here** on a turn that hit a usage limit, queued messages pause in order. Click **Resume** in an empty composer (or send a new message) to continue. When the provider supports native continuation, **Resume** continues without sending a new prompt.
+
+If a restart interrupts `/compact` and [**Continue threads after restarts**](./updating.md#continue-threads-after-restarts) is on, T4 Code retries the compaction. Once it succeeds, messages that were waiting for it send in order. Messages you had already paused stay paused.
 
 The slash menu also includes skills unless you turn off **Settings → Chat →
 Show skills in slash menu**, under Advanced. Only skills enabled for the provider are listed.

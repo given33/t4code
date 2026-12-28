@@ -17,6 +17,7 @@ import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { m, onLocaleChange } from "../i18n/messages.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
+import { linuxTrayIconRegistered } from "./LinuxTrayHost.ts";
 
 // macOS Menu Bar HIG template image: 22x18 pt (12.6 pt optical cap height, optically kerned T4, lifted 0.5pt to match macOS menu bar baseline).
 const T4_TRAY_TEMPLATE_1X_BASE64 =
@@ -290,6 +291,7 @@ export const make = Effect.gen(function* () {
       return image.isEmpty() ? null : new Electron.Tray(image);
     });
     if (created === null) {
+      yield* Ref.set(desktopState.closeToTray, false);
       yield* logTrayWarning("no tray icon image is available; close to tray stays off");
       return;
     }
@@ -315,6 +317,23 @@ export const make = Effect.gen(function* () {
       ),
     ),
   );
+
+  // Electron looks for a tray host only when it creates the icon, so an icon older than the host
+  // never shows up there.
+  const restoreIcon = Effect.gen(function* () {
+    if (tray === null || (yield* linuxTrayIconRegistered)) return;
+    yield* destroyTray;
+    yield* applyCloseToTrayEnabled;
+  }).pipe(
+    configureMutex.withPermits(1),
+    Effect.catchCause((cause) =>
+      Ref.set(desktopState.closeToTray, false).pipe(
+        Effect.andThen(logTrayWarning("failed to restore the tray icon", { cause })),
+      ),
+    ),
+    Effect.withSpan("desktop.tray.restoreIcon"),
+  );
+  yield* Ref.set(desktopState.restoreTrayIcon, restoreIcon);
 
   const applyCloseToTrayDisabled = Effect.gen(function* () {
     if (environment.platform === "darwin") return;

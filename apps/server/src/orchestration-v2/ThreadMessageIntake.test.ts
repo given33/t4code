@@ -5,13 +5,25 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { CommandId, EventId, GuestMessageId, MessageId, ProjectId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  EventId,
+  GuestMessageId,
+  GuestShareId,
+  MessageId,
+  ProjectId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { OrchestrationV2Command, OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
 import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
 import { ServerProvider } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -31,7 +43,12 @@ import * as ThreadLaunchService from "./ThreadLaunchService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import * as UsageLimitCooldownStore from "./UsageLimitCooldownStore.ts";
-import { makeThread, threadCreatedEvent } from "../../testkit/PersistenceFixtures.ts";
+import {
+  makeMessage,
+  makeThread,
+  messageUpdatedEvent,
+  threadCreatedEvent,
+} from "../../testkit/PersistenceFixtures.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
 
@@ -71,6 +88,34 @@ const layerFailingDispatch = (captured: OrchestrationV2ServerCommand[]) =>
     dispatch: layerFailingDispatchHandler(captured),
     getThreadRecords: noPendingRuntimeRequests,
   });
+
+function makeIntakeRuntime(captured: Array<OrchestrationV2ServerCommand>) {
+  const baseRuntime = ProviderReplayHarness.layerWithRegistry(
+    { name: "thread-message-intake" },
+    ProviderAdapterRegistry.layerFromAdapters([]),
+    { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false },
+  );
+  const decoratedThreads = Layer.effect(
+    ThreadManagementService.ThreadManagementService,
+    Effect.gen(function* () {
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      return ThreadManagementService.ThreadManagementService.of({
+        ...threads,
+        dispatch: (command) => {
+          captured.push(command);
+          return Effect.fail(
+            new OrchestratorDispatchError({
+              commandId: command.commandId,
+              commandType: command.type,
+              cause: "Stop after intake",
+            }),
+          );
+        },
+      });
+    }),
+  ).pipe(Layer.provide(baseRuntime));
+  return Layer.merge(baseRuntime, decoratedThreads);
+}
 
 it.effect("claims question uploads and passes readable paths through the V2 request command", () =>
   Effect.gen(function* () {
@@ -150,6 +195,9 @@ it.effect("retains claimed copies when dispatch failure may have been accepted",
 it.effect("sends a guest message with the guest's files, never ones the client names", () =>
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
+    const now = yield* DateTime.now;
+    const nowIso = DateTime.formatIso(now);
+    const threadId = ThreadId.make("thread-guest");
     const guestFile = {
       type: "image" as const,
       id: ChatAttachmentId.make(createAttachmentId("thread-guest")!),
@@ -162,38 +210,61 @@ it.effect("sends a guest message with the guest's files, never ones the client n
       new Uint8Array([1, 2, 3]),
     );
     const guestMessageId = GuestMessageId.make("guest-message:files");
-    const captured: OrchestrationV2ServerCommand[] = [];
-    let deletedAt: DateTime.Utc | null = null;
-    const layerGuestShare = Layer.mock(ThreadManagementService.ThreadManagementService)({
-      dispatch: layerFailingDispatchHandler(captured),
-      getThreadRecords: () =>
-        Effect.succeed({
-          thread: {
-            deletedAt,
-            guestShare: {
-              messages: [{ id: guestMessageId, status: "pending", attachments: [guestFile] }],
-            },
+    const captured: Array<OrchestrationV2ServerCommand> = [];
+    const guestThread = makeThread(threadId, now, {
+      guestShare: {
+        id: GuestShareId.make("share:guest-files"),
+        host: "guest.example.test",
+        createdAt: nowIso,
+        expiresAt: DateTime.formatIso(DateTime.add(now, { hours: 24 })),
+        guestName: "Guest",
+        messages: [
+          {
+            id: guestMessageId,
+            text: "",
+            status: "pending",
+            submittedAt: nowIso,
+            attachments: [guestFile],
           },
-        } as unknown as OrchestrationV2ThreadProjection),
+        ],
+      },
     });
-    const send = dispatchCommand({
-      type: "message.dispatch",
-      commandId: CommandId.make("send-guest-message"),
-      threadId: ThreadId.make("thread-guest"),
-      messageId: MessageId.make("message-guest"),
-      guestMessageId,
-      text: "",
-      attachments: [{ ...guestFile, id: ChatAttachmentId.make("thread-guest-owner-file") }],
-      dispatchMode: { type: "queue_after_active" },
-      createdBy: "user",
-      creationSource: "web",
-    }).pipe(Effect.provide(layerGuestShare), Effect.flip);
-    yield* send;
-    expect(captured).toMatchObject([{ type: "message.dispatch", attachments: [guestFile] }]);
 
-    deletedAt = yield* DateTime.now;
-    expect((yield* send)._tag).toBe("AttachmentClaimError");
-    expect(captured).toHaveLength(1);
+    yield* Effect.gen(function* () {
+      const sink = yield* EventSink.EventSinkV2;
+      yield* sink.write({
+        events: [threadCreatedEvent("intake:guest:thread", guestThread, now)],
+      });
+      const send = dispatchCommand({
+        type: "message.dispatch",
+        commandId: CommandId.make("send-guest-message"),
+        threadId,
+        messageId: MessageId.make("message-guest"),
+        guestMessageId,
+        text: "",
+        attachments: [{ ...guestFile, id: ChatAttachmentId.make("thread-guest-owner-file") }],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
+      }).pipe(Effect.flip);
+
+      yield* send;
+      expect(captured).toMatchObject([{ type: "message.dispatch", attachments: [guestFile] }]);
+
+      yield* sink.write({
+        events: [
+          {
+            id: EventId.make("intake:guest:deleted"),
+            type: "thread.deleted",
+            threadId,
+            occurredAt: now,
+            payload: { ...guestThread, deletedAt: now },
+          },
+        ],
+      });
+      expect((yield* send)._tag).toBe("AttachmentClaimError");
+      expect(captured).toHaveLength(1);
+    }).pipe(Effect.provide(makeIntakeRuntime(captured)));
   }).pipe(Effect.provide(layerIntakeTest)),
 );
 
@@ -590,6 +661,81 @@ it.effect(
       expect(result._tag).not.toBe("AttachmentSendConflictError");
       expect(result.message).toContain("The original reason.");
     }).pipe(Effect.provide(layerIntakeTest)),
+);
+
+it.effect("a cancelled replay keeps the accepted attachment and drops only its own copy", () =>
+  Effect.gen(function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    const now = yield* DateTime.now;
+    const threadId = ThreadId.make("thread-replay");
+    const messageId = MessageId.make("replayed");
+    const commandId = CommandId.make("dispatch-replay");
+    const id = ChatAttachmentId.make(createPendingAttachmentId());
+    const upload = {
+      type: "image" as const,
+      id,
+      name: "photo.png",
+      mimeType: "image/png",
+      sizeBytes: 3,
+    };
+    NodeFS.writeFileSync(
+      NodePath.join(config.attachmentsDir, `${id}.png`),
+      new Uint8Array([1, 2, 3]),
+    );
+    const stored = { ...upload, id: ChatAttachmentId.make(createAttachmentId(threadId)!) };
+    const storedPath = NodePath.join(config.attachmentsDir, `${stored.id}.png`);
+    NodeFS.writeFileSync(storedPath, new Uint8Array([1, 2, 3]));
+    yield* Effect.gen(function* () {
+      const sink = yield* EventSink.EventSinkV2;
+      yield* sink.write({
+        events: [threadCreatedEvent("replay:thread", makeThread(threadId, now), now)],
+      });
+      const command: OrchestrationV2Command = {
+        type: "message.dispatch",
+        commandId,
+        threadId,
+        messageId,
+        text: "photo",
+        attachments: [upload],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
+      };
+      // Pause after the retry claimed its own copy, then commit the original.
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      const claimed = yield* Deferred.make<void>();
+      const retry = yield* dispatchCommand(command).pipe(
+        Effect.provideService(ThreadManagementService.ThreadManagementService, {
+          ...threads,
+          dispatch: () => Deferred.succeed(claimed, undefined).pipe(Effect.andThen(Effect.never)),
+        }),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(claimed);
+      yield* sink.commitCommand({
+        commandId,
+        commandType: "message.dispatch",
+        threadId,
+        acceptedAt: now,
+        effects: [],
+        events: [
+          messageUpdatedEvent(
+            "replay:message",
+            makeMessage(threadId, messageId, now, {
+              role: "user",
+              text: "photo",
+              attachments: [stored],
+            }),
+            now,
+          ),
+        ],
+      });
+      yield* Fiber.interrupt(retry);
+    }).pipe(Effect.provide(makeIntakeRuntime([])));
+    expect(
+      NodeFS.readdirSync(config.attachmentsDir).filter((file) => file.startsWith("thread-replay-")),
+    ).toEqual([NodePath.basename(storedPath)]);
+  }).pipe(Effect.provide(layerIntakeTest)),
 );
 
 it.effect("replays an accepted queued-run.edit receipt even after its pending upload expires", () =>

@@ -11,7 +11,9 @@ import * as Atom from "effect/reactivity/Atom";
 import { useGT, plural, part } from "gt-react";
 import { use, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { isPageInView, subscribePageInView } from "../../../lib/documentActivity";
 import { formatBytes } from "../../../lib/formatBytes";
+import { useOwnerWindow } from "../../../lib/ownerWindow";
 import { cn } from "../../../lib/utils";
 import { environmentHostPressureAtom, environmentPresentations } from "../../../state/presentation";
 import { serverEnvironment } from "../../../state/server";
@@ -51,18 +53,6 @@ const DISK_MATRIX_HEIGHT = GRAPH_BAR_WIDTH * DISK_MATRIX_ROWS + (GRAPH_SLOT_STEP
 const IDLE_HOST_RESOURCES_ATOM = Atom.make(
   AsyncResult.initial<HostResourcesSnapshot, never>(),
 ).pipe(Atom.withLabel("thread-details:machine-load:idle"));
-
-function subscribeDocumentVisibility(onStoreChange: () => void): () => void {
-  if (typeof document === "undefined") return () => {};
-  document.addEventListener("visibilitychange", onStoreChange);
-  return () => document.removeEventListener("visibilitychange", onStoreChange);
-}
-
-function readDocumentVisible(): boolean {
-  return typeof document === "undefined" || document.visibilityState !== "hidden";
-}
-
-const readServerDocumentVisible = () => true;
 
 function readInitialChartMode(): LoadChartMode {
   if (typeof window === "undefined") return "bars";
@@ -587,10 +577,10 @@ export function ThreadDetailsMachineLoad({
 }) {
   const gt = useGT();
   const hiddenThread = use(HiddenThreadContext);
-  const documentVisible = useSyncExternalStore(
-    subscribeDocumentVisibility,
-    readDocumentVisible,
-    readServerDocumentVisible,
+  const view = useOwnerWindow();
+  const inView = useSyncExternalStore(
+    (listener) => subscribePageInView(listener, view),
+    () => isPageInView(view),
   );
   const expanded = useSyncExternalStore(
     subscribeExpandedEnvIds,
@@ -616,7 +606,7 @@ export function ThreadDetailsMachineLoad({
     });
   };
 
-  const pollingActive = !hiddenThread && documentVisible;
+  const pollingActive = !hiddenThread && inView;
   const result = useAtomValue(
     pollingActive
       ? serverEnvironment.liveHostResources({ environmentId, input: {} })

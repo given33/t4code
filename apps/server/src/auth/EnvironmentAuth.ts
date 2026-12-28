@@ -1,8 +1,37 @@
-import { AuthAccessTokenType, AuthAccessWriteScope, AuthMcpClientAccess, AuthOrchestrationOperateScope, AuthAdministrativeClientScopes, AuthStandardClientScopes, authScopeResponse, mcpClientScopes, AuthAccessTokenResult, AuthBrowserSessionResult, AuthClientMetadata, AuthClientSession, AuthConnectDevice, AuthCreatePairingCredentialInput, AuthEnvironmentScope, AuthPairingLink, AuthPairingCredentialResult, AuthSessionState, ServerAuthDescriptor, ServerAuthSessionMethod, AuthWebSocketTicketResult, AuthWebSocketTicketUse } from "@t3tools/contracts/auth";
-import { AuthSessionId, DpopFailureReason as DpopFailureReasonType, DpopFailureReason } from "@t3tools/contracts/baseSchemas";
-import { EnvironmentAuthCredentialFailureReason, EnvironmentAuthCredentialFailureReason as EnvironmentAuthCredentialFailureReasonType } from "@t3tools/contracts/environmentHttp";
+import {
+  AuthAccessTokenType,
+  AuthAccessWriteScope,
+  AuthMcpClientAccess,
+  AuthOrchestrationOperateScope,
+  AuthAdministrativeClientScopes,
+  AuthStandardClientScopes,
+  authScopeResponse,
+  mcpClientScopes,
+  AuthAccessTokenResult,
+  AuthBrowserSessionResult,
+  AuthClientMetadata,
+  AuthClientSession,
+  AuthConnectDevice,
+  AuthCreatePairingCredentialInput,
+  AuthEnvironmentScope,
+  AuthPairingLink,
+  AuthPairingCredentialResult,
+  AuthSessionState,
+  ServerAuthDescriptor,
+  ServerAuthSessionMethod,
+  AuthWebSocketTicketResult,
+  AuthWebSocketTicketUse,
+} from "@t3tools/contracts/auth";
+import {
+  AuthSessionId,
+  DpopFailureReason as DpopFailureReasonType,
+  DpopFailureReason,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  EnvironmentAuthCredentialFailureReason,
+  EnvironmentAuthCredentialFailureReason as EnvironmentAuthCredentialFailureReasonType,
+} from "@t3tools/contracts/environmentHttp";
 import { TAILNET_SUBJECT_PREFIX } from "@t3tools/contracts/tailnet";
-
 
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
@@ -1231,7 +1260,11 @@ export const make = Effect.gen(function* () {
                   replaceActiveForSubjectAndMethod: grant.method === "desktop-bootstrap",
                   client: {
                     ...requestMetadata,
-                    ...(grant.label ? { label: grant.label } : {}),
+                    // A pairing link's label may be a name someone chose. T3 Connect's is fixed.
+                    ...(grant.label &&
+                    !(grant.subject === CLOUD_CONNECT_SUBJECT && requestMetadata.label)
+                      ? { label: grant.label }
+                      : {}),
                   },
                 })
                 .pipe(

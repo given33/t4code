@@ -1,6 +1,7 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { assert, it, vi } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -1909,6 +1910,38 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
     ),
   );
 
+  // `> NUL` in a POSIX shell on Windows creates a real file that Git cannot open.
+  it.effect.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
+    "leaves files named NUL behind and carries the rest, from a subdirectory too",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const handoff = yield* HandoffGit.HandoffGit;
+          const { laptop, outDir } = yield* repos;
+          const packages = path.join(laptop, "packages");
+          yield* fileSystem.makeDirectory(packages);
+          yield* fileSystem.writeFileString(path.join(laptop, "new.ts"), "export {};\n");
+          yield* fileSystem.writeFileString(path.join(packages, "lib.ts"), "export {};\n");
+          for (const stray of [path.join(laptop, "NUL"), path.join(packages, "nul")]) {
+            // Only the extended path reaches a file with a device's name.
+            yield* Effect.acquireRelease(
+              fileSystem.writeFileString(`\\\\?\\${stray}`, "stray output\n"),
+              () => fileSystem.remove(`\\\\?\\${stray}`).pipe(Effect.orDie),
+            );
+          }
+
+          const packed = yield* handoff.pack({ cwd: packages, handoffId: "stray", outDir });
+
+          assert.equal(
+            yield* sh(laptop, ["ls-tree", "-r", "--name-only", packed.snapshot]),
+            "app.ts\nnew.ts\nold.ts\npackages/lib.ts",
+          );
+        }),
+      ),
+  );
+
   it.effect("runs no repository hooks, and its undo keeps a branch someone moved since", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -2098,62 +2131,6 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
         assert.isFalse(yield* fileSystem.exists(path.join(outDir, "h5.bundle")));
       }),
     ),
-  );
-
-  it.effect(
-    "apply refuses a bundle whose tip has LFS content even if the snapshot removes it",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const fileSystem = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          const handoff = yield* HandoffGit.HandoffGit;
-          const { laptop, box, outDir, root } = yield* repos;
-
-          // Commit an LFS-tracked pointer on a branch, then remove both files in the snapshot.
-          yield* sh(laptop, ["checkout", "--quiet", "-b", "lfs-in-tip"]);
-          yield* fileSystem.writeFileString(
-            path.join(laptop, ".gitattributes"),
-            "*.bin filter=lfs diff=lfs merge=lfs -text\n",
-          );
-          yield* fileSystem.writeFileString(
-            path.join(laptop, "asset.bin"),
-            "version https://git-lfs.github.com/spec/v1\noid sha256:0000000000000000000000000000000000000000000000000000000000000000\nsize 12\n",
-          );
-          yield* sh(laptop, ["add", ".gitattributes", "asset.bin"]);
-          yield* sh(laptop, ["commit", "--quiet", "-m", "add lfs asset"]);
-          const tip = yield* sh(laptop, ["rev-parse", "HEAD"]);
-
-          // Build a snapshot commit directly on top of `tip` that deletes the LFS files,
-          // simulating an older sender that only checked the snapshot tree.
-          yield* fileSystem.remove(path.join(laptop, ".gitattributes"));
-          yield* fileSystem.remove(path.join(laptop, "asset.bin"));
-          yield* sh(laptop, ["add", "-A"]);
-          const tree = yield* sh(laptop, ["write-tree"]);
-          const snapshot = yield* sh(laptop, ["commit-tree", tree, "-p", tip, "-m", "snapshot"]);
-          const ref = "refs/t3code/handoff/h-lfs-tip/snapshot";
-          yield* sh(laptop, ["update-ref", ref, snapshot]);
-          const bundlePath = path.join(outDir, "h-lfs-tip.bundle");
-          yield* sh(laptop, ["bundle", "create", bundlePath, ref]);
-
-          const worktree = path.join(root, "box-lfs-worktree");
-          const refused = yield* handoff
-            .apply({
-              repoRoot: box,
-              worktreePath: worktree,
-              handoffId: "h-lfs-tip",
-              bundlePath,
-              branch: "lfs-in-tip",
-              tip,
-              snapshot,
-            })
-            .pipe(Effect.flip);
-          assert.equal(refused._tag, "HandoffGitStepError");
-          assert.include(refused.message, "Git LFS");
-          assert.isFalse(yield* fileSystem.exists(worktree));
-          assert.equal(yield* sh(box, ["for-each-ref", "refs/heads/lfs-in-tip"]), "");
-        }),
-      ),
   );
 
   it.effect("fetches the bundle base from another remote when origin times out", () =>

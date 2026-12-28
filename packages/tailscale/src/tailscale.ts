@@ -289,6 +289,8 @@ export interface TailscaleStatus {
    * does not mean the tailnet is reachable. `null` when the CLI omits BackendState.
    */
   readonly running: boolean | null;
+  /** Narrower than `running === false`: `tailscale serve` still works while Tailscale is starting. */
+  readonly stopped: boolean;
   /** The daemon's version, such as `1.102.2-t6cac91817-g…`. */
   readonly version: string | null;
   readonly magicDnsName: string | null;
@@ -429,6 +431,7 @@ export const parseTailscaleStatus = (
       });
       return {
         running: parsed.BackendState === undefined ? null : parsed.BackendState === "Running",
+        stopped: parsed.BackendState === "Stopped",
         version: nonEmptyOrNull(parsed.Version),
         magicDnsName: normalizeMagicDnsName(self?.DNSName),
         tailnetIpv4Addresses: tailnetIpv4AddressesOf(self?.TailscaleIPs),
@@ -1121,6 +1124,28 @@ export const readTailscaleServeRootHolder = Effect.fn("tailscale.readTailscaleSe
   },
 );
 
+/**
+ * Whether Serve itself answers HTTP on `servePort`, outside any Tailscale Service, and a handler can
+ * be added there: `tailscale serve` ends Funnel for every path on the port it publishes to.
+ */
+export const readTailscaleServePortIsShareable = Effect.fn(
+  "tailscale.readTailscaleServePortIsShareable",
+)(function* (servePort: number) {
+  const status = decodeTailscaleServeStatusJson(
+    yield* runTailscale("serve", ["serve", "status", "--json"], TAILSCALE_SERVE_TIMEOUT, "passive"),
+  );
+  if (Option.isNone(status)) {
+    return yield* new TailscaleStatusParseError({ cause: "unreadable serve status" });
+  }
+  const onPort = (hostPort: string) => hostPort.endsWith(`:${String(servePort)}`);
+  return (
+    Object.keys(status.value?.Web ?? {}).some(onPort) &&
+    !Object.entries(status.value?.AllowFunnel ?? {}).some(
+      ([hostPort, allowed]) => allowed && onPort(hostPort),
+    )
+  );
+});
+
 // The CLI prints `null` when nothing is served.
 const TailscaleServeConfigJson = Schema.NullOr(
   Schema.Struct({
@@ -1444,14 +1469,29 @@ export const manageTailscaleServe = Effect.fn("tailscale.manageTailscaleServe")(
   return configured.published;
 });
 
-/** True only when `baseUrl` answers as `environmentId`, so a Serve URL another server holds does not count. */
+export type TailscaleHttpsProbeResult = "matched" | "other-https" | "unreachable";
 export const probeTailscaleHttpsEndpoint = Effect.fn("tailscale.probeTailscaleHttpsEndpoint")(
   function* (input: {
     readonly baseUrl: string;
     readonly environmentId: string;
     readonly timeout?: Duration.Input;
-  }) {
-    const served = yield* readT3EnvironmentId(input);
-    return Option.contains(served, input.environmentId);
+  }): Effect.fn.Return<TailscaleHttpsProbeResult, never, HttpClient.HttpClient> {
+    const client = yield* HttpClient.HttpClient;
+    const url = new URL("/.well-known/t3/environment", input.baseUrl);
+    let receivedResponse = false;
+    // Any HTTP response over TLS proves Tailscale Serve is actively terminating HTTPS on this port.
+    const matched = yield* Effect.gen(function* () {
+      const response = yield* client.execute(HttpClientRequest.get(url.toString()));
+      receivedResponse = true;
+      // Another app or another T3 server can hold the Serve port; only our own descriptor counts.
+      const ok = yield* HttpClientResponse.filterStatusOk(response);
+      const descriptor = yield* HttpClientResponse.schemaBodyJson(T3EnvironmentIdentity)(ok);
+      return descriptor.environmentId === input.environmentId;
+    }).pipe(
+      Effect.timeoutOption(input.timeout ?? TAILSCALE_PROBE_TIMEOUT),
+      Effect.map((result) => Option.isSome(result) && result.value),
+      Effect.orElseSucceed(() => false),
+    );
+    return matched ? "matched" : receivedResponse ? "other-https" : "unreachable";
   },
 );

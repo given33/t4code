@@ -49,6 +49,7 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
   );
   const environmentIds = new Set([environmentId, otherEnvironmentId]);
   const input: Parameters<typeof useThreadList>[0] = {
+    loadedThreads: threads,
     threads,
     pendingTasks: [],
     environmentId: null,
@@ -345,6 +346,7 @@ it("keeps list layout, resolvers, and unaffected rows stable across 12 hosts bec
     const providerResolver = useThreadRowProviderInstanceResolver(envs.providersByEnvironmentId);
     const firstProvider = providerResolver(threads[0]!);
     const list = useThreadList({
+      loadedThreads: threads,
       threads,
       pendingTasks,
       environmentId: null,
@@ -549,6 +551,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
     readonly activeReorderEnvironmentIds: ReadonlySet<EnvironmentId>;
   }) {
     const result = useThreadList({
+      loadedThreads: threads,
       threads,
       pendingTasks,
       environmentId: props.environmentId,
