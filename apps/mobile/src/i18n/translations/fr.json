@@ -20106,7 +20106,15 @@
     [
       "total"
     ],
-    " réussies"
+    " ",
+    [
+      "passed",
+      "plural",
+      {
+        "=1": "réussie",
+        "other": "réussies"
+      }
+    ]
   ],
   "6ec90227c1607200": "Tous les checks sont passés",
   "31d72dc8c4834ab1": [

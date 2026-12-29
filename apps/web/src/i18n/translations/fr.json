@@ -29812,7 +29812,15 @@
     [
       "total"
     ],
-    " réussis"
+    " ",
+    [
+      "passed",
+      "plural",
+      {
+        "=1": "réussi",
+        "other": "réussis"
+      }
+    ]
   ],
   "e8e00a75a64613fd": [
     "a ouvert cette ",
@@ -30077,7 +30085,7 @@
   "5aeab156de5a401f": "L’hôte a refusé. Vérifiez que la fusion automatique est activée pour ce dépôt et que vous avez l’accès en écriture.",
   "7d63b633f9abbc41": [
     [
-      "total",
+      "closed",
       "plural",
       {
         "one": [
@@ -32428,7 +32436,14 @@
     [
       "count"
     ],
-    " joignables"
+    [
+      "reachable",
+      "plural",
+      {
+        "=1": " joignable",
+        "other": " joignables"
+      }
+    ]
   ],
   "97c82934bf5a0577": [
     [
@@ -32438,7 +32453,15 @@
     [
       "count"
     ],
-    " joignables, depuis ",
+    [
+      "reachable",
+      "plural",
+      {
+        "=1": " joignable",
+        "other": " joignables"
+      }
+    ],
+    ", depuis ",
     [
       "sources"
     ],
@@ -44083,7 +44106,7 @@
   "aab1865e024ee39c": "Install local…",
   "2899c628232e7733": "No connected environment supports T4 Code plugins yet.",
   "939c2901415e5756": "Plugins are globally paused because T4_PLUGINS_DISABLED=1 is set on this server.",
-  "693ea2b78c273b2a": "Installed",
+  "693ea2b78c273b2a": "Installé",
   "f279fe9f693c0dc1": "Built-in catalog",
   "db5dddde1b96cb5b": "No plugins installed on this environment.",
   "77dd5c2f152fb2ab": "Installed & Active",

@@ -77,14 +77,30 @@
   ],
   "fa905b6d79cee6b4": "queda <1 min",
   "0e3706ce246e062c": [
-    "quedan ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "queda",
+        "other": "quedan"
+      }
+    ],
+    " ",
     [
       "count"
     ],
     " min"
   ],
   "0e6324cdcc5494c6": [
-    "quedan ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "queda",
+        "other": "quedan"
+      }
+    ],
+    " ",
     [
       "count"
     ],
@@ -26347,14 +26363,30 @@
   "bbdf85f06b8cc315": "El propietario ve tu nombre y aprueba cada mensaje antes de que le llegue al agente.",
   "dc1543f009a27f50": "El propietario aprueba cada mensaje",
   "adbd941b0bcc0657": [
-    "Quedan ",
+    [
+      "hours",
+      "plural",
+      {
+        "one": "Queda",
+        "other": "Quedan"
+      }
+    ],
+    " ",
     [
       "hours"
     ],
     " h"
   ],
   "ef237bd6b17dbad7": [
-    "Quedan ",
+    [
+      "minutes",
+      "plural",
+      {
+        "one": "Queda",
+        "other": "Quedan"
+      }
+    ],
+    " ",
     [
       "minutes"
     ],
@@ -30033,7 +30065,15 @@
     [
       "total"
     ],
-    " superadas"
+    " ",
+    [
+      "passed",
+      "plural",
+      {
+        "one": "superada",
+        "other": "superadas"
+      }
+    ]
   ],
   "e8e00a75a64613fd": [
     "abrió esta ",
@@ -30313,7 +30353,14 @@
           " pull request"
         ],
         "other": [
-          "Se cerraron ",
+          [
+            "closed",
+            "plural",
+            {
+              "one": "Se cerró ",
+              "other": "Se cerraron "
+            }
+          ],
           [
             "closed"
           ],
@@ -32672,7 +32719,14 @@
     [
       "count"
     ],
-    " accesibles"
+    [
+      "reachable",
+      "plural",
+      {
+        "=1": " accesible",
+        "other": " accesibles"
+      }
+    ]
   ],
   "97c82934bf5a0577": [
     [
@@ -32682,7 +32736,15 @@
     [
       "count"
     ],
-    " accesibles, desde ",
+    [
+      "reachable",
+      "plural",
+      {
+        "=1": " accesible",
+        "other": " accesibles"
+      }
+    ],
+    ", desde ",
     [
       "sources"
     ],
@@ -44364,7 +44426,7 @@
   "aab1865e024ee39c": "Install local…",
   "2899c628232e7733": "No connected environment supports T4 Code plugins yet.",
   "939c2901415e5756": "Plugins are globally paused because T4_PLUGINS_DISABLED=1 is set on this server.",
-  "693ea2b78c273b2a": "Installed",
+  "693ea2b78c273b2a": "Instalado",
   "f279fe9f693c0dc1": "Built-in catalog",
   "db5dddde1b96cb5b": "No plugins installed on this environment.",
   "77dd5c2f152fb2ab": "Installed & Active",

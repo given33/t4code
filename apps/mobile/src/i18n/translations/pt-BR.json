@@ -77,14 +77,30 @@
   ],
   "fa905b6d79cee6b4": "resta <1 min",
   "0e3706ce246e062c": [
-    "restam ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "resta",
+        "other": "restam"
+      }
+    ],
+    " ",
     [
       "count"
     ],
     " min"
   ],
   "0e6324cdcc5494c6": [
-    "restam ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "resta",
+        "other": "restam"
+      }
+    ],
+    " ",
     [
       "count"
     ],
@@ -20245,7 +20261,15 @@
     [
       "total"
     ],
-    " passaram"
+    " ",
+    [
+      "passed",
+      "plural",
+      {
+        "=1": "passou",
+        "other": "passaram"
+      }
+    ]
   ],
   "6ec90227c1607200": "Todas as verificações passaram",
   "31d72dc8c4834ab1": [

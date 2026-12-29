@@ -77,14 +77,30 @@
   ],
   "fa905b6d79cee6b4": "queda <1 min",
   "0e3706ce246e062c": [
-    "quedan ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "queda",
+        "other": "quedan"
+      }
+    ],
+    " ",
     [
       "count"
     ],
     " min"
   ],
   "0e6324cdcc5494c6": [
-    "quedan ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "queda",
+        "other": "quedan"
+      }
+    ],
+    " ",
     [
       "count"
     ],
@@ -20258,7 +20274,15 @@
     [
       "total"
     ],
-    " correctas"
+    " ",
+    [
+      "passed",
+      "plural",
+      {
+        "one": "correcta",
+        "other": "correctas"
+      }
+    ]
   ],
   "6ec90227c1607200": "Todas las comprobaciones se superaron",
   "31d72dc8c4834ab1": [

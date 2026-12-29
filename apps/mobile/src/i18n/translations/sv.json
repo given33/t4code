@@ -20170,7 +20170,15 @@
     [
       "total"
     ],
-    " godkända"
+    " ",
+    [
+      "passed",
+      "plural",
+      {
+        "one": "godkänd",
+        "other": "godkända"
+      }
+    ]
   ],
   "6ec90227c1607200": "Alla kontroller godkända",
   "31d72dc8c4834ab1": [

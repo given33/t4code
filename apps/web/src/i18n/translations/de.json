@@ -29917,7 +29917,15 @@
     [
       "total"
     ],
-    " laufen"
+    " ",
+    [
+      "pending",
+      "plural",
+      {
+        "one": "läuft",
+        "other": "laufen"
+      }
+    ]
   ],
   "d9d94f6262580527": [
     [
@@ -29927,7 +29935,16 @@
     [
       "total"
     ],
-    " warten auf Aktion"
+    " ",
+    [
+      "actionRequired",
+      "plural",
+      {
+        "one": "wartet",
+        "other": "warten"
+      }
+    ],
+    " auf Aktion"
   ],
   "e9b143ff56fcc911": [
     [
@@ -29943,7 +29960,16 @@
     [
       "total"
     ],
-    " schlagen fehl"
+    " ",
+    [
+      "failed",
+      "plural",
+      {
+        "one": "schlägt",
+        "other": "schlagen"
+      }
+    ],
+    " fehl"
   ],
   "6ec90227c1607200": "Alle Checks bestanden",
   "60da053abc3c4c8d": [
