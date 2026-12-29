@@ -211,7 +211,7 @@ function ReceivedTask({
           avatarText={sender.avatarText}
           avatarColor={sender.avatarColor}
           seed={sender.threadId}
-          size="sm"
+          size="md"
         />
       ) : (
         <ArrowDownLeftIcon className="size-4 shrink-0 text-muted-foreground" />

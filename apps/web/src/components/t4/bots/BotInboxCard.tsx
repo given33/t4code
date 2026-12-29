@@ -186,7 +186,6 @@ function BotInboxDecisionCard(props: {
         avatarText={bot?.avatarText}
         avatarColor={bot?.avatarColor}
         size="inline"
-        className="overflow-hidden rounded-full"
       />
       <span className="truncate">{collapsed ? item.title : name}</span>
     </>

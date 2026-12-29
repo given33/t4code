@@ -464,7 +464,7 @@ export function BotDutySheet(props: {
               avatarText={avatarText}
               avatarColor={avatarColor}
               statusTone={bot.enabled ? "armed" : "paused"}
-              size="md"
+              size={bot.slug ? "row" : "xs"}
             />
             <View className="flex-1 gap-0.5">
               <Text className="font-t3-semibold text-base text-foreground" numberOfLines={1}>

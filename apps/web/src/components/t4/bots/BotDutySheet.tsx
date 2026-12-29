@@ -748,7 +748,7 @@ function BotDutyForm(props: {
               avatarText={avatarText || null}
               avatarColor={avatarColor}
               status={bot === null ? null : bot.enabled ? "armed" : "paused"}
-              size="xl"
+              size="lg"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-sm font-semibold text-foreground">{name}</span>

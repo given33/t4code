@@ -242,7 +242,7 @@ export function BotAvatarPicker(props: {
               avatar={props.avatar}
               avatarText={props.avatarText || null}
               avatarColor={props.avatarColor}
-              size="xl"
+              size="md"
             />
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate text-xs font-medium text-foreground">{headerTitle}</span>

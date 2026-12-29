@@ -81,7 +81,7 @@ function ActivityContent({ result }: { readonly result: T4BotAskResult | T4BotCo
     <View className="my-2 flex-row items-center gap-2 rounded-2xl border border-border-subtle bg-card px-3 py-2.5">
       <Pressable
         accessibilityRole="link"
-        className="min-w-0 flex-1 flex-row items-center gap-2 active:opacity-60"
+        className="min-w-0 flex-1 flex-row items-center gap-2.5 active:opacity-60"
         onPress={() => open(target)}
       >
         <MobileBotAvatar
@@ -91,7 +91,7 @@ function ActivityContent({ result }: { readonly result: T4BotAskResult | T4BotCo
           avatar={bot?.avatar}
           avatarText={bot?.avatarText}
           avatarColor={bot?.avatarColor}
-          size="sm"
+          size="row"
         />
         <View className="min-w-0 flex-1 gap-0.5">
           <Text numberOfLines={1} className="font-t3-semibold text-sm text-foreground">
@@ -180,7 +180,7 @@ function ReceivedTask({
           avatar={sender.avatar}
           avatarText={sender.avatarText}
           avatarColor={sender.avatarColor}
-          size="sm"
+          size="row"
         />
       ) : null}
       <View className="min-w-0 flex-1 gap-1">

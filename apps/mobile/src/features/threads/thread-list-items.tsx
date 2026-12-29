@@ -2888,7 +2888,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                   avatarText={botRow.avatarText}
                   avatarColor={botRow.avatarColor}
                   statusTone={status === "working" || status === "preparing" ? "working" : null}
-                  size={inFolder ? "sm" : "xs"}
+                  size={
+                    (!inFolder && Boolean(providerNameLabel)) || Boolean(props.searchMatch)
+                      ? "row"
+                      : "xs"
+                  }
                 />
               ) : !inFolder &&
                 props.project &&

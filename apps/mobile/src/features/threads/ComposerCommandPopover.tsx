@@ -235,7 +235,7 @@ const CommandRow = memo(function CommandRow(props: {
           avatar={props.item.botAvatar}
           avatarText={props.item.botAvatarText}
           avatarColor={props.item.botAvatarColor}
-          size="xs"
+          size={isTwoLineThread ? "row" : "xs"}
         />
       ) : iconName ? (
         <SymbolView
