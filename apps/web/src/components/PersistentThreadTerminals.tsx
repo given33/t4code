@@ -7,6 +7,7 @@ import { projectScriptCwd, projectScriptRuntimeEnv } from "@t3tools/shared/proje
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useMessages } from "gt-react";
 import { memo, Suspense, useEffect } from "react";
+import type { SideChatQuote, SideChatDestination } from "~/components/chat/t4/sideChatSelection";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { lazyPanel } from "../lib/lazyPanel";
@@ -54,9 +55,7 @@ interface PersistentThreadTerminalDrawerProps {
   closeShortcutLabel: string | undefined;
   keybindings: ResolvedKeybindingsConfig;
   onAddTerminalContext: (selection: TerminalContextSelection) => void;
-  onAddTerminalContextToSideChat?:
-    | ((selection: TerminalContextSelection) => boolean | Promise<boolean>)
-    | undefined;
+  onAddTerminalContextToSideChat?: SideChatQuote<TerminalContextSelection> | undefined;
   hasOpenSideChat?: boolean | undefined;
 }
 
@@ -204,9 +203,9 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
     onAddTerminalContext(selection);
   };
   const handleAddTerminalContextToSideChat = onAddTerminalContextToSideChat
-    ? (selection: TerminalContextSelection) => {
+    ? (selection: TerminalContextSelection, destination: SideChatDestination) => {
         if (!visible) return false;
-        return onAddTerminalContextToSideChat(selection);
+        return onAddTerminalContextToSideChat(selection, destination);
       }
     : undefined;
 
@@ -276,9 +275,7 @@ export interface PersistentThreadTerminalPanelProps {
   launchContext: PersistentTerminalLaunchContext | null;
   keybindings: ResolvedKeybindingsConfig;
   onAddTerminalContext: (selection: TerminalContextSelection) => void;
-  onAddTerminalContextToSideChat?:
-    | ((selection: TerminalContextSelection) => boolean | Promise<boolean>)
-    | undefined;
+  onAddTerminalContextToSideChat?: SideChatQuote<TerminalContextSelection> | undefined;
   hasOpenSideChat?: boolean | undefined;
   onSplitTerminal: () => void;
   onSplitTerminalVertical: () => void;

@@ -225,7 +225,7 @@ export function useSideChat(input: {
       seedSideChatSelection(targetRef, targetThreadId, selection);
     }
     useRightPanelStore.getState().openThread(threadRef, targetThreadId);
-    focusSeededSideChat(targetRef, selection);
+    focusSeededSideChat(targetRef, selection ?? draft);
     return true;
   };
   const begin = async (content: SideChatStart) => {

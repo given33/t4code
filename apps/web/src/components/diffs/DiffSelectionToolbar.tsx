@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import type { SideChatQuote, SideChatDestination } from "~/components/chat/t4/sideChatSelection";
 import { isSelectionRectVisible, observeSelectionActions } from "~/lib/selectionActions";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import {
@@ -163,7 +164,7 @@ export function DiffSelectionToolbar({
   knownFilePaths: readonly string[];
   disabled?: boolean;
   onCite: (excerpt: ReviewCommentContext) => boolean | void;
-  onCiteToSideChat?: ((excerpt: ReviewCommentContext) => boolean | Promise<boolean>) | undefined;
+  onCiteToSideChat?: SideChatQuote<ReviewCommentContext> | undefined;
   hasOpenSideChat?: boolean | undefined;
 }) {
   const [selection, setSelection] = useState<CapturedDiffSelection | null>(null);
@@ -241,10 +242,10 @@ export function DiffSelectionToolbar({
     window.getSelection()?.removeAllRanges();
     dismiss();
   };
-  const citeToSideChat = () => {
+  const citeToSideChat = (destination: SideChatDestination) => {
     if (tooLong || !onCiteToSideChat || sideChatBusy) return;
     setSideChatBusy(true);
-    void Promise.resolve(onCiteToSideChat(selection.excerpt))
+    void Promise.resolve(onCiteToSideChat(selection.excerpt, destination))
       .then((accepted) => {
         if (!accepted) return;
         window.getSelection()?.removeAllRanges();

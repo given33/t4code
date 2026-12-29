@@ -1,5 +1,6 @@
 import { useGT } from "gt-react";
-import { MessagesSquareIcon, QuoteIcon, Volume2Icon } from "lucide-react";
+import { QuoteIcon, Volume2Icon } from "lucide-react";
+import { SideChatSelectionButtons } from "../SelectionActionCapsule";
 import { Button } from "../ui/button";
 import { use, type ComponentPropsWithRef, type MouseEventHandler, type Ref } from "react";
 import { HiddenThreadContext } from "./backgroundThread";
@@ -12,6 +13,7 @@ export function AssistantSelectionMenu({
   citeButtonRef,
   tooLong,
   onCite,
+  onAppendToSideChat,
   onAskInSideChat,
   onRead,
   dismiss,
@@ -19,6 +21,7 @@ export function AssistantSelectionMenu({
   citeButtonRef?: Ref<HTMLButtonElement>;
   tooLong: boolean;
   onCite: MouseEventHandler<HTMLButtonElement> | undefined;
+  onAppendToSideChat?: (() => void) | undefined;
   onAskInSideChat: (() => void) | undefined;
   onRead?: (() => void) | undefined;
   dismiss: () => void;
@@ -62,21 +65,23 @@ export function AssistantSelectionMenu({
         </Button>
       ) : null}
       {onAskInSideChat ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
+        <SideChatSelectionButtons
+          onAppend={onAppendToSideChat}
+          onNew={onAskInSideChat}
           disabled={tooLong}
-          onClick={onAskInSideChat}
-        >
-          <MessagesSquareIcon aria-hidden="true" />
-          {gt`Ask in side chat`}
-        </Button>
+        />
       ) : null}
       {onRead ? (
-        <Button type="button" size="sm" variant="ghost" onClick={onRead}>
+        <Button
+          type="button"
+          size={onAskInSideChat ? "icon-sm" : "sm"}
+          variant="ghost"
+          title={gt`Read from here`}
+          aria-label={gt`Read from here`}
+          onClick={onRead}
+        >
           <Volume2Icon aria-hidden="true" />
-          {gt`Read from here`}
+          {!onAskInSideChat && gt`Read from here`}
         </Button>
       ) : null}
     </div>

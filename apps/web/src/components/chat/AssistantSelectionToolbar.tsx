@@ -32,6 +32,7 @@ import {
 } from "~/lib/selectionActions";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { primaryServerKeybindingsAtom } from "~/state/server";
+import { SideChatQuoteContext } from "./t4/sideChatQuoteContext";
 import { AssistantSelectionMenu } from "./AssistantSelectionMenu";
 import { usePortalContainer } from "../ui/portal-container";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
@@ -232,8 +233,9 @@ export function AssistantSelectionToolbar({
     dismiss();
     return true;
   };
-  const askInSideChat = () => {
-    if (tooLong || !onAskInSideChat?.(selection.citation)) return;
+  const append = use(SideChatQuoteContext)?.append;
+  const quoteInSideChat = (action: (citation: AssistantCitation) => boolean) => {
+    if (tooLong || !action(selection.citation)) return;
     view.getSelection()?.removeAllRanges();
     dismiss();
   };
@@ -252,7 +254,8 @@ export function AssistantSelectionToolbar({
       citeButtonRef={citeButtonRef}
       tooLong={tooLong}
       onCite={onCite && cite}
-      onAskInSideChat={onAskInSideChat && askInSideChat}
+      onAppendToSideChat={append && (() => quoteInSideChat(append))}
+      onAskInSideChat={onAskInSideChat && (() => quoteInSideChat(onAskInSideChat))}
       onRead={readable ? read : undefined}
       dismiss={dismiss}
     />,

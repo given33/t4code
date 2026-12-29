@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import type { SideChatQuote, SideChatDestination } from "~/components/chat/t4/sideChatSelection";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -530,9 +531,7 @@ interface TerminalViewportProps {
   providerInstanceId?: ProviderInstanceId;
   onSessionExited: () => void;
   onAddTerminalContext?: (selection: TerminalContextSelection) => void;
-  onAddTerminalContextToSideChat?:
-    | ((selection: TerminalContextSelection) => boolean | Promise<boolean>)
-    | undefined;
+  onAddTerminalContextToSideChat?: SideChatQuote<TerminalContextSelection> | undefined;
   hasOpenSideChat?: boolean | undefined;
   /** Focuses the viewport when it mounts; otherwise focus arrives through `focusTerminal`. */
   autoFocus?: boolean;
@@ -1542,12 +1541,12 @@ function TerminalSessionViewport({
     terminalRef.current?.clearSelection();
     setFloatingSelection(null);
   };
-  const citeFloatingSelectionToSideChat = () => {
+  const citeFloatingSelectionToSideChat = (destination: SideChatDestination) => {
     if (!onAddTerminalContextToSideChat || sideChatBusy) return;
     const selection = resolveLatestFloatingSelection();
     if (!selection || selection.text.length > COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS) return;
     setSideChatBusy(true);
-    void Promise.resolve(onAddTerminalContextToSideChat(selection))
+    void Promise.resolve(onAddTerminalContextToSideChat(selection, destination))
       .then((accepted) => {
         if (!accepted) return;
         terminalRef.current?.clearSelection();
@@ -1680,9 +1679,7 @@ interface ThreadTerminalDrawerProps {
   onCloseTerminal: (terminalId: string, threadRef?: ScopedThreadRef) => void;
   onHeightChange: (height: number) => void;
   onAddTerminalContext: (selection: TerminalContextSelection) => void;
-  onAddTerminalContextToSideChat?:
-    | ((selection: TerminalContextSelection) => boolean | Promise<boolean>)
-    | undefined;
+  onAddTerminalContextToSideChat?: SideChatQuote<TerminalContextSelection> | undefined;
   hasOpenSideChat?: boolean | undefined;
   keybindings: ResolvedKeybindingsConfig;
   knownTerminalSessions?: ReadonlyArray<KnownTerminalSession> | null;
@@ -1772,9 +1769,7 @@ function TerminalSplitPanes({
   threadRef: ScopedThreadRef;
   threadId: ThreadId;
   onAddTerminalContext: (selection: TerminalContextSelection) => void;
-  onAddTerminalContextToSideChat?:
-    | ((selection: TerminalContextSelection) => boolean | Promise<boolean>)
-    | undefined;
+  onAddTerminalContextToSideChat?: SideChatQuote<TerminalContextSelection> | undefined;
   hasOpenSideChat?: boolean | undefined;
   visible: boolean;
   keybindings: ResolvedKeybindingsConfig;

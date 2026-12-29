@@ -651,7 +651,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - Sent user messages on mobile (`UserMessageMarkdownContent` + `UserMessageCitationCard`) render each assistant citation like Desktop's `AssistantCitationEmbed`—a compact tappable rounded quote card showing up to 2 lines of the quoted assistant passage (opening `AssistantCitationSheet` on tap) followed directly below by the user's full untruncated manual `comment` in normal selectable bubble typography—instead of collapsing citations into single-line truncated pills.
   - Live Activity (`AgentActivity` / `AgentActivityWidget`) and app link routing (`normalizeAppLinkPath` in `appLinking.ts`) guarantee canonical `t4code://threads/<environmentId>/<threadId>` URLs across all Dynamic Island / Lock Screen banner regions (including `bannerSmall` and `expandedLeading`), rewrite legacy `/<envUuid>/<threadId>` links to `/threads/<envUuid>/<threadId>`, and include the active `threadId` in initial local arming cards so tapping from Notification Center or Dynamic Island never lands on `NotFound`.
 
-### 31. Side-Chat Lineage Grouping in Thread Details
+### 31. Side-Chat Lineage and Selection Actions
 
 <!-- t4-lock: selection-side-chat -->
 
@@ -659,11 +659,13 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Surfaces**: Web, Desktop
 - **Protected Paths**:
   - `apps/web/src/components/chat/ThreadRelationshipsControl.tsx`
+  - `apps/web/src/components/chat/t4/sideChatQuoteContext.ts`
   - `apps/web/src/components/chat/t4/sideChatGrouping.ts`
 - **Non-Negotiable Invariants**:
   - In `ThreadDetailsPanel`, side chats share the unified `Lineage` section, grouped by `t4/sideChatGrouping.ts`, and the single-item `...` (`Disconnect agent session`) overflow menu is hidden from the `Lineage` header so only `Open subagents in panel` renders when subagents exist.
   - Historical failed subagents in `Previous agents` (`isPreviousAgentFailureStale` in `t4/sideChatGrouping.ts`) stay red only while still actionable: they fade out of the red `N failed` header count and soften to calm muted row styling once the child thread is archived/deleted (or confirmed deleted on a connected remote environment), the parent thread is settled, the user sends a newer message in the parent thread after the failure, or 24 hours have elapsed.
-  - The assistant-text selection toolbar is upstream's (`Ask in side chat` always forks a new side chat with the quote as an unsent draft); T4's `Add to side chat` variant was retired on 2026-12-11. Its visual chrome (along with `FileSelectionToolbar`) is unified as a frosted-glass pill (`dropdown-glass` surface, `17px` pill radius, `26px` concentric inner buttons, and hairline vertical dividers) strictly via `apps/web/src/t4-overrides.css` with zero upstream TSX diffs.
+  - Assistant text and HTML previews offer **Cite** in the current composer and **Ask in side chat** (新建侧聊) in a new tab. The main chat also offers **Add to side chat** (追加侧聊) for its active side chat. Keep the actions inline and preserve existing drafts.
+  - A quote from a side chat keeps its source message. Only the main thread starts the new tab, so both side chats share the same parent. Neither action sends a message.
 
 ### 32. Remove Hosted `app.t3.codes` Prompt Link Copy Actions
 
@@ -679,7 +681,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - T4 Code does not expose **Copy prompt link** (or **Copy prompt link with repo and model**) actions that generate `https://app.t3.codes/new?prompt=...` URLs pointing to upstream's hosted web app—neither as link buttons beside user/automation message copy buttons on Web/Desktop, nor in the Web Command Palette, nor in the Mobile user-message copy long-press menu.
   - Plain text message copying (`MessageCopyButton` / `CopyTextButton`) remains intact on all surfaces.
 
-### 33. Unified File, Diff & Terminal Selection Quote (`Cite` & Smart Side-Chat)
+### 33. File, Diff & Terminal Selection Quotes
 
 <!-- t4-lock: file-preview-selection-quote -->
 
@@ -703,9 +705,9 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/chat/t4/useSideChatCitations.ts`
 - **Non-Negotiable Invariants**:
   - `SelectionActionCapsule.tsx` owns its positioning helpers; capsules anchor at the selection end using upstream's selection watcher. Diff and file cite toolbars mount through `diffs/T4DiffSelectionQuote.tsx` and `files/T4FileSelectionQuote.tsx`; side-chat seeding lives in `chat/t4/sideChatSelection.ts` and `useSideChatCitations.ts`.
-  - Selecting text in the right-panel file preview (rendered Markdown, editable code editor, read-only source preview, and other text/document previews), right-panel Diff view (`DiffPanel`), or bottom/right-panel Terminal (`ThreadTerminalDrawer`) shows the unified frosted-glass dual-button capsule toolbar (`Cite` | smart side-chat action) via `SelectionActionCapsule` matching Lock #31 (`AssistantSelectionToolbar`).
+  - Selecting text in the right-panel file preview (rendered Markdown, editable code editor, read-only source preview, and other text/document previews), right-panel Diff view (`DiffPanel`), or bottom/right-panel Terminal (`ThreadTerminalDrawer`) uses the inline actions from #31 in `SelectionActionCapsule`.
   - Clicking **Cite** (`添加到对话`) inserts a compact `review-comment` chip (for files/diffs, with file path, line range, and selected excerpt) or `terminal` chip (for terminals, with terminal label, line range, and output) into the main chat composer draft and focuses the main composer—without changing wire contracts, stealing terminal focus while typing, or interfering with line-gutter inline review comments.
-  - Clicking the side-chat action inserts the same chip into an already-open side-chat tab (`Add to side chat` / `添加到侧边聊天`, switching to that tab) or forks a new side chat (`Ask in side chat` / `在侧边聊天中提问`) when no side-chat tab is open, and focuses the side chat composer at the end.
+  - **Ask in side chat** always starts a new tab. **Add to side chat** inserts the same chip in the active side chat and focuses its composer. When a file, diff, or terminal occupies the panel, offer append only if exactly one eligible side chat is open under the same parent.
 
 ### 34. Antigravity Global User MCP Config Reuse with Isolated Helper Profile
 

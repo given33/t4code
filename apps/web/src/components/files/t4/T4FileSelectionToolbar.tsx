@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import type { SideChatQuote, SideChatDestination } from "~/components/chat/t4/sideChatSelection";
 import { isSelectionRectVisible, observeSelectionActions } from "~/lib/selectionActions";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import {
@@ -32,7 +33,7 @@ export interface T4FileSelectionToolbarProps {
   fileContents?: string | null | undefined;
   editorRef?: { readonly current: FileSelectionEditorHandle | null } | undefined;
   onCite: (excerpt: ReviewCommentContext) => boolean | void;
-  onCiteToSideChat?: ((excerpt: ReviewCommentContext) => boolean | Promise<boolean>) | undefined;
+  onCiteToSideChat?: SideChatQuote<ReviewCommentContext> | undefined;
   hasOpenSideChat?: boolean | undefined;
 }
 
@@ -411,10 +412,10 @@ export function T4FileSelectionToolbar({
     dismiss();
     return true;
   };
-  const citeToSideChat = () => {
+  const citeToSideChat = (destination: SideChatDestination) => {
     if (tooLong || !onCiteToSideChat || sideChatBusy) return;
     setSideChatBusy(true);
-    void Promise.resolve(onCiteToSideChat(selection.excerpt))
+    void Promise.resolve(onCiteToSideChat(selection.excerpt, destination))
       .then((accepted) => {
         if (!accepted) return;
         clearSelection();

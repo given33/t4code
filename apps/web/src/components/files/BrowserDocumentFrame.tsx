@@ -1,4 +1,5 @@
 import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@t3tools/contracts/assistantCitations";
+import { useAppendHtmlToSideChat } from "../chat/t4/sideChatQuoteContext";
 import { AssistantSelectionMenu } from "../chat/AssistantSelectionMenu";
 import {
   frameCitationSourceAnchor,
@@ -417,6 +418,7 @@ export function HtmlRenderDocument(props: {
     const anchor = frameCitationSourceAnchor(frame, selection);
     handleSelection(props.onCite?.(selection.text, anchor && withCiteClick(anchor, event)));
   };
+  const append = useAppendHtmlToSideChat();
   const askInSideChat = () => {
     if (selection) handleSelection(props.onAskInSideChat?.(selection.text));
   };
@@ -688,6 +690,7 @@ export function HtmlRenderDocument(props: {
           }}
           tooLong={!!tooLong}
           onCite={props.onCite && cite}
+          onAppendToSideChat={append && (() => handleSelection(append(selection.text)))}
           onAskInSideChat={props.onAskInSideChat && askInSideChat}
           dismiss={() => setSelection(null)}
         />

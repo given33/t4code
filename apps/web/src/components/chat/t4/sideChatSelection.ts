@@ -7,6 +7,13 @@ import type { ReviewCommentContext } from "~/reviewCommentContext";
 import { useComposerDraftStore } from "../../../composerDraftStore";
 import { focusSideChatComposerAtEnd } from "../../../lib/sideChatPane";
 
+export type SideChatDestination = "append" | "new";
+
+export type SideChatQuote<T> = (
+  selection: T,
+  destination: SideChatDestination,
+) => boolean | Promise<boolean>;
+
 /** File, diff and terminal selections start a side chat with a quote chip. */
 export type SideChatSelection =
   | { readonly reviewComment: ReviewCommentContext }
@@ -35,7 +42,7 @@ export function seedSideChatSelection(
 
 export function focusSeededSideChat(
   targetRef: ScopedThreadRef,
-  selection: SideChatSelection | undefined,
+  seed: SideChatSelection | string | undefined,
 ): void {
-  if (selection) focusSideChatComposerAtEnd(targetRef);
+  if (seed) focusSideChatComposerAtEnd(targetRef);
 }

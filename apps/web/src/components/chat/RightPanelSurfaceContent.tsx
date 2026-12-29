@@ -15,6 +15,7 @@ import { lazy, Suspense, useState } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
 import SideThreadPane from "./SideThreadPane";
 import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
+import type { SideChatQuote } from "~/components/chat/t4/sideChatSelection";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import type { ShortcutMatchContext } from "../../keybindings";
@@ -77,9 +78,7 @@ interface RightPanelFileProps {
   readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
   readonly onPendingChange: (relativePath: string, pending: boolean) => void;
   readonly onCiteExcerpt?: ((excerpt: ReviewCommentContext) => boolean | void) | undefined;
-  readonly onCiteExcerptToSideChat?:
-    | ((excerpt: ReviewCommentContext) => boolean | Promise<boolean>)
-    | undefined;
+  readonly onCiteExcerptToSideChat?: SideChatQuote<ReviewCommentContext> | undefined;
   readonly hasOpenSideChat?: boolean | undefined;
 }
 

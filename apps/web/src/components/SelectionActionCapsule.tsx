@@ -1,8 +1,9 @@
 import { useGT } from "gt-react";
-import { MessagesSquareIcon, QuoteIcon } from "lucide-react";
+import { MessageSquarePlusIcon, MessagesSquareIcon, QuoteIcon } from "lucide-react";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
+import type { SideChatDestination } from "./chat/t4/sideChatSelection";
 import { Button } from "./ui/button";
 
 export type SelectionActionPoint = {
@@ -77,6 +78,51 @@ function clampSelectionActionPosition(
   return { left, top };
 }
 
+export function SideChatSelectionButtons({
+  onAppend,
+  onNew,
+  disabled,
+  capsule = false,
+}: {
+  onAppend: (() => void) | undefined;
+  onNew: () => void;
+  disabled?: boolean;
+  capsule?: boolean;
+}) {
+  const gt = useGT();
+  const appendLabel = gt`Add to side chat`;
+  const newLabel = gt`Ask in side chat`;
+  const size = capsule ? "xs-pill" : "sm";
+  return (
+    <>
+      {onAppend && (
+        <Button
+          type="button"
+          variant="ghost"
+          size={size}
+          disabled={disabled}
+          aria-label={capsule ? gt`Add selection to open side chat` : undefined}
+          onClick={onAppend}
+        >
+          <MessagesSquareIcon aria-hidden="true" />
+          {appendLabel}
+        </Button>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size={size}
+        disabled={disabled}
+        aria-label={capsule ? gt`Ask about selection in a new side chat` : undefined}
+        onClick={onNew}
+      >
+        <MessageSquarePlusIcon aria-hidden="true" />
+        {newLabel}
+      </Button>
+    </>
+  );
+}
+
 export interface SelectionActionCapsuleProps {
   readonly position: SelectionActionPoint;
   readonly tooLong?: boolean;
@@ -90,7 +136,7 @@ export interface SelectionActionCapsuleProps {
   readonly toolbarRef?: RefObject<HTMLDivElement | HTMLButtonElement | null>;
   readonly primaryButtonRef?: RefObject<HTMLButtonElement | null>;
   readonly onCite: () => void;
-  readonly onCiteToSideChat?: () => void;
+  readonly onCiteToSideChat?: (destination: SideChatDestination) => void;
   readonly onDismiss: () => void;
 }
 
@@ -127,10 +173,6 @@ export function SelectionActionCapsule({
   const dataProps = { [dataAttr]: "true" };
 
   if (showSideChat && onCiteToSideChat && !tooLong) {
-    const sideChatLabel = hasOpenSideChat ? gt`Add to side chat` : gt`Ask in side chat`;
-    const sideChatAriaLabel = hasOpenSideChat
-      ? gt`Add selection to open side chat`
-      : gt`Ask about selection in a new side chat`;
     return createPortal(
       <div
         ref={(node) => {
@@ -161,19 +203,12 @@ export function SelectionActionCapsule({
           <span>{gt({ context: "verb, button that quotes the selected text" })`Cite`}</span>
         </button>
         <span aria-hidden="true" className="mx-0.5 h-3.5 w-px shrink-0 bg-border/70" />
-        <button
-          type="button"
+        <SideChatSelectionButtons
+          capsule
           disabled={sideChatBusy}
-          aria-label={sideChatAriaLabel}
-          className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
-          onClick={onCiteToSideChat}
-        >
-          <MessagesSquareIcon
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-muted-foreground"
-          />
-          <span>{sideChatLabel}</span>
-        </button>
+          onAppend={hasOpenSideChat ? () => onCiteToSideChat("append") : undefined}
+          onNew={() => onCiteToSideChat("new")}
+        />
       </div>,
       document.body,
     );

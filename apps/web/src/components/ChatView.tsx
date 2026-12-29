@@ -217,7 +217,6 @@ import {
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
-import { formatAssistantCitationForComposer } from "../composer-logic";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
   derivePhase,
@@ -407,6 +406,7 @@ import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
 import { ThreadBotInboxStack } from "./t4/bots/BotInboxCard";
 import { useSideChat } from "./chat/useSideChat";
+import { SideChatQuoteContext } from "./chat/t4/sideChatQuoteContext";
 import { useSideChatCitations } from "./chat/t4/useSideChatCitations";
 import { useComposerMediaCitations } from "./chat/t4/useComposerMediaCitations";
 import { useBoardChatPanels } from "./chat/t4/useBoardChatPanels";
@@ -3653,10 +3653,6 @@ export default function ChatView(props: ChatViewProps) {
                   ? gt`Available once the thread's worktree is set up.`
                   : null;
   const openSideChatStable = useStableCallback(() => void sideChat.open());
-  // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
-  const askInSideChatStable = useStableCallback((citation: AssistantCitation) =>
-    sideChat.openDraft(formatAssistantCitationForComposer(citation)),
-  );
   const openSurfaceInMainView = useOpenSurfaceInMainView(activeThreadRef);
   const sendSideChatStable = useStableCallback(sideChat.open);
   const sideChatCitations = useSideChatCitations({
@@ -3665,6 +3661,10 @@ export default function ChatView(props: ChatViewProps) {
     composerRef,
     composerDraftTarget,
     embeddedInSidePane,
+    sideChatParentId:
+      canOperateThread && activeThread?.lineage.sideChat
+        ? activeThread.lineage.parentThreadId
+        : null,
     rightPanelOpen,
     activeSurface: activeRightPanelSurface,
     surfaces: rightPanelState.surfaces,
@@ -4523,8 +4523,8 @@ export default function ChatView(props: ChatViewProps) {
                     canOperateThread ? mediaCitations.citeAssistantImage : undefined
                   }
                   getShortcutContext={getShortcutContextStable}
-                  {...(sideChat.available && sideChatDisabledReason === null
-                    ? { onAskAssistantTextInSideChat: askInSideChatStable }
+                  {...(sideChatCitations.ask
+                    ? { onAskAssistantTextInSideChat: sideChatCitations.ask }
                     : {})}
                   onReplyToResponse={replyToResponseStable}
                   {...(activeProject &&
@@ -5279,7 +5279,7 @@ export default function ChatView(props: ChatViewProps) {
         checkpointScopes={serverProjection?.checkpointScopes}
       >
         <QuoteMediaContext value={canOperateThread ? mediaCitations.quoteImage : null}>
-          {content}
+          <SideChatQuoteContext value={sideChatCitations.host}>{content}</SideChatQuoteContext>
         </QuoteMediaContext>
       </FileMetadataThreadProvider>
     </ComposerHandleContext>
