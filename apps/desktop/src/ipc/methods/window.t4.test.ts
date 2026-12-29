@@ -95,6 +95,7 @@ describe("installRelayTelemetryEnabled (T4)", () => {
 });
 
 describe("wheelZoom (T4)", () => {
+  const unexpected = Effect.die("Unexpected window operation during wheel zoom");
   const wheelZoomLayer = (
     zooms: Array<DesktopWindow.MainWindowZoomDirection>,
     wheelZoomEnabled = true,
@@ -106,13 +107,40 @@ describe("wheelZoom (T4)", () => {
           wheelZoomEnabled,
         }),
       ),
-      Layer.mock(ElectronWindow.ElectronWindow)({
+      Layer.succeed(ElectronWindow.ElectronWindow, {
+        create: () => unexpected,
+        currentMainOrFirst: unexpected,
+        focusedMainOrFirst: unexpected,
+        setMain: () => unexpected,
+        clearMain: () => unexpected,
+        prepareReveal: () => unexpected,
+        reveal: () => unexpected,
+        sendAll: () => unexpected,
+        destroyAll: unexpected,
+        syncAllAppearance: () => unexpected,
         main: Effect.succeedSome({
           webContents: { id: 1 },
           isDestroyed: () => false,
         } as unknown as Electron.BrowserWindow),
       }),
-      Layer.mock(DesktopWindow.DesktopWindow)({
+      Layer.succeed(DesktopWindow.DesktopWindow, {
+        createMain: unexpected,
+        ensureMain: unexpected,
+        revealOrCreateMain: unexpected,
+        activate: unexpected,
+        createMainIfBackendReady: unexpected,
+        showConnectingSplash: unexpected,
+        handleBackendReady: () => unexpected,
+        handleBackendNotReady: unexpected,
+        flushMainWindowBounds: unexpected,
+        prepareCaptureReveal: unexpected,
+        dispatchMenuAction: () => unexpected,
+        dispatchSnapShotEvent: () => unexpected,
+        allowThreadPopout: () => unexpected,
+        revealThreadPopout: () => unexpected,
+        threadPopout: () => unexpected,
+        runMainContentsCommand: () => unexpected,
+        syncAppearance: unexpected,
         zoomMain: (direction) =>
           Effect.sync(() => {
             zooms.push(direction);

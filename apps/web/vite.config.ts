@@ -10,6 +10,7 @@ import { defineProject, type TestProjectInlineConfiguration } from "vite-plus/te
 import "vite-plus/test/config";
 import { defineConfig, type Connect, type Plugin } from "vite-plus";
 import * as Hash from "effect/Hash";
+import gtConfig from "./gt.config.json" with { type: "json" };
 import pkg from "./package.json" with { type: "json" };
 import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
 
@@ -91,6 +92,8 @@ const unitTestProject = {
   resolve: { alias: [{ find: /^gt-react$/, replacement: "gt-react/testing" }] },
   test: {
     name: "unit",
+    // Node exposes a file-backed localStorage getter. Unit tests supply their own per-tab storage.
+    execArgv: ["--no-experimental-webstorage"],
     include: ["src/**/*.test.{ts,tsx}"],
     exclude: ["src/**/*.browser.test.{ts,tsx}"],
     hookTimeout: 15_000,
@@ -469,7 +472,7 @@ export default defineConfig(({ command, mode }) => {
       tanstackRouter({ autoCodeSplitting: true }),
       // Precompute before React Compiler, without loading GT's compiler in dev or tests (generaltranslation/gt#3093).
       command === "build"
-        ? import("@generaltranslation/compiler").then(({ vite }) => vite())
+        ? import("@generaltranslation/compiler").then(({ vite }) => vite({ gtConfig }))
         : undefined,
       react({ compiler: true }),
       tailwindPlugins(bundledDev),
@@ -566,9 +569,9 @@ export default defineConfig(({ command, mode }) => {
           }
         : {}),
     },
-    // Tailwind needs devSourcemap to avoid Rolldown SOURCEMAP_BROKEN on sourcemapped builds.
-    css: {
-      devSourcemap: buildSourcemap !== false,
+    // Tailwind needs CSS sourcemaps to avoid Rolldown SOURCEMAP_BROKEN on sourcemapped builds.
+    dev: {
+      sourcemap: { css: buildSourcemap !== false },
     },
     build: {
       outDir: "dist",

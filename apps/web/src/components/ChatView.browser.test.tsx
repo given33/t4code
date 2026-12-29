@@ -1695,8 +1695,10 @@ it("the context meter drops Claude's limit when Codex is picked, before any mess
   );
   const toggleDetails = page.getByRole("button", { name: "Toggle thread details panel" });
   await toggleDetails.click();
-  const claudeContext = page.getByText("250k / 1m", { exact: true });
+  const claudeContext = page.getByLabelText("Context: 25% used");
   await expect.element(claudeContext).toBeVisible();
+  await userEvent.hover(claudeContext);
+  await expect.element(page.getByText("250,000 of 1,000,000 tokens")).toBeVisible();
 
   await page.getByRole("button", { name: "Claude Opus 4.6", exact: true }).click();
   await userEvent.type(page.getByPlaceholder("Search models..."), "GPT-5.4");

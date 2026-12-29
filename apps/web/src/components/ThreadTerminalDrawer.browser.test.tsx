@@ -778,7 +778,10 @@ it("drops the rest of a split paste when the shell restarts mid-paste", async ()
   let settleWrite = () => {};
   fixture.runWrite = () =>
     new Promise((resolve) => {
-      settleWrite = () => resolve({ _tag: "Success" });
+      settleWrite = () => {
+        fixture.runWrite = () => Promise.resolve({ _tag: "Success" });
+        resolve({ _tag: "Success" });
+      };
     });
   await using _screen = await render(<Drawer threadRef={threadRef} onCloseTerminal={() => {}} />);
   await act(async () => {
@@ -789,8 +792,12 @@ it("drops the rest of a split paste when the shell restarts mid-paste", async ()
     fixture.sessionEvent(threadRef, "restarted");
     settleWrite();
   });
-  fixture.typeIntoSurface?.("after");
-  expect(fixture.writes.map(({ data }) => data.length)).toEqual([65_536, 5]);
+  await act(async () => {
+    fixture.typeIntoSurface?.("after");
+  });
+  // The same PID can still hold the first chunk. Cancel it before accepting fresh input.
+  expect(fixture.writeFramings).toEqual([{ plainWrite: "start" }, { plainWrite: "abort" }, {}]);
+  expect(fixture.writes.map(({ data }) => data)).toEqual(["p".repeat(65_536), "", "after"]);
 });
 
 it.each([
