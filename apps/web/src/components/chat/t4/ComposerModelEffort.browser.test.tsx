@@ -184,7 +184,6 @@ it("closes an open option side menu when a model jump shortcut moves focus to ef
         instanceEntries={entries}
         modelOptionsByInstance={modelOptions}
         keybindings={keybindings}
-        triggerAriaLabel="Choose model"
         onInstanceModelChange={() => {}}
         effortColumn={<ComposerEffortColumn traits={traits} />}
       />
@@ -192,7 +191,7 @@ it("closes an open option side menu when a model jump shortcut moves focus to ef
   }
 
   await using screen = await render(<Picker />);
-  await userEvent.click(screen.getByRole("button", { name: "Choose model" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Fusion/ }));
   await expect.element(page.getByPlaceholder("Search models...")).toHaveFocus();
 
   const sessionMode = page.getByRole("button", { name: "Session Mode: Bypass Permissions" });

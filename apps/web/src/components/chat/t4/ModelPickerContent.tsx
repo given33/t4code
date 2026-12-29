@@ -695,10 +695,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(
     return [...available, ...disabled];
   })();
   const showSidebar = !showSearchBar && sidebarInstanceEntries.length > 0;
-  const instanceOrder =
-    sidebarInstanceEntries.length > 0
-      ? sidebarInstanceEntries.map((entry) => entry.instanceId)
-      : instanceEntries.map((entry) => entry.instanceId);
 
   const filteredModels = (() => {
     let result = flatModels;
@@ -719,24 +715,15 @@ export const ModelPickerContent = memo(function ModelPickerContent(
 
     if (lockedProvider !== null) {
       result = result.filter((m) => matchesLockedProvider(m));
-      if (selectedInstanceId === "favorites") {
-        result = result.filter((m) => favoritesSet.has(providerModelKey(m.instanceId, m.slug)));
-      } else {
-        result = result.filter((m) => m.instanceId === selectedInstanceId);
-      }
-    } else if (selectedInstanceId === "favorites") {
-      result = result.filter((m) => favoritesSet.has(providerModelKey(m.instanceId, m.slug)));
-    } else {
-      result = result.filter((m) => m.instanceId === selectedInstanceId);
     }
-
-    const sorted = sortProviderModelItems(result, {
-      favoriteModelKeys: favoritesSet,
-      ...(selectedInstanceId === "favorites" ? { favoriteOrderKeys } : {}),
-      groupFavorites: selectedInstanceId !== "favorites",
-      instanceOrder: selectedInstanceId === "favorites" ? instanceOrder : [],
-    });
-    if (selectedInstanceId === "favorites") return sorted;
+    if (selectedInstanceId === "favorites") {
+      const byKey = new Map(result.map((m) => [providerModelKey(m.instanceId, m.slug), m]));
+      return [...favoritesSet].flatMap((key) => byKey.get(key) ?? []);
+    }
+    const sorted = sortProviderModelItems(
+      result.filter((m) => m.instanceId === selectedInstanceId),
+      { favoriteModelKeys: favoritesSet, groupFavorites: true },
+    );
     // Keep non-legacy models first and trail legacy models below so direct scrolling reveals all.
     const current: ModelPickerItem[] = [];
     const legacy: ModelPickerItem[] = [];
