@@ -1,6 +1,6 @@
 import { useQuietThreadShell } from "~/state/entities";
 import { openBotDutySheetForThread } from "~/state/proactiveBots";
-import { LatestDecision } from "./BotOperations";
+import { BotActiveWorkBar, LatestDecision } from "./BotOperations";
 import { useNavigate } from "@tanstack/react-router";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { BotAvatarBadge } from "./BotAvatarBadge";
@@ -736,11 +736,18 @@ export function ThreadBotInboxStack(props: {
   });
   if (!page.item)
     return bot && currentThread ? (
-      <LatestDecision
-        environmentId={props.environmentId}
-        threadId={props.threadId}
-        onOpen={() => openBotDutySheetForThread(currentThread, "tasks")}
-      />
+      <>
+        <BotActiveWorkBar
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          onOpenTasks={() => openBotDutySheetForThread(currentThread, "tasks")}
+        />
+        <LatestDecision
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          onOpen={() => openBotDutySheetForThread(currentThread, "tasks")}
+        />
+      </>
     ) : null;
 
   const item = page.item;

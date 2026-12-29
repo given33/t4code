@@ -87,6 +87,7 @@ import { utf8ByteLength } from "@t3tools/contracts/t4/projectTodo";
 import {
   formatT4BotConsultGuard,
   formatT4BotDutyInstructions,
+  formatT4BotTaskReturnWakeHint,
   formatT4BotUntrustedTurnGuard,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -118,6 +119,12 @@ import * as ProcessRunner from "../../processRunner.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
 import * as RealmGate from "../realm/RealmGate.ts";
 import * as ThreadTaskReactor from "../threadTasks/ThreadTaskReactor.ts";
+import {
+  blocksQuietBotReply,
+  isBotCheck,
+  isSuccessfulBotTaskReturn,
+  isTaskReturn,
+} from "./botQuietWake.ts";
 import * as BotBus from "./BotBus.ts";
 import * as BotInboxDelivery from "./BotInboxDelivery.ts";
 import { readBotReceivedTasks } from "./BotReceivedTasks.ts";
@@ -2542,8 +2549,35 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError(mapBotStorageError)),
     );
 
+    let note: string | undefined;
+    if (input.cancel !== true) {
+      const shell = yield* store
+        .getThreadShell(callerThreadId)
+        .pipe(Effect.orElseSucceed(() => null));
+      const hasRunningSubagents = (shell?.runningSubagentCount ?? 0) > 0;
+      const activeWatches = hasRunningSubagents
+        ? [{ ok: 1 }]
+        : yield* sql<{ readonly ok: number }>`
+            SELECT 1 AS ok WHERE EXISTS (
+              SELECT 1 FROM t4_thread_tasks
+              WHERE subscriber_thread_id = ${callerThreadId}
+                AND state IN ('dispatching', 'working', 'blocked')
+            ) OR EXISTS (
+              SELECT 1 FROM t4_external_watches
+              WHERE subscriber_thread_id = ${callerThreadId}
+                AND state = 'active'
+            ) LIMIT 1`.pipe(Effect.orElseSucceed(() => []));
+      if (activeWatches.length > 0) {
+        note =
+          "Active delegated, peer, or CI tasks on this Bot already wake you automatically when they finish or block. Do not use alarms to poll task progress or broadcast periodic status; cancel this alarm unless it enforces a distinct time-based deadline.";
+      }
+    }
+
     yield* bus.notify;
-    return { sentinel: mapSentinelRow(saved) } satisfies T4BotSetAlarmResult;
+    return {
+      sentinel: mapSentinelRow(saved),
+      ...(note !== undefined ? { note } : {}),
+    } satisfies T4BotSetAlarmResult;
   });
 
   const submitInboxAsBot = Effect.fn("BotService.submitInboxAsBot")(function* (
@@ -2851,33 +2885,34 @@ const make = Effect.gen(function* () {
       .pipe(Effect.orElseSucceed(() => null));
     const resolvedRunId = activeRunId ?? shell?.activeRunId ?? null;
     if (resolvedRunId === null) {
-      return yield* invalidRequest(
-        "t4_bot_no_update requires an active automated sentinel or alarm wake run.",
-      );
+      return yield* invalidRequest("t4_bot_no_update requires an automated wake.");
     }
     const runRecords = yield* store
-      .getThreadRecords(callerThreadId, ["runs", "turnItems"], {
+      .getThreadRecords(callerThreadId, ["runs", "turnItems", "messages"], {
         runIds: [resolvedRunId],
         turnItemRunIds: [resolvedRunId],
+        messageRunIds: [resolvedRunId],
       })
-      .pipe(Effect.orElseSucceed(() => ({ runs: [], turnItems: [] })));
-    const run = runRecords.runs[0] ?? null;
-    const userMessageId = run?.userMessageId ?? null;
-    if (userMessageId === null) {
+      .pipe(Effect.orElseSucceed(() => ({ runs: [], turnItems: [], messages: [] })));
+    const run = runRecords.runs[0];
+    const promptMsg = runRecords.messages.find((msg) => msg.id === run?.userMessageId);
+    if (
+      !run ||
+      !promptMsg ||
+      run.output !== undefined ||
+      runRecords.messages.some(
+        (msg) =>
+          msg.attachments.length > 0 ||
+          (msg.id !== promptMsg.id && (msg.role === "user" || msg.createdBy === "user")),
+      )
+    ) {
       return yield* invalidRequest(
-        "t4_bot_no_update requires an active automated sentinel or alarm wake run.",
+        "Cannot silence a missing wake, a user follow-up, attachments or structured output.",
       );
     }
-
-    const msgRecords = yield* store
-      .getThreadRecords(callerThreadId, ["messages"], {
-        messageIds: [userMessageId],
-      })
-      .pipe(Effect.orElseSucceed(() => ({ messages: [] })));
-    const promptMsg = msgRecords.messages[0] ?? null;
-
-    let isSentinelWake = userMessageId.startsWith("message:t4-bot-wake:");
-    if (!isSentinelWake && promptMsg?.scheduledTaskId !== undefined) {
+    const userMessageId = promptMsg.id;
+    let isSentinelWake = isBotCheck(promptMsg);
+    if (!isSentinelWake && promptMsg.scheduledTaskId !== undefined) {
       const linked = yield* sql<{ readonly ok: number }>`
         SELECT 1 AS ok FROM t4_bot_sentinels
         WHERE bot_thread_id = ${callerThreadId}
@@ -2886,9 +2921,9 @@ const make = Effect.gen(function* () {
       isSentinelWake = linked.length > 0;
     }
 
-    if (!isSentinelWake) {
+    if (!isSentinelWake && !isSuccessfulBotTaskReturn(promptMsg, runRecords.turnItems)) {
       return yield* invalidRequest(
-        "t4_bot_no_update is only permitted during an automated Bot sentinel or alarm wake run, never on a direct user turn or user report task.",
+        "t4_bot_no_update only accepts a sentinel, alarm or successful task return. Answer user requests directly.",
       );
     }
 
@@ -2896,51 +2931,13 @@ const make = Effect.gen(function* () {
       threadId: callerThreadId,
       activeRunId: resolvedRunId,
     });
-    const hasDisqualifyingToolInRun = runRecords.turnItems.some((item) => {
-      if (item.type === "error") return true;
-      if (item.type === "command_execution") {
-        return (
-          item.status === "failed" ||
-          item.outputIndicatesFailure === true ||
-          (typeof item.exitCode === "number" && item.exitCode !== 0)
-        );
-      }
-      if (item.type !== "dynamic_tool") return false;
-      if (item.status === "failed") return true;
-      if (
-        typeof item.output === "object" &&
-        item.output !== null &&
-        "isError" in item.output &&
-        (item.output as { readonly isError?: unknown }).isError === true
-      ) {
-        return true;
-      }
-      const name = (item.toolName ?? "").trim().toLowerCase();
-      const matchesSuffix = (suffix: string) =>
-        name === suffix ||
-        (name.length > suffix.length &&
-          name.endsWith(suffix) &&
-          "_-.:/ ".includes(name[name.length - suffix.length - 1]!));
-      if (
-        matchesSuffix("t4_bot_submit_inbox") ||
-        matchesSuffix("delegate_task") ||
-        matchesSuffix("t4_bot_ask") ||
-        matchesSuffix("t4_thread_dispatch")
-      ) {
-        return true;
-      }
-      if (callerUntrusted && matchesSuffix("t4_bot_set_alarm")) {
-        return true;
-      }
-      return false;
-    });
-    if (hasDisqualifyingToolInRun) {
+    if (runRecords.turnItems.some((item) => blocksQuietBotReply(item, callerUntrusted))) {
       return yield* invalidRequest(
         "Cannot conclude silently via t4_bot_no_update in a run that encountered an error, failed command, submitted an inbox card, dispatched/delegated work, or scheduled an untrusted alarm.",
       );
     }
 
-    const match = promptMsg ? WAKE_KEY_TAG_RE.exec(promptMsg.text) : null;
+    const match = isSentinelWake ? WAKE_KEY_TAG_RE.exec(promptMsg.text) : null;
     const inferredSentinelKey = match?.[1]
       ? match[1]
           .replaceAll("&quot;", '"')
@@ -2948,9 +2945,7 @@ const make = Effect.gen(function* () {
           .replaceAll("&gt;", ">")
           .replaceAll("&amp;", "&")
       : null;
-    const runContext = { userMessageId, inferredSentinelKey };
-
-    const sentinelKey = input.sentinelKey?.trim() || runContext.inferredSentinelKey || null;
+    const sentinelKey = isSentinelWake ? input.sentinelKey?.trim() || inferredSentinelKey : null;
 
     const saved = yield* lock.withLock(
       callerThreadId,
@@ -2958,20 +2953,17 @@ const make = Effect.gen(function* () {
         .withTransaction(
           Effect.gen(function* () {
             yield* loadActiveBotRow(sql, callerThreadId);
-            const existingRows =
-              resolvedRunId === null
-                ? []
-                : yield* sql<QuietCheckRow>`
-                    SELECT * FROM t4_bot_quiet_checks
-                    WHERE bot_thread_id = ${callerThreadId}
-                      AND run_id = ${resolvedRunId}
-                    LIMIT 1`;
+            const existingRows = yield* sql<QuietCheckRow>`
+              SELECT * FROM t4_bot_quiet_checks
+              WHERE bot_thread_id = ${callerThreadId}
+                AND run_id = ${resolvedRunId}
+              LIMIT 1`;
             const existing = existingRows[0];
             if (existing) {
               yield* sql`UPDATE t4_bot_quiet_checks SET
                 summary = ${normalizedSummary},
                 sentinel_key = ${sentinelKey ?? existing.sentinel_key},
-                user_message_id = ${runContext.userMessageId ?? existing.user_message_id}
+                user_message_id = ${userMessageId}
               WHERE id = ${existing.id}`;
               const [updated] = yield* sql<QuietCheckRow>`
                 SELECT * FROM t4_bot_quiet_checks WHERE id = ${existing.id}`;
@@ -2981,7 +2973,7 @@ const make = Effect.gen(function* () {
             yield* sql`INSERT INTO t4_bot_quiet_checks (
               id, bot_thread_id, run_id, user_message_id, sentinel_key, summary, created_at
             ) VALUES (
-              ${freshId}, ${callerThreadId}, ${resolvedRunId}, ${runContext.userMessageId},
+              ${freshId}, ${callerThreadId}, ${resolvedRunId}, ${userMessageId},
               ${sentinelKey}, ${normalizedSummary}, ${nowIso}
             )`;
             yield* sql`DELETE FROM t4_bot_quiet_checks
@@ -3001,7 +2993,10 @@ const make = Effect.gen(function* () {
     );
 
     yield* bus.notify;
-    return { quietCheck: mapQuietCheckRow(saved) } satisfies T4BotNoUpdateResult;
+    return {
+      quietCheck: mapQuietCheckRow(saved),
+      next: "Quiet check recorded and run marked for silent folding. End your turn immediately with no further tool calls and no user-facing chat message.",
+    } satisfies T4BotNoUpdateResult;
   });
 
   const isOnDutyBot = Effect.fn("BotService.isOnDutyBot")(function* (threadId: ThreadId) {
@@ -3172,7 +3167,7 @@ const make = Effect.gen(function* () {
               : {}),
           ...(peerEnvironmentIds.length > 0 ? { peerEnvironmentIds } : {}),
           ...(untrustedAncestor ? { untrustedIngress: true } : {}),
-          readOnlyConsult: false,
+          isolatedTask: true,
         });
         const capturedCharterRev = parentBot.charter_rev;
         const capturedPinboardRev = parentBot.pinboard_rev;
@@ -3289,8 +3284,20 @@ const make = Effect.gen(function* () {
       ownBot.delivered_autonomy_level === ownBot.autonomy_level;
 
     if (alreadyDelivered) {
+      let contextText = untrustedIngress ? formatT4BotUntrustedTurnGuard() : "";
+      if (!untrustedIngress) {
+        const msgRecords = yield* store
+          .getThreadRecords(input.threadId, ["messages"], {
+            messageIds: [input.userMessageId],
+          })
+          .pipe(Effect.orElseSucceed(() => ({ messages: [] })));
+        const promptMsg = msgRecords.messages[0];
+        if (promptMsg && isTaskReturn(promptMsg)) {
+          contextText = formatT4BotTaskReturnWakeHint();
+        }
+      }
       return {
-        contextText: untrustedIngress ? formatT4BotUntrustedTurnGuard() : "",
+        contextText,
         clampRuntimeModeToApprovalRequired,
         untrustedIngress,
         markDelivered: () => Effect.void,

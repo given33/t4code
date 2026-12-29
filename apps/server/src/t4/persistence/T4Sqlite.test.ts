@@ -64,6 +64,7 @@ it.effect("migrates thread tasks after existing T4 data and prunes all four tabl
       "012_BotDutyTimers",
       "013_BotFollowUps",
       "014_BotShortNames",
+      "015_BotReporting",
     ]);
     const roundColumns = yield* sql<{ name: string }>`PRAGMA table_info(t4_thread_task_rounds)`;
     expect(roundColumns.map((col) => col.name)).toContain("output_schema_json");
@@ -243,6 +244,7 @@ it.effect(
           project_id TEXT NOT NULL,
           name TEXT NOT NULL,
           avatar_spec TEXT,
+          delivered_provider_thread_id TEXT DEFAULT 'previous-session',
           enabled INTEGER NOT NULL DEFAULT 1,
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
@@ -279,6 +281,9 @@ it.effect(
         expect(migrations.map((row) => row.name)).toContain("009_BotSlugs");
         expect(migrations.map((row) => row.name)).toContain("010_BotInboxResumeThread");
         expect(migrations.map((row) => row.name)).toContain("011_BotInboxTaskOwnership");
+        const delivered =
+          yield* sql`SELECT thread_id FROM t4_bots WHERE delivered_provider_thread_id IS NOT NULL`;
+        expect(delivered).toHaveLength(0);
         const inboxColumns = yield* sql<{ name: string }>`PRAGMA table_info(t4_bot_inbox)`;
         expect(inboxColumns.map((col) => col.name)).toContain("resume_thread_id");
         expect(inboxColumns.map((col) => col.name)).toContain("thread_task_id");

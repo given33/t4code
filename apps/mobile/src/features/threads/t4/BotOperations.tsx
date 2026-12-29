@@ -11,16 +11,22 @@ import {
   botDeadline,
   botReceiptDetail,
   latestBotReceipt,
+  summarizeBotActiveBackgroundTasks,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import { useGT, useLocale, useMessages } from "gt-react-native";
+import { useThreadActiveWaits } from "../../../state/activeWaits";
 import {
   proactiveBotsEnvironment,
   environmentProactiveBotsAtom,
+  useThreadBotDispatchedTasks,
 } from "../../../state/proactiveBots";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { Button } from "../../../components/ui/Button";
+import { SymbolView } from "../../../components/ui/AppSymbol";
 import { View, Pressable } from "react-native";
 import { AppText as Text } from "../../../components/ui/AppText";
+import { cn } from "../../../lib/cn";
+import { useOpenLinkedThread } from "../useOpenLinkedThread";
 
 export function DutyTimes({
   environmentId,
@@ -131,6 +137,56 @@ export function CheckTrial({
         </View>
       ) : null}
     </View>
+  );
+}
+
+export function BotActiveWorkBar({
+  environmentId,
+  threadId,
+  onOpenTasks,
+}: {
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
+  onOpenTasks: () => void;
+}) {
+  const m = useMessages();
+  const openLinkedThread = useOpenLinkedThread();
+  const tasks = useThreadBotDispatchedTasks(environmentId, threadId);
+  const waits = useThreadActiveWaits(environmentId, threadId);
+  const coveredPeerTargetIds = new Set<ThreadId>();
+  for (const wait of waits) {
+    if (wait.kind === "peer_thread") coveredPeerTargetIds.add(wait.targetThreadId);
+  }
+  const summary = summarizeBotActiveBackgroundTasks(
+    { botEnvironmentId: environmentId, tasks, coveredPeerTargetIds },
+    m,
+  );
+  if (!summary) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() =>
+        summary.singleTarget ? openLinkedThread(summary.singleTarget) : onOpenTasks()
+      }
+      className="mx-3 mb-1.5 flex-row items-center gap-2 rounded-xl border border-border-subtle bg-card px-3 py-2 active:opacity-75"
+    >
+      <View
+        className={cn(
+          "h-2 w-2 shrink-0 rounded-full",
+          summary.statusTone === "working" ? "bg-primary" : "bg-warning",
+        )}
+      />
+      <Text className="shrink-0 font-t3-medium text-xs text-foreground">{summary.statusLabel}</Text>
+      <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-foreground-muted">
+        {summary.detail}
+      </Text>
+      <SymbolView
+        name="chevron.right"
+        size={12}
+        tintColorClassName="accent-foreground-muted"
+        type="monochrome"
+      />
+    </Pressable>
   );
 }
 

@@ -146,7 +146,7 @@ const make = Effect.gen(function* () {
             `<t4_bot_alarm_wake key=${quoteAttr(row.sentinel_key)} trust="${row.trust_level}" scheduled_for="${row.next_due_at}">`,
             `Alarm reason: ${row.alarm_reason ?? "(unspecified)"}`,
             ...(row.cursor_value ? [`Baseline cursor: ${row.cursor_value}`] : []),
-            `If nothing requires user attention or action, call t4_bot_no_update with a brief summary to fold this check silently.`,
+            "Report a promised reminder, meaningful change or risk. Otherwise call t4_bot_no_update and end silently. Do not rearm to poll tasks that report automatically.",
             `</t4_bot_alarm_wake>`,
           ].join("\n");
 

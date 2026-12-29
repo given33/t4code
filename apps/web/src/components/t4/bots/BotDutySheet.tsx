@@ -21,6 +21,7 @@ import {
   type PendingBotHire,
   botTaskStatusLabel,
   botStatusLabel,
+  quietCheckSourceLabel,
   type T4BotAvatarColor,
   type UnifiedBotDispatchedTask,
 } from "@t3tools/client-runtime/t4/proactive-bots";
@@ -1487,8 +1488,12 @@ export function BotDutyHeaderTrigger(props: {
   const supported = useEnvironmentSupportsProactiveBots(props.environmentId);
   const bot = useThreadBot(props.environmentId, props.threadId);
   const openInbox = useThreadBotOpenInbox(props.environmentId, props.threadId);
+  const tasks = useThreadBotDispatchedTasks(props.environmentId, props.threadId);
   const openDutySheet = useBotSheetStore((state) => state.openDutySheet);
   const urgentCount = openInbox.filter((item) => item.level !== "digest").length;
+  const hasActiveTasks = tasks.some(
+    (task) => task.status === "working" || task.status === "blocked",
+  );
   const status = useBotDutyStatus(props.environmentId, bot, urgentCount);
   if (!supported || !bot) return null;
   const handleOpen = () => {
@@ -1498,6 +1503,7 @@ export function BotDutyHeaderTrigger(props: {
       projectId: props.projectId,
       projectHint: props.projectHint ?? null,
       threadTitle: props.threadTitle,
+      ...(urgentCount === 0 && hasActiveTasks ? { initialTab: "tasks" as const } : {}),
     });
   };
 
@@ -1546,6 +1552,7 @@ function BotQuietChecksPopover(props: {
   readonly threadKey: string;
   readonly quietChecks: ReadonlyArray<T4BotQuietCheck>;
 }) {
+  const m = useMessages();
   const revealQuiet = useBotSheetStore((state) =>
     state.revealedQuietThreadKeys.has(props.threadKey),
   );
@@ -1605,7 +1612,7 @@ function BotQuietChecksPopover(props: {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-2xs text-muted-foreground">
-                    {check.sentinelKey ?? "sentinel"}
+                    {quietCheckSourceLabel(check.sentinelKey, m)}
                   </span>
                   <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
                     <RelativeTimeLabel timestamp={check.createdAt} />

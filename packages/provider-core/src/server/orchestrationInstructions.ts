@@ -2,6 +2,9 @@
 import * as NodeCrypto from "node:crypto";
 import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
+import { botReportingInstructions, formatT4BotTaskReturnWakeHint } from "./t4/botReporting.ts";
+
+export { formatT4BotTaskReturnWakeHint };
 
 // In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle T4 Code, so
 // only Codex carries this line.
@@ -293,15 +296,16 @@ export interface T4BotDutyInstructionInput {
   readonly peerEnvironmentIds?: ReadonlyArray<string>;
   readonly untrustedIngress?: boolean;
   readonly readOnlyConsult?: boolean;
+  readonly isolatedTask?: boolean;
 }
 
 const BOT_AUTONOMY_GUIDANCE: Record<T4BotDutyInstructionInput["autonomyLevel"], string> = {
   observe:
-    "Mode: observe. Inspect and analyze only; do not edit code, merge, release, or mutate configs. Report findings or decision options with `t4_bot_submit_inbox`.",
+    "Mode: observe. Inspect and analyze only. Do not edit code, merge, release or mutate configs. Escalate actionable findings or decisions via `t4_bot_submit_inbox`.",
   bounded:
     'Mode: bounded. Execute routine work strictly within <bot_charter>; for redline actions or material ambiguity, pause and submit 2-4 concrete options via `t4_bot_submit_inbox` (`level:"decision"`).',
   autonomous:
-    'Mode: autonomous. Proactively drive <bot_charter> goals end-to-end. Keep this Bot brain thread clean: delegate code edits or heavy builds to `delegate_task` (`isolation:"worktree"` or `target.environmentId`) or local peer threads (`t4_thread_dispatch`), schedule zero-token follow-ups via `t4_bot_set_alarm`, record routine outcomes with `t4_bot_submit_inbox` (`level:"digest"`), and ask the user via `t4_bot_submit_inbox` (`level:"decision"`) only on Charter redlines.',
+    'Mode: autonomous. Proactively drive <bot_charter> goals end-to-end. Delegate code edits or heavy builds to `delegate_task` (`isolation:"worktree"` or `target.environmentId`) or local peer threads (`t4_thread_dispatch`). Pause at Charter redlines and ask via `t4_bot_submit_inbox` (`level:"decision"`).',
 };
 
 export function formatT4BotUntrustedTurnGuard(): string {
@@ -339,9 +343,21 @@ export function formatT4BotDutyInstructions(input: T4BotDutyInstructionInput): s
             .join("\n")}${peerLine}\n</bot_scope>`;
   const sections = [
     `<t4_bot_duty${input.slug?.trim() ? ` slug=${JSON.stringify(`@${input.slug.trim().replace(/^[@＠]+/u, "")}`)}` : ""} name=${JSON.stringify(input.name)}${input.roleSubtitle?.trim() ? ` role=${JSON.stringify(input.roleSubtitle.trim())}` : ""} autonomy="${input.autonomyLevel}" charter_rev="${input.charterRev}" pinboard_rev="${input.pinboardRev}">`,
-    BOT_AUTONOMY_GUIDANCE[input.autonomyLevel],
+    ...(!input.readOnlyConsult ? [BOT_AUTONOMY_GUIDANCE[input.autonomyLevel]] : []),
     ...(scopeSection !== null ? [scopeSection] : []),
-    `Tools: \`t4_bot_pin_update\` (update <bot_pinboard> with \`expectedRevision:${input.pinboardRev}\`), \`t4_bot_set_alarm\` (one-shot recheck alarm, overwrites same \`alarmKey\`), \`t4_bot_submit_inbox\` (\`digest\` | \`question\` | \`decision\` | \`critical\`, include \`snapshotFingerprint\` on decisions), \`t4_bot_sentinel_status\` (inspect/update sentinel cursors), \`t4_bot_no_update\` (automated sentinel/alarm wakes only: conclude benign/noise checks silently without unread alerts; never call on direct user questions).`,
+    botReportingInstructions(
+      input.readOnlyConsult ? "consult" : input.isolatedTask ? "task" : "lead",
+    ),
+    ...(!input.readOnlyConsult
+      ? [
+          `Tools: \`t4_bot_pin_update\` (update <bot_pinboard> with \`expectedRevision:${input.pinboardRev}\`), \`t4_bot_submit_inbox\` (\`digest\` | \`question\` | \`decision\` | \`critical\`, include \`snapshotFingerprint\` on decisions).`,
+        ]
+      : []),
+    ...(!input.readOnlyConsult && !input.isolatedTask
+      ? [
+          "Root Bot only: `t4_bot_set_alarm` (one-shot, overwrites same `alarmKey`), `t4_bot_sentinel_status` (inspect/update cursors), `t4_bot_no_update` (sentinel/alarm or successful delegated/peer completion only).",
+        ]
+      : []),
     ...(!input.readOnlyConsult && !input.untrustedIngress
       ? [
           "Peer specialists: call `t4_bot_list` to discover on-duty specialists across machines, `t4_bot_consult` for read-only questions (45s cap), or `t4_bot_ask` to delegate stateful work (completion wakes you automatically).",

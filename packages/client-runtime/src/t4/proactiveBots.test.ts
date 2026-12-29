@@ -44,6 +44,8 @@ import {
   withoutBotRoots,
   matchesBotSearch,
   botDutyStatus,
+  quietCheckSourceLabel,
+  summarizeBotActiveBackgroundTasks,
   botStatusLabel,
   botRenameInput,
   isBotRootThread,
@@ -1031,6 +1033,215 @@ describe("proactiveBots client-runtime aggregation", () => {
       ["Verify US4 TRY inventory cache", "remote_delegate", "working", "US4"],
       ["Port upstream PR #1620", "subagent", "completed", "Work"],
     ]);
+  });
+
+  it("folds only acknowledged successful task notifications and keeps the original entries available", () => {
+    const receipt = (runId: string, outcome = "completed") => ({
+      item: { type: "notification", runId, outcome, source: { kind: "delegated_task" } },
+    });
+    const ids = [
+      "delegated",
+      "peer",
+      "final",
+      "failed",
+      "mixed",
+      "question",
+      "steered",
+      "alert",
+      "streaming",
+      "alarm",
+    ];
+    const entries = ids.map((runId) => ({ id: runId, runId, isAnchorRow: false }));
+    const input = {
+      entries,
+      turnItems: [
+        ...ids
+          .filter((id) => id !== "final")
+          .map((runId) => ({
+            item: {
+              type: "dynamic_tool",
+              runId,
+              status: "completed",
+              toolName: "t4_bot_no_update",
+            },
+          })),
+        receipt("delegated"),
+        {
+          item: {
+            type: "notification",
+            runId: "peer",
+            outcome: "completed",
+            source: { kind: "system", threadTask: { outcome: "completed" } },
+          },
+        },
+        receipt("final"),
+        receipt("failed", "failed"),
+        receipt("mixed"),
+        receipt("mixed", "cancelled"),
+        receipt("question", "updated"),
+        receipt("steered"),
+        { item: { type: "user_message", messageId: "steer", runId: "steered" } },
+        receipt("alert"),
+        { item: { type: "dynamic_tool", toolName: "t4_bot_submit_inbox", runId: "alert" } },
+        receipt("streaming"),
+        {
+          item: {
+            type: "notification",
+            runId: "alarm",
+            outcome: "updated",
+            source: { kind: "system" },
+          },
+        },
+        {
+          item: {
+            id: "turn-item:message:message%3At4-bot-wake%3Aqueued-over-50",
+            type: "notification",
+            runId: "queued-alarm-over-50",
+            outcome: "updated",
+            source: { kind: "system" },
+          },
+        },
+        {
+          item: {
+            type: "dynamic_tool",
+            runId: "queued-alarm-over-50",
+            status: "completed",
+            toolName: "t4_bot_no_update",
+          },
+        },
+      ],
+      nonCompletedRunIds: new Set(["streaming"]),
+      quietChecks: [
+        {
+          id: T4BotQuietCheckId.make("alarm-check"),
+          botThreadId: ThreadId.make("lead"),
+          runId: RunId.make("alarm"),
+          userMessageId: MessageId.make("message:t4-bot-wake:alarm"),
+          sentinelKey: null,
+          summary: "No change",
+          createdAt: "2026-12-22T01:00:00.000Z",
+        },
+      ],
+      inspectEntry: (entry: (typeof entries)[number]) => entry,
+    };
+    const over50Entries = [
+      ...entries,
+      { id: "queued-alarm-over-50", runId: "queued-alarm-over-50", isAnchorRow: false },
+    ];
+    const folded = foldQuietBotTimelineEntries({
+      ...input,
+      entries: over50Entries,
+      revealQuiet: false,
+    });
+    expect(folded.entries.map((e) => e.id)).toEqual([
+      "final",
+      "failed",
+      "mixed",
+      "question",
+      "steered",
+      "alert",
+      "streaming",
+    ]);
+    expect(folded.totalQuietRunCount).toBe(4);
+    const withChatter = foldQuietBotTimelineEntries({
+      ...input,
+      revealQuiet: false,
+      inspectEntry: (entry) =>
+        entry.runId === "peer"
+          ? {
+              ...entry,
+              message: { id: "chatter", role: "assistant", isScheduledOrBotWakePrompt: false },
+            }
+          : entry,
+    });
+    expect(withChatter.entries.map((entry) => entry.id)).not.toContain("peer");
+    expect(foldQuietBotTimelineEntries({ ...input, revealQuiet: true }).entries).toBe(entries);
+  });
+
+  it("summarizes active Bot background tasks with peer_thread deduplication and localizes missing quietCheck sentinelKey", () => {
+    const workEnv = EnvironmentId.make("env-work");
+    const remoteEnv = EnvironmentId.make("env-remote");
+    const peerTarget = ThreadId.make("peer-target");
+    const subA = ThreadId.make("sub-a");
+    const subB = ThreadId.make("sub-b");
+
+    expect(quietCheckSourceLabel(null)).toBe("Task");
+    expect(quietCheckSourceLabel("  ")).toBe("Task");
+    expect(quietCheckSourceLabel("ci-gate")).toBe("ci-gate");
+
+    const baseTask = (
+      overrides: Partial<ReturnType<typeof collectBotDispatchedTasks>[number]>,
+    ) => ({
+      key: `${overrides.targetEnvironmentId ?? workEnv}:${overrides.targetThreadId ?? subA}`,
+      targetEnvironmentId: workEnv,
+      targetEnvironmentLabel: "Work",
+      targetThreadId: subA,
+      title: "App tests",
+      kind: "subagent" as const,
+      status: "working" as const,
+      round: null,
+      resumeHint: null,
+      updatedAt: "2026-12-29T12:00:00.000Z",
+      ...overrides,
+    });
+
+    expect(
+      summarizeBotActiveBackgroundTasks({
+        botEnvironmentId: workEnv,
+        tasks: [baseTask({ status: "completed" })],
+      }),
+    ).toBeNull();
+
+    expect(
+      summarizeBotActiveBackgroundTasks({
+        botEnvironmentId: workEnv,
+        tasks: [baseTask({ targetThreadId: subA, title: "App tests", status: "working" })],
+      }),
+    ).toEqual({
+      statusTone: "working",
+      statusLabel: "Working",
+      detail: "App tests",
+      singleTarget: { environmentId: workEnv, threadId: subA },
+    });
+
+    expect(
+      summarizeBotActiveBackgroundTasks({
+        botEnvironmentId: workEnv,
+        tasks: [
+          baseTask({ targetThreadId: peerTarget, title: "Covered peer", status: "working" }),
+          baseTask({
+            targetEnvironmentId: remoteEnv,
+            targetEnvironmentLabel: "Home",
+            targetThreadId: peerTarget,
+            title: "Remote peer",
+            kind: "remote_delegate",
+            status: "working",
+          }),
+          baseTask({ targetThreadId: subB, title: "Cloud staging", status: "blocked" }),
+        ],
+        coveredPeerTargetIds: new Set([peerTarget]),
+      }),
+    ).toEqual({
+      statusTone: "working",
+      statusLabel: "Working (2)",
+      detail: "Home / Remote peer / Cloud staging",
+      singleTarget: null,
+    });
+
+    expect(
+      summarizeBotActiveBackgroundTasks({
+        botEnvironmentId: workEnv,
+        tasks: [
+          baseTask({ targetThreadId: subA, title: "Review A", status: "blocked" }),
+          baseTask({ targetThreadId: subB, title: "Review B", status: "blocked" }),
+        ],
+      }),
+    ).toEqual({
+      statusTone: "blocked",
+      statusLabel: "Waiting (2)",
+      detail: "Review A / Review B",
+      singleTarget: null,
+    });
   });
 
   it("folds >50 projected quiet wake runs with inline seam counts, rejects non-wake/steered/failed runs, and enforces terminal:operate on sentinel gateCommand", () => {

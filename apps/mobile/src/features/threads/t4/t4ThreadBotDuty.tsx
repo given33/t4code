@@ -1,5 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentProject, EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/shell";
 import { isBotRootThread } from "@t3tools/client-runtime/t4/proactive-bots";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
@@ -28,7 +31,9 @@ export function useT4ThreadBotDuty(input: {
   const supportsProactiveBots = useEnvironmentSupportsProactiveBots(input.environmentId);
   const activeThreadBot = useAtomValue(
     threadBotAtom(
-      input.selectedThread ? `${input.selectedThread.environmentId}:${input.selectedThread.id}` : "",
+      input.selectedThread
+        ? `${input.selectedThread.environmentId}:${input.selectedThread.id}`
+        : "",
     ),
   );
   const [botDutyThreadKey, setBotDutyThreadKey] = useState<string | null>(null);
@@ -64,7 +69,16 @@ export function useT4ThreadBotDuty(input: {
         thread={input.selectedThread}
         host={input.environmentLabel ?? undefined}
         connectionStatus={input.threadStatusLabel}
-        onPress={() => setBotDutyThreadKey(input.routeThreadIdentity)}
+        onPress={(tab) => {
+          if (tab && input.routeThreadIdentity !== null) {
+            appAtomRegistry.set(pendingBotDutyAtom, {
+              threadKey: input.routeThreadIdentity,
+              tab,
+            });
+            return;
+          }
+          setBotDutyThreadKey(input.routeThreadIdentity);
+        }}
       />
     ) : null;
 

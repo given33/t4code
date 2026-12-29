@@ -9,6 +9,7 @@ import { parseInlineMarkdown } from "../composerEditor/richText.ts";
 import { readT3ToolResult } from "../t3ToolSummary.ts";
 import {
   deriveBotMonogram,
+  isSuccessfulBotTaskNotice,
   T4_BOT_AVATAR_COLORS,
   T4_BOT_CONSULT_THREAD_TAG,
   T4_BOT_TASK_THREAD_TAG,
@@ -1036,6 +1037,65 @@ export { deriveBotMonogram, T4_BOT_AVATAR_COLORS, type T4BotAvatar, type T4BotAv
  * Checks whether a Bot should be visible when filtering by a set of scoped project IDs.
  * Global Bots (0 assigned projects) stay visible alongside matching single/multi-project Bots.
  */
+export interface BotActiveBackgroundWorkSummary {
+  readonly statusTone: "working" | "blocked";
+  readonly statusLabel: string;
+  readonly detail: string;
+  readonly singleTarget: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+  } | null;
+}
+
+export function quietCheckSourceLabel(
+  sentinelKey: string | null | undefined,
+  m: M = mSource,
+): string {
+  const trimmed = sentinelKey?.trim();
+  return trimmed ? trimmed : m(msg("Task"));
+}
+
+export function summarizeBotActiveBackgroundTasks(
+  input: {
+    readonly botEnvironmentId: EnvironmentId;
+    readonly tasks: ReadonlyArray<UnifiedBotDispatchedTask>;
+    readonly coveredPeerTargetIds?: ReadonlySet<ThreadId> | undefined;
+  },
+  m: M = mSource,
+): BotActiveBackgroundWorkSummary | null {
+  const active = input.tasks.filter(
+    (task) =>
+      (task.status === "working" || task.status === "blocked") &&
+      !(
+        task.targetEnvironmentId === input.botEnvironmentId &&
+        input.coveredPeerTargetIds?.has(task.targetThreadId)
+      ),
+  );
+  if (active.length === 0) return null;
+  const statusTone: "working" | "blocked" = active.some((task) => task.status === "working")
+    ? "working"
+    : "blocked";
+  const statusLabel =
+    active.length === 1
+      ? botTaskStatusLabel(active[0]!.status, m)
+      : `${botTaskStatusLabel(statusTone, m)} (${active.length})`;
+  const detail = active
+    .map((task) =>
+      task.targetEnvironmentId !== input.botEnvironmentId
+        ? `${task.targetEnvironmentLabel} / ${task.title}`
+        : task.title,
+    )
+    .join(" / ");
+  const singleTarget =
+    active.length === 1
+      ? {
+          environmentId: active[0]!.targetEnvironmentId,
+          threadId: active[0]!.targetThreadId,
+        }
+      : null;
+  return { statusTone, statusLabel, detail, singleTarget };
+}
+
 export function botMatchesScopedProjectFilter(
   bot: Pick<T4Bot, "assignedProjectIds">,
   scopedProjectIds: ReadonlySet<ProjectId> | null,
@@ -1185,9 +1245,21 @@ function isVisibleReplyToolName(toolName: string | null | undefined): boolean {
   return false;
 }
 
+function isBotWakeTurnItemId(id: string | undefined): boolean {
+  return (
+    id !== undefined &&
+    (id.includes("message:t4-bot-wake:") || id.includes("message%3At4-bot-wake%3A"))
+  );
+}
+
 export interface QuietTimelineTurnItemView {
+  readonly id?: string | undefined;
   readonly runId?: string | null | undefined;
   readonly type: string;
+  readonly messageId?: string | undefined;
+  readonly scheduledTaskId?: string | undefined;
+  readonly source?: unknown;
+  readonly outcome?: unknown;
   readonly status?: string | undefined;
   readonly toolName?: string | null | undefined;
   readonly output?: unknown;
@@ -1245,10 +1317,38 @@ export function foldQuietBotTimelineEntries<TEntry>(input: {
 
   const projectedNoUpdateRunIds = new Set<string>();
   const disqualifiedRunIds = new Set<string>(input.nonCompletedRunIds ?? []);
+  const wakePromptRunIds = new Set<string>();
+  const { quietRunIds: checkRunIds } = collectQuietBotRunAndMessageIds(input.quietChecks);
+  const sentinelRunIds = new Set<string>();
+  for (const check of input.quietChecks) {
+    if (check.runId && check.userMessageId?.startsWith("message:t4-bot-wake:")) {
+      sentinelRunIds.add(check.runId);
+    }
+  }
 
   for (const projected of input.turnItems) {
     const { item } = projected;
     if (!item.runId) continue;
+    // Queued receipts project as notification events, without a user message row.
+    if (item.type === "notification") {
+      if (isSuccessfulBotTaskNotice(item)) {
+        wakePromptRunIds.add(item.runId);
+      } else if (
+        item.outcome === "updated" &&
+        (sentinelRunIds.has(item.runId) || isBotWakeTurnItemId(item.id))
+      )
+        wakePromptRunIds.add(item.runId);
+      else disqualifiedRunIds.add(item.runId);
+      continue;
+    }
+    if (
+      item.type === "user_message" &&
+      !item.scheduledTaskId &&
+      !item.messageId?.startsWith("message:t4-bot-wake:")
+    ) {
+      disqualifiedRunIds.add(item.runId);
+      continue;
+    }
     if (item.type === "error") {
       disqualifiedRunIds.add(item.runId);
       continue;
@@ -1283,7 +1383,6 @@ export function foldQuietBotTimelineEntries<TEntry>(input: {
     }
   }
 
-  const { quietRunIds: checkRunIds } = collectQuietBotRunAndMessageIds(input.quietChecks);
   if (projectedNoUpdateRunIds.size === 0 && checkRunIds.size === 0) {
     return {
       entries: input.entries,
@@ -1298,7 +1397,6 @@ export function foldQuietBotTimelineEntries<TEntry>(input: {
     info: input.inspectEntry(entry),
   }));
 
-  const wakePromptRunIds = new Set<string>();
   for (const { info } of inspected) {
     if (!info.runId) continue;
     if (info.isErrorEntry) {

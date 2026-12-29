@@ -281,6 +281,8 @@ import {
   isSilentRunForShell,
 } from "./ProjectionStore.ts";
 import { ProviderAdapterRegistryV2 } from "./ProviderAdapterRegistry.ts";
+import { BotTurnHooks } from "../t4/bots/BotTurnHooks.ts";
+import { canEndQuietly, type BotWakeInput } from "../t4/bots/botQuietWake.ts";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as RunExecutionService from "./RunExecutionService.ts";
@@ -2242,6 +2244,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const taskFolderStore = yield* TaskFolderStore.TaskFolderStore;
   const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
   const projectionStore = yield* ProjectionStoreV2;
+  const botTurnHooks = yield* BotTurnHooks;
   const effectOutbox = yield* EffectOutbox.EffectOutboxV2;
   const nextTurnItemOrdinal = (
     projection: Pick<OrchestrationV2ThreadProjection, "thread"> &
@@ -3231,7 +3234,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   /**
    * Only the newest completed run is checked, so every run that can end with nothing to show (a
-   * scheduled run or an idle compaction) notes the last result as it starts. Behind an active run
+   * scheduled run, Bot wake or idle compaction) notes the last result as it starts. Behind an active run
    * the queued start notes it instead, once that run has ended.
    */
   const threadWithLastResult = Effect.fn("Orchestrator.threadWithLastResult")(function* (
@@ -3240,14 +3243,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       runs,
       messages,
     }: Pick<OrchestrationV2ThreadProjection, "thread" | "runs" | "messages">,
-    message: Pick<OrchestrationV2ConversationMessage, "scheduledTaskId" | "idleCompaction">,
+    message: Pick<OrchestrationV2ConversationMessage, "scheduledTaskId" | "idleCompaction"> &
+      BotWakeInput,
   ) {
     const previous = runs.findLast((run) => run.status === "completed");
     if (
-      (message.scheduledTaskId === undefined && message.idleCompaction === undefined) ||
       previous === undefined ||
       previous.completedAt === null ||
-      runs.some(isActiveRun)
+      runs.some(isActiveRun) ||
+      (message.scheduledTaskId === undefined &&
+        message.idleCompaction === undefined &&
+        (!canEndQuietly(message) || !(yield* botTurnHooks.isOnDutyBot(thread.id))))
     ) {
       return thread;
     }
@@ -3259,10 +3265,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         thread.unsettledAt != null &&
         DateTime.isLessThanOrEqualTo(previous.completedAt, thread.unsettledAt));
     if (putAway) return thread;
-    // Only a check or an idle compaction can end quiet, so any other run needs no read.
+    // Skip the extra read when the preceding run always has a visible result.
     const prompt = messages.find((candidate) => candidate.id === previous.userMessageId);
     if (
       prompt !== undefined &&
+      !canEndQuietly(prompt) &&
       prompt.scheduledTaskId === undefined &&
       idleCompactionOf(prompt) === undefined
     ) {
@@ -3272,7 +3279,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       .getThreadRecords(thread.id, ["messages", "turnItems"], {
         messageRunIds: [previous.id],
         turnItemRunIds: [previous.id],
-        turnItemTypes: ["dynamic_tool", "compaction"],
+        turnItemTypes: ["dynamic_tool", "compaction", "notification", "error", "command_execution"],
         turnItemStatuses: ["completed", "failed"],
       })
       .pipe(

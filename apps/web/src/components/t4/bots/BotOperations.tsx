@@ -1,5 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { XIcon } from "lucide-react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { useNavigate } from "@tanstack/react-router";
+import { ChevronRightIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
@@ -12,11 +14,19 @@ import {
   botDeadline,
   botReceiptDetail,
   latestBotReceipt,
+  summarizeBotActiveBackgroundTasks,
 } from "@t3tools/client-runtime/t4/proactive-bots";
 import { useGT, useLocale, useMessages } from "gt-react";
-import { proactiveBotsEnvironment, environmentProactiveBotsAtom } from "~/state/proactiveBots";
+import { cn } from "~/lib/utils";
+import { threadActiveWaitsAtom } from "~/state/activeWaits";
+import {
+  proactiveBotsEnvironment,
+  environmentProactiveBotsAtom,
+  useThreadBotDispatchedTasks,
+} from "~/state/proactiveBots";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "~/components/ui/button";
+import { buildThreadRouteParams } from "~/threadRoutes";
 
 export function DutyTimes({
   environmentId,
@@ -114,6 +124,57 @@ export function CheckTrial({
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+export function BotActiveWorkBar({
+  environmentId,
+  threadId,
+  onOpenTasks,
+}: {
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
+  onOpenTasks: () => void;
+}) {
+  const m = useMessages();
+  const navigate = useNavigate();
+  const tasks = useThreadBotDispatchedTasks(environmentId, threadId);
+  const waits = useAtomValue(threadActiveWaitsAtom(scopedThreadKey({ environmentId, threadId })));
+  const coveredPeerTargetIds = new Set<ThreadId>();
+  for (const wait of waits) {
+    if (wait.kind === "peer_thread") coveredPeerTargetIds.add(wait.targetThreadId);
+  }
+  const summary = summarizeBotActiveBackgroundTasks(
+    { botEnvironmentId: environmentId, tasks, coveredPeerTargetIds },
+    m,
+  );
+  if (!summary) return null;
+  return (
+    <div className="bg-background pb-1">
+      <button
+        type="button"
+        className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-accent/50"
+        onClick={() =>
+          summary.singleTarget
+            ? void navigate({
+                to: "/$environmentId/$threadId",
+                params: buildThreadRouteParams(summary.singleTarget),
+              })
+            : onOpenTasks()
+        }
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "size-2 shrink-0 rounded-full",
+            summary.statusTone === "working" ? "bg-info" : "bg-warning",
+          )}
+        />
+        <span className="shrink-0 font-medium text-foreground">{summary.statusLabel}</span>
+        <span className="min-w-0 flex-1 truncate text-muted-foreground">{summary.detail}</span>
+        <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
+      </button>
     </div>
   );
 }

@@ -82,14 +82,14 @@ export const BotToolkit = Toolkit.make(
   Tool.make("t4_bot_set_alarm", {
     ...shared,
     description:
-      "Schedule or cancel a zero-token one-shot follow-up alarm for this Bot. Reusing `alarmKey` overwrites in place.",
+      "Schedule or cancel one time-based reminder for this Bot. Reusing alarmKey replaces it. Tasks already signal completion. Do not set polling or progress broadcast loops.",
     parameters: T4BotSetAlarmInput,
     success: T4BotSetAlarmResult,
   }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("t4_bot_submit_inbox", {
     ...shared,
     description:
-      "Submit a Bot digest, question, snapshot-bound decision card (2-4 options), or critical alert with delivery-receipt tracking.",
+      "Submit a requested digest, a needed question, a snapshot-bound decision (2-4 options with a recommendation), or a critical alert. Keep routine task progress out of the inbox.",
     parameters: T4BotSubmitInboxInput,
     success: T4BotSubmitInboxResult,
   }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
@@ -103,7 +103,7 @@ export const BotToolkit = Toolkit.make(
   Tool.make("t4_bot_no_update", {
     ...shared,
     description:
-      "Conclude a sentinel or alarm wake silently when inspection finds only benign noise (e.g. promotional emails or routine fluctuations) that needs no user notification. Folds the check into a silent footprint and suppresses unread badges.",
+      "Record a quiet check for this Bot on a sentinel, alarm or successful delegated/peer task return with no user-relevant change. Use for duplicate or intermediate receipts while other tasks report automatically. Never on a direct request, decision, failure, risk, new dispatch or final deliverable. End your turn immediately with no user-facing text after this call succeeds.",
     parameters: T4BotNoUpdateInput,
     success: T4BotNoUpdateResult,
   }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),

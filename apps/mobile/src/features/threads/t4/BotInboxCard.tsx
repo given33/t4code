@@ -1,6 +1,6 @@
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { pendingBotDutyAtom } from "../../../state/proactiveBots";
-import { LatestDecision } from "./BotOperations";
+import { BotActiveWorkBar, LatestDecision } from "./BotOperations";
 import { RadioIndicator } from "../../../components/ui/RadioIndicator";
 import { Menu } from "../../../components/ui/Menu";
 import * as Clipboard from "expo-clipboard";
@@ -26,6 +26,8 @@ import {
   formatBotInboxLevelLabel,
   botStatusLabel,
   botTaskStatusLabel,
+  quietCheckSourceLabel,
+  type BotDutyTab,
   type ScopedBotInboxCard,
   type UnifiedBotDispatchedTask,
 } from "@t3tools/client-runtime/t4/proactive-bots";
@@ -60,13 +62,17 @@ export function MobileBotHeader(props: {
   readonly bot: T4Bot;
   readonly host: string | null | undefined;
   readonly connectionStatus: string | null;
-  readonly onPress: () => void;
+  readonly onPress: (initialTab?: BotDutyTab) => void;
 }) {
   const { bot, thread } = props;
   const gt = useGT();
   const m = useMessages();
   const inbox = useThreadBotOpenInbox(thread.environmentId, thread.id);
+  const tasks = useThreadBotDispatchedTasks(thread.environmentId, thread.id);
   const urgentCount = inbox.filter((item) => item.level !== "digest").length;
+  const hasActiveTasks = tasks.some(
+    (task) => task.status === "working" || task.status === "blocked",
+  );
   const status = useBotDutyStatus(thread.environmentId, bot, urgentCount);
   const detail = [
     bot.slug ? `@${bot.slug}` : null,
@@ -79,7 +85,7 @@ export function MobileBotHeader(props: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${bot.name}, ${detail}, ${gt`Bot Settings`}`}
-      onPress={props.onPress}
+      onPress={() => props.onPress(urgentCount === 0 && hasActiveTasks ? "tasks" : undefined)}
       className="max-w-full flex-row items-center gap-2.5 active:opacity-60"
     >
       <MobileBotAvatar
@@ -508,19 +514,34 @@ export function BotInboxThreadCard({
   const item = page.item;
   if (!item)
     return bot ? (
-      <LatestDecision
-        environmentId={thread.environmentId}
-        threadId={thread.id}
-        onOpen={() =>
-          appAtomRegistry.set(pendingBotDutyAtom, {
-            threadKey: scopedThreadKey({
-              environmentId: thread.environmentId,
-              threadId: thread.id,
-            }),
-            tab: "tasks",
-          })
-        }
-      />
+      <>
+        <BotActiveWorkBar
+          environmentId={thread.environmentId}
+          threadId={thread.id}
+          onOpenTasks={() =>
+            appAtomRegistry.set(pendingBotDutyAtom, {
+              threadKey: scopedThreadKey({
+                environmentId: thread.environmentId,
+                threadId: thread.id,
+              }),
+              tab: "tasks",
+            })
+          }
+        />
+        <LatestDecision
+          environmentId={thread.environmentId}
+          threadId={thread.id}
+          onOpen={() =>
+            appAtomRegistry.set(pendingBotDutyAtom, {
+              threadKey: scopedThreadKey({
+                environmentId: thread.environmentId,
+                threadId: thread.id,
+              }),
+              tab: "tasks",
+            })
+          }
+        />
+      </>
     ) : null;
 
   return (
@@ -663,7 +684,7 @@ export function MobileBotHistory({
             >
               <View className="flex-row items-center justify-between gap-2">
                 <Text className="font-t3-mono text-2xs text-foreground-muted">
-                  {check.sentinelKey ?? "sentinel"}
+                  {quietCheckSourceLabel(check.sentinelKey, m)}
                 </Text>
                 <Text className="text-2xs text-foreground-muted">
                   <RelativeTime timestamp={check.createdAt} />

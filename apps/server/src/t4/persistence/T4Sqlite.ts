@@ -535,6 +535,16 @@ const migrateBotShortNames = Effect.fn("T4Sqlite.migration.014_BotShortNames")(f
   }
 });
 
+const migrateBotReporting = Effect.fn("T4Sqlite.migration.015_BotReporting")(function* (
+  sql: SqlClient.SqlClient,
+) {
+  // Retire the old routine-digest instructions once, including on resumed native sessions.
+  const columns = yield* sql<{ readonly name: string }>`PRAGMA table_info(t4_bots)`;
+  if (columns.some((column) => column.name === "delivered_provider_thread_id")) {
+    yield* sql`UPDATE t4_bots SET delivered_provider_thread_id = NULL WHERE delivered_provider_thread_id IS NOT NULL`;
+  }
+});
+
 const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   {
     id: 1,
@@ -558,6 +568,7 @@ const T4_MIGRATIONS: ReadonlyArray<T4Migration> = [
   { id: 12, name: "012_BotDutyTimers", up: migrateBotDutyTimers },
   { id: 13, name: "013_BotFollowUps", up: migrateBotFollowUps },
   { id: 14, name: "014_BotShortNames", up: migrateBotShortNames },
+  { id: 15, name: "015_BotReporting", up: migrateBotReporting },
 ];
 
 export class T4Sqlite extends Context.Service<

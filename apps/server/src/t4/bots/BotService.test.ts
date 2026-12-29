@@ -8,6 +8,7 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
+  NodeId,
   ProjectId,
   ProviderThreadId,
   ProviderTurnId,
@@ -144,9 +145,9 @@ const makeBotTestLayer = (options: TestEnvOptions = {}) => {
     Layer.provideMerge(BotService.layer),
     Layer.provideMerge(deliveryLayer),
     Layer.provideMerge(BotBus.layer),
-    Layer.provideMerge(BotTurnHooks.layer),
     Layer.provideMerge(processLayer),
     Layer.provideMerge(baseTaskLayer),
+    Layer.provideMerge(BotTurnHooks.layer),
   );
 
   return Layer.mergeAll(
@@ -669,6 +670,200 @@ it.effect(
 );
 
 it.effect(
+  "only folds an explicitly acknowledged successful peer or delegated return on live and cold shells",
+  () =>
+    Effect.gen(function* () {
+      const bots = yield* BotService.BotService;
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const orch = yield* Orchestrator.OrchestratorV2;
+      const at = yield* DateTime.now;
+      for (const kind of [
+        "peer",
+        "delegated",
+        "delegated_with_chatter",
+        "failed",
+        "question",
+        "ordinary",
+        "steered",
+        "submitted_inbox",
+        "unacknowledged",
+      ] as const) {
+        const { id: threadId } = yield* createThread(kind);
+        yield* bots.upsertBot({ threadId, name: kind });
+        if (kind === "peer") {
+          const previous = yield* sendMessage(threadId, "previous-request");
+          yield* updateRun(threadId, previous.id, { status: "completed", completedAt: at });
+          yield* TestClock.adjust("1 second");
+        }
+        const messageId = MessageId.make("receipt-" + kind);
+        const taskIds = [NodeId.make("node-" + kind)];
+        const outcome = kind === "failed" ? "failed" : "completed";
+        yield* orch.dispatch({
+          type: "message.dispatch",
+          threadId,
+          commandId: CommandId.make("send-" + kind),
+          messageId,
+          dispatchMode: { type: "queue_after_active" },
+          text: "Task result",
+          attachments: [],
+          createdBy: "agent",
+          creationSource: "server",
+          notification: {
+            source:
+              kind === "ordinary"
+                ? { kind: "command" }
+                : kind === "question"
+                  ? { kind: "delegated_task", taskIds }
+                  : { kind: "system", threadTask: { round: 1, outcome } },
+            outcome: kind === "question" ? "updated" : outcome,
+            summary: "Task result",
+          },
+        });
+        const { runs, messages, turnItems } = yield* store.getThreadRecords(threadId, [
+          "runs",
+          "messages",
+          "turnItems",
+        ]);
+        const run = runs.find((r) => r.userMessageId === messageId)!;
+        const notice = turnItems.find((item) => item.type === "notification")!;
+        if (
+          kind === "delegated" ||
+          kind === "delegated_with_chatter" ||
+          kind === "steered" ||
+          kind === "submitted_inbox"
+        ) {
+          const { notification: _notice, ...prompt } = messages.find(
+            (msg) => msg.id === messageId,
+          )!;
+          yield* store.apply({
+            id: EventId.make("delegated-prompt-" + kind),
+            type: "message.updated",
+            threadId,
+            occurredAt: at,
+            payload: {
+              ...prompt,
+              delegatedCompletion: { parentRunId: RunId.make("parent"), generation: 1, taskIds },
+            },
+          });
+          yield* store.apply({
+            id: EventId.make("delegated-return-" + kind),
+            type: "turn-item.updated",
+            threadId,
+            occurredAt: at,
+            payload: { ...notice, source: { kind: "delegated_task", taskIds } },
+          });
+        }
+        if (kind === "delegated_with_chatter") {
+          yield* store.apply({
+            id: EventId.make("chatter-answer"),
+            type: "message.updated",
+            threadId,
+            occurredAt: at,
+            payload: {
+              id: MessageId.make("chatter-msg"),
+              createdBy: "agent",
+              creationSource: "server",
+              threadId,
+              runId: run.id,
+              nodeId: null,
+              role: "assistant",
+              text: "Checking the task output now.",
+              attachments: [],
+              streaming: false,
+              createdAt: at,
+              updatedAt: at,
+            },
+          });
+        }
+        if (kind === "steered") {
+          yield* store.apply({
+            id: EventId.make("user-steer"),
+            type: "message.updated",
+            threadId,
+            occurredAt: at,
+            payload: {
+              id: MessageId.make("steer-msg"),
+              createdBy: "user",
+              creationSource: "web",
+              threadId,
+              runId: run.id,
+              nodeId: null,
+              role: "user",
+              text: "Hold on, tell me the details.",
+              attachments: [],
+              streaming: false,
+              createdAt: at,
+              updatedAt: at,
+            },
+          });
+        }
+        if (kind === "submitted_inbox") {
+          yield* store.apply({
+            id: EventId.make("inbox-tool"),
+            type: "turn-item.updated",
+            threadId,
+            occurredAt: at,
+            payload: {
+              ...notice,
+              id: TurnItemId.make("inbox-tool-item"),
+              ordinal: notice.ordinal + 1,
+              type: "dynamic_tool",
+              toolName: "t3-code.t4_bot_submit_inbox",
+              status: "completed",
+              input: {},
+              output: { isError: false },
+            },
+          });
+        }
+        const quiet = kind === "peer" || kind === "delegated" || kind === "delegated_with_chatter";
+        if (kind !== "unacknowledged") {
+          const result = yield* Effect.result(
+            bots.recordNoUpdateAsBot(threadId, run.id, { summary: "Already covered" }),
+          );
+          expect(result._tag, kind).toBe(quiet ? "Success" : "Failure");
+          if (result._tag === "Success") {
+            expect(result.success.next).toContain("End your turn immediately");
+          }
+          // Even a stray successful tool item must not hide a failed or unrelated notification.
+          yield* store.apply({
+            id: EventId.make("tool-" + kind),
+            type: "turn-item.updated",
+            threadId,
+            occurredAt: at,
+            payload: {
+              ...notice,
+              id: TurnItemId.make("tool-" + kind),
+              ordinal: notice.ordinal + 2,
+              type: "dynamic_tool",
+              toolName: "t3-code.t4_bot_no_update",
+              status: "completed",
+              input: {},
+              output: { isError: false },
+            },
+          });
+        }
+        yield* updateRun(threadId, run.id, {
+          status: "completed",
+          completedAt: yield* DateTime.now,
+        });
+        const live = ProjectionStore.threadShellFromProjection(
+          (yield* store.getThreadSnapshot(threadId)).projection,
+        );
+        const cold = (yield* store.getShellSnapshot({ location: "active" })).threads.find(
+          (t) => t.id === threadId,
+        );
+        expect(live.latestRunQuiet === true, kind).toBe(quiet);
+        expect(cold?.latestRunQuiet === true, kind).toBe(quiet);
+        if (kind === "peer") {
+          expect(cold?.lastResultAt).toEqual(at);
+          yield* sendMessage(threadId, "message:t4-bot-wake:next", "server");
+          expect((yield* store.getThreadShell(threadId))?.lastResultAt).toEqual(at);
+        }
+      }
+    }).pipe(Effect.provide(makeBotTestLayer())),
+);
+
+it.effect(
   "injects Charter + PinBoard once per session, preserves prefix cache across turns, and enforces PinBoard CAS + Undo",
   () =>
     Effect.gen(function* () {
@@ -711,6 +906,56 @@ it.effect(
         forceRedeliver: false,
       });
       expect(turn2.contextText).toBe("");
+
+      // Already-delivered automated task return wake receives the compact <t4_bot_task_return> cue.
+      const orch = yield* Orchestrator.OrchestratorV2;
+      const taskMsgId = MessageId.make("msg-task-return");
+      yield* orch.dispatch({
+        type: "message.dispatch",
+        threadId: thread.id,
+        commandId: CommandId.make("cmd-task-return"),
+        messageId: taskMsgId,
+        dispatchMode: { type: "queue_after_active" },
+        text: "Task finished",
+        attachments: [],
+        createdBy: "agent",
+        creationSource: "server",
+        notification: {
+          source: { kind: "system", threadTask: { round: 1, outcome: "completed" } },
+          outcome: "completed",
+          summary: "Task finished",
+        },
+      });
+      const taskReturnTurn = yield* hooks.prepareBotTurn({
+        threadId: thread.id,
+        userMessageId: taskMsgId,
+        providerThreadId: sessionA,
+        nativeThreadId: "native-a",
+        forceRedeliver: false,
+      });
+      expect(taskReturnTurn.contextText).toContain("<t4_bot_task_return>");
+      expect(taskReturnTurn.contextText).toContain("t4_bot_no_update");
+
+      // Setting an alarm while idle emits no anti-polling note; with an active task it does.
+      const idleAlarm = yield* bots.setAlarmAsBot(thread.id, run2.id, {
+        alarmKey: "release-deadline",
+        delaySeconds: 600,
+        reason: "Check release window",
+      });
+      expect(idleAlarm.note).toBeUndefined();
+      const db = yield* T4Sqlite.T4Sqlite;
+      const sql = yield* db.getClient;
+      const nowIso = DateTime.formatIso(yield* DateTime.now);
+      const { id: workerId, projectId: workerProjectId } = yield* createThread("worker-task");
+      yield* sql`INSERT INTO t4_thread_tasks(id,subscriber_thread_id,subscriber_project_id,target_thread_id,target_project_id,state,current_round,max_chain_depth,expires_at,created_at,updated_at)
+        VALUES ('active-watch-1',${thread.id},${thread.projectId},${workerId},${workerProjectId},'working',1,5,${nowIso},${nowIso},${nowIso})`;
+      const busyAlarm = yield* bots.setAlarmAsBot(thread.id, run2.id, {
+        alarmKey: "poll-check",
+        delaySeconds: 180,
+        reason: "Check worker progress",
+      });
+      expect(busyAlarm.note).toContain("already wake you automatically");
+      yield* sql`DELETE FROM t4_thread_tasks WHERE id='active-watch-1'`;
 
       // Bot updates its own PinBoard with CAS expectedRevision = 1.
       const pinOk = yield* callBotTool(thread.id, "t4_bot_pin_update", {
@@ -1948,7 +2193,11 @@ it.effect(
           sentinelId: "sent-inbox",
           trustLevel: "untrusted_external",
         });
-        const wakeRun = yield* sendMessage(gmailThread.id, "message:t4-bot-wake:inbox-spam-1");
+        const wakeRun = yield* sendMessage(
+          gmailThread.id,
+          "message:t4-bot-wake:inbox-spam-1",
+          "server",
+        );
         const slimUntrustedTurn = yield* bots.prepareBotTurn({
           threadId: gmailThread.id,
           userMessageId: wakeRun.userMessageId,
