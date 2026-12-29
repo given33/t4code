@@ -30,7 +30,6 @@ import {
   effectiveSnoozed,
   hasUnseenPermissionDenial,
   hasUnseenRunFailure,
-  threadWokeAt,
   type ThreadSnoozeShell,
 } from "@t3tools/client-runtime/state/thread-settled";
 import {
@@ -1312,56 +1311,6 @@ export function resolveWindowTitleThreadStatus(
     default:
       return null;
   }
-}
-
-/**
- * Whether an active thread in project-grouped ("Group by project") sidebar mode
- * should be surfaced in the top Completed shelf rather than tucked inside its project folder.
- * Covers unseen completed runs, unseen failures, pending user attention, and unvisited
- * snooze wakes; once visited (and no action remains pending), the thread returns to its folder.
- */
-export function isThreadInProjectGroupedCompletedShelf(
-  thread: ThreadStatusInput &
-    SidebarThreadStatusInput &
-    ThreadSnoozeShell &
-    Pick<SidebarThreadSummary, "settledOverride">,
-  options: {
-    readonly now: string;
-    readonly lastVisitedAt: string | undefined;
-    readonly hasDraft?: boolean;
-  },
-): boolean {
-  const effectiveThread = { ...thread, lastVisitedAt: options.lastVisitedAt };
-  const status = resolveSidebarRowStatus(effectiveThread);
-  if (
-    status === "approval" ||
-    status === "action" ||
-    status === "input" ||
-    status === "request" ||
-    status === "failed" ||
-    status === "limited"
-  ) {
-    return true;
-  }
-  if (status === "working" || status === "waiting" || status === "preparing") {
-    return false;
-  }
-  if (options.hasDraft === true) {
-    return true;
-  }
-  if (status === "ready" && hasUnseenCompletion(effectiveThread)) {
-    return true;
-  }
-  const wokeAt = threadWokeAt(thread, { now: options.now });
-  if (wokeAt !== null && thread.settledOverride !== "settled") {
-    const wokeAtMs = Date.parse(wokeAt);
-    const lastVisitedMs =
-      options.lastVisitedAt === undefined ? Number.NaN : Date.parse(options.lastVisitedAt);
-    if (!Number.isNaN(wokeAtMs) && (Number.isNaN(lastVisitedMs) || lastVisitedMs < wokeAtMs)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**

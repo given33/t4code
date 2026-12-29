@@ -6,7 +6,6 @@ import type { EnvironmentThreadShell } from "../state/models.ts";
 import { previewThreads } from "../threadRowPreviewThreads.ts";
 import { buildThreadListItems, buildThreadListRowItems } from "../state/threadList.ts";
 import {
-  isThreadInCompletedShelf,
   resolveCompletedShelfExpanded,
   resolveWorkingShelfExpanded,
   resolveWorkingShelfPosition,
@@ -60,7 +59,7 @@ function makeThread(
 }
 
 describe("topShelves", () => {
-  it("orders Pinned -> Completed -> Working -> Recent -> Snoozed -> Settled when workingShelfPosition is top", () => {
+  it("keeps pinned rows first, then requests, unread completions, drafts and work without splitting manual groups", () => {
     const pinned = makeThread("pinned", { pinnedAt: "2026-06-01T20:00:00.000Z" });
     const unseenCompleted = makeThread("completed-unseen", {
       lastVisitedAt: "2026-06-01T23:00:00.000Z",
@@ -70,6 +69,10 @@ describe("topShelves", () => {
         completedAt: "2026-06-01T23:50:00.000Z",
       },
     });
+    const group = { id: "group", name: "Team" };
+    const grouped = makeThread("grouped", { group, hasPendingUserInput: true });
+    const input = makeThread("input", { hasPendingUserInput: true });
+    const draft = makeThread("draft");
     const approval = makeThread("completed-approval", {
       hasPendingApprovals: true,
     });
@@ -88,7 +91,24 @@ describe("topShelves", () => {
     });
 
     const layout = buildThreadListItems({
-      threads: [settled, snoozed, recent, working, approval, unseenCompleted, pinned],
+      threads: [
+        settled,
+        snoozed,
+        recent,
+        working,
+        draft,
+        approval,
+        unseenCompleted,
+        pinned,
+        grouped,
+        input,
+      ],
+      promotedDraftThreadKeys: new Set([
+        `${ENV_ID}:draft`,
+        `${ENV_ID}:completed-unseen`,
+        `${ENV_ID}:input`,
+        `${ENV_ID}:grouped`,
+      ]),
       environmentId: null,
       searchQuery: "",
       now: NOW,
@@ -114,10 +134,14 @@ describe("topShelves", () => {
       [
         "pinned",
         "list-completed-shelf",
-        "completed-unseen",
         "completed-approval",
+        "input",
+        "completed-unseen",
+        "draft",
         "list-working-shelf",
         "working",
+        "list-group",
+        "grouped",
         "list-recent-section",
         "recent",
         "list-snoozed-shelf",
@@ -169,7 +193,6 @@ describe("topShelves", () => {
     ]);
 
     const visited = { ...completed, lastVisitedAt: "2026-06-01T23:59:00.000Z" };
-    expect(isThreadInCompletedShelf(visited, { now: NOW })).toBe(false);
     const afterVisit = buildThreadListItems({
       threads: [recent, working, visited],
       environmentId: null,

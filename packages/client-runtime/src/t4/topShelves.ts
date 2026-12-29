@@ -5,23 +5,20 @@ import type { EnvironmentThreadShell } from "../state/models.ts";
 import { sortInboxThreadsByReturn } from "../state/threadInbox.ts";
 import { threadWokeAt } from "../state/threadSettled.ts";
 import { hasUnseenCompletion, resolveThreadListRowStatus } from "../state/threadStatus.ts";
-import { promoteDraftThreadsFirst } from "./syncedDrafts.ts";
 
-export interface TopCompletedShelfOptions {
-  readonly now: string;
-  readonly hasDraft?: boolean;
-}
-
-/**
- * Mirrors desktop's top Completed shelf rule: threads awaiting review, approval, input, guest
- * requests, errors, unread completions, unread snooze wakes, or promoted unsent drafts surface
- * above Working and return to Recent/Project folders once visited and draft-free.
- */
-export function isThreadInCompletedShelf(
+export function resolveTopShelfBucket(
   thread: EnvironmentThreadShell,
-  options: TopCompletedShelfOptions,
-): boolean {
-  const status = resolveThreadListRowStatus(thread);
+  options: {
+    readonly now: string;
+    readonly hasDraft?: boolean;
+    readonly lastVisitedAt?: string | undefined;
+  },
+): "attention" | "completed" | "draft" | null {
+  const effective =
+    options.lastVisitedAt === undefined
+      ? thread
+      : { ...thread, lastVisitedAt: options.lastVisitedAt };
+  const status = resolveThreadListRowStatus(effective);
   if (
     status === "approval" ||
     status === "action" ||
@@ -29,28 +26,16 @@ export function isThreadInCompletedShelf(
     status === "request" ||
     status === "failed" ||
     status === "limited"
-  ) {
-    return true;
+  )
+    return "attention";
+  if (status === "working" || status === "waiting" || status === "preparing") return null;
+  if (hasUnseenCompletion(effective)) return "completed";
+  const wokeAt = threadWokeAt(effective, { now: options.now });
+  if (wokeAt !== null && effective.settledOverride !== "settled") {
+    const visited = Date.parse(effective.lastVisitedAt ?? "");
+    if (Date.parse(wokeAt) > (Number.isNaN(visited) ? -Infinity : visited)) return "completed";
   }
-  if (status === "working" || status === "waiting" || status === "preparing") {
-    return false;
-  }
-  if (options.hasDraft === true) {
-    return true;
-  }
-  if (status === "ready" && hasUnseenCompletion(thread)) {
-    return true;
-  }
-  const wokeAt = threadWokeAt(thread, { now: options.now });
-  if (wokeAt !== null && thread.settledOverride !== "settled") {
-    const wokeAtMs = Date.parse(wokeAt);
-    const lastVisitedMs =
-      thread.lastVisitedAt == null ? Number.NaN : Date.parse(thread.lastVisitedAt);
-    if (!Number.isNaN(wokeAtMs) && (Number.isNaN(lastVisitedMs) || lastVisitedMs < wokeAtMs)) {
-      return true;
-    }
-  }
-  return false;
+  return options.hasDraft ? "draft" : null;
 }
 
 function routeThreadOnly(
@@ -71,7 +56,8 @@ export function splitTopCompletedThreads(input: {
   readonly promotedDraftThreadKeys?: ReadonlySet<string> | undefined;
   readonly isWorking: (thread: EnvironmentThreadShell) => boolean;
   readonly inboxReturnAt?: ((thread: EnvironmentThreadShell) => number | undefined) | undefined;
-  readonly sortCompletedByInboxReturn: boolean;
+  readonly projectGrouped: boolean;
+  readonly localLastVisitedAtById?: Readonly<Record<string, string>>;
   readonly completedShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
 }): {
@@ -79,37 +65,39 @@ export function splitTopCompletedThreads(input: {
   readonly visibleCompletedThreads: ReadonlyArray<EnvironmentThreadShell>;
   readonly remainingActiveThreads: ReadonlyArray<EnvironmentThreadShell>;
 } {
-  const completedRaw: EnvironmentThreadShell[] = [];
+  const attention: EnvironmentThreadShell[] = [];
+  const completed: EnvironmentThreadShell[] = [];
+  const draft: EnvironmentThreadShell[] = [];
+  const buckets = { attention, completed, draft };
   const remainingActiveThreads: EnvironmentThreadShell[] = [];
   for (const thread of input.activeThreads) {
-    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
-    const hasDraft = input.promotedDraftThreadKeys?.has(key) === true && !input.isWorking(thread);
-    if (isThreadInCompletedShelf(thread, { now: input.now, hasDraft })) {
-      completedRaw.push(thread);
-    } else {
+    // A visible manual group moves as a unit. Project folders do not render manual groups.
+    if (!input.projectGrouped && thread.group) {
       remainingActiveThreads.push(thread);
+      continue;
     }
+    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    const bucket = resolveTopShelfBucket(thread, {
+      now: input.now,
+      hasDraft: input.promotedDraftThreadKeys?.has(key) === true && !input.isWorking(thread),
+      lastVisitedAt:
+        thread.lastVisitedAt === undefined ? input.localLastVisitedAtById?.[key] : undefined,
+    });
+    if (bucket === null) remainingActiveThreads.push(thread);
+    else buckets[bucket].push(thread);
   }
-  if (completedRaw.length === 0) {
-    return {
-      completedThreads: [],
-      visibleCompletedThreads: [],
-      remainingActiveThreads: input.activeThreads,
-    };
-  }
-  const completedThreads = input.sortCompletedByInboxReturn
-    ? promoteDraftThreadsFirst(
-        sortInboxThreadsByReturn(completedRaw, input.inboxReturnAt, input.visibleThreads),
-        input.promotedDraftThreadKeys,
-      )
-    : completedRaw;
+  const ordered = (rows: EnvironmentThreadShell[]) =>
+    input.projectGrouped && rows.length > 1
+      ? sortInboxThreadsByReturn(rows, input.inboxReturnAt, input.visibleThreads)
+      : rows;
+  const completedThreads = [...ordered(attention), ...ordered(completed), ...ordered(draft)];
   const visibleCompletedThreads = input.completedShelfExpanded
     ? completedThreads
     : routeThreadOnly(completedThreads, input.selectedThreadKey);
   return {
     completedThreads,
     visibleCompletedThreads,
-    remainingActiveThreads,
+    remainingActiveThreads: completedThreads.length ? remainingActiveThreads : input.activeThreads,
   };
 }
 

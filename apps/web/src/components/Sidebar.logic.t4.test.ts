@@ -1,8 +1,8 @@
+import { resolveTopShelfBucket } from "@t3tools/client-runtime/t4/top-shelves";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadFixture } from "../test-fixtures";
 import {
-  isThreadInProjectGroupedCompletedShelf,
   resolveSidebarDropTarget,
   sidebarMarkerId,
   type SidebarListItem,
@@ -81,7 +81,7 @@ describe("Sidebar.logic (T4)", () => {
     expect(resolveSidebarDropTarget(ungrouped, "a2", "w1")).toBeNull();
   });
 
-  describe("isThreadInProjectGroupedCompletedShelf", () => {
+  describe("resolveTopShelfBucket", () => {
     const now = "2026-03-09T10:10:00.000Z";
     const completedAt = "2026-03-09T10:05:00.000Z";
     const base = makeThreadFixture({
@@ -99,33 +99,33 @@ describe("Sidebar.logic (T4)", () => {
 
     it("includes unseen completed runs and moves them out once visited", () => {
       expect(
-        isThreadInProjectGroupedCompletedShelf(base, {
+        resolveTopShelfBucket(base, {
           now,
           lastVisitedAt: "2026-03-09T10:01:00.000Z",
         }),
-      ).toBe(true);
+      ).toBe("completed");
 
       expect(
-        isThreadInProjectGroupedCompletedShelf(base, {
+        resolveTopShelfBucket(base, {
           now,
           lastVisitedAt: "2026-03-09T10:06:00.000Z",
         }),
-      ).toBe(false);
+      ).toBe(null);
     });
 
     it("excludes interrupted/cancelled runs and idle/working threads", () => {
       expect(
-        isThreadInProjectGroupedCompletedShelf(
+        resolveTopShelfBucket(
           {
             ...base,
             latestRun: { ...base.latestRun!, status: "interrupted" },
           },
           { now, lastVisitedAt: "2026-03-09T10:01:00.000Z" },
         ),
-      ).toBe(false);
+      ).toBe(null);
 
       expect(
-        isThreadInProjectGroupedCompletedShelf(
+        resolveTopShelfBucket(
           {
             ...base,
             runtime: {
@@ -139,7 +139,7 @@ describe("Sidebar.logic (T4)", () => {
           },
           { now, lastVisitedAt: "2026-03-09T10:01:00.000Z" },
         ),
-      ).toBe(false);
+      ).toBe(null);
     });
 
     it("includes unseen failures, pending attention, and unvisited snooze wakes", () => {
@@ -156,27 +156,27 @@ describe("Sidebar.logic (T4)", () => {
         latestRun: { ...base.latestRun!, status: "failed" as const },
       };
       expect(
-        isThreadInProjectGroupedCompletedShelf(failedThread, {
+        resolveTopShelfBucket(failedThread, {
           now,
           lastVisitedAt: "2026-03-09T10:01:00.000Z",
         }),
-      ).toBe(true);
+      ).toBe("attention");
       expect(
-        isThreadInProjectGroupedCompletedShelf(failedThread, {
+        resolveTopShelfBucket(failedThread, {
           now,
           lastVisitedAt: "2026-03-09T10:06:00.000Z",
         }),
-      ).toBe(false);
+      ).toBe(null);
 
       expect(
-        isThreadInProjectGroupedCompletedShelf(
+        resolveTopShelfBucket(
           { ...base, hasPendingApprovals: true },
           { now, lastVisitedAt: "2026-03-09T10:06:00.000Z" },
         ),
-      ).toBe(true);
+      ).toBe("attention");
 
       expect(
-        isThreadInProjectGroupedCompletedShelf(
+        resolveTopShelfBucket(
           {
             ...base,
             snoozedAt: "2026-03-09T10:00:00.000Z",
@@ -184,9 +184,9 @@ describe("Sidebar.logic (T4)", () => {
           },
           { now, lastVisitedAt: "2026-03-09T10:06:00.000Z" },
         ),
-      ).toBe(true);
+      ).toBe("completed");
       expect(
-        isThreadInProjectGroupedCompletedShelf(
+        resolveTopShelfBucket(
           {
             ...base,
             snoozedAt: "2026-03-09T10:00:00.000Z",
@@ -194,7 +194,7 @@ describe("Sidebar.logic (T4)", () => {
           },
           { now, lastVisitedAt: "2026-03-09T10:09:00.000Z" },
         ),
-      ).toBe(false);
+      ).toBe(null);
     });
   });
 });

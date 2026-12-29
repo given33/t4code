@@ -1259,10 +1259,14 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
         ),
       );
     } else {
-      if (activeEnd > activeStart) {
-        result.push({ type: "list-recent-section", key: "list-recent-section" });
+      let recentStarted = false;
+      for (const row of section(activeStart, activeEnd, ["active"])) {
+        if (!recentStarted && row.type === "list-thread" && !row.item.thread.group) {
+          result.push({ type: "list-recent-section", key: "list-recent-section" });
+          recentStarted = true;
+        }
+        result.push(row);
       }
-      result.push(...section(activeStart, activeEnd, ["active"]));
     }
   } else {
     // Folders list only the active section, whose rows have no headings.
@@ -1464,7 +1468,10 @@ export function buildThreadListItems(input: {
     applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending),
   );
   const orderedActive =
-    workingShelfEnabled && projectFolders === null && input.promotedDraftThreadKeys?.size
+    workingShelfEnabled &&
+    workingShelfPosition === "bottom" &&
+    projectFolders === null &&
+    input.promotedDraftThreadKeys?.size
       ? adjacentGroupMembers(
           promoteDraftThreadsFirst(partition.activeThreads, input.promotedDraftThreadKeys),
           true,
@@ -1485,7 +1492,7 @@ export function buildThreadListItems(input: {
           promotedDraftThreadKeys: input.promotedDraftThreadKeys,
           isWorking: input.isWorking ?? isThreadWorking,
           inboxReturnAt: input.inboxReturnAt,
-          sortCompletedByInboxReturn: projectFolders !== null,
+          projectGrouped: projectFolders !== null,
           completedShelfExpanded: input.completedShelfExpanded !== false,
           selectedThreadKey,
         })

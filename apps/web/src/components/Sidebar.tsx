@@ -214,7 +214,6 @@ import {
   buildBulkUnpinContextMenuItem,
   deleteSelectedThreadEntries,
   isSidebarNestedLinkClick,
-  isThreadInProjectGroupedCompletedShelf,
   isTrailingDoubleClick,
   orderItemsByPreferredIds,
   planSidebarGroupMove,
@@ -225,7 +224,6 @@ import {
   resolveSidebarDropVerb,
   resolveSidebarThreadSection,
   resolveSidebarReorderableThreadKeys,
-  resolveThreadLastVisitedAt,
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
   shouldNavigateAfterThreadPark,
@@ -307,6 +305,7 @@ import {
   useBotHireEnvironment,
   useScopedBotsIndex,
 } from "../state/proactiveBots";
+import { splitTopCompletedThreads } from "@t3tools/client-runtime/t4/top-shelves";
 import { promoteDraftThreadsFirst } from "@t3tools/client-runtime/t4/synced-drafts";
 import {
   composerDraftHasUserContent,
@@ -601,8 +600,9 @@ function useSidebarThreads(input: {
   // Shared with the old per-project sidebar, so folders keep their open state.
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
+  const showTopCompleted = workingShelfEnabled && workingShelfPosition === "top";
   const localLastVisitedAtById = useUiStateStore((store) =>
-    folderGroups !== null ? store.threadLastVisitedAtById : EMPTY_LAST_VISITED_BY_ID,
+    showTopCompleted ? store.threadLastVisitedAtById : EMPTY_LAST_VISITED_BY_ID,
   );
   const [settledTail, setSettledTail] = useState({
     scopeKey: projectScopeKey,
@@ -629,7 +629,7 @@ function useSidebarThreads(input: {
     renamingRow,
     workingShelfEnabled,
     sortActiveBySend: folderGroups !== null,
-    promotedDraftThreadKeys,
+    ...(showTopCompleted ? {} : { promotedDraftThreadKeys }),
     clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
@@ -672,44 +672,36 @@ function useSidebarThreads(input: {
   const visibleWorkingThreads = workingShelfExpanded
     ? workingThreads
     : routeThreadOnly(workingThreads, routeRowThreadKey);
-  const completedThreads =
-    folderGroups === null
-      ? EMPTY_THREADS
-      : promoteDraftThreadsFirst(
-          sortInboxThreadsByReturn(
-            activeThreads.filter((thread) => {
-              const threadKey = threadShellKey(thread);
-              return isThreadInProjectGroupedCompletedShelf(thread, {
-                now: partition.snoozeNow,
-                lastVisitedAt: resolveThreadLastVisitedAt(
-                  thread.lastVisitedAt,
-                  localLastVisitedAtById[threadKey],
-                ),
-                hasDraft: promotedDraftThreadKeys.has(threadKey) && !isThreadWorking(thread),
-              });
-            }),
-            inboxReturns.returnedAt,
-          ),
-          promotedDraftThreadKeys,
-        );
+  const {
+    completedThreads,
+    visibleCompletedThreads,
+    remainingActiveThreads: listThreads,
+  } = showTopCompleted
+    ? splitTopCompletedThreads({
+        activeThreads,
+        visibleThreads: partition.visibleThreads,
+        now: partition.snoozeNow,
+        promotedDraftThreadKeys,
+        isWorking: isThreadWorking,
+        inboxReturnAt: partition.inboxReturnAt,
+        projectGrouped: folderGroups !== null,
+        localLastVisitedAtById,
+        completedShelfExpanded,
+        selectedThreadKey: routeRowThreadKey,
+      })
+    : {
+        completedThreads: EMPTY_THREADS,
+        visibleCompletedThreads: EMPTY_THREADS,
+        remainingActiveThreads: activeThreads,
+      };
   const completedThreadKeys: ReadonlySet<string> =
     completedThreads.length === 0
       ? EMPTY_STRING_SET
       : new Set(completedThreads.map(threadShellKey));
-  const visibleCompletedThreads =
-    completedThreads.length === 0
-      ? EMPTY_THREADS
-      : completedShelfExpanded
-        ? completedThreads
-        : routeThreadOnly(completedThreads, routeRowThreadKey);
-  const folderActiveThreads =
-    completedThreadKeys.size === 0
-      ? activeThreads
-      : activeThreads.filter((thread) => !completedThreadKeys.has(threadShellKey(thread)));
   const projectFolders =
     folderGroups === null
       ? null
-      : groupSidebarThreadsByProject(folderGroups, folderActiveThreads, keepEmpty).map((folder) => {
+      : groupSidebarThreadsByProject(folderGroups, listThreads, keepEmpty).map((folder) => {
           const collapsed = !resolveProjectExpanded(
             projectExpandedById,
             sidebarFolderExpansionKeys(folder.group),
@@ -730,9 +722,7 @@ function useSidebarThreads(input: {
     ...pinnedThreads,
     ...visibleCompletedThreads,
     ...(workingShelfPosition === "top" ? visibleWorkingThreads : []),
-    ...(projectFolders === null
-      ? activeThreads
-      : projectFolders.flatMap((folder) => folder.threads)),
+    ...(projectFolders === null ? listThreads : projectFolders.flatMap((folder) => folder.threads)),
     ...(workingShelfPosition === "top" ? [] : visibleWorkingThreads),
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
@@ -777,6 +767,7 @@ function useSidebarThreads(input: {
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     completedThreads,
     visibleCompletedThreads,
+    remainingActiveThreads: listThreads,
     completedThreadKeys,
     completedShelfExpanded,
     toggleCompletedShelf: () => setCompletedShelfExpanded((value) => !value),
@@ -1673,6 +1664,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toggleWorkingShelf,
     completedThreads,
     visibleCompletedThreads,
+    remainingActiveThreads,
     completedThreadKeys,
     completedShelfExpanded,
     toggleCompletedShelf,
@@ -1725,7 +1717,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarOutlines({
     sections: [
       ["pinned", pinnedThreads],
-      ["active", projectFolders === null ? activeThreads : []],
+      ["active", projectFolders === null ? remainingActiveThreads : []],
       ["working", workingShelfExpanded ? visibleWorkingThreads : []],
       ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
       ["settled", settledShelfExpanded ? renderedSettledThreads : []],
@@ -1896,12 +1888,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeDraftIdForRows,
     draftTerminalLabels,
     excludedEnvironmentIds,
+    scopedEnvironmentIds,
   );
-  // Draft rows sit above the threads, so jumps and traversal reach them first.
-  // Search hides them, so they drop out while it is open.
+  // Keyboard traversal follows the draft block between Completed and Working.
   const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+  const orderedRowKeys = [...orderedThreadKeys];
+  if (draftIdByRowKey.size > 0) {
+    const next = orderedRowKeys.findIndex(
+      (key) => sectionByThreadKey.get(key) !== "pinned" && !completedThreadKeys.has(key),
+    );
+    orderedRowKeys.splice(next < 0 ? orderedRowKeys.length : next, 0, ...draftIdByRowKey.keys());
+  }
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
@@ -2733,6 +2731,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ([draftKey, session]) =>
           session.promotedTo == null &&
           !excludedEnvironmentIds.has(session.environmentId) &&
+          (scopedEnvironmentIds === null || scopedEnvironmentIds.has(session.environmentId)) &&
           (scopedProjectKeys === null ||
             scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)) &&
           (draftTerminalLabel(session, draftTerminalLabels) !== null ||
@@ -2797,15 +2796,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       items.push(...rowsOf(visibleWorkingThreads, "working"));
     }
     items.push({ kind: "marker", marker: "active-placeholder" });
-    if (projectFolders === null) {
-      items.push(...rowsOf(activeThreads, "active"));
-    } else {
-      for (const row of rowsOf(activeThreads, "active")) {
-        if (row.kind !== "thread" || !completedThreadKeys.has(row.key)) {
-          items.push(row);
-        }
-      }
-    }
+    items.push(...rowsOf(remainingActiveThreads, "active"));
     if (workingShelfPosition !== "top" && workingThreads.length > 0) {
       items.push({ kind: "marker", marker: "working-header" });
       items.push(...rowsOf(visibleWorkingThreads, "working"));
@@ -4449,7 +4440,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     };
                     const from =
                       isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
-                    const items: ReactNode[] = [
+                    const draftBlock = (
                       <SidebarDraftBlock
                         key="draft-sessions"
                         draftIds={draftIds}
@@ -4464,9 +4455,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onNavigateToDraft={navigateToDraft}
                         onDraftContextMenu={handleDraftContextMenu}
                         onFileDropDraft={handleFileDrop}
-                      />,
-                    ];
+                      />
+                    );
+                    const draftInsertionMarker =
+                      workingShelfPosition === "top" && workingThreads.length > 0
+                        ? "working-header"
+                        : "active-placeholder";
+                    const items: ReactNode[] = sidebarListItems.length ? [] : [draftBlock];
                     for (const item of sidebarListItems) {
+                      if (item.kind === "marker" && item.marker === draftInsertionMarker)
+                        items.push(draftBlock);
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
                         if (!outline) continue;
