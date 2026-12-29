@@ -61,7 +61,7 @@ vi.mock("expo-file-system", () => {
     }
 
     async copy(destination: File): Promise<void> {
-      mocks.copy(this.uri, destination.uri);
+      await mocks.copy(this.uri, destination.uri);
       const bytes = imageFiles.get(this.uri);
       if (bytes !== undefined) imageFiles.set(destination.uri, bytes);
     }
@@ -295,6 +295,30 @@ describe("composer file attachments", () => {
       height: 1080,
     };
 
+    it("attaches a camera photo without opening the library", async () => {
+      const result = await pickComposerMedia({
+        existingCount: 0,
+        source: { captureMedia: async () => ({ canceled: false, assets: [image] }) },
+      });
+      expect(result).toEqual({
+        attachments: [expect.objectContaining({ type: "image", name: image.fileName })],
+        error: null,
+      });
+      expect(mocks.pickMedia).not.toHaveBeenCalled();
+    });
+
+    it("holds the foreground handoff until the camera returns", async () => {
+      let active = false;
+      const captureMedia = async () => {
+        active = isForegroundHandoffActive();
+        return null;
+      };
+      const result = await pickComposerMedia({ existingCount: 0, source: { captureMedia } });
+      expect(result).toEqual({ attachments: [], error: null });
+      expect(active).toBe(true);
+      expect(isForegroundHandoffActive()).toBe(false);
+    });
+
     it("passes the upload limit to the camera and keeps the clip before removing the capture", async () => {
       mocks.pickMedia.mockResolvedValue({ canceled: false, assets: [video] });
       mocks.size.mockReturnValue(video.fileSize);
@@ -514,7 +538,7 @@ describe("composer file attachments", () => {
       expect(mocks.delete.mock.calls).toEqual([[stagedPdf]]);
     });
 
-    it("fits a large PNG when the resized image is within the limit", async () => {
+    it.each(["saved", "failed"])("resized PNG copy %s", async (outcome) => {
       const header = Buffer.alloc(24);
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header);
       header.write("IHDR", 12);
@@ -550,9 +574,19 @@ describe("composer file attachments", () => {
         assets: [{ uri: "file:///picker/photo.png", name: "photo.png", mimeType: "image/png" }],
       });
 
+      if (outcome === "failed") {
+        mocks.copy
+          .mockResolvedValueOnce(undefined)
+          .mockRejectedValueOnce(new Error("unreadable image"));
+      }
       const result = await pickComposerFiles({ existingCount: 0 });
 
       expect(resize).toHaveBeenCalledWith({ width: 2000, height: 1500 });
+      if (outcome === "failed") {
+        expect(result).toEqual({ files: [], error: "unreadable image" });
+        expect(mocks.delete).toHaveBeenCalledWith(`${STORED}-photo.png`);
+        return;
+      }
       expect(result).toEqual({
         files: [
           expect.objectContaining({
