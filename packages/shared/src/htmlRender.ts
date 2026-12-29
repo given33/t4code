@@ -93,7 +93,7 @@ export function readHtmlRenderReference(value: unknown): HtmlRenderReference | u
   };
 }
 
-export function htmlRenderTitle(title: string) {
+function htmlRenderTitle(title: string) {
   return (
     title
       .trim()

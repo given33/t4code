@@ -365,7 +365,6 @@ function ChangeBreakdownLine(props: {
 export function usePullRequestFilesSection(params: PullRequestParams) {
   const navigation = useNavigation();
   const gt = useGT();
-  const lowPowerMode = useLowPowerModeEnabled();
   const m = useMessages();
   const files = useChangedFiles(params);
   const { diff, filter, viewed, pr, parsed, loading } = files;
