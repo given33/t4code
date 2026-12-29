@@ -1038,7 +1038,8 @@ function pendingThreadTitleGenerationEffect(
 
 // Clients seed a new thread with its first message, and empty threads start as "New thread" or
 // an agent's placeholder. Any other title on a thread without messages was chosen on purpose.
-// A fork or side chat starts with a title its first message replaces, so only a rename keeps it.
+// A fork or side chat starts with a title its first message replaces, unless it was renamed or an
+// agent named the fork.
 function hasTitleSetBeforeFirstMessage(
   thread: OrchestrationV2AppThread,
   titleSeed: string | undefined,
@@ -9213,8 +9214,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const queuedDestination =
       command.modelSelection === undefined ? queueTailModelSelection(projection) : destination;
     // The client chose this /compact from its own copy of the thread, which can be behind while
-    // it syncs. The message it sends next goes out as it is.
+    // it syncs. The message it sends next goes out as it is. A /compact retried after a restart
+    // already passed this check, and that message now waits behind it.
     if (
+      command.restartContinuationOfRunId === undefined &&
       command.idleCompaction === "onReturn" &&
       isStaleReturnCompaction(projection, DateTime.toEpochMillis(yield* DateTime.now))
     ) {

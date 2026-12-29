@@ -67,6 +67,7 @@ interface Options {
 /** What the test supplies before the layer is built; the last commit's events land in `committed`. */
 interface State extends TaskFoldersTestState {
   readonly committed: Array<OrchestrationV2DomainEvent>;
+  onRollbackThread?: () => Effect.Effect<void>;
 }
 
 const layerFor = (state: State, options: Options) => {
@@ -100,7 +101,11 @@ const layerFor = (state: State, options: Options) => {
   const layerRuntime = ProviderReplayHarness.layerWithRegistry(
     { name: "checkpoint-rollback-task-folder" },
     ProviderAdapterRegistry.layerFromAdapters([
-      makeRollbackAdapter({ instanceId: providerInstanceId, driver }),
+      makeRollbackAdapter({
+        instanceId: providerInstanceId,
+        driver,
+        onRollbackThread: () => state.onRollbackThread?.() ?? Effect.void,
+      }),
     ]),
     {
       databaseLayer: layerDatabase,
@@ -442,6 +447,9 @@ const taskFolderThread = Effect.fn(function* (state: State, options: Options) {
     taskFolder,
     turn,
     rewind,
+    onRollbackThread: (hook: () => Effect.Effect<void>) => {
+      state.onRollbackThread = hook;
+    },
     recorded,
     records,
     apply,
@@ -630,10 +638,17 @@ it.live("puts restored folders back when a later folder's restore fails", () =>
         ]),
       );
       const before = yield* staging;
-      yield* write(lock, "");
+      // Inject the lock after preflight validation passes so checkpoints.restore hits it partway.
+      let rollbackRan = false;
+      thread.onRollbackThread(() =>
+        Effect.sync(() => {
+          rollbackRan = true;
+        }).pipe(Effect.andThen(write(lock, ""))),
+      );
 
       const failed = yield* thread.rewind(1).pipe(Effect.flip);
 
+      assert.isTrue(rollbackRan);
       assert.equal(failed.reason, "unexpected-failure");
       assert.deepEqual(
         yield* Effect.all([

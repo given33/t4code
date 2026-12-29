@@ -109,6 +109,7 @@
     "./linked-thread": "./src/linkedThread.ts",
     "./side-thread": "./src/sideThread.ts",
     "./unconfirmed-side-chat-fork": "./src/unconfirmedSideChatFork.ts",
+    "./scheduled-task-draft-rebase": "./src/scheduledTaskDraftRebase.ts",
     "./scheduled-task-webhook": "./src/scheduledTaskWebhook.ts",
     "./scheduled-task-send-mode": "./src/scheduledTaskSendMode.ts",
     "./scheduled-task-templates": "./src/scheduledTaskTemplates.ts",
