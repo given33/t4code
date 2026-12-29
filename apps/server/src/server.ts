@@ -299,7 +299,6 @@ import * as ProjectionMaintenance from "./orchestration-v2/ProjectionMaintenance
 import * as ProjectionStoreV2 from "./orchestration-v2/ProjectionStore.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { makePersistedServerRuntimeState } from "./serverRuntimeState.ts";
-import * as PeerTailnetTlsServer from "./peer/PeerTailnetTlsServer.ts";
 import {
   closeNonPrivateNetworkConnections,
   isLoopbackHost,

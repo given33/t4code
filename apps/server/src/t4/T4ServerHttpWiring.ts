@@ -1,7 +1,7 @@
-import type * as NodeHttp from "node:http";
 import type * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type { keepIdleConnections } from "../httpResponseErrorGuard.ts";
 import * as PeerTailnetTlsServer from "../peer/PeerTailnetTlsServer.ts";
 import { makeTailnetConnectionFilter } from "../startupAccess.ts";
 import type * as TailscaleHost from "../tailscale/TailscaleHost.ts";
@@ -24,7 +24,7 @@ export function makeT4PeerTailnetTlsLayer(input: {
   readonly enabled: boolean;
   readonly stateDir: string;
   readonly makeFilter: () => ReturnType<typeof makeTailnetConnectionFilter>;
-  readonly getPrimaryHttpServer: () => NodeHttp.Server | undefined;
+  readonly getPrimaryHttpServer: () => ReturnType<typeof keepIdleConnections> | undefined;
 }) {
   return Layer.effect(
     PeerTailnetTlsServer.PeerTailnetTlsEndpoint,

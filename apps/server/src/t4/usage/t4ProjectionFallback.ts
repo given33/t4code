@@ -20,11 +20,11 @@ export interface ThreadPayloadRowLike {
   readonly updated_at: string;
 }
 
-export const queryFallbackRestoreCandidates = <TRow extends ThreadPayloadRowLike, E>(
-  sql: SqlClient.SqlClient,
-  decodeThreadRow: (row: TRow) => Effect.Effect<OrchestrationV2AppThread, E>,
-) =>
-  Effect.gen(function* () {
+export const queryFallbackRestoreCandidates = Effect.fn("t4.usage.queryFallbackRestoreCandidates")(
+  function* <TRow extends ThreadPayloadRowLike, E>(
+    sql: SqlClient.SqlClient,
+    decodeThreadRow: (row: TRow) => Effect.Effect<OrchestrationV2AppThread, E>,
+  ) {
     const rows = yield* sql<TRow>`
       SELECT t.payload_json, t.updated_at
       FROM orchestration_v2_projection_threads t
@@ -55,7 +55,8 @@ export const queryFallbackRestoreCandidates = <TRow extends ThreadPayloadRowLike
       });
     }
     return candidates;
-  });
+  },
+);
 
 export const queryFallbackRestoreWakeMs = (sql: SqlClient.SqlClient, nowIso: string) =>
   sql<{ readonly fallback_ms: number | null }>`

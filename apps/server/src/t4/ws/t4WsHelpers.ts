@@ -33,7 +33,7 @@ export const refreshHumanManagedUsageLimits = Effect.fn("t4.ws.refreshHumanManag
     readonly listInstances: Effect.Effect<
       ReadonlyArray<{
         readonly instanceId: ProviderInstanceId;
-        readonly refreshUsageLimits?: (() => Effect.Effect<void, unknown>) | undefined;
+        readonly refreshUsageLimits?: (() => Effect.Effect<void>) | undefined;
       }>
     >;
     readonly getProviders: Effect.Effect<ReadonlyArray<ServerProvider>>;
