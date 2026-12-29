@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as HttpServer from "effect/http/HttpServer";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
+import * as Stream from "effect/Stream";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
@@ -358,6 +359,7 @@ it.effect("advertises the Tailscale Serve HTTPS endpoint in headless pairing out
               { kind: "lan", httpBaseUrl: "http://192.168.1.42:24783/" },
               { kind: "tailnet", httpBaseUrl: `${servedUrl}/` },
             ]),
+          subscribeChanges: Effect.succeed(Stream.empty),
         }),
       ),
     );
@@ -433,6 +435,7 @@ describe("headlessServeOutput", () => {
       Layer.succeed(
         DirectEndpoints.DirectEndpoints,
         DirectEndpoints.DirectEndpoints.of({
+          subscribeChanges: Effect.succeed(Stream.empty),
           resolve: resolveEndpoints,
           resolveAvailable: resolveEndpoints,
         }),

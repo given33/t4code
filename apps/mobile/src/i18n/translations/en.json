@@ -9122,6 +9122,7 @@
     ],
     " is not authenticated. Open Source Control settings for setup guidance."
   ],
+  "49bebc42afdc9546": "This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.",
   "34edf13e0fbde802": "Enter a project path.",
   "4959f93cc44b0b17": "Windows-style paths are only supported on Windows environments.",
   "f1d1686e9329c118": "Relative paths require an active project in this environment.",
@@ -9145,6 +9146,7 @@
   "ced6b5dc74e91b82": "Relay returned status for a different environment.",
   "283d4534fc9560c4": "Relay returned status for a different environment endpoint.",
   "5363258747067212": "Relay returned a descriptor for a different environment.",
+  "3c36e0470d206591": "The T4 Connect session is unavailable.",
   "324e032b346e5dd0": "DPoP URL is invalid.",
   "bebb7714dd6b1312": "Hint: Check that automatic date and time is enabled on both devices, then try again.",
   "a0d101eb315155fe": "Hint: Try again. If it still fails, clock skew may be the cause; check that automatic date and time is enabled on both devices.",
@@ -9331,6 +9333,7 @@
   "ebfa923fac85457b": "Sign in to T4 Connect before linking T3 Chat.",
   "a905f0531e196ef3": "Sign in to T4 Connect before unlinking T3 Chat.",
   "175c42d3cfb3dd4e": "Sign in to T4 Connect before adding or rejecting a machine.",
+  "b63d4751811bce1d": "It was already removed or linked again. Check the updated list and try again.",
   "d5fb0fc42cab4368": "Sign in to T4 Connect before loading relay data.",
   "7236a0676b011d2f": "Could not load T4 Connect data.",
   "3d04fa76db44a4c8": [
@@ -10717,6 +10720,51 @@
       "days"
     ],
     "d"
+  ],
+  "e48dba0e71d104c4": [
+    "Snoozed, ",
+    [
+      "minutes",
+      "plural",
+      {
+        "other": [
+          [
+            "remaining"
+          ],
+          " left"
+        ]
+      }
+    ]
+  ],
+  "1b43172eb12c288d": [
+    "Snoozed, ",
+    [
+      "hours",
+      "plural",
+      {
+        "other": [
+          [
+            "remaining"
+          ],
+          " left"
+        ]
+      }
+    ]
+  ],
+  "fcc134741bd4606a": [
+    "Snoozed, ",
+    [
+      "days",
+      "plural",
+      {
+        "other": [
+          [
+            "remaining"
+          ],
+          " left"
+        ]
+      }
+    ]
   ],
   "758efd84eae21704": [
     [
@@ -24096,13 +24144,6 @@
   "f10b3c4292c41962": "Wake now",
   "a3f19ba5f71bb931": "Un-settle",
   "21e816caa15266ba": "Snoozed",
-  "c92b6506debbe40f": [
-    "Snoozed, ",
-    [
-      "time"
-    ],
-    " left"
-  ],
   "26eefc67379c4b39": "Settled",
   "a94e98bb5f6ae323": "Woke from snooze",
   "4a837115df4980bb": "Waking...",

@@ -11,7 +11,7 @@ import {
 } from "@t3tools/shared/textDirection";
 import { useNavigation } from "@react-navigation/native";
 import { T, useGT, plural, part } from "gt-react-native";
-import { Fragment, useRef } from "react";
+import { Fragment, useRef, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -46,6 +46,7 @@ import {
   splitRecommendedOptionLabel,
 } from "./mobilePendingUserInput";
 import type { PendingUserInput } from "@t3tools/client-runtime/work-log/thread-feed";
+import { deriveQuestionTextMaxHeight } from "./pendingUserInputLayout";
 
 export interface PendingUserInputCardProps {
   readonly environmentId: EnvironmentId;
@@ -134,6 +135,43 @@ function QuestionText(props: {
   );
 }
 
+function QuestionLayout(props: {
+  readonly text: ReactNode;
+  readonly cardMaxHeight: DerivedValue<number>;
+  readonly footerHeight: SharedValue<number>;
+  readonly hasNext: boolean;
+  readonly children: ReactNode;
+}) {
+  const { cardMaxHeight, footerHeight, hasNext } = props;
+  const answersHeight = useSharedValue(0);
+  const textStyle = useAnimatedStyle(() => ({
+    maxHeight: deriveQuestionTextMaxHeight({
+      cardMaxHeight: cardMaxHeight.value,
+      footerHeight: footerHeight.value,
+      answersHeight: answersHeight.value,
+      hasNext,
+    }),
+  }));
+  return (
+    <View className="gap-2 pt-1">
+      <Animated.ScrollView
+        bounces={false}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
+        style={[{ flexGrow: 0 }, textStyle]}
+      >
+        {props.text}
+      </Animated.ScrollView>
+      <View
+        className="gap-2"
+        onLayout={(event) => answersHeight.set(event.nativeEvent.layout.height)}
+      >
+        {props.children}
+      </View>
+    </View>
+  );
+}
+
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
   const { colorScheme } = useControlTheme();
@@ -156,7 +194,13 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const { cardCoverage, cardProgress, maxHeight } = props;
   const barHeightRef = useRef(0);
   const cardHeightRef = useRef(0);
+  const headerHeightRef = useRef(0);
+  const footerHeightRef = useRef(0);
   const cardHeight = useSharedValue(0);
+  const footerHeight = useSharedValue(0);
+  const syncChromeHeight = () => {
+    footerHeight.set(headerHeightRef.current + footerHeightRef.current);
+  };
   const notifyCoverage = () => {
     // The card resizes with the keyboard every frame, so easing each sample would leave the
     // feed inset and floating controls trailing it.
@@ -244,7 +288,13 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       className="overflow-hidden rounded-[24px] border border-border-subtle/70 border-continuous bg-sheet-solid"
       style={cardAnimatedStyle}
     >
-      <View className="flex-row items-center gap-2 px-4 pb-2 pt-3">
+      <View
+        className="flex-row items-center gap-2 px-4 pb-2 pt-3"
+        onLayout={(event) => {
+          headerHeightRef.current = event.nativeEvent.layout.height;
+          syncChromeHeight();
+        }}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Collapse user input`}
@@ -299,53 +349,60 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           const allowCustom = question.allowCustomAnswer !== false;
           const hasIslandContent = question.options.length > 0 || allowCustom;
           return (
-            <View key={question.id} className="gap-2">
-              <View className="gap-1 px-1">
-                {showHeaderText ? (
-                  <View className="flex-row items-center gap-1.5">
-                    {questionCount > 1 ? (
-                      <>
-                        <Text className="font-t3-medium text-xs tabular-nums text-foreground-tertiary">
-                          {`${questionIndex + 1}`}
-                        </Text>
-                        <Text className="font-sans text-xs text-foreground-tertiary">·</Text>
-                      </>
-                    ) : null}
-                    <Text
-                      className="min-w-0 flex-1 font-t3-medium text-xs text-foreground-muted"
-                      style={proseDirectionStyle(headerText, setDirection)}
-                    >
-                      {headerText}
-                    </Text>
-                  </View>
-                ) : null}
-                {!showHeaderText && questionCount > 1 ? (
-                  <View className="flex-row items-baseline gap-1.5">
-                    <Text className="font-t3-medium text-xs tabular-nums text-foreground-tertiary">
-                      {`${questionIndex + 1}.`}
-                    </Text>
-                    <View className="min-w-0 flex-1">
-                      <QuestionText
-                        markdown={question.question}
-                        environmentId={props.environmentId}
-                        threadId={props.threadId}
-                        workspaceRoot={props.workspaceRoot}
-                        setDirection={setDirection}
-                        preserveSoftBreaks
-                      />
+            <QuestionLayout
+              key={question.id}
+              cardMaxHeight={maxHeight}
+              footerHeight={footerHeight}
+              hasNext={questionIndex < questionCount - 1}
+              text={
+                <View className="gap-1 px-1">
+                  {showHeaderText ? (
+                    <View className="flex-row items-center gap-1.5">
+                      {questionCount > 1 ? (
+                        <>
+                          <Text className="font-t3-medium text-xs tabular-nums text-foreground-tertiary">
+                            {`${questionIndex + 1}`}
+                          </Text>
+                          <Text className="font-sans text-xs text-foreground-tertiary">·</Text>
+                        </>
+                      ) : null}
+                      <Text
+                        className="min-w-0 flex-1 font-t3-medium text-xs text-foreground-muted"
+                        style={proseDirectionStyle(headerText, setDirection)}
+                      >
+                        {headerText}
+                      </Text>
                     </View>
-                  </View>
-                ) : (
-                  <QuestionText
-                    markdown={question.question}
-                    environmentId={props.environmentId}
-                    threadId={props.threadId}
-                    workspaceRoot={props.workspaceRoot}
-                    setDirection={setDirection}
-                    preserveSoftBreaks
-                  />
-                )}
-              </View>
+                  ) : null}
+                  {!showHeaderText && questionCount > 1 ? (
+                    <View className="flex-row items-baseline gap-1.5">
+                      <Text className="font-t3-medium text-xs tabular-nums text-foreground-tertiary">
+                        {`${questionIndex + 1}.`}
+                      </Text>
+                      <View className="min-w-0 flex-1">
+                        <QuestionText
+                          markdown={question.question}
+                          environmentId={props.environmentId}
+                          threadId={props.threadId}
+                          workspaceRoot={props.workspaceRoot}
+                          setDirection={setDirection}
+                          preserveSoftBreaks
+                        />
+                      </View>
+                    </View>
+                  ) : (
+                    <QuestionText
+                      markdown={question.question}
+                      environmentId={props.environmentId}
+                      threadId={props.threadId}
+                      workspaceRoot={props.workspaceRoot}
+                      setDirection={setDirection}
+                      preserveSoftBreaks
+                    />
+                  )}
+                </View>
+              }
+            >
               {hasIslandContent ? (
                 <View className="overflow-hidden rounded-[18px] border-continuous bg-grouped-card">
                   {question.options.map((option, optionIndex) => {
@@ -461,11 +518,17 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   ) : null}
                 </View>
               ) : null}
-            </View>
+            </QuestionLayout>
           );
         })}
       </ScrollView>
-      <View className="gap-2 px-3 pb-3 pt-1.5">
+      <View
+        className="gap-2 px-3 pb-3 pt-1.5"
+        onLayout={(event) => {
+          footerHeightRef.current = event.nativeEvent.layout.height;
+          syncChromeHeight();
+        }}
+      >
         <Button
           label={questionCount === 1 ? gt`Submit answer` : gt`Submit answers`}
           fullWidth

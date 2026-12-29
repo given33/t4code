@@ -11,7 +11,13 @@ import * as HttpClientError from "effect/http/HttpClientError";
 export class RelayRequestError extends Schema.TaggedError<RelayRequestError>()(
   "RelayRequestError",
   {
-    rejection: Schema.Literals(["unauthorized", "forbidden", "rejected", "unavailable"]),
+    rejection: Schema.Literals([
+      "unauthorized",
+      "forbidden",
+      "link_removed",
+      "rejected",
+      "unavailable",
+    ]),
     description: Schema.String,
     /** How long the relay asked callers to wait (`Retry-After`) before retrying. */
     retryAfterMillis: Schema.optionalKey(Schema.Number),
@@ -29,7 +35,7 @@ export function relayRequestError(cause: unknown): RelayRequestError {
     ? cause
     : new RelayRequestError({
         rejection: "unavailable",
-        description: `Could not complete the T3 Connect relay request. ${relayFailureReason(cause)} Check this machine's network connection and relay availability, then retry.`,
+        description: `Could not complete the T4 Connect relay request. ${relayFailureReason(cause)} Check this machine's network connection and relay availability, then retry.`,
       });
 }
 
@@ -70,16 +76,19 @@ export function relayRetryAfterMillis(error: unknown): number | undefined {
 function recoveryHint(error: RelayProtectedError): string {
   switch (error._tag) {
     case "RelayEnvironmentLinkLimitExceededError":
-      return "Unlink an unused environment in T3 Connect, then restart T3 Code on this machine.";
+      return "Unlink an unused environment in T4 Connect, then restart T4 Code on this machine.";
     case "RelayAuthInvalidError":
-      return "Run `t3 connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `t3 connect logout`, then run `t3 connect` again. Restart T3 Code after signing in.";
+      return "Run `t3 connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `t3 connect logout`, then run `t3 connect` again. Restart T4 Code after signing in.";
     case "RelayEnvironmentLinkProofInvalidError":
       if (error.reason === "environment_key_mismatch") {
-        return "T3 Connect already has this environment linked with a different key. Unlink it in T3 Connect, then restart T3 Code on this machine.";
+        return "T4 Connect already has this environment linked with a different key. Unlink it in T4 Connect, run `t3 connect link`, then restart T4 Code on this machine.";
       }
-      return "Check this machine's date and time, update T3 Code, then restart it.";
+      if (error.reason === "link_removed") {
+        return "This machine is no longer on the signed-in T4 Connect account. To add it back, run `t3 connect link`, then restart T4 Code.";
+      }
+      return "Check this machine's date and time, update T4 Code, then restart it.";
     case "RelayEnvironmentLinkProofExpiredError":
-      return "Check this machine's date and time, update T3 Code, then restart it.";
+      return "Check this machine's date and time, update T4 Code, then restart it.";
     default:
       return "Retry when the relay is available. If this continues, include the trace ID when reporting it.";
   }
@@ -95,8 +104,8 @@ export const filterRelayResponse = Effect.fn("cloud.filter_relay_response")(func
   const ray = response.headers["cf-ray"];
   const requestId = ray && /^[a-zA-Z0-9-]{1,128}$/.test(ray) ? ` Cloudflare Ray ID: ${ray}.` : "";
   const description = Option.isSome(decoded)
-    ? `T3 Connect: ${decoded.value.message}. ${recoveryHint(decoded.value)} Trace ID: ${decoded.value.traceId}.`
-    : `T3 Connect relay returned HTTP ${response.status} without a recognized error response. Check relay access and any proxy or firewall restrictions, then restart T3 Code.${requestId}`;
+    ? `T4 Connect: ${decoded.value.message}. ${recoveryHint(decoded.value)} Trace ID: ${decoded.value.traceId}.`
+    : `T4 Connect relay returned HTTP ${response.status} without a recognized error response. Check relay access and any proxy or firewall restrictions, then restart T4 Code.${requestId}`;
 
   // Only a schema-decoded expired-proof 401 is retryable for clock skew; every other 401 is permanent.
   if (
@@ -111,6 +120,13 @@ export const filterRelayResponse = Effect.fn("cloud.filter_relay_response")(func
   }
   if (response.status === 403) {
     return yield* new RelayRequestError({ rejection: "forbidden", description });
+  }
+  if (
+    Option.isSome(decoded) &&
+    decoded.value._tag === "RelayEnvironmentLinkProofInvalidError" &&
+    decoded.value.reason === "link_removed"
+  ) {
+    return yield* new RelayRequestError({ rejection: "link_removed", description });
   }
   if (
     response.status >= 400 &&

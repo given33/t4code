@@ -9074,6 +9074,7 @@
     ],
     " n’est pas authentifié. Ouvrez les paramètres Gestion de versions pour savoir comment le configurer."
   ],
+  "49bebc42afdc9546": "Le nom de ce dossier se termine par un caractère d’espacement, que les chemins de projet ne peuvent pas conserver. Renommez le dossier, puis sélectionnez-le de nouveau.",
   "34edf13e0fbde802": "Saisissez le chemin d’un projet.",
   "4959f93cc44b0b17": "Les chemins de style Windows ne sont pris en charge que dans les environnements Windows.",
   "f1d1686e9329c118": "Les chemins relatifs nécessitent un projet actif dans cet environnement.",
@@ -9097,6 +9098,7 @@
   "ced6b5dc74e91b82": "Le relais a renvoyé le statut d’un autre environnement.",
   "283d4534fc9560c4": "Le relais a renvoyé le statut d’un autre point de terminaison d’environnement.",
   "5363258747067212": "Le relais a renvoyé un descripteur pour un autre environnement.",
+  "3c36e0470d206591": "La session T4 Connect est indisponible.",
   "324e032b346e5dd0": "L’URL DPoP n’est pas valide.",
   "bebb7714dd6b1312": "Astuce : vérifiez que la date et l’heure automatiques sont activées sur les deux appareils, puis réessayez.",
   "a0d101eb315155fe": "Astuce : réessayez. Si l’échec persiste, un décalage d’horloge peut en être la cause ; vérifiez que la date et l’heure automatiques sont activées sur les deux appareils.",
@@ -9283,6 +9285,7 @@
   "ebfa923fac85457b": "Connectez-vous à T4 Connect avant d’associer T3 Chat.",
   "a905f0531e196ef3": "Connectez-vous à T4 Connect avant de dissocier T3 Chat.",
   "175c42d3cfb3dd4e": "Connectez-vous à T4 Connect avant d'ajouter ou de refuser une machine.",
+  "b63d4751811bce1d": "Il a déjà été retiré ou associé à nouveau. Vérifiez la liste mise à jour et réessayez.",
   "d5fb0fc42cab4368": "Connectez-vous à T4 Connect avant de charger les données du relais.",
   "7236a0676b011d2f": "Impossible de charger les données T4 Connect.",
   "3d04fa76db44a4c8": [
@@ -10660,6 +10663,48 @@
       "days"
     ],
     " j"
+  ],
+  "e48dba0e71d104c4": [
+    [
+      "minutes",
+      "plural",
+      {
+        "other": [
+          "Reporté, encore ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "1b43172eb12c288d": [
+    [
+      "hours",
+      "plural",
+      {
+        "other": [
+          "Reporté, encore ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "fcc134741bd4606a": [
+    [
+      "days",
+      "plural",
+      {
+        "other": [
+          "Reporté, encore ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
   ],
   "758efd84eae21704": [
     [
@@ -15264,7 +15309,6 @@
   "518bcedca1107e81": "Épingler le projet",
   "48ac658eee08010e": "Paramètres du projet",
   "7bb1f03cc97c271a": "Échec de l’ajout du projet",
-  "49bebc42afdc9546": "Le nom de ce dossier se termine par un caractère d’espacement, que les chemins de projet ne peuvent pas conserver. Renommez le dossier, puis sélectionnez-le de nouveau.",
   "26e917e1e9996511": "Les chemins de style Windows ne sont pris en charge que sous Windows.",
   "2f2d2f8df1924538": "Les chemins relatifs nécessitent un projet actif.",
   "d147f1131d17866e": "Échec du désarchivage du projet",
@@ -17022,6 +17066,11 @@
   "1fa6718f54a57470": "Réponse attendue",
   "058666c8064ee0d4": "Demande d’invité",
   "81637e5d81ca080e": "Connexion",
+  "290697130e4e1406": "Reconnexion",
+  "63017a5a1c6eb4e8": "Hors ligne",
+  "9440a93941cd8f94": "Configuration",
+  "9d97a7f9e1151ede": "Objectif",
+  "4e2cda7e59c8b279": "Limité",
   "6268469827bc3657": "Plan prêt",
   "1afc6188772d29dd": "Impossible de reporter le fil",
   "feb74aaaa671c005": "Cette heure de report est passée. Choisissez-en une autre.",
@@ -17079,7 +17128,15 @@
     ")"
   ],
   "0dd9c50df357f591": [
-    "Marquer comme non lu (",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Marquer comme non lu",
+        "other": "Marquer comme non lus"
+      }
+    ],
+    " (",
     [
       "count"
     ],
@@ -18511,7 +18568,6 @@
     ]
   ],
   "7f2522264380e874": "Connectez-vous à T4 Connect pour connecter cet environnement.",
-  "3c36e0470d206591": "La session T4 Connect est indisponible.",
   "a35015b99f6767d7": "Les environnements SSH ne sont disponibles que dans l’app desktop.",
   "56bf3393b6277ba5": [
     "Impossible de déconnecter l’environnement SSH : ",
@@ -22189,7 +22245,14 @@
     [
       "total"
     ],
-    " connectés"
+    [
+      "connected",
+      "plural",
+      {
+        "=1": " connecté",
+        "other": " connectés"
+      }
+    ]
   ],
   "3ca39af6a988ab8c": "Actualiser les connecteurs",
   "fdc1d111c1e2d0b6": [
@@ -22522,7 +22585,14 @@
     [
       "total"
     ],
-    " terminées"
+    [
+      "done",
+      "plural",
+      {
+        "=1": " terminée",
+        "other": " terminées"
+      }
+    ]
   ],
   "fded5ecafb4a8e2c": [
     "Déplier les tâches, ",
@@ -22533,7 +22603,14 @@
     [
       "total"
     ],
-    " terminées"
+    [
+      "done",
+      "plural",
+      {
+        "=1": " terminée",
+        "other": " terminées"
+      }
+    ]
   ],
   "b00acc791a8e0a29": "En avance sur le rythme",
   "552e139c0166cffe": "Dans le rythme",
@@ -23032,12 +23109,6 @@
   ],
   "92347683e33e9f02": "Rediriger vers cette machine, pour toute app ici",
   "3c7763243445b28d": "Arrêter le serveur",
-  "28b9ab2fb372233a": [
-    "Reporté, encore ",
-    [
-      "remaining"
-    ]
-  ],
   "5d941e754e3b1b2f": "Reporté",
   "4a837115df4980bb": "Réveil...",
   "f10b3c4292c41962": "Réveiller maintenant",
@@ -24569,7 +24640,6 @@
   "d0ffdce542456c62": "Vérification de l’état du relais…",
   "0ed43d49be8a8631": "État du relais indisponible",
   "8ac7383058617d75": "Disponible",
-  "63017a5a1c6eb4e8": "Hors ligne",
   "4e2581faaf504db5": "Vérification de l’état du relais",
   "26f1c8878ff5e122": "Ajout…",
   "b7839c9072cf0aa7": "Ajouter une route",
@@ -25200,11 +25270,17 @@
       "rangeLabel"
     ]
   ],
-  "be7ff035ead03fdb": [
+  "5c23379d2645fdf4": [
     [
       "shortcut"
     ],
-    " pour envoyer"
+    " pour ajouter à la revue"
+  ],
+  "308d63ff319ecd7c": [
+    [
+      "shortcut"
+    ],
+    " pour ajouter au brouillon"
   ],
   "e0148ba13fb4142d": "Commenter",
   "fb7f161a96a63695": "Chargement du diff…",
@@ -30046,6 +30122,7 @@
     ]
   ],
   "095a31bac63ac346": "Impossible de mettre à jour la pull request du fil",
+  "edb38fdc9f7c97fa": "Brouillon non envoyé",
   "9ac86d9a92dfda2c": "actuel",
   "bbfee7d6375fc94b": [
     [
@@ -30057,16 +30134,12 @@
     ]
   ],
   "f52752fa2ecef485": "Actuel",
-  "290697130e4e1406": "Reconnexion",
-  "9440a93941cd8f94": "Configuration",
-  "9d97a7f9e1151ede": "Objectif",
   "a64bf8a49e0b84ca": "En cours",
   "9842880493c5d4b3": "En attente",
   "4e36ecfa529e06a6": "Approbation",
   "853f8ef3cf7eddc8": "Réponse",
   "2b33fbdee40824e8": "Attend ton action",
   "6a2627f2d443b9d1": "Demande",
-  "4e2cda7e59c8b279": "Limité",
   "f2c2d92538d121a6": "Échec",
   "615d2fdc0a93bb24": "Réveillé",
   "3289313a9cc92802": "Terminé",
@@ -30417,7 +30490,6 @@
   "f625bc5e4ff61842": "Port",
   "c062521c475d6cf9": "Ajouter un environnement",
   "1b623443ebf74d30": "Fournisseur",
-  "bb51cc638d157ff8": "CLI Codex",
   "fc4d2ea1ab923309": [
     "Utilise la CLI Codex installée sur ",
     [
@@ -30425,8 +30497,6 @@
     ],
     " et sa connexion."
   ],
-  "94f14ebc7dd7161c": "T4 Code installe sa propre copie de Codex et la connecte via votre navigateur.",
-  "8c82b755603a9f0b": "Comment exécuter Codex",
   "27fc1a3908e0c7bd": [
     "Ouvrir la documentation de ",
     [
@@ -30477,6 +30547,10 @@
   "92dc35c84197a455": "Couleur d’accent",
   "a32bedfa7112003e": "Repère facultatif affiché dans le sélecteur.",
   "c4172aeb7f424acc": "Avancé",
+  "ad7e13b5449c0e58": "Connecter plutôt un compte ChatGPT",
+  "830c0e56ada88a49": "Utiliser plutôt la CLI Codex",
+  "74bc7b9df641a834": "Avec un compte ChatGPT, T4 Code installe sa propre copie de Codex et la connecte via votre navigateur.",
+  "a797bb542d5b28e5": "Utiliser la CLI Codex",
   "9588289bb956e0d6": "Documentation",
   "7d7b55d8d56519b0": [
     "Ajoutez un compte ou configurez un fournisseur sur ",
@@ -30726,6 +30800,14 @@
   "deac3ea8d60804a3": "Désactiver",
   "568aae4a722512f5": "Portées accordées",
   "95e792b0c8b0121a": "Créez un nouveau lien à partager depuis ce client.",
+  "2dd5b32bd8fa8e0e": [
+    "L’accès réseau est désactivé, ce lien n’a donc pas de QR code. Pour appairer via votre réseau local, activez « Accès réseau » dans « Partage et accès ». Après le redémarrage de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", créez un nouveau lien."
+  ],
   "c70997735272aa6c": "Copiez le jeton et appairez-vous depuis un autre client avec l’hôte joignable de ce backend.",
   "13488d9b83ff07dc": "Partager",
   "5adbfd44f824ee4e": "Joindre cette machine via",
@@ -31406,7 +31488,6 @@
   "2f056879bcdd3ef5": "Un problème pour vous connecter ?",
   "6bc82694ee1b3f7b": "Réessayer la connexion",
   "ee07cdc25d1562d0": "Mettre à jour Codex",
-  "ad6392ce4488c5dc": "Utiliser la CLI existante",
   "fd53710d7a4dcca4": "Appareils T4 Connect",
   "485d8d60c22f0aaa": [
     "En attente d’approbation ·",
@@ -31795,15 +31876,23 @@
   ],
   "c56b618d212bf018": "Redémarrer et récupérer",
   "2f712bd044f73b7d": "Vérification des environnements…",
-  "3da1c6c4ef6f1238": [
+  "3708304792474780": [
     [
-      "failed"
-    ],
-    " sur ",
-    [
-      "total"
-    ],
-    " en échec"
+      "failed",
+      "plural",
+      {
+        "other": [
+          [
+            "failed"
+          ],
+          " sur ",
+          [
+            "total"
+          ],
+          " en échec"
+        ]
+      }
+    ]
   ],
   "9687446be04c134d": "Vérifications de connexion réussies",
   "2c451ef753d87b29": "Vérifier l’accès avant d’enregistrer",
@@ -34288,7 +34377,7 @@
   "6bd604785a6b0659": "Nom du fournisseur",
   "0d5b3b39f92c04e4": "Supprimer le fournisseur",
   "1730d6b8786f9dd9": "Rétablir les valeurs par défaut",
-  "c9f2ac30cb3c05f3": "L’interrupteur s’applique à ce projet. Tout ce qui suit s’applique à l’ensemble de l’environnement.",
+  "8e69856c7c280228": "L’interrupteur s’applique à ce projet. Tout ce qui suit s’applique à l’ensemble de l’environnement.",
   "b55c4d86905fe4d2": "Connectez-vous pour continuer",
   "8e728d2eab98cf3d": "Continuer l’authentification",
   "b21d1ed2a7aa12bc": "Modifier la commande",
@@ -38179,17 +38268,22 @@
       }
     ]
   ],
-  "7d79f3ae32610465": [
-    {
-      "i": 1,
-      "v": "v"
-    },
+  "951641cc8515a07a": [
+    [
+      "enabled"
+    ],
     " sur ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " activés"
+    [
+      "total"
+    ],
+    [
+      "enabled",
+      "plural",
+      {
+        "one": " activé",
+        "other": " activés"
+      }
+    ]
   ],
   "101fae6e491fcc9e": "Ajouté au prompt pour les titres de fil nouveaux ou régénérés.",
   "c8d5543577ecec87": "Réinitialiser les instructions de titre des fils à la valeur par défaut",
@@ -38750,6 +38844,48 @@
         ]
       }
     ]
+  ],
+  "40215cd776297d87": "Passer à la CLI Codex",
+  "7227016328e58d3a": "Changez en quelques clics et gardez le même compte.",
+  "2da3572558e5c856": "Changer",
+  "029063c683ffe8dd": "Masquer l’avis sur la CLI Codex",
+  "821e98f9e709532d": "Mettez à jour T4 Code dans cet environnement pour passer à la CLI Codex.",
+  "cce0734cafc2cf92": "Connexion ChatGPT",
+  "1450872c6fa58d25": "Revenez en arrière si la connexion à la CLI Codex échoue ou utilise le mauvais compte.",
+  "8f9036e4b9277d0d": "Revenir",
+  "8d8c9dea9a8009dd": "Les fils en cours s’arrêtent. L’historique des fils est conservé, et Codex reprend chaque fil à partir d’un résumé.",
+  "50cd3d540ba78f8e": [
+    "Passer ",
+    [
+      "provider"
+    ],
+    " à la CLI ?"
+  ],
+  "c8c7e5736a19a3d7": [
+    "Codex utilisera la connexion de la CLI Codex sur ",
+    [
+      "environment"
+    ],
+    ", qui peut ne pas être ",
+    [
+      "email"
+    ],
+    " ou être une clé d’API. Vérifiez le compte après le changement et connectez-vous si nécessaire."
+  ],
+  "bae809ffe29d4294": [
+    "Codex utilisera la connexion de la CLI Codex sur ",
+    [
+      "environment"
+    ],
+    ", qui peut être un autre compte ou une clé d’API. Vérifiez le compte après le changement et connectez-vous si nécessaire."
+  ],
+  "75d24dfc61fcfbae": "Vous pouvez revenir en arrière depuis cette page.",
+  "eba18fc603437205": [
+    "Rétablir la connexion ChatGPT pour ",
+    [
+      "provider"
+    ],
+    " ?"
   ],
   "5f56e603cfa1d39e": "Plusieurs hôtes correspondent à cette destination SSH. Sélectionnez l’environnement pour modifier ses hôtes.",
   "ab997b43212e2afa": "Cet hôte d’appareils n’existe plus.",
@@ -39393,7 +39529,6 @@
       }
     ]
   ],
-  "edb38fdc9f7c97fa": "Brouillon non envoyé",
   "90a349d827d1dcf5": "Abandonner le brouillon",
   "6595ad358d877e28": "Filtrer les environnements",
   "849be05c37ee95a4": "Déposer des dossiers nécessite l’app de bureau",
@@ -43306,7 +43441,7 @@
   "36e79f10e316305e": "Aperçu limité à 1 000 pages.",
   "54be3592ceac7c09": [
     [
-      "total",
+      "shown",
       "plural",
       {
         "one": [
@@ -43334,7 +43469,7 @@
   ],
   "e76447cde59a33dc": [
     [
-      "total",
+      "shown",
       "plural",
       {
         "one": [
@@ -43414,9 +43549,9 @@
   ],
   "00e01016036ec853": "Notes sur cette étape",
   "21f01eabc7b5096e": "Visite de revue",
-  "16d94435a8c5fa70": [
+  "d22a13ba4fc16aaf": [
     [
-      "total",
+      "reviewed",
       "plural",
       {
         "one": [

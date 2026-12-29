@@ -9183,6 +9183,7 @@
     ],
     " no está autenticado. Abre los ajustes de Control de versiones para ver cómo configurarlo."
   ],
+  "49bebc42afdc9546": "El nombre de esta carpeta termina con un espacio en blanco, que las rutas de proyecto no pueden conservar. Cambia el nombre de la carpeta y vuelve a seleccionarla.",
   "34edf13e0fbde802": "Introduce la ruta de un proyecto.",
   "4959f93cc44b0b17": "Las rutas de estilo Windows solo son compatibles en entornos Windows.",
   "f1d1686e9329c118": "Las rutas relativas requieren un proyecto activo en este entorno.",
@@ -9206,6 +9207,7 @@
   "ced6b5dc74e91b82": "El relay devolvió el estado de otro entorno.",
   "283d4534fc9560c4": "El relay devolvió el estado de otro endpoint de entorno.",
   "5363258747067212": "El relay devolvió un descriptor de otro entorno.",
+  "3c36e0470d206591": "La sesión de T4 Connect no está disponible.",
   "324e032b346e5dd0": "La URL de DPoP no es válida.",
   "bebb7714dd6b1312": "Sugerencia: comprueba que la fecha y hora automáticas están activadas en ambos dispositivos y vuelve a intentarlo.",
   "a0d101eb315155fe": "Sugerencia: vuelve a intentarlo. Si sigue fallando, la causa puede ser un desfase de reloj; comprueba que la fecha y hora automáticas están activadas en ambos dispositivos.",
@@ -9392,6 +9394,7 @@
   "ebfa923fac85457b": "Inicia sesión en T4 Connect antes de vincular T3 Chat.",
   "a905f0531e196ef3": "Inicia sesión en T4 Connect antes de desvincular T3 Chat.",
   "175c42d3cfb3dd4e": "Inicia sesión en T4 Connect antes de añadir o rechazar un equipo.",
+  "b63d4751811bce1d": "Ya se había eliminado o se volvió a vincular. Revisa la lista actualizada e inténtalo de nuevo.",
   "d5fb0fc42cab4368": "Inicia sesión en T4 Connect antes de cargar los datos del relay.",
   "7236a0676b011d2f": "No se pudieron cargar los datos de T4 Connect.",
   "3d04fa76db44a4c8": [
@@ -10773,6 +10776,66 @@
       "days"
     ],
     " d"
+  ],
+  "e48dba0e71d104c4": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": [
+          "Pospuesto, queda ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Pospuesto, quedan ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "1b43172eb12c288d": [
+    [
+      "hours",
+      "plural",
+      {
+        "one": [
+          "Pospuesto, queda ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Pospuesto, quedan ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "fcc134741bd4606a": [
+    [
+      "days",
+      "plural",
+      {
+        "one": [
+          "Pospuesto, queda ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Pospuesto, quedan ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
   ],
   "758efd84eae21704": [
     [
@@ -24180,12 +24243,6 @@
   "f10b3c4292c41962": "Reactivar ahora",
   "a3f19ba5f71bb931": "Quitar de resueltos",
   "21e816caa15266ba": "Pospuesto",
-  "c92b6506debbe40f": [
-    "Pospuesto, quedan ",
-    [
-      "time"
-    ]
-  ],
   "26eefc67379c4b39": "Resuelto",
   "a94e98bb5f6ae323": "Reactivado tras posponer",
   "4a837115df4980bb": "Reactivando...",
@@ -24643,7 +24700,15 @@
   ],
   "d16419640330f989": "Regenerar títulos",
   "0dd9c50df357f591": [
-    "Marcar como no leído (",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Marcar como no leído",
+        "other": "Marcar como no leídos"
+      }
+    ],
+    " (",
     [
       "count"
     ],

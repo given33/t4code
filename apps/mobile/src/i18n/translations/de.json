@@ -9064,6 +9064,7 @@
     ],
     " ist nicht authentifiziert. Öffne die Einstellungen zur Versionskontrolle für eine Einrichtungsanleitung."
   ],
+  "49bebc42afdc9546": "Der Ordnername endet mit einem Leerzeichen oder einem anderen Leerraumzeichen. Projektpfade können diese Zeichen am Ende nicht beibehalten. Benenne den Ordner um und wähle ihn erneut aus.",
   "34edf13e0fbde802": "Gib einen Projektpfad ein.",
   "4959f93cc44b0b17": "Windows-Pfade werden nur in Windows-Umgebungen unterstützt.",
   "f1d1686e9329c118": "Relative Pfade erfordern ein aktives Projekt in dieser Umgebung.",
@@ -9087,6 +9088,7 @@
   "ced6b5dc74e91b82": "Das Relay hat den Status einer anderen Umgebung zurückgegeben.",
   "283d4534fc9560c4": "Das Relay hat den Status eines anderen Umgebungsendpunkts zurückgegeben.",
   "5363258747067212": "Das Relay hat einen Deskriptor für eine andere Umgebung zurückgegeben.",
+  "3c36e0470d206591": "Die T4-Connect-Sitzung ist nicht verfügbar.",
   "324e032b346e5dd0": "Die DPoP-URL ist ungültig.",
   "bebb7714dd6b1312": "Tipp: Prüfe, ob auf beiden Geräten automatisches Datum und Uhrzeit aktiviert ist, und versuche es dann erneut.",
   "a0d101eb315155fe": "Tipp: Versuche es erneut. Wenn es weiter fehlschlägt, kann eine abweichende Uhrzeit die Ursache sein. Prüfe, ob auf beiden Geräten automatisches Datum und Uhrzeit aktiviert ist.",
@@ -9273,6 +9275,7 @@
   "ebfa923fac85457b": "Melde dich bei T4 Connect an, bevor du T3 Chat verknüpfst.",
   "a905f0531e196ef3": "Melde dich bei T4 Connect an, bevor du T3 Chat trennst.",
   "175c42d3cfb3dd4e": "Melde dich bei T4 Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
+  "b63d4751811bce1d": "Er wurde bereits entfernt oder neu verknüpft. Prüfe die aktualisierte Liste und versuche es noch einmal.",
   "d5fb0fc42cab4368": "Melde dich bei T4 Connect an, bevor du Relay-Daten lädst.",
   "7236a0676b011d2f": "T4-Connect-Daten konnten nicht geladen werden.",
   "3d04fa76db44a4c8": [
@@ -10655,6 +10658,48 @@
       "days"
     ],
     " T."
+  ],
+  "e48dba0e71d104c4": [
+    [
+      "minutes",
+      "plural",
+      {
+        "other": [
+          "Zurückgestellt, noch ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "1b43172eb12c288d": [
+    [
+      "hours",
+      "plural",
+      {
+        "other": [
+          "Zurückgestellt, noch ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "fcc134741bd4606a": [
+    [
+      "days",
+      "plural",
+      {
+        "other": [
+          "Zurückgestellt, noch ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
   ],
   "758efd84eae21704": [
     [
@@ -24016,12 +24061,6 @@
   "f10b3c4292c41962": "Jetzt wecken",
   "a3f19ba5f71bb931": "Erledigt aufheben",
   "21e816caa15266ba": "Zurückgestellt",
-  "c92b6506debbe40f": [
-    "Zurückgestellt, noch ",
-    [
-      "time"
-    ]
-  ],
   "26eefc67379c4b39": "Erledigt",
   "a94e98bb5f6ae323": "Aus dem Zurückstellen geweckt",
   "4a837115df4980bb": "Wird geweckt...",

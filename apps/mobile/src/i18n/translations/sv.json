@@ -9156,6 +9156,7 @@
     ],
     " är inte autentiserad. Öppna inställningarna för versionshantering för hjälp med konfigurationen."
   ],
+  "49bebc42afdc9546": "Mappnamnet slutar med ett blanktecken som inte kan bevaras i en projektsökväg. Byt namn på mappen och välj den igen.",
   "34edf13e0fbde802": "Ange en projektsökväg.",
   "4959f93cc44b0b17": "Sökvägar i Windows-stil stöds bara i Windows-miljöer.",
   "f1d1686e9329c118": "Relativa sökvägar kräver ett aktivt projekt i den här miljön.",
@@ -9179,6 +9180,7 @@
   "ced6b5dc74e91b82": "Reläet returnerade status för en annan miljö.",
   "283d4534fc9560c4": "Reläet returnerade status för en annan miljöslutpunkt.",
   "5363258747067212": "Reläet returnerade en beskrivning för en annan miljö.",
+  "3c36e0470d206591": "T4 Connect-sessionen är inte tillgänglig.",
   "324e032b346e5dd0": "DPoP-URL:en är ogiltig.",
   "bebb7714dd6b1312": "Tips: Kontrollera att automatiskt datum och tid är aktiverat på båda enheterna och försök sedan igen.",
   "a0d101eb315155fe": "Tips: Försök igen. Om det fortfarande misslyckas kan klockavvikelse vara orsaken; kontrollera att automatiskt datum och tid är aktiverat på båda enheterna.",
@@ -9365,6 +9367,7 @@
   "ebfa923fac85457b": "Logga in på T4 Connect innan du länkar T3 Chat.",
   "a905f0531e196ef3": "Logga in på T4 Connect innan du tar bort länken till T3 Chat.",
   "175c42d3cfb3dd4e": "Logga in på T4 Connect innan du lägger till eller avvisar en dator.",
+  "b63d4751811bce1d": "Den har redan tagits bort eller länkats igen. Kontrollera den uppdaterade listan och försök igen.",
   "d5fb0fc42cab4368": "Logga in på T4 Connect innan du läser in reläets data.",
   "7236a0676b011d2f": "Kunde inte läsa in data från T4 Connect.",
   "3d04fa76db44a4c8": [
@@ -10746,6 +10749,51 @@
       "days"
     ],
     " d"
+  ],
+  "e48dba0e71d104c4": [
+    [
+      "minutes",
+      "plural",
+      {
+        "other": [
+          "Snoozad, ",
+          [
+            "remaining"
+          ],
+          " kvar"
+        ]
+      }
+    ]
+  ],
+  "1b43172eb12c288d": [
+    [
+      "hours",
+      "plural",
+      {
+        "other": [
+          "Snoozad, ",
+          [
+            "remaining"
+          ],
+          " kvar"
+        ]
+      }
+    ]
+  ],
+  "fcc134741bd4606a": [
+    [
+      "days",
+      "plural",
+      {
+        "other": [
+          "Snoozad, ",
+          [
+            "remaining"
+          ],
+          " kvar"
+        ]
+      }
+    ]
   ],
   "758efd84eae21704": [
     [
@@ -24115,13 +24163,6 @@
   "f10b3c4292c41962": "Väck nu",
   "a3f19ba5f71bb931": "Markera som ej klar",
   "21e816caa15266ba": "Snoozad",
-  "c92b6506debbe40f": [
-    "Snoozad, ",
-    [
-      "time"
-    ],
-    " kvar"
-  ],
   "26eefc67379c4b39": "Klar",
   "a94e98bb5f6ae323": "Vaknade från snooze",
   "4a837115df4980bb": "Väcker...",
@@ -24579,7 +24620,15 @@
   ],
   "d16419640330f989": "Generera om titlar",
   "0dd9c50df357f591": [
-    "Markera som oläst (",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Markera som oläst",
+        "other": "Markera som olästa"
+      }
+    ],
+    " (",
     [
       "count"
     ],

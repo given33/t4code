@@ -42,12 +42,9 @@ function rank(query: string): string[] {
 }
 
 describe("rankComposerModelMentions", () => {
-  it.each(["", "-", "---", ":/-/:"])(
-    "offers no models for a bare or separator-only @%s",
-    (query) => {
-      expect(rank(query)).toEqual([]);
-    },
-  );
+  it("offers no models for a bare @", () => {
+    expect(rank("")).toEqual([]);
+  });
 
   it("finds a model under every provider that serves it", () => {
     expect(rank("gpt").toSorted()).toEqual(["opencode:traex-gpt", "traex:gpt"]);

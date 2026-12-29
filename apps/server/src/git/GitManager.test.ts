@@ -854,7 +854,7 @@ function makeManager(input?: {
       yield* input.seed.pipe(Effect.provideContext(stores), Effect.orDie);
     }
     const manager = yield* GitManager.make.pipe(
-      Effect.provide(layerManager),
+      Effect.provideContext(yield* Layer.build(layerManager)),
       Effect.provideContext(stores),
     );
     return { manager, providerCalls };
@@ -6032,11 +6032,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         yield* runGit(repoDir, ["commit", "-m", "Reused stale PR branch"]);
         yield* runGit(repoDir, ["push", "-u", "origin", "feature/pr-reused-stale"]);
         yield* runGit(repoDir, ["checkout", "main"]);
-        const worktreePath = NodePath.join(
-          repoDir,
-          "..",
-          `pr-reused-stale-${NodePath.basename(repoDir)}`,
-        );
+        const worktreePath = yield* makeTempDir("pr-reused-stale-");
         yield* runGit(repoDir, ["worktree", "add", worktreePath, "feature/pr-reused-stale"]);
         const staleHead = (yield* runGit(worktreePath, ["rev-parse", "HEAD"])).stdout.trim();
 
@@ -6093,11 +6089,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["commit", "-m", "Force-pushed PR branch"]);
       yield* runGit(repoDir, ["push", "-u", "origin", "feature/pr-force-pushed"]);
       yield* runGit(repoDir, ["checkout", "main"]);
-      const worktreePath = NodePath.join(
-        repoDir,
-        "..",
-        `pr-force-pushed-${NodePath.basename(repoDir)}`,
-      );
+      const worktreePath = yield* makeTempDir("pr-force-pushed-");
       yield* runGit(repoDir, ["worktree", "add", worktreePath, "feature/pr-force-pushed"]);
       const staleHead = (yield* runGit(worktreePath, ["rev-parse", "HEAD"])).stdout.trim();
 
@@ -6167,11 +6159,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["commit", "-m", "Local commit PR branch"]);
       yield* runGit(repoDir, ["push", "-u", "origin", "feature/pr-local-commit"]);
       yield* runGit(repoDir, ["checkout", "main"]);
-      const worktreePath = NodePath.join(
-        repoDir,
-        "..",
-        `pr-local-commit-${NodePath.basename(repoDir)}`,
-      );
+      const worktreePath = yield* makeTempDir("pr-local-commit-");
       yield* runGit(repoDir, ["worktree", "add", worktreePath, "feature/pr-local-commit"]);
       const upstreamHead = (yield* runGit(worktreePath, ["rev-parse", "HEAD"])).stdout.trim();
 
@@ -6245,11 +6233,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["commit", "-m", "Dirty worktree PR branch"]);
       yield* runGit(repoDir, ["push", "-u", "origin", "feature/pr-dirty-worktree"]);
       yield* runGit(repoDir, ["checkout", "main"]);
-      const worktreePath = NodePath.join(
-        repoDir,
-        "..",
-        `pr-dirty-worktree-${NodePath.basename(repoDir)}`,
-      );
+      const worktreePath = yield* makeTempDir("pr-dirty-worktree-");
       yield* runGit(repoDir, ["worktree", "add", worktreePath, "feature/pr-dirty-worktree"]);
       const staleHead = (yield* runGit(worktreePath, ["rev-parse", "HEAD"])).stdout.trim();
 
@@ -6525,11 +6509,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["commit", "-m", "Contributor commit on the fork main"]);
       yield* runGit(repoDir, ["push", "-u", "fork-seed", "fork-main-collision:main"]);
       yield* runGit(repoDir, ["checkout", "-b", "feature/root-work", "main"]);
-      const mainWorktreePath = NodePath.join(
-        repoDir,
-        "..",
-        `local-main-${NodePath.basename(repoDir)}`,
-      );
+      const mainWorktreePath = yield* makeTempDir("local-main-");
       yield* runGit(repoDir, ["worktree", "add", mainWorktreePath, "main"]);
       const localMainBefore = (yield* runGit(repoDir, ["rev-parse", "main"])).stdout.trim();
       const contributorHead = (yield* runGit(repoDir, [
@@ -6623,11 +6603,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["commit", "-m", "Reused fork PR branch"]);
       yield* runGit(repoDir, ["push", "-u", "fork-seed", "feature/user’s-reused-fork"]);
       yield* runGit(repoDir, ["checkout", "main"]);
-      const worktreePath = NodePath.join(
-        repoDir,
-        "..",
-        `pr-reused-fork-${NodePath.basename(repoDir)}`,
-      );
+      const worktreePath = yield* makeTempDir("pr-reused-fork-");
       yield* runGit(repoDir, [
         "worktree",
         "add",

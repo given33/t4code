@@ -9122,6 +9122,7 @@
     ],
     " is not authenticated. Open Source Control settings for setup guidance."
   ],
+  "49bebc42afdc9546": "This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.",
   "34edf13e0fbde802": "Enter a project path.",
   "4959f93cc44b0b17": "Windows-style paths are only supported on Windows environments.",
   "f1d1686e9329c118": "Relative paths require an active project in this environment.",
@@ -9145,6 +9146,7 @@
   "ced6b5dc74e91b82": "Relay returned status for a different environment.",
   "283d4534fc9560c4": "Relay returned status for a different environment endpoint.",
   "5363258747067212": "Relay returned a descriptor for a different environment.",
+  "3c36e0470d206591": "The T4 Connect session is unavailable.",
   "324e032b346e5dd0": "DPoP URL is invalid.",
   "bebb7714dd6b1312": "Hint: Check that automatic date and time is enabled on both devices, then try again.",
   "a0d101eb315155fe": "Hint: Try again. If it still fails, clock skew may be the cause; check that automatic date and time is enabled on both devices.",
@@ -9331,6 +9333,7 @@
   "ebfa923fac85457b": "Sign in to T4 Connect before linking T3 Chat.",
   "a905f0531e196ef3": "Sign in to T4 Connect before unlinking T3 Chat.",
   "175c42d3cfb3dd4e": "Sign in to T4 Connect before adding or rejecting a machine.",
+  "b63d4751811bce1d": "It was already removed or linked again. Check the updated list and try again.",
   "d5fb0fc42cab4368": "Sign in to T4 Connect before loading relay data.",
   "7236a0676b011d2f": "Could not load T4 Connect data.",
   "3d04fa76db44a4c8": [
@@ -10717,6 +10720,51 @@
       "days"
     ],
     "d"
+  ],
+  "e48dba0e71d104c4": [
+    "Snoozed, ",
+    [
+      "minutes",
+      "plural",
+      {
+        "other": [
+          [
+            "remaining"
+          ],
+          " left"
+        ]
+      }
+    ]
+  ],
+  "1b43172eb12c288d": [
+    "Snoozed, ",
+    [
+      "hours",
+      "plural",
+      {
+        "other": [
+          [
+            "remaining"
+          ],
+          " left"
+        ]
+      }
+    ]
+  ],
+  "fcc134741bd4606a": [
+    "Snoozed, ",
+    [
+      "days",
+      "plural",
+      {
+        "other": [
+          [
+            "remaining"
+          ],
+          " left"
+        ]
+      }
+    ]
   ],
   "758efd84eae21704": [
     [
@@ -15348,7 +15396,6 @@
   "518bcedca1107e81": "Pin project",
   "48ac658eee08010e": "Project settings",
   "7bb1f03cc97c271a": "Failed to add project",
-  "49bebc42afdc9546": "This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.",
   "26e917e1e9996511": "Windows-style paths are only supported on Windows.",
   "2f2d2f8df1924538": "Relative paths require an active project.",
   "d147f1131d17866e": "Failed to unarchive project",
@@ -17107,6 +17154,11 @@
   "1fa6718f54a57470": "Awaiting Input",
   "058666c8064ee0d4": "Guest Request",
   "81637e5d81ca080e": "Connecting",
+  "290697130e4e1406": "Reconnecting",
+  "63017a5a1c6eb4e8": "Offline",
+  "9440a93941cd8f94": "Setting up",
+  "9d97a7f9e1151ede": "Goal",
+  "4e2cda7e59c8b279": "Limited",
   "6268469827bc3657": "Plan Ready",
   "1afc6188772d29dd": "Could not snooze thread",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
@@ -18603,7 +18655,6 @@
     ]
   ],
   "7f2522264380e874": "Sign in to T4 Connect to connect this environment.",
-  "3c36e0470d206591": "The T4 Connect session is unavailable.",
   "a35015b99f6767d7": "SSH environments are only available in the desktop app.",
   "56bf3393b6277ba5": [
     "Could not disconnect the SSH environment: ",
@@ -23148,13 +23199,6 @@
   ],
   "92347683e33e9f02": "Forward to this machine, for any app here",
   "3c7763243445b28d": "Stop server",
-  "28b9ab2fb372233a": [
-    "Snoozed, ",
-    [
-      "remaining"
-    ],
-    " left"
-  ],
   "5d941e754e3b1b2f": "Snoozed",
   "4a837115df4980bb": "Waking...",
   "f10b3c4292c41962": "Wake now",
@@ -24689,7 +24733,6 @@
   "d0ffdce542456c62": "Checking relay status…",
   "0ed43d49be8a8631": "Relay status unavailable",
   "8ac7383058617d75": "Available",
-  "63017a5a1c6eb4e8": "Offline",
   "4e2581faaf504db5": "Checking relay status",
   "26f1c8878ff5e122": "Adding…",
   "b7839c9072cf0aa7": "Add route",
@@ -25319,11 +25362,17 @@
       "rangeLabel"
     ]
   ],
-  "be7ff035ead03fdb": [
+  "5c23379d2645fdf4": [
     [
       "shortcut"
     ],
-    " to send"
+    " to add to review"
+  ],
+  "308d63ff319ecd7c": [
+    [
+      "shortcut"
+    ],
+    " to add to draft"
   ],
   "e0148ba13fb4142d": "Comment",
   "fb7f161a96a63695": "Loading diff…",
@@ -30206,6 +30255,7 @@
     ]
   ],
   "095a31bac63ac346": "Unable to update the thread pull request",
+  "edb38fdc9f7c97fa": "Unsent draft",
   "9ac86d9a92dfda2c": "current",
   "bbfee7d6375fc94b": [
     [
@@ -30217,16 +30267,12 @@
     ]
   ],
   "f52752fa2ecef485": "Current",
-  "290697130e4e1406": "Reconnecting",
-  "9440a93941cd8f94": "Setting up",
-  "9d97a7f9e1151ede": "Goal",
   "a64bf8a49e0b84ca": "Working",
   "9842880493c5d4b3": "Waiting",
   "4e36ecfa529e06a6": "Approval",
   "853f8ef3cf7eddc8": "Input",
   "2b33fbdee40824e8": "Needs you",
   "6a2627f2d443b9d1": "Request",
-  "4e2cda7e59c8b279": "Limited",
   "f2c2d92538d121a6": "Failed",
   "615d2fdc0a93bb24": "Woke",
   "3289313a9cc92802": "Done",
@@ -30575,7 +30621,6 @@
   "f625bc5e4ff61842": "Port",
   "c062521c475d6cf9": "Add environment",
   "1b623443ebf74d30": "Provider",
-  "bb51cc638d157ff8": "Codex CLI",
   "fc4d2ea1ab923309": [
     "Uses the Codex CLI on ",
     [
@@ -30583,8 +30628,6 @@
     ],
     " and its sign-in."
   ],
-  "94f14ebc7dd7161c": "T4 Code installs its own copy of Codex and signs it in with your browser.",
-  "8c82b755603a9f0b": "How to run Codex",
   "27fc1a3908e0c7bd": [
     "Open documentation for ",
     [
@@ -30635,6 +30678,10 @@
   "92dc35c84197a455": "Accent color",
   "a32bedfa7112003e": "Optional marker shown in the picker.",
   "c4172aeb7f424acc": "Advanced",
+  "ad7e13b5449c0e58": "Connect a ChatGPT account instead",
+  "830c0e56ada88a49": "Use Codex CLI instead",
+  "74bc7b9df641a834": "With a ChatGPT account, T4 Code installs its own copy of Codex and signs it in with your browser.",
+  "a797bb542d5b28e5": "Use the Codex CLI",
   "9588289bb956e0d6": "Docs",
   "7d7b55d8d56519b0": [
     "Add an account or configure a provider on ",
@@ -30886,6 +30933,15 @@
   "deac3ea8d60804a3": "Disable",
   "568aae4a722512f5": "Granted scopes",
   "95e792b0c8b0121a": "Create a new link to share from this client.",
+  "2dd5b32bd8fa8e0e": [
+    "Network access is off, so this link has no QR code. To pair over your local network, turn on Network access in Sharing & access. After ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "restarts, create a new link."
+  ],
   "c70997735272aa6c": "Copy the token and pair from another client using this backend's reachable host.",
   "13488d9b83ff07dc": "Share",
   "5adbfd44f824ee4e": "Reach this machine via",
@@ -31572,7 +31628,6 @@
   "2f056879bcdd3ef5": "Having trouble signing in?",
   "6bc82694ee1b3f7b": "Retry connection",
   "ee07cdc25d1562d0": "Update Codex",
-  "ad6392ce4488c5dc": "Use existing CLI",
   "fd53710d7a4dcca4": "T4 Connect devices",
   "485d8d60c22f0aaa": [
     "Waiting for approval ·",
@@ -31961,15 +32016,23 @@
   ],
   "c56b618d212bf018": "Restart and reclaim",
   "2f712bd044f73b7d": "Checking environments…",
-  "3da1c6c4ef6f1238": [
+  "3708304792474780": [
     [
-      "failed"
-    ],
-    " of ",
-    [
-      "total"
-    ],
-    " failed"
+      "failed",
+      "plural",
+      {
+        "other": [
+          [
+            "failed"
+          ],
+          " of ",
+          [
+            "total"
+          ],
+          " failed"
+        ]
+      }
+    ]
   ],
   "9687446be04c134d": "Connection checks passed",
   "2c451ef753d87b29": "Check access before saving",
@@ -34455,7 +34518,7 @@
   "6bd604785a6b0659": "Provider name",
   "0d5b3b39f92c04e4": "Remove provider",
   "1730d6b8786f9dd9": "Reset to defaults",
-  "c9f2ac30cb3c05f3": "The switch applies to this project. Everything below applies to the whole environment.",
+  "8e69856c7c280228": "Turning it on or off applies to this project. Everything below applies to the whole environment.",
   "b55c4d86905fe4d2": "Sign in to continue",
   "8e728d2eab98cf3d": "Continue authentication",
   "b21d1ed2a7aa12bc": "Edit command",
@@ -38364,16 +38427,14 @@
     ],
     " on"
   ],
-  "7d79f3ae32610465": [
-    {
-      "i": 1,
-      "v": "v"
-    },
+  "951641cc8515a07a": [
+    [
+      "enabled"
+    ],
     " of ",
-    {
-      "i": 2,
-      "v": "v"
-    },
+    [
+      "total"
+    ],
     " on"
   ],
   "101fae6e491fcc9e": "Appended to the prompt for new and regenerated thread titles.",
@@ -38939,6 +39000,48 @@
         ]
       }
     ]
+  ],
+  "40215cd776297d87": "Switch to Codex CLI",
+  "7227016328e58d3a": "Switch in a few clicks, use your same account.",
+  "2da3572558e5c856": "Switch",
+  "029063c683ffe8dd": "Dismiss Codex CLI notice",
+  "821e98f9e709532d": "Update T4 Code on this environment to switch to the Codex CLI.",
+  "cce0734cafc2cf92": "ChatGPT connection",
+  "1450872c6fa58d25": "Switch back if Codex CLI sign-in fails or uses the wrong account.",
+  "8f9036e4b9277d0d": "Switch back",
+  "8d8c9dea9a8009dd": "Threads running now stop. Thread history is kept, and Codex continues each thread from a summary.",
+  "50cd3d540ba78f8e": [
+    "Switch ",
+    [
+      "provider"
+    ],
+    " to the CLI?"
+  ],
+  "c8c7e5736a19a3d7": [
+    "Codex will use the Codex CLI sign-in on ",
+    [
+      "environment"
+    ],
+    ", which may not be ",
+    [
+      "email"
+    ],
+    " or may be an API key. Check the account after switching and sign in if needed."
+  ],
+  "bae809ffe29d4294": [
+    "Codex will use the Codex CLI sign-in on ",
+    [
+      "environment"
+    ],
+    ", which may be a different account or an API key. Check the account after switching and sign in if needed."
+  ],
+  "75d24dfc61fcfbae": "You can switch back from this page.",
+  "eba18fc603437205": [
+    "Switch ",
+    [
+      "provider"
+    ],
+    " back to the ChatGPT connection?"
   ],
   "5f56e603cfa1d39e": "Multiple hosts match this SSH destination. Select the environment to edit its hosts.",
   "ab997b43212e2afa": "This device host no longer exists.",
@@ -39582,7 +39685,6 @@
       }
     ]
   ],
-  "edb38fdc9f7c97fa": "Unsent draft",
   "90a349d827d1dcf5": "Discard draft",
   "6595ad358d877e28": "Filter environments",
   "849be05c37ee95a4": "Dropping folders needs the desktop app",
@@ -43674,9 +43776,9 @@
   ],
   "00e01016036ec853": "Notes on this stop",
   "21f01eabc7b5096e": "Review tour",
-  "16d94435a8c5fa70": [
+  "d22a13ba4fc16aaf": [
     [
-      "total",
+      "reviewed",
       "plural",
       {
         "one": [

@@ -9183,6 +9183,7 @@
     ],
     " no está autenticado. Abre los ajustes de Control de versiones para ver cómo configurarlo."
   ],
+  "49bebc42afdc9546": "El nombre de esta carpeta termina con un espacio en blanco, que las rutas de proyecto no pueden conservar. Cambia el nombre de la carpeta y vuelve a seleccionarla.",
   "34edf13e0fbde802": "Introduce la ruta de un proyecto.",
   "4959f93cc44b0b17": "Las rutas de estilo Windows solo son compatibles en entornos Windows.",
   "f1d1686e9329c118": "Las rutas relativas requieren un proyecto activo en este entorno.",
@@ -9206,6 +9207,7 @@
   "ced6b5dc74e91b82": "El relay devolvió el estado de otro entorno.",
   "283d4534fc9560c4": "El relay devolvió el estado de otro endpoint de entorno.",
   "5363258747067212": "El relay devolvió un descriptor de otro entorno.",
+  "3c36e0470d206591": "La sesión de T4 Connect no está disponible.",
   "324e032b346e5dd0": "La URL de DPoP no es válida.",
   "bebb7714dd6b1312": "Sugerencia: comprueba que la fecha y hora automáticas están activadas en ambos dispositivos y vuelve a intentarlo.",
   "a0d101eb315155fe": "Sugerencia: vuelve a intentarlo. Si sigue fallando, la causa puede ser un desfase de reloj; comprueba que la fecha y hora automáticas están activadas en ambos dispositivos.",
@@ -9392,6 +9394,7 @@
   "ebfa923fac85457b": "Inicia sesión en T4 Connect antes de vincular T3 Chat.",
   "a905f0531e196ef3": "Inicia sesión en T4 Connect antes de desvincular T3 Chat.",
   "175c42d3cfb3dd4e": "Inicia sesión en T4 Connect antes de añadir o rechazar un equipo.",
+  "b63d4751811bce1d": "Ya se había eliminado o se volvió a vincular. Revisa la lista actualizada e inténtalo de nuevo.",
   "d5fb0fc42cab4368": "Inicia sesión en T4 Connect antes de cargar los datos del relay.",
   "7236a0676b011d2f": "No se pudieron cargar los datos de T4 Connect.",
   "3d04fa76db44a4c8": [
@@ -10773,6 +10776,66 @@
       "days"
     ],
     " d"
+  ],
+  "e48dba0e71d104c4": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": [
+          "Pospuesto, queda ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Pospuesto, quedan ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "1b43172eb12c288d": [
+    [
+      "hours",
+      "plural",
+      {
+        "one": [
+          "Pospuesto, queda ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Pospuesto, quedan ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "fcc134741bd4606a": [
+    [
+      "days",
+      "plural",
+      {
+        "one": [
+          "Pospuesto, queda ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Pospuesto, quedan ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
   ],
   "758efd84eae21704": [
     [
@@ -15404,7 +15467,6 @@
   "518bcedca1107e81": "Fijar proyecto",
   "48ac658eee08010e": "Ajustes del proyecto",
   "7bb1f03cc97c271a": "No se pudo añadir el proyecto",
-  "49bebc42afdc9546": "El nombre de esta carpeta termina con un espacio en blanco, que las rutas de proyecto no pueden conservar. Cambia el nombre de la carpeta y vuelve a seleccionarla.",
   "26e917e1e9996511": "Las rutas de estilo Windows solo son compatibles en Windows.",
   "2f2d2f8df1924538": "Las rutas relativas requieren un proyecto activo.",
   "d147f1131d17866e": "No se pudo desarchivar el proyecto",
@@ -17170,6 +17232,11 @@
   "1fa6718f54a57470": "Esperando respuesta",
   "058666c8064ee0d4": "Solicitud de invitado",
   "81637e5d81ca080e": "Conectando",
+  "290697130e4e1406": "Reconectando",
+  "63017a5a1c6eb4e8": "Sin conexión",
+  "9440a93941cd8f94": "Preparando",
+  "9d97a7f9e1151ede": "Objetivo",
+  "4e2cda7e59c8b279": "Limitado",
   "6268469827bc3657": "Plan listo",
   "1afc6188772d29dd": "No se pudo posponer el hilo",
   "feb74aaaa671c005": "Esa hora para posponer ya pasó. Elige otra.",
@@ -17227,7 +17294,15 @@
     ")"
   ],
   "0dd9c50df357f591": [
-    "Marcar como no leídos (",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Marcar como no leído",
+        "other": "Marcar como no leídos"
+      }
+    ],
+    " (",
     [
       "count"
     ],
@@ -18665,7 +18740,6 @@
     ]
   ],
   "7f2522264380e874": "Inicia sesión en T4 Connect para conectar este entorno.",
-  "3c36e0470d206591": "La sesión de T4 Connect no está disponible.",
   "a35015b99f6767d7": "Los entornos SSH solo están disponibles en la app de escritorio.",
   "56bf3393b6277ba5": [
     "No se pudo desconectar el entorno SSH: ",
@@ -22366,7 +22440,14 @@
     [
       "total"
     ],
-    " conectados"
+    [
+      "connected",
+      "plural",
+      {
+        "=1": " conectado",
+        "other": " conectados"
+      }
+    ]
   ],
   "3ca39af6a988ab8c": "Actualizar conectores",
   "fdc1d111c1e2d0b6": [
@@ -22700,7 +22781,14 @@
     [
       "total"
     ],
-    " completadas"
+    [
+      "done",
+      "plural",
+      {
+        "=1": " completada",
+        "other": " completadas"
+      }
+    ]
   ],
   "fded5ecafb4a8e2c": [
     "Expandir tareas, ",
@@ -22711,7 +22799,14 @@
     [
       "total"
     ],
-    " completadas"
+    [
+      "done",
+      "plural",
+      {
+        "=1": " completada",
+        "other": " completadas"
+      }
+    ]
   ],
   "b00acc791a8e0a29": "Por encima del ritmo",
   "552e139c0166cffe": "Al ritmo",
@@ -23211,12 +23306,6 @@
   ],
   "92347683e33e9f02": "Reenviar a este equipo, para cualquier app aquí",
   "3c7763243445b28d": "Detener servidor",
-  "28b9ab2fb372233a": [
-    "Pospuesto, quedan ",
-    [
-      "remaining"
-    ]
-  ],
   "5d941e754e3b1b2f": "Pospuesto",
   "4a837115df4980bb": "Reactivando...",
   "f10b3c4292c41962": "Reactivar ahora",
@@ -24753,7 +24842,6 @@
   "d0ffdce542456c62": "Comprobando el estado del relay…",
   "0ed43d49be8a8631": "Estado del relay no disponible",
   "8ac7383058617d75": "Disponible",
-  "63017a5a1c6eb4e8": "Sin conexión",
   "4e2581faaf504db5": "Comprobando el estado del relay",
   "26f1c8878ff5e122": "Añadiendo…",
   "b7839c9072cf0aa7": "Añadir ruta",
@@ -25385,11 +25473,17 @@
       "rangeLabel"
     ]
   ],
-  "be7ff035ead03fdb": [
+  "5c23379d2645fdf4": [
     [
       "shortcut"
     ],
-    " para enviar"
+    " para añadir a la revisión"
+  ],
+  "308d63ff319ecd7c": [
+    [
+      "shortcut"
+    ],
+    " para añadir al borrador"
   ],
   "e0148ba13fb4142d": "Comentar",
   "fb7f161a96a63695": "Cargando el diff…",
@@ -30255,6 +30349,7 @@
     ]
   ],
   "095a31bac63ac346": "No se puede actualizar la pull request del hilo",
+  "edb38fdc9f7c97fa": "Borrador sin enviar",
   "9ac86d9a92dfda2c": "actual",
   "bbfee7d6375fc94b": [
     [
@@ -30266,16 +30361,12 @@
     ]
   ],
   "f52752fa2ecef485": "Actual",
-  "290697130e4e1406": "Reconectando",
-  "9440a93941cd8f94": "Preparando",
-  "9d97a7f9e1151ede": "Objetivo",
   "a64bf8a49e0b84ca": "Trabajando",
   "9842880493c5d4b3": "Esperando",
   "4e36ecfa529e06a6": "Aprobación",
   "853f8ef3cf7eddc8": "Respuesta",
   "2b33fbdee40824e8": "Te necesita",
   "6a2627f2d443b9d1": "Solicitud",
-  "4e2cda7e59c8b279": "Limitado",
   "f2c2d92538d121a6": "Falló",
   "615d2fdc0a93bb24": "Reactivado",
   "3289313a9cc92802": "Hecho",
@@ -30629,7 +30720,6 @@
   "f625bc5e4ff61842": "Puerto",
   "c062521c475d6cf9": "Añadir entorno",
   "1b623443ebf74d30": "Proveedor",
-  "bb51cc638d157ff8": "CLI de Codex",
   "fc4d2ea1ab923309": [
     "Usa la CLI de Codex de ",
     [
@@ -30637,8 +30727,6 @@
     ],
     " y su inicio de sesión."
   ],
-  "94f14ebc7dd7161c": "T4 Code instala su propia copia de Codex e inicia sesión en ella con tu navegador.",
-  "8c82b755603a9f0b": "Cómo ejecutar Codex",
   "27fc1a3908e0c7bd": [
     "Abrir la documentación de ",
     [
@@ -30689,6 +30777,10 @@
   "92dc35c84197a455": "Color de acento",
   "a32bedfa7112003e": "Marcador opcional que se muestra en el selector.",
   "c4172aeb7f424acc": "Avanzado",
+  "ad7e13b5449c0e58": "Conectar una cuenta de ChatGPT en su lugar",
+  "830c0e56ada88a49": "Usar mejor la CLI de Codex",
+  "74bc7b9df641a834": "Con una cuenta de ChatGPT, T4 Code instala su propia copia de Codex e inicia sesión en ella con tu navegador.",
+  "a797bb542d5b28e5": "Usar la CLI de Codex",
   "9588289bb956e0d6": "Documentación",
   "7d7b55d8d56519b0": [
     "Añade una cuenta o configura un proveedor en ",
@@ -30938,6 +31030,14 @@
   "deac3ea8d60804a3": "Desactivar",
   "568aae4a722512f5": "Ámbitos concedidos",
   "95e792b0c8b0121a": "Crea un enlace nuevo para compartir desde este cliente.",
+  "2dd5b32bd8fa8e0e": [
+    "El acceso a la red está desactivado, por lo que este enlace no tiene código QR. Para emparejar a través de tu red local, activa «Acceso a la red» en «Compartir y acceso». Cuando ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " se reinicie, crea un enlace nuevo."
+  ],
   "c70997735272aa6c": "Copia el token y empareja desde otro cliente usando el host accesible de este backend.",
   "13488d9b83ff07dc": "Compartir",
   "5adbfd44f824ee4e": "Acceder a esta máquina mediante",
@@ -31622,7 +31722,6 @@
   "2f056879bcdd3ef5": "¿Problemas para iniciar sesión?",
   "6bc82694ee1b3f7b": "Reintentar conexión",
   "ee07cdc25d1562d0": "Actualizar Codex",
-  "ad6392ce4488c5dc": "Usar la CLI existente",
   "fd53710d7a4dcca4": "Dispositivos de T4 Connect",
   "485d8d60c22f0aaa": [
     "Esperando aprobación ·",
@@ -32011,15 +32110,33 @@
   ],
   "c56b618d212bf018": "Reiniciar y recuperar",
   "2f712bd044f73b7d": "Comprobando entornos…",
-  "3da1c6c4ef6f1238": [
+  "3708304792474780": [
     [
-      "failed"
-    ],
-    " de ",
-    [
-      "total"
-    ],
-    " fallaron"
+      "failed",
+      "plural",
+      {
+        "one": [
+          [
+            "failed"
+          ],
+          " de ",
+          [
+            "total"
+          ],
+          " falló"
+        ],
+        "other": [
+          [
+            "failed"
+          ],
+          " de ",
+          [
+            "total"
+          ],
+          " fallaron"
+        ]
+      }
+    ]
   ],
   "9687446be04c134d": "Comprobaciones de conexión superadas",
   "2c451ef753d87b29": "Comprobar el acceso antes de guardar",
@@ -34506,7 +34623,7 @@
   "6bd604785a6b0659": "Nombre del proveedor",
   "0d5b3b39f92c04e4": "Quitar proveedor",
   "1730d6b8786f9dd9": "Restablecer valores predeterminados",
-  "c9f2ac30cb3c05f3": "El interruptor se aplica a este proyecto. Todo lo de abajo se aplica a todo el entorno.",
+  "8e69856c7c280228": "El interruptor se aplica a este proyecto. Todo lo de abajo se aplica a todo el entorno.",
   "b55c4d86905fe4d2": "Inicia sesión para continuar",
   "8e728d2eab98cf3d": "Continuar autenticación",
   "b21d1ed2a7aa12bc": "Editar comando",
@@ -38376,7 +38493,15 @@
   "46f452f48c809231": "Selecciona las variantes que quieres quitar. Puedes restaurarlas importando la extensión de nuevo.",
   "fb599b0210c389e2": "Puedes recuperarlo cuando quieras importando su archivo JSON.",
   "1f359038826418ff": [
-    "Quitar seleccionados (",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Quitar seleccionado",
+        "other": "Quitar seleccionados"
+      }
+    ],
+    " (",
     [
       "count"
     ],
@@ -38406,17 +38531,22 @@
       }
     ]
   ],
-  "7d79f3ae32610465": [
-    {
-      "i": 1,
-      "v": "v"
-    },
+  "951641cc8515a07a": [
+    [
+      "enabled"
+    ],
     " de ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " activados"
+    [
+      "total"
+    ],
+    [
+      "enabled",
+      "plural",
+      {
+        "=1": " activado",
+        "other": " activados"
+      }
+    ]
   ],
   "101fae6e491fcc9e": "Se añade al prompt de los títulos de hilos nuevos y regenerados.",
   "c8d5543577ecec87": "Restablecer las instrucciones de títulos de hilos al valor predeterminado",
@@ -38977,6 +39107,48 @@
         ]
       }
     ]
+  ],
+  "40215cd776297d87": "Cambiar a la CLI de Codex",
+  "7227016328e58d3a": "Cambia en unos pocos clics y usa tu misma cuenta.",
+  "2da3572558e5c856": "Cambiar",
+  "029063c683ffe8dd": "Descartar el aviso de la CLI de Codex",
+  "821e98f9e709532d": "Actualiza T4 Code en este entorno para cambiar a la CLI de Codex.",
+  "cce0734cafc2cf92": "Conexión de ChatGPT",
+  "1450872c6fa58d25": "Vuelve si falla el inicio de sesión de la CLI de Codex o si usa la cuenta equivocada.",
+  "8f9036e4b9277d0d": "Volver a la conexión",
+  "8d8c9dea9a8009dd": "Los hilos en curso se detienen. Se conserva el historial de los hilos y Codex continúa cada hilo a partir de un resumen.",
+  "50cd3d540ba78f8e": [
+    "¿Cambiar ",
+    [
+      "provider"
+    ],
+    " a la CLI?"
+  ],
+  "c8c7e5736a19a3d7": [
+    "Codex usará el inicio de sesión de la CLI de Codex en ",
+    [
+      "environment"
+    ],
+    ", que puede no ser ",
+    [
+      "email"
+    ],
+    " o ser una clave de API. Comprueba la cuenta después de cambiar e inicia sesión si hace falta."
+  ],
+  "bae809ffe29d4294": [
+    "Codex usará el inicio de sesión de la CLI de Codex en ",
+    [
+      "environment"
+    ],
+    ", que puede ser otra cuenta o una clave de API. Comprueba la cuenta después de cambiar e inicia sesión si hace falta."
+  ],
+  "75d24dfc61fcfbae": "Puedes volver desde esta página.",
+  "eba18fc603437205": [
+    "¿Volver a usar la conexión de ChatGPT en ",
+    [
+      "provider"
+    ],
+    "?"
   ],
   "5f56e603cfa1d39e": "Varios hosts coinciden con este destino SSH. Selecciona el entorno para editar sus hosts.",
   "ab997b43212e2afa": "Este host de dispositivos ya no existe.",
@@ -39620,7 +39792,6 @@
       }
     ]
   ],
-  "edb38fdc9f7c97fa": "Borrador sin enviar",
   "90a349d827d1dcf5": "Descartar borrador",
   "6595ad358d877e28": "Filtrar entornos",
   "849be05c37ee95a4": "Para soltar carpetas se necesita la app de escritorio",
@@ -43550,62 +43721,53 @@
   ],
   "36e79f10e316305e": "La vista previa se limita a 1000 páginas.",
   "54be3592ceac7c09": [
+    "código eliminado, ",
+    [
+      "shown",
+      "plural",
+      {
+        "one": "se muestra ",
+        "other": "se muestran "
+      }
+    ],
+    [
+      "shown"
+    ],
+    " de ",
+    [
+      "total"
+    ],
     [
       "total",
       "plural",
       {
-        "one": [
-          "código eliminado, se muestra ",
-          [
-            "shown"
-          ],
-          " de ",
-          [
-            "total"
-          ],
-          " línea del diff"
-        ],
-        "other": [
-          "código eliminado, se muestran ",
-          [
-            "shown"
-          ],
-          " de ",
-          [
-            "total"
-          ],
-          " líneas del diff"
-        ]
+        "one": " línea del diff",
+        "other": " líneas del diff"
       }
     ]
   ],
   "e76447cde59a33dc": [
     [
+      "shown",
+      "plural",
+      {
+        "one": "se muestra ",
+        "other": "se muestran "
+      }
+    ],
+    [
+      "shown"
+    ],
+    " de ",
+    [
+      "total"
+    ],
+    [
       "total",
       "plural",
       {
-        "one": [
-          "se muestra ",
-          [
-            "shown"
-          ],
-          " de ",
-          [
-            "total"
-          ],
-          " línea del diff"
-        ],
-        "other": [
-          "se muestran ",
-          [
-            "shown"
-          ],
-          " de ",
-          [
-            "total"
-          ],
-          " líneas del diff"
-        ]
+        "one": " línea del diff",
+        "other": " líneas del diff"
       }
     ]
   ],
@@ -43665,9 +43827,9 @@
   ],
   "00e01016036ec853": "Notas de esta parada",
   "21f01eabc7b5096e": "Recorrido de revisión",
-  "16d94435a8c5fa70": [
+  "d22a13ba4fc16aaf": [
     [
-      "total",
+      "reviewed",
       "plural",
       {
         "one": [

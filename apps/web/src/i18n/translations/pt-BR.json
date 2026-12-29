@@ -9174,6 +9174,7 @@
     ],
     " não está autenticado. Abra as configurações de Controle de versão para ver as instruções de configuração."
   ],
+  "49bebc42afdc9546": "O nome desta pasta termina com um caractere em branco que os caminhos de projeto não podem manter. Renomeie a pasta e selecione-a novamente.",
   "34edf13e0fbde802": "Informe o caminho de um projeto.",
   "4959f93cc44b0b17": "Caminhos no estilo Windows só são compatíveis com ambientes Windows.",
   "f1d1686e9329c118": "Caminhos relativos exigem um projeto ativo neste ambiente.",
@@ -9197,6 +9198,7 @@
   "ced6b5dc74e91b82": "O relay retornou o status de outro ambiente.",
   "283d4534fc9560c4": "O relay retornou o status de outro endpoint de ambiente.",
   "5363258747067212": "O relay retornou um descritor de outro ambiente.",
+  "3c36e0470d206591": "A sessão do T4 Connect não está disponível.",
   "324e032b346e5dd0": "A URL DPoP é inválida.",
   "bebb7714dd6b1312": "Dica: verifique se data e hora automáticas estão ativadas nos dois dispositivos e tente novamente.",
   "a0d101eb315155fe": "Dica: tente novamente. Se ainda falhar, a causa pode ser diferença de relógio; verifique se data e hora automáticas estão ativadas nos dois dispositivos.",
@@ -9383,6 +9385,7 @@
   "ebfa923fac85457b": "Entre no T4 Connect antes de vincular o T3 Chat.",
   "a905f0531e196ef3": "Entre no T4 Connect antes de desvincular o T3 Chat.",
   "175c42d3cfb3dd4e": "Entre no T4 Connect antes de adicionar ou rejeitar uma máquina.",
+  "b63d4751811bce1d": "Ele já foi removido ou vinculado novamente. Confira a lista atualizada e tente de novo.",
   "d5fb0fc42cab4368": "Entre no T4 Connect antes de carregar os dados do relay.",
   "7236a0676b011d2f": "Não foi possível carregar os dados do T4 Connect.",
   "3d04fa76db44a4c8": [
@@ -10760,6 +10763,66 @@
       "days"
     ],
     "d"
+  ],
+  "e48dba0e71d104c4": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": [
+          "Adiada, falta ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Adiada, faltam ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "1b43172eb12c288d": [
+    [
+      "hours",
+      "plural",
+      {
+        "one": [
+          "Adiada, falta ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Adiada, faltam ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "fcc134741bd4606a": [
+    [
+      "days",
+      "plural",
+      {
+        "one": [
+          "Adiada, falta ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Adiada, faltam ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
   ],
   "758efd84eae21704": [
     [
@@ -15375,7 +15438,6 @@
   "518bcedca1107e81": "Fixar projeto",
   "48ac658eee08010e": "Configurações do projeto",
   "7bb1f03cc97c271a": "Falha ao adicionar o projeto",
-  "49bebc42afdc9546": "O nome desta pasta termina com um caractere em branco que os caminhos de projeto não podem manter. Renomeie a pasta e selecione-a novamente.",
   "26e917e1e9996511": "Caminhos no estilo Windows só são compatíveis com o Windows.",
   "2f2d2f8df1924538": "Caminhos relativos exigem um projeto ativo.",
   "d147f1131d17866e": "Falha ao desarquivar o projeto",
@@ -17130,6 +17192,11 @@
   "1fa6718f54a57470": "Aguardando resposta",
   "058666c8064ee0d4": "Pedido de convidado",
   "81637e5d81ca080e": "Conectando",
+  "290697130e4e1406": "Reconectando",
+  "63017a5a1c6eb4e8": "Offline",
+  "9440a93941cd8f94": "Configurando",
+  "9d97a7f9e1151ede": "Meta",
+  "4e2cda7e59c8b279": "Limitada",
   "6268469827bc3657": "Plano pronto",
   "1afc6188772d29dd": "Não foi possível adiar a thread",
   "feb74aaaa671c005": "Esse horário já passou. Escolha outro horário.",
@@ -17187,7 +17254,15 @@
     ")"
   ],
   "0dd9c50df357f591": [
-    "Marcar como não lida (",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Marcar como não lida",
+        "other": "Marcar como não lidas"
+      }
+    ],
+    " (",
     [
       "count"
     ],
@@ -18656,7 +18731,6 @@
     ]
   ],
   "7f2522264380e874": "Entre no T4 Connect para conectar este ambiente.",
-  "3c36e0470d206591": "A sessão do T4 Connect não está disponível.",
   "a35015b99f6767d7": "Ambientes SSH só estão disponíveis no app para desktop.",
   "56bf3393b6277ba5": [
     "Não foi possível desconectar o ambiente SSH: ",
@@ -22329,7 +22403,14 @@
     [
       "total"
     ],
-    " conectados"
+    [
+      "connected",
+      "plural",
+      {
+        "=1": " conectado",
+        "other": " conectados"
+      }
+    ]
   ],
   "3ca39af6a988ab8c": "Atualizar conectores",
   "fdc1d111c1e2d0b6": [
@@ -22662,7 +22743,14 @@
     [
       "total"
     ],
-    " concluídas"
+    [
+      "done",
+      "plural",
+      {
+        "=1": " concluída",
+        "other": " concluídas"
+      }
+    ]
   ],
   "fded5ecafb4a8e2c": [
     "Expandir tarefas, ",
@@ -22673,7 +22761,14 @@
     [
       "total"
     ],
-    " concluídas"
+    [
+      "done",
+      "plural",
+      {
+        "=1": " concluída",
+        "other": " concluídas"
+      }
+    ]
   ],
   "b00acc791a8e0a29": "Acima do ritmo",
   "552e139c0166cffe": "No ritmo",
@@ -23171,12 +23266,6 @@
   ],
   "92347683e33e9f02": "Encaminhar para esta máquina, para qualquer app aqui",
   "3c7763243445b28d": "Parar servidor",
-  "28b9ab2fb372233a": [
-    "Adiada, faltam ",
-    [
-      "remaining"
-    ]
-  ],
   "5d941e754e3b1b2f": "Adiada",
   "4a837115df4980bb": "Despertando...",
   "f10b3c4292c41962": "Despertar agora",
@@ -24711,7 +24800,6 @@
   "d0ffdce542456c62": "Verificando o status do relay…",
   "0ed43d49be8a8631": "Status do relay indisponível",
   "8ac7383058617d75": "Disponível",
-  "63017a5a1c6eb4e8": "Offline",
   "4e2581faaf504db5": "Verificando o status do relay",
   "26f1c8878ff5e122": "Adicionando…",
   "b7839c9072cf0aa7": "Adicionar rota",
@@ -25344,11 +25432,17 @@
       "rangeLabel"
     ]
   ],
-  "be7ff035ead03fdb": [
+  "5c23379d2645fdf4": [
     [
       "shortcut"
     ],
-    " para enviar"
+    " para adicionar à revisão"
+  ],
+  "308d63ff319ecd7c": [
+    [
+      "shortcut"
+    ],
+    " para adicionar ao rascunho"
   ],
   "e0148ba13fb4142d": "Comentar",
   "fb7f161a96a63695": "Carregando o diff…",
@@ -30205,6 +30299,7 @@
     ]
   ],
   "095a31bac63ac346": "Não foi possível atualizar o pull request da thread",
+  "edb38fdc9f7c97fa": "Rascunho não enviado",
   "9ac86d9a92dfda2c": "atual",
   "bbfee7d6375fc94b": [
     [
@@ -30216,16 +30311,12 @@
     ]
   ],
   "f52752fa2ecef485": "Atual",
-  "290697130e4e1406": "Reconectando",
-  "9440a93941cd8f94": "Configurando",
-  "9d97a7f9e1151ede": "Meta",
   "a64bf8a49e0b84ca": "Trabalhando",
   "9842880493c5d4b3": "Aguardando",
   "4e36ecfa529e06a6": "Aprovação",
   "853f8ef3cf7eddc8": "Resposta",
   "2b33fbdee40824e8": "Precisa de você",
   "6a2627f2d443b9d1": "Pedido",
-  "4e2cda7e59c8b279": "Limitada",
   "f2c2d92538d121a6": "Falhou",
   "615d2fdc0a93bb24": "Despertou",
   "3289313a9cc92802": "Pronta",
@@ -30576,7 +30667,6 @@
   "f625bc5e4ff61842": "Porta",
   "c062521c475d6cf9": "Adicionar ambiente",
   "1b623443ebf74d30": "Provedor",
-  "bb51cc638d157ff8": "CLI do Codex",
   "fc4d2ea1ab923309": [
     "Usa a CLI do Codex em ",
     [
@@ -30584,8 +30674,6 @@
     ],
     " e o login dela."
   ],
-  "94f14ebc7dd7161c": "O T4 Code instala a própria cópia do Codex e faz login nela pelo seu navegador.",
-  "8c82b755603a9f0b": "Como executar o Codex",
   "27fc1a3908e0c7bd": [
     "Abrir a documentação de ",
     [
@@ -30636,6 +30724,10 @@
   "92dc35c84197a455": "Cor de destaque",
   "a32bedfa7112003e": "Marcador opcional exibido no seletor.",
   "c4172aeb7f424acc": "Avançado",
+  "ad7e13b5449c0e58": "Conectar uma conta do ChatGPT em vez disso",
+  "830c0e56ada88a49": "Usar a CLI do Codex em vez disso",
+  "74bc7b9df641a834": "Com uma conta do ChatGPT, o T4 Code instala a própria cópia do Codex e faz login nela pelo seu navegador.",
+  "a797bb542d5b28e5": "Usar a CLI do Codex",
   "9588289bb956e0d6": "Documentação",
   "7d7b55d8d56519b0": [
     "Adicione uma conta ou configure um provedor em ",
@@ -30885,6 +30977,14 @@
   "deac3ea8d60804a3": "Desativar",
   "568aae4a722512f5": "Escopos concedidos",
   "95e792b0c8b0121a": "Crie um novo link para compartilhar a partir deste cliente.",
+  "2dd5b32bd8fa8e0e": [
+    "O acesso à rede está desativado, então este link não tem QR code. Para parear pela sua rede local, ative “Acesso à rede” em “Compartilhamento e acesso”. Depois que o ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " reiniciar, crie um novo link."
+  ],
   "c70997735272aa6c": "Copie o token e faça o pareamento em outro cliente usando o host acessível deste backend.",
   "13488d9b83ff07dc": "Compartilhar",
   "5adbfd44f824ee4e": "Acessar esta máquina via",
@@ -31565,7 +31665,6 @@
   "2f056879bcdd3ef5": "Problemas para entrar?",
   "6bc82694ee1b3f7b": "Tentar conectar novamente",
   "ee07cdc25d1562d0": "Atualizar o Codex",
-  "ad6392ce4488c5dc": "Usar o CLI existente",
   "fd53710d7a4dcca4": "Dispositivos do T4 Connect",
   "485d8d60c22f0aaa": [
     "Aguardando aprovação ·",
@@ -31954,15 +32053,33 @@
   ],
   "c56b618d212bf018": "Reiniciar e recuperar",
   "2f712bd044f73b7d": "Verificando ambientes…",
-  "3da1c6c4ef6f1238": [
+  "3708304792474780": [
     [
-      "failed"
-    ],
-    " de ",
-    [
-      "total"
-    ],
-    " falharam"
+      "failed",
+      "plural",
+      {
+        "one": [
+          [
+            "failed"
+          ],
+          " de ",
+          [
+            "total"
+          ],
+          " falhou"
+        ],
+        "other": [
+          [
+            "failed"
+          ],
+          " de ",
+          [
+            "total"
+          ],
+          " falharam"
+        ]
+      }
+    ]
   ],
   "9687446be04c134d": "Verificações de conexão aprovadas",
   "2c451ef753d87b29": "Verificar acesso antes de salvar",
@@ -34449,7 +34566,7 @@
   "6bd604785a6b0659": "Nome do provedor",
   "0d5b3b39f92c04e4": "Remover provedor",
   "1730d6b8786f9dd9": "Redefinir para o padrão",
-  "c9f2ac30cb3c05f3": "O interruptor vale para este projeto. Tudo abaixo vale para o ambiente inteiro.",
+  "8e69856c7c280228": "O interruptor vale para este projeto. Tudo abaixo vale para o ambiente inteiro.",
   "b55c4d86905fe4d2": "Entre para continuar",
   "8e728d2eab98cf3d": "Continuar autenticação",
   "b21d1ed2a7aa12bc": "Editar comando",
@@ -38321,7 +38438,15 @@
   "46f452f48c809231": "Selecione as variantes que deseja remover. Você pode restaurá-las importando a extensão novamente.",
   "fb599b0210c389e2": "Você pode trazê-lo de volta a qualquer momento importando o arquivo JSON dele.",
   "1f359038826418ff": [
-    "Remover selecionados (",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Remover selecionado",
+        "other": "Remover selecionados"
+      }
+    ],
+    " (",
     [
       "count"
     ],
@@ -38351,17 +38476,22 @@
       }
     ]
   ],
-  "7d79f3ae32610465": [
-    {
-      "i": 1,
-      "v": "v"
-    },
+  "951641cc8515a07a": [
+    [
+      "enabled"
+    ],
     " de ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ativados"
+    [
+      "total"
+    ],
+    [
+      "enabled",
+      "plural",
+      {
+        "=1": " ativado",
+        "other": " ativados"
+      }
+    ]
   ],
   "101fae6e491fcc9e": "Acrescentado ao prompt de títulos de threads novos e regenerados.",
   "c8d5543577ecec87": "Redefinir as instruções de título da thread para o padrão",
@@ -38921,6 +39051,48 @@
         ]
       }
     ]
+  ],
+  "40215cd776297d87": "Mudar para a CLI do Codex",
+  "7227016328e58d3a": "Mude em poucos cliques e use a mesma conta.",
+  "2da3572558e5c856": "Mudar",
+  "029063c683ffe8dd": "Dispensar o aviso da CLI do Codex",
+  "821e98f9e709532d": "Atualize o T4 Code neste ambiente para mudar para a CLI do Codex.",
+  "cce0734cafc2cf92": "Conexão do ChatGPT",
+  "1450872c6fa58d25": "Volte se o login da CLI do Codex falhar ou usar a conta errada.",
+  "8f9036e4b9277d0d": "Voltar à conexão",
+  "8d8c9dea9a8009dd": "As threads em execução agora são interrompidas. O histórico das threads é mantido, e o Codex continua cada thread a partir de um resumo.",
+  "50cd3d540ba78f8e": [
+    "Mudar ",
+    [
+      "provider"
+    ],
+    " para a CLI?"
+  ],
+  "c8c7e5736a19a3d7": [
+    "O Codex usará o login da CLI do Codex em ",
+    [
+      "environment"
+    ],
+    ", que pode não ser ",
+    [
+      "email"
+    ],
+    " ou pode ser uma chave de API. Confira a conta após a mudança e faça login se necessário."
+  ],
+  "bae809ffe29d4294": [
+    "O Codex usará o login da CLI do Codex em ",
+    [
+      "environment"
+    ],
+    ", que pode ser outra conta ou uma chave de API. Confira a conta após a mudança e faça login se necessário."
+  ],
+  "75d24dfc61fcfbae": "Você pode voltar por esta página.",
+  "eba18fc603437205": [
+    "Voltar ",
+    [
+      "provider"
+    ],
+    " para a conexão do ChatGPT?"
   ],
   "5f56e603cfa1d39e": "Vários hosts correspondem a este destino SSH. Selecione o ambiente para editar os hosts dele.",
   "ab997b43212e2afa": "Este host de dispositivos não existe mais.",
@@ -39564,7 +39736,6 @@
       }
     ]
   ],
-  "edb38fdc9f7c97fa": "Rascunho não enviado",
   "90a349d827d1dcf5": "Descartar rascunho",
   "6595ad358d877e28": "Filtrar ambientes",
   "849be05c37ee95a4": "Soltar pastas exige o app desktop",
@@ -43595,9 +43766,9 @@
   ],
   "00e01016036ec853": "Notas desta parada",
   "21f01eabc7b5096e": "Tour de revisão",
-  "16d94435a8c5fa70": [
+  "d22a13ba4fc16aaf": [
     [
-      "total",
+      "reviewed",
       "plural",
       {
         "one": [

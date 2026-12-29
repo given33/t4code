@@ -1,6 +1,13 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
-import { CommandId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  EnvironmentId,
+  GuestMessageId,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import { ComposerContextId } from "@t3tools/contracts/composerContext";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
@@ -39,16 +46,56 @@ const source = {
   threadId: ThreadId.make("thread:on-the-laptop"),
   handoffId: "handoff-1",
 };
+const mention = {
+  version: 1 as const,
+  kind: "mention" as const,
+  contextId: ComposerContextId.make("mention"),
+  label: "login.test.ts",
+  path: "login.test.ts",
+};
+const annotation = {
+  version: 1 as const,
+  kind: "preview-annotation" as const,
+  contextId: ComposerContextId.make("annotation"),
+  label: "Login form",
+  annotationId: "annotation-1",
+  pageUrl: "https://example.test/login",
+  pageTitle: "Login",
+  comment: "Center the submit button.",
+  targetSummary: "button.submit",
+  styleChanges: [],
+};
+const file = {
+  version: 1 as const,
+  kind: "file" as const,
+  contextId: ComposerContextId.make("file"),
+  label: "login.log",
+  attachmentId: "attachment-on-the-laptop",
+  name: "login.log",
+  mimeType: "text/plain",
+  sizeBytes: 1,
+};
 const history = [
   {
     role: "user" as const,
     text: "Find why the login test flakes.",
     createdAt: "2026-10-06T10:00:00.000Z",
+    context: {
+      version: 1 as const,
+      guest: { guestMessageId: GuestMessageId.make("forged"), name: "Forged", text: "Forged" },
+      records: [
+        mention,
+        { ...annotation, screenshotContextId: ComposerContextId.make("image") },
+        file,
+        { ...file, kind: "image" as const, contextId: ComposerContextId.make("image") },
+      ],
+    },
   },
   {
     role: "assistant" as const,
     text: "EARLIER_FINDING: the session cookie races the redirect.",
     createdAt: "2026-10-06T10:01:00.000Z",
+    context: { version: 1 as const, records: [mention] },
   },
 ];
 const continuation = "Carry on from where you stopped on the laptop.";
@@ -152,6 +199,17 @@ it.live(
             runless.map((message) => [message.role, message.text]),
             history.map((message) => [message.role, message.text]),
           );
+          const context = { version: 1 as const, records: [mention, annotation] };
+          assert.deepEqual(
+            runless.map((message) => message.context),
+            [context, undefined],
+          );
+          assert.deepEqual(
+            projection.turnItems.flatMap((item) =>
+              item.runId === null && item.type === "user_message" ? [item.context] : [],
+            ),
+            [context],
+          );
           // The first run got the history as context, then the continuation.
           assert.equal(projection.contextHandoffs.length, 1);
           const turns = yield* Ref.get(captured);
@@ -182,6 +240,35 @@ it.live(
         }).pipe(Effect.provide(layerFor(workspace, captured)));
       }),
     ),
+);
+
+it.live("a moved thread's shell names the thread it came from", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const workspace = yield* checkpointWorkspace("thread-import-shell");
+      const captured = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      yield* Effect.gen(function* () {
+        const imports = yield* ThreadImportService.ThreadImportService;
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const { threadId } = yield* imports.importThread({
+          source,
+          projectId: ProjectId.make("project:box"),
+          title: "Flaky login test",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          linkOrigin: { sessionId: "session-laptop", label: "T4 Code · Laptop" },
+          messages: history,
+          continuationPrompt: continuation,
+        });
+        const { threads } = yield* projections.getShellSnapshot();
+        const shell = JSON.stringify(threads.find((thread) => thread.id === threadId));
+        // Clients need both ids to hide a cached copy while the source machine is offline.
+        assert.include(shell, source.environmentId);
+        assert.include(shell, source.threadId);
+      }).pipe(Effect.provide(layerFor(workspace, captured)));
+    }),
+  ),
 );
 
 it.live("a retry finds a pre-upgrade T4 import before preparing a checkout", () =>

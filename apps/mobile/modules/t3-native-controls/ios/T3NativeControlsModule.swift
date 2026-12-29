@@ -18,6 +18,8 @@ public final class T3NativeControlsModule: Module {
   private var finishedFilePreview: String?
   private let lowPowerModeLock = NSLock()
   private var lowPowerModeObserver: NSObjectProtocol?
+  /// Static because React Native hands every reloaded JS instance the original launch options.
+  @MainActor private static var consumedLaunchURL: String?
 
   public func definition() -> ModuleDefinition {
     Events("videoPlaybackChange", "imageViewerQuote", "lowPowerModeChange")
@@ -333,6 +335,15 @@ public final class T3NativeControlsModule: Module {
     }
     let bounds = windowScene.screen.coordinateSpace.bounds
     return bounds.width > bounds.height ? "landscape" : "portrait"
+  }
+
+  // Compares URLs because the dev launcher can load the app again with a new link.
+  @JS
+  @MainActor
+  func consumeLaunchURL(url: String) async -> Bool {
+    guard Self.consumedLaunchURL != url else { return false }
+    Self.consumedLaunchURL = url
+    return true
   }
 
   @JS

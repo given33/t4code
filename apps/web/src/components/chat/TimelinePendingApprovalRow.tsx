@@ -94,6 +94,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
               approval.requestKind !== "command" && "font-sans text-muted-foreground",
             )}
             data-approval-detail="complete"
+            aria-keyshortcuts="Space Shift+Space"
             tabIndex={0}
           >
             {normalizeApprovalDetail(approval.detail) ?? m(presentation.label)}

@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "9a958f6d15aecdc7fe17b4df7960f29003d7caf8",
-  "lastSyncedAt": "2026-12-28",
+  "lastSyncedUpstreamCommit": "2b1e60ddb0a3cbe750b2c99d14174761da03516b",
+  "lastSyncedAt": "2026-12-29",
   "lockDecisions": [
     {
       "lock": 31,
@@ -1060,6 +1060,11 @@
     {
       "sha": "6acd58e849",
       "reason": "Upstream v0.1.18 package.json version bump; T4 manages package/release versions exclusively in scripts/release-t4.ts."
+    },
+    {
+      "sha": "8cbf1b444b",
+      "pr": 67788,
+      "reason": "Touches SidebarNavigationSettings.tsx which is absent in T4 because #45136 is deferred."
     }
   ],
   "history": [
@@ -1361,6 +1366,17 @@
       "ported": 490,
       "verification": "All 36 touched workspaces typecheck with 0 TS errors; i18n:check OK (10 locales); check:t4-branding OK; check:t4-locks reviewed; check:t4-upstream-audit 0 behind; check-t4-sync-hygiene OK; desktop build 6/6; locale chunks match gt.config (no pl); isolated T3CODE_HOME server startup smoke healthy with migrations 1..191; targeted server/web/mobile/shared/relay/desktop tests green.",
       "notes": "Full sync of 505 upstream commits (490 ported: 293 clean unlocked + 25 clean lock-adjacent + 172 resolved across 4 balanced Gemini Neon workers with total weight 224.1 vs 859.4 on Dec 24; 11 auto-skipped redline/deferred [7 pure mobile-nitro, 1 mobile-nitro+i18n #66005 whose 9 mobile catalogs synced via sync:t4-i18n, 2 Read Aloud #66197/#67259, 1 release-desktop.yml #66755], 1 i18n-only, 2 net-zero cancelled-out #66778/#66815, 1 absent upstream release script #65872). Landed SQLite migrations 187..190 auto-mapped (+1) plus 191_LaunchNotices (#67080), Labs foldBackgroundUpdates (#63592 on shared work-log/threadFeed), Guest Links SharedThreadsSettings (#66787 across web/mobile/server), refused server updates & retryable provider update checks (#66385/#64432/#67360 adapted to T4 SettingsEnvironmentDetailRouteScreen), ACP streaming command output deltas & model-error command survival (#65904/#65747/#66724/#66894), Orchestrator delegated-wake holding / queue position / compaction retry / restart output recovery (#66328/#66470/#66580/#66786/#66922/#66995/#67005/#67315/#67045), relay SharedCache & ConnectProofRateLimiter (#67391/#67395 wired into T4 standalone.ts & accountAddresses.ts), Tailscale Serve httpsOwnsPort / stopped / shareable port (#66124/#66819/#66817), mobile Android theme & react-native-screens t3.64 (#67133/#66052), and @ model search space-continuation (#67051). Preserved all T4 locks including Lock #19 native Electron context menus (reverted #66789 desktop/contracts removal while keeping contextMenuFallback CSS/keyboard fixes)."
+    },
+    {
+      "date": "2026-12-29",
+      "range": "9a958f6d15..2b1e60ddb0",
+      "commits": 213,
+      "alreadyAbsorbed": 48,
+      "i18nOnly": 6,
+      "excludedOrDeferred": 9,
+      "ported": 150,
+      "verification": "t4-typecheck-diff 0 new errors across all 20 touched workspaces; i18n:check OK (10 locales, 0 untranslated); check:t4-branding OK; check:t4-locks reviewed; check:t4-upstream-audit 0 behind; desktop build 6/6 with locale manifest verified (no pl); isolated T3CODE_HOME server startup smoke HTTP 200; targeted web/mobile/server/shared/tailscale/contracts/provider-acp tests green.",
+      "notes": "Full sync of 213 upstream commits post Round 1+2 diff slimming (48 already absorbed via clean overnight presync, 110 clean auto-applied [101 unlocked + 9 clean lock-adjacent], 40 resolved across 3 lightweight Gemini Neon workers [weights 44.0 / 36.8 / 36.3; 51 conflict files], 8 auto-skipped redline, 6 i18n-only, 1 deferred SidebarNavigationSettings #67788). Landed vite-plus 1.12.0 & @effect/tsgo 0.80.0 (#65247 3x faster lint), react-native-screens 5.0.0-t3.65 (#63329) & react-native-svg Android arc crash fix (#64676), ChatGPT -> Codex CLI switch recommendation (#67562), unlisted/removed Connect machine route cleanup (#66790), SSH setup timeout fallback (#67553), direct endpoint stream discovery (#67407), terminal reveal from behind side panel (#68011), Antigravity long-inbox unread tracking (#67693/#67732), moved-thread handoff context & dedup (#67681/#67617), Sidebar unified status pills & rename survival (#67817/#67847), mobile long-prompt QuestionLayout (#67477) preserving Lock #40, single-assignee replace/clear (#67608), and @ mention typo suppression (#67639). Preserved all 52 T4 locks including Lock #5 compact iOS tab dock, Lock #7 sender-note default off, Lock #11 ACP without deferred-proxy, Lock #24 Magpie, and Lock #49 RealmGate."
     }
   ],
   "rangeNotes": {
@@ -1374,6 +1390,7 @@
     "9f19d7c660": "Range d5f7a2f8e6..9f19d7c660 (114 commits): 45 content-absorbed, 1 i18n-only, 5 excluded by policy (3 pure mobile-nitro #64714/#64172/#64612, absent audio-cpp #64449, release workflow #64448), #64336 usage-access deferred (missing #43948 foundation; Magpie Lock #24 supersedes), #58067 docs target absent. Server migration upstream 182_WorkflowStepMessage renumbered to T4 183 because T4 182 is RefreshEscapeSearchText. Full typecheck-diff 0 new errors across 11 workspaces; desktop build 6/6; isolated T3CODE_HOME serve smoke OK.",
     "07d2547b1d": "Range 9f19d7c660..07d2547b1d (97 commits): 55 clean-applied (49 unlocked + 6 lock-adjacent) in two checkpoints, 34 remaining resolved via pre-expand + 4 workers; 8 excluded by policy (4 pure mobile-nitro #64811/#65002/#64545/#64435, 4 CI-only #64678/#65056/#64028/#65197). Copilot SDK provider fully integrated; #64336 usageAccess remains excluded behind Magpie Lock #24, and the #64466 shared work-log/threadFeed + threadMessageJumpStep follow-up was subsequently completed on 2026-12-26. Typecheck-diff 0 new across 15 workspaces; desktop build 6/6; isolated T3CODE_HOME smoke OK.",
     "51985ebdc1": "Range 182530cb54..51985ebdc1 (271 commits, upstream v0.1.18): 171 clean-applied (159 unlocked + 12 lock-adjacent), 91 resolved via pre-expand + 4 balanced workers, 1 Polish i18n-only (#64817), 3 pure mobile-nitro (#65496/#65073/#65205), 5 excluded (6acd58e849 v0.1.18 bump, #65325 Read Aloud, #65181/#65168/#66010 upstream release CI). Server migrations 183..185 renumbered +1 to T4 184_DeletedThreadCleanupClaims, 185_LatestAuthoredMessageIndex, 186_FewerEventIndexWrites. Wrapped 2026 rebranded to T4 Code + T4 wordmark SVG and mobile bundle regenerated without deferred #64336 usageAccess.",
-    "b663429d68": "Range 51985ebdc1..b663429d68 (505 commits): 318 clean-applied (293 unlocked + 25 clean lock-adjacent), 172 resolved via pre-expand + 4 balanced workers (total weight 224.1), 11 auto-skipped redline/deferred (7 pure mobile-nitro, #66005 whose 9 mobile catalogs synced via sync:t4-i18n, #66197/#67259 Read Aloud, #66755 release-desktop.yml), 1 i18n-only, 2 net-zero cancelled-out (#66778/#66815), 1 absent release script (#65872). Upstream migrations 186..189 auto-mapped to T4 187..190 plus 191_LaunchNotices.ts (#67080). Preserved Lock #19 native Electron context menus across desktop/contracts/preload/web."
+    "b663429d68": "Range 51985ebdc1..b663429d68 (505 commits): 318 clean-applied (293 unlocked + 25 clean lock-adjacent), 172 resolved via pre-expand + 4 balanced workers (total weight 224.1), 11 auto-skipped redline/deferred (7 pure mobile-nitro, #66005 whose 9 mobile catalogs synced via sync:t4-i18n, #66197/#67259 Read Aloud, #66755 release-desktop.yml), 1 i18n-only, 2 net-zero cancelled-out (#66778/#66815), 1 absent release script (#65872). Upstream migrations 186..189 auto-mapped to T4 187..190 plus 191_LaunchNotices.ts (#67080). Preserved Lock #19 native Electron context menus across desktop/contracts/preload/web.",
+    "2b1e60ddb0": "Range 9a958f6d15..2b1e60ddb0 (213 commits): 48 already absorbed, 110 clean auto-applied (101 unlocked + 9 clean lock-adjacent), 40 resolved via pre-expand + 3 lightweight workers (weights 44.0 / 36.8 / 36.3), 8 auto-skipped redline, 6 i18n-only, 1 deferred (#67788 SidebarNavigationSettings). Landed vite-plus 1.12.0 + @effect/tsgo 0.80.0 (#65247), react-native-screens 5.0.0-t3.65 (#63329), react-native-svg Android patch (#64676), ChatGPT -> Codex CLI switch (#67562), unlisted Connect cleanup (#66790), SSH fallback (#67553), direct endpoint stream (#67407), terminal reveal (#68011), Antigravity long-inbox tracking (#67693/#67732), moved-thread handoff context (#67681/#67617), and mobile QuestionLayout (#67477)."
   }
 }

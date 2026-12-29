@@ -9174,6 +9174,7 @@
     ],
     " não está autenticado. Abra as configurações de Controle de versão para ver as instruções de configuração."
   ],
+  "49bebc42afdc9546": "O nome desta pasta termina com um caractere em branco que os caminhos de projeto não podem manter. Renomeie a pasta e selecione-a novamente.",
   "34edf13e0fbde802": "Informe o caminho de um projeto.",
   "4959f93cc44b0b17": "Caminhos no estilo Windows só são compatíveis com ambientes Windows.",
   "f1d1686e9329c118": "Caminhos relativos exigem um projeto ativo neste ambiente.",
@@ -9197,6 +9198,7 @@
   "ced6b5dc74e91b82": "O relay retornou o status de outro ambiente.",
   "283d4534fc9560c4": "O relay retornou o status de outro endpoint de ambiente.",
   "5363258747067212": "O relay retornou um descritor de outro ambiente.",
+  "3c36e0470d206591": "A sessão do T4 Connect não está disponível.",
   "324e032b346e5dd0": "A URL DPoP é inválida.",
   "bebb7714dd6b1312": "Dica: verifique se data e hora automáticas estão ativadas nos dois dispositivos e tente novamente.",
   "a0d101eb315155fe": "Dica: tente novamente. Se ainda falhar, a causa pode ser diferença de relógio; verifique se data e hora automáticas estão ativadas nos dois dispositivos.",
@@ -9383,6 +9385,7 @@
   "ebfa923fac85457b": "Entre no T4 Connect antes de vincular o T3 Chat.",
   "a905f0531e196ef3": "Entre no T4 Connect antes de desvincular o T3 Chat.",
   "175c42d3cfb3dd4e": "Entre no T4 Connect antes de adicionar ou rejeitar uma máquina.",
+  "b63d4751811bce1d": "Ele já foi removido ou vinculado novamente. Confira a lista atualizada e tente de novo.",
   "d5fb0fc42cab4368": "Entre no T4 Connect antes de carregar os dados do relay.",
   "7236a0676b011d2f": "Não foi possível carregar os dados do T4 Connect.",
   "3d04fa76db44a4c8": [
@@ -10760,6 +10763,66 @@
       "days"
     ],
     "d"
+  ],
+  "e48dba0e71d104c4": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": [
+          "Adiada, falta ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Adiada, faltam ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "1b43172eb12c288d": [
+    [
+      "hours",
+      "plural",
+      {
+        "one": [
+          "Adiada, falta ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Adiada, faltam ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
+  ],
+  "fcc134741bd4606a": [
+    [
+      "days",
+      "plural",
+      {
+        "one": [
+          "Adiada, falta ",
+          [
+            "remaining"
+          ]
+        ],
+        "other": [
+          "Adiada, faltam ",
+          [
+            "remaining"
+          ]
+        ]
+      }
+    ]
   ],
   "758efd84eae21704": [
     [
@@ -24160,12 +24223,6 @@
   "f10b3c4292c41962": "Despertar agora",
   "a3f19ba5f71bb931": "Reabrir",
   "21e816caa15266ba": "Adiada",
-  "c92b6506debbe40f": [
-    "Adiada, faltam ",
-    [
-      "time"
-    ]
-  ],
   "26eefc67379c4b39": "Concluída",
   "a94e98bb5f6ae323": "Despertada após o adiamento",
   "4a837115df4980bb": "Despertando...",
@@ -24623,7 +24680,15 @@
   ],
   "d16419640330f989": "Gerar títulos novamente",
   "0dd9c50df357f591": [
-    "Marcar como não lida (",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Marcar como não lida",
+        "other": "Marcar como não lidas"
+      }
+    ],
+    " (",
     [
       "count"
     ],

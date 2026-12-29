@@ -137,6 +137,8 @@ const makeHarness = Effect.fn("TestThreadAtoms.makeHarness")(function* (options?
     dismissedEnvironmentIds: yield* SubscriptionRef.make<ReadonlySet<EnvironmentId>>(new Set()),
     start: Effect.void,
     register: () => Effect.die("Unexpected environment registration"),
+    dropUnlisted: () => Effect.void,
+    unlisted: Effect.succeed([]),
     relayGeneration: Effect.succeed(0),
     assertKnownAddress: () => Effect.die("Unexpected address check"),
     reconcilePlatform: () => Effect.die("Unexpected environment reconciliation"),

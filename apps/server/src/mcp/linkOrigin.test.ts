@@ -424,8 +424,8 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       const [first] = delegated.messages;
       assert.isDefined(first);
       assert.equal(
-        withMessageSenderNote(first!, first!.text),
-        '[T3 Code: the agent in T3 thread "thread:laptop-parent" on linked environment "environment-laptop" sent this message, not the user.]\n\nDo the work.',
+        withMessageSenderNote(first!, first!.text, { mode: "default" }),
+        '[T4 Code: the agent in T3 thread "thread:laptop-parent" on linked environment "environment-laptop" sent this message, not the user. You are running on the machine it was sent to, not on that environment.]\n\nDo the work.',
       );
     }),
   );

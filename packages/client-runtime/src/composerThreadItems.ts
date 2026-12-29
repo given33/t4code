@@ -9,6 +9,7 @@ import { fileBasename } from "@t3tools/shared/path";
 import { scopedThreadKey } from "./environment/scoped.ts";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
 import {
+  filterWithoutMovedCopies,
   threadSearchSubject,
   type ThreadOpenLedger,
   type ThreadSearchShell,
@@ -67,7 +68,7 @@ export function matchComposerProjectItems(input: {
 
 export type ComposerThreadCandidate = ThreadSearchShell &
   Pick<EnvironmentThreadShell, "archivedAt" | "lineage"> &
-  Partial<Pick<EnvironmentThreadShell, "delegatedFrom" | "handoff">>;
+  Partial<Pick<EnvironmentThreadShell, "delegatedFrom" | "handoff" | "movedFrom">>;
 
 export interface ComposerThreadItem {
   readonly id: string;
@@ -75,6 +76,8 @@ export interface ComposerThreadItem {
   readonly thread: ScopedThreadRef;
   readonly label: string;
   readonly description: string;
+  /** Found only by allowing for a typo in the query. */
+  readonly matchedByTypo: boolean;
   readonly isBot?: boolean;
   readonly botSlug?: string;
   readonly botAvatar?: T4BotAvatar | null;
@@ -182,6 +185,7 @@ export function matchComposerBotItems(
       thread: { environmentId: candidate.environmentId, threadId: candidate.bot.threadId },
       label: candidate.bot.name,
       description,
+      matchedByTypo: false,
       isBot: true,
       ...(candidate.bot.slug ? { botSlug: candidate.bot.slug } : {}),
       botAvatar: candidate.bot.avatar ?? null,
@@ -226,7 +230,8 @@ export function matchComposerThreadItems(
     shell.environmentId === input.environmentId &&
     shell.lineage.parentThreadId === input.excludeThreadId &&
     shell.latestUserMessageAt !== null;
-  const candidates = input.shells.filter(
+  const candidates = filterWithoutMovedCopies(
+    input.shells,
     (shell) =>
       (shell.environmentId === input.environmentId ||
         input.linkedEnvironments.has(shell.environmentId)) &&
@@ -235,11 +240,15 @@ export function matchComposerThreadItems(
         scopedThreadKey({ environmentId: shell.environmentId, threadId: shell.id }),
       ) &&
       shell.archivedAt === null &&
-      shell.handoff?.state !== "departed" &&
       shell.delegatedFrom == null &&
       (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
   );
   const subject = input.threadOpens?.subject ?? threadSearchSubject;
+  const score = (shell: ComposerThreadCandidate, options: { readonly typos: boolean }) =>
+    scoreThreadSearch(query, subject(shell, null), input.now, {
+      ...options,
+      picks: false,
+    });
   const isCurrentEnvironment = (shell: ComposerThreadCandidate) =>
     shell.environmentId === input.environmentId;
   const matched =
@@ -252,14 +261,7 @@ export function matchComposerThreadItems(
                 getThreadSortTimestamp(left, "updated_at"),
           )
           .slice(0, COMPOSER_THREAD_RESULT_LIMIT)
-      : [
-          ...rankSearchItems(candidates, (shell, options) =>
-            scoreThreadSearch(query, subject(shell, null), input.now, {
-              ...options,
-              picks: false,
-            }),
-          ),
-        ]
+      : [...rankSearchItems(candidates, score)]
           .sort(
             (left, right) =>
               Math.min(threadMatchClass(right.match.quality), 2) -
@@ -289,6 +291,7 @@ export function matchComposerThreadItems(
         : machine === undefined
           ? resolve(msg({ context: "noun, search result type" })`Thread`)
           : resolve(msg`Thread on ${{ machine }}`),
+      matchedByTypo: query.length > 0 && score(shell, { typos: false }) === null,
     };
   });
 }
