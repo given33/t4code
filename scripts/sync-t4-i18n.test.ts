@@ -351,7 +351,7 @@ describe("sync-t4-i18n", () => {
     try {
       const git = (args: string[]) =>
         NodeChildProcess.execFileSync("git", args, { cwd: tmp, encoding: "utf8" });
-      git(["init"]);
+      git(["init", "--initial-branch=main"]);
       git(["config", "user.email", "test@example.com"]);
       git(["config", "user.name", "Test"]);
       NodeFS.writeFileSync(NodePath.join(tmp, "bad.json"), "{not-json", "utf8");

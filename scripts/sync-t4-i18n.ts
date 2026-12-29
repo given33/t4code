@@ -8,6 +8,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import { vitePlusCommand } from "./check-changed-command.ts";
 
 export type Catalog = Record<string, unknown>;
 
@@ -696,6 +697,14 @@ function main(): void {
       writeJsonFile(item.filePath, item.catalog);
     }
     console.log(item.logLine);
+  }
+
+  if (!dryRun && pendingWrites.length > 0) {
+    const [command, args] = vitePlusCommand([
+      "fmt",
+      ...pendingWrites.map(({ filePath }) => NodePath.relative(repoRoot, filePath)),
+    ]);
+    NodeChildProcess.execFileSync(command, args, { cwd: repoRoot, stdio: "inherit" });
   }
 
   if (orphanLocales.length > 0) {
