@@ -295,7 +295,11 @@ import {
   useEnabledEnvironmentLabelById,
 } from "./sidebar/t4/SidebarEnvironmentFilter";
 import { SidebarBotsRosterView, useSidebarBotItems } from "./sidebar/t4/SidebarBotsRosterView";
-import { useSidebarBotRoots, useSidebarDraftPromotion } from "./sidebar/t4/useSidebarT4Extensions";
+import {
+  useSidebarBotRoots,
+  useSidebarDraftPromotion,
+  useSidebarSearchDismiss,
+} from "./sidebar/t4/useSidebarT4Extensions";
 import {
   canConfigureThreadBot,
   openBotDutySheetForThread,
@@ -1984,6 +1988,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
     changeThreadSearch("");
   };
+  const searchActive = searchFocused || threadSearchQuery.length > 0;
+  useSidebarSearchDismiss(searchActive, threadSearchInputRef, clearSearchHistoryRef, () => {
+    setSearchFocused(false);
+    clearThreadSearch();
+  });
   const selectThreadSearchResult = useStableCallback((thread: EnvironmentThreadShell) => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
     const ref = scopeThreadRef(thread.environmentId, thread.id);
@@ -4019,6 +4028,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         )}
         fixedHeader={
           <SidebarGroup
+            data-sidebar-search-active={searchActive || undefined}
             className="z-[1]"
             onBlur={(event) => {
               const next = event.relatedTarget;

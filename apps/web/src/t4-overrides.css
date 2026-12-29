@@ -550,6 +550,11 @@ html
   min-height: 0;
 }
 
+/* Electron consumes clicks in window drag regions before the sidebar can dismiss search. */
+[data-sidebar="sidebar"]:has([data-sidebar-search-active]) .drag-region {
+  -webkit-app-region: no-drag;
+}
+
 /* ==================== Sidebar MachineStatusIcon Corner Dot Clip Fix ==================== */
 /* Upstream MachineStatusIcon offsets its corner dot with -bottom-0.5 + ring-1, extending 3px
    below the 14px icon so 16px overflow-hidden sidebar rows clip the bottom edge flat.
