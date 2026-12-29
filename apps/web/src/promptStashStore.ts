@@ -347,14 +347,7 @@ export const usePromptStashStore = create<PromptStashStoreState>()((set, get) =>
   if (storageIsDurable && typeof window !== "undefined") {
     window.addEventListener("storage", (event) => {
       if (event.key !== PROMPT_STASH_STORAGE_KEY && event.key !== null) return;
-      if (event.key === null || baseStashStorage.getItem(PROMPT_STASH_STORAGE_KEY) === null) {
-        unpersistedFinalizedEntryIds.clear();
-        usePromptStashStore.setState({ entries: [] });
-        return;
-      }
-      usePromptStashStore.setState((state) => ({
-        entries: latestEntries(state.entries),
-      }));
+      usePromptStashStore.setState((state) => ({ entries: latestEntries(state.entries) }));
     });
   }
 }
