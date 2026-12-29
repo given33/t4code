@@ -6,8 +6,7 @@ import {
   getQuestionTextPreview,
   userInputRequestQuestions,
 } from "@t3tools/client-runtime/work-log/user-input";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type OrchestrationV2ThreadReference,
@@ -27,6 +26,7 @@ import {
 import { t3ToolResultIndicatesFailure } from "@t3tools/client-runtime/t3ToolSummary";
 import {
   threadActionReference,
+  threadReadTarget,
   turnItemDetailRevision,
   turnItemNeedsDetailFetch,
 } from "@t3tools/client-runtime/work-log/item-detail";
@@ -62,7 +62,6 @@ import { observeResize } from "../../lib/observeResize";
 import { useQuietThreadShell } from "../../state/entities";
 import { useTurnItemDetail } from "../../state/queries";
 import {
-  threadReadTargetId,
   threadReadTargetTitle,
   workEntryDisplayLabel,
   workEntryReadOutput,
@@ -98,11 +97,10 @@ import {
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 
 export function useThreadReadTarget(entry: TimelineWorkEntry, environmentId: EnvironmentId) {
-  const rawThreadId = threadReadTargetId(entry);
-  const threadId = rawThreadId === null ? null : ThreadId.make(rawThreadId);
-  const shell = useQuietThreadShell(threadId ? scopeThreadRef(environmentId, threadId) : null);
+  const target = threadReadTarget(entry.structuredPayload, environmentId);
+  const shell = useQuietThreadShell(target?.ref ?? null);
   const title = threadReadTargetTitle(shell);
-  return threadId && title ? { threadId, title } : null;
+  return target && title ? { ...target.ref, title } : null;
 }
 
 const THREAD_READ_STATUSES = ["inProgress", "completed", "failed", "declined", "stopped"] as const;
@@ -149,18 +147,16 @@ export function threadReadLabel(
 
 export function ThreadReadLabel({
   label,
-  environmentId,
   linked,
 }: {
   label: NonNullable<ReturnType<typeof threadReadLabel>>;
-  environmentId: EnvironmentId;
   linked: boolean;
 }) {
   const dir = textDirection(label.title);
   const title = linked ? (
     <Link
       to="/$environmentId/$threadId"
-      params={{ environmentId, threadId: label.threadId }}
+      params={{ environmentId: label.environmentId, threadId: label.threadId }}
       dir={dir}
       className="min-w-0 truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       onClick={stopRowToggle}
@@ -766,11 +762,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                   <span className="shrink-0">{commandNotice.suffix}</span>
                 </>
               ) : threadLabel ? (
-                <ThreadReadLabel
-                  label={threadLabel}
-                  environmentId={ctx.activeThreadEnvironmentId}
-                  linked
-                />
+                <ThreadReadLabel label={threadLabel} linked />
               ) : (
                 threadNames.parts.map((part) =>
                   typeof part === "string" ? part : threadLink(part),

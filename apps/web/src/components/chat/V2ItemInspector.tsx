@@ -10,6 +10,7 @@ import type {
 } from "@t3tools/contracts/orchestrationV2";
 import {
   fileReadExcerpt,
+  fileSearchFailureText,
   isJsonToolText,
   toolCallLines,
   turnItemDetailRevision,
@@ -377,6 +378,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
     item.type === "file_change" && (item.additions !== undefined || item.deletions !== undefined);
   const rowNamesFile =
     filePaths?.filePath != null && labelNamesFile(props.rowLabel ?? "", filePaths.filePath);
+  const fileSearchFailure = item.type === "file_search" ? fileSearchFailureText(item) : null;
   const outputState = fetched.output;
   useInitialOutputReady(streamsOutput || outputState.pending, props.onInitialOutputReady);
   const showsOutputStatus =
@@ -496,7 +498,11 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
         <div className={cn("text-foreground/85", monoClassName)}>{item.patterns.join("\n")}</div>
       ) : null}
 
-      {item.type === "file_search" && item.results?.length ? (
+      {fileSearchFailure ? (
+        <pre className={cn("max-h-80 overflow-auto text-destructive", monoClassName)}>
+          {fileSearchFailure}
+        </pre>
+      ) : item.type === "file_search" && item.results?.length ? (
         <FileSearchResults
           pattern={item.pattern}
           results={item.results}
