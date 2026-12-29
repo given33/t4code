@@ -50,16 +50,17 @@ export function useMobileRememberedSecret(input: {
   const [remember, setRemember] = useState(() => candidate?.defaultRemember ?? false);
   const usingRemembered = input.source === null && rememberedMatch !== null && !enterManually;
 
+  const { inFlight: inFlightRef } = input;
   const handleForget = async () => {
-    if (rememberedMatch === null || input.inFlight.current) return;
-    input.inFlight.current = true;
+    if (rememberedMatch === null || inFlightRef.current) return;
+    inFlightRef.current = true;
     input.setSubmitting(true);
     input.setError(null);
     const result = await forgetRemembered({
       environmentId: input.environmentId,
       input: { key: rememberedMatch.key },
     }).finally(() => {
-      input.inFlight.current = false;
+      inFlightRef.current = false;
       input.setSubmitting(false);
     });
     if (result._tag === "Success") {

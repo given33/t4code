@@ -5,7 +5,6 @@ import * as Atom from "effect/reactivity/Atom";
 import {
   resolveRememberedSecretCandidate,
   type RememberedSecretCandidate,
-  type SecretRequestItem,
   type SecretRequestReply,
 } from "../secretRequest.ts";
 
@@ -57,10 +56,4 @@ export function resolveRememberedSecretSubmitReply(input: {
     values: input.values,
     remember: input.candidate !== null && input.remember,
   };
-}
-
-export function resolveSecretRequestRememberCandidate(
-  item: SecretRequestItem,
-): RememberedSecretCandidate | null {
-  return resolveRememberedSecretCandidate(item);
 }
