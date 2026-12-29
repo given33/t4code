@@ -16056,14 +16056,10 @@
   "1ac0a33e46c63241": "Bot konnte nicht erstellt werden",
   "003bdc5f014b9d4d": "Bot-Dienst konnte nicht aktiviert werden",
   "eeb82421c89cc2dd": "Spezialist eingestellt, aber der Sentinel konnte nicht gestartet werden",
-  "52b69f10094802ff": "Bot gespeichert, aber der benutzerdefinierte Avatar wurde nicht gespeichert",
-  "0aa6114b46490f9a": "Aktualisiere diese Umgebung, um benutzerdefinierte Bot-Avatare zu speichern.",
   "7a9564a22c54914d": "Host-Gerät",
   "be14682c7770a486": "Startvorlage",
-  "26e6266efaa81697": "Identität & Avatar",
-  "ebc273ce9edfffd0": "Avatar auswählen",
+  "e408c57aea8cdeb9": "Identität",
   "07c24a2e1c6489bc": "Bot-Name (z. B. Release-Assistent)",
-  "6b7329a83616b990": "Avatar",
   "aec1e5624516f62b": "Kurzname",
   "694a0a4d9edc1b90": "Kurze Rollenbeschreibung (optional)",
   "e9c4c3d028af2ffb": "Projektbereich",
@@ -16109,16 +16105,6 @@
   "69e135bb982d8c8b": "Letzte Zusammenfassungen",
   "f809264e08dbdbe2": "Global",
   "b31dec8344ccab3f": "Projekt-Bots",
-  "9f218771174cc38d": "Monogramm",
-  "e09dc9abf5a783d0": [
-    [
-      "count"
-    ],
-    " Avatare"
-  ],
-  "595ae41f5ab47421": "Text oder Emoji",
-  "836a837548b18196": "Zufällig",
-  "764401b752ff9b17": "Standardfarbe",
   "b95d1b796e53bf8f": "Browser schließen",
   "08155183d8929aa3": "Zurück",
   "31e04598b19a2d2d": "Adresse",
@@ -21250,6 +21236,7 @@
   "d695e7034750736c": "Wähle aus, welche Bereiche in der Navigationsleiste erscheinen und in welcher Reihenfolge. Pull Requests und Issues teilen sich einen Platz, wenn beide sichtbar sind. Einstellungen bleibt immer zuletzt. Auf diesem Gerät gespeichert.",
   "55e1dbf06069a49a": "Tab-Reihenfolge",
   "2d1af586539c9b77": "Ausgeblendet",
+  "db7456b10638f221": "Automatisch ausgeblendet (keine Bots)",
   "c24691e6afa1a7da": [
     "Geteilt mit ",
     [
@@ -22252,6 +22239,9 @@
   "330452831840724c": "Umgebungsübergreifend",
   "5c596848e31e0797": "Standards für automatisches Erledigen anwenden",
   "557a6e22489fb58d": "Bereich „In Arbeit“",
+  "d7b3eb809150194e": "Position des Arbeitsbereichs",
+  "69e96dad1074204d": "Oben",
+  "b266af5ba2f74dba": "Unten",
   "bd96d1be6b0a3e4e": "Neue Threads",
   "9b342b6e545956b2": "Letztes Projekt verwenden",
   "79f104850584367f": "Neue Threads im zuletzt auf diesem Gerät verwendeten Projekt starten.",
@@ -24330,6 +24320,7 @@
   "a49ef781dc54ea85": "Ziel kopieren",
   "b647f53a6b1b9128": "Symbol",
   "99787fcc8906b220": "Emoji",
+  "9f218771174cc38d": "Monogramm",
   "aa0df4eab06f5182": "Buchstaben",
   "8e13d7c081a05ceb": "Gruppe bearbeiten",
   "908656813038aaad": "Symbol entfernen",
@@ -25079,6 +25070,29 @@
   "52faf41995975ee3": "Fertig",
   "ceaaa8a697aee9fd": "Ziel",
   "b4ed06cfd051c3f4": "Thread wecken",
+  "5353e855cb7d596e": "Abgeschlossen",
+  "6905df6ac0664289": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " abgeschlossener Thread"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " abgeschlossene Threads"
+        ]
+      }
+    ]
+  ],
+  "39aba18714b768c1": "Klappt die abgeschlossenen Threads ein.",
+  "73cde88db5edbc34": "Klappt die abgeschlossenen Threads aus.",
   "d5b0e09ba936e07b": "In Arbeit",
   "d6b473a058bd2034": [
     [
@@ -25149,6 +25163,7 @@
   "e7de49df44a55333": "Verwerfen",
   "4eee0e126aaba815": "Aufgeweckt-Hinweis schließen",
   "3b5b5a99c61ce092": "Aufgeweckt",
+  "3464abb250025c1e": "Zuletzt",
   "84efc629c189806a": [
     [
       "project"
@@ -25301,6 +25316,7 @@
     " zurückgestellt wird"
   ],
   "21b356f469c39669": "Ungelesen",
+  "4a3dbd3d6c19737d": "Bot",
   "aee6ee218f9a6d73": "Hebt die Auswahl dieses Threads auf.",
   "7e2ae05570ad9a39": "Wählt diesen Thread aus.",
   "898d04352debc06e": "Öffnet den Thread",

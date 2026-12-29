@@ -111,6 +111,7 @@ function ActivityContent({ result }: { readonly result: T4BotAskResult | T4BotCo
           >
             <BotAvatarBadge
               name={result.botName}
+              environmentId={result.environmentId}
               avatar={bot?.avatar}
               avatarText={bot?.avatarText}
               avatarColor={bot?.avatarColor}
@@ -205,11 +206,12 @@ function ReceivedTask({
       {sender ? (
         <BotAvatarBadge
           name={sender.name}
+          environmentId={task.senderEnvironmentId ?? environmentId}
           avatar={sender.avatar}
           avatarText={sender.avatarText}
           avatarColor={sender.avatarColor}
           seed={sender.threadId}
-          size="sm"
+          size="md"
         />
       ) : (
         <ArrowDownLeftIcon className="size-4 shrink-0 text-muted-foreground" />

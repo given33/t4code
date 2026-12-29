@@ -100,8 +100,10 @@ import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColu
 import { useThreadRowLayout, useThreadSwipes } from "./thread-row-layout";
 import {
   renderThreadListProjectFolderRow,
+  ThreadListCompletedShelfHeader,
   ThreadListGroupHeader,
   ThreadListPendingRow,
+  ThreadListRecentSectionDivider,
   ThreadListRow,
   ThreadListSettledShelfHeader,
   ThreadListShowMoreRow,
@@ -350,14 +352,17 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     setSettledVisibleCount((count) => count + THREAD_LIST_SETTLED_PAGE_COUNT);
   const {
     loaded: shelfPreferencesLoaded,
+    completedShelfExpanded,
     settledShelfExpanded,
     snoozedShelfExpanded,
     workingShelfEnabled,
+    workingShelfPosition,
     workingShelfExpanded,
     boringSidebarEnabled,
     collapsedProjectFolderKeys,
     toggledGroupKeys,
     toggleThreadGroup,
+    toggleCompletedShelf,
     toggleSettledShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,
@@ -447,7 +452,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     pendingOrder,
     shelfPreferencesLoaded,
     workingShelfEnabled,
+    workingShelfPosition,
     workingShelfExpanded,
+    completedShelfExpanded,
     projectFolders,
     snoozedShelfExpanded,
     settledShelfExpanded,
@@ -487,7 +494,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           },
         ]
       : threadListItems;
-  const listItems: readonly SidebarListItem[] = insertThreadListShelfSpacer(baseListItems);
+  const listItems: readonly SidebarListItem[] = insertThreadListShelfSpacer(baseListItems, {
+    includeWorkingShelf: workingShelfPosition !== "top",
+  });
   const iosListPaddingBottom = Math.max(noticeClearance, Math.max(insets.bottom, 16) + 16);
   const androidListPaddingBottom = Math.max(
     // The list ends this inset above the bottom the notice measures from.
@@ -790,6 +799,18 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           onToggleShowAll: toggleProjectFolderShowAll,
           pane: "sidebar",
         });
+      case "list-completed-shelf":
+        return (
+          <ThreadListCompletedShelfHeader
+            count={item.count}
+            disabled={item.disabled}
+            expanded={item.expanded}
+            onToggle={toggleCompletedShelf}
+            pane="sidebar"
+          />
+        );
+      case "list-recent-section":
+        return <ThreadListRecentSectionDivider pane="sidebar" />;
       case "list-working-shelf":
         return (
           <ThreadListWorkingShelfHeader

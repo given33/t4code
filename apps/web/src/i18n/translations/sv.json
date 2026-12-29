@@ -43888,6 +43888,10 @@
   "31b6579842432f03": "Task board",
   "0abbf2c9b945c872": "Project todos",
   "17ca37de24a66141": "Stoppa uppgift",
+  "d69c6e30e00e038a": "Projektavatar",
+  "71a4acc8ac96d580": "Anpassad ikon",
+  "cf7b8ca487921c48": "Följer automatiskt projektets ikon",
+  "3c38591c59a6e1e5": "Delas med projekt- och gruppikoner",
   "e09dc9abf5a783d0": [
     [
       "count"
@@ -43895,8 +43899,12 @@
     " avatarer"
   ],
   "595ae41f5ab47421": "Text eller emoji",
+  "2b632d45c366f7de": "Avatarkälla",
   "764401b752ff9b17": "Standardfärg",
   "a5ca1582e1a203a9": "Slumpa",
+  "f04d66648c9ae328": "Avatarer",
+  "5093e3f968a3d818": "Inga projekt finns tillgängliga på den här enheten ännu.",
+  "faee8753f234a40b": "Läser in ikoner...",
   "3d4100a88648be13": [
     [
       "count"

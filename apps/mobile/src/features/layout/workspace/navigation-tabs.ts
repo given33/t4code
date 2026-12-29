@@ -12,6 +12,7 @@ import {
 } from "./navigation-tab-order";
 import type { AppSymbolName } from "../../../components/ui/AppSymbol";
 import { mobilePreferencesAtom } from "../../../state/preferences";
+import { mobileBotRootsAtom } from "../../../state/proactiveBots";
 import { PullRequestGlyph } from "../../pull-requests/pullRequestGlyphs";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { resolveWorkspaceTabOrder } from "./workspace-tabs-state";
@@ -54,8 +55,14 @@ export function useUserHiddenNavigationTabs() {
 export function useHiddenNavigationTabs() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const selected = useWorkspaceTabs()?.state.selectedTab ?? "threads";
+  const hasBots = useAtomValue(mobileBotRootsAtom).size > 0;
   const saved = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
-  return effectiveHiddenNavigationTabs(saved?.hiddenNavigationTabs, selected, saved?.sharedSlotTab);
+  return effectiveHiddenNavigationTabs(
+    saved?.hiddenNavigationTabs,
+    selected,
+    saved?.sharedSlotTab,
+    { hasBots },
+  );
 }
 
 export function useEnabledNavigationTabs() {

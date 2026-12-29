@@ -32,12 +32,17 @@ export function effectiveHiddenNavigationTabs(
   savedHidden: readonly unknown[] | undefined,
   selected: NavigationTab,
   sharedSlotTab: unknown,
+  options?: { readonly hasBots?: boolean },
 ): readonly NavigationTab[] {
   const userHidden = navigationCustomizationAvailable()
     ? resolveHiddenNavigationTabs(savedHidden)
     : [];
   const absentee = sharedSlotAbsentee(selected, sharedSlotTab, userHidden);
-  return absentee === null ? userHidden : [...userHidden, absentee];
+  const hidden = absentee === null ? userHidden : [...userHidden, absentee];
+  if (options?.hasBots === false && selected !== "bots" && !hidden.includes("bots")) {
+    return [...hidden, "bots"];
+  }
+  return hidden;
 }
 
 export function navigationCustomizationAvailable(

@@ -43964,6 +43964,10 @@
   "31b6579842432f03": "Task board",
   "0abbf2c9b945c872": "Project todos",
   "17ca37de24a66141": "Parar tarefa",
+  "d69c6e30e00e038a": "Avatar do projeto",
+  "71a4acc8ac96d580": "Ícone personalizado",
+  "cf7b8ca487921c48": "Acompanha automaticamente o ícone deste projeto",
+  "3c38591c59a6e1e5": "Compartilhado com os ícones de projetos e grupos",
   "e09dc9abf5a783d0": [
     [
       "count"
@@ -43971,8 +43975,12 @@
     " avatares"
   ],
   "595ae41f5ab47421": "Texto ou emoji",
+  "2b632d45c366f7de": "Origem do avatar",
   "764401b752ff9b17": "Cor padrão",
   "a5ca1582e1a203a9": "Aleatório",
+  "f04d66648c9ae328": "Avatares",
+  "5093e3f968a3d818": "Nenhum projeto disponível neste dispositivo ainda.",
+  "faee8753f234a40b": "Carregando ícones...",
   "3d4100a88648be13": [
     [
       "count"

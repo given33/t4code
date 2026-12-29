@@ -1,4 +1,5 @@
 import { renderBotWinkfoldSvg } from "@t3tools/client-runtime/t4/bot-avatar";
+import { groupIconSvg } from "@t3tools/client-runtime/thread-group-editor";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
@@ -7,12 +8,12 @@ import { Platform, View } from "react-native";
 import Svg, { Rect, SvgXml, Text } from "react-native-svg";
 import { useResolveClassNames } from "uniwind";
 
-import { AVATAR_SURFACE_CLASSES, type botChipGlyph } from "../lib/botAvatar";
+import { AVATAR_SURFACE_CLASSES, type BotChipIcon } from "../lib/botAvatar";
 import { countGlyphs, projectIconColorClassNames, type ProjectIconGlyph } from "../lib/projectIcon";
 
 const TILE_SIZE = 48;
 
-type ChipGlyph = ProjectIconGlyph | ReturnType<typeof botChipGlyph>;
+type ChipGlyph = ProjectIconGlyph | Exclude<BotChipIcon, { readonly kind: "favicon" }>;
 
 interface PendingTile {
   readonly key: string;
@@ -118,7 +119,13 @@ function GlyphCapture(props: { readonly tile: PendingTile }) {
             avatarId: glyph.avatarId,
             bgColor: glyph.bgColor,
             size: TILE_SIZE,
+            rounded: true,
           })}
+          override={{ ref: capture, width: TILE_SIZE, height: TILE_SIZE }}
+        />
+      ) : glyph.kind === "lucide-icon" ? (
+        <SvgXml
+          xml={groupIconSvg(glyph.icon)}
           override={{ ref: capture, width: TILE_SIZE, height: TILE_SIZE }}
         />
       ) : (

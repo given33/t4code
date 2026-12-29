@@ -1,3 +1,5 @@
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectIconOverride } from "@t3tools/contracts/project";
 import {
   T4_BOT_WINKFOLD_PACKS,
   type T4BotAvatar,
@@ -246,12 +248,20 @@ export type ResolvedBotAvatarDisplay =
       readonly bgColor: string | null;
     }
   | {
+      readonly kind: "project";
+      readonly projectId: ProjectId;
+    }
+  | {
+      readonly kind: "icon";
+      readonly icon: ProjectIconOverride;
+    }
+  | {
       readonly kind: "monogram";
     };
 
 /**
  * Resolves what avatar to render for a Bot.
- * Explicit Winkfold or Monogram choices always win; legacy Bots without an explicit
+ * Explicit Project, Icon, Winkfold, or Monogram choices always win; legacy Bots without an explicit
  * avatar keep custom monogram text if set, otherwise receive a deterministic Winkfold face.
  */
 export function resolveBotAvatarDisplay(input: {
@@ -262,6 +272,12 @@ export function resolveBotAvatarDisplay(input: {
 }): ResolvedBotAvatarDisplay {
   if (input.avatar?.kind === "monogram") {
     return { kind: "monogram" };
+  }
+  if (input.avatar?.kind === "project") {
+    return { kind: "project", projectId: input.avatar.projectId };
+  }
+  if (input.avatar?.kind === "icon") {
+    return { kind: "icon", icon: input.avatar.icon };
   }
   if (input.avatar?.kind === "winkfold" && isValidBotWinkfoldAvatarId(input.avatar.avatarId)) {
     return {
@@ -362,6 +378,7 @@ export function renderBotWinkfoldSvg(options: {
   readonly avatarId: string;
   readonly bgColor?: string | null | undefined;
   readonly size?: number | undefined;
+  readonly rounded?: boolean | undefined;
 }): string {
   const size = options.size ?? 44;
   const item = ART_BY_ID.get(options.avatarId) ?? ART_BY_ID.get("bloom/wink") ?? ALL_AVATAR_ART[0]!;
@@ -369,11 +386,12 @@ export function renderBotWinkfoldSvg(options: {
   const explicitBg = normalizeSafeBotBgColor(options.bgColor);
   const effectiveBg =
     explicitBg ?? (pack === "pixels" ? defaultPixelBackdropForAvatarId(item.id) : null);
-  const cacheKey = `${item.id}|${effectiveBg ?? ""}|${size}`;
+  const rounded = options.rounded === true && pack !== "stamps";
+  const cacheKey = `${item.id}|${effectiveBg ?? ""}|${size}|${rounded ? "squircle" : "square"}`;
   const cached = svgCache.get(cacheKey);
   if (cached !== undefined) return cached;
 
-  const shape = pack === "stamps" ? "auto" : "square";
+  const shape = pack === "stamps" ? "auto" : rounded ? "squircle" : "square";
   const colorProps =
     effectiveBg === null
       ? {}
@@ -402,9 +420,11 @@ export function renderBotWinkfoldDataUri(options: {
   readonly avatarId: string;
   readonly bgColor?: string | null | undefined;
   readonly size?: number | undefined;
+  readonly rounded?: boolean | undefined;
 }): string {
   const size = options.size ?? 44;
-  const cacheKey = `${options.avatarId}|${normalizeSafeBotBgColor(options.bgColor) ?? ""}|${size}`;
+  const rounded = options.rounded === true;
+  const cacheKey = `${options.avatarId}|${normalizeSafeBotBgColor(options.bgColor) ?? ""}|${size}|${rounded ? "1" : "0"}`;
   const cached = dataUriCache.get(cacheKey);
   if (cached !== undefined) return cached;
   const svg = renderBotWinkfoldSvg(options);

@@ -80,18 +80,19 @@ export function MobileBotHeader(props: {
       accessibilityRole="button"
       accessibilityLabel={`${bot.name}, ${detail}, ${gt`Bot Settings`}`}
       onPress={props.onPress}
-      className="max-w-full flex-row items-center gap-2 active:opacity-60"
+      className="max-w-full flex-row items-center gap-2.5 active:opacity-60"
     >
       <MobileBotAvatar
         name={bot.name}
+        environmentId={thread.environmentId}
         avatar={bot.avatar}
         avatarText={bot.avatarText}
         avatarColor={bot.avatarColor}
         seed={thread.id}
-        size="xs"
+        size="sm"
         statusTone={status}
       />
-      <View className="min-w-0 shrink">
+      <View className="min-w-0 shrink gap-0.5">
         <Text numberOfLines={1} className="font-t3-semibold text-sm text-foreground">
           {bot.name}
         </Text>
@@ -299,6 +300,7 @@ export function MobileBotInboxDecisionCard(props: {
             <MobileBotAvatar
               name={card.botName}
               seed={item.botThreadId}
+              environmentId={card.environmentId}
               avatar={bot?.avatar}
               avatarText={bot?.avatarText}
               avatarColor={bot?.avatarColor}

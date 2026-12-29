@@ -115,10 +115,11 @@ function BotReportRow({
         <MobileBotAvatar
           name={bot.name}
           seed={bot.threadId}
+          environmentId={environmentId}
           avatar={bot.avatar}
           avatarText={bot.avatarText}
           avatarColor={bot.avatarColor}
-          size="md"
+          size="row"
           statusTone={record.dutyStatus}
         />
         <View className="min-w-0 flex-1 gap-0.5">

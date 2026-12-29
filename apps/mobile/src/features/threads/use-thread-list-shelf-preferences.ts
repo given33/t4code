@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toggleThreadGroupCollapse } from "@t3tools/client-runtime/state/thread-groups";
 import type { ThreadListGroupHeading } from "@t3tools/client-runtime/state/thread-list";
+import {
+  resolveCompletedShelfExpanded,
+  resolveWorkingShelfExpanded,
+  resolveWorkingShelfPosition,
+} from "@t3tools/client-runtime/t4/top-shelves";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMemo } from "react";
 
@@ -15,9 +20,12 @@ export function useThreadListShelfPreferences() {
     loaded && preferencesResult.value.threadListSnoozedShelfExpanded === true;
   const settledShelfExpanded =
     loaded && preferencesResult.value.threadListSettledShelfExpanded === true;
+  const completedShelfExpanded = !loaded || resolveCompletedShelfExpanded(preferencesResult.value);
   const workingShelfEnabled = loaded && preferencesResult.value.workingShelfEnabled !== false;
-  const workingShelfExpanded =
-    loaded && preferencesResult.value.threadListWorkingShelfExpanded === true;
+  const workingShelfPosition = loaded
+    ? resolveWorkingShelfPosition(preferencesResult.value.workingShelfPosition)
+    : "top";
+  const workingShelfExpanded = loaded && resolveWorkingShelfExpanded(preferencesResult.value);
   const boringSidebarEnabled = loaded && preferencesResult.value.boringSidebarEnabled === true;
   const collapsedFolders = loaded
     ? preferencesResult.value.threadListCollapsedProjectFolders
@@ -46,12 +54,24 @@ export function useThreadListShelfPreferences() {
       }),
     });
   };
-  const toggleWorkingShelf = () => {
+  const toggleCompletedShelf = () => {
     if (!loaded) return;
     void savePreferences({
       transform: (current) => ({
-        threadListWorkingShelfExpanded: current.threadListWorkingShelfExpanded !== true,
+        threadListCompletedShelfExpanded: !resolveCompletedShelfExpanded(current),
       }),
+    });
+  };
+  const toggleWorkingShelf = () => {
+    if (!loaded) return;
+    void savePreferences({
+      transform: (current) => {
+        const position = resolveWorkingShelfPosition(current.workingShelfPosition);
+        return {
+          workingShelfPosition: position,
+          threadListWorkingShelfExpanded: !resolveWorkingShelfExpanded(current),
+        };
+      },
     });
   };
   const toggleProjectFolder = (folderKey: string) => {
@@ -80,14 +100,17 @@ export function useThreadListShelfPreferences() {
 
   return {
     loaded,
+    completedShelfExpanded,
     settledShelfExpanded,
     snoozedShelfExpanded,
     workingShelfEnabled,
+    workingShelfPosition,
     workingShelfExpanded,
     boringSidebarEnabled,
     collapsedProjectFolderKeys,
     toggledGroupKeys,
     toggleThreadGroup,
+    toggleCompletedShelf,
     toggleSettledShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,

@@ -1334,6 +1334,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
       badge: token.badge,
       comment: token.comment,
       icon: icon,
+      clipsIcon: token.tintsIcon != true,
       color: color,
       textColor: textColor,
       font: chipFont
@@ -1370,6 +1371,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     badge: String?,
     comment: String?,
     icon: UIImage?,
+    clipsIcon: Bool,
     color: UIColor,
     textColor: UIColor,
     font: UIFont
@@ -1461,7 +1463,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
       let format = UIGraphicsImageRendererFormat.preferred()
       format.opaque = false
       let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format)
-      return renderer.image { _ in
+      return renderer.image { context in
         if let badgeAttr {
           let badgeRect = CGRect(
             x: padding,
@@ -1479,9 +1481,8 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
             )
           )
         } else if let icon {
-          icon.draw(
-            in: CGRect(x: padding, y: (height - iconSide) / 2, width: iconSide, height: iconSide)
-          )
+          let iconRect = CGRect(x: padding, y: (height - iconSide) / 2, width: iconSide, height: iconSide)
+          Self.drawChipIcon(icon, in: iconRect, clipRounded: clipsIcon, context: context.cgContext)
         }
         quoteAttr.draw(
           in: CGRect(x: padding + leadingSlot, y: 0, width: quoteWidth, height: height)
@@ -1523,17 +1524,32 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     let format = UIGraphicsImageRendererFormat.preferred()
     format.opaque = false
     let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format)
-    return renderer.image { _ in
+    return renderer.image { context in
       if let icon {
-        icon.draw(
-          in: CGRect(x: padding, y: (height - iconSide) / 2, width: iconSide, height: iconSide)
-        )
+        let iconRect = CGRect(x: padding, y: (height - iconSide) / 2, width: iconSide, height: iconSide)
+        Self.drawChipIcon(icon, in: iconRect, clipRounded: clipsIcon, context: context.cgContext)
       }
       // Exactly the measured width: a spare pixel here would let a capped label draw past
       // the cap instead of truncating inside it.
       attributedLabel.draw(
         in: CGRect(x: padding + leadingSlot, y: 0, width: labelWidth, height: height)
       )
+    }
+  }
+
+  private static func drawChipIcon(
+    _ icon: UIImage,
+    in rect: CGRect,
+    clipRounded: Bool,
+    context: CGContext
+  ) {
+    if clipRounded {
+      context.saveGState()
+      UIBezierPath(roundedRect: rect, cornerRadius: rect.width * 0.24).addClip()
+      icon.draw(in: rect)
+      context.restoreGState()
+    } else {
+      icon.draw(in: rect)
     }
   }
 

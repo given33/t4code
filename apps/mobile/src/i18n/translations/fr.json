@@ -16057,14 +16057,10 @@
   "1ac0a33e46c63241": "Impossible de créer le Bot",
   "003bdc5f014b9d4d": "Impossible d'activer la mission du Bot",
   "eeb82421c89cc2dd": "Spécialiste embauché, mais la sentinelle n’a pas pu démarrer",
-  "52b69f10094802ff": "Bot enregistré, mais l'avatar personnalisé n'a pas été enregistré",
-  "0aa6114b46490f9a": "Mettez à jour cet environnement pour enregistrer les avatars de Bot personnalisés.",
   "7a9564a22c54914d": "Appareil hôte",
   "be14682c7770a486": "Modèle de départ",
-  "26e6266efaa81697": "Identité et avatar",
-  "ebc273ce9edfffd0": "Choisir un avatar",
+  "e408c57aea8cdeb9": "Identité",
   "07c24a2e1c6489bc": "Nom du bot (ex. Assistant de publication)",
-  "6b7329a83616b990": "Avatar",
   "aec1e5624516f62b": "Nom court",
   "694a0a4d9edc1b90": "Brève description du rôle (facultatif)",
   "e9c4c3d028af2ffb": "Projets associés",
@@ -16110,16 +16106,6 @@
   "69e135bb982d8c8b": "Résumés récents",
   "f809264e08dbdbe2": "Global",
   "b31dec8344ccab3f": "Bots de projet",
-  "9f218771174cc38d": "Monogramme",
-  "e09dc9abf5a783d0": [
-    [
-      "count"
-    ],
-    " avatars"
-  ],
-  "595ae41f5ab47421": "Texte ou emoji",
-  "836a837548b18196": "Aléatoire",
-  "764401b752ff9b17": "Couleur par défaut",
   "b95d1b796e53bf8f": "Fermer le navigateur",
   "08155183d8929aa3": "Précédent",
   "31e04598b19a2d2d": "Adresse",
@@ -21298,6 +21284,7 @@
   "d695e7034750736c": "Choisissez les sections affichées dans la barre de navigation et leur ordre. Les pull requests et les tickets partagent un emplacement lorsque les deux sont affichés. Réglages reste toujours en dernier. Enregistré sur cet appareil.",
   "55e1dbf06069a49a": "Ordre des onglets",
   "2d1af586539c9b77": "Masqué",
+  "db7456b10638f221": "Masqué automatiquement (aucun bot)",
   "c24691e6afa1a7da": [
     "Partagé avec ",
     [
@@ -22295,6 +22282,9 @@
   "330452831840724c": "Entre environnements",
   "5c596848e31e0797": "Appliquer les valeurs par défaut de clôture automatique",
   "557a6e22489fb58d": "Section En cours",
+  "d7b3eb809150194e": "Position de la section En cours",
+  "69e96dad1074204d": "Haut",
+  "b266af5ba2f74dba": "Bas",
   "bd96d1be6b0a3e4e": "Nouveaux fils",
   "9b342b6e545956b2": "Utiliser le dernier projet",
   "79f104850584367f": "Démarre les nouveaux fils dans le dernier projet utilisé sur cet appareil.",
@@ -24351,6 +24341,7 @@
   "a49ef781dc54ea85": "Copier l’objectif",
   "b647f53a6b1b9128": "Icône",
   "99787fcc8906b220": "Emoji",
+  "9f218771174cc38d": "Monogramme",
   "aa0df4eab06f5182": "Lettres",
   "8e13d7c081a05ceb": "Modifier le groupe",
   "908656813038aaad": "Retirer l’icône",
@@ -25101,6 +25092,29 @@
   "52faf41995975ee3": "Terminé",
   "ceaaa8a697aee9fd": "Objectif",
   "b4ed06cfd051c3f4": "Réveiller le fil",
+  "5353e855cb7d596e": "Terminés",
+  "6905df6ac0664289": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " fil terminé"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " fils terminés"
+        ]
+      }
+    ]
+  ],
+  "39aba18714b768c1": "Réduit les fils terminés.",
+  "73cde88db5edbc34": "Développe les fils terminés.",
   "d5b0e09ba936e07b": "En cours",
   "d6b473a058bd2034": [
     [
@@ -25171,6 +25185,7 @@
   "e7de49df44a55333": "Abandonner",
   "4eee0e126aaba815": "Ignorer la notification Réveillé",
   "3b5b5a99c61ce092": "Réveillé",
+  "3464abb250025c1e": "Récents",
   "84efc629c189806a": [
     [
       "project"
@@ -25321,6 +25336,7 @@
     ]
   ],
   "21b356f469c39669": "Non lu",
+  "4a3dbd3d6c19737d": "Bot",
   "aee6ee218f9a6d73": "Désélectionne ce fil.",
   "7e2ae05570ad9a39": "Sélectionne ce fil.",
   "898d04352debc06e": "Ouvre le fil",

@@ -28,7 +28,7 @@ import {
   type ThreadListProjectFolders,
 } from "@t3tools/client-runtime/state/thread-list";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+import type { SidebarWorkingShelfPosition, SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { useLocale, useMessages } from "gt-react-native";
 import { useMemo, useState, useSyncExternalStore } from "react";
 
@@ -190,7 +190,9 @@ export function useThreadList(input: {
   readonly shelfPreferencesLoaded: boolean;
   readonly toggledGroupKeys?: ReadonlySet<string>;
   readonly workingShelfEnabled: boolean;
+  readonly workingShelfPosition?: SidebarWorkingShelfPosition;
   readonly workingShelfExpanded: boolean;
+  readonly completedShelfExpanded?: boolean;
   readonly projectFolders?: ThreadListProjectFolders | null;
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
@@ -199,6 +201,10 @@ export function useThreadList(input: {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
   const { threads, workingShelfEnabled, projectFolders = null } = input;
+  const workingShelfPosition = input.workingShelfPosition ?? "bottom";
+  const completedShelfExpanded = input.completedShelfExpanded !== false;
+  const workingShelfActive =
+    workingShelfEnabled && (projectFolders === null || workingShelfPosition === "top");
   const activeReorderDisabled = workingShelfEnabled || projectFolders !== null;
   const layoutTime = useMemo(
     () => threadListLayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
@@ -210,9 +216,8 @@ export function useThreadList(input: {
     threadListInboxReturns.getSnapshot,
   );
   const inbox = useMemo(
-    () =>
-      observeInbox(workingShelfEnabled && projectFolders === null ? threads : null, inboxVersion),
-    [threads, workingShelfEnabled, projectFolders, inboxVersion],
+    () => observeInbox(workingShelfActive ? threads : null, inboxVersion),
+    [threads, workingShelfActive, inboxVersion],
   );
   // Section order does not depend on reorder permissions, so host readiness updates skip re-sorting.
   const orderedReorderSections = useMemo(
@@ -335,7 +340,9 @@ export function useThreadList(input: {
         settledLimit: input.settledLimit,
         now: layoutTime,
         workingShelfEnabled,
+        workingShelfPosition,
         workingShelfExpanded: input.workingShelfExpanded,
+        completedShelfExpanded,
         projectFolders,
         inboxReturnAt: inbox.returnedAt,
         isWorking: inbox.isWorking,
@@ -372,7 +379,9 @@ export function useThreadList(input: {
       input.settledLimit,
       layoutTime,
       workingShelfEnabled,
+      workingShelfPosition,
       input.workingShelfExpanded,
+      completedShelfExpanded,
       projectFolders,
       inbox.returnedAt,
       inbox.isWorking,
@@ -430,9 +439,15 @@ export function useThreadList(input: {
       items: layout.items,
       pendingTasks,
       projectFolders: layout.projectFolders,
+      completedCount: layout.completedCount,
+      completedVisibleCount: layout.completedVisibleCount,
+      completedShelfExpanded,
+      completedShelfHeaderIndex: layout.completedShelfHeaderIndex,
       workingCount: layout.workingCount,
+      workingVisibleCount: layout.workingVisibleCount,
       workingShelfExpanded: input.workingShelfExpanded,
       workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
+      workingShelfPosition: layout.workingShelfPosition,
       snoozedCount: layout.snoozedCount,
       snoozedShelfExpanded: input.snoozedShelfExpanded,
       snoozedShelfHeaderIndex: layout.snoozedShelfHeaderIndex,
@@ -452,6 +467,7 @@ export function useThreadList(input: {
   }, [
     layout,
     pendingTasks,
+    completedShelfExpanded,
     input.workingShelfExpanded,
     input.snoozedShelfExpanded,
     input.settledShelfExpanded,

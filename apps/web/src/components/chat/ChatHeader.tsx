@@ -490,6 +490,7 @@ export const ChatHeader = memo(function ChatHeader({
                 <BotAvatarBadge
                   name={activeBot.name}
                   seed={activeBot.threadId}
+                  environmentId={activeThreadEnvironmentId}
                   avatar={activeBot.avatar}
                   avatarText={activeBot.avatarText}
                   avatarColor={activeBot.avatarColor}

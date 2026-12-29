@@ -29,6 +29,7 @@ import {
   T4_BOT_PINBOARD_MAX_BYTES,
   T4_BOT_QUIET_CHECKS_HISTORY_LIMIT,
   T4_BOT_SENTINEL_CURSOR_MAX_BYTES,
+  ReceivedT4BotAvatar,
   T4BotAvatar,
   type T4Bot,
   type T4BotAutonomyLevel,
@@ -161,9 +162,10 @@ const EnvironmentIdArrayJson = Schema.fromJsonString(Schema.Array(EnvironmentId)
 const encodeEnvironmentIdArray = Schema.encodeEffect(EnvironmentIdArrayJson);
 const decodeEnvironmentIdArray = Schema.decodeUnknownOption(EnvironmentIdArrayJson);
 
-const BotAvatarJson = Schema.fromJsonString(T4BotAvatar);
-const encodeBotAvatar = Schema.encodeEffect(BotAvatarJson);
-const decodeBotAvatar = Schema.decodeUnknownOption(BotAvatarJson);
+const BotAvatarEncodeJson = Schema.fromJsonString(T4BotAvatar);
+const BotAvatarDecodeJson = Schema.fromJsonString(ReceivedT4BotAvatar);
+const encodeBotAvatar = Schema.encodeEffect(BotAvatarEncodeJson);
+const decodeBotAvatar = Schema.decodeUnknownOption(BotAvatarDecodeJson);
 
 const OutputSchemaJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json));
 const decodeOutputSchema = Schema.decodeUnknownOption(OutputSchemaJson);

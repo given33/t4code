@@ -124,6 +124,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   proactiveBots: Schema.optionalKey(Schema.Boolean),
   botShortNames: Schema.optionalKey(Schema.Boolean),
   botReceivedTasks: Schema.optionalKey(Schema.Boolean),
+  /** Supports project-linked and ProjectIconOverride Bot avatars (`project` / `icon`). */
+  botRichAvatars: Schema.optionalKey(Schema.Boolean),
   /** Side chats: hidden `lineage.sideChat` forks. Older servers ignore the fork flag. */
   sideChats: Schema.optionalKey(Schema.Boolean),
   vcsBranchStatus: Schema.optionalKey(Schema.Boolean),
