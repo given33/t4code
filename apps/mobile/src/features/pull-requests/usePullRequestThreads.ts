@@ -30,6 +30,7 @@ import { pullRequestComposerContext } from "../../lib/composerContext";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
 import { useEnvironmentServerConfig } from "../../state/entities";
+import { useOpenThread } from "../threads/thread-inspector-navigation";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentThreadShells } from "../../state/threads";
@@ -49,7 +50,6 @@ import {
   pullRequestAgentPrompt,
   type PullRequestAgentTask,
 } from "./pullRequestAgentTasks";
-import { useOpenOrReturnToThread } from "../threads/thread-inspector-navigation";
 
 type LinkedThread = PullRequestLinkedThreadsResult["threads"][number];
 
@@ -94,12 +94,12 @@ export function usePullRequestThreads(
   const canAsk = !connected || canOperate;
   const canCheckout = useEnvironmentScope(target.environmentId, AuthSourceControlWriteScope);
   const navigation = useNavigation();
-  const openOrReturnToThread = useOpenOrReturnToThread();
   const gt = useGT();
   const pending = useRef(false);
   const previousPrompts = useRef(new Map<string, string>());
+  const openExistingThread = useOpenThread();
   const openThread = (thread: LinkedThread) => {
-    openOrReturnToThread({ environmentId: params.environmentId, threadId: thread.id });
+    openExistingThread({ environmentId: params.environmentId, threadId: thread.id });
   };
   const openThreadRoute = (destination: ReactNavigation.RootParamList["Thread"]) => {
     navigation.dispatch(StackActions.push("Thread", destination));

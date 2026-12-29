@@ -86,8 +86,8 @@ export function useReturnToThread() {
     );
 }
 
-/** Pops back to `thread` when it is the nearest thread route below, else pushes a new screen. */
-export function useOpenOrReturnToThread() {
+/** Goes back to `thread` when it is the nearest thread route, so it is not stacked twice. */
+export function useOpenThread() {
   const navigation = useNavigation();
   return (thread: { readonly environmentId: string; readonly threadId: string }) =>
     navigation.dispatch(

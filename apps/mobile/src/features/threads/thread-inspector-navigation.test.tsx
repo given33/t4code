@@ -30,6 +30,7 @@ vi.mock("@react-navigation/native", async () => {
 
 import {
   fileReturnToThread,
+  useOpenThread,
   useOpenThreadInspector,
   useReturnToThread,
 } from "./thread-inspector-navigation";
@@ -57,6 +58,9 @@ function setup(fromAgents: boolean, fullscreen = false, inspectorSupported = tru
       "LinkedThread",
       "ThreadReview",
       "GitConfirm",
+      "PullRequest",
+      "PullRequestFile",
+      "Issue",
     ],
     routeParamList: {},
     routeGetIdList: {},
@@ -82,16 +86,19 @@ function setup(fromAgents: boolean, fullscreen = false, inspectorSupported = tru
   let openInspector: ReturnType<typeof useOpenThreadInspector>;
   let openLinkedThread: ReturnType<typeof useOpenLinkedThread>;
   let openLinkedThreadRead: ReturnType<typeof useOpenLinkedThreadRead>;
+  let openThread: ReturnType<typeof useOpenThread>;
   let returnToThread: ReturnType<typeof useReturnToThread>;
   function Probe() {
     const open = useOpenThreadInspector();
     const openLinked = useOpenLinkedThread();
     const openLinkedRead = useOpenLinkedThreadRead();
+    const openExisting = useOpenThread();
     const returnTo = useReturnToThread();
     useLayoutEffect(() => {
       openInspector = open;
       openLinkedThread = openLinked;
       openLinkedThreadRead = openLinkedRead;
+      openThread = openExisting;
       returnToThread = returnTo;
     });
     return null;
@@ -117,6 +124,9 @@ function setup(fromAgents: boolean, fullscreen = false, inspectorSupported = tru
     },
     openLinkedRead(...input: Parameters<typeof openLinkedThreadRead>) {
       act(() => openLinkedThreadRead(...input));
+    },
+    openThread(thread: Parameters<typeof openThread>[0]) {
+      act(() => openThread(thread));
     },
     returnTo(thread: Parameters<typeof returnToThread>[0]) {
       act(() => returnToThread(thread));
@@ -230,6 +240,36 @@ it.each([
       ...linked,
       title: "Fix the build",
     });
+  },
+);
+
+it.each([["PullRequest", "PullRequest", "PullRequestFile"], ["Issue"]])(
+  "returns from %s to the original thread without losing its draft",
+  (...routes) => {
+    using screen = setup(false);
+    for (const name of routes) screen.dispatch(StackActions.push(name));
+    screen.openThread(screen.source);
+    expect(screen.state.routes.map((route) => route.name)).toEqual(["Home", "Thread"]);
+    expect(screen.state.routes.at(-1)).toMatchObject({
+      key: screen.parentKey,
+      params: { ...screen.source, prompt: "retained prompt" },
+    });
+  },
+);
+
+it.each(["other thread", "other environment", "no thread"])(
+  "pushes the requested thread over a pull request with %s below",
+  (scenario) => {
+    using screen = setup(false);
+    if (scenario === "no thread") screen.dispatch(StackActions.popToTop());
+    screen.dispatch(StackActions.push("PullRequest", { number: 1 }));
+    const before = screen.state.routes.map((route) => route.key);
+    const target = { ...screen.source };
+    if (scenario === "other thread") target.threadId = "other-thread";
+    if (scenario === "other environment") target.environmentId = "other-environment";
+    screen.openThread(target);
+    expect(screen.state.routes.slice(0, -1).map((route) => route.key)).toEqual(before);
+    expect(screen.state.routes.at(-1)).toMatchObject({ name: "Thread", params: target });
   },
 );
 
