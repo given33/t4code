@@ -16,7 +16,7 @@ const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
 const ROOTS_KEY = "t4.sidebar.bot-roots";
 
 export function useSidebarBotRoots(
-  active: Iterable<string>,
+  active: ReadonlyMap<string, unknown>,
   pending: ReadonlySet<EnvironmentId>,
   initialized: boolean,
 ): ReadonlySet<string> {
@@ -27,7 +27,7 @@ export function useSidebarBotRoots(
       return "";
     }
   });
-  const roots = new Set(active);
+  const roots = new Set(active.keys());
   for (const key of saved.split("\n")) {
     const ref = key && parseScopedThreadKey(key);
     if (ref && pending.has(ref.environmentId)) roots.add(key);

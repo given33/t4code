@@ -259,6 +259,7 @@ import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "./Sid
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
+  completeSidebarRouteReveal,
   resolveSidebarRouteReveal,
   type SidebarRouteReveal,
   useActiveRowReveal,
@@ -1340,14 +1341,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const pagePanelRef = usePagePanelRef();
   const shortcutPanelRef = routeThreadRef ?? pagePanelRef;
 
+  // A late row from the previous navigation must not widen a manually chosen scope.
   // A selection made under one scope can hold threads the next scope hides.
   // The viewport outlives the scope and does not anchor, so a new list starts at the top.
   const setProjectScopeKeys = useStableCallback((keys: readonly string[]) => {
+    completeSidebarRouteReveal(routeReveal);
     clearSelection();
     setPersistedProjectScopeKeys(keys);
     scrollSidebarToTop(sidebarContentRef.current);
   });
   const setEnvironmentScopeIds = (environmentIds: readonly string[]) => {
+    completeSidebarRouteReveal(routeReveal);
     clearSelection();
     setPersistedEnvironmentScopeIds(environmentIds);
     scrollSidebarToTop(sidebarContentRef.current);
@@ -1384,11 +1388,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     retryingHosts,
     allBots: allScopedBots,
   } = useScopedBotsIndex();
-  const botRoots = useSidebarBotRoots(
-    botsByThreadKey.keys(),
-    pendingRosterHosts,
-    environments.length > 0,
-  );
+  const botRoots = useSidebarBotRoots(botsByThreadKey, pendingRosterHosts, environments.length > 0);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const baseListedThreads =
     promotingDraftThreadKeys.length === 0
