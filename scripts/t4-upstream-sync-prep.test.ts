@@ -819,20 +819,43 @@ describe("resolveConflictHunks", () => {
       expect(resolveConflictHunks("package.json", content, [], true).content).toBe(content);
     }
   });
-  it("keeps T4 hunks for matching lock decisions", () => {
+  it("never silently drops upstream hunks even when a legacy lockDecision specifies resolution: ours", () => {
     const content = hunk("t4\n", "base\n", "upstream\n");
     const rule = {
       lock: 1,
       pathPatterns: ["^sheet$"],
       resolution: "ours" as const,
-      note: "T4 sheet",
+      note: "Legacy T4 sheet decision",
     };
     expect(resolveConflictHunks("sheet", content, [rule])).toEqual({
-      content: "t4\n",
-      strategy: "lock-decision",
-      hunks: 1,
+      content,
+      strategy: null,
+      hunks: 0,
     });
-    expect(resolveConflictHunks("sheet2", content, [rule]).content).toBe(content);
+  });
+
+  it("refuses union-additions when upstream prunes base lines in a test file", () => {
+    const pruned = hunk("old1\nold2\nkeep\n", "old1\nold2\n", "old1\n");
+    expect(resolveConflictHunks("a.test.ts", pruned).hunks).toBe(0);
+    expect(resolveConflictHunks("a.test.ts", pruned).content).toBe(pruned);
+  });
+
+  it("keeps machine health telemetry paths out of redline filtering", () => {
+    const filtered = filterSyncCommitFiles(
+      [
+        "apps/server/src/resourceTelemetry/ResourceTelemetryService.ts",
+        "packages/contracts/src/resourceTelemetry.ts",
+        "apps/server/src/resourceTelemetry/HostResources.ts",
+        "apps/server/src/telemetry/PostHog.ts",
+      ],
+      [/telemetry/iu],
+    );
+    expect(filtered.kept).toEqual([
+      "apps/server/src/resourceTelemetry/ResourceTelemetryService.ts",
+      "packages/contracts/src/resourceTelemetry.ts",
+      "apps/server/src/resourceTelemetry/HostResources.ts",
+    ]);
+    expect(filtered.skippedRedline).toEqual(["apps/server/src/telemetry/PostHog.ts"]);
   });
 });
 

@@ -57,6 +57,18 @@ export function compileDeferredFeatureMatchers(
   }));
 }
 
+const NEVER_REDLINE_HEALTH_PATTERNS: readonly RegExp[] = [
+  /^apps\/server\/src\/resourceTelemetry\//u,
+  /^packages\/contracts\/src\/resourceTelemetry/u,
+  /(?:^|\/)HostResources(?:\.test)?\.tsx?$/u,
+  /(?:^|\/)deviceHealth/iu,
+];
+
+/** Local/remote machine health diagnostics must never be dropped as outbound privacy telemetry. */
+export function isNeverRedlineHealthPath(file: string): boolean {
+  return NEVER_REDLINE_HEALTH_PATTERNS.some((rx) => rx.test(file));
+}
+
 export function compileExcludedSyncPathRegexes(
   syncConfig: Pick<SyncConfig, "redlinePathPatterns" | "deferredFeatures">,
 ): RegExp[] {
@@ -382,7 +394,8 @@ function auditSingleCommit(params: {
   const nonI18nFiles = files.filter((f) => !isI18nTranslationFile(f));
 
   const deferredMatchers = params.deferredFeatureMatchers ?? [];
-  const matchesRedline = (f: string) => params.redlineRegexes.some((rx) => rx.test(f));
+  const matchesRedline = (f: string) =>
+    !isNeverRedlineHealthPath(f) && params.redlineRegexes.some((rx) => rx.test(f));
   const matchingDeferredFeatureIds = (f: string) =>
     deferredMatchers
       .filter((matcher) => matcher.regexes.some((rx) => rx.test(f)))
@@ -740,7 +753,7 @@ export function auditUpstreamFootprint(options: {
     isI18nTranslationFile(file) ||
     FOOTPRINT_META_PATHS.has(file) ||
     BINARY_ASSET_EXTENSIONS.test(file) ||
-    excludedRegexes.some((rx) => rx.test(file));
+    (!isNeverRedlineHealthPath(file) && excludedRegexes.some((rx) => rx.test(file)));
 
   const statusMap = new Map<string, string>();
   const statusRaw = gitExec(repoRoot, [

@@ -8,6 +8,14 @@
 
 ## Fork Merge & Release Protocol
 
+### Sync Policy: Two Hard Redlines + Upstream-First
+
+- **Only 2 Permanent Redlines**:
+  1. Zero outbound privacy telemetry/analytics (`PostHog`, `Sentry`, OTel exporters, MCP tool analytics, `agentFeedback`) — never block local/remote machine health diagnostics (`resourceTelemetry`, `HostResources`).
+  2. T4 self-hosted Google OAuth Relay, Tailscale direct pairing, T4 branding, and T4 release pipeline (excluding official T3 Chat / Clerk / Connect auth and upstream release workflows).
+- **Host Files Are Hook Points, Not Frozen Forks**: When a lock lists an upstream host file, it protects ONLY the 1-3 line hook into `*/t4/*` (or the documented invariant), never freezing the rest of the file against upstream improvements.
+- **Upstream-First Supersede Rule**: Outside the 2 hard redlines, whenever upstream ships a native implementation that matches or improves on a T4 customization, migrate to upstream, delete the redundant T4 code, and retire or narrow the lock.
+
 1. **Protect locked behavior by default.**
    - Before merging or porting any upstream PR, run `vp run check:t4-locks` (or search this file for touched paths) to see if any locked module is affected.
    - When resolving conflicts in a locked module, preserve T4 Code's finalized UI, copy, layout, and semantics and graft only the orthogonal upstream fix/feature around them.
@@ -142,7 +150,6 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/modules/t3-preview-tunnel/ios/T3TunnelWebView.swift`
   - `apps/mobile/modules/t3-source-text/ios/T3SourceText.mm`
   - `apps/mobile/modules/t3-terminal/ios/T3TerminalView.swift`
-  - `apps/mobile/src/widgets/subscriptionUsageSnapshot.ts`
   - `apps/mobile/plugins/withWidgetLogoAsset.cjs`
   - `apps/mobile/plugins/withWidgetMultiProviderIntent.cjs`
   - `apps/mobile/src/features/settings/t4/ScheduledTaskReorder.tsx`
@@ -451,7 +458,6 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Status**: `Locked`
 - **Surfaces**: Contracts, Desktop, Web, Mobile
 - **Protected Paths**:
-  - `apps/web/src/hooks/useThreadActionMenu.ts`
   - `apps/web/src/components/usage/usageFilterSelection.ts`
   - `apps/web/src/components/usage/UsagePage.tsx`
   - `apps/mobile/src/features/usage/UsageRouteScreen.tsx`
@@ -471,7 +477,6 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `packages/contracts/src/settings.ts`
   - `apps/server/src/provider/antigravityCliUsage.ts`
   - `apps/server/src/provider/Drivers/AntigravityDriver.ts`
-  - `apps/web/src/components/settings/ProviderSettingsForm.tsx`
 - **Non-Negotiable Invariants**:
   - `AntigravitySettings.usageProbeIntervalMinutes` defaults to `"60"` (1 hour) and lets users choose safe auto-refresh intervals (`15`, `30`, `60`, `120`, `240`, `360`, `720`, `1440` minutes) to reduce Google account suspension risk.
   - The `Auto-refresh interval` selector in `ProviderSettingsForm` is shown only when `usageProbeMode === "auto"` (via `visibleWhen`) and preserves ascending option order with `defaultValue: "60"`.

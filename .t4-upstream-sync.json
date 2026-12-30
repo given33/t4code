@@ -3,6 +3,13 @@
   "upstreamBranch": "main",
   "lastSyncedUpstreamCommit": "b5bd152def9492fca495f3869467b7ff9db4fca1",
   "lastSyncedAt": "2026-12-30",
+  "syncPolicy": {
+    "hardRedlines": [
+      "1. Zero outbound telemetry/analytics (PostHog, Sentry, OTel exporters, MCP tool analytics, agentFeedback) — NEVER skip local/remote machine health diagnostics (resourceTelemetry, HostResources).",
+      "2. Self-hosted auth, relay, branding & release pipeline (Google OAuth Relay + Tailscale direct + T4 Code branding; exclude T3 Chat/Clerk/official Connect/upstream release workflows, plus excluded marketing/jira/mobile-nitro and deferred read-aloud)."
+    ],
+    "defaultRule": "Upstream-First: outside the 2 hard redlines, always adopt upstream improvements, refactors, and bugfixes. Keep T4 features isolated in */t4/* modules behind 1-3 line hooks; when upstream ships an equivalent or better native capability, retire the T4 duplicate and unlock the host file."
+  },
   "lockDecisions": [
     {
       "lock": 31,
@@ -10,8 +17,8 @@
         "^apps/web/src/components/chat/(AssistantSelectionToolbar\\.tsx|useSideChat\\.ts)$",
         "^apps/web/src/lib/selectionActions\\.ts$"
       ],
-      "resolution": "ours",
-      "note": "Locks #31/#33: T4 side-chat capsule."
+      "resolution": "hybrid",
+      "note": "Locks #31/#33: keep T4 side-chat capsule hook while merging all upstream selection/toolbar fixes."
     },
     {
       "lock": 24,
@@ -81,12 +88,6 @@
       "pathPatterns": ["^apps/server/src/vcs/GitVcsDriver\\.ts$"],
       "resolution": "hybrid",
       "note": "#64477 Windows NUL-folder addFiles/stageFiles retry merged with T4 durableWrite/perObjectFsync durability customization; fsync third parameter threaded through addFiles and the stageFiles NUL-retry wrapper."
-    },
-    {
-      "lock": 0,
-      "pathPatterns": ["^apps/server/src/orchestration-v2/Orchestrator\\.ts$"],
-      "resolution": "ours-adapted",
-      "note": "#64606 shared-remote completion transfer (emitRemoteTaskCompletion) intentionally absent under T4 peer/RemoteDelegation architecture; the local direct-interrupt keep-open fix (interruptedRunId) is ported. #64594 merged-thread hold guard keeps T4 keepsSettled clause."
     },
     {
       "lock": 0,
@@ -254,10 +255,6 @@
       "reason": "Upstream release-perf workflow rewrite (#64448) to release.yml/release-desktop.yml (parallel bundle polling); T4 owns its release-t4 pipeline and release actions are user-only. The self-contained scripts/sign-macos.ts sealed-data signing optimization was applied separately."
     },
     {
-      "pr": 58067,
-      "reason": "Docs-only Oxford-comma tweak to docs/user/home-screen-widgets.md, which does not exist in T4."
-    },
-    {
       "pr": 64811,
       "sha": "d0e70143f5f53fff90d54c1e3ba0713eace6b363",
       "reason": "Pure apps/mobile-nitro LaTeX/Markdown change; React Nitro app remains deferred under Option B."
@@ -350,24 +347,9 @@
   ],
   "deferredPrs": [
     {
-      "sha": "bba81027ff",
-      "pr": 47067,
-      "reason": "The dependency patch is synced. T4 still uses its own ProcessLauncher; native speech and launcher integration remain deferred."
-    },
-    {
       "sha": "a9ee66e158",
       "pr": 47446,
       "reason": "Test-only tweak for an unported citation comment browser test case in ComposerPromptEditorTiptap.citationDraft.browser.test.tsx."
-    },
-    {
-      "sha": "63130cf701",
-      "pr": 47858,
-      "reason": "The dependency patch is synced. T4 still uses its own ProcessLauncher; proxy socket recovery integration remains deferred."
-    },
-    {
-      "sha": "e3cfabeaf9",
-      "pr": 48240,
-      "reason": "The dependency patch is synced. T4 still uses its own ProcessLauncher; late-reply integration remains deferred."
     },
     {
       "sha": "49cf444a1b",

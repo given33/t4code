@@ -15,6 +15,7 @@ import {
   buildCommitPatch,
   compileExcludedSyncPathRegexes,
   isI18nTranslationFile,
+  isNeverRedlineHealthPath,
   listCommitFiles,
   type AuditBucket,
   type CommitAudit,
@@ -189,6 +190,14 @@ export interface BucketPreExpandInput {
   readonly commits: readonly BucketableCommit[];
 }
 
+export interface SupersedeCandidate {
+  readonly file: string;
+  readonly kind: "unlocked-drift-align" | "locked-host-supersede-check";
+  readonly locks: readonly number[];
+  readonly conflictCount: number;
+  readonly upstreamCommits: readonly CommitRefSummary[];
+}
+
 export interface BucketPreExpandResult {
   readonly sourcePath: string | null;
   readonly label: string;
@@ -202,6 +211,7 @@ export interface BucketPreExpandResult {
   readonly cleanLockedFiles: readonly PreExpandCleanLockedFileEntry[];
   readonly autoResolved: readonly { path: string; strategy: string; hunks: number }[];
   readonly conflicts: readonly PreExpandConflictEntry[];
+  readonly supersedeCandidates: readonly SupersedeCandidate[];
   readonly missingFiles: readonly PreExpandMissingFileEntry[];
   readonly heldFiles: readonly PreExpandHeldFileEntry[];
   readonly migrationMappings: readonly MigrationMapping[];
@@ -343,7 +353,7 @@ export function filterSyncCommitFiles(
       skippedI18n.push(file);
       continue;
     }
-    if (redlineRegexes.some((rx) => rx.test(file))) {
+    if (!isNeverRedlineHealthPath(file) && redlineRegexes.some((rx) => rx.test(file))) {
       skippedRedline.push(file);
       continue;
     }
@@ -956,25 +966,56 @@ function brandMessage(file: string, line: string) {
   return line.replace(/\bT3 (?=(?:Code|Connect)s?\b)/gu, "T4 ");
 }
 
+function buildSupersedeCandidates(
+  conflicts: readonly PreExpandConflictEntry[],
+): SupersedeCandidate[] {
+  const candidates: SupersedeCandidate[] = [];
+  for (const entry of conflicts) {
+    const upstreamCommits = [
+      entry.firstConflictCommit,
+      ...(entry.combinedCommits ?? []),
+      ...entry.deferredSubsequentCommits,
+    ];
+    if (entry.locks.length === 0) {
+      candidates.push({
+        file: entry.file,
+        kind: "unlocked-drift-align",
+        locks: [],
+        conflictCount: entry.conflictCount,
+        upstreamCommits,
+      });
+    } else if (
+      upstreamCommits.some((c) => /^(?:feat|perf|refactor)\b/iu.test(c.subject)) ||
+      entry.conflictCount >= 3
+    ) {
+      candidates.push({
+        file: entry.file,
+        kind: "locked-host-supersede-check",
+        locks: entry.locks,
+        conflictCount: entry.conflictCount,
+        upstreamCommits,
+      });
+    }
+  }
+  return candidates;
+}
+
 export function resolveConflictHunks(
   file: string,
   content: string,
-  decisions: NonNullable<SyncConfig["lockDecisions"]> = [],
+  _decisions: NonNullable<SyncConfig["lockDecisions"]> = [],
   takeTheirsDeps = false,
 ) {
-  const lock = decisions.some(
-    (d) => d.resolution === "ours" && d.pathPatterns.some((p) => new RegExp(p, "u").test(file)),
-  );
-  const strategy = lock
-    ? "lock-decision"
-    : /\.test\.(?:tsx?|mjs)$/u.test(file)
-      ? "union-additions"
-      : !takeTheirsDeps &&
-          (NodePath.basename(file) === "package.json" || file === "pnpm-workspace.yaml")
-        ? "ours-deps"
-        : /^apps\/(?:web|desktop|mobile)\/src\/.*\.tsx?$/u.test(file)
-          ? "brand-copy"
-          : null;
+  // Never silently drop upstream hunks via legacy "ours" lock decisions; keep diff3 markers
+  // visible so coordinators/workers evaluate whether upstream supersedes or improves T4 code.
+  const strategy = /\.test\.(?:tsx?|mjs)$/u.test(file)
+    ? "union-additions"
+    : !takeTheirsDeps &&
+        (NodePath.basename(file) === "package.json" || file === "pnpm-workspace.yaml")
+      ? "ours-deps"
+      : /^apps\/(?:web|desktop|mobile)\/src\/.*\.tsx?$/u.test(file)
+        ? "brand-copy"
+        : null;
   let hunks = 0;
   if (!strategy) return { content, strategy, hunks };
   const merged = content.replace(
@@ -994,6 +1035,7 @@ export function resolveConflictHunks(
         if (![ours, base, theirs].every((s) => dependencyEntries(file, prefix, s, suffix)))
           return whole;
       } else if (strategy === "union-additions") {
+        if (theirs.split("\n").length < base.split("\n").length) return whole;
         const union = unionAdditions(base, ours, theirs);
         if (union === null) return whole;
         result = union;
@@ -1515,6 +1557,7 @@ export function preExpandBucket(options: {
       (entry) => !conflictsByFile.has(entry.path) && !missingByFile.has(entry.path),
     ),
     conflicts,
+    supersedeCandidates: buildSupersedeCandidates(conflicts),
     missingFiles,
     heldFiles,
     migrationMappings,
@@ -2227,6 +2270,8 @@ export function preExpandAll(
     .filter((f) => isCoordinatorFirstFile(f) || conflicts.get(f)?.reason === "migration-review")
     .sort();
   for (const file of coordinatorFiles) weights.delete(file);
+  const coordinatorConflicts = coordinatorFiles.flatMap((f) => conflicts.get(f) ?? []);
+  const allSupersedeCandidates = buildSupersedeCandidates([...conflicts.values()]);
   NodeFS.writeFileSync(
     NodePath.join(outDir, "coordinator.json"),
     JSON.stringify(
@@ -2236,7 +2281,8 @@ export function preExpandAll(
         brandingAlertFiles: [...brandingAlertFiles].sort(),
         reinstallDependencies: changedDependencyManifests(defaultRepoRoot),
         missingImplementations,
-        conflicts: coordinatorFiles.flatMap((f) => conflicts.get(f) ?? []),
+        conflicts: coordinatorConflicts,
+        supersedeCandidates: allSupersedeCandidates,
         missingFiles: coordinatorFiles.flatMap((f) => missing.get(f) ?? []),
       },
       null,
@@ -2248,10 +2294,12 @@ export function preExpandAll(
     const bin = bins[i];
     const files = bin?.files ?? [];
     const fileSet = new Set(files);
+    const workerConflicts = files.flatMap((f) => conflicts.get(f) ?? []);
     const manifest = {
       weight: Math.round((bin?.weight ?? 0) * 10) / 10,
       files,
-      conflicts: files.flatMap((f) => conflicts.get(f) ?? []),
+      conflicts: workerConflicts,
+      supersedeCandidates: buildSupersedeCandidates(workerConflicts),
       missingFiles: files.flatMap((f) => missing.get(f) ?? []),
       commits: relevant.filter((c) => c.files.some((f) => fileSet.has(f))).map((c) => c.sha),
     };

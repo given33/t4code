@@ -38,6 +38,7 @@
     "check:t4-upstream-audit": "node scripts/check-t4-upstream-audit.ts",
     "check:t4-sync-hygiene": "node scripts/check-t4-sync-hygiene.ts",
     "t4:sync-prep": "node scripts/t4-upstream-sync-prep.ts",
+    "t4:sync-verify": "node scripts/t4-upstream-sync-verify.ts",
     "sync:t4-i18n": "node scripts/sync-t4-i18n.ts",
     "report:renders": "node scripts/render-metrics.ts",
     "report:server": "node scripts/server-metrics.ts",

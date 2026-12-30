@@ -5,6 +5,9 @@ description: Port upstream/main into T4 Code using isolated worktrees, lock-awar
 
 # T4 upstream sync
 
+> **Standard Deterministic Prompt (copy/paste to an agent):**
+> Sync `upstream/main` into T4 Code using the `t4-upstream-sync` skill in an isolated worktree. Only 2 hard redlines apply: (1) zero outbound privacy telemetry/analytics (NEVER skip `resourceTelemetry` / `HostResources` machine health monitoring); (2) keep T4 self-hosted Google OAuth Relay, Tailscale direct pairing, T4 branding, and T4 release pipeline. Outside those 2 redlines, default to **Upstream-First**: adopt upstream improvements, review every item in `supersedeCandidates[]`, report `[UPSTREAM_SUPERSEDES_T4]` when upstream now replaces a T4 customization, verify with `vp run t4:sync-verify -- --range "$start..$end" --plan "$plan"`, and merge `--ff-only` into local `main` (do not push or release).
+
 | Phase                                     | Target    |
 | ----------------------------------------- | --------- |
 | 1. Prepare and apply clean commits        | 3–4 min   |
@@ -41,7 +44,7 @@ Never wait more than 2 minutes on a silent script. Check its PID, children and e
    node scripts/t4-upstream-sync-prep.ts --pre-expand-all --workers=3 --out "$plan"
    ```
 
-   This processes each whole bucket once, including oversized buckets. Do not replay relay segments. Each pre-expand report identifies clean locked files, held paths, branding alerts and auto-resolutions. Recorded lock decisions keep T4 hunks. Dependency bumps stay held by default. Pass `--deps=take-theirs` only for a dedicated dependency pass; it leaves dependency conflicts for manual resolution.
+   This processes each whole bucket once, including oversized buckets. Do not replay relay segments. Each pre-expand report identifies clean locked files, held paths, branding alerts, auto-resolutions, and `supersedeCandidates[]` (`unlocked-drift-align` vs `locked-host-supersede-check`). Legacy `lockDecisions` with `resolution: "ours"` no longer auto-drop upstream hunks; diff3 markers stay visible for explicit review. Dependency bumps stay held by default. Pass `--deps=take-theirs` only for a dedicated dependency pass; it leaves dependency conflicts for manual resolution.
 
 2. Before dispatching anyone:
    - Resolve every file in `coordinator.json` yourself (root files, `package.json`, tsconfig and vite configs). While those hold markers, no worker can lint or test.
@@ -49,7 +52,7 @@ Never wait more than 2 minutes on a silent script. Check its PID, children and e
    - Triage `coordinator.json` → `missingImplementations` before dispatch. For each entry, search T4 for the changed symbols, assign the equivalent paths to one owner, or record why the feature is absent. A clean companion test alone cannot prove a port.
    - List the upstream `feat` commits whose files carry locks and decide forks that change direction with the user now. A worker that stops halfway to ask has to re-read its whole context to continue.
 3. Start `node scripts/t4-typecheck-diff.ts --baseline-only` on a clean main while workers resolve files. The coordinator owns the shared diagnostics. Read the summary weights and worker manifests. For small plans (roughly ≤15 remaining commits), resolving inline avoids coordinator overhead; otherwise give each nonempty manifest to one worker with [worker-brief.md](worker-brief.md) (copy it next to the plan and fill in the range). Use `--workers=4` for 100+ remaining commits. If balanced, the four manifests cover Web, Mobile with client-runtime/shared, server services, and core (providers, persistence, orchestration and contracts). The coordinator can take core and dispatch the other three in parallel. If a domain is too heavy, the script falls back to directory packing. Inspect actual paths before assigning. Resolve shared contracts and exports first so workers can test against them.
-4. Workers edit assigned conflict and missing files only. Review one file at a time. `combinedCommits` are already represented in a single diff3 merge from the first conflict's parent to the last contiguous upstream blob. Check the combined intent and lock-sensitive call sites together. Never replay those commits. Excluded edits, mode changes, deletions and costly rewrites fall back to sequential handling. Then run `node scripts/t4-upstream-sync-prep.ts --apply-deferred <manifest>`: it replays each file's deferred commits in order on the working tree and prints `applied`, `already-applied`, `manual` or `unresolved-markers` per commit. Hand-port only the `manual` ones (and every later deferred commit for that file). Adapt or explicitly account for missing files. Apply lockDecisions without re-deriving them. Report new lock decisions with path, lock number and rationale for the coordinator to append.
+4. Workers edit assigned conflict and missing files only. Review one file at a time. `combinedCommits` are already represented in a single diff3 merge from the first conflict's parent to the last contiguous upstream blob. Check the combined intent and lock-sensitive call sites together. Never replay those commits. Excluded edits, mode changes, deletions and costly rewrites fall back to sequential handling. Then run `node scripts/t4-upstream-sync-prep.ts --apply-deferred <manifest>`: it replays each file's deferred commits in order on the working tree and prints `applied`, `already-applied`, `manual` or `unresolved-markers` per commit. Hand-port only the `manual` ones (and every later deferred commit for that file). Adapt or explicitly account for missing files. Never blindly drop upstream hunks: review `coordinator.json -> supersedeCandidates[]`, re-evaluate historical `lockDecisions` whenever upstream refactors or supersedes an area, and surface `[UPSTREAM_SUPERSEDES_T4]` candidates to retire redundant T4 code. Report new lock decisions with path, lock number and rationale for the coordinator to append.
 5. Workers must not mutate Git, install packages, edit translations, lockfiles, patches, mobile deps, marketing/docs, mobile-nitro or sync metadata. Preserve T4 branding.
 6. Lint touched files only, with `PATH=$PWD/node_modules/.bin:$PATH effect-tsgo vp lint <files>` (plain `vp lint` fails on the `effecttsgo` plugin). Keep worker test runs fast and targeted (a handful of the most complex hand-merged files rather than large suites), and let the coordinator handle any baseline comparisons against `main`.
 7. Coordinator reviews held files, clean locked changes and branding alerts from every report. Verify worker handoffs, run `node scripts/t4-upstream-sync-prep.ts --verify-deferred "$plan"` to confirm zero unresolved markers and zero forgotten `still-applicable` deferred commits, and record newly decided lock conflicts and deferred/excluded commits in `.t4-upstream-sync.json`. Never batch-restore lag-only files per-file; align historical drift by complete PR so multi-file features are never torn in half.
@@ -62,29 +65,22 @@ Never wait more than 2 minutes on a silent script. Check its PID, children and e
 
 ## 3. Verify
 
-1. Run `node scripts/sync-t4-i18n.ts --ref "$end" --base "$start"`. Format changed files, stage and commit. Run `i18n:check`, `check:t4-branding`, `check:t4-locks main..HEAD`, `check:t4-upstream-audit "$end..upstream/main"`, `node scripts/check-t4-upstream-audit.ts --footprint` (compare against Step 1 baseline to ensure unlocked drift and upstream test lines did not regress), and `node scripts/check-t4-sync-hygiene.ts --range "$start..$end" --base main --drift "$end"` (blocks tracked `*.orig`/`*.rej` files and surfaces partial multi-file PRs, untouched locked partner files, resurrected upstream tests, and zero-T4 test bloat). Lint changed TypeScript files.
-2. Run `node scripts/t4-typecheck-diff.ts` as soon as the shared sources are marker-free, while targeted tests are running. Repeat after the last fixes. It typechecks every workspace changed vs main and prints only errors main lacks (main's baseline is cached per SHA). Group the new errors by the worker manifest that owns each file and send each group back to that worker (resume it) so they fix in parallel; fix the few in coordinator files yourself. Re-run until it reports 0 new.
-3. Run only `vp run --filter @t3tools/desktop build` (it builds web and server together; never also run the `t3` build). Run it sequentially rather than alongside another build to avoid shared `dist/` write races.
-4. Verify the built locale chunks against `apps/web/gt.config.json` and Vite's manifest so missing or stale locale chunks (e.g. an old removed locale) are caught:
+Run the single deterministic verification runner after `node scripts/sync-t4-i18n.ts --ref "$end" --base "$start"`, formatting, and committing on the sync branch:
 
-   ```bash
-   python3 - <<'PYCODE'
-   import json
-   from pathlib import Path
-   gt = json.loads(Path("apps/web/gt.config.json").read_text())
-   expected = {gt["defaultLocale"], *gt["locales"]}
-   client = Path("apps/server/dist/client")
-   entries = json.loads((client / ".vite/manifest.json").read_text())
-   locales = {Path(k).stem: client / v["file"] for k, v in entries.items()
-              if k.startswith("src/i18n/translations/") and k.endswith(".json")}
-   assert set(locales) == expected, (sorted(locales), sorted(expected))
-   for lang, path in locales.items():
-       assert list((client / "assets").glob(f"{lang}-*.js")) == [path], path
-   assert not list((client / "assets").glob("pl-*.js"))
-   PYCODE
-   ```
+```bash
+vp run t4:sync-verify -- --range "$start..$end" --plan "$plan"
+```
 
-5. Verify adapted features with focused tests. External AI reviews require an explicit request.
+It executes sequentially:
+
+1. Conflict marker & `*.orig` / `*.rej` backup check.
+2. `node scripts/t4-upstream-sync-prep.ts --verify-deferred "$plan"`.
+3. `i18n:check`, `check:t4-branding`, `check:t4-locks main..HEAD`, and `check:t4-sync-hygiene`.
+4. `node scripts/t4-typecheck-diff.ts` (if it flags new diagnostics, send them to the owning worker manifest and re-run until 0 new).
+5. `vp run --filter @t3tools/desktop build` + `apps/server/dist/client/.vite/manifest.json` locale chunk verification (no stale `pl-*.js`).
+6. `node scripts/check-t4-upstream-audit.ts --footprint` (compare against Step 1 baseline to ensure unlocked drift and upstream test lines did not regress).
+
+Also lint changed TypeScript files (`effect-tsgo vp lint`) and verify adapted features with focused tests. External AI reviews require an explicit request.
 
 ## 4. Land
 
