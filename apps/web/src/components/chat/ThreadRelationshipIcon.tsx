@@ -60,7 +60,6 @@ export function ThreadRelationshipIcon({
   anyInstanceBadge = hasInstanceBadge(providerEntries),
   status,
   fallbackIcon: FallbackIcon = BotIcon,
-  compactFallback = false,
 }: {
   driver?: ProviderDriverKind | undefined;
   provider?: ServerProvider | undefined;
@@ -69,13 +68,8 @@ export function ThreadRelationshipIcon({
   anyInstanceBadge?: boolean;
   status: string | null;
   fallbackIcon?: LucideIcon;
-  /** Renders the fallback glyph at 14px centered inside the 16px slot (e.g. single side chat bubble). */
-  compactFallback?: boolean;
 }) {
   const iconClassName = "size-4 shrink-0 text-muted-foreground";
-  const fallbackClassName = compactFallback
-    ? "size-3.5 shrink-0 text-muted-foreground"
-    : iconClassName;
   const entry = driver
     ? providerEntries.find((candidate) => candidate.instanceId === provider?.instanceId)
     : undefined;
@@ -95,19 +89,12 @@ export function ThreadRelationshipIcon({
           className="z-auto"
         />
       ) : (
-        <FallbackIcon className={fallbackClassName} />
+        <FallbackIcon className={iconClassName} />
       )}
       <span
         className={cn(
-          "absolute size-2 rounded-full border-2 border-card",
-          compactFallback && !driver ? "-right-0.5" : "left-3",
-          anyInstanceBadge
-            ? compactFallback && !driver
-              ? "-top-0.5"
-              : "-top-1"
-            : compactFallback && !driver
-              ? "-bottom-0.5"
-              : "-bottom-1",
+          "absolute left-3 size-2 rounded-full border-2 border-card",
+          anyInstanceBadge ? "-top-1" : "-bottom-1",
           status === "running" ||
             status === "in_progress" ||
             status === "pending" ||

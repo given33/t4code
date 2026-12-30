@@ -37,7 +37,10 @@ import {
   shouldRenderThreadScopedToast,
 } from "./toast.logic";
 import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
-import { getEmbeddedToastThreadRef, subscribeEmbeddedToastThreadRef } from "./toastHelpers";
+import {
+  getEmbeddedToastThreadRef,
+  subscribeEmbeddedToastThreadRef,
+} from "../board/t4/embeddedToastThread";
 import { useWorkingThreadPopout } from "~/threadPopoutStore";
 import { PortalContainerContext } from "./portal-container";
 import { SharedTooltipTrigger } from "./shared-tooltip";

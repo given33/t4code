@@ -17,7 +17,7 @@ import { useOpenThreadFamily } from "../ThreadRouteView";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { registerEmbeddedToastThreadRef } from "../ui/toastHelpers";
+import { registerEmbeddedToastThreadRef } from "./t4/embeddedToastThread";
 
 export interface TaskBoardStatusBadge {
   readonly icon: ReactNode;

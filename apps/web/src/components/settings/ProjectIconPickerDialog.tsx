@@ -1,6 +1,3 @@
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { dashboardIconUrl } from "@t3tools/shared/dashboardIcons";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { deriveProjectIdentity } from "../../projectIdentity";
 import { textDirection } from "~/textDirection";
 import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts/project";
@@ -19,8 +16,8 @@ import {
 } from "../../projectIconOptions";
 import { cn } from "~/lib/utils";
 import { lucideIconByName } from "../../lib/lucideIconByName";
-import { type DashboardIcon, dashboardIconsAtom, findDashboardIcons } from "../../dashboardIcons";
-import { useRenderedAppearance } from "../../hooks/useTheme";
+import { type DashboardIcon } from "../../dashboardIcons";
+import { ProjectIconLogosPane } from "./t4/ProjectIconLogosPane";
 import { ProjectIconGlyph } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import {
@@ -330,7 +327,6 @@ export function ProjectIconPicker({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [dashboardQuery, setDashboardQuery] = useState("");
   // Emptying the custom emoji box falls back to the grid pick. It lives here, not in
   // EmojiPane, because the pane remounts on every tab switch.
   const [pickedEmoji, setPickedEmoji] = useState(() =>
@@ -415,21 +411,12 @@ export function ProjectIconPicker({
       ) : null}
 
       {draft.mode === "dashboard-icon" ? (
-        <div className="space-y-2">
-          <Input
-            role="searchbox"
-            aria-label={gt`Search dashboardicons.com`}
-            placeholder={gt`Search dashboardicons.com`}
-            value={dashboardQuery}
-            onChange={(event) => setDashboardQuery(event.currentTarget.value)}
-          />
-          <DashboardIconGrid
-            query={dashboardQuery}
-            projectName={draft.projectName}
-            selected={draft.dashboardIcon}
-            onSelect={(dashboardIcon) => onDraftChange({ ...draft, dashboardIcon })}
-          />
-        </div>
+        <ProjectIconLogosPane
+          projectName={draft.projectName}
+          selected={draft.dashboardIcon}
+          optionClassName={OPTION_CLASS_NAME}
+          onSelect={(dashboardIcon) => onDraftChange({ ...draft, dashboardIcon })}
+        />
       ) : draft.mode === "lucide" ? (
         <LucideIconPane draft={draft} savedIcon={savedIcon} onDraftChange={onDraftChange} />
       ) : draft.mode === "emoji" ? (
@@ -576,103 +563,6 @@ function ProjectIconPickerBody({
           <T>Save icon</T>
         </Button>
       </DialogFooter>
-    </>
-  );
-}
-
-// Its own component so the catalog loads only once the Logos tab opens.
-function DashboardIconGrid({
-  query,
-  projectName,
-  selected,
-  onSelect,
-}: {
-  readonly query: string;
-  readonly projectName: string;
-  readonly selected: DashboardIcon | null;
-  readonly onSelect: (icon: DashboardIcon) => void;
-}) {
-  const appearance = useRenderedAppearance();
-  const result = useAtomValue(dashboardIconsAtom);
-  const retry = useAtomRefresh(dashboardIconsAtom);
-  const found = AsyncResult.isSuccess(result)
-    ? findDashboardIcons(result.value, query, projectName)
-    : [];
-  const icons =
-    selected && !query.trim() && !found.some((icon) => icon.name === selected.name)
-      ? [selected, ...found]
-      : found;
-
-  return (
-    <>
-      {AsyncResult.isFailure(result) ? (
-        <div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
-          <p>
-            <T>Could not load dashboardicons.com.</T>
-          </p>
-          <Button size="sm" variant="outline" onClick={retry}>
-            <T>Try again</T>
-          </Button>
-        </div>
-      ) : !AsyncResult.isSuccess(result) ? (
-        <p className="py-8 text-center text-sm text-muted-foreground" role="status">
-          <T>Loading icons…</T>
-        </p>
-      ) : icons.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          {query.trim() ? (
-            <T>No icons found.</T>
-          ) : (
-            <T>No suggestions for this project. Search for an app or service.</T>
-          )}
-        </p>
-      ) : (
-        <>
-          {query.trim() ? null : (
-            <div className="text-xs font-medium text-muted-foreground">
-              <T context="heading for icons matched to the project name">Suggested</T>
-            </div>
-          )}
-          <ScrollArea scrollFade className="max-h-64">
-            <div className="grid grid-cols-8 gap-1 p-0.5 sm:grid-cols-10">
-              {icons.map((icon) => (
-                <button
-                  key={icon.name}
-                  type="button"
-                  aria-label={icon.name}
-                  aria-pressed={icon.name === selected?.name}
-                  className={cn(
-                    OPTION_CLASS_NAME,
-                    icon.name === selected?.name && "border-border bg-accent",
-                  )}
-                  onClick={() => onSelect(icon)}
-                >
-                  <img
-                    src={dashboardIconUrl(icon, appearance)}
-                    alt=""
-                    loading="lazy"
-                    className="size-6 object-contain"
-                  />
-                </button>
-              ))}
-            </div>
-          </ScrollArea>
-        </>
-      )}
-      <p className="text-xs text-muted-foreground">
-        <T>
-          Icons from{" "}
-          <a
-            className="text-foreground underline underline-offset-2 hover:text-primary"
-            href="https://dashboardicons.com"
-            rel="noreferrer"
-            target="_blank"
-          >
-            dashboardicons.com
-          </a>
-          . Brands belong to their owners.
-        </T>
-      </p>
     </>
   );
 }

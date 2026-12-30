@@ -18,16 +18,10 @@ import {
   resolveSelectionToolbarMaxWidth,
   resolveSelectionToolbarPosition,
 } from "~/lib/selectionActions";
+
 import { dismissChatOverlaysIn } from "../chat/dismissChatOverlaysIn";
 import { Button } from "../ui/button";
 import { usePortalContainer } from "../ui/portal-container";
-import {
-  T4FileSelectionToolbar,
-  type FileSelectionEditorHandle,
-  type T4FileSelectionToolbarProps,
-} from "./t4/T4FileSelectionToolbar";
-
-export type { FileSelectionEditorHandle };
 
 export interface FileLineSelectionRange {
   readonly startLine: number;
@@ -119,24 +113,13 @@ export function resolveMountedLineSelectionPlacement(
   return resolveVisibleSelectionPlacement(bounds, lineRects);
 }
 
-interface UpstreamFileSelectionToolbarProps {
-  readonly container: HTMLElement | null;
-  readonly disabled?: boolean;
-  readonly resetKey?: string | number;
-  readonly watchKeyboard?: boolean;
-  readonly toolbarElementRef?: RefObject<HTMLDivElement | null>;
-  readonly resolveSelection: () => ResolvedFileSelection | null;
-  readonly onQuote: (range: FileLineSelectionRange) => void;
-  readonly onComment?: (range: FileLineSelectionRange) => void;
-}
-
 interface ActiveFileSelection {
   readonly container: HTMLElement;
   readonly resetKey: string | number | undefined;
   readonly value: ResolvedFileSelection;
 }
 
-function UpstreamFileSelectionToolbar({
+export function FileSelectionToolbar({
   container,
   disabled = false,
   resetKey,
@@ -145,7 +128,16 @@ function UpstreamFileSelectionToolbar({
   resolveSelection,
   onQuote,
   onComment,
-}: UpstreamFileSelectionToolbarProps) {
+}: {
+  readonly container: HTMLElement | null;
+  readonly disabled?: boolean;
+  readonly resetKey?: string | number;
+  readonly watchKeyboard?: boolean;
+  readonly toolbarElementRef?: RefObject<HTMLDivElement | null>;
+  readonly resolveSelection: () => ResolvedFileSelection | null;
+  readonly onQuote: (range: FileLineSelectionRange) => void;
+  readonly onComment?: (range: FileLineSelectionRange) => void;
+}) {
   const [activeSelection, setActiveSelection] = useState<ActiveFileSelection | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
@@ -298,13 +290,4 @@ function UpstreamFileSelectionToolbar({
     </div>,
     portalContainer ?? view.document.body,
   );
-}
-
-export function FileSelectionToolbar(
-  props: T4FileSelectionToolbarProps | UpstreamFileSelectionToolbarProps,
-) {
-  if ("viewport" in props) {
-    return <T4FileSelectionToolbar {...props} />;
-  }
-  return <UpstreamFileSelectionToolbar {...props} />;
 }

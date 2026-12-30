@@ -140,21 +140,18 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/modules/t3-native-controls/ios/T3SegmentedControlView.swift`
   - `apps/mobile/modules/t3-native-controls/ios/T3SidebarTabBarView.swift`
   - `apps/mobile/modules/t3-preview-tunnel/ios/T3TunnelWebView.swift`
-  - `apps/mobile/modules/t3-review-diff/ios/T3ReviewDiffView.swift`
   - `apps/mobile/modules/t3-source-text/ios/T3SourceText.mm`
   - `apps/mobile/modules/t3-terminal/ios/T3TerminalView.swift`
   - `apps/mobile/src/widgets/subscriptionUsageSnapshot.ts`
   - `apps/mobile/plugins/withWidgetLogoAsset.cjs`
   - `apps/mobile/plugins/withWidgetMultiProviderIntent.cjs`
-  - `apps/mobile/global.css`
-  - `apps/mobile/src/lib/fontFamilies.ts`
   - `apps/mobile/src/features/settings/t4/ScheduledTaskReorder.tsx`
   - `apps/mobile/src/widgets/t4/SubscriptionUsage.tsx`
   - `apps/web/src/components/settings/t4/useT4SettingsRestore.ts`
   - `apps/mobile/src/widgets/t4/subscriptionUsageSnapshot.ts`
   - `packages/client-runtime/src/t4/topShelves.ts`
 - **Non-Negotiable Invariants**:
-  - **iOS CJK localization & native system typography**: `apps/mobile/app.config.ts` declares all 10 shipped languages in `ios.infoPlist.CFBundleLocalizations` (including `"zh-Hans"`) so CoreText never falls back to Japanese Hiragino Sans under an English-only bundle, and iOS resolves UI/markdown/composer sans typography (`global.css`, `fontFamilies.ts`, `EnrichedMarkdownText.tsx`, `T3ComposerEditorView.swift`) to native `"System"` (SF Pro + PingFang SC) with explicit bold weights in native markdown headings/strong runs.
+  - **iOS CJK localization & native system typography**: `apps/mobile/app.config.ts` declares all 10 shipped languages in `ios.infoPlist.CFBundleLocalizations` (including `"zh-Hans"`) so CoreText never falls back to Japanese Hiragino Sans under an English-only bundle. Upstream `apps/mobile/global.css` and `apps/mobile/src/lib/fontFamilies.ts` natively default iOS `DEFAULT_MOBILE_FONT_ID` to `"system"` (SF Pro + PingFang SC), while `apps/mobile/modules/t3-composer-editor/ios/T3ComposerEditorView.swift` retains `"System"` as its initial pre-prop fallback and `EnrichedMarkdownText.tsx` keeps explicit bold weights for native markdown headings/strong runs.
   - Both the Chats home screen and tablet sidebar use T3's shared thread list for grouping, ordering, search and selection, enhanced with T4's `workingShelfPosition` (`"top"` default / `"bottom"`, exposed under Settings → General → Sidebar when Working section is enabled): in top mode (`@t3tools/client-runtime/t4/top-shelves`), sections order as `Pinned` → `Completed` (pending requests and errors first, then unread completions and wakes, then promoted unsent drafts; hidden when empty, default expanded, returning visited draft-free threads to Recent/folders) → `Working` (default expanded, excluded from bottom spacer anchoring) → `Recent` (or collapsible project folders) → bottom-anchored `Snoozed` / `Settled`; in bottom mode, list ordering follows upstream. Keep the T4 additions for multi-select environment and project filters (selecting all clears the filter), one-tap reset, contextual `Needs decision` counts, Bot actions, active waits, draft indicators and worktree checks before deletion.
   - Use upstream local storage for connections and preferences. Do not automatically import, overwrite or delete old T4 iCloud backups.
   - Keep the toggleable PR tab, permanently centered iOS bottom tab dock (`WorkspaceTabDock.ios.tsx` / `T3SidebarTabBarView.swift`) sized proportionally to visible tab count on compact phones regardless of `column`/`window` placement (`Math.min(windowWidth, tabs.length * 64 + 44)`, centered inside a full-width host with native `preferredWidth` width-constraint/intrinsic-size clamping across `didMoveToWindow` and `T3TabBarVisibilityGuardView` re-hiding `RNSTabBarController`'s system `UITabBar` via `isHidden`/`alpha = 0`/`isUserInteractionEnabled = false` across tab switches and detail stack push/pop returns so 3/4/5-tab docks never stretch edge-to-edge) with **no dynamic compose circle on the bottom bar**, compact phone bottom-tab switches back to `Chats` always landing on the chat list (`workspace-tab-navigation.ts` never hijacks single-column phones into a previously visited thread detail; iPad split-view columns still preserve the remembered detail pane), and top-right Chats header (`WorkspaceToolbar.tsx`) placing **Search (`magnifyingglass`) to the left of New Session (`square.and.pencil`, pinned in the far top-right corner)**.
@@ -241,6 +238,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/components/ProjectFavicon.tsx`
   - `apps/mobile/src/state/mediaActions.ts`
   - `apps/web/src/components/media/MediaActions.tsx`
+  - `apps/web/src/components/settings/t4/ProjectIconLogosPane.tsx`
   - `packages/shared/src/dashboardIcons.ts`
 - **Non-Negotiable Invariants**:
   - Right-click / long-press "Quote image" into composer across Web and Mobile.
@@ -694,7 +692,6 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Protected Paths**:
   - `apps/web/src/components/SelectionActionCapsule.tsx`
   - `apps/web/src/components/files/fileSelectionQuote.ts`
-  - `apps/web/src/components/files/FileSelectionToolbar.tsx`
   - `apps/web/src/components/files/t4/T4FileSelectionToolbar.tsx`
   - `apps/web/src/components/files/FilePreviewPanel.tsx`
   - `apps/web/src/components/diffs/DiffSelectionToolbar.tsx`
@@ -848,8 +845,8 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/plugins/withIosAlternateAppIcons.cjs`
   - `apps/mobile/src/native/native-app-icon.ts`
   - `apps/mobile/src/features/settings/appearance/sections/AppIconAppearanceSection.tsx`
-  - `assets/light/app-icon.icon`
-  - `assets/blueprint`
+  - `assets/light/app-icon.icon/`
+  - `assets/blueprint/`
 - **Non-Negotiable Invariants**:
   - Production iOS builds default to the **Frosted Glass · Blue** (`assets/dev/app-icon.icon`) Liquid Glass app icon and bundle seven alternate native `.icon` sets (`AppIconBlack`, `AppIconNightly`, `AppIconLight`, `AppIconBlueprintBlue`, `AppIconBlueprintBlack`, `AppIconBlueprintNightly`, `AppIconBlueprintLight`) via `withIosAlternateAppIcons.cjs` (`ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` + `ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES`), covering two cohesive styles (4 Frosted Glass stacked-card icons + 4 minimalist Blueprint icons, with `AppIconBlueprintNightly` preserving the classic starry-night clouds artwork).
   - Settings → Appearance exposes a two-row 8-icon iOS switcher (`AppIconAppearanceSection`, Frosted Glass × 4 and Blueprint × 4) backed by `T3NativeControlsModule.getAlternateIconState` / `setAlternateIconName`, degrading gracefully (hidden without crashing) on older native binaries running an OTA before the native build is installed.
@@ -863,6 +860,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Protected Paths**:
   - `apps/web/src/t4-overrides.css`
   - `apps/web/src/t4-native-selection.browser.test.tsx`
+  - `assets/themes/t4-soft.json`
 - **Non-Negotiable Invariants**:
   - `apps/web/src/t4-overrides.css` sets `user-select: none` on `html, body` and interactive chrome (`button`, `[role="button"]`, `[role="tab"]`, `[role="menuitem"]`, `[role="option"]`, `kbd`) inside `@layer base` so app UI chrome feels native rather than web-selectable, while Tailwind utilities (`select-none`, `select-text`) and unlayered rules in `index.css` still take precedence without `!important`.
   - Keep Lock #42 and other theme-invariant structural overrides in `apps/web/src/t4-overrides.css` rather than switchable Theme JSON so switching themes never regresses copy/drag selection, scrollbar hiding, CJK tables, citations, or the Power Slider; user-switchable visual themes and `sidebarRowLayout` rely on upstream's official Theme system, and frontend T4 extensions use compile-time `*/t4/` modules rather than a runtime UI plugin platform.
@@ -892,7 +890,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/web/src/components/chat/t4/ThreadDetailsMachineLoad.logic.ts`
 - **Non-Negotiable Invariants**:
   - `ThreadDetailsMachineLoad` (`chat/t4/ThreadDetailsMachineLoad*`) renders as an independent `ThreadDetailsBlocks` section positioned **above** `Context` (default order: `... → Changes → divider → Machine load → divider → Connectors → Context`, with `Context` always anchored at the very bottom, and reorderable via drag) that starts collapsed as a single `h-8` clickable row with a flush-left `12px` `Load` (`负载`) label (no leading icon, matching `Usage` and `Context`) and right-aligned compact telemetry (`24% · 18/32G · 412G/1T`, muted denominators, single-metric warning/error tint under pressure) with no right disclosure chevron and zero vertical shift (`pt-2`) when toggled.
-  - Clicking the header row switches the right subtitle to `Last 5m` (`近 5 分钟`) and expands 3 aligned detail rows (`CPU`, `Memory`, `Disk`): `CPU` shows `<1m load> / <cpu%>` (omitting load when unavailable, e.g. Windows/older servers) and `Memory` shows `used / total`; both rows render bare 24-slot inline SVG history graphs (**no box background, no shaded gradient fill**) backed by `HostResources`'s zero-subprocess in-memory 24-point ring buffer (`loadAverage`, `cpuHistory`, `memoryHistory` on `HostResourcesSnapshot`).
+  - Clicking the header row switches the right subtitle to `Last 2m` (`近 2 分钟`, 24 samples at 5s interval) and expands 3 aligned detail rows (`CPU`, `Memory`, `Disk`): `CPU` shows `<1m load> / <cpu%>` (omitting load when unavailable, e.g. Windows/older servers) and `Memory` shows `used / total`; both rows render bare 24-slot inline SVG history graphs (**no box background, no shaded gradient fill**) backed by `HostResources`'s zero-subprocess in-memory 24-point ring buffer (`loadAverage`, `cpuHistory`, `memoryHistory` on `HostResourcesSnapshot`).
   - Clicking either the CPU or Memory history graph toggles **both graphs together** between 24-bar histogram (`"bars"`, default) and 1.35px stroke sparkline (`"line"`), persisted in `localStorage` (`t4code:machine-load-chart-mode`), while `Disk` keeps the 3px hairline progress bar and multi-disk `DiskTooltip` with `T4` storage badge.
 
 ### 45. Official Apple Product Bezels & Flagship Synthetic Device Frames

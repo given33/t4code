@@ -51,7 +51,7 @@ html [data-slot="scroll-area-corner"] {
   }
 }
 
-/* ==================== Lock #34: Assistant Image Citation Highlight ==================== */
+/* ==================== Lock #36: Assistant Image Citation Highlight ==================== */
 [data-assistant-citation-image="true"][data-citation-image-cited="true"] {
   outline: 2px solid color-mix(in oklab, var(--primary) 55%, transparent);
   outline-offset: 2px;
@@ -555,21 +555,6 @@ html
   -webkit-app-region: no-drag;
 }
 
-/* ==================== Sidebar MachineStatusIcon Corner Dot Clip Fix ==================== */
-/* Upstream MachineStatusIcon offsets its corner dot with -bottom-0.5 + ring-1, extending 3px
-   below the 14px icon so 16px overflow-hidden sidebar rows clip the bottom edge flat.
-   Isolated here (zero upstream TSX diff) to stay conflict-free across upstream syncs. */
-[data-sidebar-row] span.relative.inline-flex > span[role="img"].absolute.rounded-full.ring-1 {
-  bottom: 0;
-  right: -1px;
-}
-
-[data-sidebar-row]
-  .overflow-hidden:has(span.relative.inline-flex > span[role="img"].absolute.rounded-full.ring-1) {
-  overflow-x: clip;
-  overflow-y: visible;
-}
-
 /* ==================== Task Board: thread pane chat header ==================== */
 html [data-board-thread-pane] header[data-chat-header] {
   -webkit-app-region: no-drag;
@@ -585,11 +570,31 @@ html [data-board-thread-pane] header[data-chat-header] {
   }
 }
 
+/* ==================== Lock #1: Model Picker Popover & Item Shape ==================== */
+/* Keeps upstream ui/popover.tsx and ui/combobox.tsx 100% unmodified without violating shadcn/no-restyle. */
+html [data-t4-model-picker-popup],
+html [data-t4-model-picker-popup] > [data-slot="popover-viewport"] {
+  border-radius: var(--radius-2xl);
+}
+
+html [data-t4-model-picker-popup]::before {
+  display: none;
+}
+
+html [data-t4-model-picker-item] {
+  min-height: 2rem;
+  border-radius: var(--radius-lg);
+  padding-inline: 0.5rem;
+  padding-block: 0.25rem;
+  font-size: 13px;
+}
+
 /* ==================== Floating Selection Toolbars (Frosted Glass Pill) ==================== */
 /* Unifies upstream AssistantSelectionToolbar and FileSelectionToolbar with MenuPopup's
    dropdown-glass material and a concentric pill silhouette with zero upstream TSX diff.
    17px radius equals a full pill on a 34px single row while staying clean if narrow panes wrap. */
 [role="toolbar"].fixed.bg-popover,
+[role="toolbar"][data-assistant-selection-menu],
 [role="toolbar"][data-file-selection-toolbar] {
   --dropdown-glass-surface: var(--popover);
   align-items: center;
@@ -617,6 +622,7 @@ html [data-board-thread-pane] header[data-chat-header] {
 
 @supports (color: oklch(from white l c h / 1)) {
   [role="toolbar"].fixed.bg-popover,
+  [role="toolbar"][data-assistant-selection-menu],
   [role="toolbar"][data-file-selection-toolbar] {
     --dropdown-glass-surface: oklch(from var(--popover) l c h / 1);
   }
@@ -624,12 +630,14 @@ html [data-board-thread-pane] header[data-chat-header] {
 
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   [role="toolbar"].fixed.bg-popover,
+  [role="toolbar"][data-assistant-selection-menu],
   [role="toolbar"][data-file-selection-toolbar] {
     background: var(--dropdown-glass-surface);
   }
 }
 
 .dark [role="toolbar"].fixed.bg-popover,
+.dark [role="toolbar"][data-assistant-selection-menu],
 .dark [role="toolbar"][data-file-selection-toolbar] {
   box-shadow:
     0 18px 44px -18px rgb(0 0 0 / 80%),
@@ -637,6 +645,7 @@ html [data-board-thread-pane] header[data-chat-header] {
 }
 
 [role="toolbar"].fixed.bg-popover > button,
+[role="toolbar"][data-assistant-selection-menu] > button,
 [role="toolbar"][data-file-selection-toolbar] > button {
   --control-icon-color: var(--muted-foreground);
   height: 26px;
@@ -651,11 +660,13 @@ html [data-board-thread-pane] header[data-chat-header] {
 }
 
 [role="toolbar"].fixed.bg-popover > button::before,
+[role="toolbar"][data-assistant-selection-menu] > button::before,
 [role="toolbar"][data-file-selection-toolbar] > button::before {
   border-radius: 9999px;
 }
 
 [role="toolbar"].fixed.bg-popover > button > svg,
+[role="toolbar"][data-assistant-selection-menu] > button > svg,
 [role="toolbar"][data-file-selection-toolbar] > button > svg {
   width: 13.5px;
   height: 13.5px;
@@ -663,6 +674,7 @@ html [data-board-thread-pane] header[data-chat-header] {
 
 @media (pointer: fine) {
   [role="toolbar"].fixed.bg-popover > button + button::after,
+  [role="toolbar"][data-assistant-selection-menu] > button + button::after,
   [role="toolbar"][data-file-selection-toolbar] > button + button::after {
     content: "";
     position: absolute;

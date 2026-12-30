@@ -1183,7 +1183,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(
                   return (
                     <ComboboxItem
                       hideIndicator
-                      variant="picker"
+                      data-t4-model-picker-item=""
                       index={index}
                       value={modelKey}
                       disabled={unavailable}

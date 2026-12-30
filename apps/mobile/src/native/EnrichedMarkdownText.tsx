@@ -47,7 +47,7 @@ function enrichedStyle(
   dark: boolean,
   fontScale: number,
 ): MarkdownStyle {
-  const monospace = Platform.OS === "ios" ? "Menlo" : "monospace";
+  const monospace = style.monoFontFamily;
   // iOS System (SF Pro + PingFang) and Android fallback glyphs both require explicit bold weight.
   const boldFontWeight =
     Platform.OS === "android" || style.boldFontFamily === "System" ? "bold" : undefined;

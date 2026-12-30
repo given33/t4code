@@ -625,7 +625,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         {...(docked
           ? { side: "top" as const, collisionAvoidance: { side: "shift", align: "shift" } as const }
           : {})}
-        variant="picker"
+        data-t4-model-picker-popup=""
         className={cn(
           // Keep Floating UI's placement updates from restyling every model and effort row.
           docked && "[--anchor-height:initial] [--anchor-width:initial]",
@@ -645,12 +645,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                   data-model-picker-effort
                   className="flex shrink-0 flex-col"
                   onKeyDown={(event) => {
-                    if (
-                      event.key !== "ArrowLeft" ||
-                      event.altKey ||
-                      event.ctrlKey ||
-                      event.metaKey
-                    )
+                    if (event.key !== "ArrowLeft" || event.altKey || event.ctrlKey || event.metaKey)
                       return;
                     event.preventDefault();
                     event.stopPropagation();

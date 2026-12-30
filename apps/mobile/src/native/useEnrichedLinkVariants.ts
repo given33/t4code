@@ -9,8 +9,8 @@ import type { LinkPillContent, MarkdownStyle } from "react-native-enriched-markd
 import type { ComposerContextRecord } from "@t3tools/contracts/composerContext";
 import { contextChipAccent, contextChipPresentation } from "../lib/composerChipPresentation";
 import { CONTEXT_CHIP_ICON_SOURCES } from "../lib/contextChipIcons.generated";
-import { FONT_FAMILIES } from "../lib/fontFamilies";
 import { contextChipIconSource } from "../lib/contextChipIconSource";
+import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { markdownFileIconSource } from "../lib/markdownFileIcons";
 import { markdownLinkIcon } from "../lib/markdownLinkIcons";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
@@ -148,6 +148,7 @@ export function useEnrichedLinkVariants(
     localFileLinks = true,
   } = props;
   const theme = useUniwindTheme();
+  const { fontFamilies } = useAppearancePreferences();
   const pluginEnrichments = useMobilePluginLinkEnrichments(
     props.environmentId,
     urls,
@@ -248,7 +249,7 @@ export function useEnrichedLinkVariants(
                       paddingVertical: 2,
                     },
                   }),
-              fontFamily: chipForeground ? FONT_FAMILIES.medium : textStyle.fontFamily,
+              fontFamily: chipForeground ? fontFamilies.medium : textStyle.fontFamily,
               color: chipForeground ?? link.color ?? textStyle.fileTextColor,
               underline: false,
               backgroundColor: "transparent",
@@ -256,7 +257,7 @@ export function useEnrichedLinkVariants(
           ];
         }),
       ),
-    [chipForegrounds, icons, links, textStyle],
+    [chipForegrounds, fontFamilies, icons, links, textStyle],
   );
   const linkPillContent = useMemo<Record<string, LinkPillContent>>(
     () =>

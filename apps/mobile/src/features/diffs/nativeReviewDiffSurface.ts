@@ -121,8 +121,6 @@ export interface NativeReviewDiffStyle {
   readonly fileHeaderSubtextFontWeight?: string;
   readonly fileHeaderStatusFontSize?: number;
   readonly fileHeaderStatusFontWeight?: string;
-  readonly emptyStateFontSize?: number;
-  readonly emptyStateFontWeight?: string;
 }
 
 export interface NativeReviewDiffViewProps extends ViewProps {

@@ -123,7 +123,6 @@ import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
-  THREAD_DETAILS_PANEL_PRIMARY_TEXT_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
   THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
@@ -168,7 +167,8 @@ function ThreadLineageRowList(props: {
         <button
           type="button"
           onClick={showMore}
-          className={`flex h-8 w-full cursor-pointer items-center rounded-lg ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS} ${THREAD_DETAILS_PANEL_PRIMARY_TEXT_CLASS} font-medium text-muted-foreground/70 hover:bg-black/[0.055] hover:text-foreground/80 dark:hover:bg-white/[0.075]`}
+          style={{ fontSize: 13 }}
+          className={`flex h-8 w-full cursor-pointer items-center rounded-lg ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS} font-medium text-muted-foreground/70 hover:bg-black/[0.055] hover:text-foreground/80 dark:hover:bg-white/[0.075]`}
         >
           <PlusIcon aria-hidden className="size-4 shrink-0" />
           <T>
@@ -1094,14 +1094,41 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     );
     const relationshipContent = (
       <>
-        <ThreadRelationshipIcon
-          driver={isSubagent && !isParent ? providerDriver : undefined}
-          provider={provider}
-          providerEntries={providerEntries}
-          fallbackIcon={RelationshipIcon}
-          compactFallback={isSideChatRow}
-          status={failed && !highlightFailure ? "idle" : rowStatus}
-        />
+        {isSideChatRow ? (
+          <span className="relative inline-flex h-4 min-w-4 shrink-0 items-center justify-center">
+            <RelationshipIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <span
+              className={cn(
+                "absolute -right-0.5 size-2 rounded-full border-2 border-card",
+                providerEntries.some(
+                  (candidate) => candidate.instanceId !== providerEntries[0]?.instanceId,
+                )
+                  ? "-top-0.5"
+                  : "-bottom-0.5",
+                (failed && !highlightFailure ? "idle" : rowStatus) === "running" ||
+                  (failed && !highlightFailure ? "idle" : rowStatus) === "in_progress" ||
+                  (failed && !highlightFailure ? "idle" : rowStatus) === "pending" ||
+                  (failed && !highlightFailure ? "idle" : rowStatus) === "waiting"
+                  ? "bg-info"
+                  : (failed && !highlightFailure ? "idle" : rowStatus) === "failed" ||
+                      (failed && !highlightFailure ? "idle" : rowStatus) === "error"
+                    ? "bg-destructive"
+                    : (failed && !highlightFailure ? "idle" : rowStatus) === "completed"
+                      ? "bg-success"
+                      : "bg-muted-foreground/45",
+              )}
+              aria-hidden="true"
+            />
+          </span>
+        ) : (
+          <ThreadRelationshipIcon
+            driver={isSubagent && !isParent ? providerDriver : undefined}
+            provider={provider}
+            providerEntries={providerEntries}
+            fallbackIcon={RelationshipIcon}
+            status={failed && !highlightFailure ? "idle" : rowStatus}
+          />
+        )}
         <span className="min-w-0 flex-1">
           <span
             className="block truncate text-left font-medium leading-4 text-foreground/85"

@@ -24,7 +24,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { getMessages, msg } from "gt-react";
 
 /** A shareable link to a prompt on the hosted app, or null when the prompt cannot fit in one. */
-function promptLinkFor(
+export function promptLinkFor(
   prompt: string,
   context?: {
     readonly repository: PromptLinkRepository | null;

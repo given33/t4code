@@ -4,7 +4,10 @@ import { render } from "../../../test/render";
 
 import "~/index.css";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
-import { FileSelectionToolbar, type FileSelectionEditorHandle } from "./FileSelectionToolbar";
+import {
+  type FileSelectionEditorHandle,
+  T4FileSelectionToolbar,
+} from "./t4/T4FileSelectionToolbar";
 
 function selectTextNode(node: Text, start = 0, end = node.data.length) {
   const range = document.createRange();
@@ -44,7 +47,7 @@ function Harness({
       <div data-search-panel="true">
         <input data-testid="search-input" defaultValue="search query" />
       </div>
-      <FileSelectionToolbar
+      <T4FileSelectionToolbar
         viewport={viewport}
         filePath={filePath}
         fileContents={fileContents}

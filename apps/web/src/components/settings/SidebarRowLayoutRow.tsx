@@ -53,7 +53,10 @@ import { projectGroupsSpanEnvironments } from "../../sidebarProjectGrouping";
 import { sidebarProviderEntriesAtom } from "../Sidebar";
 import { SidebarPointerSensor } from "../Sidebar.pointer";
 import { SidebarThreadRow } from "../sidebar/SidebarThreadRow";
-import { previewThreads } from "./sidebarRowPreviewThreads";
+import {
+  previewThreads,
+  seededPreviewRandom,
+} from "@t3tools/client-runtime/thread-row-preview-threads";
 
 import { cn } from "~/lib/utils";
 import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
@@ -73,7 +76,6 @@ import {
   isDefaultSidebarRowLayout,
   moveSidebarRowToken,
   resolveSidebarRowLayout,
-  selectSidebarRowLayout,
   setSidebarRowLineKept,
   setSidebarRowTokenForm,
   sidebarRowItemForms,
@@ -122,7 +124,9 @@ function useItemLabel() {
 export function SidebarRowLayoutRow() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
-  const isDefault = isDefaultSidebarRowLayout(useClientSettings(selectSidebarRowLayout));
+  const isDefault = isDefaultSidebarRowLayout(
+    resolveSidebarRowLayout(useClientSettings((settings) => settings.sidebarRowLayout)),
+  );
   const reset = () => saveLayout(DEFAULT_SIDEBAR_ROW_LAYOUT);
   const doneRef = useRef<HTMLButtonElement>(null);
   const sensorRef = useRef<SidebarPointerSensor | null>(null);
@@ -195,12 +199,13 @@ function SidebarRowLayoutEditor({
 }) {
   const gt = useGT();
   const label = useItemLabel();
-  const layout = useClientSettings(selectSidebarRowLayout);
+  const layout = resolveSidebarRowLayout(
+    useClientSettings((settings) => settings.sidebarRowLayout),
+  );
   // Nothing moves while dragging: an insertion mark shows the drop spot, and the layout changes once
   // on drop. Positions are measured when the drag starts so the mark cannot shift its own target.
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
-  const lastDropSucceededRef = useRef(false);
   const geometryRef = useRef<DragGeometry | null>(null);
   const releaseRef = useRef<{ x: number; y: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -254,7 +259,6 @@ function SidebarRowLayoutEditor({
   };
 
   const handleDragStart = ({ active, activatorEvent }: DragStartEvent) => {
-    lastDropSucceededRef.current = false;
     geometryRef.current = rootRef.current ? measureGeometry(rootRef.current, activatorEvent) : null;
     updateDrag({ key: String(active.id), target: null });
   };
@@ -284,7 +288,6 @@ function SidebarRowLayoutEditor({
     const current = dragRef.current;
     const release = releaseRef.current;
     const target = current && release ? targetAt(current.key, release) : current?.target;
-    lastDropSucceededRef.current = Boolean(current && target);
     if (current && target)
       saveLayout(moveSidebarRowToken(layout, current.key, target.line, target.index));
     endDrag();
@@ -364,7 +367,7 @@ function SidebarRowLayoutEditor({
           onDragOver: () => undefined,
           onDragMove: () => undefined,
           onDragEnd: ({ active }) =>
-            lastDropSucceededRef.current
+            dragRef.current?.target
               ? gt`Dropped ${{ item: label(tokenIdOf(layout, active.id)) }}.`
               : gt`Put ${{ item: label(tokenIdOf(layout, active.id)) }} back.`,
           onDragCancel: ({ active }) =>
@@ -632,17 +635,6 @@ function ItemChip(props: { token: SidebarRowToken; lifted?: boolean; joined?: bo
 const noop = () => {};
 const EMPTY_PROVIDER_ENTRIES = new Map<string, never>();
 
-// Mulberry32: one seed gives one mix, so a re-render keeps the threads it drew.
-function seededRandom(seed: number) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), state | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const PREVIEW_MIN_WIDTH = 13 * 16;
 
 function readSidebarWidth() {
@@ -726,7 +718,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
     providerInstanceId: ProviderInstanceId.make(entries.keys().next().value ?? "codex"),
     resolve: m,
     now,
-    random: seed === null ? null : seededRandom(seed),
+    random: seed === null ? null : seededPreviewRandom(seed),
   });
   // With several machines, some sample threads run on a second one.
   const showsEnvironments = several ?? spansEnvironments;
@@ -827,11 +819,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 providerEntryByInstanceId={entries}
                 timestampFormat={timestampFormat}
                 onThreadClick={noop}
-                onThreadActivate={() =>
-                  setSelectedId((current) =>
-                    current === sample.thread.id ? null : sample.thread.id,
-                  )
-                }
+                onThreadActivate={noop}
                 onStartRename={noop}
                 onRenameTitleChange={noop}
                 onCommitRename={noop}
@@ -1003,11 +991,7 @@ function dropTargetAt(
   point: { x: number; y: number },
 ): DropTarget | null {
   const lane = geometry.lines.find(
-    ({ rect }) =>
-      point.x >= rect.left - 8 &&
-      point.x <= rect.right + 8 &&
-      point.y >= rect.top - 4 &&
-      point.y <= rect.bottom + 4,
+    ({ rect }) => point.y >= rect.top - 4 && point.y <= rect.bottom + 4,
   );
   if (!lane) return null;
   if (lane.line === "hidden" && tokenId === "title") return null;

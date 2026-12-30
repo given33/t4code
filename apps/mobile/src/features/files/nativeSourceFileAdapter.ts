@@ -6,15 +6,18 @@ import type {
 import type { NativeReviewDiffCommentTarget } from "../review/nativeReviewDiffAdapter";
 import type { ReviewRenderableLineRow } from "../review/reviewModel";
 import type { ResolvedMobileCodeSurface } from "../../lib/appearancePreferences";
-import { MOBILE_CODE_SURFACE, MOBILE_TYPOGRAPHY } from "../../lib/typography";
 import type { HighlightedLines } from "../../lib/highlights";
 
 export const NATIVE_SOURCE_CONTENT_WIDTH = 32_000;
 
 export function createNativeSourceStyle(
   codeSurface: ResolvedMobileCodeSurface,
+  fonts: { readonly code: string; readonly ui: string; readonly uiBold: string },
 ): NativeReviewDiffStyle {
   return {
+    codeFontFamily: fonts.code,
+    uiFontFamily: fonts.ui,
+    uiBoldFontFamily: fonts.uiBold,
     rowHeight: codeSurface.rowHeight,
     contentWidth: NATIVE_SOURCE_CONTENT_WIDTH,
     changeBarWidth: 0,
@@ -25,10 +28,6 @@ export function createNativeSourceStyle(
     codeFontWeight: "regular",
     lineNumberFontSize: codeSurface.lineNumberFontSize,
     lineNumberFontWeight: "regular",
-    emptyStateFontSize: Math.round(
-      MOBILE_TYPOGRAPHY.label.fontSize * (codeSurface.fontSize / MOBILE_CODE_SURFACE.fontSize),
-    ),
-    emptyStateFontWeight: "medium",
   };
 }
 

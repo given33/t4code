@@ -1,14 +1,6 @@
-import type { ClientSettings } from "@t3tools/contracts/settings";
-import {
-  resolveSidebarRowLayout,
-  type SidebarRowToken,
-} from "@t3tools/client-runtime/thread-row-layout";
+import type { SidebarRowToken } from "@t3tools/client-runtime/thread-row-layout";
 
 export * from "@t3tools/client-runtime/thread-row-layout";
-
-export function selectSidebarRowLayout(settings: Pick<ClientSettings, "sidebarRowLayout">) {
-  return resolveSidebarRowLayout(settings.sidebarRowLayout);
-}
 
 const SHARED_TEXT_CLASS_NAME = "min-w-0 max-w-max basis-0 grow-[100]";
 
