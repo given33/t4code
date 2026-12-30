@@ -124,6 +124,24 @@ function loadOrCreateKeys(stateDir: string): PersistedKeys {
   return created;
 }
 
+function loadConnectorTokenKey(stateDir: string) {
+  const path = NodePath.join(stateDir, "connector-token.key");
+  if (!NodeFS.existsSync(path)) {
+    NodeFS.writeFileSync(path, NodeCrypto.randomBytes(32).toString("hex"), {
+      flag: "wx",
+      mode: 0o600,
+    });
+  }
+  const key = NodeFS.readFileSync(path, "utf8").trim();
+  if (!/^[a-f0-9]{64}$/iu.test(key)) {
+    throw new StandaloneRelayBootError({
+      message:
+        "Invalid connector-token.key in RELAY_STATE_DIR. Restore it or remove only this cache key to regenerate it.",
+    });
+  }
+  return Redacted.make(key);
+}
+
 function decodeClerkFrontendApi(publishableKey: string): string | null {
   const parts = publishableKey.trim().split("_");
   if (parts.length < 3) return null;
@@ -311,6 +329,12 @@ const program = Effect.scoped(
     const t4GoogleClientId = env.t4GoogleClientId.trim();
     const t4GoogleClientSecret = Redacted.value(env.t4GoogleClientSecret).trim();
     const t4GoogleAuthEnabled = t4GoogleClientId.length > 0 && t4GoogleClientSecret.length > 0;
+    if (!t4GoogleAuthEnabled && (t4GoogleClientId || t4GoogleClientSecret || env.t4DisableClerk)) {
+      return yield* new StandaloneRelayBootError({
+        message:
+          "Google sign-in requires both T4_AUTH_GOOGLE_CLIENT_ID and T4_AUTH_GOOGLE_CLIENT_SECRET.",
+      });
+    }
     const clerkSecretKey = env.t4DisableClerk ? "" : env.clerkSecretKey.trim();
     const explicitClerkJwtKey = env.t4DisableClerk ? "" : env.clerkJwtKey.trim();
     const clerkEnabled =
@@ -330,7 +354,23 @@ const program = Effect.scoped(
 
     let cfZoneId = env.tunnelZoneId.trim();
     if (cfApiToken && cfAccountId && tunnelZoneName && !cfZoneId) {
-      cfZoneId = yield* resolveCloudflareZoneId(cfApiToken, tunnelZoneName);
+      cfZoneId = yield* resolveCloudflareZoneId(cfApiToken, tunnelZoneName).pipe(
+        Effect.mapError(
+          ({ status }) =>
+            new StandaloneRelayBootError({
+              message: `Could not resolve RELAY_TUNNEL_ZONE_NAME (${status ? `HTTP ${status}` : "network error"}). Check Cloudflare access and CLOUDFLARE_API_TOKEN permissions or set RELAY_TUNNEL_ZONE_ID explicitly.`,
+            }),
+        ),
+      );
+    }
+    const managedTunnels = Boolean(cfApiToken && cfAccountId && cfZoneId && tunnelZoneName);
+    if (!managedTunnels && (cfApiToken || cfAccountId || cfZoneId || tunnelZoneName)) {
+      const missing = [
+        !cfApiToken && "CLOUDFLARE_API_TOKEN",
+        !cfAccountId && "CLOUDFLARE_ACCOUNT_ID",
+        !tunnelZoneName && "RELAY_TUNNEL_ZONE_NAME",
+      ].filter(Boolean);
+      yield* Effect.logWarning(`Managed tunnels disabled. Missing ${missing.join(", ")}.`);
     }
 
     const keys = loadOrCreateKeys(env.stateDir);
@@ -393,7 +433,7 @@ const program = Effect.scoped(
       clerkJwtAudience: env.clerkJwtAudience,
       cloudMintPrivateKey: Redacted.make(keys.cloudMintPrivateKey),
       cloudMintPublicKey: keys.cloudMintPublicKey,
-      managedEndpointBaseDomain: tunnelZoneName,
+      managedEndpointBaseDomain: managedTunnels ? tunnelZoneName : undefined,
       managedEndpointNamespace: tunnelNamespace,
       maxManagedTunnels:
         Number.isFinite(env.maxManagedTunnels) && env.maxManagedTunnels > 0
@@ -402,7 +442,7 @@ const program = Effect.scoped(
       ...(allowedUserIds.length > 0 ? { allowedUserIds } : {}),
       managedEndpointCleanupMode: "off",
       legacyManagedEndpointCleanupMode: "off",
-      managedEndpointConnectorTokenKey: Redacted.make(""),
+      managedEndpointConnectorTokenKey: loadConnectorTokenKey(env.stateDir),
     };
 
     const layerPg = PgClient.layer({
@@ -417,43 +457,51 @@ const program = Effect.scoped(
         const pgClient = yield* PgClient.PgClient;
         yield* runMigrations(pgClient, migrationsDir);
         yield* ensureT4AuthSchema(pgClient);
+        // Only standalone needs the old cache evicted. Cloudflare refills it on demand.
+        yield* pgClient`
+          WITH applied AS (
+            INSERT INTO __t4_migrations (id) VALUES ('0002_t4_reset_connector_cache')
+            ON CONFLICT DO NOTHING RETURNING id
+          )
+          UPDATE relay_managed_endpoint_allocations SET connector_token = NULL
+          WHERE connector_token IS NOT NULL AND EXISTS (SELECT 1 FROM applied)
+        `;
         return yield* makeDrizzlePg();
       }),
     ).pipe(Layer.provideMerge(layerPg));
 
-    const layerCloudflareManagedEndpoints =
-      cfApiToken && cfAccountId && cfZoneId
-        ? ManagedEndpointProvider.layer.pipe(
-            Layer.provideMerge(
-              layerCloudflareRestClients({
-                apiToken: cfApiToken,
-                accountId: cfAccountId,
-                zoneId: cfZoneId,
+    const layerCloudflareManagedEndpoints = managedTunnels
+      ? ManagedEndpointProvider.layer.pipe(
+          Layer.provideMerge(
+            layerCloudflareRestClients({
+              apiToken: cfApiToken,
+              accountId: cfAccountId,
+              zoneId: cfZoneId,
+            }),
+          ),
+        )
+      : ManagedEndpointProvider.layer.pipe(
+          Layer.provideMerge(
+            Layer.mergeAll(
+              ManagedEndpointProvider.layerTunnelClient({
+                get: () => Effect.die("Cloudflare tunnel API not configured"),
+                list: () => Effect.succeed({ result: [], resultInfo: null }),
+                create: () => Effect.die("Cloudflare tunnel API not configured"),
+                putConfiguration: () => Effect.die("Cloudflare tunnel API not configured"),
+                getConfiguration: () => Effect.succeed({ ingress: [] }),
+                getToken: () => Effect.die("Cloudflare tunnel API not configured"),
+                delete: () => Effect.void,
+                disconnect: () => Effect.void,
+              }),
+              ManagedEndpointProvider.layerDnsClient({
+                listRecords: () => Effect.succeed([]),
+                createRecord: () => Effect.die("Cloudflare DNS API not configured"),
+                updateRecord: () => Effect.die("Cloudflare DNS API not configured"),
+                deleteRecord: () => Effect.void,
               }),
             ),
-          )
-        : ManagedEndpointProvider.layer.pipe(
-            Layer.provideMerge(
-              Layer.mergeAll(
-                ManagedEndpointProvider.layerTunnelClient({
-                  get: () => Effect.die("Cloudflare tunnel API not configured"),
-                  list: () => Effect.succeed({ result: [], resultInfo: null }),
-                  create: () => Effect.die("Cloudflare tunnel API not configured"),
-                  putConfiguration: () => Effect.die("Cloudflare tunnel API not configured"),
-                  getConfiguration: () => Effect.succeed({ ingress: [] }),
-                  getToken: () => Effect.die("Cloudflare tunnel API not configured"),
-                  delete: () => Effect.void,
-                  disconnect: () => Effect.void,
-                }),
-                ManagedEndpointProvider.layerDnsClient({
-                  listRecords: () => Effect.succeed([]),
-                  createRecord: () => Effect.die("Cloudflare DNS API not configured"),
-                  updateRecord: () => Effect.die("Cloudflare DNS API not configured"),
-                  deleteRecord: () => Effect.void,
-                }),
-              ),
-            ),
-          );
+          ),
+        );
 
     const layerHookInbox = Layer.succeed(HookInbox.HookInbox, {
       hold: Effect.fn("HookInbox.hold")(function () {
@@ -727,7 +775,7 @@ const program = Effect.scoped(
 
     const runtimeContext = yield* Layer.build(layerServer);
     yield* Effect.logInfo(
-      `Standalone relay listening on http://${env.host}:${env.port} (public: ${relayPublicOrigin}, auth: ${t4GoogleAuthEnabled ? (clerkEnabled ? "t4-google+clerk" : "t4-google") : "clerk"}, maxTunnels: ${relaySettings.maxManagedTunnels}, allowlist: ${allowedUserIds.length > 0 ? `${allowedUserIds.length} user(s)` : "open"}, docs: ${env.exposeDocs ? "enabled" : "hidden"}, tunnelDomain: ${tunnelZoneName ?? "disabled"})`,
+      `Standalone relay listening on http://${env.host}:${env.port} (public: ${relayPublicOrigin}, auth: ${t4GoogleAuthEnabled ? (clerkEnabled ? "t4-google+clerk" : "t4-google") : "clerk"}, maxTunnels: ${relaySettings.maxManagedTunnels}, allowlist: ${allowedUserIds.length > 0 ? `${allowedUserIds.length} user(s)` : "open"}, docs: ${env.exposeDocs ? "enabled" : "hidden"}, tunnelDomain: ${relaySettings.managedEndpointBaseDomain ?? "disabled"})`,
     );
     yield* Effect.forkScoped(
       maintenanceSweep.pipe(

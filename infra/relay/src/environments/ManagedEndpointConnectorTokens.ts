@@ -40,15 +40,14 @@ const disabled = ManagedEndpointConnectorTokens.of({
 
 const make = Effect.gen(function* () {
   const config = yield* RelayConfiguration.RelayConfiguration;
+  const secret = Redacted.value(config.managedEndpointConnectorTokenKey);
+  if (!secret.trim()) return disabled;
   const aead = yield* Aead.Aead;
   const digest = yield* Digest.Digest;
   const random = yield* SecureRandom.SecureRandom;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  const keyBytes = yield* digest.digest(
-    Digest.sha256,
-    encoder.encode(Redacted.value(config.managedEndpointConnectorTokenKey)),
-  );
+  const keyBytes = yield* digest.digest(Digest.sha256, encoder.encode(secret));
   const key = yield* Aead.key(algorithm, keyBytes);
 
   return ManagedEndpointConnectorTokens.of({
